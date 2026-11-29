@@ -158,6 +158,14 @@ public sealed class CustomerDisplayViewModel : INotifyPropertyChanged, IDisposab
         Settings.AdvertisementPosition == CustomerDisplayAdvertisementPosition.Bottom;
     public bool ShowEmptyAdvertisement => Settings.AdvertisementEnabled && HasAdvertisementContent &&
         Settings.AdvertisementPosition == CustomerDisplayAdvertisementPosition.EmptyScreen;
+    // 2026-11-27, владелец: «рекламный блок с фото не работает на мониторе покупателя». Реклама включена и есть что показать, но
+    // (1) «На пустом экране» не учитывалось — реклама висела и рядом с чеком; (2) при товарах в чеке и загруженном QR банка QR занимал
+    // то же место всегда, и реклама не показывалась вообще, пока в чеке есть товары. Теперь реклама держит место до начала оплаты, QR — на оплате.
+    internal bool AdvertisementWanted => Settings.AdvertisementEnabled && HasAdvertisementContent &&
+        (!HasItems || Settings.AdvertisementPosition != CustomerDisplayAdvertisementPosition.EmptyScreen);
+    /// <summary>Кассир выбрал оплату по QR (банк выбран в окне оплаты) или оплата идёт — тогда QR важнее рекламы.</summary>
+    private bool PaymentQrRequested => !string.IsNullOrWhiteSpace(_state.SelectedBankQrPath)
+        || _state.CurrentStatus != CustomerDisplayPaymentStatus.Idle;
     public bool HasBackgroundImage => !string.IsNullOrWhiteSpace(Settings.BackgroundImagePath);
     public string InformationImagePath
     {
@@ -206,7 +214,7 @@ public sealed class CustomerDisplayViewModel : INotifyPropertyChanged, IDisposab
                     return staticQr;
                 }
             }
-            if (Settings.AdvertisementEnabled &&
+            if (AdvertisementWanted &&
                 !string.IsNullOrWhiteSpace(Settings.AdvertisementImagePath) &&
                 File.Exists(Settings.AdvertisementImagePath))
                 return Settings.AdvertisementImagePath;
@@ -233,6 +241,7 @@ public sealed class CustomerDisplayViewModel : INotifyPropertyChanged, IDisposab
     // когда экран простаивает (корзина пуста), уступаем место рекламе, если она настроена.
     // 2026-09-28: QR можно скрыть в редакторе экрана покупателя («Показывать: QR оплаты»).
     public bool HasPaymentQr => HasItems && Settings.ShowPaymentQr &&
+        (_designPreview || !AdvertisementWanted || PaymentQrRequested) &&
         ((UserPreferences.Instance.BankQrPaths?.Values.Any(path =>
              !string.IsNullOrWhiteSpace(path) && File.Exists(path)) ?? false) ||
         (!string.IsNullOrWhiteSpace(UserPreferences.Instance.QrCodePath) &&
@@ -242,13 +251,14 @@ public sealed class CustomerDisplayViewModel : INotifyPropertyChanged, IDisposab
     // 2026-10-21 (пакет 6, п. 56): без рекламы и QR покупатель видел служебное «Полезная информация» / «Место для QR-кода
     // или рекламного баннера» / «Здесь может отображаться акция…» — это подсказки для владельца, они остались только
     // в предпросмотре редактора; на настоящем экране — приветствие и название магазина.
-    private bool ShowOwnerPlaceholders => _designPreview || HasInformationImage;
+    // 2026-11-27: раньше условие было «|| HasInformationImage» — у рекламы с фото без текста покупатель видел служебное «Здесь может отображаться акция…».
+    private bool ShowOwnerPlaceholders => _designPreview;
     public string InformationTitle => HasPaymentQr
         ? Tr.T("Наведите камеру", "Камераны багыттаңыз", "Point your camera", "Kamerayı yöneltin", "Kamerani yo'naltiring")
         : string.IsNullOrWhiteSpace(Settings.AdvertisementTitle)
             ? ShowOwnerPlaceholders
                 ? Tr.T("Полезная информация", "Пайдалуу маалымат", "Useful information", "Yararlı bilgiler", "Foydali ma'lumot")
-                : GreetingTitle
+                : HasInformationImage ? "" : GreetingTitle
             : AdvertisementTitleText;
     /// <summary>2026-10-21 (пакет 6, п. 56): надпись в пустой рамке без картинки — в редакторе «место для QR/рекламы»,
     /// у покупателя — название магазина, как в шапке экрана.</summary>
@@ -378,7 +388,7 @@ public sealed class CustomerDisplayViewModel : INotifyPropertyChanged, IDisposab
     public bool IsPaymentFailed => _state.CurrentStatus == CustomerDisplayPaymentStatus.Failed;
     public bool HasPaymentStatus => _state.CurrentStatus != CustomerDisplayPaymentStatus.Idle;
     /// <summary>Есть что показать в блоке QR / рекламы (в «Классике» блок стоит всегда, как раньше).</summary>
-    public bool HasInformationContent => HasInformationImage || (Settings.AdvertisementEnabled && HasAdvertisementContent);
+    public bool HasInformationContent => HasInformationImage || AdvertisementWanted;
     /// <summary>Блок QR / рекламы в новых видах: после «Оплата принята» QR уже не нужен — его место
     /// занимает сообщение об оплате и сдача (на небольшом заднем экране всё сразу не помещается).</summary>
     public bool ShowInformationCard => HasInformationContent && !IsPaymentSuccess;

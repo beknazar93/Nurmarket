@@ -487,7 +487,15 @@ public partial class ReturnSaleDialog
                 text += "\n" + Tr.T($"Долг клиента уменьшится на {debt} — эти деньги не выдаются.", $"Кардардын карызы {debt} азаят — бул акча берилбейт.", $"The client's debt will be reduced by {debt} — this money is not paid out.",
                     $"Müşterinin borcu {debt} azalacak — bu para verilmez.", $"Mijozning qarzi {debt} ga kamayadi — bu pul berilmaydi.");
             }
-            if (reversesLoyalty && ClientLoyaltyStore.RemainingForSale(saleId) is var points && Math.Abs(points) >= 0.005)
+            // 2026-11-29 (ответ Умара): баллы при возврате считает сервер — чек принёс bonus_return_preview, показываем его цифры («≈», по сумме этого возврата);
+            // чек без поля (старый сервер) — прежняя строка по журналу кассы ниже.
+            var serverBonusKnown = string.Equals(saleId, _currentSaleId, StringComparison.OrdinalIgnoreCase) && _bonusPreview is not null;
+            if (serverBonusKnown)
+            {
+                if (BonusReturnHintFor(amount) is { } serverBonusHint)
+                    text += "\n" + serverBonusHint + ".";
+            }
+            else if (reversesLoyalty && ClientLoyaltyStore.RemainingForSale(saleId) is var points && Math.Abs(points) >= 0.005)
             {
                 var p = NurMarketKassa.Services.MoneyText.Weight(Math.Abs(points), "0.##"); // 2026-11-13 (Д-5): запятая (общий формат), было с точкой
                 text += "\n" + (points > 0

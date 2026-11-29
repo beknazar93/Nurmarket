@@ -161,6 +161,9 @@ public sealed class ProductsSelectionUiTests : IDisposable
             LabelItem(window, product).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             UiShot.Settle(8);
             tabs.SelectedItem.Should().BeSameAs(window.LabelsTab, "открылась вкладка «Штрихкоды» — настройки и печать там");
+            window.LabelsHub!.Quick.Entries.Should().ContainSingle().Which.Product.Id.Should().Be(product.Id, "2026-11-27: товар — в списке «Быстрой печати»");
+            window.LabelsHub.ShowMode(NurMarketKassa.AvaloniaHost.Views.LabelsHubMode.Print);
+            UiShot.Settle(6);
             var view = window.GetVisualDescendants().OfType<BarcodePrintView>().Single();
             view.SelectedCount.Should().Be(1);
             view.BuildItems().Should().ContainSingle().Which.Product.Id.Should().Be(product.Id);
@@ -178,6 +181,8 @@ public sealed class ProductsSelectionUiTests : IDisposable
             LabelItem(window, Product(boxes[0])).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             UiShot.Settle(8);
             tabs.SelectedItem.Should().BeSameAs(window.LabelsTab);
+            window.LabelsHub!.ShowMode(NurMarketKassa.AvaloniaHost.Views.LabelsHubMode.Print);
+            UiShot.Settle(6);
             window.GetVisualDescendants().OfType<BarcodePrintView>().Single().SelectedCount.Should().Be(2, "для нескольких отмеченных — Штрихкоды со всеми выбранными");
             // товар, не входящий в отмеченные, открывается один
             window.LabelMenuTargets(new CatalogProductTileVm("not-picked", "Другой", "1.00 сом", false)).Should().BeEquivalentTo(new[] { "not-picked" });

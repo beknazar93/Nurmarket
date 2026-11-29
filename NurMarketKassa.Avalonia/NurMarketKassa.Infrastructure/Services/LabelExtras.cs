@@ -78,14 +78,50 @@ public static class LabelExtras
             new LabelElementLayout { XMm = e.XMm, YMm = e.YMm + e.HeightMm - cap, WidthMm = e.WidthMm, HeightMm = cap, FontFamily = e.FontFamily, FontSizePx = 0, Align = 1 }); // FontSizePx = 0 — подпись подбирает размер сама, ручной размер шаблона её не раздувает
     }
 
+    /// <summary>2026-11-28: «нет артикула» — пусто, только нули («0», «00»), прочерк или «null» (так сервер отдаёт товар без артикула).</summary>
+    public static bool IsEmptySku(string? sku)
+    {
+        var s = sku?.Trim();
+        return string.IsNullOrEmpty(s) || s.All(c => c == '0') || s is "-" or "—" or "–" || s.Equals("null", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex SkuPlaceholder = new(@"\{\s*(артикул|sku|article|artikul)\s*\}",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static readonly System.Text.RegularExpressions.Regex SkuCaption = new(@"^\s*(артикул|арт\.?|article|art\.?|sku|artikul|stok\s+kodu)\s*[:№#.\-–—]?\s*(?<v>.*?)\s*$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>2026-11-28 (фото владельца: «Артикул: 0» на ценнике из кассы; в коде кассы подписи «Артикул:» нет — это текст, набранный в шаблоне: «Произвольный текст»
+    /// или «Заменить текст» у артикула): свой текст шаблона с артикулом. Подстановка «{артикул}» / «{sku}» — заменяется артикулом товара. Подпись артикула без значения
+    /// («Артикул:») или со значением-заглушкой («Артикул: 0») у товара без артикула не печатается вовсе; у товара с артикулом заглушка заменяется его артикулом.
+    /// Любой другой текст — как раньше. null — элемент не рисуется.</summary>
+    public static string? ApplySku(string? text, string? sku)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return text;
+        var has = !IsEmptySku(sku);
+        if (SkuPlaceholder.IsMatch(text))
+            return has ? SkuPlaceholder.Replace(text, sku!.Trim()) : null;
+        var m = SkuCaption.Match(text);
+        if (!m.Success)
+            return text;
+        var v = m.Groups["v"].Value;
+        if (v.Length == 0)
+            return has ? text : null; // подпись рядом с отдельным элементом «Артикул»
+        if (IsEmptySku(v))
+            return has ? text[..m.Groups["v"].Index] + sku!.Trim() : null; // «Артикул: 0» — заглушка вместо значения
+        return text;
+    }
+
     /// <summary>Текст элемента для рисования; null/пусто — элемент не рисуется (нет данных у товара).</summary>
-    public static string? TextFor(LabelCustomElement e, LabelTemplate t)
+    /// <param name="sku">2026-11-28: артикул товара — для подстановки и для подписи «Артикул:» (см. <see cref="ApplySku"/>).</param>
+    public static string? TextFor(LabelCustomElement e, LabelTemplate t, string? sku = null)
     {
         var item = t.Item;
         switch (e.Kind)
         {
             case LabelExtraKind.FreeText:
-                return e.Text;
+                return ApplySku(e.Text, sku);
             case LabelExtraKind.OldPrice:
                 return string.IsNullOrWhiteSpace(item?.OldPriceText) ? null : BarcodeLabelService.FormatPriceText(item!.OldPriceText!, t);
             case LabelExtraKind.Discount:

@@ -45,16 +45,19 @@ public static partial class BarcodeLabelService
             if (m > 0)
             {
                 var widthPx = matrix.Width * m;
-                var x0 = (int)Math.Round(dev.Left + (dev.Width - widthPx) / 2f);
-                x0 = Math.Clamp(x0, (int)Math.Ceiling(devLabel.Left) + 1, Math.Max((int)Math.Ceiling(devLabel.Left) + 1, (int)devLabel.Right - 1 - widthPx));
+                var x0 = PlaceLinear(dev.Left + (dev.Width - widthPx) / 2f, widthPx, m, quietModules, devLabel.Left, devLabel.Right); // 2026-11-28: с тихими зонами
                 BlitModulesSkia(canvas, scale, originX, originY, matrix, x0, (int)Math.Round(dev.Top), m, Math.Max((int)Math.Round(dev.Height), 1));
             }
         }
 
         if (digitsHeight <= 0)
             return;
-        var style = new SkText("Consolas", digitsFontSize * SkiaText.PtToPx);
+        // 2026-11-28: цифры не шире блока — кегль меньше вместо «…» (как DrawLinearBlock на GDI+).
         var code = plan.Content;
+        var digitsPt = digitsFontSize;
+        while (digitsPt > LabelTextFit.MinManualPt && SkiaText.Measure(code, new SkText("Consolas", digitsPt * SkiaText.PtToPx)) > rect.Width)
+            digitsPt = Math.Max(LabelTextFit.MinManualPt, digitsPt - 0.5f);
+        var style = new SkText("Consolas", digitsPt * SkiaText.PtToPx);
         var codeText = SkiaText.Measure(code, style) <= rect.Width ? code : SkiaText.Truncate(code, rect.Width, style);
         var w = SkiaText.Measure(codeText, style);
         SkiaText.Draw(canvas, codeText, rect.Left + Math.Max(0, (rect.Width - w) / 2f), rect.Top + barsHeight + 1, style);
@@ -80,7 +83,7 @@ public static partial class BarcodeLabelService
         var variantElement = template.Variant;
         if (!string.IsNullOrWhiteSpace(variantText) && variantElement is not { Enabled: true })
             productName = productName + " — " + variantText!.Trim();
-        var skuText = string.IsNullOrWhiteSpace(template.SkuCustomText) ? sku : template.SkuCustomText;
+        var skuText = PrintableSku(sku, template); // 2026-11-28: как при рисовании
         return Over(template.ProductName, productName, false)
                || (!string.IsNullOrWhiteSpace(priceText) && Over(template.Price, FormatPriceText(priceText!, template), true))
                || Over(template.Sku, skuText, false)

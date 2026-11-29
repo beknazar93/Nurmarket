@@ -890,6 +890,8 @@ public sealed partial class SalesApiService : ISalesApiService
             ["idempotency_key"] = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString() : idempotencyKey,
             ["cashbox_role"] = "pos_main",
         };
+        if (ReturnShiftId() is { } shiftId)
+            body["shift_id"] = shiftId; // 2026-11-28 (ответ Умара): смена возврата — иначе при пустой смене сервера возврат уходит с shift=null
 
         if (lines is { Count: > 0 })
         {
@@ -928,6 +930,8 @@ public sealed partial class SalesApiService : ISalesApiService
             ["idempotency_key"] = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString() : idempotencyKey,
             ["cashbox_role"] = "pos_main",
         };
+        if (ReturnShiftId() is { } shiftId)
+            body["shift_id"] = shiftId; // 2026-11-28 (ответ Умара): см. ReturnShiftId
         using var critical = ApiThrottle.BeginCritical(); // 2026-11-03 (Д3-02): возврат — деньги, быстрая полоса очереди
         return await _client.RequestAsync(
                 HttpMethod.Post, $"api/main/pos/sales/{Uri.EscapeDataString(id)}/return/", body, null, ct)
@@ -981,6 +985,15 @@ public sealed partial class SalesApiService : ISalesApiService
             inner.ValueKind == JsonValueKind.Object)
             return inner.Clone();
         return data.Clone();
+    }
+
+    /// <summary>2026-11-28 (ответ Умара 28.11): у возврата покупателю смена пустая (shift=null), если сервер не знает открытую смену кассира на этой кассе, — касса сама называет её в теле
+    /// запроса (поле shift_id). Берётся смена, которую касса считает открытой: серверный GUID. Офлайн-смена («offline-shift-…»), закрытая и неизвестная смена — поле не добавляется
+    /// (сервер выберет смену сам, как раньше). Общий для обычного, подробного, подтверждённого PIN возвратов и возврата всего чека.</summary>
+    internal static string? ReturnShiftId()
+    {
+        var id = PosApp.ActiveShiftId?.Trim();
+        return !string.IsNullOrEmpty(id) && Guid.TryParse(id, out _) ? id : null;
     }
 
     private static string FormatRefundQty(double q)

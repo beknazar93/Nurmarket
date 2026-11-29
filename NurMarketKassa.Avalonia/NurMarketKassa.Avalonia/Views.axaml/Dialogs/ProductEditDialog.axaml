@@ -435,7 +435,7 @@
                             <StackPanel Spacing="22" HorizontalAlignment="Stretch">
                                 <StackPanel Spacing="8" IsVisible="{Binding !IsQuickAddMode}">
                                     <TextBlock x:Name="CodeFieldLabel" Classes="FieldLabel" Text="{DynamicResource product.codeLabel}"/>
-                                    <TextBox Text="{Binding Code}" Watermark="{DynamicResource product.articleWatermark}"/>
+                                    <TextBox x:Name="CodeBox" Text="{Binding Code}" Watermark="{DynamicResource product.articleWatermark}"/>
                                 </StackPanel>
                                 <!-- 2026-11-20 (ТЗ «Автозапчасти», АЗ5): блок «Автозапчасть» (состояние, ячейка, OEM, кросс-номера, «подходит к», аналоги) — видим только в сфере «Автозапчасти», наполняется в ProductEditDialog.AutoPart.cs. -->
                                 <StackPanel x:Name="AutoPartBlock" Spacing="8" HorizontalAlignment="Stretch" IsVisible="False"/>

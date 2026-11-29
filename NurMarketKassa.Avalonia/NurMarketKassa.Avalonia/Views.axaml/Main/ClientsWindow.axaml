@@ -37,9 +37,9 @@
         <Style Selector="Button.WindowControlButton">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
-            <!-- 2026-11-26 (дизайн и удобство): 36×32 → 44×40 — цель касания не ниже 40 px (DesignAuditUiTests). -->
+            <!-- 2026-11-26 (дизайн и удобство): 36×32 → 44×40 — цель касания не ниже 40 px (DesignAuditUiTests); 2026-11-28: высота 40 -> 44 (сенсорная тема, N7). -->
             <Setter Property="Width" Value="44"/>
-            <Setter Property="Height" Value="40"/>
+            <Setter Property="Height" Value="44"/>
             <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>

@@ -174,6 +174,7 @@ public partial class OwnerShellWindow : Window, IMainShell
         ActualThemeVariantChanged += (_, _) => QueueRailBrushes();
         // До 1366 точек колонка пунктов меню сворачивается сама, пока открыт раздел.
         SizeChanged += (_, _) => OnShellSizeChangedForNav();
+        NurMarketKassa.AvaloniaHost.Services.ScreenClasses.Track(this); // 2026-11-28: классы screen-compact / screen-short по фактическому размеру окна
         // 2026-11-01, ThinkPad: «Масштаб интерфейса» действует и на программу владельца (OwnerShellWindow.Nav.cs → AttachUiScale).
         AttachUiScale();
         // 2026-10-04, владелец: «у владельца тоже адаптацию под экраны сделай» (Android, вертикальный телефон).
@@ -612,11 +613,12 @@ public partial class OwnerShellWindow : Window, IMainShell
         var expandTip = Tr.T("Развернуть колонку пунктов", "Пункттар тилкесин ачуу", "Expand the items column", "Öğe sütununu genişlet", "Bandlar ustunini yoyish");
         ToolTip.SetTip(CollapseButton, collapseTip);
         ToolTip.SetTip(ExpandNavButton, expandTip);
+        ApplyExpandButtonLook(); // 2026-11-29: на экране выдвижного меню — ☰ «Меню» (подсказка своя)
         // 2026-10-18, этап О2 (правило аудита 10): у кнопок-значков — имя для экранного диктора (было «Avalonia.Controls.Grid»).
         Avalonia.Automation.AutomationProperties.SetName(ThemeButton, themeTip);
         Avalonia.Automation.AutomationProperties.SetName(ExitButton, exitTip);
         Avalonia.Automation.AutomationProperties.SetName(CollapseButton, Tr.T("Свернуть колонку пунктов", "Пункттар тилкесин жыйноо", "Collapse the items column", "Öğe sütununu daralt", "Bandlar ustunini yig'ish"));
-        Avalonia.Automation.AutomationProperties.SetName(ExpandNavButton, expandTip);
+        Avalonia.Automation.AutomationProperties.SetName(ExpandNavButton, ToolTip.GetTip(ExpandNavButton) as string ?? expandTip);
         Avalonia.Automation.AutomationProperties.SetName(RefreshButton, Tr.T("Обновить сейчас", "Азыр жаңыртуу", "Refresh now", "Şimdi yenile", "Hozir yangilash"));
         Avalonia.Automation.AutomationProperties.SetName(NavSearchText, Tr.T("Найти раздел (Ctrl+K)", "Бөлүмдү табуу (Ctrl+K)", "Find a section (Ctrl+K)", "Bölüm bul (Ctrl+K)", "Bo'limni topish (Ctrl+K)"));
         Avalonia.Automation.AutomationProperties.SetName(RentalAlertClose, Tr.T("Скрыть", "Жашыруу", "Hide", "Gizle", "Yashirish"));
@@ -787,6 +789,12 @@ public partial class OwnerShellWindow : Window, IMainShell
                 SetPhoneMenu(false);
                 // 2026-10-18, вид «Бургер ☰»: выехавшее меню закрывается; раздел не сменился (нет прав) — прежний возвращается.
                 var fromBurger = CloseBurgerForNavigation();
+                // 2026-11-29: выдвижное меню (малый/квадратный/книжный экран) закрывается выбором пункта; раздел не сменился — прежний возвращается.
+                if (_navDrawerOn)
+                {
+                    CloseNavDrawerForNavigation();
+                    fromBurger = true;
+                }
                 // 2026-10-18, этап О2: колонка пунктов была раскрыта нажатием на группу — после выбора снова свёрнута.
                 // 2026-11-21: колонка после выбора пункта не сворачивается (см. SelectNavGroup) — размер не меняется от клика.
                 try

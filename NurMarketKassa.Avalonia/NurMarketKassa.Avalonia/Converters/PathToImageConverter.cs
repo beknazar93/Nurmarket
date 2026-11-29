@@ -10,6 +10,7 @@ namespace NurMarketKassa.Converters;
 public class PathToImageConverter : IValueConverter
 {
     private static readonly ConcurrentDictionary<string, Bitmap?> _cache = new();
+    private static readonly ConcurrentDictionary<string, byte> _loggedFailures = new();
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -22,6 +23,7 @@ public class PathToImageConverter : IValueConverter
                 return cached;
 
             Bitmap? result = null;
+            var failed = false;
             try
             {
                 // 1. Если путь уже avares://
@@ -41,12 +43,17 @@ public class PathToImageConverter : IValueConverter
                     result = new Bitmap(rawPath);
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 result = null;
+                failed = true;
+                // 2026-11-27: сбой чтения картинки (рекламы экрана покупателя и др.) раньше был немым и навсегда кэшировался как «нет картинки».
+                if (_loggedFailures.TryAdd(rawPath, 0))
+                    NurMarketKassa.Services.PosLogger.Log($"Картинка не загружена ({System.IO.Path.GetFileName(rawPath)}): {ex.Message}", "WARNING");
             }
 
-            if (!noCache)
+            // 2026-11-27: сбой чтения не кэшируем — файл мог быть временно занят или недоступен (флешка, сеть), со следующего показа попробуем снова.
+            if (!noCache && !failed)
                 _cache[rawPath] = result;
             return result;
         }

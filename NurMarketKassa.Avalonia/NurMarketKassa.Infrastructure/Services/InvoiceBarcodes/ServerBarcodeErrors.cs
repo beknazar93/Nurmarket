@@ -18,7 +18,10 @@ public static class ServerBarcodeErrors
         if (payload is not { ValueKind: JsonValueKind.Object } root || ServerErrorCodes.Code(root) != Duplicate)
             return null;
         var data = root.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Object ? d : root;
-        return new ServerBarcodeOwner(Text(data, "product_id"), Text(data, "name") ?? "", Text(data, "code"), Text(data, "source"), Text(data, "barcode") ?? "");
+        var owner = new ServerBarcodeOwner(Text(data, "product_id"), Text(data, "name") ?? "", Text(data, "code"), Text(data, "source"), Text(data, "barcode") ?? "");
+        // 2026-11-28 (аудит штрихкодов): занятый код — в «занятые на сервере», чтобы «Сгенерировать» его снова не предложил (см. BarcodeGenerator.NoteServerBusy).
+        BarcodeGenerator.NoteServerBusy(owner.Barcode);
+        return owner;
     }
 
     public static ServerBarcodeOwner? TryDuplicate(Exception? ex) => ex is ApiException { StatusCode: 409 or 400, Payload: { } p } ? TryDuplicate(p) : null;

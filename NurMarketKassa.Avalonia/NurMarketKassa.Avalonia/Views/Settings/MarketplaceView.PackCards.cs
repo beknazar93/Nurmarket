@@ -318,7 +318,7 @@ public partial class MarketplaceView
                 WarehouseWindow.RequestLabels(TopLevel.GetTopLevel(this) as Window); // 2026-11-21: редактор — режим вкладки «Штрихкоды»
                 return System.Threading.Tasks.Task.CompletedTask;
             },
-            unlocked: TariffGate.LabelEditorAvailable, // 2026-11-08: входит в тариф «Старт»
+            unlocked: TariffGate.LabelEditorAvailable, // 2026-11-28: «Стандарт» — входит, «Старт» — платный (addon kassa-labeleditor или ключ)
             onUnlockClick: LabelEditorUnlockButton_Click);
 
         ExtrasWrapPanel.Children.Add(_labelEditorCard);

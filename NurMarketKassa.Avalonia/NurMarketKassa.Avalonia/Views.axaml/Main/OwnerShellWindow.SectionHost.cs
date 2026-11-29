@@ -136,6 +136,7 @@ public partial class OwnerShellWindow
         // 2026-11-01: «Масштаб интерфейса» и на раздел — содержимое в общей обёртке масштаба (OwnerShellWindow.Nav.cs).
         WrapSectionForScale(window);
         ApplySectionScale(window);
+        NurMarketKassa.AvaloniaHost.Services.ScreenClasses.Track(window); // 2026-11-28: классы screen-compact / screen-short по фактическому размеру окна раздела
         window.SystemDecorations = SystemDecorations.None;
         window.ExtendClientAreaToDecorationsHint = false;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -205,6 +206,7 @@ public partial class OwnerShellWindow
     {
         // 2026-10-18, вид «Бургер ☰»: переход в раздел закрывает выехавшее меню и убирает снимок раздела под ним.
         CloseBurgerQuietly();
+        CloseNavDrawerForNavigation(); // 2026-11-29: выдвижное меню закрывается переходом в раздел (окно раздела покажется ниже)
         // 2026-11-11 (снимок владельца: подсказка «Товары» висела поверх рейки после перехода в раздел): подсказки меню закрываем при смене раздела.
         NurMarketKassa.AvaloniaHost.Services.InputStateReset.CloseToolTips(this);
         _activeSection = section;
@@ -568,6 +570,110 @@ public partial class OwnerShellWindow
         // 2026-11-05 (Н-10, приёмка 1.17.75): имя для диктора/UIA ставим при каждом обновлении — раньше фиксировалось на языке момента создания кнопки (при ky оставалось русским).
         Avalonia.Automation.AutomationProperties.SetName(_sectionExcelButton, Tr.T("Выгрузить в Excel", "Excel'ге чыгаруу", "Export to Excel", "Excel'e aktar", "Excel'ga chiqarish"));
         _sectionExcelButton.IsVisible = section?.Window is IOwnerSectionExcel;
+        UpdateSectionRefreshButton(section);
+    }
+
+    // ------------------------------------------------------------------ «Обновить» раздела (2026-11-29, адаптация экранов, часть 2)
+
+    private Button? _sectionRefreshButton;
+
+    /// <summary>2026-11-29, решение владельца: кнопка «Обновить» (значок ⟳) в строке над разделом — рядом с «Excel» и кнопками окна; у вида «Вкладки» эта строка
+    /// переносится в полосу вкладок вместе с кнопками окна (PlaceTabsParts), то есть кнопка всегда в строке вкладок/названия. Перечитывает данные открытого раздела:
+    /// <see cref="IOwnerSectionReload"/>, иначе — собственная кнопка «Обновить» раздела (Refresh…Button). У раздела без обновления кнопки нет. В «Сводке» — прежняя ⟳ в шапке.</summary>
+    // 2026-11-29 (интеграция 1.17.99, ClosedSectionLeakTests — 43 красных): кнопка создаётся в отдельном методе. Раньше Click-обработчик стоял в методе, где лямбда
+    // Dispatcher.Post захватывает section, — компилятор клал оба в одно замыкание, и кнопка навсегда держала первый открытый раздел (окно не уходило из памяти).
+    private Button EnsureSectionRefreshButton()
+    {
+        if (_sectionRefreshButton is { } existing)
+            return existing;
+        var icon = new Path { Classes = { "btnIcon" } };
+        if (this.TryFindResource("RefreshIcon", out var data) && data is Geometry geometry)
+            icon.Data = geometry;
+        var button = new Button
+        {
+            Name = "SectionRefreshButton",
+            Content = icon,
+            Classes = { "iconBtn" },
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 6, 0),
+            IsVisible = false,
+        };
+        button.Click += (_, _) => ReloadActiveSection();
+        CaptionButtons.Children.Insert(0, button);
+        _sectionRefreshButton = button;
+        return button;
+    }
+
+    private void UpdateSectionRefreshButton(Section? section)
+    {
+        EnsureSectionRefreshButton();
+        var tip = Tr.T("Обновить данные раздела", "Бөлүмдүн маалыматын жаңыртуу", "Refresh the section data", "Bölüm verilerini yenile", "Bo'lim ma'lumotlarini yangilash");
+        ToolTip.SetTip(_sectionRefreshButton, tip);
+        Avalonia.Automation.AutomationProperties.SetName(_sectionRefreshButton, tip);
+        // В режиме касания — цель 44 (как в кассе, TouchFit); на мыши — прежний размер значка-кнопки.
+        var touch = NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Current(this).IsTouchMode;
+        _sectionRefreshButton.MinWidth = _sectionRefreshButton.MinHeight = touch ? NurMarketKassa.AvaloniaHost.Services.ScreenProfile.TouchTarget : 0;
+        _sectionRefreshButton.IsVisible = section?.Window is { } w && CanReloadSection(w);
+        // Окно раздела ещё не показано — его кнопка «Обновить» может появиться после разметки: проверить ещё раз.
+        if (section is not null && !_sectionRefreshButton.IsVisible)
+        {
+            // 2026-11-29: слабая ссылка — отложенная проверка не держит закрытый раздел
+            var weak = new WeakReference<Section>(section);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (weak.TryGetTarget(out var s) && ReferenceEquals(_activeSection, s) && _sectionRefreshButton is { } b)
+                    b.IsVisible = CanReloadSection(s.Window);
+            }, DispatcherPriority.Background);
+        }
+    }
+
+    /// <summary>Свои кнопки «Обновить» раздела: по имени Refresh…Button (видимые и доступные — первыми). Окно настроек не трогаем: там «Обновить» — у отдельных страниц (аккаунт, экраны).</summary>
+    internal static List<Button> SectionRefreshButtons(Window window)
+    {
+        var found = new List<Button>();
+        if (window.GetType().Name == "PosSettingsWindow")
+            return found;
+        static bool IsRefreshName(string? n) => n is { Length: >= 13 } && n.StartsWith("Refresh", StringComparison.Ordinal) && n.EndsWith("Button", StringComparison.Ordinal);
+        foreach (var b in window.GetVisualDescendants().OfType<Button>())
+            if (IsRefreshName(b.Name) && !found.Contains(b))
+                found.Add(b);
+        if (found.Count == 0 && NameScope.GetNameScope(window) is { } scope)
+            foreach (var name in new[] { "RefreshButton", "RefreshWarehouseButton" })
+                if (scope.Find<Button>(name) is { } b)
+                    found.Add(b);
+        return found.OrderByDescending(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled).ToList();
+    }
+
+    internal static bool CanReloadSection(Window window) => window is IOwnerSectionReload || SectionRefreshButtons(window).Count > 0;
+
+    private void ReloadActiveSection()
+    {
+        if (_activeSection is not { } section)
+            return;
+        try
+        {
+            if (section.Window is IOwnerSectionReload reload)
+            {
+                reload.ReloadNow();
+                PosLogger.Log($"Owner app: «Обновить» — раздел «{TitleFor(section)}» перечитывается.", "UI");
+                return;
+            }
+            var button = SectionRefreshButtons(section.Window).FirstOrDefault(b => b.IsEffectivelyEnabled);
+            if (button is null)
+                return;
+            if (button.Command is { } command)
+            {
+                if (command.CanExecute(button.CommandParameter))
+                    command.Execute(button.CommandParameter);
+            }
+            else
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PosLogger.Log($"Owner app: «Обновить» — раздел «{TitleFor(section)}» ({button.Name}).", "UI");
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Owner app: раздел «{TitleFor(section)}» не обновился по кнопке ({ex.Message}).", "WARNING");
+        }
     }
 
     private async Task ExportSectionExcelAsync()

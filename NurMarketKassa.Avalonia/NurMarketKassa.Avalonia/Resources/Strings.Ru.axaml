@@ -152,6 +152,9 @@
   <x:String x:Key="printSettings.previewTextReceipt">Предпросмотр текстового чека</x:String>
   <x:String x:Key="printSettings.qrHeader">QR-код</x:String>
   <x:String x:Key="printSettings.linkQr">QR со ссылкой на электронный чек</x:String>
+  <x:String x:Key="printSettings.itemBarcode">Штрихкод товара в чеке</x:String>
+  <x:String x:Key="printSettings.itemBarcodeOwnLine">Штрихкод отдельной строкой</x:String>
+  <x:String x:Key="printSettings.itemBarcodeHint">В строке товара печатается штрихкод: «Название [4600…]», как у других касс. У товара без штрихкода скобки не печатаются. Галочка выключена — чек прежний.</x:String>
   <x:String x:Key="printSettings.shopQr">QR магазина «Заказать онлайн»</x:String>
   <x:String x:Key="printSettings.shopQrHint">Второй QR внизу чека ведёт покупателя на витрину вашего магазина (market.nurcrm.kg), где он может заказать онлайн. Печатается, только если у магазина есть витрина. На ценнике — элемент «QR магазина» в редакторе ценников.</x:String>
   <x:String x:Key="printSettings.uploadQr">Загрузить QR</x:String>

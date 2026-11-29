@@ -1,4 +1,5 @@
 using System.Globalization;
+using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Services;
 
@@ -31,6 +32,11 @@ public static class CashAmountInput
             var groups = raw[..last].Split(other);
             if (groups.Skip(1).Any(g => g.Length != 3))
                 return false;
+            // 2026-11-28 (аудит «10 из 10», касса): больше двух знаков после запятой — не угадываем («1.000» — тысяча или единица?, «1,500», «12.345»). Раньше «1.000» тихо
+            // становилось 1 сом, а «33,333» — 33,33: смена открывалась на 1 сом вместо 1000, оплата долга принималась на 1,50 вместо 1500. Окно оплаты (CheckoutValidation)
+            // это уже отклоняет; теперь так же в сменах, оплате долга и выплатах. Значения, которые касса подставляет сама, — не больше двух знаков.
+            if (HasTooManyDecimals(text))
+                return false;
             raw = string.Concat(groups) + "." + raw[(last + 1)..];
         }
 
@@ -38,4 +44,19 @@ public static class CashAmountInput
     }
 
     public static decimal? Parse(string? text) => TryParse(text, out var value) ? value : null;
+
+    /// <summary>2026-11-28: в записи суммы после единственного разделителя больше двух цифр («1.000», «1,500», «33,333») — TryParse такое отклоняет.</summary>
+    public static bool HasTooManyDecimals(string? text)
+    {
+        var raw = new string((text ?? "").Where(ch => ch != ' ' && ch != (char)0x00A0 && ch != (char)0x202F).ToArray()).Trim();
+        var last = Math.Max(raw.LastIndexOf(','), raw.LastIndexOf('.'));
+        if (last < 0 || raw.IndexOf(raw[last]) != last)
+            return false;
+        var fraction = raw[(last + 1)..];
+        return fraction.Length > 2 && fraction.All(char.IsDigit);
+    }
+
+    /// <summary>2026-11-28: понятный текст для кассира, если сумма отклонена из-за лишних знаков после запятой; иначе null (остаётся прежнее сообщение окна).</summary>
+    public static string? ProblemText(string? text) =>
+        HasTooManyDecimals(text) ? CheckoutValidation.AmountProblemText(CheckoutValidation.AmountParse.TooManyDecimals) : null;
 }

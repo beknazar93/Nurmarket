@@ -31,6 +31,8 @@ public sealed partial class SalesApiService : IPosReturnConfirmApi
             ["idempotency_key"] = idempotencyKey.Trim(),
             ["cashbox_role"] = "pos_main",
         };
+        if (ReturnShiftId() is { } shiftId)
+            body["shift_id"] = shiftId; // 2026-11-28 (ответ Умара): см. ReturnShiftId
         if (!string.IsNullOrWhiteSpace(reason))
             body["reason"] = reason.Trim();
         if (isDefect)

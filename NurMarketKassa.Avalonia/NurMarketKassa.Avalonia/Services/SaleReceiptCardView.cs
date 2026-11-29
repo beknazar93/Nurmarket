@@ -58,7 +58,11 @@ public static class SaleReceiptCardView
         foreach (var l in d.Lines)
         {
             var item = new StackPanel { Spacing = 0, Margin = new Thickness(0, 4) };
-            item.Children.Add(Text($"{++n}. {l.Name}", 13, "BrushText", semi: true));
+            // 2026-11-27 (чек Умага): штрихкод товара — «Название [код]» или отдельной строкой под названием (опция печати чека).
+            var barcodeOwnLine = l.Barcode is { Length: > 0 } && ReceiptItemBarcode.OwnLine;
+            item.Children.Add(Text($"{++n}. {l.Name}" + (l.Barcode is { Length: > 0 } && !barcodeOwnLine ? $" [{l.Barcode}]" : ""), 13, "BrushText", semi: true));
+            if (barcodeOwnLine)
+                item.Children.Add(Text($"[{l.Barcode}]", 12, "BrushTextSoft"));
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             row.Children.Add(Text(l.QtyPrice, 13, "BrushTextSoft"));
             var tot = Text(l.Total, 13, "BrushText", bold: true);

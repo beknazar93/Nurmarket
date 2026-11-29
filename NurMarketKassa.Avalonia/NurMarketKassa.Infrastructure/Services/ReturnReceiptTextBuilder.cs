@@ -25,13 +25,15 @@ public static class ReturnReceiptTextBuilder
     /// <param name="reason">Причина возврата — её вводит кассир.</param>
     /// <param name="isWholeSale">Возвращён весь чек целиком, а не отдельные позиции.</param>
     /// <param name="cashierName">Кто оформил возврат.</param>
+    /// <param name="barcodes">2026-11-27: штрихкоды позиций по порядку строк <paramref name="lines"/> (null — не печатать).</param>
     public static string Build(
         string? originalReceiptNumber,
         IReadOnlyList<(string Name, double Quantity, decimal UnitPrice, decimal Sum)> lines,
         decimal refundTotal,
         string? reason,
         bool isWholeSale,
-        string? cashierName)
+        string? cashierName,
+        IReadOnlyList<string?>? barcodes = null)
     {
         var w = ReceiptLayout.CharWidth;
         var prefs = UserPreferences.Instance;
@@ -67,9 +69,13 @@ public static class ReturnReceiptTextBuilder
 
         Dash();
 
+        var lineNo = 0;
         foreach (var line in lines)
         {
-            foreach (var part in ReceiptLineLayout.WrapLeft(line.Name, w))
+            // 2026-11-27 (чек Умага): штрихкод возвращаемого товара — по опции «Печатать штрихкод товара в чеке»; barcodes — по порядку строк (нет списка — как раньше).
+            var barcode = barcodes is not null && lineNo < barcodes.Count ? barcodes[lineNo] : null;
+            lineNo++;
+            foreach (var part in ReceiptItemBarcode.NameLines(line.Name, barcode, w, ReceiptLineLayout.WrapLeft))
                 Line(part);
 
             foreach (var part in ReceiptLineLayout.FormatItemBlock(

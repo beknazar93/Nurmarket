@@ -378,6 +378,12 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 PeriodBar.Margin = new Thickness(0, 8, 0, 0);
                 HeaderActions.HorizontalAlignment = HorizontalAlignment.Right;
             }
+            else
+            {
+                // 2026-11-29 (адаптация экранов, часть 2: книжный 768×1024): шапка ~640 точек — сегмент периода (не переносится внутри себя) налезал на «?» и «Excel».
+                // Не помещается в одну строку с кнопками — период второй строкой на всю ширину (как на Android); помещается — как было.
+                HeaderRow.SizeChanged += (_, _) => FitOwnerPeriodRow();
+            }
             HeaderBlock.Margin = new Thickness(0, 0, 0, 14);
             FinanceTabs.Margin = new Thickness(0);
             ContentGrid.Margin = OwnerSectionLayout.Margin;
@@ -404,6 +410,48 @@ namespace NurMarketKassa.AvaloniaHost.Views
         }
 
         // ── раздел «Аналитика» программы владельца ──
+
+        private bool? _periodStacked;
+
+        /// <summary>2026-11-29: период в шапке раздела владельца — в строке с кнопками, если помещается, иначе второй строкой на всю ширину.</summary>
+        private void FitOwnerPeriodRow()
+        {
+            var width = HeaderRow.Bounds.Width;
+            if (width <= 0 || PeriodBar.Children.OfType<Control>().FirstOrDefault() is not { } segment)
+                return;
+            segment.Measure(Size.Infinity);
+            HeaderActions.Measure(Size.Infinity);
+            // в одной строке должны встать сегмент периода и кнопки (поля дат в WrapPanel переносятся сами)
+            var need = segment.DesiredSize.Width + 16 + HeaderActions.DesiredSize.Width + 12;
+            // запас 24 точки — раскладка не «прыгает» на границе
+            var stack = _periodStacked == true ? need > width - 24 : need > width;
+            segment.InvalidateMeasure();
+            HeaderActions.InvalidateMeasure();
+            if (stack == _periodStacked)
+                return;
+            _periodStacked = stack;
+            // Вторая строка — только сегмент периода; поля «С / По» — в первой строке слева от кнопок (там пусто), чтобы шапка не стала выше,
+            // чем была (иначе на 800×600 вкладкам не хватало высоты).
+            HeaderRow.RowDefinitions = new RowDefinitions(stack ? "Auto,Auto" : "Auto");
+            if (stack && ReferenceEquals(CustomDatePanel.Parent, PeriodBar))
+            {
+                PeriodBar.Children.Remove(CustomDatePanel);
+                Grid.SetRow(CustomDatePanel, 0);
+                Grid.SetColumn(CustomDatePanel, 0);
+                CustomDatePanel.VerticalAlignment = VerticalAlignment.Center;
+                HeaderRow.Children.Add(CustomDatePanel);
+            }
+            else if (!stack && ReferenceEquals(CustomDatePanel.Parent, HeaderRow))
+            {
+                HeaderRow.Children.Remove(CustomDatePanel);
+                PeriodBar.Children.Add(CustomDatePanel);
+            }
+            Grid.SetRow(PeriodBar, stack ? 1 : 0);
+            Grid.SetColumn(PeriodBar, stack ? 0 : 1);
+            Grid.SetColumnSpan(PeriodBar, stack ? 3 : 1);
+            PeriodBar.Margin = stack ? new Thickness(0, 8, 0, 0) : new Thickness(0, 0, 12, 0);
+            HeaderActions.HorizontalAlignment = stack ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+        }
 
         private bool _isAnalyticsSection;
         private TabItem _ownerSeasonalityTab;

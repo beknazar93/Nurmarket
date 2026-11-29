@@ -628,7 +628,7 @@ public sealed class SalaryPayoutDialog : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Выплата зарплаты: сбой окна: {ex}", "ERROR");
-            ShowMessage(ex.Message, "danger");
+            ShowMessage(ServerOutageMonitor.UserText(ex), "danger"); // 2026-11-28: без сырого ex.Message (аудит дизайна, В-28)
         }
         finally
         {

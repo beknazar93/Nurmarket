@@ -186,8 +186,12 @@ public sealed partial class PosCheckoutService
         var deferNow = request.DeferToQueue && IsQueueablePayment(request.PaymentMethod);
         if (deferNow)
             PosLogger.Log($"PAY quick: кассир отложил чек в очередь после «Сервер занят» — на сервер не идём, ключ {key}.", "PAYMENT");
-        for (var attempt = 1; attempt <= 3 && !done && !deferNow; attempt++)
+        // 2026-11-28 (ответ Умара 28.11): 409 in_progress (+ Retry-After: 1) — сервер ещё выполняет первый запрос с этим ключом. Повторяем тем же ключом через Retry-After, до трёх раз сверх обычных
+        // попыток; это не авария сервера и не повод класть чек в очередь сразу (см. CheckoutIdempotency).
+        var inProgressRetries = 0;
+        for (var attempt = 1; attempt <= 3 + inProgressRetries && !done && !deferNow; attempt++)
         {
+            TimeSpan? inProgressPause = null;
             // 409 price_changed верим только на самую первую отправку этого ключа: на повтор после обрыва/таймаута продажа с ним уже могла пройти.
             var priceRefusalIsFinal = !keyMaybeSentBefore && attempt == 1;
             _quickKeyMaybeSent = key;
@@ -276,6 +280,30 @@ public sealed partial class PosCheckoutService
                     break;
                 }
             }
+            catch (ApiException ex) when (CheckoutIdempotency.IsInProgress(ex))
+            {
+                // 2026-11-28 (ответ Умара): «запрос с этим ключом ещё выполняется» — продажа МОГЛА пройти (maybeProcessed), поэтому только тот же ключ, никакого старого пути.
+                transient = ex;
+                maybeProcessed = true;
+                if (++inProgressRetries > CheckoutIdempotency.MaxInProgressRetries)
+                {
+                    inProgressRetries = CheckoutIdempotency.MaxInProgressRetries;
+                    PosLogger.Log($"PAY quick: 409 in_progress {CheckoutIdempotency.MaxInProgressRetries + 1} раза подряд — чек в очередь с тем же ключом {key} (досылка повторит). {CheckoutIdempotency.DescribeForLog(ex, key)}", "PAYMENT");
+                    break;
+                }
+
+                inProgressPause = CheckoutIdempotency.InProgressWait(ex);
+                PosLogger.Log($"PAY quick: 409 in_progress (повтор {inProgressRetries} из {CheckoutIdempotency.MaxInProgressRetries}) — пауза {inProgressPause.Value.TotalSeconds:0.#} с, тот же ключ {key}.", "PAYMENT");
+            }
+            catch (ApiException ex) when (CheckoutIdempotency.IsConflict(ex))
+            {
+                // 2026-11-28 (ответ Умара): idempotency_conflict — этот ключ сервер уже видел с ДРУГИМ телом (сравнивается всё, кроме source/device_key/device_name). Тот же запрос вслепую не повторяем:
+                // ответ будет тем же. Продажа с первым телом могла пройти — на путь без ключа не уходим; чек в очередь с этим ключом, где досылка сверит исход по ключу и при необходимости отдаст человеку.
+                transient = ex;
+                maybeProcessed = true;
+                PosLogger.Log($"PAY quick: 409 idempotency_conflict — ключ уже занят запросом с другим телом, повторно не шлём. {CheckoutIdempotency.DescribeForLog(ex, key)}", "WARNING");
+                break;
+            }
             catch (ApiException ex) when (IsQuickTransientStatus(ex.StatusCode))
             {
                 transient = ex;
@@ -344,13 +372,14 @@ public sealed partial class PosCheckoutService
                     break;
             }
 
-            if (!done && attempt < 3)
+            if (!done && (attempt < 3 || inProgressPause is not null))
             {
                 // 2026-09-29: паузы между повторами — 0,25 и 0,5 с вместо 1 и 2 с: при сбое сервера
                 // все три попытки укладываются в окно ожидания оплаты (владелец: не больше 2 с).
+                // 2026-11-28: после 409 in_progress пауза — Retry-After сервера (секунда); окно ответа начинается заново от ответа сервера (ResponseWatch), так что секунда в него укладывается.
                 try
                 {
-                    await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt), serverWait).ConfigureAwait(false);
+                    await Task.Delay(inProgressPause ?? TimeSpan.FromMilliseconds(250 * attempt), serverWait).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
@@ -391,7 +420,9 @@ public sealed partial class PosCheckoutService
                 return PosCheckoutResult.ServerBusyFailure(ServerBusyQuestion(IsQueueablePayment(request.PaymentMethod)), IsQueueablePayment(request.PaymentMethod));
             }
 
-            if (!throttledOnly && (transient is not ApiException { StatusCode: >= 400 and < 500 } refused || IsQuickTransientStatus(refused.StatusCode)))
+            // 2026-11-28 (ответ Умара): 409 in_progress / idempotency_conflict — сервер жив и ответил по существу (занят нашим же прошлым запросом / не принял другое тело): аварию не объявляем.
+            if (!throttledOnly && !CheckoutIdempotency.IsIdempotency409(transient)
+                && (transient is not ApiException { StatusCode: >= 400 and < 500 } refused || IsQuickTransientStatus(refused.StatusCode)))
                 ServerOutageMonitor.ReportFailure(Tr.T("оплата", "төлөм", "payment", "ödeme", "to'lov"),
                     budgetExpired
                         ? Tr.T($"сервер не ответил за {answerBudget.TotalSeconds:0.0} с",

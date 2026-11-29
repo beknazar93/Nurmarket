@@ -23,7 +23,7 @@ public sealed class MarketplaceGifExportTests
     public MarketplaceGifExportTests() => TestHost.Ensure();
 
     private static IEnumerable<string> AllKeys() =>
-        TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids)
+        TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids)
             .Concat(["pack:ai", "pack:clients", "pack:salesanalytics", "pack:restock", "pack:salary", "pack:debts", "pack:service"]);
 
     private static string? RepoRoot()

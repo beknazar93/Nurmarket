@@ -10,12 +10,17 @@ internal static class ReceiptSanitizer
             .Replace('\r', '\n');
         var lines = normalized.Split('\n');
         var list = new List<string>(lines.Length);
+        // 2026-11-28 (владелец, фото Z-отчёта клиента 23.11: «в чеке нет, сколько безналичной оплаты»): X/Z-отчёт смены — не чек продажи, его строки
+        // «безналичные: 57205.73 сом», «Оплата долгов наличными: +300 сом» заменялись на «Способ оплаты: Наличными» (сумма пропадала).
+        // В отчёте смены строки способов оплаты не трогаем. И служебные строки не вырезаем: по-кыргызски «В ящике должно быть» — «Кассада болушу керек…»
+        // (начинается с «Касса») и пропадала с бумаги; строка «Смена: …» (номер смены) в Z-отчёте нужна.
+        var shiftReport = lines.Any(IsShiftReportHeader);
         foreach (var line in lines)
         {
-            if (IsShiftOrCashboxLine(line))
+            if (!shiftReport && IsShiftOrCashboxLine(line))
                 continue;
 
-            var paymentLine = TryNormalizePaymentMethodLine(line);
+            var paymentLine = shiftReport ? null : TryNormalizePaymentMethodLine(line);
             list.Add(paymentLine ?? line);
         }
 
@@ -78,6 +83,9 @@ internal static class ReceiptSanitizer
             || (upper.StartsWith("НАЛИЧНЫМИ", StringComparison.Ordinal) && ContainsMoneyTail(upper))
             || (upper.StartsWith("БЕЗНАЛ", StringComparison.Ordinal) && ContainsMoneyTail(upper)))
         {
+            // 2026-11-28: «БЕЗНАЛИЧНЫЕ» содержит «НАЛИЧ» — безнал проверяется первым (раньше безналичная оплата печаталась как «Наличными»).
+            if (upper.Contains("БЕЗНАЛ", StringComparison.Ordinal))
+                return "Способ оплаты: Безналичными";
             if (upper.Contains("НАЛИЧ", StringComparison.Ordinal) || upper.Contains("CASH", StringComparison.Ordinal))
                 return "Способ оплаты: Наличными";
             if (upper.Contains("БЕЗНАЛ", StringComparison.Ordinal)
@@ -93,6 +101,13 @@ internal static class ReceiptSanitizer
         upperLine.Contains("СОМ", StringComparison.Ordinal)
         || upperLine.Contains("COM", StringComparison.Ordinal)
         || upperLine.Any(char.IsDigit);
+
+    /// <summary>2026-11-28: заголовок X/Z-отчёта смены (ShiftDetailsDialog.BuildPrintableReport) на любом из 5 языков: «*** Z-ОТЧЁТ …», «*** X-REPORT …», «*** Z RAPORU …».</summary>
+    internal static bool IsShiftReportHeader(string line)
+    {
+        var t = line.Trim();
+        return t.StartsWith("*** X", StringComparison.OrdinalIgnoreCase) || t.StartsWith("*** Z", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool IsShiftOrCashboxLine(string line)
     {

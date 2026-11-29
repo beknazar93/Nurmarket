@@ -152,6 +152,9 @@
   <x:String x:Key="printSettings.previewTextReceipt">Matnli chekni oldindan ko'rish</x:String>
   <x:String x:Key="printSettings.qrHeader">QR-kod</x:String>
   <x:String x:Key="printSettings.linkQr">Elektron chekka havolali QR</x:String>
+  <x:String x:Key="printSettings.itemBarcode">Chekda mahsulot shtrixkodi</x:String>
+  <x:String x:Key="printSettings.itemBarcodeOwnLine">Shtrixkod alohida qatorda</x:String>
+  <x:String x:Key="printSettings.itemBarcodeHint">Mahsulot qatorida shtrixkod chop etiladi: «Nomi [4600…]», boshqa kassalardagidek. Shtrixkodsiz mahsulotda qavslar chop etilmaydi. O'chiq bo'lsa chek avvalgidek qoladi.</x:String>
   <x:String x:Key="printSettings.shopQr">Do'kon QR'i «Onlayn buyurtma»</x:String>
   <x:String x:Key="printSettings.shopQrHint">Chek pastidagi ikkinchi QR xaridorni do'koningiz vitrinasiga (market.nurcrm.kg) olib boradi, u yerda onlayn buyurtma berishi mumkin. Faqat do'konda vitrina bo'lsa chop etiladi. Narx yorlig'ida — yorliq muharriridagi «Do'kon QR'i» elementi.</x:String>
   <x:String x:Key="printSettings.uploadQr">QR yuklash</x:String>

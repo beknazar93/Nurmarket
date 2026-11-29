@@ -175,7 +175,7 @@ public sealed class SupplierDebtRecordDialog : Window
                 catch (Exception ex)
                 {
                     PosLogger.Log($"Долг поставщику {item.SupplierId} ({item.Marker}): «Записать долг» упало ({ex.GetType().Name}: {ex.Message}).", "ERROR");
-                    r = new SupplierDebtResult(SupplierDebtResultKind.Failed, null, item.Amount, ex.Message);
+                    r = new SupplierDebtResult(SupplierDebtResultKind.Failed, null, item.Amount, ServerOutageMonitor.UserText(ex)); // 2026-11-28: без сырого ex.Message
                 }
                 if (r.Recorded)
                     Recorded++;

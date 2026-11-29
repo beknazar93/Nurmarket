@@ -122,10 +122,13 @@ public static class BulkBarcodeGenerator
                         busy.Add(a.Barcode.Trim());
             }
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IndexOutOfRangeException)
         {
             // каталог обновлялся в этот момент — дубль всё равно не пройдёт проверку сервера
+            // 2026-11-28: проход идёт в фоновом потоке — ToList() во время записи каталога бросает и ArgumentException; раньше весь проход падал до первого товара.
         }
+        foreach (var serverBusy in BarcodeGenerator.ServerBusyCodes) // 2026-11-28: коды, которые сервер уже назвал занятыми (409), не выдаём
+            busy.Add(serverBusy);
         var delay = TimeSpan.FromMilliseconds(1000.0 / Math.Max(1, RequestsPerSecond));
         // 2026-11-21 (ответ Умара 20.11): коды берутся у сервера пачками до 100 (POST main/barcodes/next/); сервер их не резервирует, поэтому занятый код (409 / уже есть в каталоге) пропускается и берётся следующий.
         // Сервер недоступен — запасной локальный генератор, как раньше.
@@ -216,7 +219,7 @@ public static class BulkBarcodeGenerator
             catch (Exception ex)
             {
                 PosLogger.Log($"Массовая генерация штрихкодов: «{p.Title}» — {ex.Message}", "WARNING");
-                result.Failed.Add(new Failure(p, ex.Message));
+                result.Failed.Add(new Failure(p, ServerOutageMonitor.FriendlyError(ex))); // 2026-11-28 (аудит «Склад»): причина в итоге — человеческим текстом
             }
             done++;
             left = Math.Max(1, items.Count - done);

@@ -107,7 +107,7 @@ public partial class WarehouseWindow
             }
             if (e.Key is not (Key.Enter or Key.Tab))
                 return;
-            string[] order = ["name", "qty", "pieces", "purchase", "markup", "sale"];
+            string[] order = ["name", "qty", "pieces", "purchase", "markup", "sale", "wholesale"]; // 2026-11-27: «Оптовая цена» — после цены продажи, только если поле видно (иначе цепочка идёт в поле скана, как раньше)
             var at = Array.IndexOf(order, field);
             if (field == "barcode")
                 at = -1; // из штрихкода — в название

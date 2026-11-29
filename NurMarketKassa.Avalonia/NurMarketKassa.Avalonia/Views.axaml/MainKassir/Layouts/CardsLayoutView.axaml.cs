@@ -26,6 +26,8 @@ public partial class CardsLayoutView : KassaLayoutBase
         RegisterProductList(CardsList);
         FitTilesToRow(CardsList, 172, 12);
         SearchBox = ProductSearchBox;
+        // 2026-11-28 (адаптация экранов): книжный экран — каталог над чеком, узкий — вкладками «Товары / Чек» (LayoutSplit по ScreenProfile).
+        RegisterSplit(SplitRoot, CatalogPane, ReceiptPane, () => ResText("csh.phone.products", "Товары"), () => ResText("csh.phone.receipt", "Чек"));
         DataContextChanged += (_, _) => HookCatalog();
         AttachedToVisualTree += (_, _) => HookCatalog();
         DetachedFromVisualTree += (_, _) => UnhookCatalog();

@@ -86,6 +86,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         // 2026-10-21: скан не нашёлся нигде — «Товар со штрихкодом … не найден» с «Создать товар» (WarehouseWindow.ScanLookup.cs).
         _viewModel.BarcodeNotFound = OnWarehouseBarcodeNotFoundAsync;
         InitializeWriteOffReasonPicker();
+        InitWriteOffClear(); // 2026-11-27: «Убрать»/«Вернуть» товар в списании (WarehouseWindow.WriteOffClear.cs)
         // 2026-10-19, этап О9: пустые состояния и узкие таблицы (WarehouseWindow.O9.cs).
         InitO9Look();
         // 2026-10-23: вкладка «Массовое добавление» — скан подряд, новые товары и приход (WarehouseWindow.BulkScan.cs).

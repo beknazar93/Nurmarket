@@ -195,7 +195,6 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     {
         Toolbar.RefreshUserTitle();
         Toolbar.Status.RefreshFromSession();
-        SideMenu.ShiftBalanceText = Toolbar.Status.ShiftBalanceText;
 
         if (_session.IsShiftOpen)
             Toolbar.NotifyShiftStateChanged();

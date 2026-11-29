@@ -70,6 +70,13 @@ public sealed class ReceivingDraftLine
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ScanPackNote { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? VariantNote { get; set; } // 2026-11-20: разбивка по вкусам объединённого товара
 
+    /// <summary>2026-11-27: оптовая цена строки (в старых черновиках нет — null; 0 «не задана» в файл не пишется) и «Срок годности и партия» (раньше в черновик не попадали).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? WholesalePrice { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? ExpiresAt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? ProducedAt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ShelfLifeDays { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LotNo { get; set; }
+
     // 2026-11-26 («Выход мяса при приходе»): состояние блока — куплено, цена за кг или сумма, выход % или вес в продажу; в старых черновиках нет — null.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? CarcassOn { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public decimal? CarcassGross { get; set; }

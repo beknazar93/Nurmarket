@@ -19,7 +19,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// что в «Прибыли и деньгах»); вложения и условия — общий документ компании (<see cref="StartupCostsStore"/>). Расчёты — InvestmentAnalysis.
 /// Окно собрано в коде, как «Прибыль и деньги»; цвета — из темы, диаграммы — ChartPalette. Файлы окна: этот (оболочка, загрузка, общие
 /// части), .Dashboard, .Costs, .Terms, .Payouts.</summary>
-public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh
+public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IOwnerSectionReload
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
@@ -150,6 +150,9 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh
 
     /// <summary>2026-11-01 (В2-03): когда раздел последний раз начинал загрузку — для RefreshOnShow.</summary>
     private DateTime _loadedUtc = DateTime.UtcNow;
+
+    /// <summary>2026-11-29: «Обновить» в строке над разделом программы владельца — перечитать сейчас.</summary>
+    public void ReloadNow() => _ = ReloadAsync();
 
     public DateTime? RefreshOnShow()
     {

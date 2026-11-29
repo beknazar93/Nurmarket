@@ -31,6 +31,10 @@ public interface IAuthApiService
     Task<JsonElement> LoginAsync(string email, string password, bool replaceDevice, CancellationToken ct = default) =>
         replaceDevice ? throw new NotSupportedException("replace_device") : LoginAsync(email, password, ct);
 
+    /// <summary>2026-11-28: вход по QR-бейджу (POST /api/users/auth/badge/, без авторизации). Ответ как у входа плюс login_method=badge. По умолчанию — не поддерживается (заглушки тестов).</summary>
+    Task<JsonElement> LoginByBadgeAsync(string code, string? pin, bool replaceDevice, CancellationToken ct = default) =>
+        throw new NotSupportedException("auth/badge");
+
     /// <summary>Ручное обновление access-токена по refresh-токену.</summary>
     Task<bool> RefreshAccessAsync(CancellationToken ct = default);
 

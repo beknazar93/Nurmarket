@@ -223,6 +223,7 @@ public partial class ReturnSaleDialog
                 Sum: l.RefundSum)).ToList(), estimatedTotal, total);
             var printReceiptNumber = _currentReceiptNumber;
             var printCashier = NurMarketKassa.PosApp.CurrentUserDisplayName;
+            var printBarcodes = selected.Select(l => ReceiptItemBarcode.ForProductId(l.ProductId)).ToList(); // 2026-11-27: штрихкоды в чеке возврата (по опции печати)
             var printError = await Task.Run(() => OperationReceiptPrinter.PrintReturn(
                 printReceiptNumber,
                 printLines,
@@ -230,7 +231,8 @@ public partial class ReturnSaleDialog
                 reason,
                 isWholeSale: false,
                 printCashier,
-                saleId)).ConfigureAwait(true);
+                saleId,
+                printBarcodes)).ConfigureAwait(true);
 
             // 2026-10-20 (живой аудит, К7): ошибка печати — строкой в том же итоговом окне, а не отдельным окном
             // (было 4 окна на один возврат: подтверждение, причина, ошибка печати, итог).
@@ -589,6 +591,7 @@ public partial class ReturnSaleDialog
             var wholeReceiptNumber = _currentReceiptNumber;
             var wholeReason = reasonDialog.ReasonText;
             var wholeCashier = NurMarketKassa.PosApp.CurrentUserDisplayName;
+            var wholeBarcodes = Lines.Where(l => l.CanReturn).Select(l => ReceiptItemBarcode.ForProductId(l.ProductId)).ToList(); // 2026-11-27
             var wholePrintError = await Task.Run(() => OperationReceiptPrinter.PrintReturn(
                 wholeReceiptNumber,
                 wholeLines,
@@ -596,7 +599,8 @@ public partial class ReturnSaleDialog
                 wholeReason,
                 isWholeSale: true,
                 wholeCashier,
-                saleId)).ConfigureAwait(true);
+                saleId,
+                wholeBarcodes)).ConfigureAwait(true);
 
             // 2026-09-13, живой баг: полный возврат чека не отменял баллы лояльности,
             // начисленные/списанные при этой продаже (см. BasketPanelViewModel.

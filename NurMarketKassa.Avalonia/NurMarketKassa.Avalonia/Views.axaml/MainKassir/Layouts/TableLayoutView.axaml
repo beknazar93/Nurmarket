@@ -43,6 +43,10 @@
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="Height" Value="72"/>
         </Style>
+        <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): у плитки с бейджем «PLU 12» — ещё строка (22 px + отступы 4), иначе название не поместилось бы. Класс ставит сам бейдж (PluBadge.MarksAncestorClass). -->
+        <Style Selector="Border.tb-quick.plu-shown">
+            <Setter Property="Height" Value="98"/>
+        </Style>
         <Style Selector="Button.receipt-tab">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
@@ -143,7 +147,7 @@
         </Grid>
 
         <!-- ======================= чек | быстрые товары и оплата ======================= -->
-        <Grid Grid.Row="1">
+        <Grid x:Name="SplitGrid" Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="480"/>
                 <ColumnDefinition Width="16"/>
@@ -151,7 +155,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- ····· чек таблицей ····· -->
-            <Border Grid.Column="0" Classes="lx-card" ClipToBounds="True">
+            <Border x:Name="ReceiptPane" Grid.Column="0" Classes="lx-card" ClipToBounds="True">
                 <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
 
                     <!-- Вкладки чеков -->
@@ -187,7 +191,7 @@
 
                     <!-- Шапка таблицы (ширины = колонкам строки ниже) -->
                     <Border Grid.Row="1" Classes="tb-head">
-                        <Grid ColumnDefinitions="36,*,140,88,104,136">
+                        <Grid ColumnDefinitions="28,*,146,80,96,136">
                             <TextBlock Grid.Column="0" Classes="lx-colhead" Text="{DynamicResource lx.colNo}"/>
                             <TextBlock Grid.Column="1" Classes="lx-colhead" Text="{DynamicResource onecLayout.colName}"/>
                             <TextBlock Grid.Column="2" Classes="lx-colhead" Text="{DynamicResource onecLayout.colQuantity}" HorizontalAlignment="Center"/>
@@ -213,10 +217,12 @@
                                     <DataTemplate x:DataType="vm:CartLineItemVm">
                                         <Border Classes="tb-row">
                                             <!-- 2026-11-01 (Д-01): кнопки строки 40 px (были 28/34), колонки шире под них. -->
-                                            <Grid ColumnDefinitions="36,*,140,88,104,136" MinHeight="44">
+                                            <Grid ColumnDefinitions="28,*,146,80,96,136" MinHeight="44">
                                                 <TextBlock Grid.Column="0" Text="{Binding ItemNumber}" Classes="lx-muted" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                                                    <!-- 2026-11-28 (Tovi 1024×768): колонки уже, название — до двух строк (было «Шоко…», «Стира…») -->
                                                     <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
+                                                               TextWrapping="Wrap" MaxLines="2"
                                                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <TextBlock Text="{Binding Code}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"
@@ -326,7 +332,7 @@
             </Border>
 
             <!-- ····· быстрые товары и кнопки ····· -->
-            <Grid Grid.Column="2" RowDefinitions="*,Auto">
+            <Grid x:Name="PayPane" Grid.Column="2" RowDefinitions="*,Auto">
                 <Border Classes="lx-card" Padding="12" ClipToBounds="True">
                     <Grid RowDefinitions="Auto,Auto,*,Auto">
                         <TextBlock Grid.Row="0" Classes="lx-title" FontSize="14" Text="{DynamicResource csh.cart.quickProducts}" Margin="2,0,0,8"/>
@@ -366,10 +372,13 @@
                                                 Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Catalog.SelectProductCommand}"
                                                 CommandParameter="{Binding}" ToolTip.Tip="{Binding Title}">
                                             <Border Classes="tb-quick lx-tile-face">
-                                                <Grid RowDefinitions="*,Auto">
+                                                <Grid RowDefinitions="*,Auto,Auto">
                                                     <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
                                                                MaxLines="2" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
-                                                    <TextBlock Grid.Row="1" Classes="lx-price" FontSize="14"
+                                                    <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): бейдж «PLU 12» отдельной строкой между названием и ценой; плитка на это время выше (стиль tb-quick.plu-shown).
+                                                         Без модуля строка пустая (высота 0), плитка прежняя. -->
+                                                    <ctl:PluBadge Grid.Row="1" HorizontalAlignment="Left" Margin="0,2,0,2" MarksAncestorClass="tb-quick"/>
+                                                    <TextBlock Grid.Row="2" Classes="lx-price" FontSize="14"
                                                                Text="{Binding PriceLine, Converter={StaticResource PriceAmountConverter}}"/>
                                                 </Grid>
                                             </Border>

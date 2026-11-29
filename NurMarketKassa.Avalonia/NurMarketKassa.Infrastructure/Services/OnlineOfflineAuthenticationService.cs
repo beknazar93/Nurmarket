@@ -207,6 +207,66 @@ public sealed class OnlineOfflineAuthenticationService : IOnlineOfflineAuthentic
         }
     }
 
+    /// <summary>2026-11-28 (ответ Умара 28.11): вход по QR-бейджу через сервер (POST api/users/auth/badge/). Успех оформляется тем же путём, что вход по паролю: профиль, сессия, срок refresh, auth.dat по «Запомнить меня».
+    /// 409 device_slot_taken — как у пароля (<see cref="AuthenticationFailure.DeviceSlotTaken"/>, окно «Войти и отключить другую», повтор с replaceDevice). Отказы сервера — <see cref="AuthenticationResult.BadgeError"/>
+    /// с понятным текстом; 404 на адресе и сбой связи/5xx — BadgeError.UseLocalScheme (вызывающий входит прежней локальной схемой). Код бейджа не пишется нигде.</summary>
+    public async Task<AuthenticationResult> LoginByBadgeAsync(string code, string? pin, bool rememberMe, CancellationToken cancellationToken = default, bool replaceDevice = false)
+    {
+        using var serverBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        serverBudget.CancelAfter(ManualLoginServerBudget);
+        try
+        {
+            var loginPayload = await _api.LoginByBadgeAsync(code, pin, replaceDevice, serverBudget.Token).ConfigureAwait(false);
+            serverBudget.CancelAfter(ManualLoginServerBudget);
+            var profile = await LoadAndApplyProfileAsync(serverBudget.Token).ConfigureAwait(false);
+            serverBudget.CancelAfter(Timeout.InfiniteTimeSpan);
+            var login = ReadString(loginPayload, "email")
+                        ?? ReadString(OfflineAuthSessionStore.ResolveUserObject(profile.ValueKind == JsonValueKind.Object ? profile : _api.UserPayload), "email", "username")
+                        ?? "";
+            var session = CreateSession(login, loginPayload, profile);
+            TrackRefreshExpiry(session);
+            OfflineAuthSessionStore.Clear();
+            if (rememberMe)
+                await SaveSessionGatedAsync(session).ConfigureAwait(false);
+            else
+                await _storage.ClearSessionAsync(cancellationToken).ConfigureAwait(false);
+            return AuthenticationResult.Success(session, AuthenticationMode.Online);
+        }
+        catch (ApiException ex) when (TryReadDeviceSlot(ex, out var slotInfo))
+        {
+            _api.ClearSession();
+            PosLogger.Log($"Вход по бейджу: на логине сотрудника уже работает другая касса (слот {slotInfo!.Slot ?? "?"}) — спрашиваем, отключить ли её.", "AUTH");
+            return new AuthenticationResult
+            {
+                Failure = AuthenticationFailure.DeviceSlotTaken,
+                DeviceSlot = slotInfo,
+                ErrorMessage = Tr.T("На этом логине уже работает другая касса.", "Бул логинде башка касса иштеп жатат.",
+                    "Another till is already signed in on this login.", "Bu kullanıcı adında başka bir kasa zaten çalışıyor.", "Bu loginda boshqa kassa allaqachon ishlayapti."),
+            };
+        }
+        catch (ApiException ex) when (ex.StatusCode == 403 && PlanBlockMonitor.TryParse(ex.Payload ?? default) is { IsClientBlock: true })
+        {
+            _api.ClearSession();
+            return AuthenticationResult.Failed(AuthenticationFailure.ServerError,
+                Tr.T("Тариф компании не подходит для этой программы.", "Компаниянын тарифи бул программага ылайыксыз.", "The company plan does not fit this program.", "Şirket tarifesi bu programa uygun değil.", "Kompaniya tarifi bu dasturga mos kelmaydi."));
+        }
+        catch (ApiException ex) when (ex.StatusCode is >= 400 and <= 499 && ex.StatusCode != 408)
+        {
+            _api.ClearSession();
+            var error = CashierBadgeServer.ParseError(ex.StatusCode, ex.Payload);
+            PosLogger.Log($"Вход по бейджу: сервер отказал ({ex.StatusCode}, {error.Code}).", "AUTH");
+            return AuthenticationResult.BadgeFailed(error.UseLocalScheme ? AuthenticationFailure.ServerError : AuthenticationFailure.InvalidCredentials, error, CashierBadgeServer.Message(error));
+        }
+        catch (Exception ex) when (IsNetworkFailure(ex, cancellationToken) || ex is ApiException)
+        {
+            // Сеть, таймаут, 5xx, 408: сервер не ответил по существу — касса входит по локальной схеме (сохранённый вход кассира).
+            _api.ClearSession();
+            PosLogger.Log($"Вход по бейджу: сервер не ответил ({ServerOutageMonitor.Describe(ex)}) — локальная схема.", "AUTH");
+            return AuthenticationResult.BadgeFailed(ex is ApiException ? AuthenticationFailure.ServerError : AuthenticationFailure.NetworkUnavailable,
+                new BadgeLoginError(BadgeLoginError.ServerUnavailable), "");
+        }
+    }
+
     /// <summary>2026-11-13: ответ входа — 409 с кодом device_slot_taken (тело: slot и, если сервер прислал, device {id, name, platform, last_seen_at}). Любой другой 409 сюда не попадает.</summary>
     internal static bool TryReadDeviceSlot(ApiException ex, out DeviceSlotInfo? info)
     {

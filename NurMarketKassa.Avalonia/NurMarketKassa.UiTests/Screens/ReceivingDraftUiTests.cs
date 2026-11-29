@@ -328,6 +328,24 @@ public sealed class ReceivingDraftUiTests : IDisposable
         }
     }
 
+    /// <summary>2026-11-28 (аудит «Склад»): список «Массового добавления» при закрытии тоже пишется черновиком (Window_Closed), а вопрос говорил «пропадут».
+    /// Записан черновик (bulkKept) — «сохранится черновиком» и ни слова «пропадут»; не записан — прежний текст.</summary>
+    [AvaloniaFact]
+    public async Task Warehouse_CloseQuestion_BulkList_SaysDraftKept_WhenDraftWritten()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var kept = WarehouseWindow.CloseQuestionText(0, 5, receivingKept: false, bulkKept: true);
+        kept.Should().Contain("Список массового добавления (5) сохранится черновиком").And.NotContain("пропадут");
+        var lost = WarehouseWindow.CloseQuestionText(0, 5, receivingKept: false, bulkKept: false);
+        lost.Should().Contain("массовое добавление — 5").And.Contain("пропадут").And.NotContain("сохранится");
+        var both = WarehouseWindow.CloseQuestionText(2, 5, receivingKept: true, bulkKept: true);
+        both.Should().Contain("Набранное в приёмке (2) сохранится черновиком").And.Contain("Список массового добавления (5) сохранится черновиком").And.NotContain("пропадут");
+        UiShot.Setup(UiTheme.Light, AppLanguage.Kyrgyz);
+        WarehouseWindow.CloseQuestionText(0, 5, receivingKept: false, bulkKept: true).Should().Contain("долбоор болуп сакталат");
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+    }
+
     // ------------------------------------------------------------------ «Закупки → Приём товара»
 
     [AvaloniaTheory]

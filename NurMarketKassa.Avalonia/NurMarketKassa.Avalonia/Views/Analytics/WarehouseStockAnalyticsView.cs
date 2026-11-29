@@ -390,7 +390,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         stack.Children.Add(fit);
         if (!string.IsNullOrEmpty(hint))
         {
-            var h = new TextBlock { Text = hint, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+            var h = new TextBlock { Text = hint, FontSize = 12, TextWrapping = TextWrapping.Wrap };
             h.Bind(TextBlock.ForegroundProperty, h.GetResourceObservable("BrushTextSoft"));
             stack.Children.Add(h);
         }

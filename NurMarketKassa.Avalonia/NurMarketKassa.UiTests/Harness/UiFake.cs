@@ -19,6 +19,8 @@ public static class UiFake
         // 2026-11-19: защита «двойного нажатия» (0,7 с) помнит диалоги прошлых сценариев — в полном прогоне они ещё «открыты» и гасили чужие диалоги.
         NurMarketKassa.AvaloniaHost.Views.Dialogs.PosDialogHost.ResetDuplicateGuardForTests();
         NurMarketKassa.AvaloniaHost.Views.Dialogs.WindowSingleton.ResetForTests();
+        // 2026-11-28: сохранённая копия списка поставщиков (работа без связи) от прежнего сценария не должна подменять «сбой сервера» следующего (окна «Поставщики», «Закупки»).
+        NurMarketKassa.Services.SuppliersSnapshotStore.ResetForTests();
         s.Server.Reset();
         s.StubLogin();
         s.StubProfile();

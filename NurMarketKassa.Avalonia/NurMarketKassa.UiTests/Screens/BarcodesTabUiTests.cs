@@ -110,6 +110,11 @@ public sealed class BarcodesTabUiTests : IDisposable
             UiDrive.Click(window, tab);
             UiShot.Settle(8);
             tabs.SelectedItem.Should().BeSameAs(tab);
+            // 2026-11-27: вкладка открывается на «Быстрой печати» (как страница «Печать» Умага); прежняя «Печать» — режим «Подробная печать»
+            window.LabelsHub!.Mode.Should().Be(LabelsHubMode.Quick);
+            window.GetVisualDescendants().OfType<QuickLabelsView>().Should().ContainSingle("печать куплена — вместо подсказки «Быстрая печать»");
+            window.LabelsHub.ShowMode(LabelsHubMode.Print);
+            UiShot.Settle(6);
             var host = window.GetVisualDescendants().OfType<BarcodePrintTabHost>().Single();
             host.View.Should().NotBeNull("печать куплена — вместо подсказки сама печать");
             host.View!.FoundCount.Should().Be(CatalogCacheService.Products.Count, "в печати весь каталог (поиск пуст)");
@@ -242,6 +247,11 @@ public sealed class BarcodesTabUiTests : IDisposable
             window.OpenBarcodesTab(new[] { picked.Id }).Should().BeTrue();
             UiShot.Settle(8);
             Tabs(window).SelectedItem.Should().BeSameAs(BarcodesTab(window), "вкладка «Ценники и штрихкоды» открылась");
+            // 2026-11-27: товар попал в список «Быстрой печати» (режим по умолчанию) и отмечен в «Подробной печати»
+            window.LabelsHub!.Mode.Should().Be(LabelsHubMode.Quick);
+            window.LabelsHub.Quick.Entries.Should().ContainSingle().Which.Product.Id.Should().Be(picked.Id);
+            window.LabelsHub.ShowMode(LabelsHubMode.Print);
+            UiShot.Settle(6);
             var view = window.GetVisualDescendants().OfType<BarcodePrintView>().Single();
             view.SelectedCount.Should().Be(1, "переданный товар отмечен в печати");
             view.BuildItems().Should().ContainSingle().Which.Product.Id.Should().Be(picked.Id);
@@ -252,7 +262,10 @@ public sealed class BarcodesTabUiTests : IDisposable
             window.OpenLabelsTabWith(new[] { (picked.Id, (string?)null, 7) }).Should().BeTrue();
             UiShot.Settle(8);
             Tabs(window).SelectedItem.Should().BeSameAs(BarcodesTab(window));
-            window.LabelsHub!.Mode.Should().Be(LabelsHubMode.Print);
+            window.LabelsHub!.Mode.Should().Be(LabelsHubMode.Quick, "2026-11-27: позиции из прихода открывают «Быструю печать»");
+            window.LabelsHub.Quick.Entries.Single(e => e.Product.Id == picked.Id).Copies.Should().Be(7 + 1, "7 из прихода + 1 копия товара, отмеченного раньше");
+            window.LabelsHub.ShowMode(LabelsHubMode.Print);
+            UiShot.Settle(6);
             window.GetVisualDescendants().OfType<BarcodePrintView>().Single().BuildItems()[0].Copies.Should().Be(7);
         }
         finally
@@ -364,6 +377,9 @@ public sealed class BarcodesTabUiTests : IDisposable
             UiShot.Settle(6, 40);
             warehouse!.SelectNavTab("barcodes").Should().BeTrue();
             UiShot.Settle(10, 60);
+            warehouse.GetVisualDescendants().OfType<QuickLabelsView>().Should().ContainSingle("2026-11-27: вкладка открывается на «Быстрой печати»");
+            warehouse.LabelsHub!.ShowMode(LabelsHubMode.Print);
+            UiShot.Settle(6, 40);
             warehouse.GetVisualDescendants().OfType<BarcodePrintView>().Should().ContainSingle("печать куплена — внутри вкладки сама печать");
             SaveShot(shell, $"barcodes-owner-section-{tag}", new UiSize(w, h));
         }

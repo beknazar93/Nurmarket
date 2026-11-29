@@ -10,5 +10,7 @@ public partial class MinimalLayoutView : KassaLayoutBase
         RegisterProductList(TilesList);
         FitTilesToRow(TilesList, 156, 16);
         SearchBox = ProductSearchBox;
+        // 2026-11-28 (адаптация экранов): книжный экран — каталог над чеком, узкий — вкладками «Товары / Чек» (LayoutSplit по ScreenProfile).
+        RegisterSplit(SplitRoot, CatalogPane, ReceiptPane, () => ResText("csh.phone.products", "Товары"), () => ResText("csh.phone.receipt", "Чек"));
     }
 }

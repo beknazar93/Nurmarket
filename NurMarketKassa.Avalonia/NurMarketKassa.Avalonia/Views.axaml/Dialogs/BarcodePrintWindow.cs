@@ -71,6 +71,7 @@ public sealed partial class BarcodePrintView : UserControl
     private readonly List<Action> _copiesSync = new();
     private bool _copiesGuard;
     private readonly List<Border> _cards = new();
+    private readonly List<TextBlock> _copiesLabels = new(); // 2026-11-28: подписи «Копий:» карточек — скрываются в узкой панели
     private CancellationTokenSource? _printCts;
     private Bitmap? _previewBitmap;
     private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -107,7 +108,7 @@ public sealed partial class BarcodePrintView : UserControl
     private readonly ComboBox _codeModeCombo = new() { MinWidth = 160 };
     private readonly Image _previewImage;
     private readonly TextBlock _previewCaption;
-    private readonly TextBlock _previewDots = new() { FontSize = 11.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }; // 2026-11-19: «480×320 точек · модуль 2» — как напечатает принтер
+    private readonly TextBlock _previewDots = new() { FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }; // 2026-11-19: «480×320 точек · модуль 2» — как напечатает принтер
     private readonly HashSet<string> _scannedIds = new(StringComparer.Ordinal); // 2026-11-19: «Только отсканированные» — товары, отсканированные в этой сессии окна
     private readonly TextBlock _selectionText;
     private readonly Button _selectPageButton, _selectFoundButton, _clearButton, _a4Button, _printButton;
@@ -235,6 +236,11 @@ public sealed partial class BarcodePrintView : UserControl
             _categoryCombo.HorizontalAlignment = HorizontalAlignment.Stretch;
             _categoryCombo.Margin = new Thickness(10, 0, 0, 0);
         }
+        // 2026-11-28: минимальная ширина карточки зависит от «узкой» панели — колонки пересчитываются сразу (порядок обработчиков SizeChanged мог оставить прежние).
+        foreach (var label in _copiesLabels)
+            label.IsVisible = !tight;
+        if (_lastWidth > 0)
+            LayoutCards(_lastWidth);
     }
 
     /// <summary>2026-11-22: переключатель «Список / Плитки» — в панели инструментов (bottom=false) или в нижней строке вкладки (bottom=true, низкое окно).</summary>
@@ -480,7 +486,7 @@ public sealed partial class BarcodePrintView : UserControl
         _showStore = Check(T("Магазин", "Дүкөн", "Store", "Mağaza", "Do'kon"), _template.StoreName.Enabled);
         // 2026-11-01 (П-1): высота штрихкода — в миллиметрах (внутри по-прежнему пиксели 96 dpi шаблона), рядом «≈ N точек 203 dpi».
         _barHeightBox = new NumericUpDown { Minimum = 4, Maximum = 80, Value = BarMmFromPx(_barPx), Increment = 0.5m, FormatString = "0.0", Width = 118, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Left };
-        _barDotsHint = new TextBlock { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
+        _barDotsHint = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         Use(_barDotsHint, TextBlock.ForegroundProperty, "BrushTextSoft");
         _barHeightHint = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false, MaxWidth = 520 };
         Use(_barHeightHint, TextBlock.ForegroundProperty, "BrushWarning");

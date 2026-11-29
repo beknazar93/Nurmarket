@@ -212,6 +212,14 @@ public static class LabelDesignLibrary
     {
         get
         {
+            // 2026-11-28 (правило владельца «обновление не теряет сохранённое»): если первым к списку обратился редактор (а не «Печать»), список собирался
+            // без шаблонов из файла barcode-print-settings.json (до 21.11 «Мои шаблоны» жили только там), и первое же сохранение настроек печати
+            // перезаписывало файл без них. Теперь первое обращение читает файл (Load сам вызывает Resolve с его шаблонами).
+            bool first;
+            lock (Sync)
+                first = _shared is null;
+            if (first)
+                BarcodePrintSettingsStore.Load();
             lock (Sync)
                 return Resolve(null);
         }

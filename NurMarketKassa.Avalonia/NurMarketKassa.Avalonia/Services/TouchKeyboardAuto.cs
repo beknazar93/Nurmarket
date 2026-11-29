@@ -37,6 +37,8 @@ internal static class TouchKeyboardAuto
                 return;
             _lastShownUtc = DateTime.UtcNow;
             App.GetRequiredService<IOperatingSystemKeyboardService>().ShowSystemKeyboard();
+            // 2026-11-28 (Tovi 1024×768): клавиатура закрывает нижнюю треть экрана — поле под ней поднимается (OskAvoidance).
+            OskAvoidance.AfterKeyboardShown(box);
         }
         catch (Exception ex)
         {

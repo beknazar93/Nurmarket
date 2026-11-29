@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -8,7 +9,7 @@ using NurMarketKassa.Services;
 namespace NurMarketKassa.AvaloniaHost.Views;
 
 /// <summary>Режимы единой вкладки «Ценники и штрихкоды».</summary>
-public enum LabelsHubMode { Print, Editor, Templates }
+public enum LabelsHubMode { Print, Editor, Templates, Quick /* 2026-11-27: «Быстрая печать» как в Умаге — режим по умолчанию */ }
 
 /// <summary>2026-11-21, владелец: «собери в складе все редакторы в одну вкладку — слишком во многих местах». Содержимое единственной
 /// вкладки «Ценники и штрихкоды» Склада: режимы «Печать» (выбор товаров, ценники и штрихкоды, генерация, A4), «Редактор» (визуальный
@@ -23,7 +24,12 @@ public sealed partial class LabelsHubView : UserControl
         VerticalAlignment = VerticalAlignment.Stretch;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
-        _printHost.Unlocked += () => Unlocked?.Invoke();
+        _printHost.Unlocked += () =>
+        {
+            Unlocked?.Invoke();
+            if (Mode == LabelsHubMode.Quick)
+                ApplyMode(); // 2026-11-27: печать куплена серийным номером — вместо подсказки «Быстрая печать»
+        };
         Content = _printHost;
         InitModes();
     }
@@ -35,7 +41,7 @@ public sealed partial class LabelsHubView : UserControl
     public BarcodePrintTabHost PrintHost => _printHost;
 
     /// <summary>Текущий режим.</summary>
-    public LabelsHubMode Mode { get; private set; } = LabelsHubMode.Print;
+    public LabelsHubMode Mode { get; private set; } = LabelsHubMode.Quick; // 2026-11-27: по умолчанию «Быстрая печать» (как страница «Печать» Умага); прежняя «Печать» — «Подробная печать»
 
     /// <summary>Показать режим. Вызывается при каждом показе вкладки (<see cref="Refresh"/>).</summary>
     public void ShowMode(LabelsHubMode mode)
@@ -52,15 +58,22 @@ public sealed partial class LabelsHubView : UserControl
     {
         var ok = _printHost.ApplySelection(productIds, owner);
         if (ok)
-            ShowMode(LabelsHubMode.Print);
+        {
+            Quick.AddItems(productIds.Select(id => (id, (string?)null, 0)).ToList()); // 2026-11-27: товары попадают и в «Быструю печать» (копии — по умолчанию)
+            ShowMode(LabelsHubMode.Quick);
+        }
         return ok;
     }
 
     /// <summary>Обновить при показе вкладки.</summary>
     public void Refresh()
     {
-        _printHost.Refresh();
+        // 2026-11-27: «Подробная печать» (тяжёлая) строится, только если её показывают или печать закрыта подсказкой.
+        if (Mode == LabelsHubMode.Print || !BarcodePrintTabHost.CanPrint)
+            _printHost.Refresh();
         ApplyMode();
+        if (Mode == LabelsHubMode.Quick && BarcodePrintTabHost.CanPrint)
+            Quick.Refresh();
     }
 
     /// <summary>Закрытие окна/раздела: остановить таймеры печати.</summary>

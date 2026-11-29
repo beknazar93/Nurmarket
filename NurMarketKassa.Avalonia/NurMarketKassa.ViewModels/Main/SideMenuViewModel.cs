@@ -10,7 +10,6 @@ public sealed class SideMenuViewModel : ViewModelBase
 {
     private readonly IAppSession _session;
     private readonly IPermissionService? _permissions;
-    private string _shiftBalanceText = "—";
     private bool _canViewStaffTimesheet;
     private bool _canViewReturn = true;
     private bool _canViewDeferredReceipts = true;
@@ -115,11 +114,7 @@ public sealed class SideMenuViewModel : ViewModelBase
         });
     }
 
-    public string ShiftBalanceText
-    {
-        get => _shiftBalanceText;
-        set => SetProperty(ref _shiftBalanceText, value ?? "—");
-    }
+    // 2026-11-29: ShiftBalanceText («В кассе N сом») убран из меню по решению владельца — сумма кассы видна только в отчётах Z и X.
 
     /// <summary>Кто сейчас за кассой. В шапке главного окна этого нет вовсе, а при пересменке
     /// это первое, что нужно проверить: чек уйдёт на сервер от того, кто здесь записан.</summary>

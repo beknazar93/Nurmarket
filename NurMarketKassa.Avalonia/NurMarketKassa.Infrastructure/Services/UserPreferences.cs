@@ -365,6 +365,11 @@ public sealed partial class UserPreferences
     /// <summary>2026-11-26 (отчёт «Конкуренты», п. 3): печатать на чеке второй QR — на витрину магазина (market.nurcrm.kg/catalog/{slug}) с подписью «Заказать онлайн».
     /// По умолчанию выключено: у действующих клиентов чек после обновления не меняется. Нет витрины (нет адреса) — QR не печатается.</summary>
     public bool PrintShopQr { get; set; }
+    /// <summary>2026-11-27 (просьба владельца, чек Умага): печатать штрихкод товара в строке позиции чека продажи, копии и возврата — «Название [штрихкод]».
+    /// По умолчанию выключено: чеки действующих клиентов не меняются. Пусто у товара (весовой без кода, нет штрихкода) — скобки не печатаются.</summary>
+    public bool ReceiptItemBarcode { get; set; }
+    /// <summary>2026-11-27: где печатать штрихкод — false: в скобках после названия (как у Умага), true: отдельной строкой под названием.</summary>
+    public bool ReceiptItemBarcodeOwnLine { get; set; }
     /// <summary>2026-11-26: адрес витрины (slug) магазина, запомненный с сервера, и компания, которой он принадлежит (чтобы после смены входа чужой адрес не печатался).</summary>
     public string? StorefrontSlug { get; set; }
     public string? StorefrontSlugCompany { get; set; }
@@ -644,6 +649,10 @@ public sealed partial class UserPreferences
     /// При приходе весового товара можно указать вес «с костью» и выход в % — на склад идёт вес для продажи, а себестоимость пересчитывается на килограмм в продаже.</summary>
     public bool CarcassYieldEnabled { get; set; }
 
+    /// <summary>2026-11-28 (просьба владельца: кассир не знает PLU весового товара): модуль «PLU весовых товаров в каталоге» включён в Маркетплейсе (бесплатно; сервер модуль plu_catalog пока не знает — решает этот признак,
+    /// см. <see cref="PluCatalogFeature"/>). По умолчанию ВЫКЛЮЧЕН; в user-settings.json поле необязательное (нет поля — выключено): обновление настроек клиентов не меняет.</summary>
+    public bool PluCatalogEnabled { get; set; }
+
     /// <summary>Доп. услуга "Весы" (2026-09-21, по просьбе владельца — "весы надо добавить в
     /// доп услуги в тарифе старт") — на тарифе «Старт» отправка PLU на весы (Штрих-М/Rongta,
     /// экран Настройки → Весы) требует серийного номера, как остальные карточки в Маркетплейс →
@@ -762,6 +771,10 @@ public sealed partial class UserPreferences
     /// <summary>2026-11-21 («Редактор ценников»): сохранённые шаблоны ценников/этикеток («Мои шаблоны») — JSON-массив, ≤ 256 КБ; null — нет. Общее для магазина (SettingsCloudSync, CompanyKeys); разбор — <see cref="LabelDesignLibrary"/>.</summary>
     public string? LabelDesignsJson { get; set; }
 
+    /// <summary>2026-11-27 («Быстрая печать» ценников как в Умаге): вид «Этикетка/Ценник» и настройки каждого (рамка, цена, штрихкод, доп. штрихкод, магазин, шрифт, размер, мм) — JSON ≤ 8 КБ; null — по умолчанию.
+    /// Общее для магазина (SettingsCloudSync, CompanyKeys); разбор — <see cref="QuickLabelSettings"/>.</summary>
+    public string? QuickLabelsJson { get; set; }
+
     /// <summary>2026-11-21 («Редактор чека»): шаблон печатного чека — блоки, порядок, выравнивание, свой текст шапки/подвала — JSON ≤ 16 КБ; null — стандартный чек. Общее для магазина (SettingsCloudSync, CompanyKeys); разбор — <see cref="ReceiptTemplate"/>.</summary>
     public string? ReceiptTemplateJson { get; set; }
 
@@ -781,6 +794,11 @@ public sealed partial class UserPreferences
     /// ограничением рабочего времени (EmployeeAccessCode.WorkLimitEnabled). null — не меняли (60 минут), 0 — не выходить. Общее правило магазина
     /// (SettingsCloudSync, CompanyKeys); меняет владелец в «Настройки → Сотрудники». См. WorkSchedule.IdleLogoutMinutes.</summary>
     public int? IdleLogoutMinutes { get; set; }
+
+    /// <summary>2026-11-28 (решение владельца: «в продуктовом закрытие по времени 23:59 по компьютеру, должна закрываться сама, если не закрыта»): автозакрытие открытой смены в 23:59
+    /// по часам ПК (предупреждение с 23:57), только если в смене было движение. null — не меняли: ВКЛ в сфере «Продуктовый», в остальных сферах правило не действует вовсе
+    /// (переключатель в Настройках → Операции виден только в «Продуктовом»). Поле необязательное — у существующих настроек его нет, обновление их не меняет. См. MidnightShiftRule.</summary>
+    public bool? ShiftAutoCloseMidnight { get; set; }
 
     /// <summary>2026-10-04, клиент: «тумблер, который переключает скидку с процента на сом, сделать
     /// запоминающим — последняя нажатая кнопка остаётся». Окно скидки (на чек и на товар) без уже
@@ -1380,6 +1398,10 @@ public static class MarketSpheres
 
     public static bool IsClothing => UserPreferences.Instance.MarketSphere == Clothing;
     public static bool IsServices => UserPreferences.Instance.MarketSphere == Services;
+
+    /// <summary>2026-11-28: «Продуктовый» в строгом смысле — профиль grocery (а не Хозмаг, Базар, Канцтовары, Электроника, Автозапчасти с той же серверной базой grocery).
+    /// По нему включается автозакрытие смены в 23:59 (<see cref="MidnightShiftRule"/>).</summary>
+    public static bool IsGroceryShop => Profile.Id == Grocery;
 
     /// <summary>2026-10-26 (ХМ1): профиль текущей сферы — точный (hardware…), если он задан и совместим с базовой сферой, иначе базовый.</summary>
     public static SphereProfile Profile => SphereCatalog.Resolve(UserPreferences.Instance.MarketSphere, UserPreferences.Instance.MarketSphereDetail);

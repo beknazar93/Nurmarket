@@ -1109,7 +1109,7 @@
       {
        "id": "смена-и-касса-как-посмотреть-сколько-денег-в-кассе",
        "title": "Kasada ne kadar para olduğu nasıl görülür",
-       "text": "Шаг 1. Üst panele bakın — orada «Kasa: N som» yazar.\nШаг 2. Ya da ☰ menüsünü açın: menünün üstünde vardiya durumu, tutar ve kasiyerin adı gösterilir.\nШаг 3. Kesin sayımı vardiyayı kapatırken «Sistem bakiyesi» satırına göre yapın.",
+       "text": "Шаг 1. Çekmecedeki nakit tutarı kasa penceresinde gösterilmez — yalnızca raporlarda görünür.\nШаг 2. Tutarı şu an görmek için ☰ → «X raporu» açın — vardiya açık kalır.\nШаг 3. Vardiyayı kapatırken toplam Z raporunda ve «Sistem bakiyesi» satırında görünür.",
        "keywords": [
         "ne kadar para",
         "kasadaki bakiye",
@@ -1127,7 +1127,7 @@
        "images": [
         {
          "file": "kassa-menu.png",
-         "caption": "Kasa bakiyesi — ☰ menüsünde ve üst panelde"
+         "caption": "☰ menüsü — «X raporu» kasadaki tutarı gösterir"
         }
        ]
       },

@@ -179,6 +179,7 @@ public partial class ReturnSaleDialog : Window, INotifyPropertyChanged
         OnPropertyChanged(nameof(CanReturnSelected));
         OnPropertyChanged(nameof(CanReturnWhole));
         RefreshWholeReceiptButton();
+        UpdateBonusReturnHint(); // 2026-11-29: подсказка про баллы пересчитывается по отметкам
         // 2026-10-22 (модалки, пакет 1): подсказка «отметьте позицию» (строкой в окне) снимается, как только отметили.
         if (_inputError is not null && Lines.Any(x => x.CanReturn && x.IsSelected) && ErrorText.Text == _inputError)
         {
@@ -192,6 +193,8 @@ public partial class ReturnSaleDialog : Window, INotifyPropertyChanged
     {
         if (e.PropertyName is nameof(ReturnSaleLineVm.IsSelected) or nameof(ReturnSaleLineVm.CanReturn) or null)
             RaiseSelectionState();
+        else if (e.PropertyName is nameof(ReturnSaleLineVm.ReturnRefundSum))
+            UpdateBonusReturnHint(); // 2026-11-29: сумма возврата строки изменилась (−/+ или ввод количества) — баллы пересчитываются
     }
 
     /// <summary>2026-10-19, К1: двойной щелчок по строке чека — то же, что кнопка «Выбрать» этой строки.</summary>

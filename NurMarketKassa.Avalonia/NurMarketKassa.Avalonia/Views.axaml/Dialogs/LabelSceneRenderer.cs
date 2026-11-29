@@ -132,28 +132,49 @@ internal static class LabelSceneRenderer
             DrawTextFlat(ctx, t);
     }
 
+    /// <summary>2026-11-28: замеры Avalonia для общего правила подбора текста (LabelTextFit) — как GDI+ и Skia.</summary>
+    private sealed class AvMeasure : LabelTextFit.IMeasure
+    {
+        private readonly LabelSceneText _t;
+        public AvMeasure(LabelSceneText t) => _t = t;
+        public float LineWidth(float s) => (float)Format(_t.Text, _t, s).Width;
+        public float LineHeight(float s) => (float)Format("Ég", _t, s).Height;
+
+        public (int Lines, float LongestWord) Wrap(float s, float maxWidth)
+        {
+            var ft = Format(_t.Text, _t, s);
+            ft.MaxTextWidth = Math.Max(maxWidth, 1);
+            var lines = (int)Math.Max(1, Math.Round(ft.Height / Math.Max(LineHeight(s), 0.01)));
+            var longest = 0.0;
+            foreach (var w in LabelTextFit.Words(_t.Text))
+                longest = Math.Max(longest, Format(w, _t, s).Width);
+            return (lines, (float)longest);
+        }
+    }
+
     private static void DrawTextFlat(DrawingContext ctx, LabelSceneText t)
     {
         FormattedText ft;
-        if (t.SizePt > 0)
+        var m = new AvMeasure(t);
+        var fit = t.SizePt > 0
+            ? LabelTextFit.Manual(t.SizePt, t.W, t.H, m)
+            : LabelTextFit.Auto(t.MaxAutoPt, t.W, t.H, t.MaxH > 0 ? t.MaxH : float.MaxValue, m);
+        if (fit.Wrap)
         {
-            // Ручной размер: перенос по ширине блока, по центру, обрезка по рамке.
-            ft = Format(t.Text, t, t.SizePt);
+            // Перенос по ширине блока, по центру; 2026-11-28: кегль — по общему правилу (ручной уменьшается, длинное название переносится), не больше fit.MaxLines строк.
+            ft = Format(t.Text, t, fit.SizePt);
             ft.MaxTextWidth = t.W;
+            ft.MaxLineCount = Math.Max(fit.MaxLines, 1);
+            ft.Trimming = TextTrimming.WordEllipsis;
             ft.TextAlignment = t.Align == 0 ? TextAlignment.Left : t.Align == 2 ? TextAlignment.Right : TextAlignment.Center;
             using (ctx.PushClip(new Rect(t.X, t.Y, t.W, t.H)))
                 ctx.DrawText(ft, new Point(t.X, t.Y + (t.H - ft.Height) / 2));
             return;
         }
 
-        // Автоподбор: от максимума вниз до 6 пт, пока строка не влезет по ширине; не влезла — с многоточием.
-        var size = t.MaxAutoPt;
+        // Одна строка (как раньше): кегль по общему правилу; не влезла — с многоточием.
+        var size = (double)fit.SizePt;
         ft = Format(t.Text, t, size);
-        while (size > 6 && ft.Width > t.W)
-        {
-            size -= 1;
-            ft = Format(t.Text, t, size);
-        }
         var display = t.Text;
         if (ft.Width > t.W)
         {

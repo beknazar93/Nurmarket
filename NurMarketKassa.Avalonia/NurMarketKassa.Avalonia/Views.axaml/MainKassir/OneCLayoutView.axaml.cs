@@ -25,7 +25,23 @@ public partial class OneCLayoutView : UserControl
         DataContextChanged += (_, _) => HookLines();
         AttachedToVisualTree += (_, _) => FocusScanner();
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        // 2026-11-28 (адаптация экранов): на книжном и узком экране карточка итогов с «Оплатить» встаёт под чек (вкладки здесь не нужны — итоги невысокие);
+        // классы lx-* профиля экрана (ScreenProfile) — для стилей. Горизонтальный экран — как в разметке.
+        _split = Layouts.LayoutSplit.TryCreate(this, SplitRoot, ReceiptPane, TotalsPane, () => "", () => "", stackInsteadOfTabs: true, secondAuto: true);
+        NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Track(this, p => _split?.Apply(
+            TopLevel.GetTopLevel(this) is { ClientSize.Width: > 0 } top ? NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Of(top).Arrangement : p.Arrangement)); // компоновка — по окну целиком
+        SizeChanged += (_, _) =>
+        {
+            if (_split is not null && TopLevel.GetTopLevel(this) is { ClientSize.Width: > 0 } top)
+                _split.Apply(NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Of(top).Arrangement);
+        };
     }
+
+    private readonly Layouts.LayoutSplit? _split;
+
+    /// <summary>Только для тестов: применённая компоновка.</summary>
+    public NurMarketKassa.AvaloniaHost.Services.ScreenArrangement SplitArrangement =>
+        _split?.Applied ?? NurMarketKassa.AvaloniaHost.Services.ScreenArrangement.Horizontal;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

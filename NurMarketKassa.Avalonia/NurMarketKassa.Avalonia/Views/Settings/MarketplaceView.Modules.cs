@@ -21,7 +21,8 @@ public partial class MarketplaceView
         try
         {
             // 2026-11-26 («Выход мяса при приходе»): сервер этот модуль пока не знает — включается и выключается только местным признаком, без запроса (бесплатно).
-            if (id == ModuleIds.CarcassYield && CompanyModules.Snapshot?.Knows(id) != true)
+            // 2026-11-28: то же для «PLU весовых товаров в каталоге» (plu_catalog): местный признак, без запроса.
+            if (id is ModuleIds.CarcassYield or ModuleIds.PluCatalog && CompanyModules.Snapshot?.Knows(id) != true)
             {
                 if (enable)
                     SetLocalModuleFlag(id);
@@ -102,6 +103,8 @@ public partial class MarketplaceView
             prefs.RentalEnabled = true;
         else if (id == ModuleIds.CarcassYield)
             prefs.CarcassYieldEnabled = true; // 2026-11-26
+        else if (id == ModuleIds.PluCatalog)
+            prefs.PluCatalogEnabled = true; // 2026-11-28
         prefs.SaveToDisk();
     }
 
@@ -113,6 +116,7 @@ public partial class MarketplaceView
             case ModuleIds.Estimate: prefs.EstimateEnabled = false; break;
             case ModuleIds.Rental: prefs.RentalEnabled = false; break;
             case ModuleIds.CarcassYield: prefs.CarcassYieldEnabled = false; break; // 2026-11-26
+            case ModuleIds.PluCatalog: prefs.PluCatalogEnabled = false; break; // 2026-11-28
             case ModuleIds.Repair: prefs.RepairUnlocked = false; break; // ключ (платный) снимается вместе с модулем; включить снова можно здесь же, без ключа
             case ModuleIds.TradeIn: prefs.TradeInUnlocked = false; break;
             default: return;

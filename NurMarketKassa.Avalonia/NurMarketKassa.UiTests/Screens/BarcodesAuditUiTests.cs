@@ -182,6 +182,7 @@ public sealed class BarcodesAuditUiTests : IDisposable
             UiShot.Settle(6, 30);
             var tab = UiDrive.Find<TabControl>(wh, "WarehouseTabs").Items.OfType<TabItem>().Single(t => TabHeader(t) == "Штрихкоды");
             UiDrive.Click(wh, tab);
+            wh.LabelsHub!.ShowMode(LabelsHubMode.Print); // 2026-11-27: вкладка открывается на «Быстрой печати»; эта проверка — про «Подробную печать»
             UiShot.Settle(6, 30);
             var view = wh.GetVisualDescendants().OfType<BarcodePrintView>().Single();
             view.MissingBarcodeCount.Should().Be(9, "8 штучных и 1 весовой без штрихкода");
@@ -411,6 +412,7 @@ public sealed class BarcodesAuditUiTests : IDisposable
             for (var i = 0; i < 5; i++)
             {
                 tabs.SelectedItem = barcodes;
+                wh.LabelsHub!.ShowMode(LabelsHubMode.Print); // 2026-11-27: вкладка открывается на «Быстрой печати»; эта проверка — про «Подробную печать»
                 UiShot.Settle(4, 20);
                 var view = wh.GetVisualDescendants().OfType<BarcodePrintView>().Should().ContainSingle().Subject;
                 var toggle = view.GetVisualDescendants().OfType<Button>().First(b => (UiDrive.TextOf(b) ?? "").Contains("Настройк"));

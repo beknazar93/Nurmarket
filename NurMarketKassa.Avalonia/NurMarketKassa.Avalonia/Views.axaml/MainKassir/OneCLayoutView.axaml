@@ -193,8 +193,12 @@
                                     <StackPanel Spacing="1">
                                         <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
                                                    MaxWidth="150" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding PriceLine, Converter={StaticResource PriceAmountConverter}, ConverterParameter=som}" FontSize="12"
-                                                   Foreground="{DynamicResource BrushCatalogPrice}"/>
+                                        <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): бейдж «PLU 12» рядом с ценой избранного товара; без модуля бейджа нет. -->
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="{Binding PriceLine, Converter={StaticResource PriceAmountConverter}, ConverterParameter=som}" FontSize="12"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource BrushCatalogPrice}"/>
+                                            <ctl:PluBadge VerticalAlignment="Center"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Button>
                             </DataTemplate>
@@ -205,10 +209,10 @@
         </Border>
 
         <!-- Чек | итоги -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,12,320">
+        <Grid x:Name="SplitRoot" Grid.Row="2" ColumnDefinitions="*,12,320">
 
             <!-- Карточка чека -->
-            <Border Grid.Column="0" Classes="onec-card" Padding="0" ClipToBounds="True">
+            <Border x:Name="ReceiptPane" Grid.Column="0" Classes="onec-card" Padding="0" ClipToBounds="True">
                 <Grid RowDefinitions="Auto,Auto,Auto,*">
 
                     <!-- Вкладки чеков -->
@@ -286,7 +290,8 @@
                     <Border Grid.Row="2" Background="{DynamicResource BrushPanelSoft}"
                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,1,0,1" Padding="12,7,26,7">
                         <!-- 2026-10-20, живая проверка: «Сумма» с «сом» («1 575,00 сом») не помещалась в 90 — колонка 120. -->
-                        <Grid ColumnDefinitions="90,*,110,140,120">
+                        <!-- 2026-11-28 (Tovi 1024×768): колонка «Код» 90→56 и цена уже — название позиции не режется «Шоколад молоч…»; кнопки −/+ получают 44 в TouchFit (колонка 152). -->
+                        <Grid ColumnDefinitions="56,*,100,152,120">
                             <TextBlock Grid.Column="0" Classes="onec-colhead" Text="{DynamicResource onecLayout.colCode}"/>
                             <TextBlock Grid.Column="1" Classes="onec-colhead" Text="{DynamicResource onecLayout.colName}"/>
                             <TextBlock Grid.Column="2" Classes="onec-colhead" Text="{DynamicResource onecLayout.colPrice}"/>
@@ -299,7 +304,7 @@
                     <ListBox Grid.Row="3" x:Name="ReceiptList" ItemsSource="{Binding Basket.Lines}" SelectionMode="Single">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:CartLineItemVm">
-                                <Grid ColumnDefinitions="90,*,110,140,120">
+                                <Grid ColumnDefinitions="56,*,100,152,120">
                                     <TextBlock Grid.Column="0" Text="{Binding Code}" FontSize="13"
                                                VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
                                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="19"
@@ -336,7 +341,7 @@
             </Border>
 
             <!-- Карточка итогов и оплаты -->
-            <Border Grid.Column="2" Classes="onec-card" Padding="16">
+            <Border x:Name="TotalsPane" Grid.Column="2" Classes="onec-card" Padding="16">
                 <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                     <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,8">
                         <Grid ColumnDefinitions="*,Auto">

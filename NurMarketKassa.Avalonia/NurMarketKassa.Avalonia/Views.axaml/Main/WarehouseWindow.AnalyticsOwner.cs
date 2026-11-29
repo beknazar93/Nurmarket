@@ -183,10 +183,22 @@ public partial class WarehouseWindow
                 try { receivingKept = draft.SaveNowAndCheck(); }
                 catch (Exception ex) { PosLogger.Log($"Склад: черновик приёмки перед закрытием не записан: {ex.Message}", "WARNING"); }
             }
+            // 2026-11-28 (аудит «Склад»): список «Массового добавления» при закрытии окна тоже пишется черновиком (Window_Closed → SaveDraftNow) и при открытии вкладки
+            // предлагается «продолжить» — а вопрос говорил «пропадут» и пугал зря. Пишем сейчас и проверяем, что файл появился; тогда говорим «сохранится черновиком».
+            var bulkKept = false;
+            if (bulk > 0 && _bulk.PersistDraft)
+            {
+                try
+                {
+                    _bulk.SaveDraftNow();
+                    bulkKept = BulkScanSession.DraftInfo().Count > 0;
+                }
+                catch (Exception ex) { PosLogger.Log($"Склад: черновик массового добавления перед закрытием не записан: {ex.Message}", "WARNING"); }
+            }
             var close = PosConfirmDialog.Show(
                 this,
                 Tr.T("Закрыть склад?", "Кампаны жабасызбы?", "Close the warehouse?", "Depo kapatılsın mı?", "Omborni yopasizmi?"),
-                CloseQuestionText(receiving, bulk, receivingKept),
+                CloseQuestionText(receiving, bulk, receivingKept, bulkKept),
                 confirmText: Tr.T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish"),
                 cancelText: Tr.T("Остаться", "Калуу", "Stay", "Vazgeç", "Qolish"));
             if (!close)
@@ -197,11 +209,11 @@ public partial class WarehouseWindow
     }
 
     /// <summary>2026-11-11 (Д-5): текст вопроса «Закрыть склад?». <paramref name="receivingKept"/> — строки приёмки записаны черновиком (вернутся при следующем открытии):
-    /// тогда про них «сохранится черновиком», а «пропадут» — только про то, что черновика не имеет (массовое добавление) или не записалось.</summary>
-    public static string CloseQuestionText(int receiving, int bulk, bool receivingKept)
+    /// тогда про них «сохранится черновиком», а «пропадут» — только про то, что не записалось (2026-11-28: <paramref name="bulkKept"/> — то же для массового добавления; без него — прежний текст).</summary>
+    public static string CloseQuestionText(int receiving, int bulk, bool receivingKept, bool bulkKept = false)
     {
         var lost = new List<string>();
-        if (bulk > 0)
+        if (bulk > 0 && !bulkKept) // 2026-11-28: bulkKept — список массового добавления записан черновиком (по умолчанию false: прежний текст)
             lost.Add(Tr.T($"массовое добавление — {bulk}", $"массалык кошуу — {bulk}", $"bulk add — {bulk}", $"toplu ekleme — {bulk}", $"ommaviy qo'shish — {bulk}"));
         if (receiving > 0 && !receivingKept)
             lost.Add(Tr.T($"приёмка — {receiving}", $"кабыл алуу — {receiving}", $"receiving — {receiving}", $"mal kabul — {receiving}", $"qabul qilish — {receiving}"));
@@ -216,6 +228,13 @@ public partial class WarehouseWindow
                 $"What you entered in receiving ({receiving}) will be kept as a draft — you can continue next time you open it.",
                 $"Mal kabulde girilenler ({receiving}) taslak olarak kaydedilecek — bir sonraki açılışta devam edebilirsiniz.",
                 $"Qabulda kiritilgan ({receiving}) qoralama sifatida saqlanadi — keyingi ochishda davom ettirish mumkin.");
+        if (bulk > 0 && bulkKept)
+            text += (text.Length > 0 ? "\n" : "") + Tr.T(
+                $"Список массового добавления ({bulk}) сохранится черновиком — при открытии вкладки можно продолжить.",
+                $"Массалык кошуу тизмеси ({bulk}) долбоор болуп сакталат — өтмөктү ачканда улантса болот.",
+                $"The bulk-add list ({bulk}) will be kept as a draft — you can continue when you open the tab.",
+                $"Toplu ekleme listesi ({bulk}) taslak olarak kaydedilecek — sekmeyi açtığınızda devam edebilirsiniz.",
+                $"Ommaviy qo'shish ro'yxati ({bulk}) qoralama sifatida saqlanadi — yorliqni ochganingizda davom ettirish mumkin.");
         return text;
     }
 

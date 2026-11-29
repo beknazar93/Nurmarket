@@ -164,8 +164,6 @@ public partial class SideMenuView : UserControl
     {
         if (e.PropertyName is nameof(SideMenuViewModel.CashboxTitle) or nameof(SideMenuViewModel.CashierName) or null or "")
             UpdateTitle();
-        if (e.PropertyName is nameof(SideMenuViewModel.ShiftBalanceText) or null or "")
-            UpdateBalanceSize();
         QueueRefresh();
     }
 
@@ -202,7 +200,6 @@ public partial class SideMenuView : UserControl
         NewCaptionReports.Text = Tr.T("Отчёты", "Отчёттор", "Reports", "Raporlar", "Hisobotlar");
         NewCaptionScreen.Text = Tr.T("Экран", "Экран", "Screen", "Ekran", "Ekran");
         NewCaptionSystem.Text = Tr.T("Настройки и помощь", "Жөндөөлөр жана жардам", "Settings and help", "Ayarlar ve yardım", "Sozlamalar va yordam");
-        NewInTillCaption.Text = Tr.T("В кассе", "Кассада", "In the till", "Kasada", "Kassada");
         NewExitText.Text = Tr.T("Выйти", "Чыгуу", "Exit", "Çıkış", "Chiqish");
         // 2026-10-22 (закупки как в вебе): «Закупки» — в обоих видах меню.
         var purchases = Tr.T("Закупки", "Сатып алуулар", "Purchases", "Satın alma", "Xaridlar");
@@ -275,13 +272,6 @@ public partial class SideMenuView : UserControl
         NewInitials.Text = words.Length == 0 ? "•" : string.Concat(words.Select(w => char.ToUpperInvariant(w[0])));
     }
 
-    /// <summary>«В кассе 347 581,85 сом» — крупно; если вместо суммы слова («скрыто (слепой пересчёт)») — помельче.</summary>
-    private void UpdateBalanceSize()
-    {
-        var text = _vm?.ShiftBalanceText ?? "";
-        NewBalanceText.FontSize = text.Any(char.IsDigit) ? 26 : 16;
-    }
-
     /// <summary>Подписи, которые зависят от состояния кассы: тема (светлая/тёмная), клавиша экрана покупателя.</summary>
     private void UpdateDynamicRows()
     {
@@ -305,7 +295,6 @@ public partial class SideMenuView : UserControl
         }
         CustomerDisplayKeyText.Text = gesture;
         CustomerDisplayKeyText.IsVisible = !string.IsNullOrWhiteSpace(gesture);
-        UpdateBalanceSize();
     }
 
     // ── ячейки: права (IsVisible кнопки) + поиск ──
@@ -346,9 +335,7 @@ public partial class SideMenuView : UserControl
         // Поиск — только результаты: шапка смены уходит, пока в поле есть текст (её действия тоже находятся поиском).
         NewHero.IsVisible = !searching;
         NewSearchPanel.Margin = new Thickness(0, searching ? 0 : 12, 0, 0);
-        var shiftOpen = _vm?.IsShiftOpen == true;
-        Grid.SetColumn(NewShiftPill, shiftOpen ? 1 : 0);
-        NewShiftPill.HorizontalAlignment = shiftOpen ? Avalonia.Layout.HorizontalAlignment.Right : Avalonia.Layout.HorizontalAlignment.Left;
+        // 2026-11-29: суммы в кассе в меню больше нет — плашка смены всегда слева (раньше при открытой смене уходила вправо от «В кассе N»).
         var tokens = searching ? Normalize(_query).Split(' ', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
         var anyMatch = false;
         foreach (var c in _cells)

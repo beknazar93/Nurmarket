@@ -15,7 +15,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// • «Часы и дни недели»: тепловая карта 7 × 24 по выручке, итоги по дням недели и лучшие день/час.
 /// Сравнение — переключатель «Без сравнения / С прошлым периодом / С годом назад» (стрелки ↑↓ и %). Excel — общая кнопка оболочки владельца
 /// (<see cref="IOwnerSectionExcel"/>): выгружается открытая вкладка. Графика — без новых пакетов (рамки и цвет ячеек).</summary>
-public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel
+public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel, IOwnerSectionReload
 {
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
     private readonly StackPanel _periods = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -111,6 +111,9 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
         var (from, to, _) = Range();
         _periodLabel.Text = PeriodRange.Label(from, to);
     }
+
+    /// <summary>2026-11-29: «Обновить» в строке над разделом программы владельца — перечитать сейчас.</summary>
+    public void ReloadNow() => _ = LoadAsync();
 
     public DateTime? RefreshOnShow()
     {
@@ -342,7 +345,7 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto" + string.Concat(Enumerable.Repeat(",*", 24))), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"), MinWidth = 560 };
         for (var h = 0; h < 24; h++)
         {
-            var t = new TextBlock { Text = h.ToString(), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3) };
+            var t = new TextBlock { Text = h.ToString(), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3) };
             Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
             Grid.SetColumn(t, h + 1);
             grid.Children.Add(t);

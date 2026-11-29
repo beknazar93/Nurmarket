@@ -80,7 +80,7 @@ public partial class PurchasesWindow
             catch (Exception ex)
             {
                 PosLogger.Log($"Приём товара: штрихкод строки не принят ({ex.Message}).", "WARNING");
-                ReceiveMessage(ex.Message, warning: true);
+                ReceiveMessage(ServerOutageMonitor.UserText(ex), warning: true); // 2026-11-28: без сырого ex.Message
             }
             finally
             {

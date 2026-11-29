@@ -414,6 +414,16 @@
                   <TextBlock Text="{DynamicResource posSettings.print.totalAmount}" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushText}"/>
                   <CheckBox Grid.Column="1" x:Name="ShowTotalCheck" x:FieldModifier="public" Classes="ToggleSwitch"/>
                 </Grid>
+                <!-- 2026-11-27 (чек Умага): штрихкод товара в строке позиции (по умолчанию выключен); «отдельной строкой» — выбор места -->
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                  <TextBlock Text="{DynamicResource printSettings.itemBarcode}" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
+                  <CheckBox Grid.Column="1" x:Name="ReceiptItemBarcodeCheck" x:FieldModifier="public" Classes="ToggleSwitch"/>
+                  <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{DynamicResource printSettings.itemBarcodeHint}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{DynamicResource printSettings.itemBarcodeOwnLine}" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
+                  <CheckBox Grid.Column="1" x:Name="ReceiptItemBarcodeOwnLineCheck" x:FieldModifier="public" Classes="ToggleSwitch"/>
+                </Grid>
               </StackPanel>
             </Grid>
 

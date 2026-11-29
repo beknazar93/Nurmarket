@@ -728,7 +728,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 "" => Tr.T("Не указано", "Көрсөтүлгөн эмес", "Not specified", "Belirtilmemiş", "Ko'rsatilmagan"),
                 "cash" => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
                 // 2026-10-21: «Безналичные», как в Сводке и в окне оплаты (было «Перевод» — тот же способ, другое слово) (пакет 2, п. 87).
-                "transfer" or "card" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"),
+                "transfer" or "card" or "qr" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал, одной строкой
                 "mbank" => "MBank",
                 "mixed" => Tr.T("Смешанный", "Аралаш", "Mixed", "Karışık", "Aralash"),
                 "debt" => Tr.T("Долг", "Карыз", "Debt", "Borç", "Qarz"),

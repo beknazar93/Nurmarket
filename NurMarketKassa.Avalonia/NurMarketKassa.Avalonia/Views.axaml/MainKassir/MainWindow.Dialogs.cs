@@ -1494,6 +1494,25 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
     {
         if (AppMode.IsOwner)
             return (SwitchCashierOutcome.InvalidCredentials, Tr.T("Вход по QR-бейджу — только в кассе.", "QR-бейдж менен кирүү — кассада гана.", "QR badge sign-in works only in the till.", "QR rozetle giriş yalnızca kasada.", "QR-beydj bilan kirish — faqat kassada."), null);
+        // 2026-11-28 (вход по QR-бейджу на сервере): проверяет сервер, дальше — та же смена кассира, что по паролю (закрытие смены прежнего, переключение входа). Сервер не обслужил — локальная схема ниже.
+        if (CashierBadgeServer.LoginActive)
+        {
+            var fellBack = false;
+            var (srvOutcome, srvMessage) = await ValidateAndSwitchCashierCoreAsync(async () =>
+            {
+                var r = await CashierBadgeServerFlow.TryAsync(dialogOwner, raw, rememberMe: false).ConfigureAwait(true);
+                if (r is not null)
+                    return r;
+                fellBack = true;
+                return AuthenticationResult.Failed(AuthenticationFailure.ServerError, "");
+            }, "").ConfigureAwait(true);
+            if (!fellBack)
+            {
+                LoginWindow.LogBadgeAudit(srvOutcome == SwitchCashierOutcome.Success ? "badge_switch" : "badge_denied", App.CurrentUserId,
+                    CashierBadgeCode.TryParse(raw, out var srvId, out _) ? srvId : null, "server:" + srvOutcome);
+                return (srvOutcome, srvMessage, null);
+            }
+        }
         var login = LoginWindow.CreateBadgeLogin();
         var check = login.Check(raw);
         if (check.Status != CashierBadgeStatus.Ok || check.Record is null)
@@ -1551,6 +1570,23 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         {
             if (AppMode.IsOwner)
                 return;
+            // 2026-11-28 (вход по QR-бейджу на сервере): имя владельца бейджа до проверки сервером неизвестно — вопрос без имени, дальше SwitchCashierByBadgeAsync (сервер → при сбое локальная схема).
+            if (CashierBadgeServer.LoginActive && CashierBadgeServer.NormalizeCode(raw) is not null)
+            {
+                var okServer = await PosConfirmDialog.ShowModalAsync(this,
+                    Tr.T("Бейдж кассира: смена кассира", "Кассирдин бейджи: кассирди алмаштыруу", "Cashier badge: switch cashier", "Kasiyer rozeti: kasiyer değiştir", "Kassir beydji: kassirni almashtirish"),
+                    Tr.T("Сменить кассира по QR-бейджу? Текущая смена будет закрыта.", "Кассирди QR-бейдж боюнча алмаштырасызбы? Учурдагы смена жабылат.",
+                        "Switch the cashier by the QR badge? The current shift will be closed.", "Kasiyer QR rozetle değiştirilsin mi? Mevcut vardiya kapatılacak.", "Kassir QR-beydj bo'yicha almashtirilsinmi? Joriy smena yopiladi."),
+                    Tr.T("Сменить", "Алмаштыруу", "Switch", "Değiştir", "Almashtirish"),
+                    Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"),
+                    PosConfirmAccent.Danger, enterCancels: true).ConfigureAwait(true);
+                if (!okServer)
+                    return;
+                var (srvOutcome, srvMessage, _) = await SwitchCashierByBadgeAsync(raw, this).ConfigureAwait(true);
+                if (srvOutcome == SwitchCashierOutcome.InvalidCredentials && !string.IsNullOrWhiteSpace(srvMessage))
+                    _prompts.ShowWarning(srvMessage);
+                return;
+            }
             var login = LoginWindow.CreateBadgeLogin();
             var check = login.Check(raw);
             if (check.Status != CashierBadgeStatus.Ok || check.Record is null)

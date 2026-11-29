@@ -66,16 +66,75 @@
             <Setter Property="MinHeight" Value="72"/>
             <Setter Property="FontSize" Value="22"/>
         </Style>
+        <!-- 2026-11-28 (Tovi 1024×768): поиск был 300 и съедал вкладки («Штуч…»), текст «Оплатить … сом» упирался в края кнопки. В тесном окне — уже и мельче. -->
+        <Style Selector="Border.mn-search">
+            <Setter Property="Width" Value="300"/>
+        </Style>
+        <Style Selector=".lx-narrow Border.mn-search">
+            <Setter Property="Width" Value="180"/>
+        </Style>
+        <Style Selector=".lx-narrow Border.mn-line">
+            <Setter Property="Padding" Value="0,6"/>
+        </Style>
+        <Style Selector=".lx-narrow StackPanel.mn-steps">
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+        <Style Selector=".lx-narrow Button.mn-pay">
+            <Setter Property="MinHeight" Value="60"/>
+            <Setter Property="FontSize" Value="18"/>
+        </Style>
+        <Style Selector=".lx-short Button.mn-pay">
+            <Setter Property="MinHeight" Value="52"/>
+        </Style>
+        <!-- 2026-11-28 (адаптация экранов, одобрено владельцем: компактный «Минимал» для 1024×768 и 1024×600): высота плитки — стилем (было Height="156" в разметке, то же значение);
+             в тесном окне и на сенсорном экране название товара в две строки («Шоколад молочный», а не «Шоко…»), цветная обложка ниже, поля каталога уже. -->
+        <Style Selector="TextBlock.mn-tile-title">
+            <Setter Property="MaxLines" Value="1"/>
+        </Style>
+        <Style Selector="TextBlock.mn-total">
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style Selector="Grid#CatalogPane">
+            <Setter Property="Margin" Value="24,16,24,16"/>
+        </Style>
+        <Style Selector="Border#ReceiptPane">
+            <Setter Property="Padding" Value="24,20"/>
+        </Style>
+        <Style Selector="Button.mn-tile-btn">
+            <Setter Property="Height" Value="156"/>
+        </Style>
+        <Style Selector=".lx-narrow Button.mn-tile-btn, .lx-touch Button.mn-tile-btn">
+            <Setter Property="Height" Value="150"/>
+        </Style>
+        <Style Selector=".lx-narrow TextBlock.mn-tile-title, .lx-touch TextBlock.mn-tile-title">
+            <Setter Property="MaxLines" Value="2"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="16"/>
+        </Style>
+        <Style Selector=".lx-narrow Grid#CatalogPane">
+            <Setter Property="Margin" Value="12,10,12,8"/>
+        </Style>
+        <Style Selector=".lx-narrow Border#ReceiptPane">
+            <Setter Property="Padding" Value="14,12"/>
+        </Style>
+        <!-- 2026-11-28: квадратный монитор с запасом высоты (1280×1024, 1280×960): итог крупнее, «Оплатить» выше — высота используется, а не пустует. -->
+        <Style Selector=".lx-tall-square Button.mn-pay">
+            <Setter Property="MinHeight" Value="84"/>
+            <Setter Property="FontSize" Value="24"/>
+        </Style>
+        <Style Selector=".lx-tall-square TextBlock.mn-total">
+            <Setter Property="FontSize" Value="20"/>
+        </Style>
     </layouts:KassaLayoutBase.Styles>
 
-    <Grid>
+    <Grid x:Name="SplitRoot">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" MinWidth="440"/>
             <ColumnDefinition Width="0.5*" MinWidth="340" MaxWidth="440"/>
         </Grid.ColumnDefinitions>
 
         <!-- ======================= библиотека товаров ======================= -->
-        <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto" Margin="24,16,24,16">
+        <Grid x:Name="CatalogPane" Grid.Column="0" RowDefinitions="Auto,*,Auto">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,20">
                 <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                     <StackPanel Orientation="Horizontal">
@@ -93,7 +152,7 @@
                                 Classes.active="{Binding Catalog.SelectedTabIndex, Converter={x:Static conv:IndexEqualsConverter.Instance}, ConverterParameter=5}"/>
                     </StackPanel>
                 </ScrollViewer>
-                <Border Grid.Column="1" Classes="lx-field" CornerRadius="22" Width="300" Margin="16,0,0,0" VerticalAlignment="Center">
+                <Border Grid.Column="1" Classes="lx-field mn-search" CornerRadius="22" Margin="16,0,0,0" VerticalAlignment="Center">
                     <Grid ColumnDefinitions="Auto,*,Auto">
                         <PathIcon Data="{StaticResource IconSearch}" Margin="2,0,8,0"/>
                         <TextBox x:Name="ProductSearchBox" Classes="clearButton" MaxLength="120" Grid.Column="1" Text="{Binding Catalog.SearchText}"
@@ -146,7 +205,7 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="pos:CatalogProductTileVm">
                                 <!-- 2026-10-19, К1: ширина — по ряду (KassaLayoutBase.FitTilesToRow, желаемая 156). -->
-                                <Button Classes="lx-tile" Width="{DynamicResource LxTileWidth}" Height="156" Margin="0,0,16,16"
+                                <Button Classes="lx-tile mn-tile-btn" Width="{DynamicResource LxTileWidth}" Margin="0,0,16,16"
                                         Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Catalog.SelectProductCommand}"
                                         CommandParameter="{Binding}">
                                     <Border Classes="mn-tile lx-tile-face">
@@ -161,10 +220,12 @@
                                                            Source="{Binding ProductImagePath, Converter={x:Static conv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"/>
                                                     <!-- 2026-11-20: кнопка-лупа — увеличить фото (нажатие по плитке по-прежнему кладёт товар в чек; кнопка забирает нажатие себе) -->
                                                     <dlg:PhotoZoomButton HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4"/>
+                                                    <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): бейдж «PLU 12» слева сверху обложки (лупа — справа снизу). Без модуля не виден. -->
+                                                    <ctl:PluBadge HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,0,0"/>
                                                 </Panel>
                                             </Border>
                                             <StackPanel Grid.Row="1" Spacing="2" Margin="12,8,12,10">
-                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" MaxLines="1"
+                                                <TextBlock Classes="mn-tile-title" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
                                                            TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
                                                 <TextBlock FontSize="13" Foreground="{DynamicResource BrushTextSoft}">
                                                     <Run Text="{Binding PriceLine, Converter={StaticResource PriceAmountConverter}}"/><Run Text=" "/><Run Text="{DynamicResource csh.catalog.currency}"/>
@@ -191,8 +252,8 @@
         </Grid>
 
         <!-- ======================= текущая продажа ======================= -->
-        <Border Grid.Column="1" Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}"
-                BorderThickness="1,0,0,0" Padding="24,20">
+        <Border x:Name="ReceiptPane" Grid.Column="1" Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}"
+                BorderThickness="1,0,0,0">
             <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
                 <!-- Заголовок и под ним — какой чек открыт (переключение — в выпадающем списке). -->
                 <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,12">
@@ -284,7 +345,7 @@
                                             </StackPanel>
                                             <TextBlock Grid.Column="1" Classes="lx-money" FontSize="15" VerticalAlignment="Top"
                                                        Text="{Binding LineTotal, Converter={x:Static conv:MoneyConverter.Instance}}"/>
-                                            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
+                                            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Classes="mn-steps" Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
                                                 <Button Classes="lx-step" Width="40" Height="40" AutomationProperties.Name="{Binding DecreaseName}" Command="{Binding DecreaseCommand}" CommandParameter="{Binding}"
                                                         ToolTip.Tip="{DynamicResource csh.cart.decreaseTooltip}">
                                                     <PathIcon Data="{StaticResource IconMinus}"/>
@@ -335,8 +396,8 @@
                         <TextBlock Grid.Column="1" Text="{Binding Basket.DiscountDisplay}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{DynamicResource onecLayout.totalLabel}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Basket.TotalDisplay}" FontSize="15" FontWeight="SemiBold"
+                        <TextBlock Classes="mn-total" Text="{DynamicResource onecLayout.totalLabel}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock Classes="mn-total" Grid.Column="1" Text="{Binding Basket.TotalDisplay}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource BrushMoney}"/>
                     </Grid>
                 </StackPanel>

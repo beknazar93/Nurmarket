@@ -117,6 +117,11 @@
             <TextBlock x:Name="ShiftCloseTitle" Classes="SettingsCardTitle" FontSize="14"/>
             <CheckBox x:Name="BlindCashCountCheck" Classes="ToggleSwitch" IsCheckedChanged="BlindCashCount_Changed"/>
             <TextBlock x:Name="BlindCashCountDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+            <!-- 2026-11-28 (владелец): автозакрытие смены в 23:59 — только сфера «Продуктовый» (UserPreferences.ShiftAutoCloseMidnight, MidnightShiftRule). Тексты — в коде (RefreshShiftCloseUi). -->
+            <StackPanel x:Name="ShiftAutoCloseBox" Spacing="8" Margin="0,8,0,0" IsVisible="False">
+              <CheckBox x:Name="ShiftAutoCloseCheck" Classes="ToggleSwitch" IsCheckedChanged="ShiftAutoClose_Changed"/>
+              <TextBlock x:Name="ShiftAutoCloseDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+            </StackPanel>
           </StackPanel>
         </Border>
 

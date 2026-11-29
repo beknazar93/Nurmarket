@@ -640,10 +640,14 @@ public partial class ReturnSaleDialog
         return "";
     }
 
+    /// <summary>2026-11-29 (ответ Умара: баллы при возврате считает сервер): bonus_return_preview выбранного чека — для подсказки «Вернётся клиенту / снимется начисленных»; null — поля нет.</summary>
+    private BonusReturnPreview? _bonusPreview;
+
     private void FillLinesFromSale(JsonElement sale)
     {
         Lines.Clear();
         _stockUnitsPerQty.Clear();
+        _bonusPreview = BonusReturnPreview.TryParse(sale); // 2026-11-29: необязательное поле чека; нет его — подсказки нет
         // 2026-11-06 (Б-2): снимок чека «до возврата»; чек прочитан заново — снимается и запрет повтора после неясного ответа.
         _saleSnapshot = sale.ValueKind == JsonValueKind.Object ? ReturnSnapshot.From(sale) : null;
         if (string.Equals(_returnUnknownSaleId, _currentSaleId, StringComparison.OrdinalIgnoreCase))

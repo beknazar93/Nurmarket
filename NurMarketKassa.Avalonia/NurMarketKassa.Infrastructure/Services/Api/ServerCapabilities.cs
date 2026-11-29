@@ -113,6 +113,50 @@ public static class ServerCapabilities
     /// <summary>2026-11-26 (Ф2): торг бота-продавца — блок «Торг» в настройках, правила по товарам, «Проверить торг», журнал оферт, блок в отчёте.</summary>
     public const string BotBargain = "bot_bargain";
 
+    // 2026-11-28 (ответ Умара 28.11, сервер bdg2811): вход кассира по QR-бейджу на сервере. Без признаков касса входит прежней локальной схемой (CashierBadgeLogin).
+    /// <summary>Сервер умеет вход/выпуск/отзыв QR-бейджей: POST users/auth/badge/, users/employees/{id}/badges/.</summary>
+    public const string BadgeLogin = "badge_login";
+    /// <summary>У компании вход по QR-бейджу включён (подключён kassa-badge: тариф, пробный период или покупка).</summary>
+    public const string BadgeLoginEnabled = "badge_login_enabled";
+
+    /// <summary>2026-11-28: как <see cref="Cached"/>, но и на экране входа: после перезапуска компания ещё не загружена, ключ аккаунта в памяти («c:id|») не совпадает с сохранённым («c:id|id»), и список с диска не находился.
+    /// Если по точному ключу ответа нет — берётся сохранённый список того же аккаунта (по префиксу ключа). null — списка нет нигде.</summary>
+    public static bool? CachedLoose(string name)
+    {
+        if (Cached(name) is { } known)
+            return known;
+        try
+        {
+            var last = UserPreferences.Instance.LastDataAccountKey;
+            var path = FilePath;
+            if (string.IsNullOrWhiteSpace(last) || !File.Exists(path))
+                return null;
+            var text = AtomicFile.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(text))
+                return null;
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("accounts", out var accounts) || accounts.ValueKind != JsonValueKind.Object)
+                return null;
+            var prefix = DiskKey(last + "|");
+            foreach (var entry in accounts.EnumerateObject())
+            {
+                if (!entry.Name.StartsWith(prefix, StringComparison.Ordinal)
+                    || entry.Value.ValueKind != JsonValueKind.Object
+                    || !entry.Value.TryGetProperty("features", out var list) || list.ValueKind != JsonValueKind.Array)
+                    continue;
+                var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                Collect(list, set);
+                return set.Contains(name);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or System.Security.SecurityException)
+        {
+            PosLogger.Log($"Признаки сервера (capabilities): сохранённый список не прочитан ({ex.GetType().Name}).", "WARNING");
+        }
+        return null;
+    }
+
     /// <summary>2026-11-05: синхронная проверка признака для мест, где ждать сеть нельзя (расчёт «Касса:», тело чека). true — признак есть у ЭТОГО аккаунта; нет списка, он устарел
     /// или запрос не удался — false (поведение «как раньше»). Если список не получен или старше срока, в фоне просит его заново (ServerAddons.Api — тот же клиент, что у бонусов).</summary>
     public static bool Has(string name)

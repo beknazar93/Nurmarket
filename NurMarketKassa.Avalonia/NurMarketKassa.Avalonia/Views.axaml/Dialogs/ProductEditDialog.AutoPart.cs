@@ -129,6 +129,7 @@ public partial class ProductEditDialog
         _apBase = existing is null ? null : PartMetaStore.Get(existing.Id)?.Clone();
         FillAutoPart(_apBase);
         RememberAutoPartOriginal();
+        InitPartSuggest(); // 2026-11-28: «Найдено: название · марка — Подставить» по каталожному номеру (только новый товар)
     }
 
     /// <summary>2026-11-20 (С5): гарантия и признаки — из слияния «сервер, потом местный файл» (<see cref="AutoPartsProductMeta.Get"/>).</summary>

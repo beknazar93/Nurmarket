@@ -81,8 +81,9 @@ public sealed class A4SheetOptions
         Frame = Frame, FrameThicknessMm = FrameThicknessMm, FrameRadiusMm = FrameRadiusMm, FrameGray = FrameGray, FrameDashed = FrameDashed,
     };
 
-    /// <summary>2026-11-27: внутренний отступ содержимого ячейки, мм — 1,2 как раньше; с рамкой не меньше её толщины и зазора до текста.</summary>
-    public double ContentPadMm => Frame ? Math.Max(1.2, LabelFrameSpec.From(this).KeepOutMm) : 1.2;
+    /// <summary>2026-11-27: внутренний отступ содержимого ячейки, мм — 1,2 как раньше; с рамкой — 2 мм и не меньше толщины рамки с зазором
+    /// (фото владельца: название и цена касались линии рамки).</summary>
+    public double ContentPadMm => Frame ? Math.Max(2.0, LabelFrameSpec.From(this).KeepOutMm + 0.5) : 1.2;
 }
 
 /// <summary>Одна позиция листа A4: данные товара (в PriceTagData цена уже готова — «новая», старая в OldPriceText), копии, ПЛУ, описание.</summary>
@@ -90,13 +91,17 @@ public sealed record A4SheetItem(PriceTagData Data, int Copies, string? Plu = nu
 
 /// <summary>Раскладка листа: размер листа, размер ячейки и верх сетки (мм).</summary>
 public readonly record struct SheetGeometry(double PageWmm, double PageHmm, double CellWmm, double CellHmm, double GridTopMm,
-    int Columns, int Rows, bool HasHeader, double HeaderHeightMm, double GridLeftMm = A4SheetService.MarginMm, double PitchXmm = 0, double PitchYmm = 0)
+    int Columns, int Rows, bool HasHeader, double HeaderHeightMm, double GridLeftMm = A4SheetService.MarginMm, double PitchXmm = 0, double PitchYmm = 0,
+    double HeaderTopMm = A4SheetService.MarginMm)
 {
     public int PerPage => Columns * Rows;
     /// <summary>Шаг по горизонтали/вертикали между ячейками; 0 — ячейка плюс промежуток обычной сетки.</summary>
     public double StepX => PitchXmm > 0 ? PitchXmm : CellWmm + A4SheetService.GapMm;
     public double StepY => PitchYmm > 0 ? PitchYmm : CellHmm + A4SheetService.GapMm;
 }
+
+/// <summary>2026-11-28 (владелец: принтер Epson A4): непечатные поля принтера, мм (слева, сверху, справа, снизу). У Epson при лотке ~3/3/3/14 мм.</summary>
+public readonly record struct PrinterMargins(double LeftMm, double TopMm, double RightMm, double BottomMm);
 
 /// <summary>2026-11-01 (П-6): готовый формат листа самоклеящейся бумаги A4. Размеры — по распространённым листам (без промежутков или с
 /// типовыми промежутками); у каждого производителя они могут отличаться на доли миллиметра — «сверьте с упаковкой бумаги» или «Свой формат».
@@ -144,7 +149,10 @@ public static class A4SheetService
     /// <summary>Сколько ячеек первого листа пропустить («Начать с ячейки №»).</summary>
     public static int SkipCells(A4SheetOptions o) => Math.Clamp(o.StartCell - 1, 0, Math.Max(GetGeometry(o).PerPage - 1, 0));
 
-    public static SheetGeometry GetGeometry(A4SheetOptions o)
+    /// <param name="printable">2026-11-28 (принтер Epson A4: снизу непечатное поле 14 мм): поля принтера. Обычная сетка (не готовый формат и не «Свой»)
+    /// отступает от края не меньше поля принтера + 0,5 мм — ряды и столбцы ужимаются в печатную область, нижний ряд не уходит в поле. Поля не больше 7,5 мм
+    /// (почти все принтеры) или null — раскладка прежняя. Готовые форматы и «Свой» привязаны к вырубке бумаги и не двигаются (см. <see cref="CellsOutsidePrintable"/>).</param>
+    public static SheetGeometry GetGeometry(A4SheetOptions o, PrinterMargins? printable = null)
     {
         var offX = Math.Clamp(o.OffsetXmm, -10, 10);
         var offY = Math.Clamp(o.OffsetYmm, -10, 10);
@@ -154,9 +162,18 @@ public static class A4SheetService
         {
             var cw = Math.Clamp(o.CellWmm, 5, 297);
             var ch = Math.Clamp(o.CellHmm, 5, 297);
-            return new SheetGeometry(o.Landscape ? 297 : 210, o.Landscape ? 210 : 297, cw, ch, Math.Clamp(o.MarginTopMm, 0, 100) + offY,
-                Math.Clamp(o.Columns, 1, 10), Math.Clamp(o.Rows, 1, 30), false, 0, Math.Clamp(o.MarginLeftMm, 0, 100) + offX,
-                Math.Clamp(o.PitchXmm, 5, 297), Math.Clamp(o.PitchYmm, 5, 297));
+            var pw = o.Landscape ? 297 : 210;
+            var ph = o.Landscape ? 210 : 297;
+            var left = Math.Clamp(o.MarginLeftMm, 0, 100) + offX;
+            var top = Math.Clamp(o.MarginTopMm, 0, 100) + offY;
+            var px = Math.Clamp(o.PitchXmm, 5, 297);
+            var py = Math.Clamp(o.PitchYmm, 5, 297);
+            // 2026-11-27 (фото владельца: поле 10 мм + 3 ячейки по 70 мм на листе 210 мм — третий столбец уходил за край и резался): ячейки, которые не
+            // помещаются на лист целиком, не печатаются (в окне предупреждение — CustomGridOverflows); сетка сдвигом не «чинится», чтобы не разъехаться с вырубкой.
+            var colsFit = left + cw > pw + FitTolMm ? 1 : 1 + (int)Math.Floor((pw + FitTolMm - left - cw) / px);
+            var rowsFit = top + ch > ph + FitTolMm ? 1 : 1 + (int)Math.Floor((ph + FitTolMm - top - ch) / py);
+            return new SheetGeometry(pw, ph, cw, ch, top, Math.Min(Math.Clamp(o.Columns, 1, 10), Math.Max(colsFit, 1)),
+                Math.Min(Math.Clamp(o.Rows, 1, 30), Math.Max(rowsFit, 1)), false, 0, left, px, py);
         }
         var landscape = o.Landscape;
         var pageW = landscape ? 297.0 : 210.0;
@@ -165,11 +182,122 @@ public static class A4SheetService
         var rows = Math.Clamp(o.Rows, 1, 30);
         var hasHeader = !string.IsNullOrWhiteSpace(o.Title);
         var headerH = hasHeader ? HeaderMm : 0;
-        var usableW = pageW - 2 * MarginMm;
-        var usableH = pageH - 2 * MarginMm - headerH;
+        var pm = printable ?? default;
+        double M(double printer) => Math.Max(MarginMm, double.IsFinite(printer) && printer > 0 ? Math.Min(printer, 40) + 0.5 : 0);
+        var (mL, mT, mR, mB) = (M(pm.LeftMm), M(pm.TopMm), M(pm.RightMm), M(pm.BottomMm));
+        var usableW = pageW - mL - mR;
+        var usableH = pageH - mT - mB - headerH;
         var cellW = Math.Max((usableW - GapMm * (cols - 1)) / cols, 5);
         var cellH = Math.Max((usableH - GapMm * (rows - 1)) / rows, 5);
-        return new SheetGeometry(pageW, pageH, cellW, cellH, MarginMm + headerH + offY, cols, rows, hasHeader, headerH, MarginMm + offX);
+        return new SheetGeometry(pageW, pageH, cellW, cellH, mT + headerH + offY, cols, rows, hasHeader, headerH, mL + offX, HeaderTopMm: mT);
+    }
+
+    /// <summary>2026-11-28: заходят ли ячейки листа (готовый формат, «Свой» или сдвиг) в непечатное поле принтера — там часть этикетки не напечатается.</summary>
+    public static bool CellsOutsidePrintable(SheetGeometry geo, PrinterMargins? printable)
+    {
+        if (printable is not { } pm)
+            return false;
+        const double tol = 0.3;
+        var left = geo.GridLeftMm;
+        var top = geo.GridTopMm;
+        var right = geo.GridLeftMm + (geo.Columns - 1) * geo.StepX + geo.CellWmm;
+        var bottom = geo.GridTopMm + (geo.Rows - 1) * geo.StepY + geo.CellHmm;
+        return left < pm.LeftMm - tol || top < pm.TopMm - tol || right > geo.PageWmm - pm.RightMm + tol || bottom > geo.PageHmm - pm.BottomMm + tol;
+    }
+
+    /// <summary>2026-11-28: поля принтера из параметров страницы задания (сотые доли дюйма → мм); не прочитались — null.</summary>
+    public static PrinterMargins? MarginsOf(PageSettings ps)
+    {
+        try
+        {
+            var area = ps.PrintableArea; // уже в ориентации страницы (при альбомной .NET меняет оси местами)
+            var paper = ps.PaperSize; // всегда книжная
+            double w = paper.Width, h = paper.Height, l = area.Left, t = area.Top, aw = area.Width, ah = area.Height;
+            if (ps.Landscape)
+                (w, h) = (h, w);
+            const double k = 0.254;
+            return new PrinterMargins(l * k, t * k, Math.Max(0, (w - l - aw) * k), Math.Max(0, (h - t - ah) * k));
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"A4 sheet: printer margins not read: {ex.GetType().Name}", "WARNING");
+            return null;
+        }
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, PrinterMargins?> MarginsCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>2026-11-28: поля принтера для листа A4 (для предпросмотра — тот же расчёт, что при печати). Медленно (драйвер) — вызывать не в окне, результат помнится.</summary>
+    public static PrinterMargins? ReadPrinterMargins(string? printerName, bool landscape)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(printerName))
+            return null;
+        return MarginsCache.GetOrAdd(printerName + "|" + landscape, _ =>
+        {
+            try
+            {
+                using var doc = new PrintDocument();
+                doc.PrinterSettings.PrinterName = printerName;
+                if (!doc.PrinterSettings.IsValid)
+                    return null;
+                doc.DefaultPageSettings.PaperSize = ResolveA4Paper(doc, 827, 1169);
+                doc.DefaultPageSettings.Landscape = landscape;
+                return MarginsOf(doc.DefaultPageSettings);
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"A4 sheet: printer margins not read: {ex.GetType().Name}", "WARNING");
+                return null;
+            }
+        });
+    }
+
+    private const double FitTolMm = 0.5;
+
+    /// <summary>2026-11-27: «Свой формат» — заданные колонки/строки не помещаются на лист целиком (лишние не печатаются).</summary>
+    public static bool CustomGridOverflows(A4SheetOptions o)
+    {
+        if (o.Preset != CustomPreset)
+            return false;
+        var g = GetGeometry(o);
+        return g.Columns < Math.Clamp(o.Columns, 1, 10) || g.Rows < Math.Clamp(o.Rows, 1, 30);
+    }
+
+    /// <summary>2026-11-27: какие стороны рамки рисует ячейка <paramref name="slot"/> листа. Без промежутка между ячейками общую границу рисует одна
+    /// (сосед справа/снизу есть — свою правую/нижнюю сторону не рисуем), иначе внутренние линии вдвое толще внешних.</summary>
+    internal static FrameSides FrameSidesFor(SheetGeometry geo, int slot, int firstLabel, int labelCount)
+    {
+        var sides = FrameSides.All;
+        var idx = firstLabel + slot;
+        if (geo.StepX <= geo.CellWmm + 0.05 && slot % geo.Columns < geo.Columns - 1 && idx + 1 < labelCount)
+            sides &= ~FrameSides.Right;
+        if (geo.StepY <= geo.CellHmm + 0.05 && slot / geo.Columns < geo.Rows - 1 && idx + geo.Columns < labelCount)
+            sides &= ~FrameSides.Bottom;
+        return sides;
+    }
+
+    /// <summary>2026-11-27: автоподбор шрифта ценника — масштаб названия (с ПЛУ и описанием) и цены (со старой ценой и значком).</summary>
+    internal readonly record struct FitScales(double Name, double Price);
+
+    /// <summary>2026-11-27: автоподбор шрифта ценника. Название — до <see cref="MaxNameLines"/> строк целиком, цена в ширину, всё вместе по высоте ячейки.
+    /// Сначала уменьшается только название (до 55 %, цена как задал владелец); не помогло — уменьшаются оба (не меньше 40 %). Шрифт, который помещается,
+    /// не трогаем.</summary>
+    internal const int MaxNameLines = 3;
+    /// <summary>Минимальная высота штрихкода с цифрами при автоподборе, мм (меньше сканер читает плохо).</summary>
+    internal const double MinBarMm = 8;
+    internal const double MinFitScale = 0.4;
+    private const double NameOnlyFloor = 0.55;
+
+    internal static FitScales FitScale(Func<double, double, bool> fits)
+    {
+        for (var kn = 1.0; kn >= NameOnlyFloor - 1e-9; kn *= 0.95)
+            if (fits(kn, 1))
+                return new FitScales(kn, 1);
+        var s = 0.95;
+        while (s > MinFitScale && !fits(Math.Max(NameOnlyFloor * s, 0.3), s))
+            s *= 0.95;
+        s = Math.Max(s, MinFitScale);
+        return new FitScales(Math.Max(NameOnlyFloor * s, 0.3), s);
     }
 
     /// <summary>Каждая копия — отдельная этикетка в сетке.</summary>
@@ -205,8 +333,76 @@ public static class A4SheetService
         return new Font("Arial", px, style, GraphicsUnit.Pixel);
     }
 
+    /// <summary>2026-11-27: во сколько раз уменьшить шрифты ценника, чтобы он вместился в ячейку (1 — вмещается как есть). GDI+.</summary>
+    internal static FitScales FitCellScale(A4SheetItem it, A4SheetOptions o, double cellWmm, double cellHmm)
+    {
+        var W = Px(cellWmm);
+        var H = Px(cellHmm);
+        var pad = Px(o.ContentPadMm);
+        var innerW = Math.Max(W - 2 * pad, 4);
+        var innerH = Math.Max(H - 2 * pad, 4);
+        var gap = Px(0.8);
+        using var scratch = new Bitmap(1, 1);
+        using var mg = Graphics.FromImage(scratch);
+        mg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+        using var single = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
+        using var wrapAll = new StringFormat { Alignment = StringAlignment.Center };
+        var data = it.Data;
+        var showName = o.ShowName && !string.IsNullOrWhiteSpace(data.ProductName);
+        var code = data.Barcode?.Trim();
+        var showBar = o.ShowBarcode && !string.IsNullOrWhiteSpace(code);
+        var pluText = o.ShowPlu && !string.IsNullOrWhiteSpace(it.Plu) ? Tr.T("ПЛУ", "ПЛУ", "PLU", "PLU", "PLU") + " " + it.Plu!.Trim() : null;
+        var desc = o.ShowDescription && !string.IsNullOrWhiteSpace(it.Description) ? it.Description!.Trim() : null;
+        var showPrice = o.ShowPrice && !string.IsNullOrWhiteSpace(data.PriceText);
+        var oldText = showPrice && o.ShowDiscount && !string.IsNullOrWhiteSpace(data.OldPriceText) ? data.OldPriceText : null;
+        var gap0 = gap;
+        var blocks0 = (showName ? 1 : 0) + (showBar ? 1 : 0) + (pluText != null ? 1 : 0) + (desc != null ? 1 : 0) + (showPrice ? 1 : 0);
+        bool Fits(double kn, double kp)
+        {
+            using var nf = MakeFont(o.Name, kn);
+            using var pf = MakeFont(o.Price, kp);
+            using var of = MakeFont(o.OldPrice ?? new A4TextStyle { SizePt = 12, Bold = false }, kp, strike: true);
+            using var plf = MakeFont(o.Plu ?? new A4TextStyle { SizePt = 12, Bold = true }, kn);
+            using var df = MakeFont(o.Description ?? new A4TextStyle { SizePt = 10, Bold = false }, kn);
+            float h = 0;
+            if (showName)
+            {
+                var sz = mg.MeasureString(data.ProductName, nf, (int)innerW, wrapAll);
+                if (sz.Height > nf.GetHeight(mg) * (MaxNameLines + 0.05f))
+                    return false;
+                h += sz.Height + 1;
+            }
+            if (pluText != null)
+            {
+                var m = mg.MeasureString(pluText, plf, 100000, single);
+                if (m.Width > innerW)
+                    return false;
+                h += m.Height;
+            }
+            if (desc != null)
+                h += Math.Min(mg.MeasureString(desc, df, (int)innerW, wrapAll).Height, df.GetHeight(mg) * 2.05f) + 1;
+            if (showPrice)
+            {
+                var m = mg.MeasureString(data.PriceText, pf, 100000, single);
+                if (m.Width > innerW)
+                    return false;
+                h += m.Height;
+                if (oldText != null)
+                {
+                    var mo = mg.MeasureString(oldText, of, 100000, single);
+                    if (mo.Width > innerW * 0.6f)
+                        return false;
+                    h += mo.Height;
+                }
+            }
+            var bar = showBar ? Math.Min(Px(LabelAutoLayout.PxToMm(Math.Clamp(o.BarcodeHeightPx, 8, 300))), Px(MinBarMm)) : 0f;
+            return h + bar + gap0 * Math.Max(blocks0 - 1, 0) <= innerH + 0.5f;
+        }
+        return FitScale(Fits);
+    }
+
     /// <summary>Рисует одну этикетку в мировых координатах g (точки 203 dpi, начало — левый верхний угол ячейки).</summary>
-    public static void DrawCell(Graphics g, A4SheetItem it, A4SheetOptions o, double cellWmm, double cellHmm)
+    public static void DrawCell(Graphics g, A4SheetItem it, A4SheetOptions o, double cellWmm, double cellHmm, FrameSides sides = FrameSides.All)
     {
         var W = Px(cellWmm);
         var H = Px(cellHmm);
@@ -222,7 +418,7 @@ public static class A4SheetService
         mg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
 
         if (o.Frame)
-            LabelFrameSpec.From(o).DrawGdi(g, W, H); // 2026-11-27: рамка ценника — внутри ячейки, вместо пунктира реза
+            LabelFrameSpec.From(o).DrawGdi(g, W, H, sides); // 2026-11-27: рамка ценника — внутри ячейки, вместо пунктира реза
         else if (o.CutLines)
         {
             using var pen = new Pen(Color.FromArgb(170, 170, 170), 1f) { DashStyle = DashStyle.Dash };
@@ -235,12 +431,6 @@ public static class A4SheetService
         var data = it.Data;
 
         // Блоки сверху вниз: название, штрихкод, ПЛУ, описание, цена (старая зачёркнутая — над новой).
-        using var nameFont = MakeFont(o.Name);
-        using var priceFont = MakeFont(o.Price);
-        using var oldFont = MakeFont(o.OldPrice ?? new A4TextStyle { SizePt = 12, Bold = false }, 1, strike: true); // 2026-11-01 (П-8): стиль старой цены, ПЛУ и описания — из настроек листа
-        using var smallBold = MakeFont(o.Plu ?? new A4TextStyle { SizePt = 12, Bold = true });
-        using var descFont = MakeFont(o.Description ?? new A4TextStyle { SizePt = 10, Bold = false });
-        using var badgeFont = MakeFont(new A4TextStyle { SizePt = 9, Bold = true });
         var badgeText = o.ShowDiscount && !string.IsNullOrWhiteSpace(data.DiscountText) ? data.DiscountText!.Trim() : null;
 
         var showName = o.ShowName && !string.IsNullOrWhiteSpace(data.ProductName);
@@ -251,18 +441,28 @@ public static class A4SheetService
         var showPrice = o.ShowPrice && !string.IsNullOrWhiteSpace(data.PriceText);
         var oldText = showPrice && o.ShowDiscount && !string.IsNullOrWhiteSpace(data.OldPriceText) ? data.OldPriceText : null;
 
+        // 2026-11-27: автоподбор шрифта (см. FitScale) — название целиком (до 3 строк), цена не обрезается, всё вмещается в ячейку по высоте.
+        using var wrapAll = new StringFormat { Alignment = StringAlignment.Center };
+        var k = FitCellScale(it, o, cellWmm, cellHmm);
+        using var nameFont = MakeFont(o.Name, k.Name);
+        using var priceFont = MakeFont(o.Price, k.Price);
+        using var oldFont = MakeFont(o.OldPrice ?? new A4TextStyle { SizePt = 12, Bold = false }, k.Price, strike: true); // 2026-11-01 (П-8): стиль старой цены, ПЛУ и описания — из настроек листа
+        using var smallBold = MakeFont(o.Plu ?? new A4TextStyle { SizePt = 12, Bold = true }, k.Name);
+        using var descFont = MakeFont(o.Description ?? new A4TextStyle { SizePt = 10, Bold = false }, k.Name);
+        using var badgeFont = MakeFont(new A4TextStyle { SizePt = 9, Bold = true }, k.Price);
+
         var hName = 0f; var hPlu = 0f; var hDesc = 0f; var hPrice = 0f; var hOld = 0f;
         if (showName)
         {
             var line = nameFont.GetHeight(mg);
-            var sz = mg.MeasureString(data.ProductName, nameFont, (int)innerW, center);
-            hName = Math.Min(sz.Height, line * 2.05f) + 1;
+            var sz = mg.MeasureString(data.ProductName, nameFont, (int)innerW, wrapAll);
+            hName = Math.Min(sz.Height, line * (MaxNameLines + 0.05f)) + 1;
         }
         if (pluText != null) hPlu = mg.MeasureString(pluText, smallBold, (int)innerW, single).Height;
         if (desc != null)
         {
             var line = descFont.GetHeight(mg);
-            hDesc = Math.Min(mg.MeasureString(desc, descFont, (int)innerW, center).Height, line * 2.05f) + 1;
+            hDesc = Math.Min(mg.MeasureString(desc, descFont, (int)innerW, wrapAll).Height, line * 2.05f) + 1;
         }
         if (showPrice)
         {
@@ -291,9 +491,9 @@ public static class A4SheetService
         if (showBar)
         {
             var rect = new RectangleF(pad, y, innerW, hBar);
-            var digitsH = Math.Min(rect.Height * 0.2f, 14f);
+            var digitsH = Math.Min(rect.Height * 0.28f, 30f); // 2026-11-27: цифры под штрихами были мелкие (≈1,6 мм), стали ≈3 мм
             BarcodeLabelService.DrawLinearBlock(g, rect, new RectangleF(0, 0, W, H), code, LabelBarcodeFormat.Auto, 2,
-                digitsH, Math.Clamp(digitsH * 0.7f, 6f, 12f));
+                digitsH, Math.Clamp(digitsH * 0.62f, 6f, 18f));
             y += hBar + gap;
         }
         if (pluText != null)
@@ -333,14 +533,14 @@ public static class A4SheetService
     }
 
     /// <summary>Картинка одной этикетки в разрешении <paramref name="dpi"/> (для печати на принтере).</summary>
-    internal static Bitmap RenderCell(A4SheetItem it, A4SheetOptions o, SheetGeometry geo, int dpi)
+    internal static Bitmap RenderCell(A4SheetItem it, A4SheetOptions o, SheetGeometry geo, int dpi, FrameSides sides = FrameSides.All)
     {
         var bmp = new Bitmap(Math.Max((int)Math.Round(geo.CellWmm / 25.4 * dpi), 10), Math.Max((int)Math.Round(geo.CellHmm / 25.4 * dpi), 10));
         BarcodeLabelService.PinTextDpi(bmp); // 2026-11-08: цифры под штрихкодом (шрифт в пунктах) не зависят от масштаба экрана
         using var g = Graphics.FromImage(bmp);
         g.Clear(Color.White);
         g.ScaleTransform(dpi / WorldDpi, dpi / WorldDpi);
-        DrawCell(g, it, o, geo.CellWmm, geo.CellHmm);
+        DrawCell(g, it, o, geo.CellWmm, geo.CellHmm, sides);
         return bmp;
     }
 
@@ -353,9 +553,9 @@ public static class A4SheetService
     }
 
     /// <summary>Предпросмотр одного листа (номер с нуля) — целая страница в разрешении <paramref name="dpi"/>.</summary>
-    public static Bitmap RenderPage(IReadOnlyList<A4SheetItem> expanded, int pageIndex, A4SheetOptions o, int dpi = 110)
+    public static Bitmap RenderPage(IReadOnlyList<A4SheetItem> expanded, int pageIndex, A4SheetOptions o, int dpi = 110, PrinterMargins? printable = null)
     {
-        var geo = GetGeometry(o);
+        var geo = GetGeometry(o, printable); // 2026-11-28: с полями выбранного принтера — как при печати
         var bmp = new Bitmap((int)Math.Round(geo.PageWmm / 25.4 * dpi), (int)Math.Round(geo.PageHmm / 25.4 * dpi));
         BarcodeLabelService.PinTextDpi(bmp); // 2026-11-08: предпросмотр = печать при любом масштабе экрана
         using var g = Graphics.FromImage(bmp);
@@ -365,7 +565,7 @@ public static class A4SheetService
         {
             var state = g.Save();
             g.ScaleTransform(scale, scale);
-            g.TranslateTransform(Px(geo.GridLeftMm), Px(MarginMm));
+            g.TranslateTransform(Px(geo.GridLeftMm), Px(geo.HeaderTopMm));
             DrawHeader(g, o.Title, geo.PageWmm - 2 * MarginMm);
             g.Restore(state);
         }
@@ -385,7 +585,7 @@ public static class A4SheetService
                 g.DrawRectangle(skipPen, 0.5f, 0.5f, Px(geo.CellWmm) - 1, Px(geo.CellHmm) - 1);
             }
             else
-                DrawCell(g, expanded[start + i], o, geo.CellWmm, geo.CellHmm);
+                DrawCell(g, expanded[start + i], o, geo.CellWmm, geo.CellHmm, FrameSidesFor(geo, i, start, expanded.Count));
             g.Restore(state);
         }
         return bmp;
@@ -408,11 +608,30 @@ public static class A4SheetService
         doc.DefaultPageSettings.Landscape = o.Landscape && FindFormat(o.Preset) is null;
         doc.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
         var skip = SkipCells(o);
+        var marginsRead = false;
+        (float X, float Y) hard = default;
         doc.PrintPage += (_, e) =>
         {
             var g = e.Graphics!;
             var dpi = BarcodeLabelService.RenderDpiFor(g.DpiX);
-            var (hx, hy) = BarcodeLabelService.HardMargins(e); // 2026-11-08: ячейки от края листа (вырубка самоклеящейся бумаги), а не от печатной области
+            if (!marginsRead)
+            {
+                // 2026-11-28 (Epson A4: снизу непечатное поле 14 мм — нижний ряд обычной сетки срезался): поля принтера — один раз на задание; обычная сетка
+                // ужимается в печатную область (число ячеек на листе то же — нумерация листов не меняется). Готовые форматы и «Свой» — как раньше.
+                marginsRead = true;
+                hard = BarcodeLabelService.HardMargins(e); // 2026-11-08: ячейки от края листа (вырубка самоклеящейся бумаги), а не от печатной области
+                if (MarginsOf(e.PageSettings) is { } pm)
+                {
+                    var fitted = GetGeometry(o, pm);
+                    if (fitted.PerPage == geo.PerPage)
+                        geo = fitted;
+                    if (CellsOutsidePrintable(geo, pm))
+                        PosLogger.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "A4 sheet: cells reach the printer's unprintable margins (L{0:0.#} T{1:0.#} R{2:0.#} B{3:0.#} mm) — edge labels may be cut.",
+                            pm.LeftMm, pm.TopMm, pm.RightMm, pm.BottomMm), "WARNING");
+                }
+            }
+            var (hx, hy) = hard;
             if (geo.HasHeader)
             {
                 var hw = geo.PageWmm - 2 * MarginMm;
@@ -423,7 +642,7 @@ public static class A4SheetService
                     hg.ScaleTransform(dpi / WorldDpi, dpi / WorldDpi);
                     DrawHeader(hg, o.Title, hw);
                 }
-                BarcodeLabelService.DrawOnPrinterPage(g, hb, geo.GridLeftMm, MarginMm, dpi, hx, hy);
+                BarcodeLabelService.DrawOnPrinterPage(g, hb, geo.GridLeftMm, geo.HeaderTopMm, dpi, hx, hy);
             }
             var start = pageIndex * geo.PerPage - skip; // 2026-11-01 (П-6): «Начать с ячейки №» — первые ячейки первого листа пустые
             for (var i = 0; i < geo.PerPage && start + i < expanded.Count; i++)
@@ -432,7 +651,7 @@ public static class A4SheetService
                     continue;
                 var col = i % geo.Columns;
                 var row = i / geo.Columns;
-                using var cell = RenderCell(expanded[start + i], o, geo, dpi);
+                using var cell = RenderCell(expanded[start + i], o, geo, dpi, FrameSidesFor(geo, i, start, expanded.Count));
                 BarcodeLabelService.DrawOnPrinterPage(g, cell, geo.GridLeftMm + col * geo.StepX, geo.GridTopMm + row * geo.StepY, dpi, hx, hy);
             }
             pageIndex++;

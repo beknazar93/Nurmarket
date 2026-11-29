@@ -796,13 +796,16 @@
                                                              отдельная кнопка-лупа на фото (левее звезды «избранное», которая закрывает правые 44 px) и долгое касание по фото (LongPress выше).
                                                              Кнопка забирает нажатие себе — в чек товар не попадает. Видна только у товара с фото. -->
                                                         <dlg:PhotoZoomButton HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,46,0"/>
+                                                        <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): заметный бейдж «PLU 12» слева внизу обложки — на месте значка «Весовой» (PLU и так говорит, что товар весовой, и две плашки
+                                                             рядом не помещались на узкой плитке); лупа и звёздочка — сверху справа, «i» — сверху слева. Без модуля, у штучного товара и у товара без PLU бейдж не виден, значок типа остаётся. -->
+                                                        <ctl:PluBadge HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,4" ReplacesSiblingClass="type-badge-host"/>
                                                     </Panel>
 
                                                     <!-- 2026-11-20 (АЗ6): каталожный номер и ячейка мелкой строкой внизу области названия (пусто и скрыто вне сферы «Автозапчасти»; в тесном окне — скрыто стилем). -->
                                                     <Panel Grid.Row="1" Classes="tile-part" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="10,0,10,2">
                                                         <TextBlock Text="{Binding PartTileLine}"
                                                                    IsVisible="{Binding HasPartLine}"
-                                                                   FontSize="11"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource BrushCatalogMeta}"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                     </Panel>
@@ -1005,16 +1008,20 @@
                                                                  насыщенный TypeBadgeForeground, а не бледный фон плашки:
                                                                  бледным по белой строке текст был бы не виден. -->
                                                             <!-- 2026-11-07 (Б-A2): подпись «Весовой» — только во «Все товары» и в поиске (как значок на плитках, класс hide-type-badge). -->
-                                                            <Panel Classes="type-badge-host">
+                                                            <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): подпись типа и бейдж «PLU 12» — одной строкой (в списке PLU стоит в строке товара, фото нет); без модуля бейджа нет и строка прежняя. -->
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <Panel Classes="type-badge-host" VerticalAlignment="Center">
                                                                 <TextBlock Text="{Binding , Converter={x:Static conv:TypeBadgeTextConverter.Instance}}" FontSize="12"
                                                                            Classes.badge-weighted="{Binding IsWeighted}"
                                                                            Classes.badge-bundle="{Binding IsBundle}"
                                                                            Foreground="{DynamicResource BrushBadgePieceFg}"/>
                                                             </Panel>
+                                                            <ctl:PluBadge VerticalAlignment="Center"/>
+                                                            </StackPanel>
                                                             <!-- 2026-11-20 (АЗ6): «Автозапчасти» — состояние, номер и ячейка одной строкой под названием. -->
                                                             <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasPartLine}">
                                                                 <Border IsVisible="{Binding HasPartBadge}" Padding="6,0" CornerRadius="{DynamicResource NurRadiusSmall}" Background="{DynamicResource BrushBadgePieceBg}" VerticalAlignment="Center">
-                                                                    <TextBlock Text="{Binding PartBadgeText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushBadgePieceFg}"/>
+                                                                    <TextBlock Text="{Binding PartBadgeText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushBadgePieceFg}"/>
                                                                 </Border>
                                                                 <TextBlock Text="{Binding PartTileLine}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextTrimming="CharacterEllipsis"/>
                                                             </StackPanel>

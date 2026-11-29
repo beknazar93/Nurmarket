@@ -24,6 +24,17 @@ public sealed partial class NurMarketApiClient
         return body;
     }
 
+    /// <summary>2026-11-28: Retry-After ответа в секундах (число или дата HTTP, вверх, не меньше 0); null — заголовка нет.</summary>
+    internal static int? RetryAfterHeader(HttpResponseMessage resp)
+    {
+        var retryAfter = resp.Headers.RetryAfter;
+        if (retryAfter?.Delta is { } delta)
+            return Math.Max(0, (int)Math.Ceiling(delta.TotalSeconds));
+        if (retryAfter?.Date is { } date)
+            return Math.Max(0, (int)Math.Ceiling((date - DateTimeOffset.UtcNow).TotalSeconds));
+        return null;
+    }
+
     internal async Task<(JsonElement Body, int StatusCode)> RequestWithHeadersAsync(
         HttpMethod method,
         string relativePath,
@@ -66,7 +77,7 @@ public sealed partial class NurMarketApiClient
                 var msg = resp.StatusCode == System.Net.HttpStatusCode.Unauthorized
                     ? AuthInvalidHintRu
                     : ApiErrorParser.Parse(resp, text);
-                throw new ApiException(msg, (int)resp.StatusCode, TryParse(text));
+                throw new ApiException(msg, (int)resp.StatusCode, TryParse(text)) { RetryAfterHeaderSeconds = RetryAfterHeader(resp) }; // 2026-11-28: 409 in_progress — Retry-After: 1
             }
 
             OnlineContactTracker.RecordSuccess();

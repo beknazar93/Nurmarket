@@ -304,7 +304,10 @@ public partial class OperationsSettingsView
     private void OnSphereLockChanged() => Dispatcher.UIThread.Post(() =>
     {
         if (this.IsAttachedToVisualTree())
+        {
             RefreshSphereUi();
+            RefreshShiftCloseUi(); // 2026-11-28: переключатель автозакрытия смены виден только в «Продуктовом»
+        }
     });
 
     private void SphereLock_Attached(object? sender, Avalonia.VisualTreeAttachmentEventArgs e)

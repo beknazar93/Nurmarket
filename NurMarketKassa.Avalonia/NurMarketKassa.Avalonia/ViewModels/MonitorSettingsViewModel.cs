@@ -166,6 +166,10 @@ public sealed class MonitorSettingsViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(DisplayStyleSummary));
     }
 
+    /// <summary>2026-11-27: Settings — обычный объект без уведомлений; после выбора файла (реклама, фон) поле продолжало показывать «Изображение не выбрано»,
+    /// и владелец думал, что фото не добавилось. Переоценить привязки к Settings.</summary>
+    public void RaiseSettingsChanged() => OnPropertyChanged(nameof(Settings));
+
     public void RefreshScreens()
     {
         var savedId = Settings.SelectedScreenId;

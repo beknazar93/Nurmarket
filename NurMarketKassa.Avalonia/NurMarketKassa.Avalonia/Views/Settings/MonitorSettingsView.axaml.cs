@@ -89,7 +89,10 @@ public partial class MonitorSettingsView : UserControl
             // 2026-11-05 (А4-06): Android — копия в папку данных. 2026-11-06: В4 А5-14 — не вышло (слишком большой/сбой) — прежний выбор не сбрасываем; прежняя копия удаляется.
             var picked = await NurMarketKassa.AvaloniaHost.Services.ImportFileBridge.PermanentPathAsync(files[0], ViewModel.Settings.AdvertisementImagePath).ConfigureAwait(true);
             if (picked is not null)
+            {
                 ViewModel.Settings.AdvertisementImagePath = picked;
+                ViewModel.RaiseSettingsChanged(); // 2026-11-27: поле показывает выбранный файл
+            }
         }
     }
 
@@ -108,7 +111,10 @@ public partial class MonitorSettingsView : UserControl
             // 2026-11-05 (А4-06). 2026-11-06: В4 А5-14 — при сбое прежняя картинка остаётся, прежняя копия удаляется.
             var picked = await NurMarketKassa.AvaloniaHost.Services.ImportFileBridge.PermanentPathAsync(files[0], ViewModel.Settings.BackgroundImagePath).ConfigureAwait(true);
             if (picked is not null)
+            {
                 ViewModel.Settings.BackgroundImagePath = picked;
+                ViewModel.RaiseSettingsChanged(); // 2026-11-27: поле показывает выбранный файл
+            }
         }
     }
 }

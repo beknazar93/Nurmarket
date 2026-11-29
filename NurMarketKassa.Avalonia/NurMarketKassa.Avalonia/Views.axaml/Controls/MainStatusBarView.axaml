@@ -70,10 +70,6 @@
                        FontWeight="Bold"
                        Foreground="White"/>
         </Border>
-
-        <TextBlock Text="{Binding ShiftBalanceText}"
-                   FontSize="13"
-                   FontWeight="Bold"
-                   Foreground="{DynamicResource BrushAccent}"/>
+        <!-- 2026-11-29 (решение владельца): сумма кассы («Касса: N сом») убрана — видна только в отчётах Z и X. -->
     </StackPanel>
 </UserControl>

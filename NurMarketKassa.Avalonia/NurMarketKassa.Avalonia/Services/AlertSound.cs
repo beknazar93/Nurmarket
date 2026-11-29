@@ -1,6 +1,9 @@
 using System;
 using System.IO;
+#if NURPORTABLE
 using System.Media;
+#endif
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using NurMarketKassa.Services;
 
@@ -13,6 +16,14 @@ public static class AlertSound
 {
     private static byte[]? _chime;
 
+#if !NURPORTABLE
+    private const uint SndSync = 0x0000, SndNoDefault = 0x0002, SndMemory = 0x0004;
+
+    [DllImport("winmm.dll", EntryPoint = "PlaySoundW", SetLastError = false)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PlaySound(byte[] sound, IntPtr module, uint flags);
+#endif
+
     public static void PlayChime()
     {
         Task.Run(() =>
@@ -20,9 +31,16 @@ public static class AlertSound
             try
             {
                 _chime ??= BuildChime();
+#if NURPORTABLE
                 using var buffer = new MemoryStream(_chime);
                 using var player = new SoundPlayer(buffer);
                 player.PlaySync();
+#else
+                // 2026-11-28: System.Media.SoundPlayer приходил в Windows-сборку только вместе с WinForms (через метапакет NAudio).
+                // После замены NAudio на NAudio.Core + NAudio.WinMM играем тот же WAV из памяти тем же вызовом, что и SoundPlayer внутри: winmm PlaySound.
+                if (!PlaySound(_chime, IntPtr.Zero, SndSync | SndMemory | SndNoDefault))
+                    PosLogger.Log("Звук оповещения не воспроизведён: PlaySound вернул false", "WARNING");
+#endif
             }
             catch (Exception ex)
             {

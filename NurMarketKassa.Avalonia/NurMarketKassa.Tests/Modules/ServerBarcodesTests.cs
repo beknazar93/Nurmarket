@@ -87,15 +87,36 @@ public sealed class ServerBarcodesTests : IDisposable
     [Fact]
     public async Task GenerateMany_UsesServerCodes_SkipsWeightPrefixAndDuplicates_FillsRestLocally()
     {
-        ServerBarcodes.NextOverride = (count, _) => Task.FromResult<IReadOnlyList<string>?>(new[] { "2000000000006", "4600000000011", "4600000000011", "5100000000008" });
+        // 2026-11-29: коды сервера — с верной контрольной цифрой EAN-13 (4600000000015, 5100000000002): после правки BarcodeGenerator
+        // 28.11 код с неверной контрольной цифрой не принимается, старые данные теста (…011, …008) устарели.
+        ServerBarcodes.NextOverride = (count, _) => Task.FromResult<IReadOnlyList<string>?>(new[] { "2000000000006", "4600000000015", "4600000000015", "5100000000002" });
 
-        var codes = await BarcodeGenerator.GenerateManyForCatalogAsync(4, new[] { "5100000000008" });
+        var codes = await BarcodeGenerator.GenerateManyForCatalogAsync(4, new[] { "5100000000002" });
 
         codes.Should().HaveCount(4).And.OnlyHaveUniqueItems();
-        codes.Should().Contain("4600000000011", "годный код сервера берётся");
+        codes.Should().Contain("4600000000015", "годный код сервера берётся");
         codes.Should().NotContain("2000000000006", "весовой префикс — не годится");
-        codes.Count(c => c == "5100000000008").Should().Be(0, "код уже занят в открытом окне");
-        codes.Where(c => c != "4600000000011").Should().OnlyContain(c => BarcodeGenerator.HasValidCheckDigit(c) && c[0] != '0' && c[0] != '2', "остальное — запасной локальный генератор");
+        codes.Count(c => c == "5100000000002").Should().Be(0, "код уже занят в открытом окне");
+        codes.Where(c => c != "4600000000015").Should().OnlyContain(c => BarcodeGenerator.HasValidCheckDigit(c) && c[0] != '0' && c[0] != '2', "остальное — запасной локальный генератор");
+    }
+
+    [Theory]
+    [InlineData("12345678901234", true)] // 14 знаков (GTIN-14) — карточка принимает
+    [InlineData("123456789012345", false)] // 15 знаков — карточка не примет («от 4 до 14 цифр»)
+    [InlineData("1234567890123456789012345678901234567890", false)]
+    public void LooksUsable_MatchesCardLimit_Max14Digits(string code, bool expected) =>
+        ServerBarcodes.LooksUsable(code).Should().Be(expected); // 2026-11-27: жалоба «генерация штрихкода у других компаний не работает»
+
+    [Fact]
+    public async Task GenerateMany_ServerReturnsTooLongCodes_FallsBackToLocalGenerator()
+    {
+        // 2026-11-27: сервер компании с другой схемой кодов выдал 16-значные коды — в карточку они не годятся, берём свой EAN-13
+        ServerBarcodes.NextOverride = (_, _) => Task.FromResult<IReadOnlyList<string>?>(new[] { "4600000000011234", "4600000000021234" });
+
+        var codes = await BarcodeGenerator.GenerateManyForCatalogAsync(2);
+
+        codes.Should().HaveCount(2).And.OnlyHaveUniqueItems();
+        codes.Should().OnlyContain(c => c.Length == 13 && BarcodeGenerator.HasValidCheckDigit(c));
     }
 
     [Fact]

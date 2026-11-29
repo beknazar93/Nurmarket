@@ -67,9 +67,20 @@ public sealed partial class LabelDesignerView
             }
             if (!pushed)
                 return;
-            LabelDesignerMath.Move(el.Layout, _t, sx, sy, dx, dy, _grid);
-            MoveBoxVisual(el.Key, el.Layout);
-            QueuePreview();
+            try
+            {
+                LabelDesignerMath.Move(el.Layout, _t, sx, sy, dx, dy, _grid);
+                MoveBoxVisual(el.Key, el.Layout);
+                QueuePreview();
+            }
+            catch (Exception ex)
+            {
+                // 2026-11-28: сбой во время перетаскивания — бросить перетаскивание и перерисовать холст, без общего окна ошибки.
+                PosLogger.Log($"Label designer drag failed: {ex}", "ERROR");
+                dragging = false;
+                e.Pointer.Capture(null);
+                Changed(true);
+            }
         };
         box.PointerReleased += (_, e) =>
         {
@@ -113,9 +124,19 @@ public sealed partial class LabelDesignerView
                 Push();
                 pushed = true;
             }
-            LabelDesignerMath.Resize(el.Layout, _t, sw, sh, (p.X - start.X) / _scale, (p.Y - start.Y) / _scale, _grid);
-            RebuildCanvasKeepCapture();
-            QueuePreview();
+            try
+            {
+                LabelDesignerMath.Resize(el.Layout, _t, sw, sh, (p.X - start.X) / _scale, (p.Y - start.Y) / _scale, _grid);
+                RebuildCanvasKeepCapture();
+                QueuePreview();
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Label designer resize failed: {ex}", "ERROR"); // 2026-11-28: как у перетаскивания — без общего окна ошибки
+                dragging = false;
+                e.Pointer.Capture(null);
+                Changed(true);
+            }
         };
         grip.PointerReleased += (_, e) =>
         {
@@ -324,7 +345,7 @@ public sealed partial class LabelDesignerView
 
     private Button Small(string text, EventHandler<Avalonia.Interactivity.RoutedEventArgs> click)
     {
-        var b = Tool(text, click);
+        var b = Tool(text, (s, e) => Guard(() => click(s, e))); // 2026-11-28: кнопки свойств (выравнивание, дублировать, удалить) — с откатом шага при сбое
         b.MinHeight = 32;
         b.Padding = new Thickness(8, 0);
         b.FontSize = 12.5;
@@ -524,7 +545,11 @@ public sealed partial class LabelDesignerView
                 var path = new TextBlock { Text = string.IsNullOrWhiteSpace(x.ImagePath) ? T("Файл не выбран", "Файл тандалган жок", "No file chosen", "Dosya seçilmedi", "Fayl tanlanmagan") : System.IO.Path.GetFileName(x.ImagePath), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
                 Use(path, TextBlock.ForegroundProperty, "BrushTextSoft");
                 _props.Children.Add(path);
-                var pick = Small(T("Выбрать файл…", "Файлды тандоо…", "Choose file…", "Dosya seç…", "Fayl tanlash…"), async (_, _) => await PickLogoAsync(x).ConfigureAwait(true));
+                var pick = Small(T("Выбрать файл…", "Файлды тандоо…", "Choose file…", "Dosya seç…", "Fayl tanlash…"), async (_, _) =>
+                {
+                    try { await PickLogoAsync(x).ConfigureAwait(true); }
+                    catch (Exception ex) { PosLogger.Log($"Label designer logo pick failed: {ex}", "ERROR"); } // 2026-11-28: без общего окна ошибки
+                });
                 var clear = Small(T("Убрать", "Алып салуу", "Remove", "Kaldır", "Olib tashlash"), (_, _) => { Push(); x.ImagePath = null; Changed(true); });
                 _props.Children.Add(new WrapPanel { Children = { pick, clear } });
                 _props.Children.Add(Hint(T("Картинка печатается чёрно-белой (чёрное — тёмные точки). Лучше PNG на белом или прозрачном фоне.", "Сүрөт кара-ак басылат. PNG ак же тунук фондо жакшы.",
@@ -558,26 +583,69 @@ public sealed partial class LabelDesignerView
 
     private readonly List<(string Label, Func<LabelTemplate> Build)> _presetEntries = new();
 
+    /// <summary>Список «Шаблон»: готовые и «★» свои. 2026-11-28: после заполнения в поле стоит редактируемый шаблон (<see cref="_currentLabel"/>), а не пустое «Шаблон…»;
+    /// если шаблон открыт не из списка — ищем такой же в списке по содержимому, не нашли — в поле «Без названия».</summary>
     private void FillPresets()
     {
         var was = _building;
         _building = true;
         try
         {
-            _presetCombo.Items.Clear();
-            _presetEntries.Clear();
+            var entries = new List<(string Label, Func<LabelTemplate> Build)>();
             foreach (var p in LabelDesignPresets.All)
-                _presetEntries.Add((p.Name(), p.Build));
+                entries.Add((p.Name(), p.Build));
             foreach (var m in LabelDesignLibrary.Shared.ToList())
             {
                 var tpl = m.Template;
-                _presetEntries.Add(("★ " + m.Name, () => tpl.Clone()));
+                if (tpl is null)
+                    continue;
+                entries.Add((MineLabel(m.Name), () => tpl.Clone()));
             }
-            foreach (var e in _presetEntries)
-                _presetCombo.Items.Add(e.Label);
-            _presetCombo.SelectedIndex = -1;
+            var labels = entries.Select(x => x.Label).ToList();
+            // Список тот же — не пересоздаём (меньше миганий и никаких очисток списка без нужды).
+            if (!_presetCombo.Items.OfType<string>().SequenceEqual(labels))
+            {
+                _presetCombo.SelectedIndex = -1;
+                _presetCombo.Items.Clear();
+                foreach (var l in labels)
+                    _presetCombo.Items.Add(l);
+            }
+            _presetEntries.Clear();
+            _presetEntries.AddRange(entries);
+            if (_currentLabel is null || !labels.Contains(_currentLabel))
+                _currentLabel = MatchLabel();
+            _presetCombo.SelectedIndex = _currentLabel is null ? -1 : labels.IndexOf(_currentLabel);
+            _presetCombo.PlaceholderText = UntitledText;
         }
         finally { _building = was; }
+    }
+
+    /// <summary>Содержимое шаблона без случайных частей (id своих элементов создаются заново при каждом построении готового шаблона).</summary>
+    private static string Fingerprint(LabelTemplate t)
+    {
+        var c = t.Clone();
+        c.Item = null;
+        EnsureSane(c);
+        for (var i = 0; i < c.Extras.Count; i++)
+            c.Extras[i].Id = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Serialize(c);
+    }
+
+    /// <summary>Пункт списка с тем же содержимым, что рабочий шаблон; сначала свои («★»), потом готовые; нет — null.</summary>
+    private string? MatchLabel()
+    {
+        try
+        {
+            var mine = Fingerprint(_t);
+            foreach (var e in _presetEntries.Skip(LabelDesignPresets.All.Count).Concat(_presetEntries.Take(LabelDesignPresets.All.Count)))
+                if (Fingerprint(e.Build()) == mine)
+                    return e.Label;
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Label designer match failed: {ex.GetType().Name}", "WARNING");
+        }
+        return null;
     }
 
     private void OnPresetPicked(object? sender, SelectionChangedEventArgs e)
@@ -585,12 +653,22 @@ public sealed partial class LabelDesignerView
         if (_building || _presetCombo.SelectedIndex < 0 || _presetCombo.SelectedIndex >= _presetEntries.Count)
             return;
         var entry = _presetEntries[_presetCombo.SelectedIndex];
+        if (entry.Label == _currentLabel && !IsDirtyAgainst(entry))
+            return; // тот же шаблон без правок — ничего не меняем и «Отменить» не засоряем
+        Guard(() => PickPreset(entry));
+    }
+
+    private bool IsDirtyAgainst((string Label, Func<LabelTemplate> Build) entry) => Fingerprint(entry.Build()) != Fingerprint(_t);
+
+    private void PickPreset((string Label, Func<LabelTemplate> Build) entry)
+    {
         Push();
         _t = entry.Build();
         _t.Item = null;
         EnsureSane(_t);
         var label = entry.Label;
-        SyncAll();
+        _currentLabel = label;
+        SyncAll(refillPresets: false); // 2026-11-28: внутри SelectionChanged списка его Items не трогаем (иначе ArgumentOutOfRangeException в Avalonia)
         SetStatus(T($"Шаблон «{label}» открыт. «Отменить» вернёт прежний вид; «Сохранить» сделает его рабочим для печати.", $"«{label}» шаблону ачылды. «Артка кайтаруу» мурункусун кайтарат; «Сактоо» аны басуу үчүн иштөөчү кылат.",
             $"Template “{label}” opened. “Undo” brings the old look back; “Save” makes it the working one for printing.", $"«{label}» şablonu açıldı. «Geri al» eski görünümü getirir; «Kaydet» onu baskı için çalışan şablon yapar.",
             $"«{label}» shabloni ochildi. «Bekor qilish» avvalgisini qaytaradi; «Saqlash» uni chop etish uchun ishchi qiladi."));
@@ -624,7 +702,19 @@ public sealed partial class LabelDesignerView
         _copiesBox.Value = 1;
         _copiesBox.MinWidth = 80;
 
-        var testPrint = Tool(T("Тест-печать", "Сынамык басуу", "Test print", "Deneme baskısı", "Sinov chop etish"), async (_, _) => await TestPrintAsync().ConfigureAwait(true));
+        var testPrint = Tool(T("Тест-печать", "Сынамык басуу", "Test print", "Deneme baskısı", "Sinov chop etish"), async (_, _) =>
+        {
+            try
+            {
+                await TestPrintAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                // 2026-11-28: сбой печати (драйвер, рисование) не показывает общее окно «Произошла ошибка в программе».
+                PosLogger.Log($"Label designer test print failed: {ex}", "ERROR");
+                SetStatus(T("Ошибка печати. Подробности в журнале приложения.", "Басып чыгаруу катасы. Чоо-жайы колдонмонун журналында.", "Print error. See the application log.", "Yazdırma hatası. Ayrıntılar uygulama günlüğünde.", "Chop etish xatosi. Tafsilotlar ilova jurnalida."));
+            }
+        });
         var pdf = Tool("PDF", async (_, _) => await SavePdfAsync().ConfigureAwait(true));
         var saveAs = Tool(T("В «Мои шаблоны»…", "«Менин шаблондорума»…", "To “My templates”…", "«Şablonlarım»a…", "«Mening shablonlarim»ga…"), null);
         var nameBox = new TextBox { MinWidth = 200, MaxLength = 40, MinHeight = 36, Watermark = T("Название шаблона", "Шаблондун аталышы", "Template name", "Şablon adı", "Shablon nomi") };
@@ -632,6 +722,12 @@ public sealed partial class LabelDesignerView
         var flyoutPanel = new StackPanel { Spacing = 8, Width = 260, Children = { nameBox, saveName } };
         var flyout = new Flyout { Content = flyoutPanel };
         saveAs.Flyout = flyout;
+        // 2026-11-28: правится свой «★»-шаблон — его название уже в поле (перезаписать его — одно нажатие; новое имя — новый шаблон).
+        flyout.Opened += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(nameBox.Text) && MineName() is { } mine)
+                nameBox.Text = mine;
+        };
         saveName.Click += (_, _) =>
         {
             var name = (nameBox.Text ?? "").Trim();
@@ -642,16 +738,18 @@ public sealed partial class LabelDesignerView
             }
             var saved = LabelDesignLibrary.Upsert(name, _t, (int)(_copiesBox.Value ?? 1));
             flyout.Hide();
+            if (saved is not null)
+                _currentLabel = MineLabel(saved.Name); // 2026-11-28: в поле «Шаблон» — только что сохранённый «★ …»
             FillPresets();
             SetStatus(saved is null
                 ? T("Шаблонов уже 30 — удалите лишний в режиме «Шаблоны».", "Шаблон 30 болду — «Шаблондор» режиминде ашыкчасын өчүрүңүз.", "There are already 30 templates — delete one in “Templates”.", "Zaten 30 şablon var — «Şablonlar» modunda fazlasını silin.", "Shablonlar allaqachon 30 ta — «Shablonlar» rejimida ortiqchasini o'chiring.")
                 : T($"Шаблон «{name}» сохранён — виден на всех компьютерах магазина.", $"«{name}» шаблону сакталды — дүкөндүн бардык компьютерлеринде көрүнөт.", $"Template “{name}” saved — visible on all computers of the store.", $"«{name}» şablonu kaydedildi — mağazanın tüm bilgisayarlarında görünür.", $"«{name}» shabloni saqlandi — do'konning barcha kompyuterlarida ko'rinadi."));
         };
-        _saveButton = Tool(T("Сохранить", "Сактоо", "Save", "Kaydet", "Saqlash"), (_, _) => SaveAsWorking());
+        _saveButton = Tool(T("Сохранить", "Сактоо", "Save", "Kaydet", "Saqlash"), (_, _) => Guard(SaveAsWorking));
         _saveButton.Classes.Add("sec-primary");
         var print = Tool(T("Печать товаров…", "Товарларды басуу…", "Print products…", "Ürünleri yazdır…", "Mahsulotlarni chop etish…"), (_, _) =>
         {
-            SaveAsWorking();
+            Guard(SaveAsWorking);
             PrintRequested?.Invoke();
         });
         ToolTip.SetTip(print, T("Выбрать товары (по поиску, категории, остатку) и напечатать с этим шаблоном — режим «Печать»", "Товарларды тандап, ушул шаблон менен басуу — «Басып чыгаруу» режими",
@@ -698,14 +796,40 @@ public sealed partial class LabelDesignerView
         _sampleData = data;
     }
 
+    /// <summary>2026-11-28: имя своего шаблона из «Мои шаблоны», который сейчас правится; null — правится готовый или безымянный.</summary>
+    private string? MineName()
+    {
+        if (_currentLabel is null || !_currentLabel.StartsWith("★ ", StringComparison.Ordinal))
+            return null;
+        var name = _currentLabel[2..];
+        return LabelDesignLibrary.Shared.FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.CurrentCultureIgnoreCase))?.Name;
+    }
+
     private void SaveAsWorking()
     {
         var copy = _t.Clone();
         copy.Item = null;
         LabelTemplateStore.Save(copy);
         _savedJson = Serialize(_t);
+        // 2026-11-28 (владелец: «настройки, создание ценников — работает неправильно»): правили «★ тест 2», нажали «Сохранить» — сохранялся только рабочий шаблон,
+        // а «★ тест 2» в списке оставался старым: выбрали его снова — правок нет. Теперь «Сохранить» перезаписывает и свой шаблон (копии и режим копий — прежние).
+        // Готовые шаблоны (без «★») не перезаписываются — они встроены в программу.
+        string? overwritten = null;
+        if (MineName() is { } mine && LabelDesignLibrary.Shared.FirstOrDefault(m => m.Name == mine) is { } existing
+            && Fingerprint(existing.Template) != Fingerprint(_t))
+        {
+            if (LabelDesignLibrary.Upsert(mine, _t, existing.DefaultCopies, existing.CopiesMode ?? "default") is not null)
+            {
+                overwritten = mine;
+                FillPresets();
+            }
+        }
         UpdateSelectionUi();
-        SetStatus(T("Шаблон сохранён: режим «Печать» печатает по нему.", "Шаблон сакталды: «Басып чыгаруу» режими ушуга ылайык басат.", "Template saved: the “Print” mode prints with it.", "Şablon kaydedildi: «Yazdır» modu bununla yazdırır.", "Shablon saqlandi: «Chop etish» rejimi shu bo'yicha chop etadi."));
+        SetStatus(overwritten is null
+            ? T("Шаблон сохранён: режим «Печать» печатает по нему.", "Шаблон сакталды: «Басып чыгаруу» режими ушуга ылайык басат.", "Template saved: the “Print” mode prints with it.", "Şablon kaydedildi: «Yazdır» modu bununla yazdırır.", "Shablon saqlandi: «Chop etish» rejimi shu bo'yicha chop etadi.")
+            : T($"Шаблон «{overwritten}» сохранён в «Мои шаблоны» и стал рабочим для печати.", $"«{overwritten}» шаблону «Менин шаблондорумда» сакталды жана басуу үчүн иштөөчү болду.",
+                $"Template “{overwritten}” saved to “My templates” and made the working one for printing.", $"«{overwritten}» şablonu «Şablonlarım»a kaydedildi ve baskı için çalışan şablon oldu.",
+                $"«{overwritten}» shabloni «Mening shablonlarim»ga saqlandi va chop etish uchun ishchi bo'ldi."));
         TemplateSaved?.Invoke();
     }
 

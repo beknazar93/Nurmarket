@@ -70,12 +70,22 @@
 
             <Border Padding="12,10" CornerRadius="10" Background="{DynamicResource BrushPanelSoft}"
                     BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
-                <StackPanel Spacing="2">
-                    <TextBlock x:Name="SelectedLabel" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
-                    <TextBlock x:Name="SelectedName" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
-                               Foreground="{DynamicResource BrushText}"/>
-                    <TextBlock x:Name="SelectedStock" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
-                </StackPanel>
+                <!-- 2026-11-27 (жалоба владельца: «после добавления товара по ошибке нельзя удалить и очистить»): «✕» справа убирает выбранный товар
+                     (44 px; недоступна, пока товара нет; Del вне полей — то же). -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2">
+                        <TextBlock x:Name="SelectedLabel" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                        <TextBlock x:Name="SelectedName" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock x:Name="SelectedStock" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                    </StackPanel>
+                    <Button x:Name="ClearSelectedButton" Grid.Column="1" Classes="pick"
+                            AutomationProperties.AutomationId="writeoff-dialog-clear"
+                            Width="44" Height="44" MinWidth="44" Margin="10,0,0,0" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            VerticalAlignment="Center" Content="✕" FontSize="16"
+                            Click="ClearSelected_Click"/>
+                </Grid>
             </Border>
 
             <Grid ColumnDefinitions="*,Auto">

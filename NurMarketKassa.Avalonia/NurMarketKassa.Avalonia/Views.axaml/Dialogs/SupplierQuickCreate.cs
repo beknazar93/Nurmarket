@@ -48,6 +48,16 @@ public static class SupplierQuickCreate
                 PosLogger.Log($"Приёмка: добавлен поставщик {created.Id}.", "WAREHOUSE");
                 return null;
             }
+            catch (Exception ex) when (ServerOutageMonitor.IsServerFailure(ex))
+            {
+                // 2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): без связи — прямой ответ; название и телефон остаются в окне, можно повторить, когда появится интернет.
+                PosLogger.Log($"Приёмка: поставщик не создан — нет связи ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+                return T("Без связи нельзя создать поставщика (сервер не отвечает). Введённое сохранено в окне — нажмите «Сохранить», когда появится интернет.",
+                    "Байланышсыз жеткирүүчүнү түзүү мүмкүн эмес (сервер жооп бербейт). Киргизилгени терезеде калды — интернет пайда болгондо «Сактоо» басыңыз.",
+                    "A supplier can't be created without a connection (the server isn't responding). What you typed is kept in the window — press “Save” when the internet is back.",
+                    "Bağlantı olmadan tedarikçi oluşturulamaz (sunucu yanıt vermiyor). Girdikleriniz pencerede duruyor — internet gelince «Kaydet»e basın.",
+                    "Aloqasiz yetkazib beruvchi yaratib bo'lmaydi (server javob bermayapti). Kiritilgan narsa oynada qoldi — internet paydo bo'lganda «Saqlash»ni bosing.");
+            }
             catch (ApiException ex)
             {
                 NurMarketKassa.Services.PosLogger.Log($"SupplierQuickCreate: сбой, показанный пользователю: {ex}", "WARNING"); // 2026-11-13 (Н-4): сырой текст — в журнал, на экран — понятный

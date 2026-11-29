@@ -317,6 +317,28 @@ public partial class PurchasesWindow
         var purchase = ReceiveCellBox(ReceiveMoney(line.PurchasePrice), Lbl("Цена закупки", "Сатып алуу баасы", "Purchase price", "Alış fiyatı", "Xarid narxi"));
         var markup = ReceiveCellBox(ReceiveMarkup(line), Lbl("Наценка %", "Кошумча %", "Markup %", "Kâr %", "Ustama %"));
         var sale = ReceiveCellBox(ReceiveMoney(line.SalePrice), Lbl("Цена продажи", "Сатуу баасы", "Selling price", "Satış fiyatı", "Sotuv narxi"));
+        // 2026-11-27 (владелец: «при приёмке добавь возможность добавлять оптовую цену тоже»): необязательная «Оптовая цена» под ценой продажи (пусто — оптовая цена товара не меняется).
+        // Поле раскрывается ссылкой «+ Опт. цена» (в режиме «Опт», при заданной цене и после первого раскрытия — сразу открыто, ReceivingWholesale.ShowField); строка таблицы без неё не растёт.
+        var wholesale = ReceiveCellBox(ReceiveMoney(line.WholesalePrice), ReceivingWholesale.Label + " " + line.ProductName);
+        wholesale.Height = 36;
+        wholesale.MinHeight = 36;
+        wholesale.FontSize = 13;
+        wholesale.Margin = new Thickness(0, 4, 10, 0);
+        wholesale.Watermark = T("опт", "көт.", "whsl", "toptan", "ulg.");
+        ToolTip.SetTip(wholesale, ReceivingWholesale.Hint);
+        wholesale.IsVisible = ReceivingWholesale.ShowField(line);
+        var wholesaleAdd = new TextBlock { Text = ReceivingWholesale.AddText, FontSize = 12, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right, HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 2, 10, 0), Cursor = new Cursor(StandardCursorType.Hand), TextDecorations = TextDecorations.Underline, Tag = "rcv-wholesale-add", IsVisible = !wholesale.IsVisible };
+        Use(wholesaleAdd, TextBlock.ForegroundProperty, "BrushAccent");
+        ToolTip.SetTip(wholesaleAdd, ReceivingWholesale.Hint);
+        Avalonia.Automation.AutomationProperties.SetName(wholesaleAdd, ReceivingWholesale.AddText + " " + line.ProductName);
+        wholesaleAdd.PointerPressed += (_, _) =>
+        {
+            ReceivingWholesale.SessionOn = true;
+            wholesale.IsVisible = true;
+            wholesaleAdd.IsVisible = false;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => wholesale.Focus(), Avalonia.Threading.DispatcherPriority.Background);
+        };
         // 2026-11-07 («Принять упаковками»): под «Принимаем» — ссылка «упаковками»; в режиме упаковок поле «Принимаем» — число упаковок, под ним «шт в упак.» и «= 120 шт»,
         // а «Цена закупки» — цена ЗА УПАКОВКУ (под ней «за упак. · 33,3333 за шт»). В строке, проведении, очереди и накладной всё равно штуки и цена за штуку (ReceivingLineVm.PackMode).
         // Товар с поштучной продажей из упаковки (PieceOption) склад ведёт упаковками — режим ему не предлагаем (умножение раздуло бы остаток), только подсказка.
@@ -366,7 +388,7 @@ public partial class PurchasesWindow
         // давало SetPiecesPerPack(0) → количество строки 0 (позиций 0, итог пустой); «Наценка %» пересчитывала цену продажи из округлённого показа, «Цена продажи» переводила
         // строку во «вручную», «Цена закупки» резала знаки и ставила «вписана руками». Теперь текст, поставленный окном, запоминается, и его «эхо» обработчики пропускают.
         var echo = new Dictionary<TextBox, string>();
-        foreach (var b in new[] { qty, pieces, purchase, markup, sale })
+        foreach (var b in new[] { qty, pieces, purchase, markup, sale, wholesale })
             echo[b] = b.Text ?? "";
         bool Echo(TextBox b)
         {
@@ -442,6 +464,7 @@ public partial class PurchasesWindow
                 Put(purchase, ReceiveMoney(pack ? line.PackPrice : line.PurchasePrice));
                 Put(markup, ReceiveMarkup(line));
                 Put(sale, ReceiveMoney(line.SalePrice));
+                Put(wholesale, ReceiveMoney(line.WholesalePrice)); // 2026-11-27
                 // 2026-11-09: название (подставленное из интернета по кнопке), значок источника, «Найти в интернете», пометка «Было: …» у переименованного товара склада.
                 Put(nameBox, line.ProductName);
                 badge.Source = line.Source;
@@ -577,6 +600,32 @@ public partial class PurchasesWindow
             line.SetSaleText(sale.Text);
             ReceiveRefresh();
         };
+        // 2026-11-27: оптовая цена — сразу в строку (разбор как у цены продажи; пусто = не задана); Esc возвращает текст на входе в поле; уход из поля — нормальный показ («100,60»).
+        string? wholesaleOnEnter = null;
+        wholesale.TextChanged += (_, _) =>
+        {
+            if (parts.Syncing || Echo(wholesale))
+                return;
+            line.SetWholesaleText(wholesale.Text);
+            ReceiveRefresh();
+        };
+        wholesale.GotFocus += (_, _) => wholesaleOnEnter = wholesale.Text ?? "";
+        wholesale.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Escape || wholesaleOnEnter is null || string.Equals(wholesale.Text ?? "", wholesaleOnEnter, StringComparison.Ordinal))
+                return; // нечего откатывать — Esc идёт дальше
+            e.Handled = true;
+            line.SetWholesaleText(wholesaleOnEnter);
+            line.CommitText();
+            Sync(true);
+            wholesale.SelectAll();
+        }, RoutingStrategies.Tunnel);
+        wholesale.LostFocus += (_, _) =>
+        {
+            wholesaleOnEnter = null;
+            line.CommitText();
+            Sync(false);
+        };
         // 2026-11-10 (жалоба владельца «удобства не удобно», как в «Склад → Приёмка»): вход в поле (клик, Tab, Enter) — всё число выделено, набор заменяет; пока набирают,
         // пустое поле остаётся пустым; ушли из поля, оставив его пустым, — прежнее значение поля; Esc — откат правки поля.
         foreach (var (cell, field) in new (TextBox, ReceivingCellField?)[] { (qty, ReceivingCellField.Quantity), (pieces, ReceivingCellField.Pieces), (purchase, ReceivingCellField.Purchase), (markup, null), (sale, ReceivingCellField.Sale) })
@@ -652,7 +701,8 @@ public partial class PurchasesWindow
         Chain(qty, () => line.PackMode ? pieces : purchase);
         Chain(pieces, () => purchase);
         Chain(purchase, () => sale);
-        Chain(sale, () => null);
+        Chain(sale, () => wholesale.IsVisible ? wholesale : null); // 2026-11-27: «Оптовая цена» — после цены продажи, если поле открыто; иначе — в поле скана, как раньше
+        Chain(wholesale, () => null);
 
         // 2026-10-30 (баг владельца): подписи под «Закупкой» («без изменений» + «было 35,00») и «Продажей» («прибыль …») разной высоты сдвигали поля по вертикали
         // (поля центрировались вместе с подписями). Теперь все четыре поля прижаты к верху строки (одинаковая линия 40 px), подписи — под полем и ряд не двигают;
@@ -666,7 +716,7 @@ public partial class PurchasesWindow
         var markupBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { markup } };
         Grid.SetColumn(markupBox, 5);
         g.Children.Add(markupBox);
-        var saleBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { sale, saleSub } };
+        var saleBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { sale, saleSub, wholesale, wholesaleAdd } };
         Grid.SetColumn(saleBox, 6);
         g.Children.Add(saleBox);
         var sumLine = OnFieldLine(sum);

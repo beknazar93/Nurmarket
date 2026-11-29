@@ -14,8 +14,8 @@ public static class A4SheetSkia
 
     private static float Px(double mm) => (float)(mm / 25.4 * WorldDpi);
 
-    private static SkText Font(A4TextStyle s, uint argb = 0xFF000000, bool strike = false) =>
-        new("Arial", (float)Math.Max(Math.Clamp(s.SizePt, 4, 96) * WorldDpi / 72.0, 4), s.Bold, s.Italic, strike, s.Underline, argb);
+    private static SkText Font(A4TextStyle s, uint argb = 0xFF000000, bool strike = false, double k = 1) =>
+        new("Arial", (float)Math.Max(Math.Clamp(s.SizePt, 4, 96) * k * WorldDpi / 72.0, 4), s.Bold, s.Italic, strike, s.Underline, argb);
 
     private static void DashedRect(SKCanvas canvas, float w, float h, byte gray)
     {
@@ -41,9 +41,73 @@ public static class A4SheetSkia
         }
     }
 
+    /// <summary>2026-11-27: во сколько раз уменьшить шрифты ценника, чтобы он вместился в ячейку (1 — вмещается как есть). Skia.</summary>
+    internal static A4SheetService.FitScales FitCellScale(A4SheetItem it, A4SheetOptions o, double cellWmm, double cellHmm)
+    {
+        var W = Px(cellWmm);
+        var H = Px(cellHmm);
+        var pad = Px(o.ContentPadMm);
+        var innerW = Math.Max(W - 2 * pad, 4);
+        var innerH = Math.Max(H - 2 * pad, 4);
+        var gap = Px(0.8);
+        var data = it.Data;
+        var showName = o.ShowName && !string.IsNullOrWhiteSpace(data.ProductName);
+        var code = data.Barcode?.Trim();
+        var showBar = o.ShowBarcode && !string.IsNullOrWhiteSpace(code);
+        var pluText = o.ShowPlu && !string.IsNullOrWhiteSpace(it.Plu) ? Tr.T("ПЛУ", "ПЛУ", "PLU", "PLU", "PLU") + " " + it.Plu!.Trim() : null;
+        var desc = o.ShowDescription && !string.IsNullOrWhiteSpace(it.Description) ? it.Description!.Trim() : null;
+        var showPrice = o.ShowPrice && !string.IsNullOrWhiteSpace(data.PriceText);
+        var oldText = showPrice && o.ShowDiscount && !string.IsNullOrWhiteSpace(data.OldPriceText) ? data.OldPriceText : null;
+        // 2026-11-27: автоподбор шрифта (как в A4SheetService.DrawCell) — название целиком (до 3 строк), цена не обрезается, всё вмещается по высоте.
+        var gap0 = gap;
+        var blocks0 = (showName ? 1 : 0) + (showBar ? 1 : 0) + (pluText != null ? 1 : 0) + (desc != null ? 1 : 0) + (showPrice ? 1 : 0);
+        bool Fits(double kn, double kp)
+        {
+            float h = 0;
+            if (showName)
+            {
+                var ns = Font(o.Name, k: kn);
+                var n = SkiaText.Wrap(data.ProductName, innerW, ns).Count;
+                if (n > A4SheetService.MaxNameLines)
+                    return false;
+                h += n * SkiaText.LineHeight(ns) + 1;
+            }
+            if (pluText != null)
+            {
+                var ps = Font(o.Plu ?? new A4TextStyle { SizePt = 12, Bold = true }, k: kn);
+                if (SkiaText.Measure(pluText, ps) > innerW)
+                    return false;
+                h += SkiaText.LineHeight(ps);
+            }
+            if (desc != null)
+            {
+                var ds = Font(o.Description ?? new A4TextStyle { SizePt = 10, Bold = false }, k: kn);
+                h += Math.Min(SkiaText.Wrap(desc, innerW, ds).Count, 2) * SkiaText.LineHeight(ds) + 1;
+            }
+            if (showPrice)
+            {
+                var pr = Font(o.Price, k: kp);
+                if (SkiaText.Measure(data.PriceText, pr) > innerW)
+                    return false;
+                h += SkiaText.LineHeight(pr);
+                if (oldText != null)
+                {
+                    var os = Font(o.OldPrice ?? new A4TextStyle { SizePt = 12, Bold = false }, strike: true, k: kp);
+                    if (SkiaText.Measure(oldText, os) > innerW * 0.6f)
+                        return false;
+                    h += SkiaText.LineHeight(os);
+                }
+            }
+            var bar = showBar ? Math.Min(Px(LabelAutoLayout.PxToMm(Math.Clamp(o.BarcodeHeightPx, 8, 300))), Px(A4SheetService.MinBarMm)) : 0f;
+            return h + bar + gap0 * Math.Max(blocks0 - 1, 0) <= innerH + 0.5f;
+        }
+        return A4SheetService.FitScale(Fits);
+    }
+
     /// <summary>Рисует одну этикетку в мировых координатах canvas (точки 203 dpi, начало — левый верхний угол ячейки). <paramref name="scale"/> — точек устройства
     /// на мировую точку, <paramref name="originX"/>/<paramref name="originY"/> — угол ячейки в устройстве (нужны, чтобы модуль штрихкода был целым).</summary>
-    public static void DrawCell(SKCanvas canvas, A4SheetItem it, A4SheetOptions o, double cellWmm, double cellHmm, float scale = 1f, float originX = 0, float originY = 0)
+    public static void DrawCell(SKCanvas canvas, A4SheetItem it, A4SheetOptions o, double cellWmm, double cellHmm, float scale = 1f, float originX = 0, float originY = 0,
+        FrameSides sides = FrameSides.All)
     {
         var W = Px(cellWmm);
         var H = Px(cellHmm);
@@ -53,17 +117,11 @@ public static class A4SheetSkia
         var gap = Px(0.8);
 
         if (o.Frame)
-            LabelFrameSpec.From(o).DrawSkia(canvas, W, H); // 2026-11-27: рамка ценника (как в A4SheetService.DrawCell)
+            LabelFrameSpec.From(o).DrawSkia(canvas, W, H, sides); // 2026-11-27: рамка ценника (как в A4SheetService.DrawCell)
         else if (o.CutLines)
             DashedRect(canvas, W, H, 170);
 
         var data = it.Data;
-        var nameStyle = Font(o.Name);
-        var priceStyle = Font(o.Price);
-        var oldStyle = Font(o.OldPrice ?? new A4TextStyle { SizePt = 12, Bold = false }, Gray90, strike: true);
-        var pluStyle = Font(o.Plu ?? new A4TextStyle { SizePt = 12, Bold = true });
-        var descStyle = Font(o.Description ?? new A4TextStyle { SizePt = 10, Bold = false }, Gray90);
-        var badgeStyle = Font(new A4TextStyle { SizePt = 9, Bold = true }, 0xFFFFFFFF);
         var badgeText = o.ShowDiscount && !string.IsNullOrWhiteSpace(data.DiscountText) ? data.DiscountText!.Trim() : null;
 
         var showName = o.ShowName && !string.IsNullOrWhiteSpace(data.ProductName);
@@ -74,12 +132,20 @@ public static class A4SheetSkia
         var showPrice = o.ShowPrice && !string.IsNullOrWhiteSpace(data.PriceText);
         var oldText = showPrice && o.ShowDiscount && !string.IsNullOrWhiteSpace(data.OldPriceText) ? data.OldPriceText : null;
 
+        var k = FitCellScale(it, o, cellWmm, cellHmm);
+        var nameStyle = Font(o.Name, k: k.Name);
+        var priceStyle = Font(o.Price, k: k.Price);
+        var oldStyle = Font(o.OldPrice ?? new A4TextStyle { SizePt = 12, Bold = false }, Gray90, strike: true, k: k.Price);
+        var pluStyle = Font(o.Plu ?? new A4TextStyle { SizePt = 12, Bold = true }, k: k.Name);
+        var descStyle = Font(o.Description ?? new A4TextStyle { SizePt = 10, Bold = false }, Gray90, k: k.Name);
+        var badgeStyle = Font(new A4TextStyle { SizePt = 9, Bold = true }, 0xFFFFFFFF, k: k.Price);
+
         List<string> nameLines = [], descLines = [];
         float hName = 0f, hPlu = 0f, hDesc = 0f, hPrice = 0f, hOld = 0f;
         if (showName)
         {
-            nameLines = SkiaText.Wrap(data.ProductName, innerW, nameStyle, 2);
-            hName = Math.Min(nameLines.Count * SkiaText.LineHeight(nameStyle), SkiaText.LineHeight(nameStyle) * 2.05f) + 1;
+            nameLines = SkiaText.Wrap(data.ProductName, innerW, nameStyle, A4SheetService.MaxNameLines);
+            hName = Math.Min(nameLines.Count * SkiaText.LineHeight(nameStyle), SkiaText.LineHeight(nameStyle) * (A4SheetService.MaxNameLines + 0.05f)) + 1;
         }
         if (pluText != null)
             hPlu = SkiaText.LineHeight(pluStyle);
@@ -116,9 +182,9 @@ public static class A4SheetSkia
         if (showBar)
         {
             var rect = new SKRect(pad, y, pad + innerW, y + hBar);
-            var digitsH = Math.Min(rect.Height * 0.2f, 14f);
+            var digitsH = Math.Min(rect.Height * 0.28f, 30f); // 2026-11-27: цифры под штрихами были мелкие (≈1,6 мм), стали ≈3 мм (как в A4SheetService)
             BarcodeLabelService.DrawLinearBlockSkia(canvas, scale, originX, originY, rect, new SKRect(0, 0, W, H), code, LabelBarcodeFormat.Auto, 2,
-                digitsH, Math.Clamp(digitsH * 0.7f, 6f, 12f));
+                digitsH, Math.Clamp(digitsH * 0.62f, 6f, 18f));
             y += hBar + gap;
         }
         if (pluText != null)
@@ -167,7 +233,7 @@ public static class A4SheetSkia
     }
 
     /// <summary>Картинка одной этикетки в разрешении <paramref name="dpi"/>.</summary>
-    public static SKBitmap RenderCell(A4SheetItem it, A4SheetOptions o, SheetGeometry geo, int dpi)
+    public static SKBitmap RenderCell(A4SheetItem it, A4SheetOptions o, SheetGeometry geo, int dpi, FrameSides sides = FrameSides.All)
     {
         var bmp = new SKBitmap(new SKImageInfo(Math.Max((int)Math.Round(geo.CellWmm / 25.4 * dpi), 10), Math.Max((int)Math.Round(geo.CellHmm / 25.4 * dpi), 10),
             SKColorType.Rgba8888, SKAlphaType.Opaque));
@@ -175,7 +241,7 @@ public static class A4SheetSkia
         canvas.Clear(SKColors.White);
         var scale = dpi / WorldDpi;
         canvas.Scale(scale);
-        DrawCell(canvas, it, o, geo.CellWmm, geo.CellHmm, scale);
+        DrawCell(canvas, it, o, geo.CellWmm, geo.CellHmm, scale, sides: sides);
         return bmp;
     }
 
@@ -227,7 +293,7 @@ public static class A4SheetSkia
                     DashedRect(canvas, Px(geo.CellWmm), Px(geo.CellHmm), 190);
             }
             else
-                DrawCell(canvas, expanded[start + i], o, geo.CellWmm, geo.CellHmm, scale, originX, originY);
+                DrawCell(canvas, expanded[start + i], o, geo.CellWmm, geo.CellHmm, scale, originX, originY, A4SheetService.FrameSidesFor(geo, i, start, expanded.Count));
             canvas.Restore();
         }
     }

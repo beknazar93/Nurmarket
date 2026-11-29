@@ -415,6 +415,25 @@ public partial class OperationsSettingsView : UserControl
         // Обработчик сравнивает значение перед записью — эта установка лишнего сохранения не делает.
         BlindCashCountCheck.IsChecked = UserPreferences.Instance.BlindCashCount;
         BlindCashCountDesc.Text += " " + SharedForAllTillsNote();
+
+        // 2026-11-28: автозакрытие смены в 23:59 — переключатель виден только в сфере «Продуктовый» (в остальных правило не действует).
+        ShiftAutoCloseBox.IsVisible = MarketSpheres.IsGroceryShop;
+        ShiftAutoCloseCheck.Content = MidnightShiftTexts.SettingToggle();
+        ShiftAutoCloseDesc.Text = MidnightShiftTexts.SettingHint();
+        Avalonia.Automation.AutomationProperties.SetName(ShiftAutoCloseCheck, MidnightShiftTexts.SettingTitle());
+        ShiftAutoCloseCheck.IsChecked = MidnightShiftRule.IsEnabled(UserPreferences.Instance.ShiftAutoCloseMidnight, true);
+    }
+
+    /// <summary>2026-11-28: переключатель автозакрытия смены в 23:59. Пока не трогали — в файле настроек поля нет (по умолчанию включено); записываем только настоящее изменение.</summary>
+    private void ShiftAutoClose_Changed(object? sender, RoutedEventArgs e)
+    {
+        var prefs = UserPreferences.Instance;
+        var enabled = ShiftAutoCloseCheck.IsChecked == true;
+        if (MidnightShiftRule.IsEnabled(prefs.ShiftAutoCloseMidnight, true) == enabled)
+            return;
+        prefs.ShiftAutoCloseMidnight = enabled;
+        prefs.SaveToDisk();
+        PosLogger.Log($"Настройки: автозакрытие смены в 23:59 — {(enabled ? "включено" : "выключено")}.", "SETTINGS");
     }
 
     /// <summary>2026-10-27, аудит владельца Б-1: правила закрытия смены и контроля удалений — общие настройки компании (SettingsCloudSync, CompanyKeys):

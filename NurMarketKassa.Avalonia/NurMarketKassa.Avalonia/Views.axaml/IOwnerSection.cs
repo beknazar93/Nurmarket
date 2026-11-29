@@ -40,6 +40,14 @@ public interface IOwnerSectionRefresh
     DateTime? RefreshOnShow();
 }
 
+/// <summary>2026-11-29 (адаптация экранов, часть 2): кнопка «Обновить» в строке над разделом программы владельца — перечитать данные раздела сейчас,
+/// мимо кэша и проверки «старше 60 с». Раздел без этого интерфейса обновляется своей кнопкой «Обновить» (Refresh…Button), если она есть; нет ни того, ни другого —
+/// кнопка в строке не показывается.</summary>
+public interface IOwnerSectionReload
+{
+    void ReloadNow();
+}
+
 public interface IOwnerSection
 {
     /// <summary>Вызывается программой владельца один раз — сразу после создания окна, до показа.</summary>

@@ -1129,7 +1129,7 @@
       {
        "id": "смена-и-касса-как-посмотреть-сколько-денег-в-кассе",
        "title": "How to see how much money is in the register",
-       "text": "Шаг 1. Look at the top bar — it shows “Register: N som”.\nШаг 2. Or open ☰: the top of the menu shows the shift status, the amount, and the cashier's name.\nШаг 3. For an exact reconciliation, check the “System balance” line when closing the shift.",
+       "text": "Шаг 1. The cash amount in the drawer is not shown in the till window — it is visible only in reports.\nШаг 2. To see the amount right now, open ☰ → “X-report” — the shift stays open.\nШаг 3. When you close the shift, the total is in the Z-report and in the “System balance” line.",
        "keywords": [
         "how much money",
         "register balance",
@@ -1147,7 +1147,7 @@
        "images": [
         {
          "file": "kassa-menu.png",
-         "caption": "Register balance — in the ☰ menu and in the top bar"
+         "caption": "☰ menu — the “X-report” shows the amount in the till"
         }
        ]
       },

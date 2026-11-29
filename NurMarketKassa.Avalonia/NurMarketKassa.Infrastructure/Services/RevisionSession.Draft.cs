@@ -91,9 +91,11 @@ public static class RevisionDraftStore
         {
             try
             {
-                if (!File.Exists(FilePath))
+                // 2026-11-28 (аудит «Склад»): чтение через AtomicFile — обрыв питания посреди записи оставлял пустой/битый draft.json, ревизия на часы подсчёта
+                // молча «пропадала» (null) и следующая запись затирала остатки. Теперь битый файл → .bad, данные из .bak (прошлая запись, не старше одной правки).
+                if (AtomicFile.ReadAllText(FilePath) is not { } text)
                     return null;
-                var draft = JsonSerializer.Deserialize<RevisionDraftDto>(File.ReadAllText(FilePath));
+                var draft = JsonSerializer.Deserialize<RevisionDraftDto>(text);
                 if (draft is null || (draft.Counts.Count == 0 && draft.Plan is not { Count: > 0 }))
                     return null;
                 // Черновик другого магазина (вход под другим аккаунтом) не показываем.
@@ -127,9 +129,9 @@ public static class RevisionDraftStore
             try
             {
                 Directory.CreateDirectory(DataDir);
-                var tmp = FilePath + "." + Environment.ProcessId + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(draft));
-                File.Move(tmp, FilePath, overwrite: true);
+                // 2026-11-28 (аудит «Склад»): раньше File.WriteAllText + Move без сброса на диск — после обрыва питания файл мог остаться нулевой длины.
+                // AtomicFile: временный файл → Flush(true) → File.Replace с копией .bak; короткие повторы, если файл занят антивирусом/второй программой.
+                AtomicFile.WriteAllTextWithRetry(FilePath, JsonSerializer.Serialize(draft));
                 _lastWritten = draft.Seq;
                 TouchLock();
             }
@@ -149,6 +151,10 @@ public static class RevisionDraftStore
             {
                 if (File.Exists(FilePath))
                     File.Delete(FilePath);
+                // 2026-11-28: вместе с черновиком убираем копию .bak и .bad — иначе брошенная ревизия вернулась бы из копии, если новый файл потом окажется битым
+                foreach (var side in new[] { FilePath + ".bak", FilePath + ".bad" })
+                    if (File.Exists(side))
+                        File.Delete(side);
             }
             catch (Exception ex)
             {

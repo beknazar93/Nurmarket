@@ -21,7 +21,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// конкурентов: цена и наценка с округлением и налогом (Эвотор, Контур.Маркет), себестоимость
 /// партии с распределением доп. расходов (МойСклад), проверка цен всего склада и стоимость склада
 /// (Loyverse), безубыточность и цель, скидка/акция. Считает на месте и на сервер ничего не
-/// пишет — цены меняются в «Складе».
+/// пишет — цены меняются в «Складе» (или кликом по строке «Проверки цен», 2026-11-27: откроется карточка товара).
 ///
 /// Формулы: наценка = (Ц − З) / З; маржа = (Ц − З) / Ц; цена от маржи с налогом с выручки t:
 /// Ц = З / (1 − М − t); безубыточность = постоянные расходы / (маржа − t); чтобы скидка d при марже
@@ -58,6 +58,7 @@ public partial class CalculatorWindow : Window, IOwnerSection
         LoadProducts();
         BuildChips();
         ApplyTexts();
+        WireAuditEdit(); // 2026-11-27: клик/Enter по строке «Проверки цен» открывает карточку товара
         _ready = true;
         // 2026-11-19: расчёт попадает в «Последние расчёты», когда поле закончили править
         foreach (var box in new[] { CostBox, ModeValueBox, TaxBox })
@@ -152,7 +153,7 @@ public partial class CalculatorWindow : Window, IOwnerSection
         {
             if (p.IsBundle)
                 continue;
-            _auditAll.Add(new AuditRow(p.Title, p.PurchasePrice, LocalCartService.ParsePrice(p.PriceLine), p.Quantity, p.Unit ?? ""));
+            _auditAll.Add(new AuditRow(p.Title, p.PurchasePrice, LocalCartService.ParsePrice(p.PriceLine), p.Quantity, p.Unit ?? "", p.Id));
         }
     }
 
@@ -1058,8 +1059,9 @@ public partial class CalculatorWindow : Window, IOwnerSection
 
     public sealed class AuditRow
     {
-        public AuditRow(string name, double cost, double price, double stock, string unit)
+        public AuditRow(string name, double cost, double price, double stock, string unit, string? productId = null)
         {
+            ProductId = productId ?? "";
             Name = name;
             Cost = cost;
             Price = price;
@@ -1071,6 +1073,8 @@ public partial class CalculatorWindow : Window, IOwnerSection
             StockProfit = cost > 0 && stock > 0 ? (price - cost) * stock : 0;
         }
 
+        /// <summary>2026-11-27: id товара каталога — по нему клик по строке открывает карточку товара.</summary>
+        public string ProductId { get; }
         public string Name { get; }
         public double Cost { get; }
         public double Price { get; }

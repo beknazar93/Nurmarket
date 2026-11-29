@@ -86,22 +86,24 @@ public sealed class CatalogFilterAndHeldListTests : IDisposable
     }
 
     [Fact]
-    public void Filter_WorksTogetherWithCatalogSearch_AndKeepsTheSearchText()
+    public void Search_IgnoresTheFilter_AndKeepsTheSearchText()
     {
+        // 2026-11-27 (владелец: «при поиске находить товар независимо от фильтра»): поиск 2+ символа идёт по всему каталогу, фильтр не мешает.
         var vm = Publish(Tiles());
-        SetSearch(vm, "Молоко");
-        vm.Products.Select(p => p.Title).Should().BeEquivalentTo("Молоко 1 л", "Молоко топлёное", "Молоко соевое");
-
         var filter = vm.CreateFilterViewModel();
         filter.SelectedCategory = "Молочка";
         vm.ApplyAdvancedFilter(filter.BuildCriteria());
+        vm.Products.Select(p => p.Title).Should().BeEquivalentTo("Молоко 1 л", "Молоко топлёное"); // без поиска фильтр действует
 
+        SetSearch(vm, "Молоко");
+        vm.Products.Select(p => p.Title).Should().BeEquivalentTo("Молоко 1 л", "Молоко топлёное", "Молоко соевое"); // «Молоко соевое» — из другой категории
         vm.SearchText.Should().Be("Молоко", "фильтр не затирает общий поиск каталога");
-        vm.Products.Select(p => p.Title).Should().BeEquivalentTo("Молоко 1 л", "Молоко топлёное");
+
+        SetSearch(vm, "");
+        vm.Products.Select(p => p.Title).Should().BeEquivalentTo("Молоко 1 л", "Молоко топлёное"); // поиск очищен — фильтр снова действует
 
         vm.ResetAdvancedFilter();
-        vm.SearchText.Should().Be("Молоко");
-        vm.Products.Should().HaveCount(3);
+        vm.Products.Should().HaveCount(4);
     }
 
     [Fact]

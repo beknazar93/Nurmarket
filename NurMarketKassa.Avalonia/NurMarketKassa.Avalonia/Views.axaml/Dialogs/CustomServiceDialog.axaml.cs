@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
 
@@ -141,12 +142,15 @@ public partial class CustomServiceDialog : Window
             return;
         }
 
-        if (!TryParseNumber(PriceBox.Text, out var price) || price <= 0)
+        // 2026-11-28 (аудит «10 из 10», касса): цена услуги — общий разбор суммы (CashAmountInput): «1.000» не становится 1 сом, «1e3» и три знака после запятой отклоняются, потолок как у «Получено».
+        if (!CashAmountInput.TryParse(PriceBox.Text, out var priceDec) || priceDec <= 0m || (double)priceDec >= CheckoutValidation.MaxCashReceived)
         {
-            ShowError(Tr.T("Введите сумму больше нуля", "Нөлдөн чоң сумма киргизиңиз", "Enter an amount greater than zero", "Sıfırdan büyük bir tutar girin", "Noldan katta summa kiriting"));
+            ShowError(CashAmountInput.ProblemText(PriceBox.Text) ?? Tr.T("Введите сумму больше нуля", "Нөлдөн чоң сумма киргизиңиз", "Enter an amount greater than zero", "Sıfırdan büyük bir tutar girin", "Noldan katta summa kiriting"));
             PriceBox.Focus();
             return;
         }
+
+        var price = (double)priceDec;
 
         if (!TryParseNumber(QuantityBox.Text, out var quantity) || quantity <= 0)
         {

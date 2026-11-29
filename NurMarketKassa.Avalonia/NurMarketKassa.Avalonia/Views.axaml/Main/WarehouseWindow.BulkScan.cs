@@ -809,6 +809,34 @@ public partial class WarehouseWindow
         var purchaseHost = Labeled(TrB("Закупка *", "Сатып алуу *", "Cost *", "Alış *", "Xarid *"), purchase);
         var markupHost = Labeled(TrB("Наценка, %", "Үстөк, %", "Markup, %", "Kâr, %", "Ustama, %"), markup);
         var saleHost = Labeled(TrB("Цена продажи *", "Сатуу баасы *", "Sale price *", "Satış fiyatı *", "Sotuv narxi *"), sale);
+        // 2026-11-27 (владелец: «при приёмке добавь возможность добавлять оптовую цену тоже»): необязательное поле «Оптовая цена» (пусто — оптовая цена товара не меняется).
+        // Сразу видно в режиме «Опт», если цена уже задана или кассир раскрывал поле раньше (ReceivingWholesale.ShowField); иначе — кнопка «+ Опт. цена» (без фокуса, как остальные кнопки строки).
+        // Порядок Enter/Tab: цена продажи → оптовая цена (если видна) → поле скана.
+        var wholesale = BulkInput("0", 110);
+        wholesale.Tag = "wholesale";
+        wholesale.Bind(TextBox.TextProperty, new Binding("Line.WholesalePriceText") { Mode = BindingMode.TwoWay, Converter = CommaDecimal });
+        Avalonia.Automation.AutomationProperties.SetName(wholesale, ReceivingWholesale.Label);
+        ToolTip.SetTip(wholesale, ReceivingWholesale.Hint);
+        HookReceivingCell(wholesale, row.Line);
+        var wholesaleHost = Labeled(ReceivingWholesale.Label, wholesale);
+        var wholesaleAdd = BulkButton(ReceivingWholesale.AddText, false);
+        wholesaleAdd.Tag = "rcv-wholesale-add";
+        ToolTip.SetTip(wholesaleAdd, ReceivingWholesale.Hint);
+        var wholesaleAddHost = Labeled(" ", wholesaleAdd);
+        var wholesaleShown = ReceivingWholesale.ShowField(row.Line);
+        wholesaleHost.IsVisible = wholesaleShown;
+        wholesaleAddHost.IsVisible = !wholesaleShown;
+        wholesaleAdd.Click += (_, _) =>
+        {
+            ReceivingWholesale.SessionOn = true;
+            wholesaleHost.IsVisible = true;
+            wholesaleAddHost.IsVisible = false;
+            Dispatcher.UIThread.Post(() =>
+            {
+                wholesale.Focus();
+                wholesale.SelectAll();
+            }, DispatcherPriority.Background);
+        };
         var categoryHost = Labeled(TrB("Категория", "Категория", "Category", "Kategori", "Kategoriya"), categoryRow);
         // 2026-11-21 (объединение «Массового добавления» и «Приёмки»): возможности прежней таблицы приёмки — «штук в упаковке» и ссылка выбора способа приёмки у строки, «Сгенерировать штрихкод» и «Найти в интернете» у нового товара.
         var piecesBox = BulkInput(TrB("шт/упак.", "даана/таңгак", "pcs/pack", "adet/koli", "dona/qadoq"), 110);
@@ -908,7 +936,7 @@ public partial class WarehouseWindow
             _rcvDetailsChanged -= detailsHandler;
         };
         var line2 = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(44, 4, 52, 0) }; // 2026-11-11: слева — под галочкой (раньше 194 = под названием; при узком окне поля цен рвались по одному в строку)
-        foreach (var c in new Control[] { unitHost, purchaseHost, markupHost, saleHost, autoHost, piecesHost, categoryHost, extraHost })
+        foreach (var c in new Control[] { unitHost, purchaseHost, markupHost, saleHost, wholesaleHost, wholesaleAddHost, autoHost, piecesHost, categoryHost, extraHost })
         {
             c.Margin = new Thickness(0, 0, 8, 6);
             line2.Children.Add(c);

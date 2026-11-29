@@ -122,6 +122,10 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextAlignment" Value="Center"/>
         </Style>
+        <!-- 2026-11-28 (адаптация экранов): в сенсорном режиме (моноблок, малый экран, сенсор — TouchFit) кегль не мельче 12; обычный монитор — 11,5 как раньше. -->
+        <Style Selector="Window.touch-mode Border.key-hint > TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
         <!-- 2026-11-19: на пунктах сегмента клавиша — тихая метка без рамки (рамки в тесной плитке выглядели «криво»). -->
         <Style Selector="RadioButton.PayTypeOption Border.key-hint">
             <Setter Property="BorderThickness" Value="0"/>

@@ -55,6 +55,11 @@ public static partial class MarketplaceModuleContent
             "You buy a carcass and enter the yield in %: the stock gets the weight for sale and the cost per kg is recalculated.",
             "Karkas aldınız, verimi % olarak yazarsınız: depoya satış ağırlığı girer, kilogram maliyeti yeniden hesaplanır.",
             "Tushani sotib oldingiz va chiqishni % da yozasiz: omborga sotuv vazni kiradi, kilogramm tannarxi qayta hisoblanadi."),
+        [ModuleIds.PluCatalog] = () => T("У весового товара в каталоге виден заметный бейдж с PLU — набрали на весах и расфасовали.", // 2026-11-28: «PLU весовых товаров в каталоге»
+            "Каталогдо салмактуу товардун PLU белгиси көзгө урунат — таразада терип, ошол жерден таңгактайсыз.",
+            "A weighed product shows a clear PLU badge in the catalog — key it in on the scale and pack.",
+            "Katalogda tartılı ürünün PLU rozeti belirgindir — teraziye girin ve paketleyin.",
+            "Katalogda vaznli tovarning PLU belgisi ko'zga tashlanadi — tarozida terib, qadoqlaysiz."),
         [ModuleIds.ExpiryBatches] = () => T("Помнит срок годности и партию каждого прихода, предупреждает о просрочке.",
             "Ар бир келген партиянын жарактуулук мөөнөтүн эстейт, мөөнөтү өткөндө эскертет.",
             "Remembers the expiry date and batch of each delivery and warns about expired goods.",

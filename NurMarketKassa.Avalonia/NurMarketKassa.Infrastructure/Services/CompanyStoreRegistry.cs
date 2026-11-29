@@ -93,6 +93,7 @@ public static class CompanyStoreRegistry
         "bank-rules.json",                                    // правила сверки банковской выписки (поставщики, названия платежей)
         "imported",                                           // копии файлов, выбранных в «Импорте» (QR банка, фон, реклама), — настройки с путями сбрасываются
         "suppliers-cache.json", "suppliers-cache.json.bak",   // 2026-11-06 (Б-5): память списка поставщиков (PurchaseReceivingService) — поставщики прежней компании не должны показаться новой
+        "suppliers-snapshot.json", "suppliers-snapshot.json.bak", // 2026-11-28: сохранённая копия поставщиков с реквизитами и долгами для работы без связи (SuppliersSnapshotStore) — данные компании
         "telegram-reminders.json", "telegram-chat-lang.json", // напоминания и язык чатов бота прежней компании
         // старое место общих файлов (до переноса в %LOCALAPPDATA%): если остались после обновления, тоже уносим
         "shop-alerts-state.json", "shop-automation.json",

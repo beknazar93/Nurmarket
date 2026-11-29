@@ -75,6 +75,7 @@ public partial class WarehouseWindow
             // 2026-11-01 (контрольный аудит, С2-32): по умолчанию «В долг» (было «Оплачено сразу» — деньги по ошибке уходили из кассы расходов); «Оплачено сразу» кассир выбирает явно, как в «Закупках».
             ReceivingDebtRadio.IsChecked = true;
             _viewModel.ReceivingPaidNow = false;
+            InitSuppliersOffline(); // 2026-11-28: подпись «Нет связи — список поставщиков из сохранённой копии» (WarehouseWindow.SuppliersOffline.cs)
             _ = _viewModel.LoadReceivingSuppliersAsync();
             // 2026-11-11 (О-5): черновик неоконченной приёмки — автосохранение и «Продолжить / Начать заново» (WarehouseWindow.ReceivingDraft.cs).
             InitReceivingDraft();

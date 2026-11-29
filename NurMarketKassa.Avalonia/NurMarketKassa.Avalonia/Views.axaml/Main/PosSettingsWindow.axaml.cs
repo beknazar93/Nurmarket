@@ -118,6 +118,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private CheckBox ShowQrCodeCheck => _printView.ShowQrCodeCheck;
         private CheckBox PrintReceiptLinkQrCheck => _printView.PrintReceiptLinkQrCheck;
         private CheckBox PrintShopQrCheck => _printView.PrintShopQrCheck; // 2026-11-26: QR витрины на чеке
+        private CheckBox ReceiptItemBarcodeCheck => _printView.ReceiptItemBarcodeCheck; // 2026-11-27: штрихкод товара в чеке
+        private CheckBox ReceiptItemBarcodeOwnLineCheck => _printView.ReceiptItemBarcodeOwnLineCheck;
         private TextBlock GraphicQrStatusText => _printView.GraphicQrStatusText;
         private TextBox StatusText => _printView.StatusText;
         private Border PrintErrorPanel => _printView.PrintErrorPanel;
@@ -422,6 +424,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
             ShowQrCodeCheck.IsChecked = prefs.ShowQrCode;
             PrintReceiptLinkQrCheck.IsChecked = prefs.PrintReceiptLinkQr;
             PrintShopQrCheck.IsChecked = prefs.PrintShopQr;
+            ReceiptItemBarcodeCheck.IsChecked = prefs.ReceiptItemBarcode;
+            ReceiptItemBarcodeOwnLineCheck.IsChecked = prefs.ReceiptItemBarcodeOwnLine;
 
             DoubleClickToCartRadio.IsChecked = !prefs.SingleClickToCart;
             SingleClickToCartRadio.IsChecked = prefs.SingleClickToCart;
@@ -2154,6 +2158,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
             prefs.ShowQrCode = ShowQrCodeCheck.IsChecked == true;
             prefs.PrintReceiptLinkQr = PrintReceiptLinkQrCheck.IsChecked == true;
             prefs.PrintShopQr = PrintShopQrCheck.IsChecked == true;
+            prefs.ReceiptItemBarcode = ReceiptItemBarcodeCheck.IsChecked == true; // 2026-11-27
+            prefs.ReceiptItemBarcodeOwnLine = ReceiptItemBarcodeOwnLineCheck.IsChecked == true;
 
             // 2026-11-21 (владелец: данные чека — только во вкладке «Чек»): были на странице «Экран».
             prefs.StoreName = StoreNameBox.Text?.Trim() ?? string.Empty;

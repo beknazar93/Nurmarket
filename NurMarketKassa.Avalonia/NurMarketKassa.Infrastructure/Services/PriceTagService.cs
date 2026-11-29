@@ -217,20 +217,10 @@ public static partial class PriceTagService
     {
         if (rect.Width < 4 || rect.Height < 4 || string.IsNullOrWhiteSpace(text))
             return;
-
-        var maxFontSize = Math.Clamp(rect.Height * 0.72f, 6f, 48f);
-        using var font = BarcodeLabelService.FitFontToWidth(g, text, style, maxFontSize, rect.Width);
-        var displayText = text;
-        var size = g.MeasureString(displayText, font);
-        if (size.Width > rect.Width)
-        {
-            displayText = BarcodeLabelService.TruncateToWidth(g, displayText, font, rect.Width);
-            size = g.MeasureString(displayText, font);
-        }
-        using var brush = new SolidBrush(color);
-        g.DrawString(displayText, font, brush,
-            rect.X + Math.Max(0, (rect.Width - size.Width) / 2f),
-            rect.Y + Math.Max(0, (rect.Height - size.Height) / 2f));
+        // 2026-11-28: то же правило подбора, что у этикеток и сцены (LabelTextFit): длинное название переносится на 2–3 строки вместо «…» мелким кеглем.
+        // Наибольший кегль у готовых ценников прежний — до 48 пт (у этикеток 40).
+        var maxAuto = Math.Clamp(rect.Height * 0.72f, 6f, 48f);
+        BarcodeLabelService.DrawTextInRect(g, rect, text, style, family, 0, 1, float.MaxValue, color, maxAuto);
     }
 
     /// <summary>Штрих-код и цифры под ним. Раньше — готовая картинка ZXing, вписанная в блок со
@@ -314,8 +304,7 @@ public static partial class PriceTagService
 
         try
         {
-            if (!RawPrinterHelper.GetInstalledPrinterNames()
-                    .Any(p => string.Equals(p, request.PrinterName, StringComparison.OrdinalIgnoreCase)))
+            if (!BarcodeLabelService.IsInstalledPrinter(request.PrinterName)) // 2026-11-28: список принтеров помнится 15 с (пачка ценников)
             {
                 PosLogger.Log($"Price tag print: printer not found '{request.PrinterName}'", "WARNING");
                 return LabelPrintResult.PrinterNotFound;
@@ -354,6 +343,7 @@ public static partial class PriceTagService
         doc.PrinterSettings.PrinterName = request.PrinterName;
         doc.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
         BarcodeLabelService.ApplyLabelPageSize(doc, request.WidthMm, request.HeightMm);
+        (float X, float Y) margins = default;
         doc.PrintPage += (_, e) =>
         {
             var g = e.Graphics!;
@@ -364,9 +354,11 @@ public static partial class PriceTagService
             {
                 tagDpi = BarcodeLabelService.RenderDpiFor(g.DpiX);
                 tag = GenerateBitmap(request.Kind, request.Data, request.WidthMm, request.HeightMm, tagDpi);
+                // 2026-11-28: поля принтера — один раз на задание (каждое чтение HardMarginX/Y открывает контекст драйвера); проверка бумаги драйвера.
+                margins = BarcodeLabelService.HardMargins(e); // 2026-11-08: ценник от края бумаги, а не от печатной области драйвера
+                BarcodeLabelService.CheckPageSize(e, request.PrinterName, request.WidthMm, request.HeightMm);
             }
-            var (hx, hy) = BarcodeLabelService.HardMargins(e); // 2026-11-08: ценник от края бумаги, а не от печатной области драйвера
-            BarcodeLabelService.DrawOnPrinterPage(g, tag, UserPreferences.Instance.LabelOffsetXMm, UserPreferences.Instance.LabelOffsetYMm, tagDpi, hx, hy);
+            BarcodeLabelService.DrawOnPrinterPage(g, tag, UserPreferences.Instance.LabelOffsetXMm, UserPreferences.Instance.LabelOffsetYMm, tagDpi, margins.X, margins.Y);
             copiesRemaining--;
             e.HasMorePages = copiesRemaining > 0;
         };
@@ -480,11 +472,26 @@ public static partial class PriceTagService
         const double pageWidthMm = 210;
         const double pageHeightMm = 297;
 
-        var usableWidthMm = pageWidthMm - 2 * marginMm;
-        var usableHeightMm = pageHeightMm - 2 * marginMm;
-        var columns = Math.Max(1, (int)((usableWidthMm + gapMm) / (widthMm + gapMm)));
-        var rows = Math.Max(1, (int)((usableHeightMm + gapMm) / (heightMm + gapMm)));
-        var perPage = columns * rows;
+        var (left, top) = (marginMm, marginMm);
+        var columns = 1;
+        var rows = 1;
+        var perPage = 1;
+        void Fit(PrinterMargins? pm)
+        {
+            // 2026-11-28 (Epson A4: снизу непечатное поле ~14 мм — нижний ряд ценников срезался): поля листа не меньше полей принтера + 0,5 мм;
+            // число рядов и столбцов — по печатной области. У принтеров с полями до 7,5 мм раскладка прежняя.
+            double M(double v) => Math.Max(marginMm, double.IsFinite(v) && v > 0 ? Math.Min(v, 40) + 0.5 : 0);
+            var p = pm ?? default;
+            left = M(p.LeftMm);
+            top = M(p.TopMm);
+            var usableWidthMm = pageWidthMm - left - M(p.RightMm);
+            var usableHeightMm = pageHeightMm - top - M(p.BottomMm);
+            columns = Math.Max(1, (int)((usableWidthMm + gapMm) / (widthMm + gapMm)));
+            rows = Math.Max(1, (int)((usableHeightMm + gapMm) / (heightMm + gapMm)));
+            perPage = columns * rows;
+        }
+        Fit(null);
+        var fitted = false;
 
         var index = 0;
         var doc = new PrintDocument();
@@ -500,6 +507,11 @@ public static partial class PriceTagService
             // Теперь позиции в мм, картинка — в разрешении принтера, точка-в-точку.
             var renderDpi = BarcodeLabelService.RenderDpiFor(g.DpiX);
             var (hx, hy) = BarcodeLabelService.HardMargins(e); // 2026-11-08: сетка от края листа, как в предпросмотре
+            if (!fitted)
+            {
+                fitted = true;
+                Fit(A4SheetService.MarginsOf(e.PageSettings));
+            }
             var onThisPage = Math.Min(tags.Count - index, perPage);
             for (var i = 0; i < onThisPage; i++)
             {
@@ -507,7 +519,7 @@ public static partial class PriceTagService
                 var row = i / columns;
                 using var tag = tags[index + i](renderDpi);
                 BarcodeLabelService.DrawOnPrinterPage(g, tag,
-                    marginMm + col * (widthMm + gapMm), marginMm + row * (heightMm + gapMm), renderDpi, hx, hy);
+                    left + col * (widthMm + gapMm), top + row * (heightMm + gapMm), renderDpi, hx, hy);
             }
 
             index += onThisPage;

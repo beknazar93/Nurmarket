@@ -1011,7 +1011,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
         // 2026-10-18, третий круг ревью: разбор суммы — как у владельца (CashAmountInput: запятая/точка, пробелы).
         if (!CashAmountInput.TryParse(row.AmountToPayText, out var amountDec) || amountDec <= 0m)
         {
-            ErrorMessage = Tr.T("Укажите сумму оплаты.", "Төлөм суммасын көрсөтүңүз.", "Enter the payment amount.", "Ödeme tutarını belirtin.", "To'lov summasini ko'rsating.");
+            ErrorMessage = CashAmountInput.ProblemText(row.AmountToPayText) ?? Tr.T("Укажите сумму оплаты.", "Төлөм суммасын көрсөтүңүз.", "Enter the payment amount.", "Ödeme tutarını belirtin.", "To'lov summasini ko'rsating.");
             return;
         }
         var amount = (double)Math.Round(amountDec, 2);

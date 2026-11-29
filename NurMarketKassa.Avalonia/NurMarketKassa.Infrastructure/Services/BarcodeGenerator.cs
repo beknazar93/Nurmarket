@@ -73,10 +73,13 @@ public static class BarcodeGenerator
                         taken.Add(a.Barcode);
             }
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IndexOutOfRangeException)
         {
             // каталог обновлялся в этот момент — остаётся индекс размеров и коды окна, дубль поймает проверка при сохранении
+            // 2026-11-28: List.ToList() во время записи из другого потока бросает и ArgumentException («Destination array was not long enough») — раньше
+            // оно уходило из генератора, и кнопка «Сгенерировать» (async void) показывала окно «Ошибка» вместо кода.
         }
+        taken.AddRange(ServerBusy.Keys); // 2026-11-28: коды, которые сервер назвал занятыми (409)
         if (extraTaken is not null)
             taken.AddRange(extraTaken);
         return taken;
@@ -104,7 +107,13 @@ public static class BarcodeGenerator
             var before = result.Count;
             foreach (var code in server)
             {
-                if (!ServerBarcodes.LooksUsable(code) || busy.Contains(code) || IsVariantCode(code))
+                if (!ServerBarcodes.LooksUsable(code))
+                {
+                    // 2026-11-27: след в журнале, если сервер компании выдаёт коды не того вида (длина > 14, «0…», «2…», не цифры) — касса берёт свой генератор
+                    PosLogger.LogThrottled("barcodes-next-unusable", $"Штрихкоды: код сервера «{code}» не подходит (нужны 8–14 цифр, не с 0 и не с 2) — берём коды у кассы.", "WARNING");
+                    continue;
+                }
+                if (busy.Contains(code) || IsVariantCode(code))
                     continue;
                 busy.Add(code);
                 result.Add(code);
@@ -153,6 +162,38 @@ public static class BarcodeGenerator
             return false;
         return CheckDigit(code.AsSpan(0, 12)) == code[12] - '0';
     }
+
+    /// <summary>2026-11-28 (аудит штрихкодов): контрольная цифра GTIN любой длины (EAN-8, UPC-A, EAN-13, GTIN-14): веса 3,1,3,1… справа налево, без последней цифры.
+    /// Не цифры или меньше 2 знаков — false.</summary>
+    public static bool HasValidGtinCheckDigit(string? code)
+    {
+        if (code is null || code.Length < 2 || !code.All(char.IsAsciiDigit))
+            return false;
+        var sum = 0;
+        for (int i = code.Length - 2, weight = 3; i >= 0; i--, weight = 4 - weight)
+            sum += (code[i] - '0') * weight;
+        return (10 - sum % 10) % 10 == code[^1] - '0';
+    }
+
+    // 2026-11-28 (аудит штрихкодов, открытый баг «Генерация штрихкода не работает у других компаний»): сервер (POST main/barcodes/next/) коды не резервирует и может
+    // снова и снова выдавать код, который при сохранении отвечает 409 barcode_duplicate (например, код занят архивным товаром, которого нет в каталоге кассы).
+    // Каталог кассы такой код не знает, и каждое нажатие «Сгенерировать» давало тот же занятый код. Теперь код из ответа 409 запоминается до перезапуска
+    // (ServerBarcodeErrors.TryDuplicate → NoteServerBusy) и больше не выдаётся; сервер не дал других — работает запасной локальный генератор.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> ServerBusy = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Код занят на сервере (ответ 409 barcode_duplicate) — генератор его больше не предлагает.</summary>
+    public static void NoteServerBusy(string? code)
+    {
+        var c = code?.Trim();
+        if (!string.IsNullOrEmpty(c))
+            ServerBusy.TryAdd(c, 0);
+    }
+
+    /// <summary>Коды, о которых сервер сказал «занят», в этом запуске.</summary>
+    public static IReadOnlyCollection<string> ServerBusyCodes => ServerBusy.Keys.ToList();
+
+    /// <summary>Только для тестов.</summary>
+    internal static void ResetServerBusyForTests() => ServerBusy.Clear();
 
     /// <summary>2026-11-11 (разбор кыргызстанских штрихкодов): «470» — префикс GS1 Кыргызстана; сгенерированный код не начинается с него, чтобы не выглядеть как настоящий товарный код республики
     /// (клиенты путали «4…» от программы с «470…» с упаковок; шанс совпасть с настоящим кодом ничтожен, но 0,125 % кодов всё равно начинались бы на 470).</summary>

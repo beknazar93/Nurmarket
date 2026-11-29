@@ -6,6 +6,11 @@ using SkiaSharp;
 
 namespace NurMarketKassa.Services;
 
+/// <summary>2026-11-27: какие стороны рамки рисовать. На листе без промежутков (ячейка = шаг) общую границу соседних ячеек рисует только одна из них —
+/// иначе внутренние линии вдвое толще внешних («неровная сетка»). Касается только сплошной прямоугольной рамки.</summary>
+[Flags]
+public enum FrameSides { None = 0, Top = 1, Bottom = 2, Left = 4, Right = 8, All = 15 }
+
 /// <summary>2026-11-27 (владелец: «в ценники добавь возможность добавить рамку», фото листа A4 3×2 без рамок): рамка вокруг этикетки/ценника —
 /// толщина 0,2–2 мм (по умолчанию 0,3), чёрная или серая (термопринтер и ч/б лазер — только они), скругление углов 0–5 мм, отступ рамки от края 0–5 мм,
 /// пунктир. Одна геометрия для всех путей: этикетка GDI+ (печать Windows и предпросмотр), сцена (Linux/Android, PDF, TSPL через Skia), лист A4 (GDI+ и Skia).
@@ -49,26 +54,30 @@ public sealed record LabelFrameSpec(double ThicknessMm, double RadiusMm, double 
     public static readonly float[] DashPattern = { 3f, 2f };
 
     /// <summary>Четыре полосы рамки (сплошной прямоугольной) в ячейке w×h точек.</summary>
-    public IEnumerable<RectangleF> Bars(float w, float h)
+    public IEnumerable<RectangleF> Bars(float w, float h, FrameSides sides = FrameSides.All)
     {
         var i = Px(Inset);
         var s = StrokePx;
         var iw = Math.Max(w - 2 * i, s);
         var ih = Math.Max(h - 2 * i, s);
-        yield return new RectangleF(i, i, iw, s);
-        yield return new RectangleF(i, i + ih - s, iw, s);
-        yield return new RectangleF(i, i, s, ih);
-        yield return new RectangleF(i + iw - s, i, s, ih);
+        if (sides.HasFlag(FrameSides.Top))
+            yield return new RectangleF(i, i, iw, s);
+        if (sides.HasFlag(FrameSides.Bottom))
+            yield return new RectangleF(i, i + ih - s, iw, s);
+        if (sides.HasFlag(FrameSides.Left))
+            yield return new RectangleF(i, i, s, ih);
+        if (sides.HasFlag(FrameSides.Right))
+            yield return new RectangleF(i + iw - s, i, s, ih);
     }
 
     /// <summary>GDI+: рамка в мировых координатах g (точки 203 dpi; масштаб принтера уже в ScaleTransform).</summary>
-    public void DrawGdi(Graphics g, float w, float h)
+    public void DrawGdi(Graphics g, float w, float h, FrameSides sides = FrameSides.All)
     {
         var color = Color.FromArgb(unchecked((int)Argb));
         if (IsPlainRect)
         {
             using var brush = new SolidBrush(color);
-            foreach (var r in Bars(w, h))
+            foreach (var r in Bars(w, h, sides))
                 g.FillRectangle(brush, r);
             return;
         }
@@ -108,11 +117,11 @@ public sealed record LabelFrameSpec(double ThicknessMm, double RadiusMm, double 
     }
 
     /// <summary>Сцена: сплошная прямоугольная — четыре <see cref="LabelSceneRect"/> (как прежняя рамка в 1 точку), иначе <see cref="LabelSceneFrame"/>.</summary>
-    public void AddScene(List<LabelSceneItem> items, float w, float h)
+    public void AddScene(List<LabelSceneItem> items, float w, float h, FrameSides sides = FrameSides.All)
     {
         if (IsPlainRect)
         {
-            foreach (var r in Bars(w, h))
+            foreach (var r in Bars(w, h, sides))
                 items.Add(new LabelSceneRect(r.X, r.Y, r.Width, r.Height, Argb));
             return;
         }
@@ -121,10 +130,10 @@ public sealed record LabelFrameSpec(double ThicknessMm, double RadiusMm, double 
     }
 
     /// <summary>Skia: рамка в координатах canvas (точки 203 dpi).</summary>
-    public void DrawSkia(SKCanvas canvas, float w, float h)
+    public void DrawSkia(SKCanvas canvas, float w, float h, FrameSides sides = FrameSides.All)
     {
         var items = new List<LabelSceneItem>();
-        AddScene(items, w, h);
+        AddScene(items, w, h, sides);
         foreach (var item in items)
             DrawSkiaItem(canvas, item);
     }

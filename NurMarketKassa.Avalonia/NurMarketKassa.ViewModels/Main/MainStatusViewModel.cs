@@ -25,8 +25,6 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
 
     private bool _isOnline = true;
     private string _networkModeText = "";
-    // 2026-10-20 (живой аудит кассы, К18): «0,00 сом» — как после открытия смены, а не «0.00».
-    private string _shiftBalanceText = Tr.T("Касса: ", "Касса: ", "Till: ", "Kasa: ", "Kassa: ") + MoneyText.Som(0m);
     private string _statusLabel = FormatStatusLabel(true);
     private int _queuedCount;
     private string _queueText = "";
@@ -423,13 +421,9 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
         set => SetProperty(ref _networkModeText, value ?? "");
     }
 
-    public string ShiftBalanceText
-    {
-        get => _shiftBalanceText;
-        set => SetProperty(ref _shiftBalanceText, value ?? "");
-    }
+    // 2026-11-29: ShiftBalanceText («Касса: N сом») убран по решению владельца — сумма кассы видна только в отчётах Z и X.
 
-    // 2026-10-22 (смена 23 ч): плашка «Смена идёт N ч — закройте заранее» рядом с балансом кассы.
+    // 2026-10-22 (смена 23 ч): плашка «Смена идёт N ч — закройте заранее» в шапке.
     private string _shiftAgeText = "";
     private bool _hasShiftAge;
     private bool _isShiftAgeRed;
@@ -582,10 +576,6 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
             && _session.IsOfflineBootstrap && !string.IsNullOrWhiteSpace(_session.OfflineBootstrapMessage))
             NetworkModeText = _session.OfflineBootstrapMessage;
     }
-
-    public void SetShiftBalance(decimal balance) =>
-        // 2026-10-20 (живой аудит кассы, К18): «1 234,50 сом» (MoneyText), как остальные суммы кассы.
-        ShiftBalanceText = Tr.T("Касса: ", "Касса: ", "Till: ", "Kasa: ", "Kassa: ") + MoneyText.Som(balance);
 
     private void ApplySubscriptionCountdown(SubscriptionStatus? status)
     {

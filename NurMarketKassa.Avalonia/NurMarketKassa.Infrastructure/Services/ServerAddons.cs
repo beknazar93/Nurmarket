@@ -155,6 +155,10 @@ public static class ServerAddons
     /// <summary>То же для текущей компании кассы.</summary>
     public static bool IsGranted(string slug) => IsGranted(slug, UserPreferences.Instance.LastDataAccountKey);
 
+    /// <summary>2026-11-28: список addons этой компании уже получен (с сервера или из кэша на диске). Нет списка (не загружен, нет связи, ошибка, кэш другой компании) —
+    /// «функции нет в списке» ещё ничего не значит, поэтому замки «закрыто, если сервер не включил» (редактор этикеток) в этом случае не закрывают.</summary>
+    public static bool IsLoaded(string? account) => !string.IsNullOrEmpty(account) && Current(account) is not null;
+
     /// <summary>Открыта сервером, а ключа на этой кассе нет — на плитке «Подключено» вместо «Куплено».</summary>
     public static bool IsServerOnly(string slug) => IsGranted(slug) && !UserPreferences.Instance.IsKeyUnlocked(slug);
 

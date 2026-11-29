@@ -64,7 +64,9 @@ public sealed class JwtBearerRefreshHandler : DelegatingHandler
             // аналитики (программа владельца, тот же пользователь) переводил бы кассу в автономный
             // режим. Оплата, которая упёрлась в 429 после своих повторов, сама объявит аварию.
             // 2026-11-05 (сервер ceba67c): 429 pin_locked (проверка PIN заблокирована на 15 минут) — не «слишком частые запросы»: общую паузу кассы не ставим, продажи не страдают.
-            if (status == 429 && request.RequestUri?.AbsolutePath.Contains("pin/verify", StringComparison.OrdinalIgnoreCase) == true)
+            // 2026-11-28: 429 badge_throttled на входе по QR-бейджу — пауза для этого входа (retry_after), а не общая пауза кассы.
+            if (status == 429 && (request.RequestUri?.AbsolutePath.Contains("pin/verify", StringComparison.OrdinalIgnoreCase) == true
+                                  || request.RequestUri?.AbsolutePath.Contains("/auth/badge/", StringComparison.OrdinalIgnoreCase) == true))
                 ServerOutageMonitor.ReportSuccess(DescribeRequest(request));
             else if (status == 429)
                 ApiThrottle.ReportThrottled(response, null);
@@ -108,7 +110,7 @@ public sealed class JwtBearerRefreshHandler : DelegatingHandler
         try
         {
             var path = request.RequestUri?.AbsolutePath ?? "";
-            if (path.Contains("/auth/login", StringComparison.OrdinalIgnoreCase) || response.Content is null)
+            if (path.Contains("/auth/login", StringComparison.OrdinalIgnoreCase) || path.Contains("/auth/badge/", StringComparison.OrdinalIgnoreCase) || response.Content is null)
                 return;
             await response.Content.LoadIntoBufferAsync().ConfigureAwait(false);
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
@@ -250,6 +252,7 @@ public sealed class JwtBearerRefreshHandler : DelegatingHandler
     {
         var path = request.RequestUri?.AbsolutePath ?? "";
         return path.Contains("/auth/login", StringComparison.OrdinalIgnoreCase)
+               || path.Contains("/auth/badge/", StringComparison.OrdinalIgnoreCase) // 2026-11-28: вход по QR-бейджу — как вход по паролю: 401 здесь не «истёкший токен»
                || path.Contains("/auth/refresh", StringComparison.OrdinalIgnoreCase);
     }
 

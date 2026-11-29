@@ -27,10 +27,16 @@ public static class TariffGate
     private static string? CachedPlanName =>
         UserPreferences.Instance.LastKnownPlanName is { Length: > 0 } name ? name.Trim() : null;
 
-    /// <summary>2026-11-08 (владелец): «Редактор этикетки» входит в тариф «Старт» — подключён сразу, без покупки (в файл настроек это не пишется: сменился тариф — условие пересчитается).</summary>
-    // 2026-11-27 (владелец): «Редактор этикеток ценников добавь в состав тарифа Стандарт» — теперь входит и в «Стандарт»
-    // (раньше на «Стандарте» он был закрыт серийным номером), т.е. открыт на любом тарифе.
-    public static bool LabelEditorAvailable => true;
+    /// <summary>Редактор этикеток (макета ценника). 2026-11-28 (решение владельца): на «Стандарте» и выше — бесплатно, на «Старте» — платный (замок).
+    /// Открыт, если: тариф не «Старт»; ИЛИ addon «kassa-labeleditor» активен (любой source: tariff/addon/trial/key/…) либо куплен ключом (LabelEditorUnlocked);
+    /// ИЛИ список addons ещё не получен (не загружен, нет связи, ошибка сервера) — тогда не блокируем, чтобы не ломать клиентов без связи.
+    /// Закрывается только сам редактор макета; «Ценники» и печать обычных ценников это не затрагивает. (2026-11-27 было «открыт на любом тарифе» — отменено.)</summary>
+    // 2026-11-28 (правило владельца «не менять настройки и сохранение у клиентов при обновлении»): «Старт»-клиент, у которого уже есть свои сохранённые шаблоны (LabelDesignsJson непустой), редактор не теряет.
+    public static bool LabelEditorAvailable =>
+        !IsStartTariff
+        || UserPreferences.Instance.LabelEditorUnlocked
+        || !string.IsNullOrWhiteSpace(UserPreferences.Instance.LabelDesignsJson)
+        || !ServerAddons.IsLoaded(UserPreferences.Instance.LastDataAccountKey);
 
     public static bool IsStartTariff
     {

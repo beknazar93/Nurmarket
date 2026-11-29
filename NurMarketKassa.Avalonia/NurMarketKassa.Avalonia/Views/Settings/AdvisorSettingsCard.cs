@@ -136,7 +136,7 @@ public sealed class AdvisorSettingsCard : Border
         var title = new TextBlock { Text = c.Name, FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
         left.Children.Add(title);
-        var risk = Soft(RiskText(c), 11.5);
+        var risk = Soft(RiskText(c), 12); // 2026-11-28: кегль не меньше 12 (сенсорный моноблок 1024×768, было 11,5)
         risk.Bind(TextBlock.ForegroundProperty, risk.GetResourceObservable(c.Risk == AdvisorRisk.Reads ? "BrushTextSoft" : "BrushWarning"));
         left.Children.Add(risk);
         if (editable)

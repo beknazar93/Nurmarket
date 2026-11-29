@@ -146,7 +146,7 @@ internal sealed class MarketplaceHero : Border
 
         var more = new Button { Content = Tr.T("Подробнее", "Кененирээк", "Details", "Ayrıntılar", "Batafsil") };
         more.Classes.Add("mp-hero-btn");
-        more.Height = _compact ? 36 : 40;
+        more.Height = 40; // 2026-11-28: в компактном виде было 36 — меньше цели нажатия 40 px
         Avalonia.Automation.AutomationProperties.SetName(more, item.Title);
         more.Click += (_, _) => _open(item.Id);
 

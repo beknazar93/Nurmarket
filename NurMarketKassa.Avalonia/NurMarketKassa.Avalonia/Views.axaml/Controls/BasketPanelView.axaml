@@ -723,6 +723,8 @@
                                                        FontWeight="Bold"
                                                        HorizontalAlignment="Right"
                                                        Foreground="{DynamicResource BrushCatalogPrice}"/>
+                                            <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): бейдж «PLU 12» внизу слева (цена — справа); без модуля не виден. -->
+                                            <ctl:PluBadge Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
                                         </Grid>
                                     </Button>
                                 </DataTemplate>

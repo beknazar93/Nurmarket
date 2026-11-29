@@ -601,6 +601,18 @@ public partial class BarcodePrintView
         UpdateSummary();
         if (!_init)
             _ = RefreshLiveStatusAsync();
+        _ = CheckSheetPrinterAsync();
+    }
+
+    /// <summary>2026-11-28 (владелец: принтер Epson A4): выбран офисный принтер листов A4 — подсказка, как печатать этикетки на нём (настройки не меняются).</summary>
+    private async System.Threading.Tasks.Task CheckSheetPrinterAsync()
+    {
+        if (_printerCombo.SelectedItem is not DiscoveredPrinter p || p.IsVirtual || BarcodeLabelService.IsRawDevicePath(p.DevicePath))
+            return;
+        var path = p.DevicePath;
+        var sheet = await System.Threading.Tasks.Task.Run(() => BarcodeLabelService.IsSheetPrinter(path)).ConfigureAwait(true);
+        if (sheet && (_printerCombo.SelectedItem as DiscoveredPrinter)?.DevicePath == path)
+            SetStatus(BarcodeLabelService.SheetPrinterHint);
     }
 
 }

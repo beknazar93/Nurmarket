@@ -95,12 +95,18 @@ internal static class MarketplaceModules
     internal static string RepairStatusSoonNote() => T("Скоро: ждём сервер NurCRM. Работает только при включённом модуле «Ремонт» и онлайн-витрине.", "Жакында: NurCRM серверин күтөбүз. «Оңдоо» модулу жана онлайн-витрина күйгүзүлгөндө гана иштейт.",
         "Coming soon: waiting for the NurCRM server. Works only with the “Repair” module turned on and an online storefront.", "Yakında: NurCRM sunucusunu bekliyoruz. Yalnızca «Tamir» modülü ve çevrimiçi vitrin açıkken çalışır.", "Tez orada: NurCRM serverini kutmoqdamiz. Faqat «Ta'mir» moduli va onlayn vitrina yoqilganda ishlaydi.");
 
-    internal static bool IsLocalFree(string id, Card c) => id == ModuleIds.CarcassYield && !c.ServerMode;
+    /// <summary>2026-11-28: «PLU весовых товаров в каталоге» — местный бесплатный модуль (по умолчанию выключен), пока сервер его не знает.</summary>
+    internal static string PluCatalogTitle => T("PLU весовых товаров в каталоге", "Каталогдо салмактуу товарлардын PLU коду", "PLU of weighed products in the catalog", "Katalogda tartılı ürünlerin PLU kodu", "Katalogda vaznli tovarlarning PLU kodi");
+
+    internal static bool IsLocalFree(string id, Card c) => (id == ModuleIds.CarcassYield || id == ModuleIds.PluCatalog) && !c.ServerMode;
 
     /// <summary>Условия цены на странице «подробно» (вместо прежних «Бесплатно» и «через поддержку»).</summary>
     internal static string Terms(string id)
     {
         var c = For(id, false);
+        if (IsLocalFree(id, c) && id == ModuleIds.PluCatalog) // 2026-11-28: «PLU весовых товаров в каталоге» — бесплатно, ничего не запоминается на кассе, кроме самого признака «включено»
+            return T("Бесплатно: включается и выключается здесь, цену сервер не задаёт. Выключена по умолчанию; настройки каталога она не меняет.", "Бекер: ушул жерден күйгүзүлөт жана өчүрүлөт, баасын сервер коёт эмес. Демейки боюнча өчүк; каталогдун жөндөөлөрүн өзгөртпөйт.",
+                "Free: turn it on and off here, the server sets no price. Off by default; it does not change the catalog settings.", "Ücretsiz: burada açılıp kapatılır, fiyatı sunucu belirlemez. Varsayılan olarak kapalı; katalog ayarlarını değiştirmez.", "Bepul: shu yerda yoqiladi va o'chiriladi, narxni server belgilamaydi. Odatda o'chiq; katalog sozlamalarini o'zgartirmaydi.");
         if (IsLocalFree(id, c))
             return T("Бесплатно: включается и выключается здесь, цену сервер не задаёт. Выход запоминается на этой кассе.", "Бекер: ушул жерден күйгүзүлөт жана өчүрүлөт, баасын сервер коёт эмес. Чыгым ушул кассада эсте калат.",
                 "Free: turn it on and off here, the server sets no price. The yield is remembered on this till.", "Ücretsiz: burada açılıp kapatılır, fiyatı sunucu belirlemez. Verim bu kasada hatırlanır.", "Bepul: shu yerda yoqiladi va o'chiriladi, narxni server belgilamaydi. Chiqish shu kassada eslab qolinadi.");
@@ -135,6 +141,9 @@ internal static class MarketplaceModules
         var catalog = snap?.Catalog.ToList() ?? [];
         if (!catalog.Any(i => string.Equals(i.Id, ModuleIds.CarcassYield, StringComparison.OrdinalIgnoreCase)))
             catalog.Add(new ModuleInfo(ModuleIds.CarcassYield, CarcassYieldTitle, "warehouse", []));
+        // 2026-11-28 («PLU весовых товаров в каталоге», просьба владельца): сервер модуль plu_catalog пока не знает — карточка есть всегда, работает по местному признаку (бесплатно, по умолчанию выключена).
+        if (!catalog.Any(i => string.Equals(i.Id, ModuleIds.PluCatalog, StringComparison.OrdinalIgnoreCase)))
+            catalog.Add(new ModuleInfo(ModuleIds.PluCatalog, PluCatalogTitle, "sales", []));
         // 2026-11-26: «Статус ремонта на витрине» — отдельного модуля на сервере нет, он привязан к «Ремонту» (признак repair_status_public в capabilities): карточка есть всегда — «Включено», «Нужен Ремонт» или «Скоро» (см. RepairStatusSoon).
         if (!catalog.Any(i => string.Equals(i.Id, ModuleIds.RepairStatusSite, StringComparison.OrdinalIgnoreCase)))
             catalog.Add(new ModuleInfo(ModuleIds.RepairStatusSite, RepairStatusTitle, "electronics", ["electronics"]));
@@ -145,7 +154,9 @@ internal static class MarketplaceModules
             var linked = IsRepairStatus(info.Id); // 2026-11-26: «Статус ремонта на витрине» привязан к «Ремонту» — своей цены и переключателя нет
             var linkedOn = linked && RepairStatusActive;
             var needRepair = linked && RepairStatusNeedsRepair(info.Id);
-            var on = linkedOn || (!soon && info.Id == ModuleIds.CarcassYield ? CarcassYieldFeature.IsAvailable : CompanyModules.IsOn(info.Id, false));
+            var on = linkedOn || (!soon && info.Id == ModuleIds.CarcassYield ? CarcassYieldFeature.IsAvailable
+                : !soon && info.Id == ModuleIds.PluCatalog ? PluCatalogFeature.IsAvailable // 2026-11-28
+                : CompanyModules.IsOn(info.Id, false));
             var c = For(info.Id, on);
             var where = string.Join(", ", info.DefaultIn.Select(d => profileNames.TryGetValue(d, out var n) ? n : d));
             var features = new List<string>

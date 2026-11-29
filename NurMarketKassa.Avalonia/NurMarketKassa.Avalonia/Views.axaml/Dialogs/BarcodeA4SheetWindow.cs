@@ -203,7 +203,7 @@ public sealed class BarcodeA4SheetWindow : Window
         left.Children.Add(Field(T("Ориентация листа", "Барактын багыты", "Sheet orientation", "Sayfa yönü", "Varaq yo'nalishi"), _orientation));
         left.Children.Add(Field(T("Бумага", "Кагаз", "Paper", "Kağıt", "Qog'oz"), _paper));
         var paperHint = new TextBlock { Text = T("Для готовых форматов размеры сверьте с упаковкой бумаги; не подошло — «Свой формат».", "Даяр форматтарда өлчөмдөрдү кагаздын таңгагы менен салыштырыңыз; туура келбесе — «Жеке формат».",
-            "For ready formats check the sizes against the paper pack; if they do not fit, use “Custom format”.", "Hazır formatlarda ölçüleri kağıt paketiyle karşılaştırın; uymazsa «Özel format».", "Tayyor formatlarda o'lchamlarni qog'oz qadog'i bilan solishtiring; to'g'ri kelmasa — «Maxsus format»."), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+            "For ready formats check the sizes against the paper pack; if they do not fit, use “Custom format”.", "Hazır formatlarda ölçüleri kağıt paketiyle karşılaştırın; uymazsa «Özel format».", "Tayyor formatlarda o'lchamlarni qog'oz qadog'i bilan solishtiring; to'g'ri kelmasa — «Maxsus format»."), FontSize = 12, TextWrapping = TextWrapping.Wrap };
         Use(paperHint, TextBlock.ForegroundProperty, "BrushTextSoft");
         left.Children.Add(paperHint);
         left.Children.Add(_customPanel);
@@ -423,18 +423,18 @@ public sealed class BarcodeA4SheetWindow : Window
     // ------------------------------------------------------------------ предпросмотр
 
     /// <summary>PNG листа: Windows — GDI+ (как раньше), остальные системы — SkiaSharp.</summary>
-    internal static byte[] RenderPagePng(IReadOnlyList<A4SheetItem> expanded, int pageIndex, A4SheetOptions o, int dpi)
+    internal static byte[] RenderPagePng(IReadOnlyList<A4SheetItem> expanded, int pageIndex, A4SheetOptions o, int dpi, PrinterMargins? printable = null)
     {
         if (OperatingSystem.IsWindows())
-            return RenderPagePngGdi(expanded, pageIndex, o, dpi);
+            return RenderPagePngGdi(expanded, pageIndex, o, dpi, printable);
         using var sk = A4SheetSkia.RenderPage(expanded, pageIndex, o, dpi);
         return SkiaRaster.ToPng(sk);
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static byte[] RenderPagePngGdi(IReadOnlyList<A4SheetItem> expanded, int pageIndex, A4SheetOptions o, int dpi)
+    private static byte[] RenderPagePngGdi(IReadOnlyList<A4SheetItem> expanded, int pageIndex, A4SheetOptions o, int dpi, PrinterMargins? printable)
     {
-        using var bmp = A4SheetService.RenderPage(expanded, pageIndex, o, dpi);
+        using var bmp = A4SheetService.RenderPage(expanded, pageIndex, o, dpi, printable); // 2026-11-28: с полями выбранного принтера — как при печати
         using var ms = new MemoryStream();
         bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
         return ms.ToArray();
@@ -446,11 +446,13 @@ public sealed class BarcodeA4SheetWindow : Window
         {
             var items = BuildSheetItems();
             var expanded = A4SheetService.Expand(items);
-            var geo = A4SheetService.GetGeometry(_o);
+            if (_marginsHooked && (_o.Landscape && A4SheetService.FindFormat(_o.Preset) is null) != _marginsLandscape)
+                _ = RefreshPrinterMarginsAsync(); // 2026-11-28: ориентация сменилась — поля принтера другие
+            var geo = A4SheetService.GetGeometry(_o, _printerMargins);
             var pages = Math.Max(1, A4SheetService.PageCount(expanded.Count, _o));
             _pageIndex = Math.Clamp(_pageIndex, 0, pages - 1);
             // 2026-11-06 (В18, АЛ-4): на Linux/Android System.Drawing нет — предпросмотр листа рисует Skia (раньше картинка была пустой); в Windows всё как было.
-            using var ms = new MemoryStream(RenderPagePng(expanded, _pageIndex, _o, 120));
+            using var ms = new MemoryStream(RenderPagePng(expanded, _pageIndex, _o, 120, _printerMargins));
             var next = new Bitmap(ms);
             _pageImage.Source = next;
             _bitmap?.Dispose();
@@ -468,14 +470,17 @@ public sealed class BarcodeA4SheetWindow : Window
                 $"Shtrix-kodli mahsulotlar: {withCode} · Yorliqlar: {labels} · Varaqlar: {pages} (varaqda {geo.PerPage})");
             var noCode = _rows.Count - withCode;
             var fitText = "";
-            if (_o.Preset == A4SheetService.CustomPreset)
-            {
-                var right = geo.GridLeftMm + (geo.Columns - 1) * geo.StepX + geo.CellWmm;
-                var bottom = geo.GridTopMm + (geo.Rows - 1) * geo.StepY + geo.CellHmm;
-                if (right > geo.PageWmm + 0.5 || bottom > geo.PageHmm + 0.5)
-                    fitText = T("Своя сетка не помещается на лист — уменьшите шаг, размер ячейки или число в ряд/строк. ", "Жеке тор баракка батпайт — кадамды, уячанын өлчөмүн же катар санын азайтыңыз. ",
-                        "The custom grid does not fit the sheet — reduce the step, cell size or the number of columns/rows. ", "Özel ızgara sayfaya sığmıyor — adımı, hücre boyutunu veya sütun/satır sayısını azaltın. ", "Maxsus to'r varaqqa sig'maydi — qadam, katak o'lchami yoki qator/ustun sonini kamaytiring. ");
-            }
+            // 2026-11-27 (фото владельца: поле 10 мм + 3×70 мм на листе 210 мм — третий столбец резался краем): лишние столбцы/строки теперь не печатаются, а предупреждение говорит об этом прямо.
+            if (A4SheetService.CustomGridOverflows(_o))
+                fitText = T($"Своя сетка не помещается на лист: на листе {geo.Columns}×{geo.Rows} ячеек, остальные не печатаются. Уменьшите поле, шаг или размер ячейки. ", $"Жеке тор баракка батпайт: барактын бетинде {geo.Columns}×{geo.Rows} уячык, калгандары басылбайт. Талааны, кадамды же уячанын өлчөмүн кичирейтиңиз. ",
+                    $"The custom grid does not fit the sheet: only {geo.Columns}×{geo.Rows} cells fit, the rest are not printed. Reduce the margin, step or cell size. ", $"Özel ızgara sayfaya sığmıyor: sayfaya {geo.Columns}×{geo.Rows} hücre sığıyor, gerisi basılmaz. Kenar boşluğunu, adımı veya hücre boyutunu azaltın. ", $"Maxsus to'r varaqqa sig'maydi: varaqqa {geo.Columns}×{geo.Rows} katak sig'adi, qolganlari chop etilmaydi. Chekka, qadam yoki katak o'lchamini kamaytiring. ");
+            // 2026-11-28 (Epson A4: снизу непечатное поле ~14 мм): ячейки готового формата / «Своего» заходят в поле, которое принтер не печатает.
+            if (A4SheetService.CellsOutsidePrintable(geo, _printerMargins) && _printerMargins is { } pm)
+                fitText += T($"Часть ячеек попадает в непечатное поле принтера (слева {pm.LeftMm:0.#}, сверху {pm.TopMm:0.#}, справа {pm.RightMm:0.#}, снизу {pm.BottomMm:0.#} мм) — края этих этикеток не напечатаются. Выберите формат с полями или «Сдвиг». ",
+                    $"Уячыктардын бир бөлүгү принтердин басылбаган талаасына түшөт (солдо {pm.LeftMm:0.#}, үстүндө {pm.TopMm:0.#}, оңдо {pm.RightMm:0.#}, ылдыйда {pm.BottomMm:0.#} мм) — ал этикеткалардын четтери басылбайт. Талаалуу форматты же «Жылдырууну» тандаңыз. ",
+                    $"Some cells fall into the printer's unprintable margin (left {pm.LeftMm:0.#}, top {pm.TopMm:0.#}, right {pm.RightMm:0.#}, bottom {pm.BottomMm:0.#} mm) — the edges of those labels will not print. Choose a format with margins or use “Shift”. ",
+                    $"Bazı hücreler yazıcının basılamayan kenarına düşüyor (sol {pm.LeftMm:0.#}, üst {pm.TopMm:0.#}, sağ {pm.RightMm:0.#}, alt {pm.BottomMm:0.#} mm) — bu etiketlerin kenarları basılmaz. Kenar boşluklu bir format seçin veya «Kaydırma» kullanın. ",
+                    $"Kataklarning bir qismi printerning chop etilmaydigan chetiga tushadi (chapda {pm.LeftMm:0.#}, tepada {pm.TopMm:0.#}, o'ngda {pm.RightMm:0.#}, pastda {pm.BottomMm:0.#} mm) — bu yorliqlarning chetlari chop etilmaydi. Chekkali formatni yoki «Siljitish»ni tanlang. ");
             _warning.IsVisible = fitText.Length > 0 || (_o.ShowBarcode && noCode > 0);
             _warning.Text = fitText + (_o.ShowBarcode && noCode > 0 ? T($"У {noCode} товаров нет штрихкода — штрихкод на их этикетках не напечатается.", $"{noCode} товардо штрих-код жок — алардын этикеткаларында штрих-код басылбайт.",
                 $"{noCode} products have no barcode — it will not be printed on their labels.", $"{noCode} ürünün barkodu yok — etiketlerine barkod basılmaz.", $"{noCode} ta mahsulotda shtrix-kod yo'q — ularning yorliqlariga shtrix-kod chop etilmaydi.") : "");
@@ -510,6 +515,31 @@ public sealed class BarcodeA4SheetWindow : Window
         _printerCombo.ItemsSource = withNone;
         // 2026-11-01 (два принтера, С-4): лист A4 — сохранённый, иначе принтер Windows «по умолчанию»; не чековый, не этикеточный, не факс/OneNote.
         _printerCombo.SelectedItem = _settings.A4PrinterName is { Length: 0 } ? withNone[0] : LabelPrinterSelector.PickA4Default(plain, _settings.A4PrinterName);
+        if (!_marginsHooked)
+        {
+            _marginsHooked = true;
+            _printerCombo.SelectionChanged += (_, _) => _ = RefreshPrinterMarginsAsync();
+        }
+        await RefreshPrinterMarginsAsync().ConfigureAwait(true);
+    }
+
+    private PrinterMargins? _printerMargins;
+    private bool _marginsHooked;
+    private bool _marginsLandscape;
+
+    /// <summary>2026-11-28 (принтер Epson A4): поля выбранного принтера — в фоне (драйвер отвечает не сразу); предпросмотр и печать считают сетку одинаково.</summary>
+    private async Task RefreshPrinterMarginsAsync()
+    {
+        var name = (_printerCombo.SelectedItem as DiscoveredPrinter)?.DevicePath;
+        var landscape = _o.Landscape && A4SheetService.FindFormat(_o.Preset) is null;
+        _marginsLandscape = landscape;
+        PrinterMargins? pm = null;
+        if (!string.IsNullOrWhiteSpace(name) && !BarcodeLabelService.IsRawDevicePath(name))
+            pm = await Task.Run(() => A4SheetService.ReadPrinterMargins(name, landscape)).ConfigureAwait(true);
+        if (pm == _printerMargins)
+            return;
+        _printerMargins = pm;
+        RefreshPreview();
     }
 
     /// <summary>«Печать A4» — листы на выбранный принтер Windows (спулер).</summary>

@@ -536,7 +536,22 @@ public sealed class ShiftStateService : IShiftStateService
                 && DateTimeOffset.TryParse(oa.GetString(), System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.None, out var dto))
             {
-                ShiftAgeWarning.Remember(activeId, dto.LocalDateTime);
+                // 2026-11-28 (ответ бэкенда): auto_close_at карточки — когда сервер закроет смену сам. Поле необязательное: строка — срок; null — серверное автозакрытие
+                // компании выключено, смену не закроет; поля нет — старый сервер, срок считаем по правилу «открытие + 24 ч».
+                DateTime? serverCloseAt = null;
+                var serverCloseKnown = false;
+                if (row.TryGetProperty("auto_close_at", out var ac))
+                {
+                    if (ac.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(ac.GetString(), System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out var closeDto))
+                    {
+                        serverCloseAt = closeDto.LocalDateTime;
+                        serverCloseKnown = true;
+                    }
+                    else if (ac.ValueKind == JsonValueKind.Null)
+                        serverCloseKnown = true;
+                }
+                ShiftAgeWarning.Remember(activeId, dto.LocalDateTime, serverCloseAt, serverCloseKnown);
                 return dto.LocalDateTime;
             }
         }

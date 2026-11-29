@@ -362,7 +362,7 @@ public sealed partial class MarketplaceStoreView
         prev.IsVisible = false;
         next.IsVisible = false;
 
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 10), MinHeight = 32 };
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 10), MinHeight = 40 };
         head.Children.Add(heading);
         // «Все N ›» — открыть эту группу целиком; у «Скоро» своего чипа нет.
         if (group != MarketplaceGroup.Soon)
@@ -394,7 +394,7 @@ public sealed partial class MarketplaceStoreView
         var b = new Button { Content = MarketplaceIcons.Icon(iconKey, 18) };
         b.Classes.Add("mp-row-nav");
         Avalonia.Automation.AutomationProperties.SetName(b, name);
-        return (new Panel { Width = 32, Height = 32, Children = { b } }, b);
+        return (new Panel { Width = 40, Height = 40, Children = { b } }, b); // 2026-11-28: 32 -> 40 px, цель нажатия
     }
 
     private static double StepOf(ScrollViewer sv, double pitch) => Math.Max(pitch, Math.Floor(sv.Viewport.Width / pitch) * pitch);

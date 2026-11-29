@@ -1,0 +1,90 @@
+return-sale 1024×768: OK
+
+debts 1280×1024: OK
+
+cash-in-out 1280×1024: OK
+
+deferred-carts 1280×1024: OK
+
+debts 768×1024: OK
+
+checkout-debt 1024×768: OK
+
+checkout-mixed 1024×768: OK
+
+shift-details 1024×768: OK
+
+checkout-debt 768×1024: OK
+
+cash-history 1024×768: OK
+
+checkout 1024×768: OK
+
+checkout-cash 1024×768: OK
+
+cash-in-out 768×1024: OK
+
+close-shift 1280×1024: OK
+
+open-shift 1280×1024: OK
+
+pay-debt 1024×768: OK
+
+checkout-cash 1280×1024: OK
+
+receipt-history 1280×1024: OK
+
+pay-debt 768×1024: OK
+
+cash-history 1280×1024: OK
+
+pay-debt 1280×1024: OK
+
+cash-in-out 1024×768: OK
+
+shift-details 1280×1024: OK
+
+checkout-cash 768×1024: OK
+
+checkout 1280×1024: OK
+
+shift-details 768×1024: OK
+
+checkout 768×1024: OK
+
+cash-history 768×1024: OK
+
+return-sale 768×1024: OK
+
+receipt-history 768×1024: OK
+
+login 768×1024: OK
+
+deferred-carts 768×1024: OK
+
+close-shift 768×1024: OK
+
+close-shift 1024×768: OK
+
+checkout-mixed 1280×1024: OK
+
+open-shift 1024×768: OK
+
+checkout-debt 1280×1024: OK
+
+open-shift 768×1024: OK
+
+debts 1024×768: OK
+
+login 1280×1024: OK
+
+deferred-carts 1024×768: OK
+
+receipt-history 1024×768: OK
+
+return-sale 1280×1024: OK
+
+checkout-mixed 768×1024: OK
+
+login 1024×768: OK
+

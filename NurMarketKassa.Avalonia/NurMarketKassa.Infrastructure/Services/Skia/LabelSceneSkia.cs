@@ -87,40 +87,59 @@ public static class LabelSceneSkia
         canvas.Restore();
     }
 
+    /// <summary>2026-11-28: замеры Skia для общего правила подбора текста (<see cref="LabelTextFit"/>).</summary>
+    private sealed class SkMeasure : LabelTextFit.IMeasure
+    {
+        private readonly LabelSceneText _t;
+        public SkMeasure(LabelSceneText t) => _t = t;
+        public float LineWidth(float s) => SkiaText.Measure(_t.Text, Style(_t, s));
+        public float LineHeight(float s) => SkiaText.LineHeight(Style(_t, s));
+
+        public (int Lines, float LongestWord) Wrap(float s, float maxWidth)
+        {
+            var st = Style(_t, s);
+            var words = LabelTextFit.Words(_t.Text).ToList();
+            return (SkiaText.Wrap(_t.Text, maxWidth, st).Count, words.Count == 0 ? 0 : words.Max(x => SkiaText.Measure(x, st)));
+        }
+    }
+
+    /// <summary>2026-11-28: как будет нарисован текст сцены — кегль, строки и левый верхний угол каждой строки (для рисования и для проверки «ничего за краем»).</summary>
+    internal static (SkText Style, List<(string Line, float X, float Y, float W)> Lines, float LineH) Layout(LabelSceneText t)
+    {
+        var m = new SkMeasure(t);
+        var fit = t.SizePt > 0
+            ? LabelTextFit.Manual(t.SizePt, t.W, t.H, m)
+            : LabelTextFit.Auto(t.MaxAutoPt, t.W, t.H, t.MaxH > 0 ? t.MaxH : float.MaxValue, m);
+        var st = Style(t, fit.SizePt);
+        var lineH = SkiaText.LineHeight(st);
+        var lines = fit.Wrap
+            ? SkiaText.Wrap(t.Text, t.W, st, fit.MaxLines)
+            : new List<string> { SkiaText.Truncate(t.Text, t.W, st) };
+        var blockH = lineH * lines.Count;
+        // Ручной размер и перенос — по центру блока (как раньше у ручного размера); одна строка автоподбора — как раньше: не выше верха блока.
+        var y = t.SizePt > 0 || fit.Wrap ? t.Y + (t.H - blockH) / 2f : t.Y + Math.Max(0, (t.H - lineH) / 2f);
+        var result = new List<(string, float, float, float)>(lines.Count);
+        foreach (var line in lines)
+        {
+            var w = SkiaText.Measure(line, st);
+            var x = t.X + (t.Align == 0 ? 0 : t.Align == 2 ? Math.Max(0, t.W - w) : Math.Max(0, (t.W - w) / 2f));
+            result.Add((line, x, y, w));
+            y += lineH;
+        }
+        return (st, result, lineH);
+    }
+
     private static void DrawTextFlat(SKCanvas canvas, LabelSceneText t)
     {
+        // 2026-11-28: подбор кегля и перенос — общее правило LabelTextFit (как GDI+ и предпросмотр Avalonia). Ручной размер по-прежнему обрезается рамкой блока
+        // (на случай, когда и наименьший кегль не помещается).
+        var (st, lines, _) = Layout(t);
+        canvas.Save();
         if (t.SizePt > 0)
-        {
-            // Ручной размер: перенос по ширине блока, по центру, обрезка по рамке (как DrawTextElement с manualFontSizePx).
-            var style = Style(t, t.SizePt);
-            var lines = SkiaText.Wrap(t.Text, t.W, style);
-            var lineH = SkiaText.LineHeight(style);
-            var blockH = lineH * lines.Count;
-            var y = t.Y + (t.H - blockH) / 2f;
-            canvas.Save();
             canvas.ClipRect(new SKRect(t.X, t.Y, t.X + t.W, t.Y + t.H));
-            foreach (var line in lines)
-            {
-                var w = SkiaText.Measure(line, style);
-                SkiaText.Draw(canvas, line, t.X + (t.Align == 0 ? 0 : t.Align == 2 ? t.W - w : (t.W - w) / 2f), y, style);
-                y += lineH;
-            }
-            canvas.Restore();
-            return;
-        }
-
-        // Автоподбор: от максимума вниз до 6 пт, пока строка не влезет по ширине; не влезла — с многоточием.
-        var size = t.MaxAutoPt;
-        var st = Style(t, size);
-        while (size > 6 && SkiaText.Measure(t.Text, st) > t.W)
-        {
-            size -= 1;
-            st = Style(t, size);
-        }
-        var display = SkiaText.Truncate(t.Text, t.W, st);
-        var tw = SkiaText.Measure(display, st);
-        var th = SkiaText.LineHeight(st);
-        SkiaText.Draw(canvas, display, t.X + (t.Align == 0 ? 0 : t.Align == 2 ? Math.Max(0, t.W - tw) : Math.Max(0, (t.W - tw) / 2f)), t.Y + Math.Max(0, (t.H - th) / 2f), st);
+        foreach (var (line, x, y, _) in lines)
+            SkiaText.Draw(canvas, line, x, y, st);
+        canvas.Restore();
     }
 }
 

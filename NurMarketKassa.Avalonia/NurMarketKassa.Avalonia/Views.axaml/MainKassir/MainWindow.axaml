@@ -11,7 +11,7 @@
         Title="{DynamicResource mainWindow.windowTitle}"
         Width="1280"
         Height="840"
-        MinWidth="850"
+        MinWidth="600"
         MinHeight="520"
         WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
@@ -20,6 +20,8 @@
         Foreground="{DynamicResource BrushText}"
         FontFamily="Segoe UI">
 
+    <!-- 2026-11-28 (адаптация экранов, ScreenProfile): MinWidth окна 850 → 600 — на 12" 800×600 и на мониторе, повёрнутом книжно (768×1024, 800×1280), окно кассы было
+         шире экрана и правая часть («Оплатить» в «Профи») уходила за край. Развёрнутое окно на обычном мониторе не меняется; узкое окно — вкладки «Товары / Чек» (LayoutSplit). -->
     <!-- Фон окна берётся ИЗ ТЕМЫ КАССЫ, а не из системного цвета Windows. С
          SystemRegionColor верхняя полоса окна была чёрной (#000000 — измерено на скриншоте
          2026-09-22) и не имела отношения ни к светлой, ни к синей теме: получалась чужая
@@ -268,9 +270,6 @@
             <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector=".portrait Border.header-sep">
-            <Setter Property="IsVisible" Value="False"/>
-        </Style>
-        <Style Selector=".portrait TextBlock.header-balance">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
     </Window.Styles>
@@ -542,15 +541,7 @@
                                    Foreground="White"/>
                     </Border>
 
-                    <!-- Баланс кассы, по умолчанию "Касса: 0.00 сом" -->
-                    <!-- 2026-11-01: тонкий разделитель между статусом («Онлайн», режим сети) и балансом кассы. -->
-                    <Border Classes="header-sep" Width="1" Height="18" VerticalAlignment="Center" Background="{DynamicResource BrushBorder}"/>
-                    <TextBlock Classes="header-balance"
-                               Text="{Binding Toolbar.Status.ShiftBalanceText}"
-                               FontSize="13"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource BrushMoney}"
-                               VerticalAlignment="Center"/>
+                    <!-- 2026-11-29 (решение владельца): сумма кассы («Касса: N сом») убрана из шапки — она видна только в отчётах Z и X. -->
 
                     <!-- Ненавязчивое уведомление о новой версии кассы -->
                     <Button Classes="main-ghost"

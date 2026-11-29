@@ -14,7 +14,8 @@ public sealed class BarcodePrintSectionWindow : Window, IOwnerSection, IOwnerSec
 {
     private readonly LabelsHubView _hub = new();
 
-    public BarcodePrintSectionWindow()
+    /// <summary>2026-11-27: вкладка теперь открывается на «Быстрой печати»; старые раскладочные проверки «Печати» просят режим <see cref="LabelsHubMode.Print"/> (по умолчанию), новые — <see cref="LabelsHubMode.Quick"/>.</summary>
+    public BarcodePrintSectionWindow(LabelsHubMode mode = LabelsHubMode.Print)
     {
         Title = "Ценники и штрихкоды (тестовая оболочка)";
         Width = 1000;
@@ -31,6 +32,7 @@ public sealed class BarcodePrintSectionWindow : Window, IOwnerSection, IOwnerSec
         card.Bind(Border.BackgroundProperty, card.GetResourceObservable("BrushPanel"));
         Content = new Border { Padding = new Thickness(24, 12, 24, 20), Child = card, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         Closed += (_, _) => _hub.Shutdown();
+        _hub.ShowMode(mode);
     }
 
     public void AsOwnerSection()

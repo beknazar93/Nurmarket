@@ -59,7 +59,7 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
 
     /// <summary>Известные проблемы: «раздел|вид[|подробность]». Пока пусто — всё, что находит проба, считается провалом.
     /// Табель (StaffTimesheetWindow*) и «Неотправленное» ведут другие исполнители — их замечания сюда не вносятся, а передаются им отчётом.</summary>
-    private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
+    internal static readonly HashSet<string> Known = new(StringComparer.Ordinal) // 2026-11-29: internal — те же исключения в OwnerScreensMatrixUiTests
     {
         // --- «Финансы / Аналитика»: заголовок колонки «Кол-во» (36 px вместо 43), строка-описание вкладки «Товары» не переносится (800 px); «Возвраты»: заголовок «Товар» 19 px
         "analytics|clip", "analytics/Выручка и оплаты|clip", "analytics/Товары|clip", "analytics/Товарлар|clip", "sales-finance/Возвраты|clip",
@@ -114,7 +114,7 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
 
     /// <summary>Разделы программы владельца (как в OwnerShellWindow.axaml.cs). Веб-разделы «WhatsApp» и «NurCRM» (встроенный браузер) в Headless не поднимаются — не проверяются;
     /// «Неотправленное» и «Оформить возврат…» — диалоги, а не разделы.</summary>
-    private static IEnumerable<(string Key, Func<Window> Create)> Sections()
+    internal static IEnumerable<(string Key, Func<Window> Create)> Sections()
     {
         yield return ("aiadvisor", () => new AiAdvisorWindow());
         yield return ("warehouse", () => Svc<WarehouseWindow>());
@@ -160,7 +160,7 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
     }
 
     /// <summary>Режимы внутри раздела: вкладки TabControl верхнего уровня, сегменты «Калькуляции», страницы «Настроек», вкладки «Весов» и «Маркетплейса».</summary>
-    private static List<(string Label, Action Activate)> Modes(string key, Window w)
+    internal static List<(string Label, Action Activate)> Modes(string key, Window w)
     {
         var modes = new List<(string, Action)>();
         foreach (var tabs in w.GetVisualDescendants().OfType<TabControl>().Where(t => t.IsEffectivelyVisible && !t.GetVisualAncestors().OfType<TabItem>().Any()).ToList())
@@ -256,7 +256,7 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
             : null;
 
     /// <summary>Возвращает пары (вид, подробность): clip / hscroll / unreachable / empty / squeezed.</summary>
-    private static List<(string Kind, string Detail)> Analyze(Window section, string key, string lang)
+    internal static List<(string Kind, string Detail)> Analyze(Window section, string key, string lang) // 2026-11-29: internal — матрица OwnerScreensMatrixUiTests
     {
         var res = new List<(string, string)>();
         if (section.ClientSize.Width < 300 || section.ClientSize.Height < 200)

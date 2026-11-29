@@ -167,6 +167,62 @@ public sealed class Wave5DatabaseTests : IDisposable
         SqliteConnection.ClearAllPools();
     }
 
+    private static string RowsHash(SqliteConnection connection)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var table in new[] { "Products", "WriteOffHistory" })
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT * FROM {table} ORDER BY rowid;";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                for (var i = 0; i < reader.FieldCount; i++)
+                    sb.Append(reader.IsDBNull(i) ? "<null>" : Convert.ToString(reader.GetValue(i), System.Globalization.CultureInfo.InvariantCulture)).Append('\u001f');
+                sb.Append('\n');
+            }
+        }
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(sb.ToString())));
+    }
+
+    /// <summary>2026-11-28 (этап 2, индексы): миграция не меняет ни одной строки (хэш всех строк до и после), а база с новыми индексами
+    /// открывается, читается и пишется отдельным соединением БЕЗ кода миграции — так, как её откроет старая версия кассы после отката.</summary>
+    [Fact]
+    public void Migration_keeps_rows_identical_and_the_indexed_db_works_for_an_old_kassa_connection()
+    {
+        string path;
+        using (var connection = OldStyleDatabase(out path))
+        {
+            var before = RowsHash(connection);
+            DatabaseService.EnsurePerfIndexes(connection);
+            RowsHash(connection).Should().Be(before, "индексы не меняют данные");
+        }
+
+        using (var old = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            old.Open();
+            using var write = old.CreateCommand();
+            write.CommandText = "INSERT INTO WriteOffHistory(product_id, product_name, quantity, reason, created_at, company_id) VALUES ('p3', 'Сыр', 1, 'срок', '2026-11-28T09:00:00Z', 'c1');"
+                + "UPDATE Products SET is_favorite = 1 WHERE id = 'p3';";
+            write.ExecuteNonQuery();
+
+            using var favorites = old.CreateCommand();
+            favorites.CommandText = "SELECT id FROM Products WHERE is_favorite = 1 ORDER BY name COLLATE NOCASE;";
+            using (var reader = favorites.ExecuteReader())
+            {
+                var ids = new List<string>();
+                while (reader.Read()) ids.Add(reader.GetString(0));
+                ids.Should().Equal("p3", "p1"); // «Сыр» < «Хлеб»: частичный индекс подхватил новую отметку
+            }
+
+            Count(old, "WriteOffHistory").Should().Be(2);
+            using var check = old.CreateCommand();
+            check.CommandText = "PRAGMA integrity_check;";
+            check.ExecuteScalar().Should().Be("ok");
+        }
+        SqliteConnection.ClearAllPools();
+    }
+
     [Fact]
     public void Migration_does_not_stamp_the_version_when_an_index_cannot_be_built_and_retries_later()
     {

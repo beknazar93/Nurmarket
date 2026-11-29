@@ -816,7 +816,7 @@ public sealed class VariantEditorWindow : Window
     private void MarkQr(Row row, string code)
     {
         _qrMarked[row] = code;
-        var tag = new TextBlock { Text = "QR", FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        var tag = new TextBlock { Text = "QR", FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         Use(tag, TextBlock.ForegroundProperty, "BrushTextSoft");
         row.Barcode.InnerRightContent = tag;
         ToolTip.SetTip(row.Barcode, Tr.T("Этикетка этого размера печатается QR-кодом", "Бул өлчөмдүн этикеткасы QR менен басылат", "This size's label is printed as a QR code", "Bu bedenin etiketi QR olarak basılır", "Bu o'lcham yorlig'i QR sifatida chop etiladi"));

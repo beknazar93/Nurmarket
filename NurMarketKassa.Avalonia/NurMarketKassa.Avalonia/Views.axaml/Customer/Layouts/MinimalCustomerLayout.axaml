@@ -93,8 +93,9 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
+          <!-- 2026-11-27: карточка и для рекламы (раньше только QR — в «Минимале» реклама не показывалась вовсе). -->
           <parts:CustomerInfoCard Grid.Row="1" Flat="True" ImageSize="170" Margin="0,20,0,0"
-                                  IsVisible="{Binding ShowPaymentQrCard}"/>
+                                  IsVisible="{Binding ShowInformationCard}"/>
         </Grid>
       </Grid>
     </Grid>

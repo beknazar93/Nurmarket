@@ -29,7 +29,8 @@ public partial class LoginWindow : NurMarketKassa.AvaloniaHost.Services.ICashier
         // Отозванные владельцем бейджи — их сохранённые входы на кассе стираются.
         CashierBadgeVault.PruneRevoked();
         // 2026-11-27 (вечер, владелец): окно входа сразу принимает скан бейджа — подсказка над полем логина (если бейджи в магазине выпускались).
-        if (UserPreferences.Instance.CashierBadgesJson is not null && EmailFieldBorder.Parent is Avalonia.Controls.Panel form)
+        // 2026-11-28: и при серверных бейджах (включены у компании) подсказка нужна, даже если локальных бейджей нет.
+        if ((UserPreferences.Instance.CashierBadgesJson is not null || CashierBadgeServer.LoginActive) && EmailFieldBorder.Parent is Avalonia.Controls.Panel form)
         {
             var hint = new Avalonia.Controls.TextBlock
             {
@@ -69,6 +70,30 @@ public partial class LoginWindow : NurMarketKassa.AvaloniaHost.Services.ICashier
         _viewModel.ReportError(""); // 2026-11-27 (D3d): красная подсказка прошлого скана («нужен пароль» и т. п.) не висит над новым
         try
         {
+            // 2026-11-28 (ответ Умара 28.11, вход по QR-бейджу в бою): сервер объявил badge_login и у компании включено badge_login_enabled — бейдж проверяет сервер (POST auth/badge/,
+            // PIN и «Войти и отключить другую» — внутри CashierBadgeServerFlow). Сервер не обслужил (404, нет связи, 5xx) — прежняя локальная схема ниже.
+            if (CashierBadgeServer.LoginActive)
+            {
+                var fellBack = false;
+                var serverResult = await _viewModel.LoginWithAsync(async () =>
+                {
+                    var r = await NurMarketKassa.AvaloniaHost.Services.CashierBadgeServerFlow.TryAsync(this, raw, _viewModel.RememberMe);
+                    if (r is not null)
+                        return r;
+                    fellBack = true;
+                    return AuthenticationResult.Failed(AuthenticationFailure.ServerError, "");
+                }, Tr.T("Вход по бейджу…", "Бейдж менен кирүү…", "Signing in with the badge…", "Rozetle giriş…", "Beydj bilan kirish…"));
+                if (!fellBack)
+                {
+                    if (serverResult is { IsSuccess: true })
+                        LogBadgeAudit("badge_login", serverResult.Session?.UserId, IdOf(raw), "server");
+                    else if (serverResult is not null)
+                        LogBadgeAudit("badge_denied", null, IdOf(raw), "server:" + (serverResult.BadgeError?.Code ?? serverResult.Failure.ToString()));
+                    return;
+                }
+                _viewModel.ReportError("");
+            }
+
             var login = CreateBadgeLogin();
             var check = login.Check(raw);
             if (check.Status != CashierBadgeStatus.Ok || check.Record is null)

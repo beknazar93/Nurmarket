@@ -20,11 +20,13 @@ public sealed class ServerNumberAndSuppliersTests : IDisposable
     public ServerNumberAndSuppliersTests()
     {
         _savedCache = File.Exists(_cachePath) ? File.ReadAllBytes(_cachePath) : null;
+        SuppliersSnapshotStore.ResetForTests(); // 2026-11-28: полная копия списка (suppliers-snapshot.json) от прежних тестов не должна подменять «памяти нет» в этих проверках
     }
 
     public void Dispose()
     {
         UserPreferences.Instance.LastDataAccountKey = _savedAccountKey;
+        SuppliersSnapshotStore.ResetForTests();
         try
         {
             if (_savedCache is not null)

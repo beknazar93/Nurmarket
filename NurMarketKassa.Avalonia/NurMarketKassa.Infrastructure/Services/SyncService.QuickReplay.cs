@@ -49,6 +49,7 @@ public sealed partial class SyncService
 
         var sw = Stopwatch.StartNew();
         JsonElement response = default;
+        var inProgressRetries = 0; // 2026-11-28 (ответ Умара): 409 in_progress — повтор тем же ключом через Retry-After, до трёх раз
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -70,6 +71,46 @@ public sealed partial class SyncService
             {
                 // Один повтор тем же ключом: прошедшую продажу он вернёт как повтор (200).
                 PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 500, повтор тем же ключом.", "OFFLINE");
+            }
+            // 2026-11-28 (ответ Умара 28.11): 409 in_progress + Retry-After: 1 — первая отправка этого ключа ещё выполняется на сервере. Ждём указанный срок и шлём тот же ключ ещё раз (до трёх раз),
+            // а не бросаем чек сразу до следующего прохода. Три раза подряд «ещё выполняется» — исключение уходит в SyncBatchAsync, как у любого 409: чек остаётся в очереди, следующий проход повторит.
+            catch (ApiException ex) when (CheckoutIdempotency.IsInProgress(ex) && inProgressRetries < CheckoutIdempotency.MaxInProgressRetries)
+            {
+                inProgressRetries++;
+                var pause = CheckoutIdempotency.InProgressWait(ex);
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 409 in_progress (повтор {inProgressRetries} из {CheckoutIdempotency.MaxInProgressRetries}), пауза {pause.TotalSeconds:0.#} с, тот же ключ.", "OFFLINE");
+                await Task.Delay(pause, ct).ConfigureAwait(false);
+            }
+            // 2026-11-28 (ответ Умара): 409 idempotency_conflict — ключ чека уже занят запросом с ДРУГИМ телом (досылка добавляет offline / sold_at / cashbox, а первая отправка при оплате их не несла). Повторять то же самое
+            // вслепую бессмысленно (раньше 409 считался «временным», и чек вставал в очереди навсегда, останавливая проход). Смотрим исход по ключу: продажа проведена — чек закрыт без повторной отправки;
+            // иначе — «Требует проверки» с понятным текстом (деньги и чек сохранены), владельцу оповещение. Тело чека в журнал не пишется.
+            catch (ApiException ex) when (CheckoutIdempotency.IsConflict(ex))
+            {
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 409 idempotency_conflict (ключ уже занят запросом с другим телом), повторно не шлём. {CheckoutIdempotency.DescribeForLog(ex, entry.Id)}", "WARNING");
+                IdempotencyRecord? record = null;
+                try
+                {
+                    record = await quickApi.PosIdempotencyRecordAsync(entry.Id, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception lookupEx)
+                {
+                    PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — исход по ключу не удалось узнать после idempotency_conflict: {lookupEx.Message}", "WARNING");
+                }
+
+                if (record is { IsSuccess: true } && (record.Endpoint is null || record.Endpoint.Contains("checkout", StringComparison.OrdinalIgnoreCase)))
+                {
+                    PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — по ключу продажа на сервере уже проведена (первая отправка прошла) — чек закрыт без повторной отправки.", "OFFLINE");
+                    OfflinePendingSalesStore.Update(entry.Id, e => e.CheckoutCompleted = true);
+                    await ResyncStockAfterReplayAsync(entry, ct).ConfigureAwait(false);
+                    return (true, null);
+                }
+
+                OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                throw new ReplayDeferredException(CheckoutIdempotency.ConflictReviewText()) { NeedsReview = true };
             }
             // 2026-10-04: 409/423/425 — «запрос с этим ключом ещё выполняется» (первая отправка ещё
             // обрабатывается сервером): это не отказ по существу, старым путём идти нельзя — он создал

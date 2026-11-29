@@ -2521,6 +2521,7 @@ public partial class MainWindow : Window
         if (!await EnforceWorkTimeOnEntryAsync().ConfigureAwait(true))
             return;
         StartWorkTimeWatch();
+        StartMidnightShiftWatch(); // 2026-11-28: автозакрытие смены в 23:59 (только «Продуктовый», только если было движение)
 
         // Здесь (а не в InitializeApplicationAsync) — окно уже гарантированно видимо и может
         // быть owner'ом диалога, независимо от того, был ли _appInitialized уже true к этому
@@ -2996,6 +2997,7 @@ public partial class MainWindow : Window
         ServerOutageMonitor.Recovered -= OnServerRecovered;
         _shiftWatchTimer?.Stop(); // 2026-10-22 (П1)
         StopWorkTimeWatch(); // 2026-11-08: слежение за рабочим временем и бездействием
+        StopMidnightShiftWatch(); // 2026-11-28
         _balanceRefreshTimer?.Stop(); // 2026-10-27: разовый таймер обновления остатка не должен пережить окно
         ServerOutageMonitor.QueueFlushed -= OnQueueFlushed;
         MarketSpheres.Changed -= OnMarketSphereChanged;
@@ -3101,8 +3103,8 @@ public partial class MainWindow : Window
         }
     }
 
-    // 2026-10-22 (смена 23 ч): предупреждение заранее. Сервер закрывает смену старше 24 ч сам (ближайший целый час после
-    // opened_at + 24 ч). Время открытия берём один раз на смену (ShiftStateService.GetActiveShiftOpenedAtAsync), дальше
+    // 2026-10-22 (смена 23 ч): предупреждение заранее. 2026-11-28: правило сервера теперь «23:59, если с 23:29 не было действий» (не «24 ч от открытия») — см. ApplyShiftAgeUi.
+    // Время открытия и срок auto_close_at берём один раз на смену (ShiftStateService.GetActiveShiftOpenedAtAsync), дальше
     // уровень считается из памяти. Деньги и смену не трогает.
     private string? _shiftAgeToastShiftId;
     private string? _foreignShiftToastShiftId;
@@ -3153,32 +3155,50 @@ public partial class MainWindow : Window
         ApplyShiftAgeUi();
     }
 
-    /// <summary>Без сети: плашка в шапке, одно уведомление на смену (23 ч), строка под чеком — по запомненному opened_at.</summary>
+    /// <summary>Без сети: плашка в шапке, уведомления за 30/15/5 минут до закрытия смены сервером, строка под чеком — по запомненным opened_at и auto_close_at.</summary>
     private void ApplyShiftAgeUi()
     {
         var level = ShiftAgeLevel.None;
         var line = "";
         var id = _session.ActiveShiftId;
-        if (_session.IsShiftOpen && ShiftAgeWarning.Get(id) is { } opened)
+        // 2026-11-28 (новое правило сервера: «24 ч от открытия» убрано): сервер в 23:59 закрывает смены, где с 23:29 не было действий, и предупреждает в 23:29, 23:44, 23:54.
+        // Касса предупреждает за 30, 15 и 5 минут по сроку auto_close_at смены (нет поля — сегодня 23:59 по часам ПК); auto_close_at = null — сервер смену не закроет, молчим.
+        // В «Продуктовом» с включённым автозакрытием кассы (23:59, только если было движение; серверное выключается записью ShiftAutoClose) — свой текст за 2 минуты, этих предупреждений нет.
+        if (_session.IsShiftOpen && ShiftAgeWarning.Get(id) is { } opened
+            && !MidnightShiftRule.IsEnabled(UserPreferences.Instance.ShiftAutoCloseMidnight, MarketSpheres.IsGroceryShop))
         {
             var now = ShiftAgeWarning.Now();
-            level = ShiftAgeWarning.LevelFor(opened, now);
-            if (level != ShiftAgeLevel.None)
-                line = ServerShiftTexts.AgeWarning(opened, now);
+            // Смену, открытую после 23:29, сервер в 23:59 не закрывает — предупреждать не о чем.
+            if (ShiftAgeWarning.CloseAtFor(id, now) is { } closeAt && opened < closeAt - ShiftAgeWarning.WarnYellowLeft)
+            {
+                level = ShiftAgeWarning.LevelForClose(closeAt, now);
+                if (level != ShiftAgeLevel.None)
+                    line = MidnightShiftTexts.CloseWarning(closeAt);
+            }
         }
         _shiftAgeLevel = level;
         _shiftAgeLine = line;
         ApplyShiftPill(); // 2026-11-06 (В7, Д4-01): «Смена 09:04 ▾» в шапке — по запомненному времени открытия
         var status = _viewModel.Toolbar.Status;
-        status.SetShiftAge(line, level == ShiftAgeLevel.Red);
-        if (level >= ShiftAgeLevel.Late
-            && !string.Equals(_shiftAgeToastShiftId, id, StringComparison.OrdinalIgnoreCase))
+        // 2026-11-28: близко конец суток (23:59) — вместо строки про возраст смены плашка с предупреждением об автозакрытии, красная (MainWindow.MidnightShift.cs).
+        var plateLine = _session.IsShiftOpen && _midnightWarnLine.Length > 0 ? _midnightWarnLine : line;
+        status.SetShiftAge(plateLine, level == ShiftAgeLevel.Red || !ReferenceEquals(plateLine, line));
+        // 2026-11-28: уведомление на каждой ступени (за 30, 15 и 5 минут) по одному разу на смену; тост, не модальное окно — оно не мешает закрытию смены и оплате.
+        if (!string.Equals(_shiftAgeToastShiftId, id, StringComparison.OrdinalIgnoreCase))
         {
             _shiftAgeToastShiftId = id;
-            // 2026-10-23: info:true — без кнопки «Отложить ошибку» (это напоминание, не ошибка).
-            _ = PosAlertDialog.ShowAsync(this, Tr.T("Внимание", "Көңүл буруңуз", "Warning", "Uyarı", "Diqqat"), line, PosAlertKind.Warning, null, info: true);
+            _shiftAgeToastLevel = ShiftAgeLevel.None;
+        }
+        if (level == ShiftAgeLevel.None)
+            _shiftAgeToastLevel = ShiftAgeLevel.None; // ступени кончились (смена пережила 23:59 с действиями) — на следующих сутках уведомления снова
+        else if (level > _shiftAgeToastLevel)
+        {
+            _shiftAgeToastLevel = level;
+            _prompts.ShowToast(line, isWarning: true);
         }
     }
+
+    private ShiftAgeLevel _shiftAgeToastLevel;
 
     /// <summary>2026-11-06 (В7, Д4-01): текст, подсказка и имя для диктора у пилюли смены в шапке. Видимость пилюли — от Toolbar.CanCloseShift (в XAML).</summary>
     private void ApplyShiftPill()
@@ -3309,7 +3329,9 @@ public partial class MainWindow : Window
         // 2026-10-04, редизайн: вертикально и невысоко — телефон (и планшет 7"): два экрана «Товары» / «Чек».
         // 2026-10-04, владелец: «раздели каталог и корзину для всех мобильных устройств» — на телефоне и планшете
         // (DeviceForm) два экрана в любом положении. Кассовый терминал — рядом или каталог над чеком, как было.
-        var phone = DeviceForm.IsHandheld || (portrait && h < PhoneModeMaxHeight);
+        var phone = DeviceForm.IsHandheld || (portrait && h < PhoneModeMaxHeight)
+                    // 2026-11-28 (адаптация экранов, ScreenProfile): и узкий горизонтальный экран (≤ 800, 12" 800×600) — каталог и чек рядом не помещаются, вкладки «Товары / Чек».
+                    || NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Compute(w, h, 0, 0, 1, false).Arrangement == NurMarketKassa.AvaloniaHost.Services.ScreenArrangement.Tabs;
         if (portrait == _portraitLayout && phone == _phoneMode)
             return;
         _portraitLayout = portrait;
@@ -4001,8 +4023,9 @@ public partial class MainWindow : Window
     // Раньше всё это время касса принимала товары и оплату (набранный чек потом стирался молча), а второй «Закрыть» делал второй Z.
     private int _shiftClosing;
 
+    /// <param name="keepCart">2026-11-28: true — автозакрытие в 23:59 (MainWindow.MidnightShift.cs): чек в корзине не стирается, кассир продолжит его после открытия новой смены.</param>
     private async Task ApplyShiftClosedAsync(decimal? closingCash, bool allowWithoutShiftsRight = false,
-        ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null)
+        ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null, bool keepCart = false)
     {
         if (!_session.IsShiftOpen || (!allowWithoutShiftsRight && !AuthorizeShifts()))
             return;
@@ -4020,7 +4043,7 @@ public partial class MainWindow : Window
         _viewModel.Catalog.StatusText = closingStatus;
         try
         {
-            await ApplyShiftClosedCoreAsync(closingCash, allowWithoutShiftsRight, reportBeforeClose, totalsFromCloseDialog).ConfigureAwait(true);
+            await ApplyShiftClosedCoreAsync(closingCash, allowWithoutShiftsRight, reportBeforeClose, totalsFromCloseDialog, keepCart).ConfigureAwait(true);
         }
         finally
         {
@@ -4116,7 +4139,7 @@ public partial class MainWindow : Window
         OfflinePendingSalesStore.LoadPendingForSync().Count(e => string.Equals(e.ShiftId, shiftId, StringComparison.OrdinalIgnoreCase));
 
     private async Task ApplyShiftClosedCoreAsync(decimal? closingCash, bool allowWithoutShiftsRight,
-        ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null)
+        ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null, bool keepCart = false)
     {
         NurMarketKassa.App.SyncFromSession(_session);
         // Захватываем ДО закрытия — CloseShiftAsync при успехе обнуляет ActiveShiftId, а
@@ -4195,14 +4218,16 @@ public partial class MainWindow : Window
                 "Vardiya notla kapatıldı: gönderilmeyen para giriş/çıkışları günlüğe yazıldı, sahibine bildirildi.",
                 "Smena izoh bilan yopildi: yuborilmagan kiritish/olishlar jurnalga yozildi, egasiga xabar berildi."));
 
-        _viewModel.Basket.ClearAfterShiftClose(shiftIdBeforeClose); // 2026-10-17, этап 4: смена — для журнала удалений
+        if (!keepCart)
+            _viewModel.Basket.ClearAfterShiftClose(shiftIdBeforeClose); // 2026-10-17, этап 4: смена — для журнала удалений
+        else
+            PosLogger.Log("Закрытие смены: чек в корзине сохранён (автозакрытие).", "SHIFT"); // 2026-11-28
         NurMarketKassa.App.SyncToSession(_session);
 
         _shiftCashBalance = result.Balance ?? closingCash ?? 0m;
         UpdateShiftBalanceUi();
         _viewModel.Toolbar.NotifyShiftStateChanged();
-        _viewModel.SideMenu.ShiftBalanceText = Tr.T("Смена не открыта", "Смена ачылган эмес", "Shift not open", "Vardiya açık değil", "Smena ochilmagan");
-        _viewModel.Catalog.StatusText = Tr.T("Смена закрыта.", "Смена жабылды.", "Shift closed.", "Vardiya kapatıldı.", "Smena yopildi.");
+        _viewModel.Catalog.StatusText = Tr.T("Смена закрыта.","Смена жабылды.", "Shift closed.", "Vardiya kapatıldı.", "Smena yopildi.");
         _customerDisplay.CloseForSession();
 
         ShowShiftClosedReport(shiftIdBeforeClose, totalsBeforeClose, result.Totals, _shiftCashBalance ?? 0m, expectedBeforeClose, reportBeforeClose);
@@ -4463,7 +4488,6 @@ public partial class MainWindow : Window
         _shiftCashBalance = 0m;
         UpdateShiftBalanceUi();
         _viewModel.Toolbar.NotifyShiftStateChanged();
-        _viewModel.SideMenu.ShiftBalanceText = Tr.T("Смена не открыта", "Смена ачылган эмес", "Shift not open", "Vardiya açık değil", "Smena ochilmagan");
         _viewModel.Catalog.StatusText = Tr.T("Смена закрыта на сервере — откройте смену заново.", "Смена серверде жабылган — сменаны кайра ачыңыз.", "The shift was closed on the server — open the shift again.", "Vardiya sunucuda kapatıldı — vardiyayı yeniden açın.", "Smena serverda yopilgan — smenani qaytadan oching.");
         _customerDisplay.CloseForSession();
 
@@ -4558,42 +4582,14 @@ public partial class MainWindow : Window
     private void OnLanguageChangedShiftBalance() =>
         Avalonia.Threading.Dispatcher.UIThread.Post(UpdateShiftBalanceUi, Avalonia.Threading.DispatcherPriority.Background);
 
+    /// <summary>2026-11-29 (решение владельца «сумма кассы видна только в отчётах Z и X»): строки «Касса: N сом» в шапке, строке состояния и меню больше нет.
+    /// Сумма по-прежнему считается (EffectiveShiftCashBalance — для Z/X, закрытия смены, защиты изъятия, автозакрытия), а метод обновляет остальное: меню (кассир, смена), плашку возраста смены.</summary>
     private void UpdateShiftBalanceUi()
     {
         // 2026-10-22 (аудит новой сборки, П1): открыта смена — «закрыта сервером» больше не актуально.
         if (_session.IsShiftOpen)
             ServerShiftClosedState.Clear();
-        var balance = EffectiveShiftCashBalance;
-        var balanceText = _session.IsShiftOpen
-            ? Tr.T($"Касса: {ShiftBalanceHelper.FormatBalance(balance)}", $"Касса: {ShiftBalanceHelper.FormatBalance(balance)}", $"Till: {ShiftBalanceHelper.FormatBalance(balance)}", $"Kasa: {ShiftBalanceHelper.FormatBalance(balance)}", $"Kassa: {ShiftBalanceHelper.FormatBalance(balance)}")
-            // 2026-10-20 (живой аудит кассы, К18): «0,00 сом», как после открытия смены.
-            // 2026-11-01 (жалоба клиента «сумма не меняется»): после закрытия в ящике остаётся пересчитанная сумма — показываем её до открытия новой смены, а не 0,00.
-            : balance is { } closedCash && closedCash > 0m
-                ? Tr.T($"Касса: {MoneyText.Som(closedCash)} (смена закрыта)", $"Касса: {MoneyText.Som(closedCash)} (смена жабылды)", $"Till: {MoneyText.Som(closedCash)} (shift closed)",
-                    $"Kasa: {MoneyText.Som(closedCash)} (vardiya kapalı)", $"Kassa: {MoneyText.Som(closedCash)} (smena yopilgan)")
-                : Tr.T("Касса: ", "Касса: ", "Till: ", "Kasa: ", "Kassa: ") + MoneyText.Som(0m);
-
-        // 2026-10-22 (П1): смену закрыл сервер — вместо «Касса: 0,00» понятная подпись со временем.
-        if (!_session.IsShiftOpen && ServerShiftClosedState.Current is { } closedByServer)
-            balanceText = ServerShiftTexts.Short(closedByServer);
-
-        _viewModel.Toolbar.Status.SetShiftBalance(balance ?? 0m);
-        _viewModel.SideMenu.ShiftBalanceText = _session.IsShiftOpen
-            ? ShiftBalanceHelper.FormatBalance(balance)
-            : ServerShiftClosedState.Current is { } closedByServerMenu ? ServerShiftTexts.Short(closedByServerMenu)
-            : Tr.T("Смена не открыта", "Смена ачылган эмес", "Shift not open", "Vardiya açık değil", "Smena ochilmagan");
-
-        // 2026-10-17, ревью этапа 1: при слепом пересчёте (Настройки → Операции) сумма в ящике не показывается
-        // в шапке и меню — иначе кассир видит ожидаемое и «слепой» пересчёт теряет смысл.
-        if (_session.IsShiftOpen && UserPreferences.Instance.BlindCashCount)
-        {
-            balanceText = Tr.T("Касса: скрыто", "Касса: жашырылган", "Till: hidden", "Kasa: gizli", "Kassa: yashirilgan");
-            _viewModel.SideMenu.ShiftBalanceText = Tr.T("скрыто (слепой пересчёт)", "жашырылган (сокур эсептөө)", "hidden (blind count)", "gizli (kör sayım)", "yashirilgan (ko'r sanash)");
-        }
         _viewModel.SideMenu.RefreshSessionInfo();
-
-        if (_viewModel.Toolbar.Status.ShiftBalanceText != balanceText)
-            _viewModel.Toolbar.Status.ShiftBalanceText = balanceText;
 
         // 2026-10-22 (смена 23 ч): смена закрыта/другая — плашку убрать; открыта и время известно — показать по возрасту.
         ApplyShiftAgeUi();

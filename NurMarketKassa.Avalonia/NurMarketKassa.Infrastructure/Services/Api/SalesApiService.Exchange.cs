@@ -100,6 +100,8 @@ public sealed partial class SalesApiService : IPosExchangeApi
             ["idempotency_key"] = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString() : idempotencyKey,
             ["cashbox_role"] = "pos_main",
         };
+        if (ReturnShiftId() is { } shiftId)
+            body["shift_id"] = shiftId; // 2026-11-28 (ответ Умара): см. ReturnShiftId
         if (!string.IsNullOrWhiteSpace(reason))
             body["reason"] = reason.Trim();
         if (isDefect)

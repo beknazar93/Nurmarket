@@ -86,14 +86,17 @@ internal static class DialogScreenFit
         // WindowLayerHost (по центру, в пределах вида, и с клавиатурой тоже).
         if (OperatingSystem.IsAndroid())
             return;
-        var screen = KassaScreen(window);
-        if (screen is null)
+        // 2026-11-28 (Tovi 1024×768): тест окон подменяет рабочую область экрана (ModalShell.WorkingAreaForTests) — Headless не умеет моделировать маленький экран.
+        // В программе подмены нет (null) — расчёт по настоящему экрану, как раньше.
+        var fake = ModalShell.WorkingAreaForTests;
+        var screen = fake is null ? KassaScreen(window) : null;
+        if (screen is null && fake is null)
             return;
 
-        var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
-        var area = screen.WorkingArea;
-        var workingWidth = area.Width / scaling;
-        var workingHeight = area.Height / scaling;
+        var scaling = screen is { Scaling: > 0 } ? screen.Scaling : 1.0;
+        var area = screen?.WorkingArea ?? default;
+        var workingWidth = fake?.Width ?? area.Width / scaling;
+        var workingHeight = fake?.Height ?? area.Height / scaling;
         if (workingWidth <= 0 || workingHeight <= 0)
             return;
 
@@ -114,7 +117,7 @@ internal static class DialogScreenFit
             window.Width = maxWidth;
         if (!double.IsNaN(window.Height) && window.Height > maxHeight)
             window.Height = maxHeight;
-        if (sizeOnly)
+        if (sizeOnly || fake is not null)
             return;
 
         // Окно целиком на экране кассы — оставляем там, где его поставил CenterOwner.

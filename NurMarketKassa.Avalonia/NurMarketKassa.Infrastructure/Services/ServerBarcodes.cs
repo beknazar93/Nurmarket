@@ -74,7 +74,12 @@ public static class ServerBarcodes
         return list.Count == 0 ? null : list;
     }
 
-    /// <summary>Код с сервера годится: непустой, только цифры, не весовой префикс «2…» (касса читает его как весовой) и не «0…».</summary>
+    /// <summary>Код с сервера годится: непустой, только цифры, не весовой префикс «2…» (касса читает его как весовой) и не «0…».
+    /// 2026-11-27 (жалоба владельца «генерация штрихкода у других компаний не работает»): длина — не больше 14 знаков, как в поле «Штрихкод» карточки (BarcodeInput.MaxLength = 14):
+    /// раньше допускалось до 64, и длинный код сервера (у компании с другой схемой кодов) попадал в карточку и не сохранялся («Штрихкод — от 4 до 14 цифр»), а запасной локальный генератор не включался.</summary>
     internal static bool LooksUsable(string code) =>
-        code.Length is >= 8 and <= 64 && code.All(char.IsAsciiDigit) && code[0] is not ('0' or '2');
+        code.Length is >= 8 and <= MaxCodeLength && code.All(char.IsAsciiDigit) && code[0] is not ('0' or '2');
+
+    /// <summary>Самый длинный штрихкод, который принимает карточка товара (EAN-8/13, UPC-A, GTIN-14).</summary>
+    internal const int MaxCodeLength = 14;
 }

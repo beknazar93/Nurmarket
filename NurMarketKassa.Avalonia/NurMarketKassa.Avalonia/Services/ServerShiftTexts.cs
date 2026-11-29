@@ -46,18 +46,7 @@ internal static class ServerShiftTexts
             "The receipt in the basket is kept — open a new shift.", "Sepetteki fiş korundu — yeni vardiya açın.", "Savatdagi chek saqlangan — yangi smena oching."));
         return string.Join(" ", parts);
     }
-    // 2026-10-22 (смена 23 ч): предупреждение заранее — сервер закроет смену сам через 24 ч (ближайший целый час).
-    /// <summary>Плашка в шапке, уведомление и строка под чеком (один текст).</summary>
-    public static string AgeWarning(DateTime openedAt, DateTime now)
-    {
-        var h = ShiftAgeWarning.WholeHours(openedAt, now);
-        var t = ShiftAgeWarning.ServerCloseAt(openedAt).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-        return Tr.T($"Смена идёт {h} ч — закройте заранее: сервер закроет её сам около {t}",
-            $"Смена {h} саат бою ачык — алдын ала жабыңыз: сервер өзү {t} чамасында жабат",
-            $"The shift has been open for {h} h — close it in advance: the server will close it itself around {t}",
-            $"Vardiya {h} saattir açık — önceden kapatın: sunucu kendisi yaklaşık {t} civarında kapatacak",
-            $"Smena {h} soatdan beri ochiq — oldindan yoping: server o'zi taxminan {t} da yopadi");
-    }
+    // 2026-11-28: текст предупреждения «смена закроется в 23:59, если не будет действий» — MidnightShiftTexts.CloseWarning (старый «смена идёт N ч, сервер закроет через 24 ч» устарел: правило сервера изменилось).
 
     /// <summary>Подпись кнопки в плашке.</summary>
     public static string CloseShiftButton() =>

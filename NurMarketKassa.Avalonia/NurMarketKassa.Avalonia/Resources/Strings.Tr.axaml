@@ -152,6 +152,9 @@
   <x:String x:Key="printSettings.previewTextReceipt">Metin fişi önizlemesi</x:String>
   <x:String x:Key="printSettings.qrHeader">QR kodu</x:String>
   <x:String x:Key="printSettings.linkQr">E-fiş bağlantılı QR</x:String>
+  <x:String x:Key="printSettings.itemBarcode">Fişte ürün barkodu</x:String>
+  <x:String x:Key="printSettings.itemBarcodeOwnLine">Barkod ayrı satırda</x:String>
+  <x:String x:Key="printSettings.itemBarcodeHint">Ürün satırında barkod basılır: «Ad [4600…]», diğer kasalardaki gibi. Barkodu olmayan ürünün yanında köşeli parantez basılmaz. Kapalıysa fiş eskisi gibi kalır.</x:String>
   <x:String x:Key="printSettings.shopQr">Mağaza QR'ı «Online sipariş»</x:String>
   <x:String x:Key="printSettings.shopQrHint">Fişin altındaki ikinci QR müşteriyi mağazanızın vitrinine (market.nurcrm.kg) götürür; orada online sipariş verebilir. Yalnızca mağazanın vitrini varsa basılır. Fiyat etiketinde — etiket düzenleyicisindeki «Mağaza QR'ı» öğesi.</x:String>
   <x:String x:Key="printSettings.uploadQr">QR yükle</x:String>

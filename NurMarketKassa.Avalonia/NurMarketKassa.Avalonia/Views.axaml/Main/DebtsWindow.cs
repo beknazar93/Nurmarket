@@ -740,14 +740,15 @@ public sealed class DebtsView : UserControl
         LastExact is { } c && DateTime.UtcNow - c.AtUtc <= TimeSpan.FromMinutes(10) && c.Version == PosDataEvents.DebtVersion ? c.Debtors : null;
 
     /// <summary>Запустить фоновый точный расчёт (если уже идёт — вернуть его). force=false — только если точного списка нет,
-    /// долги менялись или ему больше 5 минут. Ошибки — в журнал; по готовности — ExactChanged (с UI-потока).</summary>
+    /// долги менялись или ему больше 15 минут. Ошибки — в журнал; по готовности — ExactChanged (с UI-потока).</summary>
     internal static Task RefreshSharedExactAsync(bool force = false)
     {
         if (force)
             ClearExactCache(); // 2026-10-31: принудительный пересчёт — без кэша уточнённых остатков
         if (_sharedExactTask is { IsCompleted: false } running)
             return running;
-        if (!force && LastExact is { } c && c.Version == PosDataEvents.DebtVersion && DateTime.UtcNow - c.AtUtc <= TimeSpan.FromMinutes(5))
+        // 2026-11-28 (решение владельца): фоновый точный расчёт не чаще раза в 15 минут (было 5) — меньше нагрузки на сервер; если долги менялись в программе (Version), считаем сразу, как раньше
+        if (!force && LastExact is { } c && c.Version == PosDataEvents.DebtVersion && DateTime.UtcNow - c.AtUtc <= TimeSpan.FromMinutes(15))
             return Task.CompletedTask;
         return _sharedExactTask = RunSharedExactAsync();
     }

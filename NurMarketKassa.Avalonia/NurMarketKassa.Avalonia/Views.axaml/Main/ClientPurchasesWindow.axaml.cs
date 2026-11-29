@@ -511,7 +511,7 @@ public sealed class ClientPurchasesWindow : Window
     private static string DescribePayment(string? method) => (method ?? "").Trim().ToLowerInvariant() switch
     {
         "cash" => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
-        "transfer" or "card" or "noncash" => Tr.T("Безнал", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"),
+        "transfer" or "card" or "qr" or "noncash" => Tr.T("Безнал", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал
         "debt" => Tr.T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"),
         "mixed" => Tr.T("Смешанная", "Аралаш", "Mixed", "Karışık", "Aralash"),
         // 2026-10-02: штраф по прокату сервер проводит продажей «Зачёт» (offset) — показывалось слово «offset».

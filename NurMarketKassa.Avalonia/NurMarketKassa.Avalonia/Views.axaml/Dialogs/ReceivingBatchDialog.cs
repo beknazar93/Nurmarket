@@ -1,6 +1,8 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using NurMarketKassa.Models;
@@ -15,13 +17,14 @@ public sealed class ReceivingBatchDialog : Window
 {
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
-    private static readonly string[] DateFormats = { "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd" };
     private readonly ReceivingLineVm _line;
     private readonly TextBox _expires = new() { Name = "BatchExpires" };
     private readonly TextBox _produced = new() { Name = "BatchProduced" };
     private readonly TextBox _shelf = new() { Name = "BatchShelfDays" };
     private readonly TextBox _lot = new() { Name = "BatchLotNo", MaxLength = 64 };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    // 2026-11-27: у каждого поля свой текст ошибки прямо под ним (раньше одна общая красная строка внизу — под «Партия №», хотя дата была в другом поле)
+    private readonly TextBlock _expiresError = ErrorBlock("BatchExpiresError"), _producedError = ErrorBlock("BatchProducedError"), _shelfError = ErrorBlock("BatchShelfError");
 
     public ReceivingBatchDialog(ReceivingLineVm line)
     {
@@ -36,8 +39,8 @@ public sealed class ReceivingBatchDialog : Window
         Bind(BackgroundProperty, this.GetResourceObservable("DialogWindowBackground"));
         Bind(TransparencyLevelHintProperty, this.GetResourceObservable("DialogTransparencyHint"));
 
-        _expires.Text = line.ExpiresAt?.ToString("dd.MM.yyyy") ?? "";
-        _produced.Text = line.ProducedAt?.ToString("dd.MM.yyyy") ?? "";
+        _expires.Text = ReceivingBatchInput.FormatDate(line.ExpiresAt);
+        _produced.Text = ReceivingBatchInput.FormatDate(line.ProducedAt);
         _shelf.Text = line.ShelfLifeDays?.ToString(CultureInfo.InvariantCulture) ?? "";
         _lot.Text = line.LotNo;
         _error.Bind(TextBlock.ForegroundProperty, _error.GetResourceObservable("BrushDanger"));
@@ -50,12 +53,13 @@ public sealed class ReceivingBatchDialog : Window
         ok.Click += (_, _) => Save();
 
         var body = new StackPanel { Spacing = 6 };
-        AddField(body, T("Срок годности (дд.мм.гггг)", "Жарактуулук мөөнөтү (кк.аа.жжжж)", "Expiry date (dd.mm.yyyy)", "Son kullanma tarihi (gg.aa.yyyy)", "Yaroqlilik muddati (kk.oo.yyyy)"), _expires);
+        AddField(body, T("Срок годности (дд.мм.гггг)", "Жарактуулук мөөнөтү (кк.аа.жжжж)", "Expiry date (dd.mm.yyyy)", "Son kullanma tarihi (gg.aa.yyyy)", "Yaroqlilik muddati (kk.oo.yyyy)"), _expires, _expiresError);
         body.Children.Add(Note(T("или считаем сами: дата выпуска и срок хранения", "же өзүбүз эсептейбиз: чыгарылган күнү жана сактоо мөөнөтү", "or we calculate it: production date and shelf life", "ya da biz hesaplarız: üretim tarihi ve raf ömrü", "yoki o'zimiz hisoblaymiz: ishlab chiqarilgan sana va saqlash muddati")));
-        AddField(body, T("Дата выпуска (дд.мм.гггг)", "Чыгарылган күнү (кк.аа.жжжж)", "Production date (dd.mm.yyyy)", "Üretim tarihi (gg.aa.yyyy)", "Ishlab chiqarilgan sana (kk.oo.yyyy)"), _produced);
-        AddField(body, T("Срок хранения, дней", "Сактоо мөөнөтү, күн", "Shelf life, days", "Raf ömrü, gün", "Saqlash muddati, kun"), _shelf);
+        AddField(body, T("Дата выпуска (дд.мм.гггг)", "Чыгарылган күнү (кк.аа.жжжж)", "Production date (dd.mm.yyyy)", "Üretim tarihi (gg.aa.yyyy)", "Ishlab chiqarilgan sana (kk.oo.yyyy)"), _produced, _producedError);
+        AddField(body, T("Срок хранения, дней", "Сактоо мөөнөтү, күн", "Shelf life, days", "Raf ömrü, gün", "Saqlash muddati, kun"), _shelf, _shelfError);
         AddField(body, T("Партия №", "Партия №", "Batch no.", "Parti no.", "Partiya №"), _lot);
         body.Children.Add(_error);
+        WireFields();
 
         Content = new ModalShell
         {
@@ -72,7 +76,52 @@ public sealed class ReceivingBatchDialog : Window
         return t;
     }
 
-    private static void AddField(StackPanel host, string label, TextBox box)
+    private static TextBlock ErrorBlock(string name)
+    {
+        var t = new TextBlock { Name = name, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushDanger"));
+        return t;
+    }
+
+    /// <summary>2026-11-27: Enter идёт по полям и не закрывает окно на первом же поле (раньше Enter в «Сроке годности» нажимал «Сохранить» — IsDefault): срок годности → партия
+    /// (если срок годности задан, «дата выпуска» и «срок хранения» не нужны), дата выпуска → срок хранения → партия, в «Партии №» Enter = «Сохранить». Правка поля гасит его ошибку;
+    /// ушли из поля с верной датой — она приводится к дд.мм.гггг.</summary>
+    private void WireFields()
+    {
+        void Chain(TextBox from, Func<TextBox> next) => from.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
+                return;
+            e.Handled = true;
+            var to = next();
+            to.Focus();
+            to.SelectAll();
+        }, RoutingStrategies.Tunnel);
+        Chain(_expires, () => (_expires.Text ?? "").Trim().Length > 0 ? _lot : _produced);
+        Chain(_produced, () => _shelf);
+        Chain(_shelf, () => _lot);
+        _lot.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
+                return;
+            e.Handled = true;
+            Save();
+        }, RoutingStrategies.Tunnel);
+        foreach (var (box, err) in new[] { (_expires, _expiresError), (_produced, _producedError), (_shelf, _shelfError) })
+            box.TextChanged += (_, _) =>
+            {
+                err.IsVisible = false;
+                _error.IsVisible = false;
+            };
+        foreach (var box in new[] { _expires, _produced })
+            box.LostFocus += (_, _) =>
+            {
+                if (ReceivingBatchInput.TryParseDate(box.Text, out var d) && d is not null)
+                    box.Text = ReceivingBatchInput.FormatDate(d);
+            };
+    }
+
+    private static void AddField(StackPanel host, string label, TextBox box, TextBlock? error = null)
     {
         var l = new TextBlock { Text = label, FontSize = 13, TextWrapping = TextWrapping.Wrap };
         l.Bind(TextBlock.ForegroundProperty, l.GetResourceObservable("BrushTextSoft"));
@@ -80,43 +129,47 @@ public sealed class ReceivingBatchDialog : Window
         Avalonia.Automation.AutomationProperties.SetName(box, label);
         host.Children.Add(l);
         host.Children.Add(box);
+        if (error is not null)
+            host.Children.Add(error);
     }
 
-    private static bool TryDate(string? text, out DateTime? value)
+    private static void Fail(TextBlock block, string text)
     {
-        value = null;
-        var s = (text ?? "").Trim();
-        if (s.Length == 0)
-            return true;
-        if (!DateTime.TryParseExact(s, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
-            return false;
-        value = d;
-        return true;
+        block.Text = text;
+        block.IsVisible = true;
     }
 
-    private void Fail(string text)
-    {
-        _error.Text = text;
-        _error.IsVisible = true;
-    }
+    private void Fail(string text) => Fail(_error, text);
+
+    /// <summary>Текст ошибки даты (одинаков для обоих полей; показывается под тем полем, где дата неверна).</summary>
+    public static string DateErrorText => T("Дата — в виде дд.мм.гггг (можно 19.03.26 или 19,03,2027).", "Күнү — кк.аа.жжжж түрүндө (19.03.26 же 19,03,2027 болот).", "Enter the date as dd.mm.yyyy (19.03.26 or 19,03,2027 also works).",
+        "Tarihi gg.aa.yyyy olarak girin (19.03.26 veya 19,03,2027 de olur).", "Sanani kk.oo.yyyy ko'rinishida kiriting (19.03.26 yoki 19,03,2027 ham bo'ladi).");
 
     private void Save()
     {
-        if (!TryDate(_expires.Text, out var expires) || !TryDate(_produced.Text, out var produced))
+        // 2026-11-27: «Партия №» — свободный текст, дата туда не проверяется; ошибка даты — только у поля, где дата неверна; срок хранения — у своего поля.
+        _expiresError.IsVisible = _producedError.IsVisible = _shelfError.IsVisible = _error.IsVisible = false;
+        TextBox? firstBad = null;
+        if (!ReceivingBatchInput.TryParseDate(_expires.Text, out var expires))
         {
-            Fail(T("Дата — в виде дд.мм.гггг.", "Күнү — кк.аа.жжжж түрүндө.", "Enter the date as dd.mm.yyyy.", "Tarihi gg.aa.yyyy olarak girin.", "Sanani kk.oo.yyyy ko'rinishida kiriting."));
-            return;
+            Fail(_expiresError, DateErrorText);
+            firstBad = _expires;
         }
-        int? shelf = null;
-        var shelfText = (_shelf.Text ?? "").Trim();
-        if (shelfText.Length > 0)
+        if (!ReceivingBatchInput.TryParseDate(_produced.Text, out var produced))
         {
-            if (!int.TryParse(shelfText, NumberStyles.None, CultureInfo.InvariantCulture, out var days) || days <= 0 || days > 36500)
-            {
-                Fail(T("Срок хранения — целое число дней больше нуля.", "Сактоо мөөнөтү — нөлдөн чоң бүтүн күн саны.", "Shelf life is a whole number of days above zero.", "Raf ömrü sıfırdan büyük tam gün sayısı olmalı.", "Saqlash muddati — noldan katta butun kun soni."));
-                return;
-            }
-            shelf = days;
+            Fail(_producedError, DateErrorText);
+            firstBad ??= _produced;
+        }
+        if (!ReceivingBatchInput.TryParseShelfDays(_shelf.Text, out var shelf))
+        {
+            Fail(_shelfError, T("Срок хранения — целое число дней больше нуля.", "Сактоо мөөнөтү — нөлдөн чоң бүтүн күн саны.", "Shelf life is a whole number of days above zero.", "Raf ömrü sıfırdan büyük tam gün sayısı olmalı.", "Saqlash muddati — noldan katta butun kun soni."));
+            firstBad ??= _shelf;
+        }
+        if (firstBad is not null)
+        {
+            firstBad.Focus();
+            firstBad.SelectAll();
+            return;
         }
         if (expires is null && (produced is null) != (shelf is null))
         {

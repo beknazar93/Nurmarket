@@ -68,6 +68,7 @@ public static class SettingsCloudSync
     private static readonly string[] CompanyKeys =
     {
         "ShowStoreName", "ShowAddress", "ShowInn", "ShowReceiptNumber", "ShowDate", "ShowItems", "ShowTotal", "ShowQrCode",
+        "ReceiptItemBarcode", "ReceiptItemBarcodeOwnLine", // 2026-11-27: штрихкод товара в чеке — вид чека общий на все кассы магазина
         "StoreName", "StoreAddress", "StoreInn", "LoyaltyEnabled", "UpsellEnabled", "UnlockedPacks", "UnlockedThemeIds",
         "VoiceControlUnlocked", "LanguagePackUnlocked", "WarehouseAnalyticsUnlocked", "PriceTagEditorUnlocked", "LabelEditorUnlocked",
         "BulkPriceTagUnlocked", "AnalyticsExportUnlocked", "TelegramBotUnlocked", "ShiftAnalyticsUnlocked", "StaffTimesheetUnlocked", "RepairUnlocked", "TradeInUnlocked", "EstimateEnabled", "RentalEnabled", "CarcassYieldEnabled",
@@ -91,6 +92,8 @@ public static class SettingsCloudSync
         // 2026-11-12 (ХМ15): общие настройки сфер (размер хозмага, скан коробки…) и отметки «прораб» — правило магазина, одинаковое на всех кассах.
         // null (ничего не менялось) в облако не уходит.
         SphereSettings.CloudKey, ClientPriceGroups.CloudKey, "LabelDesignsJson", "ReceiptTemplateJson", // 2026-11-21: редактор чека
+        // 2026-11-27: «Быстрая печать» ценников (вид, размер, галочки) — общая настройка магазина. null в облако не уходит.
+        "QuickLabelsJson",
         // 2026-11-21: отметки «Без заводского штрихкода» (id товаров) — правило магазина, одинаковое на всех кассах и в программе владельца. null в облако не уходит.
         NoFactoryBarcodes.CloudKey,
         // 2026-10-30: окно правки накладных закупок (24 ч / 48 ч / всегда) — правило магазина, меняет владелец. null (ничего не менялось) в облако не уходит.

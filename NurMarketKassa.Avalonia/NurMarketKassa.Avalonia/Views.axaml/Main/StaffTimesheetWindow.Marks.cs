@@ -288,7 +288,7 @@ public partial class StaffTimesheetWindow
                     Children =
                     {
                         new TextBlock { Text = d.ToString(CultureInfo.InvariantCulture), FontWeight = isToday ? FontWeight.Bold : FontWeight.SemiBold, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center },
-                        new TextBlock { Text = WeekdayShort(date.DayOfWeek), FontSize = 11, Foreground = textSoft, HorizontalAlignment = HorizontalAlignment.Center },
+                        new TextBlock { Text = WeekdayShort(date.DayOfWeek), FontSize = 12, Foreground = textSoft, HorizontalAlignment = HorizontalAlignment.Center },
                     },
                 },
             });
@@ -331,7 +331,7 @@ public partial class StaffTimesheetWindow
                     Children =
                     {
                         new TextBlock { Text = name, FontWeight = FontWeight.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis },
-                        new TextBlock { Text = totalsText, FontSize = 11, Foreground = textSoft, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = totalsText, FontSize = 12, Foreground = textSoft, TextTrimming = TextTrimming.CharacterEllipsis },
                     },
                 },
             };
@@ -449,7 +449,7 @@ public partial class StaffTimesheetWindow
             codeText.Foreground = longShift ? Res("BrushWarning", Brushes.DarkOrange) : textSoft; // без отметки (только «~часы по смене») — приглушённо
         panel.Children.Add(codeText);
         if (line2.Length > 0)
-            panel.Children.Add(new TextBlock { Text = line2, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, FontStyle = mark is { Auto: true } ? FontStyle.Italic : FontStyle.Normal });
+            panel.Children.Add(new TextBlock { Text = line2, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, FontStyle = mark is { Auto: true } ? FontStyle.Italic : FontStyle.Normal });
 
         var button = new Button
         {

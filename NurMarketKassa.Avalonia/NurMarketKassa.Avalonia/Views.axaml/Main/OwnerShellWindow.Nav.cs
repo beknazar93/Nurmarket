@@ -86,9 +86,12 @@ public partial class OwnerShellWindow
         if (ApplyOtherMenuLayout())
             return;
         var open = NavItemsOpen;
+        // 2026-11-29: на малом/квадратном/книжном/сенсорном экране раскрытая колонка пунктов — выдвижное меню поверх раздела (NavDrawer), ширина раздела не меняется.
+        var drawer = WantNavDrawer;
         NavItemsColumn.IsVisible = open;
         if (!_phoneLayout)
-            RootGrid.ColumnDefinitions[0].Width = new GridLength(open ? NavRailWidth + NavItemsWidth : NavRailWidth);
+            RootGrid.ColumnDefinitions[0].Width = new GridLength(open && !drawer ? NavRailWidth + NavItemsWidth : NavRailWidth);
+        ApplyNavDrawer(drawer);
         // 2026-10-19, «Вкладки»: вместо «»» — 🔍 поиска раздела (колонку пунктов сворачивать/разворачивать не нужно).
         // 2026-11-06, жалоба клиента («слева кнопки перемещаются после нажатия»): место под «»» занято всегда, а не только пока колонка
         // пунктов свёрнута — иначе нажатие на группу (колонка раскрылась) убирало кнопку, высота верха менялась на ~44, плотность меню
@@ -112,9 +115,111 @@ public partial class OwnerShellWindow
     /// <summary>Окно стало уже/шире 1366 — колонка пунктов сворачивается или раскрывается сама.</summary>
     private void OnShellSizeChangedForNav()
     {
-        if (_navOpenApplied != NavItemsOpen)
+        // 2026-11-29: и когда окно перешло между «выдвижным» и обычным режимом при уже раскрытой колонке (поворот экрана, перенос на другой монитор).
+        if (_navOpenApplied != NavItemsOpen || _navDrawerOn != WantNavDrawer)
             ApplySidebarLayout();
+        ApplyExpandButtonLook();
         ApplyRailDensity();
+    }
+
+    // ------------------------------------------------------------------ выдвижное меню (2026-11-29)
+
+    /// <summary>2026-11-29, решение владельца («а квадратные как?», часть 2 адаптации): на малом экране (1024×768, 1024×600, 1100×700), квадратном
+    /// (1280×1024, 1280×960 — 4:3/5:4), книжном (768×1024) и сенсорном колонка пунктов не сдвигает раздел, а выезжает поверх него с затемнением: раздел
+    /// сохраняет всю ширину, а выбор пункта, нажатие мимо меню, Esc и «««» меню закрывают. Тёмная колонка групп остаётся на месте всегда.
+    /// На широких мониторах без сенсора (1366×768, 1600×900 — <see cref="ScreenProfile.IsDefault"/>) и выше 1366 точек — всё как раньше.
+    /// Решение — по профилю экрана (<see cref="ScreenProfile"/>), в настройки ничего не пишется.</summary>
+    private bool NavDrawer
+    {
+        get
+        {
+            if (!NavAutoCollapse)
+                return false;
+            var p = NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Current(this);
+            return p.IsSmall || p.IsTouchMode || p.Shape is NurMarketKassa.AvaloniaHost.Services.ScreenShape.Square or NurMarketKassa.AvaloniaHost.Services.ScreenShape.Portrait;
+        }
+    }
+
+    /// <summary>Колонка пунктов раскрыта нажатием (группа, «»», Ctrl+K) на экране выдвижного меню.</summary>
+    private bool WantNavDrawer => !_phoneLayout && _navPeek && NavItemsOpen && NavDrawer;
+
+    private bool _navDrawerOn;
+
+    /// <summary>Меню выехало (true) или вернулось в колонку (false). Окно раздела лежит поверх окна программы — на время меню оно спрятано,
+    /// а в SectionHost виден его снимок (как у вида «Бургер ☰»).</summary>
+    private void ApplyNavDrawer(bool on)
+    {
+        if (on == _navDrawerOn)
+            return;
+        _navDrawerOn = on;
+        Grid.SetColumnSpan(NavSidebar, on ? 2 : 1);
+        NavSidebar.HorizontalAlignment = on ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        NavSidebar.Width = on ? NavRailWidth + NavItemsWidth : double.NaN;
+        NavSidebar.ZIndex = on ? 31 : 0;
+        NavSidebar.BoxShadow = on ? BoxShadows.Parse("8 0 32 0 #47000000") : default;
+        if (on)
+            UseBrush(NavSidebar, Border.BackgroundProperty, "BrushPanel");
+        else
+            NavSidebar.ClearValue(Border.BackgroundProperty);
+        BurgerScrim.IsVisible = on;
+        PosLogger.Log($"Owner app: выдвижное меню {(on ? "открыто" : "закрыто")} ({NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Current(this)}).", "UI");
+        if (on)
+        {
+            TakeSectionSnapshot();
+            return;
+        }
+        if (_activeSection is { } section && !section.Window.IsVisible && !_navDrawerClosingForNav)
+        {
+            SyncSectionBounds();
+            section.Window.Show(this);
+        }
+        ClearSectionSnapshot();
+    }
+
+    private bool _navDrawerClosingForNav;
+
+    /// <summary>Выбор пункта (из ShowSection): меню закрывается, окно нужного раздела покажет сам ShowSection.</summary>
+    private void CloseNavDrawerForNavigation()
+    {
+        if (!_navDrawerOn)
+            return;
+        _navPeek = false;
+        _navDrawerClosingForNav = true;
+        try
+        {
+            ApplySidebarLayout();
+        }
+        finally
+        {
+            _navDrawerClosingForNav = false;
+        }
+    }
+
+    /// <summary>Нажатие мимо меню, Esc: закрыть и вернуть раздел.</summary>
+    private bool CloseNavDrawer()
+    {
+        if (!_navDrawerOn)
+            return false;
+        _navPeek = false;
+        ApplySidebarLayout();
+        return true;
+    }
+
+    /// <summary>2026-11-29: «»» вверху тёмной колонки на экране выдвижного меню — значок ☰ «Меню»; в режиме касания цель 44 (как в кассе, TouchFit).</summary>
+    private void ApplyExpandButtonLook()
+    {
+        var drawer = NavDrawer;
+        if (ExpandNavButton.Content is Path icon && this.TryFindResource(drawer ? "BurgerIcon" : "ExpandNavIcon", out var data) && data is Geometry geometry)
+            icon.Data = geometry;
+        var touch = NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Current(this).IsTouchMode;
+        ExpandNavButton.Height = touch ? NurMarketKassa.AvaloniaHost.Services.ScreenProfile.TouchTarget : 40;
+        var tip = drawer
+            ? Tr.T("Меню: пункты группы (закрыть — нажатие мимо меню или Esc)", "Меню: топтун пункттары (жабуу — менюнун сыртына басуу же Esc)",
+                "Menu: items of the group (close — tap outside the menu or Esc)", "Menü: grubun öğeleri (kapatmak için menünün dışına dokunun veya Esc)",
+                "Menyu: guruh bandlari (yopish — menyudan tashqariga bosish yoki Esc)")
+            : Tr.T("Развернуть колонку пунктов", "Пункттар тилкесин ачуу", "Expand the items column", "Öğe sütununu genişlet", "Bandlar ustunini yoyish");
+        ToolTip.SetTip(ExpandNavButton, tip);
+        AutomationProperties.SetName(ExpandNavButton, tip);
     }
 
     private string? _railDensity;
@@ -129,7 +234,11 @@ public partial class OwnerShellWindow
     /// не мельче 80 % «под экран»). «Родной» размер макета 1180×640: на 1366×768, 1280×720 и 1920×1080 при 125–150 % масштаб остаётся
     /// 100 % (там меню подстраивается плотностью, см. ApplyRailDensity), мельче — уменьшается. Ползунок (50–200 %) действует сразу.</summary>
     internal void RefreshUiScale() =>
-        NurMarketKassa.AvaloniaHost.Services.UiScaleHelper.Apply(UiScaleTransform, 1180, 640);
+        // 2026-11-28 (Tovi TQ8 1024×768): «родная» ширина 1180 → 980 (ScreenClasses.OwnerDesignWidth) — на экране 1024 масштаб 100 %, а не 90 %.
+        // 2026-11-29 (решение владельца «масштаб 100 % вместо 90 %»): «под экран» программа владельца не уменьшается (пол 100 %) — на 1024×768 при 125 %, 768×1024 и 1280×1024 при 125 %
+        // место даёт выдвижное меню (NavDrawer). Сохранённый выбор «Масштаба интерфейса» не трогается и действует как раньше (80–90 % — значит 80–90 %).
+        NurMarketKassa.AvaloniaHost.Services.UiScaleHelper.Apply(UiScaleTransform, NurMarketKassa.AvaloniaHost.Services.ScreenClasses.OwnerDesignWidth, NurMarketKassa.AvaloniaHost.Services.ScreenClasses.OwnerDesignHeight,
+            NurMarketKassa.AvaloniaHost.Services.UiScaleHelper.OwnerFitFloor);
 
     /// <summary>UiScaleHelper применил масштаб (сам или после смены экрана/DPI): пересчитать всё, что зависит от размера.</summary>
     private void OnShellScaleApplied(LayoutTransformControl root, double scale)

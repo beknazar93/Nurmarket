@@ -277,6 +277,18 @@ public sealed class SupplierEditDialog : Window
             UpdateState();
             ShowError(SessionExpiryMonitor.IsSessionLost(ex)
                 ? SessionLostText()
+                : ServerOutageMonitor.IsServerFailure(ex) // 2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): без связи — прямой ответ, введённое остаётся в окне
+                    ? (_existing is null
+                        ? T("Без связи нельзя создать поставщика (сервер не отвечает). Введённое сохранено в окне — нажмите «Сохранить», когда появится интернет.",
+                            "Байланышсыз жеткирүүчүнү түзүү мүмкүн эмес (сервер жооп бербейт). Киргизилгени терезеде калды — интернет пайда болгондо «Сактоо» басыңыз.",
+                            "A supplier can't be created without a connection (the server isn't responding). What you typed is kept in the window — press “Save” when the internet is back.",
+                            "Bağlantı olmadan tedarikçi oluşturulamaz (sunucu yanıt vermiyor). Girdikleriniz pencerede duruyor — internet gelince «Kaydet»e basın.",
+                            "Aloqasiz yetkazib beruvchi yaratib bo'lmaydi (server javob bermayapti). Kiritilgan narsa oynada qoldi — internet paydo bo'lganda «Saqlash»ni bosing.")
+                        : T("Без связи нельзя изменить поставщика (сервер не отвечает). Введённое сохранено в окне — нажмите «Сохранить», когда появится интернет.",
+                            "Байланышсыз жеткирүүчүнү өзгөртүү мүмкүн эмес (сервер жооп бербейт). Киргизилгени терезеде калды — интернет пайда болгондо «Сактоо» басыңыз.",
+                            "A supplier can't be changed without a connection (the server isn't responding). What you typed is kept in the window — press “Save” when the internet is back.",
+                            "Bağlantı olmadan tedarikçi değiştirilemez (sunucu yanıt vermiyor). Girdikleriniz pencerede duruyor — internet gelince «Kaydet»e basın.",
+                            "Aloqasiz yetkazib beruvchini o'zgartirib bo'lmaydi (server javob bermayapti). Kiritilgan narsa oynada qoldi — internet paydo bo'lganda «Saqlash»ni bosing."))
                 : T("Не сохранено: ", "Сакталган жок: ", "Not saved: ", "Kaydedilmedi: ", "Saqlanmadi: ")
                   + (ex is OperationCanceledException ? T("сервер не ответил", "сервер жооп берген жок", "the server didn't respond", "sunucu yanıt vermedi", "server javob bermadi")
                       : ex is InvalidOperationException ? ex.Message : ServerTelegramBotApi.DescribeFields(ex)));

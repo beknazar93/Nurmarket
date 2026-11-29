@@ -16,8 +16,9 @@ public sealed record LabelSceneFrame(float X, float Y, float W, float H, float S
 
 /// <summary>Текст в рамке. <paramref name="SizePt"/> &gt; 0 — ручной размер (пункты, как у System.Drawing.Font): перенос по ширине,
 /// обрезка по рамке; 0 — автоподбор от <paramref name="MaxAutoPt"/> вниз до 6 пт в одну строку по центру.</summary>
+/// <remarks>2026-11-28: <paramref name="MaxH"/> — сколько места по высоте от верха блока до края этикетки (0 — не ограничено): строка автоподбора не уходит за край.</remarks>
 public sealed record LabelSceneText(float X, float Y, float W, float H, string Text, string Family, bool Bold, bool Italic, bool Strike,
-    uint Argb, float SizePt, float MaxAutoPt, int Align = 1, int Rotation = 0) : LabelSceneItem;
+    uint Argb, float SizePt, float MaxAutoPt, int Align = 1, int Rotation = 0, float MaxH = 0) : LabelSceneItem;
 
 /// <summary>Штрихи или модули QR: <paramref name="Cells"/>[x, y]; у линейного кода одна строка, растянутая на <paramref name="HeightPx"/>.</summary>
 public sealed record LabelSceneBars(int X, int Y, int Module, int HeightPx, bool[,] Cells) : LabelSceneItem;
@@ -44,7 +45,8 @@ public static partial class BarcodeLabelService
 
         // Штрих-код
         var box = template.Barcode;
-        var rect = (X: MmToPx(box.XMm), Y: MmToPx(box.YMm), W: MmToPx(box.WidthMm), H: MmToPx(box.HeightMm));
+        // 2026-11-28: блок штрихкода, вылезающий за этикетку, обрезается по её краю — штрихи и цифры не уходят за край (как в GDI+).
+        var rect = ClampToLabel(MmToPx(box.XMm), MmToPx(box.YMm), MmToPx(box.WidthMm), MmToPx(box.HeightMm), MmToPx(template.WidthMm), MmToPx(template.HeightMm));
         if (box.Enabled && rect.W >= 4 && rect.H >= 4 && !string.IsNullOrWhiteSpace(barcode))
         {
             if (template.BarcodeFormat == LabelBarcodeFormat.QrCode)
@@ -60,7 +62,7 @@ public static partial class BarcodeLabelService
         AddTextScene(items, template.ProductName, productName, false, template);
         if (!string.IsNullOrWhiteSpace(priceText))
             AddTextScene(items, template.Price, FormatPriceText(priceText!, template), true, template);
-        var skuText = string.IsNullOrWhiteSpace(template.SkuCustomText) ? sku : template.SkuCustomText;
+        var skuText = PrintableSku(sku, template); // 2026-11-28: «0», «00», «-» — не артикул, строка не печатается
         if (!string.IsNullOrWhiteSpace(skuText))
             AddTextScene(items, template.Sku, skuText!, false, template);
         if (!string.IsNullOrWhiteSpace(unit))
@@ -69,15 +71,29 @@ public static partial class BarcodeLabelService
             AddTextScene(items, template.StoreName, storeName!, false, template);
         if (!string.IsNullOrWhiteSpace(variantText) && variantElement is { Enabled: true })
             AddTextScene(items, variantElement, variantText!.Trim(), true, template);
-        AddExtrasScene(items, template); // 2026-11-21: свои элементы «Редактора ценников»
+        AddExtrasScene(items, template, sku); // 2026-11-21; 2026-11-28: артикул — для «{артикул}» и подписи «Артикул:»: свои элементы «Редактора ценников»
         if (template.Frame) // 2026-11-19: «Рамка» по контуру этикетки; 2026-11-27: толщина, цвет, скругление, отступ, пунктир — LabelFrameSpec (как в GenerateLabelBitmap)
             LabelFrameSpec.From(template).AddScene(items, widthPx, heightPx);
         return new LabelScene(widthPx, heightPx, items);
     }
 
+    /// <summary>2026-11-28 (фото: «Артикул: 0» срезан нижним краем этикетки): часть блока внутри этикетки. Блок, сдвинутый в редакторе за край (или оставшийся
+    /// там после смены размера), раньше рисовался как есть — текст и штрихи уходили за край и обрезались принтером.</summary>
+    internal static (float X, float Y, float W, float H) ClampToLabel(float x, float y, float w, float h, float labelW, float labelH)
+    {
+        var l = Math.Max(x, 0f);
+        var t = Math.Max(y, 0f);
+        var r = Math.Min(x + w, labelW);
+        var b = Math.Min(y + h, labelH);
+        return (l, t, Math.Max(r - l, 0f), Math.Max(b - t, 0f));
+    }
+
     private static void AddTextScene(List<LabelSceneItem> items, LabelElementLayout box, string text, bool bold, LabelTemplate template, bool strike = false)
     {
-        var rect = (X: MmToPx(box.XMm), Y: MmToPx(box.YMm), W: MmToPx(box.WidthMm), H: MmToPx(box.HeightMm));
+        // 2026-11-28: блок, вылезающий за этикетку, обрезается по её краю — текст подбирается в видимую часть (как в GDI+: ClampToLabel).
+        var labelW = MmToPx(template.WidthMm);
+        var labelH = MmToPx(template.HeightMm);
+        var rect = ClampToLabel(MmToPx(box.XMm), MmToPx(box.YMm), MmToPx(box.WidthMm), MmToPx(box.HeightMm), labelW, labelH);
         if (!box.Enabled || rect.W < 4 || rect.H < 4 || string.IsNullOrWhiteSpace(text))
             return;
         var size = ResolveFontSizePx(box, template);
@@ -88,11 +104,11 @@ public static partial class BarcodeLabelService
             ? (rect.X + rect.W / 2f - rect.H / 2f, rect.Y + rect.H / 2f - rect.W / 2f, rect.H, rect.W)
             : (rect.X, rect.Y, rect.W, rect.H);
         items.Add(new LabelSceneText(x, y, w, h, text, ResolveFontFamily(box, template), box.Bold ?? bold, box.Italic == true, strike, Black,
-            size > 0 ? Math.Max((float)size, 1f) : 0f, Math.Clamp(h * 0.72f, 6f, 40f), box.Align ?? 1, rot));
+            size > 0 ? Math.Max((float)size, 1f) : 0f, Math.Clamp(h * 0.72f, 6f, 40f), box.Align ?? 1, rot, rot == 0 ? labelH - y : h));
     }
 
     /// <summary>2026-11-21: свои элементы «Редактора ценников» в сцене — тот же порядок и правила, что DrawExtras в GDI+.</summary>
-    private static void AddExtrasScene(List<LabelSceneItem> items, LabelTemplate template)
+    private static void AddExtrasScene(List<LabelSceneItem> items, LabelTemplate template, string? sku)
     {
         foreach (var e in template.Extras ?? new())
         {
@@ -125,7 +141,7 @@ public static partial class BarcodeLabelService
                 }
                 default:
                 {
-                    var text = LabelExtras.TextFor(e, template);
+                    var text = LabelExtras.TextFor(e, template, sku);
                     if (!string.IsNullOrWhiteSpace(text))
                         AddTextScene(items, e, text!, LabelExtras.IsBold(e), template, LabelExtras.IsStrike(e));
                     break;
@@ -151,8 +167,7 @@ public static partial class BarcodeLabelService
             if (m > 0)
             {
                 var widthPx = matrix.Width * m;
-                var x0 = (int)Math.Round(rx + (rw - widthPx) / 2f);
-                x0 = Math.Clamp(x0, 1, Math.Max(1, (int)labelW - 1 - widthPx));
+                var x0 = PlaceLinear(rx + (rw - widthPx) / 2f, widthPx, m, quietModules, 0, labelW); // 2026-11-28: с тихими зонами внутри этикетки
                 var cells = new bool[matrix.Width, 1];
                 for (var x = 0; x < matrix.Width; x++)
                     cells[x, 0] = matrix[x, 0];
@@ -160,7 +175,8 @@ public static partial class BarcodeLabelService
             }
         }
         if (digitsHeight > 0)
-            items.Add(new LabelSceneText(rx, ry + barsHeight + 1, rw, digitsHeight + 2, plan.Content, "Consolas", false, false, false, Black,
+            // 2026-11-28: строка цифр — в пределах блока штрихкода (раньше на 1–3 точки ниже: у блока у нижнего края цифры срезались); не помещается — кегль меньше (LabelTextFit.Manual).
+            items.Add(new LabelSceneText(rx, ry + barsHeight + 1, rw, Math.Max(rh - barsHeight - 1, 1f), plan.Content, "Consolas", false, false, false, Black,
                 digitsFontSize, 0));
     }
 

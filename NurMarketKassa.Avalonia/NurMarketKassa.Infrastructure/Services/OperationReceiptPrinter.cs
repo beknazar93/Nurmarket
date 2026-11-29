@@ -27,14 +27,15 @@ public static class OperationReceiptPrinter
         string? reason,
         bool isWholeSale,
         string? cashierName,
-        string? saleId = null)
+        string? saleId = null,
+        IReadOnlyList<string?>? barcodes = null) // 2026-11-27: штрихкоды позиций по порядку lines (опция «Печатать штрихкод товара в чеке»)
     {
         if (OwnerSkipsPrint("возврата"))
             return null;
         // 2026-11-19 (eKassa, ТЗ Умара п. 5): сервер сам отправляет возврат в eKassa — ждём статус ok (до 45 с) и печатаем его текст как есть.
         var fiscal = saleId is { Length: > 0 } ? TryFiscalReturnText(saleId) : null;
         return Print(() => fiscal ?? ReturnReceiptTextBuilder.Build(
-            originalReceiptNumber, lines, refundTotal, reason, isWholeSale, cashierName), "возврата");
+            originalReceiptNumber, lines, refundTotal, reason, isWholeSale, cashierName, barcodes), "возврата");
     }
 
     private static string? TryFiscalReturnText(string saleId)

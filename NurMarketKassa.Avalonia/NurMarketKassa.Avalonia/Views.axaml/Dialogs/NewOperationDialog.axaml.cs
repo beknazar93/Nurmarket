@@ -186,12 +186,13 @@ public partial class NewOperationDialog : Window
 
     private async Task SaveCoreAsync()
     {
-        var raw = (AmountBox.Text ?? "").Replace(',', '.').Trim();
-        if (!decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) || amount <= 0)
+        // 2026-11-28 (аудит «10 из 10», касса): общий разбор суммы наличных (CashAmountInput), как в сменах и оплате долга. Было Replace(',','.') + NumberStyles.Number:
+        // «1.500» (тысяча пятьсот) записывалось как 1,50 сом, «12.345» — как три знака после запятой; теперь больше двух знаков отклоняется с пояснением.
+        if (!CashAmountInput.TryParse(AmountBox.Text, out var amount) || amount <= 0)
         {
             // 2026-10-22 (модалки, пакет 2): ошибка под полем суммы (было всплывающее окно).
             SectionCards.ShowError(AmountError,
-                Tr.T("Укажите корректную сумму.", "Туура сумманы көрсөтүңүз.", "Enter a valid amount.",
+                CashAmountInput.ProblemText(AmountBox.Text) ?? Tr.T("Укажите корректную сумму.", "Туура сумманы көрсөтүңүз.", "Enter a valid amount.",
                     "Geçerli bir tutar girin.", "To'g'ri summani kiriting."), AmountBox);
             return;
         }

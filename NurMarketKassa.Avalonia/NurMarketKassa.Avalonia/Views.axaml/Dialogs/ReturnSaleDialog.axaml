@@ -228,6 +228,9 @@
               <!-- 2026-10-06 (О-31, магазин одежды): дата чека, сколько дней прошло и предупреждение о сроке обмена. Текст — в коде. -->
               <TextBlock x:Name="ReturnTermText" TextWrapping="Wrap" FontSize="12.5" IsVisible="False"
                          Foreground="{DynamicResource BrushTextSoft}"/>
+              <!-- 2026-11-29 (ответ Умара: баллы при возврате считает сервер): «Вернётся клиенту: ≈ N баллов; снимется начисленных: ≈ M» по bonus_return_preview чека. Только показ; текст — в коде. -->
+              <TextBlock x:Name="BonusReturnHintText" TextWrapping="Wrap" FontSize="12.5" IsVisible="False"
+                         Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
           </Border>
 

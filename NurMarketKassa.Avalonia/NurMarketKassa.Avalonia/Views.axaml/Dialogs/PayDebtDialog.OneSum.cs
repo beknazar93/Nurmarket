@@ -127,7 +127,7 @@ public partial class PayDebtDialog
         // 2026-10-18, третий круг ревью: разбор суммы — как у владельца (CashAmountInput: запятая/точка, пробелы).
         if (!CashAmountInput.TryParse(PayAllAmountText, out var amountDec) || amountDec <= 0m)
         {
-            ErrorMessage = Tr.T("Укажите сумму оплаты.", "Төлөм суммасын көрсөтүңүз.", "Enter the payment amount.", "Ödeme tutarını belirtin.", "To'lov summasini ko'rsating.");
+            ErrorMessage = CashAmountInput.ProblemText(PayAllAmountText) ?? Tr.T("Укажите сумму оплаты.", "Төлөм суммасын көрсөтүңүз.", "Enter the payment amount.", "Ödeme tutarını belirtin.", "To'lov summasini ko'rsating.");
             return;
         }
         var amount = (double)Math.Round(amountDec, 2);
@@ -269,7 +269,7 @@ public partial class PayDebtDialog
                 // 2026-10-18, седьмой круг (п.7): прошлые чеки УЖЕ оплачены и записаны в смену — исключение на следующем не должно
                 // превратиться в «Не удалось оплатить» (кассир взял бы деньги снова). Первый же чек — ошибка как раньше (throw).
                 PosLogger.Log($"Pay-debt (старый путь, одной суммой): оплачено {paid:0.00} сом по {paidRows} чек., остановка на чеке {row.Id}: {ex.Message}", "PAYMENT");
-                stopReason = ex.Message;
+                stopReason = ServerOutageMonitor.UserText(ex); // 2026-11-28: на экран — без сырого ex.Message (в журнале выше он есть)
                 break;
             }
             if (rowPaid is not { } rowSum)

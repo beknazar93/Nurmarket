@@ -68,6 +68,15 @@ internal static class ReceiptTextFormatter
             if (upperLine.EndsWith("СОМ", StringComparison.Ordinal) ||
                 upperLine.EndsWith("COM", StringComparison.Ordinal))
             {
+                // 2026-11-28 (Z-отчёт на 58 мм): строка «подпись: сумма сом» длиннее ленты обрезалась справа вместе с суммой
+                // («ВЫРУЧКА (БЕЗ ДОЛГА): 72878.56 С»). Теперь подпись своей строкой, сумма под ней справа.
+                var trimmedMoney = line.Trim();
+                var colon = trimmedMoney.LastIndexOf(": ", StringComparison.Ordinal);
+                if (trimmedMoney.Length > width - rightMarginChars && colon > 0)
+                {
+                    output.AddRange(ReceiptLineLayout.FormatStackedLabelAmount(trimmedMoney[..colon], trimmedMoney[(colon + 2)..].Trim(), width, appendSom: false, rightMarginChars));
+                    continue;
+                }
                 output.Add(ReceiptLineLayout.RightAlignWithMargin(line.Trim(), width, rightMarginChars));
                 continue;
             }

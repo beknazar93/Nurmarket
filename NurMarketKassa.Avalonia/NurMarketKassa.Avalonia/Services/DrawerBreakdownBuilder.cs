@@ -13,10 +13,15 @@ public static class DrawerBreakdownBuilder
     private static string Som => Tr.T("сом", "сом", "som", "som", "so'm");
 
     public static void Fill(Control host, Panel panel, decimal opening, decimal cashSales, decimal debtPaidCash, decimal deposits,
-        decimal withdrawals, decimal returns, decimal expected, decimal previousShiftReturns = 0m)
+        decimal withdrawals, decimal returns, decimal expected, decimal previousShiftReturns = 0m, decimal otherShiftOut = 0m, decimal otherShiftBack = 0m)
     {
         // 2026-11-13 (проверка денег, п. 7): returns — все наличные возвраты смены со знаком (в итоге ящика), previousShiftReturns — их часть, сторно возвратов ПРОШЛОЙ смены (отрицательная: деньги вернулись
         // в ящик). Раньше сумма уходила в минус, строка «Возвраты» пряталась (returns > 0), а разница висела «Корректировкой». Теперь строка своя, итог тот же.
+        // 2026-11-28 (ответ Умара 28.11): otherShiftOut / otherShiftBack — возвраты по чекам ДРУГИХ смен из отчёта сервера (выдано из ящика / вернулось в смену), отдельной строкой.
+        // «Выдано» касса уже знает по своему журналу возвратов (оно внутри returns) — переносится из строки «Возвраты наличными» в свою, а если журнала нет (возврат с другой кассы),
+        // идёт сверх: итог столбца всё равно сходится с expected. «Вернулось» кассе неизвестно — раньше оно висело «Корректировкой», теперь названо.
+        var otherShiftOutInLocal = Math.Min(Math.Max(0m, otherShiftOut), Math.Max(0m, returns - previousShiftReturns));
+        returns -= otherShiftOutInLocal;
         var thisShiftReturns = returns - previousShiftReturns;
         panel.Children.Clear();
         void Row(string label, decimal value, string sign, bool bold = false, string? tip = null)
@@ -36,7 +41,8 @@ public static class DrawerBreakdownBuilder
         // 2026-11-03 (аудит №3, Д3-03): сервер убирает полностью возвращённые продажи из «продаж» и «ожидаемой суммы», а наличные возвраты по ним касса вычитает ещё раз —
         // раньше разницу показывала «Корректировка» (продажи 0, возвраты −7,60, «+7,60 корректировка») при самом обычном дне с возвратами. Теперь та часть разницы, которую
         // объясняют наличные возвраты, возвращается в строку «Наличные продажи» (валовые, с вернувшимися чеками); итог не меняется. Остаток — по-прежнему «Корректировка».
-        var sumBefore = opening + cashSales + debtPaidCash + deposits - withdrawals - returns;
+        var otherShiftNet = Math.Max(0m, otherShiftBack) - Math.Max(0m, otherShiftOut);
+        var sumBefore = opening + cashSales + debtPaidCash + deposits - withdrawals - returns + otherShiftNet;
         var gap = expected - sumBefore;
         var returnedSalesCash = gap >= 0.01m && thisShiftReturns > 0m ? Math.Min(gap, thisShiftReturns) : 0m;
         cashSales += returnedSalesCash;
@@ -57,6 +63,11 @@ public static class DrawerBreakdownBuilder
             Row(Tr.T("Возвраты наличными", "Накталай кайтаруулар", "Cash returns", "Nakit iadeler", "Naqd qaytarishlar"), thisShiftReturns, "−");
         else if (thisShiftReturns < 0m)
             Row(Tr.T("Отмена возврата", "Кайтарууну жокко чыгаруу", "Return reversal", "İade iptali", "Qaytarishni bekor qilish"), -thisShiftReturns, "+");
+        // 2026-11-28 (ответ Умара 28.11): возвраты по чекам других смен — своими строками (есть ключ и сумма не ноль), с пояснением в подсказке.
+        if (otherShiftOut > 0.005m)
+            Row($"{ReturnsOtherShiftReport.Label} ({ReturnsOtherShiftReport.PaidOutLabel})", otherShiftOut, "−", tip: ReturnsOtherShiftReport.Tip);
+        if (otherShiftBack > 0.005m)
+            Row($"{ReturnsOtherShiftReport.Label} ({ReturnsOtherShiftReport.CameBackLabel})", otherShiftBack, "+", tip: ReturnsOtherShiftReport.Tip);
         if (previousShiftReturns != 0m)
             Row(previousShiftReturns < 0m
                     ? Tr.T("Отмена возврата прошлой смены", "Өткөн сменанын кайтарууну жокко чыгаруу", "Reversal of a previous shift's return", "Önceki vardiya iadesinin iptali", "O'tgan smena qaytarishini bekor qilish")
@@ -67,7 +78,7 @@ public static class DrawerBreakdownBuilder
                     "The return was made in a previous shift and changed/voided today: the money moves in this shift.",
                     "İade önceki vardiyada yapıldı ve bugün değiştirildi/iptal edildi: para bu vardiyada hareket eder.",
                     "Qaytarish o'tgan smenada rasmiylashtirilgan va bugun o'zgartirilgan/bekor qilingan: pul shu smenada harakatlanadi."));
-        var sum = opening + cashSales + debtPaidCash + deposits - withdrawals - returns;
+        var sum = opening + cashSales + debtPaidCash + deposits - withdrawals - returns + otherShiftNet;
         var rest = expected - sum;
         // 2026-10-23 (аудит, круг 8, В-7): строка «Корректировка» — только если |остаток| ≥ 0,01 (копеечный хвост округления не показываем).
         if (Math.Abs(rest) >= 0.01m)
@@ -87,7 +98,7 @@ public static class DrawerBreakdownBuilder
         {
             var note = new TextBlock
             {
-                FontSize = 11,
+                FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 6, 0, 0),
                 Text = Tr.T("Здесь только наличные. Чек, полностью возвращённый наличными, показан и в продажах, и в возвратах — на «В ящике должно быть» это не влияет. Возвраты на карту и в счёт долга сюда не входят (они только в карточке «Возвраты» выше).",

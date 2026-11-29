@@ -46,6 +46,9 @@ public sealed record LabelPrintRequest(
     string? VariantText = null,
     string? JobId = null);
 
+/// <summary>2026-11-28: бумага задания драйвера (<paramref name="PageWidthMm"/> × <paramref name="PageHeightMm"/>) не совпадает с этикеткой — подсказка в окне печати.</summary>
+public sealed record LabelPageMismatch(string Printer, double PageWidthMm, double PageHeightMm, double LabelWidthMm, double LabelHeightMm);
+
 /// <summary>2026-11-01 (П-7): необязательные команды TSPL. null в поле — команда не отправляется.</summary>
 public sealed record TsplExtras(int? Density, int? Speed, bool? Flip, string? Sensor);
 
@@ -88,21 +91,23 @@ public static partial class BarcodeLabelService
         if (dpi != Dpi)
             g.ScaleTransform(dpi / (float)Dpi, dpi / (float)Dpi);
 
+        // 2026-11-28: размер этикетки в точках 203 dpi — текст и штрихкод не выходят за её край (блоки обрезаются по краю, кегль подбирается в видимую часть).
+        var lbl = new SizeF(MmToPx(template.WidthMm), MmToPx(template.HeightMm));
         DrawBarcodeElement(g, template, barcode);
-        DrawTextElement(g, template.ProductName, productName, FontStyle.Regular, ResolveFontFamily(template.ProductName, template), ResolveFontSizePx(template.ProductName, template));
+        DrawTextElement(g, template.ProductName, productName, FontStyle.Regular, ResolveFontFamily(template.ProductName, template), lbl, ResolveFontSizePx(template.ProductName, template));
         if (!string.IsNullOrWhiteSpace(priceText))
-            DrawTextElement(g, template.Price, FormatPriceText(priceText!, template), FontStyle.Bold, ResolveFontFamily(template.Price, template), ResolveFontSizePx(template.Price, template));
-        var skuText = string.IsNullOrWhiteSpace(template.SkuCustomText) ? sku : template.SkuCustomText;
+            DrawTextElement(g, template.Price, FormatPriceText(priceText!, template), FontStyle.Bold, ResolveFontFamily(template.Price, template), lbl, ResolveFontSizePx(template.Price, template));
+        var skuText = PrintableSku(sku, template); // 2026-11-28: «0», «00», «-» — не артикул, строка не печатается
         if (!string.IsNullOrWhiteSpace(skuText))
-            DrawTextElement(g, template.Sku, skuText!, FontStyle.Regular, ResolveFontFamily(template.Sku, template), ResolveFontSizePx(template.Sku, template));
+            DrawTextElement(g, template.Sku, skuText!, FontStyle.Regular, ResolveFontFamily(template.Sku, template), lbl, ResolveFontSizePx(template.Sku, template));
         if (!string.IsNullOrWhiteSpace(unit))
-            DrawTextElement(g, template.Unit, unit!, FontStyle.Regular, ResolveFontFamily(template.Unit, template), ResolveFontSizePx(template.Unit, template));
+            DrawTextElement(g, template.Unit, unit!, FontStyle.Regular, ResolveFontFamily(template.Unit, template), lbl, ResolveFontSizePx(template.Unit, template));
         if (!string.IsNullOrWhiteSpace(storeName))
-            DrawTextElement(g, template.StoreName, storeName!, FontStyle.Regular, ResolveFontFamily(template.StoreName, template), ResolveFontSizePx(template.StoreName, template));
+            DrawTextElement(g, template.StoreName, storeName!, FontStyle.Regular, ResolveFontFamily(template.StoreName, template), lbl, ResolveFontSizePx(template.StoreName, template));
         if (!string.IsNullOrWhiteSpace(variantText) && variantElement is { Enabled: true })
-            DrawTextElement(g, variantElement, variantText!.Trim(), FontStyle.Bold, ResolveFontFamily(variantElement, template), ResolveFontSizePx(variantElement, template));
+            DrawTextElement(g, variantElement, variantText!.Trim(), FontStyle.Bold, ResolveFontFamily(variantElement, template), lbl, ResolveFontSizePx(variantElement, template));
 
-        DrawExtras(g, template); // 2026-11-21: свои элементы «Редактора ценников»
+        DrawExtras(g, template, lbl, sku); // 2026-11-21: свои элементы «Редактора ценников»; 2026-11-28: артикул — для «{артикул}» и подписи «Артикул:»
 
         if (template.Frame) // 2026-11-19: «Рамка» по краю (в g координаты 203 dpi, ScaleTransform уже выставлен); 2026-11-27: вид рамки — LabelFrameSpec
             LabelFrameSpec.From(template).DrawGdi(g, widthPx * Dpi / (float)dpi, heightPx * Dpi / (float)dpi);
@@ -112,7 +117,7 @@ public static partial class BarcodeLabelService
 
     /// <summary>2026-11-21 («Редактор ценников»): свои элементы — текст (произвольный, старая цена, скидка, бренд, дата, ячейка), линия, логотип.
     /// Правила текста и данных — <see cref="LabelExtras"/>, те же, что в сцене (BuildLabelScene).</summary>
-    private static void DrawExtras(Graphics g, LabelTemplate template)
+    private static void DrawExtras(Graphics g, LabelTemplate template, SizeF lbl, string? sku)
     {
         foreach (var e in template.Extras ?? new())
         {
@@ -133,7 +138,7 @@ public static partial class BarcodeLabelService
                     var (qrBox, captionBox) = LabelExtras.ShopQrLayout(e);
                     DrawQrBlock(g, ToPxRect(qrBox), shopUrl, 1);
                     if (captionBox is not null)
-                        DrawTextElement(g, captionBox, StorefrontLink.Caption, FontStyle.Regular, ResolveFontFamily(captionBox, template), ResolveFontSizePx(captionBox, template));
+                        DrawTextElement(g, captionBox, StorefrontLink.Caption, FontStyle.Regular, ResolveFontFamily(captionBox, template), lbl, ResolveFontSizePx(captionBox, template));
                     break;
                 }
                 case LabelExtraKind.Logo:
@@ -156,13 +161,13 @@ public static partial class BarcodeLabelService
                 }
                 default:
                 {
-                    var text = LabelExtras.TextFor(e, template);
+                    var text = LabelExtras.TextFor(e, template, sku);
                     if (string.IsNullOrWhiteSpace(text))
                         break;
                     var style = LabelExtras.IsBold(e) ? FontStyle.Bold : FontStyle.Regular;
                     if (LabelExtras.IsStrike(e))
                         style |= FontStyle.Strikeout;
-                    DrawTextElement(g, e, text!, style, ResolveFontFamily(e, template), ResolveFontSizePx(e, template));
+                    DrawTextElement(g, e, text!, style, ResolveFontFamily(e, template), lbl, ResolveFontSizePx(e, template));
                     break;
                 }
             }
@@ -203,10 +208,22 @@ public static partial class BarcodeLabelService
         return numeric + currency;
     }
 
+    /// <summary>2026-11-28 (фото владельца: на этикетке «Артикул: 0»): что печатать в строке артикула. Свой текст шаблона — как раньше; у товара без артикула
+    /// сервер отдаёт «0» (или «00», «-») — это не артикул, строка не печатается вовсе. null — строки нет.</summary>
+    internal static string? PrintableSku(string? sku, LabelTemplate template)
+    {
+        // «Заменить текст» с подписью/подстановкой артикула («Артикул: 0», «Арт. {артикул}») — по правилам LabelExtras.ApplySku; другой свой текст — как раньше.
+        if (!string.IsNullOrWhiteSpace(template.SkuCustomText))
+            return LabelExtras.ApplySku(template.SkuCustomText, sku);
+        return LabelExtras.IsEmptySku(sku) ? null : sku!.Trim();
+    }
+
     private static void DrawBarcodeElement(Graphics g, LabelTemplate template, string code)
     {
         var box = template.Barcode;
-        var rect = ToPxRect(box);
+        // 2026-11-28: блок штрихкода за краем этикетки обрезается по краю — штрихи и цифры не уходят за край (как в сцене).
+        var c = ClampToLabel(MmToPx(box.XMm), MmToPx(box.YMm), MmToPx(box.WidthMm), MmToPx(box.HeightMm), MmToPx(template.WidthMm), MmToPx(template.HeightMm));
+        var rect = new RectangleF(c.X, c.Y, c.W, c.H);
         if (!box.Enabled || rect.Width < 4 || rect.Height < 4 || string.IsNullOrWhiteSpace(code))
             return;
 
@@ -328,10 +345,28 @@ public static partial class BarcodeLabelService
     /// по 1 точке — разрешаем выйти за блок в пределах этикетки (0 — не помещается вовсе).</summary>
     private static int FitLinearModule(int modules, int quietModules, float boxWidthPx, float labelWidthPx)
     {
-        var m = (int)(boxWidthPx / (modules + 2 * Math.Max(quietModules, 0)));
+        var q = Math.Max(quietModules, 0);
+        var m = (int)(boxWidthPx / (modules + 2 * q));
         if (m >= 1)
             return m;
-        return modules + 2 <= labelWidthPx ? 1 : 0;
+        // 2026-11-28: вылет за блок — только если вместе с тихими зонами (поле без штрихов по бокам, без него сканер не читает) код помещается в этикетку.
+        return modules + 2 * q + 2 <= labelWidthPx ? 1 : 0;
+    }
+
+    /// <summary>2026-11-28: левый край штрихкода: по центру блока, но с тихими зонами внутри этикетки (раньше при вылете за блок код прижимался к самому краю —
+    /// поле в 1 точку, сканер не читал). <paramref name="left"/>/<paramref name="right"/> — края этикетки в тех же точках.</summary>
+    internal static int PlaceLinear(float centeredX0, int widthPx, int module, int quietModules, float left, float right)
+    {
+        var x0 = (int)Math.Round(centeredX0);
+        var quiet = Math.Max(quietModules, 0) * module;
+        var min = (int)Math.Ceiling(left) + Math.Max(quiet, 1);
+        var max = (int)Math.Floor(right) - Math.Max(quiet, 1) - widthPx;
+        if (max < min) // тихие зоны не помещаются целиком — как раньше, хотя бы точка от края
+        {
+            min = (int)Math.Ceiling(left) + 1;
+            max = Math.Max(min, (int)right - 1 - widthPx);
+        }
+        return Math.Clamp(x0, min, max);
     }
 
     /// <summary>Линейный штрих-код и (если <paramref name="digitsHeight"/> &gt; 0) цифры под ним.
@@ -371,9 +406,8 @@ public static partial class BarcodeLabelService
             if (m > 0)
             {
                 var widthPx = matrix.Width * m;
-                var x0 = (int)Math.Round(dev.X + (dev.Width - widthPx) / 2f);
-                // Вылет за блок (длинный код) — не дальше краёв этикетки.
-                x0 = Math.Clamp(x0, (int)Math.Ceiling(devLabel.Left) + 1, Math.Max((int)Math.Ceiling(devLabel.Left) + 1, (int)devLabel.Right - 1 - widthPx));
+                // Вылет за блок (длинный код) — не дальше краёв этикетки; 2026-11-28: с тихими зонами.
+                var x0 = PlaceLinear(dev.X + (dev.Width - widthPx) / 2f, widthPx, m, quietModules, devLabel.Left, devLabel.Right);
                 BlitModules(g, matrix, x0, (int)Math.Round(dev.Y), m, Math.Max((int)Math.Round(dev.Height), 1));
             }
         }
@@ -382,13 +416,22 @@ public static partial class BarcodeLabelService
             return;
         // Цифры — ровно то, что закодировано (без пробелов по краям); если штрихов нет
         // (кириллица/слишком длинный код), цифры всё равно печатаются для ручного ввода.
-        using var codeFont = new Font("Consolas", digitsFontSize, FontStyle.Regular);
+        // 2026-11-28: цифры — в пределах блока штрихкода и целиком: не помещаются по ширине или высоте — кегль меньше (как LabelTextFit.Manual в сцене),
+        // раньше они обрезались «…» («86831300…») или уходили ниже блока (у нижнего края этикетки — срезались).
         var code = plan.Content;
+        var room = new RectangleF(rect.X, rect.Y + barsHeight + 1, rect.Width, Math.Max(rect.Height - barsHeight - 1, 1f));
+        var fit = LabelTextFit.Manual(digitsFontSize, room.Width, room.Height, new GdiMeasure(g, code, "Consolas", FontStyle.Regular));
+        using var codeFont = new Font("Consolas", fit.SizePt, FontStyle.Regular);
         var codeSize = g.MeasureString(code, codeFont);
-        var codeText = codeSize.Width <= rect.Width ? code : TruncateToWidth(g, code, codeFont, rect.Width);
+        var codeText = codeSize.Width <= room.Width + 0.5f ? code : TruncateToWidth(g, code, codeFont, room.Width);
         codeSize = g.MeasureString(codeText, codeFont);
-        g.DrawString(codeText, codeFont, Brushes.Black,
-            rect.X + Math.Max(0, (rect.Width - codeSize.Width) / 2f), rect.Y + barsHeight + 1);
+        var clipState = g.Save();
+        g.SetClip(room, System.Drawing.Drawing2D.CombineMode.Intersect);
+        var tx = room.X + Math.Max(0, (room.Width - codeSize.Width) / 2f);
+        var ty = room.Y; // как раньше — сразу под штрихами
+        g.DrawString(codeText, codeFont, Brushes.Black, tx, ty);
+        g.Restore(clipState);
+        TextProbe?.Add((codeText, RectangleF.Intersect(new RectangleF(tx, ty, codeSize.Width, codeSize.Height), room)));
     }
 
     /// <summary>QR-код в центре квадрата, вписанного в rect; модуль — целое число точек устройства.</summary>
@@ -570,8 +613,15 @@ public static partial class BarcodeLabelService
             g.PageScale = 1f;
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            // 2026-11-28 (фото владельца: верхняя строка названия срезана наполовину): этикетка в начале листа при непечатном поле драйвера получала
+            // отрицательную координату и начиналась в поле, которое принтер не печатает, — верх срезался. Теперь не левее и не выше печатной области.
+            // Отрицательный «Сдвиг» в настройках этикетки — осознанный, он по-прежнему двигает этикетку за начало печатной области.
             var x = (int)Math.Round((xMm / 25.4 - Math.Max(hardMarginX, 0) / 100.0) * g.DpiX);
             var y = (int)Math.Round((yMm / 25.4 - Math.Max(hardMarginY, 0) / 100.0) * g.DpiY);
+            if (xMm >= 0)
+                x = Math.Max(0, x);
+            if (yMm >= 0)
+                y = Math.Max(0, y);
             var w = (int)Math.Round(bmp.Width * (double)g.DpiX / renderDpi);
             var h = (int)Math.Round(bmp.Height * (double)g.DpiY / renderDpi);
             g.DrawImage(bmp, new Rectangle(x, y, w, h), 0, 0, bmp.Width, bmp.Height, GraphicsUnit.Pixel);
@@ -582,6 +632,87 @@ public static partial class BarcodeLabelService
             g.PageUnit = unit;
             g.PageScale = pageScale;
         }
+    }
+
+    /// <summary>2026-11-28 (фото владельца: ценник в левом верхнем углу большого листа, остальное пусто): драйвер печатает на бумаге своего размера, а не этикетки
+    /// (не принял размер из шаблона или «Размер страницы по шаблону» выключен). Последнее такое несовпадение по принтеру — для подсказки в окне печати.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, LabelPageMismatch> PageMismatchByPrinter = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Несовпадение размера бумаги драйвера и этикетки у этого принтера при последней печати; null — совпадает или не проверялось.</summary>
+    public static LabelPageMismatch? PageMismatchFor(string? printer) => PageMismatchByPrinter.TryGetValue(printer ?? "", out var m) ? m : null;
+
+    /// <summary>Сравнить бумагу задания (PageBounds, сотые доли дюйма) с размером этикетки; расхождение больше 3 мм — запомнить и записать в журнал.</summary>
+    internal static void CheckPageSize(PrintPageEventArgs e, string? printer, double widthMm, double heightMm) =>
+        CheckPageSize(printer, e.PageBounds.Width * 0.254, e.PageBounds.Height * 0.254, widthMm, heightMm);
+
+    internal static LabelPageMismatch? CheckPageSize(string? printer, double pageWidthMm, double pageHeightMm, double widthMm, double heightMm)
+    {
+        var key = printer ?? "";
+        if (pageWidthMm <= 0 || pageHeightMm <= 0 || widthMm <= 0 || heightMm <= 0)
+            return null;
+        if (Math.Abs(pageWidthMm - widthMm) <= 3 && Math.Abs(pageHeightMm - heightMm) <= 3)
+        {
+            PageMismatchByPrinter.TryRemove(key, out _);
+            return null;
+        }
+        var m = new LabelPageMismatch(key, Math.Round(pageWidthMm, 1), Math.Round(pageHeightMm, 1), widthMm, heightMm);
+        if (!PageMismatchByPrinter.TryGetValue(key, out var old) || old != m)
+            PosLogger.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Label print: driver page {0:0.#}x{1:0.#} mm differs from label {2:0.#}x{3:0.#} mm (printer '{4}', page from template: {5}).",
+                m.PageWidthMm, m.PageHeightMm, widthMm, heightMm, key, UserPreferences.Instance.LabelPageFromTemplate), "WARNING");
+        PageMismatchByPrinter[key] = m;
+        return m;
+    }
+
+    /// <summary>2026-11-28: бумага размера листа (A4/Letter и больше) — офисный принтер.</summary>
+    internal static bool IsSheetSize(double widthMm, double heightMm) => Math.Min(widthMm, heightMm) >= 180 && Math.Max(widthMm, heightMm) >= 250;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> SheetPrinterCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>2026-11-28 (владелец: принтер Epson A4): офисный ли это принтер листов — бумага по умолчанию в драйвере размером с A4/Letter. Медленно (драйвер), результат помнится.</summary>
+    public static bool IsSheetPrinter(string? printerName)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(printerName) || IsRawDevicePath(printerName))
+            return false;
+        return SheetPrinterCache.GetOrAdd(printerName, n =>
+        {
+            try
+            {
+                var ps = new PrinterSettings { PrinterName = n };
+                if (!ps.IsValid)
+                    return false;
+                var paper = ps.DefaultPageSettings.PaperSize;
+                return IsSheetSize(paper.Width * 0.254, paper.Height * 0.254);
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Label printer paper not read: {ex.GetType().Name}", "DEBUG");
+                return false;
+            }
+        });
+    }
+
+    /// <summary>2026-11-28: подсказка для офисного принтера A4 (5 языков).</summary>
+    public static string SheetPrinterHint => Tr.T(
+        "Это принтер формата A4. Для этикеток на нём лучше кнопка «Печать на A4» (сетка этикеток на листе) — или задайте в драйвере принтера размер бумаги, равный размеру этикетки.",
+        "Бул A4 форматындагы принтер. Андагы этикеткалар үчүн «A4 басуу» баскычы (барактагы этикеткалар тору) жакшыраак — же принтердин драйверинде кагаздын өлчөмүн этикетканын өлчөмүнө барабар коюңуз.",
+        "This is an A4 printer. For labels on it, the “Print on A4” button (a grid of labels on a sheet) works better — or set the paper size in the printer driver to the label size.",
+        "Bu A4 biçimli bir yazıcı. Etiketler için «A4'e yazdır» düğmesi (sayfada etiket ızgarası) daha iyidir — ya da yazıcı sürücüsünde kağıt boyutunu etiket boyutuna eşitleyin.",
+        "Bu A4 formatidagi printer. Undagi yorliqlar uchun «A4 ga chop etish» tugmasi (varaqdagi yorliqlar to'ri) yaxshiroq — yoki printer drayverida qog'oz o'lchamini yorliq o'lchamiga teng qiling.");
+
+    /// <summary>Понятная подсказка по несовпадению бумаги (5 языков).</summary>
+    public static string PageMismatchText(LabelPageMismatch m)
+    {
+        if (IsSheetSize(m.PageWidthMm, m.PageHeightMm))
+            return SheetPrinterHint; // 2026-11-28: офисный принтер листов — подсказка про «Печать на A4-листе»
+        var page = $"{m.PageWidthMm:0.#}×{m.PageHeightMm:0.#}";
+        var label = $"{m.LabelWidthMm:0.#}×{m.LabelHeightMm:0.#}";
+        return Tr.T(
+            $"Внимание: драйвер принтера печатает на бумаге {page} мм, а этикетка — {label} мм, поэтому ценник может оказаться в углу или обрезаться. Откройте «Настройки печати» принтера в Windows и задайте размер бумаги {label} мм (или включите «Размер страницы по шаблону» в настройках этикетки).",
+            $"Көңүл буруңуз: принтердин драйвери {page} мм кагазга басат, ал эми этикетка — {label} мм, ошондуктан баа белгиси бурчта калып же кесилип калышы мүмкүн. Windows'тогу принтердин «Басуу жөндөөлөрүн» ачып, кагаздын өлчөмүн {label} мм коюңуз (же этикетка жөндөөлөрүндө «Барак өлчөмү шаблон боюнча» күйгүзүңүз).",
+            $"Note: the printer driver prints on {page} mm paper, but the label is {label} mm, so the tag may end up in a corner or get cut. Open the printer's “Printing preferences” in Windows and set the paper size to {label} mm (or turn on “Page size from template” in the label settings).",
+            $"Dikkat: yazıcı sürücüsü {page} mm kağıda basıyor, etiket ise {label} mm; bu yüzden etiket köşede kalabilir veya kesilebilir. Windows'ta yazıcının «Yazdırma tercihleri»ni açıp kağıt boyutunu {label} mm yapın (veya etiket ayarlarında «Sayfa boyutu şablondan»ı açın).",
+            $"Diqqat: printer drayveri {page} mm qog'ozga chop etadi, yorliq esa {label} mm, shuning uchun narx yorlig'i burchakda qolishi yoki kesilishi mumkin. Windows'da printerning «Chop etish sozlamalari»ni ochib, qog'oz o'lchamini {label} mm qiling (yoki yorliq sozlamalarida «Sahifa o'lchami shablon bo'yicha»ni yoqing).");
     }
 
     /// <summary>2026-11-08: непечатные поля принтера (сотые доли дюйма) для <see cref="DrawOnPrinterPage"/>; не прочитались — 0, как раньше.</summary>
@@ -598,9 +729,11 @@ public static partial class BarcodeLabelService
         }
     }
 
-    private static void DrawTextElement(Graphics g, LabelElementLayout box, string text, FontStyle style, string fontFamily, double manualFontSizePx = 0)
+    private static void DrawTextElement(Graphics g, LabelElementLayout box, string text, FontStyle style, string fontFamily, SizeF label, double manualFontSizePx = 0)
     {
-        var rect = ToPxRect(box);
+        // 2026-11-28: блок за краем этикетки обрезается по краю (как в сцене: ClampToLabel) — текст подбирается в видимую часть.
+        var c = ClampToLabel(MmToPx(box.XMm), MmToPx(box.YMm), MmToPx(box.WidthMm), MmToPx(box.HeightMm), label.Width, label.Height);
+        var rect = new RectangleF(c.X, c.Y, c.W, c.H);
         if (!box.Enabled || rect.Width < 4 || rect.Height < 4 || string.IsNullOrWhiteSpace(text))
             return;
 
@@ -619,7 +752,17 @@ public static partial class BarcodeLabelService
                 g.TranslateTransform(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
                 g.RotateTransform(rot);
                 var (rw, rh) = rot is 90 or 270 ? (rect.Height, rect.Width) : (rect.Width, rect.Height);
-                DrawTextInRect(g, new RectangleF(-rw / 2f, -rh / 2f, rw, rh), text, style, fontFamily, manualFontSizePx, align);
+                var probe = TextProbe; // в повёрнутом блоке координаты локальные — стенду отдаём сам блок (текст в него вписан)
+                TextProbe = null;
+                try
+                {
+                    DrawTextInRect(g, new RectangleF(-rw / 2f, -rh / 2f, rw, rh), text, style, fontFamily, manualFontSizePx, align, rh);
+                }
+                finally
+                {
+                    TextProbe = probe;
+                }
+                probe?.Add((text, rect));
             }
             finally
             {
@@ -627,44 +770,108 @@ public static partial class BarcodeLabelService
             }
             return;
         }
-        DrawTextInRect(g, rect, text, style, fontFamily, manualFontSizePx, align);
+        DrawTextInRect(g, rect, text, style, fontFamily, manualFontSizePx, align, label.Height - rect.Y);
     }
 
-    private static void DrawTextInRect(Graphics g, RectangleF rect, string text, FontStyle style, string fontFamily, double manualFontSizePx, int align)
+    /// <summary>2026-11-28: замеры GDI+ для общего правила подбора текста (<see cref="LabelTextFit"/>).</summary>
+    private sealed class GdiMeasure : LabelTextFit.IMeasure
     {
-        // 2026-10-26: ручной размер шрифта больше не ограничен (был потолок 96 и подгонка под ширину блока) —
-        // владелец сам решает, насколько крупным будет текст. Строка переносится по ширине блока, по высоте
-        // и ширине выходит за блок без обрезки (край этикетки — естественная граница).
-        if (manualFontSizePx > 0)
+        private readonly Graphics _g;
+        private readonly string _text;
+        private readonly string _family;
+        private readonly FontStyle _style;
+        private readonly string[] _words;
+
+        public GdiMeasure(Graphics g, string text, string family, FontStyle style)
         {
-            using var manualFont = new Font(fontFamily, Math.Max((float)manualFontSizePx, 1f), style);
-            using var format = new StringFormat(StringFormatFlags.NoClip)
+            _g = g;
+            _text = text;
+            _family = family;
+            _style = style;
+            _words = LabelTextFit.Words(text).ToArray();
+        }
+
+        public Font Font(float sizePt) => new(_family, Math.Max(sizePt, 1f), _style);
+
+        public float LineWidth(float s)
+        {
+            using var f = Font(s);
+            return _g.MeasureString(_text, f).Width;
+        }
+
+        public float LineHeight(float s)
+        {
+            using var f = Font(s);
+            return _g.MeasureString("Ég", f).Height;
+        }
+
+        public (int Lines, float LongestWord) Wrap(float s, float maxWidth)
+        {
+            using var f = Font(s);
+            using var format = new StringFormat();
+            _g.MeasureString(_text, f, new SizeF(Math.Max(maxWidth, 1f), 100000f), format, out _, out var lines);
+            var longest = 0f;
+            foreach (var w in _words)
+                longest = Math.Max(longest, _g.MeasureString(w, f).Width);
+            return (Math.Max(lines, 1), longest);
+        }
+    }
+
+    /// <summary>2026-11-28: проверочный стенд собирает сюда прямоугольники, в которых нарисован текст (мировые координаты 203 dpi), — тест «ничего за краем этикетки».</summary>
+    [ThreadStatic]
+    internal static List<(string Text, RectangleF Box)>? TextProbe;
+
+    internal static void DrawTextInRect(Graphics g, RectangleF rect, string text, FontStyle style, string fontFamily, double manualFontSizePx, int align, float maxHeight,
+        Color? color = null, float maxAutoPt = 0)
+    {
+        using var ownBrush = color is { } cc ? new SolidBrush(cc) : null; // 2026-11-28: цвет — для готовых ценников (PriceTagService)
+        var brush = (Brush?)ownBrush ?? Brushes.Black;
+        // 2026-11-28 (фото владельца: название обрезано, «Артикул» срезан краем): подбор кегля и перенос — общее правило LabelTextFit (то же в Skia и предпросмотре
+        // Avalonia). Ручной размер (2026-10-26/27: перенос по ширине, обрезка по блоку) теперь уменьшается, если не помещается в блок; автоподбор — как раньше
+        // одна строка, но длинное название переносится на 2–3 строки крупнее вместо «…» мелким кеглем, и строка не уходит за нижний край этикетки.
+        var m = new GdiMeasure(g, text, fontFamily, style);
+        var fit = manualFontSizePx > 0
+            ? LabelTextFit.Manual((float)manualFontSizePx, rect.Width, rect.Height, m)
+            : LabelTextFit.Auto(maxAutoPt > 0 ? maxAutoPt : Math.Clamp(rect.Height * 0.72f, 6f, 40f), rect.Width, rect.Height, maxHeight, m);
+        using var font = m.Font(fit.SizePt);
+        var hAlign = align == 0 ? StringAlignment.Near : align == 2 ? StringAlignment.Far : StringAlignment.Center;
+
+        if (!fit.Wrap)
+        {
+            // Одна строка — как раньше: по центру блока, не выше его верха; не влезла по ширине даже в 6 пт — «…».
+            var displayText = text;
+            var size = g.MeasureString(displayText, font);
+            if (size.Width > rect.Width)
             {
-                Alignment = align == 0 ? StringAlignment.Near : align == 2 ? StringAlignment.Far : StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-            };
-            // 2026-10-27 (приёмка Opus 26.10, Д-10): крупный шрифт (120 px) рисовался поверх штрихкода и цены и мог сделать штрихкод нечитаемым.
-            // Теперь текст обрезается по прямоугольнику своего блока; в редакторе — жёлтая строка «Текст не помещается в блок» (HasTextOverflow).
-            var clipState = g.Save();
-            g.SetClip(rect, System.Drawing.Drawing2D.CombineMode.Intersect);
-            g.DrawString(text, manualFont, Brushes.Black, rect, format);
-            g.Restore(clipState);
+                displayText = TruncateToWidth(g, displayText, font, rect.Width);
+                size = g.MeasureString(displayText, font);
+            }
+            var x = rect.X + (align == 0 ? 0 : align == 2 ? Math.Max(0, rect.Width - size.Width) : Math.Max(0, (rect.Width - size.Width) / 2f));
+            var y = rect.Y + Math.Max(0, (rect.Height - size.Height) / 2f);
+            g.DrawString(displayText, font, brush, x, y);
+            TextProbe?.Add((displayText, new RectangleF(x, y, Math.Min(size.Width, rect.Width), size.Height)));
             return;
         }
 
-        // Автоподбор: размер по высоте блока, FitFontToWidth уменьшает его, если текст не помещается по ширине.
-        var maxFontSize = Math.Clamp(rect.Height * 0.72f, 6f, 40f);
-        using var font = FitFontToWidth(g, text, style, maxFontSize, rect.Width, fontFamily);
-        var displayText = text;
-        var size = g.MeasureString(displayText, font);
-        if (size.Width > rect.Width)
+        // Перенос по словам: строки по центру блока, самое большее fit.MaxLines (на последней — «…»).
+        var lineH = m.LineHeight(fit.SizePt);
+        using var format = new StringFormat(StringFormatFlags.LineLimit)
         {
-            displayText = TruncateToWidth(g, displayText, font, rect.Width);
-            size = g.MeasureString(displayText, font);
-        }
-        g.DrawString(displayText, font, Brushes.Black,
-            rect.X + (align == 0 ? 0 : align == 2 ? Math.Max(0, rect.Width - size.Width) : Math.Max(0, (rect.Width - size.Width) / 2f)),
-            rect.Y + Math.Max(0, (rect.Height - size.Height) / 2f));
+            Alignment = hAlign,
+            LineAlignment = StringAlignment.Near,
+            Trimming = StringTrimming.EllipsisWord,
+        };
+        g.MeasureString(text, font, new SizeF(Math.Max(rect.Width, 1f), lineH * fit.MaxLines + 0.5f), format, out _, out var lines);
+        lines = Math.Clamp(lines, 1, Math.Max(fit.MaxLines, 1));
+        var blockH = lineH * lines;
+        var top = rect.Y + (rect.Height - blockH) / 2f;
+        var layout = new RectangleF(rect.X, top, rect.Width, blockH + 0.5f);
+        var clipState = g.Save();
+        if (manualFontSizePx > 0)
+            g.SetClip(rect, System.Drawing.Drawing2D.CombineMode.Intersect); // 2026-10-27 (Д-10): ручной размер не рисуется поверх соседей, даже если не влез и в 4 пт
+        g.DrawString(text, font, brush, layout, format);
+        g.Restore(clipState);
+        TextProbe?.Add((text, RectangleF.Intersect(layout, manualFontSizePx > 0 ? rect : layout)));
     }
 
     /// <summary>2026-10-27 (приёмка 26.10, Д-10): есть ли блок, где текст с РУЧНЫМ размером шрифта не помещается в свой прямоугольник (по высоте —
@@ -695,7 +902,7 @@ public static partial class BarcodeLabelService
         var variantElement = template.Variant;
         if (!string.IsNullOrWhiteSpace(variantText) && variantElement is not { Enabled: true })
             productName = productName + " — " + variantText!.Trim();
-        var skuText = string.IsNullOrWhiteSpace(template.SkuCustomText) ? sku : template.SkuCustomText;
+        var skuText = PrintableSku(sku, template); // 2026-11-28: как при рисовании
         return Over(template.ProductName, productName, FontStyle.Regular)
                || (!string.IsNullOrWhiteSpace(priceText) && Over(template.Price, FormatPriceText(priceText!, template), FontStyle.Bold))
                || Over(template.Sku, skuText, FontStyle.Regular)
@@ -832,8 +1039,7 @@ public static partial class BarcodeLabelService
 
         try
         {
-            if (!RawPrinterHelper.GetInstalledPrinterNames()
-                    .Any(p => string.Equals(p, request.PrinterName, StringComparison.OrdinalIgnoreCase)))
+            if (!IsInstalledPrinter(request.PrinterName))
             {
                 PosLogger.Log($"Label print: printer not found '{request.PrinterName}'", "WARNING");
                 return LabelPrintResult.PrinterNotFound;
@@ -847,6 +1053,27 @@ public static partial class BarcodeLabelService
         {
             PosLogger.Log($"Label print failed: {ex}", "ERROR");
             return LabelPrintResult.Failed;
+        }
+    }
+
+    private static readonly object PrinterNamesSync = new();
+    private static IReadOnlyList<string>? _printerNames;
+    private static long _printerNamesAt;
+
+    /// <summary>2026-11-28 («думает дольше обычного»): установлен ли принтер в Windows. Пачка из сотни товаров спрашивала список принтеров (EnumPrinters с сетевыми
+    /// подключениями — на офисных ПК до секунды) на каждый товар; теперь список помнится 15 с. Не нашли в запомненном — перечитываем сразу (принтер только что подключили).</summary>
+    internal static bool IsInstalledPrinter(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return false;
+        lock (PrinterNamesSync)
+        {
+            if (_printerNames is { } cached && Environment.TickCount64 - _printerNamesAt < 15_000
+                && cached.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase)))
+                return true;
+            _printerNames = RawPrinterHelper.GetInstalledPrinterNames();
+            _printerNamesAt = Environment.TickCount64;
+            return _printerNames.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -864,6 +1091,7 @@ public static partial class BarcodeLabelService
         doc.PrinterSettings.PrinterName = request.PrinterName;
         doc.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
         ApplyLabelPageSize(doc, request.Template.WidthMm, request.Template.HeightMm);
+        (float X, float Y) margins = default;
         doc.PrintPage += (_, e) =>
         {
             var g = e.Graphics!;
@@ -874,9 +1102,12 @@ public static partial class BarcodeLabelService
                 label = GenerateLabelBitmap(
                     request.ProductName, request.Barcode, request.PriceText, request.Template,
                     request.Sku, request.Unit, request.StoreName, labelDpi, request.VariantText);
+                // 2026-11-28 («думает дольше обычного»): поля принтера — один раз на задание. PageSettings.HardMarginX/Y при каждом чтении открывают контекст
+                // драйвера (CreateIC) — на каждой копии это ~0,1–0,2 с; на 99 копиях печать «думала» лишние секунды.
+                margins = HardMargins(e); // 2026-11-08: этикетка от края бумаги, а не от печатной области драйвера
+                CheckPageSize(e, request.PrinterName, request.Template.WidthMm, request.Template.HeightMm);
             }
-            var (hx, hy) = HardMargins(e); // 2026-11-08: этикетка от края бумаги, а не от печатной области драйвера
-            DrawOnPrinterPage(g, label, UserPreferences.Instance.LabelOffsetXMm, UserPreferences.Instance.LabelOffsetYMm, labelDpi, hx, hy);
+            DrawOnPrinterPage(g, label, UserPreferences.Instance.LabelOffsetXMm, UserPreferences.Instance.LabelOffsetYMm, labelDpi, margins.X, margins.Y);
             copiesRemaining--;
             e.HasMorePages = copiesRemaining > 0;
         };
@@ -974,6 +1205,12 @@ public static partial class BarcodeLabelService
         var prefs = UserPreferences.Instance;
         copies = Math.Clamp(copies, 1, 99);
         Func<int, byte[]> buildJob;
+        // 2026-11-28 (проверка «Настроек принтера»): «Сдвиг по горизонтали/вертикали» при прямой печати ESC/POS не применялся вовсе (поле-пустышка), а в TSPL
+        // работал только плюс (BITMAP x,y не бывает отрицательным). Теперь картинка сдвигается внутри своего размера: ESC/POS — в обе стороны, TSPL — минус
+        // (плюс, как раньше, командой BITMAP: задание для прежних настроек побайтно то же). Без сдвига растр не меняется.
+        var dx = LabelPrintMath.MmToDots(prefs.LabelOffsetXMm);
+        var dy = LabelPrintMath.MmToDots(prefs.LabelOffsetYMm);
+        raster = prefs.LabelRawLanguage == "tspl" ? ShiftRaster(raster, Math.Min(dx, 0), Math.Min(dy, 0)) : ShiftRaster(raster, dx, dy);
         if (prefs.LabelRawLanguage == "tspl")
         {
             // 2026-11-01 (П-7): плотность, скорость, поворот, датчик — только если заданы в настройках принтера этикеток; иначе задание прежнее.
@@ -1020,6 +1257,34 @@ public static partial class BarcodeLabelService
             }
             sent += n;
         }
+    }
+
+    /// <summary>2026-11-28: растр «GS v 0», сдвинутый на <paramref name="dx"/> точек вправо (минус — влево) и <paramref name="dy"/> вниз (минус — вверх) внутри
+    /// того же размера: ушедшее за край отрезается, освободившееся — белое. Сдвиг 0 — тот же массив.</summary>
+    internal static byte[] ShiftRaster(byte[] raster, int dx, int dy)
+    {
+        if ((dx == 0 && dy == 0) || raster.Length < 8)
+            return raster;
+        var bytesPerRow = raster[4] | (raster[5] << 8);
+        var height = raster[6] | (raster[7] << 8);
+        var width = bytesPerRow * 8;
+        var result = new byte[raster.Length];
+        Buffer.BlockCopy(raster, 0, result, 0, 8);
+        for (var y = 0; y < height; y++)
+        {
+            var sy = y - dy;
+            if (sy < 0 || sy >= height)
+                continue;
+            for (var x = 0; x < width; x++)
+            {
+                var sx = x - dx;
+                if (sx < 0 || sx >= width)
+                    continue;
+                if ((raster[8 + sy * bytesPerRow + sx / 8] & (0x80 >> (sx % 8))) != 0)
+                    result[8 + y * bytesPerRow + x / 8] |= (byte)(0x80 >> (x % 8));
+            }
+        }
+        return result;
     }
 
     /// <summary>Сколько этикеток уходит принтеру за одну отправку (остальные — следующими частями).</summary>
@@ -1133,12 +1398,31 @@ public static partial class BarcodeLabelService
     }
 
     /// <summary>Encodes a monochrome ESC/POS "GS v 0" raster bit-image command (m=0, no scaling).</summary>
-    internal static byte[] BitmapToEscPosRaster(Bitmap bitmap) =>
-        EncodeGsV0(bitmap.Width, bitmap.Height, (x, y) =>
+    internal static byte[] BitmapToEscPosRaster(Bitmap bitmap)
+    {
+        // 2026-11-28 («думает дольше обычного»): пиксели читаются одним блоком (LockBits), а не GetPixel на каждую точку — этикетка 58×40 кодировалась ~30 мс,
+        // сотня этикеток — секунды. Порог яркости тот же, байты те же.
+        var w = bitmap.Width;
+        var h = bitmap.Height;
+        var data = bitmap.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        int[] px;
+        int stride;
+        try
         {
-            var pixel = bitmap.GetPixel(x, y);
-            return pixel.R * 0.299 + pixel.G * 0.587 + pixel.B * 0.114 < 128;
+            stride = data.Stride / 4;
+            px = new int[stride * h];
+            Marshal.Copy(data.Scan0, px, 0, px.Length);
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+        return EncodeGsV0(w, h, (x, y) =>
+        {
+            var c = px[y * stride + x];
+            return ((c >> 16) & 0xFF) * 0.299 + ((c >> 8) & 0xFF) * 0.587 + (c & 0xFF) * 0.114 < 128;
         });
+    }
 
     /// <summary>2026-11-06 (В18): то же для растра Skia — тот же порог яркости (&lt; 128 — чёрная точка), поэтому одинаковая картинка даёт те же байты.</summary>
     internal static byte[] BitmapToEscPosRaster(SKBitmap bitmap) =>

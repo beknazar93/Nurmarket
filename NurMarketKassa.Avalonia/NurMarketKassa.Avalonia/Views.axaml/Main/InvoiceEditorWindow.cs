@@ -704,8 +704,16 @@ public sealed class InvoiceEditorWindow : Window
         _supplierStatus.IsVisible = true;
         try
         {
-            _draft.Suppliers = await PurchaseReceivingService.Instance.LoadSuppliersAsync().ConfigureAwait(true);
+            var (loadedSuppliers, cachedAt) = await PurchaseReceivingService.Instance.LoadSuppliersWithSourceAsync().ConfigureAwait(true);
+            _draft.Suppliers = loadedSuppliers;
             _supplierStatus.IsVisible = false;
+            // 2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): список из сохранённой копии — подпись с временем копии (пропадает после «Обновить список» со связью).
+            _suppliersCopyNote = cachedAt is { } copyAt ? CopyNote(copyAt.LocalDateTime) : null;
+            if (_suppliersCopyNote is not null)
+            {
+                _supplierStatus.Text = _suppliersCopyNote;
+                _supplierStatus.IsVisible = true;
+            }
             // Выбранный поставщик пропал из списка (удалили в NurCRM) — выбор снимается.
             if (_draft.Supplier is { } chosen && !_draft.Suppliers.Any(s => s.Id == chosen.Id))
                 _draft.Supplier = null;
@@ -746,8 +754,23 @@ public sealed class InvoiceEditorWindow : Window
             _supplierStatus.IsVisible = true;
         }
         else if (_draft.Suppliers is not null)
-            _supplierStatus.IsVisible = false;
+        {
+            // 2026-11-28: список из сохранённой копии — подпись остаётся (она не «ошибка поиска»).
+            _supplierStatus.IsVisible = _suppliersCopyNote is not null;
+            if (_suppliersCopyNote is not null)
+                _supplierStatus.Text = _suppliersCopyNote;
+        }
     }
+
+    /// <summary>2026-11-28: подпись «Нет связи — список поставщиков из сохранённой копии»; null — список свежий.</summary>
+    private string? _suppliersCopyNote;
+
+    private static string CopyNote(DateTime t) =>
+        T($"Нет связи — список поставщиков из сохранённой копии (обновлено {t:dd.MM.yyyy HH:mm}). Нажмите «Обновить список», когда появится интернет.",
+            $"Байланыш жок — жеткирүүчүлөр тизмеси сакталган көчүрмөдөн (жаңыртылган: {t:dd.MM.yyyy HH:mm}). Интернет пайда болгондо «Тизмени жаңыртуу» баскычын басыңыз.",
+            $"No connection — the supplier list is from the saved copy (updated {t:dd.MM.yyyy HH:mm}). Press “Refresh list” when the internet is back.",
+            $"Bağlantı yok — tedarikçi listesi kayıtlı kopyadan (güncelleme: {t:dd.MM.yyyy HH:mm}). İnternet gelince «Listeyi yenile»ye basın.",
+            $"Aloqa yo'q — yetkazib beruvchilar ro'yxati saqlangan nusxadan (yangilangan: {t:dd.MM.yyyy HH:mm}). Internet paydo bo'lganda «Ro'yxatni yangilash»ni bosing.");
 
     private void SelectSupplier(PurchaseReceivingService.Supplier supplier)
     {
@@ -1223,7 +1246,7 @@ public sealed class InvoiceEditorWindow : Window
             catch (Exception ex)
             {
                 PosLogger.Log($"Закупка по накладной: штрихкод строки не принят ({ex.Message}).", "WARNING");
-                ShowError(ex.Message);
+                ShowError(ServerOutageMonitor.UserText(ex)); // 2026-11-28: без сырого ex.Message
             }
             finally
             {

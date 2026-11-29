@@ -53,7 +53,23 @@ public static class ProductCodeLookup
         if (key.Length == 0)
             return null;
         var repo = LocalProductRepository.Instance;
-        return repo.TryGetTileByBarcode(key) ?? repo.TryGetTileBySku(key);
+        if ((repo.TryGetTileByBarcode(key) ?? repo.TryGetTileBySku(key)) is { } found)
+            return found;
+        // 2026-11-28 (аудит штрихкодов): касса искала только код «как пришёл» (и 12 ↔ 13 цифр), а склад (FindLocal) — ещё и без управляющих символов/пробелов
+        // внутри цифр («4870 2025 21261», GS сканера маркировки) и GTIN-14 ↔ EAN-13 («04600682000130» с коробки ↔ «4600682000130» в каталоге). Теперь касса —
+        // те же записи кода; раскладку и артикул по-прежнему не трогаем (короткий артикул не должен добавлять чужой товар со сканера).
+        var clean = Normalize(key);
+        var forms = new List<string>(3);
+        if (!string.Equals(clean, key, StringComparison.Ordinal) && clean.Length > 0)
+            forms.Add(clean);
+        if (clean.Length == 14 && clean[0] == '0' && clean.All(char.IsAsciiDigit))
+            forms.Add(clean[1..]);
+        if (clean.Length == 13 && clean.All(char.IsAsciiDigit))
+            forms.Add("0" + clean);
+        foreach (var form in forms)
+            if (repo.TryGetTileByBarcode(form) is { } byForm)
+                return byForm;
+        return null;
     }
 
     /// <summary>Только этот компьютер, без сети. <paramref name="allowWeightLabel"/> = false — весовую этикетку не

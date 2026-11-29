@@ -63,7 +63,15 @@ public static class UiScaleHelper
         /// <summary>2026-10-04: компактный вид (см. ApplyAdaptive); null — у окна его нет.</summary>
         public CompactLayoutPolicy? Compact;
         public bool? LastCompact;
+        /// <summary>2026-11-29: свой нижний предел подгонки «под экран» (null — общий <see cref="FitFloor"/>).</summary>
+        public double? FitFloor;
     }
+
+    /// <summary>2026-11-29, решение владельца («а квадратные как?»): программа владельца сама «под экран» не уменьшается — на 1024×768 при 125 %,
+    /// книжном 768×1024 и 1280×1024 при 125 % было 90 % (пол <see cref="FitFloor"/>), шрифт и цели мельче. Теперь пол подгонки у неё 100 %: место даёт
+    /// выдвижное меню и перенос/прокрутка разделов. Выбор владельца в «Масштабе интерфейса» (UserPreferences.UiScalePercent) не меняется и действует, как раньше:
+    /// поставил 80–90 % — будет 80–90 %.</summary>
+    public const double OwnerFitFloor = 1.0;
 
     /// <summary>2026-10-04, редизайн под маленькие экраны и сенсорные моноблоки. У окна есть второй,
     /// компактный вид с меньшим «родным» размером (CompactWidth × CompactHeight). Когда обычный вид не
@@ -94,12 +102,14 @@ public static class UiScaleHelper
     /// окна быть не может.</param>
     /// <param name="designHeight">См. designWidth.</param>
     /// <returns>Применённый масштаб (1.0 = 100%).</returns>
-    public static double Apply(LayoutTransformControl transformRoot, double designWidth, double designHeight)
+    /// <param name="fitFloor">2026-11-29: свой нижний предел подгонки «под экран» (программа владельца — <see cref="OwnerFitFloor"/>); null — общий <see cref="FitFloor"/>.</param>
+    public static double Apply(LayoutTransformControl transformRoot, double designWidth, double designHeight, double? fitFloor = null)
     {
         var state = States.GetValue(transformRoot, _ => new RootState());
         // Обычный вызов — окно без компактного вида (или касса переключилась на вид без него).
         state.Compact = null;
         state.LastCompact = null;
+        state.FitFloor = fitFloor;
         return ApplyCore(transformRoot, state, designWidth, designHeight);
     }
 
@@ -114,6 +124,7 @@ public static class UiScaleHelper
     {
         var state = States.GetValue(transformRoot, _ => new RootState());
         state.Compact = compact;
+        state.FitFloor = null; // 2026-11-29: у окон с компактным видом (касса) — общий пол
         return ApplyCore(transformRoot, state, designWidth, designHeight);
     }
 
@@ -200,7 +211,8 @@ public static class UiScaleHelper
             availableWidth,
             availableHeight,
             fitWidth,
-            fitHeight);
+            fitHeight,
+            state.FitFloor ?? FitFloor);
         // 2026-10-04, Android: под экран аппарата весь вид кассы уже подогнан (ScreenFitHost), а окно шире
         // экрана уменьшается слоем окон (WindowLayerHost) — второе уменьшение здесь сделало бы окно мелким
         // (вертикальный телефон: 0,5 × 0,8). Компактный вид выбирается как обычно.
@@ -246,7 +258,8 @@ public static class UiScaleHelper
         double availableWidthDip,
         double availableHeightDip,
         double designWidth,
-        double designHeight)
+        double designHeight,
+        double fitFloor = FitFloor)
     {
         var preferred = Math.Clamp(double.IsFinite(preferredPercent) ? preferredPercent : 100, 50, 200) / 100.0;
 
@@ -258,7 +271,8 @@ public static class UiScaleHelper
         if (fit is null)
             return Math.Min(preferred, 1.0);
 
-        return Math.Clamp(Math.Min(preferred, Math.Max(fit.Value, FitFloor)), MinScale, MaxScale);
+        // 2026-11-29: пол подгонки — параметром (у программы владельца 100 %, см. OwnerFitFloor); выбор пользователя ниже пола по-прежнему главнее.
+        return Math.Clamp(Math.Min(preferred, Math.Max(fit.Value, fitFloor)), MinScale, MaxScale);
     }
 
     /// <summary>Во сколько раз родной макет можно увеличить (&gt;1) или нужно уменьшить (&lt;1),

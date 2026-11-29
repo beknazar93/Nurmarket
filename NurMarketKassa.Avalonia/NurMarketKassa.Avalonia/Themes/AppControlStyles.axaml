@@ -107,6 +107,14 @@
     <Setter Property="Opacity" Value="0"/>
     <Setter Property="IsHitTestVisible" Value="False"/>
   </Style>
+  <!-- 2026-11-28 (адаптация экранов, ScreenProfile): в сенсорном режиме окна (TouchFit → класс touch-mode) полоса, когда появилась при прокрутке, толще (14 вместо 8),
+       её легче взять пальцем. Поверх содержимого она лежит только во время прокрутки (AllowAutoHide как раньше); протяжка пальцем по списку — штатная. Большой монитор без сенсора — без изменений. -->
+  <Style Selector="Window.touch-mode ScrollBar:vertical:pointerover">
+    <Setter Property="MinWidth" Value="14"/>
+  </Style>
+  <Style Selector="Window.touch-mode ScrollBar:horizontal:pointerover">
+    <Setter Property="MinHeight" Value="14"/>
+  </Style>
 
   <!-- 2026-11-21 (жалоба владельца «отступов не хватает», единая шкала 4/8/12/16/24, ключи Nur* в App.axaml): общие минимумы, чтобы строки и пункты
        не слипались во всей программе. Высота строк таблицы глобально НЕ меняется (проба 21.11: MinHeight 38 у DataGridRow выталкивал «Принять» в «Приёмке» за экран 1024×600). Пункт выпадающего списка —

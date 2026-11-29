@@ -15,7 +15,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// Данные читаются страницами по 200 (до 25 страниц), в окне — по 50 строк на странице с «Назад / Далее»; Excel выгружает ВСЕ загруженные строки (кнопка оболочки владельца,
 /// <see cref="IOwnerSectionExcel"/>). Ошибки сервера и «нет связи» — общий блок состояния (<see cref="StateBlock"/>) с «Повторить». Раздел виден, только когда у компании включена фискализация.
 /// Ничего не меняет на сервере и ничего не шлёт в ККМ.</summary>
-public sealed class FiscalSalesReportWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel
+public sealed class FiscalSalesReportWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel, IOwnerSectionReload
 {
     public const int ServerPageSize = 200;
     public const int MaxServerPages = 25;
@@ -106,6 +106,9 @@ public sealed class FiscalSalesReportWindow : Window, IOwnerSectionRefresh, IOwn
             _periods.Children.Add(chip);
         }
     }
+
+    /// <summary>2026-11-29: «Обновить» в строке над разделом программы владельца — перечитать сейчас.</summary>
+    public void ReloadNow() => _ = LoadAsync();
 
     public DateTime? RefreshOnShow()
     {

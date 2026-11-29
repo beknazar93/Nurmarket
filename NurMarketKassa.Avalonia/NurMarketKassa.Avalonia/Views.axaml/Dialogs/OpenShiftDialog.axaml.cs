@@ -171,7 +171,7 @@ public partial class OpenShiftDialog : Window
         else if (!CashAmountInput.TryParse(OpeningCashBox.Text, out amount) || amount < 0)
         {
             // 2026-10-22 (модалки, пакет 2): ошибка под полем с фокусом в нём (было всплывающее окно).
-            SectionCards.ShowError(OpeningCashError, Tr.T("Введите сумму не меньше нуля.", "Нөлдөн кем эмес сумманы киргизиңиз.", "Enter an amount of zero or more.", "Sıfır veya daha büyük bir tutar girin.", "Noldan kam bo'lmagan summani kiriting."),
+            SectionCards.ShowError(OpeningCashError, CashAmountInput.ProblemText(OpeningCashBox.Text) ?? Tr.T("Введите сумму не меньше нуля.", "Нөлдөн кем эмес сумманы киргизиңиз.", "Enter an amount of zero or more.", "Sıfır veya daha büyük bir tutar girin.", "Noldan kam bo'lmagan summani kiriting."),
                 OpeningCashBox);
             return;
         }

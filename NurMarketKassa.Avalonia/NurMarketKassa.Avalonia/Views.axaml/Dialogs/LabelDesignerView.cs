@@ -41,7 +41,12 @@ public sealed partial class LabelDesignerView : UserControl
     private double _zoom = 1;
     private double _scale = 8; // пикселей экрана на мм
     private bool _building;
-    private readonly List<string> _undo = new();
+    // 2026-11-28: в «Отменить» вместе с шаблоном запоминается и его название в поле «Шаблон» (отмена выбора шаблона возвращает и прежнее название).
+    private readonly List<(string Json, string? Label)> _undo = new();
+
+    /// <summary>2026-11-28 (владелец, фото: поле «Шаблон…» пустое, хотя редактор открыт): название шаблона, который сейчас правится, как в списке
+    /// («Простой 40×30», «★ тест 2»); null — рабочий шаблон не совпадает ни с одним из списка («Без названия»).</summary>
+    private string? _currentLabel;
 
     // Товар для проверки.
     private CatalogProductTileVm? _product;
@@ -98,6 +103,11 @@ public sealed partial class LabelDesignerView : UserControl
 
     public bool IsDirty => Serialize(_t) != _savedJson;
 
+    /// <summary>2026-11-28: название редактируемого шаблона в поле «Шаблон» (для проверок): пункт списка или «Без названия».</summary>
+    public string CurrentTemplateTitle => _currentLabel ?? UntitledText;
+
+    private static string UntitledText => T("Без названия", "Аталышы жок", "Untitled", "Adsız", "Nomsiz");
+
     /// <summary>Добавить свой элемент (то же, что «+ Добавить элемент»); для проверок.</summary>
     public void AddElement(LabelExtraKind kind) => AddExtra(kind);
 
@@ -125,6 +135,35 @@ public sealed partial class LabelDesignerView : UserControl
         t.Variant ??= new LabelElementLayout { XMm = 2, YMm = 0, WidthMm = 36, HeightMm = 4, Enabled = false };
         t.WidthMm = LabelDesignerMath.ClampSize(t.WidthMm);
         t.HeightMm = LabelDesignerMath.ClampSize(t.HeightMm);
+        // 2026-11-28: старые/присланные шаблоны: элементы, которые на этикетке не видны вовсе (ширина или высота ≤ 0, целиком за краем) — внутрь этикетки,
+        // иначе их рамку нельзя ни увидеть, ни схватить. Видимые элементы не трогаем (печать прежних шаблонов та же).
+        foreach (var (_, l) in LabelDesignerMath.BuiltIns(t))
+            FixLost(l, t);
+        t.Extras.RemoveAll(x => x is null);
+        var ids = new HashSet<string>();
+        foreach (var x in t.Extras)
+        {
+            FixLost(x, t);
+            // Одинаковые id (шаблон скопирован руками) — второй элемент нельзя было выбрать: выбор и удаление попадали в первый.
+            if (string.IsNullOrWhiteSpace(x.Id) || !ids.Add(x.Id))
+            {
+                x.Id = Guid.NewGuid().ToString("N")[..8];
+                ids.Add(x.Id);
+            }
+        }
+    }
+
+    private static void FixLost(LabelElementLayout l, LabelTemplate t)
+    {
+        if (double.IsNaN(l.XMm) || double.IsNaN(l.YMm) || double.IsNaN(l.WidthMm) || double.IsNaN(l.HeightMm)
+            || l.WidthMm <= 0 || l.HeightMm <= 0 || l.XMm >= t.WidthMm || l.YMm >= t.HeightMm || l.XMm + l.WidthMm <= 0 || l.YMm + l.HeightMm <= 0)
+        {
+            if (double.IsNaN(l.XMm)) l.XMm = 0;
+            if (double.IsNaN(l.YMm)) l.YMm = 0;
+            if (double.IsNaN(l.WidthMm) || l.WidthMm <= 0) l.WidthMm = Math.Min(10, t.WidthMm);
+            if (double.IsNaN(l.HeightMm) || l.HeightMm <= 0) l.HeightMm = Math.Min(4, t.HeightMm);
+            LabelDesignerMath.ClampInside(l, t);
+        }
     }
 
     /// <summary>Подхватить шаблон, сохранённый в других режимах («Печать», «Шаблоны»), если здесь нет несохранённых правок.</summary>
@@ -137,24 +176,76 @@ public sealed partial class LabelDesignerView : UserControl
         }
         _t = LabelTemplateStore.Load();
         EnsureSane(_t);
-        _savedJson = Serialize(_t);
-        _undo.Clear();
-        SyncAll();
+        var json = Serialize(_t);
+        if (json != _savedJson)
+        {
+            _currentLabel = null; // 2026-11-28: рабочий шаблон сменили в другом режиме («Печатать этим») — название ищется заново
+            _undo.Clear(); // 2026-11-28: раньше «Отменить» очищалась при каждом переходе Печать ↔ Редактор, даже если шаблон не менялся
+        }
+        _savedJson = json;
+        Guard(() => SyncAll());
     }
 
-    /// <summary>Загрузить в редактор готовый шаблон («Шаблоны» → «Править»): считается несохранённой правкой рабочего шаблона.</summary>
-    public void LoadTemplate(LabelTemplate template, string? hint = null)
+    /// <summary>Загрузить в редактор готовый шаблон («Шаблоны» → «Править»): считается несохранённой правкой рабочего шаблона.
+    /// 2026-11-28: <paramref name="name"/> — название шаблона (готового или своего), оно встаёт в поле «Шаблон».</summary>
+    public void LoadTemplate(LabelTemplate template, string? hint = null, string? name = null)
     {
-        Push();
-        _t = template.Clone();
-        _t.Item = null;
-        EnsureSane(_t);
-        SyncAll();
-        if (hint != null)
-            SetStatus(hint);
+        Guard(() =>
+        {
+            Push();
+            _t = template.Clone();
+            _t.Item = null;
+            EnsureSane(_t);
+            _currentLabel = name is null ? null : LabelDesignPresets.All.Any(p => p.Name() == name) ? name : MineLabel(name);
+            SyncAll();
+            if (hint != null)
+                SetStatus(hint);
+        });
     }
 
-    private void SyncAll()
+    /// <summary>2026-11-28: «★ » перед названием — свой шаблон из «Мои шаблоны» (общий для всех компьютеров магазина); без звёздочки — готовый.</summary>
+    private static string MineLabel(string name) => "★ " + name;
+
+    /// <summary>2026-11-28 (владелец: «редактор ценников… всё не работает»): любая непредвиденная ошибка в действии редактора не показывает
+    /// общее окно «Произошла ошибка в программе», а откатывает этот шаг (шаблон, название и «Отменить» — как до действия), пишет в журнал и
+    /// говорит понятной строкой внизу.</summary>
+    private void Guard(Action action)
+    {
+        var before = Serialize(_t);
+        var label = _currentLabel;
+        var undoCount = _undo.Count;
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Label designer action failed: {ex}", "ERROR");
+            try
+            {
+                _t = JsonSerializer.Deserialize<LabelTemplate>(before) ?? _t;
+                EnsureSane(_t);
+                _currentLabel = label;
+                if (_undo.Count > undoCount)
+                    _undo.RemoveRange(undoCount, _undo.Count - undoCount);
+                _building = false;
+                SyncAll(refillPresets: false);
+                // Список «Шаблон» — после выхода из обработчика (мы можем быть внутри его SelectionChanged).
+                Dispatcher.UIThread.Post(() => { try { FillPresets(); } catch (Exception ex3) { PosLogger.Log($"Label designer presets refill failed: {ex3}", "ERROR"); } });
+            }
+            catch (Exception ex2)
+            {
+                PosLogger.Log($"Label designer rollback failed: {ex2}", "ERROR");
+            }
+            SetStatus(T("Не получилось выполнить действие — шаг отменён. Повторите или выберите шаблон заново; подробности в журнале.",
+                "Аракет аткарылган жок — кадам жокко чыгарылды. Кайталаңыз же шаблонду кайра тандаңыз; чоо-жайы журналда.",
+                "The action failed — the step was undone. Try again or pick the template again; details are in the log.",
+                "İşlem yapılamadı — adım geri alındı. Tekrar deneyin veya şablonu yeniden seçin; ayrıntılar günlükte.",
+                "Amal bajarilmadi — qadam bekor qilindi. Qaytadan urining yoki shablonni qayta tanlang; tafsilotlar jurnalda."));
+        }
+    }
+
+    private void SyncAll(bool refillPresets = true)
     {
         _building = true;
         try
@@ -168,7 +259,10 @@ public sealed partial class LabelDesignerView : UserControl
         {
             _building = false;
         }
-        FillPresets();
+        // 2026-11-28 (фото владельца: «Ошибка» после выбора «★ тест 2»): при выборе шаблона из списка SyncAll шёл прямо из SelectionChanged этого списка,
+        // а FillPresets очищал его Items — Avalonia падала с ArgumentOutOfRangeException (SelectedItems по уже пустому списку). Во время выбора список не трогаем.
+        if (refillPresets)
+            FillPresets();
         if (!AllElements().Any(e => e.Key == _selectedKey))
             _selectedKey = "price";
         RebuildChips();
@@ -236,12 +330,15 @@ public sealed partial class LabelDesignerView : UserControl
             if (_building || _sizeCombo.SelectedIndex < 0 || _sizeCombo.SelectedIndex >= LabelDesignerMath.Sizes.Length)
                 return;
             var (w, h) = LabelDesignerMath.Sizes[_sizeCombo.SelectedIndex];
-            ApplySize(w, h);
+            Guard(() => ApplySize(w, h));
         };
         _wBox = Num(15, 150, 1, 1);
         _hBox = Num(15, 150, 1, 1);
-        _wBox.ValueChanged += (_, _) => { if (!_building) ApplySize((double)(_wBox.Value ?? 40), _t.HeightMm); };
-        _hBox.ValueChanged += (_, _) => { if (!_building) ApplySize(_t.WidthMm, (double)(_hBox.Value ?? 30)); };
+        // 2026-11-28: пустое поле (стёрли число) — размер не меняется (раньше пустое поле молча ставило 40 или 30 мм).
+        _wBox.ValueChanged += (_, _) => { if (!_building && _wBox.Value is { } v) Guard(() => ApplySize((double)v, _t.HeightMm)); };
+        _hBox.ValueChanged += (_, _) => { if (!_building && _hBox.Value is { } v) Guard(() => ApplySize(_t.WidthMm, (double)v)); };
+        _wBox.LostFocus += (_, _) => RestoreEmptySize();
+        _hBox.LostFocus += (_, _) => RestoreEmptySize();
         _gridCombo = new ComboBox { MinWidth = 100, MinHeight = 36 };
         foreach (var s in LabelDesignerMath.GridSteps)
             _gridCombo.Items.Add(s <= 0 ? T("Без сетки", "Тордун жок", "No grid", "Izgara yok", "To'rsiz") : MoneyText.Weight(s, "0.#") + " " + T("мм", "мм", "mm", "mm", "mm"));
@@ -250,11 +347,17 @@ public sealed partial class LabelDesignerView : UserControl
             if (_building || _gridCombo.SelectedIndex < 0)
                 return;
             _grid = LabelDesignerMath.GridSteps[_gridCombo.SelectedIndex];
-            RebuildCanvas();
+            Guard(RebuildCanvas);
         };
         _undoButton = Tool(T("Отменить", "Артка кайтаруу", "Undo", "Geri al", "Bekor qilish"), (_, _) => DoUndo());
-        var zoomOut = Tool("−", (_, _) => Zoom(-0.25));
-        var zoomIn = Tool("+", (_, _) => Zoom(0.25));
+        var zoomOut = Tool("−", (_, _) => Guard(() => Zoom(-0.25)));
+        var zoomIn = Tool("+", (_, _) => Guard(() => Zoom(0.25)));
+        // 2026-11-28 (фото владельца: в поле «Шаблон…», что такое «★» — непонятно): подсказка к списку.
+        ToolTip.SetTip(_presetCombo, T("Шаблон, который сейчас правится. Без звёздочки — готовые; «★» — ваши «Мои шаблоны» (видны на всех компьютерах магазина). «Сохранить» делает шаблон рабочим для печати, а «★»-шаблон ещё и перезаписывает.",
+            "Азыр оңдолуп жаткан шаблон. Жылдызчасыз — даяр; «★» — сиздин «Менин шаблондорум» (дүкөндүн бардык компьютерлеринде көрүнөт). «Сактоо» шаблонду басуу үчүн иштөөчү кылат, «★»-шаблонду кайра жазат.",
+            "The template being edited. Without a star — ready-made; “★” — your “My templates” (visible on all computers of the store). “Save” makes it the working template for printing and also overwrites a “★” template.",
+            "Şu an düzenlenen şablon. Yıldızsız — hazır; «★» — «Şablonlarım» (mağazanın tüm bilgisayarlarında görünür). «Kaydet» şablonu baskı için çalışan yapar, «★» şablonun üzerine de yazar.",
+            "Hozir tahrirlanayotgan shablon. Yulduzchasiz — tayyor; «★» — «Mening shablonlarim» (do'konning barcha kompyuterlarida ko'rinadi). «Saqlash» shablonni chop etish uchun ishchi qiladi, «★» shablonni esa qayta yozadi."));
         var top = new WrapPanel { Orientation = Orientation.Horizontal };
         top.Children.Add(Cap(T("Шаблон", "Шаблон", "Template", "Şablon", "Shablon"), _presetCombo));
         top.Children.Add(Cap(T("Размер, мм", "Өлчөм, мм", "Size, mm", "Boyut, mm", "O'lcham, mm"), _sizeCombo));
@@ -272,7 +375,7 @@ public sealed partial class LabelDesignerView : UserControl
         {
             var k = kind;
             var item = new MenuItem { Header = ExtraTitle(k) };
-            item.Click += (_, _) => AddExtra(k);
+            item.Click += (_, _) => Guard(() => AddExtra(k));
             flyout.Items.Add(item);
         }
         addButton.Flyout = flyout;
@@ -504,33 +607,53 @@ public sealed partial class LabelDesignerView : UserControl
     private void Push()
     {
         var json = Serialize(_t);
-        if (_undo.Count > 0 && _undo[^1] == json)
+        if (_undo.Count > 0 && _undo[^1].Json == json && _undo[^1].Label == _currentLabel)
             return;
-        _undo.Add(json);
+        _undo.Add((json, _currentLabel));
         if (_undo.Count > 60)
             _undo.RemoveAt(0);
         _undoButton.IsEnabled = true;
     }
 
-    private void DoUndo()
+    private void DoUndo() => Guard(() =>
     {
         if (_undo.Count == 0)
             return;
-        var json = _undo[^1];
+        var (json, label) = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         _t = JsonSerializer.Deserialize<LabelTemplate>(json) ?? _t;
+        _currentLabel = label;
         EnsureSane(_t);
         SyncAll();
-    }
+    });
 
     /// <summary>Шаблон изменён: холст, предпросмотр, кнопки.</summary>
     private void Changed(bool props = false)
     {
-        RebuildCanvas();
-        if (props)
-            BuildProps();
-        QueuePreview();
-        UpdateSelectionUi();
+        try
+        {
+            RebuildCanvas();
+            if (props)
+                BuildProps();
+            QueuePreview();
+            UpdateSelectionUi();
+        }
+        catch (Exception ex)
+        {
+            // 2026-11-28: правка свойства не смогла перестроить холст — вернуть шаблон к состоянию до правки (последний шаг «Отменить»), без общего окна ошибки.
+            PosLogger.Log($"Label designer change failed: {ex}", "ERROR");
+            if (_undo.Count > 0)
+            {
+                var (json, label) = _undo[^1];
+                _undo.RemoveAt(_undo.Count - 1);
+                _t = JsonSerializer.Deserialize<LabelTemplate>(json) ?? _t;
+                _currentLabel = label;
+                EnsureSane(_t);
+            }
+            Guard(() => SyncAll());
+            SetStatus(T("Не получилось применить правку — она отменена. Подробности в журнале.", "Оңдоо колдонулган жок — ал жокко чыгарылды. Чоо-жайы журналда.",
+                "The change could not be applied — it was undone. Details are in the log.", "Değişiklik uygulanamadı — geri alındı. Ayrıntılar günlükte.", "O'zgartirish qo'llanilmadi — bekor qilindi. Tafsilotlar jurnalda."));
+        }
     }
 
     private void ApplySize(double w, double h)
@@ -553,6 +676,20 @@ public sealed partial class LabelDesignerView : UserControl
         finally { _building = false; }
         RefitScale();
         Changed(true);
+    }
+
+    /// <summary>2026-11-28: поле ширины/высоты оставили пустым — вернуть в него настоящий размер этикетки.</summary>
+    private void RestoreEmptySize()
+    {
+        if (_wBox.Value is not null && _hBox.Value is not null)
+            return;
+        _building = true;
+        try
+        {
+            _wBox.Value = (decimal)_t.WidthMm;
+            _hBox.Value = (decimal)_t.HeightMm;
+        }
+        finally { _building = false; }
     }
 
     private int SizeIndex()
@@ -603,7 +740,7 @@ public sealed partial class LabelDesignerView : UserControl
             if (el.Key == _selectedKey)
                 chip.FontWeight = FontWeight.Bold;
             var key = el.Key;
-            chip.Click += (_, _) =>
+            chip.Click += (_, _) => Guard(() =>
             {
                 var cur = AllElements().FirstOrDefault(x => x.Key == key);
                 if (cur is null)
@@ -624,7 +761,7 @@ public sealed partial class LabelDesignerView : UserControl
                     _selectedKey = AllElements().FirstOrDefault(x => x.Layout.Enabled)?.Key ?? "price";
                 RebuildChips();
                 Changed(true);
-            };
+            });
             _chips.Children.Add(chip);
         }
     }
@@ -638,7 +775,9 @@ public sealed partial class LabelDesignerView : UserControl
 
     // ------------------------------------------------------------------ клавиатура
 
-    private void OnKeyDown(object? sender, KeyEventArgs e)
+    private void OnKeyDown(object? sender, KeyEventArgs e) => Guard(() => OnKeyDownCore(e));
+
+    private void OnKeyDownCore(KeyEventArgs e)
     {
         if (e.Source is TextBox or NumericUpDown or ComboBox or AutoCompleteBox)
             return;
@@ -736,12 +875,12 @@ public sealed partial class LabelDesignerView : UserControl
         var p = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 10, 4) };
         if (caption.Length > 0)
         {
-            var l = new TextBlock { Text = caption, FontSize = 11.5, FontWeight = FontWeight.SemiBold };
+            var l = new TextBlock { Text = caption, FontSize = 12, FontWeight = FontWeight.SemiBold };
             Use(l, TextBlock.ForegroundProperty, "BrushTextSoft");
             p.Children.Add(l);
         }
         else
-            p.Children.Add(new TextBlock { Text = " ", FontSize = 11.5 });
+            p.Children.Add(new TextBlock { Text = " ", FontSize = 12 });
         p.Children.Add(control);
         return p;
     }

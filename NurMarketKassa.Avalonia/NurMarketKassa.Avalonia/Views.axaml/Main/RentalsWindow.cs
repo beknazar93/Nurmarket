@@ -16,7 +16,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// Возвращены», «Новый прокат» и «Принять возврат». Документ проката, склад и залог ведёт сервер NurCRM
 /// (<see cref="RentalsApi"/>), стоимость проката касса добавляет в чек строкой и берёт обычной оплатой.
 /// </summary>
-public sealed class RentalsWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel
+public sealed class RentalsWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel, IOwnerSectionReload
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
     private readonly Func<Task<bool>>? _ensureShift;
@@ -199,6 +199,9 @@ public sealed class RentalsWindow : Window, IOwnerSectionRefresh, IOwnerSectionE
     /// <summary>2026-11-01 (В2-03): когда раздел последний раз начинал загрузку — для RefreshOnShow.</summary>
     private DateTime _loadedUtc = DateTime.UtcNow;
     private Exception? _loadException; // 2026-11-12 (Д-2): сбой последней загрузки — для блока состояния
+
+    /// <summary>2026-11-29: «Обновить» в строке над разделом программы владельца — перечитать сейчас.</summary>
+    public void ReloadNow() => _ = LoadAsync();
 
     public DateTime? RefreshOnShow()
     {

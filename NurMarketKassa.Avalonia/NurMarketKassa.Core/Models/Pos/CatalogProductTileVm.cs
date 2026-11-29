@@ -460,7 +460,27 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
 
     /// <summary>Короткий PLU-код товара (поле "plu" в NurCRM) — им, а не полным штрих-кодом,
     /// весы обычно кодируют товар в весовом штрих-коде (см. WeightBarcodeParser).</summary>
-    public int? Plu { get; set; }
+    public int? Plu
+    {
+        get => _plu;
+        set
+        {
+            if (_plu == value)
+                return;
+            _plu = value;
+            // 2026-11-28 (модуль «PLU весовых товаров в каталоге»): бейдж PLU на плитке обновляется, если номер поменяли после показа (синхронизация, правка в Складе).
+            OnPropertyChanged(nameof(Plu));
+            OnPropertyChanged(nameof(PluBadgeText));
+            OnPropertyChanged(nameof(HasPluBadge));
+        }
+    }
+
+    private int? _plu;
+
+    /// <summary>2026-11-28: подпись бейджа «PLU 12» у весового товара с PLU; у остальных пусто. Показывает её только включённый модуль «PLU весовых товаров в каталоге» (PluBadge).</summary>
+    public string PluBadgeText => NurMarketKassa.Core.Application.PluCatalogRules.BadgeText(this);
+
+    public bool HasPluBadge => PluBadgeText.Length > 0;
 
     /// <summary>Артикул товара (поле "article" в NurCRM) — редактируемое поле карточки товара,
     /// используется для печати ценников/этикеток и поиска.</summary>
@@ -617,6 +637,8 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsWeighted));
         OnPropertyChanged(nameof(TypeBadgeBackground));
         OnPropertyChanged(nameof(TypeBadgeText));
+        OnPropertyChanged(nameof(PluBadgeText)); // 2026-11-28: весовой / нет — меняется и бейдж PLU
+        OnPropertyChanged(nameof(HasPluBadge));
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>

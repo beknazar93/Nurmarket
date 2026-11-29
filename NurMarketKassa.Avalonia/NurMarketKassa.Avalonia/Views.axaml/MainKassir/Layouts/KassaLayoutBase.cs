@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using NurMarketKassa.AvaloniaHost.Services;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NurMarketKassa.AvaloniaHost.Views.Main.Controls;
@@ -106,6 +108,110 @@ public class KassaLayoutBase : UserControl, ICatalogKeyboardSurface
         DataContextChanged += (_, _) => HookLines();
         AttachedToVisualTree += (_, _) => HookLines();
         DetachedFromVisualTree += (_, _) => UnhookLines();
+        // 2026-11-28 (моноблок Tovi TQ8 1024×768): вид кассы узнаёт о тесном экране по своей фактической ширине/высоте — классы "lx-narrow" (ширина ≤ 1100)
+        // и "lx-short" (высота ≤ 680). Настройки вида и темы не трогаются; стили видов (LayoutStyles и сами виды) по этим классам делают колонки уже, текст мельче.
+        SizeChanged += (_, e) => UpdateNarrowClasses(e.NewSize);
+        // 2026-11-28 (адаптация экранов): общий профиль экрана (ScreenProfile) — классы lx-square / lx-tall-square / lx-portrait / lx-tiny / lx-touch / lx-stacked / lx-tabs
+        // и компоновка «каталог | чек» (рядом, друг над другом, вкладками). «lx-narrow» и «lx-short» по-прежнему ставит UpdateNarrowClasses (тюнинг 1024×768 не меняется).
+        ScreenProfile.Track(this, OnScreenProfile, setClasses: false);
+        // Компоновка зависит от окна целиком: окно сменило размер, а классы вида прежние — всё равно сверить.
+        SizeChanged += (_, _) =>
+        {
+            if (Profile is { } p && TopLevel.GetTopLevel(this) is { ClientSize.Width: > 0 } top && ScreenProfile.Of(top).Arrangement != p.Arrangement)
+                OnScreenProfile(ScreenProfile.Current(this));
+        };
+    }
+
+    /// <summary>2026-11-28: текущий профиль экрана вида (ширина/высота — сам вид, форма — монитор окна).</summary>
+    protected ScreenProfile? Profile { get; private set; }
+
+    private void OnScreenProfile(ScreenProfile profile)
+    {
+        // Компоновка «каталог | чек» — по окну целиком (как «Классика»): вид без шапки окна на книжном 768×1024 ниже 1000 и ушёл бы во вкладки.
+        if (TopLevel.GetTopLevel(this) is { ClientSize.Width: > 0 } top)
+            profile = profile with { Arrangement = ScreenProfile.Of(top).Arrangement };
+        Profile = profile;
+        var want = profile.CssClasses;
+        foreach (var c in ScreenProfile.AllClasses)
+            if (c != "lx-narrow")
+                Classes.Set(c, want.Contains(c));
+        ApplySplit();
+        Dispatcher.UIThread.Post(() => ApplyVerticalReserve(profile), DispatcherPriority.Loaded);
+        OnProfileChanged(profile);
+    }
+
+    private readonly Dictionary<Button, double> _payMinHeight = new();
+
+    /// <summary>2026-11-28: квадратный монитор с запасом высоты (1280×1024, 1280×960, 1152×864) — «Оплатить» вида выше (76): высота экрана используется под главную
+    /// кнопку, а строки чека и так растягиваются. На других экранах — высота из разметки (запомненная).</summary>
+    private void ApplyVerticalReserve(ScreenProfile profile)
+    {
+        if (Vm?.Basket?.PayCommand is not { } pay)
+            return;
+        foreach (var b in this.GetVisualDescendants().OfType<Button>().Where(b => ReferenceEquals(b.Command, pay) && !b.Classes.Contains("main-primary")))
+        {
+            if (!_payMinHeight.ContainsKey(b))
+                _payMinHeight[b] = b.MinHeight;
+            b.MinHeight = profile.IsTallSquare ? Math.Max(_payMinHeight[b], 76) : _payMinHeight[b];
+        }
+    }
+
+    /// <summary>Вид узнал новый профиль экрана (после классов и компоновки).</summary>
+    protected virtual void OnProfileChanged(ScreenProfile profile)
+    {
+    }
+
+    private LayoutSplit? _split;
+
+    /// <summary>2026-11-28: вид сообщает свою главную сетку «каталог | чек» — на книжном экране панели встают друг над другом, на узком (≤ 800) и низком книжном —
+    /// вкладками с «Оплатить» и суммой в строке вкладок (см. <see cref="LayoutSplit"/>). На горизонтальном экране сетка — в точности как в разметке.</summary>
+    protected void RegisterSplit(Grid grid, Control first, Control second, Func<string> firstLabel, Func<string> secondLabel, bool payInFirst = false, double firstRatio = 0.85)
+    {
+        _split = LayoutSplit.TryCreate(this, grid, first, second, firstLabel, secondLabel, payInFirst, firstRatio);
+        ApplySplit();
+    }
+
+    /// <summary>Строка ресурса (5 языков) или запасной текст.</summary>
+    protected string ResText(string key, string fallback) =>
+        this.TryFindResource(key, ActualThemeVariant, out var v) && v is string s ? s : fallback;
+
+    /// <summary>Главная сетка вида — «рядом», как в разметке (или вид её не сообщал).</summary>
+    protected bool IsSplitHorizontal => _split is null || _split.Applied == ScreenArrangement.Horizontal;
+
+    private void ApplySplit()
+    {
+        if (_split is null || Profile is not { } p)
+            return;
+        var was = _split.Applied;
+        _split.Apply(p.Arrangement);
+        if (was != ScreenArrangement.Horizontal && _split.Applied == ScreenArrangement.Horizontal)
+            OnNarrowChanged(Classes.Contains("lx-narrow"), Classes.Contains("lx-short")); // вернули колонки разметки — тесный тюнинг заново
+    }
+
+    /// <summary>Только для тестов и журнала: применённая компоновка вида.</summary>
+    public ScreenArrangement SplitArrangement => _split?.Applied ?? ScreenArrangement.Horizontal;
+
+    /// <summary>Граница тесного вида: моноблок 1024×768 и ниже (совпадает с TouchFit.SmallMaxWidth).</summary>
+    public const double NarrowWidth = 1100;
+    public const double ShortHeight = 680;
+
+    private void UpdateNarrowClasses(Size size)
+    {
+        if (size.Width <= 0 || size.Height <= 0)
+            return;
+        // Запас 24 против мигания на границе при изменении размера окна на несколько точек.
+        var narrow = Classes.Contains("lx-narrow") ? size.Width < NarrowWidth + 24 : size.Width <= NarrowWidth;
+        var shortScreen = Classes.Contains("lx-short") ? size.Height < ShortHeight + 24 : size.Height <= ShortHeight;
+        if (Classes.Contains("lx-narrow") != narrow)
+            Classes.Set("lx-narrow", narrow);
+        if (Classes.Contains("lx-short") != shortScreen)
+            Classes.Set("lx-short", shortScreen);
+        OnNarrowChanged(narrow, shortScreen);
+    }
+
+    /// <summary>Вид узнал, что окно стало тесным (или снова широким): переопределяют виды, которым мало стилей.</summary>
+    protected virtual void OnNarrowChanged(bool narrow, bool shortScreen)
+    {
     }
 
     private void HookLines()

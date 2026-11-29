@@ -1,0 +1,168 @@
+1920x1080|сводка|OK
+1920x1080|warehouse|OK
+1920x1080|warehouse/Товары|OK
+1920x1080|warehouse/Приёмка|OK
+1920x1080|warehouse/Штрихкоды|OK
+1920x1080|warehouse/Ревизия|OK
+1920x1080|warehouse/Списание|OK
+1920x1080|warehouse/Перемещение|OK
+1920x1080|warehouse/ABC|OK
+1920x1080|purchases|OK
+1920x1080|sales-finance|OK
+1920x1080|sales-finance/Продажи|OK
+1920x1080|sales-finance/Возвраты|OK
+1920x1080|sales-finance/История|OK
+1920x1080|sales-finance/Смены|OK
+1920x1080|sales-finance/ABC-анализ|OK
+1920x1080|analytics|OK
+1920x1080|analytics/Выручка и оплаты|OK
+1920x1080|analytics/Товары|OK
+1920x1080|analytics/По категориям|OK
+1920x1080|analytics/Сезонность|OK
+1920x1080|analytics/Склад|OK
+1920x1080|clients|OK
+1920x1080|salary|OK
+1920x1080|settings|OK
+1920x1080|settings/настройки: screen|OK
+1920x1080|settings/настройки: print|OK
+1920x1080|settings/настройки: employees|OK
+1280x1024|сводка|OK
+1280x1024|warehouse|OK
+1280x1024|warehouse/Товары|OK
+1280x1024|warehouse/Приёмка|OK
+1280x1024|warehouse/Штрихкоды|OK
+1280x1024|warehouse/Ревизия|OK
+1280x1024|warehouse/Списание|OK
+1280x1024|warehouse/Перемещение|OK
+1280x1024|warehouse/ABC|OK
+1280x1024|purchases|OK
+1280x1024|sales-finance|OK
+1280x1024|sales-finance/Продажи|OK
+1280x1024|sales-finance/Возвраты|OK
+1280x1024|sales-finance/История|OK
+1280x1024|sales-finance/Смены|OK
+1280x1024|sales-finance/ABC-анализ|OK
+1280x1024|analytics|OK
+1280x1024|analytics/Выручка и оплаты|OK
+1280x1024|analytics/Товары|OK
+1280x1024|analytics/По категориям|OK
+1280x1024|analytics/Сезонность|OK
+1280x1024|analytics/Склад|OK
+1280x1024|clients|OK
+1280x1024|salary|OK
+1280x1024|settings|OK
+1280x1024|settings/настройки: screen|OK
+1280x1024|settings/настройки: print|OK
+1280x1024|settings/настройки: employees|OK
+1366x768|сводка|OK
+1366x768|warehouse|OK
+1366x768|warehouse/Товары|OK
+1366x768|warehouse/Приёмка|OK
+1366x768|warehouse/Штрихкоды|OK
+1366x768|warehouse/Ревизия|OK
+1366x768|warehouse/Списание|OK
+1366x768|warehouse/Перемещение|OK
+1366x768|warehouse/ABC|OK
+1366x768|purchases|OK
+1366x768|sales-finance|OK
+1366x768|sales-finance/Продажи|OK
+1366x768|sales-finance/Возвраты|OK
+1366x768|sales-finance/История|OK
+1366x768|sales-finance/Смены|OK
+1366x768|sales-finance/ABC-анализ|OK
+1366x768|analytics|OK
+1366x768|analytics/Выручка и оплаты|OK
+1366x768|analytics/Товары|OK
+1366x768|analytics/По категориям|OK
+1366x768|analytics/Сезонность|OK
+1366x768|analytics/Склад|OK
+1366x768|clients|OK
+1366x768|salary|OK
+1366x768|settings|OK
+1366x768|settings/настройки: screen|OK
+1366x768|settings/настройки: print|OK
+1366x768|settings/настройки: employees|OK
+1024x768|сводка|OK
+1024x768|warehouse|OK
+1024x768|warehouse/Товары|OK
+1024x768|warehouse/Приёмка|OK
+1024x768|warehouse/Штрихкоды|OK
+1024x768|warehouse/Ревизия|OK
+1024x768|warehouse/Списание|OK
+1024x768|warehouse/Перемещение|OK
+1024x768|warehouse/ABC|OK
+1024x768|purchases|OK
+1024x768|sales-finance|OK
+1024x768|sales-finance/Продажи|OK
+1024x768|sales-finance/Возвраты|OK
+1024x768|sales-finance/История|OK
+1024x768|sales-finance/Смены|OK
+1024x768|sales-finance/ABC-анализ|OK
+1024x768|analytics|OK
+1024x768|analytics/Выручка и оплаты|OK
+1024x768|analytics/Товары|OK
+1024x768|analytics/По категориям|OK
+1024x768|analytics/Сезонность|OK
+1024x768|analytics/Склад|OK
+1024x768|clients|OK
+1024x768|salary|OK
+1024x768|settings|OK
+1024x768|settings/настройки: screen|OK
+1024x768|settings/настройки: print|OK
+1024x768|settings/настройки: employees|OK
+1280x960|сводка|OK
+1280x960|warehouse|OK
+1280x960|warehouse/Товары|OK
+1280x960|warehouse/Приёмка|OK
+1280x960|warehouse/Штрихкоды|OK
+1280x960|warehouse/Ревизия|OK
+1280x960|warehouse/Списание|OK
+1280x960|warehouse/Перемещение|OK
+1280x960|warehouse/ABC|OK
+1280x960|purchases|OK
+1280x960|sales-finance|OK
+1280x960|sales-finance/Продажи|OK
+1280x960|sales-finance/Возвраты|OK
+1280x960|sales-finance/История|OK
+1280x960|sales-finance/Смены|OK
+1280x960|sales-finance/ABC-анализ|OK
+1280x960|analytics|OK
+1280x960|analytics/Выручка и оплаты|OK
+1280x960|analytics/Товары|OK
+1280x960|analytics/По категориям|OK
+1280x960|analytics/Сезонность|OK
+1280x960|analytics/Склад|OK
+1280x960|clients|OK
+1280x960|salary|OK
+1280x960|settings|OK
+1280x960|settings/настройки: screen|OK
+1280x960|settings/настройки: print|OK
+1280x960|settings/настройки: employees|OK
+768x1024|сводка|OK
+768x1024|warehouse|OK
+768x1024|warehouse/Товары|OK
+768x1024|warehouse/Приёмка|OK
+768x1024|warehouse/Штрихкоды|OK
+768x1024|warehouse/Ревизия|OK
+768x1024|warehouse/Списание|OK
+768x1024|warehouse/Перемещение|OK
+768x1024|warehouse/ABC|OK
+768x1024|purchases|OK
+768x1024|sales-finance|OK
+768x1024|sales-finance/Продажи|OK
+768x1024|sales-finance/Возвраты|OK
+768x1024|sales-finance/История|OK
+768x1024|sales-finance/Смены|OK
+768x1024|sales-finance/ABC-анализ|OK
+768x1024|analytics|OK
+768x1024|analytics/Выручка и оплаты|OK
+768x1024|analytics/Товары|OK
+768x1024|analytics/По категориям|OK
+768x1024|analytics/Сезонность|OK
+768x1024|analytics/Склад|OK
+768x1024|clients|OK
+768x1024|salary|OK
+768x1024|settings|OK
+768x1024|settings/настройки: screen|OK
+768x1024|settings/настройки: print|OK
+768x1024|settings/настройки: employees|OK

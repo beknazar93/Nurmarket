@@ -13,7 +13,7 @@ namespace NurMarketKassa.AvaloniaHost.Views.Settings;
 /// • «Старое» — меню ☰ выпуска 1.17.58 (колонка 300: смена и остаток, свёрнутые разделы со значками) — по умолчанию:
 ///   у кассиров после обновления ничего не меняется;
 /// • «Новое» — 2026-10-20 переделано (владелец о виде по макету KassaMenus: «это вообще кошмар что за дизайн???»): выезжающая
-///   слева панель 400 с шапкой-карточкой смены (кассир, «Смена открыта», сумма в кассе, «Внесение / изъятие», «Закрыть смену»),
+///   слева панель 400 с шапкой-карточкой смены (кассир, «Смена открыта», [2026-11-29: суммы в кассе больше нет], «Внесение / изъятие», «Закрыть смену»),
 ///   поиском действий (Ctrl+K), плитками быстрых действий и группами со значками; «Система» сворачивается; внизу «Сменить кассира»
 ///   и «Выйти».
 /// Пункты, права, тариф, скрытые разделы и команды в обоих видах одни и те же (SideMenuViewModel); меняется только вид.
@@ -52,17 +52,18 @@ public static class KassaMenuStyles
 
     public static string Description(string id) => Normalize(id) == New
         ? Tr.T(
-            "Карточка смены с суммой в кассе сверху, поиск действия (Ctrl+K), плитки быстрых действий и разделы со значками.",
-            "Үстүндө кассадагы сумма менен смена карточкасы, аракетти издөө (Ctrl+K), тез аракеттердин плиткалары жана белгилери бар бөлүмдөр.",
-            "A shift card with the till balance on top, action search (Ctrl+K), quick action tiles and sections with icons.",
-            "Üstte kasa bakiyeli vardiya kartı, işlem arama (Ctrl+K), hızlı işlem kutucukları ve simgeli bölümler.",
-            "Yuqorida kassadagi summa bilan smena kartochkasi, amalni qidirish (Ctrl+K), tezkor amallar plitkalari va belgili bo'limlar.")
+            // 2026-11-29: суммы в кассе в меню больше нет (решение владельца — видна только в отчётах Z и X), из описаний она убрана.
+            "Карточка смены сверху, поиск действия (Ctrl+K), плитки быстрых действий и разделы со значками.",
+            "Үстүндө смена карточкасы, аракетти издөө (Ctrl+K), тез аракеттердин плиткалары жана белгилери бар бөлүмдөр.",
+            "A shift card on top, action search (Ctrl+K), quick action tiles and sections with icons.",
+            "Üstte vardiya kartı, işlem arama (Ctrl+K), hızlı işlem kutucukları ve simgeli bölümler.",
+            "Yuqorida smena kartochkasi, amalni qidirish (Ctrl+K), tezkor amallar plitkalari va belgili bo'limlar.")
         : Tr.T(
-            "Как до обновления: узкая колонка со значками, остаток в кассе вверху, разделы раскрываются нажатием. По умолчанию.",
-            "Жаңыртууга чейинкидей: белгилери бар тар тилке, кассадагы калдык үстүндө, бөлүмдөр басканда ачылат. Демейки.",
-            "As before the update: a narrow column with icons, cash balance on top, sections open on click. Default.",
-            "Güncellemeden önceki gibi: simgeli dar sütun, üstte kasa bakiyesi, bölümler tıklayınca açılır. Varsayılan.",
-            "Yangilanishdan oldingidek: belgili tor ustun, kassadagi qoldiq yuqorida, bo'limlar bosilganda ochiladi. Standart.");
+            "Как до обновления: узкая колонка со значками, карточка смены вверху, разделы раскрываются нажатием. По умолчанию.",
+            "Жаңыртууга чейинкидей: белгилери бар тар тилке, үстүндө смена карточкасы, бөлүмдөр басканда ачылат. Демейки.",
+            "As before the update: a narrow column with icons, a shift card on top, sections open on click. Default.",
+            "Güncellemeden önceki gibi: simgeli dar sütun, üstte vardiya kartı, bölümler tıklayınca açılır. Varsayılan.",
+            "Yangilanishdan oldingidek: belgili tor ustun, yuqorida smena kartochkasi, bo'limlar bosilganda ochiladi. Standart.");
 
     public static readonly MenuStyleCatalog Catalog = new()
     {

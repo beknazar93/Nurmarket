@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using FluentAssertions;
@@ -200,6 +201,111 @@ public sealed class StockBatchesUiTests
             line.ExpiresAt.Should().Be(new DateTime(2026, 12, 1));
             line.LotNo.Should().Be("A-12");
             ReceivingBatchDialog.Summary(line).Should().Contain("01.12.2026").And.Contain("A-12");
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    /// <summary>2026-11-27 (фото владельца): дата «19,03,2027» (запятая) и «19,03,26» принимались как ошибка «Дата — в виде дд.мм.гггг» под полем «Партия №». Теперь запятая и двузначный год проходят,
+    /// «Партия №» — свободный текст (даже если там дата), пустая партия допустима, а Enter идёт срок годности → партия → «Сохранить».</summary>
+    [AvaloniaFact]
+    public void ReceivingBatchDialog_AcceptsCommaDates_LotIsFreeText_AndEnterWalksTheFields()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var owner = new Window();
+        using var shotHost = UiShot.Render(owner, new UiSize(1024, 600));
+        var line = new ReceivingLineVm { ProductName = "нитро ананас гуава" };
+        var dialog = new ReceivingBatchDialog(line);
+        try
+        {
+            var task = dialog.ShowDialog<bool>(owner);
+            UiShot.Settle(8);
+            UiDrive.Type(dialog, UiDrive.Find<TextBox>(dialog, "BatchExpires"), "19,03,2027");
+            dialog.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Enter, null);
+            UiShot.Settle(4);
+            task.IsCompleted.Should().BeFalse("Enter в «Сроке годности» не закрывает окно");
+            dialog.FocusManager!.GetFocusedElement().Should().BeSameAs(UiDrive.Find<TextBox>(dialog, "BatchLotNo"), "при заданном сроке годности Enter ведёт сразу в «Партия №»");
+            UiDrive.Type(dialog, UiDrive.Find<TextBox>(dialog, "BatchLotNo"), "19.03.2026"); // дата в партии — просто текст
+            UiDrive.Find<TextBlock>(dialog, "BatchExpiresError").IsVisible.Should().BeFalse();
+            dialog.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Enter, null);
+            UiShot.Settle(4);
+            task.IsCompleted.Should().BeTrue("Enter в «Партия №» = «Сохранить»");
+            line.ExpiresAt.Should().Be(new DateTime(2027, 3, 19));
+            line.LotNo.Should().Be("19.03.2026");
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ReceivingBatchDialog_TwoDigitYearAndEmptyLot_AreAccepted()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var owner = new Window();
+        using var shotHost = UiShot.Render(owner, new UiSize(1024, 600));
+        var line = new ReceivingLineVm { ProductName = "нитро ананас гуава" };
+        var dialog = new ReceivingBatchDialog(line);
+        try
+        {
+            var task = dialog.ShowDialog<bool>(owner);
+            UiShot.Settle(8);
+            UiDrive.Type(dialog, UiDrive.Find<TextBox>(dialog, "BatchProduced"), "19,03,26");
+            UiDrive.Type(dialog, UiDrive.Find<TextBox>(dialog, "BatchShelfDays"), "366");
+            UiDrive.Click(dialog, UiDrive.Find<Button>(dialog, "BatchSave"));
+            UiShot.Settle(4);
+            task.IsCompleted.Should().BeTrue("пустая партия допустима, дата выпуска 19,03,26 = 19.03.2026");
+            line.ProducedAt.Should().Be(new DateTime(2026, 3, 19));
+            line.ShelfLifeDays.Should().Be(366);
+            line.LotNo.Should().BeEmpty();
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AppLanguage.Russian)]
+    [InlineData(AppLanguage.Kyrgyz)]
+    [InlineData(AppLanguage.Uzbek)]
+    public void ReceivingBatchDialog_BadDateShowsTheErrorOnlyUnderThatField_AndFits(AppLanguage lang)
+    {
+        UiShot.Setup(UiTheme.Light, lang);
+        var owner = new Window();
+        using var fake = FakeScreen(1024, 600);
+        using var shotHost = UiShot.Render(owner, new UiSize(1024, 600));
+        var line = new ReceivingLineVm { ProductName = "нитро ананас гуава" };
+        var dialog = new ReceivingBatchDialog(line);
+        try
+        {
+            var task = dialog.ShowDialog<bool>(owner);
+            UiShot.Settle(8);
+            UiDrive.Type(dialog, UiDrive.Find<TextBox>(dialog, "BatchExpires"), "31.02.2027");
+            UiDrive.Type(dialog, UiDrive.Find<TextBox>(dialog, "BatchLotNo"), "19.03.2026");
+            UiDrive.Click(dialog, UiDrive.Find<Button>(dialog, "BatchSave"));
+            UiShot.Settle(4);
+            task.IsCompleted.Should().BeFalse("неверная дата не сохраняется");
+            var expiresError = UiDrive.Find<TextBlock>(dialog, "BatchExpiresError");
+            expiresError.IsVisible.Should().BeTrue("ошибка — под полем «Срок годности»");
+            expiresError.Text.Should().Be(ReceivingBatchDialog.DateErrorText);
+            UiDrive.Find<TextBlock>(dialog, "BatchProducedError").IsVisible.Should().BeFalse();
+            UiDrive.Find<TextBlock>(dialog, "BatchShelfError").IsVisible.Should().BeFalse();
+            dialog.FocusManager!.GetFocusedElement().Should().BeSameAs(UiDrive.Find<TextBox>(dialog, "BatchExpires"), "курсор возвращается в неверное поле");
+            var lot = UiDrive.Find<TextBox>(dialog, "BatchLotNo");
+            expiresError.TranslatePoint(new Avalonia.Point(0, 0), dialog)!.Value.Y.Should().BeLessThan(lot.TranslatePoint(new Avalonia.Point(0, 0), dialog)!.Value.Y, "ошибка выше поля «Партия №», не под ним");
+            Fits(dialog, 1024, 600, "stock-receiving-batch-error", lang);
+            UiDrive.Find<Button>(dialog, "BatchSave").IsEnabled.Should().BeTrue("«Сохранить» не гаснет");
+            UiDrive.Type(dialog, UiDrive.Find<TextBox>(dialog, "BatchExpires"), "19,03,27");
+            expiresError.IsVisible.Should().BeFalse("правка поля убирает его ошибку");
+            UiDrive.Click(dialog, UiDrive.Find<Button>(dialog, "BatchSave"));
+            UiShot.Settle(4);
+            task.IsCompleted.Should().BeTrue();
+            line.ExpiresAt.Should().Be(new DateTime(2027, 3, 19));
+            line.LotNo.Should().Be("19.03.2026");
         }
         finally
         {

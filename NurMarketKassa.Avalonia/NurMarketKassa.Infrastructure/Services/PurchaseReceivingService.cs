@@ -459,35 +459,33 @@ public sealed class PurchaseReceivingService
 
     // ------------------------------------------------------------------ поставщики
 
-    public async Task<List<Supplier>> LoadSuppliersAsync(CancellationToken ct = default)
+    public async Task<List<Supplier>> LoadSuppliersAsync(CancellationToken ct = default) => (await LoadSuppliersWithSourceAsync(ct).ConfigureAwait(false)).Suppliers;
+
+    /// <summary>2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): список поставщиков и, если он взят из сохранённой копии (нет связи), — время этой копии (null — свежий, с сервера).
+    /// Политика одна на все окна (<see cref="SuppliersLoadPolicy"/>): при любом сбое сервера — копия сразу (не ждём сеть дольше 8 с), копии нет — ошибка. Успешный список ещё и пишется
+    /// в прежнюю память приёмки (suppliers-cache.json), как и раньше.</summary>
+    public async Task<(List<Supplier> Suppliers, DateTimeOffset? CachedAt)> LoadSuppliersWithSourceAsync(CancellationToken ct = default)
     {
         // 2026-11-06 (баг 3 журнала клиента): сессия уже объявлена недействительной — на сервер не ходим (раньше 11 запросов за 2 с, каждый с отказом и записью в журнал):
         // берём сохранённый список, а без него — понятный отказ «Сессия недействительна»; в журнал — раз в 10 минут.
         if (SessionExpiryMonitor.IsExpired)
         {
             SessionExpiryMonitor.LogOnce("suppliers-list", "Поставщики: сессия недействительна — запрос списка не отправляю, беру сохранённый (если есть).");
-            if (LoadSuppliersCache() is { Count: > 0 } offline)
-                return offline;
+            if (SuppliersSnapshotStore.Load() is { Items.Count: > 0 } offline)
+                return (offline.Items.Select(ToSupplier).ToList(), offline.SavedAt);
             throw new ApiException(NurMarketApiClient.AuthInvalidHintRu, 401);
         }
         // 2026-11-06: офлайн-приход — список поставщиков запоминается на диск (по компании); без связи окно приёма берёт последний удачный, а не падает.
-        try
-        {
-            var fresh = await LoadSuppliersFromServerAsync(ct).ConfigureAwait(false);
-            SaveSuppliersCache(fresh);
-            return fresh;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            // 2026-11-06 (живой тест, Б-5): при ЛЮБОМ отказе (в том числе 4xx/401 и «предохранитель») берём сохранённый список, если он есть, — раньше 4xx пробрасывался даже при наличии кэша.
-            if (LoadSuppliersCache() is { Count: > 0 } cached)
-            {
-                PosLogger.Log($"Поставщики: сервер не ответил ({ex.GetType().Name}) — взят сохранённый список ({cached.Count}).", "WARNING");
-                return cached;
-            }
-            throw;
-        }
+        // 2026-11-28: при ЛЮБОМ отказе (нет сети, таймаут 8 с, 4xx/5xx, 401, «предохранитель») — сохранённая копия (SuppliersLoadPolicy); нет копии — ошибка, как раньше.
+        var load = await SuppliersLoadPolicy.LoadAsync(LoadSupplierInfosFromServerAsync, ct).ConfigureAwait(false);
+        var list = load.Items.Select(ToSupplier).ToList();
+        if (!load.FromCache)
+            SaveSuppliersCache(list);
+        return (list, load.CachedAt);
     }
+
+    private static Supplier ToSupplier(SupplierInfo s) =>
+        new(s.Id, s.Name, string.IsNullOrWhiteSpace(s.Inn) ? null : s.Inn, string.IsNullOrWhiteSpace(s.Phone) ? null : s.Phone);
 
     /// <summary>2026-11-06 (живой тест, Б-5): сохранённый список поставщиков этой компании (память кассы) для окон, у которых свой запрос списка («Закупки»); null — списка нет.</summary>
     public static List<Supplier>? CachedSuppliers() => LoadSuppliersCache() is { Count: > 0 } list ? list : null;
@@ -497,7 +495,7 @@ public sealed class PurchaseReceivingService
         SaveSuppliersCache(suppliers.Where(s => !string.IsNullOrWhiteSpace(s.Id) && !string.IsNullOrWhiteSpace(s.Name))
             .Select(s => new Supplier(s.Id, s.Name, string.IsNullOrWhiteSpace(s.Inn) ? null : s.Inn, string.IsNullOrWhiteSpace(s.Phone) ? null : s.Phone)).ToList());
 
-    private static string SuppliersCachePath => Path.Combine(AppPaths.Roaming, AppMode.DataFolderName, "suppliers-cache.json");
+    internal static string SuppliersCachePath => Path.Combine(AppPaths.Roaming, AppMode.DataFolderName, "suppliers-cache.json"); // 2026-11-28: internal — читает SuppliersSnapshotStore
 
     private sealed class SuppliersCacheFile
     {
@@ -507,7 +505,7 @@ public sealed class PurchaseReceivingService
 
     /// <summary>2026-11-06 (Б-5): настоящий id компании для файла памяти. LastCompany может быть ещё не загружен (раньше в файл писалось пусто) — тогда берём компанию из ключа данных
     /// аккаунта («c:{id}», его ставит AccountDataIsolation), чтобы список чужой компании не показался после смены аккаунта.</summary>
-    private static string CurrentCompanyId()
+    internal static string CurrentCompanyId() // 2026-11-28: internal — общий id компании для SuppliersSnapshotStore
     {
         var id = CompanyInfoService.LastCompany?.Id ?? "";
         if (id.Length > 0)
@@ -551,7 +549,9 @@ public sealed class PurchaseReceivingService
         }
     }
 
-    private async Task<List<Supplier>> LoadSuppliersFromServerAsync(CancellationToken ct)
+    // 2026-11-28: отдаёт SupplierInfo со всеми реквизитами (раньше — укороченный Supplier): полная копия для SuppliersSnapshotStore; разбор строки — тот же, что у «Поставщиков» (ParseSupplier:
+    // название — full_name, иначе name, llc, телефон).
+    private async Task<List<SupplierInfo>> LoadSupplierInfosFromServerAsync(CancellationToken ct)
     {
         var data = await Api.ListSuppliersAsync(ct).ConfigureAwait(false);
         var rows = data.ValueKind == JsonValueKind.Array
@@ -560,14 +560,10 @@ public sealed class PurchaseReceivingService
                 ? r.EnumerateArray()
                 : default;
 
-        var list = new List<Supplier>();
+        var list = new List<SupplierInfo>();
         foreach (var row in rows)
-        {
-            var id = Str(row, "id");
-            var name = Str(row, "full_name") ?? Str(row, "name") ?? Str(row, "llc") ?? Str(row, "phone");
-            if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name))
-                list.Add(new Supplier(id!, name!.Trim(), Str(row, "inn")?.Trim(), Str(row, "phone")?.Trim()));
-        }
+            if (SupplierApiService.ParseSupplier(row) is { } info && !string.IsNullOrWhiteSpace(info.Id) && !string.IsNullOrWhiteSpace(info.Name))
+                list.Add(info);
 
         return list.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -1238,6 +1234,7 @@ public sealed class PurchaseReceivingService
                         Quantity = 0,
                         PurchasePrice = line.PurchasePrice,
                         Price = line.SalePrice,
+                        WholesalePrice = line.WholesalePrice > 0 ? line.WholesalePrice : null, // 2026-11-27: оптовая цена строки — в карточку нового товара (не задана — как раньше)
                         // 2026-10-24 (Б0): наценка вместе с ценами, как карточка товара, — иначе на сервере остаётся 0, а следующая правка закупки
                         // из карточки/другой приёмки пересчитает цену продажи от неё.
                         MarkupPercent = ReceivingPricing.MarkupPercent(line.PurchasePrice, line.SalePrice),
@@ -1811,6 +1808,31 @@ public sealed class PurchaseReceivingService
                     $"{line.ProductName}: received, but the size stock was not updated — {why}.",
                     $"{line.ProductName}: kabul edildi ancak beden stokları güncellenmedi — {why}.",
                     $"{line.ProductName}: qabul qilindi, lekin o'lchamlar qoldig'i yangilanmadi — {why}."));
+                if (st is not null && ex is OperationCanceledException)
+                    st.Interrupted = true;
+            }
+        }
+
+        // 2026-11-27 (владелец: «при приёмке добавь возможность добавлять оптовую цену тоже»): оптовая цена строки пишется в карточку отдельным PATCH {wholesale_price}.
+        // Только у строк, где она задана (>0): пустая оптовая цена товар не трогает. Новый товар «своей» карточкой получил её при создании (createdNow) — второй раз не пишем;
+        // товар из общей базы CRM и существующий товар склада — PATCH. Не записалась — приход проведён, строка в итоге с пометкой (как цена продажи).
+        foreach (var line in posted.Where(l => l.WholesalePrice > 0 && !string.IsNullOrWhiteSpace(l.ProductId) && !createdNow.Contains(l)))
+        {
+            if (st is { Interrupted: true })
+                break;
+            try
+            {
+                await Api.PatchProductFieldsAsync(line.ProductId!, new Dictionary<string, object?> { ["wholesale_price"] = line.WholesalePrice }, ct).ConfigureAwait(false);
+                PosLogger.Log($"Приёмка: оптовая цена товара {line.ProductId} записана ({line.WholesalePrice:0.###}).", "CATALOG");
+            }
+            catch (Exception ex) when (Soft(ex))
+            {
+                var why = Msg(ex);
+                errors.Add(Tr.T($"{line.ProductName}: товар принят, но оптовая цена не записана — {why}",
+                    $"{line.ProductName}: товар кабыл алынды, бирок көтөрмө баасы жазылган жок — {why}",
+                    $"{line.ProductName}: the product was received, but the wholesale price wasn't saved — {why}",
+                    $"{line.ProductName}: ürün kabul edildi ancak toptan fiyat yazılmadı — {why}",
+                    $"{line.ProductName}: mahsulot qabul qilindi, lekin ulgurji narx yozilmadi — {why}"));
                 if (st is not null && ex is OperationCanceledException)
                     st.Interrupted = true;
             }

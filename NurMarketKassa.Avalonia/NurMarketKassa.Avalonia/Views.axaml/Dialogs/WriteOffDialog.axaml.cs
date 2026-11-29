@@ -91,6 +91,7 @@ public partial class WriteOffDialog : Window
             // 2026-11-03 (аудит №3, Т3-01, Т3-09): при удалении товара поиск, чипы чека и подсказки скрыты — списать можно только удаляемый товар
             // (раньше кассир мог выбрать другой товар, списать его, а удаляемый уходил вместе с остатком). Количество менять можно: тогда удаление прервётся.
             _productLocked = true;
+            UpdateSelectionButtons(); // 2026-11-27: «✕» при удалении товара скрыта
             CartPanel.IsVisible = false;
             SearchBox.IsVisible = false;
             ResultsList.IsVisible = false;
@@ -102,8 +103,36 @@ public partial class WriteOffDialog : Window
                 "Qoldiq mahsulot o'chirilishidan oldin hisobdan chiqariladi. Mahsulot o'chirilishi uchun butun qoldiqni hisobdan chiqaring.");
         }
 
+        // 2026-11-27: «✕» у выбранного товара и Del вне полей ввода — убрать товар, выбранный по ошибке.
+        var removeTip = Tr.T("Убрать товар (Del)", "Товарды алып салуу (Del)", "Remove the product (Del)", "Ürünü kaldır (Del)", "Mahsulotni olib tashlash (Del)");
+        ToolTip.SetTip(ClearSelectedButton, removeTip);
+        Avalonia.Automation.AutomationProperties.SetName(ClearSelectedButton, removeTip);
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None && !e.Handled && FocusManager?.GetFocusedElement() is not TextBox)
+            {
+                ClearSelection();
+                e.Handled = true;
+            }
+        };
+
         Opened += (_, _) => { if (_productLocked) QtyBox.Focus(); else SearchBox.Focus(); };
     }
+
+    /// <summary>2026-11-27: убрать выбранный товар (кнопка ✕, Del): окно снова «Не выбран», количество 1; «Списать» недоступна, пока товара нет.</summary>
+    private void ClearSelection()
+    {
+        if (_busy || _productLocked || _selected == null)
+            return;
+        _selected = null;
+        _vm.ClearWriteOffSelection();
+        QtyBox.Text = "1";
+        ShowError(null);
+        ShowSelection();
+        SearchBox.Focus();
+    }
+
+    private void ClearSelected_Click(object? sender, RoutedEventArgs e) => ClearSelection();
 
     private void Select(CatalogProductTileVm product)
     {
@@ -123,12 +152,22 @@ public partial class WriteOffDialog : Window
         {
             SelectedName.Text = Tr.T("Не выбран", "Тандалган жок", "Not selected", "Seçilmedi", "Tanlanmagan");
             SelectedStock.Text = "";
+            UpdateSelectionButtons();
             return;
         }
 
         SelectedName.Text = _selected.Title;
         SelectedStock.Text = Tr.T($"На складе: {_selected.StockInfo}", $"Кампада: {_selected.StockInfo}", $"In stock: {_selected.StockInfo}",
             $"Stokta: {_selected.StockInfo}", $"Omborda: {_selected.StockInfo}");
+        UpdateSelectionButtons();
+    }
+
+    /// <summary>2026-11-27: «Списать» и «✕» недоступны, пока товар не выбран; «✕» скрыта при удалении товара (товар закреплён).</summary>
+    private void UpdateSelectionButtons()
+    {
+        ClearSelectedButton.IsVisible = !_productLocked;
+        ClearSelectedButton.IsEnabled = _selected != null && !_busy;
+        WriteOffButton.IsEnabled = _selected != null && !_busy;
     }
 
     private void Result_Click(object? sender, RoutedEventArgs e)
@@ -236,7 +275,7 @@ public partial class WriteOffDialog : Window
         _vm.WriteOffReason = reason;
 
         _busy = true;
-        WriteOffButton.IsEnabled = false;
+        UpdateSelectionButtons();
         CancelButton.IsEnabled = false;
         ShowError(null);
         try
@@ -262,7 +301,7 @@ public partial class WriteOffDialog : Window
         finally
         {
             _busy = false;
-            WriteOffButton.IsEnabled = true;
+            UpdateSelectionButtons();
             CancelButton.IsEnabled = true;
         }
     }

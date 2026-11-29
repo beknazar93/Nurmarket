@@ -152,6 +152,9 @@
   <x:String x:Key="printSettings.previewTextReceipt">Тексттик чекти алдын ала көрүү</x:String>
   <x:String x:Key="printSettings.qrHeader">QR-код</x:String>
   <x:String x:Key="printSettings.linkQr">Электрондук чекке шилтемеси бар QR</x:String>
+  <x:String x:Key="printSettings.itemBarcode">Чекте товардын штрих-коду</x:String>
+  <x:String x:Key="printSettings.itemBarcodeOwnLine">Штрих-код өзүнчө сапта</x:String>
+  <x:String x:Key="printSettings.itemBarcodeHint">Товар сабында штрих-код басылат: «Аталышы [4600…]», башка кассалардагыдай. Штрих-кодсуз товарда кашаалар басылбайт. Өчүк болсо — чек мурункудай.</x:String>
   <x:String x:Key="printSettings.shopQr">Дүкөндүн QR'ы «Онлайн буйрутма берүү»</x:String>
   <x:String x:Key="printSettings.shopQrHint">Чектин ылдый жагындагы экинчи QR сатып алуучуну дүкөнүңүздүн витринасына (market.nurcrm.kg) алып барат, ал жерден онлайн буйрутма берсе болот. Дүкөндө витрина болсо гана басылат. Баа белгисинде — баа белгиси редактордогу «Дүкөндүн QR'ы» элементи.</x:String>
   <x:String x:Key="printSettings.uploadQr">QR жүктөө</x:String>

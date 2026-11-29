@@ -101,7 +101,7 @@ public partial class ShiftDrillDownDialog : Window
     private static string MethodText(string method) => method.ToLowerInvariant() switch
     {
         "cash" => Tr.T("наличные", "накталай", "cash", "nakit", "naqd"),
-        "transfer" or "card" or "noncash" or "cashless" or "bank" => Tr.T("безналичные", "накталай эмес", "cashless", "nakitsiz", "naqdsiz"),
+        "transfer" or "card" or "qr" or "noncash" or "cashless" or "bank" => Tr.T("безналичные", "накталай эмес", "cashless", "nakitsiz", "naqdsiz"), // 2026-11-29: qr — тоже безнал
         "debt" => Tr.T("в долг", "карызга", "on credit", "veresiye", "qarzga"),
         "mixed" => Tr.T("смешанная", "аралаш", "mixed", "karışık", "aralash"),
         _ => string.IsNullOrWhiteSpace(method) ? "—" : method,
@@ -154,7 +154,8 @@ public partial class ShiftDrillDownDialog : Window
             KindCash => sales.Where(s => s.PaymentMethod is "cash" or "mixed" && s.Status != "debt"),
             // За период способы оплаты — любые банки (mbank, bakai, online…): «безнал» = не наличные и не долг.
             KindCard when IsPeriod => sales.Where(s => s.PaymentMethod is not ("cash" or "debt" or "")),
-            KindCard => sales.Where(s => s.PaymentMethod is "transfer" or "card" or "noncash" or "cashless" or "bank" or "mixed"),
+            // 2026-11-29: card и qr (ключи сервера от других устройств) и банки (mbank, optima …) — тоже безнал: раньше такие чеки не попадали под плитку «Безналичные».
+            KindCard => sales.Where(s => NurMarketKassa.Core.Application.PaymentMethodKinds.IsNonCash(s.PaymentMethod) || s.PaymentMethod is "mixed"),
             KindDebt => sales.Where(s => s.Status == "debt" || s.PaymentMethod == "debt" || s.Debt > 0.005),
             KindDiscounts => sales.Where(s => s.Discount > 0.005),
             _ => sales,

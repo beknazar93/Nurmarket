@@ -1288,19 +1288,25 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         NoFactoryBarcodes.Refresh(); // отметки из облака / настроек
         NoFactoryBarcodes.ResolvePending(allProducts); // товары с кодом нашего генератора получают отметку
         var noBarcodeFirst = !isActiveSearch && UserPreferences.Instance.CatalogNoBarcodeFirst;
+        // 2026-11-28 (модуль «PLU весовых товаров в каталоге»): включён, и в поиск введено число до 5 цифр — весовой товар с таким PLU находится (в том числе «05» → PLU 5) и стоит первым.
+        // Выключен или запрос не число (штрихкод из 8+ цифр, название, артикул) — pluQuery = null, поиск и порядок ровно прежние.
+        var pluQuery = isActiveSearch && PluCatalogFeature.IsAvailable ? PluCatalogRules.ParseQuery(query) : null;
         // 2026-11-27 (владелец: «добавь линии, разделение по категориям»): без поиска товары идут группами по категориям («Без категории» — последней),
         // внутри группы — прежний порядок. При поиске, в «Избранных» и внутри одной категории группировки нет (см. GroupingWanted).
         var grouped = GroupingWanted(allProducts, searchText);
         List<CatalogProductTileVm> Build(bool fuzzy) => allProducts
             .Where(p => isActiveSearch || MatchesTab(p))
             .Where(p => MatchesSearch(p, query, sq, fuzzy, partQuery)
-                        || (variantProductId != null && string.Equals(p.Id, variantProductId, StringComparison.OrdinalIgnoreCase)))
-            .Where(MatchesAdvancedFilter)
-            .Where(MatchesHotkeyGroup)
+                        || (variantProductId != null && string.Equals(p.Id, variantProductId, StringComparison.OrdinalIgnoreCase))
+                        || (pluQuery is { } pluFind && PluCatalogRules.MatchesExact(p, pluFind)))
+            // 2026-11-27 (владелец: «если в фильтре в каталоге… при поиске находить товар независимо от фильтра»): как вкладки и категория «Базара», фильтр окна «Фильтр» и группа быстрых клавиш при поиске (2+ символа) не действуют.
+            .Where(p => isActiveSearch || MatchesAdvancedFilter(p))
+            .Where(p => isActiveSearch || MatchesHotkeyGroup(p))
             .Where(p => isActiveSearch || MatchesBazaarCategory(p)) // 2026-11-21 («Базар», плитки категорий): открытая категория; поиск идёт по всему каталогу
             // 2026-11-20 (АЗ3): точный номер — в начало, потом начало номера и вхождение; при равенстве — в наличии, оригинал → аналог → Б/У. Без номера порядок прежний (ключ 0).
             .OrderBy(p => grouped ? CatalogCategoryGrouping.GroupRank(p) : 0)
             .ThenBy(p => grouped ? CatalogCategoryGrouping.KeyOf(p) : "", StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => pluQuery is { } pluFirst && PluCatalogRules.MatchesExact(p, pluFirst) ? 0 : 1) // 2026-11-28: точный PLU весового товара — первым (без модуля всегда 1)
             .ThenBy(p => partQuery.Length > 0 ? PartRank(p, partQuery) : 0)
             .ThenBy(p => partQuery.Length > 0 && p.Quantity <= 0 ? 1 : 0)
             .ThenBy(p => partQuery.Length > 0 ? PartStateOrder(p) : 0)

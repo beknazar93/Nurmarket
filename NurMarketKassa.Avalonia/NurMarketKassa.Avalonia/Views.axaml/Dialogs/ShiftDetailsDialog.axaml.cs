@@ -541,8 +541,14 @@ public partial class ShiftDetailsDialog : Window
         var prepaidCard = _report?.DebtPrepaymentsNonCash ?? 0m;
         CashMixedText.IsVisible = mixedCash > 0m || prepaidCash > 0m;
         CashMixedText.Text = SubLines(mixedCash, prepaidCash);
-        CardMixedText.IsVisible = mixedCard > 0m || prepaidCard > 0m;
-        CardMixedText.Text = SubLines(mixedCard, prepaidCard);
+        // 2026-11-28 (безнал в отчётах): под плиткой «Безналичные» — и способы безнала сервера (by_payment), если их больше одного или есть смешанная/предоплата.
+        var cardMethods = ShiftPaymentReportLines.NonCashMethods(_report);
+        var cardSub = SubLines(mixedCard, prepaidCard);
+        if (cardMethods.Count >= 2 || (cardMethods.Count == 1 && cardSub.Length > 0))
+            cardSub = string.Join(Environment.NewLine, cardMethods.Select(m => $"{ShiftPaymentReportLines.MethodLabel(m.Key)}: {m.Amount:N2}"))
+                      + (cardSub.Length > 0 ? Environment.NewLine + cardSub : "");
+        CardMixedText.IsVisible = cardSub.Length > 0;
+        CardMixedText.Text = cardSub;
 
         BindExtraTotals(shift.Id, shift.ExpenseTotal);
 
@@ -574,7 +580,8 @@ public partial class ShiftDetailsDialog : Window
             DrawerBreakdownBuilder.Fill(this, DrawerBreakdown, drawerOpening, shift.CashSales ?? 0m, _report?.DebtPaymentsCash ?? 0m, deposits, withdrawals,
                 // 2026-11-01 (Ж-07): и с суммой сервера в раскладку — наличная часть возвратов (раньше все способы: «Возвраты −12 / Корректировка +12»).
                 cashReturnsForExpected, drawerExpected,
-                previousShiftReturns: ShiftEventsStore.ReturnTotalsForShift(shift.Id).PrevCash); // 2026-11-13 (проверка денег, п. 7): сторно возврата прошлой смены — отдельной строкой
+                previousShiftReturns: ShiftEventsStore.ReturnTotalsForShift(shift.Id).PrevCash, // 2026-11-13 (проверка денег, п. 7): сторно возврата прошлой смены — отдельной строкой
+                otherShiftOut: _report?.ReturnsOtherShiftParts.Out ?? 0m, otherShiftBack: _report?.ReturnsOtherShiftParts.Back ?? 0m); // 2026-11-28 (ответ Умара): возвраты по чекам других смен
             AppendNotOnServerRow(shift, drawerExpected);
             if (shift.ClosingCash is { } drawerActual)
             {
@@ -777,11 +784,20 @@ public partial class ShiftDetailsDialog : Window
             ReturnsOverText.Text = string.IsNullOrEmpty(ReturnsOverText.Text) ? debtOffsetLine : ReturnsOverText.Text + "\n" + debtOffsetLine;
             ReturnsOverText.IsVisible = true;
         }
+        // 2026-11-28 (ответ Умара 28.11): возвраты по чекам других смен (returns_other_shift_cash_out/_back) — строкой под плиткой «Возвраты»; нет ключей или ноль — ничего.
+        if (ReturnsOtherShiftReport.SummaryLine(_report) is { } otherShiftLine)
+        {
+            ReturnsOverText.Text = string.IsNullOrEmpty(ReturnsOverText.Text) ? otherShiftLine : ReturnsOverText.Text + "\n" + otherShiftLine;
+            ReturnsOverText.IsVisible = true;
+        }
         WriteOffsText.Text = writeOffs > 0.005 ? Money(writeOffs) : "—";
         ExpenseText.Text = expenses > 0.005 ? Money(expenses) : "—";
         DebtPaidText.Text = debtPaid > 0.005 ? Money(debtPaid) : "—";
         // 2026-10-18, ревью: плитка выше — наличные (локальный журнал или debt_payments_cash сервера); безнал — отдельно.
-        var debtPaidNonCash = Get(ShiftEventsStore.KindDebtPaymentNonCash);
+        // 2026-11-28 (ответ Умара): безнал по долгам — из debt_payments_noncash отчёта сервера, если ключ есть (большее из сервера и журнала этой кассы); нет ключа — журнал, как раньше.
+        var debtPaidNonCash = _report is { } nonCashReport
+            ? (double)nonCashReport.DebtPaidNonCash((decimal)Get(ShiftEventsStore.KindDebtPaymentNonCash))
+            : Get(ShiftEventsStore.KindDebtPaymentNonCash);
         DebtPaidNonCashText.IsVisible = debtPaidNonCash > 0.005;
         DebtPaidNonCashText.Text = Tr.T("+ безналом: ", "+ накталай эмес: ", "+ non-cash: ", "+ nakitsiz: ", "+ naqd emas: ") + Money(debtPaidNonCash);
 
@@ -1093,29 +1109,10 @@ public partial class ShiftDetailsDialog : Window
         sb.AppendLine("------------------------------");
         sb.AppendLine($"{Tr.T("Чеков", "Чектер", "Receipts", "Fiş sayısı", "Cheklar")}: {shift.SalesCount?.ToString(CultureInfo.InvariantCulture) ?? "—"}");
         // 2026-10-23 (аудит К5, п. 3): выручка без долга + продажи в долг отдельной строкой.
-        sb.AppendLine($"{Tr.T("Выручка (без долга)", "Түшүм (карызсыз)", "Revenue (excl. debt)", "Ciro (borçsuz)", "Tushum (qarzsiz)")}: {shift.RevenueNoDebt.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
-        if (shift.CreditSales > 0m)
-            sb.AppendLine($"  {Tr.T("продажи в долг", "карызга сатуулар", "credit sales", "veresiye satışlar", "qarzga sotuvlar")}: {shift.CreditSales.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
-        if (shift.CashSales is { } cash)
-            sb.AppendLine($"  {Tr.T("наличные", "накталай", "cash", "nakit", "naqd")}: {cash.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
-        if (server is { MixedCash: > 0m })
-            sb.AppendLine($"    {Tr.T("в т.ч. смешанная", "анын ичинде аралаш", "incl. mixed", "karışık dahil", "shu jumladan aralash")}: {server.MixedCash.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
-        // 2026-11-21 («Базар», модуль «Валюты», cash_by_currency сервера): сколько валюты наличными в ящике; её сомы уже входят в «наличные» выше.
-        if (server is { CashByCurrency.Count: > 0 })
-            foreach (var (code, sums) in server.CashByCurrency)
-                sb.AppendLine($"    {Tr.T("в т.ч. валюта", "анын ичинде валюта", "incl. currency", "döviz dahil", "shu jumladan valyuta")} {code}: {sums.AmountCurrency.ToString("0.##", CultureInfo.InvariantCulture)} ({sums.AmountSom.ToString("0.00", CultureInfo.InvariantCulture)} {Som})");
-        // 2026-10-04, стресс-тест (К4): наличные — с предоплатой долга (как в окне закрытия и у сервера),
-        // сама предоплата — строкой «в т.ч.», а не отдельным приходом ниже (было: «Внесено при продаже в долг»).
-        if (server is { DebtPrepaymentsCash: > 0m })
-            sb.AppendLine($"    {Tr.T("в т.ч. предоплата долга", "анын ичинде карыздын алдын ала төлөмү", "incl. debt prepayment", "borç ön ödemesi dahil", "shu jumladan qarz oldindan to'lovi")}: {server.DebtPrepaymentsCash!.Value.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
-        if (shift.NonCashSales is { } card)
-            sb.AppendLine($"  {Tr.T("безналичные", "накталай эмес", "non-cash", "nakitsiz", "naqd emas")}: {card.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
-        if (server is { MixedCard: > 0m })
-            sb.AppendLine($"    {Tr.T("в т.ч. смешанная", "анын ичинде аралаш", "incl. mixed", "karışık dahil", "shu jumladan aralash")}: {server.MixedCard.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
-        if (server is { DebtPrepaymentsNonCash: > 0m })
-            sb.AppendLine($"    {Tr.T("в т.ч. предоплата долга", "анын ичинде карыздын алдын ала төлөмү", "incl. debt prepayment", "borç ön ödemesi dahil", "shu jumladan qarz oldindan to'lovi")}: {server.DebtPrepaymentsNonCash!.Value.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
-        if (shift.DebtSales is { } debt)
-            sb.AppendLine($"  {Tr.T("долг (остаток)", "карыз (калдык)", "debt (balance)", "borç (bakiye)", "qarz (qoldiq)")}: {debt.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
+        // 2026-11-28 (фото Z-отчёта клиента: безнал не напечатан, «в т.ч. смешанная» дважды с разными суммами): блок оплат — общий построитель
+        // ShiftPaymentReportLines (безнал с разбивкой по способам, смешанная — «(нал.)» и «(безнал)», «нет данных» вместо пропуска).
+        foreach (var paymentLine in ShiftPaymentReportLines.Build(shift, server))
+            sb.AppendLine(paymentLine);
         // Скидки и возвраты — строками отчёта сервера (2026-09-28); без него их печатал только
         // X/Z-отчёт по счётчикам кассы.
         if (server is { Discounts: > 0m })
@@ -1125,10 +1122,23 @@ public partial class ShiftDetailsDialog : Window
                 sb.AppendLine($"  {Tr.T("из них бонусами", "анын ичинде бонус менен", "of which points", "puanla ödenen", "shundan bonus bilan")}: {server.BonusRedeemed.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
         }
         if (returns is { Sum: > 0m } ret)
+        {
             sb.AppendLine($"{Tr.T("Возвраты", "Кайтаруулар", "Returns", "İadeler", "Qaytarishlar")}: {ret.Count} / {ret.Sum.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
+            // 2026-11-28 (безнал в отчётах): возвраты наличными (вычтены из «в ящике должно быть») и не из ящика (карта, счёт долга) — своими строками,
+            // та же наличная часть, что берёт расчёт ящика ниже (ReturnsForExpected).
+            var cashReturnsPrint = Math.Min(ret.Sum, ReturnsForExpected(shift, server, returns));
+            if (ret.Sum - cashReturnsPrint > 0.005m)
+            {
+                sb.AppendLine($"  {Tr.T("возвраты наличными", "накталай кайтаруулар", "cash returns", "nakit iadeler", "naqd qaytarishlar")}: {cashReturnsPrint.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
+                sb.AppendLine($"  {Tr.T("возвраты не из ящика", "кутудан эмес кайтаруулар", "returns not from drawer", "çekmece dışı iadeler", "qutidan emas qaytarishlar")}: {(ret.Sum - cashReturnsPrint).ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
+            }
+        }
         // 2026-11-14 (ответ Умара 13.11 вечер, П0-3): возвраты в счёт долга — отдельной строкой (в ящик не входят).
         if (server is { ReturnsDebtOffset: > 0m } debtOffsetPrint)
             sb.AppendLine(DebtOffsetText(debtOffsetPrint.ReturnsDebtOffset!.Value, debtOffsetPrint.ReturnsDebtOffsetCount, debtOffsetPrint.ReturnsDebtOffset!.Value.ToString("0.00", CultureInfo.InvariantCulture) + " " + Som));
+        // 2026-11-28 (ответ Умара 28.11): возвраты по чекам других смен — выдано из ящика / вернулось в смену (есть в «в ящике должно быть» сервера); нет ключей или ноль — строк нет.
+        foreach (var otherShiftLine in ReturnsOtherShiftReport.PrintLines(server))
+            sb.AppendLine(otherShiftLine);
         sb.AppendLine("------------------------------");
 
         // Внесения и изъятия из денежного ящика. Раньше отчёт их не знал вовсе: «ожидаемый
@@ -1152,6 +1162,8 @@ public partial class ShiftDetailsDialog : Window
         // 2026-11-26 (владелец: «при оплате долга — наличными или безналичными»): оплата долгов безналом — отдельной строкой Z/X-отчёта, в «в ящике должно быть»
         // не входит. Сервер в отчёте смены безнал по долгам не присылает — берём журнал этой кассы (способ — видом события debt_payment_noncash).
         var debtPaidNonCash = (decimal)ShiftEventsStore.TotalsForShift(shift.Id).GetValueOrDefault(ShiftEventsStore.KindDebtPaymentNonCash);
+        if (server is not null)
+            debtPaidNonCash = server.DebtPaidNonCash(debtPaidNonCash); // 2026-11-28 (ответ Умара): debt_payments_noncash сервера, если ключ есть; нет — журнал, как раньше
         if (server is null)
             debtPaidCash = (decimal)ShiftEventsStore.TotalsForShift(shift.Id).GetValueOrDefault(ShiftEventsStore.KindDebtPayment); // 2026-11-26: без отчёта сервера — наличные из журнала кассы (как «в ящике должно быть» ниже)
         if (server is not null)

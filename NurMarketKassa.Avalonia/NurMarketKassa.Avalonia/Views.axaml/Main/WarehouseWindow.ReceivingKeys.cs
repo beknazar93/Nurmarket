@@ -52,7 +52,7 @@ public partial class WarehouseWindow
             Grid.SetColumn(total, sumGrid.ColumnDefinitions.Count - 2);
             sumGrid.Children.Add(total);
             sumGrid.RowDefinitions = new RowDefinitions("Auto,Auto");
-            var hint = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Text = ReceivingKeysHintText };
+            var hint = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Text = ReceivingKeysHintText };
             hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));
             Grid.SetRow(hint, 1);
             Grid.SetColumnSpan(hint, sumGrid.ColumnDefinitions.Count);

@@ -110,7 +110,8 @@
       <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="14">
         <!-- 2026-11-27 (живой проход 27.11, I): без QR и без рекламы блок был пустой заглушкой «Специальное предложение» со значком и названием магазина («Market»);
              теперь, как в остальных видах, показывается только когда есть что показать. -->
-        <parts:CustomerInfoCard IsVisible="{Binding HasInformationContent}"/>
+        <!-- 2026-11-27: ImageSize 180 вместо 210 — с рекламой/QR блок не влезал в колонку на экране 1366×720 и карточка «Сканер готов» уходила под итоги. -->
+        <parts:CustomerInfoCard ImageSize="180" IsVisible="{Binding HasInformationContent}"/>
 
         <Border Classes="cd-card" Padding="16">
           <Grid ColumnDefinitions="Auto,*">

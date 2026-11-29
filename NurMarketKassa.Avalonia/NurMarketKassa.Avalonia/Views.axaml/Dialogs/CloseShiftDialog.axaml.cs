@@ -353,7 +353,10 @@ public partial class CloseShiftDialog : Window
                 // 2026-10-29 (ревью, В-4): + оплаты долга наличными без связи, ещё не дошедшие до сервера (в отчёте сервера их нет, а деньги в ящике).
                 var debtCash = (_report?.DebtPaymentsCash is { } serverDebtCash ? (double)serverDebtCash : Get(ShiftEventsStore.KindDebtPayment))
                     + (_report?.DebtPaymentsCash is not null ? (double)OfflineOperationsStore.UnsentDebtCash(shiftId) : 0);
-                var debtNonCash = Get(ShiftEventsStore.KindDebtPaymentNonCash);
+                // 2026-11-28 (ответ Умара): debt_payments_noncash отчёта сервера, если ключ есть (большее из сервера и журнала этой кассы); нет ключа — журнал, как раньше.
+                var debtNonCash = _report is { } nonCashReport
+                    ? (double)nonCashReport.DebtPaidNonCash((decimal)Get(ShiftEventsStore.KindDebtPaymentNonCash))
+                    : Get(ShiftEventsStore.KindDebtPaymentNonCash);
                 if (debtCash > 0.005)
                     rows.Add(new ShiftOpRow(Tr.T("Оплата долгов наличными", "Карыздарды накталай төлөө", "Debt payments in cash", "Nakit borç ödemeleri", "Qarz to'lovlari naqd"),
                         "+" + MoneyText.Som(debtCash), ""));
@@ -424,7 +427,8 @@ public partial class CloseShiftDialog : Window
             var prevReturnsCash = returnEvents.Count > 0
                 ? returnEvents.Where(r => ShiftEventsStore.IsPreviousShiftNote(r.Note)).Sum(r => (decimal)(ParseNote(r.Note, "cash") ?? r.Amount))
                 : 0m;
-            DrawerBreakdownBuilder.Fill(this, DrawerBreakdown, opening, Totals.CashSales ?? 0m, debtCash, deposits, withdrawals, returns, expected, prevReturnsCash);
+            DrawerBreakdownBuilder.Fill(this, DrawerBreakdown, opening, Totals.CashSales ?? 0m, debtCash, deposits, withdrawals, returns, expected, prevReturnsCash,
+                otherShiftOut: _report?.ReturnsOtherShiftParts.Out ?? 0m, otherShiftBack: _report?.ReturnsOtherShiftParts.Back ?? 0m); // 2026-11-28 (ответ Умара): возвраты по чекам других смен
             DrawerBreakdownBorder.IsVisible = true;
         }
         catch (Exception ex)
@@ -571,7 +575,7 @@ public partial class CloseShiftDialog : Window
         {
             // 2026-10-22 (модалки, пакет 2): ошибка под полем с фокусом в нём (было всплывающее окно поверх).
             SectionCards.ShowError(ClosingCashError,
-                Tr.T("Введите фактическую сумму наличных. Если наличных нет — введите 0.", "Нак акчанын чыныгы суммасын киргизиңиз. Нак акча жок болсо — 0 киргизиңиз.", "Enter the counted cash amount. Enter 0 if there is no cash.",
+                CashAmountInput.ProblemText(ClosingCashBox.Text) ?? Tr.T("Введите фактическую сумму наличных. Если наличных нет — введите 0.", "Нак акчанын чыныгы суммасын киргизиңиз. Нак акча жок болсо — 0 киргизиңиз.", "Enter the counted cash amount. Enter 0 if there is no cash.",
                     "Sayılmış nakit tutarını girin. Nakit yoksa 0 girin.", "Hisoblangan naqd pulni kiriting. Naqd pul bo'lmasa 0 kiriting."),
                 ClosingCashBox);
             return;

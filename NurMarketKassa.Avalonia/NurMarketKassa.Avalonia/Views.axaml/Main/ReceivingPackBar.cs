@@ -157,7 +157,7 @@ internal sealed class ReceivingPackBar
         Host = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Content = Wide, IsTabStop = false, Focusable = false };
 
         // 2026-11-12 (Л-9): метка у поля скана — пока способ не «В штуках», она горит рядом с полем, где кассир сканирует (окно кладёт её через AttachScanBox).
-        _scanBadgeText = new TextBlock { FontSize = 11.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        _scanBadgeText = new TextBlock { FontSize = 12, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         _scanBadge = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 2), Margin = new Thickness(0, 0, 6, 0), IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Child = _scanBadgeText };
         Avalonia.Automation.AutomationProperties.SetName(_scanBadge, PackName);
         _scanBadge.BorderThickness = new Thickness(1);

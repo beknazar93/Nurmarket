@@ -27,7 +27,7 @@ public partial class PurchasesWindow
     {
         public readonly TextBlock TotalValue = new() { FontSize = 22, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Right };
         public readonly TextBlock TotalCaption = new() { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
-        public readonly TextBlock Hint = new() { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        public readonly TextBlock Hint = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         public Border UndoBar = null!;
         public readonly TextBlock UndoText = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         public (ReceivingLineVm Line, int Index)? Removed;

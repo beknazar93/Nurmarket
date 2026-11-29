@@ -397,6 +397,47 @@ public sealed partial class NurMarketApiClient : IDisposable
         }
     }
 
+    /// <summary>2026-11-28: тело POST api/users/auth/badge/ (ответ Умара 28.11): code, pin|null, device_key, device_name, client_type, replace_device, replace_device_id (id отключаемой кассы пока не передаём — null).</summary>
+    internal static string BuildBadgeLoginBody(string code, string? pin, string deviceKey, string? deviceName, string clientType, bool replaceDevice) =>
+        new System.Text.Json.Nodes.JsonObject
+        {
+            ["code"] = code,
+            ["pin"] = string.IsNullOrEmpty(pin) ? null : pin,
+            ["device_key"] = deviceKey,
+            ["device_name"] = deviceName,
+            ["client_type"] = clientType,
+            ["replace_device"] = replaceDevice,
+            ["replace_device_id"] = null,
+        }.ToJsonString();
+
+    /// <summary>2026-11-28: вход по QR-бейджу — тот же замок, тот же слот устройства (device_key/имя кассы), что и вход по паролю. Код бейджа нигде не пишется (ни в журнал, ни в текст ошибки: тело ответа сервера без кода).</summary>
+    public async Task<JsonElement> LoginByBadgeAsync(string code, string? pin, bool replaceDevice, CancellationToken ct = default)
+    {
+        await _loginMutex.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var json = BuildBadgeLoginBody(code, pin, DeviceIdentity.Key, DeviceIdentity.Name, ClientTypeForLogin(), replaceDevice);
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            using var resp = await _http.PostAsync("api/users/auth/badge/", content, ct).ConfigureAwait(false);
+            var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                JsonElement? payload = TryParse(text);
+                throw new ApiException(ApiErrorParser.Parse(resp, text), (int)resp.StatusCode, payload);
+            }
+
+            using var doc = JsonDocument.Parse(text);
+            var root = doc.RootElement.Clone();
+            ApplyLoginResponse(root);
+            PersistTokensToSecureStore();
+            return root;
+        }
+        finally
+        {
+            try { _loginMutex.Release(); } catch (ObjectDisposedException) { }
+        }
+    }
+
     /// <summary>2026-11-06: обновление access-токена по refresh. Раньше здесь был свой замок (_loginMutex) и своя копия запроса, а обновление по 401 и «заранее» шло под другим замком
     /// (_refreshSync): два обновления по ОДНОМУ refresh-токену могли идти параллельно. Когда сервер включит ротацию refresh (каждый ответ — новый refresh, старый недействителен), второе
     /// получило бы 401 и объявило бы потерю входа ложно. Теперь все пути идут через один метод и один замок (<see cref="RefreshAccessUnlockedAsync"/>).</summary>

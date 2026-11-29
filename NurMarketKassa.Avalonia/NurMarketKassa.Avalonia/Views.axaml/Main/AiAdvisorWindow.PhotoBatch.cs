@@ -419,7 +419,7 @@ public sealed partial class AiAdvisorWindow
                 var desc = new TextBlock { Text = candidate.Description, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis };
                 Use(desc, TextBlock.ForegroundProperty, "BrushText");
                 ToolTip.SetTip(desc, candidate.Description + "\n" + T("Источник: ", "Булак: ", "Source: ", "Kaynak: ", "Manba: ") + candidate.DescriptionSource);
-                var descSource = new TextBlock { Text = T("Описание из интернета · ", "Интернеттен сүрөттөмө · ", "Description from the web · ", "İnternetten açıklama · ", "Internetdan tavsif · ") + candidate.DescriptionSource, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
+                var descSource = new TextBlock { Text = T("Описание из интернета · ", "Интернеттен сүрөттөмө · ", "Description from the web · ", "İnternetten açıklama · ", "Internetdan tavsif · ") + candidate.DescriptionSource, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
                 Use(descSource, TextBlock.ForegroundProperty, "BrushTextSoft");
                 texts.Children.Add(desc);
                 texts.Children.Add(descSource);

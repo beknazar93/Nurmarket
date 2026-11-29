@@ -18,7 +18,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// Чего сервер не отдаёт («начислено», «сгорело», средний чек с оплатой бонусами, траты бонусов по клиентам), показано как
 /// «нет данных на сервере» — цифры не выдуманы (потребность — Б-99 в ТЗ Умару). Выручка — «как в Сводке» (ServerSalesSummary).
 /// Окно собрано в коде; цвета — из темы, диаграммы — BarChartRenderer / ChartPalette, как в «Сводке».</summary>
-public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh
+public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerSectionReload
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
     private readonly StackPanel _periods = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -180,6 +180,9 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh
 
     /// <summary>2026-11-01 (В2-03): когда раздел последний раз начинал загрузку — для RefreshOnShow.</summary>
     private DateTime _loadedUtc = DateTime.UtcNow;
+
+    /// <summary>2026-11-29: «Обновить» в строке над разделом программы владельца — перечитать сейчас.</summary>
+    public void ReloadNow() => _ = ReloadAsync(force: true);
 
     public DateTime? RefreshOnShow()
     {

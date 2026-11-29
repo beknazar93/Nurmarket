@@ -12,14 +12,14 @@ public sealed record RenderedReceipt(int Width, IReadOnlyList<RenderedReceiptLin
 /// Название магазина, ИНН, адрес, кассир и включённые пункты берутся из настоящих настроек; товары — образец.</summary>
 public static class ReceiptSample
 {
-    /// <summary>Образец корзины: длинное название (переносится), весовой товар, скидка на позицию.</summary>
+    /// <summary>Образец корзины: длинное название (переносится), весовой товар, скидка на позицию. 2026-11-27: у двух товаров есть штрихкод (виден при включённой опции «Печатать штрихкод товара в чеке»), у «Хлеба» нет — скобки не печатаются.</summary>
     public const string SampleCartJson = """
         {
           "receipt_number": "20261121-0042",
           "items": [
-            { "product_name": "Капсула First Fresh 1шт*18 с длинным названием для проверки переноса", "quantity": 2, "unit_price": 18, "line_total": 36 },
+            { "product_name": "Капсула First Fresh 1шт*18 с длинным названием для проверки переноса", "barcode": "4604049095476", "quantity": 2, "unit_price": 18, "line_total": 36 },
             { "product_name": "Хлеб белый", "quantity": 1, "unit_price": 30, "line_total": 30 },
-            { "product_name": "Колбаса Докторская", "product_id": "p3", "is_weight": true, "quantity": 0.356, "unit_price": 520, "line_total": 185.12, "discount_total": 5.12 }
+            { "product_name": "Колбаса Докторская", "product_id": "p3", "barcode": "2760182000004", "is_weight": true, "quantity": 0.356, "unit_price": 520, "line_total": 185.12, "discount_total": 5.12 }
           ]
         }
         """;

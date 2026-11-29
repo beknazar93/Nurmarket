@@ -298,6 +298,7 @@ public partial class BarcodePrintView
         var listView = PrepareView(); // 2026-11-22: вид «Список» (BarcodePrintWindow.List.cs) — весь найденный список строками, без страниц и карточек
         _cardsPanel.Children.Clear();
         _cards.Clear();
+        _copiesLabels.Clear();
         _pageSync.Clear();
         _copiesSync.Clear();
         _warnSync.Clear();
@@ -375,7 +376,8 @@ public partial class BarcodePrintView
         {
             var usable = Math.Max(width - 18, 200); // 2026-11-11 («срез»): запас под полосу прокрутки 18 (было 14); ширина — фактическая ширина списка после раскладки (WidthFreeHost), не область просмотра: та могла быть устаревшей
             // 2026-11-11: во вкладке «Штрихкоды» карточка не уже 290 (в окне — прежние 250): в узкой карточке подпись «В печать» / «Басууга» рядом с «Копий» рвалась по буквам (1366: 5 карточек по 247).
-            var cols = Math.Max(1, (int)((usable + gap) / ((_embedded ? 290 : 250) + gap)));
+            // 2026-11-28 (Tovi TQ8 1024×768, масштаб 100 %): на узком списке (до 900 точек, ряд «поиск · фильтры» в две строки) минимум карточки 275 — три колонки, а не две; подпись «Копий:» в такой карточке скрыта (OwnerAdaptiveUiTests).
+            var cols = Math.Max(1, (int)((usable + gap) / ((_embedded ? (_tightToolbar ? 275 : 290) : 250) + gap)));
             _cardWidth = Math.Max(Math.Floor((usable - gap * (cols - 1)) / cols) - 1, 180);
             _layoutWidth = width;
         }
@@ -522,6 +524,10 @@ public partial class BarcodePrintView
         var copiesHost = new Border { HorizontalAlignment = HorizontalAlignment.Left, Child = copiesBox };
         var copiesLabel = new TextBlock { Text = T("Копий:", "Көчүрмө:", "Copies:", "Kopya:", "Nusxa:"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) }; // 2026-11-12 (Д-17): отступ слева
         Use(copiesLabel, TextBlock.ForegroundProperty, "BrushTextSoft");
+        // 2026-11-28 (Tovi TQ8 1024×768, три колонки по 275–290): в узкой карточке подпись «Копий:» не помещается рядом с «В печать» (рвало «В / печать») — скрыта, поле «Копий» с подсказкой остаётся.
+        copiesLabel.IsVisible = !_tightToolbar;
+        _copiesLabels.Add(copiesLabel);
+        ToolTip.SetTip(copiesBox, T("Копий", "Көчүрмө", "Copies", "Kopya", "Nusxa"));
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
         top.Children.Add(check);
         Grid.SetColumn(copiesLabel, 1);

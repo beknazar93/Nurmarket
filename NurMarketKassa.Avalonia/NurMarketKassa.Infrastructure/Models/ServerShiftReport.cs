@@ -51,8 +51,9 @@ public sealed class ServerShiftReport
     public decimal MixedCard => Get("mixed_card");
     public decimal Debt => Get("debt");
 
-    /// <summary>Безнал без смешанной: transfer, card, банки (mbank, optima, …) — всё, что не
-    /// наличные, не смешанная и не долг.</summary>
+    /// <summary>Безнал без смешанной: transfer, card, qr, банки (mbank, optima, obank, bakai, …) — всё, что не
+    /// наличные, не смешанная и не долг. 2026-11-29: сервер принимает «card» и «qr» и присылает их отдельными ключами by_payment (их шлют и другие устройства);
+    /// все они — безнал и входят в эту сумму (владелец: «В безнал входит оплата по QR и переводом — не разделяй!»). Неизвестный ключ тоже безнал.</summary>
     public decimal OtherNonCash
     {
         get
@@ -111,6 +112,52 @@ public sealed class ServerShiftReport
     public decimal? DebtPrepaymentsCash { get; init; }
     public decimal? DebtPrepaymentsNonCash { get; init; }
     public decimal? DebtPaymentsCash { get; init; }
+
+    /// <summary>2026-11-28 (ответ Умара 28.11): <c>debt_payments_noncash</c> — оплата долгов безналом в смене (пара к debt_payments_cash; то же, что debt_repaid_noncash). В «в ящике должно быть» не входит.
+    /// null — старый сервер без ключа: тогда касса берёт журнал оплат долгов этой кассы, как раньше.</summary>
+    public decimal? DebtPaymentsNonCash { get; init; }
+
+    /// <summary>2026-11-28 (ответ Умара): оплата долгов безналом — серверная цифра, если она есть; из двух цифр (сервер и журнал этой кассы) берётся большая: журнал знает и оплаты без связи,
+    /// ещё не дошедшие до сервера, а сервер — оплаты с других касс и из программы владельца. Нет ключа — только журнал, как раньше.</summary>
+    public decimal DebtPaidNonCash(decimal journal) => DebtPaymentsNonCash is { } server ? Math.Max(server, journal) : journal;
+
+    /// <summary>2026-11-28 (ответ Умара): выдано наличными в этой смене по чекам ДРУГИХ смен (<c>returns_other_shift_cash_out</c>, уменьшает ящик) и вернулось в эту смену
+    /// (<c>returns_other_shift_cash_back</c>, увеличивает). null — ключа нет (старый сервер).</summary>
+    public decimal? ReturnsOtherShiftCashOut { get; init; }
+    public decimal? ReturnsOtherShiftCashBack { get; init; }
+
+    /// <summary>2026-11-28: строки раскладки «в ящике должно быть» как прислал сервер (<c>cash_in_drawer_breakdown</c>: код → сумма со знаком; сумма строк = expected_cash).
+    /// Неизвестные коды сохраняются как есть и на расчёт не влияют: касса показывает только строки, которые знает. Пусто — старый сервер.</summary>
+    public IReadOnlyList<(string Code, decimal Amount)> DrawerBreakdown { get; init; } = [];
+
+    /// <summary>Код строки раскладки сервера «возвраты по чекам других смен».</summary>
+    public const string ReturnsOtherShiftRowCode = "returns_other_shift_cash";
+
+    /// <summary>2026-11-28: «Возвраты по чекам других смен» двумя суммами (обе не отрицательные): выдано из ящика (−) и вернулось в смену (+). Берутся из ключей out/back; нет их — из строки
+    /// <see cref="ReturnsOtherShiftRowCode"/> раскладки (сумма со знаком: минус — выдано, плюс — вернулось); ничего нет — (0, 0), строку не показываем.</summary>
+    public (decimal Out, decimal Back) ReturnsOtherShiftParts
+    {
+        get
+        {
+            if (ReturnsOtherShiftCashOut is not null || ReturnsOtherShiftCashBack is not null)
+                return (Math.Abs(ReturnsOtherShiftCashOut ?? 0m), Math.Abs(ReturnsOtherShiftCashBack ?? 0m));
+            foreach (var (code, amount) in DrawerBreakdown)
+                if (string.Equals(code, ReturnsOtherShiftRowCode, StringComparison.OrdinalIgnoreCase))
+                    return amount < 0m ? (-amount, 0m) : (0m, amount);
+            return (0m, 0m);
+        }
+    }
+
+    /// <summary>Те же возвраты по чекам других смен одной суммой со знаком для ящика: вернулось (+) минус выдано (−).</summary>
+    public decimal ReturnsOtherShiftNet
+    {
+        get
+        {
+            var (paidOut, cameBack) = ReturnsOtherShiftParts;
+            return cameBack - paidOut;
+        }
+    }
+
     public decimal ExpenseTotal { get; init; }
     public decimal? ExpectedCash { get; init; }
 
@@ -147,8 +194,18 @@ public sealed class ServerShiftReport
                     byCurrency[p.Name.Trim().ToUpperInvariant()] = (inCurrency, inSom);
         }
 
+        // 2026-11-28 (ответ Умара): cash_in_drawer_breakdown — [{code, amount}]; строка без кода или суммы пропускается, неизвестный код сохраняется (на счёт не влияет).
+        var breakdown = new List<(string Code, decimal Amount)>();
+        if (e.TryGetProperty("cash_in_drawer_breakdown", out var cdb) && cdb.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var row in cdb.EnumerateArray())
+                if (row.ValueKind == JsonValueKind.Object && Str(row, "code") is { } rowCode && Num(row, "amount") is { } rowAmount)
+                    breakdown.Add((rowCode, rowAmount));
+        }
+
         return new ServerShiftReport
         {
+            DrawerBreakdown = breakdown,
             CashByCurrency = byCurrency,
             ShiftId = Str(e, "shift") ?? "",
             Status = Str(e, "status") ?? "",
@@ -171,6 +228,9 @@ public sealed class ServerShiftReport
             DebtPrepaymentsCash = Num(e, "debt_prepayments_cash"),
             DebtPrepaymentsNonCash = Num(e, "debt_prepayments_noncash"),
             DebtPaymentsCash = Num(e, "debt_payments_cash"),
+            DebtPaymentsNonCash = Num(e, "debt_payments_noncash"),
+            ReturnsOtherShiftCashOut = Num(e, "returns_other_shift_cash_out"),
+            ReturnsOtherShiftCashBack = Num(e, "returns_other_shift_cash_back"),
             ServerCashSales = Num(e, "cash_sales"),
             ServerNonCashSales = Num(e, "noncash_sales"),
             ExpenseTotal = Num(e, "expense_total") ?? 0m,

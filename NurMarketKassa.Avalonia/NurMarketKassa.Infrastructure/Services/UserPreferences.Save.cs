@@ -100,6 +100,7 @@ public sealed partial class UserPreferences
                 EstimateEnabled = EstimateEnabled, // 2026-11-19
                 RentalEnabled = RentalEnabled, // 2026-11-20
                 CarcassYieldEnabled = CarcassYieldEnabled, // 2026-11-26: модуль «Выход мяса при приходе»
+                PluCatalogEnabled = PluCatalogEnabled, // 2026-11-28: модуль «PLU весовых товаров в каталоге»
                 ScalesUnlocked = ScalesUnlocked,
                 BulkPriceTagKind = BulkPriceTagKind,
                 BulkPriceTagWidthMm = BulkPriceTagWidthMm,
@@ -189,11 +190,13 @@ public sealed partial class UserPreferences
                 SphereSettingsJson = SphereSettingsJson, // 2026-11-12: ХМ15
                 ClientPriceGroupsJson = ClientPriceGroupsJson, // 2026-11-12: ХМ15
                 LabelDesignsJson = LabelDesignsJson, // 2026-11-21: «Мои шаблоны» ценников
+                QuickLabelsJson = QuickLabelsJson, // 2026-11-27: «Быстрая печать» ценников
                 ReceiptTemplateJson = ReceiptTemplateJson, // 2026-11-21: редактор чека
                 NoFactoryBarcodeIdsJson = NoFactoryBarcodeIdsJson, // 2026-11-21: отметки «Без заводского штрихкода»
                 PurchaseEditWindow = PurchaseEditWindow,
                 StaffAutoMarkMode = StaffAutoMarkMode,
                 IdleLogoutMinutes = IdleLogoutMinutes, // 2026-11-08
+                ShiftAutoCloseMidnight = ShiftAutoCloseMidnight, // 2026-11-28
                 DiscountModePercent = DiscountModePercent,
                 TelegramBotUsername = TelegramBotUsername,
                 OwnerPhone = OwnerPhone,
@@ -306,6 +309,8 @@ public sealed partial class UserPreferences
                 ShowQrCode = ShowQrCode,
                 PrintReceiptLinkQr = PrintReceiptLinkQr,
                 PrintShopQr = PrintShopQr,
+                ReceiptItemBarcode = ReceiptItemBarcode, // 2026-11-27
+                ReceiptItemBarcodeOwnLine = ReceiptItemBarcodeOwnLine,
                 StorefrontSlug = StorefrontSlug,
                 StorefrontSlugCompany = StorefrontSlugCompany,
                 GraphicFontSize = GraphicFontSize,
@@ -488,6 +493,7 @@ public sealed partial class UserPreferences
         public bool? EstimateEnabled { get; set; } // 2026-11-19
         public bool? RentalEnabled { get; set; } // 2026-11-20
         public bool? CarcassYieldEnabled { get; set; } // 2026-11-26
+        public bool? PluCatalogEnabled { get; set; } // 2026-11-28
         public bool? ScalesUnlocked { get; set; }
         public int? BulkPriceTagKind { get; set; }
         public double? BulkPriceTagWidthMm { get; set; }
@@ -578,11 +584,14 @@ public sealed partial class UserPreferences
         public string? SphereSettingsJson { get; set; }
         public string? ClientPriceGroupsJson { get; set; }
         public string? LabelDesignsJson { get; set; }
+        public string? QuickLabelsJson { get; set; } // 2026-11-27
         public string? ReceiptTemplateJson { get; set; } // 2026-11-21
         public string? NoFactoryBarcodeIdsJson { get; set; } // 2026-11-21
         public string? PurchaseEditWindow { get; set; }
         public string? StaffAutoMarkMode { get; set; }
         public int? IdleLogoutMinutes { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] // 2026-11-28: пока не менялось — в файл не пишется (файл настроек остаётся как был)
+        public bool? ShiftAutoCloseMidnight { get; set; }
         public bool? DiscountModePercent { get; set; }
         public string? TelegramBotUsername { get; set; }
         public bool? TelegramShiftSummaryEnabled { get; set; }
@@ -698,6 +707,8 @@ public sealed partial class UserPreferences
         public bool? ShowQrCode { get; set; }
         public bool? PrintReceiptLinkQr { get; set; }
         public bool? PrintShopQr { get; set; }
+        public bool? ReceiptItemBarcode { get; set; }
+        public bool? ReceiptItemBarcodeOwnLine { get; set; }
         public string? StorefrontSlug { get; set; }
         public string? StorefrontSlugCompany { get; set; }
         public float? GraphicFontSize { get; set; }

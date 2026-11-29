@@ -12,14 +12,15 @@ using NurMarketKassa.Services;
 namespace NurMarketKassa.AvaloniaHost.Views;
 
 /// <summary>2026-11-21: режимы единой вкладки «Ценники и штрихкоды»: «Печать» (прежняя печать), «Редактор» (<see cref="LabelDesignerView"/>), «Шаблоны»
-/// (<see cref="LabelTemplatesView"/>). Редактор — платная функция «Редактор этикетки» (входит в тариф «Старт»; иначе вместо него подсказка с вводом кода),
+/// (<see cref="LabelTemplatesView"/>). Редактор — платная функция «Редактор этикетки» (входит в тариф «Стандарт», 2026-11-28; иначе вместо него подсказка с вводом кода),
 /// остальное — как раньше (право «Печать штрих-кодов», покупка массовой печати — внутри «Печать»).</summary>
 public sealed partial class LabelsHubView
 {
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
     private readonly Border _body = new() { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-    private readonly ToggleButton[] _modeButtons = new ToggleButton[3];
+    private readonly ToggleButton[] _modeButtons = new ToggleButton[4];
+    private QuickLabelsView? _quick;
     private LabelDesignerView? _designer;
     private LabelTemplatesView? _templates;
     private Border? _editorGate;
@@ -32,13 +33,17 @@ public sealed partial class LabelsHubView
     /// <summary>Редактор (создаётся при первом показе) — для проверок.</summary>
     public LabelDesignerView? Designer => _designer;
 
+    /// <summary>«Быстрая печать» (создаётся при первом обращении).</summary>
+    public QuickLabelsView Quick => _quick ??= new QuickLabelsView { OpenEditorRequested = () => ShowMode(LabelsHubMode.Editor) };
+
     /// <summary>Режим «Шаблоны» (создаётся при первом показе).</summary>
     public LabelTemplatesView? TemplatesView => _templates;
 
     /// <summary>Подпись кнопок режимов — для проверок.</summary>
     public static string ModeText(LabelsHubMode mode) => mode switch
     {
-        LabelsHubMode.Print => T("Печать", "Басып чыгаруу", "Print", "Yazdır", "Chop etish"),
+        LabelsHubMode.Quick => T("Быстрая печать", "Тез басуу", "Quick print", "Hızlı yazdırma", "Tez chop etish"),
+        LabelsHubMode.Print => T("Подробная печать", "Толук басуу", "Detailed print", "Ayrıntılı yazdırma", "Batafsil chop etish"), // 2026-11-27: прежний режим «Печать» (карточки, A4, генерация) — рядом с «Быстрой»
         LabelsHubMode.Editor => T("Редактор", "Редактор", "Editor", "Düzenleyici", "Muharrir"),
         _ => T("Шаблоны", "Шаблондор", "Templates", "Şablonlar", "Shablonlar"),
     };
@@ -46,7 +51,7 @@ public sealed partial class LabelsHubView
     partial void InitModes()
     {
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
-        foreach (var mode in new[] { LabelsHubMode.Print, LabelsHubMode.Editor, LabelsHubMode.Templates })
+        foreach (var mode in new[] { LabelsHubMode.Quick, LabelsHubMode.Print, LabelsHubMode.Editor, LabelsHubMode.Templates })
         {
             var m = mode;
             var b = new ToggleButton
@@ -86,6 +91,16 @@ public sealed partial class LabelsHubView
                 _modeButtons[i].IsChecked = i == (int)Mode;
         switch (Mode)
         {
+            case LabelsHubMode.Quick:
+                // 2026-11-27: печать не куплена или нет права — подсказка «Ввести серийный номер» (та же проверка, что у «Подробной печати»), иначе «Быстрая печать».
+                if (BarcodePrintTabHost.CanPrint)
+                    _body.Child = Quick;
+                else
+                {
+                    _printHost.Refresh();
+                    _body.Child = _printHost;
+                }
+                break;
             case LabelsHubMode.Print:
                 if (_printNeedsReload)
                 {
@@ -104,7 +119,8 @@ public sealed partial class LabelsHubView
                     {
                         ShowMode(LabelsHubMode.Editor);
                         _designer?.LoadTemplate(template, T($"Шаблон «{name}» открыт для правки. «Сохранить» сделает его рабочим.", $"«{name}» шаблону оңдоо үчүн ачылды. «Сактоо» аны иштөөчү кылат.",
-                            $"Template “{name}” is open for editing. “Save” makes it the working one.", $"«{name}» şablonu düzenleme için açıldı. «Kaydet» onu çalışan şablon yapar.", $"«{name}» shabloni tahrirlash uchun ochildi. «Saqlash» uni ishchi qiladi."));
+                            $"Template “{name}” is open for editing. “Save” makes it the working one.", $"«{name}» şablonu düzenleme için açıldı. «Kaydet» onu çalışan şablon yapar.", $"«{name}» shabloni tahrirlash uchun ochildi. «Saqlash» uni ishchi qiladi."),
+                            name); // 2026-11-28: название — в поле «Шаблон» редактора (раньше там оставалось пустое «Шаблон…»)
                     },
                     template =>
                     {
@@ -138,11 +154,12 @@ public sealed partial class LabelsHubView
         var text = new TextBlock
         {
             FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
-            Text = T("Холст в масштабе, перетаскивание элементов, свои надписи, старая цена, скидка, бренд, дата, логотип, шаблоны на все компьютеры магазина. Платная функция «Редактор этикетки» (входит в тариф «Старт»): введите серийный номер.",
-                "Масштабдуу холст, элементтерди сүйрөө, өз жазуулар, эски баа, арзандатуу, бренд, дата, логотип, дүкөндүн бардык компьютерлери үчүн шаблондор. Акы төлөнүүчү «Этикетка редактору» функциясы («Старт» тарифине кирет): сериялык номерди киргизиңиз.",
-                "A scaled canvas, dragging elements, your own captions, old price, discount, brand, date, logo, templates for all computers of the store. Paid feature “Label editor” (included in the “Start” plan): enter the serial number.",
-                "Ölçekli tuval, öğeleri sürükleme, kendi yazılarınız, eski fiyat, indirim, marka, tarih, logo, mağazanın tüm bilgisayarları için şablonlar. Ücretli «Etiket düzenleyici» özelliği («Start» tarifesine dahil): seri numarasını girin.",
-                "Masshtabli tuval, elementlarni sudrash, o'z yozuvlaringiz, eski narx, chegirma, brend, sana, logotip, do'konning barcha kompyuterlari uchun shablonlar. Pullik «Yorliq muharriri» funksiyasi («Start» tarifiga kiradi): seriya raqamini kiriting."),
+            // 2026-11-28: на «Старте» редактор платный, на «Стандарте» входит в тариф (раньше в тексте было «входит в тариф «Старт»»).
+            Text = T("Холст в масштабе, перетаскивание элементов, свои надписи, старая цена, скидка, бренд, дата, логотип, шаблоны на все компьютеры магазина. Платная функция «Редактор этикетки» (входит в тариф «Стандарт»): введите серийный номер или подключите её в Маркетплейс.",
+                "Масштабдуу холст, элементтерди сүйрөө, өз жазуулар, эски баа, арзандатуу, бренд, дата, логотип, дүкөндүн бардык компьютерлери үчүн шаблондор. Акы төлөнүүчү «Этикетка редактору» функциясы («Стандарт» тарифине кирет): сериялык номерди киргизиңиз же Маркетплейстен туташтырыңыз.",
+                "A scaled canvas, dragging elements, your own captions, old price, discount, brand, date, logo, templates for all computers of the store. Paid feature “Label editor” (included in the “Standard” plan): enter the serial number or connect it in Marketplace.",
+                "Ölçekli tuval, öğeleri sürükleme, kendi yazılarınız, eski fiyat, indirim, marka, tarih, logo, mağazanın tüm bilgisayarları için şablonlar. Ücretli «Etiket düzenleyici» özelliği («Standart» tarifesine dahil): seri numarasını girin veya Marketplace'ten bağlayın.",
+                "Masshtabli tuval, elementlarni sudrash, o'z yozuvlaringiz, eski narx, chegirma, brend, sana, logotip, do'konning barcha kompyuterlari uchun shablonlar. Pullik «Yorliq muharriri» funksiyasi («Standart» tarifiga kiradi): seriya raqamini kiriting yoki Marketpleysda ulang."),
         };
         var button = new Button
         {

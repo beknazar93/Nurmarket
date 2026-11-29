@@ -212,6 +212,7 @@ public partial class OwnerShellWindow
         var creditSales = report.ValueKind == JsonValueKind.Object && report.TryGetProperty("cards", out var cardsEl)
             ? Num(cardsEl, "credit_sales_total") : 0;
         methods = NurMarketKassa.Services.PaymentMethodRows.DropCreditSalesDuplicate(methods, creditSales);
+        methods = NurMarketKassa.Services.PaymentMethodRows.MergeCardQrTransfer(methods); // 2026-11-29: card, qr и transfer — одна строка «Безналичные»
 
         methods.Sort((a, b) => b.Total.CompareTo(a.Total));
         var sum = methods.Sum(m => m.Total);
@@ -701,7 +702,7 @@ public partial class OwnerShellWindow
     private static string PaymentLabel(string method) => (method ?? "").Trim().ToLowerInvariant() switch
     {
         "cash" => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
-        "transfer" or "card" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"),
+        "transfer" or "card" or "qr" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал
         "mbank" => "MBank",
         "mixed" or "split" => Tr.T("Смешанная", "Аралаш", "Mixed", "Karışık", "Aralash"),
         "debt" => Tr.T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"),

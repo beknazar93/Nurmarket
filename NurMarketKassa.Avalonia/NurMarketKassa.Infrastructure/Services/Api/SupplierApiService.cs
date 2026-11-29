@@ -212,6 +212,10 @@ public sealed class SupplierApiService
             .OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
+    /// <summary>2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): список поставщиков с запасом на «нет связи» — <see cref="ListAsync"/> и сохранение успешного ответа
+    /// на диск; при любом сбое сервера (сеть, таймаут 8 с, 5xx, 401…) — сохранённая копия со временем и сводками долгов (<see cref="SuppliersLoadPolicy"/>). Нет копии — ошибка, как у ListAsync.</summary>
+    public Task<SuppliersLoad> ListWithSnapshotAsync(CancellationToken ct = default) => SuppliersLoadPolicy.LoadAsync(ListAsync, ct);
+
     public async Task<SupplierInfo?> GetAsync(string id, CancellationToken ct = default) =>
         ParseSupplier(await GetJsonAsync($"api/main/clients/{Esc(id)}/", null, ct).ConfigureAwait(false));
 
@@ -819,7 +823,12 @@ public sealed class SupplierApiService
         foreach (var r in ready)
             onEach?.Invoke(r);
         if (todo.Count == 0)
+        {
+            // 2026-11-29 (интеграция 1.17.99): все сводки из кэша в памяти — копию на диске тоже освежаем (копию могли убрать: смена компании, сброс),
+            // иначе без связи «Поставщики» показали бы список без долгов.
+            SuppliersSnapshotStore.SaveSummaries(ready);
             return ready;
+        }
 
         // 2026-10-23 (аудит, круг 6: «Поставщики» 8–12 с): приходы для «последней закупки» грузятся параллельно с kpis/сделками
         // (раньше все поставщики ждали их первыми); kpis и сделки одного поставщика — тоже вместе. Те же запросы, число не растёт.
@@ -876,6 +885,8 @@ public sealed class SupplierApiService
             }
         }).ToList();
         ready.AddRange(await Task.WhenAll(tasks).ConfigureAwait(false));
+        // 2026-11-28: полученные с сервера сводки (долги, сроки) — в сохранённую копию: без связи «Поставщики» покажут их с пометкой времени.
+        SuppliersSnapshotStore.SaveSummaries(ready);
         return ready;
     }
 

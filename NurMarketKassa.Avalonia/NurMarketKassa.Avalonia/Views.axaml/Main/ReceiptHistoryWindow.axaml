@@ -178,7 +178,7 @@
                 Content="{DynamicResource common.close}"
                 Classes="sec-outline"
                 VerticalAlignment="Top"
-                MinHeight="42" MinWidth="120"
+                MinHeight="44" MinWidth="120"
                 IsCancel="True"
                 Click="Close_Click"/>
       </Grid>

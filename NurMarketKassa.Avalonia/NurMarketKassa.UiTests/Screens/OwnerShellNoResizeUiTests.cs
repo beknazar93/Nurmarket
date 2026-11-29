@@ -38,8 +38,11 @@ public sealed class OwnerShellNoResizeUiTests
     {
         Rect B(string name) => shell.FindControl<Control>(name)?.Bounds ?? default;
         var section = withSection ? B("SectionHost") : default;
-        return $"оболочка {shell.Bounds.Width}x{shell.Bounds.Height}; тёмная колонка {B("NavRail")}; колонка пунктов {B("NavItemsColumn")} (видна: {shell.FindControl<Control>("NavItemsColumn")?.IsVisible}); " +
-               $"шапка компании {B("CompanyCard")}; область раздела {section}";
+        // 2026-11-29: на экране выдвижного меню (1024×600 и др.) пункты выезжают поверх раздела и закрываются выбором пункта — это не изменение размеров;
+        // сверяются тёмная колонка, оболочка и область раздела (она от меню не зависит вовсе).
+        var drawer = (bool)typeof(OwnerShellWindow).GetProperty("NavDrawer", Flags)!.GetValue(shell)!;
+        var items = drawer ? "выдвижное" : $"{B("NavItemsColumn")} (видна: {shell.FindControl<Control>("NavItemsColumn")?.IsVisible}); шапка компании {B("CompanyCard")}";
+        return $"оболочка {shell.Bounds.Width}x{shell.Bounds.Height}; тёмная колонка {B("NavRail")}; колонка пунктов {items}; область раздела {section}";
     }
 
     [AvaloniaTheory]

@@ -48,6 +48,12 @@ public sealed partial class ReceivingLineVm
         ExtraBarcodes = ExtraBarcodes.Count > 0 ? ExtraBarcodes.ToList() : null, // 2026-11-20
         VariantNote = VariantNote.Length > 0 ? VariantNote : null, // 2026-11-20
         ScanPackNote = ScanPackNote.Length > 0 ? ScanPackNote : null,
+        // 2026-11-27: оптовая цена и «Срок годности и партия» переживают перезапуск
+        WholesalePrice = _wholesalePrice > 0 ? _wholesalePrice : null,
+        ExpiresAt = ExpiresAt,
+        ProducedAt = ProducedAt,
+        ShelfLifeDays = ShelfLifeDays,
+        LotNo = LotNo.Length > 0 ? LotNo : null,
         // 2026-11-26 («Выход мяса при приходе»): состояние блока и примечание прихода переживают перезапуск
         CarcassOn = _carcassOn ? true : null,
         CarcassGross = _carcassOn ? _cGross : null,
@@ -110,6 +116,11 @@ public sealed partial class ReceivingLineVm
         vm.ScanPackNote = d.ScanPackNote ?? "";
         vm.VariantNote = d.VariantNote ?? ""; // 2026-11-20
         vm.CarcassFromDraft(d); // 2026-11-26: «Выход мяса при приходе»
+        vm._wholesalePrice = d.WholesalePrice is { } w ? Finite(w, PriceHardMax) : 0; // 2026-11-27: оптовая цена и срок/партия — напрямую, пересчётов нет
+        vm.ExpiresAt = d.ExpiresAt;
+        vm.ProducedAt = d.ProducedAt;
+        vm.ShelfLifeDays = d.ShelfLifeDays is > 0 and <= 36500 ? d.ShelfLifeDays : null;
+        vm.LotNo = d.LotNo ?? "";
         return vm;
     }
 }

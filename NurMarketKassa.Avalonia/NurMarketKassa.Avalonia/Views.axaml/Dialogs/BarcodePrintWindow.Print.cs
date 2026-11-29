@@ -310,6 +310,9 @@ public partial class BarcodePrintView
             LabelPrintResult.PrinterNotFound => T("Принтер не найден — обновите список принтеров.", "Принтер табылган жок — принтерлердин тизмесин жаңыртыңыз.", "Printer not found — refresh the printer list.", "Yazıcı bulunamadı — yazıcı listesini yenileyin.", "Printer topilmadi — printerlar ro'yxatini yangilang."),
             _ => T($"Ошибка печати: напечатано {done} из {items.Count} товаров ({labels} этикеток), остановились на «{stoppedAt}». Подробности в журнале приложения.", $"Басуу катасы: {done}/{items.Count} товар басылды ({labels} этикетка), «{stoppedAt}» боюнча токтоду. Толук маалымат колдонмонун журналында.", $"Printing error: {done} of {items.Count} products printed ({labels} labels), stopped at “{stoppedAt}”. See the app log.", $"Yazdırma hatası: {done}/{items.Count} ürün basıldı ({labels} etiket), «{stoppedAt}» üründe durdu. Ayrıntılar uygulama günlüğünde.", $"Chop etishda xato: {done}/{items.Count} mahsulot chop etildi ({labels} ta yorliq), «{stoppedAt}» da to'xtadi. Batafsil ma'lumot ilova jurnalida.") + partialNote,
         });
+        // 2026-11-28 (фото владельца: ценник в углу большого листа): драйвер печатал на бумаге не того размера — понятная подсказка, что поправить.
+        if (labels > 0 && BarcodeLabelService.PageMismatchFor(printer.DevicePath) is { } mismatch)
+            SetStatus(_status.Text + " " + BarcodeLabelService.PageMismatchText(mismatch));
     }
 
     // ------------------------------------------------------------------ A4

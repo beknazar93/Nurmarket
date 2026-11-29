@@ -20,7 +20,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// 2026-10-18, редизайн владельца (этап О3, макет LossSales.dc.html): без своего крупного заголовка (он повторял название
 /// раздела), пояснение слева и период сегментами справа, итог — плитками «Чеков в убыток» / «Убыток всего» (убыток — красным).
 /// Данные и расчёт — прежние.</summary>
-public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel
+public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel, IOwnerSectionReload
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
     private readonly StackPanel _periods = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -115,6 +115,9 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
 
     /// <summary>2026-11-01 (В2-03): когда раздел последний раз начинал загрузку — для RefreshOnShow.</summary>
     private DateTime _loadedUtc = DateTime.UtcNow;
+
+    /// <summary>2026-11-29: «Обновить» в строке над разделом программы владельца — перечитать сейчас.</summary>
+    public void ReloadNow() => Render();
 
     public DateTime? RefreshOnShow()
     {

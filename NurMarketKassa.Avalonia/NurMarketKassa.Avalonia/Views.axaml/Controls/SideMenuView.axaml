@@ -500,11 +500,7 @@
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource BrushTextSoft}"/>
                             </StackPanel>
-                            <!-- 2026-10-19, К1 (аудит 19.10, проблема 6): сумма в кассе — цветом текста (жёлтый на белом не читался). -->
-                            <TextBlock Text="{Binding ShiftBalanceText}"
-                                       FontSize="20"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource BrushText}"/>
+                            <!-- 2026-11-29 (решение владельца): сумма в кассе убрана из меню — видна только в отчётах Z и X. -->
                             <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
                                 <TextBlock Grid.Column="0"
                                            Text="{Binding CashierLabel}"
@@ -1298,11 +1294,9 @@
                                 </Panel>
                             </Button>
                         </Grid>
-                        <!-- «В кассе» слева, плашка смены справа (смена закрыта — плашка слева, суммы нет). -->
-                        <Grid ColumnDefinitions="*,Auto" Margin="0,12,8,0">
-                            <TextBlock x:Name="NewInTillCaption" FontSize="12.5" Opacity="0.75" VerticalAlignment="Center"
-                                       IsVisible="{Binding IsShiftOpen}"/>
-                            <Panel x:Name="NewShiftPill" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <!-- 2026-11-29 (решение владельца): суммы в кассе («В кассе N сом») в меню больше нет — видна только в отчётах Z и X; плашка смены слева. -->
+                        <Grid Margin="0,12,8,0">
+                            <Panel x:Name="NewShiftPill" HorizontalAlignment="Left" VerticalAlignment="Center">
                                 <Border Classes="hero-fill" CornerRadius="11" Opacity="0.13"/>
                                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="9,3,11,4">
                                     <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource BrushSuccess}"
@@ -1314,8 +1308,6 @@
                                 </StackPanel>
                             </Panel>
                         </Grid>
-                        <TextBlock x:Name="NewBalanceText" IsVisible="{Binding IsShiftOpen}" Text="{Binding ShiftBalanceText}"
-                                   Margin="0,2,8,0" FontSize="26" FontWeight="Bold" TextWrapping="Wrap" Classes="num"/>
                         <!-- Три кнопки: смена (закрыть — обводкой; открыть — залитая), сменить кассира, выйти. -->
                         <Grid ColumnDefinitions="*,8,*,8,*" Margin="0,12,8,0">
                             <Panel Classes="km-cell km-fixed">

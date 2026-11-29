@@ -128,7 +128,8 @@ public static class SaleReceiptTextBuilder
             linesTotal += sumDec;
 
             // Название целиком с переносом — обрезать нельзя, кассир по нему сверяет товар.
-            foreach (var part in ReceiptLineLayout.WrapLeft(name, w))
+            // 2026-11-27 (чек Умага): штрихкод товара по опции «Печатать штрихкод товара в чеке» (выключена — строка прежняя).
+            foreach (var part in ReceiptItemBarcode.NameLines(name, ReceiptItemBarcode.ForLine(line), w, ReceiptLineLayout.WrapLeft))
                 Line(part);
 
             foreach (var part in ReceiptLineLayout.FormatItemBlock(

@@ -20,7 +20,7 @@ public sealed class SaleReceiptCardData
 {
     public enum StatusKind { Paid, Debt, Return }
 
-    public sealed record Line(string Name, string QtyPrice, string Total, string? Discount, string? Returned = null);
+    public sealed record Line(string Name, string QtyPrice, string Total, string? Discount, string? Returned = null, string? Barcode = null); // 2026-11-27: Barcode — штрихкод товара (опция «Печатать штрихкод товара в чеке»), null — не показывать
 
     /// <summary>Строка блока оплаты. Accent: 0 — обычная, 1 — предупреждающий цвет (долг), 2 — цвет скидки, 3 — жирная (сдача).</summary>
     /// <summary>2026-11-20: Meta («11.11 16:34») и Badge («АННУЛИРОВАН») заданы только у строки возврата — её рисуют двухстрочной карточкой
@@ -217,7 +217,8 @@ public sealed class SaleReceiptCardData
                 if (Money(line, key) is { } ld && ld > 0.005m) { lineDiscount = ld; break; }
             d.Lines.Add(new Line(CartDisplayHelper.ItemTitle(line), // 2026-11-21: название товара + variant_name
                 $"{qty.ToString("0.###", RuCulture)}{(unit.Length == 0 ? "" : " " + unit)} × {Fmt(price)}", Fmt(sum),
-                lineDiscount > 0 ? Tr.T("скидка −", "арзандатуу −", "discount −", "indirim −", "chegirma −") + Fmt(lineDiscount) : null));
+                lineDiscount > 0 ? Tr.T("скидка −", "арзандатуу −", "discount −", "indirim −", "chegirma −") + Fmt(lineDiscount) : null,
+                Barcode: ReceiptItemBarcode.ForLine(line)));
         }
 
         var due = total ?? linesTotal - discount;
@@ -262,7 +263,7 @@ public sealed class SaleReceiptCardData
                         d.Payment.Add(new Row(Tr.T("Сдача", "Кайтарым", "Change", "Para üstü", "Qaytim"), Fmt(change), 3));
                 }
                 break;
-            case "transfer" or "card" or "mbank" or "bakai":
+            case "transfer" or "card" or "qr" or "mbank" or "optima" or "obank" or "bakai": // 2026-11-29: qr и банки сервера — тоже безнал
                 d.Payment.Add(new Row(Tr.T("Безналичными", "Накталайсыз", "Non-cash", "Nakitsiz", "Naqdsiz"), Fmt(due)));
                 break;
             case "mixed" or "split":
@@ -366,7 +367,8 @@ public sealed class SaleReceiptCardData
         var i = 0;
         foreach (var l in Lines)
         {
-            b.AppendLine($"{++i}. {l.Name}");
+            b.AppendLine($"{++i}. {l.Name}{(l.Barcode is { Length: > 0 } bc && !ReceiptItemBarcode.OwnLine ? $" [{bc}]" : "")}");
+            if (l.Barcode is { Length: > 0 } ownBc && ReceiptItemBarcode.OwnLine) b.AppendLine($"  [{ownBc}]");
             b.AppendLine($"  {l.QtyPrice} = {l.Total}");
             if (l.Discount is { Length: > 0 }) b.AppendLine("  " + l.Discount);
             if (l.Returned is { Length: > 0 }) b.AppendLine("  " + l.Returned);

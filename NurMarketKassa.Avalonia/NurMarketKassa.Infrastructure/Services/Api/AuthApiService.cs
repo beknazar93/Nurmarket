@@ -31,6 +31,9 @@ public sealed class AuthApiService : IAuthApiService, IConditionalProfileApi
     public Task<JsonElement> LoginAsync(string email, string password, bool replaceDevice, CancellationToken ct = default) =>
         _client.LoginAsync(email, password, ct, replaceDevice);
 
+    public Task<JsonElement> LoginByBadgeAsync(string code, string? pin, bool replaceDevice, CancellationToken ct = default) =>
+        _client.LoginByBadgeAsync(code, pin, replaceDevice, ct);
+
     public Task<bool> RefreshAccessAsync(CancellationToken ct = default) =>
         _client.RefreshAccessAsync(ct);
 

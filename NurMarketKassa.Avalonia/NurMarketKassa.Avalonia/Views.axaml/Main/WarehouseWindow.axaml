@@ -973,7 +973,7 @@
                                                         </Border>
                                                         <!-- 2026-11-20 (ТЗ «Автозапчасти», АЗ10): состояние детали («ОРИГ», «АНАЛОГ», «Б/У») и ячейка — только в сфере «Автозапчасти» (в других сферах пусто и скрыто). Каталожный номер — колонка «Код» слева. -->
                                                         <Border IsVisible="{ReflectionBinding HasPartBadge}" Padding="6,1" CornerRadius="6" Background="{DynamicResource BrushPanelSoft}" VerticalAlignment="Center">
-                                                            <TextBlock Text="{ReflectionBinding PartBadgeText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                            <TextBlock Text="{ReflectionBinding PartBadgeText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
                                                         </Border>
                                                         <TextBlock Text="{ReflectionBinding PartCellText}" IsVisible="{ReflectionBinding HasPartCell}" FontSize="12" FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center"/>
@@ -1090,7 +1090,7 @@
                                                         <TextBlock Text="{ReflectionBinding StockWithUnitText}"
                                                                    FontSize="13" FontWeight="Bold"/>
                                                     </Border>
-                                                    <TextBlock Text="{ReflectionBinding ReservedInfo}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="112"
+                                                    <TextBlock Text="{ReflectionBinding ReservedInfo}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="112"
                                                                Foreground="{DynamicResource BrushTextSoft}"
                                                                IsVisible="{ReflectionBinding HasReservedInfo}"
                                                                ToolTip.Tip="{ReflectionBinding ReservedInfo}"/>
@@ -1606,7 +1606,7 @@
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center" Spacing="1">
                                                 <TextBlock Text="{ReflectionBinding QtyInputText, Converter={x:Static views:WarehouseWindow.CommaDecimal}}"/>
-                                                <TextBlock FontSize="11.5" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                                <TextBlock FontSize="12" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushTextSoft}" Text="{ReflectionBinding PackShortNote}" ToolTip.Tip="{ReflectionBinding PackNote}"
                                                            IsVisible="{ReflectionBinding PackMode}"/>
                                                 <TextBlock FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Right" TextAlignment="Right" TextTrimming="CharacterEllipsis" Cursor="Hand" TextDecorations="Underline"
@@ -1622,7 +1622,7 @@
                                                 <TextBox Classes="rcv-pieces" IsVisible="{ReflectionBinding PackMode}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0" FontSize="13"
                                                          VerticalContentAlignment="Center" HorizontalContentAlignment="Right" Watermark="{x:Static views:WarehouseWindow.PackPiecesHintText}"
                                                          Text="{ReflectionBinding PiecesInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}"/>
-                                                <TextBlock FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right" TextAlignment="Right" TextTrimming="CharacterEllipsis" Cursor="Hand"
+                                                <TextBlock FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" TextAlignment="Right" TextTrimming="CharacterEllipsis" Cursor="Hand"
                                                            Foreground="{DynamicResource BrushAccent}" Text="{ReflectionBinding PackLinkShort}" ToolTip.Tip="{ReflectionBinding PackLinkHint}" Tag="rcv-packlink" PointerPressed="ReceivingPackLink_PointerPressed"/>
                                             </StackPanel>
                                         </DataTemplate>
@@ -1637,9 +1637,9 @@
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center" Spacing="1">
                                                 <TextBlock Text="{ReflectionBinding PurchaseInputText, Converter={x:Static views:WarehouseWindow.CommaDecimal}}"/>
-                                                <TextBlock FontSize="11.5" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                                                <TextBlock FontSize="12" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushTextSoft}" Text="{ReflectionBinding PackPriceNote}" IsVisible="{ReflectionBinding PackMode}"/>
-                                                <TextBlock FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                                                <TextBlock FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushDanger}" Text="{ReflectionBinding PackLossShort}" ToolTip.Tip="{ReflectionBinding PackLossText}"
                                                            IsVisible="{ReflectionBinding PackLossShort, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                             </StackPanel>
@@ -1650,7 +1650,7 @@
                                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                                 <TextBox Text="{ReflectionBinding PurchaseInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0"
                                                          VerticalContentAlignment="Center" HorizontalContentAlignment="Right" FontSize="14"/>
-                                                <TextBlock FontSize="11.5" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                                                <TextBlock FontSize="12" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushTextSoft}" Text="{ReflectionBinding PackPriceNote}" IsVisible="{ReflectionBinding PackMode}"/>
                                             </StackPanel>
                                         </DataTemplate>
@@ -1836,7 +1836,7 @@
                                 <!-- Поиск товара -->
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="{DynamicResource warehouse.findProductLabel}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextMuted}" FontSize="13" />
-                                    <TextBox x:CompileBindings="False"
+                                    <TextBox x:Name="WriteOffSearchBox" x:CompileBindings="False"
                                              Text="{Binding WriteOffSearchText}"
                                              Watermark="{DynamicResource warehouse.startTypingWatermark}"
                                              KeyDown="SearchBox_KeyDown"/>
@@ -1860,11 +1860,30 @@
                                 <!-- Товар -->
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="{DynamicResource warehouse.selectedProductLabel}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextMuted}" FontSize="13" />
-                                    <TextBox IsReadOnly="True"
-                                             Text="{Binding WriteOffProductName, Mode=OneWay}"
-                                             FontWeight="Bold"
-                                             Foreground="{DynamicResource BrushText}"
-                                             Background="{DynamicResource BrushInputAlt}" />
+                                    <!-- 2026-11-27 (жалоба владельца: «в списании после добавления товара по ошибке нельзя удалить и очистить»):
+                                         справа от выбранного товара «✕ Убрать» (44 px, недоступна без товара) и «↶ Вернуть» (виден после «убрать»); Del / Ctrl+Z — WarehouseWindow.WriteOffClear.cs. -->
+                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                        <TextBox IsReadOnly="True"
+                                                 Text="{Binding WriteOffProductName, Mode=OneWay}"
+                                                 FontWeight="Bold" MinHeight="44" VerticalContentAlignment="Center"
+                                                 Foreground="{DynamicResource BrushText}"
+                                                 Background="{DynamicResource BrushInputAlt}" />
+                                        <Button x:Name="WriteOffClearButton" Grid.Column="1" Classes="SecondaryButton"
+                                                AutomationProperties.AutomationId="writeoff-clear"
+                                                Width="44" Height="44" MinWidth="44" Padding="0" Margin="6,0,0,0"
+                                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                                Content="✕" FontSize="16"
+                                                Command="{Binding WriteOffClearCommand}"/>
+                                        <Button x:Name="WriteOffUndoButton" Grid.Column="2" Classes="SecondaryButton"
+                                                AutomationProperties.AutomationId="writeoff-undo"
+                                                Width="44" Height="44" MinWidth="44" Padding="0" Margin="6,0,0,0"
+                                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                                Content="↶" FontSize="18"
+                                                IsVisible="{Binding CanUndoWriteOffClear}"
+                                                Command="{Binding WriteOffUndoClearCommand}"/>
+                                    </Grid>
+                                    <TextBlock x:Name="WriteOffKeysHint" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,0"
+                                               Foreground="{DynamicResource BrushTextSoft}"/>
                                     <!-- 2026-10-19, О9: «Штрих-код:» было вписано по-русски на всех языках; без товара строки нет. -->
                                     <TextBlock Foreground="{DynamicResource BrushTextSoft}" FontSize="12" Margin="2,0,0,0"
                                                IsVisible="{Binding WriteOffBarcode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -2018,14 +2037,16 @@
                         <!-- Фильтр статусов — кнопками, а не выпадающим списком (2026-09-25, «статусы
                              серые, не нажимаются»): у окна склада своя рамка без системного хрома, и
                              всплывающий список ComboBox в таком окне у Avalonia не открывается. -->
-                        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,0,0,10">
-                            <Border Grid.Column="0" Classes="sec-segment" IsVisible="{Binding #TransferStatusPills.IsVisible}">
+                        <!-- 2026-11-28 (сенсорный моноблок 1024×768, ky 800×800): колонки «Auto,*» оставляли подписи-итогу узкую полоску (ряд статусов на кыргызском — 632 из 660 точек), и она переносилась по букве —
+                             строка росла до 2000 точек и «Жокко чыгарылды» уходили за край. WrapPanel: итог встаёт рядом, а если не помещается — на следующую строку. -->
+                        <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+                            <Border Classes="sec-segment" Margin="0,0,0,4" IsVisible="{Binding #TransferStatusPills.IsVisible}">
                                 <StackPanel x:Name="TransferStatusPills" Orientation="Horizontal" Spacing="2" IsVisible="False"/>
                             </Border>
-                            <TextBlock Grid.Column="1" x:Name="MovementsSummaryText" Margin="12,0,0,0" VerticalAlignment="Center"
+                            <TextBlock x:Name="MovementsSummaryText" Margin="12,0,0,4" VerticalAlignment="Center"
                                        TextWrapping="Wrap"
                                        FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"/>
-                        </Grid>
+                        </WrapPanel>
 
                         <DataGrid Grid.Row="2" x:Name="TransfersGrid"
                                   x:CompileBindings="False"

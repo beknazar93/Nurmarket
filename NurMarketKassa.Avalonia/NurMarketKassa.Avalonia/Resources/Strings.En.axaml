@@ -152,6 +152,9 @@
   <x:String x:Key="printSettings.previewTextReceipt">Preview text receipt</x:String>
   <x:String x:Key="printSettings.qrHeader">QR code</x:String>
   <x:String x:Key="printSettings.linkQr">QR with a link to the e-receipt</x:String>
+  <x:String x:Key="printSettings.itemBarcode">Product barcode on the receipt</x:String>
+  <x:String x:Key="printSettings.itemBarcodeOwnLine">Barcode on its own line</x:String>
+  <x:String x:Key="printSettings.itemBarcodeHint">Each item line prints the product barcode: “Name [4600…]”, like other tills. A product without a barcode gets no brackets. Off — the receipt stays as before.</x:String>
   <x:String x:Key="printSettings.shopQr">Shop QR “Order online”</x:String>
   <x:String x:Key="printSettings.shopQrHint">A second QR at the bottom of the receipt takes the customer to your shop's storefront (market.nurcrm.kg), where they can order online. Printed only if the shop has a storefront. On a price tag, use the “Shop QR” element in the price tag editor.</x:String>
   <x:String x:Key="printSettings.uploadQr">Upload QR</x:String>

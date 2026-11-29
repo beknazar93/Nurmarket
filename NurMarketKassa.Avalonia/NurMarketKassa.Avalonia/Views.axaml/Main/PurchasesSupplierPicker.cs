@@ -29,6 +29,9 @@ public sealed class PurchasesSupplierPicker : Grid
     private SupplierInfo? _selected;
     private bool _loading;
     private bool _fromMemory; // 2026-11-06 (Б-5): список взят из памяти кассы (нет связи) — в списке подсказка
+    private DateTimeOffset? _cachedAt; // 2026-11-28: когда сохранённая копия получена с сервера (подпись «обновлено …» под кнопкой)
+    private bool _loadFailed; // 2026-11-28: списка нет ни с сервера, ни из копии (первый запуск без связи) — в списке «не загрузился» и «Повторить», а не «Поставщиков пока нет»
+    private readonly TextBlock _note = new() { FontSize = 12 /* 2026-11-29: 11,5 → 12 — минимальный кегль (AllOwnerSections_NoOverlap_Targets_Fonts) */,TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(2, 3, 0, 0), Name = "SuppliersCacheNote" };
 
     private Action? _recoveredHook;
 
@@ -61,7 +64,7 @@ public sealed class PurchasesSupplierPicker : Grid
                 return;
             }
 
-            Avalonia.Threading.Dispatcher.UIThread.Post(async () => { if (picker._fromMemory) await picker.LoadAsync().ConfigureAwait(true); });
+            Avalonia.Threading.Dispatcher.UIThread.Post(async () => { if (picker._fromMemory || picker._loadFailed) await picker.LoadAsync().ConfigureAwait(true); });
         };
         return hook;
     }
@@ -81,6 +84,11 @@ public sealed class PurchasesSupplierPicker : Grid
     {
         _svc = svc;
         ColumnDefinitions = new ColumnDefinitions("*,Auto");
+        RowDefinitions = new RowDefinitions("Auto,Auto"); // 2026-11-28: вторая строка — подпись «из сохранённой копии» (скрыта, пока связь есть)
+        Use(_note, TextBlock.ForegroundProperty, "BrushTextSoft");
+        Grid.SetRow(_note, 1);
+        Grid.SetColumnSpan(_note, 2);
+        Children.Add(_note);
         var chevron = new TextBlock { Text = "▾", FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         Use(_text, TextBlock.ForegroundProperty, "BrushText");
         Use(chevron, TextBlock.ForegroundProperty, "BrushTextSoft");
@@ -162,39 +170,50 @@ public sealed class PurchasesSupplierPicker : Grid
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(40));
-            _all = await _svc.ListAsync(cts.Token).ConfigureAwait(true);
-            _fromMemory = false;
-            DropRecoveredHook(); // 2026-11-07: список с сервера получен — ждать «связь вернулась» больше не нужно
-            // 2026-11-06 (Б-5): удачный список запоминается в память кассы — без интернета (и при «предохранителе») окно возьмёт его.
-            PurchaseReceivingService.RememberSuppliers(_all);
+            // 2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): единая политика — сервер не ответил за 8 с (или отказал) — сохранённая копия сразу (SuppliersLoadPolicy);
+            // раньше копию брали только после 40-секундного ожидания.
+            var load = await _svc.ListWithSnapshotAsync(cts.Token).ConfigureAwait(true);
+            _all = load.Items;
+            _fromMemory = load.FromCache;
+            _cachedAt = load.CachedAt;
+            _loadFailed = false;
+            if (load.FromCache)
+            {
+                // Связь вернулась — список обновляется сам (подсказка «обновится, когда появится интернет»).
+                SubscribeRecovered();
+                PosLogger.Log($"Закупки: поставщики взяты из сохранённой копии ({_all.Count}).", "WARNING");
+            }
+            else
+            {
+                DropRecoveredHook(); // 2026-11-07: список с сервера получен — ждать «связь вернулась» больше не нужно
+                // 2026-11-06 (Б-5): удачный список запоминается в память кассы (и, с 2026-11-28, в полную копию) — без интернета (и при «предохранителе») окно возьмёт его.
+                PurchaseReceivingService.RememberSuppliers(_all);
+            }
             if (_selected is { } s)
                 _selected = _all.FirstOrDefault(x => x.Id == s.Id) ?? s;
         }
         catch (Exception ex)
         {
             PosLogger.Log($"Закупки: поставщики не загружены ({ex.Message}).", "WARNING");
-            // 2026-11-06 (живой тест, Б-5): при ЛЮБОМ отказе (нет интернета, «предохранитель», 401) берём список из памяти кассы. Пусто — только если памяти нет вовсе.
-            if (_all.Count == 0 && PurchaseReceivingService.CachedSuppliers() is { } cached)
-            {
-                _all = cached.Select(c => new SupplierInfo(c.Id, c.Name, c.Phone ?? "", "", "", c.Inn ?? "", "", "", "", "", null))
-                    .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-                _fromMemory = true;
-                // Связь вернулась — список обновляется сам (подсказка «обновится, когда появится интернет»).
-                if (_recoveredHook is null)
-                {
-                    _recoveredHook = MakeRecoveredHook(new WeakReference<PurchasesSupplierPicker>(this));
-                    ServerOutageMonitor.Recovered += _recoveredHook;
-                }
-                PosLogger.Log($"Закупки: поставщики взяты из памяти кассы ({_all.Count}).", "WARNING");
-                if (_selected is { } sel)
-                    _selected = _all.FirstOrDefault(x => x.Id == sel.Id) ?? sel;
-            }
+            // Копии нет вовсе (первый запуск без связи) — список остаётся прежним (или пустым), в нём «не загрузился» и «Повторить»; связь вернётся — загрузится сам.
+            _loadFailed = _all.Count == 0;
+            if (_loadFailed)
+                SubscribeRecovered();
         }
         finally
         {
             _loading = false;
             Render();
         }
+    }
+
+    /// <summary>2026-11-28: подписка на «связь вернулась» (по слабой ссылке, см. MakeRecoveredHook) — один раз.</summary>
+    private void SubscribeRecovered()
+    {
+        if (_recoveredHook is not null)
+            return;
+        _recoveredHook = MakeRecoveredHook(new WeakReference<PurchasesSupplierPicker>(this));
+        ServerOutageMonitor.Recovered += _recoveredHook;
     }
 
     /// <summary>Заполнить список без запроса (стенд снимков, переход из «Пополнения»).</summary>
@@ -241,7 +260,21 @@ public sealed class PurchasesSupplierPicker : Grid
                          : T("Выберите поставщика", "Жеткирүүчүнү тандаңыз", "Choose a supplier", "Tedarikçi seçin", "Yetkazib beruvchini tanlang"));
         Use(_text, TextBlock.ForegroundProperty, _selected is null && !AllowAll ? "BrushTextSoft" : "BrushText");
         _text.FontWeight = _selected is null ? FontWeight.Normal : FontWeight.SemiBold;
+        // 2026-11-28: подпись под кнопкой — список из сохранённой копии (нет связи) или не загрузился; со связью скрыта.
+        _note.IsVisible = !_loading && (_fromMemory || _loadFailed);
+        _note.Text = _fromMemory
+            ? T($"Нет связи — список из сохранённой копии ({Stamp(_cachedAt)})", $"Байланыш жок — тизме сакталган көчүрмөдөн ({Stamp(_cachedAt)})",
+                $"No connection — the list is from the saved copy ({Stamp(_cachedAt)})", $"Bağlantı yok — liste kayıtlı kopyadan ({Stamp(_cachedAt)})",
+                $"Aloqa yo'q — ro'yxat saqlangan nusxadan ({Stamp(_cachedAt)})")
+            : _loadFailed
+                ? T("Список поставщиков не загрузился — нет связи", "Жеткирүүчүлөр тизмеси жүктөлгөн жок — байланыш жок", "The supplier list didn't load — no connection",
+                    "Tedarikçi listesi yüklenemedi — bağlantı yok", "Yetkazib beruvchilar ro'yxati yuklanmadi — aloqa yo'q")
+                : "";
     }
+
+    /// <summary>2026-11-28: время копии для подписи: сегодня — «14:05», раньше — «27.11 14:05».</summary>
+    private static string Stamp(DateTimeOffset? at) =>
+        at?.LocalDateTime is { } t ? (t.Date == DateTime.Today ? t.ToString("HH:mm") : t.ToString("dd.MM HH:mm")) : "—";
 
     private void RenderList()
     {
@@ -250,13 +283,36 @@ public sealed class PurchasesSupplierPicker : Grid
         {
             var note = new TextBlock
             {
-                Text = T("Список поставщиков из памяти кассы — обновится, когда появится интернет.", "Жеткирүүчүлөр тизмеси кассанын эс тутумунан — интернет пайда болгондо жаңырат.",
-                    "The supplier list is from the till's memory — it will refresh when the internet is back.", "Tedarikçi listesi kasanın belleğinden — internet gelince güncellenecek.",
-                    "Yetkazib beruvchilar ro'yxati kassa xotirasidan — internet paydo bo'lganda yangilanadi."),
+                Text = T($"Список поставщиков из сохранённой копии ({Stamp(_cachedAt)}) — обновится, когда появится интернет.", $"Жеткирүүчүлөр тизмеси сакталган көчүрмөдөн ({Stamp(_cachedAt)}) — интернет пайда болгондо жаңырат.",
+                    $"The supplier list is from the saved copy ({Stamp(_cachedAt)}) — it will refresh when the internet is back.", $"Tedarikçi listesi kayıtlı kopyadan ({Stamp(_cachedAt)}) — internet gelince güncellenecek.",
+                    $"Yetkazib beruvchilar ro'yxati saqlangan nusxadan ({Stamp(_cachedAt)}) — internet paydo bo'lganda yangilanadi."),
                 FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 2, 6, 6),
             };
             Use(note, TextBlock.ForegroundProperty, "BrushTextSoft");
             _list.Children.Add(note);
+        }
+        // 2026-11-28: списка нет ни с сервера, ни из копии (первый запуск без связи) — понятное состояние с «Повторить», а не «Поставщиков пока нет» (список не пуст — он не загрузился).
+        if (_all.Count == 0 && _loadFailed)
+        {
+            var failed = new TextBlock
+            {
+                Text = T("Список поставщиков не загрузился — нет связи. Он загрузится сам, когда появится интернет, или нажмите «Повторить».", "Жеткирүүчүлөр тизмеси жүктөлгөн жок — байланыш жок. Интернет пайда болгондо өзү жүктөлөт же «Кайталоо» басыңыз.",
+                    "The supplier list didn't load — no connection. It will load by itself when the internet is back, or press “Retry”.", "Tedarikçi listesi yüklenemedi — bağlantı yok. İnternet gelince kendiliğinden yüklenir veya «Tekrar dene»ye basın.",
+                    "Yetkazib beruvchilar ro'yxati yuklanmadi — aloqa yo'q. Internet paydo bo'lganda o'zi yuklanadi yoki «Qayta urinish»ni bosing."),
+                FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 8),
+            };
+            Use(failed, TextBlock.ForegroundProperty, "BrushText");
+            _list.Children.Add(failed);
+            var retry = new Button
+            {
+                Content = StateBlock.RetryText, MinHeight = 44, Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 6), VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            retry.Classes.Add("sec-outline");
+            Avalonia.Automation.AutomationProperties.SetName(retry, StateBlock.RetryText);
+            retry.Click += async (_, _) => { await LoadAsync().ConfigureAwait(true); RenderList(); };
+            _list.Children.Add(retry);
+            return;
         }
         var q = (_search.Text ?? "").Trim();
         var digits = new string(q.Where(char.IsDigit).ToArray());

@@ -182,7 +182,7 @@ public partial class SaleDoneBar : UserControl
         var key = method switch
         {
             "cash" => "csh.checkout.cash",
-            "transfer" => "csh.checkout.transfer",
+            "transfer" or "card" or "qr" => "csh.checkout.transfer", // 2026-11-29: card/qr с сервера — тоже безнал
             "debt" => "csh.checkout.debt",
             "mixed" => "csh.checkout.mixed",
             _ => null,

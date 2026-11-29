@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -32,6 +33,12 @@ internal sealed class CashierBadgeWindow : Window
     private readonly Button _revoke;
     private readonly Button _save;
     private string? _code;
+    private TextBlock? _about;
+    private string? _aboutLocal;
+    // 2026-11-28 (ответ Умара 28.11, бейджи на сервере): сервер объявил badge_login — выпуск/отзыв идут на сервер (users/employees/{id}/badges/), реестр кассы не пишется.
+    private bool _serverMode;
+    private bool _serverLoaded;
+    private CashierBadgeServer.ServerBadge? _serverActive;
 
     private static readonly (int Days, Func<string> Text)[] Validities =
     {
@@ -83,6 +90,7 @@ internal sealed class CashierBadgeWindow : Window
             FontSize = 13, TextWrapping = TextWrapping.Wrap,
         };
         about.Bind(TextBlock.ForegroundProperty, about.GetResourceObservable("BrushTextSoft"));
+        _about = about;
 
         var options = new WrapPanel { Orientation = Orientation.Horizontal };
         options.Children.Add(Labeled(Tr.T("Срок действия", "Мөөнөтү", "Valid for", "Geçerlilik", "Amal qilish muddati"), _validity));
@@ -107,8 +115,42 @@ internal sealed class CashierBadgeWindow : Window
         close.Click += (_, _) => Close();
 
         Content = SectionCards.Shell(Title!, _name, content, SectionCards.Buttons(close, _save, _revoke, issue));
+        _serverMode = CashierBadgeServer.IssueSupported;
+        if (_serverMode)
+        {
+            _aboutLocal = about.Text;
+            about.Text = Tr.T("Кассир подносит QR к сканеру на экране входа кассы — касса открывается от его имени, с его правами. QR проверяет сервер NurCRM, поэтому бейдж работает на любой кассе компании сразу после выпуска, а отозванный перестаёт работать сразу везде. В QR нет пароля: это случайный ключ, он показывается один раз. Потерял бейдж — нажмите «Отозвать».",
+                "Кассир кассанын кирүү экранында QR'ды сканерге жакындатат — касса анын атынан, анын укуктары менен ачылат. QR'ды NurCRM сервери текшерет, ошондуктан бейдж чыгарылган замат компаниянын каалаган кассасында иштейт, ал эми жокко чыгарылганы дароо баардык жерде токтойт. QR'да сырсөз жок: бул кокус ачкыч, ал бир жолу көрсөтүлөт. Бейджди жоготсо — «Жокко чыгаруу» басыңыз.",
+                "The cashier holds the QR to the scanner on the till's sign-in screen — the till opens in their name, with their rights. The NurCRM server checks the QR, so the badge works on any till of the company right after issuing, and a revoked one stops working everywhere at once. The QR holds no password: it is a random key shown once. Badge lost — press “Revoke”.",
+                "Kasiyer QR'ı kasa giriş ekranında tarayıcıya tutar — kasa onun adına, onun yetkileriyle açılır. QR'ı NurCRM sunucusu doğrular; bu yüzden rozet oluşturulduktan hemen sonra şirketin her kasasında çalışır, iptal edilen ise her yerde anında durur. QR'da şifre yok: bir kez gösterilen rastgele bir anahtardır. Rozet kaybolursa «İptal et»e basın.",
+                "Kassir QR'ni kassaning kirish ekranida skanerga yaqinlashtiradi — kassa uning nomidan, uning huquqlari bilan ochiladi. QR'ni NurCRM serveri tekshiradi, shuning uchun beydj chiqarilgan zahoti kompaniyaning istalgan kassasida ishlaydi, bekor qilingani esa hamma joyda darhol to'xtaydi. QR'da parol yo'q: bu bir marta ko'rsatiladigan tasodifiy kalit. Beydj yo'qolsa — «Bekor qilish»ni bosing.");
+            _ = LoadServerStatusAsync();
+        }
         RefreshStatus();
         Closed += (_, _) => _code = null; // код живёт только пока открыто окно
+    }
+
+    /// <summary>2026-11-28: действующий бейдж сотрудника на сервере (GET users/employees/{id}/badges/). 404 — сервер этот адрес не знает: окно работает по-старому (реестр кассы).</summary>
+    private async Task LoadServerStatusAsync()
+    {
+        try
+        {
+            var list = await CashierBadgeServer.ListAsync(App.GetRequiredService<NurMarketApiClient>(), _employeeId);
+            _serverActive = list.Where(b => b.IsActive).OrderByDescending(b => b.CreatedAt ?? DateTimeOffset.MinValue).FirstOrDefault();
+            _serverLoaded = true;
+        }
+        catch (ApiException ex) when (ex.StatusCode == 404)
+        {
+            _serverMode = false; // старый сервер — прежняя схема
+            if (_about is not null && _aboutLocal is not null)
+                _about.Text = _aboutLocal;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"QR-бейджи: список с сервера не получен ({ex.GetType().Name}).", "STAFF");
+            _serverLoaded = true; // статус неизвестен — окно не зависает, выпускать можно
+        }
+        RefreshStatus();
     }
 
     private static Control Labeled(string label, Control field)
@@ -120,6 +162,11 @@ internal sealed class CashierBadgeWindow : Window
 
     private void RefreshStatus()
     {
+        if (_serverMode)
+        {
+            RefreshServerStatus();
+            return;
+        }
         var now = DateTimeOffset.UtcNow;
         var active = CashierBadgeRegistry.ActiveFor(CashierBadgeRegistry.Parse(UserPreferences.Instance.CashierBadgesJson), _employeeId, now);
         _revoke.IsVisible = active is not null;
@@ -133,6 +180,39 @@ internal sealed class CashierBadgeWindow : Window
             ? DateTimeOffset.FromUnixTimeMilliseconds(exp).ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
             : null;
         var pin = active.RequiresPin
+            ? Tr.T(", с PIN", ", PIN менен", ", with PIN", ", PIN'li", ", PIN bilan")
+            : "";
+        _status.Text = until is null
+            ? Tr.T($"QR-бейдж действует: выпущен {created}, бессрочно{pin}.", $"QR-бейдж иштейт: {created} чыгарылган, мөөнөтсүз{pin}.", $"QR badge is active: issued {created}, no expiry{pin}.",
+                $"QR rozet geçerli: {created} oluşturuldu, süresiz{pin}.", $"QR-beydj amalda: {created} chiqarilgan, muddatsiz{pin}.")
+            : Tr.T($"QR-бейдж действует: выпущен {created}, до {until}{pin}.", $"QR-бейдж иштейт: {created} чыгарылган, {until} чейин{pin}.", $"QR badge is active: issued {created}, until {until}{pin}.",
+                $"QR rozet geçerli: {created} oluşturuldu, {until} tarihine kadar{pin}.", $"QR-beydj amalda: {created} chiqarilgan, {until} gacha{pin}.");
+    }
+
+    /// <summary>2026-11-28: статус по данным сервера. Бейджи, выпущенные раньше в самой кассе (реестр магазина), серверу неизвестны — подсказка «перевыпустите».</summary>
+    private void RefreshServerStatus()
+    {
+        if (!_serverLoaded)
+        {
+            _revoke.IsVisible = false;
+            _status.Text = Tr.T("Проверяю QR-бейдж на сервере…", "QR-бейдж серверде текшерилүүдө…", "Checking the QR badge on the server…", "QR rozet sunucuda kontrol ediliyor…", "QR-beydj serverda tekshirilmoqda…");
+            return;
+        }
+        _revoke.IsVisible = _serverActive is not null;
+        if (_serverActive is null)
+        {
+            _status.Text = Tr.T("Действующего QR-бейджа нет.", "Иштеп жаткан QR-бейдж жок.", "No active QR badge.", "Geçerli QR rozet yok.", "Amaldagi QR-beydj yo'q.");
+            if (CashierBadgeRegistry.ActiveFor(CashierBadgeRegistry.Parse(UserPreferences.Instance.CashierBadgesJson), _employeeId, DateTimeOffset.UtcNow) is not null)
+                _status.Text += "\n" + Tr.T("Бейдж, выпущенный раньше в кассе, серверу неизвестен и по серверной схеме не работает — перевыпустите его кнопкой «Выпустить QR».",
+                    "Мурда кассада чыгарылган бейдж серверге белгисиз жана сервердик схема боюнча иштебейт — аны «QR чыгаруу» баскычы менен кайра чыгарыңыз.",
+                    "A badge issued earlier in the till is unknown to the server and does not work under the server scheme — reissue it with the “Issue QR” button.",
+                    "Daha önce kasada oluşturulan rozet sunucu tarafından bilinmiyor ve sunucu şemasında çalışmaz — «QR oluştur» düğmesiyle yeniden oluşturun.",
+                    "Avval kassada chiqarilgan beydj serverga noma'lum va server sxemasida ishlamaydi — uni «QR chiqarish» tugmasi bilan qayta chiqaring.");
+            return;
+        }
+        var created = _serverActive.CreatedAt is { } c ? c.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : "?";
+        var until = _serverActive.ExpiresAt is { } exp ? exp.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : null;
+        var pin = _serverActive.RequirePin
             ? Tr.T(", с PIN", ", PIN менен", ", with PIN", ", PIN'li", ", PIN bilan")
             : "";
         _status.Text = until is null
@@ -163,13 +243,18 @@ internal sealed class CashierBadgeWindow : Window
     private async Task IssueAsync()
     {
         SectionCards.ShowError(_error, null);
-        if (!CanWrite())
+        if (!_serverMode && !CanWrite()) // серверная схема: права проверяет сервер (владелец, администратор, «Редактирование сотрудников»)
             return;
         var pin = (_pin.Text ?? "").Trim();
         if (pin.Length > 0 && !CashierBadgeRegistry.IsValidPin(pin))
         {
             SectionCards.ShowError(_error, Tr.T("PIN — от 4 до 8 цифр (или оставьте поле пустым).", "PIN — 4төн 8ге чейин сан (же талааны бош калтырыңыз).",
                 "PIN must be 4 to 8 digits (or leave it empty).", "PIN 4 ile 8 hane arası olmalı (veya boş bırakın).", "PIN — 4 dan 8 gacha raqam (yoki maydonni bo'sh qoldiring)."), _pin);
+            return;
+        }
+        if (_serverMode)
+        {
+            await IssueServerAsync(pin);
             return;
         }
         var prefs = UserPreferences.Instance;
@@ -210,6 +295,11 @@ internal sealed class CashierBadgeWindow : Window
     private async Task RevokeAsync()
     {
         SectionCards.ShowError(_error, null);
+        if (_serverMode)
+        {
+            await RevokeServerAsync();
+            return;
+        }
         if (!CanWrite())
             return;
         var ok = await PosConfirmDialog.ShowModalAsync(this,
@@ -238,6 +328,98 @@ internal sealed class CashierBadgeWindow : Window
         _save.IsVisible = false;
         _qrHint.Text = "";
         RefreshStatus();
+    }
+
+    /// <summary>2026-11-28: выпуск через сервер (POST users/employees/{id}/badges/): срок и PIN — в теле, код приходит один раз. Прежний действующий бейдж сотрудника сервер отзывает сам.
+    /// 404 на адресе — сервер бейджей не знает: окно переходит на прежнюю схему и просит нажать ещё раз.</summary>
+    private async Task IssueServerAsync(string pin)
+    {
+        if (_serverActive is not null)
+        {
+            var ok = await PosConfirmDialog.ShowModalAsync(this,
+                Tr.T("Выпустить новый QR?", "Жаңы QR чыгарылсынбы?", "Issue a new QR?", "Yeni QR oluşturulsun mu?", "Yangi QR chiqarilsinmi?"),
+                Tr.T("Прежний QR-бейдж этого сотрудника перестанет работать на всех кассах.", "Бул кызматкердин мурунку QR-бейджи бардык кассаларда иштебей калат.",
+                    "This employee's previous QR badge will stop working on all tills.", "Bu personelin önceki QR rozeti tüm kasalarda çalışmayı durduracak.", "Bu xodimning oldingi QR-beydji barcha kassalarda ishlamay qoladi."),
+                Tr.T("Выпустить", "Чыгаруу", "Issue", "Oluştur", "Chiqarish"),
+                Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"),
+                PosConfirmAccent.Danger, enterCancels: true);
+            if (!ok)
+                return;
+        }
+        var days = Validities[Math.Clamp(_validity.SelectedIndex, 0, Validities.Length - 1)].Days;
+        try
+        {
+            var (badge, code) = await CashierBadgeServer.IssueAsync(App.GetRequiredService<NurMarketApiClient>(), _employeeId,
+                days > 0 ? DateTimeOffset.UtcNow.AddDays(days) : null, pin.Length > 0 ? pin : null);
+            _pin.Text = "";
+            PosLogger.Log($"QR-бейдж выпущен на сервере (срок {(days > 0 ? days + " дн." : "бессрочно")}, PIN {(pin.Length > 0 ? "да" : "нет")}).", "STAFF");
+            _code = code;
+            _qr.Data = code;
+            _qrFrame.IsVisible = true;
+            _save.IsVisible = true;
+            _qrHint.Text = Tr.T("QR показан один раз: сохраните картинку и распечатайте (или покажите кассиру). Потеряли — выпустите новый. Бейдж уже работает на всех кассах компании.",
+                "QR бир жолу көрсөтүлөт: сүрөттү сактап, басып чыгарыңыз (же кассирге көрсөтүңүз). Жоготсоңуз — жаңысын чыгарыңыз. Бейдж компаниянын бардык кассаларында иштейт.",
+                "The QR is shown once: save the image and print it (or show it to the cashier). Lost — issue a new one. The badge already works on every till of the company.",
+                "QR bir kez gösterilir: resmi kaydedip yazdırın (veya kasiyere gösterin). Kaybolursa yenisini oluşturun. Rozet şirketin tüm kasalarında şimdiden çalışır.",
+                "QR bir marta ko'rsatiladi: rasmni saqlab, chop eting (yoki kassirga ko'rsating). Yo'qolsa — yangisini chiqaring. Beydj kompaniyaning barcha kassalarida allaqachon ishlaydi.");
+            _serverActive = badge is { IsActive: true } ? badge : null;
+            _serverLoaded = true;
+            RefreshStatus();
+            _ = LoadServerStatusAsync(); // свежий статус (срок, PIN) с сервера
+        }
+        catch (ApiException ex) when (ex.StatusCode == 404)
+        {
+            _serverMode = false;
+            if (_about is not null && _aboutLocal is not null)
+                _about.Text = _aboutLocal;
+            RefreshStatus();
+            SectionCards.ShowError(_error, Tr.T("Сервер не поддерживает выпуск бейджей — нажмите «Выпустить QR» ещё раз (бейдж будет только для касс этого магазина).",
+                "Сервер бейджтерди чыгарууну колдобойт — «QR чыгаруу» баскычын дагы бир жолу басыңыз (бейдж бул дүкөндүн кассалары үчүн гана болот).",
+                "The server does not support issuing badges — press “Issue QR” again (the badge will work only on this shop's tills).",
+                "Sunucu rozet oluşturmayı desteklemiyor — «QR oluştur»a yeniden basın (rozet yalnızca bu mağazanın kasalarında çalışır).",
+                "Server beydj chiqarishni qo'llab-quvvatlamaydi — «QR chiqarish»ni yana bosing (beydj faqat shu do'kon kassalarida ishlaydi)."));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"QR-бейдж: выпуск на сервере не удался ({ex.GetType().Name}).", "STAFF");
+            SectionCards.ShowError(_error, CashierBadgeServer.IssueErrorMessage(ex));
+        }
+    }
+
+    /// <summary>2026-11-28: отзыв на сервере (DELETE users/employees/{id}/badges/{badge_id}/) — сразу на всех кассах.</summary>
+    private async Task RevokeServerAsync()
+    {
+        if (_serverActive is not { } active)
+            return;
+        var ok = await PosConfirmDialog.ShowModalAsync(this,
+            Tr.T("Отозвать QR-бейдж?", "QR-бейдж жокко чыгарылсынбы?", "Revoke the QR badge?", "QR rozet iptal edilsin mi?", "QR-beydj bekor qilinsinmi?"),
+            Tr.T("По этому QR больше нельзя будет войти ни на одной кассе — сразу. Вход паролем остаётся.",
+                "Бул QR менен эч бир кассага кирүүгө болбой калат — дароо. Сырсөз менен кирүү калат.",
+                "No till will accept this QR any more — immediately. Password sign-in stays.",
+                "Bu QR ile artık hiçbir kasaya girilemeyecek — hemen. Şifreyle giriş kalır.",
+                "Bu QR bilan endi hech bir kassaga kirib bo'lmaydi — darhol. Parol bilan kirish qoladi."),
+            Tr.T("Отозвать", "Жокко чыгаруу", "Revoke", "İptal et", "Bekor qilish"),
+            Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"),
+            PosConfirmAccent.Danger, enterCancels: true);
+        if (!ok)
+            return;
+        try
+        {
+            await CashierBadgeServer.RevokeAsync(App.GetRequiredService<NurMarketApiClient>(), _employeeId, active.Id);
+            PosLogger.Log("QR-бейдж сотрудника отозван на сервере.", "STAFF");
+            _serverActive = null;
+            _code = null;
+            _qr.Data = null;
+            _qrFrame.IsVisible = false;
+            _save.IsVisible = false;
+            _qrHint.Text = "";
+            RefreshStatus();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"QR-бейдж: отзыв на сервере не удался ({ex.GetType().Name}).", "STAFF");
+            SectionCards.ShowError(_error, CashierBadgeServer.IssueErrorMessage(ex));
+        }
     }
 
     /// <summary>Картинка бейджа 600×760: QR, имя сотрудника, подпись. Код в картинке — тот же ключ, храните её как ключ.</summary>

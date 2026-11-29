@@ -152,6 +152,17 @@ public sealed class CatalogCategoryGroupingTests
         });
     }
 
+    [Theory]
+    [InlineData(null, false)] // 2026-11-28: файл настроек есть, ключа нет (обновился с версии до 1.17.97) — каталог остаётся как был
+    [InlineData(true, true)] // записанное значение не трогаем
+    [InlineData(false, false)]
+    public void ExistingSettingsFile_WithoutKey_DoesNotTurnGroupingOn(bool? savedInFile, bool expected) =>
+        UserPreferences.ResolveCatalogGroupByCategory(savedInFile).Should().Be(expected);
+
+    [Fact]
+    public void NewClientWithoutSettingsFile_KeepsGroupingOnByDefault() =>
+        new UserPreferences().CatalogGroupByCategory.Should().BeTrue("новый клиент без файла настроек — по умолчанию включено");
+
     [Fact]
     public void SettingToggle_RebuildsImmediately()
     {

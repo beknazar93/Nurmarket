@@ -184,6 +184,8 @@ public partial class WarehouseWindow
     /// <summary>2026-10-22 (аудит 1.17.59, П-И, Б10): компактная вкладка «Товары» на низком окне (высота &lt; 800): плитки без
     /// пояснений (они в подсказке), промежутки уже, строка таблицы 44 (зона касания 44 сохранена; на высоком окне — прежние 52).
     /// Логика поиска, фильтров и таблицы не меняется — только размеры.</summary>
+    private bool _filtersNarrow; // 2026-11-29: «Список / Плитки» второй строкой (книжный экран)
+
     private void ApplyProductsCompact()
     {
         var compact = ClientSize.Height > 0 && ClientSize.Height < 800;
@@ -196,15 +198,30 @@ public partial class WarehouseWindow
         WarehouseKpiPanel.Margin = new Thickness(0, 0, 0, compact ? 6 : 14);
         ProductsSearchRow.Margin = new Thickness(0, 0, 0, compact ? 4 : 12);
         ProductsFilterRow.Margin = new Thickness(0, 0, 0, compact ? 0 : 12);
+        // 2026-11-29 (адаптация экранов, часть 2: книжный 768×1024): раздел ~680 точек — «Список / Плитки» налезал на «Поштучно» (группа фильтров не переносится внутри себя).
+        // Уже 760 точек вид списка встаёт второй строкой под фильтрами; шире — как было.
+        var narrowFilters = ClientSize.Width > 0 && ClientSize.Width < 760;
+        if (narrowFilters != _filtersNarrow && ViewListRadio.Parent?.Parent is Border viewSegment)
+        {
+            _filtersNarrow = narrowFilters;
+            ProductsFilterRow.RowDefinitions = narrowFilters ? new RowDefinitions("Auto,Auto") : new RowDefinitions();
+            Grid.SetRow(viewSegment, narrowFilters ? 1 : 0);
+            Grid.SetColumn(viewSegment, narrowFilters ? 0 : 1);
+            viewSegment.HorizontalAlignment = narrowFilters ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Stretch;
+            viewSegment.Margin = new Thickness(narrowFilters ? 0 : 12, 0, 0, 6);
+        }
         ProductsTabBorder.Padding = compact ? new Thickness(12, 8, 12, 6) : new Thickness(16);
         // 2026-10-23 (аудит круг 3, Б-6): моноблок 1024×600 — список был ~3,5 строки. Ниже 660 px плитки сводки скрыты (те же фильтры есть
         // кнопками «Все / Заканчивается / …» ниже), шапка окна плотнее; строка таблицы 44 (зона касания сохранена).
         var tiny = ClientSize.Height > 0 && ClientSize.Height < 660;
-        WarehouseKpiPanel.IsVisible = !tiny;
+        // 2026-11-28 (сенсорный моноблок Tovi TQ8 1024×768): на таком экране масштаб программы 100 % (раньше 90 %), и вкладка «Товары» оставляла таблице 3,5 строки.
+        // Окно шире 860 и не шире 1100 точек (класс screen-compact) и ниже 740 — как на 1024×600: плитки сводки скрыты, ряд «Наличие» виден (остальное — как у обычного компактного окна). Настройки не пишутся.
+        var hideKpi = tiny || (ClientSize.Height > 0 && ClientSize.Height < 740 && ClientSize.Width >= 860 && ScreenClasses.IsCompactWidth(ClientSize.Width));
+        WarehouseKpiPanel.IsVisible = !hideKpi;
         // 2026-10-26, владелец: «дублирование фильтра идёт» — плитки «Заканчивается / Нет в наличии / Срок годности» уже фильтруют
         // (нажатие включает, повторное снимает), а ряд «Наличие» повторял то же самое. Ряд показывается только там, где плиток нет.
         if (StockFilterPanel.Parent?.Parent is Control stockFilterGroup)
-            stockFilterGroup.IsVisible = tiny;
+            stockFilterGroup.IsVisible = hideKpi;
         if (!_isOwnerSection)
             WindowHeaderBorder.Padding = tiny ? new Thickness(12, 4) : new Thickness(16, 10);
         WindowHeaderBorder.Margin = new Thickness(0, 0, 0, tiny ? 6 : (_isOwnerSection ? 8 : 16));
@@ -216,7 +233,8 @@ public partial class WarehouseWindow
         ReceivingSupplierWrap.Margin = new Thickness(0, 0, 0, tiny ? -6 : 0); // нижние отступы 8 у кнопок ряда «Поставщик» на низком окне не нужны
         ReceivingGrid.ColumnHeaderHeight = ReceivingHeaderHeight(ReceivingGrid.Classes.Contains("rcv-compact"));
         if (_isOwnerSection)
-            RootGrid.Margin = compact ? new Thickness(24, 6, 24, 10) : OwnerSectionLayout.Margin;
+            // 2026-11-28 (Tovi TQ8 1024×768, масштаб 100 %): на окне не шире 1100 точек поля по бокам 12, а не 24 — плитки «Штрихкоды» остаются в 3 колонки (порог — 900 точек списка).
+            RootGrid.Margin = compact ? new Thickness(ScreenClasses.IsCompactWidth(ClientSize.Width) ? 12 : 24, 6, ScreenClasses.IsCompactWidth(ClientSize.Width) ? 12 : 24, 10) : OwnerSectionLayout.Margin;
     }
 
     /// <summary>2026-11-19: шапка таблицы приёмки: на низком окне (ниже 660 px) 36, иначе 40/44 (узкий/широкий вид). Строка остаётся 48/52 — в 44 не помещаются две строки текста «название + штрихкод».</summary>

@@ -12,7 +12,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// «Переведи программу/интерфейс на …» меняет язык интерфейса (если открыт языковой пакет для en/tr/uz), остальное — только язык ИИ.</summary>
 public sealed partial class AiAdvisorWindow
 {
-    private readonly TextBlock _liveLang = new() { FontSize = 11.5 };
+    private readonly TextBlock _liveLang = new() { FontSize = 12 };
 
     /// <summary>Подпись «Язык ИИ: Кыргызча» в окне звонка.</summary>
     private void AttachLiveLanguageLabel(StackPanel texts)

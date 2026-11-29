@@ -155,6 +155,40 @@ public static partial class MarketplaceDemos
                 T("В примечании прихода остаются брутто, выход и отходы; процент подставится в следующий раз.", "Келген товардын эскертмесинде брутто, чыгым жана калдык калат; пайыз кийинки жолу коюлат.", "The delivery note keeps gross, yield and waste; the percentage is prefilled next time.", "Giriş notunda brüt, verim ve fire kalır; yüzde bir sonraki sefer hazır gelir.", "Kirim izohida brutto, chiqish va chiqindi qoladi; foiz keyingi safar o'zi qo'yiladi.")),
         ]);
 
+        // ── PLU весовых товаров в каталоге (2026-11-28) ──
+        d["plu_catalog"] = new(() =>
+        [
+            Step(T("1. В карточке весового товара укажите PLU — как на весах", "1. Салмактуу товардун карточкасында PLU кодун көрсөтүңүз — таразадагыдай", "1. In the weighed product's card set the PLU — as on the scale", "1. Tartılı ürünün kartında PLU girin — terazideki gibi", "1. Vaznli tovar kartasida PLU ni kiriting — tarozidagidek"),
+                FoodCard(),
+                Input(T("Название", "Аталышы", "Name", "Ad", "Nomi"), T("Сыр «Голландский»", "«Голландиялык» быштак", "Dutch cheese", "Hollanda peyniri", "«Gollandiya» pishlog'i")),
+                Chips(1, T("шт", "даана", "pcs", "adet", "dona"), FoodKg()),
+                Input("PLU", "12", true)),
+            Step(T("2. В каталоге кассы у весового товара появился бейдж «PLU 12»", "2. Кассанын каталогунда салмактуу товарда «PLU 12» белгиси пайда болду", "2. In the till catalog the weighed product shows a “PLU 12” badge", "2. Kasa kataloğunda tartılı üründe «PLU 12» rozeti göründü", "2. Kassa katalogida vaznli tovarda «PLU 12» belgisi paydo bo'ldi"),
+                FoodTill(),
+                Row(T("Сыр «Голландский»", "«Голландиялык» быштак", "Dutch cheese", "Hollanda peyniri", "«Gollandiya» pishlog'i"), "620", MockTone.Normal, true, "PLU 12"),
+                Row(T("Колбаса докторская", "Докторская колбаса", "Doctor's sausage", "Doktor sucuğu", "Doktorskaya kolbasa"), "540", MockTone.Normal, false, "PLU 15"),
+                Row(T("Макароны 450 г", "Макарон 450 г", "Pasta 450 g", "Makarna 450 g", "Makaron 450 g"), "85")),
+            Step(T("3. Не помните товар — наберите PLU в поиске: он первый в списке", "3. Товарды эстебесеңиз — издөөгө PLU терип коюңуз: ал тизмеде биринчи", "3. Do not remember the item — type the PLU in the search: it comes first", "3. Ürünü hatırlamıyorsanız — aramaya PLU yazın: listede ilk sırada", "3. Tovarni eslamasangiz — qidiruvga PLU ni yozing: u ro'yxatda birinchi"),
+                FoodTill(),
+                Input(T("Поиск", "Издөө", "Search", "Arama", "Qidiruv"), "12", true),
+                Row(T("Сыр «Голландский»", "«Голландиялык» быштак", "Dutch cheese", "Hollanda peyniri", "«Gollandiya» pishlog'i"), "620", MockTone.Good, true, "PLU 12"),
+                Row(T("Сок яблочный 1 л", "Алма ширеси 1 л", "Apple juice 1 l", "Elma suyu 1 l", "Olma sharbati 1 l"), "120")),
+            Step(T("4. Набрали PLU на весах и расфасовали товар на месте", "4. Таразада PLU терип, товарды ошол жерден таңгактадык", "4. Key in the PLU on the scale and pack the item on the spot", "4. PLU'yu teraziye girdik ve ürünü yerinde paketledik", "4. Tarozida PLU ni terib, tovarni joyida qadoqladik"),
+                T("Весы", "Таразылар", "Scales", "Teraziler", "Tarozilar"),
+                Input("PLU", "12", true),
+                Row(T("Сыр «Голландский»", "«Голландиялык» быштак", "Dutch cheese", "Hollanda peyniri", "«Gollandiya» pishlog'i"), "0,420 " + FoodKg(), MockTone.Normal, false, "PLU 12"),
+                Total(T("Сумма на этикетке", "Этикеткадагы сумма", "Amount on the label", "Etiketteki tutar", "Etiketkadagi summa"), "260,40", true)),
+        ],
+        () =>
+        [
+            Gain("image-outline", T("Видно фото и название", "Сүрөт жана аталыш көрүнөт", "Photo and name in view", "Fotoğraf ve ad görünür", "Surat va nom ko'rinadi"),
+                T("Рядом с фото весового товара стоит заметный бейдж с его PLU.", "Салмактуу товардун сүрөтүнүн жанында анын PLU коду бар көзгө урунган белги турат.", "A clear badge with its PLU stands next to the weighed product's photo.", "Tartılı ürünün fotoğrafının yanında PLU'sunu gösteren belirgin bir rozet durur.", "Vaznli tovar surati yonida uning PLU kodi bor ko'zga tashlanadigan belgi turadi.")),
+            Gain("magnify", T("Поиск по номеру", "Номер боюнча издөө", "Search by number", "Numarayla arama", "Raqam bo'yicha qidiruv"),
+                T("Число в поиске, равное PLU весового товара, ставит его первым в списке.", "Издөөдөгү салмактуу товардын PLU кодуна барабар сан аны тизмеде биринчи коёт.", "A number in the search equal to a weighed product's PLU puts it first in the list.", "Aramadaki, tartılı ürünün PLU'suna eşit sayı onu listede başa alır.", "Qidiruvdagi vaznli tovarning PLU siga teng son uni ro'yxatda birinchi qo'yadi.")),
+            Gain("eye-outline", T("Штучные — без изменений", "Даана товарлар — өзгөрүүсүз", "Piece items unchanged", "Adetli ürünler değişmez", "Donali tovarlar o'zgarmaydi"),
+                T("У штучных товаров и товаров без PLU ничего не появляется; выключили — всё как было.", "Даана товарларда жана PLU жок товарларда эч нерсе чыкпайт; өчүрсөңүз — баары мурдагыдай.", "Piece items and items without a PLU show nothing; turn it off and all is as before.", "Adetli ürünlerde ve PLU'su olmayanlarda hiçbir şey görünmez; kapatınca her şey eskisi gibi.", "Donali tovarlarda va PLU siz tovarlarda hech narsa chiqmaydi; o'chirsangiz — hammasi avvalgidek.")),
+        ]);
+
         // ── Дробное количество ──
         d["fractional_qty"] = new(() =>
         [

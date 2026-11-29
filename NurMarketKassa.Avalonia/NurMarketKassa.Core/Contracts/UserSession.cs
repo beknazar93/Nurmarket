@@ -56,6 +56,20 @@ public enum AuthenticationFailure
 /// <summary>2026-11-13 (ответ Умара, п. 5): что сервер сообщил про занявшее слот устройство (409 device_slot_taken). Все поля необязательные: сервер мог ничего не прислать.</summary>
 public sealed record DeviceSlotInfo(string? Slot, string? DeviceName, string? Platform, string? LastSeenAt);
 
+/// <summary>2026-11-28 (вход по QR-бейджу в бою, ответ Умара 28.11): ошибка POST api/users/auth/badge/. <see cref="Code"/> — поле code тела ответа (badge_invalid, badge_revoked, badge_expired,
+/// badge_pin_required, badge_pin_invalid, badge_pin_not_set, badge_device_denied, pos_denied, feature_off, company_blocked, badge_throttled) либо наш признак «серверной схемы нет»
+/// (<see cref="NotSupported"/> — 404 на адресе; <see cref="ServerUnavailable"/> — сеть/5xx): тогда касса входит прежней локальной схемой. Код самого бейджа здесь никогда не хранится.</summary>
+public sealed record BadgeLoginError(string Code, string? EmployeeName = null, int? AttemptsLeft = null, int? RetryAfterSeconds = null, string? Addon = null)
+{
+    public const string NotSupported = "not_supported";
+    public const string ServerUnavailable = "server_unavailable";
+    public const string PinRequired = "badge_pin_required";
+    public const string FeatureOff = "feature_off";
+
+    /// <summary>Сервер этот вход не обслужил (нет адреса / нет связи): действует локальная схема кассы.</summary>
+    public bool UseLocalScheme => Code is NotSupported or ServerUnavailable;
+}
+
 public sealed class AuthenticationResult
 {
     public bool IsSuccess { get; init; }
@@ -71,6 +85,12 @@ public sealed class AuthenticationResult
 
     /// <summary>2026-11-13: заполнено при <see cref="AuthenticationFailure.DeviceSlotTaken"/> — окно входа спрашивает «Войти здесь и отключить ту?».</summary>
     public DeviceSlotInfo? DeviceSlot { get; init; }
+
+    /// <summary>2026-11-28: причина отказа серверного входа по QR-бейджу (<see cref="IOnlineOfflineAuthenticationService.LoginByBadgeAsync"/>); у остальных входов null.</summary>
+    public BadgeLoginError? BadgeError { get; init; }
+
+    public static AuthenticationResult BadgeFailed(AuthenticationFailure failure, BadgeLoginError error, string message) =>
+        new() { Failure = failure, BadgeError = error, ErrorMessage = message };
 
     public static AuthenticationResult Success(UserSession session, AuthenticationMode mode) =>
         new() { IsSuccess = true, Session = session, Mode = mode };
@@ -95,4 +115,9 @@ public interface IOnlineOfflineAuthenticationService
     /// <summary>2026-10-04: вход автономно по сохранённой сессии этого логина, когда сервер не
     /// ответил на вход по паролю (см. <see cref="AuthenticationResult.CanContinueOffline"/>).</summary>
     Task<AuthenticationResult> ContinueOfflineAsync(string username, CancellationToken cancellationToken = default);
+
+    /// <summary>2026-11-28: серверный вход по QR-бейджу (POST api/users/auth/badge/): <paramref name="code"/> — код бейджа «NMBADGE:v1:…» (в журнал не пишется), <paramref name="pin"/> — PIN или null.
+    /// Успех оформляется как вход по паролю. По умолчанию (заглушки тестов) — «сервер не поддерживает», то есть локальная схема.</summary>
+    Task<AuthenticationResult> LoginByBadgeAsync(string code, string? pin, bool rememberMe, CancellationToken cancellationToken = default, bool replaceDevice = false) =>
+        Task.FromResult(AuthenticationResult.BadgeFailed(AuthenticationFailure.ServerError, new BadgeLoginError(BadgeLoginError.NotSupported), ""));
 }

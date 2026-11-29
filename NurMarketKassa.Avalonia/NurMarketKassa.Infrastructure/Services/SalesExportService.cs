@@ -134,7 +134,7 @@ public static class SalesExportService
             "cash" => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
             // 2026-10-27, аудит владельца Н-1: «Безналичные», как в «Истории» (FinanceWindow) и в окне оплаты; было «Перевод» — один и тот же
             // чек 001899 назывался по-разному на вкладках «Чеки» и «История».
-            "transfer" or "card" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"),
+            "transfer" or "card" or "qr" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал
             "mbank" => "MBank",
             "mixed" => Tr.T("Смешанный", "Аралаш", "Mixed", "Karışık", "Aralash"),
             "debt" => Tr.T("Долг", "Карыз", "Debt", "Borç", "Qarz"),

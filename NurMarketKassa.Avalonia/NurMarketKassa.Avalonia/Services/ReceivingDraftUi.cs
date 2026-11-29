@@ -57,7 +57,7 @@ public static class ReceivingDraftUi
     {
         var caption = new TextBlock
         {
-            FontSize = 11.5, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+            FontSize = 12, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(0, 0, 4, 0),
         };
         caption.Bind(TextBlock.ForegroundProperty, themeHost.GetResourceObservable("BrushTextSoft"));

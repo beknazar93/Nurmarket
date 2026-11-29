@@ -94,6 +94,12 @@ public sealed class JobLine
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<NurMarketKassa.Models.Pos.AlternateBarcodeVariant>? ExtraBarcodes { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CarcassNote { get; set; } // 2026-11-26: «Брутто 300 кг, выход 75 %, отходы 75 кг» — в примечание прихода
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? VariantNote { get; set; } // 2026-11-20: разбивка по вкусам объединённого товара
+    /// <summary>2026-11-27: оптовая цена строки (0 — не задана, в файл не пишется) и «Срок годности и партия» (раньше в задачу не попадали — при проведении через очередь терялись).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double WholesalePrice { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? ExpiresAt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? ProducedAt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ShelfLifeDays { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LotNo { get; set; }
     public string Outcome { get; set; } = ReceivingLineOutcome.Pending;
     public bool StockApplied { get; set; }
     public string? Error { get; set; }
@@ -133,6 +139,11 @@ public sealed class JobLine
         ExtraBarcodes = l.ExtraBarcodes.Count > 0 ? l.ExtraBarcodes.ToList() : null, // 2026-11-20
         VariantNote = l.VariantNote.Length > 0 ? l.VariantNote : null, // 2026-11-20
         CarcassNote = l.CarcassNote.Length > 0 ? l.CarcassNote : null, // 2026-11-26
+        WholesalePrice = l.WholesalePrice, // 2026-11-27
+        ExpiresAt = l.ExpiresAt,
+        ProducedAt = l.ProducedAt,
+        ShelfLifeDays = l.ShelfLifeDays,
+        LotNo = l.LotNo.Length > 0 ? l.LotNo : null,
     };
 
     public ReceivingLineVm ToVm()
@@ -169,6 +180,11 @@ public sealed class JobLine
             vm.ExtraBarcodes = ExtraBarcodes.Where(v => !string.IsNullOrWhiteSpace(v.Barcode)).ToList(); // 2026-11-20
         vm.VariantNote = VariantNote ?? ""; // 2026-11-20
         vm.CarcassNote = CarcassNote ?? ""; // 2026-11-26
+        vm.WholesalePrice = WholesalePrice; // 2026-11-27
+        vm.ExpiresAt = ExpiresAt;
+        vm.ProducedAt = ProducedAt;
+        vm.ShelfLifeDays = ShelfLifeDays;
+        vm.LotNo = LotNo ?? "";
         return vm;
     }
 }

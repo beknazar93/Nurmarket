@@ -31,7 +31,7 @@ public sealed class ReceivingGenerateBarcodeThreadTests : IDisposable
         ServerBarcodes.NextOverride = async (count, _) =>
         {
             await Task.Delay(30).ConfigureAwait(false);
-            return new[] { "4600000000011" };
+            return new[] { "4600000000015" }; // 2026-11-29: верная контрольная цифра EAN-13 (…011 после правки BarcodeGenerator 28.11 не принимается)
         };
         var line = new ReceivingLineVm { ProductName = "Новый товар", Source = ReceivingSource.Unknown };
         var allLines = new List<ReceivingLineVm> { line };
@@ -43,7 +43,7 @@ public sealed class ReceivingGenerateBarcodeThreadTests : IDisposable
         var ok = ui.Run(() => BarcodeGenerator.GenerateForReceivingLineAsync(line, allLines));
 
         ok.Should().BeTrue();
-        line.Barcode.Should().Be("4600000000011");
+        line.Barcode.Should().Be("4600000000015");
         changedOn.Should().NotBeEmpty();
         changedOn.Should().OnlyContain(id => id == uiThread, "поле «Штрихкод» привязано к окну — менять его можно только в потоке окна");
     }

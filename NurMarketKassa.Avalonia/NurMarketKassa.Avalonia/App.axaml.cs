@@ -181,6 +181,9 @@ public partial class App : Application
         {
             if (AppHost?.Services.GetService<IAuthApiService>() is { } authApi)
                 await CompanyInfoService.RefreshAsync(authApi, ct).ConfigureAwait(false);
+            // 2026-11-28: владелец/админ в «Продуктовом» (автозакрытие смены 23:59 включено) — серверное автозакрытие NurCRM выключается один раз за запуск, тихо, без окон
+            // (ключ ShiftAutoClose общих настроек компании, только слиянием; см. ServerShiftAutoClose).
+            _ = ServerShiftAutoClose.EnsureAsync(CancellationToken.None);
         };
         AccessSync.ThemesRefresher = ct => MarketplaceThemesClient.Shared.RefreshAsync(force: false, ct);
         // 2026-10-06: срок долга, названный клиентом, — на сервер после продажи «В долг».
@@ -391,6 +394,7 @@ public partial class App : Application
         TouchKeyboardAuto.Register();
         SearchBoxEscape.Register(); // 2026-10-29: Esc очищает поле поиска (аудит поисков)
         NumericFocus.Register(); // 2026-11-26: «0» в числовом поле выделяется при фокусе (цифра заменяет ноль), numField/numZero
+        TouchFit.Register(); // 2026-11-28: моноблок/малый экран (≤1100×800) или касание пальцем — цели нажатия окна кассы и диалогов не меньше 44 (Tovi TQ8 1024×768)
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -578,12 +582,16 @@ public partial class App : Application
         {
             var onlyCancellation = args.Exception.Flatten().InnerExceptions.All(
                 exception => exception is OperationCanceledException);
+            // 2026-11-28: обрыв сети / освобождённый окном замок в «забытой» фоновой задаче — не ошибка программы: предупреждение без отчёта в поддержку.
+            var benign = !onlyCancellation && UnobservedTaskPolicy.IsBenignNetworkOrDisposed(args.Exception);
             PosLogger.Log(
                 onlyCancellation
                     ? "Unobserved task completed by cancellation."
-                    : $"Unobserved task exception: {args.Exception}",
-                onlyCancellation ? "DEBUG" : "ERROR");
-            if (!onlyCancellation)
+                    : benign
+                        ? $"Unobserved task: сеть оборвалась или окно закрыто ({args.Exception.GetBaseException().GetType().Name}: {args.Exception.GetBaseException().Message})."
+                        : $"Unobserved task exception: {args.Exception}",
+                onlyCancellation ? "DEBUG" : benign ? "WARNING" : "ERROR");
+            if (!onlyCancellation && !benign)
                 CrashReportService.WriteReport(args.Exception, "Unobserved task exception");
             args.SetObserved();
         };

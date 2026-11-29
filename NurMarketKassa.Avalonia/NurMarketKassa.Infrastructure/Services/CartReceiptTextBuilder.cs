@@ -141,7 +141,8 @@ public static class CartReceiptTextBuilder
                     var unitStr = FormatMoney(unitPrice);
                     var totalStr = FormatMoney(lineTotal);
 
-                    foreach (var line in WrapText(name, W))
+                    // 2026-11-27 (чек Умага): штрихкод товара — «Название [код]» или отдельной строкой (опция «Печатать штрихкод товара в чеке», по умолчанию выключена — строки как раньше).
+                    foreach (var line in ReceiptItemBarcode.NameLines(name, ReceiptItemBarcode.ForLine(it), W, WrapText))
                         Line(line);
 
                     foreach (var itemLine in ReceiptLineLayout.FormatItemBlock($"{qtyStr} x {unitStr}", totalStr, W))
@@ -332,7 +333,7 @@ public static class CartReceiptTextBuilder
         paymentMethodKey switch
         {
             "cash" => "Способ оплаты: Наличными",
-            "transfer" or "card" or "mbank" or "bakai" => "Способ оплаты: Безналичными",
+            "transfer" or "card" or "qr" or "mbank" or "optima" or "obank" or "bakai" => "Способ оплаты: Безналичными", // 2026-11-29: qr и банки сервера — тоже безнал
             "mixed" => "Способ оплаты: Смешанная",
             "debt" => "Способ оплаты: В долг",
             _ => null,

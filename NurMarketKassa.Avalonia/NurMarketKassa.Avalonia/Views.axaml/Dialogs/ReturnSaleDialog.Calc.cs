@@ -230,7 +230,40 @@ public partial class ReturnSaleDialog
         }
 
         UpdateReturnTermText(hasSale);
+        UpdateBonusReturnHint();
     }
+
+    /// <summary>2026-11-29 (ответ Умара: баллы при возврате считает сервер сам): под заголовком выбранного чека — «Вернётся клиенту: ≈ N баллов; снимется начисленных: ≈ M»
+    /// по bonus_return_preview чека (сумма возврата отмеченных строк × per_som). Только показ: касса баллы не двигает. Нет поля, нет отметок или нули — подсказки нет.</summary>
+    private void UpdateBonusReturnHint()
+    {
+        if (BonusReturnHintText is not { } box)
+            return;
+        var text = BonusReturnHintFor(OfferedReturnAmount());
+        box.Text = text ?? "";
+        box.IsVisible = text is not null;
+    }
+
+    /// <summary>Сумма возврата по отмеченным сейчас строкам (как в подтверждении); 0 — ничего не отмечено или посчитать нельзя.</summary>
+    private decimal OfferedReturnAmount()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(_currentSaleId) || !Lines.Any(x => x.CanReturn && x.IsSelected))
+                return 0m;
+            var selected = EffectiveReturnLines(Lines.Where(x => x.CanReturn && x.IsSelected));
+            return ComputeSelectedTotal(selected, Lines.Count(x => x.CanReturn), _ledger, _currentSaleTotal, _currentSaleRefundable);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Возврат: сумма для подсказки про баллы не посчитана: {ex.Message}", "WARNING");
+            return 0m;
+        }
+    }
+
+    /// <summary>Текст подсказки про баллы для возврата на <paramref name="amount"/> сом; null — подсказки нет (нет bonus_return_preview, сумма 0 или обе части нулевые).</summary>
+    private string? BonusReturnHintFor(decimal amount) =>
+        _bonusPreview is { } preview && amount > 0m ? BonusReturnPreview.HintText(preview.ForAmount(amount)) : null;
 
     /// <summary>2026-10-06, исследование «Кассы для одежды» (О-31): дата чека и сколько дней прошло; после срока
     /// обмена (закон КР — 14 дней, не считая дня покупки; см. NonExchangeableRules) — красное предупреждение.</summary>

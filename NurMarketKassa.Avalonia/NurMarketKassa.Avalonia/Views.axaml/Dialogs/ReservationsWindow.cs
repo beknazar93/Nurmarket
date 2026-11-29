@@ -205,7 +205,7 @@ public sealed class ReservationsWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"Резерв: не создан ({ex.Message}).", "WARNING");
-            Say(T("Не удалось создать резерв: ", "Резерв түзүү мүмкүн болгон жок: ", "Could not create the reservation: ", "Rezerv oluşturulamadı: ", "Zaxira yaratib bo'lmadi: ") + ex.Message);
+            Say(T("Не удалось создать резерв: ", "Резерв түзүү мүмкүн болгон жок: ", "Could not create the reservation: ", "Rezerv oluşturulamadı: ", "Zaxira yaratib bo'lmadi: ") + ServerOutageMonitor.UserText(ex));
         }
         finally
         {
@@ -273,7 +273,7 @@ public sealed class ReservationsWindow : Window
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 PosLogger.Log($"Резерв: не снят ({ex.Message}).", "WARNING");
-                Say(T("Не удалось снять резерв: ", "Резервди алуу мүмкүн болгон жок: ", "Could not release the reservation: ", "Rezerv kaldırılamadı: ", "Zaxirani olib tashlab bo'lmadi: ") + ex.Message);
+                Say(T("Не удалось снять резерв: ", "Резервди алуу мүмкүн болгон жок: ", "Could not release the reservation: ", "Rezerv kaldırılamadı: ", "Zaxirani olib tashlab bo'lmadi: ") + ServerOutageMonitor.UserText(ex));
             }
             finally
             {

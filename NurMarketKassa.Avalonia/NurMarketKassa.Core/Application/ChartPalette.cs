@@ -102,7 +102,7 @@ public static class ChartPalette
         var key = (method ?? "").Trim().ToLowerInvariant();
         return key switch
         {
-            "card" or "transfer" => "cashless",
+            "card" or "transfer" or "qr" => "cashless", // 2026-11-29: qr — тоже безнал (один цвет с картой и переводом)
             _ when key.Contains("нал") => "cash",
             _ => key,
         };

@@ -13,7 +13,9 @@ public interface IPosQuickCheckoutApi
     /// <summary>POST api/main/pos/checkout/ с заголовком Idempotency-Key. Повтор с тем же ключом
     /// сервер не проводит второй раз: отвечает 200 и той же продажей с "replayed": true.
     /// ВНИМАНИЕ (проверено 2026-09-28): тело при повторе сервер НЕ сравнивает — тот же ключ с
-    /// другим составом вернёт прежнюю продажу. Ключ обязан меняться вместе с составом чека.</summary>
+    /// другим составом вернёт прежнюю продажу. Ключ обязан меняться вместе с составом чека.
+    /// 2026-11-28 (ответ Умара 28.11): теперь сервер тело при повторе СРАВНИВАЕТ (кроме source / device_key / device_name): другое тело — 409 idempotency_conflict; пока первый запрос
+    /// выполняется — 409 in_progress + Retry-After: 1. Обработка — <see cref="CheckoutIdempotency"/>.</summary>
     Task<JsonElement> PosQuickCheckoutAsync(
         JsonObject body,
         string idempotencyKey,

@@ -24,7 +24,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 /// полосе программы владельца), период — сегменты справа (UiKit.Seg), строки отчёта — линиями без заливки, итог «Операционная
 /// прибыль» / «Чистое движение денег» — плашкой, красной только при минусе (убыток). Расчёты и запросы — прежние.
 /// </summary>
-public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel
+public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IOwnerSectionExcel, IOwnerSectionReload
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
     private readonly StackPanel _periods = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -182,6 +182,9 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
 
     /// <summary>2026-11-01 (В2-03): когда раздел последний раз начинал загрузку — для RefreshOnShow.</summary>
     private DateTime _loadedUtc = DateTime.UtcNow;
+
+    /// <summary>2026-11-29: «Обновить» в строке над разделом программы владельца — перечитать сейчас.</summary>
+    public void ReloadNow() => _ = LoadAsync();
 
     public DateTime? RefreshOnShow()
     {

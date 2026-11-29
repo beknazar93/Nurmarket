@@ -67,7 +67,7 @@
         </Style>
     </layouts:KassaLayoutBase.Styles>
 
-    <Grid Margin="16,12,16,16">
+    <Grid x:Name="SplitRoot" Margin="16,12,16,16">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" MinWidth="460"/>
             <ColumnDefinition Width="16"/>
@@ -75,7 +75,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ======================= каталог карточками ======================= -->
-        <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto">
+        <Grid x:Name="CatalogPane" Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto">
             <!-- 2026-10-28: поиск + кнопка «Обновить» (каталог + смена, F5) справа, как во всех видах кассы. -->
             <Grid Grid.Row="0" ColumnDefinitions="*,8,Auto" Margin="0,0,0,12">
             <Border Classes="lx-field" CornerRadius="22">
@@ -174,6 +174,8 @@
                                                            Source="{Binding ProductImagePath, Converter={x:Static conv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"/>
                                                     <!-- 2026-11-20: кнопка-лупа — увеличить фото (нажатие по плитке по-прежнему кладёт товар в чек; кнопка забирает нажатие себе) -->
                                                     <dlg:PhotoZoomButton HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4"/>
+                                                    <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): бейдж «PLU 12» слева сверху обложки (здесь нет «i» и звёздочки; лупа — справа снизу). Без модуля не виден. -->
+                                                    <ctl:PluBadge HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,0,0"/>
                                                 </Panel>
                                             </Border>
                                             <TextBlock Grid.Row="1" Text="{Binding Title}" Margin="0,10,0,0" FontSize="13" FontWeight="SemiBold"
@@ -221,7 +223,7 @@
         </Grid>
 
         <!-- ======================= чек ======================= -->
-        <Border Grid.Column="2" Classes="lx-card" Padding="16" ClipToBounds="True">
+        <Border x:Name="ReceiptPane" Grid.Column="2" Classes="lx-card" Padding="16" ClipToBounds="True">
             <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
                 <!-- Заголовок чека и вкладки открытых чеков одной строкой -->
                 <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">

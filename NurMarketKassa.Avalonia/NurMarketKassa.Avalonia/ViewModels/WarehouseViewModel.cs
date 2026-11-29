@@ -53,6 +53,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
     private string _writeOffBarcode = "";
     private double _writeOffQuantity = 1;
     private string _writeOffReason = WriteOffReasons[0];
+    private (string Id, string Barcode, string Name, double Qty)? _writeOffUndo; // 2026-11-27: убранный товар для «Вернуть» / Ctrl+Z
     private RevisionLineVm? _focusedRevisionLine;
     private string _productSearchText = "";
 
@@ -79,6 +80,9 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
         WriteOffCommand = new AsyncRelayCommand(
             WriteOffAsync,
             () => !IsBusy && !string.IsNullOrWhiteSpace(_writeOffProductId) && WriteOffQuantity > 0);
+        // 2026-11-27 (жалоба владельца: «в списании после добавления товара по ошибке нельзя удалить и очистить»): «Убрать товар» и «Вернуть».
+        WriteOffClearCommand = new RelayCommand(() => ClearWriteOffSelection(), () => !IsBusy && HasWriteOffSelection);
+        WriteOffUndoClearCommand = new RelayCommand(() => UndoClearWriteOffSelection(), () => !IsBusy && CanUndoWriteOffClear);
         WriteOffReasonOptions = new ObservableCollection<string>(WriteOffReasons);
         RevisionLines.CollectionChanged += (_, _) => (CommitRevisionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         ReceivingLines.CollectionChanged += (_, _) => (CommitReceivingCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
@@ -800,22 +804,117 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
     public string? ReceivingSupplierDocNumber { get; set; }
     public DateTime? ReceivingSupplierDocDate { get; set; }
 
-    public async Task LoadReceivingSuppliersAsync()
-    {
-        if (ReceivingSuppliers.Count > 0)
-            return;
+    // 2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): список поставщиков приёмки — свежий (с сервера), из сохранённой копии (нет связи) или не загрузился.
+    // Раньше после первой попытки список не перечитывался до закрытия окна: открыли без связи — так и остался пустым/старым, даже когда сеть вернулась.
+    private bool _receivingSuppliersFresh;
+    private bool _receivingSuppliersLoading;
+    private DateTime _receivingSuppliersTriedAtUtc = DateTime.MinValue;
+    private DateTimeOffset? _receivingSuppliersCachedAt;
+    private bool _receivingSuppliersFailed;
 
-        ReceivingSuppliers.Add(new PurchaseReceivingService.Supplier("",
-            Tr.T("Без поставщика", "Жеткирүүчүсүз", "No supplier", "Tedarikçisiz", "Yetkazib beruvchisiz")));
-        ReceivingSupplier = ReceivingSuppliers[0];
+    /// <summary>Список поставщиков взят из сохранённой копии (нет связи) — время копии; null — список свежий или ещё не загружен.</summary>
+    public DateTimeOffset? ReceivingSuppliersCachedAt
+    {
+        get => _receivingSuppliersCachedAt;
+        private set
+        {
+            if (_receivingSuppliersCachedAt == value)
+                return;
+            _receivingSuppliersCachedAt = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Поставщики не загрузились совсем (нет связи и нет сохранённой копии).</summary>
+    public bool ReceivingSuppliersFailed
+    {
+        get => _receivingSuppliersFailed;
+        private set
+        {
+            if (_receivingSuppliersFailed == value)
+                return;
+            _receivingSuppliersFailed = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <param name="force">true — читать сервер заново, даже если недавно уже пробовали (связь вернулась, кнопка «Повторить»).</param>
+    public async Task LoadReceivingSuppliersAsync(bool force = false)
+    {
+        // Свежий список — повторять незачем. Копия или сбой — повторяем, но не чаще раза в 30 с (кнопки «＋» и «Накладная» зовут загрузку при каждом нажатии: без связи это 8 с ожидания каждый раз).
+        if (_receivingSuppliersLoading
+            || (ReceivingSuppliers.Count > 0 && (_receivingSuppliersFresh || (!force && DateTime.UtcNow - _receivingSuppliersTriedAtUtc < TimeSpan.FromSeconds(30)))))
+            return;
+        _receivingSuppliersLoading = true;
+        _receivingSuppliersTriedAtUtc = DateTime.UtcNow;
+        if (ReceivingSuppliers.Count == 0)
+        {
+            ReceivingSuppliers.Add(new PurchaseReceivingService.Supplier("",
+                Tr.T("Без поставщика", "Жеткирүүчүсүз", "No supplier", "Tedarikçisiz", "Yetkazib beruvchisiz")));
+            ReceivingSupplier = ReceivingSuppliers[0];
+        }
         try
         {
-            foreach (var supplier in await PurchaseReceivingService.Instance.LoadSuppliersAsync().ConfigureAwait(true))
-                ReceivingSuppliers.Add(supplier);
+            var (list, cachedAt) = await PurchaseReceivingService.Instance.LoadSuppliersWithSourceAsync().ConfigureAwait(true);
+            MergeReceivingSuppliers(list, removeMissing: cachedAt is null);
+            _receivingSuppliersFresh = cachedAt is null;
+            ReceivingSuppliersCachedAt = cachedAt;
+            ReceivingSuppliersFailed = false;
         }
         catch (Exception ex)
         {
+            _receivingSuppliersFresh = false;
+            ReceivingSuppliersFailed = ReceivingSuppliers.Count <= 1; // есть что показать (прежний список) — это не «не загрузился»
             SessionExpiryMonitor.LogFailure("receiving-suppliers", ex, $"Приёмка: список поставщиков не загружен: {ex.Message}"); // 2026-11-06: потеря сессии — раз в 10 минут
+        }
+        finally
+        {
+            _receivingSuppliersLoading = false;
+        }
+    }
+
+    /// <summary>2026-11-28: свежий/сохранённый список — в уже показанный: первая загрузка добавляет всех, повторная — недостающих по алфавиту и обновляет прежних; с сервера (<paramref name="removeMissing"/>) —
+    /// ещё и убирает пропавших (кроме выбранного); из копии ничего не убирает (только что созданный поставщик в копии может ещё не значиться).</summary>
+    private void MergeReceivingSuppliers(IReadOnlyList<PurchaseReceivingService.Supplier> list, bool removeMissing)
+    {
+        if (ReceivingSuppliers.Count <= 1)
+        {
+            foreach (var supplier in list)
+                ReceivingSuppliers.Add(supplier);
+            return;
+        }
+        if (removeMissing)
+        {
+            var ids = new HashSet<string>(list.Select(s => s.Id), StringComparer.OrdinalIgnoreCase);
+            for (var i = ReceivingSuppliers.Count - 1; i >= 1; i--)
+                if (!ids.Contains(ReceivingSuppliers[i].Id) && !Equals(ReceivingSuppliers[i], ReceivingSupplier))
+                    ReceivingSuppliers.RemoveAt(i);
+        }
+        foreach (var supplier in list)
+        {
+            var at = -1;
+            for (var i = 1; i < ReceivingSuppliers.Count; i++)
+                if (string.Equals(ReceivingSuppliers[i].Id, supplier.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    at = i;
+                    break;
+                }
+            if (at >= 0)
+            {
+                if (!Equals(ReceivingSuppliers[at], supplier))
+                {
+                    var selected = Equals(ReceivingSupplier, ReceivingSuppliers[at]);
+                    ReceivingSuppliers[at] = supplier;
+                    if (selected)
+                        ReceivingSupplier = supplier;
+                }
+                continue;
+            }
+            var index = 1;
+            while (index < ReceivingSuppliers.Count
+                   && string.Compare(ReceivingSuppliers[index].Name, supplier.Name, StringComparison.CurrentCultureIgnoreCase) < 0)
+                index++;
+            ReceivingSuppliers.Insert(Math.Min(index, ReceivingSuppliers.Count), supplier);
         }
     }
 
@@ -823,6 +922,8 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
 
     public ICommand CommitRevisionCommand { get; }
     public ICommand WriteOffCommand { get; }
+    public ICommand WriteOffClearCommand { get; }
+    public ICommand WriteOffUndoClearCommand { get; }
 
     public event Action<RevisionLineVm>? RevisionLineAdded;
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -830,7 +931,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
     public bool IsBusy
     {
         get => _isBusy;
-        private set { _isBusy = value; OnPropertyChanged(); }
+        private set { _isBusy = value; OnPropertyChanged(); RaiseWriteOffClearChanged(); }
     }
 
     public RevisionLineVm? FocusedRevisionLine
@@ -842,7 +943,51 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
     public string WriteOffProductName
     {
         get => _writeOffProductName;
-        set { _writeOffProductName = value; OnPropertyChanged(); }
+        set { _writeOffProductName = value; OnPropertyChanged(); RaiseWriteOffClearChanged(); }
+    }
+
+    /// <summary>2026-11-27: в форме списания выбран товар (или отсканирован неизвестный код) — его можно убрать.</summary>
+    public bool HasWriteOffSelection => !string.IsNullOrWhiteSpace(_writeOffProductId) || !string.IsNullOrWhiteSpace(_writeOffProductName);
+
+    /// <summary>2026-11-27: есть убранный товар, который можно вернуть («Вернуть» / Ctrl+Z).</summary>
+    public bool CanUndoWriteOffClear => _writeOffUndo is not null;
+
+    /// <summary>2026-11-27: убрать выбранный товар из формы списания (кнопка ✕, Del): имя, код, количество — в исходное; снимок остаётся для «Вернуть».
+    /// Причину не трогаем. Уже проведённые списания не затрагиваются — это только форма до нажатия «Списать».</summary>
+    public bool ClearWriteOffSelection()
+    {
+        if (IsBusy || !HasWriteOffSelection)
+            return false;
+        _writeOffUndo = (_writeOffProductId, _writeOffBarcode, _writeOffProductName, _writeOffQuantity);
+        _writeOffProductId = "";
+        WriteOffBarcode = "";
+        WriteOffProductName = "";
+        WriteOffQuantity = 1;
+        RaiseWriteOffClearChanged();
+        return true;
+    }
+
+    /// <summary>2026-11-27: вернуть последний убранный товар вместе с количеством (если за это время не выбран другой).</summary>
+    public bool UndoClearWriteOffSelection()
+    {
+        if (IsBusy || _writeOffUndo is not { } u || HasWriteOffSelection)
+            return false;
+        _writeOffUndo = null;
+        _writeOffProductId = u.Id;
+        WriteOffBarcode = u.Barcode;
+        WriteOffProductName = u.Name;
+        WriteOffQuantity = u.Qty;
+        RaiseWriteOffClearChanged();
+        return true;
+    }
+
+    private void RaiseWriteOffClearChanged()
+    {
+        OnPropertyChanged(nameof(HasWriteOffSelection));
+        OnPropertyChanged(nameof(CanUndoWriteOffClear));
+        (WriteOffClearCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (WriteOffUndoClearCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (WriteOffCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 
     public string WriteOffBarcode
@@ -1234,6 +1379,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
 
     private void SelectProductForWriteOff(CatalogProductTileVm product)
     {
+        _writeOffUndo = null; // 2026-11-27: выбран другой товар — «Вернуть» прежний больше не предлагаем
         _writeOffProductId = product.Id;
         WriteOffBarcode = product.Barcode ?? "";
         WriteOffProductName = product.Title;
@@ -1728,6 +1874,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
 
     private void ResetWriteOffForm()
     {
+        _writeOffUndo = null; // 2026-11-27: акт проведён — возвращать нечего
         _writeOffProductId = "";
         WriteOffBarcode = "";
         WriteOffProductName = "";

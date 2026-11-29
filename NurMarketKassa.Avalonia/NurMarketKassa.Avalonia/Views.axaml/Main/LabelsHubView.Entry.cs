@@ -14,7 +14,8 @@ public sealed partial class LabelsHubView
         if (!_printHost.Unlock(owner))
             return false;
         _printHost.View!.ApplyPreset(items);
-        ShowMode(LabelsHubMode.Print);
+        Quick.AddItems(items); // 2026-11-27: позиции из приёмки и склада — в список «Быстрой печати» (то же число копий)
+        ShowMode(LabelsHubMode.Quick);
         return true;
     }
 }

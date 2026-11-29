@@ -305,6 +305,73 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
         set => SetSaleText(value);
     }
 
+    // 2026-11-27 (владелец: «при приёмке добавь возможность добавлять оптовую цену тоже»): необязательная оптовая цена строки (поле товара wholesale_price). 0 — не задана:
+    // при проведении оптовую цену товара не трогаем. Задана — уходит в новый товар при создании и PATCH-ом в существующий (PurchaseReceivingService, шаг «Оптовая цена»).
+    // Единицы те же, что у цены продажи строки (штука; у «упаковки с поштучной продажей» — упаковка). Разбор — как цена продажи (запятая/точка, 2 знака, предел сервера).
+    private double _wholesalePrice;
+    private string? _wholesaleRaw, _wholesaleProblem;
+
+    /// <summary>Оптовая цена строки; 0 — не задана (оптовая цена товара остаётся как была).</summary>
+    public double WholesalePrice
+    {
+        get => _wholesalePrice;
+        set
+        {
+            var v = double.IsFinite(value) && value > 0 ? Math.Min(value, PriceHardMax) : 0;
+            if (Set(ref _wholesalePrice, v))
+            {
+                if (!_inTextSet) _wholesaleRaw = null;
+                OnPropertyChanged(nameof(WholesalePriceText));
+            }
+        }
+    }
+
+    /// <summary>Оптовая цена для поля ввода: пока правят — сырой набранный текст; пусто — не задана.</summary>
+    public string WholesalePriceText
+    {
+        get => _wholesaleRaw ?? (_wholesalePrice > 0 ? FormatPrice(_wholesalePrice) : "");
+        set => SetWholesaleText(value);
+    }
+
+    /// <summary>Ввод оптовой цены руками. Пусто — «не задана» (0). Штрихкод, лишние знаки и число выше предела сервера не принимаются: прежнее значение остаётся, причина — в PriceProblemText.</summary>
+    public void SetWholesaleText(string? text)
+    {
+        string? problem = null;
+        _inTextSet = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                _wholesaleRaw = "";
+                WholesalePrice = 0;
+            }
+            else
+            {
+                _wholesaleRaw = text.Trim();
+                var parse = NurMarketKassa.Services.CheckoutValidation.TryParseAmount(text, out var value, 2);
+                if (LooksLikeBarcode(text))
+                    problem = BarcodeInCellText;
+                else if (parse == NurMarketKassa.Services.CheckoutValidation.AmountParse.Ok && NurMarketKassa.Services.ServerPriceLimits.SaleExceeds(value))
+                    problem = NurMarketKassa.Services.ServerPriceLimits.SaleTooBigText;
+                else if (parse == NurMarketKassa.Services.CheckoutValidation.AmountParse.Ok)
+                    WholesalePrice = value;
+                else
+                    problem = NurMarketKassa.Services.CheckoutValidation.AmountProblemText(parse, 2);
+            }
+        }
+        finally
+        {
+            _inTextSet = false;
+        }
+        if (problem != _wholesaleProblem)
+        {
+            _wholesaleProblem = problem;
+            OnPropertyChanged(nameof(PriceProblemText));
+            OnPropertyChanged(nameof(LowMarginText));
+        }
+        OnPropertyChanged(nameof(WholesalePriceText));
+    }
+
     /// <summary>Цена для показа в инвариантной форме: целая — «100», дробная — всегда с копейками («100.60», «0.50»; больше двух знаков — как есть).
     /// Окна заменяют точку на запятую. Ноль — «0».</summary>
     public static string FormatPrice(double value)
@@ -319,15 +386,18 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
     {
         _quantityRaw = _purchaseRaw = _saleRaw = _markupRaw = null;
         _packCountRaw = _piecesRaw = _packPriceRaw = null; // 2026-11-07: то же для полей упаковок
-        if (_priceProblem is not null)
+        _wholesaleRaw = null; // 2026-11-27: оптовая цена
+        if (_priceProblem is not null || _wholesaleProblem is not null)
         {
             _priceProblem = null;
+            _wholesaleProblem = null;
             OnPropertyChanged(nameof(PriceProblemText));
             OnPropertyChanged(nameof(LowMarginText));
         }
         OnPropertyChanged(nameof(QuantityText));
         OnPropertyChanged(nameof(PurchasePriceText));
         OnPropertyChanged(nameof(SalePriceText));
+        OnPropertyChanged(nameof(WholesalePriceText));
         OnPropertyChanged(nameof(MarkupText));
         OnPropertyChanged(nameof(QtyInputText));
         OnPropertyChanged(nameof(PiecesInputText));
@@ -1172,7 +1242,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
     private bool _inTextSet; // идёт ввод текста в ячейку: сеттеры значений не сбрасывают сырой текст
 
     /// <summary>Причина, по которой введённое число цены не принято (пусто — всё принято). Показывается красным в колонке «Изменение».</summary>
-    public string PriceProblemText => _priceProblem ?? (QuantityTooPrecise(Quantity) ? QuantityPrecisionText : IsPriceOverLimit ? OverLimitText : IsPriceTooBig ? PriceTooBigText : "");
+    public string PriceProblemText => _priceProblem ?? _wholesaleProblem ?? (QuantityTooPrecise(Quantity) ? QuantityPrecisionText : IsPriceOverLimit ? OverLimitText : IsPriceTooBig ? PriceTooBigText : "");
 
     // ------------------------------------------------------------------ 2026-11-11 (владелец: штрихкод, попавший в ячейку цены, не должен становиться ценой)
 

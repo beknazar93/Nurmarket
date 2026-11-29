@@ -580,7 +580,8 @@ public partial class WarehouseWindow
         }
         catch (Exception ex)
         {
-            return (false, ex.Message);
+            // 2026-11-28 (аудит «Склад»): текст идёт на экран («не обновилось: …») — человеческий, а не «An error occurred while sending the request»
+            return (false, ServerOutageMonitor.FriendlyError(ex));
         }
     }
 

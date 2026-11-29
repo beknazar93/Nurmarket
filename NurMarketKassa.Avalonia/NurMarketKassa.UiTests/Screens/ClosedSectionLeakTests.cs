@@ -154,6 +154,41 @@ public sealed class ClosedSectionLeakTests
         }
     }
 
+    /// <summary>2026-11-28 (скорость и надёжность, утечка памяти владельца): прежние проверки открывали разделы на ПУСТЫХ ответах — строки, карточки и подписки в них
+    /// не создавались. Здесь сервер отдаёт 60 продаж (часть — в долг, 8 клиентов): раздел строит строки, уточняет долги, рисует диаграммы; затем показан → спрятан → закрыт
+    /// по простою и просто закрыт. Окно обязано уйти из памяти (красный тест называет цепочку удержания).</summary>
+    [AvaloniaTheory]
+    [InlineData("debts")]
+    [InlineData("salesfinance")]
+    [InlineData("sales")]
+    [InlineData("clients")]
+    public async Task ClosedWithLoadedRows_IsCollected(string key)
+    {
+        await TestHost.WarmAsync(); UiRobot.Reset();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var rows = Enumerable.Range(1, 60).Select(i =>
+            "{\"id\":\"leak-s-" + i + "\",\"number\":" + (9000 + i) + ",\"status\":\"" + (i % 2 == 0 ? "debt" : "paid") + "\",\"return_status\":\"none\",\"total\":\"" + (100 + i) + ".00\","
+            + "\"debt_remaining\":\"" + (i % 2 == 0 ? (100 + i) + ".00" : "0.00") + "\",\"payment_method\":\"" + (i % 2 == 0 ? "debt" : "cash") + "\",\"client\":\"leak-c-" + (i % 8) + "\","
+            + "\"client_name\":\"Клиент " + (i % 8) + "\",\"created_at\":\"" + DateTimeOffset.Now.AddHours(-i).ToString("O") + "\",\"first_item_name\":\"Сахар\",\"user_display\":\"Айбек\"}").ToList();
+        var clients = Enumerable.Range(0, 8).Select(i => "{\"id\":\"leak-c-" + i + "\",\"name\":\"Клиент " + i + "\",\"phone\":\"05550000" + i + "\",\"debt\":\"100.00\"}").ToList();
+        UiFake.Server.Json("GET", "/api/main/pos/sales/", 200, "{\"count\":60,\"next\":null,\"previous\":null,\"results\":[" + string.Join(",", rows) + "]}");
+        UiFake.Server.Json("GET", "/api/main/clients/", 200, "{\"count\":8,\"next\":null,\"previous\":null,\"results\":[" + string.Join(",", clients) + "]}");
+        try
+        {
+            var create = key switch { "salesfinance" => Sections["sales+finance"], _ => Sections[key] };
+            var weakHidden = OpenHideAndIdleClose(key, create);
+            AssertCollected(weakHidden, $"Раздел «{key}» с загруженными строками, закрытый по простою, остался в памяти.");
+            CloseShell();
+            var weakClosed = OpenAndClose(key, create, null);
+            AssertCollected(weakClosed, $"Раздел «{key}» с загруженными строками, закрытый сразу, остался в памяти.");
+        }
+        finally
+        {
+            CloseShell();
+            UiFake.Reset();
+        }
+    }
+
     /// <summary>2026-11-27: обход разделов подряд, как в журнале владельца 27.11 (07:37–07:42): «Продажи и финансы», «Долги клиентов», затем ещё семь разделов —
     /// оболочка сама закрывает спрятанные сверх пяти (TrimHiddenSections). Оба раздела после этого должны уйти из памяти.</summary>
     [AvaloniaFact]

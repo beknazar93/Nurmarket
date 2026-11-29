@@ -122,7 +122,7 @@ public sealed class SaleListFilter
         {
             "cash" => PaymentKind.Cash,
             "card" or "transfer" or "noncash" or "non_cash" or "cashless" or "pos" or "terminal" => PaymentKind.Card,
-            "qr" or "mbank" or "elsom" or "odengi" or "o!dengi" or "balance" or "megapay" or "optima" => PaymentKind.Qr,
+            "qr" or "mbank" or "elsom" or "odengi" or "o!dengi" or "balance" or "megapay" or "optima" or "obank" or "bakai" => PaymentKind.Qr, // 2026-11-29: банки сервера obank/bakai — тоже безнал (были «неизвестный способ»)
             "debt" or "credit" => PaymentKind.Debt,
             "mixed" or "split" => PaymentKind.Mixed,
             _ when key.Contains("qr", StringComparison.Ordinal) => PaymentKind.Qr,

@@ -188,7 +188,7 @@ public sealed class AbcXyzView : UserControl
         var body = new StackPanel { Spacing = 2 };
         body.Children.Add(new TextBlock { Text = cell, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = ThemeInk.Soft });
         body.Children.Add(new TextBlock { Text = count.ToString("N0"), FontSize = 20, FontWeight = FontWeight.Bold });
-        body.Children.Add(new TextBlock { Text = T($"{share:0.#} % выручки", $"түшүмдүн {share:0.#} %", $"{share:0.#} % of revenue", $"cironun %{share:0.#}'i", $"tushumning {share:0.#} %"), FontSize = 11.5, Foreground = ThemeInk.Soft });
+        body.Children.Add(new TextBlock { Text = T($"{share:0.#} % выручки", $"түшүмдүн {share:0.#} %", $"{share:0.#} % of revenue", $"cironun %{share:0.#}'i", $"tushumning {share:0.#} %"), FontSize = 12, Foreground = ThemeInk.Soft });
         var border = new Border
         {
             Margin = new Thickness(3), Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand),

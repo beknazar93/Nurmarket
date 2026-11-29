@@ -163,7 +163,7 @@ public partial class BarcodePrintView
         {
             PosLogger.Log($"Массовая генерация штрихкодов упала: {ex}", "ERROR");
             var done = result.Created.Count + result.Skipped.Count + result.Failed.Count;
-            result.Failed.Add(new BulkBarcodeGenerator.Failure(eligible[Math.Min(done, eligible.Count - 1)], ex.Message));
+            result.Failed.Add(new BulkBarcodeGenerator.Failure(eligible[Math.Min(done, eligible.Count - 1)], ServerOutageMonitor.FriendlyError(ex))); // 2026-11-28: итог показывает причину — человеческим текстом, не сырым ex.Message
         }
         finally
         {

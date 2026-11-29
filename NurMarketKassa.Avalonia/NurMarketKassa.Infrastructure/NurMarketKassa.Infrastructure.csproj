@@ -31,16 +31,17 @@
     <!-- 2026-10-01: голосовые ответы телеграм-бота — Opus/OGG на чистом C# (TelegramVoice). -->
     <PackageReference Include="Concentus" Version="2.2.2" />
     <PackageReference Include="Concentus.Oggfile" Version="1.0.6" />
-    <PackageReference Include="linq2db" Version="5.4.1" />
-    <PackageReference Include="linq2db.PostgreSQL" Version="5.4.1" />
+    <!-- 2026-11-28: linq2db и linq2db.PostgreSQL (+Npgsql) удалены — использовались только неиспользуемые атрибуты в Models/Product.cs («да» владельца, аудит 05.11 п. 22.5). -->
     <PackageReference Include="MediatR" Version="12.4.1" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
     <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
     <PackageReference Include="MySqlConnector" Version="2.4.0" />
-    <PackageReference Include="NAudio" Version="2.2.1" />
-    <PackageReference Include="Octokit" Version="14.0.0" />
+    <!-- 2026-11-28: метапакет NAudio тянул NAudio.WinForms -> весь WPF/WinForms (≈70 МБ в выпуске). Код использует только WaveInEvent/WaveOutEvent (WinMM)
+         и WaveFileWriter/BufferedWaveProvider (Core) — берём только эти два пакета той же версии. Octokit удалён — в коде не используется («да» владельца, аудит 05.11 п. 11/22.1). -->
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <!-- 2026-11-05 (аудит №4, Polly): срок ожидания и предохранитель для GET в TransportTuningHandler (BSD-3) -->
     <PackageReference Include="Polly.Core" Version="8.5.2" />
     <!-- 2026-10-30: Vosk и sherpa-onnx (голос) удалены — в коде их нет; установка легче на ~66 МБ, APK на ~26 МБ. -->

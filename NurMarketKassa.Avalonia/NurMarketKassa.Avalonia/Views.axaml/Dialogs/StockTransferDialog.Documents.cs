@@ -243,7 +243,7 @@ public partial class StockTransferDialog
         catch (System.Exception ex)
         {
             PosLogger.Log($"Перемещение {_transfer?.Number}: выгрузка документа не удалась ({ex})", "WARNING");
-            SayDoc(T("Файл не сохранён: ", "Файл сакталган жок: ", "File not saved: ", "Dosya kaydedilemedi: ", "Fayl saqlanmadi: ") + ex.Message);
+            SayDoc(T("Файл не сохранён: ", "Файл сакталган жок: ", "File not saved: ", "Dosya kaydedilemedi: ", "Fayl saqlanmadi: ") + ServerOutageMonitor.FriendlyError(ex)); // 2026-11-28 (аудит «Склад»): не сырой ex.Message (английский текст системы)
         }
     }
 }

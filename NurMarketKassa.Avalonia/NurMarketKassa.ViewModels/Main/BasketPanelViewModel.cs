@@ -1956,6 +1956,12 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             barcode = prefixRest;
             await RunOnUiThreadAsync(() => ManualQuantity = text).ConfigureAwait(false);
         }
+        // 2026-11-28 (аудит штрихкодов): код без управляющих символов (GS, STX/ETX сканера) и без пробелов внутри цифрового кода («4870 2025 21261» набран руками или вставлен
+        // из накладной) — как на складе (ProductCodeLookup.Normalize). Раньше такой код не находился, а «Добавить товар» заводил карточку со штрихкодом с пробелами.
+        // Буквенные коды (QR клиента NURCRM…, Code 128 с пробелами) не меняются, кроме краёв.
+        var normalizedBarcode = ProductCodeLookup.Normalize(barcode);
+        if (normalizedBarcode.Length > 0)
+            barcode = normalizedBarcode;
         var quantityBeforeScan = ManualQuantity;
         await RunOnUiThreadAsync(() => IsBusy = true).ConfigureAwait(false);
         try
@@ -2065,6 +2071,20 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 }
                 if (weighedProduct is null)
                 {
+                    // 2026-11-28 (аудит штрихкодов): обычный штрихкод на «20…29» с верной контрольной цифрой (внутренние коды 1С и других программ, коды магазина) у товара,
+                    // которого ещё нет в базе кассы (заведён на сайте/другой кассе минуту назад), разбирался как этикетка весов и давал «Весовой товар с PLU N не найден» —
+                    // сервер не спрашивали, и товар нельзя было ни продать, ни завести. Если префикс НЕ настроен у магазина как префикс весов, сначала спрашиваем сервер по
+                    // этому коду (как для любого незнакомого кода); не нашёлся — прежнее сообщение про PLU. Настроенный префикс весов — сразу сообщение (без задержки).
+                    if (!ProductCodeLookup.ScalePrefixConfigured(barcode))
+                    {
+                        var asRegular = await TryFindProductOnServerAsync(barcode).ConfigureAwait(true);
+                        if (asRegular.Product is { } regularProduct)
+                        {
+                            PosLogger.Log($"[DEBUG] Barcode '{barcode}' looked like a scale label (no PLU match) but is a regular product on the server: {regularProduct.Id}.", "CART");
+                            await AddFoundCatalogProductAsync(regularProduct, ResolveVariantLineName(regularProduct, barcode)).ConfigureAwait(true);
+                            return;
+                        }
+                    }
                     // 2026-11-06 (весы РС-200, ТЗ Умара): для весовой этикетки — «Весовой товар с PLU N не найден. Проверьте PLU товара в NurCRM».
                     await RunOnUiThreadAsync(() => _prompts.ShowWarning(ScanMessages.WeightPluNotFound(weighted.ProductCode))).ConfigureAwait(false);
                     return;
@@ -2283,7 +2303,9 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             var results = await PosApp.CatalogApi.ProductsSearchAsync(barcode, limit: 5, cts.Token).ConfigureAwait(true);
             // 2026-11-06 (класс Б, Б-2): запись найденного на сервере товара — общая с ProductCodeLookup (полная карточка, слияние «только пустые поля»,
             // поиск среди доп. штрихкодов); раньше плитка из ответа поиска перезаписывала полную запись пустыми PLU, артикулом, фасовкой и закупкой.
-            var resolved = await ProductCodeLookup.ResolveServerResultsAsync(PosApp.CatalogApi, results, [barcode], PosApp.Settings?.ApiBaseUrl ?? "").ConfigureAwait(true);
+            // 2026-11-28 (аудит штрихкодов): сверка ответа — по всем записям кода (12 ↔ 13 цифр, GTIN-14 ↔ EAN-13), как на складе (ProductCodeLookup.FindOnServerAsync). Раньше только
+            // «как пришёл»: сканер дал UPC-A «762497741537», на сервере товар с «0762497741537» — касса считала товар новым и предлагала завести дубль.
+            var resolved = await ProductCodeLookup.ResolveServerResultsAsync(PosApp.CatalogApi, results, ProductCodeLookup.Candidates(barcode), PosApp.Settings?.ApiBaseUrl ?? "").ConfigureAwait(true);
             if (resolved.Tile == null)
             {
                 if (resolved.Unavailable)

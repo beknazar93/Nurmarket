@@ -129,7 +129,7 @@ public static class ServerLoyalty
     private enum SendResult { Done, Rejected, ServerError, NoConnection }
 
     /// <summary>Ключ повтора операции с бонусами. Есть чек: id чека + тип (earn / redeem / manual) + клиент + сумма — одна и та же операция по чеку всегда даёт один ключ
-    /// (начисление после продажи, списание на оплату, снятие при возврате/обмене — <see cref="ClientLoyaltyStore.ReverseRemainingForSale"/> — идут этим же путём).
+    /// (начисление после продажи и списание на оплату идут этим путём; 2026-11-29: снятие при возврате — <see cref="ClientLoyaltyStore.ReverseRemainingForSale"/> — сюда больше не идёт, баллы при возврате считает сервер).
     /// Чека нет (ручная корректировка) — случайный ключ, который живёт в записи очереди до определённого исхода. Хэш — чтобы ключ был короткий и без служебных символов.</summary>
     /// <summary>Ключ операции: записанный в очереди, а у записей старой очереди — стабильный из полей операции.</summary>
     private static string OpKey(QueuedOp op) =>
@@ -198,9 +198,17 @@ public static class ServerLoyalty
             NotifyRejected(op, ex.Message);
             return SendResult.Rejected;
         }
+        catch (ApiException ex) when (ex.StatusCode is 401 or 408 or 429)
+        {
+            // 2026-11-28 (аудит «10 из 10», касса): 401 (вход истёк), 408 и 429 — не сбой самой операции: сервер её не рассматривал. Раньше они шли в счётчик
+            // «20 ответов ошибкой» и после ~30 минут (таймер 90 с) операция снималась с очереди как «не принятая»: ночью с истёкшим входом баллы покупателя
+            // терялись, хотя скидка бонусами уже выдана. Теперь такие операции ждут, как при обрыве связи (ключ тот же — дубля нет).
+            PosLogger.Log($"Бонусы: сервер ответил {ex.StatusCode} (вход истёк или сервер занят) — операция {op.Reason} {op.Delta:+0.##;-0.##} ждёт в очереди.", "WARNING");
+            return SendResult.NoConnection;
+        }
         catch (ApiException ex)
         {
-            // Сервер ответил, но не по существу (5xx, 401, 408, 429) — повторим, но не бесконечно (MaxServerAttempts).
+            // Сервер ответил, но не по существу (5xx и т. п.) — повторим, но не бесконечно (MaxServerAttempts).
             PosLogger.Log($"Бонусы: сервер ответил ошибкой ({ex.StatusCode}: {ex.Message}) — операция {op.Reason} {op.Delta:+0.##;-0.##} в очереди.", "WARNING");
             return SendResult.ServerError;
         }

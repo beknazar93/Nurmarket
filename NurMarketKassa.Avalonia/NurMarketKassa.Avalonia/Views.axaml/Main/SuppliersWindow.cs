@@ -46,6 +46,11 @@ public sealed class SuppliersWindow : Window, IOwnerSection
     private SupplierCardView? _card;
     // 2026-10-20, этап П3: плашка «Долг не записан: N» (очередь SupplierDebtRecorder) над списком.
     private readonly Border _debtQueueBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10), Margin = new Thickness(0, 0, 0, 10), IsVisible = false };
+    // 2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): плашка «Данные из сохранённой копии (нет связи) — обновлено …» над списком; видна, пока сервер не ответил,
+    // и пропадает после успешного обновления. Рядом с плашкой очереди долгов (статическая колонка статуса, список ниже не наезжает).
+    private readonly Border _offlineBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10), Margin = new Thickness(0, 0, 0, 10), IsVisible = false };
+    private readonly TextBlock _offlineText = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+    private bool _fromCache;
 
     public SuppliersWindow()
     {
@@ -123,7 +128,11 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         Grid.SetRow(top, 1);
         Grid.SetRow(_kpi, 2);
         Grid.SetRow(tools, 3);
-        var statusArea = new StackPanel { Children = { _debtQueueBox, _status } };
+        _offlineBox.Child = _offlineText;
+        _offlineBox.Name = "SuppliersOfflineNote";
+        Use(_offlineBox, Border.BackgroundProperty, "BrushWarningSoft");
+        Use(_offlineText, TextBlock.ForegroundProperty, "BrushText");
+        var statusArea = new StackPanel { Children = { _offlineBox, _debtQueueBox, _status } };
         Grid.SetRow(statusArea, 4);
         Grid.SetRow(_listCard, 5);
         _root.Children.Add(_title);
@@ -174,6 +183,14 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         });
         SupplierDebtRecorder.Changed += onQueue;
         Closed += (_, _) => SupplierDebtRecorder.Changed -= onQueue;
+        // 2026-11-28: на экране сохранённая копия, а связь вернулась — список обновляется сам (без «Обновить»); подписка снимается при закрытии раздела.
+        Action onRecovered = () => Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+        {
+            if (_fromCache)
+                await LoadAsync().ConfigureAwait(true);
+        });
+        ServerOutageMonitor.Recovered += onRecovered;
+        Closed += (_, _) => ServerOutageMonitor.Recovered -= onRecovered;
     }
 
     // ------------------------------------------------------------------ П3: долг не записан
@@ -311,11 +328,19 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(40));
-            var list = await _svc.ListAsync(cts.Token).ConfigureAwait(true);
+            // 2026-11-28 (владелец: «если интернет пропал, поставщики не грузятся»): сервер не ответил за 8 с (или отказал) — список и долги из сохранённой копии с плашкой «нет связи».
+            var load = await _svc.ListWithSnapshotAsync(cts.Token).ConfigureAwait(true);
             if (gen != _gen)
                 return;
+            var list = load.Items;
             _suppliers = list;
             _summaries.Clear();
+            if (load.FromCache && load.Snapshot is { } snapshot)
+            {
+                ShowFromCache(snapshot);
+                return;
+            }
+            SetOffline(null); // свежие данные с сервера — плашка «из копии» исчезает
             RenderKpi();
             Render();
             if (list.Count == 0)
@@ -376,6 +401,49 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         }
     }
 
+    /// <summary>2026-11-28: сервер недоступен — показать сохранённую копию: список, долги и сроки на время копии (без запросов kpis/сделок: сервер всё равно молчит) и плашку.</summary>
+    private void ShowFromCache(SuppliersSnapshot snapshot)
+    {
+        foreach (var (id, summary) in snapshot.Summaries)
+            _summaries[id] = summary;
+        _summariesDone = true;
+        SetOffline(snapshot);
+        SetStatus(null);
+        RenderKpi();
+        Render();
+        _card?.UpdateSummary(_summaries.GetValueOrDefault(_card.SupplierId));
+        PosLogger.Log($"Поставщики: показана сохранённая копия ({_suppliers.Count} шт., от {snapshot.SavedAt:dd.MM.yyyy HH:mm}, долги {(snapshot.Summaries.Count > 0 ? "есть" : "не сохранены")}).", "WARNING");
+    }
+
+    /// <summary>2026-11-28: плашка «Данные из сохранённой копии (нет связи) — обновлено …». null — данные свежие, плашка скрыта.</summary>
+    private void SetOffline(SuppliersSnapshot? snapshot)
+    {
+        _fromCache = snapshot is not null;
+        _offlineBox.IsVisible = _fromCache;
+        if (snapshot is null)
+        {
+            _offlineText.Text = "";
+            return;
+        }
+        var at = snapshot.SavedAt.LocalDateTime;
+        var head = T($"Нет связи с сервером — данные из сохранённой копии, обновлено {at:dd.MM.yyyy HH:mm}.", $"Сервер менен байланыш жок — сакталган көчүрмөдөн маалымат, жаңыртылган: {at:dd.MM.yyyy HH:mm}.",
+            $"No connection to the server — data from the saved copy, updated {at:dd.MM.yyyy HH:mm}.", $"Sunucu bağlantısı yok — kayıtlı kopyadan veriler, güncelleme: {at:dd.MM.yyyy HH:mm}.",
+            $"Server bilan aloqa yo'q — saqlangan nusxadagi ma'lumotlar, yangilangan: {at:dd.MM.yyyy HH:mm}.");
+        var tail = snapshot.Summaries.Count > 0
+            ? T(" Долги и сроки — на то же время. Изменить поставщика и оплатить долг можно только при связи; список обновится сам, когда сеть вернётся, или нажмите «Обновить».",
+                " Карыздар жана мөөнөттөр — ошол убакытка. Жеткирүүчүнү өзгөртүү жана карызды төлөө байланыш болгондо гана мүмкүн; тармак кайтканда тизме өзү жаңырат же «Жаңыртуу» басыңыз.",
+                " Debts and due dates are as of the same time. Editing a supplier and paying a debt need a connection; the list refreshes by itself when the network is back, or press “Refresh”.",
+                " Borçlar ve vadeler aynı zamana ait. Tedarikçiyi değiştirmek ve borç ödemek için bağlantı gerekir; ağ gelince liste kendiliğinden güncellenir veya «Yenile»ye basın.",
+                " Qarzlar va muddatlar shu vaqtga ko'ra. Yetkazib beruvchini o'zgartirish va qarzni to'lash uchun aloqa kerak; tarmoq qaytganda ro'yxat o'zi yangilanadi yoki «Yangilash»ni bosing.")
+            : T(" Долги и сроки в копии не сохранены — они видны только при связи; список обновится сам, когда сеть вернётся, или нажмите «Обновить».",
+                " Карыздар жана мөөнөттөр көчүрмөдө сакталган эмес — алар байланыш болгондо гана көрүнөт; тармак кайтканда тизме өзү жаңырат же «Жаңыртуу» басыңыз.",
+                " Debts and due dates are not in the copy — they are visible only when connected; the list refreshes by itself when the network is back, or press “Refresh”.",
+                " Borçlar ve vadeler kopyada kayıtlı değil — yalnızca bağlantıda görünür; ağ gelince liste kendiliğinden güncellenir veya «Yenile»ye basın.",
+                " Qarzlar va muddatlar nusxada saqlanmagan — ular faqat aloqa bo'lganda ko'rinadi; tarmoq qaytganda ro'yxat o'zi yangilanadi yoki «Yangilash»ni bosing.");
+        _offlineText.Text = head + tail;
+        Avalonia.Automation.AutomationProperties.SetName(_offlineBox, head);
+    }
+
     private static string Counting(int done, int total) =>
         T($"Считаю долги поставщикам: {done} из {total}…", $"Жеткирүүчүлөргө карыз эсептелүүдө: {done} / {total}…", $"Counting debts to suppliers: {done} of {total}…",
             $"Tedarikçi borçları hesaplanıyor: {done} / {total}…", $"Yetkazib beruvchilarga qarz hisoblanmoqda: {done} / {total}…");
@@ -397,15 +465,18 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         var overdue = all.Sum(s => s.Overdue);
         var advance = all.Sum(s => s.Prepayment);
         const string Dots = "…";
+        // 2026-11-28: копия без сводок долгов (список взят из прежней памяти приёмки) — суммы не 0,00 (это было бы неправдой), а «—».
+        var noDebtData = _fromCache && _summaries.Count == 0 && _suppliers.Count > 0;
+        string Sum0(double v) => noDebtData ? "—" : MoneyText.Som(v);
         _kpi.Children.Clear();
         _kpi.Children.Add(UiKit.Kpi(T("Поставщиков", "Жеткирүүчүлөр", "Suppliers", "Tedarikçi", "Yetkazib beruvchilar"),
             _suppliers.Count.ToString(CultureInfo.InvariantCulture)));
         _kpi.Children.Add(UiKit.Kpi(T("Мы должны всего", "Биздин жалпы карыз", "We owe in total", "Toplam borcumuz", "Jami qarzimiz"),
-            ready || _suppliers.Count == 0 ? MoneyText.Som(debt) : Dots, danger: ready && debt > 0.005));
+            ready || _suppliers.Count == 0 ? Sum0(debt) : Dots, danger: ready && debt > 0.005));
         _kpi.Children.Add(UiKit.Kpi(T("Просрочено", "Мөөнөтү өттү", "Overdue", "Vadesi geçmiş", "Muddati o'tgan"),
-            ready || _suppliers.Count == 0 ? MoneyText.Som(overdue) : Dots, danger: ready && overdue > 0.005));
+            ready || _suppliers.Count == 0 ? Sum0(overdue) : Dots, danger: ready && overdue > 0.005));
         _kpi.Children.Add(UiKit.Kpi(T("Аванс у поставщиков", "Жеткирүүчүлөрдөгү аванс", "Advances to suppliers", "Tedarikçilerdeki avans", "Yetkazib beruvchilardagi avans"),
-            ready || _suppliers.Count == 0 ? MoneyText.Som(advance) : Dots));
+            ready || _suppliers.Count == 0 ? Sum0(advance) : Dots));
         BuildFilters();
     }
 
@@ -417,8 +488,8 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         foreach (var (key, text) in new[]
                  {
                      ("all", T("Все", "Баары", "All", "Tümü", "Barchasi")),
-                     ("debt", T("С долгом", "Карызы бар", "With debt", "Borçlu", "Qarzi bor") + (_summariesDone ? $" ({withDebt})" : "")),
-                     ("overdue", T("Просрочено", "Мөөнөтү өткөн", "Overdue", "Vadesi geçmiş", "Muddati o'tgan") + (_summariesDone ? $" ({overdue})" : "")),
+                     ("debt", T("С долгом", "Карызы бар", "With debt", "Borçlu", "Qarzi bor") + (_summariesDone && !(_fromCache && _summaries.Count == 0) ? $" ({withDebt})" : "")),
+                     ("overdue", T("Просрочено", "Мөөнөтү өткөн", "Overdue", "Vadesi geçmiş", "Muddati o'tgan") + (_summariesDone && !(_fromCache && _summaries.Count == 0) ? $" ({overdue})" : "")),
                  })
         {
             var seg = UiKit.Seg(text, key == _filter);

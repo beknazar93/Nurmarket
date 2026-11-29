@@ -8,6 +8,10 @@ namespace NurMarketKassa.Services;
 // 2026-11-06: В15 — часть класса UserPreferences (разбор огромного файла на partial-файлы), логика не менялась; остальное — UserPreferences.cs
 public sealed partial class UserPreferences
 {
+    /// <summary>2026-11-28 (правило владельца «не менять настройки клиентов при обновлении»): файл настроек уже есть, а ключа «Разделять каталог по категориям» в нём нет —
+    /// клиент обновился с версии до 1.17.97, его каталог остаётся как был (false). Записанное значение не трогаем. У нового клиента файла нет — сюда не попадаем, по умолчанию true.</summary>
+    public static bool ResolveCatalogGroupByCategory(bool? fromFile) => fromFile ?? false;
+
     public static void LoadFromDiskAndMergeDefaults(AppSettings appDefaults)
     {
         var p = Instance;
@@ -208,6 +212,10 @@ public sealed partial class UserPreferences
                 p.PrintReceiptLinkQr = fromFile.PrintReceiptLinkQr.Value;
             if (fromFile.PrintShopQr.HasValue)
                 p.PrintShopQr = fromFile.PrintShopQr.Value;
+            if (fromFile.ReceiptItemBarcode.HasValue)
+                p.ReceiptItemBarcode = fromFile.ReceiptItemBarcode.Value;
+            if (fromFile.ReceiptItemBarcodeOwnLine.HasValue)
+                p.ReceiptItemBarcodeOwnLine = fromFile.ReceiptItemBarcodeOwnLine.Value;
             if (!string.IsNullOrWhiteSpace(fromFile.StorefrontSlug))
             {
                 p.StorefrontSlug = fromFile.StorefrontSlug;
@@ -258,6 +266,8 @@ public sealed partial class UserPreferences
                 p.RentalEnabled = fromFile.RentalEnabled.Value;
             if (fromFile.CarcassYieldEnabled is not null) // 2026-11-26: модуль «Выход мяса при приходе» из Маркетплейса
                 p.CarcassYieldEnabled = fromFile.CarcassYieldEnabled.Value;
+            if (fromFile.PluCatalogEnabled is not null) // 2026-11-28: модуль «PLU весовых товаров в каталоге» из Маркетплейса (нет поля — выключен)
+                p.PluCatalogEnabled = fromFile.PluCatalogEnabled.Value;
             if (fromFile.ScalesUnlocked is not null)
                 p.ScalesUnlocked = fromFile.ScalesUnlocked.Value;
             else if (fromFile.ScaleEnabled == true)
@@ -335,8 +345,7 @@ public sealed partial class UserPreferences
                 p.ShowCatalogPhotos = fromFile.ShowCatalogPhotos.Value;
             if (fromFile.CatalogNoBarcodeFirst is not null)
                 p.CatalogNoBarcodeFirst = fromFile.CatalogNoBarcodeFirst.Value; // 2026-11-21
-            if (fromFile.CatalogGroupByCategory is not null)
-                p.CatalogGroupByCategory = fromFile.CatalogGroupByCategory.Value; // 2026-11-27
+            p.CatalogGroupByCategory = ResolveCatalogGroupByCategory(fromFile.CatalogGroupByCategory); // 2026-11-27; 2026-11-28: файл есть, ключа нет — false
             if (fromFile.BarcodePrintListView is not null)
                 p.BarcodePrintListView = fromFile.BarcodePrintListView.Value; // 2026-11-22
             if (!string.IsNullOrWhiteSpace(fromFile.MarketplaceWebUrl))
@@ -435,6 +444,8 @@ public sealed partial class UserPreferences
                 p.ClientPriceGroupsJson = fromFile.ClientPriceGroupsJson;
             if (!string.IsNullOrWhiteSpace(fromFile.LabelDesignsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.LabelDesignsJson) <= LabelDesignLibrary.MaxJsonBytes)
                 p.LabelDesignsJson = fromFile.LabelDesignsJson;
+            if (!string.IsNullOrWhiteSpace(fromFile.QuickLabelsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.QuickLabelsJson) <= QuickLabelSettings.MaxJsonBytes)
+                p.QuickLabelsJson = fromFile.QuickLabelsJson; // 2026-11-27: «Быстрая печать» ценников
             if (!string.IsNullOrWhiteSpace(fromFile.ReceiptTemplateJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.ReceiptTemplateJson) <= ReceiptTemplate.MaxJsonBytes)
                 p.ReceiptTemplateJson = fromFile.ReceiptTemplateJson; // 2026-11-21: редактор чека
             if (!string.IsNullOrWhiteSpace(fromFile.NoFactoryBarcodeIdsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.NoFactoryBarcodeIdsJson) <= NoFactoryBarcodes.MaxJsonBytes)
@@ -445,6 +456,8 @@ public sealed partial class UserPreferences
                 p.StaffAutoMarkMode = fromFile.StaffAutoMarkMode;
             if (fromFile.IdleLogoutMinutes is not null)
                 p.IdleLogoutMinutes = fromFile.IdleLogoutMinutes; // 2026-11-08
+            if (fromFile.ShiftAutoCloseMidnight is not null)
+                p.ShiftAutoCloseMidnight = fromFile.ShiftAutoCloseMidnight; // 2026-11-28
             if (fromFile.DiscountModePercent is not null)
                 p.DiscountModePercent = fromFile.DiscountModePercent.Value;
             if (!string.IsNullOrWhiteSpace(fromFile.TelegramBotUsername))

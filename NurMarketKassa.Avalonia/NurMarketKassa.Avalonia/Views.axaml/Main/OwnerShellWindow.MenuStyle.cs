@@ -74,6 +74,12 @@ public partial class OwnerShellWindow
                 e.Handled = true;
                 SetBurgerOpen(false);
             }
+            // 2026-11-29: Esc закрывает и выдвижное меню (малый/квадратный/книжный экран, OwnerShellWindow.Nav.cs).
+            else if (e.Key == Key.Escape && _navDrawerOn && string.IsNullOrEmpty(NavSearchText.Text))
+            {
+                e.Handled = true;
+                CloseNavDrawer();
+            }
         }, RoutingStrategies.Tunnel);
     }
 
@@ -96,6 +102,14 @@ public partial class OwnerShellWindow
         if (style == _placedMenuStyle)
             return;
         _placedMenuStyle = style;
+        // 2026-11-29: выдвижное меню при смене вида закрывается (свойства колонки ниже ставятся заново под новый вид).
+        if (_navDrawerOn)
+        {
+            _navDrawerOn = false;
+            BurgerScrim.IsVisible = false;
+            if (_activeSection is { } drawerSection && !drawerSection.Window.IsVisible)
+                drawerSection.Window.Show(this);
+        }
         CloseBurgerQuietly();
         // 2026-10-19: кнопки окна и плашка проката — в полосу вкладок или обратно в шапку (до ☰ бургера: она сдвигает колонки шапки).
         PlaceTabsParts(style == OwnerMenuStyles.Tabs);
@@ -276,6 +290,8 @@ public partial class OwnerShellWindow
     private void BurgerScrim_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
+        if (CloseNavDrawer()) // 2026-11-29: нажатие мимо выдвижного меню
+            return;
         SetBurgerOpen(false);
     }
 

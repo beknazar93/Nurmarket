@@ -17,6 +17,9 @@ public static class ModuleIds
     /// <summary>2026-11-26 («Выход мяса при приходе», просьба владельца для мясных магазинов): сервер этот модуль пока не знает — касса включает его локально (UserPreferences.CarcassYieldEnabled), см. CarcassYieldFeature.</summary>
     public const string CarcassYield = "carcass_yield";
 
+    /// <summary>2026-11-28 («PLU весовых товаров в каталоге», просьба владельца): сервер этот модуль пока не знает — касса включает его локально (UserPreferences.PluCatalogEnabled, бесплатно, по умолчанию выключен), см. PluCatalogFeature.</summary>
+    public const string PluCatalog = "plu_catalog";
+
     /// <summary>2026-11-26: «Статус ремонта на витрине» — клиент проверяет ремонт по коду квитанции на онлайн-витрине. Отдельного модуля у сервера нет (Умар: «привязано к Ремонту»): признак repair_status_public
     /// приходит в capabilities.features при включённом модуле «Ремонт»; карточка Маркетплейса — «Включено» по признаку, «Нужен Ремонт» при выключенном «Ремонте», «Скоро» — пока сервер признак не прислал.</summary>
     public const string RepairStatusSite = "repair_status_site";

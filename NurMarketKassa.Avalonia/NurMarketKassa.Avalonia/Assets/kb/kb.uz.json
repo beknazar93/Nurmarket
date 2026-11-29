@@ -1113,7 +1113,7 @@
       {
        "id": "смена-и-касса-как-посмотреть-сколько-денег-в-кассе",
        "title": "Kassada qancha pul borligini qanday ko'rish",
-       "text": "Шаг 1. Yuqori panelga qarang — u yerda «Kassa: N so'm» yozuvi bor.\nШаг 2. Yoki ☰ menyusini oching: menyuning yuqori qismida smena holati, summa va kassir ismi ko'rsatilgan.\nШаг 3. Aniq solishtirishni smenani yopish paytida «Tizim bo'yicha qoldiq» qatori bo'yicha qiling.",
+       "text": "Шаг 1. Yashikdagi naqd pul summasi kassa oynasida ko'rsatilmaydi — u faqat hisobotlarda ko'rinadi.\nШаг 2. Summani hozir ko'rish uchun ☰ → «X-hisobot» ni oching — smena ochiq qoladi.\nШаг 3. Smenani yopishda yakun Z-hisobotda va «Tizim bo'yicha qoldiq» qatorida ko'rinadi.",
        "keywords": [
         "qancha pul",
         "kassadagi qoldiq",
@@ -1132,7 +1132,7 @@
        "images": [
         {
          "file": "kassa-menu.png",
-         "caption": "Kassa qoldig'i — ☰ menyusida va yuqori panelda"
+         "caption": "☰ menyusi — «X-hisobot» kassadagi summani ko'rsatadi"
         }
        ]
       },
