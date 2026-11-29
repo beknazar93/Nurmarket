@@ -140,7 +140,7 @@ void main() {
     });
 
     test('схема 10: колонка product_code есть, версия схемы 10', () async {
-      expect(db.schemaVersion, 10);
+      expect(db.schemaVersion, 11); // 2026-11-28: схема 11 — память деталей part_refs (product_code из схемы 10 на месте)
       await db.replaceProducts([ProductsCompanion.insert(id: 'p', name: 'П', productCode: const Value('55'))]);
       expect((await db.productById('p'))!.productCode, '55');
     });

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../features/scan/barcode_lookup.dart';
+import '../catalog/part_numbers.dart';
 import '../catalog/search_match.dart';
 
 part 'database.g.dart';
@@ -132,16 +133,46 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// 2026-11-28 (владелец: «локальная память прайсов/деталей автозапчастей — да»): что телефон уже узнал по номеру детали —
+/// справочник деталей сервера (source = catalog), прайсы поставщиков (supplier, закупочная цена — показывается только при
+/// Session.canSeePurchase), свои находки — название и марка, которые подставляли из карточек товаров (own), и отметка «сервер
+/// спрашивали» (asked, без названия). Повторный поиск того же номера — сразу и без связи. Срок — PartMemory.ttl (30 суток),
+/// не больше PartMemory.maxRows строк; стирается при смене аккаунта. Новая таблица (схема 11), прежние данные не трогаются.
+@DataClassName('PartRef')
+class PartRefs extends Table {
+  /// Номер детали, нормализованный (PartNumbers.norm).
+  TextColumn get number => text()();
+  TextColumn get source => text()();
+
+  /// Ключ строки внутри номера и источника: «название|марка|поставщик» в нижнем регистре.
+  TextColumn get refKey => text()();
+  TextColumn get name => text().withDefault(const Constant(''))();
+  TextColumn get brand => text().withDefault(const Constant(''))();
+  TextColumn get supplier => text().withDefault(const Constant(''))();
+
+  /// Закупочная цена из прайса поставщика; null — нет.
+  RealColumn get price => real().nullable()();
+  TextColumn get currency => text().withDefault(const Constant(''))();
+
+  /// Номер как напечатан (CZ-031) — для подстановки в карточку.
+  TextColumn get display => text().withDefault(const Constant(''))();
+  IntColumn get savedAt => integer()(); // миллисекунды с 1970
+
+  @override
+  Set<Column> get primaryKey => {number, source, refKey};
+}
+
 /// 2026-10-31: условие «у товара есть активные размеры» для списков (склад, «Размеры и цвета»).
 Expression<bool> productHasVariants() =>
     const CustomExpression<bool>('products.id IN (SELECT product_id FROM product_variants WHERE is_active = 1)');
 
-@DriftDatabase(tables: [Products, Outbox, Settings, ProductVariants, VariantChecks])
+@DriftDatabase(tables: [Products, Outbox, Settings, ProductVariants, VariantChecks, PartRefs])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'nurmarket'));
 
+  // 2026-11-28: 11 — таблица part_refs (память деталей по номеру); только добавление
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -236,6 +267,11 @@ class AppDatabase extends _$AppDatabase {
           // настроек ещё нет — полная загрузка и так будет первой
         }
       }
+      // 2026-11-28: память деталей по номеру — новая таблица, прежние таблицы и данные не трогаются. Идемпотентно: таблица уже есть — не создаём.
+      if (from < 11) {
+        final have = await customSelect("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'part_refs'").get();
+        if (have.isEmpty) await m.createTable(partRefs);
+      }
     },
   );
 
@@ -269,6 +305,7 @@ class AppDatabase extends _$AppDatabase {
     await delete(products).go();
     await delete(productVariants).go();
     await delete(variantChecks).go();
+    await delete(partRefs).go(); // 2026-11-28: память деталей и прайсов поставщиков — данные компании
     await (delete(settings)..where((s) => s.key.like('catalog.%'))).go();
   });
 
@@ -372,7 +409,9 @@ class AppDatabase extends _$AppDatabase {
   /// по правилам компании (префикс 21 у Rongta — сумма), в «Одежде» — только с явным префиксом; [allowWeightLabel] = false
   /// — приёмка (этикетка весов — вес одной покупки, а не товар поставки). Этикетка ищется одним запросом по коду,
   /// а не чтением всех товаров с PLU.
-  Future<({Product product, double? qty})?> productByScan(String code, {bool allowWeightLabel = true}) async {
+  /// 2026-11-28 (владелец: «у всех автозапчастей есть номер детали»): [allowPartNumber] — в сфере «Автозапчасти» код, не найденный как штрихкод,
+  /// ищется как номер детали (артикул, OEM, кросс-номер) — [productByPartNumber]. false — проверка «штрихкод уже занят» (создание, привязка).
+  Future<({Product product, double? qty})?> productByScan(String code, {bool allowWeightLabel = true, bool allowPartNumber = true}) async {
     final variants = barcodeVariants(code);
     // 2026-10-22 (скорость скана): все написания кода — двумя запросами по индексу, а не по два запроса на каждое написание
     final byVariant = await productsByBarcodes(variants);
@@ -387,11 +426,39 @@ class AppDatabase extends _$AppDatabase {
       final p = await productById(row.productId);
       if (p != null) return (product: p, qty: null);
     }
-    if (!allowWeightLabel || variants.isEmpty) return null;
-    // 2026-11-05 (М5-11): только среди ВЕСОВЫХ товаров, как MustWeigh кассы (раньше PLU «12» находил штучную «Жвачку» с артикулом 12)
-    final hits = await weightLabelHits(variants.first);
-    final h = hits.where((x) => x.weighed).firstOrNull;
-    return h == null ? null : (product: h.product, qty: h.qty);
+    if (allowWeightLabel && variants.isNotEmpty) {
+      // 2026-11-05 (М5-11): только среди ВЕСОВЫХ товаров, как MustWeigh кассы (раньше PLU «12» находил штучную «Жвачку» с артикулом 12)
+      final hits = await weightLabelHits(variants.first);
+      final h = hits.where((x) => x.weighed).firstOrNull;
+      if (h != null) return (product: h.product, qty: h.qty);
+    }
+    if (allowPartNumber && await isAutoparts()) {
+      final part = await productByPartNumber(code);
+      if (part != null) return (product: part, qty: null);
+    }
+    return null;
+  }
+
+  /// 2026-11-28: сфера магазина — «Автозапчасти» (режим телефона, ShopModeSync.modeKey).
+  Future<bool> isAutoparts() async => (await getSetting('shop.mode')) == 'autoparts';
+
+  /// 2026-11-28: товар по номеру детали (артикул, OEM, кросс-номер): номера сравниваются в нормализованном виде (PartNumbers.norm — без пробелов, дефисов,
+  /// регистра; «CZ-031» = «cz 031»), только точное совпадение. Номера из атрибутов лежат в хвосте ключа поиска, артикул — в поле sku. Несколько карточек с одним
+  /// номером (новая и б/у) — берётся та, что в наличии (с бо́льшим остатком), иначе первая.
+  Future<Product?> productByPartNumber(String raw) async => (await productsByPartNumber(raw)).firstOrNull;
+
+  /// 2026-11-28: все товары с этим номером детали, сначала с бо́льшим остатком.
+  Future<List<Product>> productsByPartNumber(String raw) async {
+    final n = PartNumbers.norm(raw);
+    if (n.length < 3) return const [];
+    final rows = await customSelect(
+      "SELECT * FROM products WHERE instr(search_key, ?1) > 0 OR replace(replace(replace(replace(upper(sku),'-',''),' ',''),'/',''),'.','') = ?2 LIMIT 60",
+      variables: [Variable.withString(n.toLowerCase()), Variable.withString(n)],
+      readsFrom: {products},
+    ).map((r) => products.map(r.data)).get();
+    final hits = rows.where((p) => !p.isService && (PartNumbers.norm(p.sku) == n || PartNumbers.tailOf(p.searchKey).contains(n.toLowerCase()))).toList();
+    hits.sort((a, b) => b.quantity.compareTo(a.quantity));
+    return hits;
   }
 
   /// 2026-11-05 (М5-11): весовой ли товар — как MustWeigh кассы. [Product.isWeight] уже включает единицу кг/г, [Product.isWeightFlag] —

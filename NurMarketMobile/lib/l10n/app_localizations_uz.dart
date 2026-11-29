@@ -7688,4 +7688,208 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get saHow =>
       'Telefonga yuklangan mahsulotlar bo\'yicha hisoblanadi (xizmatlar kirmaydi). Dona — tarozida tortiladigan mahsulotlarsiz. Qiymat — qoldiq × narx; minusdagi mahsulotlar qiymatga kirmaydi. Xarid narxini faqat egasi va administrator ko\'radi.';
+
+  @override
+  String get apTitle => 'Avtoehtiyot qism';
+
+  @override
+  String get apPartNo => 'Detal raqami (artikul / OEM)';
+
+  @override
+  String get apPartNoHint => 'Masalan CZ-031 yoki 0986-452-041';
+
+  @override
+  String get apPartNoNeed =>
+      'Detal raqamini kiriting: ehtiyot qism shu raqam bo\'yicha topiladi va sotiladi.';
+
+  @override
+  String get apCross => 'Kross-raqamlar va analoglar (majburiy emas)';
+
+  @override
+  String get apCrossHint => 'Vergul bilan: Mann W 811/80, Knecht OC 983';
+
+  @override
+  String get apCond => 'Holati';
+
+  @override
+  String get apCondNew => 'Yangi';
+
+  @override
+  String get apCondUsed => 'Ishlatilgan';
+
+  @override
+  String get apCondRefurb => 'Tiklangan';
+
+  @override
+  String get apCell => 'Yacheyka (masalan A-3-2)';
+
+  @override
+  String get apFits => 'Mos keladi (avto markasi, modeli)';
+
+  @override
+  String get apFitsHint =>
+      'Toyota Camry 2012-2017; har bir avto yangi qatordan';
+
+  @override
+  String apPartLine(String no) {
+    return 'Art. $no';
+  }
+
+  @override
+  String apCellShort(String cell) {
+    return 'yach. $cell';
+  }
+
+  @override
+  String apNotFoundAsk(String code) {
+    return '“$code” raqami yoki kodi katalogda topilmadi. Shu detal raqami bilan yangi mahsulot qo\'shilsinmi?';
+  }
+
+  @override
+  String get apOem => 'OEM raqamlari (original)';
+
+  @override
+  String apFound(String info) {
+    return 'Topildi: $info';
+  }
+
+  @override
+  String get apFill => 'Qo\'yish';
+
+  @override
+  String get apOpen => 'Ochish / kirim';
+
+  @override
+  String get apExists =>
+      'Bunday detal katalogda allaqachon bor. Dublikat yaratmaslik uchun uni ochib, kirim qiling. Ma\'lumotlarni yangi kartaga ham qo\'yish mumkin (masalan, ishlatilgan).';
+
+  @override
+  String get apSearching => 'Raqam katalogdan qidirilmoqda…';
+
+  @override
+  String get ocrPhotoNumber => 'Raqam surati';
+
+  @override
+  String get ocrReading => 'Suratdan raqam o‘qilmoqda…';
+
+  @override
+  String get ocrPickTitle => 'Detal raqamini tanlang';
+
+  @override
+  String get ocrNone =>
+      'Suratda detal raqami topilmadi. Yaqinroq va to‘g‘ri suratga oling yoki raqamni qo‘lda kiriting.';
+
+  @override
+  String get ocrMore => 'Aniqroq tanish (SI)';
+
+  @override
+  String get ocrAiReading => 'SI detal raqamini qidirmoqda…';
+
+  @override
+  String get ocrCameraDenied =>
+      'Kameraga ruxsat yo‘q. Telefon sozlamalarida NurCRM uchun kameraga ruxsat bering.';
+
+  @override
+  String get ocrOffline =>
+      'Internet yo‘q — SI bilan hozir tanib bo‘lmaydi. Telefon raqamni aloqasiz ham o‘qiydi.';
+
+  @override
+  String ocrFailed(String error) {
+    return 'Suratni tanib bo‘lmadi: $error';
+  }
+
+  @override
+  String ocrAiInfo(String info) {
+    return 'SI: $info';
+  }
+
+  @override
+  String get apSrcCatalog => 'Detallar ma’lumotnomasi';
+
+  @override
+  String apSrcSupplier(String supplier) {
+    return 'Narxnoma: $supplier';
+  }
+
+  @override
+  String get apSrcOwn => 'Avval qo‘yilgan';
+
+  @override
+  String apRefPrice(String price) {
+    return 'Xarid: $price';
+  }
+
+  @override
+  String get recvPartAdd => 'Kirimga';
+
+  @override
+  String get recvPartNew => 'Yangi detal';
+
+  @override
+  String recvPartNumberLine(String number) {
+    return 'Detal raqami: $number';
+  }
+
+  @override
+  String get recvPartNothing => 'Bu raqam bo‘yicha hech narsa topilmadi';
+
+  @override
+  String get checkScanQr => 'Chek QR kodini skanerlash';
+
+  @override
+  String get checkNumberHint => 'Chek raqami yoki tovar';
+
+  @override
+  String checkSearchingNumber(String number) {
+    return '№$number chek qidirilmoqda…';
+  }
+
+  @override
+  String get checkFoundServer => 'Serverda topildi';
+
+  @override
+  String checkNotFoundNumber(String number) {
+    return '№$number chek topilmadi';
+  }
+
+  @override
+  String checkOfflineNumber(String number) {
+    return 'Aloqa yo‘q — №$number chek faqat yuklanganlar orasidan qidiriladi';
+  }
+
+  @override
+  String get checkQrUnknown => 'Bu NurCRM chekining QR kodi emas';
+
+  @override
+  String get checkQrNotFound =>
+      'Bu QR bo‘yicha chek so‘nggi sotuvlar orasida topilmadi. Qog‘ozdagi chek raqamini kiriting.';
+
+  @override
+  String get suppliersCached => 'Saqlangan nusxadagi ma’lumot (aloqa yo‘q)';
+
+  @override
+  String get lpTitle => 'Til paketi ulanmagan';
+
+  @override
+  String get lpBody =>
+      'Ingliz, turk va o‘zbek tillari «Til» paketiga kiradi. Uni kompaniya egasi egasining dasturida ulaydi: Marketpleys (Qo‘shimchalar) → «Til». Ulagandan so‘ng «Qayta tekshirish» tugmasini bosing — til darhol, qayta ishga tushirmasdan yoqiladi.';
+
+  @override
+  String get lpCheck => 'Qayta tekshirish';
+
+  @override
+  String get lpStillOff => '«Til» paketi kompaniyada hali ulanmagan';
+
+  @override
+  String get lpNoServer => 'Tekshirib bo‘lmadi: server bilan aloqa yo‘q';
+
+  @override
+  String retBonusBack(String n) {
+    return 'Mijozga ≈$n ball qaytariladi';
+  }
+
+  @override
+  String retBonusRevert(String n) {
+    return 'Hisoblangan ≈$n ball yechiladi';
+  }
 }

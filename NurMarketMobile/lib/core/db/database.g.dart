@@ -237,17 +237,6 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _productCodeMeta = const VerificationMeta(
-    'productCode',
-  );
-  @override
-  late final GeneratedColumn<String> productCode = GeneratedColumn<String>(
-    'product_code',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _isWeightFlagMeta = const VerificationMeta(
     'isWeightFlag',
   );
@@ -261,6 +250,17 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'CHECK ("is_weight_flag" IN (0, 1))',
     ),
+  );
+  static const VerificationMeta _productCodeMeta = const VerificationMeta(
+    'productCode',
+  );
+  @override
+  late final GeneratedColumn<String> productCode = GeneratedColumn<String>(
+    'product_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -284,8 +284,8 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     minQuantity,
     purchasePrice,
     expiresOn,
-    productCode,
     isWeightFlag,
+    productCode,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -432,18 +432,21 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
         expiresOn.isAcceptableOrUnknown(data['expires_on']!, _expiresOnMeta),
       );
     }
-    if (data.containsKey('product_code')) {
-      context.handle(
-        _productCodeMeta,
-        productCode.isAcceptableOrUnknown(data['product_code']!, _productCodeMeta),
-      );
-    }
     if (data.containsKey('is_weight_flag')) {
       context.handle(
         _isWeightFlagMeta,
         isWeightFlag.isAcceptableOrUnknown(
           data['is_weight_flag']!,
           _isWeightFlagMeta,
+        ),
+      );
+    }
+    if (data.containsKey('product_code')) {
+      context.handle(
+        _productCodeMeta,
+        productCode.isAcceptableOrUnknown(
+          data['product_code']!,
+          _productCodeMeta,
         ),
       );
     }
@@ -536,13 +539,13 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
         DriftSqlType.string,
         data['${effectivePrefix}expires_on'],
       ),
-      productCode: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}product_code'],
-      ),
       isWeightFlag: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_weight_flag'],
+      ),
+      productCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}product_code'],
       ),
     );
   }
@@ -596,13 +599,16 @@ class Product extends DataClass implements Insertable<Product> {
   /// 2026-10-31 (режим «Продукты»): срок годности товара (expiration_date сервера), «ГГГГ-ММ-ДД». null — не указан.
   final String? expiresOn;
 
-  /// 2026-11-05 (М5-16): «Код товара» сервера (code) отдельно от артикула — для поиска весовой этикетки.
-  final String? productCode;
-
   /// 2026-11-01 (живая сверка NBS, правило округления весовых): чистый признак `is_weight` товара с сервера, БЕЗ учёта единицы кг/г
   /// (в [isWeight] он смешан с единицей). null — сервер признак не прислал (старые строки до ближайшей загрузки каталога): тогда весовым
   /// считается по [isWeight]. Нужен только для округления подытога чека (cart.dart); продажа по весу по-прежнему идёт по [isWeight].
   final bool? isWeightFlag;
+
+  /// 2026-11-05 (М5-16, решение владельца: колонка разрешена): «Код товара» сервера (`code`) отдельно от артикула. Раньше код склеивался
+  /// с артикулом (`sku = sku ?? article ?? code`) и терялся, когда заполнен артикул — весы, запрограммированные «кодом товара»,
+  /// не находили товар (на кассе исправлено 21.09). null — нет кода или каталог ещё не перезагружен после обновления.
+  /// Откат: убрать колонку из кода — SQLite колонку не мешает (см. миграцию схемы 9→10).
+  final String? productCode;
   const Product({
     required this.id,
     required this.name,
@@ -624,8 +630,8 @@ class Product extends DataClass implements Insertable<Product> {
     required this.minQuantity,
     this.purchasePrice,
     this.expiresOn,
-    this.productCode,
     this.isWeightFlag,
+    this.productCode,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -662,11 +668,11 @@ class Product extends DataClass implements Insertable<Product> {
     if (!nullToAbsent || expiresOn != null) {
       map['expires_on'] = Variable<String>(expiresOn);
     }
-    if (!nullToAbsent || productCode != null) {
-      map['product_code'] = Variable<String>(productCode);
-    }
     if (!nullToAbsent || isWeightFlag != null) {
       map['is_weight_flag'] = Variable<bool>(isWeightFlag);
+    }
+    if (!nullToAbsent || productCode != null) {
+      map['product_code'] = Variable<String>(productCode);
     }
     return map;
   }
@@ -701,12 +707,12 @@ class Product extends DataClass implements Insertable<Product> {
       expiresOn: expiresOn == null && nullToAbsent
           ? const Value.absent()
           : Value(expiresOn),
-      productCode: productCode == null && nullToAbsent
-          ? const Value.absent()
-          : Value(productCode),
       isWeightFlag: isWeightFlag == null && nullToAbsent
           ? const Value.absent()
           : Value(isWeightFlag),
+      productCode: productCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(productCode),
     );
   }
 
@@ -736,8 +742,8 @@ class Product extends DataClass implements Insertable<Product> {
       minQuantity: serializer.fromJson<double>(json['minQuantity']),
       purchasePrice: serializer.fromJson<double?>(json['purchasePrice']),
       expiresOn: serializer.fromJson<String?>(json['expiresOn']),
-      productCode: serializer.fromJson<String?>(json['productCode']),
       isWeightFlag: serializer.fromJson<bool?>(json['isWeightFlag']),
+      productCode: serializer.fromJson<String?>(json['productCode']),
     );
   }
   @override
@@ -764,8 +770,8 @@ class Product extends DataClass implements Insertable<Product> {
       'minQuantity': serializer.toJson<double>(minQuantity),
       'purchasePrice': serializer.toJson<double?>(purchasePrice),
       'expiresOn': serializer.toJson<String?>(expiresOn),
-      'productCode': serializer.toJson<String?>(productCode),
       'isWeightFlag': serializer.toJson<bool?>(isWeightFlag),
+      'productCode': serializer.toJson<String?>(productCode),
     };
   }
 
@@ -790,8 +796,8 @@ class Product extends DataClass implements Insertable<Product> {
     double? minQuantity,
     Value<double?> purchasePrice = const Value.absent(),
     Value<String?> expiresOn = const Value.absent(),
-    Value<String?> productCode = const Value.absent(),
     Value<bool?> isWeightFlag = const Value.absent(),
+    Value<String?> productCode = const Value.absent(),
   }) => Product(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -815,8 +821,8 @@ class Product extends DataClass implements Insertable<Product> {
         ? purchasePrice.value
         : this.purchasePrice,
     expiresOn: expiresOn.present ? expiresOn.value : this.expiresOn,
-    productCode: productCode.present ? productCode.value : this.productCode,
     isWeightFlag: isWeightFlag.present ? isWeightFlag.value : this.isWeightFlag,
+    productCode: productCode.present ? productCode.value : this.productCode,
   );
   Product copyWithCompanion(ProductsCompanion data) {
     return Product(
@@ -852,10 +858,12 @@ class Product extends DataClass implements Insertable<Product> {
           ? data.purchasePrice.value
           : this.purchasePrice,
       expiresOn: data.expiresOn.present ? data.expiresOn.value : this.expiresOn,
-      productCode: data.productCode.present ? data.productCode.value : this.productCode,
       isWeightFlag: data.isWeightFlag.present
           ? data.isWeightFlag.value
           : this.isWeightFlag,
+      productCode: data.productCode.present
+          ? data.productCode.value
+          : this.productCode,
     );
   }
 
@@ -882,8 +890,8 @@ class Product extends DataClass implements Insertable<Product> {
           ..write('minQuantity: $minQuantity, ')
           ..write('purchasePrice: $purchasePrice, ')
           ..write('expiresOn: $expiresOn, ')
-          ..write('productCode: $productCode, ')
-          ..write('isWeightFlag: $isWeightFlag')
+          ..write('isWeightFlag: $isWeightFlag, ')
+          ..write('productCode: $productCode')
           ..write(')'))
         .toString();
   }
@@ -910,8 +918,8 @@ class Product extends DataClass implements Insertable<Product> {
     minQuantity,
     purchasePrice,
     expiresOn,
-    productCode,
     isWeightFlag,
+    productCode,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -937,8 +945,8 @@ class Product extends DataClass implements Insertable<Product> {
           other.minQuantity == this.minQuantity &&
           other.purchasePrice == this.purchasePrice &&
           other.expiresOn == this.expiresOn &&
-          other.productCode == this.productCode &&
-          other.isWeightFlag == this.isWeightFlag);
+          other.isWeightFlag == this.isWeightFlag &&
+          other.productCode == this.productCode);
 }
 
 class ProductsCompanion extends UpdateCompanion<Product> {
@@ -962,8 +970,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
   final Value<double> minQuantity;
   final Value<double?> purchasePrice;
   final Value<String?> expiresOn;
-  final Value<String?> productCode;
   final Value<bool?> isWeightFlag;
+  final Value<String?> productCode;
   final Value<int> rowid;
   const ProductsCompanion({
     this.id = const Value.absent(),
@@ -986,8 +994,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     this.minQuantity = const Value.absent(),
     this.purchasePrice = const Value.absent(),
     this.expiresOn = const Value.absent(),
-    this.productCode = const Value.absent(),
     this.isWeightFlag = const Value.absent(),
+    this.productCode = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProductsCompanion.insert({
@@ -1011,8 +1019,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     this.minQuantity = const Value.absent(),
     this.purchasePrice = const Value.absent(),
     this.expiresOn = const Value.absent(),
-    this.productCode = const Value.absent(),
     this.isWeightFlag = const Value.absent(),
+    this.productCode = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name);
@@ -1037,8 +1045,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     Expression<double>? minQuantity,
     Expression<double>? purchasePrice,
     Expression<String>? expiresOn,
-    Expression<String>? productCode,
     Expression<bool>? isWeightFlag,
+    Expression<String>? productCode,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1062,8 +1070,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
       if (minQuantity != null) 'min_quantity': minQuantity,
       if (purchasePrice != null) 'purchase_price': purchasePrice,
       if (expiresOn != null) 'expires_on': expiresOn,
-      if (productCode != null) 'product_code': productCode,
       if (isWeightFlag != null) 'is_weight_flag': isWeightFlag,
+      if (productCode != null) 'product_code': productCode,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1089,8 +1097,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     Value<double>? minQuantity,
     Value<double?>? purchasePrice,
     Value<String?>? expiresOn,
-    Value<String?>? productCode,
     Value<bool?>? isWeightFlag,
+    Value<String?>? productCode,
     Value<int>? rowid,
   }) {
     return ProductsCompanion(
@@ -1114,8 +1122,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
       minQuantity: minQuantity ?? this.minQuantity,
       purchasePrice: purchasePrice ?? this.purchasePrice,
       expiresOn: expiresOn ?? this.expiresOn,
-      productCode: productCode ?? this.productCode,
       isWeightFlag: isWeightFlag ?? this.isWeightFlag,
+      productCode: productCode ?? this.productCode,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1183,11 +1191,11 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     if (expiresOn.present) {
       map['expires_on'] = Variable<String>(expiresOn.value);
     }
-    if (productCode.present) {
-      map['product_code'] = Variable<String>(productCode.value);
-    }
     if (isWeightFlag.present) {
       map['is_weight_flag'] = Variable<bool>(isWeightFlag.value);
+    }
+    if (productCode.present) {
+      map['product_code'] = Variable<String>(productCode.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -1218,8 +1226,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
           ..write('minQuantity: $minQuantity, ')
           ..write('purchasePrice: $purchasePrice, ')
           ..write('expiresOn: $expiresOn, ')
-          ..write('productCode: $productCode, ')
           ..write('isWeightFlag: $isWeightFlag, ')
+          ..write('productCode: $productCode, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2999,6 +3007,604 @@ class VariantChecksCompanion extends UpdateCompanion<VariantCheck> {
   }
 }
 
+class $PartRefsTable extends PartRefs with TableInfo<$PartRefsTable, PartRef> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PartRefsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<String> number = GeneratedColumn<String>(
+    'number',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _refKeyMeta = const VerificationMeta('refKey');
+  @override
+  late final GeneratedColumn<String> refKey = GeneratedColumn<String>(
+    'ref_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _brandMeta = const VerificationMeta('brand');
+  @override
+  late final GeneratedColumn<String> brand = GeneratedColumn<String>(
+    'brand',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _supplierMeta = const VerificationMeta(
+    'supplier',
+  );
+  @override
+  late final GeneratedColumn<String> supplier = GeneratedColumn<String>(
+    'supplier',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  @override
+  late final GeneratedColumn<double> price = GeneratedColumn<double>(
+    'price',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _displayMeta = const VerificationMeta(
+    'display',
+  );
+  @override
+  late final GeneratedColumn<String> display = GeneratedColumn<String>(
+    'display',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _savedAtMeta = const VerificationMeta(
+    'savedAt',
+  );
+  @override
+  late final GeneratedColumn<int> savedAt = GeneratedColumn<int>(
+    'saved_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    number,
+    source,
+    refKey,
+    name,
+    brand,
+    supplier,
+    price,
+    currency,
+    display,
+    savedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'part_refs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PartRef> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('number')) {
+      context.handle(
+        _numberMeta,
+        number.isAcceptableOrUnknown(data['number']!, _numberMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_numberMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('ref_key')) {
+      context.handle(
+        _refKeyMeta,
+        refKey.isAcceptableOrUnknown(data['ref_key']!, _refKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_refKeyMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('brand')) {
+      context.handle(
+        _brandMeta,
+        brand.isAcceptableOrUnknown(data['brand']!, _brandMeta),
+      );
+    }
+    if (data.containsKey('supplier')) {
+      context.handle(
+        _supplierMeta,
+        supplier.isAcceptableOrUnknown(data['supplier']!, _supplierMeta),
+      );
+    }
+    if (data.containsKey('price')) {
+      context.handle(
+        _priceMeta,
+        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+      );
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    }
+    if (data.containsKey('display')) {
+      context.handle(
+        _displayMeta,
+        display.isAcceptableOrUnknown(data['display']!, _displayMeta),
+      );
+    }
+    if (data.containsKey('saved_at')) {
+      context.handle(
+        _savedAtMeta,
+        savedAt.isAcceptableOrUnknown(data['saved_at']!, _savedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_savedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {number, source, refKey};
+  @override
+  PartRef map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PartRef(
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}number'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      refKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ref_key'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      brand: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}brand'],
+      )!,
+      supplier: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}supplier'],
+      )!,
+      price: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}price'],
+      ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      display: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display'],
+      )!,
+      savedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}saved_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PartRefsTable createAlias(String alias) {
+    return $PartRefsTable(attachedDatabase, alias);
+  }
+}
+
+class PartRef extends DataClass implements Insertable<PartRef> {
+  /// Номер детали, нормализованный (PartNumbers.norm).
+  final String number;
+  final String source;
+
+  /// Ключ строки внутри номера и источника: «название|марка|поставщик» в нижнем регистре.
+  final String refKey;
+  final String name;
+  final String brand;
+  final String supplier;
+
+  /// Закупочная цена из прайса поставщика; null — нет.
+  final double? price;
+  final String currency;
+
+  /// Номер как напечатан (CZ-031) — для подстановки в карточку.
+  final String display;
+  final int savedAt;
+  const PartRef({
+    required this.number,
+    required this.source,
+    required this.refKey,
+    required this.name,
+    required this.brand,
+    required this.supplier,
+    this.price,
+    required this.currency,
+    required this.display,
+    required this.savedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['number'] = Variable<String>(number);
+    map['source'] = Variable<String>(source);
+    map['ref_key'] = Variable<String>(refKey);
+    map['name'] = Variable<String>(name);
+    map['brand'] = Variable<String>(brand);
+    map['supplier'] = Variable<String>(supplier);
+    if (!nullToAbsent || price != null) {
+      map['price'] = Variable<double>(price);
+    }
+    map['currency'] = Variable<String>(currency);
+    map['display'] = Variable<String>(display);
+    map['saved_at'] = Variable<int>(savedAt);
+    return map;
+  }
+
+  PartRefsCompanion toCompanion(bool nullToAbsent) {
+    return PartRefsCompanion(
+      number: Value(number),
+      source: Value(source),
+      refKey: Value(refKey),
+      name: Value(name),
+      brand: Value(brand),
+      supplier: Value(supplier),
+      price: price == null && nullToAbsent
+          ? const Value.absent()
+          : Value(price),
+      currency: Value(currency),
+      display: Value(display),
+      savedAt: Value(savedAt),
+    );
+  }
+
+  factory PartRef.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PartRef(
+      number: serializer.fromJson<String>(json['number']),
+      source: serializer.fromJson<String>(json['source']),
+      refKey: serializer.fromJson<String>(json['refKey']),
+      name: serializer.fromJson<String>(json['name']),
+      brand: serializer.fromJson<String>(json['brand']),
+      supplier: serializer.fromJson<String>(json['supplier']),
+      price: serializer.fromJson<double?>(json['price']),
+      currency: serializer.fromJson<String>(json['currency']),
+      display: serializer.fromJson<String>(json['display']),
+      savedAt: serializer.fromJson<int>(json['savedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'number': serializer.toJson<String>(number),
+      'source': serializer.toJson<String>(source),
+      'refKey': serializer.toJson<String>(refKey),
+      'name': serializer.toJson<String>(name),
+      'brand': serializer.toJson<String>(brand),
+      'supplier': serializer.toJson<String>(supplier),
+      'price': serializer.toJson<double?>(price),
+      'currency': serializer.toJson<String>(currency),
+      'display': serializer.toJson<String>(display),
+      'savedAt': serializer.toJson<int>(savedAt),
+    };
+  }
+
+  PartRef copyWith({
+    String? number,
+    String? source,
+    String? refKey,
+    String? name,
+    String? brand,
+    String? supplier,
+    Value<double?> price = const Value.absent(),
+    String? currency,
+    String? display,
+    int? savedAt,
+  }) => PartRef(
+    number: number ?? this.number,
+    source: source ?? this.source,
+    refKey: refKey ?? this.refKey,
+    name: name ?? this.name,
+    brand: brand ?? this.brand,
+    supplier: supplier ?? this.supplier,
+    price: price.present ? price.value : this.price,
+    currency: currency ?? this.currency,
+    display: display ?? this.display,
+    savedAt: savedAt ?? this.savedAt,
+  );
+  PartRef copyWithCompanion(PartRefsCompanion data) {
+    return PartRef(
+      number: data.number.present ? data.number.value : this.number,
+      source: data.source.present ? data.source.value : this.source,
+      refKey: data.refKey.present ? data.refKey.value : this.refKey,
+      name: data.name.present ? data.name.value : this.name,
+      brand: data.brand.present ? data.brand.value : this.brand,
+      supplier: data.supplier.present ? data.supplier.value : this.supplier,
+      price: data.price.present ? data.price.value : this.price,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      display: data.display.present ? data.display.value : this.display,
+      savedAt: data.savedAt.present ? data.savedAt.value : this.savedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PartRef(')
+          ..write('number: $number, ')
+          ..write('source: $source, ')
+          ..write('refKey: $refKey, ')
+          ..write('name: $name, ')
+          ..write('brand: $brand, ')
+          ..write('supplier: $supplier, ')
+          ..write('price: $price, ')
+          ..write('currency: $currency, ')
+          ..write('display: $display, ')
+          ..write('savedAt: $savedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    number,
+    source,
+    refKey,
+    name,
+    brand,
+    supplier,
+    price,
+    currency,
+    display,
+    savedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PartRef &&
+          other.number == this.number &&
+          other.source == this.source &&
+          other.refKey == this.refKey &&
+          other.name == this.name &&
+          other.brand == this.brand &&
+          other.supplier == this.supplier &&
+          other.price == this.price &&
+          other.currency == this.currency &&
+          other.display == this.display &&
+          other.savedAt == this.savedAt);
+}
+
+class PartRefsCompanion extends UpdateCompanion<PartRef> {
+  final Value<String> number;
+  final Value<String> source;
+  final Value<String> refKey;
+  final Value<String> name;
+  final Value<String> brand;
+  final Value<String> supplier;
+  final Value<double?> price;
+  final Value<String> currency;
+  final Value<String> display;
+  final Value<int> savedAt;
+  final Value<int> rowid;
+  const PartRefsCompanion({
+    this.number = const Value.absent(),
+    this.source = const Value.absent(),
+    this.refKey = const Value.absent(),
+    this.name = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.supplier = const Value.absent(),
+    this.price = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.display = const Value.absent(),
+    this.savedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PartRefsCompanion.insert({
+    required String number,
+    required String source,
+    required String refKey,
+    this.name = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.supplier = const Value.absent(),
+    this.price = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.display = const Value.absent(),
+    required int savedAt,
+    this.rowid = const Value.absent(),
+  }) : number = Value(number),
+       source = Value(source),
+       refKey = Value(refKey),
+       savedAt = Value(savedAt);
+  static Insertable<PartRef> custom({
+    Expression<String>? number,
+    Expression<String>? source,
+    Expression<String>? refKey,
+    Expression<String>? name,
+    Expression<String>? brand,
+    Expression<String>? supplier,
+    Expression<double>? price,
+    Expression<String>? currency,
+    Expression<String>? display,
+    Expression<int>? savedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (number != null) 'number': number,
+      if (source != null) 'source': source,
+      if (refKey != null) 'ref_key': refKey,
+      if (name != null) 'name': name,
+      if (brand != null) 'brand': brand,
+      if (supplier != null) 'supplier': supplier,
+      if (price != null) 'price': price,
+      if (currency != null) 'currency': currency,
+      if (display != null) 'display': display,
+      if (savedAt != null) 'saved_at': savedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PartRefsCompanion copyWith({
+    Value<String>? number,
+    Value<String>? source,
+    Value<String>? refKey,
+    Value<String>? name,
+    Value<String>? brand,
+    Value<String>? supplier,
+    Value<double?>? price,
+    Value<String>? currency,
+    Value<String>? display,
+    Value<int>? savedAt,
+    Value<int>? rowid,
+  }) {
+    return PartRefsCompanion(
+      number: number ?? this.number,
+      source: source ?? this.source,
+      refKey: refKey ?? this.refKey,
+      name: name ?? this.name,
+      brand: brand ?? this.brand,
+      supplier: supplier ?? this.supplier,
+      price: price ?? this.price,
+      currency: currency ?? this.currency,
+      display: display ?? this.display,
+      savedAt: savedAt ?? this.savedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (number.present) {
+      map['number'] = Variable<String>(number.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (refKey.present) {
+      map['ref_key'] = Variable<String>(refKey.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (brand.present) {
+      map['brand'] = Variable<String>(brand.value);
+    }
+    if (supplier.present) {
+      map['supplier'] = Variable<String>(supplier.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<double>(price.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (display.present) {
+      map['display'] = Variable<String>(display.value);
+    }
+    if (savedAt.present) {
+      map['saved_at'] = Variable<int>(savedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PartRefsCompanion(')
+          ..write('number: $number, ')
+          ..write('source: $source, ')
+          ..write('refKey: $refKey, ')
+          ..write('name: $name, ')
+          ..write('brand: $brand, ')
+          ..write('supplier: $supplier, ')
+          ..write('price: $price, ')
+          ..write('currency: $currency, ')
+          ..write('display: $display, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3009,6 +3615,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $VariantChecksTable variantChecks = $VariantChecksTable(this);
+  late final $PartRefsTable partRefs = $PartRefsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3019,6 +3626,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     settings,
     productVariants,
     variantChecks,
+    partRefs,
   ];
 }
 
@@ -3043,8 +3651,8 @@ typedef $$ProductsTableCreateCompanionBuilder = ProductsCompanion Function({
   Value<double> minQuantity,
   Value<double?> purchasePrice,
   Value<String?> expiresOn,
-  Value<String?> productCode,
   Value<bool?> isWeightFlag,
+  Value<String?> productCode,
   Value<int> rowid,
 });
 typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
@@ -3068,8 +3676,8 @@ typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
   Value<double> minQuantity,
   Value<double?> purchasePrice,
   Value<String?> expiresOn,
-  Value<String?> productCode,
   Value<bool?> isWeightFlag,
+  Value<String?> productCode,
   Value<int> rowid,
 });
 
@@ -3182,13 +3790,13 @@ class $$ProductsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get productCode => $composableBuilder(
-    column: $table.productCode,
+  ColumnFilters<bool> get isWeightFlag => $composableBuilder(
+    column: $table.isWeightFlag,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<bool> get isWeightFlag => $composableBuilder(
-    column: $table.isWeightFlag,
+  ColumnFilters<String> get productCode => $composableBuilder(
+    column: $table.productCode,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3302,13 +3910,13 @@ class $$ProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get productCode => $composableBuilder(
-    column: $table.productCode,
+  ColumnOrderings<bool> get isWeightFlag => $composableBuilder(
+    column: $table.isWeightFlag,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get isWeightFlag => $composableBuilder(
-    column: $table.isWeightFlag,
+  ColumnOrderings<String> get productCode => $composableBuilder(
+    column: $table.productCode,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -3394,11 +4002,13 @@ class $$ProductsTableAnnotationComposer
   GeneratedColumn<String> get expiresOn =>
       $composableBuilder(column: $table.expiresOn, builder: (column) => column);
 
-  GeneratedColumn<String> get productCode =>
-      $composableBuilder(column: $table.productCode, builder: (column) => column);
-
   GeneratedColumn<bool> get isWeightFlag => $composableBuilder(
     column: $table.isWeightFlag,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get productCode => $composableBuilder(
+    column: $table.productCode,
     builder: (column) => column,
   );
 }
@@ -3451,8 +4061,8 @@ class $$ProductsTableTableManager
                 Value<double> minQuantity = const Value.absent(),
                 Value<double?> purchasePrice = const Value.absent(),
                 Value<String?> expiresOn = const Value.absent(),
-                Value<String?> productCode = const Value.absent(),
                 Value<bool?> isWeightFlag = const Value.absent(),
+                Value<String?> productCode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion(
                 id: id,
@@ -3475,8 +4085,8 @@ class $$ProductsTableTableManager
                 minQuantity: minQuantity,
                 purchasePrice: purchasePrice,
                 expiresOn: expiresOn,
-                productCode: productCode,
                 isWeightFlag: isWeightFlag,
+                productCode: productCode,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3501,8 +4111,8 @@ class $$ProductsTableTableManager
                 Value<double> minQuantity = const Value.absent(),
                 Value<double?> purchasePrice = const Value.absent(),
                 Value<String?> expiresOn = const Value.absent(),
-                Value<String?> productCode = const Value.absent(),
                 Value<bool?> isWeightFlag = const Value.absent(),
+                Value<String?> productCode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion.insert(
                 id: id,
@@ -3525,8 +4135,8 @@ class $$ProductsTableTableManager
                 minQuantity: minQuantity,
                 purchasePrice: purchasePrice,
                 expiresOn: expiresOn,
-                productCode: productCode,
                 isWeightFlag: isWeightFlag,
+                productCode: productCode,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4509,6 +5119,302 @@ typedef $$VariantChecksTableProcessedTableManager =
       VariantCheck,
       PrefetchHooks Function()
     >;
+typedef $$PartRefsTableCreateCompanionBuilder = PartRefsCompanion Function({
+  required String number,
+  required String source,
+  required String refKey,
+  Value<String> name,
+  Value<String> brand,
+  Value<String> supplier,
+  Value<double?> price,
+  Value<String> currency,
+  Value<String> display,
+  required int savedAt,
+  Value<int> rowid,
+});
+typedef $$PartRefsTableUpdateCompanionBuilder = PartRefsCompanion Function({
+  Value<String> number,
+  Value<String> source,
+  Value<String> refKey,
+  Value<String> name,
+  Value<String> brand,
+  Value<String> supplier,
+  Value<double?> price,
+  Value<String> currency,
+  Value<String> display,
+  Value<int> savedAt,
+  Value<int> rowid,
+});
+
+class $$PartRefsTableFilterComposer
+    extends Composer<_$AppDatabase, $PartRefsTable> {
+  $$PartRefsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get refKey => $composableBuilder(
+    column: $table.refKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get supplier => $composableBuilder(
+    column: $table.supplier,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get display => $composableBuilder(
+    column: $table.display,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PartRefsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PartRefsTable> {
+  $$PartRefsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get refKey => $composableBuilder(
+    column: $table.refKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get supplier => $composableBuilder(
+    column: $table.supplier,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get display => $composableBuilder(
+    column: $table.display,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PartRefsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PartRefsTable> {
+  $$PartRefsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get refKey =>
+      $composableBuilder(column: $table.refKey, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get brand =>
+      $composableBuilder(column: $table.brand, builder: (column) => column);
+
+  GeneratedColumn<String> get supplier =>
+      $composableBuilder(column: $table.supplier, builder: (column) => column);
+
+  GeneratedColumn<double> get price =>
+      $composableBuilder(column: $table.price, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get display =>
+      $composableBuilder(column: $table.display, builder: (column) => column);
+
+  GeneratedColumn<int> get savedAt =>
+      $composableBuilder(column: $table.savedAt, builder: (column) => column);
+}
+
+class $$PartRefsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PartRefsTable,
+          PartRef,
+          $$PartRefsTableFilterComposer,
+          $$PartRefsTableOrderingComposer,
+          $$PartRefsTableAnnotationComposer,
+          $$PartRefsTableCreateCompanionBuilder,
+          $$PartRefsTableUpdateCompanionBuilder,
+          (PartRef, BaseReferences<_$AppDatabase, $PartRefsTable, PartRef>),
+          PartRef,
+          PrefetchHooks Function()
+        > {
+  $$PartRefsTableTableManager(_$AppDatabase db, $PartRefsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PartRefsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PartRefsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PartRefsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> number = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String> refKey = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> brand = const Value.absent(),
+                Value<String> supplier = const Value.absent(),
+                Value<double?> price = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String> display = const Value.absent(),
+                Value<int> savedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PartRefsCompanion(
+                number: number,
+                source: source,
+                refKey: refKey,
+                name: name,
+                brand: brand,
+                supplier: supplier,
+                price: price,
+                currency: currency,
+                display: display,
+                savedAt: savedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String number,
+                required String source,
+                required String refKey,
+                Value<String> name = const Value.absent(),
+                Value<String> brand = const Value.absent(),
+                Value<String> supplier = const Value.absent(),
+                Value<double?> price = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String> display = const Value.absent(),
+                required int savedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PartRefsCompanion.insert(
+                number: number,
+                source: source,
+                refKey: refKey,
+                name: name,
+                brand: brand,
+                supplier: supplier,
+                price: price,
+                currency: currency,
+                display: display,
+                savedAt: savedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PartRefsTable, PartRef>(table),
+                  BaseReferences<_$AppDatabase, $PartRefsTable, PartRef>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PartRefsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PartRefsTable,
+      PartRef,
+      $$PartRefsTableFilterComposer,
+      $$PartRefsTableOrderingComposer,
+      $$PartRefsTableAnnotationComposer,
+      $$PartRefsTableCreateCompanionBuilder,
+      $$PartRefsTableUpdateCompanionBuilder,
+      (PartRef, BaseReferences<_$AppDatabase, $PartRefsTable, PartRef>),
+      PartRef,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4523,4 +5429,6 @@ class $AppDatabaseManager {
       $$ProductVariantsTableTableManager(_db, _db.productVariants);
   $$VariantChecksTableTableManager get variantChecks =>
       $$VariantChecksTableTableManager(_db, _db.variantChecks);
+  $$PartRefsTableTableManager get partRefs =>
+      $$PartRefsTableTableManager(_db, _db.partRefs);
 }

@@ -1108,6 +1108,65 @@ class VisionService {
     return parseSeen(text);
   }
 
+  /// 2026-11-28 (владелец: распознавание номера детали по фото — «оба»): запасной путь после распознавания на телефоне (ML Kit) —
+  /// тот же запрос умной камеры к Gemini, но с задачей «найди каталожный / OEM номер детали и марку». Ответ — JSON
+  /// {"numbers": [...], "brand", "name"}; номера телефон ещё раз фильтрует (PartOcr.candidates). Ошибки — VisionException, как у [recognize].
+  Future<({List<String> numbers, String brand, String name})> readPartNumber(Uint8List jpeg) async {
+    final k = await key();
+    if (k == null) throw const VisionException('no key', noKey: true);
+    jpeg = await shrinkForAi(jpeg, maxSide: 1600);
+    final text = await _visionAsk(
+      k,
+      (thinking) => {
+        'systemInstruction': {
+          'parts': [
+            {
+              'text':
+                  'Ты читаешь упаковку или саму автозапчасть по фото. Отвечай ТОЛЬКО JSON-объектом {"numbers": [строки], "brand": строка, "name": строка}. numbers — каталожные / OEM / артикульные номера детали ТОЧНО как напечатаны (латиница, цифры, дефисы), самый вероятный первым; не включай штрихкод EAN, даты (MFG, EXP), номер партии и телефон. brand — производитель детали (Bosch, Mann, Toyota…). name — что за деталь по-русски коротко («Фильтр масляный»). Не выдумывай: не видно — пустой список и пустые строки.',
+            },
+          ],
+        },
+        'contents': [
+          {
+            'role': 'user',
+            'parts': [
+              {'text': 'Найди каталожный / OEM номер детали и марку на этом фото.'},
+              {
+                'inline_data': {'mime_type': 'image/jpeg', 'data': base64Encode(jpeg)},
+              },
+            ],
+          },
+        ],
+        'generationConfig': {'temperature': 0.0, 'responseMimeType': 'application/json', 'maxOutputTokens': 1024, 'thinkingConfig': ?thinking},
+      },
+      total: const Duration(seconds: 20),
+    );
+    return parsePartJson(text);
+  }
+
+  /// Ответ ИИ про номер детали → номера, марка, название. Мусор — пустой результат.
+  static ({List<String> numbers, String brand, String name}) parsePartJson(String text) {
+    try {
+      var t = text.trim();
+      final a = t.indexOf('{'), b = t.lastIndexOf('}');
+      if (a >= 0 && b > a) t = t.substring(a, b + 1);
+      final m = jsonDecode(t);
+      if (m is! Map) return (numbers: const <String>[], brand: '', name: '');
+      final raw = m['numbers'] ?? m['number'];
+      final numbers = <String>[];
+      if (raw is List) {
+        for (final x in raw) {
+          if ('$x'.trim().isNotEmpty) numbers.add('$x'.trim());
+        }
+      } else if (raw is String && raw.trim().isNotEmpty) {
+        numbers.add(raw.trim());
+      }
+      return (numbers: numbers, brand: '${m['brand'] ?? ''}'.trim(), name: '${m['name'] ?? ''}'.trim());
+    } catch (_) {
+      return (numbers: const <String>[], brand: '', name: '');
+    }
+  }
+
   /// 13.10, владелец: «описание — вручную или из интернета». Короткое описание товара для сайта и бота: Gemini с поиском
   /// Google (как «Написать с Нур Советником» на кассе), по названию, штрихкоду и фото, если есть. Без поиска, если ключ его не умеет.
   Future<String> describe(String name, String barcode, {Uint8List? photo}) async {

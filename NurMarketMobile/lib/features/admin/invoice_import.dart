@@ -288,7 +288,7 @@ class _InvoiceImportScreenState extends ConsumerState<InvoiceImportScreen> {
     var failed = false;
     if (widget.debugSuppliers == null) {
       try {
-        suppliers = await fetchSuppliers(api).timeout(const Duration(seconds: 10));
+        suppliers = await fetchSuppliers(api, db: db).timeout(const Duration(seconds: 10)); // 2026-11-28: без связи — сохранённая копия
       } catch (_) {
         failed = true;
       }

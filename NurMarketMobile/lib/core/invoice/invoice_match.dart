@@ -10,6 +10,7 @@ import 'package:crypto/crypto.dart';
 import '../api/api_client.dart';
 import '../catalog/global_products.dart';
 import '../db/database.dart';
+import '../sync/supplier_cache.dart';
 import 'invoice_parser.dart';
 
 // ----------------------------------------------------------------------------------------------- названия
@@ -158,8 +159,10 @@ class SupplierRef {
 
 enum SupplierBy { inn, name, none }
 
-Future<List<SupplierRef>> fetchSuppliers(ApiClient api) async {
-  final data = await api.get('api/main/clients/', query: {'type': 'suppliers', 'page_size': 500});
+/// 2026-11-28 (жалоба владельца: «если интернет пропал, поставщики не грузятся»): с [db] — через SupplierCache: без связи сверка поставщика
+/// накладной идёт по сохранённой копии списка (как приёмка); без [db] — прямой запрос, как раньше.
+Future<List<SupplierRef>> fetchSuppliers(ApiClient api, {AppDatabase? db}) async {
+  final data = db == null ? await api.get('api/main/clients/', query: {'type': 'suppliers', 'page_size': 500}) : await SupplierCache.fetch(api, db);
   return [
     for (final m in asList(data))
       if ((str(m, 'id') ?? '').isNotEmpty)

@@ -7768,4 +7768,208 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get saHow =>
       'Counted over the products loaded on the phone (services are excluded). Units exclude weighed products. Value is stock × price; products with negative stock are not counted in the value. Only the owner and administrators see the purchase price.';
+
+  @override
+  String get apTitle => 'Auto part';
+
+  @override
+  String get apPartNo => 'Part number (SKU / OEM)';
+
+  @override
+  String get apPartNoHint => 'E.g. CZ-031 or 0986-452-041';
+
+  @override
+  String get apPartNoNeed =>
+      'Enter the part number: it is how a part is found and sold.';
+
+  @override
+  String get apCross => 'Cross numbers and analogues (optional)';
+
+  @override
+  String get apCrossHint => 'Comma-separated: Mann W 811/80, Knecht OC 983';
+
+  @override
+  String get apCond => 'Condition';
+
+  @override
+  String get apCondNew => 'New';
+
+  @override
+  String get apCondUsed => 'Used';
+
+  @override
+  String get apCondRefurb => 'Refurbished';
+
+  @override
+  String get apCell => 'Cell (e.g. A-3-2)';
+
+  @override
+  String get apFits => 'Fits (car make, model)';
+
+  @override
+  String get apFitsHint => 'Toyota Camry 2012-2017; one car per line';
+
+  @override
+  String apPartLine(String no) {
+    return 'Part $no';
+  }
+
+  @override
+  String apCellShort(String cell) {
+    return 'cell $cell';
+  }
+
+  @override
+  String apNotFoundAsk(String code) {
+    return 'Number or code “$code” was not found in the catalog. Add a new product with this part number?';
+  }
+
+  @override
+  String get apOem => 'OEM numbers (original)';
+
+  @override
+  String apFound(String info) {
+    return 'Found: $info';
+  }
+
+  @override
+  String get apFill => 'Fill in';
+
+  @override
+  String get apOpen => 'Open / receive';
+
+  @override
+  String get apExists =>
+      'This part is already in the catalog. To avoid a duplicate, open it and receive stock. You can also fill the data into a new card (e.g. a used one).';
+
+  @override
+  String get apSearching => 'Looking the number up…';
+
+  @override
+  String get ocrPhotoNumber => 'Photo of number';
+
+  @override
+  String get ocrReading => 'Reading the number from the photo…';
+
+  @override
+  String get ocrPickTitle => 'Choose the part number';
+
+  @override
+  String get ocrNone =>
+      'No part number found in the photo. Take it closer and straighter or type the number.';
+
+  @override
+  String get ocrMore => 'Recognize better (AI)';
+
+  @override
+  String get ocrAiReading => 'AI is looking for the part number…';
+
+  @override
+  String get ocrCameraDenied =>
+      'No camera access. Allow the camera for NurCRM in the phone settings.';
+
+  @override
+  String get ocrOffline =>
+      'No internet — AI recognition is unavailable now. The phone reads the number offline too.';
+
+  @override
+  String ocrFailed(String error) {
+    return 'Could not recognize the photo: $error';
+  }
+
+  @override
+  String ocrAiInfo(String info) {
+    return 'AI: $info';
+  }
+
+  @override
+  String get apSrcCatalog => 'Parts reference';
+
+  @override
+  String apSrcSupplier(String supplier) {
+    return 'Price list: $supplier';
+  }
+
+  @override
+  String get apSrcOwn => 'You used this before';
+
+  @override
+  String apRefPrice(String price) {
+    return 'Purchase: $price';
+  }
+
+  @override
+  String get recvPartAdd => 'Add to receipt';
+
+  @override
+  String get recvPartNew => 'New part';
+
+  @override
+  String recvPartNumberLine(String number) {
+    return 'Part number: $number';
+  }
+
+  @override
+  String get recvPartNothing => 'Nothing found by this number';
+
+  @override
+  String get checkScanQr => 'Scan receipt QR';
+
+  @override
+  String get checkNumberHint => 'Receipt number or item';
+
+  @override
+  String checkSearchingNumber(String number) {
+    return 'Looking for receipt #$number…';
+  }
+
+  @override
+  String get checkFoundServer => 'Found on the server';
+
+  @override
+  String checkNotFoundNumber(String number) {
+    return 'Receipt #$number not found';
+  }
+
+  @override
+  String checkOfflineNumber(String number) {
+    return 'No connection — receipt #$number is searched only among loaded ones';
+  }
+
+  @override
+  String get checkQrUnknown => 'This is not a NurCRM receipt QR';
+
+  @override
+  String get checkQrNotFound =>
+      'No receipt for this QR among recent sales. Type the receipt number from the paper.';
+
+  @override
+  String get suppliersCached => 'Data from the saved copy (no connection)';
+
+  @override
+  String get lpTitle => 'Language pack is not connected';
+
+  @override
+  String get lpBody =>
+      'English, Turkish and Uzbek are part of the \"Language\" pack. The company owner connects it in the owner app: Marketplace (Add-ons) → \"Language\". After connecting, tap \"Check again\" — the language turns on at once, no restart needed.';
+
+  @override
+  String get lpCheck => 'Check again';
+
+  @override
+  String get lpStillOff =>
+      'The \"Language\" pack is not connected for the company yet';
+
+  @override
+  String get lpNoServer => 'Could not check: no connection to the server';
+
+  @override
+  String retBonusBack(String n) {
+    return 'About $n points go back to the customer';
+  }
+
+  @override
+  String retBonusRevert(String n) {
+    return 'About $n earned points will be taken back';
+  }
 }

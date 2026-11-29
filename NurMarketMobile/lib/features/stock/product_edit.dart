@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/catalog/auto_part.dart';
 import '../../core/db/database.dart';
 import '../../core/providers.dart';
 import '../../core/util/audit.dart';
@@ -19,6 +20,7 @@ import '../admin/new_item.dart';
 import '../sale/catalog_repository.dart';
 import '../scan/scan_screen.dart';
 import '../scan/smart_camera.dart';
+import 'auto_part_form.dart';
 import 'barcode_label.dart';
 import 'mode_product_info.dart';
 import 'product_camera_tile.dart';
@@ -140,6 +142,14 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   final _altInput = TextEditingController();
   // 2026-10-27 (М4): блок «Упаковки / поштучная продажа» (packages сервера) — цена упаковки и закупка берутся из полей цены
   late final PackFormController _pack = PackFormController(price: _price, cost: _purchase);
+  // 2026-11-28 (сфера «Автозапчасти»): блок «Автозапчасть» — номер детали, OEM, кросс-номера, состояние, ячейка, «подходит к»; _partBefore — как на сервере при открытии
+  final _part = AutoPartFormController();
+  AutoPartData? _partBefore;
+  bool get _autoparts {
+    final prefs = ref.read(prefsProvider);
+    return isAutopartsShop(prefs.shop, prefs.shopChosen) && !isServiceCard;
+  }
+
   String _unit = 'шт';
   List<String> _alt = [];
   final _photos = <Uint8List>[];
@@ -162,6 +172,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   @override
   void dispose() {
     _pack.dispose(); // раньше полей цены: снимает с них слушатели
+    _part.dispose();
     for (final c in [_name, _price, _purchase, _wholesale, _category, _barcode, _min, _altInput]) {
       c.dispose();
     }
@@ -201,6 +212,8 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         _unit = d.unit.isEmpty ? 'шт' : d.unit;
         _alt = [...d.alt];
         _pack.load(d.pack, lock: d.packLocked);
+        _partBefore = AutoPartData.fromServer(full);
+        _part.load(_partBefore!);
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -233,10 +246,13 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
 
   bool get _canPrices => ref.read(sessionProvider)?.canEditPrices ?? false;
 
+  /// Блок «Автозапчасть» правили (только в сфере «Автозапчасти»).
+  bool get _partChanged => _autoparts && _partBefore != null && _part.data().differs(_partBefore!);
+
   bool _dirty() {
     final b = _before, d = _draft();
     if (b == null || d == null) return false;
-    return _photos.isNotEmpty || productPatchBody(b, d, canPrices: _canPrices).isNotEmpty;
+    return _photos.isNotEmpty || productPatchBody(b, d, canPrices: _canPrices).isNotEmpty || _partChanged;
   }
 
   Future<void> _scanInto(void Function(List<String>) put) async {
@@ -367,7 +383,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         return;
       }
       final canPrices = _canPrices;
-      final r = await ref.read(productEditRepoProvider).save(p.id, b, d, canPrices: canPrices);
+      final r = await ref.read(productEditRepoProvider).save(p.id, b, d, canPrices: canPrices, partBefore: _autoparts ? _partBefore : null, partAfter: _autoparts ? _part.data() : null);
       // Фото — после карточки: цена уже записана, даже если фото не загрузится (аудит, «цена → база → фото»).
       final imageUrl = _full == null ? null : CatalogRepository.productImageUrl(_full!);
       for (var i = 0; i < _photos.length; i++) {
@@ -513,6 +529,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(prefsProvider); // 2026-11-28: сфера магазина могла прийти с сервера уже после открытия карточки
     final l = context.l;
     final canPrices = _canPrices;
     final pal = context.pal;
@@ -544,7 +561,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           // 2026-10-31 (режим магазина): размеры и цвета / вес и срок годности / единица — блок под режим
-          ModeProductInfo(product: p),
+          if (_autoparts) AutoPartForm(ctrl: _part) else ModeProductInfo(product: p),
           FieldLabel(l.peName),
           TextField(controller: _name, textCapitalization: TextCapitalization.sentences, onChanged: (_) => setState(() {})),
           FieldLabel(l.sellingPrice),

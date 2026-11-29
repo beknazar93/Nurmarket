@@ -11,6 +11,8 @@ import '../../core/ai/assistant/ai_handles.dart';
 import '../../core/ai/assistant/screen_registry.dart' show foldText;
 import '../../core/ai/assistant/tool_registry.dart' show ToolStatus;
 import '../../core/ai/vision.dart';
+import '../../core/catalog/auto_part.dart';
+import '../../core/catalog/part_numbers.dart';
 import '../../core/api/api_client.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
@@ -24,7 +26,11 @@ import '../scan/code_lookup.dart';
 import '../scan/scan_screen.dart';
 import '../scan/smart_camera.dart';
 import '../sale/cart.dart';
+import '../stock/auto_part_form.dart';
 import '../stock/barcode_label.dart';
+import '../stock/part_lookup.dart';
+import '../stock/part_photo.dart';
+import '../stock/product_edit.dart' show openProductEditor;
 import '../stock/product_edit_repository.dart' show isWeightUnit;
 import '../stock/product_packages.dart';
 import '../stock/unit_picker.dart';
@@ -55,6 +61,19 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
   final _cost = TextEditingController();
   final _price = TextEditingController();
   final _qty = TextEditingController(text: '0');
+  // 2026-11-28 (владелец: «все автозапчасти имеют номер детали»): блок «Автозапчасть» — только в сфере «Автозапчасти» и только у вида «Товар»
+  final _part = AutoPartFormController();
+  bool get _autoparts {
+    final prefs = ref.read(prefsProvider);
+    return isAutopartsShop(prefs.shop, prefs.shopChosen) && _kind == 'product';
+  }
+
+  // поиск по номеру детали: после паузы в наборе или по Enter — товары компании с этим номером (плашка «Найдено … Подставить»)
+  List<PartMatch> _partFound = const [];
+  bool _partSearching = false;
+  Timer? _partTimer;
+  String _partQueried = '';
+
   String _unit = 'шт';
   bool _submitted = false; // 2026-10-29: после первого «Сохранить» пустые обязательные поля подсвечиваются
 
@@ -142,7 +161,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
   /// Что-то введено — случайное «Назад» спрашивает (LeaveGuard).
   bool get _dirty =>
       _createdId == null &&
-      (_name.text.trim().isNotEmpty || _barcode.text.trim().isNotEmpty || _cost.text.trim().isNotEmpty || _price.text.trim().isNotEmpty || _photos.isNotEmpty);
+      (_name.text.trim().isNotEmpty || _barcode.text.trim().isNotEmpty || _cost.text.trim().isNotEmpty || _price.text.trim().isNotEmpty || _photos.isNotEmpty || (_autoparts && !_part.data().isEmpty));
 
   /// Создать товар один раз: id запоминается; создание без ответа — сначала поиск на сервере.
   Future<String> _createOnce(ReceiveLine line, Future<String> Function() create) async {
@@ -168,6 +187,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
   void initState() {
     super.initState();
     _aiHandles.register('new_item', _aiHandle);
+    _part.partNo.addListener(_onPartChanged);
     ref
         .read(adminReceiveRepoProvider)
         .suppliers()
@@ -176,7 +196,10 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
         })
         .catchError((_) {});
     final code = widget.barcode?.trim() ?? '';
-    if (code.isNotEmpty) {
+    // 2026-11-28: сфера «Автозапчасти» — код со сканера, не похожий на штрихкод, — номер детали (CZ-031): подставляем в поле номера, штрихкод остаётся пустым
+    if (code.isNotEmpty && _autoparts && !AutoPartData.isBarcodeShaped(code)) {
+      _part.presetPartNo(code);
+    } else if (code.isNotEmpty) {
       _barcode.text = code;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _lookup(code);
@@ -189,11 +212,73 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
     _aiHandles.unregister('new_item', _aiHandle);
     _camera?.dispose();
     _pack.dispose();
+    _partTimer?.cancel();
+    _part.partNo.removeListener(_onPartChanged);
+    _part.dispose();
     _plu.dispose();
     for (final c in _cells.values) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// 2026-11-28: номер детали меняется — пауза 700 мс и поиск (Enter ищет сразу). Короткий номер плашку убирает.
+  void _onPartChanged() {
+    _partTimer?.cancel();
+    if (!mounted) return;
+    final raw = _part.partNo.text.trim();
+    if (PartNumbers.norm(raw).length < PartLookup.minLength) {
+      if (_partFound.isNotEmpty || _partSearching) setState(() { _partFound = const []; _partSearching = false; });
+      _partQueried = '';
+      return;
+    }
+    _partTimer = Timer(const Duration(milliseconds: 700), () => _searchPart(raw));
+  }
+
+  Future<void> _searchPart(String raw) async {
+    if (!mounted || !_autoparts || _createdId != null) return;
+    final text = raw.trim();
+    if (PartNumbers.norm(text).length < PartLookup.minLength || text == _partQueried) return;
+    _partQueried = text;
+    setState(() => _partSearching = true);
+    // 2026-11-28: + память деталей (справочник, прайсы поставщиков, свои находки) — повтор того же номера сразу и без связи
+    final found = await PartLookup.find(ref.read(databaseProvider), ref.read(apiProvider), text, memory: ref.read(partMemoryProvider));
+    if (!mounted || _part.partNo.text.trim() != text) return; // номер уже другой — ответ устарел
+    setState(() {
+      _partFound = found;
+      _partSearching = false;
+    });
+  }
+
+  /// «Подставить»: название, бренд, категория, OEM, кросс-номера и «подходит к» найденного товара — в новую карточку (нажатие = согласие перезаписать эти поля).
+  void _fillFromPart(PartMatch m) {
+    setState(() {
+      _name.text = m.name;
+      if (m.brand.isNotEmpty) _brand.text = m.brand;
+      if (m.category.isNotEmpty) _category.text = m.category;
+    });
+    _part.fillFrom(m.part);
+    // 2026-11-28: своя находка — в следующий раз этот номер подскажет название и марку и без связи
+    final no = _part.partNo.text.trim();
+    if (no.isNotEmpty) unawaited(ref.read(partMemoryProvider).remember(no, name: m.name, brand: m.brand).catchError((_) {}));
+  }
+
+  /// 2026-11-28: «Фото номера»: снимок → номер детали в поле (поиск начнётся сам); марку и название, если их назвал ИИ, — в пустые поля.
+  Future<void> _partFromPhoto() async {
+    final r = await readPartFromPhoto(context, ref);
+    if (r == null || !mounted) return;
+    setState(() {
+      if (_brand.text.trim().isEmpty && r.brand.isNotEmpty) _brand.text = r.brand;
+      if (_name.text.trim().isEmpty && r.name.isNotEmpty) _name.text = r.name;
+    });
+    _part.partNo.text = r.number;
+  }
+
+  /// «Открыть / приход»: карточка найденного товара (там же «Приход» остатка) вместо дубля.
+  Future<void> _openPart(PartMatch m) async {
+    final p = await ref.read(databaseProvider).productById(m.id);
+    if (p == null || !mounted) return;
+    await openProductEditor(context, ref, p);
   }
 
   double get _effectiveCost {
@@ -397,7 +482,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
     if (code.trim().isEmpty) return;
     _barcode.text = code.trim();
     // 2026-10-22 (мобилка, админ, П10): как скан кассы — все написания кода, упаковка, сервер
-    final existing = (await CodeLookup.find(ref.read(databaseProvider), ref.read(apiProvider), code.trim(), allowWeightLabel: false)).product;
+    final existing = (await CodeLookup.find(ref.read(databaseProvider), ref.read(apiProvider), code.trim(), allowWeightLabel: false, allowPartNumber: false)).product;
     if (!mounted) return;
     if (existing != null) {
       toast(context, l.alreadyInStock(existing.name), error: true);
@@ -560,6 +645,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
       _aiSink.report(HandleOutcome.clarifyKey(name.isEmpty ? 'needProduct' : 'needPriceValue'));
       return;
     }
+    // 2026-11-28: сфера «Автозапчасти» — номер детали НЕ обязателен (решение владельца: по усмотрению клиентов); пустой номер просто не сохраняется
     // 2026-11-11 (ответ Умара): цена продажи/опт ≤ 9 999 999,999, закупка ≤ 9 999 999 999,9999 — выше сервер не примет
     final limit = PriceLimits.problem(context, sale: price, wholesale: parseNum(_wholesale.text), purchase: cost);
     if (limit != null) {
@@ -605,7 +691,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
       // заведённый на ПК минуту назад). Раньше проверялся только точный штрихкод в базе телефона и только по Enter.
       final code = _barcode.text.trim();
       if (_createdId == null && _kind != 'service' && code.isNotEmpty) {
-        final hit = await CodeLookup.find(ref.read(databaseProvider), api, code, allowWeightLabel: false);
+        final hit = await CodeLookup.find(ref.read(databaseProvider), api, code, allowWeightLabel: false, allowPartNumber: false);
         if (hit.product != null) {
           if (mounted) toast(context, l.alreadyInStock(hit.product!.name), error: true);
           _aiSink.report(HandleOutcome.error(l.alreadyInStock(hit.product!.name)));
@@ -677,10 +763,15 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
             isWeight: weight,
             plu: plu,
             packages: weight || _pack.toPack() == null ? null : [_pack.toPack()!.toInput(_unit)],
+            extra: _autoparts ? _part.data().createFields() : null, // 2026-11-28: номер детали, кросс, состояние, ячейка, «подходит к»
           ),
         );
         final errors = await _afterCreate(id, qty, _effectiveCost);
         if (errors.isNotEmpty && mounted) toast(context, errors.first, error: true);
+        // 2026-11-28: созданная деталь с номером — своя находка в памяти деталей (повторный ввод номера подскажет название и марку)
+        if (_autoparts && _part.partNo.text.trim().isNotEmpty) {
+          unawaited(ref.read(partMemoryProvider).remember(_part.partNo.text.trim(), name: _name.text, brand: _brand.text).catchError((_) {}));
+        }
       }
       // 2026-10-22 (мобилка, админ): товар уже создан — сбой обновления каталога не ошибка сохранения
       try {
@@ -709,6 +800,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(prefsProvider); // 2026-11-28: сфера магазина могла прийти с сервера уже после открытия экрана — блок «Автозапчасть» появится сразу
     final l = context.l;
     final pal = context.pal;
     final service = _kind == 'service';
@@ -788,6 +880,19 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
           ],
           FieldLabel(l.peName), // 2026-10-26 (живой аудит, П7, Н-7): было «Имя» (clientName)
           TextField(controller: _name),
+          // 2026-11-28: номер детали сразу под названием — в «Автозапчастях» по нему деталь находят и продают
+          if (_autoparts)
+            AutoPartForm(
+              ctrl: _part,
+              showErrors: _submitted,
+              matches: _partFound,
+              searching: _partSearching,
+              onFill: _fillFromPart,
+              onOpen: _openPart,
+              onSubmitted: (v) => _searchPart(v),
+              onPhoto: _partFromPhoto, // 2026-11-28: номер детали по фото (ML Kit, затем ИИ)
+              showPrices: ref.watch(sessionProvider.select((s) => s?.canSeePurchase ?? false)),
+            ),
           Row(
             children: [
               Expanded(
@@ -947,6 +1052,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
         ],
         onChanged: (v) => setState(() => _supplierId = v),
       ),
+      const SuppliersCachedBar(), // 2026-11-28: поставщики из сохранённой копии — связи нет
       if (_supplierId != null) ...[
         FieldLabel(l.supplierDiscount),
         TextField(controller: _supplierDiscount, keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {})),

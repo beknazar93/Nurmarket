@@ -10,7 +10,8 @@ String _som(AppLocalizations l, double v) => '${money(v)} ${l.som}';
 
 String methodLabel(AppLocalizations l, String method) => switch (method) {
   'cash' => l.cash,
-  'transfer' || 'card' => l.card,
+  // 2026-11-29 (владелец: «в безнал входит оплата по QR и переводом — не разделяй»): card и qr с других устройств — тот же безнал
+  'transfer' || 'card' || 'qr' => l.card,
   _ => method,
 };
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import '../../core/shop_mode.dart';
@@ -11,6 +12,9 @@ import 'package:uuid/uuid.dart';
 import '../../core/ai/assistant/ai_handles.dart';
 import '../../core/ai/assistant/tool_registry.dart' show ToolStatus;
 import '../../core/api/api_client.dart';
+import '../../core/catalog/auto_part.dart';
+import '../../core/catalog/part_numbers.dart';
+import '../../core/sync/supplier_cache.dart';
 import '../../core/catalog/global_products.dart';
 import '../../core/db/database.dart';
 import '../../core/invoice/invoice_match.dart' show InvoiceGuard;
@@ -24,6 +28,9 @@ import '../scan/barcode_lookup.dart';
 import '../scan/code_lookup.dart';
 import '../scan/repeat_scan_dialog.dart';
 import '../scan/repeat_scan_guard.dart';
+import '../stock/auto_part_form.dart' show partSourceText;
+import '../stock/part_lookup.dart';
+import '../stock/part_photo.dart';
 import '../stock/product_edit_repository.dart' show isWeightUnit;
 import '../stock/receive_units.dart';
 import '../stock/unit_picker.dart';
@@ -59,6 +66,10 @@ class ReceiveLine {
   final List<Map<String, Object>> altBarcodes;
   final String note;
 
+  /// 2026-11-28 (сфера «Автозапчасти», подсказка по номеру в приёмке): номер детали новой строки — новый товар создаётся с article / attributes
+  /// (AutoPartData.createFields), как из «Нового товара». Пусто — тело создания прежнее.
+  final AutoPartData part;
+
   // 2026-10-22 (мобилка, админ, П8/П12): исход прошлой попытки — как PendingStockPatch и проверка «товар уже создан»
   // кассы (PurchaseReceivingService, BulkImportWindow). Строка живёт до успеха, повтор не задваивает.
   /// Создание товара осталось без ответа (обрыв, 5xx) — перед повтором ищем товар на сервере.
@@ -87,6 +98,7 @@ class ReceiveLine {
     this.weight = false,
     this.altBarcodes = const [],
     this.note = '',
+    this.part = const AutoPartData(),
   });
   double get markup => cost > 0 ? (price - cost) / cost * 100 : 0;
 
@@ -134,8 +146,9 @@ class AdminReceiveRepository {
   final GlobalProducts? catalog;
   AdminReceiveRepository(this.api, this.db, [this.catalog]);
 
+  // 2026-11-28 (жалоба владельца: «если интернет пропал, поставщики не грузятся»): без связи — сохранённая копия (SupplierCache)
   Future<List<(String id, String name)>> suppliers() async {
-    final data = await api.get('api/main/clients/', query: {'type': 'suppliers', 'page_size': 500});
+    final data = await SupplierCache.fetch(api, db);
     return [
       for (final m in asList(data))
         if ((str(m, 'id') ?? '').isNotEmpty) (str(m, 'id')!, str(m, 'full_name') ?? str(m, 'name') ?? str(m, 'llc') ?? str(m, 'phone') ?? ''),
@@ -144,7 +157,7 @@ class AdminReceiveRepository {
 
   /// 14.10: поставщики с телефоном — для «Заказа поставщику» (отправка в WhatsApp).
   Future<List<(String id, String name, String phone)>> supplierContacts() async {
-    final data = await api.get('api/main/clients/', query: {'type': 'suppliers', 'page_size': 500});
+    final data = await SupplierCache.fetch(api, db); // 2026-11-28: без связи — сохранённая копия
     return [
       for (final m in asList(data))
         if ((str(m, 'id') ?? '').isNotEmpty)
@@ -229,8 +242,9 @@ class AdminReceiveRepository {
     bool isWeight = false,
     int? plu,
     List<Map<String, Object?>>? packages,
+    Map<String, Object?>? extra,
   }) async {
-    final body = {
+    final body = <String, Object?>{
       'name': l.name.trim(),
       'unit': l.unit,
       // 2026-10-22 (мобилка, админ, П10): «кг» — весовой товар с PLU (как BuildProductBody кассы); раньше всегда штучный
@@ -250,6 +264,8 @@ class AdminReceiveRepository {
       'price': l.price.toStringAsFixed(2),
       'stock': false,
       'promotion_rules_input': <Object>[],
+      // 2026-11-28 (сфера «Автозапчасти»): article, attributes, storage_location — только когда блок «Автозапчасть» заполнен; у остальных тело не меняется
+      ...?extra,
     };
     ApiException? last;
     for (final path in ['api/main/products/create-manual/', 'api/main/products/list/', 'api/main/products/']) {
@@ -413,7 +429,15 @@ class AdminReceiveRepository {
       }
       try {
         // 2026-10-29: весовой товар массовой загрузки/приёмки — с is_weight и PLU (раньше «кг» создавалось штучным)
-        l.productId = await createProduct(l, category: l.category, brand: l.brand, isWeight: l.weight, plu: l.weight ? await nextPlu() : null, altBarcodes: l.altBarcodes);
+        l.productId = await createProduct(
+          l,
+          category: l.category,
+          brand: l.brand,
+          isWeight: l.weight,
+          plu: l.weight ? await nextPlu() : null,
+          altBarcodes: l.altBarcodes,
+          extra: l.part.isEmpty ? null : l.part.createFields(), // 2026-11-28: деталь из подсказки по номеру — с номером детали
+        );
         l.createUnknown = false;
       } on ApiException catch (e) {
         if (outcomeUnknown(e)) l.createUnknown = true;
@@ -560,6 +584,14 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   bool _busy = false;
   final _search = TextEditingController();
   MobileScannerController? _camera;
+
+  // 2026-11-28 (владелец: «подсказка по номеру в приёмке — да»): сфера «Автозапчасти» — поле «Номер детали» (ввод, скан, фото) и плашка
+  // «Найдено: название · марка» (PartLookup + память деталей), как в «Новом товаре»
+  final _partNo = TextEditingController();
+  Timer? _partTimer;
+  List<PartMatch> _partFound = const [];
+  bool _partSearching = false;
+  String _partQueried = '';
   /// 2026-11-07 (владелец: «если товар смотрит долго, то подряд добавляет»): тот же код считан повторно — камера на паузу и «Сколько штук?».
   final _guard = RepeatScanGuard();
 
@@ -687,6 +719,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   void initState() {
     super.initState();
     _aiHandles.register('receive', _aiHandle);
+    _partNo.addListener(_onPartChanged);
     ref
         .read(adminReceiveRepoProvider)
         .suppliers()
@@ -700,6 +733,9 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   void dispose() {
     _aiHandles.unregister('receive', _aiHandle);
     _camera?.dispose();
+    _partTimer?.cancel();
+    _partNo.removeListener(_onPartChanged);
+    _partNo.dispose();
     for (final c in [..._costCtl.values, ..._priceCtl.values]) {
       c.dispose();
     }
@@ -707,6 +743,85 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   }
 
   double get _total => _lines.fold(0, (s, l) => s + l.qty * l.cost);
+
+  bool get _autoparts {
+    final prefs = ref.read(prefsProvider);
+    return prefs.shopChosen && prefs.shop == ShopMode.autoparts;
+  }
+
+  /// 2026-11-28: номер детали меняется — пауза 700 мс и поиск; короткий номер плашку убирает.
+  void _onPartChanged() {
+    _partTimer?.cancel();
+    if (!mounted) return;
+    final raw = _partNo.text.trim();
+    if (PartNumbers.norm(raw).length < PartLookup.minLength) {
+      if (_partFound.isNotEmpty || _partSearching || _partQueried.isNotEmpty) {
+        setState(() {
+          _partFound = const [];
+          _partSearching = false;
+          _partQueried = '';
+        });
+      }
+      return;
+    }
+    if (raw == _partQueried) return;
+    _partTimer = Timer(const Duration(milliseconds: 700), () => _searchPart(raw));
+  }
+
+  Future<void> _searchPart(String raw) async {
+    final text = raw.trim();
+    if (!mounted || PartNumbers.norm(text).length < PartLookup.minLength) return;
+    _partTimer?.cancel();
+    setState(() {
+      _partQueried = text;
+      _partSearching = true;
+    });
+    final found = await PartLookup.find(ref.read(databaseProvider), ref.read(apiProvider), text, memory: ref.read(partMemoryProvider));
+    if (!mounted || _partNo.text.trim() != text) return; // номер уже другой — ответ устарел
+    setState(() {
+      _partFound = found;
+      _partSearching = false;
+    });
+  }
+
+  void _clearPart() {
+    _partTimer?.cancel();
+    _partNo.clear();
+    setState(() {
+      _partFound = const [];
+      _partSearching = false;
+      _partQueried = '';
+    });
+  }
+
+  /// Товар компании с этим номером — строкой в приход.
+  Future<void> _partAdd(PartMatch m) async {
+    final p = await ref.read(databaseProvider).productById(m.id);
+    if (p == null || !mounted) return;
+    await _addProduct(p);
+    _clearPart();
+  }
+
+  /// «Подставить» / «Новая деталь»: новая строка прихода с названием, маркой и номером детали (товар создастся при проведении).
+  Future<void> _partNew([PartMatch? m]) async {
+    final no = _partNo.text.trim();
+    final part = (m?.part ?? const AutoPartData()).copyWith(partNo: no);
+    final before = _lines.length;
+    await _newProduct('', presetName: m?.name ?? '', brand: m?.brand ?? '', part: part);
+    if (!mounted || _lines.length == before) return;
+    final added = _lines.first;
+    // своя находка — этот номер в следующий раз подскажет название и марку и без связи
+    unawaited(ref.read(partMemoryProvider).remember(no, name: added.name, brand: added.brand).catchError((_) {}));
+    _clearPart();
+  }
+
+  /// «Фото номера»: снимок → номер в поле → поиск.
+  Future<void> _partFromPhoto() async {
+    final r = await readPartFromPhoto(context, ref);
+    if (r == null || !mounted) return;
+    _partNo.text = r.number;
+    await _searchPart(r.number);
+  }
 
   /// [qty] — штрихкод упаковки: сколько штук (2026-10-22, П8: раньше всегда 1).
   Future<void> _addProduct(Product p, {double qty = 1}) async {
@@ -836,6 +951,14 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
     // окно нового товара — камера стоит, пока оно открыто
     await _camera?.stop();
     try {
+      // 2026-11-28 (сфера «Автозапчасти»): код не похож на штрихкод — это номер детали (CZ-031): в поле «Номер детали» и сразу поиск —
+      // плашка «Найдено: название · марка» (товар компании — «В приход», справочник/прайс/своё — «Подставить», ничего — «Новая деталь»)
+      if (await db.isAutoparts() && !AutoPartData.isBarcodeShaped(clean)) {
+        if (!mounted) return;
+        _partNo.text = code.trim();
+        await _searchPart(code.trim());
+        return;
+      }
       await _newProduct(clean);
     } finally {
       if (mounted && _scanning) await _camera?.start();
@@ -843,11 +966,12 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   }
 
   /// ПР4: новый товар прямо из приёмки — название из общей базы по штрихкоду, закупка, продажа +30 %.
-  Future<void> _newProduct(String code) async {
+  /// 2026-11-28: [part] — новая деталь из подсказки по номеру (штрихкода нет, [code] пустой): название и марка подставлены, строка создаст товар с номером детали.
+  Future<void> _newProduct(String code, {String presetName = '', String brand = '', AutoPartData part = const AutoPartData()}) async {
     final l = context.l;
-    final found = await ref.read(adminReceiveRepoProvider).globalName(code);
+    final found = presetName.isNotEmpty || code.isEmpty ? null : await ref.read(adminReceiveRepoProvider).globalName(code);
     if (!mounted) return;
-    final name = TextEditingController(text: found ?? '');
+    final name = TextEditingController(text: presetName.isNotEmpty ? presetName : (found ?? ''));
     final cost = TextEditingController();
     final price = TextEditingController();
     final qty = TextEditingController(text: '1');
@@ -864,7 +988,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(l.newProduct, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                Text(l.barcodeNotInStock(code), style: TextStyle(color: c.pal.textSoft, fontSize: 12.5)),
+                Text(part.partNo.isNotEmpty ? l.recvPartNumberLine([part.partNo, brand].where((x) => x.isNotEmpty).join(' · ')) : l.barcodeNotInStock(code), style: TextStyle(color: c.pal.textSoft, fontSize: 12.5)),
                 if (found != null) ...[
                   Text(
                     l.foundInBase,
@@ -954,6 +1078,8 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
           qty: parseNum(qty.text) ?? 1,
           isNew: true,
           weight: isWeightUnit(unit),
+          brand: brand,
+          part: part,
         ),
       ),
     );
@@ -1287,6 +1413,8 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                 onChanged: (v) => setState(() => _supplierId = v),
               ),
             ),
+            // 2026-11-28: поставщики из сохранённой копии — связи нет
+            const SuppliersCachedBar(),
             // 2026-10-27: электронная накладная поставщика (Excel / CSV / XML) → строки прихода
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -1338,6 +1466,38 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                 ],
               ),
             ),
+            // 2026-11-28 (сфера «Автозапчасти»): номер детали — ввод, скан, фото; плашка «Найдено: название · марка»
+            if (_autoparts)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      key: const Key('recvPartNo'),
+                      controller: _partNo,
+                      textCapitalization: TextCapitalization.characters,
+                      onSubmitted: _searchPart,
+                      decoration: InputDecoration(
+                        hintText: l.apPartNoHint,
+                        labelText: l.apPartNo,
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.tag_rounded),
+                        suffixIcon: IconButton(key: const Key('recvPartPhoto'), tooltip: l.ocrPhotoNumber, icon: const Icon(Icons.photo_camera_outlined), onPressed: _partFromPhoto),
+                      ),
+                    ),
+                    ReceivePartPlaque(
+                      matches: _partFound,
+                      searching: _partSearching,
+                      searched: _partQueried.isNotEmpty && _partQueried == _partNo.text.trim(),
+                      showPrices: ref.watch(sessionProvider.select((s) => s?.canSeePurchase ?? false)),
+                      onAdd: _partAdd,
+                      onFill: _partNew,
+                      onNew: () => _partNew(),
+                    ),
+                  ],
+                ),
+              ),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1523,4 +1683,95 @@ class _ModeReceiveBanner extends StatelessWidget {
       ),
     );
   }
+}
+/// 2026-11-28 (подсказка по номеру в приёмке): плашка под полем «Номер детали». Товар компании — «В приход»; справочник, прайс поставщика,
+/// своя прошлая находка — «Подставить» (новая строка с названием, маркой и номером); поиск прошёл и ничего нет — «Новая деталь».
+class ReceivePartPlaque extends StatelessWidget {
+  final List<PartMatch> matches;
+  final bool searching;
+  final bool searched;
+  final bool showPrices;
+  final void Function(PartMatch) onAdd;
+  final void Function(PartMatch) onFill;
+  final VoidCallback onNew;
+  const ReceivePartPlaque({
+    super.key,
+    required this.matches,
+    required this.searching,
+    required this.searched,
+    required this.showPrices,
+    required this.onAdd,
+    required this.onFill,
+    required this.onNew,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final pal = context.pal;
+    if (searching) return Padding(padding: const EdgeInsets.only(top: 6), child: Text(l.apSearching, key: const Key('recvPartSearching'), style: TextStyle(fontSize: 12, color: pal.textSoft)));
+    if (!searched) return const SizedBox.shrink();
+    final tone = matches.isEmpty ? pal.warn : pal.success;
+    return Container(
+      key: const Key('recvPartPlaque'),
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(color: tone.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12), border: Border.all(color: tone.withValues(alpha: 0.5))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (matches.isEmpty) Text(l.recvPartNothing, style: TextStyle(color: pal.warn, fontWeight: FontWeight.w700)),
+          for (final (i, m) in matches.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.apFound(m.info), key: Key('recvPartFound_$i'), style: TextStyle(fontWeight: FontWeight.w700, color: pal.success)),
+                        if (!m.isProduct) Text(partSourceText(l, m, showPrices: showPrices), key: Key('recvPartSrc_$i'), style: TextStyle(fontSize: 12, color: pal.textSoft)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // кнопка в строке: у темы ширина кнопок «во всю строку» — здесь своя, по тексту
+                  m.isProduct
+                      ? FilledButton.tonal(key: Key('recvPartAdd_$i'), style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => onAdd(m), child: Text(l.recvPartAdd))
+                      : OutlinedButton(key: Key('recvPartFill_$i'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => onFill(m), child: Text(l.apFill)),
+                ],
+              ),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(key: const Key('recvPartNew'), onPressed: onNew, icon: const Icon(Icons.add_rounded), label: Text(l.recvPartNew)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 2026-11-28 (жалоба владельца: «если интернет пропал, поставщики не грузятся»): плашка «Данные из сохранённой копии (нет связи)», пока список
+/// поставщиков взят из копии телефона (SupplierCache.stale).
+class SuppliersCachedBar extends StatelessWidget {
+  const SuppliersCachedBar({super.key});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: SupplierCache.stale,
+    builder: (context, stale, _) => !stale
+        ? const SizedBox.shrink()
+        : Padding(
+            key: const Key('suppliersCachedBar'),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Row(
+              children: [
+                Icon(Icons.cloud_off_rounded, size: 16, color: context.pal.warn),
+                const SizedBox(width: 6),
+                Expanded(child: Text(context.l.suppliersCached, style: TextStyle(fontSize: 12, color: context.pal.warn, fontWeight: FontWeight.w600))),
+              ],
+            ),
+          ),
+  );
 }

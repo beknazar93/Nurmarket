@@ -5929,6 +5929,174 @@
           "Internetni o'chirib ekranni oching — raqamlar joyida, tepada «Aloqa yo'q» va «Qoldiq HH:MM holatida», «Oxirgi kirimlar» aloqa so'raydi. Xarid narxiga ruxsati yo'q xodim sifatida kiring — xarid qiymati, ustama va kirimlar yo'q."
         ]
       }
+    },
+    {
+      "id": "1.18.27/part-photo",
+      "version": "1.18.27",
+      "area": "scanner",
+      "severity": "important",
+      "title": {
+        "ru": "Номер детали по фото",
+        "ky": "Сүрөттөн детальдын номери",
+        "en": "Part number from a photo",
+        "tr": "Fotoğraftan parça numarası",
+        "uz": "Rasmdan ehtiyot qism raqami"
+      },
+      "changed": {
+        "ru": "В сфере «Автозапчасти»: кнопка «Фото номера» в «Сканере» и значок камеры в «Новом товаре» и в приёмке читают номер детали с фотографии прямо на телефоне, без интернета; можно выбрать из найденных вариантов, а «Распознать точнее (ИИ)» уточнит номер при наличии интернета. Приложение стало больше примерно на 12 МБ.",
+        "ky": "«Автозапчасти» чөйрөсүндө: «Сканер»деги «Номердин сүрөтү» баскычы, «Жаңы товар» жана кабыл алуудагы камера белгиси детальдын номерин сүрөттөн түз телефондо, интернетсиз окуйт; табылган варианттардан тандоого болот, ал эми «Так таануу (ИИ)» интернет болгондо номерди тактайт. Колдонмо болжол менен 12 МБга чоңойду.",
+        "en": "In the “Auto parts” shop type: the “Photo of number” button in “Scanner” and the camera icon in “New product” and in receiving read the part number from a photo right on the phone, without internet; you can pick from the found options, and “Recognize more precisely (AI)” refines the number when online. The app grew by about 12 MB.",
+        "tr": "«Oto yedek parça» türünde: «Tarayıcı»daki «Numara fotoğrafı» düğmesi ile «Yeni ürün» ve mal kabuldeki kamera simgesi parça numarasını fotoğraftan doğrudan telefonda, internetsiz okur; bulunan seçeneklerden seçebilirsiniz, «Daha doğru tanı (YZ)» ise internet varken numarayı netleştirir. Uygulama yaklaşık 12 MB büyüdü.",
+        "uz": "«Avtoehtiyot qismlar» sohasida: «Skaner»dagi «Raqam surati» tugmasi hamda «Yangi tovar» va qabuldagi kamera belgisi ehtiyot qism raqamini rasmdan to'g'ridan-to'g'ri telefonda, internetsiz o'qiydi; topilgan variantlardan tanlash mumkin, «Aniqroq aniqlash (AI)» esa internet bo'lganda raqamni aniqlashtiradi. Ilova taxminan 12 MB ga kattalashdi."
+      },
+      "steps": {
+        "ru": [
+          "Сфера «Автозапчасти»: «Сканер» → «Фото номера», сфотографируйте деталь с номером — выберите номер в списке.",
+          "Выключите интернет и повторите — номер всё равно читается; «Распознать точнее (ИИ)» без интернета сообщает, что нужна связь."
+        ],
+        "ky": [
+          "«Автозапчасти» чөйрөсү: «Сканер» → «Номердин сүрөтү», номери бар деталды сүрөткө тартыңыз — тизмеден номерди тандаңыз.",
+          "Интернетти өчүрүп кайталаңыз — номер баары бир окулат; «Так таануу (ИИ)» интернетсиз байланыш керек экенин айтат."
+        ],
+        "en": [
+          "“Auto parts” shop type: “Scanner” → “Photo of number”, photograph a part with a number — pick the number from the list.",
+          "Turn off the internet and repeat — the number is still read; “Recognize more precisely (AI)” says a connection is needed."
+        ],
+        "tr": [
+          "«Oto yedek parça» türü: «Tarayıcı» → «Numara fotoğrafı», numaralı parçayı fotoğraflayın — numarayı listeden seçin.",
+          "İnterneti kapatıp tekrarlayın — numara yine okunur; «Daha doğru tanı (YZ)» bağlantı gerektiğini söyler."
+        ],
+        "uz": [
+          "«Avtoehtiyot qismlar» sohasi: «Skaner» → «Raqam surati», raqamli qismni suratga oling — raqamni ro'yxatdan tanlang.",
+          "Internetni o'chirib takrorlang — raqam baribir o'qiladi; «Aniqroq aniqlash (AI)» aloqa kerakligini aytadi."
+        ]
+      }
+    },
+    {
+      "id": "1.18.27/part-memory",
+      "version": "1.18.27",
+      "area": "stock",
+      "severity": "normal",
+      "title": {
+        "ru": "Память прайсов и подсказка в приёмке",
+        "ky": "Прайстердин эстутмасы жана кабыл алуудагы кеңеш",
+        "en": "Price list memory and a hint in receiving",
+        "tr": "Fiyat listesi hafızası ve mal kabulde ipucu",
+        "uz": "Narx ro'yxatlari xotirasi va qabuldagi maslahat"
+      },
+      "changed": {
+        "ru": "Телефон запоминает найденные детали и прайсы на 30 суток. В приёмке — поле «Номер детали» и подсказка «Найдено: название · марка» с кнопками «В приход», «Подставить» и «Новая деталь». Номер детали можно не указывать.",
+        "ky": "Телефон табылган детальдарды жана прайстарды 30 күнгө эстеп калат. Кабыл алууда — «Детальдын номери» талаасы жана «Табылды: аталышы · марка» кеңеши, «Кирешеге», «Коюу» жана «Жаңы деталь» баскычтары менен. Детальдын номерин көрсөтпөсө да болот.",
+        "en": "The phone remembers found parts and price lists for 30 days. In receiving there is a “Part number” field and a hint “Found: name · brand” with the buttons “Add to receipt”, “Fill in” and “New part”. The part number can be left empty.",
+        "tr": "Telefon bulunan parçaları ve fiyat listelerini 30 gün hatırlar. Mal kabulde «Parça numarası» alanı ve «Bulundu: ad · marka» ipucu var; düğmeler: «Girişe ekle», «Doldur» ve «Yeni parça». Parça numarası boş bırakılabilir.",
+        "uz": "Telefon topilgan ehtiyot qismlar va narx ro'yxatlarini 30 kun eslab qoladi. Qabulda «Ehtiyot qism raqami» maydoni va «Topildi: nomi · marka» maslahati bor; tugmalar: «Kirimga», «Qo'yish» va «Yangi qism». Ehtiyot qism raqamini ko'rsatmasa ham bo'ladi."
+      },
+      "steps": {
+        "ru": [
+          "«Приёмка» в «Автозапчастях»: введите номер детали — под полем появится «Найдено: название · марка» или «Новая деталь».",
+          "Нажмите «Подставить» или «В приход» — данные попадают в позицию; номер детали можно оставить пустым."
+        ],
+        "ky": [
+          "«Автозапчасти» чөйрөсүндө «Кабыл алуу»: детальдын номерин киргизиңиз — талаанын астында «Табылды: аталышы · марка» же «Жаңы деталь» чыгат.",
+          "«Коюу» же «Кирешеге» басыңыз — маалымат позицияга түшөт; детальдын номерин бош калтырса болот."
+        ],
+        "en": [
+          "“Receiving” in “Auto parts”: enter a part number — “Found: name · brand” or “New part” appears under the field.",
+          "Tap “Fill in” or “Add to receipt” — the data goes into the line; the part number can be left empty."
+        ],
+        "tr": [
+          "«Oto yedek parça»da «Mal kabul»: parça numarasını girin — alanın altında «Bulundu: ad · marka» veya «Yeni parça» görünür.",
+          "«Doldur» veya «Girişe ekle»ye basın — veriler satıra geçer; parça numarası boş bırakılabilir."
+        ],
+        "uz": [
+          "«Avtoehtiyot qismlar»da «Qabul»: ehtiyot qism raqamini kiriting — maydon ostida «Topildi: nomi · marka» yoki «Yangi qism» chiqadi.",
+          "«Qo'yish» yoki «Kirimga»ni bosing — ma'lumot qatorga tushadi; ehtiyot qism raqamini bo'sh qoldirish mumkin."
+        ]
+      }
+    },
+    {
+      "id": "1.18.27/receipt-by-number",
+      "version": "1.18.27",
+      "area": "sale",
+      "severity": "important",
+      "title": {
+        "ru": "Поиск чека по номеру и QR",
+        "ky": "Чекти номери жана QR боюнча издөө",
+        "en": "Receipt search by number and QR",
+        "tr": "Fişi numara ve QR ile arama",
+        "uz": "Chekni raqam va QR bo'yicha qidirish"
+      },
+      "changed": {
+        "ru": "В «Моих чеках» чек можно найти по номеру (даже если его нет в загруженной смене) или отсканировать его QR. В чеке появились продавец, телефон покупателя и заметка — на экране, в PDF и при печати. Карта, QR и перевод в чеках считаются безналичными. При возврате видно, сколько баллов вернётся клиенту.",
+        "ky": "«Менин чектерим» бөлүмүндө чекти номери боюнча (жүктөлгөн сменада жок болсо да) табууга же анын QR кодун сканерлөөгө болот. Чекте сатуучу, сатып алуучунун телефону жана эскертме пайда болду — экранда, PDFте жана басууда. Чектерде карта, QR жана котормо накталай эмес деп эсептелет. Кайтарууда кардарга канча балл кайтарыларын көрөсүз.",
+        "en": "In “My receipts” you can find a receipt by its number (even if it is not in the loaded shift) or scan its QR. The receipt now shows the seller, the customer's phone and a note — on screen, in PDF and in print. Card, QR and transfer count as non-cash in receipts. On a return you can see how many points go back to the customer.",
+        "tr": "«Fişlerim»de fişi numarasıyla (yüklenen vardiyada olmasa bile) bulabilir veya QR'ını tarayabilirsiniz. Fişte satıcı, müşteri telefonu ve not göründü — ekranda, PDF'de ve baskıda. Fişlerde kart, QR ve havale nakit dışı sayılır. İadede müşteriye kaç puan döneceği görünür.",
+        "uz": "«Mening cheklarim»da chekni raqami bo'yicha (yuklangan smenada bo'lmasa ham) topish yoki QR kodini skanerlash mumkin. Chekda sotuvchi, xaridor telefoni va izoh paydo bo'ldi — ekranda, PDFda va bosishda. Cheklarda karta, QR va o'tkazma naqd bo'lmagan hisoblanadi. Qaytarishda mijozga qancha ball qaytishi ko'rinadi."
+      },
+      "steps": {
+        "ru": [
+          "«Мои чеки»: введите номер чека, которого нет в списке смены, — найденный чек появится первым с плашкой «Найден на сервере».",
+          "Нажмите «Сканировать QR чека» и наведите на QR чека — чек откроется; в нём видны продавец, телефон и заметка (если есть)."
+        ],
+        "ky": [
+          "«Менин чектерим»: смена тизмесинде жок чектин номерин киргизиңиз — табылган чек «Серверден табылды» белгиси менен биринчи чыгат.",
+          "«Чектин QR кодун сканерлөө» басып, чектин QR кодуна багыттаңыз — чек ачылат; анда сатуучу, телефон жана эскертме (болсо) көрүнөт."
+        ],
+        "en": [
+          "“My receipts”: enter a receipt number that is not in the shift list — the found receipt appears first with the “Found on the server” note.",
+          "Tap “Scan receipt QR” and point at the receipt QR — the receipt opens; it shows the seller, phone and note (if any)."
+        ],
+        "tr": [
+          "«Fişlerim»: vardiya listesinde olmayan bir fiş numarası girin — bulunan fiş «Sunucuda bulundu» notuyla en üstte çıkar.",
+          "«Fiş QR'ını tara»ya basıp fişin QR'ına tutun — fiş açılır; satıcı, telefon ve not (varsa) görünür."
+        ],
+        "uz": [
+          "«Mening cheklarim»: smena ro'yxatida yo'q chek raqamini kiriting — topilgan chek «Serverdan topildi» belgisi bilan birinchi chiqadi.",
+          "«Chek QR kodini skanerlash»ni bosib, chek QR kodiga qarating — chek ochiladi; unda sotuvchi, telefon va izoh (bo'lsa) ko'rinadi."
+        ]
+      }
+    },
+    {
+      "id": "1.18.27/language-pack",
+      "version": "1.18.27",
+      "area": "profile",
+      "severity": "normal",
+      "title": {
+        "ru": "Выбор языка",
+        "ky": "Тил тандоо",
+        "en": "Language choice",
+        "tr": "Dil seçimi",
+        "uz": "Til tanlash"
+      },
+      "changed": {
+        "ru": "Закрытый язык (английский, турецкий, узбекский) теперь нажимается: окно «Языковой пакет не подключён» объясняет, где подключить пакет «Язык», а кнопка «Проверить снова» сразу включает язык, если пакет уже подключён.",
+        "ky": "Жабык тил (англисче, түркчө, өзбекче) эми басылат: «Тил пакети туташкан эмес» терезеси «Тил» пакетин кайдан туташтырууну түшүндүрөт, ал эми «Кайра текшерүү» баскычы пакет туташкан болсо тилди дароо иштетет.",
+        "en": "A locked language (English, Turkish, Uzbek) can now be tapped: the “Language pack is not connected” window explains where to connect the “Language” pack, and the “Check again” button turns the language on at once if the pack is already connected.",
+        "tr": "Kilitli dil (İngilizce, Türkçe, Özbekçe) artık dokunulabiliyor: «Dil paketi bağlı değil» penceresi «Dil» paketinin nereden bağlanacağını anlatır, «Tekrar kontrol et» düğmesi paket zaten bağlıysa dili hemen açar.",
+        "uz": "Yopiq til (inglizcha, turkcha, o'zbekcha) endi bosiladi: «Til paketi ulanmagan» oynasi «Til» paketini qayerda ulashni tushuntiradi, «Qayta tekshirish» tugmasi esa paket ulangan bo'lsa tilni darhol yoqadi."
+      },
+      "steps": {
+        "ru": [
+          "Профиль → язык: нажмите закрытый язык (например, узбекский) — откроется «Языковой пакет не подключён».",
+          "Подключите пакет «Язык» в программе владельца и нажмите «Проверить снова» — язык включится сразу."
+        ],
+        "ky": [
+          "Профиль → тил: жабык тилди (мисалы, өзбекче) басыңыз — «Тил пакети туташкан эмес» ачылат.",
+          "Ээсинин программасында «Тил» пакетин туташтырып, «Кайра текшерүү» басыңыз — тил дароо иштейт."
+        ],
+        "en": [
+          "Profile → language: tap a locked language (for example Uzbek) — “Language pack is not connected” opens.",
+          "Connect the “Language” pack in the owner's program and tap “Check again” — the language turns on at once."
+        ],
+        "tr": [
+          "Profil → dil: kilitli bir dile (örneğin Özbekçe) dokunun — «Dil paketi bağlı değil» açılır.",
+          "Sahibin programında «Dil» paketini bağlayıp «Tekrar kontrol et»e basın — dil hemen açılır."
+        ],
+        "uz": [
+          "Profil → til: yopiq tilni (masalan, o'zbekcha) bosing — «Til paketi ulanmagan» ochiladi.",
+          "Egasi dasturida «Til» paketini ulab, «Qayta tekshirish»ni bosing — til darhol yoqiladi."
+        ]
+      }
     }
   ]
 }

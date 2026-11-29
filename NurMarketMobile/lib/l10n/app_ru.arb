@@ -5527,5 +5527,99 @@
   },
   "saEmpty": "На складе пока нет товаров",
   "saEmptyHint": "Загрузите каталог: «Склад» → «Обновить каталог».",
-  "saHow": "Считается по товарам, загруженным на телефон (услуги не входят). Единицы — без весовых товаров. Стоимость — остаток × цена; товары в минусе в стоимость не входят. Цену закупки видят только владелец и администратор."
+  "saHow": "Считается по товарам, загруженным на телефон (услуги не входят). Единицы — без весовых товаров. Стоимость — остаток × цена; товары в минусе в стоимость не входят. Цену закупки видят только владелец и администратор.",
+  "apTitle": "Автозапчасть",
+  "apPartNo": "Номер детали (артикул / OEM)",
+  "apPartNoHint": "Например CZ-031 или 0986-452-041",
+  "apPartNoNeed": "Укажите номер детали: по нему запчасть находят и продают.",
+  "apCross": "Кросс-номера и аналоги (необязательно)",
+  "apCrossHint": "Через запятую: Mann W 811/80, Knecht OC 983",
+  "apCond": "Состояние",
+  "apCondNew": "Новая",
+  "apCondUsed": "Б/у",
+  "apCondRefurb": "Восстановленная",
+  "apCell": "Ячейка (например A-3-2)",
+  "apFits": "Подходит к (марка, модель авто)",
+  "apFitsHint": "Toyota Camry 2012-2017; каждое авто с новой строки",
+  "apPartLine": "Арт. {no}",
+  "@apPartLine": {
+    "placeholders": {
+      "no": {
+        "type": "String"
+      }
+    }
+  },
+  "apCellShort": "яч. {cell}",
+  "@apCellShort": {
+    "placeholders": {
+      "cell": {
+        "type": "String"
+      }
+    }
+  },
+  "apNotFoundAsk": "Номер или код «{code}» не найден в каталоге. Добавить новый товар с этим номером детали?",
+  "@apNotFoundAsk": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "apOem": "OEM-номера (оригинальные)",
+  "apFound": "Найдено: {info}",
+  "@apFound": {
+    "placeholders": {
+      "info": {
+        "type": "String"
+      }
+    }
+  },
+  "apFill": "Подставить",
+  "apOpen": "Открыть / приход",
+  "apExists": "Такая деталь уже есть в каталоге. Чтобы не создавать дубль, откройте её и оформите приход. Данные можно подставить и в новую карточку (например, б/у).",
+  "apSearching": "Ищем номер в каталоге…",
+  "ocrPhotoNumber": "Фото номера",
+  "ocrReading": "Читаю номер с фото…",
+  "ocrPickTitle": "Выберите номер детали",
+  "ocrNone": "На фото не нашлось номера детали. Снимите ближе и ровнее или введите номер вручную.",
+  "ocrMore": "Распознать точнее (ИИ)",
+  "ocrAiReading": "ИИ ищет номер детали…",
+  "ocrCameraDenied": "Нет доступа к камере. Разрешите камеру для NurCRM в настройках телефона.",
+  "ocrOffline": "Нет интернета — распознать точнее (ИИ) сейчас нельзя. Номер на телефоне распознаётся и без связи.",
+  "ocrFailed": "Не удалось распознать фото: {error}",
+  "@ocrFailed": {"placeholders": {"error": {"type": "String"}}},
+  "ocrAiInfo": "ИИ: {info}",
+  "@ocrAiInfo": {"placeholders": {"info": {"type": "String"}}},
+  "apSrcCatalog": "Справочник деталей",
+  "apSrcSupplier": "Прайс: {supplier}",
+  "@apSrcSupplier": {"placeholders": {"supplier": {"type": "String"}}},
+  "apSrcOwn": "Вы уже подставляли",
+  "apRefPrice": "Закупка: {price}",
+  "@apRefPrice": {"placeholders": {"price": {"type": "String"}}},
+  "recvPartAdd": "В приход",
+  "recvPartNew": "Новая деталь",
+  "recvPartNumberLine": "Номер детали: {number}",
+  "@recvPartNumberLine": {"placeholders": {"number": {"type": "String"}}},
+  "recvPartNothing": "По номеру ничего не найдено",
+  "checkScanQr": "Сканировать QR чека",
+  "checkNumberHint": "Номер чека или товар",
+  "checkSearchingNumber": "Ищу чек №{number}…",
+  "@checkSearchingNumber": {"placeholders": {"number": {"type": "String"}}},
+  "checkFoundServer": "Найден на сервере",
+  "checkNotFoundNumber": "Чек №{number} не найден",
+  "@checkNotFoundNumber": {"placeholders": {"number": {"type": "String"}}},
+  "checkOfflineNumber": "Нет связи — чек №{number} ищется только среди загруженных",
+  "@checkOfflineNumber": {"placeholders": {"number": {"type": "String"}}},
+  "checkQrUnknown": "Это не QR чека NurCRM",
+  "checkQrNotFound": "Чек по этому QR не найден среди последних продаж. Введите номер чека с бумаги.",
+  "suppliersCached": "Данные из сохранённой копии (нет связи)",
+  "lpTitle": "Языковой пакет не подключён",
+  "lpBody": "Английский, турецкий и узбекский языки входят в пакет «Язык». Его подключает владелец компании в программе владельца: Маркетплейс (Дополнения) → «Язык». После подключения нажмите «Проверить снова» — язык включится сразу, без перезапуска.",
+  "lpCheck": "Проверить снова",
+  "lpStillOff": "Пакет «Язык» пока не подключён у компании",
+  "lpNoServer": "Не удалось проверить: нет связи с сервером",
+  "retBonusBack": "Вернётся клиенту ≈{n} баллов",
+  "@retBonusBack": {"placeholders": {"n": {"type": "String"}}},
+  "retBonusRevert": "Спишется начисленных ≈{n} баллов",
+  "@retBonusRevert": {"placeholders": {"n": {"type": "String"}}}
 }

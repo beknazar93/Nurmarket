@@ -1409,6 +1409,7 @@ class _SupplierOrderScreenState extends ConsumerState<SupplierOrderScreen> {
                       decoration: InputDecoration(hintText: l.pickSupplier, prefixIcon: const Icon(Icons.search_rounded)),
                       onChanged: (v) => set(() => q = v.trim().toLowerCase()),
                     ),
+                    const SuppliersCachedBar(), // 2026-11-28: список из сохранённой копии — связи нет
                     Flexible(
                       child: rows.isEmpty
                           ? Padding(padding: const EdgeInsets.all(24), child: Text(l.nothingFound))

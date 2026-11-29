@@ -23,7 +23,13 @@ class ReceiptLine {
 
   /// 2026-11-06 (аудит №5, М7-01): сумма строки до скидки так, как её посчитал сервер (весовая — вниз до шага весов); null — qty × price (HALF_UP).
   final double? gross;
-  const ReceiptLine({required this.name, required this.qty, this.unit = '', required this.price, this.discount = 0, required this.total, this.gross});
+
+  /// 2026-11-28 (сфера «Автозапчасти»): номер детали (артикул) — «Арт. CZ-031» под названием; пусто — строки нет (другие сферы чек не меняют).
+  final String article;
+  const ReceiptLine({required this.name, required this.qty, this.unit = '', required this.price, this.discount = 0, required this.total, this.gross, this.article = ''});
+
+  /// Строка под названием на бумаге и в тексте («Арт.» — документ по-русски, как весь чек); пусто — нет артикула.
+  String get articleText => article.isEmpty ? '' : 'Арт. $article';
 
   /// Сумма строки до скидки для бумаги: [gross] или qty × price, HALF_UP до копейки.
   double get printedGross => gross ?? roundMoney(qty * price);
@@ -75,6 +81,12 @@ class Receipt {
   final String cashier;
   final String cashbox;
   final String client;
+
+  /// 2026-11-28 (П2, поля онлайн-чека как у конкурента): продавец-консультант (`consultant_display` продажи — то же поле, что в чеке кассы),
+  /// телефон покупателя (`client.phone` / `client_phone`) и заметка продажи (`note` / `comment`) — только если сервер их прислал; пусто — строки нет.
+  final String seller;
+  final String clientPhone;
+  final String note;
   final List<ReceiptLine> lines;
   final double discount;
   final double total;
@@ -110,6 +122,9 @@ class Receipt {
     this.cashier = '',
     this.cashbox = '',
     this.client = '',
+    this.seller = '',
+    this.clientPhone = '',
+    this.note = '',
     required this.lines,
     this.discount = 0,
     required this.total,
@@ -139,6 +154,9 @@ class Receipt {
     cashier: cashier,
     cashbox: cashbox,
     client: client,
+    seller: seller,
+    clientPhone: clientPhone,
+    note: note,
     lines: lines,
     discount: discount,
     total: total,
@@ -179,7 +197,8 @@ class Receipt {
 
   String get paymentText => switch (payment) {
     'cash' => 'Наличными',
-    'card' || 'transfer' => 'Безналичными',
+    // 2026-11-29 (владелец: «в безнал входит оплата по QR и переводом — не разделяй»): card и qr с других устройств — тоже «Безналичными»
+    'card' || 'transfer' || 'qr' => 'Безналичными',
     'debt' => 'В долг',
     'mixed' => 'Смешанная оплата',
     _ => payment,
@@ -205,7 +224,7 @@ class Receipt {
     double? serverTotal,
   }) {
     // 2026-11-06 (аудит №5, М7-01/М7-02): строки — как их запишет сервер (весовые вниз до шага весов, одинаковые склеены), gross печатается на бумаге
-    final lines = [for (final l in cart.printedLines) ReceiptLine(name: l.name, qty: l.qty, unit: l.unit, price: l.price, discount: l.discount, total: l.total, gross: l.gross)];
+    final lines = [for (final l in cart.printedLines) ReceiptLine(name: l.name, qty: l.qty, unit: l.unit, price: l.price, discount: l.discount, total: l.total, gross: l.gross, article: l.article)];
     // 2026-11-05 (М4-14): итог чека — из ответа сервера (его и записал сервер), корзина — запасной путь (чек в очереди, ответ без суммы)
     final total = serverTotal != null && serverTotal > 0 ? serverTotal : cart.total;
     final discount = roundMoney(cart.lineDiscounts + cart.orderDiscount);
@@ -247,6 +266,7 @@ class Receipt {
     required DateTime? at,
     required String payment,
     String status = '',
+    bool articles = false,
   }) {
     dynamic items = sale['items'] ?? sale['lines'];
     if (items == null && sale['cart'] is Map) items = (sale['cart'] as Map)['items'];
@@ -273,6 +293,8 @@ class Receipt {
           discount: disc,
           total: lineTotal,
           gross: weighed && (discTotal > 0 || rounded) ? roundMoney(lineTotal + disc) : null,
+          // 2026-11-28 (сфера «Автозапчасти»): артикул строки продажи, если сервер его прислал (имена полей — как у товара: article / sku; у строки — product_article / product_sku)
+          article: articles ? (str(m, 'product_article') ?? str(m, 'article') ?? str(m, 'product_sku') ?? str(m, 'sku') ?? '').trim() : '',
         ),
       );
     }
@@ -281,6 +303,7 @@ class Receipt {
         ? (str((sale['client'] as Map).cast<String, dynamic>(), 'full_name') ?? str((sale['client'] as Map).cast<String, dynamic>(), 'name') ?? '')
         : (str(sale, 'client_name') ?? '');
     final received = num0(sale, 'cash_received') > 0 ? num0(sale, 'cash_received') : (num0(sale, 'received') > 0 ? num0(sale, 'received') : null);
+    final clientMap = sale['client'] is Map ? (sale['client'] as Map).cast<String, dynamic>() : null;
     return Receipt(
       shop: _shop(session),
       inn: session?.companyInn ?? '',
@@ -297,6 +320,10 @@ class Receipt {
           (sale['user'] is Map ? str((sale['user'] as Map).cast<String, dynamic>(), 'full_name') ?? '' : ''),
       cashbox: str(sale, 'cashbox_name') ?? str(sale, 'cashbox_display') ?? '',
       client: client,
+      // 2026-11-28 (П2): только то, что есть в ответе продажи
+      seller: (str(sale, 'consultant_display') ?? str(sale, 'consultant_name') ?? '').trim(),
+      clientPhone: (str(clientMap, 'phone') ?? str(sale, 'client_phone') ?? '').trim(),
+      note: (str(sale, 'note') ?? str(sale, 'comment') ?? '').trim(),
       lines: lines,
       discount: roundMoney((gross - total).clamp(0, double.infinity).toDouble()),
       total: total,
@@ -336,13 +363,17 @@ class Receipt {
       ..writeln('Чек № $numberText${shift.isEmpty ? '' : ' · смена № $shift'}')
       ..writeln(dateText);
     if (cashier.isNotEmpty) b.writeln('Кассир: $cashier');
+    if (seller.isNotEmpty) b.writeln('Продавец: $seller');
     if (client.isNotEmpty) b.writeln('Покупатель: $client');
+    if (clientPhone.isNotEmpty) b.writeln('Тел. покупателя: $clientPhone');
+    if (note.isNotEmpty) b.writeln('Заметка: $note');
+
     b.writeln(dash);
     for (var i = 0; i < lines.length; i++) {
       final l = lines[i];
-      b
-        ..writeln('${i + 1}. ${l.name}')
-        ..writeln('  ${qtyText(l.qty)}${l.unit.isEmpty ? '' : ' ${l.unit}'} × ${money(l.price)} = ${money(l.total)}');
+      b.writeln('${i + 1}. ${l.name}');
+      if (l.article.isNotEmpty) b.writeln('   ${l.articleText}');
+      b.writeln('  ${qtyText(l.qty)}${l.unit.isEmpty ? '' : ' ${l.unit}'} × ${money(l.price)} = ${money(l.total)}');
       if (l.discount > 0) b.writeln('  скидка −${money(l.discount)}');
     }
     b.writeln(dash);

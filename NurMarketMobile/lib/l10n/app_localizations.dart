@@ -13119,6 +13119,342 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Считается по товарам, загруженным на телефон (услуги не входят). Единицы — без весовых товаров. Стоимость — остаток × цена; товары в минусе в стоимость не входят. Цену закупки видят только владелец и администратор.'**
   String get saHow;
+
+  /// No description provided for @apTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Автозапчасть'**
+  String get apTitle;
+
+  /// No description provided for @apPartNo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер детали (артикул / OEM)'**
+  String get apPartNo;
+
+  /// No description provided for @apPartNoHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Например CZ-031 или 0986-452-041'**
+  String get apPartNoHint;
+
+  /// No description provided for @apPartNoNeed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите номер детали: по нему запчасть находят и продают.'**
+  String get apPartNoNeed;
+
+  /// No description provided for @apCross.
+  ///
+  /// In ru, this message translates to:
+  /// **'Кросс-номера и аналоги (необязательно)'**
+  String get apCross;
+
+  /// No description provided for @apCrossHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Через запятую: Mann W 811/80, Knecht OC 983'**
+  String get apCrossHint;
+
+  /// No description provided for @apCond.
+  ///
+  /// In ru, this message translates to:
+  /// **'Состояние'**
+  String get apCond;
+
+  /// No description provided for @apCondNew.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая'**
+  String get apCondNew;
+
+  /// No description provided for @apCondUsed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Б/у'**
+  String get apCondUsed;
+
+  /// No description provided for @apCondRefurb.
+  ///
+  /// In ru, this message translates to:
+  /// **'Восстановленная'**
+  String get apCondRefurb;
+
+  /// No description provided for @apCell.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ячейка (например A-3-2)'**
+  String get apCell;
+
+  /// No description provided for @apFits.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подходит к (марка, модель авто)'**
+  String get apFits;
+
+  /// No description provided for @apFitsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Toyota Camry 2012-2017; каждое авто с новой строки'**
+  String get apFitsHint;
+
+  /// No description provided for @apPartLine.
+  ///
+  /// In ru, this message translates to:
+  /// **'Арт. {no}'**
+  String apPartLine(String no);
+
+  /// No description provided for @apCellShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'яч. {cell}'**
+  String apCellShort(String cell);
+
+  /// No description provided for @apNotFoundAsk.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер или код «{code}» не найден в каталоге. Добавить новый товар с этим номером детали?'**
+  String apNotFoundAsk(String code);
+
+  /// No description provided for @apOem.
+  ///
+  /// In ru, this message translates to:
+  /// **'OEM-номера (оригинальные)'**
+  String get apOem;
+
+  /// No description provided for @apFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Найдено: {info}'**
+  String apFound(String info);
+
+  /// No description provided for @apFill.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подставить'**
+  String get apFill;
+
+  /// No description provided for @apOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть / приход'**
+  String get apOpen;
+
+  /// No description provided for @apExists.
+  ///
+  /// In ru, this message translates to:
+  /// **'Такая деталь уже есть в каталоге. Чтобы не создавать дубль, откройте её и оформите приход. Данные можно подставить и в новую карточку (например, б/у).'**
+  String get apExists;
+
+  /// No description provided for @apSearching.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ищем номер в каталоге…'**
+  String get apSearching;
+
+  /// No description provided for @ocrPhotoNumber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото номера'**
+  String get ocrPhotoNumber;
+
+  /// No description provided for @ocrReading.
+  ///
+  /// In ru, this message translates to:
+  /// **'Читаю номер с фото…'**
+  String get ocrReading;
+
+  /// No description provided for @ocrPickTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите номер детали'**
+  String get ocrPickTitle;
+
+  /// No description provided for @ocrNone.
+  ///
+  /// In ru, this message translates to:
+  /// **'На фото не нашлось номера детали. Снимите ближе и ровнее или введите номер вручную.'**
+  String get ocrNone;
+
+  /// No description provided for @ocrMore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Распознать точнее (ИИ)'**
+  String get ocrMore;
+
+  /// No description provided for @ocrAiReading.
+  ///
+  /// In ru, this message translates to:
+  /// **'ИИ ищет номер детали…'**
+  String get ocrAiReading;
+
+  /// No description provided for @ocrCameraDenied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет доступа к камере. Разрешите камеру для NurCRM в настройках телефона.'**
+  String get ocrCameraDenied;
+
+  /// No description provided for @ocrOffline.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет интернета — распознать точнее (ИИ) сейчас нельзя. Номер на телефоне распознаётся и без связи.'**
+  String get ocrOffline;
+
+  /// No description provided for @ocrFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось распознать фото: {error}'**
+  String ocrFailed(String error);
+
+  /// No description provided for @ocrAiInfo.
+  ///
+  /// In ru, this message translates to:
+  /// **'ИИ: {info}'**
+  String ocrAiInfo(String info);
+
+  /// No description provided for @apSrcCatalog.
+  ///
+  /// In ru, this message translates to:
+  /// **'Справочник деталей'**
+  String get apSrcCatalog;
+
+  /// No description provided for @apSrcSupplier.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прайс: {supplier}'**
+  String apSrcSupplier(String supplier);
+
+  /// No description provided for @apSrcOwn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы уже подставляли'**
+  String get apSrcOwn;
+
+  /// No description provided for @apRefPrice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закупка: {price}'**
+  String apRefPrice(String price);
+
+  /// No description provided for @recvPartAdd.
+  ///
+  /// In ru, this message translates to:
+  /// **'В приход'**
+  String get recvPartAdd;
+
+  /// No description provided for @recvPartNew.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая деталь'**
+  String get recvPartNew;
+
+  /// No description provided for @recvPartNumberLine.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер детали: {number}'**
+  String recvPartNumberLine(String number);
+
+  /// No description provided for @recvPartNothing.
+  ///
+  /// In ru, this message translates to:
+  /// **'По номеру ничего не найдено'**
+  String get recvPartNothing;
+
+  /// No description provided for @checkScanQr.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сканировать QR чека'**
+  String get checkScanQr;
+
+  /// No description provided for @checkNumberHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер чека или товар'**
+  String get checkNumberHint;
+
+  /// No description provided for @checkSearchingNumber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ищу чек №{number}…'**
+  String checkSearchingNumber(String number);
+
+  /// No description provided for @checkFoundServer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Найден на сервере'**
+  String get checkFoundServer;
+
+  /// No description provided for @checkNotFoundNumber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чек №{number} не найден'**
+  String checkNotFoundNumber(String number);
+
+  /// No description provided for @checkOfflineNumber.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет связи — чек №{number} ищется только среди загруженных'**
+  String checkOfflineNumber(String number);
+
+  /// No description provided for @checkQrUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это не QR чека NurCRM'**
+  String get checkQrUnknown;
+
+  /// No description provided for @checkQrNotFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чек по этому QR не найден среди последних продаж. Введите номер чека с бумаги.'**
+  String get checkQrNotFound;
+
+  /// No description provided for @suppliersCached.
+  ///
+  /// In ru, this message translates to:
+  /// **'Данные из сохранённой копии (нет связи)'**
+  String get suppliersCached;
+
+  /// No description provided for @lpTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Языковой пакет не подключён'**
+  String get lpTitle;
+
+  /// No description provided for @lpBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Английский, турецкий и узбекский языки входят в пакет «Язык». Его подключает владелец компании в программе владельца: Маркетплейс (Дополнения) → «Язык». После подключения нажмите «Проверить снова» — язык включится сразу, без перезапуска.'**
+  String get lpBody;
+
+  /// No description provided for @lpCheck.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить снова'**
+  String get lpCheck;
+
+  /// No description provided for @lpStillOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пакет «Язык» пока не подключён у компании'**
+  String get lpStillOff;
+
+  /// No description provided for @lpNoServer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить: нет связи с сервером'**
+  String get lpNoServer;
+
+  /// No description provided for @retBonusBack.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернётся клиенту ≈{n} баллов'**
+  String retBonusBack(String n);
+
+  /// No description provided for @retBonusRevert.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спишется начисленных ≈{n} баллов'**
+  String retBonusRevert(String n);
 }
 
 class _AppLocalizationsDelegate

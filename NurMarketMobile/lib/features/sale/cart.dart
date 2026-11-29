@@ -188,6 +188,9 @@ class CartLine {
   /// Название упаковки (Пачка) у товара с поштучной опцией: подпись строки «Пачка» / «шт. из «Пачка»».
   final String? packName;
 
+  /// 2026-11-28 (сфера «Автозапчасти»): номер детали (артикул) — в строке чека и на бумаге; пусто — не показывается (другие сферы всегда пусто).
+  final String article;
+
   CartLine({
     required this.productId,
     required this.name,
@@ -205,6 +208,7 @@ class CartLine {
     this.salePackageId,
     this.perPack = 1,
     this.packName,
+    this.article = '',
     this.promo = const [],
   }) : retailPrice = retailPrice ?? price,
        _manualDiscount = discount;
@@ -280,7 +284,10 @@ class PrintedLine {
   final double gross;
   final double discount;
   final double total;
-  const PrintedLine({required this.name, required this.qty, required this.unit, required this.price, required this.gross, required this.discount, required this.total});
+
+  /// 2026-11-28: номер детали (сфера «Автозапчасти»), пусто — нет.
+  final String article;
+  const PrintedLine({required this.name, required this.qty, required this.unit, required this.price, required this.gross, required this.discount, required this.total, this.article = ''});
 }
 
 class Cart {
@@ -440,7 +447,7 @@ class Cart {
   /// позиции — вниз до шага весов (0,243 + 0,243 по 66 = 0,486 × 66 = 32,076 → 32,07, а не 16,03 + 16,03).
   List<PrintedLine> get printedLines {
     if (!ServerRounding.weightLineFloor) {
-      return [for (final l in lines) PrintedLine(name: l.name, qty: l.qty, unit: l.unit, price: l.price, gross: l.gross, discount: l.discount, total: l.total)];
+      return [for (final l in lines) PrintedLine(name: l.name, qty: l.qty, unit: l.unit, price: l.price, gross: l.gross, discount: l.discount, total: l.total, article: l.article)];
     }
     final out = <PrintedLine>[];
     final groupAt = <String, int>{};
@@ -448,13 +455,13 @@ class Cart {
     for (final l in lines) {
       final k = l.weighedForRounding ? l.mergeKey : null;
       if (k == null) {
-        out.add(PrintedLine(name: l.name, qty: l.qty, unit: l.unit, price: l.price, gross: l.printedGross, discount: l.discount, total: l.total));
+        out.add(PrintedLine(name: l.name, qty: l.qty, unit: l.unit, price: l.price, gross: l.printedGross, discount: l.discount, total: l.total, article: l.article));
       } else if (groupAt.containsKey(k)) {
         groups[k]!.add(l);
       } else {
         groupAt[k] = out.length;
         groups[k] = [l];
-        out.add(PrintedLine(name: l.name, qty: l.qty, unit: l.unit, price: l.price, gross: l.printedGross, discount: l.discount, total: l.total)); // место группы
+        out.add(PrintedLine(name: l.name, qty: l.qty, unit: l.unit, price: l.price, gross: l.printedGross, discount: l.discount, total: l.total, article: l.article)); // место группы
       }
     }
     for (final e in groups.entries) {
@@ -473,6 +480,7 @@ class Cart {
         gross: unitsToMoney(grossU),
         discount: disc,
         total: unitsToMoney(grossU - (discU > grossU ? grossU : discU)),
+        article: first.article,
       );
     }
     return out;

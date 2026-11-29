@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:mobile_scanner/mobile_scanner.dart';
+
 import '../payment/receipt_pdf.dart';
+import 'check_lookup.dart';
 
 import '../sale/variant_service.dart';
 import 'dart:convert';
@@ -13,6 +18,7 @@ import '../../core/api/session_store.dart';
 import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
 import '../../core/providers.dart';
+import '../../core/shop_mode.dart';
 import '../../core/sync/outbox_meta.dart';
 import '../../core/util/ui.dart';
 import '../payment/receipt_qr.dart';
@@ -58,7 +64,8 @@ class CheckRow {
 
 String paymentLabel(BuildContext context, String m) => switch (m) {
   'cash' => context.l.cash,
-  'transfer' || 'card' => context.l.card,
+  // 2026-11-29 (владелец: «в безнал входит оплата по QR и переводом — не разделяй»): card и qr с других устройств — тот же безнал
+  'transfer' || 'card' || 'qr' => context.l.card,
   'debt' => context.l.debt,
   'mixed' => context.l.mixed,
   _ => m,
@@ -82,6 +89,85 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
   int _page = 1;
   bool _hasMore = false;
   String? _legacyOwner;
+
+  /// 2026-11-28 (П1): номер чека, которого нет среди загруженных, — поиск на сервере (?number=) с паузой 600 мс, как в кассе.
+  CheckRow? _serverHit;
+  int? _numberAsked;
+  bool _numberSearching = false;
+  bool _numberOffline = false;
+  Timer? _numberTimer;
+
+  @override
+  void dispose() {
+    _numberTimer?.cancel();
+    _q.dispose();
+    super.dispose();
+  }
+
+  void _onQuery() {
+    setState(() {});
+    _numberTimer?.cancel();
+    final n = CheckLookup.parseNumber(_q.text);
+    if (n == null || _unsent) {
+      if (_serverHit != null || _numberAsked != null) {
+        setState(() {
+          _serverHit = null;
+          _numberAsked = null;
+          _numberSearching = false;
+          _numberOffline = false;
+        });
+      }
+      return;
+    }
+    // уже есть среди загруженных чеков смены — сервер не спрашиваем
+    if (_server.any((r) => int.tryParse(r.number) == n)) return;
+    _numberTimer = Timer(const Duration(milliseconds: 600), () => _findNumber(n));
+  }
+
+  Future<void> _findNumber(int n) async {
+    if (!mounted) return;
+    setState(() {
+      _numberAsked = n;
+      _numberSearching = true;
+      _numberOffline = false;
+      _serverHit = null;
+    });
+    CheckRow? hit;
+    var offline = false;
+    try {
+      hit = await CheckLookup.byNumber(ref.read(apiProvider), n);
+    } catch (_) {
+      offline = true; // нет связи / сервер не ответил — остаются загруженные чеки
+    }
+    if (!mounted || CheckLookup.parseNumber(_q.text) != n) return;
+    setState(() {
+      _serverHit = hit;
+      _numberSearching = false;
+      _numberOffline = offline;
+    });
+  }
+
+  /// «Сканировать QR чека»: ссылка на красивый чек или номер → карточка чека.
+  Future<void> _scanQr() async {
+    final l = context.l;
+    final raw = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const ReceiptQrScanPage()));
+    if (raw == null || !mounted) return;
+    final qr = CheckLookup.parseQr(raw);
+    if (qr == null) {
+      toast(context, l.checkQrUnknown, error: true);
+      return;
+    }
+    if (qr.number != null) {
+      _q.text = '${qr.number}';
+      _onQuery();
+      final local = _server.where((r) => int.tryParse(r.number) == qr.number).firstOrNull;
+      if (local != null) {
+        await context.push('/checks/detail', extra: local);
+        return;
+      }
+    }
+    await openCheckByQr(context, ref, qr);
+  }
 
   /// 2026-10-30 (оптимизация, п. 2): поток очереди создаётся один раз. Раньше — прямо в build(): на каждую букву поиска он
   /// пересоздавался и заново читал всю таблицу очереди. Отправленные и снятые отсекаются в SQL, строк не больше 200.
@@ -139,7 +225,10 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
                   .toList()
             : _server;
         final q = _q.text.trim().toLowerCase();
-        final shown = q.isEmpty ? rows : rows.where((r) => r.number.contains(q) || r.summary.toLowerCase().contains(q)).toList();
+        final filtered = q.isEmpty ? rows : rows.where((r) => r.number.contains(q) || r.summary.toLowerCase().contains(q)).toList();
+        // 2026-11-28 (П1): чек, найденный на сервере по номеру, — первым (если его ещё нет в списке)
+        final hit = _serverHit;
+        final shown = !_unsent && hit != null && !filtered.any((r) => r.id == hit.id) ? [hit, ...filtered] : filtered;
         return Column(
           children: [
             ScreenTitle(l.myChecks, back: false),
@@ -181,11 +270,28 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: TextField(
+                key: const Key('checkSearchField'),
                 controller: _q,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(hintText: l.checkSearch, prefixIcon: const Icon(Icons.search_rounded)),
+                onChanged: (_) => _onQuery(),
+                decoration: InputDecoration(
+                  hintText: l.checkNumberHint,
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  // 2026-11-28 (П1): QR чека (ссылка на красивый чек или номер) → карточка чека
+                  suffixIcon: IconButton(key: const Key('checkScanQr'), tooltip: l.checkScanQr, icon: const Icon(Icons.qr_code_scanner_rounded), onPressed: _scanQr),
+                ),
               ),
             ),
+            if (!_unsent && _numberAsked != null && (_numberSearching || _numberOffline || _serverHit == null))
+              Padding(
+                key: const Key('checkNumberState'),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Text(
+                  _numberSearching
+                      ? l.checkSearchingNumber('$_numberAsked')
+                      : (_numberOffline ? l.checkOfflineNumber('$_numberAsked') : l.checkNotFoundNumber('$_numberAsked')),
+                  style: TextStyle(fontSize: 12.5, color: _numberOffline ? pal.warn : pal.textSoft),
+                ),
+              ),
             if (_loading && !_unsent) const LinearProgressIndicator(),
             // 2026-10-26 (живой аудит, П5): ошибка с «Повторить»; последний загруженный список остаётся на экране.
             if (_error != null && !_unsent)
@@ -220,7 +326,7 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
                         itemCount: shown.length + (!_unsent && _hasMore ? 1 : 0),
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (c, i) => i < shown.length
-                            ? _CheckTile(shown[i], foreign: _foreign(shown[i]))
+                            ? _CheckTile(shown[i], foreign: _foreign(shown[i]), fromServer: identical(shown[i], _serverHit))
                             : OutlinedButton(onPressed: _loading ? null : () => _load(more: true), child: Text(l.loadMore)),
                       ),
               ),
@@ -237,7 +343,10 @@ class _CheckTile extends StatelessWidget {
 
   /// 2026-10-22 (мобилка, деньги, К-6): чек другого аккаунта — не отправляется под этим входом.
   final bool foreign;
-  const _CheckTile(this.r, {this.foreign = false});
+
+  /// 2026-11-28 (П1): чек найден на сервере по номеру (не из загруженной смены).
+  final bool fromServer;
+  const _CheckTile(this.r, {this.foreign = false, this.fromServer = false});
   @override
   Widget build(BuildContext context) {
     final l = context.l;
@@ -256,6 +365,7 @@ class _CheckTile extends StatelessWidget {
                 Text(r.pending ? l.checkNotSent : '${l.check} №${r.number}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 if (r.summary.isNotEmpty) Text(r.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
                 Text('$time · ${paymentLabel(context, r.payment)}', style: TextStyle(fontSize: 12, color: pal.textSoft)),
+                if (fromServer) Text(l.checkFoundServer, key: const Key('checkFoundServer'), style: TextStyle(fontSize: 11.5, color: pal.success, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -370,7 +480,9 @@ class _CheckDetailScreenState extends ConsumerState<CheckDetailScreen> {
     }
     final sale = _sale;
     if (sale == null) return null;
-    return Receipt.fromSale(session: session, sale: sale, number: r.number, total: r.total, at: r.at, payment: r.payment, status: r.status);
+    final prefs = ref.read(prefsProvider);
+    // 2026-11-28 (сфера «Автозапчасти»): номер детали в строках чека, если сервер прислал его в строке продажи
+    return Receipt.fromSale(session: session, sale: sale, number: r.number, total: r.total, at: r.at, payment: r.payment, status: r.status, articles: prefs.shopChosen && prefs.shop == ShopMode.autoparts);
   }
 
   /// 2026-11-26: «Отправить чек» — ссылка на красивую страницу и «Ваш чек №…» (WhatsApp, Telegram); без ссылки (чек без связи) — прежний текст чека.
@@ -552,6 +664,65 @@ class _CheckDetailScreenState extends ConsumerState<CheckDetailScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+/// 2026-11-28 (П1): QR чека → продажа на сервере → карточка чека. Не нашлась — «введите номер с бумаги»; нет связи — сообщение.
+Future<void> openCheckByQr(BuildContext context, WidgetRef ref, ReceiptQr qr) async {
+  final l = context.l;
+  CheckRow? row;
+  try {
+    row = await CheckLookup.byQr(ref.read(apiProvider), qr);
+  } catch (_) {
+    if (context.mounted) toast(context, qr.number != null ? l.checkOfflineNumber('${qr.number}') : l.checkQrNotFound, error: true);
+    return;
+  }
+  if (!context.mounted) return;
+  if (row == null) {
+    toast(context, qr.number != null ? l.checkNotFoundNumber('${qr.number}') : l.checkQrNotFound, error: true);
+    return;
+  }
+  await context.push('/checks/detail', extra: row);
+}
+
+/// 2026-11-28 (П1): камера только для QR чека — возвращает первое прочитанное значение.
+class ReceiptQrScanPage extends StatefulWidget {
+  const ReceiptQrScanPage({super.key});
+  @override
+  State<ReceiptQrScanPage> createState() => _ReceiptQrScanPageState();
+}
+
+class _ReceiptQrScanPageState extends State<ReceiptQrScanPage> {
+  final _camera = MobileScannerController(formats: const [BarcodeFormat.qrCode, BarcodeFormat.code128], detectionSpeed: DetectionSpeed.normal);
+  bool _done = false;
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    return Scaffold(
+      appBar: ScreenTitle(l.checkScanQr),
+      backgroundColor: Colors.black,
+      body: MobileScanner(
+        controller: _camera,
+        onDetect: (cap) {
+          final v = cap.barcodes.firstOrNull?.rawValue;
+          if (_done || v == null || v.isEmpty) return;
+          _done = true;
+          Navigator.pop(context, v);
+        },
+        errorBuilder: (c, e) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(l.cameraUnavailable, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+          ),
+        ),
       ),
     );
   }

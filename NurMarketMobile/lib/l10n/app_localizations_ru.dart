@@ -7785,4 +7785,207 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get saHow =>
       'Считается по товарам, загруженным на телефон (услуги не входят). Единицы — без весовых товаров. Стоимость — остаток × цена; товары в минусе в стоимость не входят. Цену закупки видят только владелец и администратор.';
+
+  @override
+  String get apTitle => 'Автозапчасть';
+
+  @override
+  String get apPartNo => 'Номер детали (артикул / OEM)';
+
+  @override
+  String get apPartNoHint => 'Например CZ-031 или 0986-452-041';
+
+  @override
+  String get apPartNoNeed =>
+      'Укажите номер детали: по нему запчасть находят и продают.';
+
+  @override
+  String get apCross => 'Кросс-номера и аналоги (необязательно)';
+
+  @override
+  String get apCrossHint => 'Через запятую: Mann W 811/80, Knecht OC 983';
+
+  @override
+  String get apCond => 'Состояние';
+
+  @override
+  String get apCondNew => 'Новая';
+
+  @override
+  String get apCondUsed => 'Б/у';
+
+  @override
+  String get apCondRefurb => 'Восстановленная';
+
+  @override
+  String get apCell => 'Ячейка (например A-3-2)';
+
+  @override
+  String get apFits => 'Подходит к (марка, модель авто)';
+
+  @override
+  String get apFitsHint => 'Toyota Camry 2012-2017; каждое авто с новой строки';
+
+  @override
+  String apPartLine(String no) {
+    return 'Арт. $no';
+  }
+
+  @override
+  String apCellShort(String cell) {
+    return 'яч. $cell';
+  }
+
+  @override
+  String apNotFoundAsk(String code) {
+    return 'Номер или код «$code» не найден в каталоге. Добавить новый товар с этим номером детали?';
+  }
+
+  @override
+  String get apOem => 'OEM-номера (оригинальные)';
+
+  @override
+  String apFound(String info) {
+    return 'Найдено: $info';
+  }
+
+  @override
+  String get apFill => 'Подставить';
+
+  @override
+  String get apOpen => 'Открыть / приход';
+
+  @override
+  String get apExists =>
+      'Такая деталь уже есть в каталоге. Чтобы не создавать дубль, откройте её и оформите приход. Данные можно подставить и в новую карточку (например, б/у).';
+
+  @override
+  String get apSearching => 'Ищем номер в каталоге…';
+
+  @override
+  String get ocrPhotoNumber => 'Фото номера';
+
+  @override
+  String get ocrReading => 'Читаю номер с фото…';
+
+  @override
+  String get ocrPickTitle => 'Выберите номер детали';
+
+  @override
+  String get ocrNone =>
+      'На фото не нашлось номера детали. Снимите ближе и ровнее или введите номер вручную.';
+
+  @override
+  String get ocrMore => 'Распознать точнее (ИИ)';
+
+  @override
+  String get ocrAiReading => 'ИИ ищет номер детали…';
+
+  @override
+  String get ocrCameraDenied =>
+      'Нет доступа к камере. Разрешите камеру для NurCRM в настройках телефона.';
+
+  @override
+  String get ocrOffline =>
+      'Нет интернета — распознать точнее (ИИ) сейчас нельзя. Номер на телефоне распознаётся и без связи.';
+
+  @override
+  String ocrFailed(String error) {
+    return 'Не удалось распознать фото: $error';
+  }
+
+  @override
+  String ocrAiInfo(String info) {
+    return 'ИИ: $info';
+  }
+
+  @override
+  String get apSrcCatalog => 'Справочник деталей';
+
+  @override
+  String apSrcSupplier(String supplier) {
+    return 'Прайс: $supplier';
+  }
+
+  @override
+  String get apSrcOwn => 'Вы уже подставляли';
+
+  @override
+  String apRefPrice(String price) {
+    return 'Закупка: $price';
+  }
+
+  @override
+  String get recvPartAdd => 'В приход';
+
+  @override
+  String get recvPartNew => 'Новая деталь';
+
+  @override
+  String recvPartNumberLine(String number) {
+    return 'Номер детали: $number';
+  }
+
+  @override
+  String get recvPartNothing => 'По номеру ничего не найдено';
+
+  @override
+  String get checkScanQr => 'Сканировать QR чека';
+
+  @override
+  String get checkNumberHint => 'Номер чека или товар';
+
+  @override
+  String checkSearchingNumber(String number) {
+    return 'Ищу чек №$number…';
+  }
+
+  @override
+  String get checkFoundServer => 'Найден на сервере';
+
+  @override
+  String checkNotFoundNumber(String number) {
+    return 'Чек №$number не найден';
+  }
+
+  @override
+  String checkOfflineNumber(String number) {
+    return 'Нет связи — чек №$number ищется только среди загруженных';
+  }
+
+  @override
+  String get checkQrUnknown => 'Это не QR чека NurCRM';
+
+  @override
+  String get checkQrNotFound =>
+      'Чек по этому QR не найден среди последних продаж. Введите номер чека с бумаги.';
+
+  @override
+  String get suppliersCached => 'Данные из сохранённой копии (нет связи)';
+
+  @override
+  String get lpTitle => 'Языковой пакет не подключён';
+
+  @override
+  String get lpBody =>
+      'Английский, турецкий и узбекский языки входят в пакет «Язык». Его подключает владелец компании в программе владельца: Маркетплейс (Дополнения) → «Язык». После подключения нажмите «Проверить снова» — язык включится сразу, без перезапуска.';
+
+  @override
+  String get lpCheck => 'Проверить снова';
+
+  @override
+  String get lpStillOff => 'Пакет «Язык» пока не подключён у компании';
+
+  @override
+  String get lpNoServer => 'Не удалось проверить: нет связи с сервером';
+
+  @override
+  String retBonusBack(String n) {
+    return 'Вернётся клиенту ≈$n баллов';
+  }
+
+  @override
+  String retBonusRevert(String n) {
+    return 'Спишется начисленных ≈$n баллов';
+  }
 }

@@ -7657,4 +7657,208 @@ class AppLocalizationsKy extends AppLocalizations {
   @override
   String get saHow =>
       'Телефонго жүктөлгөн товарлар боюнча эсептелет (кызматтар кирбейт). Даана — салмактуу товарларсыз. Наркы — калдык × баа; минустагы товарлар наркка кирбейт. Сатып алуу баасын ээси менен администратор гана көрөт.';
+
+  @override
+  String get apTitle => 'Автозапчасть';
+
+  @override
+  String get apPartNo => 'Тетиктин номери (артикул / OEM)';
+
+  @override
+  String get apPartNoHint => 'Мисалы CZ-031 же 0986-452-041';
+
+  @override
+  String get apPartNoNeed =>
+      'Тетиктин номерин жазыңыз: запчасть ошол номер менен табылат жана сатылат.';
+
+  @override
+  String get apCross => 'Кросс-номерлер жана аналогдор (милдеттүү эмес)';
+
+  @override
+  String get apCrossHint => 'Үтүр менен: Mann W 811/80, Knecht OC 983';
+
+  @override
+  String get apCond => 'Абалы';
+
+  @override
+  String get apCondNew => 'Жаңы';
+
+  @override
+  String get apCondUsed => 'Колдонулган';
+
+  @override
+  String get apCondRefurb => 'Калыбына келтирилген';
+
+  @override
+  String get apCell => 'Уяча (мисалы A-3-2)';
+
+  @override
+  String get apFits => 'Ылайыктуу (авто маркасы, модели)';
+
+  @override
+  String get apFitsHint => 'Toyota Camry 2012-2017; ар бир авто жаңы саптан';
+
+  @override
+  String apPartLine(String no) {
+    return 'Арт. $no';
+  }
+
+  @override
+  String apCellShort(String cell) {
+    return 'уяча $cell';
+  }
+
+  @override
+  String apNotFoundAsk(String code) {
+    return '«$code» номери же коду каталогдон табылган жок. Бул тетик номери менен жаңы товар кошосузбу?';
+  }
+
+  @override
+  String get apOem => 'OEM-номерлер (оригиналдуу)';
+
+  @override
+  String apFound(String info) {
+    return 'Табылды: $info';
+  }
+
+  @override
+  String get apFill => 'Коюу';
+
+  @override
+  String get apOpen => 'Ачуу / кирешени жүргүзүү';
+
+  @override
+  String get apExists =>
+      'Мындай тетик каталогто бар. Кайталабоо үчүн аны ачып, кирешени жүргүзүңүз. Маалыматты жаңы карточкага да коюуга болот (мисалы, колдонулган).';
+
+  @override
+  String get apSearching => 'Номер каталогдо изделүүдө…';
+
+  @override
+  String get ocrPhotoNumber => 'Номердин сүрөтү';
+
+  @override
+  String get ocrReading => 'Сүрөттөн номер окулууда…';
+
+  @override
+  String get ocrPickTitle => 'Тетиктин номерин тандаңыз';
+
+  @override
+  String get ocrNone =>
+      'Сүрөттө тетиктин номери табылган жок. Жакыныраак жана түз тартыңыз же номерди колго жазыңыз.';
+
+  @override
+  String get ocrMore => 'Так таануу (ЖИ)';
+
+  @override
+  String get ocrAiReading => 'ЖИ тетиктин номерин издеп жатат…';
+
+  @override
+  String get ocrCameraDenied =>
+      'Камерага уруксат жок. Телефондун жөндөөлөрүндө NurCRM үчүн камерага уруксат бериңиз.';
+
+  @override
+  String get ocrOffline =>
+      'Интернет жок — ЖИ менен азыр таанууга болбойт. Телефондо номер байланышсыз да таанылат.';
+
+  @override
+  String ocrFailed(String error) {
+    return 'Сүрөттү таануу мүмкүн болгон жок: $error';
+  }
+
+  @override
+  String ocrAiInfo(String info) {
+    return 'ЖИ: $info';
+  }
+
+  @override
+  String get apSrcCatalog => 'Тетиктер маалымдамасы';
+
+  @override
+  String apSrcSupplier(String supplier) {
+    return 'Прайс: $supplier';
+  }
+
+  @override
+  String get apSrcOwn => 'Мурда коюлган';
+
+  @override
+  String apRefPrice(String price) {
+    return 'Сатып алуу: $price';
+  }
+
+  @override
+  String get recvPartAdd => 'Кирешеге';
+
+  @override
+  String get recvPartNew => 'Жаңы тетик';
+
+  @override
+  String recvPartNumberLine(String number) {
+    return 'Тетиктин номери: $number';
+  }
+
+  @override
+  String get recvPartNothing => 'Номер боюнча эч нерсе табылган жок';
+
+  @override
+  String get checkScanQr => 'Чектин QR кодун сканерлөө';
+
+  @override
+  String get checkNumberHint => 'Чектин номери же товар';
+
+  @override
+  String checkSearchingNumber(String number) {
+    return '№$number чек изделүүдө…';
+  }
+
+  @override
+  String get checkFoundServer => 'Серверден табылды';
+
+  @override
+  String checkNotFoundNumber(String number) {
+    return '№$number чек табылган жок';
+  }
+
+  @override
+  String checkOfflineNumber(String number) {
+    return 'Байланыш жок — №$number чек жүктөлгөндөрдүн арасынан гана изделет';
+  }
+
+  @override
+  String get checkQrUnknown => 'Бул NurCRM чегинин QR коду эмес';
+
+  @override
+  String get checkQrNotFound =>
+      'Бул QR боюнча чек акыркы сатуулардан табылган жок. Кагаздагы чектин номерин жазыңыз.';
+
+  @override
+  String get suppliersCached => 'Сакталган көчүрмөдөгү маалымат (байланыш жок)';
+
+  @override
+  String get lpTitle => 'Тил топтому туташтырылган эмес';
+
+  @override
+  String get lpBody =>
+      'Англис, түрк жана өзбек тилдери «Тил» топтомуна кирет. Аны компаниянын ээси ээсинин программасында туташтырат: Маркетплейс (Кошумчалар) → «Тил». Туташтыргандан кийин «Кайра текшерүү» баскычын басыңыз — тил дароо, кайра иштетпей эле күйөт.';
+
+  @override
+  String get lpCheck => 'Кайра текшерүү';
+
+  @override
+  String get lpStillOff =>
+      '«Тил» топтому компанияда азырынча туташтырылган эмес';
+
+  @override
+  String get lpNoServer => 'Текшерүү мүмкүн болбоду: сервер менен байланыш жок';
+
+  @override
+  String retBonusBack(String n) {
+    return 'Кардарга ≈$n балл кайтарылат';
+  }
+
+  @override
+  String retBonusRevert(String n) {
+    return 'Эсептелген ≈$n балл алынат';
+  }
 }

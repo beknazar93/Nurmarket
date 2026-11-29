@@ -7,7 +7,7 @@ import '../../core/ai/ai_access.dart';
 import '../../core/catalog/global_products.dart';
 import '../../core/db/database.dart';
 import '../../core/link/kassa_link.dart';
-import '../../core/language_pack.dart';
+import 'language_picker.dart';
 import '../../core/providers.dart';
 import '../../core/shop_mode.dart';
 import '../../core/sync/outbox_meta.dart';
@@ -132,28 +132,10 @@ class ProfileScreen extends ConsumerWidget {
                   Icons.language_rounded,
                   l.language,
                   trailing: Text(languages[prefs.locale.languageCode] ?? '', style: TextStyle(color: pal.textSoft)),
+                  // 2026-11-29 (жалоба владельца: «не могу выбрать узбекский»): при открытии пакет «Язык» проверяется заново, закрытый язык нажимается —
+                  // окно «Языковой пакет не подключён» с «Проверить снова» (language_picker.dart)
                   onTap: () async {
-                    final code = await showModalBottomSheet<String>(
-                      context: context,
-                      builder: (c) => SafeArea(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final e in languages.entries)
-                              // 2026-11-05 (языковой пакет): en/tr/uz без пакета «Язык» заблокированы с подсказкой
-                              ListTile(
-                                enabled: LanguagePackGate.isAvailable(e.key),
-                                title: Text(e.value),
-                                subtitle: LanguagePackGate.isAvailable(e.key) ? null : Text(languagePackMissingText(c)),
-                                trailing: !LanguagePackGate.isAvailable(e.key)
-                                    ? const Icon(Icons.lock_outline_rounded)
-                                    : (e.key == prefs.locale.languageCode ? const Icon(Icons.check_rounded) : null),
-                                onTap: () => Navigator.pop(c, e.key),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
+                    final code = await showLanguagePicker(context, current: prefs.locale.languageCode);
                     if (code != null) ref.read(prefsProvider.notifier).setLocale(code);
                   },
                 ),

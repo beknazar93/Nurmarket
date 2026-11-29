@@ -73,7 +73,11 @@ class ReceiptView extends StatelessWidget {
                     _pair(p, 'Дата и время', r.dateText),
                     if (r.cashier.isNotEmpty) _pair(p, 'Кассир', r.cashier),
                     if (r.cashbox.isNotEmpty) _pair(p, 'Касса', r.cashbox),
+                    // 2026-11-28 (П2): продавец, телефон покупателя, заметка — если сервер их прислал
+                    if (r.seller.isNotEmpty) _pair(p, 'Продавец', r.seller),
                     if (r.client.isNotEmpty) _pair(p, 'Покупатель', r.client),
+                    if (r.clientPhone.isNotEmpty) _pair(p, 'Тел. покупателя', r.clientPhone),
+                    if (r.note.isNotEmpty) _pair(p, 'Заметка', r.note),
                     const _Dashed(),
                     for (var i = 0; i < r.lines.length; i++) _line(p, i + 1, r.lines[i]),
                     const _Dashed(),
@@ -171,6 +175,7 @@ class ReceiptView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('$n. ${l.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        if (l.article.isNotEmpty) Text(l.articleText, style: TextStyle(color: p.textSoft, fontSize: 12)),
         Row(
           children: [
             Text('${qtyText(l.qty)}${l.unit.isEmpty ? '' : ' ${l.unit}'} × ${money(l.price)}', style: TextStyle(color: p.textSoft)),

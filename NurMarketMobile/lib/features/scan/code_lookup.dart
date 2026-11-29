@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../core/api/api_client.dart';
+import '../../core/catalog/part_numbers.dart';
 import '../../core/db/database.dart';
 import '../sale/catalog_repository.dart';
 import '../sale/variant_service.dart';
@@ -22,13 +23,14 @@ class CodeLookup {
     ApiClient api,
     String raw, {
     bool allowWeightLabel = true,
+    bool allowPartNumber = true,
   }) async {
-    final local = await db.productByScan(raw, allowWeightLabel: allowWeightLabel);
+    final local = await db.productByScan(raw, allowWeightLabel: allowWeightLabel, allowPartNumber: allowPartNumber);
     if (local != null) return (product: local.product, qty: local.qty, unavailable: false);
     // 2026-11-05 (М5-12): код устроен как весовая этикетка (13 цифр на «2», верная контрольная цифра), а товара среди весовых нет —
     // на сервере её штрихкода не найдётся (этикетка каждый раз с новым весом), ждать 2 с незачем. Сканер скажет «PLU не найден».
     if (allowWeightLabel && await isScaleLabel(db, raw)) return (product: null, qty: null, unavailable: false);
-    return findOnServer(db, api, raw);
+    return findOnServer(db, api, raw, allowPartNumber: allowPartNumber);
   }
 
   /// 2026-11-05 (М5-12): это весовая этикетка по правилам компании (в «Одежде» — только с явно записанным префиксом).
@@ -64,6 +66,7 @@ class CodeLookup {
     String raw, {
     Duration timeout = serverTimeout,
     bool fresh = false,
+    bool allowPartNumber = true,
   }) async {
     final code = normalizeCode(raw);
     if (code.length < 3) return (product: null, qty: null, unavailable: false);
@@ -97,6 +100,15 @@ class CodeLookup {
           return (product: saved, qty: hit?.product.id == saved.id ? hit?.qty : null, unavailable: false);
         }
       }
+      // 2026-11-28 (владелец: «у всех автозапчастей есть номер детали»): сфера «Автозапчасти» — код, не найденный как штрихкод, ищется как номер детали
+      // (артикул, OEM, кросс-номер); сервер номера не нормализует, поэтому второй запрос — с номером без пробелов и дефисов.
+      if (allowPartNumber && await db.isAutoparts()) {
+        final byPart = await _partOnServer(db, api, code, asList(data), timeout);
+        if (byPart != null) {
+          _missed.remove(code);
+          return (product: byPart, qty: null, unavailable: false);
+        }
+      }
       // 2026-10-31 (одежда): штрихкод РАЗМЕРА сервер в списке товаров не ищет (search → 0), но products/barcode/{код}/ отдаёт
       // товар и поле variant. Спрашиваем, только если в магазине уже есть размеры или включён режим «Одежда».
       if (await db.hasAnyVariants() || (await db.getSetting('shop.clothing')) == '1') {
@@ -114,6 +126,34 @@ class CodeLookup {
       return (product: null, qty: null, unavailable: true);
     }
   }
+}
+
+/// 2026-11-28: товар с номером детали [code] среди ответа сервера [first] (запрос `search=code`), а если там нет и запись номера отличается
+/// от нормализованной (CZ-031 ↔ CZ031) — среди ответа второго запроса. Совпадение только точное, в нормализованном виде. Нашли — в базу телефона и вернули.
+Future<Product?> _partOnServer(AppDatabase db, ApiClient api, String code, List<Map<String, dynamic>> first, Duration timeout) async {
+  final n = PartNumbers.norm(code);
+  if (n.length < 3) return null;
+  Map<String, dynamic>? pick(List<Map<String, dynamic>> list) {
+    final hits = list.where((p) {
+      if (p['kind'] == 'service') return false;
+      final article = '${p['article'] ?? p['sku'] ?? ''}';
+      return PartNumbers.norm(article) == n || PartNumbers.fromProduct(p).contains(n);
+    }).toList();
+    if (hits.isEmpty) return null;
+    hits.sort((a, b) => num0(b, 'quantity').compareTo(num0(a, 'quantity')));
+    return hits.first;
+  }
+
+  var hit = pick(first);
+  if (hit == null && n != code.trim()) {
+    final data = await api.get('api/main/products/list/', query: {'search': n, 'page': 1, 'page_size': 20}, timeout: timeout).timeout(timeout + const Duration(milliseconds: 500));
+    hit = pick(asList(data));
+  }
+  if (hit == null) return null;
+  final row = CatalogRepository.mapProduct(hit);
+  if (row == null) return null;
+  await db.upsertProduct(row);
+  return db.productById(row.id.value);
 }
 
 /// 2026-10-22 (аудит П7): правила весовых этикеток — из настроек компании NurCRM и общей настройки телефонов

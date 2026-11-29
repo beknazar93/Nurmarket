@@ -190,11 +190,16 @@ List<PrintLine> receiptLines(Receipt r, int width) {
   out.add(PrintLine(r.dateText));
   if (r.cashier.isNotEmpty) out.addAll(wrapText('Кассир: ${r.cashier}', width).map(PrintLine.new));
   if (r.cashbox.isNotEmpty) out.addAll(wrapText('Касса: ${r.cashbox}', width).map(PrintLine.new));
+  // 2026-11-28 (П2): продавец, телефон покупателя, заметка — если сервер их прислал
+  if (r.seller.isNotEmpty) out.addAll(wrapText('Продавец: ${r.seller}', width).map(PrintLine.new));
   if (r.client.isNotEmpty) out.addAll(wrapText('Покупатель: ${r.client}', width).map(PrintLine.new));
+  if (r.clientPhone.isNotEmpty) out.addAll(wrapText('Тел. покупателя: ${r.clientPhone}', width).map(PrintLine.new));
+  if (r.note.isNotEmpty) out.addAll(wrapText('Заметка: ${r.note}', width).map(PrintLine.new));
   out.add(dash);
   for (var i = 0; i < r.lines.length; i++) {
     final l = r.lines[i];
     out.addAll(wrapText('${i + 1}. ${l.name}', width).map(PrintLine.new));
+    if (l.article.isNotEmpty) out.addAll(wrapText('   ${l.articleText}', width).map(PrintLine.new));
     final qty = l.unit == 'кг' || l.unit == 'kg' ? l.qty.toStringAsFixed(3).replaceAll('.', ',') : qtyText(l.qty);
     out.addAll(twoColumns('  $qty${l.unit.isEmpty ? '' : ' ${l.unit}'} x ${money(l.price)}', money(l.printedGross), width).map(PrintLine.new));
     if (l.discount > 0) out.addAll(twoColumns('  скидка', '-${money(l.discount)}', width).map(PrintLine.new));

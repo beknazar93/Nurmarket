@@ -1270,6 +1270,16 @@ class _ProductTile extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.15), // 2026-11-05 (М6-21): было 11,5
               ),
+              // 2026-11-28 (сфера «Автозапчасти»): номер детали (артикул) под названием
+              if (mode == ShopMode.autoparts && (product.sku ?? '').trim().isNotEmpty)
+                Text(
+                  l.apPartLine(product.sku!.trim()),
+                  key: Key('partNo_${product.id}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.textSoft),
+                ),
               Text(
                 '${money(product.price)} ${l.som}',
                 textAlign: TextAlign.center,
@@ -1479,6 +1489,8 @@ class _CartRow extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
                         ),
+                        // 2026-11-28 (сфера «Автозапчасти»): номер детали (артикул) в строке чека
+                        if (line.article.isNotEmpty) Text(l.apPartLine(line.article), key: Key('cartPartNo_$index'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.textSoft)),
                         const SizedBox(height: 2),
                         Wrap(
                           spacing: 6,

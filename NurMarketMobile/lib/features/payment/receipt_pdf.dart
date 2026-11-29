@@ -92,7 +92,11 @@ Future<List<int>> receiptPdfBytes(Receipt r) async {
           pair('Дата и время', r.dateText),
           if (r.cashier.isNotEmpty) pair('Кассир', r.cashier),
           if (r.cashbox.isNotEmpty) pair('Касса', r.cashbox),
+          // 2026-11-28 (П2): продавец, телефон покупателя, заметка — если сервер их прислал
+          if (r.seller.isNotEmpty) pair('Продавец', r.seller),
           if (r.client.isNotEmpty) pair('Покупатель', r.client),
+          if (r.clientPhone.isNotEmpty) pair('Тел. покупателя', r.clientPhone),
+          if (r.note.isNotEmpty) pair('Заметка', r.note),
           dashed(),
           for (var i = 0; i < r.lines.length; i++)
             pw.Padding(
@@ -101,6 +105,7 @@ Future<List<int>> receiptPdfBytes(Receipt r) async {
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
                   pw.Text('${i + 1}. ${r.lines[i].name}', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                  if (r.lines[i].article.isNotEmpty) pw.Text(r.lines[i].articleText, style: const pw.TextStyle(fontSize: 7.5, color: soft)),
                   pw.Row(
                     children: [
                       pw.Expanded(

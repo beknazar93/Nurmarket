@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../core/catalog/auto_part.dart';
 import '../../core/catalog/global_products.dart';
+import '../../core/shop_mode.dart';
 import '../../core/db/database.dart';
 import '../../core/link/kassa_link.dart';
 import '../../core/providers.dart';
@@ -27,6 +29,10 @@ import 'cam_label.dart';
 import 'kassa_scanner_mode.dart';
 import '../profile/kassa_link_screen.dart';
 import 'smart_camera.dart';
+import '../checks/checks_screen.dart' show openCheckByQr;
+import '../checks/check_lookup.dart';
+import '../stock/part_photo.dart';
+
 import 'weigh_camera.dart';
 
 // 2026-10-20: weigh — весовой товар умной камерой (вес с табло весов).
@@ -359,6 +365,14 @@ class _ScanScreenState extends ConsumerState<ScanScreen> with WidgetsBindingObse
       if (mounted) setState(() {});
       return;
     }
+    // 2026-11-28 (П1): QR чека (ссылка на красивый чек https://app.nurcrm.kg/r/…) — не товар: открыть карточку этого чека
+    final receiptQr = CheckLookup.parseQr(code);
+    if (receiptQr?.token != null) {
+      HapticFeedback.mediumImpact();
+      await _handOver(() => openCheckByQr(context, ref, receiptQr!));
+      _repeat.seen(code, DateTime.now());
+      return;
+    }
     // 2026-10-22 (аудит С-4): незнакомый код — сначала сервер (2 с), как касса; без связи — не предлагать дубль
     final hit = await CodeLookup.find(db, ref.read(apiProvider), code);
     if (!mounted) return;
@@ -486,7 +500,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> with WidgetsBindingObse
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.notFoundAsk(code)),
+            // 2026-11-28 (сфера «Автозапчасти»): код — это номер детали, а не штрихкод: «Добавить новый товар с этим номером детали?»
+            Text(ref.read(prefsProvider).shopChosen && ref.read(prefsProvider).shop == ShopMode.autoparts && !AutoPartData.isBarcodeShaped(code) ? l.apNotFoundAsk(code) : l.notFoundAsk(code)),
             if (known != null) ...[
               const SizedBox(height: 10),
               Text(l.globalFoundAsk(known.name), style: TextStyle(color: context.pal.success, fontWeight: FontWeight.w700)),
@@ -512,6 +527,24 @@ class _ScanScreenState extends ConsumerState<ScanScreen> with WidgetsBindingObse
     _handedOver = false;
     _repeat.seen(code, DateTime.now()); // тот же штрихкод сразу после возврата не спрашиваем снова
     if (mounted) await _camera.start();
+  }
+
+  /// 2026-11-28 (владелец: номер детали по фото — «оба»): «Фото номера» в сфере «Автозапчасти»: снимок → номер (ML Kit, затем ИИ) → товар по номеру
+  /// детали как по скану; не найден — «Добавить новый товар с этим номером детали?» (с правом на товары).
+  Future<void> _partPhoto() async {
+    PartPhotoResult? r;
+    await _handOver(() async => r = await readPartFromPhoto(context, ref));
+    final picked = r;
+    if (picked == null || !mounted) return;
+    final hit = await CodeLookup.find(ref.read(databaseProvider), ref.read(apiProvider), picked.number);
+    if (!mounted) return;
+    if (hit.product != null) {
+      await _handleCode(picked.number);
+    } else if (hit.unavailable) {
+      toast(context, context.l.notFoundOffline(picked.number), error: true);
+    } else {
+      await _offerNewProduct(picked.number);
+    }
   }
 
   /// 2026-10-22 (аудит П7): какие префиксы весовых этикеток — сумма, какие — вес (у владельца весы Rongta с префиксом 21
@@ -682,6 +715,11 @@ class _ScanScreenState extends ConsumerState<ScanScreen> with WidgetsBindingObse
                         children: [
                           _Round(icon: Icons.close_rounded, label: l.a11yBack, onTap: _back),
                           const Spacer(),
+                          // 2026-11-28: «Фото номера» — только в сфере «Автозапчасти» и не в сканере кодов приёмки
+                          if (!widget.returnCodes && !_kassa && ref.watch(prefsProvider.select((p) => p.shopChosen && p.shop == ShopMode.autoparts))) ...[
+                            _Round(key: const Key('scanPartPhoto'), icon: Icons.document_scanner_outlined, label: l.ocrPhotoNumber, onTap: _partPhoto),
+                            const SizedBox(width: 10),
+                          ],
                           // 2026-10-22 (аудит С-9): состояние фонарика — от камеры; нет вспышки — кнопки нет
                           ValueListenableBuilder(
                             valueListenable: _camera,
@@ -1099,7 +1137,7 @@ class _Round extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   final String label;
-  const _Round({required this.icon, required this.onTap, required this.label});
+  const _Round({super.key, required this.icon, required this.onTap, required this.label});
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,

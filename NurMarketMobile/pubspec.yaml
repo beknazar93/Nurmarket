@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.18.26+27
+version: 1.18.27+28
 
 environment:
   sdk: ^3.13.4
@@ -73,6 +73,9 @@ dependencies:
   # сбои печати приходят как PlatformException. Версия оригинала — 4.2.0 (BSD-3, LICENSE рядом).
   sunmi_printer_plus:
     path: packages/sunmi_printer_plus
+  # 2026-11-28 (разрешено владельцем, одна зависимость; MIT): номер детали по фото без интернета — ML Kit Text Recognition v2, латиница
+  # (модель внутри приложения: пакет жёстко тянет com.google.mlkit:text-recognition, варианта через Google Play Services у него нет)
+  google_mlkit_text_recognition: ^1.0.3
 
 dev_dependencies:
   flutter_test:

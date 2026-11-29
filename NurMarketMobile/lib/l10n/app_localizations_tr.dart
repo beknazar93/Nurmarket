@@ -7631,4 +7631,207 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get saHow =>
       'Telefona yüklenen ürünler üzerinden hesaplanır (hizmetler hariç). Adet, tartılan ürünleri içermez. Değer = stok × fiyat; eksi stoklu ürünler değere katılmaz. Alış fiyatını yalnızca sahip ve yönetici görür.';
+
+  @override
+  String get apTitle => 'Oto yedek parça';
+
+  @override
+  String get apPartNo => 'Parça numarası (kod / OEM)';
+
+  @override
+  String get apPartNoHint => 'Örn. CZ-031 veya 0986-452-041';
+
+  @override
+  String get apPartNoNeed =>
+      'Parça numarasını girin: parça onunla bulunur ve satılır.';
+
+  @override
+  String get apCross => 'Çapraz numaralar ve muadiller (isteğe bağlı)';
+
+  @override
+  String get apCrossHint => 'Virgülle: Mann W 811/80, Knecht OC 983';
+
+  @override
+  String get apCond => 'Durum';
+
+  @override
+  String get apCondNew => 'Yeni';
+
+  @override
+  String get apCondUsed => 'İkinci el';
+
+  @override
+  String get apCondRefurb => 'Yenilenmiş';
+
+  @override
+  String get apCell => 'Göz (örn. A-3-2)';
+
+  @override
+  String get apFits => 'Uyumlu (araç markası, modeli)';
+
+  @override
+  String get apFitsHint => 'Toyota Camry 2012-2017; her araç yeni satırda';
+
+  @override
+  String apPartLine(String no) {
+    return 'Kod $no';
+  }
+
+  @override
+  String apCellShort(String cell) {
+    return 'göz $cell';
+  }
+
+  @override
+  String apNotFoundAsk(String code) {
+    return '“$code” numarası veya kodu katalogda bulunamadı. Bu parça numarasıyla yeni ürün eklensin mi?';
+  }
+
+  @override
+  String get apOem => 'OEM numaraları (orijinal)';
+
+  @override
+  String apFound(String info) {
+    return 'Bulundu: $info';
+  }
+
+  @override
+  String get apFill => 'Doldur';
+
+  @override
+  String get apOpen => 'Aç / mal girişi';
+
+  @override
+  String get apExists =>
+      'Bu parça katalogda zaten var. Kopya oluşturmamak için açıp mal girişi yapın. Verileri yeni bir karta da aktarabilirsiniz (örn. ikinci el).';
+
+  @override
+  String get apSearching => 'Numara katalogda aranıyor…';
+
+  @override
+  String get ocrPhotoNumber => 'Numara fotoğrafı';
+
+  @override
+  String get ocrReading => 'Fotoğraftan numara okunuyor…';
+
+  @override
+  String get ocrPickTitle => 'Parça numarasını seçin';
+
+  @override
+  String get ocrNone =>
+      'Fotoğrafta parça numarası bulunamadı. Daha yakından ve düz çekin ya da numarayı elle yazın.';
+
+  @override
+  String get ocrMore => 'Daha iyi tanı (YZ)';
+
+  @override
+  String get ocrAiReading => 'YZ parça numarasını arıyor…';
+
+  @override
+  String get ocrCameraDenied =>
+      'Kamera erişimi yok. Telefon ayarlarından NurCRM için kameraya izin verin.';
+
+  @override
+  String get ocrOffline =>
+      'İnternet yok — YZ ile tanıma şu an yapılamaz. Telefon numarayı çevrimdışı da okur.';
+
+  @override
+  String ocrFailed(String error) {
+    return 'Fotoğraf tanınamadı: $error';
+  }
+
+  @override
+  String ocrAiInfo(String info) {
+    return 'YZ: $info';
+  }
+
+  @override
+  String get apSrcCatalog => 'Parça kataloğu';
+
+  @override
+  String apSrcSupplier(String supplier) {
+    return 'Fiyat listesi: $supplier';
+  }
+
+  @override
+  String get apSrcOwn => 'Daha önce kullandınız';
+
+  @override
+  String apRefPrice(String price) {
+    return 'Alış: $price';
+  }
+
+  @override
+  String get recvPartAdd => 'Girişe ekle';
+
+  @override
+  String get recvPartNew => 'Yeni parça';
+
+  @override
+  String recvPartNumberLine(String number) {
+    return 'Parça numarası: $number';
+  }
+
+  @override
+  String get recvPartNothing => 'Bu numarayla bir şey bulunamadı';
+
+  @override
+  String get checkScanQr => 'Fiş QR kodunu tara';
+
+  @override
+  String get checkNumberHint => 'Fiş numarası veya ürün';
+
+  @override
+  String checkSearchingNumber(String number) {
+    return '$number numaralı fiş aranıyor…';
+  }
+
+  @override
+  String get checkFoundServer => 'Sunucuda bulundu';
+
+  @override
+  String checkNotFoundNumber(String number) {
+    return '$number numaralı fiş bulunamadı';
+  }
+
+  @override
+  String checkOfflineNumber(String number) {
+    return 'Bağlantı yok — $number numaralı fiş yalnızca yüklenenler arasında aranır';
+  }
+
+  @override
+  String get checkQrUnknown => 'Bu bir NurCRM fiş QR kodu değil';
+
+  @override
+  String get checkQrNotFound =>
+      'Bu QR için son satışlarda fiş bulunamadı. Kâğıttaki fiş numarasını yazın.';
+
+  @override
+  String get suppliersCached => 'Kayıtlı kopyadan veriler (bağlantı yok)';
+
+  @override
+  String get lpTitle => 'Dil paketi bağlı değil';
+
+  @override
+  String get lpBody =>
+      'İngilizce, Türkçe ve Özbekçe «Dil» paketine dahildir. Şirket sahibi bunu sahip uygulamasında bağlar: Pazar yeri (Eklentiler) → «Dil». Bağladıktan sonra «Tekrar kontrol et»e dokunun — dil yeniden başlatmadan hemen açılır.';
+
+  @override
+  String get lpCheck => 'Tekrar kontrol et';
+
+  @override
+  String get lpStillOff => '«Dil» paketi şirkette henüz bağlı değil';
+
+  @override
+  String get lpNoServer => 'Kontrol edilemedi: sunucuyla bağlantı yok';
+
+  @override
+  String retBonusBack(String n) {
+    return 'Müşteriye yaklaşık $n puan iade edilecek';
+  }
+
+  @override
+  String retBonusRevert(String n) {
+    return 'Kazanılan yaklaşık $n puan geri alınacak';
+  }
 }

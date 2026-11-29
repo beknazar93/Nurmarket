@@ -891,6 +891,11 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
                 TextField(controller: _reason, onChanged: (_) => setState(() {})),
                 const SizedBox(height: 12),
                 Text('${l.returnToCustomer}: ${money(sum)} ${l.som}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                // 2026-11-29 (сервер сам возвращает списанные и снимает начисленные баллы при возврате): подсказка по bonus_return_preview продажи, если сервер его прислал
+                if (bonusReturnPreview(widget.sale, sum) case final b?) ...[
+                  if (b.back > 0) Text(l.retBonusBack(qtyText(b.back)), key: const Key('retBonusBack'), style: TextStyle(color: pal.success, fontWeight: FontWeight.w700)),
+                  if (b.revert > 0) Text(l.retBonusRevert(qtyText(b.revert)), key: const Key('retBonusRevert'), style: TextStyle(color: pal.textSoft, fontSize: 12.5)),
+                ],
                 const SizedBox(height: 12),
                 FilledButton(onPressed: _busy || sum <= 0 ? null : () => _submit(whole: false), child: Text(l.returnSelected)),
                 const SizedBox(height: 8),
@@ -1006,4 +1011,23 @@ class _DebtConcentration extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 2026-11-29 (сервер считает баллы при возврате сам; GET pos/sales/{id}/ → bonus_return_preview: bonus_return_left, bonus_revert_left,
+/// bonus_return_per_som, bonus_revert_per_som): сколько баллов примерно вернётся клиенту (списанные при покупке) и сколько начисленных снимется
+/// при возврате на [sum] сом. Телефон баллы сам не возвращает и не снимает. Поля нет или всё по нулям — null (подсказки нет).
+({double back, double revert})? bonusReturnPreview(Map<String, dynamic>? sale, double sum) {
+  final p = sale?['bonus_return_preview'];
+  if (p is! Map || sum <= 0) return null;
+  final m = p.cast<String, dynamic>();
+  double part(String perKey, String leftKey) {
+    final v = num0(m, perKey) * sum;
+    final left = num0(m, leftKey);
+    final r = v > left ? left : v;
+    return r <= 0 ? 0 : (r * 100).roundToDouble() / 100;
+  }
+
+  final back = part('bonus_return_per_som', 'bonus_return_left');
+  final revert = part('bonus_revert_per_som', 'bonus_revert_left');
+  return back <= 0 && revert <= 0 ? null : (back: back, revert: revert);
 }

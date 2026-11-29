@@ -73,7 +73,9 @@ class AnalyticsRepository {
     ]..sort((a, b) => a.$1.compareTo(b.$1));
     final payments = <String, double>{};
     for (final m in asList(charts['payment_methods'])) {
-      final key = (str(m, 'method') ?? '').toLowerCase();
+      final raw = (str(m, 'method') ?? '').toLowerCase();
+      // 2026-11-29 (владелец: «в безнал входит оплата по QR и переводом — не разделяй»): все безналичные способы (transfer, card, qr, банки…) — одна доля «Безнал»
+      final key = noncashKey(raw);
       payments[key] = (payments[key] ?? 0) + num0(m, 'total');
     }
     return SalesSummary(
@@ -120,8 +122,12 @@ Widget periodChips(BuildContext context, String value, ValueChanged<String> onCh
   );
 }
 
+/// 2026-11-29: способ оплаты для сводки: наличные, долг, смешанная — как есть; всё остальное (transfer, card, qr, mbank, optima, obank, bakai…) — 'noncash'.
+String noncashKey(String method) => const {'cash', 'debt', 'mixed', ''}.contains(method) ? method : 'noncash';
+
 // 2026-10-22 (мобилка, админ, П14): названия способов оплаты — на языке приложения (было только по-русски).
 String paymentName(BuildContext context, String key) => switch (key) {
+  'noncash' => context.l.shNonCash,
   'cash' => context.l.cash,
   'card' => context.l.card,
   'transfer' || 'qr' || 'mbank' => context.l.payTransferQr,

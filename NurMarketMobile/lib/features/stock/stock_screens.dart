@@ -12,6 +12,7 @@ import '../../core/ui/link_banner.dart';
 import '../../core/api/api_client.dart';
 import '../../core/catalog/global_products.dart';
 import '../../core/db/database.dart';
+import '../../l10n/app_localizations.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/util/product_picker.dart';
@@ -23,6 +24,7 @@ import '../scan/code_lookup.dart';
 import '../scan/scan_screen.dart';
 import 'stock_scan_page.dart';
 import 'audit_money.dart';
+import 'auto_part_form.dart' show isAutopartsShop;
 import 'product_edit.dart';
 import 'product_edit_repository.dart';
 import 'product_batches.dart';
@@ -295,6 +297,13 @@ class _StockScreenState extends ConsumerState<StockScreen> {
       if (health != null) _health = health;
       if (packs != null) _packs = packs;
     });
+  }
+
+  /// 2026-11-28: «Арт. CZ-031 · » перед ценой — только в сфере «Автозапчасти» и если у товара есть артикул.
+  String _partPrefix(Product p, AppLocalizations l) {
+    final prefs = ref.read(prefsProvider);
+    final sku = (p.sku ?? '').trim();
+    return isAutopartsShop(prefs.shop, prefs.shopChosen) && sku.isNotEmpty ? '${l.apPartLine(sku)} · ' : '';
   }
 
   /// 2026-10-27 (М4): остаток товара: с поштучной упаковкой — «12 пачек + 5 шт», без неё — «245 шт» как раньше.
@@ -629,7 +638,11 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontWeight: FontWeight.w600),
                               ),
-                              Text('${money(p.price)} ${l.som}', style: TextStyle(fontSize: 12, color: pal.textSoft)),
+                              // 2026-11-28 (сфера «Автозапчасти»): номер детали (артикул) в строке товара
+                              Text(
+                                '${_partPrefix(p, l)}${money(p.price)} ${l.som}',
+                                style: TextStyle(fontSize: 12, color: pal.textSoft),
+                              ),
                             ],
                           ),
                         ),
@@ -813,7 +826,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
       toast(context, context.l.recvNoRight, error: true);
       return;
     }
-    await context.push('/admin/new-product?barcode=$code');
+    await context.push('/admin/new-product?barcode=${Uri.encodeComponent(code)}'); // 2026-11-28: номер детали бывает с пробелом, «/» и «#»
     if (mounted) await _recheck(code, fresh: true);
   }
 

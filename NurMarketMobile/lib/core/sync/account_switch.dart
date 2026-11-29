@@ -139,6 +139,7 @@ class AccountSwitch {
       await db.delete(db.products).go();
       await db.delete(db.productVariants).go(); // 2026-10-31: размеры и цвета прошлого аккаунта
       await db.delete(db.variantChecks).go();
+      await db.delete(db.partRefs).go(); // 2026-11-28: память деталей и прайсов поставщиков прошлого аккаунта
       // 2026-11-05 (М6-03): журнал «Удалено из чека» привязан к аккаунту и выходом не стирается (ключи deletions.log.<логин>)
       await (db.delete(db.settings)..where((s) => s.key.isNotIn(_keepKeys) & s.key.like('deletions.log.%').not())).go();
     });

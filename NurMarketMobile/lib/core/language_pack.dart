@@ -45,12 +45,28 @@ class LanguagePackGate {
     final today = now ?? DateTime.now();
     // 2026-11-05 (сервер ceba67c, п. 11): код языкового пакета теперь `language` (`{code:"language", active:true}`); прежний `kassa-language` поддержан.
     // Несколько записей — пакет действует, если действует любая.
-    for (final m in asList(data)) {
-      final code = (str(m, 'code') ?? '').trim().toLowerCase();
+    // 2026-11-29 (жалоба владельца: «не могу выбрать узбекский»): разбор шире, обратно совместимо — список в results/items/data/addons,
+    // код в code/slug/key/addon(.code), регистр любой; active как true/1/"true"/"1"/"yes" или is_active / status:"active";
+    // срок в until/expires_at/active_until/valid_until; ответ-словарь {"language": true} или {"language": {active, until}}.
+    final rows = <Map<String, dynamic>>[...asList(data)];
+    if (data is Map) {
+      rows.addAll(asList(data['addons']));
+      for (final k in const [addonCode, addonCodeServer]) {
+        final v = data[k];
+        if (v is Map) rows.add({...v.cast<String, dynamic>(), 'code': k});
+        if (v is bool || v is num || v is String) rows.add({'code': k, 'active': v});
+      }
+    }
+    for (final m in rows) {
+      final addon = m['addon'];
+      final code = (str(m, 'code') ?? str(m, 'slug') ?? str(m, 'key') ?? (addon is Map ? '${addon['code'] ?? addon['slug'] ?? ''}' : (addon is String ? addon : '')))
+          .trim()
+          .toLowerCase();
       if (code != addonCode && code != addonCodeServer) continue;
-      final active = m['active'] == true || '${m['active']}'.toLowerCase() == 'true';
+      bool yes(Object? v) => v == true || (v is num && v != 0) || const {'true', '1', 'yes', 'active', 'on'}.contains('${v ?? ''}'.trim().toLowerCase());
+      final active = m.containsKey('active') ? yes(m['active']) : (m.containsKey('is_active') ? yes(m['is_active']) : yes(m['status']));
       if (!active) continue;
-      final until = DateTime.tryParse(str(m, 'until') ?? '');
+      final until = DateTime.tryParse(str(m, 'until') ?? str(m, 'expires_at') ?? str(m, 'active_until') ?? str(m, 'valid_until') ?? '');
       if (until != null && DateTime(until.year, until.month, until.day, 23, 59, 59).isBefore(today)) continue;
       return true;
     }

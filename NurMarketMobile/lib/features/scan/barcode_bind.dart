@@ -149,7 +149,7 @@ class BarcodeBindPageState extends ConsumerState<BarcodeBindPage> {
   Future<({Product? product, bool unavailable})> _lookup(String code) async {
     final custom = widget.lookup ?? BarcodeBindPage.testLookup;
     if (custom != null) return custom(code);
-    final r = await CodeLookup.find(ref.read(databaseProvider), ref.read(apiProvider), code, allowWeightLabel: false);
+    final r = await CodeLookup.find(ref.read(databaseProvider), ref.read(apiProvider), code, allowWeightLabel: false, allowPartNumber: false);
     return (product: r.product, unavailable: r.unavailable);
   }
 

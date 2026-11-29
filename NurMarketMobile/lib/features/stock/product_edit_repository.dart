@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 
 import '../../core/api/api_client.dart';
+import '../../core/catalog/auto_part.dart';
 import '../../core/db/database.dart';
 import '../sale/catalog_repository.dart';
 import '../scan/invoice_bind.dart';
@@ -214,8 +215,14 @@ class ProductEditRepository {
     return p != null && p.id != productId ? p.name : null;
   }
 
-  Future<ProductSaveResult> save(String id, ProductDraft before, ProductDraft after, {required bool canPrices}) => _once('save:$id', () async {
+  Future<ProductSaveResult> save(String id, ProductDraft before, ProductDraft after, {required bool canPrices, AutoPartData? partBefore, AutoPartData? partAfter}) => _once('save:$id', () async {
     final body = productPatchBody(before, after, canPrices: canPrices);
+    // 2026-11-28 (сфера «Автозапчасти»): номер детали (article), атрибуты и ячейка — только то, что менялось. PATCH заменяет attributes целиком, поэтому перед записью
+    // берётся СВЕЖИЙ список с сервера (чужие атрибуты и правки с кассы не затираются); не прочитали — запись не идёт (ошибка уходит на экран).
+    if (partBefore != null && partAfter != null && partAfter.differs(partBefore)) {
+      final fresh = partAfter.attrsDiffer(partBefore) ? (await load(id))['attributes'] : null;
+      body.addAll(partAfter.patchFields(partBefore, fresh));
+    }
     if (body.isEmpty) return const ProductSaveResult(changed: false);
     final resp = await api.patch('api/main/products/$id/', body: body);
     var server = resp is Map ? resp.cast<String, dynamic>() : null;

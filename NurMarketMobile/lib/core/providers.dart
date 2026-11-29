@@ -592,6 +592,11 @@ class CartController extends Notifier<Cart> {
   /// обновление цен по ответу сервера работают всегда.
   bool frozen = false;
 
+  bool get _autopartsShop {
+    final prefs = ref.read(prefsProvider);
+    return prefs.shopChosen && prefs.shop == ShopMode.autoparts;
+  }
+
   /// [piece] — штука из упаковки (2026-10-27, М4): цена строки — цена штуки, в чек уходит sale_package_id; опт у штуки не действует.
   /// [packName] — название упаковки товара с поштучной опцией (подпись строки).
   void add(Product p, {double qty = 1, String? variantId, String? variantLabel, double? variantPrice, PiecePack? piece, String? packName}) {
@@ -610,6 +615,8 @@ class CartController extends Notifier<Cart> {
       salePackageId: piece?.id,
       perPack: piece?.qty ?? 1,
       packName: packName,
+      // 2026-11-28 (сфера «Автозапчасти»): номер детали (артикул) — в строке чека и на бумаге; в других сферах пусто, чек не меняется
+      article: _autopartsShop && !p.isService ? (p.sku ?? '').trim() : '',
       promo: PromoRule.parse(p.promoRules),
     );
     if (wholesaleMode) line.setWholesale(true);
