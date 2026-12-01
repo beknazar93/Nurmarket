@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- 2026-10-04, владелец: касса для Linux и для Android-кассовых аппаратов («точная копия кассы»).
        Этот проект собирает ТОТ ЖЕ код Windows-кассы (NurMarketKassa.Avalonia — файлы подключаются
        ссылками, не копиями) под net8.0 без Windows. Всё, что работает только в Windows, закрыто
@@ -16,7 +16,7 @@
     <DefineConstants>$(DefineConstants);NURPORTABLE</DefineConstants>
     <!-- 2026-11-06: В4 А5-20 — метка времени нажатия клавиши для HID-сканера на Linux берётся у закрытого API ввода Avalonia (LinuxRawKeyClock), как в проекте Android. -->
     <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
-    <Version>1.18.1</Version>
+    <Version>1.18.2</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <ApplicationIcon>..\NurMarketKassa.Avalonia\Assets\app-icon.ico</ApplicationIcon>

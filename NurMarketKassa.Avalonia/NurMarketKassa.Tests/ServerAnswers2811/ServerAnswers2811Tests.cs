@@ -229,8 +229,10 @@ public sealed class CheckoutIdempotencyTests : IDisposable
         new() { PaymentMethod = "cash", CashReceived = total.ToString("0", System.Globalization.CultureInfo.InvariantCulture), PrintReceipt = false, ExpectedTotal = total };
 
     [Fact]
-    public async Task InProgress_ThenOk_RepeatsSameKeyAfterRetryAfter_NoQueue_NoOutage()
+    public async Task InProgress_ThenOk_GoesToQueueAtOnce_SameKey_NoOutage()
     {
+        // 2026-12-03 (оплата не ждёт сервер): раньше первый «ещё выполняется» повторялся тем же ключом после Retry-After (кассир ждал секунду+); теперь чек сразу встаёт в очередь с тем же ключом,
+        // досылка повторит через Retry-After сама (Replay_InProgress_* ниже).
         StubCheckout(n => n == 1 ? (409, InProgressBody, 1) : (201, "{\"id\":\"sale-71\",\"number\":71,\"status\":\"paid\",\"total\":\"30.00\"}", null));
         var name = "bread-" + Guid.NewGuid().ToString("N")[..8];
         _names.Add(name);
@@ -241,16 +243,17 @@ public sealed class CheckoutIdempotencyTests : IDisposable
         watch.Stop();
 
         result.IsSuccess.Should().BeTrue(result.ErrorMessage);
-        result.SavedOffline.Should().BeFalse("«ещё выполняется» — не повод класть чек в очередь сразу");
-        watch.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(900), "пауза Retry-After: 1 соблюдена");
+        result.SavedOffline.Should().BeTrue("«ещё выполняется» — чек сразу в очередь с тем же ключом, без ожидания Retry-After");
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1.5), "пауза Retry-After на пути кассира не ждётся");
         var posts = Requests(_fake, "POST", "/api/main/pos/checkout/");
-        posts.Should().HaveCount(2);
-        Header(posts[0], "Idempotency-Key").Should().NotBeNullOrWhiteSpace().And.Be(Header(posts[1], "Idempotency-Key"), "повтор — тем же ключом, второй продажи не будет");
+        posts.Should().HaveCount(1);
+        var entry = OfflinePendingSalesStore.LoadAll().Single(e => e.CartJson.Contains(name, StringComparison.Ordinal));
+        entry.Id.Should().Be(Header(posts[0], "Idempotency-Key"), "очередь досылает тем же ключом — второй продажи не будет");
         ServerOutageMonitor.IsOutage.Should().BeFalse("сервер жив: он ответил, что занят нашим же запросом");
     }
 
     [Fact]
-    public async Task InProgress_Forever_RetriesSameKey_ThenQueuesWithSameKey_NoOutage()
+    public async Task InProgress_Forever_QueuesAtOnceWithSameKey_NoOutage()
     {
         StubCheckout(_ => (409, InProgressBody, 1));
         var name = "tea-" + Guid.NewGuid().ToString("N")[..8];
@@ -260,9 +263,9 @@ public sealed class CheckoutIdempotencyTests : IDisposable
         var result = await service.CheckoutAsync(Pay(30));
 
         result.IsSuccess.Should().BeTrue(result.ErrorMessage);
-        result.SavedOffline.Should().BeTrue("после повторов чек встаёт в очередь с тем же ключом: досылка повторит");
+        result.SavedOffline.Should().BeTrue("чек сразу встаёт в очередь с тем же ключом: досылка повторит");
         var posts = Requests(_fake, "POST", "/api/main/pos/checkout/");
-        posts.Count.Should().BeInRange(2, 1 + CheckoutIdempotency.MaxInProgressRetries, "повторы ограничены (окно ответа может закончиться раньше)");
+        posts.Count.Should().Be(1, "2026-12-03: на пути кассира «ещё выполняется» не повторяется"); 
         var keys = posts.Select(p => Header(p, "Idempotency-Key")).Distinct().ToList();
         keys.Should().ContainSingle("все повторы — одним ключом");
         var entry = OfflinePendingSalesStore.LoadAll().Single(e => e.CartJson.Contains(name, StringComparison.Ordinal));

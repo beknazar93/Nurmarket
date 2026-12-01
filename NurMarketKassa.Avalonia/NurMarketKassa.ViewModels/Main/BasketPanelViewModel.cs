@@ -2802,15 +2802,17 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             var belowCostNoRight = !CanSellBelowCost;
             if (belowCostNoRight)
             {
-                await BelowCostGuard.RecheckProfileAsync().ConfigureAwait(false); // 2026-11-13: перед отказом — перечитать профиль (право могли выдать на сайте)
-                belowCostNoRight = !CanSellBelowCost;
-            }
-            if (belowCostNoRight)
-            {
                 IReadOnlyList<BelowCostHit>? belowCostHits = null;
                 var belowCostDiscount = checkoutVm.OrderDiscountAmount + checkoutVm.PointsRedeemed;
                 await RunOnUiThreadAsync(() => belowCostHits = FindBelowCostHits(belowCostDiscount)).ConfigureAwait(false);
+                // 2026-12-03 (оплата не ждёт сервер): профиль (до 6 с при медленном сервере) перечитываем ТОЛЬКО если строки ниже закупки найдены — у кассира без права и без скидки оплата не ждёт.
+                // 2026-11-13: перед отказом — перечитать профиль (право могли выдать на сайте).
                 if (belowCostHits is { Count: > 0 })
+                {
+                    await BelowCostGuard.RecheckProfileAsync().ConfigureAwait(false);
+                    belowCostNoRight = !CanSellBelowCost;
+                }
+                if (belowCostNoRight && belowCostHits is { Count: > 0 })
                 {
                     PosLogger.Log($"PAY aborted: цена со скидкой ниже закупки по {belowCostHits.Count} поз., права can_sell_below_cost нет.", "WARNING");
                     var belowCostText = BelowCostGuard.BlockedText(belowCostHits);

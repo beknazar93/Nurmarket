@@ -399,25 +399,39 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         using var serverWait = new CancellationTokenSource();
         // 2026-10-30 (приёмка 1.17.67, «Важно» 1): пауза 429, полученная ДО нажатия «Оплатить» (лента, пульс), уже идёт — щит ждёт её внутри запроса.
         // Срок = 1,8 с + остаток паузы, иначе он истекал внутри чужой паузы и включалось «Автономно» при живом сервере.
-        if (queueable)
-            serverWait.CancelAfter(answerBudget + ApiThrottle.RemainingBlock);
+        // 2026-12-03 (жалоба владельца «оплата грузится долго, если сервер не отвечает»): срок ответа ЖЁСТКИЙ и для «в долг» тоже, паузу 429 в него не добавляем —
+        // не ответил за срок (или ответил «занят»/«ещё выполняется») → чек в очередь с тем же ключом, досылка в фоне.
+        serverWait.CancelAfter(answerBudget);
         using var netCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, serverWait.Token);
         var net = netCts.Token;
         // 2026-10-30 (приёмка 1.17.66, «Важно» 1): 429 — сервер ЖИВ и просит паузу (Retry-After). Срок ответа на эту паузу = Retry-After + запас (до ~24 с), а не 1,8 с:
         // раньше щит ждал паузу внутри 1,8 с, срок истекал и объявлялась авария («Автономно») при живом сервере. Всего на паузы — не больше ThrottleTotalCap.
         var throttleSpent = TimeSpan.Zero;
+        // 2026-12-03: пока идёт быстрый путь (один запрос pos/checkout), срок НЕ продлевается ответами сервера — это был главный источник «долгой» оплаты (каждый 500/409 давал ещё 2–5 с,
+        // 429 — до 30 с). На 429 быстрый путь уходит в очередь сразу. Старый путь (перенос корзины несколькими запросами) продлевает срок, как раньше.
+        var quickPhase = 1;
         var watch = ServerOutageMonitor.BeginResponseWatch(
-            queueable ? () => serverWait.CancelAfter(answerBudget + ApiThrottle.RemainingBlock) : null, // 2026-10-30 (приёмка 1.17.67): и после ответа учитываем идущую паузу
-            queueable
-                ? wait =>
+            () =>
+            {
+                if (Volatile.Read(ref quickPhase) == 0)
+                    serverWait.CancelAfter(answerBudget + ApiThrottle.RemainingBlock); // 2026-10-30 (приёмка 1.17.67): и после ответа учитываем идущую паузу
+            },
+            wait =>
+            {
+                if (Volatile.Read(ref quickPhase) == 1)
                 {
-                    if (throttleSpent >= ThrottleTotalCap)
-                        return;
-                    throttleSpent += wait;
-                    serverWait.CancelAfter(ApiThrottle.CriticalBudget(wait));
-                    PosLogger.Log($"PAY: сервер занят (429), пауза {wait.TotalSeconds:0} с — срок ответа продлён до {ApiThrottle.CriticalBudget(wait).TotalSeconds:0} с, автономный режим не включается.", "PAYMENT");
+                    PosLogger.Log($"PAY: сервер занят (429), пауза {wait.TotalSeconds:0} с — не ждём, чек в очередь с тем же ключом.", "PAYMENT");
+                    serverWait.CancelAfter(TimeSpan.FromMilliseconds(1));
+                    return;
                 }
-                : null);
+
+                // 2026-10-30 (приёмка 1.17.66, «Важно» 1): 429 — сервер ЖИВ и просит паузу. На старом пути срок ответа = Retry-After + запас (до ~24 с). Всего на паузы — не больше ThrottleTotalCap.
+                if (throttleSpent >= ThrottleTotalCap)
+                    return;
+                throttleSpent += wait;
+                serverWait.CancelAfter(ApiThrottle.CriticalBudget(wait));
+                PosLogger.Log($"PAY: сервер занят (429), пауза {wait.TotalSeconds:0} с — срок ответа продлён до {ApiThrottle.CriticalBudget(wait).TotalSeconds:0} с, автономный режим не включается.", "PAYMENT");
+            });
         _serverWait = serverWait;
         _responseWatch = watch;
         var paymentStartedMs = Environment.TickCount64;
@@ -476,6 +490,9 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             var quickResult = await TryQuickCheckoutAsync(request, cancellationToken, net, answerBudget).ConfigureAwait(false);
             if (quickResult != null)
                 return quickResult;
+            // 2026-12-03: быстрый путь чек не взял — дальше старый путь, где ответы сервера продлевают срок (см. quickPhase выше).
+            Interlocked.Exchange(ref quickPhase, 0);
+            serverWait.CancelAfter(answerBudget + ApiThrottle.RemainingBlock);
 
             // 2026-10-29 (аварийный аудит, п. 2): быстрый путь этот чек не взял, а прошлая оплата «в долг»/смешанная с этим же чеком неясна —
             // старый путь (без ключа) мог бы создать вторую продажу. Чек возвращается в кассу.
@@ -755,7 +772,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
     /// кассир видит в окне оплаты «сервер отвечает медленно» уже со 2-й секунды (PaymentStatusDialog). Двойной продажи нет: чек в очередь уходит с ТЕМ ЖЕ
     /// ключом идемпотентности, что и запрос. Сервер не отвечал/в аварии — прежние 1,8 с. Решение владельца: «максимум 2 секунды» (29.09) смягчено до 5 с по
     /// ответу Умара 31.10. ОДНА константа. Решение владельца 01.11.2026: 5 с. Вернуть «2 секунды» = приравнять значение к <see cref="ServerAnswerBudgetFast"/>.</summary>
-    internal static readonly TimeSpan ServerAnswerBudgetSlow = TimeSpan.FromSeconds(5);
+    // 2026-12-03 (жалоба владельца «оплата грузится долго, если сервер не отвечает»): срок ЖЁСТКИЕ 2 с суммарно (без продления ответами) — как решено 29.09; 5 с (01.11) отменено.
+    internal static readonly TimeSpan ServerAnswerBudgetSlow = TimeSpan.FromSeconds(2);
 
     private static TimeSpan ChooseServerAnswerBudget()
     {
@@ -1559,6 +1577,10 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
 
         // 2026-10-04, отчёт о производительности (п. 9): как и при оплате онлайн — печать в фоне после
         // сброса чека; «чек не напечатан» кассир увидит по результату печати (ReceiptPrintTask).
+        // 2026-10-11, владелец: «кассовый ящик открывает один раз и больше не открывает». Импульс уходил в фоне одновременно
+        // с печатью чека на тот же принтер — посреди печати многие термопринтеры команду ящика пропускают. Теперь — через очередь принтера (PrinterGate).
+        // 2026-12-03: ящик — сразу после записи чека, до печати (как в онлайн-ветке выше).
+        ReceiptPrintService.TryOpenCashDrawerAfterSale(request.PaymentMethod, request.CashReceived);
         var printTask = request.PrintReceipt
             ? PrintReceiptInBackground(
                 WithDebtDueForReceipt(WithConsultantForReceipt(cartJsonSnapshot, request), request),
@@ -1566,9 +1588,6 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 request.CashReceived,
                 offlineNote: isAutonomous ? "АВТОНОМНЫЙ РЕЖИМ" : "ОФФЛАЙН (ожидает выгрузку)")
             : null;
-        // 2026-10-11, владелец: «кассовый ящик открывает один раз и больше не открывает». Импульс уходил в фоне одновременно
-        // с печатью чека на тот же принтер — посреди печати многие термопринтеры команду ящика пропускают. Теперь — после чека.
-        ReceiptPrintService.TryOpenCashDrawerAfterSale(request.PaymentMethod, request.CashReceived, printTask);
 
         // 2026-09-10: автономная продажа никуда не "выгружается" (нет сервера/аккаунта, на
         // который выгружать) — "В очереди: N" тут вводит в заблуждение, как будто чек чего-то
@@ -1854,16 +1873,18 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // касса ждала принтер до окна «Платёж принят» (на ПК с принтером в ошибке — 1,6 с на каждой продаже,
         // при зависшем принтере — до 8 с). Ящик открывается сразу (выше), чек печатается следом; не
         // напечатался — кассиру показывается то же «чек не напечатан» (BasketPanelViewModel, ReceiptPrintTask).
+        // 2026-10-11, владелец: «кассовый ящик открывает один раз и больше не открывает». Импульс уходил в фоне одновременно
+        // с печатью чека на тот же принтер — посреди печати многие термопринтеры команду ящика пропускают. Теперь — через очередь принтера (PrinterGate).
+        // 2026-12-03 (оплата не ждёт сервер, «не могу дать сдачу»): ящик открывается СРАЗУ после записи чека — не ждёт ни печать, ни сеть (eKassa, ссылка QR). Сеть печати вынесена
+        // ЗА очередь принтера (PrintReceiptInBackground), поэтому импульс получает очередь первым; импульс идёт без сброса принтера, с DLE DC4 (OpenCashDrawer afterSale).
+        // 2026-10-27 (аудит кассы, Н-11): ключ с разбивкой («debt-cash» — предоплата долга наличными), а не голый «debt»: ящик открывается
+        // и при продаже в долг с наличной предоплатой; безналичная предоплата («debt-noncash») и долг без предоплаты — по-прежнему нет.
+        // 2026-10-27 (ревью денег, К-10): долг с наличной И безналичной предоплатой — для чека ключ «debt-noncash», а ящик открывается: наличные взяты.
+        ReceiptPrintService.TryOpenCashDrawerAfterSale(DrawerPaymentMethodKey(request), request.CashReceived);
         var printTask = request.PrintReceipt
             ? PrintReceiptInBackground(cartJsonSnapshot, ReceiptPaymentMethodKey(request), request.CashReceived,
                 checkoutResponse: checkoutResponse)
             : null;
-        // 2026-10-11, владелец: «кассовый ящик открывает один раз и больше не открывает». Импульс уходил в фоне одновременно
-        // с печатью чека на тот же принтер — посреди печати многие термопринтеры команду ящика пропускают. Теперь — после чека.
-        // 2026-10-27 (аудит кассы, Н-11): ключ с разбивкой («debt-cash» — предоплата долга наличными), а не голый «debt»: ящик открывается
-        // и при продаже в долг с наличной предоплатой; безналичная предоплата («debt-noncash») и долг без предоплаты — по-прежнему нет.
-        // 2026-10-27 (ревью денег, К-10): долг с наличной И безналичной предоплатой — для чека ключ «debt-noncash», а ящик открывается: наличные взяты.
-        ReceiptPrintService.TryOpenCashDrawerAfterSale(DrawerPaymentMethodKey(request), request.CashReceived, printTask);
         // 2026-10-04, п. 8: остаток смены после продажи шапка кассы возьмёт из ответа этой же проверки смены
         // (ShiftApiService.OpenShiftsListAfterSaleAsync), а не отдельным вторым запросом.
         _shiftApi.NoteSaleRecorded();
@@ -1901,10 +1922,21 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         JsonElement? checkoutResponse = null) =>
         Task.Run(async () =>
         {
+            // 2026-12-03 (оплата не ждёт сервер): сеть печати (eKassa до 60 с, ссылка QR до 1 с) — ДО очереди принтера: раньше она держала очередь, и импульс ящика/следующий чек ждали сервер.
+            string? receiptText = null;
+            try
+            {
+                receiptText = await PrepareReceiptTextAsync(checkoutResponse).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Текст чека с сервера не получен — печатаю обычный чек: {ex.Message}", "PRINTER");
+            }
+
             await BackgroundPrintGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                return await TryPrintReceiptAsync(cartJson, paymentMethod, cashReceived, offlineNote, checkoutResponse)
+                return await TryPrintReceiptAsync(cartJson, paymentMethod, cashReceived, offlineNote, receiptText)
                     .ConfigureAwait(false);
             }
             finally
@@ -2513,14 +2545,9 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             ? "debt-cash"
             : ReceiptPaymentMethodKey(request);
 
-    private async Task<bool> TryPrintReceiptAsync(
-        string cartJson,
-        string? paymentMethod,
-        string? cashReceived,
-        string? offlineNote = null,
-        JsonElement? checkoutResponse = null)
+    /// <summary>2026-12-03: сетевая часть чека (фискальный текст eKassa, ссылка QR) — вне очереди принтера. Логика прежняя, срок ссылки QR — 1 с (было 5 с): не дождались — чек без QR.</summary>
+    private async Task<string?> PrepareReceiptTextAsync(JsonElement? checkoutResponse)
     {
-        try
         {
             var receiptText = checkoutResponse.HasValue
                 ? CheckoutResponseHelper.TryReceiptTextFromCheckout(checkoutResponse.Value)
@@ -2552,7 +2579,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             {
                 try
                 {
-                    using var linkCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    using var linkCts = new CancellationTokenSource(TimeSpan.FromSeconds(1)); // 2026-12-03: было 5 с — оплата и ящик не ждут ссылку
                     var shareUrl = await ReceiptShareLink.EnsureAsync(_salesApi, CheckoutResponseHelper.TrySaleId(checkoutResponse.Value), checkoutResponse, linkCts.Token).ConfigureAwait(false);
                     receiptText = ReceiptShareLink.Attach(receiptText ?? "", shareUrl);
                 }
@@ -2561,6 +2588,19 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                     PosLogger.Log($"Ссылка на чек не приложена: {lx.Message}", "PRINTER");
                 }
             }
+            return receiptText;
+        }
+    }
+
+    private async Task<bool> TryPrintReceiptAsync(
+        string cartJson,
+        string? paymentMethod,
+        string? cashReceived,
+        string? offlineNote,
+        string? receiptText)
+    {
+        try
+        {
             var printed = await _receiptPrinter.PrintReceiptAsync(new CartSnapshot
             {
                 CartJson = cartJson,

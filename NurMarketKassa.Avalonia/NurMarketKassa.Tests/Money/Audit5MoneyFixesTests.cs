@@ -174,8 +174,9 @@ public sealed class Audit5MoneyFixesTests : IDisposable
             if (targetMethod?.Name == "PosQuickCheckoutAsync" && args is { Length: >= 2 })
             {
                 Calls.Add(((string)args[1]!, (JsonObject)JsonNode.Parse(((JsonObject)args[0]!).ToJsonString())!));
-                // 429 «сервер занят»: запрос отклонён до обработки, ключ остаётся за чеком для повтора кассиром
-                return Task.FromException<JsonElement>(new ApiException("busy", 429));
+                // 2026-12-03: 503 — исход неясен (продажа с этим ключом МОГЛА пройти), ключ остаётся за чеком для повтора кассиром. Раньше здесь был 429, но «сервер занят»
+                // теперь сразу ставит чек в очередь и ключ за чеком не держит (продажи нет, повтор — новый ключ).
+                return Task.FromException<JsonElement>(new ApiException("unavailable", 503));
             }
 
             throw new NotSupportedException(targetMethod?.Name);
@@ -230,19 +231,22 @@ public sealed class Audit5MoneyFixesTests : IDisposable
         ((CartProxy)(object)cart).Json = cartJson;
         var api = DispatchProxy.Create<ITestSalesApi, ApiProxy>();
 
+        ServerOutageMonitor.ResetForTests(); // 2026-12-03: 503 объявляет аварию сервера (как раньше при таймауте) — в аварии быстрый путь не берёт чек
         if (featureAtStart)
             ServerCapabilities.SetFeaturesForTests(ServerCapabilities.CheckoutBranch);
         var (calls, svc) = await RunQuickAsync(null, api, cart, "debt");
-        calls.Should().HaveCount(2, "429 дважды подряд — «сервер занят», выбор кассира");
+        calls.Should().HaveCount(3, "503 три раза подряд (три попытки одним ключом) — исход неясен, ключ сохранён для повтора");
 
         // обновление признаков не удалось — раньше список становился пустым (или, наоборот, признак появлялся) и тело менялось
         if (featureAtStart)
             ServerCapabilities.SetFeaturesForTests();
         else
             ServerCapabilities.SetFeaturesForTests(ServerCapabilities.CheckoutBranch);
+        ServerOutageMonitor.ResetForTests();
         await RunQuickAsync(svc, api, cart, "debt");
+        ServerOutageMonitor.ResetForTests();
 
-        calls.Should().HaveCount(4);
+        calls.Should().HaveCount(6);
         calls.Select(c => c.Key).Distinct().Should().HaveCount(1, "повтор той же оплаты — тем же ключом, иначе «в долг» мог пройти дважды");
         calls.Select(c => c.Body.ToJsonString()).Distinct().Should().HaveCount(1, "поля устройства зафиксированы при создании ключа");
         calls[0].Body.ContainsKey("device_key").Should().Be(featureAtStart);

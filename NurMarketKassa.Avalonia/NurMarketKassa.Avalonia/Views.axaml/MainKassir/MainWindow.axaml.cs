@@ -4574,8 +4574,10 @@ public partial class MainWindow : Window
             return await Dispatcher.UIThread.InvokeAsync(EnsureShiftBeforePaymentAsync);
         // 2026-10-22 (аудит новой сборки, П1): смена «открыта», но сервер мог закрыть её сам — быстрая сверка (до 4 с,
         // не чаще раза в 15 с) перед оплатой; чек в корзине при этом не трогаем.
+        // 2026-12-03 (оплата не ждёт сервер): ждём сверку не больше 1 с (было 4 с) — дальше оплата идёт, а сверка дорабатывает в фоне (до тех же 4 с) и, если сервер закрыл смену,
+        // применит «закрыта сервером» (ApplyShiftClosedByServer) как и сторож смены раз в 90 с; сервер сам откажет продаже в закрытой смене. Если закрытие УЖЕ известно, смена не «открыта» и ветка ниже блокирует оплату.
         if (_session.IsShiftOpen)
-            await CheckShiftOnServerAsync(TimeSpan.FromSeconds(4)).ConfigureAwait(true);
+            await Task.WhenAny(CheckShiftOnServerAsync(TimeSpan.FromSeconds(4)), Task.Delay(TimeSpan.FromSeconds(1))).ConfigureAwait(true);
         if (_session.IsShiftOpen)
         {
             // 2026-10-22 (смена 23 ч): 23 ч и больше — строка под чеком при каждой оплате (оплату не блокирует).

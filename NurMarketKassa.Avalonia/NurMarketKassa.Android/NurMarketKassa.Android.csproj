@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- 2026-10-04, владелец: Android-версия кассы для кассовых аппаратов на Android (тип CaravPOS:
        большой сенсорный экран, второй экран покупателя, встроенный термопринтер, сканер).
        Как и NurMarketKassa.Portable, этот проект собирает ТОТ ЖЕ код Windows-кассы (файлы
@@ -33,9 +33,9 @@
     <ApplicationId>kg.nurmarket.kassa</ApplicationId>
     <ApplicationTitle>NurCRM Kassa</ApplicationTitle>
     <!-- versionCode Android — целое, растёт с каждой сборкой для клиентов: 1.17.44 → 11744. -->
-    <ApplicationVersion>11801</ApplicationVersion>
-    <ApplicationDisplayVersion>1.18.1</ApplicationDisplayVersion>
-    <Version>1.18.1</Version>
+    <ApplicationVersion>11802</ApplicationVersion>
+    <ApplicationDisplayVersion>1.18.2</ApplicationDisplayVersion>
+    <Version>1.18.2</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
 

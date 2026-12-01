@@ -188,10 +188,9 @@ public sealed partial class PosCheckoutService
             PosLogger.Log($"PAY quick: кассир отложил чек в очередь после «Сервер занят» — на сервер не идём, ключ {key}.", "PAYMENT");
         // 2026-11-28 (ответ Умара 28.11): 409 in_progress (+ Retry-After: 1) — сервер ещё выполняет первый запрос с этим ключом. Повторяем тем же ключом через Retry-After, до трёх раз сверх обычных
         // попыток; это не авария сервера и не повод класть чек в очередь сразу (см. CheckoutIdempotency).
-        var inProgressRetries = 0;
-        for (var attempt = 1; attempt <= 3 + inProgressRetries && !done && !deferNow; attempt++)
+        var inProgressGiveUp = false;
+        for (var attempt = 1; attempt <= 3 && !done && !deferNow; attempt++)
         {
-            TimeSpan? inProgressPause = null;
             // 409 price_changed верим только на самую первую отправку этого ключа: на повтор после обрыва/таймаута продажа с ним уже могла пройти.
             var priceRefusalIsFinal = !keyMaybeSentBefore && attempt == 1;
             _quickKeyMaybeSent = key;
@@ -285,15 +284,11 @@ public sealed partial class PosCheckoutService
                 // 2026-11-28 (ответ Умара): «запрос с этим ключом ещё выполняется» — продажа МОГЛА пройти (maybeProcessed), поэтому только тот же ключ, никакого старого пути.
                 transient = ex;
                 maybeProcessed = true;
-                if (++inProgressRetries > CheckoutIdempotency.MaxInProgressRetries)
-                {
-                    inProgressRetries = CheckoutIdempotency.MaxInProgressRetries;
-                    PosLogger.Log($"PAY quick: 409 in_progress {CheckoutIdempotency.MaxInProgressRetries + 1} раза подряд — чек в очередь с тем же ключом {key} (досылка повторит). {CheckoutIdempotency.DescribeForLog(ex, key)}", "PAYMENT");
-                    break;
-                }
-
-                inProgressPause = CheckoutIdempotency.InProgressWait(ex);
-                PosLogger.Log($"PAY quick: 409 in_progress (повтор {inProgressRetries} из {CheckoutIdempotency.MaxInProgressRetries}) — пауза {inProgressPause.Value.TotalSeconds:0.#} с, тот же ключ {key}.", "PAYMENT");
+                // 2026-12-03 (оплата не ждёт сервер): «ещё выполняется» — не ждём Retry-After на пути кассира, чек сразу в очередь с тем же ключом; досылка повторит через Retry-After сама
+                // (SyncService.QuickReplay), а при одновременной досылке и первом запросе «ещё выполняется» остаётся временным ответом (не «Требует проверки»).
+                inProgressGiveUp = true;
+                PosLogger.Log($"PAY quick: 409 in_progress — чек сразу в очередь с тем же ключом {key} (досылка повторит). {CheckoutIdempotency.DescribeForLog(ex, key)}", "PAYMENT");
+                break;
             }
             catch (ApiException ex) when (CheckoutIdempotency.IsConflict(ex))
             {
@@ -312,11 +307,10 @@ public sealed partial class PosCheckoutService
                     // 2026-10-30 (приёмка 1.17.66, «Важно» 1): сервер отклонил запрос ДО обработки (ограничение частоты) — продажи нет. Срок ответа уже продлён на паузу
                     // (ServerOutageMonitor.NoteThrottled → CheckoutAsync), повтор щит выдержит сам. Второй 429 подряд — не крутим дальше: «Сервер занят», выбор кассира.
                     PosLogger.Log($"PAY quick: 429 «сервер занят» (попытка {attempt}), пауза {ApiThrottle.RemainingBlock.TotalSeconds:0} с, повтор тем же ключом.", "WARNING");
-                    if (++throttled429 >= 2)
-                    {
-                        busyGiveUp = true;
-                        break;
-                    }
+                    // 2026-12-03 (оплата не ждёт сервер): первый же 429 — не крутим повтор и не спрашиваем кассира, чек сразу в очередь с тем же ключом.
+                    throttled429++;
+                    busyGiveUp = true;
+                    break;
                 }
                 else
                 {
@@ -372,14 +366,13 @@ public sealed partial class PosCheckoutService
                     break;
             }
 
-            if (!done && (attempt < 3 || inProgressPause is not null))
+            if (!done && attempt < 3)
             {
                 // 2026-09-29: паузы между повторами — 0,25 и 0,5 с вместо 1 и 2 с: при сбое сервера
                 // все три попытки укладываются в окно ожидания оплаты (владелец: не больше 2 с).
-                // 2026-11-28: после 409 in_progress пауза — Retry-After сервера (секунда); окно ответа начинается заново от ответа сервера (ResponseWatch), так что секунда в него укладывается.
                 try
                 {
-                    await Task.Delay(inProgressPause ?? TimeSpan.FromMilliseconds(250 * attempt), serverWait).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt), serverWait).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
@@ -400,7 +393,10 @@ public sealed partial class PosCheckoutService
             // 2026-10-30 (приёмка 1.17.66, «Важно» 1): 429 — тоже не авария: сервер жив, просил паузу. Срок мог выйти ПОСЛЕ паузы 429 (budgetExpired) — это «занят», а не «молчит».
             var throttledOnly = deferNow || busyGiveUp || ApiThrottle.IsThrottled(transient)
                                 || (budgetExpired && ApiThrottle.ThrottledSince(_payStartedUtc));
-            if (throttledOnly && !deferNow && (IsQueueablePayment(request.PaymentMethod) || !maybeProcessed))
+            // 2026-12-03 (оплата не ждёт сервер): вопрос «Сервер занят: повторить / отложить» на пути оплаты больше не показывается — чек сразу встаёт в очередь с тем же ключом
+            // (ниже); у «в долг» без связи — существующий путь офлайн-долга. Здесь только снимаем «в полёте», если запрос не уходил.
+            var queueNow = throttledOnly || budgetExpired || inProgressGiveUp;
+            if (throttledOnly && !deferNow)
             {
                 // Чистый 429 (продажи нет): запись «в полёте» не нужна, ключ остаётся для повтора (кассир выбирает «Повторить» или «Отложить в очередь»).
                 if (!maybeProcessed)
@@ -416,8 +412,7 @@ public sealed partial class PosCheckoutService
                     PendingUnknownCheckoutStore.Save(UnknownToEntry(_unknownCheckout));
                 }
 
-                PosLogger.Log($"PAY quick: сервер занят (429) дольше срока оплаты ({sw.ElapsedMilliseconds} мс) — аварию не объявляем, выбор кассира: повторить / отложить в очередь. Ключ {key} сохранён.", "PAYMENT");
-                return PosCheckoutResult.ServerBusyFailure(ServerBusyQuestion(IsQueueablePayment(request.PaymentMethod)), IsQueueablePayment(request.PaymentMethod));
+                PosLogger.Log($"PAY quick: сервер занят (429) ({sw.ElapsedMilliseconds} мс) — аварию не объявляем, чек в очередь с тем же ключом {key}.", "PAYMENT");
             }
 
             // 2026-11-28 (ответ Умара): 409 in_progress / idempotency_conflict — сервер жив и ответил по существу (занят нашим же прошлым запросом / не принял другое тело): аварию не объявляем.
@@ -435,14 +430,20 @@ public sealed partial class PosCheckoutService
             // 2026-10-29 (аварийный аудит, п. 2): «в долг» и смешанную очередь не принимает, а продажа с этим ключом МОГЛА пройти. Раньше кассира
             // отправляли «взять наличные» (вторая продажа + ложный долг), а ключ жил только в памяти. Теперь ключ и тело — на диск, оплата
             // повторяется только тем же составом и тем же ключом (сервер вернёт прежнюю продажу).
-            if (!IsQueueablePayment(request.PaymentMethod) && maybeProcessed)
+            // 2026-12-03: срок вышел / «занят» / «ещё выполняется» — сервер не ответил по существу, ключ на диске: «в долг» идёт тем же путём офлайн-долга с ЭТИМ ключом
+            // (как в CheckoutAsync для повтора после неясной оплаты) — если продажа на сервере уже есть, досылка получит «replayed». Остальные неясные исходы (500, конфликт ключа) — как раньше.
+            if (!IsQueueablePayment(request.PaymentMethod) && maybeProcessed && !queueNow)
                 return SaveUnknownQuickCheckout(request, key, fingerprint);
             // 2026-11-02 (К2-14): «в долг» при отказе соединения (запрос точно не уходил) — сразу офлайн-долг по кэшу клиентов; «смешанная» получит своё понятное «недоступна без связи».
             var notSentDebt = !IsQueueablePayment(request.PaymentMethod) && !maybeProcessed;
-            var reason = throttledOnly
+            var reason = deferNow
                 ? Tr.T("Сервер был занят (429) — чек отложен в очередь по выбору кассира.", "Сервер бош эмес болчу (429) — чек кассирдин тандоосу боюнча кезекке коюлду.",
                     "The server was busy (429) — the receipt was deferred to the queue at the cashier's choice.", "Sunucu meşguldü (429) — fiş kasiyerin tercihiyle kuyruğa alındı.",
                     "Server band edi (429) — chek kassir tanloviga ko'ra navbatga qo'yildi.")
+                : throttledOnly || inProgressGiveUp
+                ? Tr.T("Сервер занят или ещё обрабатывает чек — чек поставлен в очередь и отправится сам.", "Сервер бош эмес же чекти али иштетип жатат — чек кезекке коюлду, өзү жөнөтүлөт.",
+                    "The server is busy or still processing the receipt — the receipt was queued and will be sent automatically.", "Sunucu meşgul veya fişi hâlâ işliyor — fiş kuyruğa alındı ve kendiliğinden gönderilecek.",
+                    "Server band yoki chekni hali ishlamoqda — chek navbatga qo'yildi va o'zi yuboriladi.")
                 : Tr.T("Таймаут оплаты или потеря сети.", "Төлөмдү күтүү убактысы бүттү же тармак үзүлдү.",
                 "Payment timed out or the connection was lost.", "Ödeme zaman aşımına uğradı veya ağ bağlantısı koptu.",
                 "To'lov vaqti tugadi yoki tarmoq uzildi.");
@@ -450,7 +451,9 @@ public sealed partial class PosCheckoutService
                 .ConfigureAwait(false);
             // 2026-11-27: смешанная теперь встаёт в очередь с этим ключом; если записать её не вышло (дата ПК, база), а продажа с ключом МОГЛА пройти —
             // как раньше: ключ и тело на диск, повтор тем же ключом (второй продажи нет).
-            if (!offline.SavedOffline && maybeProcessed && IsMixedPayment(request.PaymentMethod))
+            // 2026-12-03: то же для «в долг» (офлайн-долг не записан — отказ по кэшу клиента, дата ПК, база): продажа с ключом МОГЛА пройти — ключ и тело на диск, повтор тем же ключом. Вопрос «подтвердить долг» остаётся вопросом.
+            if (!offline.SavedOffline && maybeProcessed && !offline.OfflineDebtConfirmRequired
+                && (IsMixedPayment(request.PaymentMethod) || !IsQueueablePayment(request.PaymentMethod)))
                 return SaveUnknownQuickCheckout(request, key, fingerprint);
             // Долг и смешанную очередь не принимает — ключ остаётся за чеком: повтор оплаты тем же
             // составом вернёт уже проведённую продажу, а не создаст вторую.
