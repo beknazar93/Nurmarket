@@ -100,7 +100,7 @@ public sealed class BranchesWindow : Window, IOwnerSection
                 "Филиалдар жана товарды башкы кампа менен филиалдардын ортосунда жылдыруу — NurCRM сайты менен жалпы. Калдыктар дароо өзгөрөт.",
                 "Branches and moving goods between the main warehouse and branches are shared with the NurCRM website. Stock changes right away.",
                 "Şubeler ve ana depo ile şubeler arasındaki ürün transferleri NurCRM sitesiyle ortaktır. Stok hemen değişir.",
-                "Filiallar va mahsulotni asosiy ombor bilan filiallar o'rtasida ko'chirish — NurCRM sayti bilan umumiy. Qoldiqlar darhol o'zgaradi."),
+                "Filiallar va mahsulotni asosiy ombor bilan filiallar o'rtasida ko'chirish — NurCRM sayti bilan umumiy. Qoldiqlar darhol o'zgaradi.") + " " + AddBranchViaSupportText,
             FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12),
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
@@ -116,8 +116,11 @@ public sealed class BranchesWindow : Window, IOwnerSection
         refresh.Click += async (_, _) => await LoadBranchesAsync().ConfigureAwait(true);
         Grid.SetColumn(refresh, 1);
         branchTools.Children.Add(refresh);
-        var create = UiKit.Primary(this, T("＋ Новый филиал", "＋ Жаңы филиал", "＋ New branch", "＋ Yeni şube", "＋ Yangi filial"));
+        // 2026-11-30 (задача K, ответ Умара): новые филиалы добавляет ТОЛЬКО техподдержка — POST users/branches/ от клиента отвечает 403. Вместо «＋ Новый филиал» — «Написать в поддержку»
+        // (обращение через существующий механизм поддержки, SupportRequestWindow); правка, включение/выключение, удаление и перемещения не тронуты.
+        var create = UiKit.Primary(this, T("Написать в поддержку", "Колдоого жазуу", "Contact support", "Destek ile iletişim", "Yordamga yozish"));
         create.Margin = new Thickness(8, 0, 0, 0);
+        Avalonia.Controls.ToolTip.SetTip(create, AddBranchViaSupportText);
         create.Click += async (_, _) => await EditBranchAsync(null).ConfigureAwait(true);
         Grid.SetColumn(create, 2);
         branchTools.Children.Add(create);
@@ -363,11 +366,11 @@ public sealed class BranchesWindow : Window, IOwnerSection
         }
         else
         {
-            _branchList.Children.Add(StateBlock.Empty(T("Филиалов пока нет. Нажмите «＋ Новый филиал» — потом товар можно будет перемещать с главного склада в филиал (вкладка «Перемещения»). Можно до 3 филиалов.",
-                "Азырынча филиал жок. «＋ Жаңы филиал» басыңыз — анан товарды башкы кампадан филиалга жылдырса болот («Жылдыруулар» өтмөгү). 3 филиалга чейин болот.",
-                "No branches yet. Press “＋ New branch” — then you can move goods from the main warehouse to it (the “Transfers” tab). Up to 3 branches.",
-                "Henüz şube yok. «＋ Yeni şube»ye basın — sonra ürünleri ana depodan şubeye taşıyabilirsiniz («Transferler» sekmesi). En fazla 3 şube.",
-                "Hozircha filial yo'q. «＋ Yangi filial»ni bosing — keyin mahsulotni asosiy ombordan filialga ko'chirish mumkin («Ko'chirishlar» bo'limi). 3 tagacha filial.")));
+            _branchList.Children.Add(StateBlock.Empty(T("Филиалов пока нет. Чтобы добавить филиал, обратитесь в техподдержку (кнопка «Написать в поддержку») — потом товар можно будет перемещать с главного склада в филиал (вкладка «Перемещения»). Можно до 3 филиалов.",
+                "Азырынча филиал жок. Филиал кошуу үчүн техкөмөккө кайрылыңыз («Колдоого жазуу» баскычы) — анан товарды башкы кампадан филиалга жылдырса болот («Жылдыруулар» өтмөгү). 3 филиалга чейин болот.",
+                "No branches yet. To add a branch, contact technical support (the “Contact support” button) — then you can move goods from the main warehouse to it (the “Transfers” tab). Up to 3 branches.",
+                "Henüz şube yok. Şube eklemek için teknik destekle iletişime geçin («Destek ile iletişim» düğmesi) — sonra ürünleri ana depodan şubeye taşıyabilirsiniz («Transferler» sekmesi). En fazla 3 şube.",
+                "Hozircha filial yo'q. Filial qo'shish uchun texnik yordamga murojaat qiling («Yordamga yozish» tugmasi) — keyin mahsulotni asosiy ombordan filialga ko'chirish mumkin («Ko'chirishlar» bo'limi). 3 tagacha filial.")));
             return;
         }
         var query = (_branchSearch.Text ?? "").Trim();
@@ -441,12 +444,24 @@ public sealed class BranchesWindow : Window, IOwnerSection
         return card;
     }
 
+    /// <summary>2026-11-30 (задача K): «Чтобы добавить филиал, обратитесь в техподдержку» — на 5 языках (подсказка страницы, пустой список, подсказка кнопки).</summary>
+    internal static string AddBranchViaSupportText => T("Чтобы добавить филиал, обратитесь в техподдержку.",
+        "Филиал кошуу үчүн техкөмөккө кайрылыңыз.",
+        "To add a branch, contact technical support.",
+        "Şube eklemek için teknik destekle iletişime geçin.",
+        "Filial qo'shish uchun texnik yordamga murojaat qiling.");
+
     private async Task EditBranchAsync(Branch? branch)
     {
-        if (branch == null && _branches.Count >= MaxBranches)
+        if (branch == null)
         {
-            await InfoAsync(T($"Можно создать максимум {MaxBranches} филиала.", $"Эң көп {MaxBranches} филиал түзсө болот.", $"You can create at most {MaxBranches} branches.",
-                $"En fazla {MaxBranches} şube oluşturabilirsiniz.", $"Ko'pi bilan {MaxBranches} ta filial yaratish mumkin.")).ConfigureAwait(true);
+            // 2026-11-30 (задача K): новый филиал создаёт только техподдержка (POST users/branches/ клиенту — 403) — открываем обращение с готовым текстом; сервер не вызываем.
+            var request = T("Прошу добавить новый филиал.\nНазвание: \nАдрес: \nТелефон: ",
+                "Жаңы филиал кошуңузду суранам.\nАталышы: \nДареги: \nТелефону: ",
+                "Please add a new branch.\nName: \nAddress: \nPhone: ",
+                "Lütfen yeni bir şube ekleyin.\nAd: \nAdres: \nTelefon: ",
+                "Iltimos, yangi filial qo'shing.\nNomi: \nManzil: \nTelefon: ");
+            await SupportRequestWindow.ShowAsync(this, T("филиалы", "филиалдар", "branches", "şubeler", "filiallar"), request).ConfigureAwait(true);
             return;
         }
         var dialog = new BranchEditDialog(branch);
@@ -1116,11 +1131,14 @@ public sealed class BranchEditDialog : Window
         ShowError("");
         try
         {
+            // 2026-11-30 (задача K): создания филиала с клиента больше нет (POST users/branches/ — 403, филиалы добавляет техподдержка); диалог только правит существующий.
             if (_branch == null)
-                await _api.RequestAsync(HttpMethod.Post, "api/users/branches/", body, null, CancellationToken.None, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            else
-                await _api.RequestAsync(new HttpMethod("PATCH"), $"api/users/branches/{Uri.EscapeDataString(_branch.Id)}/", body, null, CancellationToken.None, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            PosLogger.Log($"Филиалы: «{name}» {(_branch == null ? "создан" : "изменён")}.", "INFO");
+            {
+                ShowError(BranchesWindow.AddBranchViaSupportText);
+                return;
+            }
+            await _api.RequestAsync(new HttpMethod("PATCH"), $"api/users/branches/{Uri.EscapeDataString(_branch.Id)}/", body, null, CancellationToken.None, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            PosLogger.Log($"Филиалы: «{name}» изменён.", "INFO");
             _shell.IsBusy = false;
             Close(true);
         }

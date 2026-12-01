@@ -156,6 +156,10 @@
         <Style Selector="ListBox.cart-list ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.cart-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent"/>
         </Style>
+        <!-- 2026-11-29 (жалоба «трудно удалить из корзины»): выделенная строка видна — клавиши «−» и Delete работают по ней (раньше «−» трогала только последнюю строку, выделение не было видно). -->
+        <Style Selector="ListBox.cart-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.cart-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
+        </Style>
 
         <!-- Стили для вкладок чека -->
         <!-- 2026-09-29, жалоба магазина «нажал "+ Новый чек", отсканировал товар — создаётся ещё
@@ -767,7 +771,8 @@
                     </Grid>
                 </Border>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                <ScrollViewer Classes="cart-scroll"
+                              VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
                               HorizontalAlignment="Stretch"
                               VerticalAlignment="Stretch"

@@ -70,6 +70,7 @@ public partial class RongtaScaleSettingsWindow : Window
             "Rongta scales (RLS1000/RLS1100): the till writes goods into the scale itself. Follow the three steps below.",
             "Rongta tartılar (RLS1000/RLS1100): kasa ürünleri tartıya kendisi yazar. Aşağıdaki üç adımı izleyin.",
             "Rongta tarozilari (RLS1000/RLS1100): kassa tovarlarni taroziga o‘zi yozadi. Quyidagi uch qadamni bajaring.");
+        IntroText.Text = ScaleUi.KassaIntro("Rongta", IntroText.Text); // 2026-11-29: в кассе — без «касса отправляет товары на весы» (отправка только в программе владельца)
 
         // 2026-11-13 (Н-3): первая вкладка — «Быстрая настройка» в три шага (общий блок ScaleUi.QuickSetup), последняя — «Для мастера»
         // (подробная проверка связи, RLS1000, способы через файл и «свой сервер»). «Штрих-код» остаётся третьей (ShowBarcodeTab).

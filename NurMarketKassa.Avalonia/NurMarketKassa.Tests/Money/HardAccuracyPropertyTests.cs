@@ -178,6 +178,90 @@ public sealed class HardAccuracyPropertyTests : IDisposable
             (shown + totals.RoundingAdjustment).Should().Be(D(totals.TotalDue), $"шаг весов 1 сом: строки + «Округление весовых» = итог ({spec})");
         }, iter: 300, threads: 1);
 
+    // ───────────── 2026-11-29: скидка 100 % на ВЕСОВУЮ строку (деньги) ─────────────
+    // 1898,44 × 8,881 = 16 860,04564: скидка 100 % считалась от точной суммы вверх (16 860,05), а строка в подытоге сервера — вниз (16 860,04): скидка на 0,01 больше строки, итог −0,01, лишняя
+    // строка «Округление весовых −0,01» и блок оплаты «Итог чека отрицательный». Теперь скидка весовой строки не выше суммы строки по правилу сервера.
+
+    private static readonly LineSpec WeighedExample = new(189844, true, 8881, 1, 100);
+
+    [Theory]
+    [InlineData(0)] // вниз от суммы весовых (без признака weight_line_total_floor)
+    [InlineData(1)] // каждая весовая строка вниз до 0,01
+    [InlineData(2)] // шаг весов 1 сом
+    public void WeighedLine_Discount100Percent_IsFree_NoNegativeTotal_NoRoundingLine_PaymentNotBlocked(int rule)
+    {
+        SetRule(rule);
+        var cart = Build(new CartSpec([WeighedExample], 0, 0));
+        var totals = CartTotalsCalculator.Calculate(cart.Root);
+        totals.TotalDue.Should().Be(0, $"строка со скидкой 100 % бесплатна (правило {rule})");
+        totals.RawTotal.Should().BeGreaterThanOrEqualTo(0, "итог не отрицательный — иначе оплата блокируется («Итог чека отрицательный из-за «Расхода»…»)");
+        totals.RoundingAdjustment.Should().Be(0m, "лишней строки «Округление весовых −0,01» нет");
+        cart.Root.GetProperty("items")[0].GetProperty("line_total").GetDecimal().Should().Be(0m);
+        // на сервер уходит скидка не выше суммы строки по правилу сервера (вниз)
+        var item = cart.Root.GetProperty("items")[0];
+        var floor = QuantityRules.FloorToStep(16860.04564m, rule == 2 ? 1m : 0.01m);
+        D(CartDisplayHelper.EffectiveLineDiscount(item)).Should().BeLessThanOrEqualTo(floor);
+        D(QuickCheckoutBody.ComputeTotal(Body(cart))).Should().Be(0m, "тело запроса на сервер даёт тот же итог");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void WeighedLine_Discount100Percent_WithAnotherPaidLine_TotalIsOnlyThePaidLine(int rule)
+    {
+        SetRule(rule);
+        var paid = new LineSpec(10000, false, 2, 0, 0); // 2 × 100,00 = 200,00
+        var cart = Build(new CartSpec([WeighedExample, paid], 0, 0));
+        var totals = CartTotalsCalculator.Calculate(cart.Root);
+        totals.TotalDue.Should().Be(200.00);
+        totals.RawTotal.Should().Be(200.00);
+        totals.RoundingAdjustment.Should().Be(0m);
+        D(QuickCheckoutBody.ComputeTotal(Body(cart))).Should().Be(200.00m);
+    }
+
+    [Theory]
+    [InlineData(189844, 8881, 100, 0)]
+    [InlineData(189844, 8881, 100, 1)]
+    [InlineData(189844, 8881, 50, 0)]
+    [InlineData(189844, 8881, 50, 1)]
+    [InlineData(25001, 3333, 100, 1)]
+    [InlineData(99999, 9999, 100, 0)]
+    [InlineData(99999, 9999, 100, 1)]
+    [InlineData(12345, 777, 50, 1)]
+    [InlineData(1, 5, 100, 0)]      // сумма строки меньше копейки
+    [InlineData(1, 5, 100, 1)]
+    [InlineData(300000, 9999, 100, 1)]
+    public void WeighedLine_OtherPricesAndWeights_PercentDiscount_StaysConsistent(int priceCents, int grams, int percent, int rule)
+    {
+        SetRule(rule);
+        var cart = Build(new CartSpec([new LineSpec(priceCents, true, grams, 1, percent)], 0, 0));
+        var totals = CartTotalsCalculator.Calculate(cart.Root);
+        totals.RawTotal.Should().BeGreaterThanOrEqualTo(0, "итог чека не отрицательный — оплата не блокируется");
+        totals.TotalDue.Should().BeGreaterThanOrEqualTo(0);
+        var shown = cart.Root.GetProperty("items").EnumerateArray().Sum(it => it.GetProperty("line_total").GetDecimal());
+        (shown + totals.RoundingAdjustment).Should().Be(D(totals.TotalDue), "на экране и на чеке: строки + «Округление» = итог");
+        D(QuickCheckoutBody.ComputeTotal(Body(cart))).Should().Be(D(totals.TotalDue), "касса и тело запроса на сервер совпадают");
+        if (percent == 100)
+        {
+            totals.TotalDue.Should().Be(0);
+            totals.RoundingAdjustment.Should().Be(0m);
+        }
+    }
+
+    [Fact]
+    public void NotWeighedLine_Discount100Percent_IsUnchanged()
+    {
+        SetRule(1);
+        // обычная (не весовая) строка: 3 × 33,33 = 99,99, скидка 100 % — вся строка, без «Округления»
+        var cart = Build(new CartSpec([new LineSpec(3333, false, 3, 1, 100)], 0, 0));
+        var totals = CartTotalsCalculator.Calculate(cart.Root);
+        totals.TotalDue.Should().Be(0);
+        totals.RawTotal.Should().Be(0);
+        totals.RoundingAdjustment.Should().Be(0m);
+        cart.Root.GetProperty("items")[0].GetProperty("line_total").GetDecimal().Should().Be(0m);
+        D(CartDisplayHelper.EffectiveLineDiscount(cart.Root.GetProperty("items")[0])).Should().Be(99.99m, "скидка штучной строки по-прежнему вся сумма строки");
+    }
+
     [Fact]
     public void CheckoutWindow_DiscountTypedThere_GivesSameTotalAsCart() =>
         Gen.Select(CartGen, RuleGen).Sample((spec, rule) =>

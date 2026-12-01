@@ -1479,7 +1479,7 @@
   <x:String x:Key="scaleSetup.weighing.title">Scale at the till (weighing)</x:String>
   <x:String x:Key="scaleSetup.weighing.desc">The scale at the till is connected to the computer by cable (COM/USB): the till reads the weight itself while the item is on the scale.</x:String>
   <x:String x:Key="scaleSetup.label.title">Label-printing scales</x:String>
-  <x:String x:Key="scaleSetup.label.desc">Floor scales print a label with a barcode. The till sends them the list of weighed goods with prices. Choose your scale brand — only its settings appear below.</x:String>
+  <x:String x:Key="scaleSetup.label.desc">Floor scales print a label with a barcode. The owner’s program sends them the list of weighed goods with prices. Choose your scale brand — only its settings appear below.</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh">Shtrih-PRINT (Shtrih-M)</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh.sub">Directly over the network or via the NurCRM server</x:String>
   <x:String x:Key="scaleSetup.brand.rongta.sub">RLS1000 / RLS1100 — via the RLS1000 software</x:String>
@@ -1488,13 +1488,13 @@
   <x:String x:Key="scaleSetup.route.label">How to send goods</x:String>
   <x:String x:Key="scaleSetup.route.server">Via the NurCRM server</x:String>
   <x:String x:Key="scaleSetup.route.direct">Directly over the network</x:String>
-  <x:String x:Key="scaleSetup.rongta.hint">Rongta has no network protocol of its own: the till prepares the list and starts the upload in RLS1000. The address and port here are for “Check connection”.</x:String>
+  <x:String x:Key="scaleSetup.rongta.hint">Rongta has no network protocol of its own: the owner’s program prepares the list and starts the upload in RLS1000. The address and port here are for “Check connection”.</x:String>
   <x:String x:Key="scaleSetup.rongta.routeSite">Via the website and RLS1000</x:String>
   <x:String x:Key="scaleSetup.rongta.routeServer">Till’s own server</x:String>
   <x:String x:Key="scaleSetup.rongta.routeLan">Directly over the network (no RLS1000)</x:String>
   <x:String x:Key="scaleSetup.rongta.serverPort">Own server port</x:String>
-  <x:String x:Key="scaleSetup.tm.hint">The till sends goods to the scale itself over the network (TCP). The default port is 4001; the scale address is in “Russian Scale”: “Communication settings → Ethernet settings”.</x:String>
-  <x:String x:Key="scaleSetup.ai.hint">AI scales have no common protocol — each model comes with its own software. The till saves a file (PLU, name, unit, price) and you load it with the scale’s software. No address is needed.</x:String>
+  <x:String x:Key="scaleSetup.tm.hint">The owner’s program sends goods to the scale itself over the network (TCP). The default port is 4001; the scale address is in “Russian Scale”: “Communication settings → Ethernet settings”.</x:String>
+  <x:String x:Key="scaleSetup.ai.hint">AI scales have no common protocol — each model comes with its own software. The owner’s program saves a file (PLU, name, unit, price) and you load it with the scale’s software. No address is needed.</x:String>
   <x:String x:Key="scaleSetup.btn.check">Check connection</x:String>
   <x:String x:Key="scaleSetup.btn.find">Find on network…</x:String>
   <x:String x:Key="scaleSetup.btn.settings">Set up the scale…</x:String>

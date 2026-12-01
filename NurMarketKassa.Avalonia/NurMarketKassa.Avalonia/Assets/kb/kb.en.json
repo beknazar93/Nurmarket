@@ -305,7 +305,7 @@
       {
        "id": "продажи-как-продать-в-долг",
        "title": "How to sell on credit",
-       "text": "Шаг 1. Press “Pay”.\nШаг 2. Choose the “On credit” method.\nШаг 3. Press “Choose client” and find the client by name or phone number, or create a new one (the “New client” block: name, phone → “+ Add client”).\nШаг 4. In the “Paid now (0 — all on credit)” field, enter the amount the customer pays now, or leave 0 to put the whole amount on credit.\nШаг 5. The POS shows how much “Remains as debt”.\nШаг 6. Press “Pay N som”.\nВажно: You cannot sell on credit without selecting a client. The debt is paid off later via “Pay debt”.",
+       "text": "Шаг 1. Press “Pay”.\nШаг 2. Choose the “On credit” method.\nШаг 3. Press “Choose client” and find the client by name or phone number, or create a new one (the “New client” block: name, phone → “+ Add client”).\nШаг 4. In the “Paid now (0 — all on credit)” field, enter the amount the customer pays now, or leave 0 to put the whole amount on credit.\nШаг 5. The POS shows how much “Remains as debt”. If the customer pays part now, choose how: “Cash” (default) or “Non-cash” (transfer, card, QR); the non-cash part does not go into the shift cash.\nШаг 6. Press “Pay N som”.\nВажно: You cannot sell on credit without selecting a client. The debt is paid off later via “Pay debt”.",
        "keywords": [
         "debt",
         "on credit",
@@ -459,6 +459,19 @@
         "дубликат",
         "перепечатать"
        ]
+      },
+      {
+       "id": "продажи-настроить-qr-и-отступы-чека",
+       "title": "Set up the QR, margins and test print of the receipt",
+       "text": "Open Settings → “Printing” → the “Receipt margins and QR” card: choose the QR size (small, medium, large), position (left, center, right) and the caption above the QR (empty — none), set the “Top margin” and the “Bottom margin before cut” in mm (0–30; if the cutter touches the last line, increase the bottom one, usually 6–8 mm is needed), check the preview and press “Test print QR”, then “Save”.",
+       "keywords": [
+        "QR",
+        "margin",
+        "receipt margins",
+        "test print QR",
+        "tape",
+        "cutter"
+       ]
       }
      ]
     }
@@ -503,7 +516,7 @@
       {
        "id": "в2-экран-без-полос-прокрутки-одно-окно",
        "title": "A screen without scroll bars and “one window — one instance”",
-       "text": "Шаг 1. Scroll bars no longer take up room: a thin bar appears over the content only while you scroll, then disappears.\nШаг 2. You can scroll with the mouse wheel, the touchpad or a finger on a touch screen (dragging and inertia work). In dialog windows and some lists the bar is hidden completely, and scrolling works the same.\nШаг 3. One window — one instance: if a window is already open (for example “Old import”), pressing the button again does not open a second window but brings the open one to the front; a minimized one is restored.\nВажно: A quick double click on a dialog button does not open the window twice either.",
+       "text": "Шаг 1. Scroll bars no longer take up room: a thin bar appears over the content only while you scroll, then disappears.\nШаг 2. You can scroll with the mouse wheel, the touchpad or a finger on a touch screen (dragging and inertia work). In dialog windows and some lists the bar is hidden completely, and scrolling works the same.\nШаг 3. One window — one instance: if a window is already open (for example “Old import”), pressing the button again does not open a second window but brings the open one to the front; a minimized one is restored.\nШаг 4. If Windows treats the touch screen as a mouse and buttons stay small, open “Settings → Screen → Touch mode” and choose “On” (“Auto” — as before).\nВажно: A quick double click on a dialog button does not open the window twice either.",
        "keywords": [
         "scroll bar",
         "scrolling",
@@ -511,6 +524,7 @@
         "touchpad",
         "touch screen",
         "finger",
+        "touch mode",
         "window opens twice",
         "one window"
        ],
@@ -2004,6 +2018,19 @@
      "title": "",
      "articles": [
       {
+       "id": "сотрудники-бейдж-кассира-печать-и-отправка",
+       "title": "Cashier badge: print or send the sign-in QR",
+       "text": "Шаг 1. In the owner program: Settings → Employees → the employee's “Sign-in QR” → “Issue QR” (term and PIN optional).\nStep 2. While the QR is shown in the window, press “Print…”: “A4 sheet” (name, role, shop, QR and a cut line; choose the printer) or “Receipt tape (58/80 mm)” — on the receipt printer.\nStep 3. “Send…”: “Save as PDF” (A4 sheet or tape), “Copy the image” (paste into WhatsApp or Telegram), “Open the folder” with the saved file.\nВажно: the QR is shown once — without it the buttons are disabled (“Issue a QR first”). The badge holds no password or PIN; keep the PDF and the image like a key.",
+       "keywords": [
+        "badge",
+        "sign-in qr",
+        "print badge",
+        "badge pdf",
+        "qr sign-in"
+       ],
+       "images": []
+      },
+      {
        "id": "сотрудники-как-добавить-сотрудника",
        "title": "How to add an employee",
        "text": "Шаг 1. Open in the owner program: “Settings” → “Employees”.\nШаг 2. If there are no roles yet, click “+ Add role” and enter the “Role name”.\nШаг 3. Click “+ Add employee” and fill in “Email”, “First name”, “Last name”, and “Role” (all fields are required).\nШаг 4. Click “Create” — the POS shows the employee's login and password; copy them (“Copy”) and click “Done”.\nШаг 5. Enter the employee's access codes and click “Save”.\nВажно: The password is shown only once — give it to the employee right away. To import employees already created on the website, use the “Load from website” button.",
@@ -2172,7 +2199,7 @@
       {
        "id": "настройки-и-оборудование-как-отправить-весовые-товары-на-вес",
        "title": "How to send weighed products to a label-printing scale",
-       "text": "Шаг 1. Open “Settings” → “Scales” (owner program), the “Label scales” tab.\nШаг 2. Click “Configure…” next to the scale (or “+ Add a scale”), choose the brand — “Shtrih-PRINT (Shtrih-M)”, “Rongta”, “TM-30F (Dahua)” or “AI scales” — enter the address, click “Check connection” and “Save”.\nШаг 3. Click “Send goods” next to this scale.\nШаг 4. In the “Send goods to the scale” window tick the products (“Select all” / “Clear selection”) and, if needed, set the “Starting PLU:”.\nШаг 5. Click “Send to the scale”, or “Save CSV” to load the file into the scale manually.\nВажно: On the “Start” plan sending to scales is a paid add-on (Marketplace → “Extras”). The full guide for all scales is in the “Scales” section.",
+       "text": "Шаг 1. Open “Settings” → “Scales” (owner program), the “Label scales” tab.\nШаг 2. Click “Configure…” next to the scale (or “+ Add a scale”), choose the brand — “Shtrih-PRINT (Shtrih-M)”, “Rongta”, “TM-30F (Dahua)” or “AI scales” — enter the address, click “Check connection” and “Save”.\nШаг 3. Click “Send goods” next to this scale.\nШаг 4. In the “Send goods to the scale” window tick the products (“Select all” / “Clear selection”) and, if needed, set the “Starting PLU:”.\nШаг 5. Click “Send to the scale”, or “Save CSV” to load the file into the scale manually.\nВажно: On the “Start” plan sending to scales is a paid add-on (Marketplace → “Extras”). The full guide for all scales is in the “Scales” section. Sending prices to scales is done in the owner program (the till has no such option).",
        "keywords": [
         "plu",
         "shtrikh scales",
@@ -2491,7 +2518,7 @@
       {
        "id": "весы-с-чего-начать-какие-бывают-весы-и-где-их-настройки",
        "title": "Where to start: types of scales and where their settings are",
-       "text": "The POS works with two kinds of scales.\n1) A scale at the till weighs goods right during the sale. It is connected by cable to a COM port (or a USB adapter that Windows shows as a COM port); the weight appears in the “Weigh product” window.\n2) Label-printing scales — Shtrih-PRINT (Shtrikh-M), Rongta, TM-30F (Dahua) and “AI scales”. The POS sends them the list of weighed products (PLU), the scale prints a label with a barcode, and the POS reads that label with the scanner.\nШаг 1. Open ☰ → “Settings” → “Scales”. There are four tabs at the top.\nШаг 2. “Scale at the till” — “Enable scale polling” and the COM port settings.\nШаг 3. “Label scales” — the “Scales in the shop” list (each scale has its own name, brand, address and categories), the “+ Add a scale” button and, below, “What the scale prints in the barcode”.\nШаг 4. “Barcode: weight / amount” — how the POS reads labels: weight or amount for each prefix 20–29 and “Set up from a label”.\nШаг 5. “Price display” — the customer price display (not a scale).\nШаг 6. After changes on the “Scale at the till” and “Price display” tabs, click “Save” at the bottom of the page. Label scales are saved in their own settings window.\nВажно: On the “Start” plan the “Label scales” tab is hidden until the add-on is purchased (Marketplace → “Extras”).",
+       "text": "The POS works with two kinds of scales.\n1) A scale at the till weighs goods right during the sale. It is connected by cable to a COM port (or a USB adapter that Windows shows as a COM port); the weight appears in the “Weigh product” window.\n2) Label-printing scales — Shtrih-PRINT (Shtrikh-M), Rongta, TM-30F (Dahua) and “AI scales”. The POS sends them the list of weighed products (PLU), the scale prints a label with a barcode, and the POS reads that label with the scanner.\nШаг 1. Open ☰ → “Settings” → “Scales”. There are four tabs at the top.\nШаг 2. “Scale at the till” — “Enable scale polling” and the COM port settings.\nШаг 3. “Label scales” — the “Scales in the shop” list (each scale has its own name, brand, address and categories), the “+ Add a scale” button and, below, “What the scale prints in the barcode”.\nШаг 4. “Barcode: weight / amount” — how the POS reads labels: weight or amount for each prefix 20–29 and “Set up from a label”.\nШаг 5. “Price display” — the customer price display (not a scale).\nШаг 6. After changes on the “Scale at the till” and “Price display” tabs, click “Save” at the bottom of the page. Label scales are saved in their own settings window.\nВажно: sending prices to scales is included in the “Standard” plan; on “Start”, “Mini” and “Custom” it is connected separately (Marketplace → “Extras” → “Scales”), and those who already used it get 30 days of access. Weighing at the till and the “Barcode: weight / amount” tab are free. Sending prices to scales is done in the owner program (the till has no such option).",
        "keywords": [
         "scales",
         "scale settings",
@@ -2719,7 +2746,7 @@
       {
        "id": "весы-памятка-massa-k",
        "title": "Cheat sheet: Massa-K scales — how to connect, send and check",
-       "text": "Short version for the cashier. Label-printing Massa-K scales of series R and SL fit (for example MK-RP10, MK-RL10). VP/VPM scales are not supported yet, and MK-A21 does not print labels — goods are not loaded to it.\nШаг 1. On the scale itself enable the network (Ethernet): an IP from the same network as the till computer, port 5001.\nШаг 2. “Settings” → “Scales” → brand “Massa-K” → “Massa-K scale settings” → “Quick setup”: enter the scale IP and press “Check connection”. You should see “the Massa-K scale is connected” and a serial number. This only reads — nothing on the scale changes.\nШаг 3. Press “Trial packet to the log” (tab “For the technician”): the frames go only to the log file massak-exchange.log, nothing is sent to the scale.\nШаг 4. In the “Scales” window tick ONE weighed product (it must have a PLU number) and press “Send to scale”. The till asks for confirmation — press “Send”. Piece goods are not sent to Massa-K; the row shows a warning.\nШаг 5. On the scale find the product by PLU: are the name and price right? Print a label and scan it with the till: the same product with the same weight must open.\nШаг 6. If all is right — “Massa-K scale settings” → “For the technician” → tick “Verified on the scale: the label came out right”. After that you can send the other goods.\nШаг 7. “No connection”: check the IP, the cable, port 5001, that the scale is on and in the same network as the till. If something is wrong (price ×100, empty name) — send the technician the “Exchange log” file (massak-exchange.log).",
+       "text": "Short version for the cashier. Label-printing Massa-K scales of series R and SL fit (for example MK-RP10, MK-RL10). VP/VPM scales are not supported yet, and MK-A21 does not print labels — goods are not loaded to it.\nШаг 1. On the scale itself enable the network (Ethernet): an IP from the same network as the computer with the owner's program, port 5001.\nШаг 2. “Settings” → “Scales” → brand “Massa-K” → “Massa-K scale settings” → “Quick setup”: enter the scale IP and press “Check connection”. You should see “the Massa-K scale is connected” and a serial number. This only reads — nothing on the scale changes.\nШаг 3. Press “Trial packet to the log” (tab “For the technician”): the frames go only to the log file massak-exchange.log, nothing is sent to the scale.\nШаг 4. In the “Scales” window tick ONE weighed product (it must have a PLU number) and press “Send to scale”. The till asks for confirmation — press “Send”. Piece goods are not sent to Massa-K; the row shows a warning.\nШаг 5. On the scale find the product by PLU: are the name and price right? Print a label and scan it with the till: the same product with the same weight must open.\nШаг 6. If all is right — “Massa-K scale settings” → “For the technician” → tick “Verified on the scale: the label came out right”. After that you can send the other goods.\nШаг 7. “No connection”: check the IP, the cable, port 5001, that the scale is on and in the same network as the till. If something is wrong (price ×100, empty name) — send the technician the “Exchange log” file (massak-exchange.log).",
        "keywords": [
         "памятка",
         "масса-к",
@@ -3002,7 +3029,7 @@
       {
        "id": "весы-как-отправить-товары-на-весы-окно-весы",
        "title": "How to send products to the scale: the “Send goods to the scale” window",
-       "text": "Шаг 1. Open “Settings” → “Scales” (owner program) → “Label scales” and click “Send goods” next to the scale. The “Send goods to the scale” window opens.\nШаг 2. At the top is the list of scales (it switches the scale), below it the brand, address, sending method and the last connection check. “Check connection” checks now, “Change…” opens this scale's settings window.\nШаг 3. The table lists all products with “Weighed product” on: “Product”, “PLU”, “Category”, “Unit”, “Price”, “Result”. The products of this scale's categories are ticked (or those ticked last time). The “Search: name, PLU or code” field and the category list narrow the table; “Select all” / “Clear selection” apply to visible rows; next to them you see “Ticked: N of M”.\nШаг 4. “Fixed PLU per product” — every product has its own PLU number that does not change on later sends, when products are added, searched or sorted. A new product gets the lowest free number from “Starting PLU:” (shown in italics until it is sent). You can correct the number in the PLU column — on sending, the till moves the product, moves the scale keys to the new number and clears the old slot.\nШаг 5. With direct sending (Shtrih-PRINT “Directly over the network” and TM-30F) the “Barcode code” column and the “Label barcode…” button are shown; for Shtrih-PRINT directly there is also the “Key” column.\nШаг 6. At the bottom there is the line “The till reads labels as: 20 — weight · 21 — amount…” and the “Set up from a label…” button — if the receipt total does not match the label.\nШаг 7. Click “Send to the scale”. The “Result” column shows “✓ sent” for each row (via the server — “✓ passed to the server”) or the reason; the summary is in the line at the bottom. “Save CSV” (for TM-30F — “Save file ▾”) saves the list to a file.\nВажно: When sending directly to Shtrih-PRINT the POS answers “The scale is busy” if programming mode is open on the scale — switch the scale back to normal mode. On the “Start” plan sending to scales is a paid add-on (Marketplace → “Extras”).",
+       "text": "Шаг 1. Open “Settings” → “Scales” (owner program) → “Label scales” and click “Send goods” next to the scale. The “Send goods to the scale” window opens.\nШаг 2. At the top is the list of scales (it switches the scale), below it the brand, address, sending method and the last connection check. “Check connection” checks now, “Change…” opens this scale's settings window.\nШаг 3. The table lists all products with “Weighed product” on: “Product”, “PLU”, “Category”, “Unit”, “Price”, “Result”. The products of this scale's categories are ticked (or those ticked last time). The “Search: name, PLU or code” field and the category list narrow the table; “Select all” / “Clear selection” apply to visible rows; next to them you see “Ticked: N of M”.\nШаг 4. “Fixed PLU per product” — every product has its own PLU number that does not change on later sends, when products are added, searched or sorted. A new product gets the lowest free number from “Starting PLU:” (shown in italics until it is sent). You can correct the number in the PLU column — on sending, the till moves the product, moves the scale keys to the new number and clears the old slot.\nШаг 5. With direct sending (Shtrih-PRINT “Directly over the network” and TM-30F) the “Barcode code” column and the “Label barcode…” button are shown; for Shtrih-PRINT directly there is also the “Key” column.\nШаг 6. At the bottom there is the line “The till reads labels as: 20 — weight · 21 — amount…” and the “Set up from a label…” button — if the receipt total does not match the label.\nШаг 7. Click “Send to the scale”. The “Result” column shows “✓ sent” for each row (via the server — “✓ passed to the server”) or the reason; the summary is in the line at the bottom. “Save CSV” (for TM-30F — “Save file ▾”) saves the list to a file.\nВажно: When sending directly to Shtrih-PRINT the POS answers “The scale is busy” if programming mode is open on the scale — switch the scale back to normal mode. On the “Start” plan sending to scales is a paid add-on (Marketplace → “Extras”). Sending prices to scales is done in the owner program (the till has no such option).",
        "keywords": [
         "send to scale",
         "upload to scales",

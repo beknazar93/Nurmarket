@@ -89,11 +89,11 @@ public sealed class ReceiptShareLinkTests
     }
 
     [Fact]
-    public void Escpos_tape_gets_a_native_qr_with_the_link_before_the_cut_only_when_there_is_a_link()
+    public void Escpos_tape_gets_a_picture_qr_with_the_link_before_the_cut_only_when_there_is_a_link()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         var cfg = new ReceiptPrinterSettings { Enabled = true, DevicePath = "COM1", TextEncoding = "utf8-pos" };
-        var qrStore = new byte[] { 0x31, 0x50, 0x30 };
+        var qrStore = EscPosQrReader.QrStart; // 2026-12-01: QR — растр «ESC *» после «ESC 3 24»
 
         var plain = EscPosTextReceiptPrinter.BuildEscPosPayload(cfg, "МАГАЗИН\nИТОГО 100", 32);
         Contains(plain, qrStore).Should().BeFalse("без ссылки QR на ленте нет — вид чека не меняется");
@@ -101,7 +101,8 @@ public sealed class ReceiptShareLinkTests
         var linked = EscPosTextReceiptPrinter.BuildEscPosPayload(cfg, "МАГАЗИН\nИТОГО 100", 32, Url);
         var storeAt = IndexOf(linked, qrStore);
         storeAt.Should().BeGreaterThan(0);
-        Encoding.ASCII.GetString(linked, storeAt + 3, Url.Length).Should().Be(Url, "в QR — адрес страницы чека");
+        EscPosQrReader.Read(linked).Should().ContainSingle().Which.Text.Should().Be(Url, "в QR — адрес страницы чека");
+        Contains(linked, EscPosQrReader.NativeQr).Should().BeFalse("родная команда QR принтера не используется");
         var cutAt = LastIndexOf(linked, new byte[] { 0x1D, 0x56 });
         cutAt.Should().BeGreaterThan(storeAt, "QR печатается до отреза ленты");
 

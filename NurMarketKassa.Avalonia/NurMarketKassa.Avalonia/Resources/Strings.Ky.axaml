@@ -1480,7 +1480,7 @@
   <x:String x:Key="scaleSetup.weighing.title">Кассадагы тараза (салмактоо)</x:String>
   <x:String x:Key="scaleSetup.weighing.desc">Кассадагы тараза компьютерге кабель менен туташкан (COM/USB): товар таразада турганда касса салмакты өзү окуйт.</x:String>
   <x:String x:Key="scaleSetup.label.title">Этикетка басуучу таразалар</x:String>
-  <x:String x:Key="scaleSetup.label.desc">Залдагы тараза штрих-коду бар этикетка басат. Касса аларга баалары менен салмактуу товарлардын тизмесин жөнөтөт. Таразаңыздын маркасын тандаңыз — төмөндө анын жөндөөлөрү гана чыгат.</x:String>
+  <x:String x:Key="scaleSetup.label.desc">Залдагы тараза штрих-коду бар этикетка басат. Ээсинин программасы аларга баалары менен салмактуу товарлардын тизмесин жөнөтөт. Таразаңыздын маркасын тандаңыз — төмөндө анын жөндөөлөрү гана чыгат.</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh">Штрих-ПРИНТ (Штрих-М)</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh.sub">Тармак аркылуу түз же NurCRM сервери аркылуу</x:String>
   <x:String x:Key="scaleSetup.brand.rongta.sub">RLS1000 / RLS1100 — RLS1000 программасы аркылуу</x:String>
@@ -1489,13 +1489,13 @@
   <x:String x:Key="scaleSetup.route.label">Товарларды кантип жөнөтүү</x:String>
   <x:String x:Key="scaleSetup.route.server">NurCRM сервери аркылуу</x:String>
   <x:String x:Key="scaleSetup.route.direct">Тармак аркылуу түз</x:String>
-  <x:String x:Key="scaleSetup.rongta.hint">Rongta’нын өз тармак протоколу жок: касса тизмени даярдап, RLS1000 программасында жүктөөнү баштайт. Бул жердеги дарек жана порт — «Байланышты текшерүү» үчүн.</x:String>
+  <x:String x:Key="scaleSetup.rongta.hint">Rongta’нын өз тармак протоколу жок: ээсинин программасы тизмени даярдап, RLS1000 программасында жүктөөнү баштайт. Бул жердеги дарек жана порт — «Байланышты текшерүү» үчүн.</x:String>
   <x:String x:Key="scaleSetup.rongta.routeSite">Сайт жана RLS1000 аркылуу</x:String>
   <x:String x:Key="scaleSetup.rongta.routeServer">Кассанын өз сервери</x:String>
   <x:String x:Key="scaleSetup.rongta.routeLan">Тармак аркылуу түз (RLS1000'сиз)</x:String>
   <x:String x:Key="scaleSetup.rongta.serverPort">Өз серверинин порту</x:String>
-  <x:String x:Key="scaleSetup.tm.hint">Касса товарларды таразага тармак аркылуу (TCP) өзү жөнөтөт. Демейки порт — 4001; таразанын дареги — «Русский масштаб» программасында: «Настройка коммуникации → Настройка Ethernet».</x:String>
-  <x:String x:Key="scaleSetup.ai.hint">AI таразанын жалпы протоколу жок — ар бир модель өз программасы менен келет. Касса файлды сактайт (PLU, аталышы, бирдиги, баасы), аны сиз тараза программасы менен жүктөйсүз. Дарек керек эмес.</x:String>
+  <x:String x:Key="scaleSetup.tm.hint">Ээсинин программасы товарларды таразага тармак аркылуу (TCP) өзү жөнөтөт. Демейки порт — 4001; таразанын дареги — «Русский масштаб» программасында: «Настройка коммуникации → Настройка Ethernet».</x:String>
+  <x:String x:Key="scaleSetup.ai.hint">AI таразанын жалпы протоколу жок — ар бир модель өз программасы менен келет. Ээсинин программасы файлды сактайт (PLU, аталышы, бирдиги, баасы), аны сиз тараза программасы менен жүктөйсүз. Дарек керек эмес.</x:String>
   <x:String x:Key="scaleSetup.btn.check">Байланышты текшерүү</x:String>
   <x:String x:Key="scaleSetup.btn.find">Тармактан табуу…</x:String>
   <x:String x:Key="scaleSetup.btn.settings">Таразаны жөндөө…</x:String>

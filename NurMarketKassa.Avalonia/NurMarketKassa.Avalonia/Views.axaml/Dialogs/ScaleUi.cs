@@ -421,10 +421,35 @@ internal static partial class ScaleUi
         return window.AnyAddressApplied;
     }
 
+    /// <summary>2026-11-30 (задача I): окно «Весы» из списка весов / панели настройки — с той же проверкой входа, что у <see cref="OpenScalesWindow"/>. false — не открыто (дополнение не подключено).</summary>
+    public static bool ShowScalesWindow(Window? owner)
+    {
+        if (NurMarketKassa.AvaloniaHost.Services.ScalesGate.Check(owner) != NurMarketKassa.AvaloniaHost.Services.ScalesGateResult.Open)
+            return false;
+        var window = App.GetRequiredService<ScalesPluWindow>();
+        if (owner is not null)
+            window.Show(owner);
+        else
+            window.Show();
+        return true;
+    }
+
     /// <summary>Открывает окно «Весы» (выгрузка товаров) с нужной маркой. Если окно настроек
     /// само открыто из «Весов» — просто переключает там марку и закрывается.</summary>
     public static void OpenScalesWindow(Window current, string brand)
     {
+        // 2026-11-29 (решение владельца: «из кассы убери настройки и отправки на весы»): окно «Весы» (отправка цен/PLU) — только в программе владельца; из кассы оно не открывается.
+        if (!AppMode.IsOwner)
+            return;
+        // 2026-11-30 (задача I): «Весы» — отдельное дополнение на «Старте», «Мини» и «Своё»: одна проверка входа (окно «Весы — отдельное дополнение…»). «Подключить» — окна настроек закрываем,
+        // чтобы Маркетплейс был виден; «Закрыть» / не подключено — ничего не меняем (марка не переписывается).
+        var gate = NurMarketKassa.AvaloniaHost.Services.ScalesGate.Check(current);
+        if (gate != NurMarketKassa.AvaloniaHost.Services.ScalesGateResult.Open)
+        {
+            if (gate == NurMarketKassa.AvaloniaHost.Services.ScalesGateResult.Connect)
+                current.Close();
+            return;
+        }
         var prefs = UserPreferences.Instance;
         prefs.ScaleBrand = brand;
         prefs.SaveToDisk();

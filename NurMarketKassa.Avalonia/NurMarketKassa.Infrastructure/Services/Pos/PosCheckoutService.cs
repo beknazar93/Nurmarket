@@ -1396,13 +1396,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         if (string.IsNullOrWhiteSpace(request.ClientId))
             return PosCheckoutResult.Failed(Tr.T("Для продажи «в долг» выберите клиента.", "«Карызга» сатуу үчүн кардарды тандаңыз.", "Choose a client for a credit sale.",
                 "Veresiye satış için müşteri seçin.", "«Qarzga» sotuv uchun mijozni tanlang."));
-        decimal.TryParse(request.NonCashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var nonCash);
-        if (nonCash > 0.005m)
-            return PosCheckoutResult.Failed(Tr.T("Безналичную предоплату долга без связи принять нельзя — возьмите предоплату наличными или оформите без неё.",
-                "Байланышсыз карыздын накталай эмес алдын ала төлөмүн кабыл алууга болбойт — накталай алыңыз же ансыз жасаңыз.",
-                "A cashless debt prepayment cannot be taken without a connection — take the prepayment in cash or make the sale without it.",
-                "Bağlantısız nakitsiz borç ön ödemesi alınamaz — ön ödemeyi nakit alın veya onsuz yapın.",
-                "Aloqasiz naqd bo'lmagan qarz oldindan to'lovini qabul qilib bo'lmaydi — naqd oling yoki usiz rasmiylashtiring."));
+        // 2026-12-01: безналичная предоплата долга без связи теперь ставится в очередь (как смешанная оплата 27.11): безнал хранится в записи (NonCashReceived),
+        // досылка быстрым путём с cash_amount/card_amount; раньше здесь был отказ «безналичную предоплату долга без связи принять нельзя».
         decimal.TryParse(request.CashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var prepaid);
         var totalDec = Math.Round((decimal)total, 2, MidpointRounding.AwayFromZero);
         debtAmount = Math.Max(0m, totalDec - Math.Min(Math.Max(0m, prepaid), totalDec));
@@ -1505,6 +1500,9 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             entry.DebtClientPhone = request.ClientPhoneForReceipt ?? rec?.Phone;
             entry.ClientDataAt = rec?.DebtAt ?? rec?.UpdatedAt;
             entry.DebtConfirmedByCashier = request.OfflineDebtConfirmed;
+            // 2026-12-01: безналичная часть предоплаты долга — в записи очереди (досылка card_amount, остаток смены, возврат)
+            if (decimal.TryParse(request.NonCashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var debtNonCash) && debtNonCash > 0.005m)
+                entry.NonCashReceived = request.NonCashReceived;
             if (request.DebtSchedule is { } plan)
                 entry.DebtScheduleJson = JsonSerializer.Serialize(plan);
         }

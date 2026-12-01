@@ -29,8 +29,9 @@ public partial class ScalesPluWindow
         ScalesPluWindow? window = null;
         try
         {
-            if (switched)
-                LabelScaleStore.Activate(profile);
+            // 2026-11-29: Activate всегда, а не только при смене весов: способ и адрес отправки скрытое окно берёт из общих настроек (UserPreferences), а политика автоотправки —
+            // из профиля; если они разошлись (правили окна марок, «Отмена» в настройках), отправка шла в ветку «—» и считалась выполненной без повтора.
+            LabelScaleStore.Activate(profile);
             window = new ScalesPluWindow { _silent = true };
             var work = window.AutoSendCoreAsync(ids);
             if (await Task.WhenAny(work, Task.Delay(AutoSendMaxTime)).ConfigureAwait(true) != work)
@@ -115,12 +116,8 @@ public partial class ScalesPluWindow
         var profile = LabelScaleStore.Active;
         var supported = ScaleAutoSendService.Supported(profile);
         AutoSendCheck.Content = Tr.T("Отправлять изменения на весы автоматически", "Өзгөрүүлөрдү таразага автоматтык жөнөтүү", "Send changes to the scale automatically", "Değişiklikleri tartıya otomatik gönder", "O‘zgarishlarni taroziga avtomatik yuborish");
-        ToolTip.SetTip(AutoSendCheck, Tr.T(
-            "Цена, название или новый весовой товар — через 1–2 минуты уйдут на весы сами, тихо, только изменённые. Работает на этом компьютере: включайте на одном компьютере для одних весов.",
-            "Баа, аталыш же жаңы салмактуу товар 1–2 мүнөттөн кийин таразага өзү, тынчыраак, өзгөргөндөрү гана жөнөтүлөт. Бул компьютерде иштейт: бир таразага бир компьютерде күйгүзүңүз.",
-            "A price, a name or a new weighed product goes to the scale by itself in 1–2 minutes, quietly, changed ones only. Works on this computer: turn it on on one computer for one scale.",
-            "Fiyat, ad veya yeni tartılı ürün 1–2 dakika içinde kendiliğinden, sessizce, yalnızca değişenler tartıya gider. Bu bilgisayarda çalışır: bir tartı için tek bilgisayarda açın.",
-            "Narx, nom yoki yangi vaznli tovar 1–2 daqiqada o‘zi, jimgina, faqat o‘zgarganlari taroziga ketadi. Shu kompyuterda ishlaydi: bitta tarozi uchun bitta kompyuterda yoqing."));
+        ToolTip.SetTip(AutoSendCheck, AutoSendHint);
+        ToolTip.SetTip(AutoSendInfoText, AutoSendHint); // 2026-11-29: та же подсказка и у подписи под галочкой
         AutoSendCheck.IsEnabled = supported;
         AutoSendCheck.IsChecked = supported && profile.AutoSend;
         AutoSendInfoText.Text = !supported
@@ -133,6 +130,14 @@ public partial class ScalesPluWindow
                 ? Tr.T("Включится после первой отправки на весы кнопкой.", "Таразага баскыч менен биринчи жөнөткөндөн кийин күйөт.", "Starts after the first send to the scale by the button.", "Tartıya düğmeyle ilk gönderimden sonra başlar.", "Taroziga tugma bilan birinchi yuborishdan keyin yoqiladi.")
                 : ScaleAutoSendText.Last(profile.AutoSendAt, profile.AutoSendCount, profile.AutoSendError, profile.AutoSendRetryAt);
     }
+
+    /// <summary>2026-11-29: подсказка к галочке (и к подписи под ней). Цена, название или новый весовой товар уходят на весы сами через 1–2 минуты; работает только в той программе, где включена, и пока она открыта.</summary>
+    internal static string AutoSendHint => Tr.T(
+        "Цена, название или новый весовой товар — через 1–2 минуты уйдут на весы сами, тихо, только изменённые. Работает только в той программе (программе владельца), где галочка включена, и пока она открыта; включайте на одном компьютере для одних весов.",
+        "Баа, аталыш же жаңы салмактуу товар 1–2 мүнөттөн кийин таразага өзү, тынчыраак, өзгөргөндөрү гана жөнөтүлөт. Ал галочка күйгүзүлгөн программада (ээсинин программасында) гана жана ал ачык турганда гана иштейт; бир таразага бир компьютерде күйгүзүңүз.",
+        "A price, a name or a new weighed product goes to the scale by itself in 1–2 minutes, quietly, changed ones only. Works only in the program (the owner's program) where the box is ticked, and only while it is open; turn it on on one computer for one scale.",
+        "Fiyat, ad veya yeni tartılı ürün 1–2 dakika içinde kendiliğinden, sessizce, yalnızca değişenler tartıya gider. Yalnızca onay kutusunun işaretli olduğu programda (sahibin programı) ve o program açıkken çalışır; bir tartı için tek bilgisayarda açın.",
+        "Narx, nom yoki yangi vaznli tovar 1–2 daqiqada o‘zi, jimgina, faqat o‘zgarganlari taroziga ketadi. Faqat belgi yoqilgan dasturda (egasining dasturi) va u ochiq turganda ishlaydi; bitta tarozi uchun bitta kompyuterda yoqing.");
 
     private void AutoSendCheck_Click(object? sender, RoutedEventArgs e)
     {

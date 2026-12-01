@@ -19,13 +19,29 @@ internal static class LayoutCartDelete
     private static CartLineItemVm? _armedLine;
     private static DateTime _armedUtc;
     private static Button? _armedButton;
+    private static int _armSerial;
     private static object? _originalContent;
     private static double _originalWidth;
     private static double _originalMinWidth;
 
     /// <summary>Нужно ли второе нажатие считать подтверждением (та же строка, не позже 3 с).</summary>
     internal static bool IsConfirmed(object? armedLine, DateTime armedUtc, object? line, DateTime nowUtc) =>
-        armedLine is not null && ReferenceEquals(armedLine, line) && nowUtc - armedUtc < ArmWindow;
+        IsSameLine(armedLine, line) && nowUtc - armedUtc < ArmWindow;
+
+    /// <summary>2026-11-29 (жалоба «товар долго лежит в корзине — в редких случаях трудно удалить»): та же строка чека — тот же объект ИЛИ тот же ItemId. Между первым и вторым нажатием
+    /// чек мог пересобраться (ответ сервера по акциям, лимит остатка, скан): строка получала НОВЫЙ объект CartLineItemVm, сравнение по ссылке не совпадало, и второе нажатие
+    /// снова только «взводило» кнопку — удалить не получалось. ItemId строки (line-…) при пересборке не меняется.</summary>
+    internal static bool IsSameLine(object? armed, object? line)
+    {
+        if (armed is null || line is null)
+            return false;
+        if (ReferenceEquals(armed, line))
+            return true;
+        return armed is CartLineItemVm a && line is CartLineItemVm b && !string.IsNullOrEmpty(a.ItemId) && string.Equals(a.ItemId, b.ItemId, StringComparison.Ordinal);
+    }
+
+    /// <summary>2026-11-29: текст для кассира и строка журнала, когда нажатие на «удалить» пришлось на занятую команду (открыто окно причины/кода, прошлое удаление ещё идёт).</summary>
+    internal static void NotifyRemoveBusy(CartLineItemVm line) => line.RemoveBusyNotice?.Invoke();
 
     private static void Disarm()
     {
@@ -50,6 +66,7 @@ internal static class LayoutCartDelete
             Disarm();
             _armedLine = line;
             _armedUtc = DateTime.UtcNow;
+            var armSerial = ++_armSerial;
             _armedButton = btn;
             _originalContent = btn.Content;
             _originalWidth = btn.Width;
@@ -75,9 +92,10 @@ internal static class LayoutCartDelete
             };
             btn.Width = double.NaN;
             btn.MinWidth = minWidth;
+            // 2026-11-29: таймер снимает только СВОЙ взвод — таймер прежнего взвода этой же строки не должен снять новый раньше 3 с.
             DispatcherTimer.RunOnce(() =>
             {
-                if (ReferenceEquals(_armedLine, line))
+                if (_armSerial == armSerial)
                     Disarm();
             }, ArmWindow);
             return;
@@ -85,6 +103,8 @@ internal static class LayoutCartDelete
         Disarm();
         if (line.RemoveCommand?.CanExecute(line) == true)
             line.RemoveCommand.Execute(line);
+        else
+            NotifyRemoveBusy(line); // 2026-11-29: раньше — молчание; теперь кассир видит «подождите», а в журнале строка [CART]
     }
 
     private static IBrush ResolveBrush(Control host, string key, IBrush fallback) =>

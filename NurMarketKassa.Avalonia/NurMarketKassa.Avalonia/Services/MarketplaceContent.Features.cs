@@ -148,12 +148,31 @@ internal static partial class MarketplaceContent
         i.Demo = Demo(T("Табель за любой период", "Каалаган мезгилдин табели", "A timesheet for any period", "Herhangi bir dönemin çizelgesi", "Istalgan davr tabeli"));
     }
 
-    // ------------------------------------------------------------------ 5.4 Весы (только «Старт»)
+    /// <summary>2026-11-30 (задача I): условия цены «Весов» — «Входит в ваш тариф» на «Стандарте»; иначе цена с сервера (нет цены — без суммы).</summary>
+    private static string ScalesTerms()
+    {
+        if (TariffGate.ScalesIncludedInPlan)
+            return T("Входит в ваш тариф", "Сиздин тарифке кирет", "Included in your plan", "Tarifinize dahildir", "Tarifingizga kiradi");
+        var price = ScalesGate.PriceSentence();
+        return T((price.Length > 0 ? price + " " : "") + "Отдельное дополнение. На тарифе «Стандарт» входит в тариф.",
+            (price.Length > 0 ? price + " " : "") + "Өзүнчө кошумча. «Стандарт» тарифине кирет.",
+            (price.Length > 0 ? price + " " : "") + "A separate add-on. Included in the “Standard” plan.",
+            (price.Length > 0 ? price + " " : "") + "Ayrı bir ek. «Standart» tarifesine dahildir.",
+            (price.Length > 0 ? price + " " : "") + "Alohida qo'shimcha. «Standart» tarifiga kiradi.");
+    }
+
+    // ------------------------------------------------------------------ 5.4 Весы (входят в «Стандарт»; на «Старте», «Мини» и «Своё» — дополнение)
     private static void Scales(MarketplaceItem i)
     {
         i.IconKey = "scale";
-        i.Tagline = T("Цены с кассы — сразу на весы с этикетками", "Кассадагы баалар — дароо этикеткалуу таразага",
-            "Till prices straight to label scales", "Kasa fiyatları doğrudan etiketli teraziye", "Kassa narxlari — to'g'ridan-to'g'ri yorliqli taroziga");
+        // 2026-12-01 (1.18.0): отправка цен на весы — только в программе владельца (с кассы её убрали), строка «Цены с кассы…» была неверной.
+        i.Tagline = T("Цены из программы владельца — сразу на весы с этикетками", "Ээсинин программасындагы баалар — дароо этикеткалуу таразага",
+            "Prices from the owner's program — straight to label scales", "Sahip programındaki fiyatlar — doğrudan etiketli teraziye", "Egasi dasturidagi narxlar — to'g'ridan-to'g'ri yorliqli taroziga");
+        i.LongDescription = T("Отправляет весовые товары с PLU-кодами на весы с печатью этикеток: Штрих, Rongta, TM-30F (Dahua); для AI-весов готовит файл. Всё делается в программе владельца: Настройки → Весы. Пример: сыр Российский был 640, стал 690 сом — при включённой автоотправке через 3 минуты на ваших весах цена 690, и этикетка печатается уже с ней. Взвешивание на кассе через COM остаётся бесплатным.",
+            "PLU коддору бар салмактуу товарларды этикетка басуучу таразаларга жөнөтөт: Штрих, Rongta, TM-30F (Dahua); AI-таразалар үчүн файл даярдайт. Баары ээсинин программасында жасалат: Жөндөөлөр → Тараза. Мисал: Орус быштагы 640 болчу, 690 сом болду — автожөнөтүү күйгөндө 3 мүнөттөн кийин таразаңызда баа 690, этикетка да ушул баа менен чыгат. Кассада COM аркылуу тартуу акысыз бойдон калат.",
+            "Sends weighed products with PLU codes to label-printing scales: Shtrikh, Rongta, TM-30F (Dahua); prepares a file for AI scales. Everything is done in the owner's program: Settings → Scales. Example: Russian cheese was 640, now 690 som — with auto-send on, in 3 minutes your scales show 690 and the label prints with it. Weighing at the till over COM stays free.",
+            "PLU kodlu tartılı ürünleri etiket basan terazilere gönderir: Shtrikh, Rongta, TM-30F (Dahua); AI teraziler için dosya hazırlar. Her şey sahip programında yapılır: Ayarlar → Tartılar. Örnek: Rus peyniri 640'tı, 690 som oldu — otomatik gönderim açıkken 3 dakika sonra terazilerinizde fiyat 690 olur, etiket de bu fiyatla basılır. Kasada COM ile tartım ücretsiz kalır.",
+            "PLU kodli vaznli mahsulotlarni yorliq bosuvchi tarozilarga yuboradi: Shtrix, Rongta, TM-30F (Dahua); AI tarozilar uchun fayl tayyorlaydi. Hammasi egasi dasturida qilinadi: Sozlamalar → Tarozilar. Misol: Rus pishlog'i 640 edi, 690 so'm bo'ldi — avtoyuborish yoqilgan bo'lsa, 3 daqiqadan keyin tarozilaringizda narx 690, yorliq ham shu narx bilan chiqadi. Kassada COM orqali tortish bepul qoladi.");
         i.KeyFacts =
         [
             T("4 марки весов", "Таразанын 4 маркасы", "4 scale brands", "4 terazi markası", "4 ta tarozi markasi"),
@@ -187,26 +206,30 @@ internal static partial class MarketplaceContent
                   "Ürünler Shtrikh terazilerine doğrudan ağ üzerinden veya NurCRM sunucusu aracılığıyla gider.",
                   "Mahsulotlar Shtrix tarozilariga to'g'ridan-to'g'ri tarmoq orqali yoki NurCRM serveri orqali ketadi.")),
         ];
-        var fee = TariffGate.PackActivationFee;
-        var month = TariffGate.PackMonthlyFee;
+        // 2026-11-30 (задача I): цена — только с сервера (каталог тарифов); нет серверной цены — суммы в шаге нет.
+        var price = ScalesGate.PriceSentence();
+        var priceNote = price.Length > 0 ? " " + price : "";
         i.HowTo =
         [
-            T($"Подключите ({fee} сом + {month} сом/мес; на „Стандарте“ входит в тариф).", $"Туташтырыңыз ({fee} сом + айына {month} сом; „Стандартта“ тарифке кирет).",
-                $"Connect it ({fee} som + {month} som/mo; included in the “Standard” plan).", $"Bağlayın ({fee} som + aylık {month} som; «Standart»'ta tarifeye dahildir).",
-                $"Ulang ({fee} so'm + oyiga {month} so'm; «Standart»da tarifga kiradi)."),
-            T("Настройки → Весы → „Весы с этикетками“ → „+ Добавить весы“.", "Жөндөөлөр → Тараза → „Этикеткалуу тараза“ → „+ Тараза кошуу“.",
-                "Settings → Scales → “Label scales” → “+ Add a scale”.", "Ayarlar → Tartılar → «Etiketli tartı» → «+ Tartı ekle».",
-                "Sozlamalar → Tarozilar → «Yorliqli tarozi» → «+ Tarozi qo'shish»."),
+            T($"Подключите дополнение на «Старте», «Мини» или «Своё» (на «Стандарте» входит в тариф).{priceNote}", $"«Старт», «Мини» же «Өзүмдүкү» тарифинде кошумчаны туташтырыңыз («Стандартта» тарифке кирет).{priceNote}",
+                $"Connect the add-on on “Start”, “Mini” or “Custom” (included in the “Standard” plan).{priceNote}", $"«Start», «Mini» veya «Özel» tarifesinde eki bağlayın («Standart»'ta tarifeye dahildir).{priceNote}",
+                $"«Start», «Mini» yoki «O'zimniki» tarifida qo'shimchani ulang («Standart»da tarifga kiradi).{priceNote}"),
+            T("В программе владельца: Настройки → Весы → „Весы с этикетками“ → „+ Добавить весы“.", "Ээсинин программасында: Жөндөөлөр → Тараза → „Этикеткалуу тараза“ → „+ Тараза кошуу“.",
+                "In the owner's program: Settings → Scales → “Label scales” → “+ Add a scale”.", "Sahip programında: Ayarlar → Tartılar → «Etiketli tartı» → «+ Tartı ekle».",
+                "Egasi dasturida: Sozlamalar → Tarozilar → «Yorliqli tarozi» → «+ Tarozi qo'shish»."),
             T("„Отправить товары“ → отметьте товары → „Отправить на весы“.", "„Товарларды жөнөтүү“ → товарларды белгилеңиз → „Таразага жиберүү“.",
                 "“Send goods” → tick the products → “Send to the scale”.", "«Ürünleri gönder» → ürünleri işaretleyin → «Tartıya gönder».",
                 "«Tovarlarni yuborish» → mahsulotlarni belgilang → «Taroziga yuborish»."),
+            T("Включите „Отправлять изменения на весы автоматически“ — новые цены будут уходить сами.", "„Өзгөрүүлөрдү таразага автоматтык жөнөтүү“ дегенди күйгүзүңүз — жаңы баалар өзү кетет.",
+                "Turn on “Send changes to the scale automatically” — new prices will go by themselves.", "«Değişiklikleri tartıya otomatik gönder» seçeneğini açın — yeni fiyatlar kendiliğinden gider.",
+                "«O'zgarishlarni taroziga avtomatik yuborish» ni yoqing — yangi narxlar o'zi ketadi."),
         ];
         i.Audience =
         [
             T("Мясо, овощи, сыр на развес", "Эт, жашылча, сыр салмагы менен", "Meat, vegetables and cheese by weight", "Gramajla et, sebze, peynir", "Vaznli go'sht, sabzavot, pishloq"),
             T("Весы Штрих, Rongta, TM-30F", "Штрих, Rongta, TM-30F таразалары", "Shtrikh, Rongta, TM-30F scales", "Shtrikh, Rongta, TM-30F terazileri", "Shtrix, Rongta, TM-30F tarozilari"),
         ];
-        i.PriceTerms = TariffTerms();
+        i.PriceTerms = ScalesTerms();
         i.Slides =
         [
             S(1, T("Все весы магазина в одном списке", "Дүкөндүн бардык таразалары бир тизмеде", "All the shop's scales in one list", "Mağazanın tüm terazileri tek listede", "Do'konning barcha tarozilari bitta ro'yxatda")),

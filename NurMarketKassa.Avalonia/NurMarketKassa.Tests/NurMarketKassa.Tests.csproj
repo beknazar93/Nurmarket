@@ -54,6 +54,8 @@
     <Compile Include="..\NurMarketKassa.Avalonia\Services\ShtrikhPcPlaceholderRenderer.cs" Link="Linked\ShtrikhPcPlaceholderRenderer.cs" />
     <!-- 2026-11-06 (В7, вид главной): чистая логика вида — пилюля смены, «Вернуть (5)», автосписок каталога, признак «одна строка» — файл приложения без Avalonia, ссылкой. -->
     <Compile Include="..\NurMarketKassa.Avalonia\Services\KassaMainViewRules.cs" Link="Linked\KassaMainViewRules.cs" />
+    <!-- 2026-11-30 (задача H): «вход отклонён: подписка истекла» — общий для кассы и программы владельца; зависит только от Infrastructure -->
+    <Compile Include="..\NurMarketKassa.Avalonia\Services\SubscriptionLoginGate.cs" Link="Linked\SubscriptionLoginGate.cs" />
   </ItemGroup>
 
   <ItemGroup>

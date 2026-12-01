@@ -27,14 +27,19 @@ public static class ScaleAutoSendService
     private static DispatcherTimer? _timer;
     private static bool _running;
     private static bool _baselined;
+    private static bool _closedLogged; // 2026-11-30 (задача I): остановка из-за закрытых «Весов» записана в журнал (одна строка на остановку)
 
     /// <summary>2026-11-13: решение координатора — Масса-К включается только после UserPreferences.MassaKVerified (проверена вживую), CAS — не в первой версии.</summary>
     private static bool MassaKVerified => UserPreferences.Instance.MassaKVerified;
 
-    /// <summary>Запуск при старте программы (App.axaml.cs). Повторный вызов ничего не делает.</summary>
+    /// <summary>Служба запущена (в кассе — никогда).</summary>
+    public static bool IsRunning => _coordinator is not null;
+
+    /// <summary>Запуск при старте программы (App.axaml.cs). Повторный вызов ничего не делает.
+    /// 2026-11-29 (решение владельца: «из кассы убери настройки и отправки на весы»): только в программе владельца; в кассе службы нет — отправки цен на весы из кассы больше нет.</summary>
     public static void Start()
     {
-        if (_coordinator is not null)
+        if (_coordinator is not null || !AppMode.IsOwner)
             return;
         _coordinator = new ScaleAutoSendCoordinator(
             now: () => DateTime.Now,
@@ -43,10 +48,22 @@ public static class ScaleAutoSendService
             sentSignatures: SentSignatures,
             sink: new Sink(),
             blocked: Blocked);
-        CatalogCacheService.CatalogChanged += () => _coordinator?.OnCatalogChanged();
+        // 2026-11-29: сравнение отпечатков читает каталог и профили весов — делаем его на UI-потоке (лента изменений зовёт CatalogChanged из фонового потока).
+        CatalogCacheService.CatalogChanged += () => Dispatcher.UIThread.Post(() => _coordinator?.OnCatalogChanged());
         _timer = new DispatcherTimer { Interval = TickEvery };
         _timer.Tick += async (_, _) => await TickSafeAsync().ConfigureAwait(true);
         _timer.Start();
+    }
+
+    /// <summary>Только для тестов: остановить службу и забыть координатор (в программе не вызывается).</summary>
+    public static void ResetForTests()
+    {
+        _timer?.Stop();
+        _timer = null;
+        _coordinator = null;
+        _baselined = false;
+        _running = false;
+        _closedLogged = false;
     }
 
     private static async Task TickSafeAsync()
@@ -162,23 +179,40 @@ public static class ScaleAutoSendService
 
     // ------------------------------------------------------------------ когда нельзя мешать
 
+    /// <summary>2026-11-29 (жалоба «автоотправка не работает»): окна, пока открыто которое автоотправка ждёт (идёт ручная работа с весами, выбор весов не трогаем): «Весы», настройки весов,
+    /// окна марок, поиск весов, «Проверки перед отправкой», инструкция. Раньше ждали любое окно с «Scale» или «Settings» в имени типа — в том числе раздел «Настройки» программы
+    /// владельца (PosSettingsWindow) и оболочку владельца: пока владелец правил цены рядом, отправка молча стояла.</summary>
+    private static readonly HashSet<string> BlockingWindowTypes = new(StringComparer.Ordinal)
+    {
+        nameof(ScalesPluWindow), "ScalesPreflightWindow", "LabelScaleEditWindow", "ScaleConnectionDialog", "ScaleGuideWindow", "ScaleNetworkScanWindow",
+        "TmScaleSettingsWindow", "RongtaScaleSettingsWindow", "ShtrikhScaleSettingsWindow", "ShtrikhPcSettingsWindow", "CasScaleSettingsWindow", "MassaKScaleSettingsWindow",
+    };
+
+    /// <summary>Окно с таким именем типа блокирует автоотправку (чистая проверка — тест).</summary>
+    public static bool WindowBlocksSending(string typeName) => BlockingWindowTypes.Contains(typeName);
+
     /// <summary>Открыто окно «Весы» (идёт ручная работа) или окна настроек весов — выбор весов не трогаем, ждём.</summary>
     private static bool Blocked()
     {
+        // 2026-11-30 (задача I): «Весы» — отдельное дополнение на «Старте», «Мини» и «Своё». Не подключено и льготы нет — автоотправка тихо стоит: очередь, галочка в label-scales.json, файлы весов
+        // и закреплённые PLU не трогаются; одна строка в журнал на остановку. Подключили (или вышел срок проверки списка) — продолжится сама, накопленные отличия уйдут на весы.
+        if (!ScalesGate.IsOpen)
+        {
+            if (!_closedLogged)
+            {
+                _closedLogged = true;
+                PosLogger.Log($"Автоотправка на весы: тариф «{TariffGate.CurrentPlanDisplayName}», дополнение «Весы» не подключено — отправка остановлена (настройки и очередь сохранены).", "SCALES");
+            }
+            return true;
+        }
+        _closedLogged = false;
         if (CatalogCacheService.Products.Count == 0)
             return true; // каталог ещё не загружен — сравнивать не с чем
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
             return false;
         foreach (var window in desktop.Windows)
-        {
-            if (!window.IsVisible)
-                continue;
-            if (window is ScalesPluWindow)
+            if (window.IsVisible && WindowBlocksSending(window.GetType().Name))
                 return true;
-            var name = window.GetType().Name;
-            if (name.Contains("Scale", StringComparison.Ordinal) || name.Contains("Settings", StringComparison.Ordinal))
-                return true;
-        }
         return false;
     }
 

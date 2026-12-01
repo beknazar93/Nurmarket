@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using NurMarketKassa.AvaloniaHost.Converters;
 using NurMarketKassa.AvaloniaHost.Services;
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
     public static int StartupsInProgress => Volatile.Read(ref _startupsInProgress);
     private bool _whatsNewShown;
     private bool _allowMainWindowClose;
+    private bool _abandonedBeforeShow; // 2026-11-30 (задача H): окно закрыто, не показавшись, — состояние кассы не сохраняем (оно ещё не загружалось)
     private bool _closeFlowActive;
     private decimal? _shiftCashBalance;
     private ShiftBalanceHelper.ShiftTotals? _shiftTotals;
@@ -356,14 +358,15 @@ public partial class MainWindow : Window
                 // касса ещё ничего не продала, поэтому разделить данные аккаунтов можно здесь.
                 AccountDataIsolation.SwitchTo(CompanyInfoService.LastCompany?.Id);
                 await AccountDataIsolation.EnsureAccountDataLoadedAsync(progress, cancellationToken).ConfigureAwait(true); // 2026-10-29: «Загружаем данные аккаунта…» до открытия окна
-                // 2026-10-25, ТЗ «оприходование в фоне» (Q5): очередь приходов в фоне догружает незавершённое (после смены данных аккаунта).
-                NurMarketKassa.AvaloniaHost.Views.BackgroundReceiptsHost.Start();
                 // Тариф компании (Старт/Стандарт) становится известен только сейчас — без этого
                 // пункт «Клиенты» в боковом меню остаётся видимым до первого его открытия
                 // (2026-09-07, см. комментарий у SideMenuViewModel.CanViewClients).
                 _viewModel.SideMenu.RefreshEntitlements();
                 if (subscription != null && !ProceedPastSubscriptionCheck(subscription))
                     return false;
+                // 2026-10-25, ТЗ «оприходование в фоне» (Q5): очередь приходов в фоне догружает незавершённое (после смены данных аккаунта).
+                // 2026-11-30 (задача H): после проверки подписки — при отказе окно закрывается, не показав вопрос «Выйти / Подождать».
+                NurMarketKassa.AvaloniaHost.Views.BackgroundReceiptsHost.Start();
             }
             catch (OperationCanceledException)
             {
@@ -451,27 +454,16 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Показывает предупреждение (близко к окончанию оплаты) или блокирующее
-    /// сообщение (подписка уже просрочена). Возвращает false, если кассу открывать нельзя.</summary>
+    /// <summary>Показывает предупреждение (близко к окончанию оплаты) или блокирует вход
+    /// (подписка уже просрочена). Возвращает false, если кассу открывать нельзя.</summary>
     private bool ProceedPastSubscriptionCheck(SubscriptionStatus subscription)
     {
         if (subscription.IsExpired)
         {
-            PosLogger.Log(
-                $"Subscription expired: end_date={subscription.EndDate:yyyy-MM-dd}, daysRemaining={subscription.DaysRemaining}",
-                "WARNING");
-            ShowSubscriptionAlertSafe(
-                Tr.T("Подписка не оплачена", "Жазылуу төлөнгөн эмес", "Subscription not paid", "Abonelik ödenmedi", "Obuna to'lanmagan"),
-                Tr.T(
-                    $"Срок действия компании истёк ({subscription.EndDate:dd.MM.yyyy}). Пожалуйста, оплатите!",
-                    $"Компаниянын мөөнөтү бүттү ({subscription.EndDate:dd.MM.yyyy}). Сураныч, төлөңүз!", $"Your company's subscription has expired ({subscription.EndDate:dd.MM.yyyy}). Please make a payment.", $"Şirketin abonelik süresi doldu ({subscription.EndDate:dd.MM.yyyy}). Lütfen ödeme yapın!", $"Kompaniya obunasi muddati tugadi ({subscription.EndDate:dd.MM.yyyy}). Iltimos, to'lovni amalga oshiring!"),
-                PosAlertKind.Error,
-                buttonText: Tr.T("Оплатить", "Төлөө", "Pay", "Öde", "To'lash"));
-            OpenPaymentSite();
-            // Блокировать доступ обязаны независимо от того, удалось ли показать диалог —
-            // раньше исключение из PosAlertDialog.Show (owner ещё не виден на этом этапе
-            // запуска) уходило в общий catch выше по стеку и проверка тихо пропускалась,
-            // касса открывалась как ни в чём не бывало на просроченном аккаунте.
+            // 2026-11-30 (задача H): без окна-«ошибки» и браузера — только помечаем причину; запуск (App) / окно входа (LoginWindow) показывают экран входа
+            // с текстом «Срок подписки истёк …». Блокировать вход обязаны всегда — раньше исключение из PosAlertDialog.Show (owner ещё не виден)
+            // уходило в общий catch выше по стеку и проверка тихо пропускалась (касса открывалась на просроченном аккаунте); теперь диалога нет.
+            NurMarketKassa.AvaloniaHost.Services.SubscriptionLoginGate.Block(subscription);
             return false;
         }
 
@@ -510,13 +502,6 @@ public partial class MainWindow : Window
         {
             PosLogger.Log($"Subscription alert dialog failed: {ex}", "WARNING");
         }
-    }
-
-    private static void OpenPaymentSite()
-    {
-        // 2026-11-06: В4 А5-05 — общий запуск ссылки (на Android — Intent).
-        if (!PlatformLauncher.OpenUrl("https://www.nurcrm.kg"))
-            PosLogger.Log("Failed to open payment site", "ERROR");
     }
 
     /// <summary>Фоновый мониторинг срока подписки компании во время активной работы кассы —
@@ -589,9 +574,13 @@ public partial class MainWindow : Window
             {
                 if (_subscriptionExpiryHandled)
                     continue;
+                // 2026-11-30 (задача H): перед выходом — сверка с сервером (оплатили — не выкидываем по старой дате; сервер недоступен — решаем по сохранённой).
+                var confirmed = await NurMarketKassa.AvaloniaHost.Services.SubscriptionLoginGate.ExpiredAfterServerCheckAsync(App.AuthApi, ct).ConfigureAwait(true);
+                if (confirmed is null)
+                    continue;
                 _subscriptionExpiryHandled = true;
 
-                await HandleSubscriptionExpiredDuringSessionAsync().ConfigureAwait(true);
+                await HandleSubscriptionExpiredDuringSessionAsync(confirmed).ConfigureAwait(true);
                 return;
             }
 
@@ -631,9 +620,9 @@ public partial class MainWindow : Window
 
     /// <summary>Подписка истекла прямо во время работы кассы (не только при входе) — по
     /// требованию: автоматически сохранить текущий чек (без подтверждений) и сразу выйти
-    /// на экран авторизации, где ProceedPastSubscriptionCheck при следующей попытке входа
-    /// покажет блокирующее сообщение с кнопкой «Оплатить».</summary>
-    private async Task HandleSubscriptionExpiredDuringSessionAsync()
+    /// на экран входа с текстом «Срок подписки истёк …» (2026-11-30, задача H: сохранённый вход не стирается — после продления войти можно без
+    /// перезапуска; раньше экран входа не говорил, почему кассира выкинуло, а при следующем входе показывалось окно-«ошибка»).</summary>
+    private async Task HandleSubscriptionExpiredDuringSessionAsync(SubscriptionStatus status)
     {
         PosLogger.Log("Subscription expired during active session — auto-saving cart and forcing logout.", "WARNING");
         try
@@ -650,7 +639,8 @@ public partial class MainWindow : Window
                 }
             }
 
-            await NavigateToLoginAsync().ConfigureAwait(true);
+            NurMarketKassa.ViewModels.AuthViewModel.StartupNotice = NurMarketKassa.AvaloniaHost.Services.SubscriptionLoginGate.Text(status.EndDate);
+            await NavigateToLoginAsync(keepSavedLogin: true).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -932,6 +922,12 @@ public partial class MainWindow : Window
         // 2026-10-20: открыто меню ☰ «Новое» — Enter/Num± разбирает меню (пункт, поиск, сканер), не «Оплата» и не чек.
         if (NurMarketKassa.AvaloniaHost.Views.Main.Controls.SideMenuView.CapturesKeyboard)
             return;
+        // 2026-11-29 (жалоба «товар долго лежит в корзине — трудно удалить»): клавиша Delete убирает ВЫДЕЛЕННУЮ строку чека (подтверждение — повторным нажатием).
+        if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None && TryDeleteSelectedLine())
+        {
+            e.Handled = true;
+            return;
+        }
         if (!_hotkeys.TryMatch(e, plain: true, out var action))
             return;
         if (FocusManager?.GetFocusedElement() is TextBox focusedBox)
@@ -1143,8 +1139,9 @@ public partial class MainWindow : Window
     {
         var basket = _viewModel.Basket;
         var product = ActiveCatalogSurface?.HighlightedProduct;
+        // 2026-11-29 (жалоба «товар долго лежит в корзине — трудно удалить»): без рамки каталога — выделенная в чеке строка (если она есть), иначе, как раньше, самая новая.
         var line = product is null
-            ? basket.Lines.FirstOrDefault()
+            ? SelectedCartLine() ?? basket.Lines.FirstOrDefault()
             : basket.Lines.FirstOrDefault(l => string.Equals(l.ProductId, product.Id, StringComparison.OrdinalIgnoreCase));
         if (line is null)
         {
@@ -1158,6 +1155,48 @@ public partial class MainWindow : Window
             basket.DecreaseQuantityCommand.Execute(line);
         else if (basket.RemoveLineCommand.CanExecute(line))
             basket.RemoveLineCommand.Execute(line);
+    }
+
+    /// <summary>2026-11-29: выделенная в чеке строка активной раскладки («Классика» — список чека, «1С» — список позиций; в остальных видах выделения нет — null).
+    /// Строка должна быть ещё в чеке (после пересборки чека выделение слетает само).</summary>
+    internal CartLineItemVm? SelectedCartLine()
+    {
+        CartLineItemVm? selected = null;
+        if (MainContentGrid.IsVisible)
+            selected = CartPanelView.GetVisualDescendants().OfType<BasketPanelView>().FirstOrDefault()?.SelectedLine;
+        else if (AltLayoutHost.IsVisible && _altLayout is OneCLayoutView oneC)
+            selected = oneC.SelectedLine;
+        return selected is not null && _viewModel.Basket.Lines.Contains(selected) ? selected : null;
+    }
+
+    private string? _deleteArmedItemId;
+    private DateTime _deleteArmedUtc;
+
+    /// <summary>2026-11-29: Delete по выделенной строке чека. Осторожность такая же, как у кнопки «корзина» (двойное нажатие): первое нажатие — подсказка в строке под чеком,
+    /// второе в течение 3 секунд — удаление той же командой, что у кнопки (право на удаление, причина, код сотрудника/PIN — как всегда). Не срабатывает, пока фокус в текстовом поле.</summary>
+    private bool TryDeleteSelectedLine()
+    {
+        if (FocusManager?.GetFocusedElement() is TextBox focusedBox && focusedBox is not { Name: "ScannerBox", Text: null or "" })
+            return false;
+        var line = SelectedCartLine();
+        if (line is null || string.IsNullOrEmpty(line.ItemId))
+            return false;
+        var basket = _viewModel.Basket;
+        if (_deleteArmedItemId == line.ItemId && DateTime.UtcNow - _deleteArmedUtc < TimeSpan.FromSeconds(3))
+        {
+            _deleteArmedItemId = null;
+            if (basket.RemoveLineCommand.CanExecute(line))
+                basket.RemoveLineCommand.Execute(line);
+            else
+                line.RemoveBusyNotice?.Invoke();
+            return true;
+        }
+        _deleteArmedItemId = line.ItemId;
+        _deleteArmedUtc = DateTime.UtcNow;
+        basket.CartMessage = Tr.T($"Убрать «{line.Title}» из чека? Нажмите Delete ещё раз.", $"«{line.Title}» чектен өчүрүлсүнбү? Delete баскычын дагы бир жолу басыңыз.",
+            $"Remove “{line.Title}” from the receipt? Press Delete again.", $"«{line.Title}» fişten silinsin mi? Delete tuşuna bir kez daha basın.",
+            $"«{line.Title}» chekdan o'chirilsinmi? Delete tugmasini yana bir marta bosing.");
+        return true;
     }
 
     private void ToggleCustomerDisplay()
@@ -2874,6 +2913,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_abandonedBeforeShow)
+            return;
         SaveApplicationState();
         try
         {

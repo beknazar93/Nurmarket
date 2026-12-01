@@ -69,6 +69,9 @@ public partial class OneCLayoutView : UserControl
             SelectNewest();
     }
 
+    /// <summary>2026-11-29: выделенная в списке позиций строка (по умолчанию самая новая) — клавиши «−» и Delete работают по ней (MainWindow.SelectedCartLine).</summary>
+    public CartLineItemVm? SelectedLine => ReceiptList.SelectedItem as CartLineItemVm;
+
     private void SelectNewest()
     {
         if (_lines is { Count: > 0 })

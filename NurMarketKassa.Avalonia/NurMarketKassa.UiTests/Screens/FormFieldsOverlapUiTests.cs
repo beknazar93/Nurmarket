@@ -75,6 +75,7 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
         "n-supplier-debt-pay", "n-supplier-debt-pay-part", "n-supplier-return-new", // 2026-11-26: оплата долга поставщику любой суммой; «Новый возврат поставщику» с долгом у поставщика
         "n-purchase-receive", // 2026-11-26 (ТОП-15 п. 4): страница «Приём товара» с новым полем «№ ЭСФ» под номером накладной
         "n-repair-form", "n-tradein-form", "n-repair-price-form", // 2026-11-26 (снимок владельца): формы «Ремонта и сервиса» — «Комплектация» вылезала за окно, «Срок, дней» — за низ (подробно — ServiceFormsFitUiTests)
+        "n-cashier-badge", // 2026-12-01 (1.18.0): «QR для входа» после выпуска — «Сохранить картинку», «Напечатать…», «Отправить…» рядом с QR
     ];
 
     public static IEnumerable<object[]> Matrix()
@@ -262,6 +263,8 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
                 return (new EstimateCalcDialog(deps, store.Create(), _ => true, EstimateMaterial.Paint), true);
             case "n-estimate-print":
                 return (new EstimatePrintWindow(deps, Filled(store)), true);
+            case "n-cashier-badge": // 2026-12-01: окно бейджа кассира после выпуска QR (код — условный, в сеть окно не ходит)
+                return (CashierBadgeOutputUiTests.Create(issued: true), true);
             case "n-parts-orders":
             {
                 var pd = PartsDeps();

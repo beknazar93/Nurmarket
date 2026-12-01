@@ -274,13 +274,20 @@ public sealed class MarketplaceDemosTests : IDisposable
             {
                 store.OpenItem(OwnCard(id) ? id : "module:" + id);
                 UiShot.Settle(4);
-                var player = window.GetVisualDescendants().OfType<MarketplaceMockDemoPlayer>().SingleOrDefault();
+                // 2026-12-01 (1.18.0): у функций с кадрами настоящих окон (MarketplaceExtras) в шапке карусель, а «Как это работает» — проигрыватель кадров; кодовый макет остаётся у остальных.
+                var hasFrames = MarketplaceExtras.For(OwnCard(id) ? id : "module:" + id) is { Frames.Count: > 0 } && window.GetVisualDescendants().OfType<MarketplaceStepPlayer>().Any();
+                var player = hasFrames ? null : window.GetVisualDescendants().OfType<MarketplaceMockDemoPlayer>().SingleOrDefault();
+                if (hasFrames)
+                    window.GetVisualDescendants().OfType<MarketplaceStepPlayer>().Should().ContainSingle($"{id} {lang} {width}: «Как это работает» из кадров");
+                else
+                {
                 player.Should().NotBeNull($"{id} {lang} {width}: на странице функции демонстрация вместо пустого баннера");
                 player!.StepCount.Should().BeInRange(3, 5, id);
                 player.Bounds.Height.Should().BeGreaterThan(200, $"{id}: баннер с демонстрацией не пустой");
-                foreach (var step in new[] { 0, player.StepCount - 1 })
+                }
+                foreach (var step in hasFrames ? new[] { 0 } : new[] { 0, player!.StepCount - 1 })
                 {
-                    player.Show(step);
+                    player?.Show(step);
                     UiShot.Settle(2);
                     TextClipChecker.Find(window, $"page-{id}-{step}", Code(lang)).Select(v => v.Key + " — " + v.Detail).Should().BeEmpty($"{id} шаг {step + 1} {lang} {width}×{height}: текст не обрезан");
                     FormFieldsOverlapUiTests.FindViolations(window, $"page-{id}-{step}").Select(v => v.Key + " — " + v.Detail).Should().BeEmpty($"{id} {lang} {width}×{height}: поля и подписи не налезают");

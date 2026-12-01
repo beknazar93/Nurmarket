@@ -5,7 +5,7 @@ using Xunit;
 namespace NurMarketKassa.Tests.Scales;
 
 /// <summary>2026-11-13: автоотправка изменённых товаров на весы (решение владельца по сравнению с Paloma365). Проверяются правила без окна и без сети: отпечаток товара,
-/// склейка правок (тишина 90 с, потолок ожидания 10 мин), повтор после неудачи (2, 5, 15, 30 мин), выключатель, «закреплены ли номера», Масса-К и CAS,
+/// склейка правок (тишина 90 с, потолок ожидания 3 мин с 29.11.2026, было 10), повтор после неудачи (2, 5, 15, 30 мин), выключатель, «закреплены ли номера», Масса-К и CAS,
 /// и координатор с ПОДСТАВНЫМИ весами — настоящие весы владельца (Rongta 192.168.1.87) тесты не трогают.</summary>
 public sealed class ScaleAutoSendTests
 {
@@ -59,13 +59,13 @@ public sealed class ScaleAutoSendTests
     {
         var q = new ScaleAutoSendQueue();
         q.Note(T0);
-        // правка каждую минуту: склейка откладывает отправку
-        for (var m = 1; m <= 9; m++)
+        // правка каждые 30 секунд: склейка откладывает отправку
+        for (var s = 30; s < 180; s += 30)
         {
-            q.Note(T0.AddMinutes(m));
-            q.IsDue(T0.AddMinutes(m).AddSeconds(30)).Should().BeFalse($"на {m}-й минуте поток правок ещё идёт");
+            q.Note(T0.AddSeconds(s));
+            q.IsDue(T0.AddSeconds(s + 29)).Should().BeFalse($"на {s}-й секунде поток правок ещё идёт");
         }
-        q.IsDue(T0.AddMinutes(10)).Should().BeTrue("потолок ожидания 10 минут с первой правки");
+        q.IsDue(T0.AddMinutes(3)).Should().BeTrue("2026-11-29: потолок ожидания 3 минуты с первой правки (было 10)");
     }
 
     [Fact]
@@ -174,6 +174,78 @@ public sealed class ScaleAutoSendTests
         rig.Sent["b"] = "b2"; // приёмник записал отпечаток
         rig.Now = T0.AddMinutes(10);
         (await rig.Coordinator.TickAsync(default)).Should().Be(0, "очередь чистая — повторно не шлёт");
+    }
+
+    // ───────────── 2026-11-29: поток правок НЕ весовых товаров не откладывает отправку ─────────────
+
+    [Fact]
+    public async Task Coordinator_StreamOfUnrelatedCatalogChanges_DoesNotPostponeSending()
+    {
+        var rig = new Rig();
+        rig.Catalog[1] = ("b", "b2"); // у весового товара b сменилась цена
+        rig.Coordinator.OnCatalogChanged();
+        // дальше каждые 8 секунд лента приносит остатки и чужие товары (отпечатки весов те же) — раньше каждое такое событие сдвигало «тишину 90 с»
+        for (var s = 8; s <= 80; s += 8)
+        {
+            rig.Now = T0.AddSeconds(s);
+            rig.Coordinator.OnCatalogChanged();
+        }
+        rig.Now = T0.AddSeconds(95);
+        (await rig.Coordinator.TickAsync(default)).Should().Be(1, "через 90 с после правки цены — отправка, поток остатков ничего не сдвинул");
+        rig.Sink.Calls.Should().ContainSingle().Which.Ids.Should().Equal("b");
+    }
+
+    [Fact]
+    public async Task Coordinator_PriceChangeOfScaleProduct_GoesWithinTheWindow_EvenWithConstantFeedEvents()
+    {
+        var rig = new Rig();
+        rig.Catalog[0] = ("a", "a2");
+        rig.Coordinator.OnCatalogChanged();
+        for (var s = 8; s < 120; s += 8)
+        {
+            rig.Now = T0.AddSeconds(s);
+            rig.Coordinator.OnCatalogChanged();
+        }
+        rig.Now = T0.AddSeconds(120);
+        (await rig.Coordinator.TickAsync(default)).Should().Be(1, "цена весового товара ушла в пределах 2 минут");
+    }
+
+    [Fact]
+    public async Task Coordinator_AnotherScaleProductChange_ExtendsTheQuietPeriod()
+    {
+        var rig = new Rig();
+        rig.Catalog[0] = ("a", "a2");
+        rig.Coordinator.OnCatalogChanged();
+        rig.Now = T0.AddSeconds(60);
+        rig.Catalog[1] = ("b", "b2"); // изменился ещё один весовой товар — это настоящая правка, склейка продолжается
+        rig.Coordinator.OnCatalogChanged();
+        rig.Now = T0.AddSeconds(95);
+        (await rig.Coordinator.TickAsync(default)).Should().Be(0, "новая правка весового товара сдвинула тишину");
+        rig.Now = T0.AddSeconds(155);
+        (await rig.Coordinator.TickAsync(default)).Should().Be(1);
+        rig.Sink.Calls.Single().Ids.Should().BeEquivalentTo(["a", "b"]);
+    }
+
+    [Fact]
+    public async Task Coordinator_ProductsLeftWithErrors_AreNotRequeuedByEveryEvent()
+    {
+        var rig = new Rig();
+        rig.Catalog[1] = ("b", "b2"); // товар b с ошибкой (например, цена 0): приёмник его не отправил и отпечаток не записал
+        rig.Coordinator.OnCatalogChanged();
+        rig.Now = T0.AddSeconds(95);
+        await rig.Coordinator.TickAsync(default);
+        rig.Sink.Calls.Should().HaveCount(1);
+        // дальше события каталога приходят, а отличается по-прежнему только b — очередь заново не ставится
+        for (var s = 100; s < 400; s += 8)
+        {
+            rig.Now = T0.AddSeconds(s);
+            rig.Coordinator.OnCatalogChanged();
+        }
+        rig.Coordinator.QueueOf("p1").Dirty.Should().BeFalse("тот же набор отличий уже отправляли — повторных попыток на каждое событие нет");
+        // а когда товар b исправили (другой отпечаток) — очередь снова ставится
+        rig.Catalog[1] = ("b", "b3");
+        rig.Coordinator.OnCatalogChanged();
+        rig.Coordinator.QueueOf("p1").Dirty.Should().BeTrue();
     }
 
     [Fact]

@@ -78,6 +78,7 @@ public partial class ShtrikhPcSettingsWindow : Window
             "Shtrikh RS-200 scale: the till passes goods through the scale's shared folder. Follow the three steps below.",
             "Shtrikh RS-200 tartı: kasa ürünleri tartının paylaşım klasörü üzerinden aktarır. Aşağıdaki üç adımı izleyin.",
             "Shtrix RS-200 tarozisi: kassa tovarlarni tarozining umumiy papkasi orqali uzatadi. Quyidagi uch qadamni bajaring.");
+        IntroText.Text = ScaleUi.KassaIntro("Штрих РС-200", IntroText.Text); // 2026-11-29: в кассе — без «касса отправляет товары на весы» (отправка только в программе владельца)
 
         BuildActionBar();
         // 2026-11-13 (Д-7 + Н-3): было 8 вкладок — стало 5. «Быстрая настройка» (три шага, общий блок ScaleUi.QuickSetup) / «Общие» /

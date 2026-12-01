@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Services;
 
@@ -108,8 +109,10 @@ public sealed record ScreenProfile
         $"{Width:0}×{Height:0} DIP, монитор {ScreenWidth:0}×{ScreenHeight:0}, масштаб {Scaling * 100:0} %, {WidthClass}/{HeightClass}/{Shape}, "
         + $"{(IsTouchMode ? "сенсорный режим" : "обычный")}{(HasTouch ? " (сенсор)" : "")}, {Arrangement}";
 
-    /// <summary>Чистая логика профиля. <paramref name="previous"/> — прежний профиль того же окна (запас на границах); null — первый расчёт.</summary>
-    public static ScreenProfile Compute(double width, double height, double screenWidth, double screenHeight, double scaling, bool hasTouch, ScreenProfile? previous = null)
+    /// <summary>Чистая логика профиля. <paramref name="previous"/> — прежний профиль того же окна (запас на границах); null — первый расчёт.
+    /// <paramref name="touchOverride"/> (2026-11-29, «Настройки → Экран → Сенсорный режим»): true — режим «палец» всегда, false — никогда, null — «Авто» (как раньше: малый экран или сенсор).
+    /// Размер/форма/раскладка от переключателя не зависят — меняется только <see cref="IsTouchMode"/>.</summary>
+    public static ScreenProfile Compute(double width, double height, double screenWidth, double screenHeight, double scaling, bool hasTouch, ScreenProfile? previous = null, bool? touchOverride = null)
     {
         if (!(width > 0) || !(height > 0))
             return previous ?? new ScreenProfile { Width = 1920, Height = 1080, WidthClass = ScreenWidthClass.Wide, HeightClass = ScreenHeightClass.Normal, Shape = ScreenShape.Wide, Arrangement = ScreenArrangement.Horizontal, Scaling = 1 };
@@ -142,7 +145,7 @@ public sealed record ScreenProfile
         var small = (wc <= ScreenWidthClass.Compact && hc <= ScreenHeightClass.Low)
                     || wc == ScreenWidthClass.Tiny
                     || (windowPortrait && wc <= ScreenWidthClass.Compact);
-        var touchMode = small || hasTouch;
+        var touchMode = touchOverride ?? (small || hasTouch);
 
         ScreenArrangement arrangement;
         if (windowPortrait)
@@ -176,6 +179,13 @@ public sealed record ScreenProfile
 
     /// <summary>Только для тестов: есть ли сенсор (вместо системного определения). В программе всегда null.</summary>
     public static bool? TouchForTests { get; set; }
+
+    /// <summary>2026-11-29 (владелец: «Windows иногда видит сенсорный экран/моноблок как мышь»): ручной выбор «Сенсорный режим» из настроек (<see cref="UserPreferences.TouchMode"/>):
+    /// true — «Включён» (режим «палец» всегда), false — «Выключен» (никогда), null — «Авто» (по умолчанию: всё как раньше). На Android не действует: там всегда палец.</summary>
+    public static bool? TouchOverride => OperatingSystem.IsAndroid() ? null : ParseTouchMode(UserPreferences.Instance.TouchMode);
+
+    /// <summary>"on" → true, "off" → false, остальное (в том числе "auto") → null.</summary>
+    public static bool? ParseTouchMode(string? mode) => mode switch { "on" => true, "off" => false, _ => null };
 
     private static bool _touchSeen;
 
@@ -257,7 +267,7 @@ public sealed record ScreenProfile
         var size = host is TopLevel tl ? tl.ClientSize : host.Bounds.Size;
         if (DisabledForTests)
             return Compute(Math.Max(size.Width, 1600), Math.Max(size.Height, 900), 1920, 1080, 1, false); // «как до профиля»: широкий монитор без сенсора
-        return Compute(size.Width, size.Height, sw, sh, scale, HasTouchScreen, previous);
+        return Compute(size.Width, size.Height, sw, sh, scale, HasTouchScreen, previous, TouchOverride);
     }
 
     /// <summary>Только для тестов: профиль всегда «большой широкий монитор без сенсора» — снимок «как до правок» для сравнения. В программе всегда false.</summary>

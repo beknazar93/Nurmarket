@@ -101,6 +101,7 @@ public static class EscPosTextReceiptPrinter
             EscPosCommands.WriteCodePage(s, cfg.EscPosTableByte ?? DefaultEscPosTableByte(encName), cfg.EscRByte, NoEscPct());
         EscPosCommands.WriteDefaultLineSpacing(s);
         EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: 1);
+        ReceiptMargins.WriteTop(s); // 2026-12-01: отступ сверху настраивается
         foreach (var raw in (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
         {
             if (raw.StartsWith("QR\t", StringComparison.Ordinal))
@@ -110,27 +111,49 @@ public static class EscPosTextReceiptPrinter
             }
             WriteTextLine(s, encoding, raw);
         }
-        EscPosCommands.WriteLineFeed(s);
-        EscPosCommands.WriteFeedAndCut(s);
+        ReceiptMargins.WriteBottomAndCut(s); // 2026-12-01: отступ снизу настраивается (раньше LF + ESC d 3 ≈ 17 мм пустоты)
         return s.ToArray();
     }
 
-    /// <summary>Родной QR принтера (GS ( k, модель 2, модуль 6 ≈ 30 мм на ленте 80 мм, коррекция L), по центру.</summary>
-    private static void WriteQr(Stream s, string url)
+    /// <summary>2026-12-01 (клиент: Xprinter XP-A160H печатал вместо QR текст «1A21C1E0;1P0https://…» — прошивка не знает GS ( k): QR печатается КАРТИНКОЙ,
+    /// полосами «ESC *» (понимают все принтеры), родная команда QR принтера не используется вовсе. Матрица ZXing (коррекция M, тихая зона 4 модуля),
+    /// модуль <paramref name="moduleDots"/> точек (при нехватке ширины уменьшается до 3), положение <paramref name="align"/>: 0 — слева, 1 — по центру, 2 — справа.
+    /// Не помещается даже с модулем 3 — ссылка обычным текстом на ленте (не командой QR). Принтер не сбрасывается и не отрезает.</summary>
+    internal static void WriteQr(Stream s, string url, int moduleDots = 6, int align = 1)
     {
         var data = Encoding.ASCII.GetBytes(url);
         if (data.Length == 0 || data.Length > 700)
             return;
-        s.Write(new byte[] { 0x1B, 0x61, 0x01 });
-        s.Write(new byte[] { 0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00 });
-        s.Write(new byte[] { 0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x06 });
-        s.Write(new byte[] { 0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x30 });
-        var len = data.Length + 3;
-        s.Write(new byte[] { 0x1D, 0x28, 0x6B, (byte)(len & 0xFF), (byte)(len >> 8), 0x31, 0x50, 0x30 });
-        s.Write(data);
-        s.Write(new byte[] { 0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30 });
-        EscPosCommands.WriteLineFeed(s);
+        var paperDots = Math.Max(64, ReceiptLayout.RasterWidthPixels);
+        ZXing.Common.BitMatrix? m = null;
+        try { m = QrPngWriter.Encode(url, 0); } catch (Exception ex) { PosLogger.Log($"QR для ленты не построен: {ex.GetType().Name}", "PRINTER"); }
+        var (scale, left, size) = m is null ? (0, 0, 0) : ReceiptQrSizes.Layout(m.Width, moduleDots, align, paperDots);
+        if (m is null || scale < 3)
+        {
+            // Растр не помещается — обычный текст (ASCII), без команды QR.
+            s.Write(new byte[] { 0x1B, 0x61, 0x00 });
+            s.Write(data);
+            EscPosCommands.WriteLineFeed(s);
+            return;
+        }
+        var width = left + size;
+        var matrix = m;
+        var height = matrix.Height * scale;
         s.Write(new byte[] { 0x1B, 0x61, 0x00 });
+        EscPosCommands.WriteLineSpacing(s, 24);
+        GraphicReceiptSkia.WriteEscStarBandsCore(s, width, height, (x, y) =>
+        {
+            var mx = (x - left) / scale;
+            return x >= left && mx < matrix.Width && matrix[mx, y / scale];
+        });
+        EscPosCommands.WriteDefaultLineSpacing(s);
+    }
+
+    /// <summary>2026-12-01: настройки QR на ленте/чеке — размер (модуль в точках), положение, подпись. Значения по умолчанию = прежний вид.</summary>
+    private static (int module, int align) QrLook()
+    {
+        var p = UserPreferences.Instance;
+        return (ReceiptQrSizes.ModuleDots(p.ReceiptQrSize), ReceiptQrSizes.Align(p.ReceiptQrAlign));
     }
 
     /// <summary>2026-11-26 (красивый чек по QR): <paramref name="qrUrl"/> — ссылка на страницу чека; печатается родным QR принтера в конце чека, перед отрезом.</summary>
@@ -190,6 +213,7 @@ public static class EscPosTextReceiptPrinter
         EscPosCommands.WriteCodePage(s, tableByte, escRByte, noEscPct);
         EscPosCommands.WriteDefaultLineSpacing(s);
         EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: TextFontHeightMultiplier());
+        ReceiptMargins.WriteTop(s); // 2026-12-01: отступ сверху настраивается
 
         var boldFirst = true;
         var laidOut = ReceiptLineStyle.IsLaidOut(text);
@@ -220,8 +244,7 @@ public static class EscPosTextReceiptPrinter
         EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: 1);
         WriteLinkQr(s, encoding, qrUrl);
         WriteShopQr(s, encoding, shopQrUrl);
-        EscPosCommands.WriteLineFeed(s);
-        EscPosCommands.WriteFeedAndCut(s);
+        ReceiptMargins.WriteBottomAndCut(s); // 2026-12-01: отступ снизу настраивается (раньше LF + ESC d 3 ≈ 17 мм пустоты)
     }
 
     /// <summary>2026-11-26 (отчёт «Конкуренты», п. 3): подпись «Заказать онлайн» и родной QR принтера с адресом витрины магазина, по центру; нет адреса — ничего.</summary>
@@ -230,10 +253,11 @@ public static class EscPosTextReceiptPrinter
         if (!ReceiptShareLink.IsPrintable(url))
             return;
         EscPosCommands.WriteLineFeed(s);
-        s.Write(new byte[] { 0x1B, 0x61, 0x01 });
+        var look = QrLook();
+        s.Write(new byte[] { 0x1B, 0x61, (byte)look.align });
         WriteTextLine(s, encoding, StorefrontLink.Caption.ToUpperInvariant());
         s.Write(new byte[] { 0x1B, 0x61, 0x00 });
-        WriteQr(s, url!.Trim());
+        WriteQr(s, url!.Trim(), look.module, look.align);
     }
 
     /// <summary>2026-11-26 (красивый чек по QR): подпись и родной QR принтера со ссылкой на страницу чека, по центру; нет ссылки — ничего.</summary>
@@ -242,11 +266,20 @@ public static class EscPosTextReceiptPrinter
         if (!ReceiptShareLink.IsPrintable(url))
             return;
         EscPosCommands.WriteLineFeed(s);
-        s.Write(new byte[] { 0x1B, 0x61, 0x01 });
-        WriteTextLine(s, encoding, Tr.T("Электронный чек", "Электрондук чек", "E-receipt", "E-fiş", "Elektron chek").ToUpperInvariant());
-        s.Write(new byte[] { 0x1B, 0x61, 0x00 });
-        WriteQr(s, url!.Trim());
+        var look = QrLook();
+        var caption = ReceiptQrSizes.Caption(UserPreferences.Instance.ReceiptQrCaption);
+        if (caption.Length > 0)
+        {
+            s.Write(new byte[] { 0x1B, 0x61, (byte)look.align });
+            WriteTextLine(s, encoding, caption.ToUpperInvariant());
+            s.Write(new byte[] { 0x1B, 0x61, 0x00 });
+        }
+        WriteQr(s, url!.Trim(), look.module, look.align);
     }
+
+    /// <summary>2026-12-01: пробная печать QR из «Настройки → Печать»: подпись и QR с текущими настройками, тестовая ссылка без секретов; байты в порт принтера чека.</summary>
+    public static byte[] BuildQrTestPayload(ReceiptPrinterSettings cfg) =>
+        BuildEscPosPayload(cfg, Tr.T("ПРОБНАЯ ПЕЧАТЬ QR", "QR СЫНАК БАСМА", "QR TEST PRINT", "QR DENEME BASKI", "QR SINOV CHOP ETISH"), null, ReceiptQrSizes.TestUrl);
 
     /// <summary>Множитель высоты символов из общей настройки "Размер шрифта (px)" — той же,
     /// что использует графический режим (UserPreferences.GraphicFontSize). 2026-09-08: прошлая
@@ -299,6 +332,7 @@ public static class EscPosTextReceiptPrinter
         s.Write(new byte[] { 0x1C, 0x26, 0x1C, 0x43, 0xFF });
         EscPosCommands.WriteDefaultLineSpacing(s);
         EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: TextFontHeightMultiplier());
+        ReceiptMargins.WriteTop(s); // 2026-12-01: отступ сверху настраивается
         var utf8 = new UTF8Encoding(false);
         var boldFirst = true;
         var laidOut = ReceiptLineStyle.IsLaidOut(text);
@@ -323,8 +357,7 @@ public static class EscPosTextReceiptPrinter
         EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: 1);
         WriteLinkQr(s, utf8, qrUrl);
         WriteShopQr(s, utf8, shopQrUrl);
-        EscPosCommands.WriteLineFeed(s);
-        EscPosCommands.WriteFeedAndCut(s);
+        ReceiptMargins.WriteBottomAndCut(s); // 2026-12-01: отступ снизу настраивается (раньше LF + ESC d 3 ≈ 17 мм пустоты)
         return s.ToArray();
     }
 

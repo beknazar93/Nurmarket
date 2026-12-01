@@ -71,7 +71,8 @@ public static class CartTotalsCalculator
             var unitPrice = CartDisplayHelper.UnitPrice(it);
             // 2026-11-01 (опыты на сервере NBS): весовые строки (is_weight товара) и остальные суммируются раздельно, без округления строк.
             var exact = WeighedAmount.Gross(it, qty, unitPrice); // 2026-11-26: «По сумме» — точная сумма строки (line_total сервера), иначе количество × цена
-            if (CartDisplayHelper.LineIsWeightProduct(it))
+            var weighedLine = CartDisplayHelper.LineIsWeightProduct(it);
+            if (weighedLine)
             {
                 weighedLines.Add(exact);
                 hasWeighed = true;
@@ -86,7 +87,7 @@ public static class CartTotalsCalculator
             // Как строка показана (CartService.ProjectItem / LocalCartService.RecalcLine): половина вверх, скидка строки вычтена.
             shownLinesSum += exact < 0
                 ? QuantityRules.RoundMoney(exact)
-                : Math.Max(0m, QuantityRules.RoundMoney(exact - QuantityRules.ToMoneyDecimal(disc)));
+                : QuantityRules.ShownLineTotal(exact, QuantityRules.ToMoneyDecimal(disc), weighedLine); // 2026-11-29: «бесплатная» весовая строка — 0, без лишней копейки
         }
 
         // 2026-11-01 (опыты на сервере NBS, чеки 1971–1988): подытог = ВНИЗ до 0,01 (сумма весовых) + ВВЕРХ до 0,01 (сумма остальных);

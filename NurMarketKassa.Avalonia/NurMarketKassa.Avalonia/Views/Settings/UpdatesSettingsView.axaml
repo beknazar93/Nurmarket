@@ -99,6 +99,14 @@
                     HorizontalAlignment="Left"
                     IsVisible="False"/>
 
+            <!-- 2026-11-29 (Linux-архив и запуск без установщика): автообновления нет — «Скачать» (страница выпуска) и «Как обновить» (короткая инструкция). Подписи ставит код (Tr.T). -->
+            <WrapPanel x:Name="ManualUpdatePanel" x:FieldModifier="public" IsVisible="False">
+              <Button x:Name="ManualDownloadButton" x:FieldModifier="public"
+                      Classes="UpdateGoldButton main" MinWidth="220" Margin="0,0,8,8"/>
+              <Button x:Name="ManualHowButton" x:FieldModifier="public"
+                      Classes="SecondaryButton" MinWidth="160" Margin="0,0,0,8"/>
+            </WrapPanel>
+
             <!-- Прогресс-бар и текстовый статус -->
             <StackPanel Spacing="6" Margin="0,2,0,0">
               <ProgressBar x:Name="UpdateProgressBar" x:FieldModifier="public"

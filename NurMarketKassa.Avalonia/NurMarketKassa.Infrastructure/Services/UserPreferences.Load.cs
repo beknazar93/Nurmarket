@@ -12,6 +12,12 @@ public sealed partial class UserPreferences
     /// клиент обновился с версии до 1.17.97, его каталог остаётся как был (false). Записанное значение не трогаем. У нового клиента файла нет — сюда не попадаем, по умолчанию true.</summary>
     public static bool ResolveCatalogGroupByCategory(bool? fromFile) => fromFile ?? false;
 
+    /// <summary>2026-11-29: «Сенсорный режим» из файла: только "on" и "off", всё остальное (нет поля, пусто, мусор) — "auto" (как было до этой настройки, ничего не меняется у клиента).</summary>
+    public static string ResolveTouchMode(string? fromFile) =>
+        string.Equals(fromFile?.Trim(), "on", StringComparison.OrdinalIgnoreCase) ? "on"
+        : string.Equals(fromFile?.Trim(), "off", StringComparison.OrdinalIgnoreCase) ? "off"
+        : "auto";
+
     public static void LoadFromDiskAndMergeDefaults(AppSettings appDefaults)
     {
         var p = Instance;
@@ -210,6 +216,16 @@ public sealed partial class UserPreferences
                 p.ShowQrCode = fromFile.ShowQrCode.Value;
             if (fromFile.PrintReceiptLinkQr.HasValue)
                 p.PrintReceiptLinkQr = fromFile.PrintReceiptLinkQr.Value;
+            // 2026-12-01: настройки QR на чеке и отступы ленты; старый файл без полей — значения по умолчанию.
+            if (fromFile.ReceiptQrSize.HasValue)
+                p.ReceiptQrSize = Math.Clamp(fromFile.ReceiptQrSize.Value, 0, 2);
+            if (fromFile.ReceiptQrAlign.HasValue)
+                p.ReceiptQrAlign = ReceiptQrSizes.Align(fromFile.ReceiptQrAlign.Value);
+            p.ReceiptQrCaption = fromFile.ReceiptQrCaption;
+            if (fromFile.ReceiptTopMarginMm.HasValue)
+                p.ReceiptTopMarginMm = ReceiptMargins.ClampMm(fromFile.ReceiptTopMarginMm.Value);
+            if (fromFile.ReceiptBottomMarginMm.HasValue)
+                p.ReceiptBottomMarginMm = ReceiptMargins.ClampMm(fromFile.ReceiptBottomMarginMm.Value);
             if (fromFile.PrintShopQr.HasValue)
                 p.PrintShopQr = fromFile.PrintShopQr.Value;
             if (fromFile.ReceiptItemBarcode.HasValue)
@@ -268,6 +284,8 @@ public sealed partial class UserPreferences
                 p.CarcassYieldEnabled = fromFile.CarcassYieldEnabled.Value;
             if (fromFile.PluCatalogEnabled is not null) // 2026-11-28: модуль «PLU весовых товаров в каталоге» из Маркетплейса (нет поля — выключен)
                 p.PluCatalogEnabled = fromFile.PluCatalogEnabled.Value;
+            if (fromFile.ScalesGraceUntil is not null) // 2026-11-30 (задача I): нет поля в старом файле — льгота ещё не решалась
+                p.ScalesGraceUntil = fromFile.ScalesGraceUntil.Value;
             if (fromFile.ScalesUnlocked is not null)
                 p.ScalesUnlocked = fromFile.ScalesUnlocked.Value;
             else if (fromFile.ScaleEnabled == true)
@@ -638,6 +656,7 @@ public sealed partial class UserPreferences
                 p.UiScalePercent = Math.Clamp(fromFile.UiScalePercent.Value, 50, 200);
             if (fromFile.CompactLayoutMode is "auto" or "on" or "off")
                 p.CompactLayoutMode = fromFile.CompactLayoutMode;
+            p.TouchMode = ResolveTouchMode(fromFile.TouchMode); // 2026-11-29: «Сенсорный режим»; файл есть, поля нет — "auto" (как было)
             if (fromFile.UpdateTesterCode is not null)
                 p.UpdateTesterCode = fromFile.UpdateTesterCode;
             if (fromFile.CatalogTileScalePercent is not null)

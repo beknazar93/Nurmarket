@@ -778,6 +778,20 @@ public static class CartDisplayHelper
     /// Раньше та же логика жила в CartTotalsCalculator.ReadDiscount.</summary>
     public static double ManualLineDiscount(JsonElement it)
     {
+        var d = ManualLineDiscountUncapped(it);
+        // 2026-11-29 (деньги, весовой товар со скидкой 100 %): скидка весовой строки не выше суммы строки по правилу сервера (вниз) — иначе 16 860,05 при строке 16 860,04, итог −0,01 и блок оплаты.
+        // Меняется только скидка, дошедшая до суммы строки; обычные строки и неполные скидки — как были.
+        if (d > 0 && LineIsWeightProduct(it))
+        {
+            var cap = QuantityRules.WeighedLineDiscountCap(WeighedAmount.Gross(it, LineQuantity(it), UnitPrice(it)));
+            if (QuantityRules.ToMoneyDecimal(d) > cap)
+                return (double)cap;
+        }
+        return d;
+    }
+
+    private static double ManualLineDiscountUncapped(JsonElement it)
+    {
         foreach (var key in new[] { "discount_total", "line_discount", "discount" })
         {
             if (TryDouble(it, key) is { } v && v > 0)

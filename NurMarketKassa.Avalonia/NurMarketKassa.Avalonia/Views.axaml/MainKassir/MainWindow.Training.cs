@@ -418,9 +418,11 @@ public partial class MainWindow
                     break;
                 case "scales":
                     await App.GetRequiredService<NurMarketKassa.AvaloniaHost.Views.PosSettingsWindow>().ShowDialog(this).ConfigureAwait(true);
-                    result = Tr.T("Настройки весов открывались. Вернуться: меню ☰ → «Настройки» → «Весы» → «Быстрая настройка».", "Тараза жөндөөлөрү ачылды. Кайтуу: ☰ меню → «Жөндөөлөр» → «Тараза» → «Тез жөндөө».",
-                        "Scale settings were opened. To return: menu ☰ → “Settings” → “Scales” → “Quick setup”.", "Terazi ayarları açıldı. Geri dönmek için: ☰ menü → «Ayarlar» → «Terazi» → «Hızlı kurulum».",
-                        "Tarozi sozlamalari ochildi. Qaytish: ☰ menyu → «Sozlamalar» → «Tarozi» → «Tez sozlash».");
+                    result = Tr.T("Настройки весов открывались. Вернуться: меню ☰ → «Настройки» → «Весы». Отправка цен на весы — в программе владельца.",
+                        "Тараза жөндөөлөрү ачылды. Кайтуу: ☰ меню → «Жөндөөлөр» → «Тараза». Таразага баа жөнөтүү — ээсинин программасында.",
+                        "Scale settings were opened. To return: menu ☰ → “Settings” → “Scales”. Sending prices to scales is done in the owner program.",
+                        "Terazi ayarları açıldı. Geri dönmek için: ☰ menü → «Ayarlar» → «Terazi». Tartıya fiyat gönderme sahibin programında yapılır.",
+                        "Tarozi sozlamalari ochildi. Qaytish: ☰ menyu → «Sozlamalar» → «Tarozi». Taroziga narx yuborish — egasining dasturida.");
                     break;
             }
             _coachOverlay?.SetNote(result);

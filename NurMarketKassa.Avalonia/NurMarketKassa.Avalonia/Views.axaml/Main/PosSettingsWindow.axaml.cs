@@ -153,7 +153,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
         {
             if (!NurMarketKassa.Services.AppMode.IsOwner)
                 return;
-            var show = TariffGate.CanUseScales && !SectionVisibility.IsHidden("scales");
+            // 2026-11-30 (задача I): страница видна и на «Старте», «Мини» и «Своё» без дополнения — на ней бесплатная вкладка «Штрих-код: вес / сумма», а в «Весах с этикетками» — плашка «Подключить».
+            var show = !SectionVisibility.IsHidden("scales");
             if (NavScales.IsVisible == show)
                 return;
             NavScales.IsVisible = show;
@@ -192,6 +193,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private ProgressBar UpdateProgressBar => _updatesView.UpdateProgressBar;
         private TextBlock UpdateStatusText => _updatesView.UpdateStatusText;
         private Button UpdateNowButton => _updatesView.UpdateNowButton;
+        private Control ManualUpdatePanel => _updatesView.ManualUpdatePanel;
+        private Button ManualDownloadButton => _updatesView.ManualDownloadButton;
+        private Button ManualHowButton => _updatesView.ManualHowButton;
         private TextBlock CatalogDiagnosticsText => _updatesView.CatalogDiagnosticsText;
         private TextBlock WhatsNewTitleText => _updatesView.WhatsNewTitleText;
         private TextBlock WhatsNewText => _updatesView.WhatsNewText;
@@ -276,7 +280,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 // 2026-11-20, владелец: «весы в настройки засунь» — «Весы» здесь страница Настроек (вкладки «Весы с этикетками» и «Штрих-код»), пункт меню ☰ убран.
                 // OwnerSectionMode — до первого показа (RefreshPluCardVisibility по Loaded); «Весы на кассе» (COM) и «Табло цены» остаются на ПК кассы.
                 _scaleView.OwnerSectionMode = true;
-                NavScales.IsVisible = TariffGate.CanUseScales && !SectionVisibility.IsHidden("scales");
+                NavScales.IsVisible = !SectionVisibility.IsHidden("scales"); // 2026-11-30 (задача I): см. RefreshOwnerScalesTab
                 // 2026-11-11, запрос владельца «настройки печати тоже в владельца добавь»: вкладка «Печать» видна и в программе владельца
                 // (принтер этикеток/ценников/накладных ЭТОЙ программы; настройки принтера чеков кассы задаются на ПК кассы — подпись сверху).
                 NavMonitor.IsVisible = false;
@@ -423,6 +427,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             ShowTotalCheck.IsChecked = prefs.ShowTotal;
             ShowQrCodeCheck.IsChecked = prefs.ShowQrCode;
             PrintReceiptLinkQrCheck.IsChecked = prefs.PrintReceiptLinkQr;
+            _printView.TapeCard.Load(prefs); // 2026-12-01: отступы и QR чека
             PrintShopQrCheck.IsChecked = prefs.PrintShopQr;
             ReceiptItemBarcodeCheck.IsChecked = prefs.ReceiptItemBarcode;
             ReceiptItemBarcodeOwnLineCheck.IsChecked = prefs.ReceiptItemBarcodeOwnLine;
@@ -574,6 +579,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             DiscoveredPrintersCombo.SelectionChanged += DiscoveredPrintersCombo_SelectionChanged;
             ReceiptPaperWidthCombo.SelectionChanged += ReceiptPaperWidthCombo_SelectionChanged;
             BtnPhysicalPrint.Click += BtnPhysicalPrint_Click;
+            _printView.TapeCard.TestButton.Click += TestQrPrint_Click; // 2026-12-01
             BtnTestCashDrawer.Click += BtnTestCashDrawer_Click;
             _printView.TestTextPrintButton.Click += TestTextPrint_Click;
             _printView.TestGraphicPrintButton.Click += TestGraphicPrint_Click;
@@ -666,6 +672,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
             _updatesView.CheckUpdateButton.Click += CheckUpdate_Click;
             _updatesView.UpdateNowButton.Click += UpdateNow_Click;
+            _updatesView.ManualDownloadButton.Click += ManualDownload_Click;
+            _updatesView.ManualHowButton.Click += ManualHow_Click;
             _updatesView.ShowVersionsButton.Click += ShowVersions_Click;
         }
 
@@ -1514,6 +1522,52 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
         }
 
+        /// <summary>2026-12-01: «Пробная печать QR» — подпись и QR с текущими значениями полей (ещё до «Сохранить»), тестовая ссылка без секретов. Настройки на время печати подставляются и возвращаются.</summary>
+        private void TestQrPrint_Click(object? sender, RoutedEventArgs e)
+        {
+            var devicePath = HardwarePortHelper.NormalizeLptPort(ReceiptLptBox.Text);
+            if (string.IsNullOrWhiteSpace(devicePath))
+            {
+                StatusText.Text = Tr.T(
+                    "❌ Укажите порт принтера (LPT1, COM3 или имя очереди Windows).",
+                    "❌ Принтердин портун көрсөтүңүз (LPT1, COM3 же Windows кезегинин аты).",
+                    "❌ Specify the printer port (LPT1, COM3 or a Windows print queue name).",
+                    "❌ Yazıcı portunu belirtin (LPT1, COM3 veya Windows yazdırma kuyruğu adı).",
+                    "❌ Printer portini ko'rsating (LPT1, COM3 yoki Windows navbati nomi).");
+                return;
+            }
+            ClearPrintError();
+            var prefs = UserPreferences.Instance;
+            var (size, align, caption, top, bottom) = (prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption, prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm);
+            try
+            {
+                _printView.TapeCard.Apply(prefs);
+                var payload = EscPosTextReceiptPrinter.BuildQrTestPayload(BuildReceiptSettingsFromUi());
+                ReceiptPrintService.SendRawBytes(devicePath, payload, BuildReceiptSettingsFromUi().RetryCount);
+                StatusText.Text = Tr.T(
+                    $"✅ Пробный QR ({payload.Length} байт) отправлен на {devicePath}",
+                    $"✅ Сынак QR ({payload.Length} байт) жөнөтүлдү: {devicePath}",
+                    $"✅ Test QR ({payload.Length} bytes) sent to {devicePath}",
+                    $"✅ Deneme QR ({payload.Length} bayt) gönderildi: {devicePath}",
+                    $"✅ Sinov QR ({payload.Length} bayt) yuborildi: {devicePath}");
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = Tr.T(
+                    $"❌ Ошибка печати в порт: {ex.Message}",
+                    $"❌ Портко басып чыгаруу катасы: {ex.Message}",
+                    $"❌ Error printing to the port: {ex.Message}",
+                    $"❌ Porta yazdırma hatası: {ex.Message}",
+                    $"❌ Portga chop etishda xato: {ex.Message}");
+                ShowPrintError(ex, devicePath);
+                PosLogger.Log($"Пробная печать QR: {ex}", "PRINTER");
+            }
+            finally
+            {
+                (prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption, prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm) = (size, align, caption, top, bottom);
+            }
+        }
+
         private void BtnPhysicalPrint_Click(object? sender, RoutedEventArgs e)
         {
             var devicePath = HardwarePortHelper.NormalizeLptPort(ReceiptLptBox.Text);
@@ -1631,10 +1685,46 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
         }
 
+        /// <summary>2026-11-29: страница выпуска, найденная ручной проверкой (Linux-архив / запуск без установщика) — для кнопки «Скачать».</summary>
+        private string? _manualUpdateUrl;
+
+        private void ManualDownload_Click(object? sender, RoutedEventArgs e)
+        {
+            if (!string.IsNullOrWhiteSpace(_manualUpdateUrl))
+                PlatformLauncher.OpenUrl(_manualUpdateUrl);
+        }
+
+        /// <summary>2026-11-29: «Как обновить» на Linux — те же шаги, что в README-LINUX.txt.</summary>
+        private void ManualHow_Click(object? sender, RoutedEventArgs e) =>
+            PosMessageBox.Show(this, ManualUpdateHowText(), Tr.T("Как обновить", "Кантип жаңыртуу", "How to update", "Nasıl güncellenir", "Qanday yangilash"),
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+
+        internal static string ManualUpdateHowText() => Tr.T(
+            "1. Нажмите «Скачать» и сохраните файл nurmarket-kassa-linux-x64-….tar.gz со страницы выпуска (раздел Assets).\n2. Закройте кассу.\n3. Откройте терминал в папке с файлом и выполните:\nmkdir -p ~/nurmarket && tar -xzf nurmarket-kassa-linux-x64-*.tar.gz -C ~/nurmarket && chmod +x ~/nurmarket/NurMarketKassa.Avalonia ~/nurmarket/*.sh\n4. Запустите кассу снова. Настройки и данные лежат вне папки программы — они сохранятся.",
+            "1. «Жүктөө» баскычын басып, чыгарылыш бетинен (Assets бөлүмү) nurmarket-kassa-linux-x64-….tar.gz файлын сактаңыз.\n2. Кассаны жабыңыз.\n3. Файл турган папкада терминалды ачып, аткарыңыз:\nmkdir -p ~/nurmarket && tar -xzf nurmarket-kassa-linux-x64-*.tar.gz -C ~/nurmarket && chmod +x ~/nurmarket/NurMarketKassa.Avalonia ~/nurmarket/*.sh\n4. Кассаны кайра ишке киргизиңиз. Жөндөөлөр жана маалымат программа папкасынан тышкары турат — алар сакталат.",
+            "1. Press “Download” and save nurmarket-kassa-linux-x64-….tar.gz from the release page (Assets section).\n2. Close the till.\n3. Open a terminal in the folder with the file and run:\nmkdir -p ~/nurmarket && tar -xzf nurmarket-kassa-linux-x64-*.tar.gz -C ~/nurmarket && chmod +x ~/nurmarket/NurMarketKassa.Avalonia ~/nurmarket/*.sh\n4. Start the till again. Settings and data live outside the program folder — they are kept.",
+            "1. «İndir» düğmesine basın ve sürüm sayfasından (Assets bölümü) nurmarket-kassa-linux-x64-….tar.gz dosyasını kaydedin.\n2. Kasayı kapatın.\n3. Dosyanın bulunduğu klasörde terminal açıp çalıştırın:\nmkdir -p ~/nurmarket && tar -xzf nurmarket-kassa-linux-x64-*.tar.gz -C ~/nurmarket && chmod +x ~/nurmarket/NurMarketKassa.Avalonia ~/nurmarket/*.sh\n4. Kasayı yeniden başlatın. Ayarlar ve veriler program klasörünün dışındadır — korunur.",
+            "1. «Yuklab olish» tugmasini bosib, reliz sahifasidan (Assets bo'limi) nurmarket-kassa-linux-x64-….tar.gz faylini saqlang.\n2. Kassani yoping.\n3. Fayl turgan papkada terminalni ochib, bajaring:\nmkdir -p ~/nurmarket && tar -xzf nurmarket-kassa-linux-x64-*.tar.gz -C ~/nurmarket && chmod +x ~/nurmarket/NurMarketKassa.Avalonia ~/nurmarket/*.sh\n4. Kassani qayta ishga tushiring. Sozlamalar va ma'lumotlar dastur papkasidan tashqarida — ular saqlanadi.");
+
+        /// <summary>2026-11-29: текст «Доступна версия X» для обновления вручную (Linux — архив; Windows без установщика — страница выпуска).</summary>
+        internal static string ManualUpdateAvailableText(string? version) => OperatingSystem.IsLinux()
+            ? Tr.T($"Доступна версия {version}. Обновление на Linux — вручную: скачайте архив, распакуйте в папку программы поверх старой (настройки сохранятся).",
+                $"{version} версиясы жеткиликтүү. Linux'та жаңыртуу кол менен: архивди жүктөп, программа папкасына эскисинин үстүнөн чыгарыңыз (жөндөөлөр сакталат).",
+                $"Version {version} is available. On Linux the update is manual: download the archive and unpack it over the old one in the program folder (settings are kept).",
+                $"{version} sürümü mevcut. Linux'ta güncelleme elle yapılır: arşivi indirin ve program klasörüne eskisinin üzerine çıkarın (ayarlar korunur).",
+                $"{version} versiyasi mavjud. Linux'da yangilash qo'lda: arxivni yuklab, dastur papkasiga eskisining ustidan oching (sozlamalar saqlanadi).")
+            : Tr.T($"Доступна версия {version}. Эта копия запущена не из установщика, поэтому обновление — вручную: скачайте новую версию на странице выпуска и поставьте поверх (настройки сохранятся).",
+                $"{version} версиясы жеткиликтүү. Бул нускадан орнотуучу аркылуу ишке киргизилген эмес, ошондуктан жаңыртуу кол менен: чыгарылыш бетинен жаңы версияны жүктөп, үстүнөн коюңуз (жөндөөлөр сакталат).",
+                $"Version {version} is available. This copy is not running from the installer, so the update is manual: download the new version from the release page and install it over this one (settings are kept).",
+                $"{version} sürümü mevcut. Bu kopya yükleyiciden çalıştırılmadığı için güncelleme elle yapılır: yeni sürümü sürüm sayfasından indirip üzerine kurun (ayarlar korunur).",
+                $"{version} versiyasi mavjud. Bu nusxa o'rnatuvchidan ishga tushirilmagan, shuning uchun yangilash qo'lda: yangi versiyani reliz sahifasidan yuklab, ustidan o'rnating (sozlamalar saqlanadi).");
+
         private async void CheckUpdate_Click(object? sender, RoutedEventArgs e)
         {
             if (sender is Button btn) btn.IsEnabled = false;
             UpdateNowButton.IsVisible = false;
+            ManualUpdatePanel.IsVisible = false;
+            _manualUpdateUrl = null;
             UpdateProgressBar.IsVisible = true;
             UpdateProgressBar.IsIndeterminate = true;
             UpdateStatusText.IsVisible = true;
@@ -1652,6 +1742,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                         "Update checking is not configured (no manifest address set).",
                         "Güncelleme kontrolü yapılandırılmamış (manifest adresi belirtilmemiş).",
                         "Yangilanishlarni tekshirish sozlanmagan (manifest manzili ko'rsatilmagan).")
+                    : result.ManualUpdateUrl is not null && result.IsUpdateAvailable
+                        ? ManualUpdateAvailableText(result.LatestVersion)
                     : result.ErrorMessage != null
                         ? Tr.T(
                             $"Не удалось проверить обновления: {result.ErrorMessage}",
@@ -1675,7 +1767,17 @@ namespace NurMarketKassa.AvaloniaHost.Views
                                     $"{testing} versiyasi hozir sinovdan o'tmoqda. Sinov tugagach yangilash mumkin bo'ladi.")
                                 : Tr.T("У вас установлена последняя версия.", "Сизде акыркы версия орнотулган.", "You have the latest version.", "En son sürüm yüklü.", "Sizda eng so'nggi versiya o'rnatilgan.");
 
-                UpdateNowButton.IsVisible = result.IsUpdateAvailable;
+                // 2026-11-29: ручное обновление (Linux-архив, запуск без установщика) — вместо «Обновить» кнопки «Скачать» и «Как обновить» (последняя — на Linux).
+                var manual = result.ManualUpdateUrl is not null && result.IsUpdateAvailable;
+                UpdateNowButton.IsVisible = result.IsUpdateAvailable && !manual;
+                if (manual)
+                {
+                    _manualUpdateUrl = result.ManualUpdateUrl;
+                    ManualDownloadButton.Content = Tr.T("Скачать", "Жүктөө", "Download", "İndir", "Yuklab olish");
+                    ManualHowButton.Content = Tr.T("Как обновить", "Кантип жаңыртуу", "How to update", "Nasıl güncellenir", "Qanday yangilash");
+                    ManualHowButton.IsVisible = OperatingSystem.IsLinux();
+                    ManualUpdatePanel.IsVisible = true;
+                }
             }
             finally
             {
@@ -2157,6 +2259,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             prefs.ShowTotal = ShowTotalCheck.IsChecked == true;
             prefs.ShowQrCode = ShowQrCodeCheck.IsChecked == true;
             prefs.PrintReceiptLinkQr = PrintReceiptLinkQrCheck.IsChecked == true;
+            _printView.TapeCard.Apply(prefs); // 2026-12-01: отступы и QR чека
             prefs.PrintShopQr = PrintShopQrCheck.IsChecked == true;
             prefs.ReceiptItemBarcode = ReceiptItemBarcodeCheck.IsChecked == true; // 2026-11-27
             prefs.ReceiptItemBarcodeOwnLine = ReceiptItemBarcodeOwnLineCheck.IsChecked == true;
@@ -2430,6 +2533,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 ShowTotal = ShowTotalCheck.IsChecked == true,
                 ShowQrCode = ShowQrCodeCheck.IsChecked == true,
                 QrCodePath = prefs.QrCodePath,
+                QrSizePx = ReceiptQrSizes.GraphicPx(_printView.TapeCard.SizeIndex), // 2026-12-01
+                QrAlign = _printView.TapeCard.AlignIndex,
                 StoreAddress = StoreAddressBox.Text?.Trim() ?? string.Empty,
                 StoreInn = UserPreferences.Instance.StoreInn ?? string.Empty,
                 GraphicPrintMode = GraphicModeRadio.IsChecked == true,

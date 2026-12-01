@@ -97,7 +97,8 @@ public sealed class ShopQrAndPaymentQrTests : IDisposable
 
     // ------------------------------------------------------------------ лента ESC/POS
 
-    private static readonly byte[] QrStore = { 0x31, 0x50, 0x30 };
+    // 2026-12-01: QR на ленте — растр «ESC *» после «ESC 3 24» (родной GS ( k не используется), одна такая последовательность = один QR.
+    private static readonly byte[] QrStore = EscPosQrReader.QrStart;
 
     private static ReceiptPrinterSettings Cfg() => new() { Enabled = true, DevicePath = "COM1", TextEncoding = "utf8-pos" };
 
@@ -111,14 +112,14 @@ public sealed class ShopQrAndPaymentQrTests : IDisposable
         var shopOnly = EscPosTextReceiptPrinter.BuildEscPosPayload(Cfg(), "МАГАЗИН\nИТОГО 100", 32, null, Shop);
         Count(shopOnly, QrStore).Should().Be(1);
         var at = IndexOf(shopOnly, QrStore);
-        Encoding.ASCII.GetString(shopOnly, at + 3, Shop.Length).Should().Be(Shop, "в QR — адрес витрины");
+        EscPosQrReader.Read(shopOnly).Should().ContainSingle().Which.Text.Should().Be(Shop, "в QR — адрес витрины");
+        IndexOf(shopOnly, EscPosQrReader.NativeQr).Should().BeLessThan(0, "родная команда QR принтера не используется");
         IndexOf(shopOnly, Encoding.UTF8.GetBytes(StorefrontLink.Caption.ToUpperInvariant())).Should().BeGreaterThan(0, "подпись «Заказать онлайн» печатается");
         LastIndexOf(shopOnly, new byte[] { 0x1D, 0x56 }).Should().BeGreaterThan(at, "QR печатается до отреза ленты");
 
         var both = EscPosTextReceiptPrinter.BuildEscPosPayload(Cfg(), "МАГАЗИН\nИТОГО 100", 32, ReceiptUrl, Shop);
         Count(both, QrStore).Should().Be(2, "QR электронного чека и QR витрины");
-        var first = IndexOf(both, QrStore);
-        Encoding.ASCII.GetString(both, first + 3, ReceiptUrl.Length).Should().Be(ReceiptUrl, "QR чека идёт первым, как раньше");
+        EscPosQrReader.Read(both).Select(q => q.Text).Should().Equal(new[] { ReceiptUrl, Shop }, "QR чека идёт первым, как раньше");
 
         var badAddress = EscPosTextReceiptPrinter.BuildEscPosPayload(Cfg(), "МАГАЗИН", 32, null, "http://не-ссылка");
         Count(badAddress, QrStore).Should().Be(0, "негодный адрес — QR не печатается");

@@ -283,6 +283,13 @@ public sealed class SaleReceiptCardData
                 d.Payment.Add(new Row(Tr.T("Оплата", "Төлөм", "Payment", "Ödeme", "To'lov"), Tr.T("В долг", "Карызга", "On credit", "Borca", "Qarzga")));
                 if (paidNow > 0.005m)
                     d.Payment.Add(new Row(Tr.T("Внесено", "Киргизилди", "Paid in", "Alınan", "Kiritildi"), Fmt(paidNow)));
+                // 2026-12-01: предоплата долга частично/целиком безналом — способ виден в карточке чека (деньги берутся из журнала возвратов)
+                if (ledger is { Total: > 0m, PaidNonCash: > 0.005m })
+                {
+                    if (ledger.PaidCash > 0.005m)
+                        d.Payment.Add(new Row(Tr.T("Наличными", "Накталай", "Cash", "Nakit", "Naqd"), Fmt(ledger.PaidCash)));
+                    d.Payment.Add(new Row(Tr.T("Безналичными", "Накталайсыз", "Non-cash", "Nakitsiz", "Naqdsiz"), Fmt(ledger.PaidNonCash)));
+                }
                 d.Payment.Add(new Row(Tr.T("Долг", "Карыз", "Debt", "Borç", "Qarz"), Fmt(debtLeft), 1));
                 if (ledger is { DebtSchedule.Count: > 1 })
                 {

@@ -32,7 +32,22 @@ internal sealed class CashierBadgeWindow : Window
     private readonly TextBlock _qrHint = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly Button _revoke;
     private readonly Button _save;
+    // 2026-12-01 (1.18.0): «Напечатать…» и «Отправить…» — A4 / чековая лента / PDF / картинка в буфер. Активны только пока QR выпущен и показан в окне.
+    private readonly Button _print;
+    private readonly Button _send;
+    private readonly TextBlock _notice = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private MenuItem? _openFolderItem;
+    private DateTimeOffset? _issuedUntil;
+    private string? _lastSavedPath;
+    private string? _clipboardTemp;
     private string? _code;
+
+    // Подмены для проверок (настоящий принтер, диалог файла и буфер обмена в тестах не нужны); в программе — null.
+    internal static Func<Window, Task<string?>>? PickPrinterOverride;
+    internal static Func<string, string, Task<string?>>? SavePathOverride;
+    internal static Func<CashierBadgeCard, Task<string?>>? PrintRibbonOverride;
+    internal static Func<string, CashierBadgeCard, Task<string?>>? PrintA4Override;
+    internal static Func<byte[], Task<bool>>? CopyImageOverride;
     private TextBlock? _about;
     private string? _aboutLocal;
     // 2026-11-28 (ответ Умара 28.11, бейджи на сервере): сервер объявил badge_login — выпуск/отзыв идут на сервер (users/employees/{id}/badges/), реестр кассы не пишется.
@@ -104,17 +119,29 @@ internal sealed class CashierBadgeWindow : Window
         content.Children.Add(_qrFrame);
         content.Children.Add(_qrHint);
 
+        // 2026-12-01 (1.18.0): действия с готовым бейджем — отдельным рядом (в подвале шесть кнопок не помещаются); WrapPanel переносит их, а не обрезает.
+        _save = SectionCards.Secondary(Tr.T("Сохранить картинку", "Сүрөттү сактоо", "Save image", "Resmi kaydet", "Rasmni saqlash"));
+        _save.Click += async (_, _) => await GuardAsync(SavePngAsync);
+        _print = SectionCards.Secondary(Tr.T("Напечатать…", "Басып чыгаруу…", "Print…", "Yazdır…", "Chop etish…"));
+        _send = SectionCards.Secondary(Tr.T("Отправить…", "Жөнөтүү…", "Send…", "Gönder…", "Yuborish…"));
+        _print.Flyout = BuildPrintMenu();
+        _send.Flyout = BuildSendMenu();
+        var outputs = new WrapPanel { Orientation = Orientation.Horizontal }; // 2026-12-01: отступы — в обёртках, а не в Margin кнопок (иначе DesiredSize кнопки шире её рамки)
+        foreach (var b in new[] { _save, _print, _send })
+            outputs.Children.Add(new Border { Margin = new Thickness(0, 0, 12, 8), Child = b });
+        content.Children.Add(outputs);
+        _notice.Bind(TextBlock.ForegroundProperty, _notice.GetResourceObservable("BrushTextSoft"));
+        content.Children.Add(_notice);
+
         var issue = SectionCards.Primary(Tr.T("Выпустить QR", "QR чыгаруу", "Issue QR", "QR oluştur", "QR chiqarish"));
         issue.Click += async (_, _) => await IssueAsync();
         _revoke = SectionCards.Danger(Tr.T("Отозвать", "Жокко чыгаруу", "Revoke", "İptal et", "Bekor qilish"));
         _revoke.Click += async (_, _) => await RevokeAsync();
-        _save = SectionCards.Secondary(Tr.T("Сохранить картинку", "Сүрөттү сактоо", "Save image", "Resmi kaydet", "Rasmni saqlash"));
-        _save.IsVisible = false;
-        _save.Click += async (_, _) => await SavePngAsync();
         var close = SectionCards.Cancel(Tr.T("Готово", "Даяр", "Done", "Tamam", "Tayyor"));
         close.Click += (_, _) => Close();
 
-        Content = SectionCards.Shell(Title!, _name, content, SectionCards.Buttons(close, _save, _revoke, issue));
+        Content = SectionCards.Shell(Title!, _name, content, SectionCards.Buttons(close, _revoke, issue));
+        RefreshOutputs();
         _serverMode = CashierBadgeServer.IssueSupported;
         if (_serverMode)
         {
@@ -127,7 +154,12 @@ internal sealed class CashierBadgeWindow : Window
             _ = LoadServerStatusAsync();
         }
         RefreshStatus();
-        Closed += (_, _) => _code = null; // код живёт только пока открыто окно
+        Closed += (_, _) =>
+        {
+            _code = null; // код живёт только пока открыто окно
+            if (_clipboardTemp is not null)
+                try { File.Delete(_clipboardTemp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        };
     }
 
     /// <summary>2026-11-28: действующий бейдж сотрудника на сервере (GET users/employees/{id}/badges/). 404 — сервер этот адрес не знает: окно работает по-старому (реестр кассы).</summary>
@@ -283,7 +315,8 @@ internal sealed class CashierBadgeWindow : Window
         _code = code;
         _qr.Data = code;
         _qrFrame.IsVisible = true;
-        _save.IsVisible = true;
+        _issuedUntil = days > 0 ? DateTimeOffset.UtcNow.AddDays(days) : null;
+        RefreshOutputs();
         _qrHint.Text = Tr.T("QR показан один раз: сохраните картинку и распечатайте (или покажите кассиру). Потеряли — выпустите новый. Кассы получат бейдж при следующем обновлении настроек (вход или до минуты).",
             "QR бир жолу көрсөтүлөт: сүрөттү сактап, басып чыгарыңыз (же кассирге көрсөтүңүз). Жоготсоңуз — жаңысын чыгарыңыз. Кассалар бейджди жөндөөлөр кийинки жаңыртылганда алат (кирүүдө же бир мүнөткө чейин).",
             "The QR is shown once: save the image and print it (or show it to the cashier). Lost — issue a new one. Tills receive the badge at the next settings update (sign-in or within a minute).",
@@ -325,7 +358,7 @@ internal sealed class CashierBadgeWindow : Window
         _code = null;
         _qr.Data = null;
         _qrFrame.IsVisible = false;
-        _save.IsVisible = false;
+        RefreshOutputs();
         _qrHint.Text = "";
         RefreshStatus();
     }
@@ -356,7 +389,8 @@ internal sealed class CashierBadgeWindow : Window
             _code = code;
             _qr.Data = code;
             _qrFrame.IsVisible = true;
-            _save.IsVisible = true;
+            _issuedUntil = days > 0 ? DateTimeOffset.UtcNow.AddDays(days) : null;
+            RefreshOutputs();
             _qrHint.Text = Tr.T("QR показан один раз: сохраните картинку и распечатайте (или покажите кассиру). Потеряли — выпустите новый. Бейдж уже работает на всех кассах компании.",
                 "QR бир жолу көрсөтүлөт: сүрөттү сактап, басып чыгарыңыз (же кассирге көрсөтүңүз). Жоготсоңуз — жаңысын чыгарыңыз. Бейдж компаниянын бардык кассаларында иштейт.",
                 "The QR is shown once: save the image and print it (or show it to the cashier). Lost — issue a new one. The badge already works on every till of the company.",
@@ -411,7 +445,7 @@ internal sealed class CashierBadgeWindow : Window
             _code = null;
             _qr.Data = null;
             _qrFrame.IsVisible = false;
-            _save.IsVisible = false;
+            RefreshOutputs();
             _qrHint.Text = "";
             RefreshStatus();
         }
@@ -441,11 +475,217 @@ internal sealed class CashierBadgeWindow : Window
             await using var stream = await file.OpenWriteAsync();
             RenderBadge(_code, _name).Save(stream);
             PosLogger.Log("QR-бейдж сохранён картинкой.", "STAFF");
+            RememberSaved(file.TryGetLocalPath());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             SectionCards.ShowError(_error, Tr.T("Не удалось сохранить картинку: ", "Сүрөттү сактоо мүмкүн болгон жок: ", "Could not save the image: ", "Resim kaydedilemedi: ", "Rasmni saqlab bo'lmadi: ") + ex.Message);
         }
+    }
+
+    // ───────── 2026-12-01 (1.18.0): «Напечатать…» и «Отправить…» ─────────
+
+    private static string T5(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
+
+    /// <summary>Любое действие с бейджем — под защитой: ошибка принтера/диска/буфера — понятное сообщение под полем, а не окно «Произошла ошибка в программе».</summary>
+    private async Task GuardAsync(Func<Task> action)
+    {
+        SectionCards.ShowError(_error, null);
+        ShowNotice(null);
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"QR-бейдж: действие не удалось ({ex.GetType().Name}).", "STAFF");
+            SectionCards.ShowError(_error, T5("Не удалось выполнить действие с бейджем: ", "Бейдж менен аракет аткарылган жок: ", "Could not complete the badge action: ", "Rozet işlemi tamamlanamadı: ", "Beydj bilan amalni bajarib bo'lmadi: ") + ex.Message);
+        }
+    }
+
+    private void ShowNotice(string? text)
+    {
+        _notice.Text = text ?? "";
+        _notice.IsVisible = !string.IsNullOrWhiteSpace(text);
+    }
+
+    private MenuItem Item(string header, Func<Task> action)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += async (_, _) => await GuardAsync(action);
+        Avalonia.Automation.AutomationProperties.SetName(item, header);
+        return item;
+    }
+
+    private MenuFlyout BuildPrintMenu()
+    {
+        var menu = new MenuFlyout();
+        var a4 = Item(T5("Лист A4 (с линией обрезки)", "A4 барагы (кесүү сызыгы менен)", "A4 sheet (with a cut line)", "A4 sayfa (kesim çizgisiyle)", "A4 varaq (kesish chizig'i bilan)"), PrintA4Async);
+        a4.IsVisible = ClientDocPrint.DirectPrintSupported;
+        menu.Items.Add(a4);
+        menu.Items.Add(Item(T5("Чековая лента (58/80 мм)", "Чек лентасы (58/80 мм)", "Receipt tape (58/80 mm)", "Fiş şeridi (58/80 mm)", "Chek lentasi (58/80 mm)"), PrintRibbonAsync));
+        return menu;
+    }
+
+    private MenuFlyout BuildSendMenu()
+    {
+        var menu = new MenuFlyout();
+        menu.Items.Add(Item(T5("Сохранить как PDF — лист A4", "PDF катары сактоо — A4 барагы", "Save as PDF — A4 sheet", "PDF olarak kaydet — A4 sayfa", "PDF sifatida saqlash — A4 varaq"), () => SavePdfAsync(CashierBadgeFormat.A4)));
+        menu.Items.Add(Item(T5("Сохранить как PDF — чековая лента", "PDF катары сактоо — чек лентасы", "Save as PDF — receipt tape", "PDF olarak kaydet — fiş şeridi", "PDF sifatida saqlash — chek lentasi"), () => SavePdfAsync(CashierBadgeFormat.Ribbon)));
+        var copy = Item(T5("Скопировать картинку (для WhatsApp, Telegram)", "Сүрөттү көчүрүү (WhatsApp, Telegram үчүн)", "Copy the image (for WhatsApp, Telegram)", "Resmi kopyala (WhatsApp, Telegram için)", "Rasmni nusxalash (WhatsApp, Telegram uchun)"), CopyImageAsync);
+        copy.IsVisible = CashierBadgeClipboard.Supported;
+        menu.Items.Add(copy);
+        _openFolderItem = Item(T5("Открыть папку с сохранённым файлом", "Сакталган файлы бар папканы ачуу", "Open the folder with the saved file", "Kaydedilen dosyanın klasörünü aç", "Saqlangan fayl papkasini ochish"), () => { OpenFolder(); return Task.CompletedTask; });
+        _openFolderItem.IsEnabled = false;
+        menu.Items.Add(_openFolderItem);
+        return menu;
+    }
+
+    /// <summary>Кнопки действий активны только пока QR выпущен и показан (серверный ключ не восстановить); без него — подсказка «Сначала выпустите QR».</summary>
+    private void RefreshOutputs()
+    {
+        var on = _code is not null;
+        var need = T5("Сначала выпустите QR", "Адегенде QR чыгарыңыз", "Issue a QR first", "Önce QR oluşturun", "Avval QR chiqaring");
+        _save.IsEnabled = _print.IsEnabled = _send.IsEnabled = on;
+        void Tip(Button b, string enabledTip)
+        {
+            ToolTip.SetTip(b, on ? enabledTip : need);
+            ToolTip.SetShowOnDisabled(b, true);
+        }
+        Tip(_save, T5("Картинка PNG с QR, именем и подписью", "QR, аты жана жазуусу бар PNG сүрөт", "PNG image with the QR, name and caption", "QR, ad ve açıklamalı PNG resim", "QR, ism va izohli PNG rasm"));
+        Tip(_print, T5("Лист A4 с линией обрезки или чековая лента", "Кесүү сызыгы бар A4 барагы же чек лентасы", "A4 sheet with a cut line or receipt tape", "Kesim çizgili A4 sayfa veya fiş şeridi", "Kesish chizig'i bilan A4 varaq yoki chek lentasi"));
+        Tip(_send, T5("PDF, картинка в буфер обмена, папка с файлом", "PDF, буферге сүрөт, файлы бар папка", "PDF, image to the clipboard, folder with the file", "PDF, panoya resim, dosyanın klasörü", "PDF, buferga rasm, fayl papkasi"));
+        if (!on)
+            ShowNotice(null);
+        if (!on)
+        {
+            _lastSavedPath = null;
+            if (_openFolderItem is not null)
+                _openFolderItem.IsEnabled = false;
+        }
+    }
+
+    /// <summary>Что видно на бумаге: имя, роль (из списка сотрудников сервера), магазин, срок и код QR. Пароля и PIN нет.</summary>
+    internal CashierBadgeCard? Card() => _code is null
+        ? null
+        : new CashierBadgeCard(_code, _name, EmployeeDirectory.TryGet(_employeeId)?.RoleName ?? "", UserPreferences.Instance.StoreName ?? "", _issuedUntil);
+
+    private void RememberSaved(string? localPath)
+    {
+        _lastSavedPath = localPath;
+        if (_openFolderItem is not null)
+            _openFolderItem.IsEnabled = !string.IsNullOrEmpty(localPath) && !OperatingSystem.IsAndroid();
+    }
+
+    internal async Task PrintA4Async()
+    {
+        if (Card() is not { } card)
+            return;
+        string? printer;
+        if (PickPrinterOverride is { } pick)
+            printer = await pick(this);
+        else
+        {
+            var list = ClientDocPrint.Printers();
+            if (list.Count == 0)
+            {
+                SectionCards.ShowError(_error, T5("Принтеры не найдены — сохраните PDF (Отправить… → Сохранить как PDF) и напечатайте его.", "Принтерлер табылган жок — PDF'ти сактап (Жөнөтүү… → PDF катары сактоо), басып чыгарыңыз.",
+                    "No printers found — save a PDF (Send… → Save as PDF) and print it.", "Yazıcı bulunamadı — PDF kaydedip (Gönder… → PDF olarak kaydet) yazdırın.", "Printerlar topilmadi — PDF saqlab (Yuborish… → PDF sifatida saqlash), chop eting."));
+                return;
+            }
+            var dialog = new CashierBadgePrinterDialog(list, ClientDocPrint.DefaultPrinter());
+            await PosDialogHost.ShowAsync(dialog, this);
+            printer = dialog.Printer;
+        }
+        if (printer is null)
+            return;
+        ShowNotice(T5("Печатаю…", "Басылууда…", "Printing…", "Yazdırılıyor…", "Chop etilmoqda…"));
+        var docName = T5("Бейдж кассира ", "Кассирдин бейджи ", "Cashier badge ", "Kasiyer rozeti ", "Kassir beydji ") + _name;
+        var error = PrintA4Override is { } o ? await o(printer, card) : await Task.Run(() => CashierBadgePrint.PrintA4(printer, docName, card));
+        Finish(error, T5("Отправлено на печать (лист A4).", "Басууга жөнөтүлдү (A4 барагы).", "Sent to the printer (A4 sheet).", "Yazdırmaya gönderildi (A4 sayfa).", "Chop etishga yuborildi (A4 varaq)."));
+    }
+
+    internal async Task PrintRibbonAsync()
+    {
+        if (Card() is not { } card)
+            return;
+        ShowNotice(T5("Печатаю…", "Басылууда…", "Printing…", "Yazdırılıyor…", "Chop etilmoqda…"));
+        var error = PrintRibbonOverride is { } o ? await o(card) : await Task.Run(() => CashierBadgePrint.PrintRibbon(card));
+        Finish(error, T5("Отправлено на чековую ленту.", "Чек лентасына жөнөтүлдү.", "Sent to the receipt printer.", "Fiş yazıcısına gönderildi.", "Chek printeriga yuborildi."));
+    }
+
+    private void Finish(string? error, string okText)
+    {
+        if (error is null)
+            ShowNotice(okText);
+        else
+        {
+            ShowNotice(null);
+            SectionCards.ShowError(_error, error);
+        }
+    }
+
+    internal async Task SavePdfAsync(CashierBadgeFormat format)
+    {
+        if (Card() is not { } card)
+            return;
+        var suggested = "badge-" + SafeName(_name) + (format == CashierBadgeFormat.Ribbon ? "-ribbon" : "-a4") + ".pdf";
+        string? path;
+        if (SavePathOverride is { } pick)
+            path = await pick(suggested, "pdf");
+        else
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = T5("Сохранить бейдж как PDF", "Бейджди PDF катары сактоо", "Save the badge as PDF", "Rozeti PDF olarak kaydet", "Beydjni PDF sifatida saqlash"),
+                SuggestedFileName = suggested,
+                DefaultExtension = "pdf",
+                FileTypeChoices = new[] { new FilePickerFileType("PDF") { Patterns = new[] { "*.pdf" } } },
+            });
+            if (file is null)
+                return;
+            var bytes = CashierBadgeSkia.CreatePdf(card, format, UserPreferences.Instance.ReceiptPaperWidthMm);
+            await using (var stream = await file.OpenWriteAsync())
+                await stream.WriteAsync(bytes);
+            RememberSaved(file.TryGetLocalPath());
+            PosLogger.Log("QR-бейдж сохранён в PDF.", "STAFF");
+            ShowNotice(T5("PDF сохранён. Файл содержит рабочий QR — храните его как ключ.", "PDF сакталды. Файлда иштеген QR бар — аны ачкыч катары сактаңыз.", "PDF saved. The file holds a working QR — keep it like a key.", "PDF kaydedildi. Dosyada çalışan QR var — anahtar gibi saklayın.", "PDF saqlandi. Faylda ishlaydigan QR bor — uni kalit kabi saqlang."));
+            return;
+        }
+        if (path is null)
+            return;
+        await File.WriteAllBytesAsync(path, CashierBadgeSkia.CreatePdf(card, format, UserPreferences.Instance.ReceiptPaperWidthMm));
+        RememberSaved(path);
+        ShowNotice(T5("PDF сохранён. Файл содержит рабочий QR — храните его как ключ.", "PDF сакталды. Файлда иштеген QR бар — аны ачкыч катары сактаңыз.", "PDF saved. The file holds a working QR — keep it like a key.", "PDF kaydedildi. Dosyada çalışan QR var — anahtar gibi saklayın.", "PDF saqlandi. Faylda ishlaydigan QR bor — uni kalit kabi saqlang."));
+    }
+
+    internal async Task CopyImageAsync()
+    {
+        if (Card() is not { } card)
+            return;
+        var png = CashierBadgeSkia.RenderPng(card, CashierBadgeFormat.A4, dpi: 150);
+        bool ok;
+        if (CopyImageOverride is { } o)
+            ok = await o(png);
+        else
+        {
+            var (done, temp) = await CashierBadgeClipboard.CopyAsync(GetTopLevel(this), png);
+            ok = done;
+            if (temp is not null)
+                _clipboardTemp = temp;
+        }
+        if (ok)
+            ShowNotice(T5("Картинка скопирована — вставьте её (Ctrl+V) в WhatsApp или Telegram.", "Сүрөт көчүрүлдү — аны WhatsApp же Telegram'га коюңуз (Ctrl+V).", "The image is copied — paste it (Ctrl+V) into WhatsApp or Telegram.", "Resim kopyalandı — WhatsApp veya Telegram'a yapıştırın (Ctrl+V).", "Rasm nusxalandi — uni WhatsApp yoki Telegram'ga qo'ying (Ctrl+V)."));
+        else
+            SectionCards.ShowError(_error, T5("Не удалось скопировать картинку — сохраните её и отправьте файлом.", "Сүрөттү көчүрүү мүмкүн болгон жок — аны сактап, файл катары жөнөтүңүз.", "Could not copy the image — save it and send it as a file.", "Resim kopyalanamadı — kaydedip dosya olarak gönderin.", "Rasmni nusxalab bo'lmadi — uni saqlab, fayl sifatida yuboring."));
+    }
+
+    internal void OpenFolder()
+    {
+        if (string.IsNullOrEmpty(_lastSavedPath))
+            return;
+        if (!PlatformLauncher.Reveal(_lastSavedPath))
+            ShowNotice(T5("Файл сохранён здесь: ", "Файл бул жерге сакталды: ", "The file is saved here: ", "Dosya buraya kaydedildi: ", "Fayl bu yerga saqlandi: ") + _lastSavedPath);
     }
 
     private static string SafeName(string name)

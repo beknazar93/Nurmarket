@@ -30,7 +30,7 @@ internal static class MonospaceReceiptRenderer
         var qrBlockHeight = settings.ShowQrCode
                             && !string.IsNullOrEmpty(settings.QrCodePath)
                             && File.Exists(settings.QrCodePath)
-            ? 96
+            ? Math.Clamp(settings.QrSizePx, 64, Math.Max(64, paperWidth)) + 8 // 2026-12-01: размер QR настраивается (было 96 = 88 + 8)
             : 0;
 
         // 2026-11-21 (редактор чека): строки со стилем шаблона (жирная, крупная) — служебные знаки в начале убираются, размер учитывается в высоте.
@@ -68,9 +68,9 @@ internal static class MonospaceReceiptRenderer
         if (qrBlockHeight > 0)
         {
             using var qrImage = Image.FromFile(settings.QrCodePath);
-            const int qrSize = 88;
+            var qrSize = Math.Clamp(settings.QrSizePx, 64, Math.Max(64, paperWidth));
             using var scaledQr = new Bitmap(qrImage, qrSize, qrSize);
-            graphics.DrawImage(scaledQr, (paperWidth - qrSize) / 2, y + 4, qrSize, qrSize);
+            graphics.DrawImage(scaledQr, ReceiptQrSizes.Left(qrSize, settings.QrAlign, paperWidth), y + 4, qrSize, qrSize);
         }
 
         return bitmap;

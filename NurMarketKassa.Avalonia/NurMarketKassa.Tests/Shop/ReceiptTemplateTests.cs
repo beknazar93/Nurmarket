@@ -205,12 +205,14 @@ public sealed class ReceiptTemplateTests : IDisposable
     // ───────────── фискальная печать не затронута ─────────────
 
     [Fact]
-    public void FiscalPayload_Unchanged_QrCommandStillWritten_NoTemplateEffect()
+    public void FiscalPayload_QrPrintedAsPicture_NoTemplateEffect()
     {
         _p.ReceiptTemplateJson = Custom(x => { x.Block(ReceiptTemplate.Footer).On = false; x.Block(ReceiptTemplate.Title).Bold = true; }).ToJson();
         var cfg = new ReceiptPrinterSettings { Enabled = true, DevicePath = "COM1", TextEncoding = "wpc1251" };
         var payload = EscPosTextReceiptPrinter.BuildFiscalPayload(cfg, "ККМ ФМ 123456\nФД 0001\nРН 0000\nQR\thttps://ekassa.example/check?id=1\nКонец");
-        payload.Should().ContainInOrder(new byte[] { 0x1D, 0x28, 0x6B }); // родной QR принтера
+        // 2026-12-01: QR печатается картинкой (ESC *), родная команда GS ( k не используется — XP-A160H печатал её как текст.
+        NurMarketKassa.Tests.Checkout.EscPosQrReader.IndexOf(payload, NurMarketKassa.Tests.Checkout.EscPosQrReader.NativeQr).Should().BeLessThan(0);
+        NurMarketKassa.Tests.Checkout.EscPosQrReader.Read(payload).Should().ContainSingle().Which.Text.Should().Be("https://ekassa.example/check?id=1");
         Encoding.GetEncoding(1251).GetString(payload).Should().Contain("ККМ ФМ 123456").And.Contain("ФД 0001").And.Contain("РН 0000");
     }
 }

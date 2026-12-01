@@ -613,6 +613,16 @@ public sealed partial class MarketplaceStoreView
             left.Children.Add(block);
         }
 
+        // 2026-12-01 (1.18.0): «Как это работает» из кадров настоящих окон (WebP) с подписями текстом на 5 языках — вместо тяжёлого GIF (MarketplaceStepPlayer).
+        // Нет кадров и нет GIF, но есть настоящие слайды в шапке: кодовый макет (MockDemo) не выбрасываем — он переезжает сюда.
+        var stepFrames = new List<(string Uri, string Caption)>();
+        foreach (var step in item.Steps)
+            if (MarketplaceMedia.ResolveStep(item, step) is { } stepUri)
+                stepFrames.Add((stepUri, step.Caption));
+        if (demoUri == null && stepFrames.Count > 0)
+            left.Children.Add(DetailSection(Tr.T("Как это работает", "Бул кандай иштейт", "How it works", "Nasıl çalışır", "Qanday ishlaydi"), new MarketplaceStepPlayer(stepFrames)));
+        else if (demoUri == null && item.MockDemo.Count > 0 && item.Slides.Any(s => MarketplaceMedia.ResolveSlide(item, s) != null))
+            left.Children.Add(DetailSection(Tr.T("Как это работает", "Бул кандай иштейт", "How it works", "Nasıl çalışır", "Qanday ishlaydi"), new MarketplaceMockDemoPlayer(item.MockDemo, item.IconColor)));
         if (!string.IsNullOrWhiteSpace(item.LongDescription))
             // 2026-11-22: у общих карточек модулей этот раздел — «Что делает» (MarketplaceModuleContent), у остальных прежнее «Описание».
             left.Children.Add(DetailSection(item.Id.StartsWith("module:", StringComparison.Ordinal) || item.Id.StartsWith("pack:", StringComparison.Ordinal)

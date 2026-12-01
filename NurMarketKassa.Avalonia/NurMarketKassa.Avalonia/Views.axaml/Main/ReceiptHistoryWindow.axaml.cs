@@ -1155,6 +1155,13 @@ public partial class ReceiptHistoryWindow : Window
                 pay.Add(new SummaryVm(Tr.T("Оплата", "Төлөм", "Payment", "Ödeme", "To'lov"), ReceiptHistoryService.PaymentLabel("debt")));
                 if (ledger.PaidCash + ledger.PaidNonCash > 0.005m)
                     pay.Add(new SummaryVm(Tr.T("Внесено", "Киргизилди", "Paid in", "Alınan", "Kiritildi"), SaleReceiptCardData.Fmt(ledger.PaidCash + ledger.PaidNonCash)));
+                // 2026-12-01: предоплата долга безналом — способ виден в истории чеков
+                if (ledger.PaidNonCash > 0.005m)
+                {
+                    if (ledger.PaidCash > 0.005m)
+                        pay.Add(new SummaryVm(ReceiptHistoryService.PaymentLabel("cash"), SaleReceiptCardData.Fmt(ledger.PaidCash)));
+                    pay.Add(new SummaryVm(ReceiptHistoryService.PaymentLabel("cashless"), SaleReceiptCardData.Fmt(ledger.PaidNonCash)));
+                }
                 pay.Add(new SummaryVm(Tr.T("Долг", "Карыз", "Debt", "Borç", "Qarz"), SaleReceiptCardData.Fmt(ledger.Debt), accent: 1));
                 AddDebtDueRows(pay, ledger);
                 break;

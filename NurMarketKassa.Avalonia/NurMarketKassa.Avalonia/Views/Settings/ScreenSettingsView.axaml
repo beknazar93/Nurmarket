@@ -316,6 +316,24 @@
 
               <Separator Background="{DynamicResource BrushPanelSoft}" Height="1"/>
 
+              <!-- 2026-11-29 (владелец: «Windows иногда видит сенсорный экран/моноблок как мышь»): «Сенсорный режим» — Авто / Включён / Выключен (UserPreferences.TouchMode).
+                   «Авто» — по умолчанию, как раньше; выбор применяется сразу. Подписи на 5 языках ставит код (Tr.T). -->
+              <StackPanel x:Name="TouchModeRow" Spacing="4">
+                <TextBlock x:Name="TouchModeTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TouchModeDesc"
+                           FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left"/>
+                <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                  <RadioButton x:Name="TouchModeAutoRadio" Margin="0,0,8,8" GroupName="TouchMode" Classes="ClickPill"
+                               IsCheckedChanged="TouchModeRadio_Changed"/>
+                  <RadioButton x:Name="TouchModeOnRadio" Margin="0,0,8,8" GroupName="TouchMode" Classes="ClickPill"
+                               IsCheckedChanged="TouchModeRadio_Changed"/>
+                  <RadioButton x:Name="TouchModeOffRadio" Margin="0,0,8,8" GroupName="TouchMode" Classes="ClickPill"
+                               IsCheckedChanged="TouchModeRadio_Changed"/>
+                </WrapPanel>
+              </StackPanel>
+
+              <Separator Background="{DynamicResource BrushPanelSoft}" Height="1"/>
+
               <!-- Размер карточек каталога (2026-09-24): отдельно от общего масштаба. -->
               <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto">

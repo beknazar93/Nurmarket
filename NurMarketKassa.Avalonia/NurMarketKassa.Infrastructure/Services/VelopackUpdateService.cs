@@ -71,17 +71,10 @@ public sealed class VelopackUpdateService : IAppUpdateService
         // что именно происходит — это не поломка, а запуск не из установленной копии.
         if (!manager.IsInstalled)
         {
-            return new AppUpdateCheckResult(true, false, currentVersion, null,
-                Tr.T("приложение запущено не из установленной копии (папка сборки или переносимый " +
-                "режим). Обновления работают только в версии, установленной через установщик.",
-                    "программа орнотулган нускадан ишке киргизилген эмес (жыйноо папкасы же көчмө " +
-                    "режим). Жаңыртуулар орнотуучу аркылуу орнотулган версияда гана иштейт.",
-                    "the app isn't running from an installed copy (build folder or portable " +
-                    "mode). Updates only work in a version installed with the installer.",
-                    "uygulama kurulu bir kopyadan çalıştırılmıyor (derleme klasörü veya taşınabilir " +
-                    "mod). Güncellemeler yalnızca kurulum programıyla yüklenen sürümde çalışır.",
-                    "dastur o'rnatilgan nusxadan ishga tushirilmagan (yig'ish papkasi yoki ko'chma " +
-                    "rejim). Yangilanishlar faqat o'rnatuvchi orqali o'rnatilgan versiyada ishlaydi."));
+            // 2026-11-29 (жалоба владельца с Linux-ноутбука: «почему для Linux не идёт обновление?»): Velopack работает только у УСТАНОВЛЕННОЙ копии (Windows-установщик). Linux-архив и запуск из папки
+            // раньше получали здесь красную ошибку «запущено не из установленной копии». Теперь — ручная проверка: последний выпуск репозитория из ManifestUrl (Linux — Nurmarket-Linux) сравнивается
+            // с версией запущенной сборки, окно «Обновления» показывает «Доступна версия X, обновление вручную» со ссылкой. Автоустановки на Linux нет.
+            return await ManualUpdateCheck.CheckAsync(_settings.ManifestUrl, RunningAssemblyVersion(), cancellationToken).ConfigureAwait(false);
         }
 
         try
@@ -128,6 +121,10 @@ public sealed class VelopackUpdateService : IAppUpdateService
             return new AppUpdateCheckResult(true, false, currentVersion, null, ex.Message);
         }
     }
+
+    /// <summary>Версия запущенной сборки (.exe приложения, а не Infrastructure.dll — см. комментарий в CheckAsync).</summary>
+    private static System.Version? RunningAssemblyVersion() =>
+        (System.Reflection.Assembly.GetEntryAssembly() ?? System.Reflection.Assembly.GetExecutingAssembly()).GetName().Version;
 
     public async Task DownloadAsync(Action<int> onProgress, CancellationToken cancellationToken = default)
     {

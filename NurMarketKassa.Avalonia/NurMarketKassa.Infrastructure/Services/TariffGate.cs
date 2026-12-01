@@ -118,11 +118,132 @@ public static class TariffGate
     /// бесплатно всегда. Базового COM-довеса (живое взвешивание на кассе, ScaleEnabledCheck выше
     /// на той же вкладке) и дисплея цены покупателя это НЕ касается — они как были, так и остались
     /// бесплатными на любом тарифе.</summary>
-    public static bool CanUseScales => !IsStartTariff || UserPreferences.Instance.ScalesUnlocked;
+    // 2026-11-30 (задача I, решение владельца): «Весы» (отправка цен/PLU на весы; настройки и отправка — только в программе владельца) входят в «Стандарт»;
+    // на «Старте», «Мини» и «Своё» подключаются отдельно (серверный код дополнения kassa-scales, серийный ключ или пакет scales у компании).
+    // Решаем по КОДУ тарифа (capabilities.plan.code: start / mini / custom / standard), а не по имени: у «Своё» имя «Прайм»/«Своё», и по имени оно «Старт» не было —
+    // весы там были бесплатными. Любой другой (неизвестный) код — как «Стандарт»: входит. Взвешивание на кассе (чтение веса со встроенных весов) и вкладка
+    // «Штрих-код: вес / сумма» этим правилом НЕ закрываются — они бесплатны на любом тарифе.
+    public const string PlanCodeStart = "start", PlanCodeMini = "mini", PlanCodeCustom = "custom", PlanCodeStandard = "standard";
+
+    /// <summary>Код тарифа компании: capabilities.plan.code → по названию в каталоге public/tariffs → по известным названиям («Старт», «Мини», «Своё»/«Прайм», «Стандарт»).
+    /// null — тариф неизвестен (компания и план ещё не загружены, нет сохранённого названия) или название незнакомое.</summary>
+    public static string? CurrentPlanCode
+    {
+        get
+        {
+            if (Api.ServerCapabilities.Plan?.Code is { Length: > 0 } code)
+                return code.Trim().ToLowerInvariant();
+            var name = CurrentPlanName is { Length: > 0 } live ? live : CachedPlanName;
+            if (string.IsNullOrWhiteSpace(name))
+                return null;
+            if (Api.TariffCustomRules.ResolvePlanCode(Api.TariffApi.CachedCatalog, name) is { Length: > 0 } byCatalog)
+                return byCatalog.ToLowerInvariant();
+            return name.Trim().ToLowerInvariant() switch
+            {
+                "старт" or "start" => PlanCodeStart,
+                "мини" or "mini" => PlanCodeMini,
+                "своё" or "свое" or "прайм" or "prime" or "custom" => PlanCodeCustom,
+                "стандарт" or "standard" => PlanCodeStandard,
+                _ => null,
+            };
+        }
+    }
+
+    /// <summary>Название тарифа для окон («Старт», «Мини», «Своё», «Стандарт»): по каталогу сервера, иначе по коду, иначе название из профиля компании.</summary>
+    public static string CurrentPlanDisplayName
+    {
+        get
+        {
+            var code = CurrentPlanCode;
+            if (code is not null && Api.TariffApi.CachedCatalog?.Plan(code)?.Name is { Length: > 0 } catalogName)
+                return catalogName;
+            return code switch
+            {
+                PlanCodeStart => "Старт",
+                PlanCodeMini => "Мини",
+                PlanCodeCustom => "Своё",
+                PlanCodeStandard => "Стандарт",
+                _ => CurrentPlanName ?? CachedPlanName ?? "",
+            };
+        }
+    }
+
+    /// <summary>«Весы» входят в тариф: «Стандарт» и любой неизвестный код (и пока тариф не получен). На start / mini / custom — платное дополнение.</summary>
+    public static bool ScalesIncludedInPlan => CurrentPlanCode is not (PlanCodeStart or PlanCodeMini or PlanCodeCustom);
+
+    /// <summary>Приложение (Avalonia) сообщает, что весы уже настроены (label-scales.json: адрес задан, или включена автоотправка, или есть отправленные товары) —
+    /// Infrastructure про LabelScaleStore не знает. null — приложение ещё не сказало (льготу не решаем).</summary>
+    public static Func<bool>? ScalesInUseProbe { get; set; }
+
+    /// <summary>Сегодняшняя дата для льготы; тесты подменяют.</summary>
+    internal static Func<DateTime>? TodayOverride { get; set; }
+
+    private static DateTime Today => (TodayOverride?.Invoke() ?? DateTime.Now).Date;
+
+    /// <summary>Сохранение настроек после решения о льготе; тесты подменяют (иначе в файл настроек тестового прогона попадают временные значения других полей).</summary>
+    internal static Action SaveSettings { get; set; } = () => UserPreferences.Instance.SaveToDisk();
+
+    private static readonly object ScalesGraceSync = new();
+
+    /// <summary>Сколько дней доступа к «Весам» получают те, кто ими уже пользовался (мягкий переход на платное дополнение).</summary>
+    public const int ScalesGraceDays = 30;
+
+    /// <summary>Льгота идёт: дата в user-settings.json не раньше сегодняшней (включительно).</summary>
+    public static bool ScalesGraceActive => UserPreferences.Instance.ScalesGraceUntil is { } until && until.Date >= Today;
+
+    /// <summary>Дата конца льготы, пока она идёт (для плашки «подключите до дд.мм»); иначе null.</summary>
+    public static DateTime? ScalesGraceUntilDate => ScalesGraceActive ? UserPreferences.Instance.ScalesGraceUntil!.Value.Date : null;
+
+    /// <summary>Один раз решает, нужна ли льгота: тариф платный для весов, дополнение не куплено (список addons получен), и весы уже настроены → сегодня + 30 дней; иначе записывается «льготы нет»
+    /// (вчерашняя дата), и больше не решается — льгота не повторяется. «Стандарт» и неизвестный тариф ничего не получают и ничего не пишут. true — льгота выдана сейчас.</summary>
+    public static bool EnsureScalesGraceDecided()
+    {
+        lock (ScalesGraceSync)
+        {
+            var prefs = UserPreferences.Instance;
+            if (prefs.ScalesGraceUntil is not null || ScalesIncludedInPlan || prefs.ScalesUnlocked)
+                return false;
+            if (!ServerAddons.IsLoaded(prefs.LastDataAccountKey) || ScalesInUseProbe is not { } probe)
+                return false; // не знаем, куплено ли дополнение / приложение ещё не готово — решим позже
+            var inUse = false;
+            try { inUse = probe(); }
+            catch (Exception ex) { PosLogger.Log($"Весы: льгота — настроены ли весы, не прочитано ({ex.Message}).", "WARNING"); return false; }
+            prefs.ScalesGraceUntil = inUse ? Today.AddDays(ScalesGraceDays) : Today.AddDays(-1);
+            SaveSettings();
+            PosLogger.Log(inUse
+                ? $"Весы: тариф «{CurrentPlanDisplayName}», дополнение не куплено, весы уже настроены — доступ без оплаты до {prefs.ScalesGraceUntil:dd.MM.yyyy} (льгота {ScalesGraceDays} дней)."
+                : $"Весы: тариф «{CurrentPlanDisplayName}», весы не настроены — льготы нет (дополнение подключается отдельно).", "SCALES");
+            return inUse;
+        }
+    }
+
+    /// <summary>Можно ли отправлять цены/PLU на весы и открывать окно «Весы». Открыто, если: весы входят в тариф; ИЛИ дополнение куплено (серийный ключ или kassa-scales на сервере);
+    /// ИЛИ у компании на сервере включён пакет scales; ИЛИ список дополнений ещё не получен (нет связи / не загружен — не закрываем, как у редактора этикеток);
+    /// ИЛИ идёт льгота для тех, кто уже пользовался весами.</summary>
+    public static bool CanUseScales
+    {
+        get
+        {
+            if (ScalesIncludedInPlan)
+                return true;
+            var prefs = UserPreferences.Instance;
+            if (prefs.ScalesUnlocked)
+                return true;
+            if (CompanyInfoService.LastCompany?.Features?.Contains("scales", StringComparer.OrdinalIgnoreCase) ?? false)
+                return true;
+            if (!ServerAddons.IsLoaded(prefs.LastDataAccountKey))
+                return true;
+            EnsureScalesGraceDecided();
+            return ScalesGraceActive;
+        }
+    }
 
     public static string ScalesLockedMessage =>
-        Tr.T("Отправка на весы по сети — платная доп. услуга на тарифе «Старт». Активируйте её в Маркетплейс → Доп. функции.",
-             "Таразага тармак аркылуу жөнөтүү — «Старт» тарифинде акылуу кошумча кызмат. Аны Маркетплейс → Кошумча функциялар бөлүмүндө иштетиңиз.", "Sending to scales over the network is a paid add-on on the “Start” plan. Activate it in Marketplace → Extras.", "Tartılara ağ üzerinden gönderim, «Start» tarifesinde ücretli bir ek hizmettir. Marketplace → Ek özellikler bölümünden etkinleştirin.", "Tarmoq orqali taroziga yuborish — «Start» tarifida pullik qo'shimcha xizmat. Uni Marketpleys → Qo'shimcha funksiyalar bo'limida faollashtiring.");
+        Tr.T("Отправка цен на весы входит в тариф «Стандарт». На «Старте», «Мини» и «Своё» она подключается отдельно в Маркетплейс → Доп. функции.",
+             "Таразага баа жөнөтүү «Стандарт» тарифине кирет. «Старт», «Мини» жана «Өзүмдүкү» тарифтеринде ал Маркетплейс → Кошумча функциялар бөлүмүндө өзүнчө туташтырылат.",
+             "Sending prices to scales is included in the “Standard” plan. On “Start”, “Mini” and “Custom” it is connected separately in Marketplace → Extras.",
+             "Tartılara fiyat gönderimi «Standart» tarifesine dahildir. «Start», «Mini» ve «Özel» tarifelerde Marketplace → Ek özellikler bölümünden ayrıca bağlanır.",
+             "Tarozilarga narx yuborish «Standart» tarifiga kiradi. «Start», «Mini» va «O'zimniki» tariflarida u Marketpleys → Qo'shimcha funksiyalar bo'limida alohida ulanadi.");
 
     /// <summary>Телеграм-бот владельца (2026-09-22). Правило, заданное владельцем: НОВЫЕ функции
     /// входят в «Стандарт», а на «Старт» покупаются в Маркетплейсе. Базовая касса — продажи,

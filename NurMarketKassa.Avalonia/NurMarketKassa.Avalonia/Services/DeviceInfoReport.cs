@@ -28,7 +28,7 @@ public static class DeviceInfoReport
         Line(sb, () =>
         {
             var p = UserPreferences.Instance;
-            return $"Касса: вид «{p.MainLayoutMode}», масштаб {p.UiScalePercent:0}%, компактный вид «{p.CompactLayoutMode}», " +
+            return $"Касса: вид «{p.MainLayoutMode}», масштаб {p.UiScalePercent:0}%, компактный вид «{p.CompactLayoutMode}», сенсорный режим «{p.TouchMode}», " +
                    $"размер карточек {p.CatalogTileScalePercent:0}%";
         });
         Line(sb, () => $"Тип аппарата: {(DeviceForm.IsHandheld ? "телефон/планшет (каталог и чек — отдельные экраны)" : "компьютер/терминал")}");

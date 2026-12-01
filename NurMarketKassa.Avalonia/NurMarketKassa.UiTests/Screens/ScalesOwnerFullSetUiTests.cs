@@ -170,8 +170,8 @@ public sealed class ScalesOwnerFullSetUiTests : IDisposable
             window.Show();
             UiShot.Settle(3, 30);
             var view = window.GetVisualDescendants().OfType<ScaleSettingsView>().Single();
-            // 2026-11-12, решение владельца («оставь их»): в кассе все четыре вкладки, как в 1.17.85
-            TabVisible(view, "TabLabelButton").Should().BeTrue("«Весы с этикетками» — и в кассе");
+            // 2026-11-12, решение владельца («оставь их»): в кассе все четыре вкладки, как в 1.17.85; 2026-11-29 («из кассы убери настройки и отправки на весы»): три — «Весы с этикетками» только у владельца
+            TabVisible(view, "TabLabelButton").Should().BeFalse("«Весы с этикетками» (отправка цен и PLU на весы) — только в программе владельца");
             TabVisible(view, "TabBarcodeButton").Should().BeTrue("«Штрих-код: вес / сумма» — и в кассе");
             TabVisible(view, "TabWeighingButton").Should().BeTrue("COM-весы — оборудование кассы");
             TabVisible(view, "TabDisplayButton").Should().BeTrue("табло цены — оборудование кассы");
@@ -204,7 +204,7 @@ public sealed class ScalesOwnerFullSetUiTests : IDisposable
         {
             using (UiShot.Render(window, new UiSize(800, 600))) { } // 2026-11-12: сначала показать окно, иначе страницы весов нет в визуальном дереве
             var view = window.GetVisualDescendants().OfType<ScaleSettingsView>().Single();
-            foreach (var section in new[] { 1, 2 })
+            foreach (var section in new[] { 0, 2 }) // 2026-11-29: вкладки 1 («Весы с этикетками») в кассе нет
             {
                 view.ShowSection(section);
                 using var _ = UiShot.Render(window, new UiSize(800, 600));

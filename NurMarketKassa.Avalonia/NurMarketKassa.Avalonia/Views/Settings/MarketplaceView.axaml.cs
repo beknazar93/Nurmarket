@@ -357,6 +357,14 @@ public partial class MarketplaceView : UserControl
     /// настроек (см. ScreenSettingsView → "Открыть в Маркетплейсе"). Имя прежнее: на него ссылаются другие окна.</summary>
     public void ShowExtrasTab() => Store.SetFilter(MarketplaceFilter.Features);
 
+    /// <summary>2026-11-30 (задача I): «Подключить» в окне «Весы — отдельное дополнение…» — Маркетплейс на вкладке «Функции» сразу на странице нужной функции (id плитки).</summary>
+    public void ShowItem(string id)
+    {
+        Store.SetFilter(MarketplaceFilter.Features);
+        if (Store.FindItem(id) is not null)
+            Store.OpenItem(id);
+    }
+
     private async Task CheckForUpdatesAsync()
     {
         try
@@ -365,6 +373,8 @@ public partial class MarketplaceView : UserControl
             var result = await updateService.CheckAsync().ConfigureAwait(true);
             if (!result.IsConfigured || !result.IsUpdateAvailable || string.IsNullOrWhiteSpace(result.LatestVersion))
                 return;
+            if (result.ManualUpdateUrl is not null)
+                return; // 2026-11-29: обновление только вручную (Linux-архив, запуск без установщика) — кнопки «Обновить» в баннере нет, подробности в Настройки → Обновления
 
             // 2026-09-08: Velopack иногда считает установленной версию из своих внутренних
             // данных (locator), а не из реально запущенной сборки — на этой машине это привело

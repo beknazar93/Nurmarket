@@ -362,6 +362,19 @@ public sealed partial class UserPreferences
     /// <summary>2026-11-26 (красивый чек по QR): печатать на чеке QR со ссылкой на страницу чека (покупатель наводит камеру — открывается чек).
     /// По умолчанию включено; ссылку даёт сервер (share_url), нет ссылки — QR не печатается.</summary>
     public bool PrintReceiptLinkQr { get; set; } = true;
+
+    // 2026-12-01 (владелец: «QR невозможно настроить», «очень большой отступ сверху и снизу чека»): настройки QR на чеке и отступы ленты.
+    // В файле настроек — nullable (старый файл = значения по умолчанию).
+    /// <summary>Размер QR: 0 — маленький, 1 — средний (по умолчанию), 2 — большой.</summary>
+    public int ReceiptQrSize { get; set; } = 1;
+    /// <summary>Положение QR: 0 — слева, 1 — по центру (по умолчанию), 2 — справа.</summary>
+    public int ReceiptQrAlign { get; set; } = 1;
+    /// <summary>Подпись над QR электронного чека; null — стандартная «Электронный чек», пусто — без подписи.</summary>
+    public string? ReceiptQrCaption { get; set; }
+    /// <summary>Отступ сверху чека, мм (0–30), по умолчанию 0.</summary>
+    public int ReceiptTopMarginMm { get; set; } = ReceiptMargins.DefaultTopMm;
+    /// <summary>Отступ снизу перед отрезкой, мм (0–30), по умолчанию 8.</summary>
+    public int ReceiptBottomMarginMm { get; set; } = ReceiptMargins.DefaultBottomMm;
     /// <summary>2026-11-26 (отчёт «Конкуренты», п. 3): печатать на чеке второй QR — на витрину магазина (market.nurcrm.kg/catalog/{slug}) с подписью «Заказать онлайн».
     /// По умолчанию выключено: у действующих клиентов чек после обновления не меняется. Нет витрины (нет адреса) — QR не печатается.</summary>
     public bool PrintShopQr { get; set; }
@@ -482,6 +495,25 @@ public sealed partial class UserPreferences
     /// в выбранном масштабе (1024×768, 1280×800, 1366×768…), "on" — всегда, "off" — никогда (как до
     /// 1.17.46). По умолчанию "auto": у старых настроек поля нет — обновление их не меняет.</summary>
     public string CompactLayoutMode { get; set; } = "auto";
+
+    /// <summary>2026-11-29 (владелец: «Windows иногда видит сенсорный экран/моноблок как мышь»): ручной переключатель «Сенсорный режим» (Настройки → Экран).
+    /// "auto" — как раньше (касса сама решает по размеру окна, сенсору и первому касанию), "on" — всегда сенсорные размеры и поведение
+    /// (кнопки не меньше 44, порог прокрутки пальцем, клавиатура по нажатию в поле), "off" — никогда. По умолчанию "auto": у старых настроек поля нет —
+    /// обновление их не меняет. Свойство этого компьютера (в облако не уходит, при смене компании не сбрасывается). Читает ScreenProfile.TouchOverride.</summary>
+    public string TouchMode { get; set; } = "auto";
+
+    /// <summary>2026-11-29: «Сенсорный режим» изменён в настройках — открытые окна подхватывают его сразу (TouchFit.Reapply).</summary>
+    public static event Action? TouchModeChanged;
+
+    public static void SetTouchMode(string mode)
+    {
+        mode = ResolveTouchMode(mode);
+        if (Instance.TouchMode == mode)
+            return;
+        Instance.TouchMode = mode;
+        Instance.SaveToDisk();
+        TouchModeChanged?.Invoke();
+    }
 
     /// <summary>Код тестировщика обновлений (см. UpdateChannel). Пусто — обычный канал.</summary>
     public string UpdateTesterCode { get; set; } = "";
@@ -663,6 +695,11 @@ public sealed partial class UserPreferences
     /// прямо на смене.</summary>
     public bool ScalesUnlocked { get => _keyScalesUnlocked || ServerAddons.IsGranted("scales", LastDataAccountKey); set => _keyScalesUnlocked = value; }
     private bool _keyScalesUnlocked;
+
+    /// <summary>2026-11-30 (задача I, решение владельца): «Весы» (отправка цен/PLU на весы) — входят в «Стандарт», на «Старте», «Мини» и «Своё» подключаются отдельно. Тем, кто уже пользовался весами
+    /// (label-scales.json: адрес, автоотправка или отправленные товары), при первом запуске 1.18.0 даётся льгота: до этой даты (сегодня + 30 дней) всё работает и показывается плашка.
+    /// null — ещё не решали (поля в старом user-settings.json нет); дата не позже сегодняшней — льготы нет или она кончилась (повторно не выдаётся). Поле необязательное; облаком настроек не передаётся.</summary>
+    public DateTime? ScalesGraceUntil { get; set; }
 
     /// <summary>Последние настройки массовой печати ценников (2026-09-05, по просьбе
     /// пользователя: "зона где настраивается высота и ширина этикеток и прочее должно

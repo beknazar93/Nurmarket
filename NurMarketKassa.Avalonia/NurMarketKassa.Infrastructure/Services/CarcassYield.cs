@@ -96,6 +96,15 @@ public static class CarcassYield
         return best;
     }
 
+    /// <summary>2026-12-01: на сколько сумма «вес × цена до 4 знаков» может отличаться от точной суммы закупки, чтобы строка показывалась с точной суммой (≈ вес до 1000 кг × полшага цены).
+    /// Больше — округление цены уже заметно, показываем то, что запишет сервер (и красная пометка <see cref="CarcassYieldTexts.LossLine"/>).</summary>
+    private const double ExactTolerance = 0.05;
+
+    /// <summary>2026-12-01: точная сумма закупки для показа итога строки (null — строки без выхода мяса и случаи, где расхождение с серверной суммой больше <see cref="ExactTolerance"/>).
+    /// <paramref name="serverTotal"/> — «количество × цена» по правилу сервера (ReceivingPricing.LineTotal).</summary>
+    public static double? ExactOrNull(decimal? exactTotal, double serverTotal) =>
+        exactTotal is { } t && t > 0 && Math.Abs((double)t - serverTotal) <= ExactTolerance ? (double)t : null;
+
     private static bool TooPrecise(decimal value, int decimals) => Math.Round(value, decimals, MidpointRounding.AwayFromZero) != value;
 
     /// <summary>Расчёт выхода. null — посчитать нельзя, причина в <paramref name="problem"/>. Цена и сумма не заданы — результат есть (вес в продажу известен), HasTotal = false.</summary>

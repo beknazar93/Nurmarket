@@ -1479,7 +1479,7 @@
   <x:String x:Key="scaleSetup.weighing.title">Весы на кассе (взвешивание)</x:String>
   <x:String x:Key="scaleSetup.weighing.desc">Весы у кассы подключены к компьютеру кабелем (COM/USB): касса сама читает вес, когда товар лежит на весах.</x:String>
   <x:String x:Key="scaleSetup.label.title">Весы с печатью этикеток</x:String>
-  <x:String x:Key="scaleSetup.label.desc">Весы в зале печатают этикетку со штрих-кодом. Касса отправляет на них список весовых товаров с ценами. Выберите марку ваших весов — ниже появятся только её настройки.</x:String>
+  <x:String x:Key="scaleSetup.label.desc">Весы в зале печатают этикетку со штрих-кодом. Программа владельца отправляет на них список весовых товаров с ценами. Выберите марку ваших весов — ниже появятся только её настройки.</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh">Штрих-ПРИНТ (Штрих-М)</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh.sub">По сети напрямую или через сервер NurCRM</x:String>
   <x:String x:Key="scaleSetup.brand.rongta.sub">RLS1000 / RLS1100 — через программу RLS1000</x:String>
@@ -1488,13 +1488,13 @@
   <x:String x:Key="scaleSetup.route.label">Как отправлять товары</x:String>
   <x:String x:Key="scaleSetup.route.server">Через сервер NurCRM</x:String>
   <x:String x:Key="scaleSetup.route.direct">Напрямую по сети</x:String>
-  <x:String x:Key="scaleSetup.rongta.hint">Своего сетевого протокола у Rongta нет: касса готовит список и запускает загрузку в программе RLS1000. Адрес и порт здесь — для «Проверить связь».</x:String>
+  <x:String x:Key="scaleSetup.rongta.hint">Своего сетевого протокола у Rongta нет: программа владельца готовит список и запускает загрузку в программе RLS1000. Адрес и порт здесь — для «Проверить связь».</x:String>
   <x:String x:Key="scaleSetup.rongta.routeSite">Через сайт и RLS1000</x:String>
   <x:String x:Key="scaleSetup.rongta.routeServer">Свой сервер кассы</x:String>
   <x:String x:Key="scaleSetup.rongta.routeLan">Напрямую по сети (без RLS1000)</x:String>
   <x:String x:Key="scaleSetup.rongta.serverPort">Порт своего сервера</x:String>
-  <x:String x:Key="scaleSetup.tm.hint">Касса отправляет товары на весы сама, по сети (TCP). Порт по умолчанию — 4001; адрес весов — в программе «Русский масштаб»: «Настройка коммуникации → Настройка Ethernet».</x:String>
-  <x:String x:Key="scaleSetup.ai.hint">У AI-весов нет общего протокола — каждая модель идёт со своей программой. Касса сохраняет файл (PLU, название, единица, цена), а вы загружаете его программой весов. Адрес не нужен.</x:String>
+  <x:String x:Key="scaleSetup.tm.hint">Программа владельца отправляет товары на весы сама, по сети (TCP). Порт по умолчанию — 4001; адрес весов — в программе «Русский масштаб»: «Настройка коммуникации → Настройка Ethernet».</x:String>
+  <x:String x:Key="scaleSetup.ai.hint">У AI-весов нет общего протокола — каждая модель идёт со своей программой. Программа владельца сохраняет файл (PLU, название, единица, цена), а вы загружаете его программой весов. Адрес не нужен.</x:String>
   <x:String x:Key="scaleSetup.btn.check">Проверить связь</x:String>
   <x:String x:Key="scaleSetup.btn.find">Найти в сети…</x:String>
   <x:String x:Key="scaleSetup.btn.settings">Настроить весы…</x:String>

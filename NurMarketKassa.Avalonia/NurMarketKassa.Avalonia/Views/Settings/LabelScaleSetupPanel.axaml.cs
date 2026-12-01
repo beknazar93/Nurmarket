@@ -515,12 +515,17 @@ public partial class LabelScaleSetupPanel : UserControl
 
     private void Send_Click(object? sender, RoutedEventArgs e)
     {
-        SaveFields();
         var owner = TopLevel.GetTopLevel(this) as Window;
-        var window = App.GetRequiredService<ScalesPluWindow>();
-        if (owner is not null)
-            window.Show(owner);
-        else
-            window.Show();
+        // 2026-11-30 (задача I): «Весы» — отдельное дополнение на «Старте», «Мини» и «Своё»: проверка входа (поля настроек при этом не пишем).
+        // «Подключить» — окно настроек закрываем, чтобы Маркетплейс был виден.
+        var gate = NurMarketKassa.AvaloniaHost.Services.ScalesGate.Check(owner);
+        if (gate != NurMarketKassa.AvaloniaHost.Services.ScalesGateResult.Open)
+        {
+            if (gate == NurMarketKassa.AvaloniaHost.Services.ScalesGateResult.Connect)
+                owner?.Close();
+            return;
+        }
+        SaveFields();
+        NurMarketKassa.AvaloniaHost.Views.Dialogs.ScaleUi.ShowScalesWindow(owner);
     }
 }

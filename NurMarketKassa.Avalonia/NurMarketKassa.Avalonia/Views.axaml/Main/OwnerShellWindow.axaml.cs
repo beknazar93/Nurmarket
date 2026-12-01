@@ -251,6 +251,8 @@ public partial class OwnerShellWindow : Window, IMainShell
         {
             // 2026-10-21 (сенсорный моноблок): окно оказалось на другом экране, чем основной, — минимум ещё раз по его рабочей области.
             FitMinSizeToScreen();
+            // 2026-11-30 (задача H): срок подписки во время работы — как у кассы (раньше у владельца монитора не было).
+            StartSubscriptionMonitor();
             // ABC — параллельно с загрузкой сводки: он считается локально и сервера не ждёт.
             _ = RefreshAbcAsync();
             await RefreshAsync().ConfigureAwait(true);
@@ -464,30 +466,16 @@ public partial class OwnerShellWindow : Window, IMainShell
             var subscription = await CompanyInfoService.RefreshAsync(App.AuthApi, cancellationToken, startup: true).ConfigureAwait(true);
             AccountDataIsolation.SwitchTo(CompanyInfoService.LastCompany?.Id);
             await AccountDataIsolation.EnsureAccountDataLoadedAsync(progress, cancellationToken).ConfigureAwait(true); // 2026-10-29: «Загружаем данные аккаунта…» до открытия окна
-            // 2026-10-25, ТЗ «оприходование в фоне» (Q5): очередь приходов в фоне догружает незавершённое.
-            BackgroundReceiptsHost.Start();
+            // 2026-11-30 (задача H): срок подписки истёк — без окна-«ошибки» и браузера: только помечаем причину и возвращаем false;
+            // запуск (App) / окно входа (LoginWindow) показывают экран входа с понятным текстом. Данные и сохранённый вход не трогаем.
+            // Фоновая очередь приходов стартует ПОСЛЕ этой проверки: при отказе окно закрывается, не показав вопрос «Выйти / Подождать».
             if (subscription is { IsExpired: true })
             {
-                try
-                {
-                    PosAlertDialog.Show(null,
-                        Tr.T("Подписка не оплачена", "Жазылуу төлөнгөн эмес", "Subscription not paid", "Abonelik ödenmedi", "Obuna to'lanmagan"),
-                        Tr.T($"Срок действия компании истёк ({subscription.EndDate:dd.MM.yyyy}). Пожалуйста, оплатите!",
-                            $"Компаниянын мөөнөтү бүттү ({subscription.EndDate:dd.MM.yyyy}). Сураныч, төлөңүз!",
-                            $"Your company's subscription has expired ({subscription.EndDate:dd.MM.yyyy}). Please make a payment.",
-                            $"Şirketin abonelik süresi doldu ({subscription.EndDate:dd.MM.yyyy}). Lütfen ödeme yapın!",
-                            $"Kompaniya obunasi muddati tugadi ({subscription.EndDate:dd.MM.yyyy}). Iltimos, to'lovni amalga oshiring!"),
-                        PosAlertKind.Error,
-                        Tr.T("Оплатить", "Төлөө", "Pay", "Öde", "To'lash"));
-                }
-                catch (Exception ex)
-                {
-                    PosLogger.Log($"Owner app: subscription alert failed: {ex.Message}", "WARNING");
-                }
-
-                OpenUrl("https://www.nurcrm.kg");
+                SubscriptionLoginGate.Block(subscription);
                 return false;
             }
+            // 2026-10-25, ТЗ «оприходование в фоне» (Q5): очередь приходов в фоне догружает незавершённое.
+            BackgroundReceiptsHost.Start();
         }
         catch (OperationCanceledException)
         {

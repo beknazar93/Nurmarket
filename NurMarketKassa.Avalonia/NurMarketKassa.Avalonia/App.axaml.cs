@@ -429,9 +429,22 @@ public partial class App : Application
             };
 
             NurMarketKassa.AvaloniaHost.Services.MemoryDiagnostics.Start(); // 2026-11-05 (аудит №3, Р3-01): раз в 5 минут — память в журнал
-            NurMarketKassa.AvaloniaHost.Services.ScaleAutoSendService.Start(); // 2026-11-13: автоотправка изменённых товаров на весы (только у весов с включённой галочкой)
+            NurMarketKassa.AvaloniaHost.Services.ScalesGate.Install(); // 2026-11-30 (задача I): «Весы» — отдельное дополнение; тариф узнаёт, настроены ли весы (льгота 30 дней)
+            NurMarketKassa.AvaloniaHost.Services.ScaleAutoSendService.Start(); // 2026-11-13: автоотправка изменённых товаров на весы (только у весов с включённой галочкой); 2026-11-29: стартует только в программе владельца (Start сам проверяет режим)
             // 2026-11-13 (Л-12): раз в сутки в фоне — сверка «касса ↔ сервер»; кассиру тост ТОЛЬКО при расхождениях, подробности — запись WARNING в «Логи и ошибки»; сама ничего не правит.
             NurMarketKassa.Services.DailyReconciliation.Start(report => MainStatusViewModel.TryShowInfoToast(report.ShortText, warning: true));
+            // 2026-11-29 (жалоба «смена сферы магазина в вебе не влияет в десктопе»): вид магазина взят с сайта — кассиру короткое сообщение; меню пересобирается сразу (TariffGate.PacksChanged),
+            // окна, открытые до смены, перестроятся после перезапуска.
+            NurMarketKassa.Services.MarketSphereSync.AppliedFromServer += sphere => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var title = NurMarketKassa.Services.SphereCatalog.Get(sphere).Title.Get();
+                MainStatusViewModel.TryShowInfoToast(Tr.T(
+                    $"Вид магазина изменён на сайте: {title}. Меню обновлено; открытые окна перестроятся после перезапуска.",
+                    $"Дүкөндүн түрү сайтта өзгөртүлдү: {title}. Меню жаңыртылды; ачык терезелер кайра ишке киргизгенден кийин кайра курулат.",
+                    $"The store type was changed on the website: {title}. The menu is updated; open windows will rebuild after a restart.",
+                    $"Mağaza türü sitede değiştirildi: {title}. Menü güncellendi; açık pencereler yeniden başlatmadan sonra yenilenir.",
+                    $"Do'kon turi saytda o'zgartirildi: {title}. Menyu yangilandi; ochiq oynalar qayta ishga tushgandan keyin qayta quriladi."));
+            });
             AppDomain.CurrentDomain.ProcessExit += (_, _) =>
             {
                 try { NurMarketKassa.Services.DatabaseService.CheckpointWal(); }
@@ -736,6 +749,16 @@ public partial class App : Application
             var canOpen = await shell.InitializeApplicationAsync(null, ShutdownCts.Token);
             if (!canOpen)
             {
+                // 2026-11-30 (задача H): подписка истекла — не закрываем программу (раньше окно-«ошибка» и Shutdown, и так при каждом запуске: сохранённый вход
+                // не стирался, до экрана входа не доходили), а показываем экран входа с понятным текстом. Данные и сохранённый вход на месте.
+                if (NurMarketKassa.AvaloniaHost.Services.SubscriptionLoginGate.TakePending() is { } subscriptionNotice)
+                {
+                    shell.AbandonBeforeShow();
+                    NurMarketKassa.ViewModels.AuthViewModel.StartupLogin = result.Session.Login;
+                    NurMarketKassa.ViewModels.AuthViewModel.StartupNotice = subscriptionNotice;
+                    ShowLoginWindow(desktop, splash);
+                    return;
+                }
                 splash.Close();
                 desktop.Shutdown();
                 return;

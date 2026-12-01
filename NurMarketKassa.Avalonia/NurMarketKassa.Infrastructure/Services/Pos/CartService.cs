@@ -231,7 +231,7 @@ public sealed class CartService : ICartService, IDisposable
             // Отрицательная строка = «Расход» (доп. услуга, 2026-09-07) — не обнуляем её сумму.
             LineTotal: grossExact < 0
                 ? QuantityRules.RoundMoney(grossExact)
-                : Math.Max(0m, QuantityRules.RoundMoney(grossExact - QuantityRules.ToMoneyDecimal(discount))),
+                : QuantityRules.ShownLineTotal(grossExact, QuantityRules.ToMoneyDecimal(discount), discount > 0 && CartDisplayHelper.LineIsWeightProduct(line)), // 2026-11-29: как в итоге чека (признак весового — только у строки со скидкой, чек без скидок считается как раньше)
             MustWeigh: CartDisplayHelper.LineMustWeigh(line),
             DiscountPercent: discountPercent,
             FixedDiscountAmount: fixedDiscountAmount,

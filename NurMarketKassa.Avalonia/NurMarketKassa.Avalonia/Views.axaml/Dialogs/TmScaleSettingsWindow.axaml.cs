@@ -69,6 +69,7 @@ public partial class TmScaleSettingsWindow : Window
             "TM-30F scale: the till sends goods to the scale itself. Follow the three steps below.",
             "TM-30F tartı: kasa ürünleri tartıya kendisi gönderir. Aşağıdaki üç adımı izleyin.",
             "TM-30F tarozisi: kassa tovarlarni taroziga o‘zi yuboradi. Quyidagi uch qadamni bajaring.");
+        IntroText.Text = ScaleUi.KassaIntro("TM-30F", IntroText.Text); // 2026-11-29: в кассе — без «касса отправляет товары на весы» (отправка только в программе владельца)
 
         // 2026-11-13 (Н-3): «Быстрая настройка» в три шага (общий блок ScaleUi.QuickSetup) / «Загрузка товаров» / «Штрих-код» (третья —
         // ShowBarcodeTab) / «Для мастера» (порт, подробная проверка, журнал обмена и бывшая вкладка «Сеть»).

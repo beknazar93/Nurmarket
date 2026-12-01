@@ -40,12 +40,15 @@ public interface IAppUpdateService
 
 /// <param name="TestingVersion">Более новая версия, которая пока в тестировании (pre-release на
 /// GitHub): клиенту её не ставим, а говорим, что она в тесте (см. UpdateChannel).</param>
+/// <param name="ManualUpdateUrl">2026-11-29: страница выпуска на GitHub, если обновить программу можно только вручную (Linux-архив, запуск из папки без установщика — Velopack там
+/// не работает). Заполнено вместе с <c>IsUpdateAvailable = true</c>: окно «Обновления» вместо кнопки «Обновить» показывает «Скачать» и «Как обновить».</param>
 public sealed record AppUpdateCheckResult(
     bool IsConfigured,
     bool IsUpdateAvailable,
     string? CurrentVersion,
     string? LatestVersion,
     string? ErrorMessage,
-    string? TestingVersion = null);
+    string? TestingVersion = null,
+    string? ManualUpdateUrl = null);
 
 public sealed record AppReleaseVersion(string Version, string? Notes, bool IsCurrent);

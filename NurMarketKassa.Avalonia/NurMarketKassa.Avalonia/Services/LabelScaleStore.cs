@@ -310,18 +310,69 @@ public static class LabelScaleStore
         }
     }
 
-    /// <summary>«Отмена» в окне настроек весов: вернуть сохранённую копию и её адрес в настройки.</summary>
+    /// <summary>«Отмена» в окне настроек весов: вернуть сохранённую копию и её адрес в настройки.
+    /// 2026-11-29 (жалоба «изменения цены весовых товаров при включённой галочке автоотправки не работают»): раньше профиль целиком заменялся снимком, сделанным при ОТКРЫТИИ окна, —
+    /// если за время, пока окно было открыто, владелец поставил галочку «Отправлять изменения на весы автоматически» (кнопка «Отправить на весы» в этом окне открывает окно «Весы»)
+    /// или отправил товары, закрытие крестиком/«Отменой» тихо снимало галочку и откатывало отпечатки отправленных товаров и номера PLU. Теперь откатываются только то, что правит само
+    /// окно настроек: название, категории, марка и адрес/порт/пароль/способ отправки; всё остальное (AutoSend и подпись последней автоотправки, отправленные товары, PLU, коды, клавиши) остаётся из живого профиля.</summary>
     public static void Restore(LabelScaleProfile snapshot)
     {
         var index = Model.Scales.FindIndex(s => s.Id == snapshot.Id);
         if (index < 0)
             return;
-        Model.Scales[index] = snapshot.Clone();
-        Activate(Model.Scales[index]);
+        var live = Model.Scales[index];
+        live.Name = snapshot.Name;
+        live.Brand = snapshot.Brand;
+        live.Ip = snapshot.Ip;
+        live.Port = snapshot.Port;
+        live.Password = snapshot.Password;
+        live.PcLogin = snapshot.PcLogin;
+        live.PcPasswordProtected = snapshot.PcPasswordProtected;
+        live.ShtrikhDirect = snapshot.ShtrikhDirect;
+        live.RongtaSource = snapshot.RongtaSource;
+        live.RongtaServerPort = snapshot.RongtaServerPort;
+        live.Categories = new List<string>(snapshot.Categories);
+        Activate(live);
     }
+
+    /// <summary>2026-11-29: забыть список весов в памяти (смена компании: файл label-scales.json унесён в «_previous», а в памяти оставались весы прежней компании —
+    /// с их галочкой автоотправки, номерами PLU и отправленными товарами; первое же сохранение записало бы их в папку новой компании). Следующее обращение прочитает файл заново.</summary>
+    public static void ResetMemory() => _model = null;
 
     /// <summary>Имя, категории, отмеченные товары, клавиши — сохранить файл.</summary>
     public static void Save() => Persist();
+
+    /// <summary>2026-11-30 (задача I, «Весы» — отдельное дополнение; льгота тем, кто уже пользовался): весы на этом ПК уже настроены — у какого-либо профиля задан адрес, ИЛИ включена автоотправка,
+    /// ИЛИ есть отправленные товары. Смотрим файл label-scales.json этой программы и (в программе владельца) файл кассы на этом же ПК: до 1.18.0 отправку на весы вели из кассы, и у тех,
+    /// кто ею пользовался, файл лежит в папке кассы — иначе они остались бы без льготы только из-за переноса функции в программу владельца.</summary>
+    public static bool InUse()
+    {
+        try
+        {
+            if (Model.Scales.Any(IsConfigured))
+                return true;
+            if (AppMode.IsOwner)
+            {
+                var kassa = Path.Combine(NurMarketKassa.Services.AppPaths.Roaming, "NurMarketKassa", FileName);
+                if (File.Exists(kassa) && FileShowsConfiguredScales(File.ReadAllText(kassa)))
+                    return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Весы: настроены ли они — файл не прочитан ({ex.Message}).", "WARNING");
+        }
+        return false;
+    }
+
+    private static bool IsConfigured(LabelScaleProfile s) => !string.IsNullOrWhiteSpace(s.Ip) || s.AutoSend || s.SentPlus.Count > 0;
+
+    /// <summary>Текст label-scales.json: есть ли весы с адресом, автоотправкой или отправленными товарами (чистая проверка — тест).</summary>
+    public static bool FileShowsConfiguredScales(string json)
+    {
+        var model = JsonSerializer.Deserialize<FileModel>(json, Json);
+        return model?.Scales is { } scales && scales.Any(s => !string.IsNullOrWhiteSpace(s.Ip) || s.AutoSend || (s.SentPlus?.Count ?? 0) > 0);
+    }
 
     /// <summary>2026-09-29: коды этикеток, записанные на все весы, — в запасной поиск кассы по
     /// весовому штрих-коду (ScaleLabelCodeRegistry). Вызывается после отправки товаров.</summary>

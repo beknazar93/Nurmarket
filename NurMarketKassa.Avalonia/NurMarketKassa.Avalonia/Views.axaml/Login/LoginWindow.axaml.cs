@@ -207,6 +207,10 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     .ConfigureAwait(true);
                 if (!canOpen)
                 {
+                    // 2026-11-30 (задача H): подписка истекла — остаёмся на экране входа с понятным текстом (раньше окно-«ошибка» и закрытие программы).
+                    // Данные, сохранённый вход и вход в память не трогаем: после продления можно войти снова, не перезапуская программу.
+                    if (StayOnLoginWhenSubscriptionBlocked(shell))
+                        return;
 #if NURANDROID
                     // 2026-10-04, Android-касса: своё время жизни (окна-слои), см. NurMarketKassa.AndroidDesktopLifetime.
                     if (Application.Current?.ApplicationLifetime is NurMarketKassa.IClassicDesktopStyleApplicationLifetime __shutdownDesk)
@@ -234,6 +238,18 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 _enteringMain = false;
                 _viewModel.ReportError(Tr.T("Не удалось загрузить кассу: ", "Кассаны жүктөө мүмкүн болгон жок: ", "Couldn't load the till: ", "Kasa yüklenemedi: ", "Kassani yuklab bo'lmadi: ") + NurMarketKassa.Services.ServerOutageMonitor.UserText(ex));
             }
+        }
+
+        /// <summary>2026-11-30 (задача H): оболочка отказала во входе из-за истёкшей подписки (<see cref="SubscriptionLoginGate"/>) — остаёмся на экране входа с текстом причины:
+        /// не закрываемся (раньше — Shutdown), не стираем сохранённый вход и данные. true — отказ был по подписке и обработан.</summary>
+        private bool StayOnLoginWhenSubscriptionBlocked(IMainShell shell)
+        {
+            if (SubscriptionLoginGate.TakePending() is not { } notice)
+                return false;
+            shell.AbandonBeforeShow();
+            _enteringMain = false;
+            _viewModel.ReportError(notice);
+            return true;
         }
 
         private void UpdateEmailValidIcon()

@@ -12,6 +12,8 @@ public enum PaidFeature
     LabelEditor,
     /// <summary>Массовая печать штрихкодов и ценников (<see cref="UserPreferences.BulkPriceTagUnlocked"/>).</summary>
     BulkPriceTag,
+    /// <summary>2026-11-30 (задача I): «Весы» — отдельное дополнение на «Старте», «Мини» и «Своё» (<see cref="NurMarketKassa.Services.TariffGate.CanUseScales"/>).</summary>
+    Scales,
 }
 
 /// <summary>2026-10-27 (аудит редакторов, Б-2): ОДНА проверка покупки платных окон печати. Раньше «Печать этикетки» → «Изменить шаблон»,
@@ -39,6 +41,7 @@ public static class PaidFeatureGate
         {
             PaidFeature.LabelEditor => NurMarketKassa.Services.TariffGate.LabelEditorAvailable, // 2026-11-28: «Стандарт» — входит, «Старт» — платный (addon/ключ)
             PaidFeature.BulkPriceTag => prefs.BulkPriceTagUnlocked,
+            PaidFeature.Scales => NurMarketKassa.Services.TariffGate.CanUseScales, // 2026-11-30: «Стандарт» — входит; start/mini/custom — дополнение (addon/ключ), льгота, нет списка addons — открыто
             _ => false,
         };
     }
@@ -50,9 +53,12 @@ public static class PaidFeatureGate
         if (IsUnlocked(feature))
             return true;
 
-        var (slug, name) = feature == PaidFeature.LabelEditor
-            ? ("labeleditor", Tr.T("Редактор этикетки", "Этикетка редактору", "Label editor", "Etiket düzenleyici", "Yorliq muharriri"))
-            : ("bulktag", Tr.T("Массовая печать ценников", "Ценниктерди массалык басып чыгаруу", "Bulk price tag printing", "Toplu fiyat etiketi yazdırma", "Narx yorliqlarini ommaviy chop etish"));
+        var (slug, name) = feature switch
+        {
+            PaidFeature.LabelEditor => ("labeleditor", Tr.T("Редактор этикетки", "Этикетка редактору", "Label editor", "Etiket düzenleyici", "Yorliq muharriri")),
+            PaidFeature.Scales => ("scales", Tr.T("Весы", "Тараза", "Scales", "Tartı", "Tarozi")),
+            _ => ("bulktag", Tr.T("Массовая печать ценников", "Ценниктерди массалык басып чыгаруу", "Bulk price tag printing", "Toplu fiyat etiketi yazdırma", "Narx yorliqlarini ommaviy chop etish")),
+        };
 
         var serial = SerialPrompt(owner, name);
         if (serial == null)
@@ -70,6 +76,8 @@ public static class PaidFeatureGate
 
         if (feature == PaidFeature.LabelEditor)
             UserPreferences.Instance.LabelEditorUnlocked = true;
+        else if (feature == PaidFeature.Scales)
+            UserPreferences.Instance.ScalesUnlocked = true;
         else
             UserPreferences.Instance.BulkPriceTagUnlocked = true;
         if (isPermanent)
@@ -77,7 +85,12 @@ public static class PaidFeatureGate
         else
             LicenseKeys.ActivateMasterAccessFor(slug);
 
-        if (feature == PaidFeature.LabelEditor)
+        if (feature == PaidFeature.Scales)
+            PosAlertDialog.Show(owner,
+                Tr.T("Весы подключены", "Тараза туташтырылды", "Scales connected", "Tartı bağlandı", "Tarozi ulandi"),
+                Tr.T("Теперь можно отправлять цены и PLU на весы.", "Эми таразага баа жана PLU жөнөтүүгө болот.", "You can now send prices and PLU to the scales.", "Artık tartılara fiyat ve PLU gönderebilirsiniz.", "Endi taroziga narx va PLU yuborish mumkin."),
+                PosAlertKind.Success);
+        else if (feature == PaidFeature.LabelEditor)
             PosAlertDialog.Show(owner,
                 Tr.T("Редактор этикетки активирован", "Этикетка редактору иштетилди", "Label editor activated", "Etiket düzenleyici etkinleştirildi", "Yorliq muharriri faollashtirildi"),
                 Tr.T("Теперь доступен редактор этикеток.", "Эми этикетка редактору жеткиликтүү.", "The label editor is now available.", "Etiket düzenleyici artık kullanılabilir.", "Endi yorliq muharriri mavjud."),

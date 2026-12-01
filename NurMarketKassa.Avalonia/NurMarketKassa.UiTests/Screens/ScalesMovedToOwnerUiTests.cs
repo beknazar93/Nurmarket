@@ -120,7 +120,7 @@ public sealed class ScalesMovedToOwnerUiTests : IDisposable
             window.FindControl<Button>("NavScales")!.IsVisible.Should().BeTrue("в кассе вкладка «Весы» в Настройках есть");
             var view = window.GetVisualDescendants().OfType<ScaleSettingsView>().Single();
             TabVisible(view, "TabWeighingButton").Should().BeTrue("подключение весов по COM");
-            TabVisible(view, "TabLabelButton").Should().BeTrue("«Весы с этикетками» (отправка товаров, подключение сетевых весов) — и в кассе");
+            TabVisible(view, "TabLabelButton").Should().BeFalse("2026-11-29, решение владельца («из кассы убери настройки и отправки на весы»): «Весы с этикетками» (отправка товаров, подключение сетевых весов) — только в программе владельца");
             TabVisible(view, "TabBarcodeButton").Should().BeTrue("«Штрих-код: вес / сумма» — и в кассе");
             TabVisible(view, "TabDisplayButton").Should().BeTrue("табло цены");
             view.FindControl<Control>("MovedHintCard").Should().BeNull("подсказки «весы переехали в программу владельца» больше нет");
@@ -129,9 +129,8 @@ public sealed class ScalesMovedToOwnerUiTests : IDisposable
             SaveShot(window, $"scales-kassa-settings-{(language == AppLanguage.Russian ? "ru" : "ky")}-{w}x{h}", new UiSize(w, h)); // вкладка «Весы на кассе» (COM)
             view.ShowSection(1);
             UiShot.Settle(3, 30);
-            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeTrue("вкладка «Весы с этикетками» открывается");
-            view.FindControl<Control>("ScaleListHost")!.IsEffectivelyVisible.Should().BeTrue("список весов с кнопками «Настроить…» и «Отправить товары» в кассе есть");
-            SaveShot(window, $"scales-kassa-labels-{(language == AppLanguage.Russian ? "ru" : "ky")}-{w}x{h}", new UiSize(w, h));
+            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeFalse("2026-11-29: вход на вкладку «Весы с этикетками» из кассы закрыт — вместо неё «Весы на кассе»");
+            view.FindControl<Control>("WeighingSection")!.IsVisible.Should().BeTrue();
             view.ShowSection(2);
             UiShot.Settle(3, 30);
             view.FindControl<Control>("BarcodeSection")!.IsVisible.Should().BeTrue("вкладка «Штрих-код: вес / сумма» открывается");
@@ -156,12 +155,12 @@ public sealed class ScalesMovedToOwnerUiTests : IDisposable
             window.Show();
             UiShot.Settle(3, 30);
             var view = window.GetVisualDescendants().OfType<ScaleSettingsView>().Single();
-            TabVisible(view, "TabLabelButton").Should().BeTrue();
+            TabVisible(view, "TabLabelButton").Should().BeFalse("2026-11-29: «Весы с этикетками» — только в программе владельца (и в автономном режиме кассы тоже нет)");
             TabVisible(view, "TabWeighingButton").Should().BeTrue();
             TabVisible(view, "TabDisplayButton").Should().BeTrue();
             TabVisible(view, "TabBarcodeButton").Should().BeTrue();
             view.ShowSection(1);
-            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeTrue();
+            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeFalse();
         }
         finally
         {

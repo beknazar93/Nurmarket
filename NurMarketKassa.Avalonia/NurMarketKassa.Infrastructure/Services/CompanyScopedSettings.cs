@@ -18,6 +18,7 @@ public static class CompanyScopedSettings
         "LastLoginEmail", "LastLoginPassword", "LastCatalogUserKey", "LastDataAccountKey", "LastOnlineContactAtUtc",
         "LastUpdateCheckUtc", "AppliedPublishDefaultsVersion", "LastSeenAppVersion", "UpdateTesterCode", "LanDeviceId",
         "Autostart", "Fullscreen", "TrueFullscreen", "LowPerformanceMode", "UiScalePercent", "CompactLayoutMode",
+        "TouchMode", // 2026-11-29: «Сенсорный режим» — свойство этого экрана/ПК, а не компании
         "Language", "PostgreSqlConnectionStringEncrypted",
         "ModalBackgroundBlur", "WindowsRenderMode", "WeakPcHintShown", // 2026-11-11: размытие под модалками и режим отрисовки — свойства этого ПК
         "MarketplaceWebUrl", "AutoInstallPurchasedThemes", // 2026-11-06: настройки этого компьютера (адрес Маркетплейса на сайте, автоустановка купленных тем)

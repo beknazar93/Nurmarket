@@ -281,7 +281,7 @@
                         <TextBlock Text="{DynamicResource lx.emptySaleHint}" FontSize="12" TextWrapping="Wrap" MaxWidth="280"
                                    TextAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
                     </StackPanel>
-                    <ScrollViewer Classes="lx-scroll" IsVisible="{Binding Basket.HasItems}">
+                    <ScrollViewer Classes="lx-scroll cart-scroll" IsVisible="{Binding Basket.HasItems}">
                         <ItemsControl ItemsSource="{Binding Basket.Lines}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:CartLineItemVm">

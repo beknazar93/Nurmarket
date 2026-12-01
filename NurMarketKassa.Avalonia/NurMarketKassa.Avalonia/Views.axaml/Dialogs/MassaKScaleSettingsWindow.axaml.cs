@@ -56,6 +56,7 @@ public partial class MassaKScaleSettingsWindow : Window
             "Massa-K scales (series R and SL, e.g. MK-RP10, MK-RL10): the till writes the weighed goods to the scale itself. Follow the three steps below; send one item first — this is not verified on live scales yet.",
             "Massa-K tartılar (R ve SL serisi, ör. MK-RP10, MK-RL10): kasa tartılı ürünleri tartıya kendisi yazar. Aşağıdaki üç adımı izleyin; ilk gönderimi tek ürünle yapın — canlı tartıda bu henüz doğrulanmadı.",
             "Massa-K tarozilari (R va SL seriyalari, masalan MK-RP10, MK-RL10): kassa vaznli tovarlarni taroziga o‘zi yozadi. Quyidagi uch qadamni bajaring; birinchi yuborishni bitta tovar bilan qiling — jonli tarozida bu hali tekshirilmagan.");
+        IntroText.Text = ScaleUi.KassaIntro("Масса-К", IntroText.Text); // 2026-11-29: в кассе — без «касса отправляет товары на весы» (отправка только в программе владельца)
 
         Tabs.Items.Add(MakeTab(QuickTabTitle, BuildQuickTab()));
         Tabs.Items.Add(MakeTab(L("Загрузка товаров", "Товарларды жүктөө", "Uploading goods", "Ürün yükleme", "Tovarlarni yuklash"), BuildUploadTab()));

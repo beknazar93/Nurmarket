@@ -394,7 +394,18 @@ public static class LocalCartService
             discount = gross * QuantityRules.ToMoneyDecimal(JsonNumericReader.ToDouble(dp)) / 100m;
 
         discount = QuantityRules.RoundMoney(discount);
-        line["line_total"] = (double)Math.Max(0m, QuantityRules.RoundMoney(gross - discount));
+        // 2026-11-29 (деньги, весовой товар со скидкой 100 %): скидка весовой строки не выше её суммы по правилу сервера (вниз) — как в CartDisplayHelper.ManualLineDiscount; «бесплатная» строка = 0.
+        var weighed = discount > 0 && IsWeighedProductLine(line);
+        if (weighed)
+            discount = Math.Min(discount, QuantityRules.WeighedLineDiscountCap(gross));
+        line["line_total"] = (double)QuantityRules.ShownLineTotal(gross, discount, weighed);
+    }
+
+    /// <summary>2026-11-29: строка — весовой товар (is_weight) в смысле итога чека (CartDisplayHelper.LineIsWeightProduct).</summary>
+    private static bool IsWeighedProductLine(JsonObject line)
+    {
+        using var doc = JsonDocument.Parse(line.ToJsonString());
+        return CartDisplayHelper.LineIsWeightProduct(doc.RootElement);
     }
 
     private static void RecalcCartTotals(JsonObject root)

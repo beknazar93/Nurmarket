@@ -611,7 +611,9 @@ namespace NurMarketKassa.ViewModels
         // включать и выключать в настройках» (UserPreferences.DebtPrepaymentChooseMethod).
         private bool _debtPrepaymentNonCash;
 
-        public bool ShowDebtPrepaymentMethod => IsDebtMode && NurMarketKassa.Services.UserPreferences.Instance.DebtPrepaymentChooseMethod;
+        // 2026-12-01 (владелец: «при взятии в долг клиент может дать переводом и наличным — добавь выбор при частичной оплате, а то потом баг»): выбор «Наличные / Безнал» виден всегда
+        // в режиме «В долг» (раньше — только по настройке DebtPrepaymentChooseMethod, выключенной у всех); по умолчанию «Наличные» — поведение прежнее. Настройка больше ничего не решает.
+        public bool ShowDebtPrepaymentMethod => IsDebtMode;
 
         public bool IsDebtPrepaymentCash
         {

@@ -69,6 +69,7 @@ public partial class CasScaleSettingsWindow : Window
             "CAS scale: choose the model and follow the three steps below. The till fills CL5000J and CL3000 itself over the network (not verified on a scale yet); for the other CAS models it prepares a file for the CL-Works software.",
             "CAS tartı: modeli seçin ve aşağıdaki üç adımı izleyin. CL5000J ve CL3000'i kasa ağ üzerinden kendisi doldurur (tartıda henüz doğrulanmadı); diğer CAS modelleri için CL-Works programına dosya hazırlanır.",
             "CAS tarozisi: modelni tanlang va quyidagi uch qadamni bajaring. CL5000J va CL3000 ni kassa tarmoq orqali o‘zi to‘ldiradi (tarozida hali tekshirilmagan); CAS ning boshqa modellari uchun CL-Works dasturiga fayl tayyorlanadi.");
+        IntroText.Text = ScaleUi.KassaIntro("CAS", IntroText.Text); // 2026-11-29: в кассе — без «касса отправляет товары на весы» (отправка только в программе владельца)
 
         _loading = true;
         Tabs.Items.Add(MakeTab(QuickTabTitle, BuildQuickTab()));

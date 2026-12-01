@@ -11,6 +11,9 @@ public partial class PrintSettingsView : UserControl
     public NetworkPrinterPanel ReceiptNetPanel { get; } = new(showUseButton: false);
     public NetworkPrinterPanel LabelNetPanel { get; } = new(showUseButton: true);
 
+    /// <summary>2026-12-01: карточка «Отступы и QR чека».</summary>
+    public ReceiptTapeSettingsCard TapeCard { get; } = new();
+
     /// <summary>2026-11-13: кнопки мастера/диагностики/драйвера для принтера чеков и принтера этикеток.</summary>
     public PrinterSetupBar ReceiptSetupBar { get; }
     public PrinterSetupBar LabelSetupBar { get; }
@@ -33,6 +36,7 @@ public partial class PrintSettingsView : UserControl
             "Ana yazdırma anahtarı: kapalıyken fiş yazdırılmaz. Ödeme penceresindeki «Fiş yazdır» kasiyerin son seçimini hatırlar; burada açmak onu da yeniden açar. İade ve para giriş/çıkış fişleri bu anahtara göre yazdırılır.",
             "Chop etishning asosiy kaliti: usiz chek chop etilmaydi. To'lov oynasidagi «Chekni chop etish» kassirning oxirgi tanlovini eslab qoladi; bu yerda yoqish uni qayta yoqadi. Qaytarish va kirim/chiqim cheklari shu kalit bo'yicha chop etiladi.");
         ReceiptNetHost.Content = ReceiptNetPanel;
+        ReceiptTapeHost.Content = TapeCard;
         LabelNetHost.Content = LabelNetPanel;
         // 2026-11-13: мастер «Подключить принтер», «Принтер не печатает?», «Скачать драйвер Xprinter» (окно настроек обновляет поля по PrinterWizardApplied).
         ReceiptSetupBar = new PrinterSetupBar(NurMarketKassa.Services.PrinterSetup.PrinterRole.Receipt, () => ReceiptLptBox.Text);

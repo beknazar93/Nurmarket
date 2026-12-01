@@ -582,7 +582,12 @@ public static class SettingsCloudSync
                 if (appliedKeys.Contains("UnlockedPacks"))
                     TariffGate.RaisePacksChanged();
                 if (appliedKeys.Contains("MarketSphereDetail") || appliedKeys.Contains(SphereSettings.CloudKey))
+                {
+                    // 2026-11-29: сервер (сайт) главнее облачной «точной сферы», которую кассир записать не может: при расхождении касса берёт сферу сервера (MarketSphereSync).
+                    if (appliedKeys.Contains("MarketSphereDetail"))
+                        MarketSphereSync.NoteCloudDetailApplied();
                     MarketSpheres.RaiseChanged(); // 2026-10-26: ХМ1 — точная сфера пришла из облака
+                }
                 Applied?.Invoke();
             }
         }
@@ -774,7 +779,11 @@ public static class SettingsCloudSync
                 if (applied.Contains("UnlockedPacks"))
                     TariffGate.RaisePacksChanged();
                 if (applied.Contains("MarketSphereDetail") || applied.Contains(SphereSettings.CloudKey))
+                {
+                    if (applied.Contains("MarketSphereDetail"))
+                        MarketSphereSync.NoteCloudDetailApplied(); // 2026-11-29: сервер главнее облачной точной сферы
                     MarketSpheres.RaiseChanged();
+                }
                 Applied?.Invoke();
             }
             await PushAsync().ConfigureAwait(false); // накопившиеся правки этой кассы, если были

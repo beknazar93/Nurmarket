@@ -23,6 +23,7 @@ internal static partial class MarketplaceContent
             {
                 Fill(item);
                 MarketplaceDemos.Apply(item); // 2026-11-26: демонстрация работы (код-макет) и «Что получите» — для функций без GIF
+                MarketplaceExtras.Apply(item); // 2026-12-01 (1.18.0): бейджи, плашка, требования, «Похожие», «Что внутри», кадры настоящих окон — по Id, в том числе у общей карточки «Модуль»
             }
             catch (Exception ex)
             {

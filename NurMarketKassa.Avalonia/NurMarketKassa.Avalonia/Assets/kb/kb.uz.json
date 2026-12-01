@@ -305,7 +305,7 @@
       {
        "id": "продажи-как-продать-в-долг",
        "title": "Qarzga qanday sotish",
-       "text": "Шаг 1. «To'lash» tugmasini bosing.\nШаг 2. «Qarzga» usulini tanlang.\nШаг 3. «Mijozni tanlash» tugmasini bosing, mijozni ismi yoki telefoni bo'yicha toping yoki yangisini yarating («Yangi mijoz» bloki: ism, telefon → «+ Mijoz qo'shish»).\nШаг 4. «Hozir olingan (0 — hammasi qarzga)» maydoniga xaridor darhol to'layotgan summani kiriting yoki 0 qoldiring — unda butun summa qarzga yoziladi.\nШаг 5. Kassa «Qarz bo'lib qoladi» qatorida qancha summa qarzga qolishini ko'rsatadi.\nШаг 6. «To'lash N so'm» tugmasini bosing.\nВажно: Mijoz tanlanmasa, qarzga sotib bo'lmaydi. Qarz keyinroq «Qarzni to'lash» orqali yopiladi.",
+       "text": "Шаг 1. «To'lash» tugmasini bosing.\nШаг 2. «Qarzga» usulini tanlang.\nШаг 3. «Mijozni tanlash» tugmasini bosing, mijozni ismi yoki telefoni bo'yicha toping yoki yangisini yarating («Yangi mijoz» bloki: ism, telefon → «+ Mijoz qo'shish»).\nШаг 4. «Hozir olingan (0 — hammasi qarzga)» maydoniga xaridor darhol to'layotgan summani kiriting yoki 0 qoldiring — unda butun summa qarzga yoziladi.\nШаг 5. Kassa «Qarz bo'lib qoladi» qatorida qancha summa qarzga qolishini ko'rsatadi. Mijoz bir qismini darhol to'lasa — qanday to'lashini tanlang: «Naqd» (odatiy) yoki «Naqdsiz» (o'tkazma, karta, QR); naqdsiz qism smena kassasiga kirmaydi.\nШаг 6. «To'lash N so'm» tugmasini bosing.\nВажно: Mijoz tanlanmasa, qarzga sotib bo'lmaydi. Qarz keyinroq «Qarzni to'lash» orqali yopiladi.",
        "keywords": [
         "qarz",
         "qarzga",
@@ -458,6 +458,19 @@
         "дубликат",
         "перепечатать"
        ]
+      },
+      {
+       "id": "продажи-настроить-qr-и-отступы-чека",
+       "title": "Chek QR'i, chetlari va sinov chop etishni sozlash",
+       "text": "Sozlamalar → «Chop etish» → «Chek chetlari va QR» kartasini oching: QR o'lchami (kichik, o'rtacha, katta), joylashuvi (chapda, markazda, o'ngda) va QR ustidagi yozuvni (bo'sh — yozuvsiz) tanlang, «Yuqori chet» va «Kesishdan oldingi pastki chet»ni mm da (0–30) kiriting (pichoq oxirgi qatorga tegsa, pastkisini oshiring, odatda 6–8 mm kerak), oldindan ko'rishni tekshirib, «QR sinov chop etish» tugmasini bosing, so'ng «Saqlash».",
+       "keywords": [
+        "QR",
+        "chet",
+        "chek chetlari",
+        "QR sinov chop etish",
+        "lenta",
+        "pichoq"
+       ]
       }
      ]
     }
@@ -501,7 +514,7 @@
       {
        "id": "в2-экран-без-полос-прокрутки-одно-окно",
        "title": "Aylantirish chizig'i yo'q ekran va «bitta oyna — bitta nusxa»",
-       "text": "Шаг 1. Aylantirish chiziqlari endi joy egallamaydi: ingichka chiziq faqat aylantirayotganda mazmun ustida paydo bo'ladi va keyin yo'qoladi.\nШаг 2. Sichqoncha g'ildiragi, tachpad yoki sensorli ekranda barmoq bilan aylantirish mumkin (sudrash va inersiya ishlaydi). Dialog oynalarida va ba'zi ro'yxatlarda chiziq butunlay yashirilgan, aylantirish esa xuddi shunday ishlaydi.\nШаг 3. Bitta oyna — bitta nusxa: oyna allaqachon ochiq bo'lsa (masalan, «Eski yuklash»), tugmani qayta bosish ikkinchi oyna ochmaydi, ochiq oynani oldinga chiqaradi; yig'ilgan oyna yoyiladi.\nВажно: Dialog tugmasini tez ikki marta bosish ham oynani ikki marta ochmaydi.",
+       "text": "Шаг 1. Aylantirish chiziqlari endi joy egallamaydi: ingichka chiziq faqat aylantirayotganda mazmun ustida paydo bo'ladi va keyin yo'qoladi.\nШаг 2. Sichqoncha g'ildiragi, tachpad yoki sensorli ekranda barmoq bilan aylantirish mumkin (sudrash va inersiya ishlaydi). Dialog oynalarida va ba'zi ro'yxatlarda chiziq butunlay yashirilgan, aylantirish esa xuddi shunday ishlaydi.\nШаг 3. Bitta oyna — bitta nusxa: oyna allaqachon ochiq bo'lsa (masalan, «Eski yuklash»), tugmani qayta bosish ikkinchi oyna ochmaydi, ochiq oynani oldinga chiqaradi; yig'ilgan oyna yoyiladi.\nШаг 4. Windows sensorli ekranni sichqoncha deb qabul qilib, tugmalar mayda qolsa, «Sozlamalar → Ekran → Sensorli rejim»ni oching va «Yoqilgan»ni tanlang («Avto» — avvalgidek).\nВажно: Dialog tugmasini tez ikki marta bosish ham oynani ikki marta ochmaydi.",
        "keywords": [
         "aylantirish chizig'i",
         "skroll",
@@ -509,6 +522,7 @@
         "tachpad",
         "sensorli ekran",
         "barmoq",
+        "sensorli rejim",
         "oyna ikki marta ochiladi"
        ],
        "images": []
@@ -1996,6 +2010,19 @@
      "title": "",
      "articles": [
       {
+       "id": "сотрудники-бейдж-кассира-печать-и-отправка",
+       "title": "Kassir beydji: kirish QR ni chop etish yoki yuborish",
+       "text": "Шаг 1. Ega dasturida: «Sozlamalar» → «Xodimlar» → xodimda «Kirish uchun QR» → «QR chiqarish» (muddat va PIN ixtiyoriy).\n2-qadam. QR oynada ko'rsatilib turganda «Chop etish…» ni bosing: «A4 varaq» (ism, rol, do'kon, QR va kesish chizig'i; printerni tanlang) yoki «Chek lentasi (58/80 mm)» — chek printeriga.\n3-qadam. «Yuborish…»: «PDF sifatida saqlash» (A4 varaq yoki lenta), «Rasmni nusxalash» (WhatsApp yoki Telegram'ga qo'ying), saqlangan fayl papkasini ochish.\nВажно: QR bir marta ko'rsatiladi — usiz tugmalar ishlamaydi («Avval QR chiqaring»). Beydjda parol va PIN yo'q; PDF va rasmni kalit kabi saqlang.",
+       "keywords": [
+        "beydj",
+        "kirish uchun qr",
+        "beydj chop etish",
+        "pdf beydj",
+        "qr bilan kirish"
+       ],
+       "images": []
+      },
+      {
        "id": "сотрудники-как-добавить-сотрудника",
        "title": "Xodimni qanday qo'shish",
        "text": "Шаг 1. egasi dasturida: «Sozlamalar» → «Xodimlar» bo'limini oching.\nШаг 2. Agar hali rollar bo'lmasa, «+ Rol qo'shish» tugmasini bosing va «Rol nomi» maydoniga nom yozing.\nШаг 3. «+ Xodim qo'shish» tugmasini bosing va «Email», «Ismi», «Familiyasi» hamda «Roli» maydonlarini to'ldiring (barcha maydonlar majburiy).\nШаг 4. «Yaratish» tugmasini bosing — kassa xodimning login va parolini ko'rsatadi; ularni nusxalab oling («Nusxalash») va «Tayyor» tugmasini bosing.\nШаг 5. Xodim uchun kirish kodlarini kiriting va «Saqlash» tugmasini bosing.\nВажно: Parol faqat bir marta ko'rsatiladi — uni darhol xodimga bering. Saytda allaqachon yaratilgan xodimlarni «Saytdan yuklash» tugmasi bilan yuklab oling.",
@@ -2157,7 +2184,7 @@
       {
        "id": "настройки-и-оборудование-как-отправить-весовые-товары-на-вес",
        "title": "Vaznli mahsulotlarni yorliq chop etadigan tarozilarga qanday yuborish",
-       "text": "Шаг 1. «Sozlamalar» → «Tarozilar» (egasi dasturi) bo'limida «Yorliqli tarozi» varag'ini oching.\nШаг 2. Tarozining «Sozlash…» tugmasini (yoki «+ Tarozi qo‘shish») bosing, markani — «Shtrix-PRINT (Shtrix-M)», «Rongta», «TM-30F (Dahua)» yoki «AI tarozi» — tanlang, manzilni kiriting, «Aloqani tekshirish» va «Saqlash»ni bosing.\nШаг 3. Shu tarozining «Tovarlarni yuborish» tugmasini bosing.\nШаг 4. «Tovarlarni taroziga yuborish» oynasida mahsulotlarni belgilang («Barchasini tanlash» / «Tanlovni bekor qilish»), kerak bo'lsa «Boshlang'ich PLU:»ni kiriting.\nШаг 5. «Taroziga yuborish» tugmasini bosing yoki faylni taroziga qo'lda yuklash uchun «CSV saqlash» tugmasini bosing.\nВажно: «Start» tarifida taroziga yuborish — pullik qo'shimcha xizmat (Marketpleys → «Qo'shimcha funksiyalar»). Barcha tarozilar bo'yicha to'liq qo'llanma — «Tarozilar» bo'limida.",
+       "text": "Шаг 1. «Sozlamalar» → «Tarozilar» (egasi dasturi) bo'limida «Yorliqli tarozi» varag'ini oching.\nШаг 2. Tarozining «Sozlash…» tugmasini (yoki «+ Tarozi qo‘shish») bosing, markani — «Shtrix-PRINT (Shtrix-M)», «Rongta», «TM-30F (Dahua)» yoki «AI tarozi» — tanlang, manzilni kiriting, «Aloqani tekshirish» va «Saqlash»ni bosing.\nШаг 3. Shu tarozining «Tovarlarni yuborish» tugmasini bosing.\nШаг 4. «Tovarlarni taroziga yuborish» oynasida mahsulotlarni belgilang («Barchasini tanlash» / «Tanlovni bekor qilish»), kerak bo'lsa «Boshlang'ich PLU:»ni kiriting.\nШаг 5. «Taroziga yuborish» tugmasini bosing yoki faylni taroziga qo'lda yuklash uchun «CSV saqlash» tugmasini bosing.\nВажно: «Start» tarifida taroziga yuborish — pullik qo'shimcha xizmat (Marketpleys → «Qo'shimcha funksiyalar»). Barcha tarozilar bo'yicha to'liq qo'llanma — «Tarozilar» bo'limida. Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
        "keywords": [
         "plu",
         "tarozi shtrix",
@@ -2469,7 +2496,7 @@
       {
        "id": "весы-с-чего-начать-какие-бывают-весы-и-где-их-настройки",
        "title": "Nimadan boshlash kerak: tarozi turlari va ularning sozlamalari qayerda",
-       "text": "Kassa ikki turdagi tarozi bilan ishlaydi.\n1) Kassadagi tarozi — mahsulotni sotuv paytida tortadi. Kabel orqali COM portga (yoki Windows COM port deb ko'radigan USB adapterga) ulanadi; og'irlik «Mahsulotni tortish» oynasiga keladi.\n2) Yorliq chop etadigan tarozilar — Shtrix-PRINT (Shtrix-M), Rongta, TM-30F (Dahua) va «AI tarozi». Kassa ularga vaznli mahsulotlar ro'yxatini (PLU) yuboradi, tarozi shtrix-kodli yorliq chop etadi, kassa esa bu yorliqni skaner bilan o'qiydi.\nШаг 1. ☰ → «Sozlamalar» → «Tarozilar» bo'limini oching. Yuqorida to'rtta varaq bor.\nШаг 2. «Kassadagi tarozi» — «Tarozi so'rovini yoqish» va COM port sozlamalari.\nШаг 3. «Yorliqli tarozi» — «Do‘kondagi tarozilar» ro'yxati (har bir tarozining o'z nomi, markasi, manzili va kategoriyalari bor), «+ Tarozi qo‘shish» tugmasi, pastroqda esa «Tarozi shtrix-kodda nimani chop etadi».\nШаг 4. «Shtrix-kod: vazn / summa» — kassa yorliqlarni qanday o'qiydi: har bir 20–29 prefiks uchun vazn yoki summa va «Yorliq bo‘yicha sozlash».\nШаг 5. «Narx tablosi» — xaridor uchun narx displeyi (bu tarozi emas).\nШаг 6. «Kassadagi tarozi» va «Narx tablosi» varaqlarida o'zgartirgandan keyin sahifa pastidagi «Saqlash» tugmasini bosing. Yorliqli tarozilar o'z sozlamalari oynasida saqlanadi.\nВажно: «Start» tarifida «Yorliqli tarozi» varag'i qo'shimcha funksiya sotib olinmaguncha yashirin (Marketpleys → «Qo'shimcha funksiyalar»).",
+       "text": "Kassa ikki turdagi tarozi bilan ishlaydi.\n1) Kassadagi tarozi — mahsulotni sotuv paytida tortadi. Kabel orqali COM portga (yoki Windows COM port deb ko'radigan USB adapterga) ulanadi; og'irlik «Mahsulotni tortish» oynasiga keladi.\n2) Yorliq chop etadigan tarozilar — Shtrix-PRINT (Shtrix-M), Rongta, TM-30F (Dahua) va «AI tarozi». Kassa ularga vaznli mahsulotlar ro'yxatini (PLU) yuboradi, tarozi shtrix-kodli yorliq chop etadi, kassa esa bu yorliqni skaner bilan o'qiydi.\nШаг 1. ☰ → «Sozlamalar» → «Tarozilar» bo'limini oching. Yuqorida to'rtta varaq bor.\nШаг 2. «Kassadagi tarozi» — «Tarozi so'rovini yoqish» va COM port sozlamalari.\nШаг 3. «Yorliqli tarozi» — «Do‘kondagi tarozilar» ro'yxati (har bir tarozining o'z nomi, markasi, manzili va kategoriyalari bor), «+ Tarozi qo‘shish» tugmasi, pastroqda esa «Tarozi shtrix-kodda nimani chop etadi».\nШаг 4. «Shtrix-kod: vazn / summa» — kassa yorliqlarni qanday o'qiydi: har bir 20–29 prefiks uchun vazn yoki summa va «Yorliq bo‘yicha sozlash».\nШаг 5. «Narx tablosi» — xaridor uchun narx displeyi (bu tarozi emas).\nШаг 6. «Kassadagi tarozi» va «Narx tablosi» varaqlarida o'zgartirgandan keyin sahifa pastidagi «Saqlash» tugmasini bosing. Yorliqli tarozilar o'z sozlamalari oynasida saqlanadi.\nВажно: tarozilarga narx yuborish «Standart» tarifiga kiradi; «Start», «Mini» va «O'zimniki» tariflarida u alohida ulanadi (Marketpleys → «Qo'shimcha funksiyalar» → «Tarozi»), avval foydalanganlarga 30 kun kirish beriladi. Kassada tortish va «Shtrix-kod: vazn / summa» bo'limi bepul. Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
        "keywords": [
         "tarozi",
         "tarozi sozlamalari",
@@ -2697,7 +2724,7 @@
       {
        "id": "весы-памятка-massa-k",
        "title": "Eslatma: Massa-K tarozisi — qanday ulash, yuborish va tekshirish",
-       "text": "Kassir uchun qisqacha. Yorliq chop etadigan Massa-K tarozilari mos: R va SL seriyalari (masalan MK-RP10, MK-RL10). VP/VPM tarozilari hozircha qo‘llab-quvvatlanmaydi, yorliq chop etmaydigan MK-A21 ga tovarlar yuklanmaydi.\nШаг 1. Tarozining o‘zida tarmoqni (Ethernet) yoqing: kassa kompyuteri bilan bir tarmoqdan IP, port 5001.\nШаг 2. «Tovarlar» → «Tarozi» → «Massa-K» markasi → «Massa-K tarozi sozlamalari» → «Tez sozlash»: tarozi IP'sini kiriting va «Aloqani tekshirish»ni bosing. «Massa-K tarozisi aloqada» va seriya raqami chiqishi kerak. Bu faqat o‘qish — tarozida hech narsa o‘zgarmaydi.\nШаг 3. «Usta uchun» yorlig‘ida «Sinov paketini jurnalga»ni bosing: kadrlar faqat massak-exchange.log jurnal fayliga yoziladi, taroziga hech narsa ketmaydi.\nШаг 4. «Tarozi» oynasida BITTA vaznli tovarni belgilang (uning PLU raqami bo‘lishi kerak) va «Taroziga yuborish»ni bosing. Kassa tasdiq so‘raydi — «Yuborish»ni bosing. Donali tovarlar Massa-K ga yuborilmaydi, qatorda ogohlantirish bo‘ladi.\nШаг 5. Tarozida tovarni PLU bo‘yicha toping: nomi va narxi to‘g‘rimi? Yorliq chop etib, kassada skanerlang: o‘sha tovar va o‘sha vazn ochilishi kerak.\nШаг 6. Hammasi to‘g‘ri bo‘lsa — «Massa-K tarozi sozlamalari» → «Usta uchun» → «Tarozida tekshirildi: yorliq to‘g‘ri chiqdi»ni belgilang. Shundan keyin qolgan tovarlarni yuborish mumkin.\nШаг 7. «Ulanish yo‘q»: IP, kabel, 5001 port, tarozi yoqilgan va kassa bilan bir tarmoqda ekanini tekshiring. Biror narsa noto‘g‘ri bo‘lsa (narx ×100, nom bo‘sh) — ustaga «Almashuv jurnali» faylini (massak-exchange.log) yuboring.",
+       "text": "Kassir uchun qisqacha. Yorliq chop etadigan Massa-K tarozilari mos: R va SL seriyalari (masalan MK-RP10, MK-RL10). VP/VPM tarozilari hozircha qo‘llab-quvvatlanmaydi, yorliq chop etmaydigan MK-A21 ga tovarlar yuklanmaydi.\nШаг 1. Tarozining o‘zida tarmoqni (Ethernet) yoqing: egasi dasturi o‘rnatilgan kompyuter bilan bir tarmoqdan IP, port 5001.\nШаг 2. «Tovarlar» → «Tarozi» → «Massa-K» markasi → «Massa-K tarozi sozlamalari» → «Tez sozlash»: tarozi IP'sini kiriting va «Aloqani tekshirish»ni bosing. «Massa-K tarozisi aloqada» va seriya raqami chiqishi kerak. Bu faqat o‘qish — tarozida hech narsa o‘zgarmaydi.\nШаг 3. «Usta uchun» yorlig‘ida «Sinov paketini jurnalga»ni bosing: kadrlar faqat massak-exchange.log jurnal fayliga yoziladi, taroziga hech narsa ketmaydi.\nШаг 4. «Tarozi» oynasida BITTA vaznli tovarni belgilang (uning PLU raqami bo‘lishi kerak) va «Taroziga yuborish»ni bosing. Kassa tasdiq so‘raydi — «Yuborish»ni bosing. Donali tovarlar Massa-K ga yuborilmaydi, qatorda ogohlantirish bo‘ladi.\nШаг 5. Tarozida tovarni PLU bo‘yicha toping: nomi va narxi to‘g‘rimi? Yorliq chop etib, kassada skanerlang: o‘sha tovar va o‘sha vazn ochilishi kerak.\nШаг 6. Hammasi to‘g‘ri bo‘lsa — «Massa-K tarozi sozlamalari» → «Usta uchun» → «Tarozida tekshirildi: yorliq to‘g‘ri chiqdi»ni belgilang. Shundan keyin qolgan tovarlarni yuborish mumkin.\nШаг 7. «Ulanish yo‘q»: IP, kabel, 5001 port, tarozi yoqilgan va kassa bilan bir tarmoqda ekanini tekshiring. Biror narsa noto‘g‘ri bo‘lsa (narx ×100, nom bo‘sh) — ustaga «Almashuv jurnali» faylini (massak-exchange.log) yuboring.",
        "keywords": [
         "памятка",
         "масса-к",
@@ -2977,7 +3004,7 @@
       {
        "id": "весы-как-отправить-товары-на-весы-окно-весы",
        "title": "Mahsulotlarni taroziga qanday yuborish: «Tovarlarni taroziga yuborish» oynasi",
-       "text": "Шаг 1. «Sozlamalar» → «Tarozilar» (egasi dasturi) → «Yorliqli tarozi» varag'ini oching va kerakli tarozining «Tovarlarni yuborish» tugmasini bosing. «Tovarlarni taroziga yuborish» oynasi ochiladi.\nШаг 2. Yuqorida — tarozilar ro'yxati (tarozini almashtiradi), uning ostida marka, manzil, yuborish usuli va oxirgi aloqa tekshiruvi. «Aloqani tekshirish» — hozir tekshirish, «O‘zgartirish…» — shu tarozi sozlamalari oynasi.\nШаг 3. Jadvalda — «Vaznli mahsulot» yoqilgan barcha mahsulotlar: «Mahsulot», «PLU», «Kategoriya», «Birl.», «Narx», «Natija». Shu tarozi kategoriyalaridagi mahsulotlar (yoki o'tgan safar belgilanganlar) belgilangan. «Qidirish: nomi, PLU yoki kod» maydoni va kategoriyalar ro'yxati jadvalni qisqartiradi; «Barchasini tanlash» / «Tanlovni bekor qilish» ko'rinib turgan qatorlarga ta'sir qiladi; yonida «Belgilangan: M dan N» yoziladi.\nШаг 4. «Tovarga doimiy PLU» — har bir tovarning o'z PLU raqami bor, u keyingi yuborishlarda, tovar qo'shishda, qidiruv va saralashda o'zgarmaydi. Yangi tovar «Boshlang'ich PLU:»dan eng kichik bo'sh raqamni oladi (yuborilgunga qadar kursivda ko'rinadi). Raqamni PLU ustunida tuzatish mumkin — yuborishda kassa tovarni ko'chiradi, tarozi tugmalarini yangi raqamga o'tkazadi va eski katakni tozalaydi.\nШаг 5. To'g'ridan-to'g'ri yuborishda (Shtrix-PRINT «To‘g‘ridan-to‘g‘ri tarmoq orqali» va TM-30F) «ShKdagi kod» ustuni va «Yorliq shtrix-kodi…» tugmasi ko'rinadi; Shtrix-PRINT to'g'ridan-to'g'ri bo'lsa — yana «Tugma» ustuni.\nШаг 6. Pastda «Kassa yorliqlarni o‘qiydi: 20 — vazn · 21 — summa…» qatori va «Yorliq bo‘yicha sozlash…» tugmasi — chekdagi summa yorliq bilan mos kelmasa.\nШаг 7. «Taroziga yuborish»ni bosing. «Natija» ustunida har bir qator uchun «✓ yuborildi» (server orqali — «✓ serverga uzatildi») yoki sababi, yakun — pastki qatorda. «CSV saqlash» (TM-30F da — «Faylni saqlash ▾») ro'yxatni faylga saqlaydi.\nВажно: Shtrix-PRINT ga to'g'ridan-to'g'ri yuborishda tarozida dasturlash rejimi ochiq bo'lsa, kassa «Tarozi band» deb javob beradi — tarozini oddiy rejimga o'tkazing. «Start» tarifida taroziga yuborish — pullik qo'shimcha funksiya (Marketpleys → «Qo'shimcha funksiyalar»).",
+       "text": "Шаг 1. «Sozlamalar» → «Tarozilar» (egasi dasturi) → «Yorliqli tarozi» varag'ini oching va kerakli tarozining «Tovarlarni yuborish» tugmasini bosing. «Tovarlarni taroziga yuborish» oynasi ochiladi.\nШаг 2. Yuqorida — tarozilar ro'yxati (tarozini almashtiradi), uning ostida marka, manzil, yuborish usuli va oxirgi aloqa tekshiruvi. «Aloqani tekshirish» — hozir tekshirish, «O‘zgartirish…» — shu tarozi sozlamalari oynasi.\nШаг 3. Jadvalda — «Vaznli mahsulot» yoqilgan barcha mahsulotlar: «Mahsulot», «PLU», «Kategoriya», «Birl.», «Narx», «Natija». Shu tarozi kategoriyalaridagi mahsulotlar (yoki o'tgan safar belgilanganlar) belgilangan. «Qidirish: nomi, PLU yoki kod» maydoni va kategoriyalar ro'yxati jadvalni qisqartiradi; «Barchasini tanlash» / «Tanlovni bekor qilish» ko'rinib turgan qatorlarga ta'sir qiladi; yonida «Belgilangan: M dan N» yoziladi.\nШаг 4. «Tovarga doimiy PLU» — har bir tovarning o'z PLU raqami bor, u keyingi yuborishlarda, tovar qo'shishda, qidiruv va saralashda o'zgarmaydi. Yangi tovar «Boshlang'ich PLU:»dan eng kichik bo'sh raqamni oladi (yuborilgunga qadar kursivda ko'rinadi). Raqamni PLU ustunida tuzatish mumkin — yuborishda kassa tovarni ko'chiradi, tarozi tugmalarini yangi raqamga o'tkazadi va eski katakni tozalaydi.\nШаг 5. To'g'ridan-to'g'ri yuborishda (Shtrix-PRINT «To‘g‘ridan-to‘g‘ri tarmoq orqali» va TM-30F) «ShKdagi kod» ustuni va «Yorliq shtrix-kodi…» tugmasi ko'rinadi; Shtrix-PRINT to'g'ridan-to'g'ri bo'lsa — yana «Tugma» ustuni.\nШаг 6. Pastda «Kassa yorliqlarni o‘qiydi: 20 — vazn · 21 — summa…» qatori va «Yorliq bo‘yicha sozlash…» tugmasi — chekdagi summa yorliq bilan mos kelmasa.\nШаг 7. «Taroziga yuborish»ni bosing. «Natija» ustunida har bir qator uchun «✓ yuborildi» (server orqali — «✓ serverga uzatildi») yoki sababi, yakun — pastki qatorda. «CSV saqlash» (TM-30F da — «Faylni saqlash ▾») ro'yxatni faylga saqlaydi.\nВажно: Shtrix-PRINT ga to'g'ridan-to'g'ri yuborishda tarozida dasturlash rejimi ochiq bo'lsa, kassa «Tarozi band» deb javob beradi — tarozini oddiy rejimga o'tkazing. «Start» tarifida taroziga yuborish — pullik qo'shimcha funksiya (Marketpleys → «Qo'shimcha funksiyalar»). Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
        "keywords": [
         "taroziga yuborish",
         "taroziga yuklash",

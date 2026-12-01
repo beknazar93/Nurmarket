@@ -33,6 +33,9 @@ public static class TouchFit
 
     private static bool _registered;
     private static bool _touchSeen;
+    /// <summary>2026-11-29: что было у элемента до «подгонки» — чтобы «Сенсорный режим → Выключен» вернул прежние размеры без перезапуска.</summary>
+    private sealed record Original(double MinHeight, double MinWidth);
+
     private static readonly ConditionalWeakTable<Control, object> Done = new();
 
     /// <summary>Касание пальцем замечено в этом запуске (режим включается и на большом сенсорном мониторе).</summary>
@@ -69,6 +72,9 @@ public static class TouchFit
         var name = window.GetType().Name;
         if (name is "OwnerShellWindow" || name.Contains("CustomerDisplay", StringComparison.Ordinal) || OperatingSystem.IsAndroid())
             return false;
+        // 2026-11-29 (владелец: «Windows иногда видит сенсорный экран как мышь»): ручной выбор «Настройки → Экран → Сенсорный режим» сильнее автоопределения.
+        if (ScreenProfile.TouchOverride is { } manual)
+            return manual;
         if (_touchSeen || ScreenProfile.HasTouchScreen)
             return true; // 2026-11-28: сенсорный экран виден системе (SM_DIGITIZER) — режим сразу, а не после первого касания
         var main = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
@@ -104,6 +110,11 @@ public static class TouchFit
             }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         Control.LoadedEvent.AddClassHandler<Control>((c, _) => OnLoaded(c), RoutingStrategies.Direct);
+        // 2026-11-29: переключатель «Сенсорный режим» — открытые окна подхватывают выбор сразу, без перезапуска.
+        UserPreferences.TouchModeChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(Reapply, Avalonia.Threading.DispatcherPriority.Background);
+        // 2026-11-29: Windows-касса в сенсорном режиме — порог прокрутки пальцем 8 точек (раньше только Android): палец при нажатии «плывёт» на 3–8 точек, и прокрутка «съедала» нажатие
+        // (длинный чек: кнопка удаления не нажималась с первого раза).
+        TouchScrollSlop.Register(p => TopLevel.GetTopLevel(p) is Window w && IsActive(w));
         Window.WindowOpenedEvent.AddClassHandler<Window>((w, _) =>
         {
             // Размер окна кассы мог измениться (ресайз, разворачивание) — малый экран определяется заново.
@@ -125,6 +136,37 @@ public static class TouchFit
                     Walk(w);
     }
 
+    /// <summary>2026-11-29: «Сенсорный режим» изменён в настройках: профили экрана пересчитываются, открытые окна кассы либо подгоняются под палец (Walk),
+    /// либо возвращаются к прежним размерам (Release). Без перезапуска.</summary>
+    public static void Reapply()
+    {
+        ScreenProfile.RefreshAll();
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+            return;
+        foreach (var w in desktop.Windows.ToList())
+        {
+            if (IsActive(w))
+                Walk(w);
+            else
+                Release(w);
+        }
+    }
+
+    /// <summary>2026-11-29: вернуть окну прежние размеры кнопок и полей (режим «палец» выключен вручную). Порог прокрутки пальцем остаётся (8 точек вместо 5 — мышь его не использует).</summary>
+    public static void Release(Window window)
+    {
+        window.Classes.Set(TouchModeClass, false);
+        foreach (var v in window.GetVisualDescendants())
+        {
+            if (v is Control c && IsCandidate(c) && Done.TryGetValue(c, out var o) && o is Original original)
+            {
+                c.MinHeight = original.MinHeight;
+                c.MinWidth = original.MinWidth;
+                Done.Remove(c);
+            }
+        }
+    }
+
     private static void OnLoaded(Control c)
     {
         if (!IsCandidate(c))
@@ -142,8 +184,12 @@ public static class TouchFit
     {
         window.Classes.Set(TouchModeClass, true); // 2026-11-28: стили «пальца» (полосы прокрутки шире и не прячутся) — AppControlStyles «Window.touch-mode»
         foreach (var v in window.GetVisualDescendants())
+        {
             if (v is Control c && IsCandidate(c))
                 Fix(c, window);
+            else if (v is Avalonia.Controls.Presenters.ScrollContentPresenter or DataGridRowsPresenter)
+                TouchScrollSlop.Apply((InputElement)v); // 2026-11-29: что успело загрузиться до включения режима
+        }
     }
 
     /// <summary>Масштаб интерфейса окна: LayoutTransform «подгонки под экран» уменьшает всё содержимое — цель в физических точках получается меньше.</summary>
@@ -173,6 +219,7 @@ public static class TouchFit
             return;
         var min = Math.Ceiling(MinTarget / ScaleOf(window));
         var changed = false;
+        var before = new Original(c.MinHeight, c.MinWidth); // 2026-11-29: для возврата прежних размеров (Release)
         // Голое поле ввода внутри карточки-рамки (поиск, штрихкод «Табличной»/«Карточек») бывает 18–19 точек высотой: нажимают на всю рамку, но фокус берёт само поле.
         var tiny = c is TextBox ? 14 : TinyBelow;
         if (b.Height < min - 0.5 && b.Height >= tiny && c.MinHeight < min)
@@ -186,7 +233,7 @@ public static class TouchFit
             c.MinWidth = min;
             changed = true;
         }
-        if (changed)
-            Done.AddOrUpdate(c, new object());
+        if (changed && !Done.TryGetValue(c, out _))
+            Done.Add(c, before);
     }
 }

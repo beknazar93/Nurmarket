@@ -899,6 +899,15 @@ public partial class OwnerShellWindow
         (_sections.FirstOrDefault(s => s.Key == "marketplace")?.Window as MarketplaceWindow)?.ShowExtrasTab();
     }
 
+    /// <summary>2026-11-30 (задача I): Маркетплейс сразу на странице функции <paramref name="id"/> («scales» — «Подключить» в окне «Весы — отдельное дополнение…»). Права — как у пункта меню.</summary>
+    public void OpenMarketplaceItem(string id)
+    {
+        if (!Authorize(PosPermissions.ViewSettings))
+            return;
+        OpenSection("marketplace", () => new MarketplaceWindow().AsSection());
+        (_sections.FirstOrDefault(s => s.Key == "marketplace")?.Window as MarketplaceWindow)?.ShowItem(id);
+    }
+
     // ------------------------------------------------------------------ сайт: заказы и настройки
 
     // 2026-09-29: число новых заказов у пункта «Заказы с сайта». Вебхука о заказах у NurCRM нет —
@@ -1288,7 +1297,13 @@ public partial class OwnerShellWindow
     /// <summary>Выход из учётной записи — как в кассе (MainWindow.NavigateToLoginAsync): стираем
     /// сессию и сохранённый вход, показываем окно входа. 2026-09-29: кнопка — в Настройки → Аккаунт
     /// («Выйти», AccountView.LogoutButton_Click), а не внизу меню.</summary>
-    public async Task SignOutAsync()
+    public Task SignOutAsync() => SignOutCoreAsync(keepSavedLogin: false, notice: null);
+
+    /// <summary>2026-11-30 (задача H): выход на экран входа БЕЗ стирания сохранённого входа (auth.dat) и с текстом причины (подписка истекла) —
+    /// как NavigateToLoginAsync(keepSavedLogin: true) в кассе: после продления подписки вход проходит без перезапуска.</summary>
+    internal Task SignOutKeepLoginAsync(string notice) => SignOutCoreAsync(keepSavedLogin: true, notice);
+
+    private async Task SignOutCoreAsync(bool keepSavedLogin, string? notice)
     {
         // 2026-11-02 (В3-01): выход из учётной записи тоже не теряет несохранённое молча.
         if (!_exitConfirmed && !await ConfirmLeaveAsync().ConfigureAwait(true))
@@ -1300,8 +1315,11 @@ public partial class OwnerShellWindow
         {
             App.AuthApi.ClearSession();
             RefreshExpiryWatcher.Current.Clear(); // 2026-11-06: вышли — срока входа нет
-            await App.GetRequiredService<IAuthSessionManager>().ClearSessionAsync().ConfigureAwait(true);
-            OfflineAuthSessionStore.Clear();
+            if (!keepSavedLogin)
+            {
+                await App.GetRequiredService<IAuthSessionManager>().ClearSessionAsync().ConfigureAwait(true);
+                OfflineAuthSessionStore.Clear();
+            }
         }
         catch (Exception ex)
         {
@@ -1309,6 +1327,8 @@ public partial class OwnerShellWindow
         }
 
         CloseAllSections();
+        if (notice is not null)
+            NurMarketKassa.ViewModels.AuthViewModel.StartupNotice = notice; // окно входа покажет причину (его конструктор забирает строку)
         var login = App.GetRequiredService<LoginWindow>();
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = login;

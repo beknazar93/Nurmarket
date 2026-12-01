@@ -31,6 +31,19 @@ public sealed partial class ReceivingLineVm
 
     public CarcassYieldProblem CarcassProblem => _carcassOn ? _cProblem : CarcassYieldProblem.None;
 
+    // 2026-12-01: точная сумма закупки строки с выходом (null — выхода нет). У строки из очереди «Неотправленное» — сохранённая в задаче (CarcassStoredTotal): блок выхода там уже не включён.
+    private decimal? _carcassStoredTotal;
+
+    /// <summary>Точная сумма закупки «К оплате поставщику» (120 000,00), пока блок включён; у строки из очереди — сохранённая; null — выхода мяса нет.</summary>
+    public decimal? CarcassExactTotal => _carcassOn ? (_cResult is { HasTotal: true } r ? r.Total : null) : _carcassStoredTotal;
+
+    /// <summary>Из очереди «Неотправленное»: сохранённая точная сумма строки (проверка допуска — в <see cref="LineTotal"/>).</summary>
+    public decimal? CarcassStoredTotal
+    {
+        get => _carcassStoredTotal;
+        set => _carcassStoredTotal = value;
+    }
+
     /// <summary>Выход в % (расчётный или вписанный) — для запоминания товару; null — нет расчёта.</summary>
     public decimal? CarcassYieldPercent => _carcassOn && _cResult is { } r ? r.YieldPercent : null;
 
@@ -258,6 +271,7 @@ public sealed partial class ReceivingLineVm
         OnPropertyChanged(nameof(CarcassProblemText));
         OnPropertyChanged(nameof(CarcassHasProblem));
         OnPropertyChanged(nameof(CarcassNote));
+        OnPropertyChanged(nameof(LineTotal)); // 2026-12-01: точная сумма закупки меняется вместе с расчётом
     }
 
     // ------------------------------------------------------------------ черновик приёмки (ReceivingLineVm.Draft.cs): состояние блока переживает перезапуск

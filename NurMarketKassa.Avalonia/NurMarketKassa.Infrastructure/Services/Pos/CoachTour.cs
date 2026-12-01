@@ -221,7 +221,7 @@ public static class CoachTour
             CoachCondition.Manual, Actions:
             [
                 new("printer", () => T("Принтер чеков", "Чек принтери", "Receipt printer", "Fiş yazıcısı", "Chek printeri")),
-                new("scales", () => T("Весы — «Быстрая настройка»", "Тараза — «Тез жөндөө»", "Scales — “Quick setup”", "Terazi — «Hızlı kurulum»", "Tarozi — «Tez sozlash»")),
+                new("scales", () => T("Весы — подключение", "Тараза — туташтыруу", "Scales — connection", "Terazi — bağlantı", "Tarozi — ulanish")), // 2026-11-29: «Быстрой настройки» отправки на весы в кассе больше нет
             ]),
         new("find", "input", () => T("Найдите товар", "Товарды табыңыз", "Find a product", "Ürünü bulun", "Mahsulotni toping"),
             () => T("Отсканируйте штрихкод или впишите название сюда. Количество: «3*код». Или нажмите на плитку товара в каталоге. Включён учебный режим — деньги не учитываются.",

@@ -194,6 +194,9 @@ public static class ServerCapabilities
         _diskTriedFor = AccountKey(); // тест ставит список сам — с диска ничего не подмешиваем
     }
 
+    /// <summary>2026-11-30 (задача I): только для тестов — подставить тариф компании (capabilities.plan) для текущего аккаунта; null — «плана нет».</summary>
+    internal static void SetPlanForTests(PlanInfo? plan) => _plan = (AccountKey(), plan);
+
     /// <summary>Только для тестов: сбросить память (файл на диске остаётся) — как перезапуск кассы.</summary>
     internal static void ResetMemoryForTests()
     {

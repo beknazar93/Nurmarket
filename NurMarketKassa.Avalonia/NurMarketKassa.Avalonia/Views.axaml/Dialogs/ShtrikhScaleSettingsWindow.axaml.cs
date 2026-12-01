@@ -168,6 +168,8 @@ public partial class ShtrikhScaleSettingsWindow : Window
                 "First “Read from scale”, change what you need and press “Write to scale” — only changed values are sent.",
                 "Önce “Tartıdan oku”, gerekeni değiştirin ve “Tartıya yaz”a basın — yalnızca değişen değerler gönderilir.",
                 "Avval «Tarozidan o‘qish», keraklisini o‘zgartiring va «Taroziga yozish»ni bosing — faqat o‘zgargan qiymatlar yuboriladi.");
+        if (Tabs.SelectedIndex <= 0)
+            IntroText.Text = ScaleUi.KassaIntro("Штрих-ПРИНТ", IntroText.Text); // 2026-11-29: в кассе — без «касса сама отправляет товары на весы»
     }
 
     /// <summary>2026-11-13 (Н-3): «Быстрая настройка» — общий блок ScaleUi.QuickSetup: адрес весов (тот же, что в Настройки → Весы),

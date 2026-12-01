@@ -29,6 +29,9 @@ public partial class MarketplaceWindow : Window
     /// и т.п.), а не просто посмотреть маркетплейс.</summary>
     public void ShowExtrasTab() => MarketplaceContent.ShowExtrasTab();
 
+    /// <summary>2026-11-30 (задача I): вкладка «Функции» и страница функции <paramref name="id"/> (например, «scales» — «Подключить» из окна «Весы»).</summary>
+    public void ShowItem(string id) => MarketplaceContent.ShowItem(id);
+
     /// <summary>Раздел программы владельца: название уже стоит в её заголовке, а разделы
     /// переключаются меню — своя шапка с «Закрыть» там только повторяет его (2026-09-27).</summary>
     public MarketplaceWindow AsSection()

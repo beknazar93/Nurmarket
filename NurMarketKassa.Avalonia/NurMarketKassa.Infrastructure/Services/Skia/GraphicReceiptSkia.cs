@@ -40,7 +40,8 @@ public static class GraphicReceiptSkia
 
         var lineHeightPx = Math.Max(SkiaText.LineHeight(style) + 2f, TestReceiptLineBuilder.LineStepPx);
         var haveQr = settings.ShowQrCode && !string.IsNullOrEmpty(settings.QrCodePath) && File.Exists(settings.QrCodePath);
-        var qrBlockHeight = haveQr ? 96 : 0;
+        var qrSize = Math.Clamp(settings.QrSizePx, 64, Math.Max(64, paperWidth)); // 2026-12-01: размер и положение QR настраиваются (было жёстко 88 точек по центру)
+        var qrBlockHeight = haveQr ? qrSize + 8 : 0;
         var styledLines = lines.Select(l => { var t = ReceiptLineStyle.Parse(l, out var b, out var sz); return (Text: t, Bold: b, Size: sz); }).ToList(); // 2026-11-21 (редактор чека)
         var totalHeight = (int)(GraphicReceiptLayout.ComputeStyledHeightPx(styledLines, lineHeightPx) + qrBlockHeight);
 
@@ -64,13 +65,12 @@ public static class GraphicReceiptSkia
 
         if (haveQr)
         {
-            const int qrSize = 88;
             using var qr = SKBitmap.Decode(settings.QrCodePath);
             if (qr is not null)
             {
                 using var scaled = qr.Resize(new SKImageInfo(qrSize, qrSize), SKFilterQuality.High);
                 if (scaled is not null)
-                    canvas.DrawBitmap(scaled, (paperWidth - qrSize) / 2, y + 4);
+                    canvas.DrawBitmap(scaled, ReceiptQrSizes.Left(qrSize, settings.QrAlign, paperWidth), y + 4);
             }
         }
         return bitmap;
@@ -89,7 +89,18 @@ public static class GraphicReceiptSkia
         using var ms = new MemoryStream();
         EscPosCommands.WriteInitialize(ms);
         EscPosCommands.WriteLineSpacing(ms, BitImageBandHeightPx);
+        ReceiptMargins.WriteTop(ms); // 2026-12-01: отступ сверху настраивается (по умолчанию 0 — как было)
+        WriteEscStarBandsCore(ms, width, height, isBlack);
 
+        EscPosCommands.WriteDefaultLineSpacing(ms);
+        ReceiptMargins.WriteBottomAndCut(ms); // 2026-12-01: раньше ESC d 2 + ESC d 3 (≈ 21 мм) перед отрезкой
+        return ms.ToArray();
+    }
+
+    /// <summary>2026-12-01 (XP-A160H печатал текст вместо QR): ядро полос «ESC *» режим 33 по 24 точки — без сброса принтера, подачи и отрезки; интервал строк должен быть уже равен 24.
+    /// Тем же ядром QR печатается картинкой внутри текстового чека (EscPosTextReceiptPrinter.WriteQr).</summary>
+    internal static void WriteEscStarBandsCore(Stream ms, int width, int height, Func<int, int, bool> isBlack)
+    {
         for (var bandStart = 0; bandStart < height; bandStart += BitImageBandHeightPx)
         {
             ms.WriteByte(0x1B); // ESC
@@ -116,10 +127,5 @@ public static class GraphicReceiptSkia
             }
             ms.WriteByte(0x0A); // LF — следующая полоса
         }
-
-        EscPosCommands.WriteDefaultLineSpacing(ms);
-        EscPosCommands.WriteFeedLines(ms, 2);
-        EscPosCommands.WriteFeedAndCut(ms);
-        return ms.ToArray();
     }
 }

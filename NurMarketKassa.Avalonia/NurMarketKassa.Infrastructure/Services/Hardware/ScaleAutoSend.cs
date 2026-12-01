@@ -35,12 +35,18 @@ public static class ScaleAutoSendSignature
 }
 
 /// <summary>Склейка изменений и повтор: «каталог изменился» помечает очередь грязной; отправка — когда с последнего изменения
-/// прошло <see cref="Quiet"/> (по умолчанию 90 с), но не позже <see cref="MaxWait"/> с первого (10 мин) — чтобы поток правок цен не откладывал отправку вечно.
+/// прошло <see cref="Quiet"/> (по умолчанию 90 с), но не позже <see cref="MaxWait"/> с первого (2026-11-29: 3 мин, было 10) — чтобы поток правок цен не откладывал отправку вечно.
 /// После неудачи (весы выключены, нет связи) — следующая попытка через 2, 5, 15, 30 минут (потолок), без окон-ошибок.</summary>
 public sealed class ScaleAutoSendQueue
 {
     public TimeSpan Quiet { get; init; } = TimeSpan.FromSeconds(90);
-    public TimeSpan MaxWait { get; init; } = TimeSpan.FromMinutes(10);
+    public TimeSpan MaxWait { get; init; } = TimeSpan.FromMinutes(3);
+
+    /// <summary>2026-11-29: что именно ждёт отправки (товары весов с другим отпечатком, ключ «id=отпечаток»). Одинаковый набор повторно тишину не сдвигает (OnCatalogChanged).</summary>
+    public string? NotedKey { get; set; }
+
+    /// <summary>2026-11-29: набор изменений, который уже отправляли (остались только товары с ошибками — нет PLU, цена 0): тот же набор снова не ставится в очередь.</summary>
+    public string? DoneKey { get; set; }
     public static readonly TimeSpan[] Backoff = { TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30) };
 
     private DateTime? _first, _last, _retryAt;
@@ -69,6 +75,7 @@ public sealed class ScaleAutoSendQueue
     {
         _first = _last = _retryAt = null;
         _failures = 0;
+        NotedKey = null;
     }
 
     /// <summary>Отправка не удалась: очередь остаётся грязной, следующая попытка позже.</summary>
@@ -138,12 +145,37 @@ public sealed class ScaleAutoSendCoordinator
     public ScaleAutoSendQueue QueueOf(string profileId) =>
         _queues.TryGetValue(profileId, out var q) ? q : _queues[profileId] = new ScaleAutoSendQueue();
 
-    /// <summary>Подписка на CatalogCacheService.CatalogChanged.</summary>
+    /// <summary>Подписка на CatalogCacheService.CatalogChanged.
+    /// 2026-11-29 (жалоба «изменения цены весовых при включённой галочке автоотправки не работают»): раньше ЛЮБОЕ изменение каталога (остаток после продажи на любой кассе, лента каждые ~8 с)
+    /// сдвигало «тишину 90 с», и в живом магазине отправка уходила только по потолку ожидания. Теперь очередь отмечается, только когда у товаров ЭТИХ весов появилось отличие
+    /// от записанного на весах (другая цена, название, PLU…) и набор отличий новый; остатки и товары без весов тишину не двигают.</summary>
     public void OnCatalogChanged()
     {
         var now = _now();
         foreach (var p in _profiles().Where(ScaleAutoSendPolicy.ShouldRun))
-            QueueOf(p.Id).Note(now);
+        {
+            var queue = QueueOf(p.Id);
+            string? key;
+            try { key = ChangeKey(p.Id); }
+            catch (Exception) { queue.Note(now); continue; } // не удалось сравнить (каталог меняется под ногами) — как раньше, помечаем
+            if (key is null)
+                continue; // у товаров весов ничего не изменилось
+            if (key == queue.DoneKey || (queue.Dirty && key == queue.NotedKey))
+                continue; // те же отличия уже ждут отправки или уже отправлялись (остались только товары с ошибками)
+            queue.NotedKey = key;
+            queue.Note(now);
+        }
+    }
+
+    /// <summary>Ключ набора «товары весов, отличающиеся от записанного на весах»; null — отличий нет.</summary>
+    private string? ChangeKey(string profileId)
+    {
+        var current = _catalog(profileId);
+        var changed = ScaleAutoSendSignature.Changed(current, _sentSignatures(profileId));
+        if (changed.Count == 0)
+            return null;
+        var set = new HashSet<string>(changed, StringComparer.Ordinal);
+        return string.Join("\n", current.Where(c => set.Contains(c.Id)).Select(c => c.Id + "=" + c.Signature).OrderBy(x => x, StringComparer.Ordinal));
     }
 
     /// <summary>Раз в 20 секунд (UI-поток). Возвращает число запущенных отправок (для тестов).</summary>
@@ -162,6 +194,7 @@ public sealed class ScaleAutoSendCoordinator
             if (ids.Count == 0)
             {
                 queue.Succeeded(); // менялось не то, что есть на весах (остаток, закупочная цена)
+                queue.DoneKey = null;
                 continue;
             }
             started++;
@@ -169,7 +202,12 @@ public sealed class ScaleAutoSendCoordinator
             try { result = await _sink.SendAsync(p.Id, ids, ct).ConfigureAwait(true); }
             catch (Exception ex) when (ex is not OperationCanceledException) { result = new ScaleAutoSendResult(false, 0, ex.Message, true); }
             if (result.Ok || !result.Retry)
+            {
                 queue.Succeeded();
+                // 2026-11-29: что осталось отличающимся после отправки (товары с ошибками) — тем же набором очередь больше не ставим.
+                try { queue.DoneKey = ChangeKey(p.Id); }
+                catch (Exception) { queue.DoneKey = null; }
+            }
             else
                 queue.Failed(_now());
         }

@@ -185,6 +185,19 @@ public static class QuantityRules
         return weighed + RoundMoney(otherSum);
     }
 
+    /// <summary>2026-11-29 (деньги: весовой товар со скидкой 100 % — 1898,44 × 8,881 = 16 860,04564 — давал отклонение в 1 тыйын, и оплату блокировало «Итог чека отрицательный»): наибольшая скидка ВЕСОВОЙ строки — её сумма
+    /// так, как её считает сервер: вниз (при weight_line_total_floor — до шага весов, иначе до 0,01; сумма таких «полов» не больше пола суммы строк, поэтому правило подытога без признака тоже не уходит в минус).
+    /// Скидка 100 % от точной суммы округлялась ВВЕРХ (16 860,05) и выходила на 0,01 больше строки (16 860,04). Для не весовых строк потолка нет.</summary>
+    public static decimal WeighedLineDiscountCap(decimal exactGross) =>
+        exactGross > 0m ? FloorToStep(exactGross, WeightLineFloorEnabled() ? WeightStep() : 0.01m) : 0m;
+
+    /// <summary>2026-11-29: сумма строки так, как её показывают (половина вверх, скидка вычтена, не ниже 0). Весовая строка, у которой скидка уже не меньше её суммы по правилу сервера
+    /// (<see cref="WeighedLineDiscountCap"/>), показывается как 0 — иначе у «бесплатной» строки остаётся лишняя копейка и появляется «Округление весовых −0,01».</summary>
+    public static decimal ShownLineTotal(decimal exactGross, decimal discount, bool weighed) =>
+        weighed && discount > 0m && discount >= WeighedLineDiscountCap(exactGross)
+            ? 0m
+            : Math.Max(0m, RoundMoney(exactGross - discount));
+
     /// <summary>2026-11-01: единственная точка округления денег чека — до 0,01, половина вверх (ROUND_HALF_UP сервера).</summary>
     public static decimal RoundMoney(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 

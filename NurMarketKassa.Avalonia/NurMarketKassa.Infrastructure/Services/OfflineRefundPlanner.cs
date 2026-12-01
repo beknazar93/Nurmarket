@@ -353,6 +353,10 @@ public static class OfflineRefundPlanner
                 case "debt":
                     decimal.TryParse(entry.CashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var prepaid);
                     snap.PaidCash = Math.Min(Math.Max(0m, prepaid), snap.Total);
+                    // 2026-12-01: безналичная часть предоплаты долга — в безнал (возврат не велит выдать её наличными)
+                    decimal.TryParse(entry.NonCashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var debtNonCash);
+                    snap.PaidNonCash = Math.Min(Math.Max(0m, debtNonCash), snap.PaidCash);
+                    snap.PaidCash -= snap.PaidNonCash;
                     break;
                 case "mixed" when !string.IsNullOrWhiteSpace(entry.NonCashReceived):
                     // 2026-11-27: смешанная оплата без связи теперь встаёт в очередь — доли из записи (наличная часть, остальное безнал).

@@ -175,7 +175,8 @@
           <StackPanel Spacing="8">
             <TextBlock x:Name="DebtSaleTitle" Classes="SettingsCardTitle" FontSize="14"/>
               <!-- 2026-10-03, клиент: «предоплата куда падает? Надо выбор, как он даёт предоплату; включать в настройках». -->
-              <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+              <!-- 2026-12-01: выбор способа предоплаты долга теперь всегда виден в окне оплаты — строка настройки скрыта (код ссылается на галочку, поэтому не удалена). -->
+              <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0" IsVisible="False">
                 <StackPanel Spacing="2">
                   <TextBlock Text="{DynamicResource settings.debtPrepayChoice}" FontSize="13" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
                   <TextBlock Text="{DynamicResource settings.debtPrepayChoiceHint}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>

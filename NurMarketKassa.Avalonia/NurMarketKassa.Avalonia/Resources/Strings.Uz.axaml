@@ -1479,7 +1479,7 @@
   <x:String x:Key="scaleSetup.weighing.title">Kassadagi tarozi (tortish)</x:String>
   <x:String x:Key="scaleSetup.weighing.desc">Kassadagi tarozi kompyuterga kabel bilan ulangan (COM/USB): tovar tarozida turganda kassa vaznni o‘zi o‘qiydi.</x:String>
   <x:String x:Key="scaleSetup.label.title">Yorliq chop etuvchi tarozilar</x:String>
-  <x:String x:Key="scaleSetup.label.desc">Zaldagi tarozi shtrix-kodli yorliq chop etadi. Kassa ularga vaznli tovarlar ro‘yxatini narxlari bilan yuboradi. Tarozingiz markasini tanlang — pastda faqat uning sozlamalari chiqadi.</x:String>
+  <x:String x:Key="scaleSetup.label.desc">Zaldagi tarozi shtrix-kodli yorliq chop etadi. Egasi dasturi ularga vaznli tovarlar ro‘yxatini narxlari bilan yuboradi. Tarozingiz markasini tanlang — pastda faqat uning sozlamalari chiqadi.</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh">Shtrix-PRINT (Shtrix-M)</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh.sub">To‘g‘ridan-to‘g‘ri tarmoq yoki NurCRM serveri orqali</x:String>
   <x:String x:Key="scaleSetup.brand.rongta.sub">RLS1000 / RLS1100 — RLS1000 dasturi orqali</x:String>
@@ -1488,13 +1488,13 @@
   <x:String x:Key="scaleSetup.route.label">Tovarlarni qanday yuborish</x:String>
   <x:String x:Key="scaleSetup.route.server">NurCRM serveri orqali</x:String>
   <x:String x:Key="scaleSetup.route.direct">To‘g‘ridan-to‘g‘ri tarmoq orqali</x:String>
-  <x:String x:Key="scaleSetup.rongta.hint">Rongta’ning o‘z tarmoq protokoli yo‘q: kassa ro‘yxatni tayyorlaydi va RLS1000 dasturida yuklashni boshlaydi. Bu yerdagi manzil va port — «Aloqani tekshirish» uchun.</x:String>
+  <x:String x:Key="scaleSetup.rongta.hint">Rongta’ning o‘z tarmoq protokoli yo‘q: egasi dasturi ro‘yxatni tayyorlaydi va RLS1000 dasturida yuklashni boshlaydi. Bu yerdagi manzil va port — «Aloqani tekshirish» uchun.</x:String>
   <x:String x:Key="scaleSetup.rongta.routeSite">Sayt va RLS1000 orqali</x:String>
   <x:String x:Key="scaleSetup.rongta.routeServer">Kassaning o‘z serveri</x:String>
   <x:String x:Key="scaleSetup.rongta.routeLan">To‘g‘ridan-to‘g‘ri tarmoq orqali (RLS1000'siz)</x:String>
   <x:String x:Key="scaleSetup.rongta.serverPort">O‘z server porti</x:String>
-  <x:String x:Key="scaleSetup.tm.hint">Kassa tovarlarni taroziga tarmoq orqali (TCP) o‘zi yuboradi. Odatiy port — 4001; tarozi manzili — «Русский масштаб» dasturida: «Настройка коммуникации → Настройка Ethernet».</x:String>
-  <x:String x:Key="scaleSetup.ai.hint">AI tarozilarning umumiy protokoli yo‘q — har bir model o‘z dasturi bilan keladi. Kassa fayl saqlaydi (PLU, nomi, birligi, narxi), siz uni tarozi dasturi bilan yuklaysiz. Manzil kerak emas.</x:String>
+  <x:String x:Key="scaleSetup.tm.hint">Egasi dasturi tovarlarni taroziga tarmoq orqali (TCP) o‘zi yuboradi. Odatiy port — 4001; tarozi manzili — «Русский масштаб» dasturida: «Настройка коммуникации → Настройка Ethernet».</x:String>
+  <x:String x:Key="scaleSetup.ai.hint">AI tarozilarning umumiy protokoli yo‘q — har bir model o‘z dasturi bilan keladi. Egasi dasturi fayl saqlaydi (PLU, nomi, birligi, narxi), siz uni tarozi dasturi bilan yuklaysiz. Manzil kerak emas.</x:String>
   <x:String x:Key="scaleSetup.btn.check">Aloqani tekshirish</x:String>
   <x:String x:Key="scaleSetup.btn.find">Tarmoqda topish…</x:String>
   <x:String x:Key="scaleSetup.btn.settings">Tarozini sozlash…</x:String>

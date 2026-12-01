@@ -45,6 +45,10 @@ public sealed class CartLineItemVm : ViewModelBase
     public string? SalePackageId { get; init; }
 
     public ICommand? RemoveCommand { get; init; }
+
+    /// <summary>2026-11-29: нажатие «удалить», когда команда удаления занята (открыто окно причины/кода или прошлое удаление не закончилось): сообщение кассиру и строка [CART] в журнал
+    /// (раньше нажатие молча пропадало — «трудно удалить из корзины»). Ставит BasketPanelViewModel.</summary>
+    public Action? RemoveBusyNotice { get; init; }
     public ICommand? IncreaseCommand { get; init; }
     public ICommand? DecreaseCommand { get; init; }
     public ICommand? WeighCommand { get; init; }

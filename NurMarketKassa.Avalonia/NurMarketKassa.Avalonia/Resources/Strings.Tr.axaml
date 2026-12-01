@@ -1479,7 +1479,7 @@
   <x:String x:Key="scaleSetup.weighing.title">Kasadaki tartı (tartım)</x:String>
   <x:String x:Key="scaleSetup.weighing.desc">Kasadaki tartı bilgisayara kabloyla bağlıdır (COM/USB): ürün tartıdayken kasa ağırlığı kendisi okur.</x:String>
   <x:String x:Key="scaleSetup.label.title">Etiket basan tartılar</x:String>
-  <x:String x:Key="scaleSetup.label.desc">Reyon tartıları barkodlu etiket basar. Kasa onlara tartılı ürünlerin listesini fiyatlarıyla gönderir. Tartınızın markasını seçin — aşağıda yalnızca onun ayarları görünür.</x:String>
+  <x:String x:Key="scaleSetup.label.desc">Reyon tartıları barkodlu etiket basar. Sahip programı onlara tartılı ürünlerin listesini fiyatlarıyla gönderir. Tartınızın markasını seçin — aşağıda yalnızca onun ayarları görünür.</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh">Shtrih-PRINT (Shtrih-M)</x:String>
   <x:String x:Key="scaleSetup.brand.shtrikh.sub">Doğrudan ağ üzerinden veya NurCRM sunucusu ile</x:String>
   <x:String x:Key="scaleSetup.brand.rongta.sub">RLS1000 / RLS1100 — RLS1000 programı ile</x:String>
@@ -1488,13 +1488,13 @@
   <x:String x:Key="scaleSetup.route.label">Ürünler nasıl gönderilsin</x:String>
   <x:String x:Key="scaleSetup.route.server">NurCRM sunucusu ile</x:String>
   <x:String x:Key="scaleSetup.route.direct">Doğrudan ağ üzerinden</x:String>
-  <x:String x:Key="scaleSetup.rongta.hint">Rongta’nın kendi ağ protokolü yok: kasa listeyi hazırlar ve yüklemeyi RLS1000 programında başlatır. Buradaki adres ve port «Bağlantıyı kontrol et» içindir.</x:String>
+  <x:String x:Key="scaleSetup.rongta.hint">Rongta’nın kendi ağ protokolü yok: sahip programı listeyi hazırlar ve yüklemeyi RLS1000 programında başlatır. Buradaki adres ve port «Bağlantıyı kontrol et» içindir.</x:String>
   <x:String x:Key="scaleSetup.rongta.routeSite">Site ve RLS1000 ile</x:String>
   <x:String x:Key="scaleSetup.rongta.routeServer">Kasanın kendi sunucusu</x:String>
   <x:String x:Key="scaleSetup.rongta.routeLan">Doğrudan ağ üzerinden (RLS1000'siz)</x:String>
   <x:String x:Key="scaleSetup.rongta.serverPort">Kendi sunucu portu</x:String>
-  <x:String x:Key="scaleSetup.tm.hint">Kasa ürünleri tartıya ağ üzerinden (TCP) kendisi gönderir. Varsayılan port 4001; tartı adresi «Русский масштаб» programında: «Настройка коммуникации → Настройка Ethernet».</x:String>
-  <x:String x:Key="scaleSetup.ai.hint">AI tartıların ortak protokolü yok — her model kendi programıyla gelir. Kasa bir dosya kaydeder (PLU, ad, birim, fiyat), siz onu tartı programıyla yüklersiniz. Adres gerekmez.</x:String>
+  <x:String x:Key="scaleSetup.tm.hint">Sahip programı ürünleri tartıya ağ üzerinden (TCP) kendisi gönderir. Varsayılan port 4001; tartı adresi «Русский масштаб» programında: «Настройка коммуникации → Настройка Ethernet».</x:String>
+  <x:String x:Key="scaleSetup.ai.hint">AI tartıların ortak protokolü yok — her model kendi programıyla gelir. Sahip programı bir dosya kaydeder (PLU, ad, birim, fiyat), siz onu tartı programıyla yüklersiniz. Adres gerekmez.</x:String>
   <x:String x:Key="scaleSetup.btn.check">Bağlantıyı kontrol et</x:String>
   <x:String x:Key="scaleSetup.btn.find">Ağda bul…</x:String>
   <x:String x:Key="scaleSetup.btn.settings">Tartıyı ayarla…</x:String>

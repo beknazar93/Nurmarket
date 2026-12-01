@@ -135,7 +135,7 @@ public partial class ScreenSettingsView : UserControl
         InitializeComponent();
         // 2026-11-11 (Д-5, живой показ 1.17.85): переключатели и ползунки, которые применяются и сохраняются сразу (без «Сохранить»), — не повод
         // спрашивать при закрытии «Есть несохранённые изменения» (PosSettingsWindow.SnapshotEditable их пропускает).
-        foreach (var immediate in new Control[] { QuickProductsCheck, UpsellCheck, NoBarcodeFirstCheck, GroupByCategoryCheck, PayDockBottomCheck, UiScaleSlider, TileSizeSlider, CompactAutoRadio, CompactOnRadio, CompactOffRadio })
+        foreach (var immediate in new Control[] { QuickProductsCheck, UpsellCheck, NoBarcodeFirstCheck, GroupByCategoryCheck, PayDockBottomCheck, UiScaleSlider, TileSizeSlider, CompactAutoRadio, CompactOnRadio, CompactOffRadio, TouchModeAutoRadio, TouchModeOnRadio, TouchModeOffRadio })
             immediate.Classes.Add(NurMarketKassa.AvaloniaHost.Views.PosSettingsWindow.ImmediateSettingClass);
         // 2026-11-05 (В4-10): пункт «Авто» списка касс следует за языком программы.
         AttachedToVisualTree += (_, _) =>
@@ -176,6 +176,18 @@ public partial class ScreenSettingsView : UserControl
         CompactOnRadio.IsChecked = compactMode == "on";
         CompactOffRadio.IsChecked = compactMode == "off";
         CompactAutoRadio.IsChecked = compactMode is not ("on" or "off");
+        // 2026-11-29: «Сенсорный режим» — подписи (5 языков) и текущий выбор; на Android (всегда палец) строки нет.
+        TouchModeTitle.Text = TouchModeTitleText;
+        TouchModeDesc.Text = TouchModeHintText;
+        TouchModeAutoRadio.Content = Tr.T("Авто", "Авто", "Auto", "Otomatik", "Avto");
+        TouchModeOnRadio.Content = Tr.T("Включён", "Күйүк", "On", "Açık", "Yoqilgan");
+        TouchModeOffRadio.Content = Tr.T("Выключен", "Өчүк", "Off", "Kapalı", "O'chirilgan");
+        var touchMode = UserPreferences.ResolveTouchMode(UserPreferences.Instance.TouchMode);
+        TouchModeOnRadio.IsChecked = touchMode == "on";
+        TouchModeOffRadio.IsChecked = touchMode == "off";
+        TouchModeAutoRadio.IsChecked = touchMode == "auto";
+        if (OperatingSystem.IsAndroid())
+            TouchModeRow.IsVisible = false;
         _suppressUiScaleChange = false;
         QuickProductsCheck.IsChecked = UserPreferences.Instance.ShowQuickProducts;
         NoBarcodeFirstCheck.IsChecked = UserPreferences.Instance.CatalogNoBarcodeFirst; // 2026-11-21
@@ -553,6 +565,27 @@ public partial class ScreenSettingsView : UserControl
         UpdateUiScaleValueText(UiScaleSlider.Value);
         ScheduleUiScaleSaveDebounce();
     }
+
+    /// <summary>2026-11-29: «Сенсорный режим» (Авто / Включён / Выключен) — сразу, без «Сохранить»: окна кассы подхватывают выбор без перезапуска (TouchFit.Reapply по событию).
+    /// Пишется только явный выбор; «Авто» — как было до настройки.</summary>
+    private void TouchModeRadio_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_suppressUiScaleChange || sender is not RadioButton { IsChecked: true } radio)
+            return;
+        var mode = ReferenceEquals(radio, TouchModeOnRadio) ? "on"
+            : ReferenceEquals(radio, TouchModeOffRadio) ? "off"
+            : "auto";
+        UserPreferences.SetTouchMode(mode); // сохраняет и сообщает окнам (TouchFit.Reapply, ScreenProfile.RefreshAll)
+    }
+
+    internal static string TouchModeTitleText => Tr.T("Сенсорный режим", "Сенсордук режим", "Touch mode", "Dokunmatik mod", "Sensorli rejim");
+
+    internal static string TouchModeHintText => Tr.T(
+        "Крупные кнопки, прокрутка и экранная клавиатура под палец. «Авто» — касса сама понимает, что экран сенсорный. Если Windows видит сенсорный экран или моноблок как мышь — выберите «Включён»; «Выключен» убирает крупные кнопки. Действует сразу.",
+        "Манжага ыңгайлуу чоң баскычтар, жылдыруу жана экрандагы баскычтоп. «Авто» — касса экрандын сенсордук экенин өзү түшүнөт. Windows сенсордук экранды же моноблокту чычкан катары көрсө — «Күйүк» тандаңыз; «Өчүк» чоң баскычтарды алып салат. Дароо иштейт.",
+        "Large buttons, scrolling and the on-screen keyboard for fingers. “Auto” — the till works out by itself that the screen is touch. If Windows sees a touch screen or all-in-one as a mouse, choose “On”; “Off” removes the large buttons. Takes effect right away.",
+        "Parmak için büyük düğmeler, kaydırma ve ekran klavyesi. «Otomatik» — kasa ekranın dokunmatik olduğunu kendisi anlar. Windows dokunmatik ekranı veya hepsi bir arada bilgisayarı fare olarak görüyorsa «Açık» seçin; «Kapalı» büyük düğmeleri kaldırır. Hemen etkili olur.",
+        "Barmoq uchun katta tugmalar, aylantirish va ekran klaviaturasi. «Avto» — kassa ekran sensorli ekanini o'zi tushunadi. Windows sensorli ekran yoki monoblokni sichqoncha deb ko'rsa — «Yoqilgan»ni tanlang; «O'chirilgan» katta tugmalarni olib tashlaydi. Darhol ishlaydi.");
 
     /// <summary>Размер карточек применяется сразу, пока тянут ползунок, — как и масштаб.</summary>
     private void TileSizeSlider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)

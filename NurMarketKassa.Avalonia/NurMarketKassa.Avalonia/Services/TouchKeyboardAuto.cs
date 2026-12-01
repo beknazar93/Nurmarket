@@ -28,7 +28,9 @@ internal static class TouchKeyboardAuto
     {
         try
         {
-            if (e.Pointer.Type is not (PointerType.Touch or PointerType.Pen)
+            // 2026-11-29: «Сенсорный режим → Включён» — Windows иногда видит сенсорный экран как мышь (палец приходит как нажатие мыши): тогда клавиатура открывается и по левой кнопке мыши.
+            var fingerAsMouse = ScreenProfile.TouchOverride == true && e.InitialPressMouseButton == MouseButton.Left;
+            if (!(e.Pointer.Type is PointerType.Touch or PointerType.Pen || fingerAsMouse)
                 || !UserPreferences.Instance.AutoShowTouchKeyboard
                 || box.IsReadOnly || !box.IsEnabled || TouchGuard.MultiTouchRecently)
                 return;

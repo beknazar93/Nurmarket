@@ -102,6 +102,7 @@ public sealed partial class UserPreferences
                 CarcassYieldEnabled = CarcassYieldEnabled, // 2026-11-26: модуль «Выход мяса при приходе»
                 PluCatalogEnabled = PluCatalogEnabled, // 2026-11-28: модуль «PLU весовых товаров в каталоге»
                 ScalesUnlocked = ScalesUnlocked,
+                ScalesGraceUntil = ScalesGraceUntil, // 2026-11-30 (задача I): льгота «Весов» для тех, кто уже пользовался
                 BulkPriceTagKind = BulkPriceTagKind,
                 BulkPriceTagWidthMm = BulkPriceTagWidthMm,
                 BulkPriceTagHeightMm = BulkPriceTagHeightMm,
@@ -308,6 +309,11 @@ public sealed partial class UserPreferences
                 ShowTotal = ShowTotal,
                 ShowQrCode = ShowQrCode,
                 PrintReceiptLinkQr = PrintReceiptLinkQr,
+                ReceiptQrSize = ReceiptQrSize,
+                ReceiptQrAlign = ReceiptQrAlign,
+                ReceiptQrCaption = ReceiptQrCaption,
+                ReceiptTopMarginMm = ReceiptTopMarginMm,
+                ReceiptBottomMarginMm = ReceiptBottomMarginMm,
                 PrintShopQr = PrintShopQr,
                 ReceiptItemBarcode = ReceiptItemBarcode, // 2026-11-27
                 ReceiptItemBarcodeOwnLine = ReceiptItemBarcodeOwnLine,
@@ -320,6 +326,7 @@ public sealed partial class UserPreferences
                 ApplyBackgroundToCashierScreen = ApplyBackgroundToCashierScreen,
                 UiScalePercent = UiScalePercent,
                 CompactLayoutMode = CompactLayoutMode,
+                TouchMode = TouchMode, // 2026-11-29
                 CatalogTileScalePercent = CatalogTileScalePercent,
                 WarehouseProductSort = WarehouseProductSort,
                 MarketSphere = MarketSphere,
@@ -425,6 +432,8 @@ public sealed partial class UserPreferences
             ShowTotal = ShowTotal,
             ShowQrCode = ShowQrCode,
             QrCodePath = QrCodePath,
+            QrSizePx = ReceiptQrSizes.GraphicPx(ReceiptQrSize),
+            QrAlign = ReceiptQrSizes.Align(ReceiptQrAlign),
             StoreAddress = StoreAddress,
             StoreInn = StoreInn,
             GraphicPrintMode = SelectedPrintMode == PrintMode.Graphic,
@@ -495,6 +504,7 @@ public sealed partial class UserPreferences
         public bool? CarcassYieldEnabled { get; set; } // 2026-11-26
         public bool? PluCatalogEnabled { get; set; } // 2026-11-28
         public bool? ScalesUnlocked { get; set; }
+        public DateTime? ScalesGraceUntil { get; set; } // 2026-11-30
         public int? BulkPriceTagKind { get; set; }
         public double? BulkPriceTagWidthMm { get; set; }
         public double? BulkPriceTagHeightMm { get; set; }
@@ -706,6 +716,11 @@ public sealed partial class UserPreferences
         public bool? ShowTotal { get; set; }
         public bool? ShowQrCode { get; set; }
         public bool? PrintReceiptLinkQr { get; set; }
+        public int? ReceiptQrSize { get; set; }
+        public int? ReceiptQrAlign { get; set; }
+        public string? ReceiptQrCaption { get; set; }
+        public int? ReceiptTopMarginMm { get; set; }
+        public int? ReceiptBottomMarginMm { get; set; }
         public bool? PrintShopQr { get; set; }
         public bool? ReceiptItemBarcode { get; set; }
         public bool? ReceiptItemBarcodeOwnLine { get; set; }
@@ -717,6 +732,7 @@ public sealed partial class UserPreferences
         public bool? ApplyBackgroundToCashierScreen { get; set; }
         public double? UiScalePercent { get; set; }
         public string? CompactLayoutMode { get; set; }
+        public string? TouchMode { get; set; } // 2026-11-29: «Сенсорный режим» (auto / on / off); нет поля в старом файле — "auto"
         public double? CatalogTileScalePercent { get; set; }
         public string? WarehouseProductSort { get; set; }
         public string? MarketSphere { get; set; }

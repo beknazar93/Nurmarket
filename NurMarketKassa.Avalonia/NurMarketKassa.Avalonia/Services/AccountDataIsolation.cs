@@ -261,6 +261,7 @@ public static class AccountDataIsolation
             ServerThemeRegistry.Shared.ResetMemory();
             CashierBadgeThrottle.ResetMemory(); // 2026-11-27: счётчик попыток входа по QR-бейджу прежней компании (файл уже унесён)
             NurMarketKassa.AvaloniaHost.Services.ClientMailing.ResetMemory();       // 2026-11-27: рассылка клиентам прежней компании (файл уже унесён)
+            NurMarketKassa.AvaloniaHost.Services.LabelScaleStore.ResetMemory();     // 2026-11-29: весы прежней компании (label-scales.json уже унесён) не должны жить в памяти и попасть в файл новой
             SettingsCloudSync.RunAccountReset(() =>
             {
                 CompanyScopedSettings.ResetForAccountSwitch(UserPreferences.Instance);

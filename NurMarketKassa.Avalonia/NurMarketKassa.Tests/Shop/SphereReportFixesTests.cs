@@ -36,6 +36,7 @@ public sealed class SphereReportFixesTests : IDisposable
         SetWasInFile(_wasInFile);
         p.Language = _language;
         Remember("co-reset", null);
+        MarketSphereSync.ResetForTests(); // 2026-11-29: признак «облако применило точную сферу» живёт весь запуск — тесты его не наследуют
     }
 
     private static void SetWasInFile(bool value) =>
@@ -45,6 +46,13 @@ public sealed class SphereReportFixesTests : IDisposable
     private static void Remember(string company, string? sphere)
     {
         using var doc = JsonDocument.Parse(sphere is null ? "{}" : "{\"data\":{\"market_sphere\":\"" + sphere + "\"}}");
+        MarketSphereSync.RememberFromCompanyJson(company, doc.RootElement);
+    }
+
+    /// <summary>2026-11-29: ответ компании целиком, как он приходит с сайта (market_sphere и market_profile).</summary>
+    private static void RememberJson(string company, string json)
+    {
+        using var doc = JsonDocument.Parse(json);
         MarketSphereSync.RememberFromCompanyJson(company, doc.RootElement);
     }
 
@@ -125,6 +133,224 @@ public sealed class SphereReportFixesTests : IDisposable
 
         MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse();
         UserPreferences.Instance.MarketSphere.Should().Be(MarketSpheres.Clothing);
+    }
+
+    // ───────── 2026-11-29: «смена сферы магазина в вебе NurCRM не влияет в десктопе» ─────────
+
+    [Fact]
+    public void Web_hozmag_with_null_market_sphere_is_read_from_market_profile_and_applied()
+    {
+        FreshInstall();
+        RememberJson("co-f1-hozmag", """{"market_sphere":null,"market_profile":"hozmag"}""");
+
+        MarketSphereSync.ServerSphere.Should().Be(MarketSpheres.Grocery, "база Хозмага — grocery");
+        MarketSphereSync.ServerDetail.Should().Be("hozmag");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+
+        MarketSpheres.Profile.Id.Should().Be("hozmag");
+        UserPreferences.Instance.MarketSphereServerSeen.Should().Be("hozmag", "«виденная» сфера — полный профиль, а не база");
+        MarketSpheres.IsGroceryShop.Should().BeFalse("касса Хозмага не «Продуктовый» — автозакрытие смены в 23:59 для неё не включается");
+    }
+
+    [Theory]
+    [InlineData("hozmag", "grocery", "hozmag", "hozmag")]
+    [InlineData("stroymag", "grocery", "stroymag", "stroymag")]
+    [InlineData("hardware", "grocery", "stroymag", "stroymag")]            // старое значение — Строймаг
+    [InlineData("electronics", "grocery", "electronics", "electronics")]
+    [InlineData("stationery", "grocery", "stationery", "stationery")]
+    [InlineData("autoparts", "grocery", "autoparts", "autoparts")]
+    [InlineData("bazaar_retail", "grocery", "bazaar_retail", "bazaar")]    // розница / опт хранятся как есть
+    [InlineData("bazaar_wholesale", "grocery", "bazaar_wholesale", "bazaar")]
+    [InlineData("clothing", "clothing", null, "clothing")]
+    [InlineData("services", "services", null, "services")]
+    public void Market_profile_gives_base_sphere_and_exact_profile(string profile, string expectedBase, string? expectedDetail, string expectedProfileId)
+    {
+        FreshInstall();
+        RememberJson("co-f1-" + profile, "{\"market_sphere\":null,\"market_profile\":\"" + profile + "\"}");
+
+        MarketSphereSync.ServerSphere.Should().Be(expectedBase);
+        MarketSphereSync.ServerDetail.Should().Be(expectedDetail);
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        MarketSpheres.Profile.Id.Should().Be(expectedProfileId);
+    }
+
+    [Fact]
+    public void Market_profile_is_read_first_and_market_sphere_stays_the_fallback()
+    {
+        FreshInstall();
+        // профиль и сфера не совпадают — профиль главнее (как у мобилки)
+        RememberJson("co-f1-first", """{"data":{"market_sphere":"clothing","market_profile":"hozmag"}}""");
+        MarketSphereSync.ServerDetail.Should().Be("hozmag");
+
+        // старый ответ без market_profile работает как раньше
+        RememberJson("co-f1-old", """{"data":{"market_sphere":"clothing"}}""");
+        MarketSphereSync.ServerSphere.Should().Be(MarketSpheres.Clothing);
+        MarketSphereSync.ServerDetail.Should().BeNull();
+        RememberJson("co-f1-old2", """{"market_sphere":"grocery"}""");
+        MarketSphereSync.ServerSphere.Should().Be(MarketSpheres.Grocery);
+        RememberJson("co-f1-old3", """{"market_sphere":"autoparts"}""");
+        MarketSphereSync.ServerDetail.Should().Be("autoparts");
+    }
+
+    [Theory]
+    [InlineData("""{"market_sphere":null,"market_profile":"spaceships"}""", null)]          // незнакомый профиль, сферы нет — «не задан», ничего не ломается
+    [InlineData("""{"market_sphere":"clothing","market_profile":"spaceships"}""", "clothing")] // незнакомый профиль — прежний путь через market_sphere
+    [InlineData("""{"market_sphere":null,"market_profile":""}""", null)]
+    [InlineData("""{"market_sphere":null,"market_profile":123}""", null)]
+    [InlineData("""{"market_sphere":null,"market_profile":"Hoz Mag!"}""", null)]
+    public void Unknown_or_broken_market_profile_does_not_break_anything(string json, string? expectedSphere)
+    {
+        FreshInstall();
+        RememberJson("co-f1-unknown", json);
+        MarketSphereSync.ServerSphere.Should().Be(expectedSphere);
+        MarketSphereSync.ServerDetail.Should().BeNull();
+        MarketSphereSync.ApplyServerValueIfNew().Should().Be(expectedSphere == "clothing");
+    }
+
+    [Fact]
+    public void Chain_grocery_to_hozmag_and_back_to_grocery_reaches_the_till()
+    {
+        FreshInstall();
+        // 1) сайт: «Продуктовый» — касса уже такая
+        RememberJson("co-f2-chain", """{"market_sphere":"grocery","market_profile":"grocery"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse();
+        UserPreferences.Instance.MarketSphereServerSeen.Should().Be("grocery");
+
+        // 2) сайт сменили на Хозмаг (market_sphere = null)
+        RememberJson("co-f2-chain", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        MarketSpheres.Profile.Id.Should().Be("hozmag");
+        UserPreferences.Instance.MarketSphereServerSeen.Should().Be("hozmag");
+
+        // 3) сайт вернули на «Продуктовый»: база у Хозмага тоже grocery — раньше возврат пропускался
+        RememberJson("co-f2-chain", """{"market_sphere":"grocery","market_profile":"grocery"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        MarketSpheres.Profile.Id.Should().Be("grocery");
+        UserPreferences.Instance.MarketSphereServerSeen.Should().Be("grocery");
+        MarketSpheres.IsGroceryShop.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Back_to_grocery_works_even_when_the_site_answers_market_sphere_null_after_a_non_grocery_sphere()
+    {
+        FreshInstall();
+        RememberJson("co-f2-null", """{"market_sphere":null,"market_profile":"stroymag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        MarketSpheres.Profile.Id.Should().Be("stroymag");
+
+        RememberJson("co-f2-null", """{"market_sphere":null,"market_profile":"grocery"}""");
+        MarketSphereSync.ServerSphere.Should().Be(MarketSpheres.Grocery, "касса уже видела не-«Продуктовый» вид — grocery без market_sphere считается возвратом");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        MarketSpheres.Profile.Id.Should().Be("grocery");
+    }
+
+    [Fact]
+    public void Plain_grocery_profile_on_a_fresh_install_is_still_not_a_choice()
+    {
+        FreshInstall(); // касса ничего не видела от сервера: «grocery» без market_sphere — значение по умолчанию, окно первого выбора спрашивает, как раньше
+        RememberJson("co-f2-default", """{"market_sphere":null,"market_profile":"grocery"}""");
+        MarketSphereSync.ServerSphere.Should().BeNull();
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse();
+    }
+
+    [Fact]
+    public void Hozmag_stays_after_restart_when_the_server_still_says_hozmag()
+    {
+        FreshInstall();
+        RememberJson("co-f2-restart", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+
+        MarketSphereSync.ResetForTests(); // перезапуск: ключ применения забыт, «виденное» на диске
+        RememberJson("co-f2-restart", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse("то же значение, что касса уже видела — ничего не трогаем");
+        MarketSpheres.Profile.Id.Should().Be("hozmag");
+    }
+
+    [Fact]
+    public void Configured_till_keeps_its_choice_on_first_sight_of_a_market_profile()
+    {
+        FreshInstall();
+        SetWasInFile(true); // касса уже настроена клиентом: при первом знакомстве выбор не затираем (правило не менялось)
+        UserPreferences.Instance.MarketSphere = MarketSpheres.Clothing;
+        RememberJson("co-f1-configured", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse();
+        UserPreferences.Instance.MarketSphere.Should().Be(MarketSpheres.Clothing);
+        UserPreferences.Instance.MarketSphereServerSeen.Should().Be("hozmag");
+    }
+
+    [Fact]
+    public void Server_sphere_wins_over_a_cloud_exact_sphere_that_the_cashier_cannot_overwrite()
+    {
+        FreshInstall();
+        RememberJson("co-f3-cloud", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        MarketSpheres.Profile.Id.Should().Be("hozmag");
+
+        // перезапуск: облачные общие настройки (старое значение) вернули точную сферу, касса записать своё не может (403)
+        UserPreferences.Instance.MarketSphereDetail = "stroymag";
+        MarketSpheres.Profile.Id.Should().Be("stroymag");
+        MarketSphereSync.NoteCloudDetailApplied().Should().BeTrue("сервер сообщил hozmag — касса верит серверу");
+        MarketSpheres.Profile.Id.Should().Be("hozmag");
+    }
+
+    [Fact]
+    public void Server_sphere_wins_over_cloud_when_the_cloud_arrives_before_the_company()
+    {
+        FreshInstall();
+        RememberJson("co-f3-first", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue(); // запомнено «виденное» = hozmag
+        MarketSphereSync.ResetForTests();                           // новый запуск
+
+        UserPreferences.Instance.MarketSphereDetail = "stroymag";   // вход: облако применило старую точную сферу раньше, чем пришла компания
+        MarketSphereSync.NoteCloudDetailApplied().Should().BeFalse("компания ещё не загружена — сравнивать не с чем");
+        RememberJson("co-f3-first", """{"market_sphere":null,"market_profile":"hozmag"}""");
+
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue("то же значение, но облако его откатило — верим серверу");
+        MarketSpheres.Profile.Id.Should().Be("hozmag");
+    }
+
+    [Fact]
+    public void Cloud_detail_is_kept_when_the_server_has_no_explicit_sphere()
+    {
+        FreshInstall();
+        UserPreferences.Instance.MarketSphereDetail = "stroymag";
+        RememberJson("co-f3-none", """{"market_sphere":"grocery"}""");
+        MarketSphereSync.NoteCloudDetailApplied().Should().BeFalse("сервер сказал «Продуктовый» (значение по умолчанию) — облачный Строймаг не трогаем");
+        MarketSpheres.Profile.Id.Should().Be("stroymag");
+    }
+
+    [Fact]
+    public void Applying_from_server_raises_pack_change_and_the_event_so_menus_rebuild()
+    {
+        FreshInstall();
+        var packs = 0;
+        string? announced = null;
+        void OnPacks() => packs++;
+        void OnApplied(string s) => announced = s;
+        TariffGate.PacksChanged += OnPacks;
+        MarketSphereSync.AppliedFromServer += OnApplied;
+        try
+        {
+            RememberJson("co-f4-menu", """{"market_sphere":null,"market_profile":"stroymag"}""");
+            MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+            packs.Should().BeGreaterThan(0, "меню (Смета, Прокат, разделы сферы) пересобирается сразу — программа владельца слушает PacksChanged");
+            announced.Should().Be("stroymag");
+        }
+        finally
+        {
+            TariffGate.PacksChanged -= OnPacks;
+            MarketSphereSync.AppliedFromServer -= OnApplied;
+        }
+    }
+
+    [Fact]
+    public void Hozmag_till_is_not_a_grocery_shop_for_midnight_shift_close()
+    {
+        FreshInstall();
+        MarketSpheres.IsGroceryShop.Should().BeTrue();
+        RememberJson("co-f4-midnight", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew();
+        MarketSpheres.IsGroceryShop.Should().BeFalse("автозакрытие смены в 23:59 — только у «Продуктового» (решение владельца)");
     }
 
     // ───────── Д1: причина отказа 403 ─────────

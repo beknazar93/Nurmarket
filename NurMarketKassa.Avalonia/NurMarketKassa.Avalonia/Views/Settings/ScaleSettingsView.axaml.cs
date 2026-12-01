@@ -71,7 +71,7 @@ public partial class ScaleSettingsView : UserControl
 
     /// <summary>2026-11-12, решение владельца («где настройки весов в кассе и в программе владельца?! оставь их»; отменяет 11.11 «убрать из кассы»):
     /// «Весы с этикетками» (список весов, «Настройки весов Rongta/TM/Штрих», отправка товаров, проверка связи) — и в кассе, и в программе владельца.</summary>
-    private bool LabelScalesHere => true;
+    private bool LabelScalesHere => OwnerSectionMode || NurMarketKassa.Services.AppMode.IsOwner; // 2026-11-29 (решение владельца: «из кассы убери настройки и отправки на весы»): в кассе вкладки нет, код и данные (label-scales.json) на месте — вернуть можно, поставив true
 
     /// <summary>2026-11-12: «Штрих-код: вес / сумма» — и в кассе (как в 1.17.85), и в программе владельца (правила едут через облако ScaleBarcodeRulesSync).</summary>
     private bool BarcodeRulesHere => true;
@@ -107,7 +107,9 @@ public partial class ScaleSettingsView : UserControl
 
     public void RefreshPluCardVisibility()
     {
-        var allowed = TariffGate.CanUseScales && LabelScalesHere;
+        // 2026-11-30 (задача I): вкладка «Весы с этикетками» видна всегда (в программе владельца) — без подключённого дополнения в ней плашка «Подключить», а проверка стоит на входе в окно «Весы» и
+        // на кнопках «Отправить товары» (ScalesGate); раньше вкладка и вся страница прятались, и «Штрих-код: вес / сумма» в программе владельца пропадал вместе с ней.
+        var allowed = LabelScalesHere;
         TabLabelButton.IsVisible = allowed;
         // 2026-11-12: в кассе все вкладки, как в 1.17.85. В программе владельца «Весы на кассе» и «Табло цены» убраны (решение владельца).
         TabWeighingButton.IsVisible = !OwnerSectionMode;
@@ -176,7 +178,7 @@ public partial class ScaleSettingsView : UserControl
     {
         if (OwnerSectionMode && index is 0 or 3)
             index = 1; // 2026-11-12: у владельца вкладок «Весы на кассе» и «Табло цены» нет
-        if (index == 1 && !(TariffGate.CanUseScales && LabelScalesHere))
+        if (index == 1 && !LabelScalesHere)
             index = OwnerSectionMode ? 2 : 0;
         if (index == 2 && !BarcodeRulesHere)
             index = 0; // 2026-11-12: сейчас правила штрихкода есть везде (запасной переход)
@@ -207,9 +209,37 @@ public partial class ScaleSettingsView : UserControl
     public void BuildScaleList()
     {
         ScaleListHost.Children.Clear();
+        RefreshScalesNotice();
         var canDelete = LabelScaleStore.All.Count > 1;
         foreach (var profile in LabelScaleStore.All)
             ScaleListHost.Children.Add(BuildScaleRow(profile, canDelete));
+    }
+
+    private Border? _scalesNotice;
+
+    /// <summary>2026-11-30 (задача I, решение владельца): плашка над списком весов — идёт льгота («Весы станут платными — подключите дополнение до дд.мм») или дополнение не подключено
+    /// («Весы — отдельное дополнение для тарифа «X»»), с кнопкой «Подключить» (Маркетплейс → плитка «Весы»). На «Стандарте» и при подключённом дополнении плашки нет.</summary>
+    private void RefreshScalesNotice()
+    {
+        if (_scalesNotice is not null)
+        {
+            PluCard.Children.Remove(_scalesNotice);
+            _scalesNotice = null;
+        }
+        if (!LabelScalesHere || NurMarketKassa.AvaloniaHost.Services.ScalesGate.NoticeText() is not { } text)
+            return;
+        NurMarketKassa.AvaloniaHost.Services.ScalesGate.WarmCatalog();
+        var label = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Brush("BrushText", Brushes.Black), Name = "ScalesNoticeText" };
+        var connect = RowButton(L("Подключить", "Туташтыруу", "Connect", "Bağla", "Ulash"), true);
+        connect.Name = "ScalesNoticeConnect";
+        connect.HorizontalAlignment = HorizontalAlignment.Left;
+        connect.Click += (_, _) => NurMarketKassa.AvaloniaHost.Services.ScalesGate.ConnectInMarketplace();
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(label);
+        panel.Children.Add(connect);
+        _scalesNotice = new Border { Padding = new Thickness(16), Child = panel, Name = "ScalesNotice" };
+        _scalesNotice.Classes.Add("SettingsCard");
+        PluCard.Children.Insert(0, _scalesNotice);
     }
 
     private Control BuildScaleRow(LabelScaleProfile profile, bool canDelete)
@@ -282,13 +312,12 @@ public partial class ScaleSettingsView : UserControl
             : L("Отправить товары", "Товарларды жөнөтүү", "Send goods", "Ürünleri gönder", "Tovarlarni yuborish"), true);
         send.Click += (_, _) =>
         {
-            LabelScaleStore.Activate(profile);
+            // 2026-11-30 (задача I): «Весы» — отдельное дополнение на «Старте», «Мини» и «Своё»: проверка входа до выбора весов и открытия окна.
             var owner = TopLevel.GetTopLevel(this) as Window;
-            var window = App.GetRequiredService<ScalesPluWindow>();
-            if (owner is not null)
-                window.Show(owner);
-            else
-                window.Show();
+            if (!NurMarketKassa.AvaloniaHost.Services.ScalesGate.EnsureAvailable(owner))
+                return;
+            LabelScaleStore.Activate(profile);
+            NurMarketKassa.AvaloniaHost.Views.Dialogs.ScaleUi.ShowScalesWindow(owner);
             BuildScaleList();
         };
         var buttons = new WrapPanel { Margin = new Thickness(54, 8, -8, -8) };

@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
+using NurMarketKassa.AvaloniaHost.Views.MainKassir.Layouts;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Services;
 using NurMarketKassa.ViewModels.Main;
@@ -252,10 +253,15 @@ public partial class BasketPanelView : UserControl
             _lines.CollectionChanged += OnLinesChanged;
     }
 
+    /// <summary>2026-11-29: строка, выделенная кассиром в списке чека (нажатием по строке); клавиши «−» и Delete работают по ней (MainWindow.SelectedCartLine).</summary>
+    public CartLineItemVm? SelectedLine => CartLinesList.SelectedItem as CartLineItemVm;
+
     private void OnLinesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
         if (e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add || e.NewStartingIndex != 0)
             return;
+        // 2026-11-29: пробит новый товар — выделение старой строки снимаем: клавиша «−» относится к новому товару, как раньше, а не к строке, на которую нажали давно.
+        CartLinesList.SelectedItem = null;
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (_lines is { Count: > 0 })
@@ -283,6 +289,7 @@ public partial class BasketPanelView : UserControl
     // удалило бы чужой товар. По таймеру/при нажатии на другой строке возвращаем прежнюю надпись.
     private CartLineItemVm? _armedLine;
     private DateTime _armedUtc;
+    private int _armSerial; // 2026-11-29: номер взвода — таймер снимает только свой взвод
     private Button? _armedButton;
     private TextBlock? _armedLabel;
     private string? _armedOriginalText;
@@ -308,7 +315,9 @@ public partial class BasketPanelView : UserControl
     {
         if (sender is not Button { DataContext: CartLineItemVm line } btn)
             return;
-        if (!(ReferenceEquals(_armedLine, line) && DateTime.UtcNow - _armedUtc < TimeSpan.FromSeconds(3)))
+        // 2026-11-29 (жалоба «товар долго лежит в корзине — трудно удалить»): «взвод» помним по ItemId строки, а не по ссылке: если чек пересобрался между двумя нажатиями
+        // (ответ сервера по акциям, лимит остатка, скан), у строки новый объект — прежде второе нажатие снова только «взводило» кнопку и удалить не выходило.
+        if (!NurMarketKassa.AvaloniaHost.Views.MainKassir.Layouts.LayoutCartDelete.IsConfirmed(_armedLine, _armedUtc, line, DateTime.UtcNow))
         {
             DisarmDelete();
             if (btn.Content is StackPanel { Children.Count: > 1 } panel && panel.Children[1] is TextBlock ask)
@@ -321,10 +330,12 @@ public partial class BasketPanelView : UserControl
             btn.SetCurrentValue(Avalonia.Automation.AutomationProperties.NameProperty, line.RemoveConfirmName); // 2026-11-06 (В7, ДС-2): у «Удалить?» есть имя для диктора и UIA
             _armedLine = line;
             _armedUtc = DateTime.UtcNow;
+            var armSerial = ++_armSerial;
             _armedButton = btn;
+            // 2026-11-29: таймер снимает только СВОЙ взвод (прежний таймер той же строки не должен снять новый взвод раньше 3 с).
             Avalonia.Threading.DispatcherTimer.RunOnce(() =>
             {
-                if (ReferenceEquals(_armedLine, line))
+                if (_armSerial == armSerial)
                     DisarmDelete();
             }, TimeSpan.FromSeconds(3));
             return;
@@ -332,6 +343,8 @@ public partial class BasketPanelView : UserControl
         DisarmDelete();
         if (line.RemoveCommand?.CanExecute(line) == true)
             line.RemoveCommand.Execute(line);
+        else
+            LayoutCartDelete.NotifyRemoveBusy(line); // 2026-11-29: раньше — молчание; теперь «подождите» кассиру и строка [CART] в журнал
     }
 
     /// <summary>«Списание» в меню «Ещё» (2026-09-27). Логика — в <see cref="BasketExtraActions"/>

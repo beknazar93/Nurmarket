@@ -70,6 +70,8 @@
   </UserControl.Styles>
 
   <Border Classes="SettingsContentHost" Padding="16">
+    <!-- 2026-12-01 (владелец: «кнопки танцуют, гуляют»): «Сохранить» и статус — вне прокрутки, на одном месте внизу страницы при любой высоте окна, режиме и масштабе. -->
+    <Grid RowDefinitions="*,Auto">
     <ScrollViewer Classes="SettingsPageScroll">
       <!-- Колонка настроек: одна и та же ширина на всех вкладках, иначе при
            переключении карточки прыгали от края к краю вслед за содержимым. -->
@@ -244,6 +246,9 @@
             </Grid>
           </StackPanel>
         </Border>
+
+        <!-- 2026-12-01: отступы чека, размер/положение/подпись QR, предпросмотр и «Пробная печать QR» — карточка строится в коде (ReceiptTapeSettingsCard). -->
+        <ContentControl x:Name="ReceiptTapeHost" x:FieldModifier="public"/>
 
         <!-- Блок 1: текстовый чек (когда выбран Текстовый режим). 2026-10-19, этап О7: кодировка, кодовая страница и ESC R —
              язык специалиста — в раскрывающемся «Дополнительно: команды принтера», по умолчанию свёрнуто. -->
@@ -509,7 +514,10 @@
         <!-- 2026-10-27, К-П3: «Телефон как сканер» — карточка из кода (PhoneLinkSettingsView); вне блока печати чека: сканы с телефона не зависят от печати. В программе владельца и на Android не показывается. -->
         <ContentControl x:Name="PhoneLinkHost"/>
 
-        <StackPanel Spacing="8" Margin="0,4,0,0" HorizontalAlignment="Stretch">
+
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Spacing="8" Margin="0,8,0,0" HorizontalAlignment="Stretch" MaxWidth="{DynamicResource SettingsPageMaxWidth}">
           <TextBlock x:Name="SaveStatusText" x:FieldModifier="public"
                      HorizontalAlignment="Center"
                      VerticalAlignment="Center"
@@ -521,8 +529,6 @@
                   HorizontalAlignment="Center"
                   Click="Save_Click"/>
         </StackPanel>
-
-      </StackPanel>
-    </ScrollViewer>
+    </Grid>
   </Border>
 </UserControl>

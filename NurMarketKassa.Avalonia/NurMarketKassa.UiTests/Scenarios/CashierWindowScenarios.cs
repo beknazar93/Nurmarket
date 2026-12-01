@@ -1,11 +1,15 @@
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
+using NurMarketKassa.AvaloniaHost.Views.MainKassir;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Interfaces;
 using NurMarketKassa.Models;
@@ -13,7 +17,9 @@ using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using NurMarketKassa.Services.Hardware;
 using NurMarketKassa.UiTests.Harness;
+using NurMarketKassa.UiTests.Screens;
 using NurMarketKassa.ViewModels;
+using NurMarketKassa.ViewModels.Main;
 using NurMarketKassa.Ui.Shared;
 using Xunit;
 using static NurMarketKassa.Tests.Wave1.ScenarioSupport;
@@ -307,5 +313,143 @@ public sealed class CashierWindowScenarios : IDisposable
             z.Close();
             UiShot.Pump();
         }
+    }
+
+    // ───────────── 2026-11-29 (жалоба «товар долго лежит в корзине — в редких случаях трудно удалить»): клавиши «−» и Delete по выделенной строке чека ─────────────
+
+    /// <summary>Владелец из поддельного NurCRM: у роли «owner» есть право «Удаление позиций из корзины» (в стенде право выдаётся флагом can_view_market_delete_cart_item: роль владельца сама прав не даёт, без флага удаление строки показывает «Нет права»).</summary>
+    private static async Task LoginOwnerForCartAsync()
+    {
+        UiFake.Server.Json("POST", "/api/users/auth/login/", 200,
+            "{\"access\":\"test-access\",\"refresh\":\"test-refresh\",\"user\":{\"id\":\"u1\",\"email\":\"cashier@test.kg\",\"full_name\":\"Тест Кассир\",\"role\":\"owner\",\"can_view_settings\":true,\"can_view_market_delete_cart_item\":true}}");
+        UiFake.Server.Json("GET", "/api/users/profile/", 200,
+            "{\"id\":\"u1\",\"email\":\"cashier@test.kg\",\"full_name\":\"Тест Кассир\",\"role\":\"owner\",\"can_view_settings\":true,\"can_view_market_delete_cart_item\":true,\"company\":{\"id\":\"fake-company-1\",\"name\":\"Тест\"}}");
+        await TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("cashier@test.kg", "12345678");
+    }
+
+    /// <summary>Возвращает стендовый вход по умолчанию: «владелец» из LoginOwnerForCartAsync (только флаги корзины) остался бы общим для следующих тестов и менял бы, например, меню в снимке «owner-shell».</summary>
+    private static async Task RestoreDefaultLoginAfterCartAsync()
+    {
+        UiFake.Server.StubLogin();
+        UiFake.Server.StubProfile();
+        await TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("cashier@test.kg", "12345678");
+    }
+
+    private async Task WithKeyboardCartAsync(Func<MainWindow, BasketPanelViewModel, ListBox, Task> body)
+    {
+        await TestHost.WarmAsync();
+        await LoginOwnerForCartAsync();
+        TestHost.Services.GetRequiredService<IAppSession>().ActiveShiftId = _shiftId;
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var main = (MainWindow)ScreenCatalog.Get("main-kassa").Create();
+        UiRobot.Reset(main);
+        using (var _ = UiShot.Render(main, new UiSize(1366, 768))) { }
+        main.Activate();
+        UiShot.Settle(10, 40);
+        using var guard = UiRobot.Guard();
+        try
+        {
+            var basket = ((MainWindowViewModel)main.DataContext!).Basket;
+            foreach (var (id, title, price) in new[] { ("key-t1", "Товар один", 10m), ("key-t2", "Товар два", 20m), ("key-t3", "Товар три", 30m) })
+                basket.AddProductFromCatalog(new NurMarketKassa.Models.Pos.CatalogProductTileVm(id, title, price.ToString(CultureInfo.InvariantCulture) + " сом", false) { Unit = "шт" });
+            UiShot.Settle(6, 30);
+            basket.Lines.Count.Should().Be(3);
+            var list = main.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "CartLinesList");
+            await body(main, basket, list);
+        }
+        finally
+        {
+            UiRobot.CloseAll();
+            UiRobot.Main = null;
+            main.Hide();
+            UiShot.Pump();
+            await RestoreDefaultLoginAfterCartAsync();
+        }
+    }
+
+    private static void PressKey(Window w, Key key, PhysicalKey physical, string? symbol = null)
+    {
+        w.KeyPress(key, RawInputModifiers.None, physical, symbol);
+        w.KeyRelease(key, RawInputModifiers.None, physical, symbol);
+        UiShot.Pump();
+    }
+
+    [AvaloniaFact]
+    public async Task MinusKey_RemovesTheSelectedLine_NotJustTheNewest()
+    {
+        await WithKeyboardCartAsync(async (main, basket, list) =>
+        {
+            var oldest = basket.Lines[2]; // «Товар один» — старая строка внизу списка
+            list.SelectedIndex = 2;
+            UiShot.Settle(3, 30);
+            PressKey(main, Key.Subtract, PhysicalKey.NumPadSubtract);
+            UiRobot.WaitFor(() => basket.Lines.Count == 2).Should().BeTrue($"Num − убрала выделенную (старую) строку");
+            basket.Lines.Any(l => l.ItemId == oldest.ItemId).Should().BeFalse();
+            basket.Lines.Select(l => l.Title).Should().BeEquivalentTo(["Товар три", "Товар два"], "новые строки не тронуты");
+            await Task.CompletedTask;
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task MinusKey_WithoutSelection_StillActsOnTheNewestLine()
+    {
+        await WithKeyboardCartAsync(async (main, basket, list) =>
+        {
+            list.SelectedItem = null;
+            var newest = basket.Lines[0];
+            PressKey(main, Key.Subtract, PhysicalKey.NumPadSubtract);
+            UiRobot.WaitFor(() => basket.Lines.Count == 2).Should().BeTrue("без выделения всё как раньше — убирается последняя пробитая строка");
+            basket.Lines.Any(l => l.ItemId == newest.ItemId).Should().BeFalse();
+            await Task.CompletedTask;
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task DeleteKey_RemovesTheSelectedLine_OnlyOnTheSecondPress()
+    {
+        await WithKeyboardCartAsync(async (main, basket, list) =>
+        {
+            var middle = basket.Lines[1];
+            list.SelectedIndex = 1;
+            UiShot.Settle(3, 30);
+            PressKey(main, Key.Delete, PhysicalKey.Delete);
+            await Task.Delay(150);
+            basket.Lines.Count.Should().Be(3, "первое нажатие Delete только спрашивает");
+            basket.CartMessage.Should().Contain("Delete").And.Contain(middle.Title, "под чеком подсказка «нажмите Delete ещё раз»");
+            PressKey(main, Key.Delete, PhysicalKey.Delete);
+            UiRobot.WaitFor(() => basket.Lines.Count == 2).Should().BeTrue("второе нажатие в течение 3 секунд убирает строку той же командой, что кнопка «корзина»");
+            basket.Lines.Any(l => l.ItemId == middle.ItemId).Should().BeFalse();
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task DeleteKey_WithoutSelection_DoesNothing()
+    {
+        await WithKeyboardCartAsync(async (main, basket, list) =>
+        {
+            list.SelectedItem = null;
+            PressKey(main, Key.Delete, PhysicalKey.Delete);
+            PressKey(main, Key.Delete, PhysicalKey.Delete);
+            await Task.Delay(150);
+            basket.Lines.Count.Should().Be(3, "Delete без выделенной строки ничего не удаляет");
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task NewScan_ClearsTheOldSelection_SoMinusActsOnTheNewProduct()
+    {
+        await WithKeyboardCartAsync(async (main, basket, list) =>
+        {
+            list.SelectedIndex = 2;
+            basket.AddProductFromCatalog(new NurMarketKassa.Models.Pos.CatalogProductTileVm("key-t4", "Товар четыре", "40 сом", false) { Unit = "шт" });
+            UiShot.Settle(6, 30);
+            list.SelectedItem.Should().BeNull("пробит новый товар — выделение старой строки снято");
+            var newest = basket.Lines[0];
+            newest.Title.Should().Be("Товар четыре");
+            PressKey(main, Key.Subtract, PhysicalKey.NumPadSubtract);
+            UiRobot.WaitFor(() => basket.Lines.Count == 3).Should().BeTrue();
+            basket.Lines.Any(l => l.ItemId == newest.ItemId).Should().BeFalse("«−» относится к только что пробитому товару");
+            await Task.CompletedTask;
+        });
     }
 }

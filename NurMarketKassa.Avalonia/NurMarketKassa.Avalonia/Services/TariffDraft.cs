@@ -241,7 +241,7 @@ public static class TariffDraft
             "salary" => TariffGate.HasPack(TariffGate.Packs.Salary),
             "debts" => TariffGate.HasPack(TariffGate.Packs.Debts),
             "service" => TariffGate.HasPack(TariffGate.Packs.Service),
-            "scales" => TariffGate.CanUseScales,
+            "scales" => TariffGate.ScalesIncludedInPlan || UserPreferences.Instance.ScalesUnlocked, // 2026-11-30 (задача I): без льготы 30 дней — «уже в тарифе» только если входит или куплено
             "telegram_bot" => TariffGate.CanUseTelegramBot,
             "shift_analytics" => TariffGate.CanUseShiftAnalytics,
             "analytics_export" => TariffGate.CanUseAnalyticsExport,

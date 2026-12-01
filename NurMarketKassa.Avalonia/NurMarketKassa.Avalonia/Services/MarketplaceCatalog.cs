@@ -73,17 +73,17 @@ public sealed class MarketplaceItem
     /// <summary>Пути ресурсов-скриншотов (avares://…); пусто — блока нет.</summary>
     public IReadOnlyList<string> Screenshots { get; init; } = [];
     /// <summary>Список «Что внутри / возможности».</summary>
-    public IReadOnlyList<string> Features { get; init; } = [];
-    public IReadOnlyList<string> Requirements { get; init; } = [];
+    public IReadOnlyList<string> Features { get; set; } = []; // 2026-12-01: set — MarketplaceExtras дополняет после сборки
+    public IReadOnlyList<string> Requirements { get; set; } = [];
     public string WhatsNew { get; init; } = "";
     /// <summary>Пояснение на странице (отдельным блоком под описанием).</summary>
-    public string Note { get; init; } = "";
+    public string Note { get; set; } = "";
     public bool IsFeatured { get; init; }
     public bool IsNew { get; init; }
     /// <summary>Главное действие (Установить/Активировать/Открыть/Применить). null — кнопки нет.</summary>
     public MarketplaceAction? Primary { get; init; }
     public IReadOnlyList<MarketplaceAction> Secondary { get; init; } = [];
-    public IReadOnlyList<string> RelatedIds { get; init; } = [];
+    public IReadOnlyList<string> RelatedIds { get; set; } = [];
     /// <summary>Рисует значок вместо глифа (размер стороны квадрата).</summary>
     public Func<double, Control>? IconVisual { get; init; }
     /// <summary>Крупный предпросмотр на странице (темы, виды кассы).</summary>
@@ -106,6 +106,8 @@ public sealed class MarketplaceItem
     public IReadOnlyList<string> KeyFacts { get; set; } = [];
     public IReadOnlyList<MarketplaceSlide> Slides { get; set; } = [];
     public MarketplaceDemo? Demo { get; set; }
+    /// <summary>2026-12-01 (1.18.0, «максимально лучшее описание»): кадры «Как это работает» — настоящие окна (WebP step-N[.ky|.uz].webp, 1280×720) с подписями текстом на 5 языках; играет MarketplaceStepPlayer. Заполняет MarketplaceExtras.</summary>
+    public IReadOnlyList<MarketplaceSlide> Steps { get; set; } = [];
     /// <summary>2026-11-26: демонстрация работы, нарисованная кодом (3–5 шагов; MarketplaceDemos.*); пусто — демонстрации нет. Показывается вместо баннера-обложки.</summary>
     public IReadOnlyList<MockStep> MockDemo { get; set; } = [];
     public IReadOnlyList<MarketplaceBenefit> Benefits { get; set; } = [];
@@ -349,9 +351,14 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
             isNew: true,
             note: T("В строймаркете входит в тариф; в других сферах докупается здесь — цену модуля (в месяц) задаёт сервер. Включённый модуль остаётся при смене сферы, данные проката не удаляются, а сами по себе старые прокаты модуль не включают.", "Курулуш дүкөнүндө тарифке кирет; башка чөйрөлөрдө ушул жерден кошумча сатылып алынат — модулдун баасын (айына) сервер коёт. Күйгүзүлгөн модуль чөйрө алмашканда калат, прокат маалыматы өчүрүлбөйт, ал эми эски прокаттар модулду өзү күйгүзбөйт.", "Included in the plan for building-material shops; in other spheres you buy it here — the server sets the module price (per month). A turned-on module stays when the sphere changes and rental data is not deleted, but old rentals do not turn the module on by themselves.", "Yapı marketlerinde tarifeye dahildir; diğer alanlarda buradan satın alınır — modül fiyatını (aylık) sunucu belirler. Açık modül alan değişince kalır, kiralama verileri silinmez; eski kiralamalar modülü kendiliğinden açmaz.", "Qurilish do'konlarida tarifga kiradi; boshqa sohalarda shu yerda sotib olinadi — modul narxini (oyiga) server belgilaydi. Yoqilgan modul soha almashganda qoladi, prokat ma'lumotlari o'chirilmaydi, eski prokatlar esa modulni o'zi yoqmaydi.")));
 
-        // --- Весы (только «Старт»)
-        if (start)
+        // --- Весы
+        // 2026-11-29 (решение владельца: отправка цен и PLU на весы — только в программе владельца): в кассе плитка ничего не открывает — скрыта; в программе владельца осталась.
+        // 2026-11-30 (задача I, решение владельца): на «Старте», «Мини» и «Своё» — подключаемая функция (цена ТОЛЬКО с сервера: вписанных 1500 + 400 сом больше нет, нет серверной цены — «Платно» без суммы);
+        // на «Стандарте» — со значком «Входит в ваш тариф». Тем, кто уже пользовался весами, — плашка «станут платными — подключите до дд.мм» (льгота 30 дней, TariffGate.ScalesGraceUntilDate).
+        if (AppMode.IsOwner)
         {
+            var scalesIncluded = TariffGate.ScalesIncludedInPlan;
+            ScalesGate.WarmCatalog();
             items.Add(Gated("scales", "⚖", "#2563EB",
                 T("Весы", "Тараза", "Scales", "Tartı", "Tarozi"),
                 T("Отправка товаров с PLU на сетевые весы", "PLU менен товарларды тармактык таразага жөнөтүү", "Send PLU products to network scales", "PLU'lu ürünleri ağ tartılarına gönder", "PLU li mahsulotlarni tarmoq tarozisiga yuborish"),
@@ -365,11 +372,12 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
                  T("Раздел — Настройки → Весы", "Бөлүм — Жөндөөлөр → Тараза", "Section — Settings → Scales", "Bölüm — Ayarlar → Tartılar", "Bo'lim — Sozlamalar → Tarozilar"),
                  T("Взвешивание на кассе по COM остаётся бесплатным", "Кассадагы COM аркылуу тартуу акысыз бойдон калат", "Weighing at the till over COM stays free", "Kasada COM ile tartım ücretsiz kalır", "Kassada COM orqali tortish bepul qoladi")],
                 [T("Весы Штрих, Rongta или TM-30F (Dahua); для AI-весов — файл", "Штрих, Rongta же TM-30F (Dahua) таразасы; AI-таразалар үчүн — файл", "Shtrikh, Rongta or TM-30F (Dahua) scales; a file for AI scales", "Shtrikh, Rongta veya TM-30F (Dahua) tartısı; AI teraziler için dosya", "Shtrix, Rongta yoki TM-30F (Dahua) tarozisi; AI tarozilar uchun — fayl"),
-                 T("Тариф «Старт» (на «Стандарте» входит в тариф)", "«Старт» тарифи («Стандарт» тарифине кирет)", "“Start” plan (included in “Standard”)", "«Start» tarifesi («Standart»'a dahildir)", "«Start» tarifi («Standart» tarifiga kiradi)")],
-                prefs.ScalesUnlocked, packPrice, openLabel: null,
+                 T("Тариф «Старт», «Мини» или «Своё» (на «Стандарте» входит в тариф)", "«Старт», «Мини» же «Өзүмдүкү» тарифи («Стандарт» тарифине кирет)", "“Start”, “Mini” or “Custom” plan (included in “Standard”)", "«Start», «Mini» veya «Özel» tarifesi («Standart»'a dahildir)", "«Start», «Mini» yoki «O'zimniki» tarifi («Standart» tarifiga kiradi)")],
+                scalesIncluded || prefs.ScalesUnlocked, scalesIncluded ? null : ScalesGate.PriceForTile(), openLabel: null,
                 hint: T("Открыто на вкладке Настройки → Весы.", "Жөндөөлөр → Тараза бетинде ачык.", "Available on the Settings → Scales tab.", "Ayarlar → Tartılar sekmesinde açık.", "Sozlamalar → Tarozilar bo'limida ochiq."),
                 tags: [TagWarehouse, TagSales],
-                statusText: T("Разблокировано", "Ачылды", "Unlocked", "Kilidi açıldı", "Ochildi"), installedStatus: true,
+                statusText: scalesIncluded ? T("Входит в ваш тариф", "Сиздин тарифке кирет", "Included in your plan", "Tarifinize dahil", "Tarifingizga kiradi") : T("Разблокировано", "Ачылды", "Unlocked", "Kilidi açıldı", "Ochildi"), installedStatus: true,
+                note: !scalesIncluded && !prefs.ScalesUnlocked && TariffGate.ScalesGraceUntilDate is { } graceUntil ? ScalesGate.GraceNotice(graceUntil) : "",
                 whatsNew: T("В Маркетплейсе с 21.09.2026", "Маркетплейсте 21.09.2026 тартып", "In the Marketplace since 21.09.2026", "Marketplace'te 21.09.2026'dan beri", "Marketpleysda 21.09.2026 dan beri"),
                 related: ["pricetag", "bulktag"]));
         }
@@ -740,7 +748,8 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
     {
         var slug = id;
         // 2026-10-31 (ТЗ Умара): включено сервером без ключа — «Подключено» (функции, входящие в тариф «Стандарт», остаются «Входит в тариф»).
-        var byServer = !module && unlocked && ServerAddons.IsServerOnly(id) && !(id is "export" or "telegram" or "shiftstats" && !TariffGate.IsStartTariff);
+        var byServer = !module && unlocked && ServerAddons.IsServerOnly(id) && !(id is "export" or "telegram" or "shiftstats" && !TariffGate.IsStartTariff)
+            && !(id == "scales" && TariffGate.ScalesIncludedInPlan); // 2026-11-30 (задача I): весы на «Стандарте» — «Входит в ваш тариф», а не «Подключено»
         if (byServer)
         {
             statusText = T("Подключено", "Туташтырылды", "Connected", "Bağlandı", "Ulandi");

@@ -249,6 +249,57 @@ public sealed class CarcassYieldTests : IDisposable
         line.CarcassNote.Should().Be("Брутто 300 кг, выход 75 %, отходы 75 кг");
     }
 
+    // 2026-12-01 («Итого приход» 119 999,99 при «К оплате поставщику» 120 000,00): итог строки и накладной = точная сумма закупки; остальное — как раньше.
+    [Theory]
+    [InlineData(300, 400, 75)]
+    [InlineData(300, 399.99, 75)]
+    [InlineData(123.45, 399.99, 73.3)]
+    [InlineData(123.45, 400, 73.3)]
+    [InlineData(250, 520.5, 62.5)]
+    [InlineData(87.6, 612.34, 81.2)]
+    [InlineData(412, 389.9, 70)]
+    [InlineData(50.5, 1050.75, 66.67)]
+    [InlineData(333, 400, 77.7)]
+    [InlineData(199.999, 451.11, 68.9)]
+    public void Line_TotalOfReceipt_EqualsAmountToPaySupplier(double gross, double price, double yield)
+    {
+        var line = Meat(gross, price);
+        line.SetCarcass(true);
+        line.CarcassYieldText = yield.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var pay = (double)line.CarcassResult!.Total;
+        pay.Should().Be((double)Math.Round((decimal)gross * (decimal)price, 2, MidpointRounding.AwayFromZero), "платим всю сумму закупки: брутто × цена");
+        line.LineTotal.Should().Be(pay, "итог строки = К оплате поставщику");
+        ReceivingPricing.Totals(new[] { line }).Purchase.Should().Be(pay, "Итого приход = К оплате поставщику");
+        line.CarcassPayText.Should().Be("К оплате поставщику: " + MoneyText.Som(line.CarcassResult.Total));
+        // на сервер уходят количество и цена закупки (4 знака): их произведение отличается от суммы лишь округлением цены
+        Math.Abs(ReceivingPricing.LineTotal(line.Quantity, line.PurchasePrice) - pay).Should().BeLessThan(0.05);
+    }
+
+    [Fact]
+    public void Line_TotalOfReceipt_OwnerExample_Is120000_AndSurvivesTheQueue()
+    {
+        var line = Meat();
+        line.SetCarcass(true);
+        line.CarcassYieldText = "75";
+        ReceivingPricing.LineTotal(line.Quantity, line.PurchasePrice).Should().Be(119999.99, "сервер: 225 × 533,3333");
+        line.LineTotal.Should().Be(120000);
+
+        var job = JobLine.From(line);
+        job.LineTotal.Should().Be(120000, "очередь «Неотправленное» показывает ту же сумму");
+        var back = JsonSerializer.Deserialize<JobLine>(JsonSerializer.Serialize(job))!;
+        back.LineTotal.Should().Be(120000);
+        back.ToVm().LineTotal.Should().Be(120000);
+    }
+
+    [Fact]
+    public void Line_WithoutCarcass_KeepsServerTotal()
+    {
+        var line = Meat(225, 533.3333);
+        line.LineTotal.Should().Be(119999.99, "обычная строка — «количество × цена» как у сервера");
+        JobLine.From(line).LineTotal.Should().Be(119999.99);
+    }
+
     [Fact]
     public void Line_NetTypedKeepsGrossAndTotal_YieldBecomesPercent()
     {

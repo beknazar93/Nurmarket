@@ -62,6 +62,10 @@ public static class MarketplaceMedia
     public static string? ResolveSlide(MarketplaceItem item, MarketplaceSlide slide) =>
         Resolve(item, slide.FileStem, SlideExtensions);
 
+    /// <summary>2026-12-01: URI кадра «Как это работает» (step-N): язык программы, иначе русский; .webp, затем .png. null — файла нет.</summary>
+    public static string? ResolveStep(MarketplaceItem item, MarketplaceSlide step) =>
+        Resolve(item, step.FileStem, SlideExtensions);
+
     /// <summary>URI анимации на языке программы (иначе русской) или null, если файла нет.</summary>
     public static string? ResolveDemo(MarketplaceItem item) =>
         item.Demo is { } demo ? Resolve(item, demo.FileStem, DemoExtensions) : null;

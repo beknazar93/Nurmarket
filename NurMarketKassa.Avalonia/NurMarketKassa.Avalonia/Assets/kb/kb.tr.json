@@ -304,7 +304,7 @@
       {
        "id": "продажи-как-продать-в-долг",
        "title": "Veresiye nasıl satılır",
-       "text": "Шаг 1. «Öde» düğmesine basın.\nШаг 2. «Veresiye» yöntemini seçin.\nШаг 3. «Müşteri seç» düğmesine basın, müşteriyi adına veya telefon numarasına göre bulun ya da yeni müşteri oluşturun («Yeni müşteri» bölümü: ad, telefon → «+ Müşteri ekle»).\nШаг 4. «Şimdi alınan (0 — tüm borç)» alanına müşterinin hemen ödediği tutarı girin veya 0 bırakın — o zaman tutarın tamamı borca yazılır.\nШаг 5. Kasa, borca kalacak tutarı «Borç olarak kalacak» satırında gösterir.\nШаг 6. «Öde N som» düğmesine basın.\nВажно: Müşteri seçilmeden veresiye satış yapılamaz. Borç daha sonra «Borç ödeme» ile kapatılır.",
+       "text": "Шаг 1. «Öde» düğmesine basın.\nШаг 2. «Veresiye» yöntemini seçin.\nШаг 3. «Müşteri seç» düğmesine basın, müşteriyi adına veya telefon numarasına göre bulun ya da yeni müşteri oluşturun («Yeni müşteri» bölümü: ad, telefon → «+ Müşteri ekle»).\nШаг 4. «Şimdi alınan (0 — tüm borç)» alanına müşterinin hemen ödediği tutarı girin veya 0 bırakın — o zaman tutarın tamamı borca yazılır.\nШаг 5. Kasa, borca kalacak tutarı «Borç olarak kalacak» satırında gösterir. Müşteri bir kısmını hemen ödüyorsa nasıl ödediğini seçin: «Nakit» (varsayılan) veya «Nakitsiz» (havale, kart, QR); nakitsiz kısım vardiya kasasına girmez.\nШаг 6. «Öde N som» düğmesine basın.\nВажно: Müşteri seçilmeden veresiye satış yapılamaz. Borç daha sonra «Borç ödeme» ile kapatılır.",
        "keywords": [
         "borç",
         "veresiye",
@@ -456,6 +456,19 @@
         "дубликат",
         "перепечатать"
        ]
+      },
+      {
+       "id": "продажи-настроить-qr-и-отступы-чека",
+       "title": "Fişin QR'ını, boşluklarını ve deneme baskısını ayarlama",
+       "text": "Ayarlar → «Yazdırma» → «Fiş boşlukları ve QR» kartını açın: QR boyutunu (küçük, orta, büyük), konumunu (sol, orta, sağ) ve QR üstündeki yazıyı (boş — yazısız) seçin, «Üst boşluk» ile «Kesmeden önce alt boşluk» değerini mm olarak (0–30) girin (bıçak son satıra değiyorsa alt boşluğu artırın, genellikle 6–8 mm gerekir), önizlemeyi kontrol edip «QR deneme baskısı» düğmesine basın, sonra «Kaydet».",
+       "keywords": [
+        "QR",
+        "boşluk",
+        "fiş boşlukları",
+        "QR deneme baskısı",
+        "şerit",
+        "bıçak"
+       ]
       }
      ]
     }
@@ -499,7 +512,7 @@
       {
        "id": "в2-экран-без-полос-прокрутки-одно-окно",
        "title": "Kaydırma çubuğu olmayan ekran ve «tek pencere — tek örnek»",
-       "text": "Шаг 1. Kaydırma çubukları artık yer kaplamaz: ince bir çubuk yalnızca kaydırırken içeriğin üstünde belirir, sonra kaybolur.\nШаг 2. Fare tekerleği, dokunmatik yüzey veya dokunmatik ekranda parmakla kaydırabilirsiniz (sürükleme ve atalet çalışır). Diyalog pencerelerinde ve bazı listelerde çubuk tamamen gizlidir, kaydırma yine aynı çalışır.\nШаг 3. Tek pencere — tek örnek: pencere zaten açıksa (örneğin «Eski yükleme»), düğmeye yeniden basmak ikinci pencere açmaz, açık olanı öne getirir; küçültülmüşse büyütür.\nВажно: Diyalog düğmesine hızlı çift tıklama da pencereyi iki kez açmaz.",
+       "text": "Шаг 1. Kaydırma çubukları artık yer kaplamaz: ince bir çubuk yalnızca kaydırırken içeriğin üstünde belirir, sonra kaybolur.\nШаг 2. Fare tekerleği, dokunmatik yüzey veya dokunmatik ekranda parmakla kaydırabilirsiniz (sürükleme ve atalet çalışır). Diyalog pencerelerinde ve bazı listelerde çubuk tamamen gizlidir, kaydırma yine aynı çalışır.\nШаг 3. Tek pencere — tek örnek: pencere zaten açıksa (örneğin «Eski yükleme»), düğmeye yeniden basmak ikinci pencere açmaz, açık olanı öne getirir; küçültülmüşse büyütür.\nШаг 4. Windows dokunmatik ekranı fare sanıp düğmeler küçük kalırsa «Ayarlar → Ekran → Dokunmatik mod» bölümünü açıp «Açık» seçin («Otomatik» — eskisi gibi).\nВажно: Diyalog düğmesine hızlı çift tıklama da pencereyi iki kez açmaz.",
        "keywords": [
         "kaydırma çubuğu",
         "kaydırma",
@@ -507,6 +520,7 @@
         "dokunmatik yüzey",
         "dokunmatik ekran",
         "parmak",
+        "dokunmatik mod",
         "pencere iki kez açılıyor"
        ],
        "images": []
@@ -1981,6 +1995,19 @@
      "title": "",
      "articles": [
       {
+       "id": "сотрудники-бейдж-кассира-печать-и-отправка",
+       "title": "Kasiyer rozeti: giriş QR'ını yazdırma veya gönderme",
+       "text": "Шаг 1. Sahip programında: «Ayarlar» → «Personel» → personelin «Giriş QR'ı» → «QR oluştur» (süre ve PIN isteğe bağlı).\nAdım 2. QR pencerede gösterilirken «Yazdır…» düğmesine basın: «A4 sayfa» (ad, rol, mağaza, QR ve kesim çizgisi; yazıcıyı seçin) veya «Fiş şeridi (58/80 mm)» — fiş yazıcısına.\nAdım 3. «Gönder…»: «PDF olarak kaydet» (A4 sayfa veya şerit), «Resmi kopyala» (WhatsApp veya Telegram'a yapıştırın), kaydedilen dosyanın klasörünü açma.\nВажно: QR bir kez gösterilir — olmadan düğmeler pasiftir («Önce QR oluşturun»). Rozette şifre ve PIN yoktur; PDF ve resmi anahtar gibi saklayın.",
+       "keywords": [
+        "rozet",
+        "giriş qr",
+        "rozet yazdır",
+        "rozet pdf",
+        "qr ile giriş"
+       ],
+       "images": []
+      },
+      {
        "id": "сотрудники-как-добавить-сотрудника",
        "title": "Personel nasıl eklenir",
        "text": "Шаг 1. sahip programında: «Ayarlar» → «Personel» bölümünü açın.\nШаг 2. Henüz rol yoksa «+ Rol ekle» düğmesine basın ve «Rol adı» alanını doldurun.\nШаг 3. «+ Personel ekle» düğmesine basın ve «E-posta», «Ad», «Soyad» ve «Rol» alanlarını doldurun (tüm alanlar zorunludur).\nШаг 4. «Oluştur» düğmesine basın — kasa personelin kullanıcı adını ve şifresini gösterir; bunları kopyalayın («Kopyala») ve «Tamam» düğmesine basın.\nШаг 5. Personelin erişim kodlarını girin ve «Kaydet» düğmesine basın.\nВажно: Şifre yalnızca bir kez gösterilir — hemen personele iletin. Sitede daha önce oluşturulmuş personeli kasaya aktarmak için «Siteden yükle» düğmesine basın.",
@@ -2146,7 +2173,7 @@
       {
        "id": "настройки-и-оборудование-как-отправить-весовые-товары-на-вес",
        "title": "Tartılı ürünler etiket basan tartıya nasıl gönderilir",
-       "text": "Шаг 1. «Ayarlar» → «Tartılar» (sahip programı) bölümünde «Etiketli tartı» sekmesini açın.\nШаг 2. Tartının «Ayarla…» düğmesine (veya «+ Tartı ekle») basın, markayı — «Shtrih-PRINT (Shtrih-M)», «Rongta», «TM-30F (Dahua)» veya «AI tartı» — seçin, adresi girin, «Bağlantıyı kontrol et» ve «Kaydet» düğmelerine basın.\nШаг 3. Bu tartının «Ürünleri gönder» düğmesine basın.\nШаг 4. «Ürünleri tartıya gönder» penceresinde ürünleri işaretleyin («Tümünü seç» / «Seçimi kaldır»), gerekirse «Başlangıç PLU:» değerini girin.\nШаг 5. «Tartıya gönder» düğmesine basın ya da dosyayı tartıya elle yüklemek için «CSV kaydet» düğmesine basın.\nВажно: «Start» planında tartıya gönderim ücretli bir ek özelliktir («Pazaryeri» → «Ek özellikler»). Tüm tartılar için tam kılavuz «Tartılar» bölümündedir.",
+       "text": "Шаг 1. «Ayarlar» → «Tartılar» (sahip programı) bölümünde «Etiketli tartı» sekmesini açın.\nШаг 2. Tartının «Ayarla…» düğmesine (veya «+ Tartı ekle») basın, markayı — «Shtrih-PRINT (Shtrih-M)», «Rongta», «TM-30F (Dahua)» veya «AI tartı» — seçin, adresi girin, «Bağlantıyı kontrol et» ve «Kaydet» düğmelerine basın.\nШаг 3. Bu tartının «Ürünleri gönder» düğmesine basın.\nШаг 4. «Ürünleri tartıya gönder» penceresinde ürünleri işaretleyin («Tümünü seç» / «Seçimi kaldır»), gerekirse «Başlangıç PLU:» değerini girin.\nШаг 5. «Tartıya gönder» düğmesine basın ya da dosyayı tartıya elle yüklemek için «CSV kaydet» düğmesine basın.\nВажно: «Start» planında tartıya gönderim ücretli bir ek özelliktir («Pazaryeri» → «Ek özellikler»). Tüm tartılar için tam kılavuz «Tartılar» bölümündedir. Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
        "keywords": [
         "plu",
         "shtrikh terazi",
@@ -2469,7 +2496,7 @@
       {
        "id": "весы-с-чего-начать-какие-бывают-весы-и-где-их-настройки",
        "title": "Nereden başlamalı: tartı türleri ve ayarlarının yeri",
-       "text": "Kasa iki tür tartıyla çalışır.\n1) Kasadaki tartı — ürünü satış sırasında tartar. Kabloyla COM portuna (veya Windows'un COM portu olarak gördüğü USB adaptöre) bağlanır; ağırlık «Ürünü tart» penceresine gelir.\n2) Etiket basan tartılar — Shtrih-PRINT (Shtrikh-M), Rongta, TM-30F (Dahua) ve «AI tartı». Kasa bunlara tartılı ürün listesini (PLU) gönderir, tartı barkodlu etiket basar, kasa da bu etiketi tarayıcıyla okur.\nШаг 1. ☰ → «Ayarlar» → «Tartılar» bölümünü açın. Üstte dört sekme vardır.\nШаг 2. «Kasadaki tartı» — «Tartı sorgulamasını etkinleştir» ve COM portu ayarları.\nШаг 3. «Etiketli tartı» — «Mağazadaki tartılar» listesi (her tartının kendi adı, markası, adresi ve kategorileri vardır), «+ Tartı ekle» düğmesi ve altta «Tartı barkoda ne basar».\nШаг 4. «Barkod: ağırlık / tutar» — kasanın etiketleri nasıl okuduğu: her 20–29 öneki için ağırlık veya tutar ve «Etiketten ayarla».\nШаг 5. «Fiyat ekranı» — müşteri fiyat göstergesi (tartı değildir).\nШаг 6. «Kasadaki tartı» ve «Fiyat ekranı» sekmelerinde değişiklik yaptıktan sonra sayfanın altındaki «Kaydet» düğmesine basın. Etiketli tartılar kendi ayar penceresinde kaydedilir.\nВажно: «Start» planında «Etiketli tartı» sekmesi, ek özellik satın alınana kadar gizlidir («Pazaryeri» → «Ek özellikler»).",
+       "text": "Kasa iki tür tartıyla çalışır.\n1) Kasadaki tartı — ürünü satış sırasında tartar. Kabloyla COM portuna (veya Windows'un COM portu olarak gördüğü USB adaptöre) bağlanır; ağırlık «Ürünü tart» penceresine gelir.\n2) Etiket basan tartılar — Shtrih-PRINT (Shtrikh-M), Rongta, TM-30F (Dahua) ve «AI tartı». Kasa bunlara tartılı ürün listesini (PLU) gönderir, tartı barkodlu etiket basar, kasa da bu etiketi tarayıcıyla okur.\nШаг 1. ☰ → «Ayarlar» → «Tartılar» bölümünü açın. Üstte dört sekme vardır.\nШаг 2. «Kasadaki tartı» — «Tartı sorgulamasını etkinleştir» ve COM portu ayarları.\nШаг 3. «Etiketli tartı» — «Mağazadaki tartılar» listesi (her tartının kendi adı, markası, adresi ve kategorileri vardır), «+ Tartı ekle» düğmesi ve altta «Tartı barkoda ne basar».\nШаг 4. «Barkod: ağırlık / tutar» — kasanın etiketleri nasıl okuduğu: her 20–29 öneki için ağırlık veya tutar ve «Etiketten ayarla».\nШаг 5. «Fiyat ekranı» — müşteri fiyat göstergesi (tartı değildir).\nШаг 6. «Kasadaki tartı» ve «Fiyat ekranı» sekmelerinde değişiklik yaptıktan sonra sayfanın altındaki «Kaydet» düğmesine basın. Etiketli tartılar kendi ayar penceresinde kaydedilir.\nВажно: tartıya fiyat gönderme «Standart» tarifesine dahildir; «Start», «Mini» ve «Özel» tarifelerde ayrıca bağlanır («Pazaryeri» → «Ek özellikler» → «Tartı»), daha önce kullananlara 30 gün erişim verilir. Kasada tartım ve «Barkod: ağırlık / tutar» sekmesi ücretsizdir. Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
        "keywords": [
         "tartı",
         "terazi",
@@ -2698,7 +2725,7 @@
       {
        "id": "весы-памятка-massa-k",
        "title": "Not: Massa-K tartı — nasıl bağlanır, gönderilir ve kontrol edilir",
-       "text": "Kasiyer için kısaca. Etiket basan Massa-K tartılar uygundur: R ve SL serisi (örneğin MK-RP10, MK-RL10). VP/VPM tartılar henüz desteklenmiyor, etiket basmayan MK-A21'e ürün yüklenmez.\nШаг 1. Tartının kendisinde ağı (Ethernet) açın: kasa bilgisayarıyla aynı ağdan bir IP, port 5001.\nШаг 2. «Ayarlar» → «Tartılar» → «Massa-K» markası → «Massa-K tartı ayarları» → «Hızlı kurulum»: tartı IP'sini girip «Bağlantıyı kontrol et»e basın. «Massa-K tartısı bağlı» ve seri numarası görünmeli. Bu yalnızca okumadır — tartıda hiçbir şey değişmez.\nШаг 3. «Teknisyen için» sekmesinde «Deneme paketini günlüğe»ye basın: çerçeveler yalnızca massak-exchange.log günlük dosyasına yazılır, tartıya hiçbir şey gitmez.\nШаг 4. «Tartı» penceresinde TEK bir tartılı ürün işaretleyin (PLU numarası olmalı) ve «Tartıya gönder»e basın. Kasa onay ister — «Gönder»e basın. Adetli ürünler Massa-K'ya gönderilmez, satırda uyarı olur.\nШаг 5. Tartıda ürünü PLU ile bulun: ad ve fiyat doğru mu? Etiket basıp kasayla okutun: aynı ürün ve aynı ağırlık açılmalı.\nШаг 6. Her şey doğruysa — «Massa-K tartı ayarları» → «Teknisyen için» → «Tartıda doğrulandı: etiket doğru çıktı»yı işaretleyin. Bundan sonra diğer ürünleri gönderebilirsiniz.\nШаг 7. «Bağlantı yok»: IP'yi, kabloyu, 5001 portunu, tartının açık ve kasayla aynı ağda olduğunu kontrol edin. Bir şey yanlışsa (fiyat ×100, boş ad) — ustaya «İletişim günlüğü» dosyasını (massak-exchange.log) gönderin.",
+       "text": "Kasiyer için kısaca. Etiket basan Massa-K tartılar uygundur: R ve SL serisi (örneğin MK-RP10, MK-RL10). VP/VPM tartılar henüz desteklenmiyor, etiket basmayan MK-A21'e ürün yüklenmez.\nШаг 1. Tartının kendisinde ağı (Ethernet) açın: sahip programının bilgisayarıyla aynı ağdan bir IP, port 5001.\nШаг 2. «Ayarlar» → «Tartılar» → «Massa-K» markası → «Massa-K tartı ayarları» → «Hızlı kurulum»: tartı IP'sini girip «Bağlantıyı kontrol et»e basın. «Massa-K tartısı bağlı» ve seri numarası görünmeli. Bu yalnızca okumadır — tartıda hiçbir şey değişmez.\nШаг 3. «Teknisyen için» sekmesinde «Deneme paketini günlüğe»ye basın: çerçeveler yalnızca massak-exchange.log günlük dosyasına yazılır, tartıya hiçbir şey gitmez.\nШаг 4. «Tartı» penceresinde TEK bir tartılı ürün işaretleyin (PLU numarası olmalı) ve «Tartıya gönder»e basın. Kasa onay ister — «Gönder»e basın. Adetli ürünler Massa-K'ya gönderilmez, satırda uyarı olur.\nШаг 5. Tartıda ürünü PLU ile bulun: ad ve fiyat doğru mu? Etiket basıp kasayla okutun: aynı ürün ve aynı ağırlık açılmalı.\nШаг 6. Her şey doğruysa — «Massa-K tartı ayarları» → «Teknisyen için» → «Tartıda doğrulandı: etiket doğru çıktı»yı işaretleyin. Bundan sonra diğer ürünleri gönderebilirsiniz.\nШаг 7. «Bağlantı yok»: IP'yi, kabloyu, 5001 portunu, tartının açık ve kasayla aynı ağda olduğunu kontrol edin. Bir şey yanlışsa (fiyat ×100, boş ad) — ustaya «İletişim günlüğü» dosyasını (massak-exchange.log) gönderin.",
        "keywords": [
         "памятка",
         "масса-к",
@@ -2977,7 +3004,7 @@
       {
        "id": "весы-как-отправить-товары-на-весы-окно-весы",
        "title": "Ürünler tartıya nasıl gönderilir: «Ürünleri tartıya gönder» penceresi",
-       "text": "Шаг 1. «Ayarlar» → «Tartılar» (sahip programı) → «Etiketli tartı» sekmesini açın ve istediğiniz tartının «Ürünleri gönder» düğmesine basın. «Ürünleri tartıya gönder» penceresi açılır.\nШаг 2. Üstte tartı listesi (tartıyı değiştirir), altında marka, adres, gönderim yolu ve son bağlantı kontrolü bulunur. «Bağlantıyı kontrol et» — şimdi kontrol et, «Değiştir…» — bu tartının ayar penceresi.\nШаг 3. Tabloda «Tartılı ürün» açık olan tüm ürünler var: «Ürün», «PLU», «Kategori», «Birim», «Fiyat», «Sonuç». Bu tartının kategorilerindeki ürünler (veya geçen sefer işaretlenenler) işaretlidir. «Ara: ad, PLU veya kod» alanı ve kategori listesi tabloyu daraltır; «Tümünü seç» / «Seçimi kaldır» görünen satırlara uygulanır; yanında «İşaretli: N / M» yazar.\nШаг 4. «Ürüne sabit PLU» — her ürünün kendi PLU numarası vardır; sonraki gönderimlerde, ürün eklerken, aramada ve sıralamada değişmez. Yeni ürün «Başlangıç PLU:»dan itibaren en küçük boş numarayı alır (gönderilene kadar italik görünür). Numarayı PLU sütununda düzeltebilirsiniz — gönderimde kasa ürünü taşır, tartı tuşlarını yeni numaraya aktarır ve eski hücreyi temizler.\nШаг 5. Doğrudan gönderimde (Shtrih-PRINT «Doğrudan ağ üzerinden» ve TM-30F) «Barkod kodu» sütunu ve «Etiket barkodu…» düğmesi görünür; Shtrih-PRINT doğrudanda ayrıca «Tuş» sütunu vardır.\nШаг 6. Altta «Kasa etiketleri okur: 20 — ağırlık · 21 — tutar…» satırı ve «Etiketten ayarla…» düğmesi bulunur — fişteki tutar etiketle uyuşmuyorsa.\nШаг 7. «Tartıya gönder» düğmesine basın. «Sonuç» sütununda her satır için «✓ gönderildi» (sunucu üzerinden — «✓ sunucuya iletildi») veya neden, özet ise alttaki satırda görünür. «CSV kaydet» (TM-30F'te — «Dosyayı kaydet ▾») listeyi dosyaya kaydeder.\nВажно: Shtrih-PRINT'e doğrudan gönderimde tartıda programlama modu açıksa kasa «Tartı meşgul» yanıtını verir — tartıda normal moda dönün. «Start» planında tartıya gönderim ücretli bir ek özelliktir («Pazaryeri» → «Ek özellikler»).",
+       "text": "Шаг 1. «Ayarlar» → «Tartılar» (sahip programı) → «Etiketli tartı» sekmesini açın ve istediğiniz tartının «Ürünleri gönder» düğmesine basın. «Ürünleri tartıya gönder» penceresi açılır.\nШаг 2. Üstte tartı listesi (tartıyı değiştirir), altında marka, adres, gönderim yolu ve son bağlantı kontrolü bulunur. «Bağlantıyı kontrol et» — şimdi kontrol et, «Değiştir…» — bu tartının ayar penceresi.\nШаг 3. Tabloda «Tartılı ürün» açık olan tüm ürünler var: «Ürün», «PLU», «Kategori», «Birim», «Fiyat», «Sonuç». Bu tartının kategorilerindeki ürünler (veya geçen sefer işaretlenenler) işaretlidir. «Ara: ad, PLU veya kod» alanı ve kategori listesi tabloyu daraltır; «Tümünü seç» / «Seçimi kaldır» görünen satırlara uygulanır; yanında «İşaretli: N / M» yazar.\nШаг 4. «Ürüne sabit PLU» — her ürünün kendi PLU numarası vardır; sonraki gönderimlerde, ürün eklerken, aramada ve sıralamada değişmez. Yeni ürün «Başlangıç PLU:»dan itibaren en küçük boş numarayı alır (gönderilene kadar italik görünür). Numarayı PLU sütununda düzeltebilirsiniz — gönderimde kasa ürünü taşır, tartı tuşlarını yeni numaraya aktarır ve eski hücreyi temizler.\nШаг 5. Doğrudan gönderimde (Shtrih-PRINT «Doğrudan ağ üzerinden» ve TM-30F) «Barkod kodu» sütunu ve «Etiket barkodu…» düğmesi görünür; Shtrih-PRINT doğrudanda ayrıca «Tuş» sütunu vardır.\nШаг 6. Altta «Kasa etiketleri okur: 20 — ağırlık · 21 — tutar…» satırı ve «Etiketten ayarla…» düğmesi bulunur — fişteki tutar etiketle uyuşmuyorsa.\nШаг 7. «Tartıya gönder» düğmesine basın. «Sonuç» sütununda her satır için «✓ gönderildi» (sunucu üzerinden — «✓ sunucuya iletildi») veya neden, özet ise alttaki satırda görünür. «CSV kaydet» (TM-30F'te — «Dosyayı kaydet ▾») listeyi dosyaya kaydeder.\nВажно: Shtrih-PRINT'e doğrudan gönderimde tartıda programlama modu açıksa kasa «Tartı meşgul» yanıtını verir — tartıda normal moda dönün. «Start» planında tartıya gönderim ücretli bir ek özelliktir («Pazaryeri» → «Ek özellikler»). Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
        "keywords": [
         "tartıya gönder",
         "tartıya aktarım",

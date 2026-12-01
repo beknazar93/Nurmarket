@@ -335,7 +335,15 @@ public static class BackgroundReceiptsHost
             var canOpen = await shell.InitializeApplicationAsync(null, CancellationToken.None).ConfigureAwait(true);
             if (!canOpen)
             {
-                window.Close();
+                shell.AbandonBeforeShow(); // 2026-11-30 (задача H): вместо Close() — без вопросов о неотправленном для не показанного окна
+                // Подписка истекла — экран входа с текстом (раньше окно-«ошибка» и пустой экран).
+                if (NurMarketKassa.AvaloniaHost.Services.SubscriptionLoginGate.TakePending() is { } subscriptionNotice)
+                {
+                    NurMarketKassa.ViewModels.AuthViewModel.StartupNotice = subscriptionNotice;
+                    var login = App.GetRequiredService<LoginWindow>();
+                    desktop.MainWindow = login;
+                    login.Show();
+                }
                 return;
             }
 

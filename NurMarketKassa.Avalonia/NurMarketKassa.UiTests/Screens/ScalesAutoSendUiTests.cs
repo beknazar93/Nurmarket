@@ -29,6 +29,7 @@ public sealed class ScalesAutoSendUiTests : IDisposable
     private readonly LabelScaleProfile _profile;
     private readonly (bool Auto, DateTime? At, int Count, string? Error) _savedAuto;
     private readonly string _savedBrandOfProfile;
+    private readonly (string Ip, int Port) _savedAddress;
 
     public ScalesAutoSendUiTests()
     {
@@ -47,6 +48,9 @@ public sealed class ScalesAutoSendUiTests : IDisposable
         CatalogCacheService.Products.Add(Tile("c", "Сыр российский", "650", 3));
         _savedAuto = (_profile.AutoSend, _profile.AutoSendAt, _profile.AutoSendCount, _profile.AutoSendError);
         _savedBrandOfProfile = _profile.Brand;
+        _savedAddress = (_profile.Ip, _profile.Port);
+        _profile.Ip = "127.0.0.1"; // 2026-11-29: автоотправка теперь всегда берёт адрес и способ из профиля (Activate) — у профиля тот же закрытый адрес
+        _profile.Port = 9;
         _profile.Brand = "tm";
         _profile.AutoSend = true;
         _profile.AutoSendAt = new DateTime(2026, 11, 13, 14, 32, 0);
@@ -65,6 +69,7 @@ public sealed class ScalesAutoSendUiTests : IDisposable
         CatalogCacheService.Products.AddRange(_savedProducts);
         (_profile.AutoSend, _profile.AutoSendAt, _profile.AutoSendCount, _profile.AutoSendError) = _savedAuto;
         _profile.PluNumbers.Remove("a");
+        (_profile.Ip, _profile.Port) = _savedAddress;
         // 2026-11-20: тест оставлял общим весам марку «tm» и (если создавал стартовые весы в кыргызском/другом языке) имя «Тараза 1» — снимок «Настройки → Весы»
         // (ru, «Весы 1 · Штрих-ПРИНТ») потом расходился в полном прогоне. Возвращаем марку и русское имя стартовых весов.
         _profile.Brand = _savedBrandOfProfile;
@@ -253,6 +258,25 @@ public sealed class ScalesAutoSendUiTests : IDisposable
         result.Sent.Should().Be(0);
         result.Error.Should().NotBeNullOrWhiteSpace();
         LabelScaleStore.Active.Id.Should().Be(idBefore, "выбор весов возвращён");
+    }
+
+    [AvaloniaFact]
+    public async Task SilentAutoSend_AlwaysActivatesTheProfile_EvenWhenItIsAlreadySelected()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        _profile.PluNumbers["a"] = 1;
+        LabelScaleStore.Activate(_profile);
+        // 2026-11-29: общие настройки разошлись с профилем (окна марок, «Отмена» в настройках весов) — профиль TM-30F, а в общих настройках другая марка.
+        // Раньше выбор весов переключался только при смене весов, скрытое окно читало марку из общих настроек и уходило в ветку «—» без повтора.
+        UserPreferences.Instance.ScaleBrand = "shtrikh";
+
+        var result = await ScalesPluWindow.RunAutoSendAsync(_profile, new[] { "a" });
+
+        UserPreferences.Instance.ScaleBrand.Should().Be("tm", "перед отправкой профиль всегда становится выбранным: способ и адрес — из профиля");
+        result.Ok.Should().BeFalse("весов по 127.0.0.1:9 нет");
+        result.Retry.Should().BeTrue("отправка пошла по марке профиля (TM-30F): без связи — повтор позже, а не «—» без повтора");
+        result.Error.Should().NotBe("—");
     }
 
     [AvaloniaFact]

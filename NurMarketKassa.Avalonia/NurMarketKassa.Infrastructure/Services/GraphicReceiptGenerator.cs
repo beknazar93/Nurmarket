@@ -54,6 +54,11 @@ namespace NurMarketKassa.Services
 
         public bool ShowQrCode { get; set; } = false;
 
+        /// <summary>2026-12-01 (владелец: «QR-код невозможно настроить»): сторона QR на чеке в точках (было жёстко 88 ≈ 11 мм — плохо сканировался) и положение 0/1/2 = слева/центр/справа.</summary>
+        public int QrSizePx { get; set; } = 88;
+
+        public int QrAlign { get; set; } = 1;
+
         public string StoreAddress { get; set; } = "";
 
         public string? StoreInn { get; set; }

@@ -3955,6 +3955,18 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         CartMessage = Tr.T("Чек возвращён.", "Чек кайтарылды.", "Receipt restored.", "Fiş geri getirildi.", "Chek qaytarildi.");
     }
 
+    /// <summary>2026-11-29 (жалоба «товар долго лежит в корзине — в редких случаях трудно удалить»): команда удаления одна на все строки и занята, пока открыто окно причины/кода доступа
+    /// или не закончилось прошлое удаление; нажатие «удалить» в это время молча пропадало. Теперь кассир видит подсказку, а в журнале остаётся строка [CART].</summary>
+    internal void NotifyRemoveLineBusy()
+    {
+        PosLogger.Log("CART: нажатие «удалить из чека» пропущено — команда удаления занята (открыто окно причины/кода доступа или прошлое удаление не закончилось).", "CART");
+        CartMessage = Tr.T("Удаление занято: закончите прошлое действие (окно причины или кода доступа) и нажмите «Удалить» ещё раз.",
+            "Өчүрүү бош эмес: мурунку аракетти (себеп же кирүү коду терезеси) бүтүрүп, «Өчүрүү» баскычын кайра басыңыз.",
+            "Removal is busy: finish the previous action (reason or access code window) and press “Delete” again.",
+            "Silme meşgul: önceki işlemi (neden veya erişim kodu penceresi) bitirin ve «Sil» düğmesine yeniden basın.",
+            "O'chirish band: oldingi amalni (sabab yoki kirish kodi oynasi) tugating va «O'chirish» tugmasini yana bosing.");
+    }
+
     private async Task RemoveLineAsync(CartLineItemVm? line)
     {
         if (line is null || string.IsNullOrWhiteSpace(line.ItemId))
@@ -3982,7 +3994,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                     $"Enter your access code to remove \"{line.Title}\" from the receipt.",
                     $"«{line.Title}» ürününü fişten silmek için erişim kodunuzu girin.",
                     $"«{line.Title}» mahsulotini chekdan o'chirish uchun kirish kodingizni kiriting."))
-                .ConfigureAwait(false))
+                .ConfigureAwait(true)) // 2026-11-29: было false — на Android (асинхронное окно кода) продолжение уходило в пул, а SyncLinesAndTotals меняет Lines экрана; true возвращает на UI-поток
             return;
 
         // 2026-10-17, этап 4: снимок строки до удаления — для журнала «Удалено из чека».
@@ -4834,6 +4846,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                     ShowHaggle = showHaggle,
                     HaggleCommand = showHaggle ? HaggleLineCommand : null,
                     RemoveCommand = RemoveLineCommand,
+                    RemoveBusyNotice = NotifyRemoveLineBusy,
                     IncreaseCommand = IncreaseQuantityCommand,
                     DecreaseCommand = DecreaseQuantityCommand,
                     WeighCommand = WeighLineCommand,

@@ -99,6 +99,9 @@ public sealed class UpdateCheckService : IUpdateCheckService
 
     private static bool TryParseVersion(string raw, out Version version)
     {
+        // 2026-11-29: теги Linux-выпусков — «linux-1.17.99» (ManualUpdateCheck.TryParseReleaseTag); раньше они не разбирались и значок «доступно обновление» на Linux не появлялся.
+        if (ManualUpdateCheck.TryParseReleaseTag(raw, out version))
+            return true;
         var cleaned = raw.Trim().TrimStart('v', 'V');
         return Version.TryParse(cleaned, out version!);
     }

@@ -60,7 +60,11 @@ public static class LocalShiftTotals
             {
                 decimal.TryParse(entry.CashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var prepaid);
                 prepaid = Math.Min(Math.Max(0m, prepaid), sum);
-                cash += prepaid;
+                // 2026-12-01: безналичная часть предоплаты долга (NonCashReceived) — в «Безнал», а не в «Наличные»
+                decimal.TryParse(entry.NonCashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var prepaidNonCash);
+                prepaidNonCash = Math.Min(Math.Max(0m, prepaidNonCash), prepaid);
+                cash += prepaid - prepaidNonCash;
+                nonCash += prepaidNonCash;
                 debt += sum - prepaid;
             }
             else if (string.Equals(entry.PaymentMethod, "cash", StringComparison.OrdinalIgnoreCase))

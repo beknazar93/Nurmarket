@@ -1914,7 +1914,16 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
     }
 
     /// <summary>2026-10-28: сумма строки — округление до копеек по ИТОГУ (3 × 12,333 = 36,999 → 37,00), а не по цене (ReceivingPricing.LineTotal).</summary>
-    public double LineTotal => NurMarketKassa.Services.ReceivingPricing.LineTotal(Quantity, PurchasePrice);
+    // 2026-12-01 («Выход мяса»: «Итого приход» 119 999,99 при «К оплате поставщику» 120 000,00): у строки с выходом мяса сумма — точная сумма закупки (платим поставщику всю сумму),
+    // если «количество × цена» отличается от неё лишь округлением цены до 4 знаков (CarcassYield.ExactOrNull); иначе — как у сервера. Остальные строки — без изменений.
+    public double LineTotal
+    {
+        get
+        {
+            var byServer = NurMarketKassa.Services.ReceivingPricing.LineTotal(Quantity, PurchasePrice);
+            return NurMarketKassa.Services.CarcassYield.ExactOrNull(CarcassExactTotal, byServer) is { } exact ? exact : byServer;
+        }
+    }
 
     /// <summary>2026-10-19: закупка по скану накладной (InvoiceEditorWindow) — категория и весовой товар у нового товара, как раньше
     /// давал скан при создании товара напрямую. Приёмка склада их не задаёт (null / false — как прежде).</summary>
