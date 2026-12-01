@@ -786,8 +786,8 @@
   <x:String x:Key="posSettings.screen.upsell">Upsell suggestions</x:String>
   <x:String x:Key="posSettings.screen.upsellDesc">Above the receipt total — a product often bought together with the items in the receipt (from 90 days of receipts, in stock only). “Add” puts it in the receipt, “Skip” stops suggesting it in this receipt.</x:String>
   <x:String x:Key="posSettings.screen.autostart">Launch with Windows</x:String>
-  <x:String x:Key="posSettings.screen.lowPerfMode">Low-power device mode</x:String>
-  <x:String x:Key="posSettings.screen.lowPerfModeDesc">Software rendering instead of the graphics card — for older all-in-one PCs and low-end laptops. Requires restarting the till.</x:String>
+  <x:String x:Key="posSettings.screen.lowPerfMode">Light interface</x:String>
+  <x:String x:Key="posSettings.screen.lowPerfModeDesc">No animations, blur, patterns, shadows or wallpapers; the catalog refreshes less often. Does not change rendering (graphics card) or button size. Applies right away.</x:String>
   <x:String x:Key="posSettings.screen.autoTouchKeyboard">Auto-show touch keyboard</x:String>
   <x:String x:Key="posSettings.screen.showCatalogPhotos">Show product photos in the catalog</x:String>
   <x:String x:Key="posSettings.screen.showCatalogPhotosDesc">If a product has no uploaded photo, only the name is shown.</x:String>

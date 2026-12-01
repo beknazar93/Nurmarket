@@ -44,6 +44,27 @@ public static class ReceiptQrSizes
     }
 }
 
+/// <summary>2026-12-02 («Редактор чека»: отступы и QR прямо в редакторе): «вид ленты» — отступы сверху/снизу (мм) и QR (размер, положение, подпись). Лежит в тех же полях
+/// UserPreferences, что и карточка «Отступы и QR чека» на странице «Печать» (одна правда); редактор держит копию, пока не нажато «Сохранить».</summary>
+public readonly record struct ReceiptTapeLook(int TopMm, int BottomMm, int QrSize, int QrAlign, string? QrCaption)
+{
+    /// <summary>Значения по умолчанию (как у новой установки): отступ сверху 0, снизу 8 мм, QR средний по центру, стандартная подпись.</summary>
+    public static ReceiptTapeLook Default => new(ReceiptMargins.DefaultTopMm, ReceiptMargins.DefaultBottomMm, 1, 1, null);
+
+    public static ReceiptTapeLook From(UserPreferences p) =>
+        new(ReceiptMargins.ClampMm(p.ReceiptTopMarginMm), ReceiptMargins.ClampMm(p.ReceiptBottomMarginMm),
+            Math.Clamp(p.ReceiptQrSize, 0, 2), ReceiptQrSizes.Align(p.ReceiptQrAlign), p.ReceiptQrCaption);
+
+    public void ApplyTo(UserPreferences p)
+    {
+        p.ReceiptTopMarginMm = ReceiptMargins.ClampMm(TopMm);
+        p.ReceiptBottomMarginMm = ReceiptMargins.ClampMm(BottomMm);
+        p.ReceiptQrSize = Math.Clamp(QrSize, 0, 2);
+        p.ReceiptQrAlign = ReceiptQrSizes.Align(QrAlign);
+        p.ReceiptQrCaption = QrCaption;
+    }
+}
+
 /// <summary>2026-12-01 (владелец: «очень большой отступ сверху и снизу чека»): отступы чековой печати в мм (203 dpi: 8 точек = 1 мм).
 /// Раньше после последней строки шли LF + «ESC d 3» (около 17 мм) и затем GS V 66 0 (промотка до ножа) — пустого места 20+ мм.
 /// Теперь добавочная промотка — настраиваемая, по умолчанию 8 мм (нож у большинства принтеров в 5–8 мм от головки; GS V 66 0 прокручивает ещё и сам).</summary>
@@ -55,6 +76,10 @@ public static class ReceiptMargins
     public const int DotsPerMm = 8;
 
     public static int ClampMm(int mm) => Math.Clamp(mm, 0, MaxMm);
+
+    /// <summary>2026-12-02 («Редактор чека»: отступы прямо в редакторе): значение поля → мм; пустое/нечисловое (null) — не меняет прежнее.</summary>
+    public static int Pick(decimal? fieldValue, int previousMm) =>
+        fieldValue is { } v ? ClampMm((int)Math.Round(v, MidpointRounding.AwayFromZero)) : ClampMm(previousMm);
 
     public static int TopMm => ClampMm(UserPreferences.Instance.ReceiptTopMarginMm);
     public static int BottomMm => ClampMm(UserPreferences.Instance.ReceiptBottomMarginMm);

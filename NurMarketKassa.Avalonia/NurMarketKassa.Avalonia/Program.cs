@@ -352,22 +352,10 @@ internal static class Program
         if (!OperatingSystem.IsWindows())
             builder = builder.With(NurMarketKassa.AvaloniaHost.Services.IconFontFallback.Options);
 
-        if (IsLowPerformanceModeEnabled())
-        {
-            // Программный рендер вместо GPU-ускорения: медленнее на сложных сценах,
-            // зато не зависит от старых/проблемных видеодрайверов на слабых моноблоках.
-            builder = builder.With(new Win32PlatformOptions
-            {
-                RenderingMode = new[] { Win32RenderingMode.Software },
-            });
-            // 2026-10-29: то же для Linux (X11) и macOS — раньше «слабое устройство» работало только в Windows.
-            if (OperatingSystem.IsLinux())
-                builder = builder.With(new X11PlatformOptions { RenderingMode = new[] { X11RenderingMode.Software } });
-            else if (OperatingSystem.IsMacOS())
-                builder = builder.With(new AvaloniaNativePlatformOptions { RenderingMode = new[] { AvaloniaNativeRenderingMode.Software } });
-        }
+        // 2026-12-02 (отзыв клиента: «режим слабого устройства ухудшает»): «лёгкий интерфейс» (LowPerformanceMode) больше не включает программную отрисовку
+        // (раньше здесь был Software для Win32/X11/macOS) — на слабых моноблоках видеокарта быстрее ЦП. Программная — только выбор «Режим отрисовки → Программный».
         // 2026-11-11: выбранный режим отрисовки Windows («Совместимый» / «Программный»); «Авто» — параметры по умолчанию, как было.
-        else if (OperatingSystem.IsWindows()
+        if (OperatingSystem.IsWindows()
                  && NurMarketKassa.AvaloniaHost.Services.RenderModeWin32.BuildOptions(
                      NurMarketKassa.AvaloniaHost.Services.RenderModeSettings.EffectiveMode, lowPerformance: false) is { } win32)
         {

@@ -1,0 +1,66 @@
+using Avalonia.Controls;
+using Avalonia.Threading;
+using NurMarketKassa.Services;
+
+namespace NurMarketKassa.AvaloniaHost.Services;
+
+/// <summary>2026-12-02 (плохой отзыв клиента: «режим слабого устройства ухудшает, рандомные ошибки»): чтобы в журнале было видно, на каком железе и в каких режимах работает касса,
+/// — одна строка при старте (ядра, память, отрисовка, экран, сенсор, «Сенсорный режим», «Лёгкий интерфейс») и лёгкий сторож подвисаний интерфейса: если поток интерфейса
+/// не отвечал дольше 500 мс — строка [UI] (не чаще раза в 10 с). Сторож — таймер 250 мс, сам ничего не грузит.</summary>
+public static class DeviceDiagnostics
+{
+    /// <summary>Порог: дольше этого интерфейс «подвис» (мс сверх такта таймера).</summary>
+    public const double StallThresholdMs = 500;
+
+    /// <summary>Не чаще одной строки в этот срок.</summary>
+    public static readonly TimeSpan LogGap = TimeSpan.FromSeconds(10);
+
+    /// <summary>Сколько подвисаний замечено за этот запуск (диагностика, тесты).</summary>
+    public static int StallCount { get; private set; }
+
+    private static bool _started;
+
+    /// <summary>Чистое правило: писать ли строку о подвисании (лаг сверх такта, когда писали в прошлый раз).</summary>
+    public static bool ShouldLogStall(double lagMs, DateTime lastLogUtc, DateTime nowUtc) =>
+        lagMs > StallThresholdMs && nowUtc - lastLogUtc >= LogGap;
+
+    /// <summary>Строка о железе и режимах (чистая функция — тесты).</summary>
+    public static string HardwareLine(int cores, long memoryBytes, string renderMode, double screenW, double screenH, double scaling, bool hasTouch, string touchMode, bool lightInterface) =>
+        $"Железо: ядер {cores}, память {memoryBytes / (1024 * 1024)} МБ, отрисовка «{renderMode}», экран {screenW:0}×{screenH:0} (масштаб {scaling:0.##}), сенсор {(hasTouch ? "есть" : "нет")}, «Сенсорный режим» {touchMode}, «Лёгкий интерфейс» {(lightInterface ? "вкл" : "выкл")}.";
+
+    /// <summary>Главное окно показано: строка о железе и запуск сторожа (повторный вызов ничего не делает).</summary>
+    public static void Start(TopLevel top)
+    {
+        if (_started)
+            return;
+        _started = true;
+        try
+        {
+            var (memory, cores) = WeakPcAdvisor.Probe();
+            var (w, h, scale) = ScreenProfile.ScreenOf(top);
+            var prefs = UserPreferences.Instance;
+            PosLogger.Log(HardwareLine(cores, memory, RenderModeSettings.Current?.Effective ?? "—", w, h, scale, ScreenProfile.HasTouchScreen, prefs.TouchMode, prefs.LowPerformanceMode), "INFO");
+
+            var interval = TimeSpan.FromMilliseconds(250);
+            var last = DateTime.UtcNow;
+            var lastLog = DateTime.MinValue;
+            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = interval };
+            timer.Tick += (_, _) =>
+            {
+                var now = DateTime.UtcNow;
+                var lag = (now - last - interval).TotalMilliseconds;
+                last = now;
+                if (!ShouldLogStall(lag, lastLog, now))
+                    return;
+                lastLog = now;
+                StallCount++;
+                PosLogger.Log($"Интерфейс не отвечал около {lag:0} мс (подвисание). Всего за запуск: {StallCount}.", "UI");
+            };
+            timer.Start();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Диагностика железа не запущена: {ex.Message}", "WARNING");
+        }
+    }
+}

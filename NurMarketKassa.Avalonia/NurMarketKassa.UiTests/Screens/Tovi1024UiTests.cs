@@ -287,8 +287,8 @@ public sealed class Tovi1024UiTests
 
     public static IEnumerable<object[]> DialogCases()
     {
-        foreach (var name in new[] { "checkout", "checkout-cash", "checkout-debt", "open-shift", "close-shift", "return-sale", "pay-debt", "deferred-carts", "cash-history", "shift-details", "sale-success", "login", "receipt-history", "debts" })
-        foreach (var (w, h) in new[] { (1024, 768), (1024, 600) })
+        foreach (var name in new[] { "checkout", "checkout-cash", "checkout-debt", "open-shift", "close-shift", "return-sale", "pay-debt", "deferred-carts", "cash-history", "shift-details", "sale-success", "login", "receipt-history", "debts", "product-edit" }) // 2026-12-02: + карточка товара и экран 1366×768 (сенсорный режим «Включён» на моноблоке, где Windows видит палец как мышь)
+        foreach (var (w, h) in new[] { (1024, 768), (1024, 600), (1366, 768) })
             yield return [name, w, h];
     }
 

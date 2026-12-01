@@ -26,8 +26,8 @@ public sealed partial class SyncService : IDisposable
 
     // На слабых устройствах (см. UserPreferences.LowPerformanceMode) реже гоняем
     // полную синхронизацию каталога, чтобы не конкурировать с UI-потоком за CPU/диск.
-    private static TimeSpan CurrentSyncInterval =>
-        UserPreferences.Instance.LowPerformanceMode ? SyncInterval * 2 : SyncInterval;
+    // 2026-12-02 (отзыв клиента про «слабое устройство»): отправку офлайн-продаж «лёгкий интерфейс» не замедляет — выигрыш мизерный, а продажи дольше висят в очереди.
+    private static TimeSpan CurrentSyncInterval => SyncInterval;
 
     private readonly ISalesApiService _sales;
     private readonly IAuthApiService _auth;

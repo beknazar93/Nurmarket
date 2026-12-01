@@ -135,7 +135,7 @@
           <!-- Таблица чеков -->
           <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
             <Grid>
-              <DataGrid x:Name="SalesDataGrid"
+              <DataGrid x:Name="SalesDataGrid" Classes="touch-rows"
                         x:CompileBindings="False"
                         DoubleTapped="SalesDataGrid_DoubleTapped"
                         ItemsSource="{Binding FilteredSales}"

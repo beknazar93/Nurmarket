@@ -110,6 +110,13 @@ public static class TouchFit
             }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         Control.LoadedEvent.AddClassHandler<Control>((c, _) => OnLoaded(c), RoutingStrategies.Direct);
+        // 2026-12-02 (отзыв клиента: «часть кнопок мелкие, часть крупные»): элементы, ставшие видимыми позже (блок долга/рассрочки в оплате, раскрывающиеся панели, вкладки), Loaded
+        // повторно не получают — подгоняем, когда они впервые получили размер (SizeChanged), если ещё не подогнаны.
+        Control.SizeChangedEvent.AddClassHandler<Control>((c, _) =>
+        {
+            if (IsCandidate(c) && !Done.TryGetValue(c, out var _done))
+                OnLoaded(c);
+        }, RoutingStrategies.Direct);
         // 2026-11-29: переключатель «Сенсорный режим» — открытые окна подхватывают выбор сразу, без перезапуска.
         UserPreferences.TouchModeChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(Reapply, Avalonia.Threading.DispatcherPriority.Background);
         // 2026-11-29: Windows-касса в сенсорном режиме — порог прокрутки пальцем 8 точек (раньше только Android): палец при нажатии «плывёт» на 3–8 точек, и прокрутка «съедала» нажатие
@@ -221,14 +228,15 @@ public static class TouchFit
         var changed = false;
         var before = new Original(c.MinHeight, c.MinWidth); // 2026-11-29: для возврата прежних размеров (Release)
         // Голое поле ввода внутри карточки-рамки (поиск, штрихкод «Табличной»/«Карточек») бывает 18–19 точек высотой: нажимают на всю рамку, но фокус берёт само поле.
-        var tiny = c is TextBox ? 14 : TinyBelow;
+        // 2026-12-02: кнопки (✕, «?», «i») от 16 точек — тоже цель нажатия; остальные элементы — от 24, как было.
+        var tiny = c is TextBox ? 14 : c is Button ? 16 : TinyBelow;
         if (b.Height < min - 0.5 && b.Height >= tiny && c.MinHeight < min)
         {
             c.MinHeight = min;
             changed = true;
         }
         // Ширина: только у «квадратных» кнопок-значков (✕, +, −, корзина); у широких кнопок и полей ширину задаёт раскладка.
-        if (c is Button && b.Width < min - 0.5 && b.Width >= TinyBelow && b.Width <= b.Height + 8 && c.MinWidth < min)
+        if (c is Button && b.Width < min - 0.5 && b.Width >= 16 && b.Width <= b.Height + 8 && c.MinWidth < min)
         {
             c.MinWidth = min;
             changed = true;

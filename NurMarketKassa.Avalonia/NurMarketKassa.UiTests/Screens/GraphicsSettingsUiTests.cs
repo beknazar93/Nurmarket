@@ -175,8 +175,9 @@ public sealed class GraphicsSettingsUiTests
         var software = RenderModeWin32.BuildOptions(RenderModeSettings.Software, lowPerformance: false)!;
         software.RenderingMode.Should().Equal(new[] { Win32RenderingMode.Software });
 
-        var low = RenderModeWin32.BuildOptions(RenderModeSettings.Compatible, lowPerformance: true)!;
-        low.RenderingMode.Should().Equal(new[] { Win32RenderingMode.Software }, "режим слабого устройства — программная отрисовка, как раньше");
+        // 2026-12-02: «лёгкий интерфейс» (раньше «слабое устройство») отрисовку не меняет: Авто остаётся Авто, выбор режима отрисовки — как выбран.
+        RenderModeWin32.BuildOptions(RenderModeSettings.Auto, lowPerformance: true).Should().BeNull("лёгкий интерфейс не включает программную отрисовку");
+        RenderModeWin32.BuildOptions(RenderModeSettings.Compatible, lowPerformance: true)!.RenderingMode.Should().Equal(new[] { Win32RenderingMode.AngleEgl, Win32RenderingMode.Software });
     }
 
     [Fact]
@@ -195,7 +196,10 @@ public sealed class GraphicsSettingsUiTests
         RenderModeSettings.Decide(RenderModeSettings.Compatible, false, false).Should().Be(new RenderModeSettings.StartupDecision("compat", "compat", false, true));
         RenderModeSettings.Decide(RenderModeSettings.Compatible, false, true).Should().Be(new RenderModeSettings.StartupDecision("compat", "auto", true, false),
             "маркер прошлого запуска на месте — прошлый запуск упал до окна, этот идёт в «Авто»");
-        RenderModeSettings.Decide(RenderModeSettings.Software, true, false).StartTrial.Should().BeFalse("слабое устройство и так программное — проверка не нужна");
+        RenderModeSettings.Decide(RenderModeSettings.Software, true, false).StartTrial.Should().BeTrue("2026-12-02: «Программный» — обычный выбор, проверка запуска нужна и при лёгком интерфейсе");
+        // Миграция: у клиента был включён «режим слабого устройства» (отрисовка «Авто») — запуск с видеокартой под проверкой; не открылось окно — программная, как было.
+        RenderModeSettings.Decide(RenderModeSettings.Auto, true, false).Should().Be(new RenderModeSettings.StartupDecision("auto", "auto", false, true));
+        RenderModeSettings.Decide(RenderModeSettings.Auto, true, true).Should().Be(new RenderModeSettings.StartupDecision("auto", "software", false, false, true));
         RenderModeSettings.Decide(RenderModeSettings.Auto, false, true).RolledBack.Should().BeFalse("режим уже «Авто» — откатывать нечего");
     }
 
@@ -327,7 +331,7 @@ public sealed class GraphicsSettingsUiTests
             UiShot.Pump();
             view.BlurCheck.IsEnabled.Should().BeFalse("в режиме слабого устройства переключатель неактивен");
             view.BlurCheck.IsChecked.Should().BeFalse();
-            Find<TextBlock>(view, "GfxBlurDesc").Text.Should().Contain("слабого устройства");
+            Find<TextBlock>(view, "GfxBlurDesc").Text.Should().Contain("Лёгком интерфейсе"); // 2026-12-02: режим переименован
             UserPreferences.Instance.ModalBackgroundBlur.Should().BeTrue("выбор пользователя не теряется — вернётся после выключения режима");
             view.LowPerformanceModeCheck.IsChecked = false;
             UiShot.Pump();

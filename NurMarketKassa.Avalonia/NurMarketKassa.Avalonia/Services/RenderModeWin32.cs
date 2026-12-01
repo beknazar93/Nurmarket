@@ -11,9 +11,7 @@ public static class RenderModeWin32
 {
     public static Win32PlatformOptions? BuildOptions(string? mode, bool lowPerformance)
     {
-        // «Режим слабого устройства» — программная отрисовка, как и раньше (Program.BuildAvaloniaApp).
-        if (lowPerformance)
-            return new Win32PlatformOptions { RenderingMode = new[] { Win32RenderingMode.Software } };
+        // 2026-12-02: «режим слабого устройства» (lowPerformance) отрисовку больше не меняет — программная только по выбору «Режим отрисовки → Программный».
         return RenderModeSettings.Normalize(mode) switch
         {
             RenderModeSettings.Software => new Win32PlatformOptions { RenderingMode = new[] { Win32RenderingMode.Software } },

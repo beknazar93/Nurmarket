@@ -390,17 +390,7 @@ public partial class ScreenSettingsView : UserControl
             // 2026-11-21: честная строка только для той части, что на лету не меняется — способ отрисовки (GPU ↔ программная) выбирается при запуске.
             var restart = RenderModeSettings.LowPerformanceRestartNeeded(low);
             _lowPerfNote.IsVisible = restart;
-            _lowPerfNote.Text = low
-                ? Tr.T("Включено сразу: без анимаций, размытия и узоров, реже опрос сервера. Программная отрисовка (без видеокарты) применится после перезапуска.",
-                    "Дароо күйдү: анимациясыз, бүдөмүктөтүүсүз жана оюусуз, сервер сейректей сурайт. Программалык сүрөт тартуу (видеокартасыз) кайра ачылгандан кийин күчүнө кирет.",
-                    "Turned on right away: no animations, blur or patterns, less frequent server polling. Software rendering (no graphics card) applies after a restart.",
-                    "Hemen açıldı: animasyon, bulanıklık ve desen yok, sunucu daha seyrek sorgulanır. Yazılımsal çizim (ekran kartı olmadan) yeniden başlatmadan sonra geçerli olur.",
-                    "Darhol yoqildi: animatsiya, xiralashtirish va naqshlarsiz, server kamroq so'raladi. Dasturiy chizish (videokartasiz) qayta ishga tushgandan keyin kuchga kiradi.")
-                : Tr.T("Выключено сразу. Отрисовка на видеокарте вернётся после перезапуска программы.",
-                    "Дароо өчтү. Видеокартада сүрөт тартуу программа кайра ачылгандан кийин кайтат.",
-                    "Turned off right away. Drawing on the graphics card comes back after the program restarts.",
-                    "Hemen kapandı. Ekran kartında çizim program yeniden başlatıldıktan sonra geri döner.",
-                    "Darhol o'chdi. Videokartada chizish dastur qayta ishga tushgandan keyin qaytadi.");
+            _lowPerfNote.Text = ""; // 2026-12-02: «Лёгкий интерфейс» применяется сразу целиком (отрисовку не трогает) — строки «после перезапуска» нет
         }
         if (_blurCheck is not null && _blurDesc is not null)
         {
@@ -409,8 +399,8 @@ public partial class ScreenSettingsView : UserControl
             _blurCheck.IsChecked = !low && prefs.ModalBackgroundBlur;
             _suppressGfx = false;
             _blurDesc.Text = low
-                ? Tr.T("В «режиме слабого устройства» размытие выключено.", "«Алсыз түзмөк режиминде» бүдөмүктөтүү өчүк.",
-                    "Blur is off in “Low-power device mode”.", "“Zayıf cihaz modu”nda bulanıklaştırma kapalı.", "«Zaif qurilma rejimi»da xiralashtirish o'chiq.")
+                ? Tr.T("В «Лёгком интерфейсе» размытие выключено.", "«Жеңил интерфейсте» бүдөмүктөтүү өчүк.",
+                    "Blur is off in “Light interface”.", "“Hafif arayüz”de bulanıklaştırma kapalı.", "«Yengil interfeys»da xiralashtirish o'chiq.")
                 : Tr.T("Красиво, но на слабой видеокарте окна открываются медленнее. Включается сразу.",
                     "Кооз, бирок алсыз видеокартада терезелер жайыраак ачылат. Дароо күйөт.",
                     "Looks nice, but windows open slower on a weak graphics card. Takes effect right away.",
@@ -422,12 +412,7 @@ public partial class ScreenSettingsView : UserControl
             var chosen = RenderModeSettings.Normalize(prefs.WindowsRenderMode);
             var text = Tr.T("Применится после перезапуска программы.", "Программа кайра ачылгандан кийин күчүнө кирет.", "Takes effect after the program restarts.",
                 "Program yeniden başlatıldıktan sonra geçerli olur.", "Dastur qayta ishga tushgandan keyin kuchga kiradi.");
-            if (low)
-                text += " " + Tr.T("Сейчас включён «режим слабого устройства» — отрисовка программная, пока он включён.",
-                    "Азыр «алсыз түзмөк режими» күйүк — ал күйүк турганда сүрөт программалык түрдө тартылат.",
-                    "“Low-power device mode” is on — rendering stays software while it is on.",
-                    "“Zayıf cihaz modu” açık — açık kaldıkça çizim yazılımsal olur.",
-                    "Hozir «zaif qurilma rejimi» yoqilgan — u yoqilgan ekan, chizish dasturiy bo'ladi.");
+            // 2026-12-02: «Лёгкий интерфейс» отрисовку не меняет — строки про «программную отрисовку при включённом режиме» больше нет.
             _renderNote.Text = text;
             if (_renderResetButton is not null)
                 _renderResetButton.IsEnabled = chosen != RenderModeSettings.Auto;

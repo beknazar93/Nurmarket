@@ -129,8 +129,9 @@ public sealed class ModalBlinkAndLowPerfUiTests
             // 2026-11-27: строка добавляется кодом (GfxText) — ищем по логическому дереву: FindControl её в области имён не находил.
             var note = view.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "GfxLowPerfNote");
             note.Should().NotBeNull();
-            RenderModeSettings.LowPerformanceRestartNeeded(true).Should().Be(RenderModeSettings.StartedLowPerformance is false);
-            note!.IsVisible.Should().Be(RenderModeSettings.StartedLowPerformance is false, "«применится после перезапуска» — только для отрисовки");
+            // 2026-12-02: режим больше не трогает отрисовку — перезапуск не нужен, строки «после перезапуска» нет.
+            RenderModeSettings.LowPerformanceRestartNeeded(true).Should().BeFalse();
+            note!.IsVisible.Should().BeFalse("«лёгкий интерфейс» применяется сразу, отрисовка от него не зависит");
 
             view.LowPerformanceModeCheck.IsChecked = false;
             UiShot.Pump();
@@ -157,10 +158,10 @@ public sealed class ModalBlinkAndLowPerfUiTests
             prop.SetValue(null, null);
             RenderModeSettings.LowPerformanceRestartNeeded(true).Should().BeFalse("запуск не из Program (стенд) — перезапуск не требуется");
             prop.SetValue(null, false);
-            RenderModeSettings.LowPerformanceRestartNeeded(true).Should().BeTrue("запущено с видеокартой, режим включили — отрисовка сменится после перезапуска");
+            RenderModeSettings.LowPerformanceRestartNeeded(true).Should().BeFalse("2026-12-02: режим отрисовку не меняет — перезапуск не нужен");
             RenderModeSettings.LowPerformanceRestartNeeded(false).Should().BeFalse("вернули как при запуске");
             prop.SetValue(null, true);
-            RenderModeSettings.LowPerformanceRestartNeeded(false).Should().BeTrue();
+            RenderModeSettings.LowPerformanceRestartNeeded(false).Should().BeFalse();
         }
         finally
         {

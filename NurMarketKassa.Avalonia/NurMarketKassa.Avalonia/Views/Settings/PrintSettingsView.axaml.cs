@@ -70,9 +70,14 @@ public partial class PrintSettingsView : UserControl
         OpenReceiptEditorButton.Content = NurMarketKassa.Services.Tr.T("Открыть редактор", "Редакторду ачуу", "Open editor", "Düzenleyiciyi aç", "Muharrirni ochish");
         OpenReceiptEditorButton.Click += async (_, _) =>
         {
-            var window = new ReceiptEditorWindow();
+            // 2026-12-02: редактор открывается с отступами/QR из карточки «Отступы и QR чека» (с ещё не сохранёнными правками); сохранил — карточка показывает то же (одна правда).
+            var window = new ReceiptEditorWindow(TapeCard.Look);
             if (TopLevel.GetTopLevel(this) is Window owner)
+            {
                 await window.ShowDialog(owner);
+                if (window.Saved)
+                    TapeCard.SetLook(window.SavedLook);
+            }
             else
                 window.Show();
         };

@@ -656,6 +656,7 @@ public sealed partial class UserPreferences
                 p.UiScalePercent = Math.Clamp(fromFile.UiScalePercent.Value, 50, 200);
             if (fromFile.CompactLayoutMode is "auto" or "on" or "off")
                 p.CompactLayoutMode = fromFile.CompactLayoutMode;
+            p.TouchQuestionState = fromFile.TouchQuestionState; // 2026-12-02: нет в старом файле — null
             p.TouchMode = ResolveTouchMode(fromFile.TouchMode); // 2026-11-29: «Сенсорный режим»; файл есть, поля нет — "auto" (как было)
             if (fromFile.UpdateTesterCode is not null)
                 p.UpdateTesterCode = fromFile.UpdateTesterCode;

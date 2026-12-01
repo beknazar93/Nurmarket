@@ -786,8 +786,8 @@
   <x:String x:Key="posSettings.screen.upsell">Qo'shimcha sotuv maslahatlari</x:String>
   <x:String x:Key="posSettings.screen.upsellDesc">Chek jamining ustida — chekdagi mahsulotlar bilan tez-tez birga olinadigan mahsulot (90 kunlik cheklar bo'yicha, faqat omborda borlari). «Qo'shish» uni chekka qo'shadi, «O'tkazib yuborish» — bu chekda boshqa taklif qilinmaydi.</x:String>
   <x:String x:Key="posSettings.screen.autostart">Windows bilan birga ishga tushirish</x:String>
-  <x:String x:Key="posSettings.screen.lowPerfMode">Zaif qurilma rejimi</x:String>
-  <x:String x:Key="posSettings.screen.lowPerfModeDesc">Videokarta o'rniga dasturiy render — eski monobloklar va kuchsiz noutbuklar uchun. Kassani qayta ishga tushirish talab qilinadi.</x:String>
+  <x:String x:Key="posSettings.screen.lowPerfMode">Yengil interfeys</x:String>
+  <x:String x:Key="posSettings.screen.lowPerfModeDesc">Animatsiya, xiralashtirish, naqsh, soya va fon rasmisiz; katalog kamroq yangilanadi. Chizishni (videokarta) va tugma o'lchamini o'zgartirmaydi. Darhol kuchga kiradi.</x:String>
   <x:String x:Key="posSettings.screen.autoTouchKeyboard">Sensorli klaviaturani avtomatik ko'rsatish</x:String>
   <x:String x:Key="posSettings.screen.showCatalogPhotos">Katalogda mahsulot rasmlarini ko'rsatish</x:String>
   <x:String x:Key="posSettings.screen.showCatalogPhotosDesc">Agar mahsulotning yuklangan rasmi bo'lmasa, faqat nomi ko'rsatiladi.</x:String>

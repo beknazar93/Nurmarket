@@ -2355,11 +2355,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
             AutostartHelper.SyncFromPreference(prefs.Autostart);
             _screenView.SaveStatusText.Text = lowPerfChanged
                 ? Tr.T(
-                    "Настройки экрана сохранены. Перезапустите кассу, чтобы применить режим слабого устройства.",
-                    "Экран жөндөөлөрү сакталды. Алсыз түзмөк режимин колдонуу үчүн кассаны кайра иштетиңиз.",
-                    "Screen settings saved. Restart the till to apply low-power device mode.",
-                    "Ekran ayarları kaydedildi. Zayıf cihaz modunu uygulamak için kasayı yeniden başlatın.",
-                    "Ekran sozlamalari saqlandi. Zaif qurilma rejimini qo'llash uchun kassani qayta ishga tushiring.")
+                    "Настройки экрана сохранены. «Лёгкий интерфейс» применён сразу, перезапуск не нужен.",
+                    "Экран жөндөөлөрү сакталды. «Жеңил интерфейс» дароо колдонулду, кайра иштетүү керек эмес.",
+                    "Screen settings saved. “Light interface” applied right away, no restart needed.",
+                    "Ekran ayarları kaydedildi. «Hafif arayüz» hemen uygulandı, yeniden başlatma gerekmez.",
+                    "Ekran sozlamalari saqlandi. «Yengil interfeys» darhol qo'llandi, qayta ishga tushirish shart emas.")
                 : Tr.T("Настройки экрана сохранены.", "Экран жөндөөлөрү сакталды.", "Screen settings saved.", "Ekran ayarları kaydedildi.", "Ekran sozlamalari saqlandi.");
             _dirtyBaseline = null; // 2026-10-27 (С-22)
             if (fullscreenChanged)

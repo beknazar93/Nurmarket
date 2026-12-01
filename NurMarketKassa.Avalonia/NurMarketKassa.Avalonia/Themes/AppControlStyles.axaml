@@ -109,6 +109,24 @@
   </Style>
   <!-- 2026-11-28 (адаптация экранов, ScreenProfile): в сенсорном режиме окна (TouchFit → класс touch-mode) полоса, когда появилась при прокрутке, толще (14 вместо 8),
        её легче взять пальцем. Поверх содержимого она лежит только во время прокрутки (AllowAutoHide как раньше); протяжка пальцем по списку — штатная. Большой монитор без сенсора — без изменений. -->
+  <!-- 2026-12-02 (отзыв клиента «не практична для сенсорного ПК»): у пальца нет «наведения» — в сенсорном режиме полоса прокрутки ВСЕГДА видна и не тоньше 12
+       (раньше толстела только под курсором и прямо на глазах прятались); у списка чека (cart-scroll) и скрытых полос (hide-scrollbar) всё как было. Пункты выпадающих списков — 44. -->
+  <Style Selector="Window.touch-mode ScrollViewer:not(.cart-scroll):not(.hide-scrollbar)">
+    <Setter Property="AllowAutoHide" Value="False"/>
+  </Style>
+  <Style Selector="Window.touch-mode ScrollViewer:not(.cart-scroll):not(.hide-scrollbar) ScrollBar:vertical">
+    <Setter Property="MinWidth" Value="12"/>
+  </Style>
+  <Style Selector="Window.touch-mode ScrollViewer:not(.cart-scroll):not(.hide-scrollbar) ScrollBar:horizontal">
+    <Setter Property="MinHeight" Value="12"/>
+  </Style>
+  <Style Selector="Window.touch-mode ComboBoxItem">
+    <Setter Property="MinHeight" Value="44"/>
+  </Style>
+  <!-- 2026-12-02: строки таблиц чеков («Возврат», «Продажи», «История кассы») в сенсорном режиме не ниже 44 (класс touch-rows на самой таблице; глобально DataGridRow не трогаем — проба 21.11 вытолкнула «Принять»). -->
+  <Style Selector="Window.touch-mode DataGrid.touch-rows DataGridRow">
+    <Setter Property="MinHeight" Value="44"/>
+  </Style>
   <Style Selector="Window.touch-mode ScrollBar:vertical:pointerover">
     <Setter Property="MinWidth" Value="14"/>
   </Style>

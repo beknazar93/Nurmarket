@@ -252,7 +252,7 @@
             <!-- Главная таблица чеков -->
             <DataGrid x:Name="SalesGrid"
                       x:CompileBindings="False"
-                      Classes="ModernGrid"
+                      Classes="ModernGrid touch-rows"
                       AutoGenerateColumns="False"
                       IsReadOnly="True"
                       DoubleTapped="SalesGrid_MouseDoubleClick"

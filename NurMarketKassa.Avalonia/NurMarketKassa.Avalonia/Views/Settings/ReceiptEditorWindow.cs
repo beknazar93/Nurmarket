@@ -11,6 +11,8 @@ namespace NurMarketKassa.AvaloniaHost.Views.Settings;
 /// выбрать блок), под ними — вид выбранного блока (выравнивание, жирность, размер, свой текст); справа — предпросмотр «как напечатает принтер» (58 / 80 мм) на
 /// образце чека. Предпросмотр и печать идут через один конвейер (ReceiptSample → ReceiptPrintPipeline), поэтому на бумаге то же, что на экране. Окно строится в коде
 /// (как LabelScaleEditWindow): в ModalShell, помещается на 1024×600, содержимое колонок прокручивается, кнопки внизу всегда видны.
+/// 2026-12-02: в редакторе — «Отступы и QR» (сверху/снизу 0–30 мм, размер, положение, подпись QR; те же настройки, что у карточки «Печать → Отступы и QR чека»), предпросмотр показывает пустое место
+/// сверху/снизу и линию отреза, «Пробная печать» идёт с этими значениями до «Сохранить», «Отмена» сохранённое не меняет, «Сбросить отступы и QR» — с подтверждением.
 /// Фискальный чек ГНС печатается по требованиям ГНС и здесь не меняется.</summary>
 public sealed class ReceiptEditorWindow : Window
 {
@@ -26,16 +28,37 @@ public sealed class ReceiptEditorWindow : Window
     private readonly RadioButton _paper80 = new() { GroupName = "receiptPaper", Content = "80 мм", MinHeight = 44, MinWidth = 90 };
     private bool _loading;
 
+    // 2026-12-02 (владелец: «отступы верху и внизу в товарном чеке»): отступы сверху/снизу и QR — в самом редакторе. Те же поля настроек, что и в карточке «Отступы и QR чека»
+    // (страница «Печать»); черновик живёт здесь до «Сохранить», «Отмена» сохранённое не трогает.
+    private ReceiptTapeLook _look;
+    private readonly NumericUpDown _top = new() { Minimum = 0, Maximum = ReceiptMargins.MaxMm, Increment = 1, FormatString = "0", Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly NumericUpDown _bottom = new() { Minimum = 0, Maximum = ReceiptMargins.MaxMm, Increment = 1, FormatString = "0", Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _qrSize = new() { Classes = { "TouchComboBox" }, Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _qrAlign = new() { Classes = { "TouchComboBox" }, Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly TextBox _qrCaption = new() { Classes = { "ModernTextBox" }, Height = 44, MaxLength = 40 };
+
+    /// <summary>Тесты: подмена вопроса «Сбросить отступы и QR?» (настоящее окно не открываем). Возвращает true — подтвердили.</summary>
+    public static Func<string, Task<bool>>? ConfirmOverride { get; set; }
+
     /// <summary>Тесты: подмена отправки образца на принтер (настоящий принтер не трогаем). Возвращает текст ошибки или null.</summary>
     public static Func<string, Task<string?>>? TestPrintOverride { get; set; }
+
+    /// <summary>Тесты: какие отступы были в момент пробной печати (в настройках на время печати стоит черновик редактора).</summary>
+    public static Action<ReceiptTapeLook>? TestPrintLookProbe { get; set; }
 
     /// <summary>Сохранили (а не закрыли/отменили).</summary>
     public bool Saved { get; private set; }
 
+    /// <summary>Что записано в настройки при «Сохранить» (чтобы страница «Печать» обновила свою карточку).</summary>
+    public ReceiptTapeLook SavedLook { get; private set; }
+
     private static string L(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
-    public ReceiptEditorWindow()
+    /// <param name="look">Стартовые значения (страница «Печать» передаёт ещё не сохранённые правки карточки); null — из настроек.</param>
+    public ReceiptEditorWindow(ReceiptTapeLook? look = null)
     {
+        _look = look ?? ReceiptTapeLook.From(UserPreferences.Instance);
+        SavedLook = _look;
         _template = ReceiptTemplateEngine.Load();
         _paperMm = ReceiptPaperProfile.NormalizePaperWidthMm(UserPreferences.Instance.ReceiptPaperWidthMm);
 
@@ -67,6 +90,13 @@ public sealed class ReceiptEditorWindow : Window
               "Belgi — blokni chop etish. Strelkalar — o‘rnini almashtirish. Ko‘rinishini sozlash uchun blokni bosing."),
             _rows));
         left.Children.Add(Card(L("Вид выбранного блока", "Тандалган блоктун көрүнүшү", "Selected block look", "Seçili bloğun görünümü", "Tanlangan blok ko‘rinishi"), null, _props));
+        left.Children.Add(Card(L("Отступы и QR", "Отступтар жана QR", "Margins and QR", "Boşluklar ve QR", "Chetlar va QR"),
+            L("Пустое место сверху и снизу чека (мм), размер, положение и подпись QR. Те же настройки, что в «Печать → Отступы и QR чека». Нижний отступ — чтобы нож не задевал последнюю строку (6–8 мм и больше).",
+              "Чектин үстүндөгү жана астындагы бош жер (мм), QR өлчөмү, орду жана жазуусу. «Басып чыгаруу → Чектин отступтары жана QR» ичиндегидей эле жөндөөлөр. Төмөнкү отступ — бычак акыркы сапка тийбегендей (6–8 мм жана андан көп).",
+              "Blank space above and below the receipt (mm), QR size, position and caption. The same settings as in “Print → Receipt margins and QR”. Bottom margin keeps the cutter off the last line (6–8 mm or more).",
+              "Fişin üstündeki ve altındaki boşluk (mm), QR boyutu, konumu ve yazısı. «Yazdırma → Fiş boşlukları ve QR» ile aynı ayarlar. Alt boşluk, bıçağın son satıra değmemesi içindir (6–8 mm veya daha fazla).",
+              "Chekning tepasi va pastidagi bo‘sh joy (mm), QR o‘lchami, joylashuvi va yozuvi. «Chop etish → Chek chetlari va QR» dagi bilan bir xil sozlamalar. Pastki chet pichoq oxirgi qatorga tegmasligi uchun (6–8 mm va undan ko‘p)."),
+            BuildTapeBody()));
 
         var leftScroll = new ScrollViewer { Content = left, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 8, 0) };
 
@@ -74,6 +104,16 @@ public sealed class ReceiptEditorWindow : Window
         _paperHost.Child = _paper;
         var right = new StackPanel { Spacing = 8 };
         right.Children.Add(paperRow);
+        right.Children.Add(new TextBlock
+        {
+            // 2026-12-02: ширина ленты принтера (58/80) хранится на странице «Печать → Принтер чеков» вместе с числом символов и точек; здесь — выбор для предпросмотра.
+            Text = L("Ширину ленты принтера выбирают в «Печать → Принтер чеков»; здесь — только предпросмотр.",
+                "Принтердин лентасынын туурасы «Басып чыгаруу → Чек принтери» ичинде тандалат; бул жерде — алдын ала көрүү гана.",
+                "Printer paper width is set in “Print → Receipt printer”; here it is preview only.",
+                "Yazıcı kağıt genişliği «Yazdırma → Fiş yazıcısı» bölümünde seçilir; burada yalnızca önizleme.",
+                "Printer lentasi kengligi «Chop etish → Chek printeri» da tanlanadi; bu yerda — faqat oldindan ko‘rish."),
+            FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 400, // правая колонка — с горизонтальной прокруткой, без предела ширины текст не переносился бы
+        });
         right.Children.Add(new TextBlock
         {
             Text = L("Так напечатает принтер (образец; название, адрес, ИНН и кассир — ваши).",
@@ -92,6 +132,10 @@ public sealed class ReceiptEditorWindow : Window
         body.Children.Add(leftScroll);
         body.Children.Add(rightScroll);
 
+        // 2026-12-02: строка состояния — фиксированной высоты (две строки), чтобы длинное сообщение не растягивало окно и не двигало кнопки внизу.
+        _status.MinHeight = 34;
+        _status.MaxHeight = 34;
+        _status.TextTrimming = TextTrimming.CharacterEllipsis;
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(body);
         content.Children.Add(_status);
@@ -278,6 +322,83 @@ public sealed class ReceiptEditorWindow : Window
         }
     }
 
+    /// <summary>2026-12-02: тело карточки «Отступы и QR» — все строки в один столбец, элементы фиксированной высоты 44 (ничего не «гуляет» при смене размера окна).</summary>
+    private Control BuildTapeBody()
+    {
+        foreach (var s in new[]
+                 {
+                     L("Маленький", "Кичине", "Small", "Küçük", "Kichik"),
+                     L("Средний", "Орточо", "Medium", "Orta", "O‘rtacha"),
+                     L("Большой", "Чоң", "Large", "Büyük", "Katta"),
+                 })
+            _qrSize.Items.Add(new ComboBoxItem { Content = s });
+        foreach (var s in new[]
+                 {
+                     L("По левому краю", "Сол жакта", "Left", "Sola", "Chapda"),
+                     L("По центру", "Ортодо", "Center", "Ortaya", "Markazda"),
+                     L("По правому краю", "Оң жакта", "Right", "Sağa", "O‘ngda"),
+                 })
+            _qrAlign.Items.Add(new ComboBoxItem { Content = s });
+        _qrCaption.Watermark = L("Без подписи", "Жазуусуз", "No caption", "Yazısız", "Yozuvsiz");
+        LoadLookFields();
+
+        // Пустое/нечисловое значение не меняет прежнее (Pick), значения всегда 0–30 мм.
+        _top.ValueChanged += (_, _) => { if (_loading) return; _look = _look with { TopMm = ReceiptMargins.Pick(_top.Value, _look.TopMm) }; RefreshPreview(); };
+        _bottom.ValueChanged += (_, _) => { if (_loading) return; _look = _look with { BottomMm = ReceiptMargins.Pick(_bottom.Value, _look.BottomMm) }; RefreshPreview(); };
+        _qrSize.SelectionChanged += (_, _) => { if (_loading || _qrSize.SelectedIndex < 0) return; _look = _look with { QrSize = _qrSize.SelectedIndex }; };
+        _qrAlign.SelectionChanged += (_, _) => { if (_loading || _qrAlign.SelectedIndex < 0) return; _look = _look with { QrAlign = _qrAlign.SelectedIndex }; };
+        _qrCaption.TextChanged += (_, _) =>
+        {
+            if (_loading) return;
+            var t = (_qrCaption.Text ?? "").Trim();
+            _look = _look with { QrCaption = string.Equals(t, ReceiptQrSizes.Caption(null), StringComparison.Ordinal) ? null : t };
+        };
+
+        var reset = SectionCards.Secondary(L("Сбросить отступы и QR", "Отступтарды жана QR'ди кайтаруу", "Reset margins and QR", "Boşlukları ve QR'ı sıfırla", "Chetlar va QR ni qaytarish"));
+        reset.HorizontalAlignment = HorizontalAlignment.Left;
+        reset.Click += async (_, _) => await ResetLookAsync();
+
+        var stack = new StackPanel { Spacing = 8 };
+        stack.Children.Add(Field(L("Отступ сверху (мм)", "Жогорку отступ (мм)", "Top margin (mm)", "Üst boşluk (mm)", "Yuqori chet (mm)"), _top));
+        stack.Children.Add(Field(L("Отступ снизу перед отрезкой (мм)", "Кесүүдөн мурунку төмөнкү отступ (мм)", "Bottom margin before cut (mm)", "Kesmeden önce alt boşluk (mm)", "Kesishdan oldin pastki chet (mm)"), _bottom));
+        stack.Children.Add(Field(L("Размер QR", "QR өлчөмү", "QR size", "QR boyutu", "QR o‘lchami"), _qrSize));
+        stack.Children.Add(Field(L("Положение QR", "QR орду", "QR position", "QR konumu", "QR joylashuvi"), _qrAlign));
+        stack.Children.Add(Field(L("Подпись над QR (пусто — без подписи)", "QR үстүндөгү жазуу (бош — жазуусуз)", "Caption above QR (empty — none)", "QR üstündeki yazı (boş — yazısız)", "QR ustidagi yozuv (bo‘sh — yozuvsiz)"), _qrCaption));
+        stack.Children.Add(reset);
+        return stack;
+    }
+
+    private void LoadLookFields()
+    {
+        var was = _loading;
+        _loading = true;
+        _top.Value = _look.TopMm;
+        _bottom.Value = _look.BottomMm;
+        _qrSize.SelectedIndex = Math.Clamp(_look.QrSize, 0, 2);
+        _qrAlign.SelectedIndex = ReceiptQrSizes.Align(_look.QrAlign);
+        _qrCaption.Text = ReceiptQrSizes.Caption(_look.QrCaption);
+        _loading = was;
+    }
+
+    /// <summary>«Сбросить отступы и QR» — с подтверждением; в настройки пишется только после «Сохранить».</summary>
+    private async Task ResetLookAsync()
+    {
+        var question = L("Сбросить отступы и QR к умолчанию (сверху 0 мм, снизу 8 мм, QR средний по центру)? Сохранённое останется, пока вы не нажмёте «Сохранить».",
+            "Отступтарды жана QR'ди демейкиге кайтарасызбы (жогору 0 мм, төмөн 8 мм, QR орточо, ортодо)? «Сактоо» баспайынча сакталганы өзгөрбөйт.",
+            "Reset margins and QR to default (top 0 mm, bottom 8 mm, QR medium, centered)? What is saved stays until you press “Save”.",
+            "Boşluklar ve QR varsayılana sıfırlansın mı (üst 0 mm, alt 8 mm, QR orta, ortada)? «Kaydet»e basana kadar kayıtlı olan değişmez.",
+            "Chetlar va QR standartga qaytarilsinmi (tepa 0 mm, past 8 mm, QR o‘rtacha, markazda)? «Saqlash» ni bosmaguncha saqlangani o‘zgarmaydi.");
+        var ok = ConfirmOverride is { } hook
+            ? await hook(question)
+            : await NurMarketKassa.AvaloniaHost.Services.PosDialogs.ConfirmYesNoModalAsync(this, question, Title,
+                L("Сбросить", "Кайтаруу", "Reset", "Sıfırla", "Qaytarish"), L("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"));
+        if (!ok) return;
+        _look = ReceiptTapeLook.Default;
+        LoadLookFields();
+        RefreshPreview();
+        SetStatus(L("Отступы и QR — по умолчанию. Нажмите «Сохранить», чтобы применить.", "Отступтар жана QR — демейки. Колдонуу үчүн «Сактоо» басыңыз.", "Margins and QR are default. Press “Save” to apply.", "Boşluklar ve QR varsayılan. Uygulamak için «Kaydet».", "Chetlar va QR — standart. Qo‘llash uchun «Saqlash» ni bosing."), false);
+    }
+
     private static Control Field(string label, Control field)
     {
         var s = new StackPanel { Spacing = 4 };
@@ -307,6 +428,9 @@ public sealed class ReceiptEditorWindow : Window
         const double fontSize = 12;
         const double charWidth = 7.2;
         _paperHost.Width = (receipt.Width + 1) * charWidth + 20;
+        // 2026-12-02: пустое место сверху и снизу в масштабе предпросмотра: символ 7,2 px = 1,5 мм ленты (32 знака = 48 мм, 48 знаков = 72 мм) → 4,8 px на мм.
+        const double pxPerMm = charWidth / 1.5;
+        _paper.Children.Add(new Border { Name = "ReceiptTopGap", Height = _look.TopMm * pxPerMm });
         foreach (var line in receipt.Lines)
         {
             // Строка бумаги — всегда чёрным по белому (как настоящая лента), независимо от темы программы.
@@ -324,6 +448,8 @@ public sealed class ReceiptEditorWindow : Window
             else
                 _paper.Children.Add(tb);
         }
+        _paper.Children.Add(new Border { Name = "ReceiptBottomGap", Height = _look.BottomMm * pxPerMm });
+        _paper.Children.Add(new Border { Name = "ReceiptCutLine", Height = 1, Background = Brushes.Gray, Opacity = 0.6 }); // линия отреза
     }
 
     private void SetStatus(string text, bool error)
@@ -335,8 +461,13 @@ public sealed class ReceiptEditorWindow : Window
     private async Task TestPrintAsync(Button button)
     {
         button.IsEnabled = false;
+        // 2026-12-02: пробная печать идёт с отступами и QR из редактора (ещё до «Сохранить»): на время печати они стоят в настройках, потом возвращаются — «Отмена» ничего не меняет.
+        var prefs = UserPreferences.Instance;
+        var keep = (prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm, prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption);
         try
         {
+            _look.ApplyTo(prefs);
+            TestPrintLookProbe?.Invoke(ReceiptTapeLook.From(prefs));
             var text = ReceiptSample.BuildText(_template, UserPreferences.Instance.ReceiptPaperWidthMm);
             string? error;
             if (TestPrintOverride is { } hook)
@@ -359,25 +490,33 @@ public sealed class ReceiptEditorWindow : Window
         }
         finally
         {
+            (prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm, prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption) = keep;
             button.IsEnabled = true;
         }
     }
 
     private void SaveAndClose()
     {
+        var prefs = UserPreferences.Instance;
+        var keep = (prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm, prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption);
         try
         {
+            // 2026-12-02: отступы и QR пишутся в те же настройки, что и карточка на странице «Печать»; шаблон сохраняет их на диск вместе с собой (SaveToDisk).
+            _look.ApplyTo(prefs);
             ReceiptTemplateEngine.Save(_template);
+            SavedLook = ReceiptTapeLook.From(prefs);
             Saved = true;
             Close();
         }
         catch (Exception ex)
         {
+            (prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm, prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption) = keep;
             SetStatus(ex.Message, true);
         }
     }
 
     // Для тестов: текущий черновик и выбранный блок.
     public ReceiptTemplate DraftForTests => _template;
+    public ReceiptTapeLook LookForTests => _look;
     public void SelectForTests(string id) { _selected = id; Rebuild(); }
 }

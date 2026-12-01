@@ -327,6 +327,7 @@ public sealed partial class UserPreferences
                 UiScalePercent = UiScalePercent,
                 CompactLayoutMode = CompactLayoutMode,
                 TouchMode = TouchMode, // 2026-11-29
+                TouchQuestionState = TouchQuestionState, // 2026-12-02
                 CatalogTileScalePercent = CatalogTileScalePercent,
                 WarehouseProductSort = WarehouseProductSort,
                 MarketSphere = MarketSphere,
@@ -732,6 +733,7 @@ public sealed partial class UserPreferences
         public bool? ApplyBackgroundToCashierScreen { get; set; }
         public double? UiScalePercent { get; set; }
         public string? CompactLayoutMode { get; set; }
+        public string? TouchQuestionState { get; set; } // 2026-12-02: вопрос «Это сенсорный экран?» (null / done / дата ISO)
         public string? TouchMode { get; set; } // 2026-11-29: «Сенсорный режим» (auto / on / off); нет поля в старом файле — "auto"
         public double? CatalogTileScalePercent { get; set; }
         public string? WarehouseProductSort { get; set; }

@@ -95,7 +95,7 @@ public sealed partial class AiAdvisorWindow
             return; // курсор в поле штрихкода — скан печатается прямо туда, Enter — к следующему полю
         if (e.Key is Key.LeftShift or Key.RightShift or Key.CapsLock)
             return; // 2026-10-15: Shift перед заглавной буквой сканера — часть скана, буфер не сбрасываем
-        var now = Environment.TickCount64;
+        var now = NurMarketKassa.AvaloniaHost.Views.Dialogs.ScannerEnterGuard.KeyTime(); // 2026-12-02: метка нажатия от системы, не часы обработки
         var fast = _scanBuf.Length > 0 && now - _scanLastTick is >= 0 and <= ScanInterkeyMs;
         if (e.Key is Key.Enter or Key.Tab)
         {

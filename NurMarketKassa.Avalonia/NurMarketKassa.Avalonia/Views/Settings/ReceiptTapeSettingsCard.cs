@@ -107,6 +107,17 @@ public sealed class ReceiptTapeSettingsCard : Border
         }
     }
 
+    /// <summary>2026-12-02: текущие значения полей (в т. ч. ещё не сохранённые) — «Редактор чека» открывается с ними.</summary>
+    public ReceiptTapeLook Look => new(TopMm, BottomMm, SizeIndex, AlignIndex, CaptionValue);
+
+    /// <summary>2026-12-02: «Редактор чека» сохранил отступы и QR — карточка показывает то же (иначе «Сохранить» страницы записало бы старые значения поверх).</summary>
+    public void SetLook(ReceiptTapeLook look)
+    {
+        var p = new UserPreferences();
+        look.ApplyTo(p);
+        Load(p);
+    }
+
     public void Load(UserPreferences p)
     {
         _loading = true;

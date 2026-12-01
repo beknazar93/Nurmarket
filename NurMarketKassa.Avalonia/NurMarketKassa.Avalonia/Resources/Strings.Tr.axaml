@@ -786,8 +786,8 @@
   <x:String x:Key="posSettings.screen.upsell">Ek satış önerileri</x:String>
   <x:String x:Key="posSettings.screen.upsellDesc">Fiş toplamının üstünde — fişteki ürünlerle sık birlikte alınan bir ürün (90 günlük fişlere göre, yalnızca stokta olanlar). «Ekle» ürünü fişe ekler, «Geç» bu fişte artık önermez.</x:String>
   <x:String x:Key="posSettings.screen.autostart">Windows ile başlat</x:String>
-  <x:String x:Key="posSettings.screen.lowPerfMode">Zayıf cihaz modu</x:String>
-  <x:String x:Key="posSettings.screen.lowPerfModeDesc">Ekran kartı yerine yazılımsal render — eski hepsi bir arada bilgisayarlar ve zayıf dizüstü bilgisayarlar için. Kasanın yeniden başlatılmasını gerektirir.</x:String>
+  <x:String x:Key="posSettings.screen.lowPerfMode">Hafif arayüz</x:String>
+  <x:String x:Key="posSettings.screen.lowPerfModeDesc">Animasyon, bulanıklık, desen, gölge ve duvar kâğıdı yok; katalog daha seyrek yenilenir. Çizimi (ekran kartı) ve düğme boyutunu değiştirmez. Hemen uygulanır.</x:String>
   <x:String x:Key="posSettings.screen.autoTouchKeyboard">Dokunmatik klavyeyi otomatik göster</x:String>
   <x:String x:Key="posSettings.screen.showCatalogPhotos">Katalogda ürün fotoğraflarını göster</x:String>
   <x:String x:Key="posSettings.screen.showCatalogPhotosDesc">Ürünün yüklenmiş fotoğrafı yoksa, sadece adı gösterilir.</x:String>

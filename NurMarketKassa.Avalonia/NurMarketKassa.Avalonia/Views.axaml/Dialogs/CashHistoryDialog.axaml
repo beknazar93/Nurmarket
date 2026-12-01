@@ -44,7 +44,7 @@
     </dialogs:ModalShell.Footer>
 
     <Grid>
-      <DataGrid x:CompileBindings="False"
+      <DataGrid x:CompileBindings="False" Classes="touch-rows"
                 ItemsSource="{Binding HistoryItems}"
                 AutoGenerateColumns="False"
                 IsReadOnly="True"

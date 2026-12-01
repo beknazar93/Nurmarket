@@ -2617,6 +2617,9 @@ public partial class MainWindow : Window
         _ = MarketSphereChoiceWindow.MaybeAskAsync(this);
         // 2026-11-21: слабый ПК (мало памяти/ядер) — один раз предложить режим слабого устройства (включается сразу, без перезапуска).
         _ = NurMarketKassa.AvaloniaHost.Services.WeakPcAdvisor.MaybeAskAsync(this);
+        // 2026-12-02: одна строка о железе и режимах в журнал + сторож подвисаний интерфейса; вопрос «Это сенсорный экран?» (моноблок, где Windows видит палец как мышь).
+        NurMarketKassa.AvaloniaHost.Services.DeviceDiagnostics.Start(this);
+        _ = NurMarketKassa.AvaloniaHost.Services.TouchModeAdvisor.MaybeAskAsync(this);
         // 2026-11-13 (Н-1): учебный режим (полоса под шапкой) и мастер первого запуска — новому магазину с пустым каталогом, один раз; повторно — меню «Помощь».
         HookTrainingMode();
         _ = MaybeOfferFirstRunWizardAsync();
@@ -2853,7 +2856,8 @@ public partial class MainWindow : Window
         var prefs = UserPreferences.Instance;
         var hasRealWallpaper = prefs.ApplyBackgroundToCashierScreen && !string.IsNullOrWhiteSpace(prefs.BackgroundImagePath);
 
-        if (hasRealWallpaper)
+        // 2026-12-02 («Лёгкий интерфейс»): обои (картинка + заливка поверх) — самое дорогое в отрисовке слабого ПК; в режиме не показываются (настройка обоев сохраняется).
+        if (hasRealWallpaper && !prefs.LowPerformanceMode)
         {
             var bitmap = AssetPathToBitmapConverter.Instance.Convert(
                 prefs.BackgroundImagePath, typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture) as Bitmap;

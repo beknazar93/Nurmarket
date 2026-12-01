@@ -65,14 +65,23 @@ public static class RenderModeSettings
     /// <param name="Effective">С каким режимом стартуем.</param>
     /// <param name="RolledBack">Прошлый запуск с нестандартным режимом не дошёл до окна — этот идёт в «Авто».</param>
     /// <param name="StartTrial">Ставить маркер проверки (нестандартный режим и не «слабое устройство», где и так программная отрисовка).</param>
-    public sealed record StartupDecision(string Chosen, string Effective, bool RolledBack, bool StartTrial);
+    /// <param name="LegacyFallback">2026-12-02: у клиента включён «режим слабого устройства» (раньше он включал программную отрисовку), а отрисовка выбрана «Авто»: прошлый запуск
+    /// с видеокартой не дошёл до окна — этот запуск идёт на программной (как у него было), после показа окна настройка записывается «Программный».</param>
+    public sealed record StartupDecision(string Chosen, string Effective, bool RolledBack, bool StartTrial, bool LegacyFallback = false);
 
+    /// <summary>2026-12-02 (отзыв клиента: «режим слабого устройства не помогает, а ухудшает»): «режим слабого устройства» больше НЕ включает программную отрисовку —
+    /// на слабых моноблоках видеокарта (ANGLE) рисует быстрее, чем Skia на двух ядрах. Программная отрисовка — только отдельный выбор «Режим отрисовки → Программный».
+    /// Тем, у кого режим уже был включён (отрисовка «Авто»): запуск с видеокартой под проверкой (маркер); не открылось окно — программная, как прежде.</summary>
     public static StartupDecision Decide(string? chosen, bool lowPerformance, bool trialMarkerExists)
     {
         var mode = Normalize(chosen);
         if (trialMarkerExists && mode != Auto)
             return new StartupDecision(mode, Auto, RolledBack: true, StartTrial: false);
-        return new StartupDecision(mode, mode, RolledBack: false, StartTrial: mode != Auto && !lowPerformance);
+        if (lowPerformance && mode == Auto)
+            return trialMarkerExists
+                ? new StartupDecision(mode, Software, RolledBack: false, StartTrial: false, LegacyFallback: true)
+                : new StartupDecision(mode, Auto, RolledBack: false, StartTrial: true);
+        return new StartupDecision(mode, mode, RolledBack: false, StartTrial: mode != Auto);
     }
 
     public static string SettingsFilePath => Path.Combine(AppPaths.Roaming, AppMode.DataFolderName, "user-settings.json");
@@ -111,9 +120,9 @@ public static class RenderModeSettings
     /// null — Program не вызывал <see cref="PrepareAtStartup"/> (стенды, тесты): перезапуск не требуется.</summary>
     public static bool? StartedLowPerformance { get; private set; }
 
-    /// <summary>2026-11-21: после переключения «режима слабого устройства» на лету только отрисовка остаётся прежней до перезапуска:
-    /// true — запущено с другим значением, чем сейчас включено. Всё остальное (анимации, затемнение, тема, обои, опросы) применяется сразу.</summary>
-    public static bool LowPerformanceRestartNeeded(bool lowNow) => StartedLowPerformance is { } started && started != lowNow;
+    /// <summary>2026-11-21: после переключения «режима слабого устройства» на лету только отрисовка оставалась прежней до перезапуска.
+    /// 2026-12-02: режим больше не трогает отрисовку — всё применяется сразу, перезапуск не нужен (всегда false).</summary>
+    public static bool LowPerformanceRestartNeeded(bool lowNow) => false;
 
     /// <summary>То же с явными путями (тесты: «прошлый запуск упал» — маркер оставлен).</summary>
     public static StartupDecision? PrepareAt(string settingsPath, string markerPath, bool lowPerformance, bool available)
@@ -141,7 +150,7 @@ public static class RenderModeSettings
                 File.WriteAllText(markerPath, d.Effective + " " + DateTime.Now.ToString("s"));
             }
             PosLogger.Log($"Режим отрисовки Windows: {LogName(d.Effective)}"
-                          + (lowPerformance ? "; включён «режим слабого устройства» — программная отрисовка" : "")
+                          + (lowPerformance ? (d.LegacyFallback ? "; «лёгкий интерфейс» включён, прошлый запуск с видеокартой не открыл окно — программная отрисовка" : "; «лёгкий интерфейс» включён (отрисовка от него не зависит)") : "")
                           + (d.StartTrial ? "; проверка запуска (маркер снимется после показа главного окна)." : "."), "INFO");
             return d;
         }
@@ -161,7 +170,7 @@ public static class RenderModeSettings
     /// <summary>App: после показа заставки. Следит за главным окном: проверка пройдена (10 с) — маркер снят; откат — настройка «Авто» и уведомление.</summary>
     public static void WatchStartup(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        if (Current is not { } d || (!d.StartTrial && !d.RolledBack))
+        if (Current is not { } d || (!d.StartTrial && !d.RolledBack && !d.LegacyFallback))
             return;
         var markerPath = TrialMarkerPath;
         var shownSince = DateTime.MinValue;
@@ -182,6 +191,11 @@ public static class RenderModeSettings
                 {
                     timer.Stop();
                     CompleteRollback(markerPath);
+                }
+                else if (d.LegacyFallback)
+                {
+                    timer.Stop();
+                    CompleteLegacyFallback(markerPath);
                 }
                 return;
             }
@@ -231,6 +245,23 @@ public static class RenderModeSettings
         {
             PosLogger.Log($"Режим отрисовки: уведомление не показано ({ex.Message}).", "WARNING");
         }
+    }
+
+    /// <summary>2026-12-02: видеокарта не открыла окно у клиента с включённым «лёгким интерфейсом» — настройка «Программный» записана (стабильно, как у него было), маркер снят.</summary>
+    public static void CompleteLegacyFallback(string markerPath)
+    {
+        _completed = true;
+        try
+        {
+            UserPreferences.Instance.WindowsRenderMode = Software;
+            UserPreferences.Instance.SaveToDisk();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Режим отрисовки: настройка «Программный» не записана ({ex.Message}).", "WARNING");
+        }
+        DeleteMarker(markerPath);
+        PosLogger.Log("Видеокарта не открыла окно — отрисовка «Программный» записана (как было при «слабом устройстве»).", "WARNING");
     }
 
     /// <summary>Показ уведомления об откате (тесты подменяют).</summary>

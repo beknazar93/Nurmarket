@@ -102,7 +102,7 @@ public partial class CartRemovalReasonDialog : Window
 
     private bool TrackScannerBurst(KeyEventArgs e)
     {
-        var now = Environment.TickCount64;
+        var now = ScannerEnterGuard.KeyTime(); // 2026-12-02: метка нажатия от системы, а не часы обработки (при подвисании интерфейса скан не должен выглядеть ручным вводом)
         var fast = _lastKeyAt != 0 && now - _lastKeyAt < ScannerKeyGapMs;
         _lastKeyAt = now;
         if (!fast)

@@ -36,7 +36,7 @@ public static class LowPerformanceLive
     {
         var prefs = UserPreferences.Instance;
         AppliedCount++;
-        PosLogger.Log($"Режим слабого устройства {(prefs.LowPerformanceMode ? "включён" : "выключен")} — применяется без перезапуска.", "SETTINGS");
+        PosLogger.Log($"«Лёгкий интерфейс» (режим слабого устройства) {(prefs.LowPerformanceMode ? "включён" : "выключен")} — применяется без перезапуска.", "SETTINGS");
         Step("тема", () => AccentThemeService.Apply(prefs.AccentTheme, prefs.DarkTheme));
         Step("обои и размытие кассы", () => NurMarketKassa.AvaloniaHost.App.GetRequiredService<MainWindowHostBridge>().Window?.RefreshBackgroundWallpaper());
         Step("экран покупателя", () => NurMarketKassa.AvaloniaHost.App.GetRequiredService<AvaloniaCustomerDisplayService>().RefreshStyle());

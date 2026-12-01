@@ -503,7 +503,8 @@
                                             <DataGridTextColumn Header="{DynamicResource common.amount}" Width="130" Binding="{ReflectionBinding TotalAmount, Converter={x:Static conv:CurrencyAmountConverter.Instance}}">
                                             </DataGridTextColumn>
                                             <!-- 2026-10-06: 100 → 130 — «Смешанный» обрезался до «Смешанны». -->
-                                            <DataGridTextColumn Header="{DynamicResource common.payment}" Width="130" Binding="{ReflectionBinding PaymentMethodDisplay}" />
+                                            <!-- 2026-12-01 (выпуск 1.18.1, тест FinanceAndSales_ShareOneHeader): по-кыргызски «Көрсөтүлгөн эмес» не влезал в 130 — ширина по содержимому, не меньше 130. -->
+                                            <DataGridTextColumn Header="{DynamicResource common.payment}" MinWidth="130" Width="Auto" Binding="{ReflectionBinding PaymentMethodDisplay}" />
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </Grid>

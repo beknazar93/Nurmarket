@@ -161,7 +161,7 @@ public static class SyncCenter
             return FeedDeepIdleInterval;
         if (idle >= IdleAfter)
             return FeedIdleInterval;
-        return LowPerfStretch(OpenCheck ? FeedActiveInterval : normal);
+        return OpenCheck ? FeedActiveInterval : LowPerfStretch(normal); // 2026-12-02: при открытом чеке «лёгкий интерфейс» опрос не замедляет (остатки/цены нужны вовремя)
     }
 
     /// <summary>2026-11-21 (режим слабого устройства — на лету): обычные такты опроса вдвое реже (подсказка соседа и «действие кассира» по-прежнему будят сразу).

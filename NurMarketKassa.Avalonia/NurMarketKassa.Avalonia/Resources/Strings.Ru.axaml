@@ -786,8 +786,8 @@
   <x:String x:Key="posSettings.screen.upsell">Подсказки допродажи</x:String>
   <x:String x:Key="posSettings.screen.upsellDesc">Над итогом чека — товар, который часто покупают вместе с товарами чека (по истории чеков за 90 дней, только в наличии). «Добавить» кладёт его в чек, «Пропустить» — больше не предлагать в этом чеке.</x:String>
   <x:String x:Key="posSettings.screen.autostart">Запускать вместе с Windows</x:String>
-  <x:String x:Key="posSettings.screen.lowPerfMode">Режим слабого устройства</x:String>
-  <x:String x:Key="posSettings.screen.lowPerfModeDesc">Программный рендер вместо видеокарты — для старых моноблоков и слабых ноутбуков. Требует перезапуска кассы.</x:String>
+  <x:String x:Key="posSettings.screen.lowPerfMode">Лёгкий интерфейс</x:String>
+  <x:String x:Key="posSettings.screen.lowPerfModeDesc">Без анимаций, размытия, узоров, теней и обоев; каталог обновляется реже. Отрисовку (видеокарта) и размер кнопок не меняет. Применяется сразу.</x:String>
   <x:String x:Key="posSettings.screen.autoTouchKeyboard">Авто-показ сенсорной клавиатуры</x:String>
   <x:String x:Key="posSettings.screen.showCatalogPhotos">Показывать фото товаров в каталоге</x:String>
   <x:String x:Key="posSettings.screen.showCatalogPhotosDesc">Если у товара нет загруженного фото, показывается только название.</x:String>
