@@ -673,6 +673,16 @@
                                     MinHeight="36"
                                     HorizontalAlignment="Center"
                                     HorizontalContentAlignment="Center"
+                                    IsVisible="{Binding !IsServicesTab}"
+                                    Click="AddProductEmptyState_Click"/>
+                            <!-- 2026-12-04: на вкладке «Услуги» — та же кнопка с подписью про услугу. -->
+                            <Button Classes="main-primary"
+                                    Content="{DynamicResource csh.catalog.addServiceButton}"
+                                    MinWidth="140"
+                                    MinHeight="36"
+                                    HorizontalAlignment="Center"
+                                    HorizontalContentAlignment="Center"
+                                    IsVisible="{Binding IsServicesTab}"
                                     Click="AddProductEmptyState_Click"/>
                         </StackPanel>
                     </Border>

@@ -369,6 +369,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
             _hasUnpublished = data.TryGetProperty("has_unpublished_changes", out var hu) && hu.ValueKind == JsonValueKind.True;
             _version = data.TryGetProperty("version", out var v) && v.TryGetInt32(out var n) ? n : 0;
             _publishedAt = data.TryGetProperty("published_at", out var pa) && pa.ValueKind == JsonValueKind.String ? pa.GetString() ?? "" : "";
+            _publishLimit = ShowcasePublishLimit.Parse(data); // 2026-12-04: остаток публикаций в этом месяце
             _locked = false;
             _banner.IsVisible = false;
             try
@@ -462,6 +463,8 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
             _status.Text = T($"Всё опубликовано · версия {_version}", $"Баары жарыяланды · версия {_version}", $"Everything is published · version {_version}",
                 $"Her şey yayında · sürüm {_version}", $"Hammasi e'lon qilingan · versiya {_version}")
                 + (DateTimeOffset.TryParse(_publishedAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? $" · {at.LocalDateTime:dd.MM.yyyy HH:mm}" : "");
+        if (!_locked && !saving && _publishLimit is { } limit)
+            _status.Text += " · " + PublishLimitNote(limit);
         if (_publish is not null)
             _publish.IsEnabled = !_locked && !saving && _hasUnpublished;
         if (_discard is not null)
@@ -703,6 +706,20 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
         ShowBanner(string.Join("\n", lines), warning: true);
     }
 
+    // 2026-12-04: сервер ограничивает число публикаций витрины в месяц — показываем остаток и дату, когда снова можно.
+    private ShowcasePublishLimit? _publishLimit;
+
+    private string PublishLimitNote(ShowcasePublishLimit limit) => limit.Left > 0
+        ? T($"публикаций в этом месяце осталось: {limit.Left} из {limit.Limit}", $"бул айда калган жарыялоолор: {limit.Left} / {limit.Limit}",
+            $"publications left this month: {limit.Left} of {limit.Limit}", $"bu ay kalan yayın: {limit.Left} / {limit.Limit}",
+            $"bu oyda qolgan e'lonlar: {limit.Left} / {limit.Limit}")
+        : T("публикации в этом месяце закончились, снова можно ", "бул айда жарыялоолор түгөндү, кайра болот: ",
+            "no publications left this month, available again ", "bu ayki yayın hakkı bitti, yeniden: ", "bu oydagi e'lonlar tugadi, yana mumkin: ") + ResetsText(limit);
+
+    private string ResetsText(ShowcasePublishLimit limit) => limit.ResetsOn is { } day
+        ? day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+        : T("в следующем месяце", "кийинки айда", "next month", "gelecek ay", "keyingi oyda");
+
     private void ShowBanner(string text, bool warning)
     {
         _bannerText.Text = text;
@@ -764,6 +781,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
                 _version = n;
             _publishedAt = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("published_at", out var pa) ? pa.GetString() ?? "" : DateTimeOffset.Now.ToString("o");
             _hasUnpublished = false;
+            _publishLimit = ShowcasePublishLimit.Parse(data) ?? _publishLimit?.AfterPublish(); // 2026-12-04
             // 2026-10-06, владелец: «редактор сайта вообще не работает» — баннер обещал «покупатели уже видят», а витрина NurCRM
             // оформление пока не читает (ТЗ фронтенду от 05.10). Пишем, что опубликовано на сервере, и почему сайт может быть прежним.
             // 2026-10-20 (аудит: три вида адреса): адрес витрины один — market.nurcrm.kg (ShowcaseApiService.CatalogUrl), без второго nurcrm.kg/catalog.
@@ -778,7 +796,18 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
         }
         catch (Exception ex)
         {
-            ShowBanner(T("Не опубликовано: ", "Жарыяланган жок: ", "Not published: ", "Yayınlanmadı: ", "E'lon qilinmadi: ") + ServerTelegramBotApi.DescribeFields(ex), warning: true);
+            // 2026-12-04: отказ по месячному лимиту — своими словами и с датой вместо общего «слишком частые запросы».
+            var spent = ex is ApiException { StatusCode: 429, Payload: { } payload } ? ShowcasePublishLimit.Parse(payload) : null;
+            if (spent is not null)
+                _publishLimit = spent;
+            var reason = spent is { Left: 0 }
+                ? T($"лимит публикаций на этот месяц исчерпан ({spent.Used} из {spent.Limit}). Черновик сохранён, опубликовать можно ",
+                    $"бул айдын жарыялоо чеги түгөндү ({spent.Used} / {spent.Limit}). Долбоор сакталды, жарыялоого болот: ",
+                    $"this month's publication limit is used up ({spent.Used} of {spent.Limit}). The draft is saved; you can publish ",
+                    $"bu ayın yayın sınırı doldu ({spent.Used} / {spent.Limit}). Taslak kaydedildi, yayınlanabilir: ",
+                    $"bu oyning e'lon chegarasi tugadi ({spent.Used} / {spent.Limit}). Qoralama saqlandi, e'lon qilish mumkin: ") + ResetsText(spent) + "."
+                : ServerTelegramBotApi.DescribeFields(ex);
+            ShowBanner(T("Не опубликовано: ", "Жарыяланган жок: ", "Not published: ", "Yayınlanmadı: ", "E'lon qilinmadi: ") + reason, warning: true);
             PosLogger.Log($"Редактор сайта: публикация не прошла ({ex.Message}).", "WARNING");
         }
         RefreshState();

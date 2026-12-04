@@ -74,6 +74,7 @@
   <x:String x:Key="csh.catalog.emptyError">Burası henüz boş.&#x0a;Bağlantıyı kontrol edin ve kataloğu yenileyin.</x:String>
   <x:String x:Key="csh.catalog.refreshButton">Kataloğu yenile</x:String>
   <x:String x:Key="csh.catalog.addProductButton">+ Ürün ekle</x:String>
+  <x:String x:Key="csh.catalog.addServiceButton">+ Hizmet ekle</x:String>
   <x:String x:Key="csh.catalog.currency">som</x:String>
   <x:String x:Key="csh.catalog.favoriteTooltip">Favoriler</x:String>
   <x:String x:Key="csh.catalog.details">Ayrıntılar</x:String>
@@ -497,7 +498,7 @@
   <x:String x:Key="hotkeys.instructions">İstediğiniz tuşa veya tuş kombinasyonuna doğrudan alanda basın. Delete veya Backspace atamayı kaldırır. F1–F12 hızlı ürün gruplarına ayrılmıştır.</x:String>
   <x:String x:Key="hotkeys.cheatsheet">Kasiyer için kısa rehber</x:String>
   <x:String x:Key="hotkeys.pressKeysWatermark">Tuşlara basın</x:String>
-  <x:String x:Key="hotkeys.resetDefault">Varsayılan</x:String>
+  <x:String x:Key="hotkeys.resetDefault">Eskisine döndür</x:String>
 
   <!-- Etiket yazdırma / editör, sipariş indirimi, QR kırpma -->
   <x:String x:Key="common.printer">Yazıcı</x:String>
@@ -921,6 +922,8 @@
   <x:String x:Key="posSettings.monitor.clearDelayLabel">Ekranı temizleme süresi, sn.</x:String>
   <x:String x:Key="posSettings.monitor.open">Aç</x:String>
   <x:String x:Key="posSettings.monitor.show">Göster</x:String>
+  <x:String x:Key="posSettings.monitor.showOnMonitor">Monitörde göster</x:String>
+  <x:String x:Key="posSettings.monitor.hide">Gizle</x:String>
 
   <!-- Ayarlar: Tartı sekmesi -->
   <x:String x:Key="posSettings.scale.subtitle">Bağlantı ayarları ve donanım sorgulama</x:String>
@@ -1509,7 +1512,7 @@
   <x:String x:Key="scaleSetup.wizard.parse">Çöz</x:String>
   <x:String x:Key="scaleSetup.wizard.open">Etiketten ayarla…</x:String>
   <x:String x:Key="scaleSetup.rules.title">Tartı barkoda ne basar</x:String>
-  <x:String x:Key="scaleSetup.rules.reset">Kuralları sıfırla (kasa yeniden sorar)</x:String>
+  <x:String x:Key="scaleSetup.rules.reset">Eskisine döndür (kasa yeniden sorar)</x:String>
   <x:String x:Key="scalesPlu.windowTitle">Ürünleri tartıya gönder</x:String>
   <x:String x:Key="scalesPlu.change">Değiştir…</x:String>
   <x:String x:Key="scalesPlu.colStatus">Sonuç</x:String>

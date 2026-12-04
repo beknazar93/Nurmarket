@@ -103,12 +103,6 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private CheckBox GraphicReceiptEnabledCheck => _printView.GraphicReceiptEnabledCheck;
         private ComboBox GraphicFontCombo => _printView.GraphicFontCombo;
         private ComboBox GraphicFontSizeCombo => _printView.GraphicFontSizeCombo;
-
-        /// <summary>2026-09-08: тот же "Размер шрифта", но продублирован в блоке ESC/POS-настроек
-        /// (владелец не видел его там, где настраивает именно текстовую печать — "вот тут
-        /// ненастроить размер"). Два визуальных места, одно значение (UserPreferences.
-        /// GraphicFontSize) — держатся в синхроне через SyncFontSizeCombo, см. WireChildEvents.</summary>
-        private ComboBox TextFontSizeCombo => _printView.TextFontSizeCombo;
         private CheckBox ShowStoreNameCheck => _printView.ShowStoreNameCheck;
         private CheckBox ShowAddressCheck => _printView.ShowAddressCheck;
         private CheckBox ShowReceiptNumberCheck => _printView.ShowReceiptNumberCheck;
@@ -343,8 +337,17 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // Карточка процента бонусов видна только после покупки программы лояльности —
             // без неё настройка бессмысленна (баллы не начисляются вообще).
             _operationsView.LoyaltyCard.IsVisible = prefs.LoyaltyEnabled;
-            _operationsView.LoyaltyEarnPercentBox.Text =
-                prefs.LoyaltyEarnPercent.ToString("0.##", CultureInfo.InvariantCulture);
+            _loyaltyShown = prefs.LoyaltyEarnPercent.ToString("0.##", CultureInfo.InvariantCulture);
+            _operationsView.LoyaltyEarnPercentBox.Text = _loyaltyShown;
+            // 2026-12-04: раньше процент, введённый на «Операциях», сохраняла только «Сохранить» вкладки «Печать» и он молча терялся — теперь пишется там, где вводится.
+            _operationsView.LoyaltyEarnPercentBox.LostFocus += (_, _) => CommitLoyaltyPercent();
+            _operationsView.LoyaltyEarnPercentBox.KeyDown += (_, e) =>
+            {
+                if (e.Key == Avalonia.Input.Key.Enter)
+                    CommitLoyaltyPercent();
+            };
+            _operationsView.DetachedFromVisualTree += (_, _) => CommitLoyaltyPercent();
+            Closed += (_, _) => CommitLoyaltyPercent();
 
             ScaleEnabledCheck.IsChecked = prefs.ScaleEnabled;
             ScaleBaudBox.Text = prefs.ScaleBaudRate.ToString();
@@ -589,8 +592,6 @@ namespace NurMarketKassa.AvaloniaHost.Views
             _printView.DeleteGraphicQrButton.Click += DeleteGraphicQrCode_Click;
             _printView.SaveRequested += PrintSaveRequested;
             WirePrinterWizard(); // 2026-11-13: мастер «Подключить принтер» и диагностика (PosSettingsWindow.PrinterWizard.cs)
-            GraphicFontSizeCombo.SelectionChanged += (_, _) => SyncFontSizeCombo(GraphicFontSizeCombo, TextFontSizeCombo);
-            TextFontSizeCombo.SelectionChanged += (_, _) => SyncFontSizeCombo(TextFontSizeCombo, GraphicFontSizeCombo);
 
             DoubleClickToCartRadio.IsCheckedChanged += ClickToCartMode_Changed;
             SingleClickToCartRadio.IsCheckedChanged += ClickToCartMode_Changed;
@@ -634,23 +635,6 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 "Max debt without a connection per client, som — up to this amount the till makes credit sales without the internet. 0 — by the client's limit; no limit anywhere — the till asks the cashier to confirm.",
                 "Bağlantısız müşteri başına maks. borç, som — kasa internetsiz bu tutara kadar veresiye satış yapar. 0 — müşterinin limitine göre; hiçbir yerde limit yoksa kasa kasiyerden onay ister.",
                 "Aloqasiz mijoz uchun maks. qarz, so'm — kassa internetsiz shu summagacha «qarzga» rasmiylashtiradi. 0 — mijoz limiti bo'yicha; limit hech qayerda yo'q bo'lsa — kassa kassirdan tasdiq so'raydi.");
-            // 2026-11-21 (владелец: данные чека — только во вкладке «Чек»): в старых местах — ссылка «Настроить в «Чек»».
-            var receiptLink = Tr.T("Настроить в «Чек»", "«Чек» бөлүмүндө жөндөө", "Set up in “Receipt”", "«Fiş» bölümünde ayarla", "«Chek» bo‘limida sozlash");
-            _screenView.ReceiptMovedText.Text = Tr.T(
-                "Название, адрес и ИНН магазина для чека настраиваются в одном месте: «Настройки → Печать → Чек».",
-                "Чек үчүн дүкөндүн аталышы, дареги жана ИНН бир жерде жөндөлөт: «Жөндөөлөр → Басып чыгаруу → Чек».",
-                "Store name, address and TIN for the receipt are set in one place: “Settings → Print → Receipt”.",
-                "Fiş için mağaza adı, adres ve vergi no tek yerde ayarlanır: «Ayarlar → Yazdırma → Fiş».",
-                "Chek uchun do‘kon nomi, manzili va STIR bir joyda sozlanadi: «Sozlamalar → Chop etish → Chek».");
-            _operationsView.ReceiptMovedText.Text = Tr.T(
-                "Штрафы за просрочку долга и проката для чека настраиваются в «Настройки → Печать → Чек».",
-                "Карыз жана прокат боюнча кечиктирүү айыптары «Жөндөөлөр → Басып чыгаруу → Чек» бөлүмүндө жөндөлөт.",
-                "Late-payment penalties for debt and rental on the receipt are set in “Settings → Print → Receipt”.",
-                "Borç ve kiralama gecikme cezaları «Ayarlar → Yazdırma → Fiş» bölümünde ayarlanır.",
-                "Qarz va ijara bo‘yicha kechiktirish jarimalari «Sozlamalar → Chop etish → Chek» bo‘limida sozlanadi.");
-            _screenView.ReceiptMovedButton.Content = _operationsView.ReceiptMovedButton.Content = receiptLink;
-            _screenView.ReceiptMovedButton.Click += (_, _) => NavigateTo(1);
-            _operationsView.ReceiptMovedButton.Click += (_, _) => NavigateTo(1);
             var penaltySave = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             EventHandler penaltyFlush = (_, _) =>
             {
@@ -1017,7 +1001,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
             {
                 // 2026-10-22 (аудит новой сборки, П3): страница без «Сохранить» (Операции, Аккаунт, Обновления) — внизу пометка,
                 // что переключатели применяются сразу. Если страница ещё не прогрузила текст кнопки, вторая попытка (Loaded) всё исправит.
-                var autoApply = found.Count == 0 && ContentHost.Content is Control;
+                // 2026-12-04 (настройки, этап 1, А7): на «Аккаунте» переключать нечего — надпись «применяется сразу» там не нужна.
+                var autoApply = found.Count == 0 && ContentHost.Content is Control && !ReferenceEquals(ContentHost.Content, _accountView);
                 AutoApplyNote.Text = Tr.T("Изменения применяются сразу — кнопка «Сохранить» не нужна.",
                     "Өзгөрүүлөр дароо колдонулат — «Сактоо» баскычы талап кылынбайт.",
                     "Changes apply immediately — no Save button needed.",
@@ -1251,6 +1236,15 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 $"Receipt printer: {receiptName} — {receiptKind}. Change it below, in the “Equipment and connection” block (it is shown when “Print receipt after payment” is on).",
                 $"Fiş yazıcısı: {receiptName} — {receiptKind}. Aşağıdaki «Donanım ve bağlantı» bölümünden değiştirilir («Ödemeden sonra fişi yazdır» açıkken görünür).",
                 $"Chek printeri: {receiptName} — {receiptKind}. Pastda, «Uskuna va ulanish» blokida o'zgartiriladi («To'lovdan keyin chekni chop etish» yoqilganda ko'rinadi).");
+            // 2026-12-04 (проверка сфер, п. 5): рядом с «Принтер чеков ещё не настроен» не пишем «Принтер чеков: LPT1», будто он есть.
+            if (NurMarketKassa.Services.PrinterSetup.PrinterSetupApply.ReceiptLooksUnconfigured(ReceiptLptBox.Text,
+                    p => !OperatingSystem.IsWindows() || PrinterPortService.LptDeviceExists(p)))
+                _printView.ReceiptPrinterSummaryText.Text = Tr.T(
+                    $"Принтер чеков не настроен: записан порт {receiptPath}, на этом компьютере принтера на нём нет. Порт меняется ниже, в блоке «Оборудование и подключение» (он виден, когда включено «Печатать чек после оплаты»).",
+                    $"Чек принтери жөндөлгөн эмес: {receiptPath} порту жазылган, бул компьютерде анда принтер жок. Порт төмөндө, «Жабдуулар жана туташуу» блогунда өзгөртүлөт (ал «Төлөмдөн кийин чекти басып чыгаруу» күйгүзүлгөндө көрүнөт).",
+                    $"The receipt printer is not set up: port {receiptPath} is saved, but this computer has no printer on it. Change the port below, in the “Equipment and connection” block (it is shown when “Print receipt after payment” is on).",
+                    $"Fiş yazıcısı ayarlanmadı: {receiptPath} bağlantı noktası kayıtlı, ama bu bilgisayarda orada yazıcı yok. Bağlantı noktası aşağıdaki «Donanım ve bağlantı» bölümünden değiştirilir («Ödemeden sonra fişi yazdır» açıkken görünür).",
+                    $"Chek printeri sozlanmagan: {receiptPath} porti yozilgan, bu kompyuterda unda printer yo'q. Port pastda, «Uskuna va ulanish» blokida o'zgartiriladi («To'lovdan keyin chekni chop etish» yoqilganda ko'rinadi).");
 
             var selected = LabelPrinterCombo.SelectedItem as DiscoveredPrinter;
             if (selected is { DevicePath.Length: 0 })
@@ -1669,23 +1663,72 @@ namespace NurMarketKassa.AvaloniaHost.Views
             prefs.SaveToDisk();
         }
 
+        private string _loyaltyShown = ""; // 2026-12-04: что стояло в поле процента после загрузки или последнего сохранения
+
+        /// <summary>2026-12-04: отправка процента на сервер (в тестах подменяется).</summary>
+        internal Func<double, Task> SendLoyaltyPercent { get; set; } = percent => ServerLoyalty.SavePercentAsync(percent);
+
+        /// <summary>2026-12-04: сохранить процент бонусов, если его изменили в поле. Не меняли — ничего не пишем (значение на сервере могли сменить с другой кассы).
+        /// Не число или вне 0…100 — поле возвращается к сохранённому значению с объяснением.</summary>
+        internal void CommitLoyaltyPercent()
+        {
+            var box = _operationsView.LoyaltyEarnPercentBox;
+            var text = (box.Text ?? "").Trim();
+            if (text == _loyaltyShown)
+                return;
+            var prefs = UserPreferences.Instance;
+            if (!double.TryParse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) || value > 100)
+            {
+                var kept = prefs.LoyaltyEarnPercent.ToString("0.##", CultureInfo.InvariantCulture);
+                box.Text = _loyaltyShown = kept;
+                ShowLoyaltyStatus(Tr.T($"Процент бонусов не сохранён: введите число от 0 до 100. Оставлено {kept} %.",
+                    $"Бонус пайызы сакталган жок: 0дөн 100гө чейинки сан киргизиңиз. {kept} % калтырылды.",
+                    $"The bonus percentage was not saved: enter a number from 0 to 100. Kept {kept}%.",
+                    $"Bonus yüzdesi kaydedilmedi: 0 ile 100 arasında bir sayı girin. %{kept} bırakıldı.",
+                    $"Bonus foizi saqlanmadi: 0 dan 100 gacha son kiriting. {kept} % qoldirildi."));
+                return;
+            }
+            box.Text = _loyaltyShown = value.ToString("0.##", CultureInfo.InvariantCulture); // не больше двух знаков
+            value = double.Parse(_loyaltyShown, CultureInfo.InvariantCulture);
+            // 2026-10-05, запрос NurCRM: «процент начисления в настройку магазина» — общий для всех касс и приложения NurCRM.
+            var toServer = Math.Abs(value - ServerLoyalty.EarnPercent) > 0.001;
+            if (Math.Abs(value - prefs.LoyaltyEarnPercent) > 0.001)
+            {
+                prefs.LoyaltyEarnPercent = value;
+                prefs.SaveToDisk();
+            }
+            ShowLoyaltyStatus(Tr.T($"Процент бонусов сохранён: {_loyaltyShown} %.", $"Бонус пайызы сакталды: {_loyaltyShown} %.", $"Bonus percentage saved: {_loyaltyShown}%.",
+                $"Bonus yüzdesi kaydedildi: %{_loyaltyShown}.", $"Bonus foizi saqlandi: {_loyaltyShown} %."));
+            if (toServer)
+                _ = SaveLoyaltyPercentToServerAsync(value);
+        }
+
+        private void ShowLoyaltyStatus(string text)
+        {
+            _operationsView.LoyaltyEarnPercentStatus.Text = text;
+            _operationsView.LoyaltyEarnPercentStatus.IsVisible = true;
+        }
+
         /// <summary>2026-10-05: процент начисления бонусов — в настройку магазина на сервере (менять может владелец или администратор).</summary>
         private async Task SaveLoyaltyPercentToServerAsync(double percent)
         {
+            await Task.Yield(); // 2026-12-04: мгновенный отказ не должен открывать окно прямо внутри «уход с поля» / «окно закрыто»
             try
             {
-                await ServerLoyalty.SavePercentAsync(percent).ConfigureAwait(true);
+                await SendLoyaltyPercent(percent).ConfigureAwait(true);
             }
             catch (Exception ex)
             {
                 PosLogger.Log($"Бонусы: процент не сохранён на сервере ({ex.Message}).", "WARNING");
-                PosMessageBox.Show(this,
-                    Tr.T("Процент бонусов сохранён на этой кассе, но не в настройке магазина на сервере: ",
+                var text = Tr.T("Процент бонусов сохранён на этой кассе, но не в настройке магазина на сервере: ",
                         "Бонус пайызы ушул кассада сакталды, бирок сервердеги дүкөн жөндөөсүндө эмес: ",
                         "The bonus percentage was saved on this till but not in the shop settings on the server: ",
                         "Bonus yüzdesi bu kasada kaydedildi ama sunucudaki mağaza ayarlarında değil: ",
-                        "Bonus foizi shu kassada saqlandi, lekin serverdagi do'kon sozlamasida emas: ") + ex.Message,
-                    Title ?? "", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+                        "Bonus foizi shu kassada saqlandi, lekin serverdagi do'kon sozlamasida emas: ") + ex.Message;
+                ShowLoyaltyStatus(text);
+                // 2026-12-04: сохранение теперь и при уходе с поля/закрытии окна — окно сообщения только пока настройки на экране.
+                if (IsVisible)
+                    PosMessageBox.Show(this, text, Title ?? "", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
             }
         }
 
@@ -2011,11 +2054,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             if (box.Items.Count > 0) box.SelectedIndex = 0;
         }
 
-        private void SelectGraphicFontSizeCombo(float fontSize)
-        {
-            SelectFontSizeCombo(GraphicFontSizeCombo, fontSize);
-            SelectFontSizeCombo(TextFontSizeCombo, fontSize);
-        }
+        private void SelectGraphicFontSizeCombo(float fontSize) => SelectFontSizeCombo(GraphicFontSizeCombo, fontSize);
 
         private static void SelectFontSizeCombo(ComboBox combo, float fontSize)
         {
@@ -2031,30 +2070,6 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
 
             combo.SelectedIndex = 2;
-        }
-
-        private bool _suppressFontSizeSync;
-
-        /// <summary>Держит GraphicFontSizeCombo (карточка "Настройки чека") и TextFontSizeCombo
-        /// (карточка ESC/POS) в синхроне — это два поля одного и того же значения
-        /// UserPreferences.GraphicFontSize, показанные в двух местах.</summary>
-        private void SyncFontSizeCombo(ComboBox source, ComboBox target)
-        {
-            if (_suppressFontSizeSync)
-                return;
-            if (source.SelectedItem is not ComboBoxItem item)
-                return;
-
-            _suppressFontSizeSync = true;
-            foreach (var targetItem in target.Items.OfType<ComboBoxItem>())
-            {
-                if (Equals(targetItem.Tag?.ToString(), item.Tag?.ToString()))
-                {
-                    target.SelectedItem = targetItem;
-                    break;
-                }
-            }
-            _suppressFontSizeSync = false;
         }
 
         private float ReadGraphicFontSizeFromUi()
@@ -2207,20 +2222,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 if (NetworkPrinterAddress.IsNetworkPort(labelPrinter2.DevicePath))
                     NetworkPrinterAddress.Remember(labelPrinter2.DevicePath);
             }
-            // Процент начисления бонусов. Пустое или нечисловое значение оставляет прежнее, а не
-            // обнуляет программу молча; диапазон тот же, что при чтении файла настроек (0..100).
-            if (double.TryParse(
-                    (_operationsView.LoyaltyEarnPercentBox.Text ?? "").Trim().Replace(',', '.'),
-                    NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite,
-                    CultureInfo.InvariantCulture,
-                    out var loyaltyPercent))
-            {
-                var newPercent = Math.Clamp(loyaltyPercent, 0, 100);
-                // 2026-10-05, запрос NurCRM: «процент начисления в настройку магазина» — общий для всех касс и приложения NurCRM.
-                if (Math.Abs(newPercent - ServerLoyalty.EarnPercent) > 0.001)
-                    _ = SaveLoyaltyPercentToServerAsync(newPercent);
-                prefs.LoyaltyEarnPercent = newPercent;
-            }
+            CommitLoyaltyPercent(); // 2026-12-04: процент бонусов сохраняется на «Операциях»; здесь — только если правка ещё не записана
 
             prefs.CashDrawerEnabled = CashDrawerEnabledCheck.IsChecked == true;
             prefs.CashDrawerPin =

@@ -605,6 +605,25 @@ public sealed partial class LocalProductRepository
         PatchStockInCache(id, stock, mustWeigh);
     }
 
+    /// <summary>2026-12-04: сервер снял категорию — убрать её и в локальном каталоге сразу (только колонка category, схема не менялась).</summary>
+    public void ClearCategories(IEnumerable<string> ids)
+    {
+        var any = false;
+        using (var connection = OpenConnection())
+        {
+            foreach (var id in ids)
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "UPDATE Products SET category = NULL WHERE id = @id;";
+                command.Parameters.AddWithValue("@id", id.Trim());
+                any |= command.ExecuteNonQuery() > 0;
+            }
+        }
+
+        if (any)
+            ResetCache();
+    }
+
     /// <summary>2026-10-27 (цена склад-касса): свежая цена товара с сервера — в локальный каталог сразу, не ждать полной загрузки.
     /// Только колонка price (схема не менялась); наценка и скидка товара в SQLite не хранятся и не затрагиваются.
     /// Пересобирает память репозитория, чтобы скан по штрихкоду сразу дал новую цену.</summary>

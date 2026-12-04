@@ -21,13 +21,6 @@ public partial class ScaleBarcodeSetupPanel : UserControl
     /// <summary>Правило какого-то префикса поменялось — родитель обновляет свои примеры.</summary>
     public event Action? RulesChanged;
 
-    /// <summary>Краткий вид (раздел «Весы с этикетками»): только список правил по префиксам и
-    /// кнопка «Настроить по этикетке…» (событие <see cref="WizardRequested"/>).</summary>
-    public bool RulesOnly { get; set; }
-
-    /// <summary>В кратком виде нажали «Настроить по этикетке…».</summary>
-    public event Action? WizardRequested;
-
     /// <summary>Префиксы, показанные в списке сверх «используемых» (из мастера, «Все префиксы»).</summary>
     private readonly HashSet<string> _extraPrefixes = new(StringComparer.Ordinal);
     private bool _showAllPrefixes;
@@ -89,9 +82,6 @@ public partial class ScaleBarcodeSetupPanel : UserControl
     public void Refresh()
     {
         _pcCard.Reload();
-        WizardCard.IsVisible = !RulesOnly;
-        CompanyCard.IsVisible = !RulesOnly;
-        OpenWizardButton.IsVisible = RulesOnly;
         LabelCodeBox.Watermark = L("Отсканируйте этикетку или введите 13 цифр", "Этикетканы сканерлеңиз же 13 сан киргизиңиз",
             "Scan the label or type 13 digits", "Etiketi okutun veya 13 hane girin", "Yorliqni skanerlang yoki 13 raqam kiriting");
         BuildRules();
@@ -240,8 +230,6 @@ public partial class ScaleBarcodeSetupPanel : UserControl
             ShowReading(_reading with { CurrentKind = kind });
         RulesChanged?.Invoke();
     }
-
-    private void OpenWizard_Click(object? sender, RoutedEventArgs e) => WizardRequested?.Invoke();
 
     private void ResetRules_Click(object? sender, RoutedEventArgs e)
     {

@@ -74,6 +74,7 @@
   <x:String x:Key="csh.catalog.emptyError">Тут пока пусто.&#x0a;Проверьте подключение и обновите каталог.</x:String>
   <x:String x:Key="csh.catalog.refreshButton">Обновить каталог</x:String>
   <x:String x:Key="csh.catalog.addProductButton">+ Добавить товар</x:String>
+  <x:String x:Key="csh.catalog.addServiceButton">+ Добавить услугу</x:String>
   <x:String x:Key="csh.catalog.currency">сом</x:String>
   <x:String x:Key="csh.catalog.favoriteTooltip">Избранное</x:String>
   <x:String x:Key="csh.catalog.details">Подробнее</x:String>
@@ -497,7 +498,7 @@
   <x:String x:Key="hotkeys.instructions">Нажмите нужную клавишу или комбинацию прямо в поле. Delete или Backspace — снять назначение. F1–F12 заняты группами быстрых товаров.</x:String>
   <x:String x:Key="hotkeys.cheatsheet">Шпаргалка кассира</x:String>
   <x:String x:Key="hotkeys.pressKeysWatermark">Нажмите клавиши</x:String>
-  <x:String x:Key="hotkeys.resetDefault">По умолчанию</x:String>
+  <x:String x:Key="hotkeys.resetDefault">Вернуть как было</x:String>
 
   <!-- Label print / editor, order discount, QR crop -->
   <x:String x:Key="common.printer">Принтер</x:String>
@@ -921,6 +922,8 @@
   <x:String x:Key="posSettings.monitor.clearDelayLabel">Очистить экран через, сек.</x:String>
   <x:String x:Key="posSettings.monitor.open">Открыть</x:String>
   <x:String x:Key="posSettings.monitor.show">Показать</x:String>
+  <x:String x:Key="posSettings.monitor.showOnMonitor">Показать на мониторе</x:String>
+  <x:String x:Key="posSettings.monitor.hide">Скрыть</x:String>
 
   <!-- POS settings: Scale tab -->
   <x:String x:Key="posSettings.scale.subtitle">Параметры подключения и опрос оборудования</x:String>
@@ -1509,7 +1512,7 @@
   <x:String x:Key="scaleSetup.wizard.parse">Разобрать</x:String>
   <x:String x:Key="scaleSetup.wizard.open">Настроить по этикетке…</x:String>
   <x:String x:Key="scaleSetup.rules.title">Что печатают весы в штрих-коде</x:String>
-  <x:String x:Key="scaleSetup.rules.reset">Сбросить правила (касса спросит снова)</x:String>
+  <x:String x:Key="scaleSetup.rules.reset">Вернуть как было (касса спросит снова)</x:String>
   <x:String x:Key="scalesPlu.windowTitle">Отправка товаров на весы</x:String>
   <x:String x:Key="scalesPlu.change">Изменить…</x:String>
   <x:String x:Key="scalesPlu.colStatus">Результат</x:String>

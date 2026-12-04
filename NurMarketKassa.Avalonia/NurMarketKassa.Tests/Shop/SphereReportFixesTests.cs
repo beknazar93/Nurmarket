@@ -50,10 +50,97 @@ public sealed class SphereReportFixesTests : IDisposable
     }
 
     /// <summary>2026-11-29: ответ компании целиком, как он приходит с сайта (market_sphere и market_profile).</summary>
-    private static void RememberJson(string company, string json)
+    private static void RememberJson(string company, string json, long? readStarted = null)
     {
         using var doc = JsonDocument.Parse(json);
-        MarketSphereSync.RememberFromCompanyJson(company, doc.RootElement);
+        MarketSphereSync.RememberFromCompanyJson(company, doc.RootElement, readStarted);
+    }
+
+    // ───────── 2026-12-04, баг С1: «Хозмаг» и «Электроника» из веба приходят отметками в features ─────────
+
+    private static string WebJson(string marketSphere, params string[] features) =>
+        "{\"market_sphere\":\"" + marketSphere + "\",\"market_profile\":null,\"features\":[" + string.Join(",", features.Select(x => "\"" + x + "\"")) + "]}";
+
+    /// <summary>Касса уже настроена: стоит <paramref name="till"/>, от сервера в прошлый раз видела <paramref name="seen"/>.</summary>
+    private static void ConfiguredTill(string till, string? seen)
+    {
+        FreshInstall();
+        MarketSpheres.Set(till);
+        UserPreferences.Instance.MarketSphereServerSeen = seen;
+        SetWasInFile(true);
+        MarketSphereSync.ResetForTests();
+    }
+
+    [Theory]
+    [InlineData("hardware", "hozmag")]
+    [InlineData("electronics", "electronics")]
+    public void Web_kind_from_features_is_applied_instead_of_grocery(string kind, string profile)
+    {
+        ConfiguredTill("grocery", "grocery"); // сюда касса и скатывалась из-за бага
+        RememberJson("co-web-" + kind, WebJson("grocery", "clients", kind + "_2026_11", "kind-main-" + kind));
+
+        MarketSphereSync.ServerSphere.Should().Be(MarketSpheres.Grocery, "база обоих видов — grocery");
+        MarketSphereSync.ServerDetail.Should().Be(profile);
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        MarketSpheres.Profile.Id.Should().Be(profile);
+
+        // возврат на сайте в «Продукты»: старые отметки вид не удерживают (в том числе оставшийся включённым флаг)
+        MarketSphereSync.ResetForTests();
+        RememberJson("co-web-" + kind, WebJson("grocery", kind + "_2026_11", "kind-main-grocery"));
+        MarketSphereSync.ServerDetail.Should().BeNull();
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        MarketSpheres.Profile.Id.Should().Be(MarketSpheres.Grocery);
+    }
+
+    [Theory]
+    [InlineData("electronics_2026_11")]              // флаг без главного вида (серийные номера у обычного магазина)
+    [InlineData("hardware_2026_11")]
+    [InlineData("kind-main-hardware")]               // отметка без флага — вид на сайте выключен
+    [InlineData("kind-main-electronics")]
+    [InlineData("clients")]
+    public void Without_both_marks_the_till_does_not_change(string feature)
+    {
+        ConfiguredTill("grocery", "grocery");
+        RememberJson("co-web-none", WebJson("grocery", feature));
+
+        MarketSphereSync.ServerDetail.Should().BeNull();
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse();
+        MarketSpheres.Profile.Id.Should().Be(MarketSpheres.Grocery);
+    }
+
+    [Fact]
+    public void Web_hardware_keeps_the_chosen_stroymag()
+    {
+        ConfiguredTill("stroymag", "grocery");
+        RememberJson("co-web-stroy", WebJson("grocery", "hardware_2026_11", "kind-main-hardware"));
+
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse();
+        MarketSpheres.Profile.Id.Should().Be("stroymag");
+
+        ConfiguredTill("stroymag", "autoparts"); // и после смены на сайте «Автозапчасти → Хозмаг»
+        RememberJson("co-web-stroy", WebJson("grocery", "hardware_2026_11", "kind-main-hardware"));
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse();
+        MarketSpheres.Profile.Id.Should().Be("stroymag");
+    }
+
+    [Fact]
+    public void Kind_chosen_on_the_till_survives_the_first_reading_of_the_marks()
+    {
+        ConfiguredTill("bazaar", "grocery");
+        RememberJson("co-web-manual", WebJson("grocery", "electronics_2026_11", "kind-main-electronics"));
+
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse();
+        MarketSpheres.Profile.Id.Should().Be("bazaar");
+    }
+
+    [Fact]
+    public void Market_sphere_other_than_grocery_wins_over_old_marks()
+    {
+        ConfiguredTill("grocery", "grocery");
+        RememberJson("co-web-clothing", WebJson("clothing", "electronics_2026_11", "kind-main-electronics"));
+
+        MarketSphereSync.ServerSphere.Should().Be(MarketSpheres.Clothing);
+        MarketSphereSync.ServerDetail.Should().BeNull();
     }
 
     private static void FreshInstall()
@@ -289,8 +376,47 @@ public sealed class SphereReportFixesTests : IDisposable
         // перезапуск: облачные общие настройки (старое значение) вернули точную сферу, касса записать своё не может (403)
         UserPreferences.Instance.MarketSphereDetail = "stroymag";
         MarketSpheres.Profile.Id.Should().Be("stroymag");
-        MarketSphereSync.NoteCloudDetailApplied().Should().BeTrue("сервер сообщил hozmag — касса верит серверу");
+        MarketSphereSync.NoteCloudDetailApplied().Should().BeTrue("расходится с компанией — компанию надо перечитать");
+        MarketSpheres.Profile.Id.Should().Be("stroymag", "2026-12-04: по прежнему ответу компании не откатываем");
+        RememberJson("co-f3-cloud", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue("свежий ответ: сервер сообщил hozmag — касса верит серверу");
         MarketSpheres.Profile.Id.Should().Be("hozmag");
+    }
+
+    [Fact] // 2026-12-04 (живая проверка 10:58): смена в вебе «Хозмаг → Электроника» — облако пришло раньше перечитанной компании
+    public async Task Cloud_that_is_newer_than_the_company_is_not_rolled_back()
+    {
+        FreshInstall();
+        RememberJson("co-f3-newer", """{"market_sphere":null,"market_profile":"hozmag"}""");
+        MarketSphereSync.ApplyServerValueIfNew().Should().BeTrue();
+        var staleRead = MarketSphereSync.CompanyReadStarted(); // запрос компании ушёл до облака
+        var asked = new TaskCompletionSource();
+        var refresher = AccessSync.CompanyRefresher;
+        AccessSync.CompanyRefresher = _ => { asked.TrySetResult(); return Task.CompletedTask; }; // «без связи»: ничего нового не пришло
+        var announced = new List<string>();
+        void OnApplied(string s) => announced.Add(s);
+        MarketSphereSync.AppliedFromServer += OnApplied;
+        try
+        {
+            UserPreferences.Instance.MarketSphereDetail = "electronics";
+            MarketSphereSync.NoteCloudDetailApplied().Should().BeTrue();
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            MarketSpheres.Profile.Id.Should().Be("electronics", "без свежей компании остаётся новое значение");
+
+            RememberJson("co-f3-newer", """{"market_sphere":null,"market_profile":"hozmag"}""", staleRead);
+            MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse("ответ на запрос, начатый до облака, не откатывает");
+            MarketSpheres.Profile.Id.Should().Be("electronics");
+
+            RememberJson("co-f3-newer", """{"market_sphere":"grocery","market_profile":"electronics"}""");
+            MarketSphereSync.ApplyServerValueIfNew().Should().BeFalse("касса уже в этом виде");
+            MarketSpheres.Profile.Id.Should().Be("electronics");
+            announced.Should().Equal(new[] { "electronics" }, "меню пересобирается и кассиру сообщается");
+        }
+        finally
+        {
+            MarketSphereSync.AppliedFromServer -= OnApplied;
+            AccessSync.CompanyRefresher = refresher;
+        }
     }
 
     [Fact]

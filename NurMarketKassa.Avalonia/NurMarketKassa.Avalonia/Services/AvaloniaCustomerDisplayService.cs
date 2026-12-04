@@ -59,6 +59,9 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
     public bool IsOpen => _window?.IsVisible == true;
     public bool IsDisplayVisible => IsOpen;
 
+    /// <summary>2026-12-04 (настройки, этап 1, А5): окно покупателя показали, спрятали или закрыли — кнопка «Показать на мониторе / Скрыть» меняет подпись.</summary>
+    public event Action? VisibilityChanged;
+
     /// <summary>Automatic open. A manual close suppresses it for the current session.</summary>
     public void Show()
     {
@@ -359,6 +362,18 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
         return target.Label + (string.IsNullOrEmpty(warning) ? "" : $". {warning}");
     }
 
+    /// <summary>2026-12-04 (настройки, этап 1, А5): редактор экрана покупателя закрыт после «Посмотреть на мониторе» — образец чека у покупателя не остаётся:
+    /// было открыто — возвращается обычный показ, не было — окно закрывается (не как «закрыт вручную»).</summary>
+    public void EndPreview(bool wasOpen)
+    {
+        if (_window is null || !_viewModel.IsPreviewMode)
+            return; // уже закрыли Esc или «Сохранить» вернуло обычный показ
+        if (wasOpen)
+            EnsureWindowVisible(false, requireSecondaryScreen: false);
+        else
+            _ = CloseAsync(false);
+    }
+
     public string ApplySettings(CustomerDisplaySettings settings)
     {
         settings.Normalize();
@@ -467,6 +482,11 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
                     _userClosing = e.CloseReason == WindowCloseReason.WindowClosing;
                     Log($"Окно закрывается не программой кассы: причина {e.CloseReason}.");
                 };
+                window.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == Avalonia.Visual.IsVisibleProperty)
+                        VisibilityChanged?.Invoke();
+                };
                 window.Closed += (_, _) =>
                 {
                     window.Screens.Changed -= OnScreensChanged;
@@ -478,6 +498,7 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
                         _sessionActive = false;
                     }
                     _userClosing = false;
+                    VisibilityChanged?.Invoke();
                 };
             }
 

@@ -16,10 +16,16 @@ public partial class ProductEditDialog
     {
         _noFactoryInitial = existing is not null && NoFactoryBarcodes.IsMarked(existing.Id);
         NoFactoryBarcodeCheck.IsChecked = _noFactoryInitial;
+        // 2026-12-04 (проверка сфер, баг 3): «Хлеб белый» и «хлеб, выпечка» — только в «Продуктовом»; в остальных видах магазина подсказки без примера с хлебом.
+        var grocery = MarketSpheres.IsGroceryShop;
+        if (!grocery)
+            NameBox.Watermark = Tr.T("Название товара", "Товардын аталышы", "Product name", "Ürün adı", "Mahsulot nomi");
         NoFactoryBarcodeCheck.Content = new TextBlock
         {
-            Text = Tr.T("Без заводского штрихкода (хлеб, выпечка…)", "Заводдук штрих-коду жок (нан, бышырылган азыктар…)", "No factory barcode (bread, baked goods…)",
-                "Fabrika barkodu yok (ekmek, unlu mamuller…)", "Zavod shtrixkodi yo'q (non, pishiriqlar…)"),
+            Text = grocery
+                ? Tr.T("Без заводского штрихкода (хлеб, выпечка…)", "Заводдук штрих-коду жок (нан, бышырылган азыктар…)", "No factory barcode (bread, baked goods…)",
+                    "Fabrika barkodu yok (ekmek, unlu mamuller…)", "Zavod shtrixkodi yo'q (non, pishiriqlar…)")
+                : Tr.T("Без заводского штрихкода", "Заводдук штрих-коду жок", "No factory barcode", "Fabrika barkodu yok", "Zavod shtrixkodi yo'q"),
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
         };
         ToolTip.SetTip(NoFactoryBarcodeCheck, Tr.T("Такие товары стоят в начале каталога кассы. Код, созданный кнопкой «Создать», отмечается сам.",

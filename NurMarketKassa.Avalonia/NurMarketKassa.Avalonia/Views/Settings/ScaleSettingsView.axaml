@@ -303,10 +303,17 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 2026-09-28 (живой баг «сумма неправильно»): что весы печатают в штрихкоде —
-                         вес или сумма — прямо здесь, кнопками по префиксам (краткий вид той же панели,
-                         что в разделе «Штрих-код: вес / сумма», где ещё мастер и пояснения). -->
-                    <settings:ScaleBarcodeSetupPanel x:Name="LabelRulesPanel" RulesOnly="True"/>
+                    <!-- 2026-09-28 (живой баг «сумма неправильно»): что весы печатают в штрихкоде — вес или сумма — видно прямо здесь.
+                         2026-12-04 (настройки, этап 1, Б6): краткая копия панели правил убрана — строка-сводка и переход на вкладку
+                         «Штрих-код: вес / сумма», где та же панель целиком. -->
+                    <Border x:Name="BarcodeSummaryCard" Classes="SettingsCard" Padding="16">
+                        <Grid ColumnDefinitions="*,12,Auto">
+                            <TextBlock x:Name="BarcodeSummaryText" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource BrushText}"/>
+                            <Button Grid.Column="2" x:Name="BarcodeSetupButton" Classes="sec-outline" MinHeight="44" Padding="16,0"
+                                    VerticalAlignment="Center" VerticalContentAlignment="Center" Click="BarcodeSetup_Click"/>
+                        </Grid>
+                    </Border>
                 </StackPanel>
 
                 <!-- ========== 3. Штрих-код: вес / сумма ========== -->

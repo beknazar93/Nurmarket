@@ -483,6 +483,7 @@ public static class ServerAddons
             }
 
             _lastIssue = "";
+            var wasLoaded = IsLoaded(account);
             var snap = new Snap { Account = account /* 2026-11-05: с префиксом стенда, как LastDataAccountKey */, LoadedAtUtc = NowUtc, Items = items };
             _snap = snap;
             _etag = string.IsNullOrWhiteSpace(newTag) ? null : newTag; // 2026-11-13: нет ETag (старый сервер) — запросы безусловные, как раньше
@@ -496,6 +497,8 @@ public static class ServerAddons
                 PosLogger.Log($"Платные функции с сервера: включено {after.Count} ({string.Join(", ", after.OrderBy(s => s))}).", "INFO");
                 RaiseChanged();
             }
+            else if (!wasLoaded && TariffGate.PaidOnlyIfBought)
+                RaiseChanged(); // 2026-12-04: «Мини»/«Своё» — список получен впервые, непокупленное закрывается: меню пересобирается
             // 2026-11-06: что открылось именно сейчас (в списке до загрузки этого не было) — для сообщения «Подключено новых функций».
             return new PurchaseCheck(PurchaseCheckStatus.Checked, after.Where(a => !before.Contains(a)).OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList());
         }

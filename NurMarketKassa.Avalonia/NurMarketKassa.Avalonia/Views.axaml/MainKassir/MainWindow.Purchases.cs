@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     internal void NavigatePurchases()
     {
-        if (TariffGate.IsStartTariff)
+        if (TariffGate.PaidOnlyIfBought) // 2026-12-04: и на «Мини», «Своё»
             return;
         if (OwnerSectionAvailable() && Authorize(PosPermissions.ViewProducts))
         {

@@ -301,25 +301,8 @@
             </Border>
             </StackPanel>
 
-            <!-- 2026-09-08: размер шрифта чека перенесён сюда же, в блок текстовой печати —
-                 раньше был только в отдельной карточке "Настройки чека" ниже, владелец не видел
-                 его в блоке, где настраивает именно текстовый принтер ("вот тут ненастроить
-                 размер"). Тот же самый GraphicFontSizeCombo/UserPreferences.GraphicFontSize —
-                 одно значение теперь одинаково доступно и настраивает оба режима печати (см.
-                 EscPosTextReceiptPrinter.TextFontHeightMultiplier для текстового режима). -->
-            <Grid ColumnDefinitions="*,12,*">
-              <StackPanel Grid.Column="0" Spacing="4">
-                <TextBlock Text="{DynamicResource posSettings.print.fontSize}" Classes="FieldLabel"/>
-                <ComboBox x:Name="TextFontSizeCombo" x:FieldModifier="public" Classes="TouchComboBox" HorizontalAlignment="Stretch" Height="44">
-                  <ComboBoxItem Content="6" Tag="6"/><ComboBoxItem Content="8" Tag="8"/>
-                  <ComboBoxItem Content="10" Tag="10"/><ComboBoxItem Content="12" Tag="12"/>
-                  <ComboBoxItem Content="14" Tag="14"/><ComboBoxItem Content="16" Tag="16"/>
-                  <ComboBoxItem Content="18" Tag="18"/><ComboBoxItem Content="20" Tag="20"/>
-                  <ComboBoxItem Content="22" Tag="22"/><ComboBoxItem Content="24" Tag="24"/>
-                </ComboBox>
-              </StackPanel>
-            </Grid>
-
+            <!-- 2026-12-04 (настройки, этап 1, Б1): второй список «Размер шрифта» отсюда убран — одно значение
+                 (UserPreferences.GraphicFontSize, действует и на текстовую печать) выбирается в карточке «Настройки чека» ниже. -->
             <Button x:Name="TestTextPrintButton" x:FieldModifier="public"
                     Content="{DynamicResource printSettings.previewTextReceipt}"
                     Classes="SettingsFlatButton" HorizontalAlignment="Stretch" Height="44"/>

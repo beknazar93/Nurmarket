@@ -74,6 +74,7 @@
   <x:String x:Key="csh.catalog.emptyError">Азырынча бош.&#x0a;Байланышты текшерип, каталогду жаңылаңыз.</x:String>
   <x:String x:Key="csh.catalog.refreshButton">Каталогду жаңылоо</x:String>
   <x:String x:Key="csh.catalog.addProductButton">+ Товар кошуу</x:String>
+  <x:String x:Key="csh.catalog.addServiceButton">+ Кызмат кошуу</x:String>
   <x:String x:Key="csh.catalog.currency">сом</x:String>
   <x:String x:Key="csh.catalog.favoriteTooltip">Тандалмалар</x:String>
   <x:String x:Key="csh.catalog.details">Толугураак</x:String>
@@ -497,7 +498,7 @@
   <x:String x:Key="hotkeys.instructions">Керектүү баскычты же айкалышты түз эле ушул талаада басыңыз. Delete же Backspace — дайындоону алып салуу. F1–F12 тез товарлардын топторуна берилген.</x:String>
   <x:String x:Key="hotkeys.cheatsheet">Кассирге кыскача көрсөтмө</x:String>
   <x:String x:Key="hotkeys.pressKeysWatermark">Баскычтарды басыңыз</x:String>
-  <x:String x:Key="hotkeys.resetDefault">Демейки боюнча</x:String>
+  <x:String x:Key="hotkeys.resetDefault">Мурункудай кайтаруу</x:String>
 
   <!-- Label print / editor, order discount, QR crop -->
   <x:String x:Key="common.printer">Принтер</x:String>
@@ -921,6 +922,8 @@
   <x:String x:Key="posSettings.monitor.clearDelayLabel">Экранды тазалоо убактысы, сек.</x:String>
   <x:String x:Key="posSettings.monitor.open">Ачуу</x:String>
   <x:String x:Key="posSettings.monitor.show">Көрсөтүү</x:String>
+  <x:String x:Key="posSettings.monitor.showOnMonitor">Мониторго көрсөтүү</x:String>
+  <x:String x:Key="posSettings.monitor.hide">Жашыруу</x:String>
 
   <!-- POS settings: Scale tab -->
   <x:String x:Key="posSettings.scale.subtitle">Туташуу параметрлери жана жабдууну сурап-текшерүү</x:String>
@@ -1510,7 +1513,7 @@
   <x:String x:Key="scaleSetup.wizard.parse">Талдоо</x:String>
   <x:String x:Key="scaleSetup.wizard.open">Этикетка боюнча жөндөө…</x:String>
   <x:String x:Key="scaleSetup.rules.title">Тараза штрих-коддо эмнени басат</x:String>
-  <x:String x:Key="scaleSetup.rules.reset">Эрежелерди тазалоо (касса кайра сурайт)</x:String>
+  <x:String x:Key="scaleSetup.rules.reset">Мурункудай кайтаруу (касса кайра сурайт)</x:String>
   <x:String x:Key="scalesPlu.windowTitle">Товарларды таразага жөнөтүү</x:String>
   <x:String x:Key="scalesPlu.change">Өзгөртүү…</x:String>
   <x:String x:Key="scalesPlu.colStatus">Натыйжа</x:String>

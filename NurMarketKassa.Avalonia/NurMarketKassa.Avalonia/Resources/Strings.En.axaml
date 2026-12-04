@@ -74,6 +74,7 @@
   <x:String x:Key="csh.catalog.emptyError">Nothing here yet.&#x0a;Check your connection and refresh the catalog.</x:String>
   <x:String x:Key="csh.catalog.refreshButton">Refresh catalog</x:String>
   <x:String x:Key="csh.catalog.addProductButton">+ Add product</x:String>
+  <x:String x:Key="csh.catalog.addServiceButton">+ Add service</x:String>
   <x:String x:Key="csh.catalog.currency">som</x:String>
   <x:String x:Key="csh.catalog.favoriteTooltip">Favorites</x:String>
   <x:String x:Key="csh.catalog.details">Details</x:String>
@@ -497,7 +498,7 @@
   <x:String x:Key="hotkeys.instructions">Press the key or combination right in the field. Delete or Backspace clears the assignment. F1–F12 are reserved for quick product groups.</x:String>
   <x:String x:Key="hotkeys.cheatsheet">Cashier cheat sheet</x:String>
   <x:String x:Key="hotkeys.pressKeysWatermark">Press keys</x:String>
-  <x:String x:Key="hotkeys.resetDefault">Default</x:String>
+  <x:String x:Key="hotkeys.resetDefault">Restore the default</x:String>
 
   <!-- Label print / editor, order discount, QR crop -->
   <x:String x:Key="common.printer">Printer</x:String>
@@ -921,6 +922,8 @@
   <x:String x:Key="posSettings.monitor.clearDelayLabel">Clear screen after (sec)</x:String>
   <x:String x:Key="posSettings.monitor.open">Open</x:String>
   <x:String x:Key="posSettings.monitor.show">Show</x:String>
+  <x:String x:Key="posSettings.monitor.showOnMonitor">Show on the monitor</x:String>
+  <x:String x:Key="posSettings.monitor.hide">Hide</x:String>
 
   <!-- POS settings: Scale tab -->
   <x:String x:Key="posSettings.scale.subtitle">Connection settings and hardware polling</x:String>
@@ -1509,7 +1512,7 @@
   <x:String x:Key="scaleSetup.wizard.parse">Read</x:String>
   <x:String x:Key="scaleSetup.wizard.open">Set up from a label…</x:String>
   <x:String x:Key="scaleSetup.rules.title">What the scale prints in the barcode</x:String>
-  <x:String x:Key="scaleSetup.rules.reset">Reset rules (the till will ask again)</x:String>
+  <x:String x:Key="scaleSetup.rules.reset">Restore the default (the till will ask again)</x:String>
   <x:String x:Key="scalesPlu.windowTitle">Send goods to the scale</x:String>
   <x:String x:Key="scalesPlu.change">Change…</x:String>
   <x:String x:Key="scalesPlu.colStatus">Result</x:String>

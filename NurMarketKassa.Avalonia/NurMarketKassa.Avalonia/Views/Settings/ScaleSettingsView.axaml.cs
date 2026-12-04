@@ -43,11 +43,8 @@ public partial class ScaleSettingsView : UserControl
         // карточка SaveBlock оставалась пустой полосой под содержимым. Видна, только если в ней есть кнопка или надпись.
         SaveButton.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) UpdateSaveBlockVisibility(); };
         SaveStatusText.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) UpdateSaveBlockVisibility(); };
-        // Правила по префиксам стоят в двух местах (кратко — у этикеточных весов, полностью — в
-        // разделе «Штрих-код»): поменяли в одном — перерисовываем другое.
-        BarcodePanel.RulesChanged += () => LabelRulesPanel.Refresh();
-        LabelRulesPanel.RulesChanged += () => BarcodePanel.Refresh();
-        LabelRulesPanel.WizardRequested += () => ShowSection(2);
+        // 2026-12-04 (Б6): правила по префиксам — только во вкладке «Штрих-код»; у этикеточных весов — их сводка.
+        BarcodePanel.RulesChanged += RefreshBarcodeSummary;
         // 2026-10-05, снимок владельца с телефона: в четыре вкладки в ряд «Весы с этикетками» рвалось
         // посреди слова («этикеткам / и»). Телефон — вкладки в два ряда (см. ArrangeSectionTabs).
         NarrowLayout.Attach(this, 520, narrow =>
@@ -196,11 +193,33 @@ public partial class ScaleSettingsView : UserControl
         if (index == 1)
         {
             BuildScaleList();
-            LabelRulesPanel.Refresh();
+            RefreshBarcodeSummary();
         }
         if (index == 2)
             BarcodePanel.Refresh();
         PageScroll.Offset = new Vector(0, 0);
+    }
+
+    // ------------------------------------------------------------------ сводка штрихкода
+
+    private void BarcodeSetup_Click(object? sender, RoutedEventArgs e) => ShowSection(2);
+
+    /// <summary>2026-12-04 (настройки, этап 1, Б6): «Штрих-код: вес — 20 · сумма — 25» и «Настроить» → вкладка «Штрих-код: вес / сумма».</summary>
+    private void RefreshBarcodeSummary()
+    {
+        var prefixes = ScaleBarcodeRules.PrefixesInUse();
+        var parts = new List<string>();
+        void Add(string word, Func<string, bool> pick)
+        {
+            var found = prefixes.Where(pick).ToList();
+            if (found.Count > 0)
+                parts.Add(word + " — " + string.Join(", ", found));
+        }
+        Add(L("вес", "салмак", "weight", "ağırlık", "vazn"), p => !ScaleBarcodeRules.AsksOnScan(p) && ScaleBarcodeRules.Effective(p) == NurMarketKassa.Core.Domain.WeightBarcodeValueKind.Weight);
+        Add(L("сумма", "сумма", "amount", "tutar", "summa"), p => !ScaleBarcodeRules.AsksOnScan(p) && ScaleBarcodeRules.Effective(p) == NurMarketKassa.Core.Domain.WeightBarcodeValueKind.Amount);
+        Add(L("касса спросит", "касса сурайт", "the till will ask", "kasa soracak", "kassa so‘raydi"), ScaleBarcodeRules.AsksOnScan);
+        BarcodeSummaryText.Text = L("Штрих-код этикеток: ", "Этикетканын штрих-коду: ", "Label barcode: ", "Etiket barkodu: ", "Yorliq shtrix-kodi: ") + string.Join(" · ", parts);
+        BarcodeSetupButton.Content = L("Настроить →", "Жөндөө →", "Set up →", "Ayarla →", "Sozlash →");
     }
 
     // ------------------------------------------------------------------ список весов
@@ -305,7 +324,7 @@ public partial class ScaleSettingsView : UserControl
                 return;
             await ScaleUi.OpenLabelScaleSetupAsync(owner, profile).ConfigureAwait(true);
             BuildScaleList();
-            LabelRulesPanel.Refresh();
+            RefreshBarcodeSummary();
         };
         var send = RowButton(profile.Brand == ScaleUi.BrandAi
             ? L("Подготовить файл", "Файл даярдоо", "Prepare the file", "Dosyayı hazırla", "Faylni tayyorlash")
@@ -463,7 +482,7 @@ public partial class ScaleSettingsView : UserControl
     public void LoadLanScaleSettings()
     {
         BuildScaleList();
-        LabelRulesPanel.Refresh();
+        RefreshBarcodeSummary();
         BarcodePanel.Refresh();
     }
 

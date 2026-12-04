@@ -215,8 +215,13 @@
                             <customer:CustomerDisplayView x:Name="PreviewView" Width="1280" Height="720"/>
                         </Viewbox>
                     </Border>
-                    <TextBlock x:Name="PreviewHintText" Grid.Row="2" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
-                               Foreground="{DynamicResource BrushTextSoft}"/>
+                    <!-- 2026-12-04 (настройки, этап 1, А5): «Посмотреть на мониторе» — бывший «Просмотр» страницы «Монитор». -->
+                    <StackPanel Grid.Row="2" Margin="0,10,0,0" Spacing="8">
+                        <TextBlock x:Name="PreviewHintText" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource BrushTextSoft}"/>
+                        <Button x:Name="MonitorPreviewButton" Classes="lx-btn" MinHeight="44" Padding="16,0" HorizontalAlignment="Left"
+                                VerticalContentAlignment="Center" Click="MonitorPreview_Click"/>
+                    </StackPanel>
                 </Grid>
             </Grid>
 

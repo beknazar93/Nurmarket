@@ -29,6 +29,7 @@ public sealed class ProductBulkTests : IDisposable
         public Queue<(Exception Error, bool Reached)> PatchFailures = new();
         public Dictionary<string, string?> CategoryOf = new();
         public bool IgnoresNullCategory;
+        public List<string> Cleared = [];
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
@@ -46,12 +47,17 @@ public sealed class ProductBulkTests : IDisposable
                     if (failure is null || failure.Value.Reached)
                     {
                         Patched.Add((id, fields));
-                        if (fields.TryGetValue("category", out var cat) && cat is null && !IgnoresNullCategory)
-                            CategoryOf.Remove(id);
                         if (fields.TryGetValue("price", out var p))
                             Cards[id] = Cards[id] with { Price = double.Parse((string)p!, System.Globalization.CultureInfo.InvariantCulture) };
                     }
                     return failure is null ? Task.FromResult(default(JsonElement)) : Task.FromException<JsonElement>(failure.Value.Error);
+                case nameof(ICatalogApiService.ClearProductCategoryAsync): // 2026-12-04: bulk-update {ids, category: null}
+                    var ids = (IReadOnlyList<string>)args![0]!;
+                    Cleared.Add(string.Join(",", ids));
+                    if (!IgnoresNullCategory)
+                        foreach (var cleared in ids)
+                            CategoryOf.Remove(cleared);
+                    return Task.CompletedTask;
                 case nameof(ICatalogApiService.CreateCategoryAsync):
                     Categories.Add((string)args![0]!);
                     return Task.CompletedTask;
@@ -92,19 +98,24 @@ public sealed class ProductBulkTests : IDisposable
         return tile;
     }
 
-    [Fact] // 2026-12-04: «Без категории» — PATCH category: null и проверка по перечитанной карточке
+    [Fact] // 2026-12-04: «Без категории» — bulk-update category: null (PATCH товара сервер игнорирует) и проверка по перечитанной карточке
     public async Task Clearing_the_category_is_confirmed_by_the_card()
     {
         var a = Product("a", 10, category: "Напитки");
         var b = Product("b", 10);
         _server.CategoryOf[a.Id] = "c1";
+        LocalProductRepository.Instance.UpsertFromTiles([a]);
 
         var report = await ProductBulk.SetCategoryAsync(_api, [a, b], ProductBulk.ClearCategory, create: false, "тест");
 
         report.DoneIds.Should().Equal(a.Id);
         report.Skipped.Should().ContainSingle().Which.Title.Should().Be(b.Title);
-        _server.Patched.Should().ContainSingle().Which.Fields.Should().ContainKey("category").WhoseValue.Should().BeNull();
+        _server.Cleared.Should().Equal(a.Id);
+        _server.Patched.Should().BeEmpty("PATCH товара категорию не снимает");
         _server.Categories.Should().BeEmpty("служебный выбор не создаёт категорию");
+        a.Category.Should().BeNull("локальный каталог обновляется сразу");
+        LocalProductRepository.Instance.LoadTileCopy(a.Id)!.Category.Should().BeNull();
+        LocalProductRepository.Instance.DeleteProduct(a.Id);
     }
 
     [Fact]
@@ -119,7 +130,8 @@ public sealed class ProductBulkTests : IDisposable
 
         report.DoneIds.Should().BeEmpty();
         report.Skipped.Should().HaveCount(2).And.OnlyContain(s => s.Why.Contains("NurCRM"));
-        _server.Patched.Should().ContainSingle("остальные товары не отправляются, раз сервер не снял у первого");
+        _server.Cleared.Should().ContainSingle("остальные товары не отправляются, раз сервер не снял у первого");
+        a.Category.Should().Be("Напитки", "сервер не снял — в кассе категория остаётся");
     }
 
     [Fact] // 2026-12-04: во 2-й строке файла — «Категория: …», а не «Период: …»

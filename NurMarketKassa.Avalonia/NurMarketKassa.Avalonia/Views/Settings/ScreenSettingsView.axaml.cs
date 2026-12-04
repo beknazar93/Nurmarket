@@ -233,8 +233,7 @@ public partial class ScreenSettingsView : UserControl
             PayDockBottomCheck.IsChecked = PaymentDockPlacement.ReadBottomMode();
             _suppressPayDock = false;
             // 2026-10-30: «модалка не двигается!!!» — окно оплаты двигается за шапку и помнит место; кнопка возвращает обычное.
-            PayDockResetButton.Content = Tr.T("Сбросить положение окна оплаты", "Төлөм терезесинин ордун кайтаруу", "Reset payment window position",
-                "Ödeme penceresi konumunu sıfırla", "To'lov oynasi joylashuvini tiklash");
+            PayDockResetButton.Content = Tr.T("Вернуть как было", "Мурункудай кайтаруу", "Restore the default", "Eskisine döndür", "Avvalgidek qaytarish"); // 2026-12-04 (настройки, этап 1, А6): одно слово для всех сбросов
             PayDockResetButton.IsEnabled = PaymentDockPlacement.ReadOffset() != (0, 0);
         }
 

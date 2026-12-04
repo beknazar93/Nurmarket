@@ -152,7 +152,7 @@ public sealed class ShowcaseApiService
     /// витрина — платная доп. услуга «Онлайн витрина» (can_view_showcase у компании); на остальных
     /// тарифах владельцу она доступна всегда.</summary>
     public static bool IsShowcaseConnected =>
-        !TariffGate.IsStartTariff || CompanyInfoService.LastCompany?.CanViewShowcase == true;
+        !TariffGate.PaidOnlyIfBought || CompanyInfoService.LastCompany?.CanViewShowcase == true; // 2026-12-04: «Мини» и «Своё» — как «Старт»
 
     // ── Настройки витрины ───────────────────────────────────────────────────────────
 

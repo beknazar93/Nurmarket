@@ -23,9 +23,7 @@ public partial class MonitorSettingsView : UserControl
     public void SaveSettings() => ViewModel?.Save();
 
     private void Refresh_Click(object? sender, RoutedEventArgs e) => ViewModel?.RefreshScreens();
-    private void Preview_Click(object? sender, RoutedEventArgs e) => ViewModel?.Preview();
-    private void OpenDisplay_Click(object? sender, RoutedEventArgs e) => ViewModel?.OpenDisplay();
-    private void ShowDisplay_Click(object? sender, RoutedEventArgs e) => ViewModel?.ShowDisplay();
+    private void DisplayToggle_Click(object? sender, RoutedEventArgs e) => ViewModel?.ToggleDisplay(); // 2026-12-04 (А5)
     private void Save_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is null)
@@ -44,8 +42,6 @@ public partial class MonitorSettingsView : UserControl
             return;
         ViewModel.Save();
     }
-    private void CloseDisplay_Click(object? sender, RoutedEventArgs e) => ViewModel?.CloseDisplay();
-
     /// <summary>Редактор экрана покупателя (2026-09-28). Он сохраняет сам; после сохранения поля
     /// внешнего вида подтягиваются в копию настроек этой страницы — иначе её «Сохранить» вернуло бы
     /// их к прежним значениям.</summary>
@@ -55,7 +51,8 @@ public partial class MonitorSettingsView : UserControl
             return;
         try
         {
-            var editor = new CustomerDisplayEditorWindow();
+            // 2026-12-04 (А5): «Посмотреть на мониторе» в редакторе берёт и несохранённые настройки этой страницы (монитор, колонки, реклама) — как прежний «Просмотр».
+            var editor = new CustomerDisplayEditorWindow { PageSettings = ViewModel?.SettingsForPreview() };
             await editor.ShowDialog<bool?>(owner).ConfigureAwait(true);
             if (editor.Saved)
                 ViewModel?.ReloadAppearanceFrom(NurMarketKassa.Services.UserPreferences.Instance.CustomerDisplay);

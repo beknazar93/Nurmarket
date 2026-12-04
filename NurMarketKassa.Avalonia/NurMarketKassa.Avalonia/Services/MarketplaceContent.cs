@@ -142,7 +142,7 @@ internal static partial class MarketplaceContent
     {
         var fee = TariffGate.PackActivationFee;
         var month = TariffGate.PackMonthlyFee;
-        return TariffGate.IsStartTariff
+        return TariffGate.PaidOnlyIfBought // 2026-12-04: и на «Мини», «Своё»
             ? T($"Подключение {fee} сом + {month} сом в месяц. На тарифе «Стандарт» входит в тариф.",
                 $"Туташтыруу {fee} сом + айына {month} сом. «Стандарт» тарифине кирет.",
                 $"Connection {fee} som + {month} som per month. Included in the “Standard” plan.",

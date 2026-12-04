@@ -169,7 +169,7 @@ public sealed class SideMenuViewModel : ViewModelBase
                                     && !NurMarketKassa.Services.SectionVisibility.IsHidden("kassa.warehouse");
     /// <summary>2026-10-22 (закупки как в вебе): «Закупки» — права и режим как у «Склада», но не на «Старте» (на сайте закупки на
     /// «Старте» скрыты — платная услуга), скрывается в «Показывать разделы» (kassa.purchases).</summary>
-    public bool CanViewPurchases => CanViewWarehouse && !NurMarketKassa.Services.TariffGate.IsStartTariff
+    public bool CanViewPurchases => CanViewWarehouse && !NurMarketKassa.Services.TariffGate.PaidOnlyIfBought // 2026-12-04: и на «Мини», «Своё»
                                     && !NurMarketKassa.Services.SectionVisibility.IsHidden("kassa.purchases");
     public bool CanViewSettings => _permissions?.HasPermission(PosPermissions.ViewSettings) ?? true;
 

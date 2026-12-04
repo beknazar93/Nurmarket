@@ -58,6 +58,10 @@ public sealed class MonitorSettingsViewModel : INotifyPropertyChanged
             });
 
         RefreshScreens();
+
+        // 2026-12-04 (А5): подпись «Показать на мониторе / Скрыть» следует за окном покупателя (его закрывают и Esc, и из редактора).
+        _service.VisibilityChanged += OnDisplayVisibilityChanged;
+        _owner.Closed += (_, _) => _service.VisibilityChanged -= OnDisplayVisibilityChanged;
     }
 
     public CustomerDisplaySettings Settings { get; }
@@ -187,10 +191,25 @@ public sealed class MonitorSettingsViewModel : INotifyPropertyChanged
                 : Tr.T($"{Screens.Count} экран(а) доступно.", $"Жеткиликтүү экрандар: {Screens.Count}.", $"Screens available: {Screens.Count}.", $"Kullanılabilir ekran sayısı: {Screens.Count}.", $"Mavjud ekranlar soni: {Screens.Count}.");
     }
 
-    public void Preview()
+    private void OnDisplayVisibilityChanged() => OnPropertyChanged(nameof(IsDisplayOnMonitor));
+
+    /// <summary>2026-12-04 (настройки, этап 1, А5): окно покупателя сейчас на экране — подпись единственной кнопки «Показать на мониторе / Скрыть».</summary>
+    public bool IsDisplayOnMonitor => _service.IsDisplayVisible;
+
+    public void ToggleDisplay()
+    {
+        if (IsDisplayOnMonitor)
+            CloseDisplay();
+        else
+            OpenDisplay();
+        OnPropertyChanged(nameof(IsDisplayOnMonitor));
+    }
+
+    /// <summary>2026-12-04 (А5): настройки страницы как есть на экране (с несохранёнными) — для просмотра на мониторе из редактора.</summary>
+    public CustomerDisplaySettings SettingsForPreview()
     {
         SyncColumns();
-        StatusMessage = Tr.T("Предпросмотр открыт: ", "Алдын ала көрүү ачылды: ", "Preview opened: ", "Önizleme açıldı: ", "Oldindan ko'rish ochildi: ") + _service.Preview(Settings);
+        return Settings.Clone();
     }
 
     public void OpenDisplay()
@@ -199,14 +218,6 @@ public sealed class MonitorSettingsViewModel : INotifyPropertyChanged
         _service.ApplySettings(Settings);
         _service.OpenManually();
         StatusMessage = Tr.T("Экран покупателя открыт.", "Сатып алуучунун экраны ачылды.", "Customer display opened.", "Müşteri ekranı açıldı.", "Xaridor ekrani ochildi.");
-    }
-
-    public void ShowDisplay()
-    {
-        SyncColumns();
-        _service.ApplySettings(Settings);
-        _service.ShowManually();
-        StatusMessage = Tr.T("Экран перемещён на выбранный монитор.", "Экран тандалган мониторго жылдырылды.", "The display was moved to the selected monitor.", "Ekran seçilen monitöre taşındı.", "Ekran tanlangan monitorga ko'chirildi.");
     }
 
     public void Save()

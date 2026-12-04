@@ -296,6 +296,8 @@ public partial class ProductEditDialog
             var request = new ProductEditRequest
             {
                 UnchangedKeys = unchangedKeys,
+                // 2026-12-04: «не указано» вместо прежней категории — сервер снимает её только через bulk-update (пустое category_name не помогает)
+                RemoveCategory = _existing is not null && string.IsNullOrWhiteSpace(_category) && !string.IsNullOrWhiteSpace(_origCategory),
                 Name = _name,
                 Article = _code,
                 Barcode = _barcode,
@@ -453,6 +455,7 @@ public partial class ProductEditDialog
                         if (done.IsCompletedSuccessfully)
                         {
                             prompts?.ShowToast(Tr.T($"Товар «{pendingName}» сохранён.", $"«{pendingName}» товары сакталды.", $"Product “{pendingName}” saved.", $"«{pendingName}» ürünü kaydedildi.", $"«{pendingName}» mahsuloti saqlandi."));
+                            ApplyCategoryRemoval(updateId, request); // 2026-12-04
                             _ = CatalogCacheService.RefreshProductsAsync([updateId]); // 2026-11-07: только этот товар, не весь каталог
                         }
                         else
@@ -464,6 +467,8 @@ public partial class ProductEditDialog
                     App.AppHost?.Services.GetService<IUserPrompts>()?.ShowToast(NurMarketKassa.AvaloniaHost.Services.ServerWaitIndicator.WritePendingText, isWarning: true);
                     SavePending = true; // 2026-11-03 (ревью Н-2): склад не пишет «Товар сохранён» и не перечитывает каталог — это сделает плашка по итогу записи.
                 }
+                else
+                    ApplyCategoryRemoval(updateId, request); // 2026-12-04
             }
 
             SavedRequest = request; // 2026-12-03
@@ -487,6 +492,21 @@ public partial class ProductEditDialog
             OnPropertyChanged(nameof(CanSaveNow));
             UpdateSaveButtonState();
         }
+    }
+
+    /// <summary>2026-12-04: итог снятия категории после записи карточки — убрать в локальном каталоге или сказать, что сервер её не снял.</summary>
+    private static void ApplyCategoryRemoval(string productId, ProductEditRequest request)
+    {
+        if (!request.RemoveCategory)
+            return;
+        if (request.CategoryNotRemovedWhy is not { } why)
+        {
+            ProductBulk.ForgetCategoryLocally([productId]);
+            return;
+        }
+        App.AppHost?.Services.GetService<IUserPrompts>()?.ShowToast(
+            Tr.T($"Товар сохранён, но категория не снята: {why}", $"Товар сакталды, бирок категория алынган жок: {why}", $"The product was saved, but the category was not removed: {why}",
+                $"Ürün kaydedildi, ancak kategori kaldırılmadı: {why}", $"Mahsulot saqlandi, lekin kategoriya olib tashlanmadi: {why}"), isWarning: true);
     }
 
     private readonly Dictionary<string, string> _createKeys = new(); // 2026-11-01 (С-03): ключи повтора создания по содержимому карточки

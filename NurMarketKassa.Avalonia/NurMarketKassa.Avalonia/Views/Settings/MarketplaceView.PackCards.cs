@@ -76,7 +76,7 @@ public partial class MarketplaceView
         foreach (var card in _packCards)
             ExtrasWrapPanel.Children.Remove(card);
         _packCards.Clear();
-        if (!TariffGate.IsStartTariff)
+        if (!TariffGate.PaidOnlyIfBought) // 2026-12-04: карточки пакетов — и на «Мини», «Своё»
             return;
 
         foreach (var (slug, title, description) in StandardPacks())

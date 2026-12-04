@@ -21,7 +21,7 @@ public partial class RestockSuggestionsWindow
         make.Classes.Add("PrimaryActionButton");
         Avalonia.Automation.AutomationProperties.SetName(make, Tr.T("Сделать закупку из заказа — приём товара в «Закупках»", "Буйрутмадан сатып алуу — «Сатып алууларда» кабыл алуу",
             "Make a purchase from the order — receiving in “Purchases”", "Siparişten alım yap — «Satın alma»da kabul", "Buyurtmadan xarid — «Xaridlar»da qabul"));
-        make.IsVisible = !TariffGate.IsStartTariff;
+        make.IsVisible = !TariffGate.PaidOnlyIfBought; // 2026-12-04: и на «Мини», «Своё»
         make.Click += (_, _) => MakePurchase();
         Grid.SetColumn(make, 3);
         bar.Children.Add(make);

@@ -113,6 +113,9 @@ public interface ICatalogApiService
     /// отправляет карточку целиком и перетёр бы на сервере всё, чего касса не знает.</summary>
     Task<JsonElement> PatchProductFieldsAsync(string productId, IReadOnlyDictionary<string, object?> fields, CancellationToken ct = default);
 
+    /// <summary>2026-12-04 (ответ бэкенда): снять категорию — только PATCH products/bulk-update/ {ids, category: null}; в PATCH товара поле category сервер игнорирует (только для чтения).</summary>
+    Task ClearProductCategoryAsync(IReadOnlyList<string> productIds, CancellationToken ct = default);
+
     /// <summary>2026-11-21 (ответ Умара, в бою): POST products/&lt;id&gt;/barcodes/ {barcode, name?, quantity?} — добавить ОДИН доп. штрихкод, остальные не трогаются (PATCH alternate_barcodes заменяет список целиком).
     /// <paramref name="version"/> — версия карточки из GET products/&lt;id&gt;/ → заголовок If-Match (несовпадение — 409 version_conflict); повтор того же кода — 200 без изменений.
     /// «Штук в упаковке» — целое &gt; 1 или null. Старый сервер — 404/405.</summary>
@@ -256,6 +259,10 @@ public sealed class ProductEditRequest
     /// существующего товара НЕ менял — PATCH их не шлёт. Раньше они уходили всегда «как открыли»: карточка, открытая из памяти кассы (сервер не ответил), с «шт»/не весовой/без штрихкода
     /// затирала на сервере настоящие значения. null — шлём всё (создание товара, массовые загрузки).</summary>
     public HashSet<string>? UnchangedKeys { get; set; }
+    /// <summary>2026-12-04: в карточке выбрали «не указано» вместо прежней категории — после PATCH карточки категория снимается отдельным запросом (см. ClearProductCategoryAsync).</summary>
+    public bool RemoveCategory { get; set; }
+    /// <summary>2026-12-04: заполняется UpdateProductAsync — карточка сохранена, а категорию сервер не снял (почему, понятным текстом).</summary>
+    public string? CategoryNotRemovedWhy { get; set; }
     public bool SendPrice { get; set; } = true;
     public bool SendPurchasePrice { get; set; } = true;
     public bool SendMarkupPercent { get; set; } = true;

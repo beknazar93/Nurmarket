@@ -46,8 +46,14 @@
                 <TextBlock Text="{DynamicResource account.subtitle}" Classes="SettingsPageSubtitle" FontSize="12"/>
               </StackPanel>
             </StackPanel>
-            <Button Grid.Column="2" x:Name="RefreshButton" Classes="btn-primary" Content="{DynamicResource account.refresh}"
-                    Height="34" Padding="14,4" Click="RefreshButton_Click"/>
+            <!-- 2026-12-04 (настройки, этап 1, А7): обычная кнопка ⟳ вместо жёлтой главной — на странице нечего сохранять. -->
+            <Button Grid.Column="2" x:Name="RefreshButton" Classes="SettingsFlatButton"
+                    MinHeight="40" Padding="14,4" VerticalAlignment="Center" VerticalContentAlignment="Center" Click="RefreshButton_Click">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="&#x27F3;" VerticalAlignment="Center"/>
+                <TextBlock Text="{DynamicResource account.refresh}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
           </Grid>
         </Border>
 

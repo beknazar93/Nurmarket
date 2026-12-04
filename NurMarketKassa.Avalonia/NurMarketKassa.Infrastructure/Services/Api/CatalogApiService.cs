@@ -976,8 +976,27 @@ public sealed partial class CatalogApiService : ICatalogApiService
                 request.Attributes = NurMarketKassa.Models.Pos.AutoPartAttrWire.Sanitize(own);
             }
         }
-        return await _client.RequestAsync(HttpMethod.Patch, path, BuildProductBody(request), null, ct).ConfigureAwait(false);
+        var saved = await _client.RequestAsync(HttpMethod.Patch, path, BuildProductBody(request), null, ct).ConfigureAwait(false);
+        request.CategoryNotRemovedWhy = null;
+        if (request.RemoveCategory)
+        {
+            // 2026-12-04: остальные поля уже записаны — отказ по категории не выдаём за «товар не сохранён» (повторное «Сохранить» могло бы дважды применить разницу остатка).
+            try
+            {
+                await ClearProductCategoryAsync([productId], ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                PosLogger.Log($"PRODUCT save: карточка {productId} сохранена, категория не снята ({ex.Message}).", "WARNING");
+                request.CategoryNotRemovedWhy = ServerOutageMonitor.FriendlyError(ex, showServerText: true);
+            }
+        }
+        return saved;
     }
+
+    public Task ClearProductCategoryAsync(IReadOnlyList<string> productIds, CancellationToken ct = default) =>
+        _client.RequestAsync(HttpMethod.Patch, "api/main/products/bulk-update/",
+            new Dictionary<string, object?> { ["ids"] = productIds.Select(i => i.Trim()).ToArray(), ["category"] = null }, null, ct);
 
     public async Task<JsonElement?> FindWarehouseProductByBarcodeAsync(string barcode, CancellationToken ct = default)
     {
@@ -1317,6 +1336,8 @@ public sealed partial class CatalogApiService : ICatalogApiService
         if (!r.SendPrice) body.Remove("price");
         if (!r.SendPurchasePrice) body.Remove("purchase_price");
         if (!r.SendMarkupPercent) body.Remove("markup_percent");
+        if (r.RemoveCategory)
+            body.Remove("category_name"); // 2026-12-04: пустое название категорию не снимает — снимает bulk-update после PATCH
         // 2026-11-06 (класс Б, Б-3): поля, которые кассир не менял, PATCH не шлёт (см. ProductEditRequest.UnchangedKeys).
         if (r.UnchangedKeys is { Count: > 0 } unchanged)
             foreach (var key in unchanged)

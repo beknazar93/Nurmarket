@@ -135,18 +135,18 @@ public static class ProductBulk
             && !(c.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(c.GetString()))
         || card.TryGetProperty("category_name", out var n) && n.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(n.GetString());
 
-    /// <summary>2026-12-04 (живая проверка): снять категорию — PATCH category: null. В договоре с сервером этого нет, поэтому карточка перечитывается:
-    /// категория осталась — честно говорим, что сервер её не снял, и остальные товары не отправляем.</summary>
-    private static Task<Report> ClearCategoryAsync(ICatalogApiService api, IReadOnlyList<CatalogProductTileVm> products, string? actor, IProgress<int>? progress, CancellationToken ct)
+    /// <summary>2026-12-04 (ответ бэкенда): снять категорию — PATCH products/bulk-update/ {ids, category: null} (в PATCH товара сервер category игнорирует).
+    /// Карточка перечитывается: категория осталась — честно говорим, что сервер её не снял, и остальные товары не отправляем.</summary>
+    private static async Task<Report> ClearCategoryAsync(ICatalogApiService api, IReadOnlyList<CatalogProductTileVm> products, string? actor, IProgress<int>? progress, CancellationToken ct)
     {
         string? refused = null;
-        return RunAsync(products, p => p, async (product, token) =>
+        var report = await RunAsync(products, p => p, async (product, token) =>
         {
             if (string.IsNullOrWhiteSpace(product.Category))
                 return T("уже без категории", "буга чейин эле категориясыз", "already has no category", "zaten kategorisiz", "allaqachon kategoriyasiz");
             if (refused is not null)
                 return refused;
-            await api.PatchProductFieldsAsync(product.Id, new Dictionary<string, object?> { ["category"] = null }, token).ConfigureAwait(false);
+            await api.ClearProductCategoryAsync([product.Id], token).ConfigureAwait(false);
             if (await api.ProductsDetailAsync(product.Id, token).ConfigureAwait(false) is not { ValueKind: JsonValueKind.Object } card)
                 return T("карточка не получена с сервера", "карточка серверден алынган жок", "the card was not received from the server", "kart sunucudan alınamadı", "karta serverdan olinmadi");
             if (HasCategory(card))
@@ -155,7 +155,29 @@ public static class ProductBulk
                     "server kategoriyani olib tashlamadi — NurCRM saytida olib tashlang");
             PosLogger.Log($"Склад, массово ({actor ?? "—"}): «{product.Title}» категория «{product.Category}» снята.", "STOCK");
             return null;
-        }, progress, ct);
+        }, progress, ct).ConfigureAwait(false);
+        ForgetCategoryLocally(report.DoneIds);
+        return report;
+    }
+
+    /// <summary>2026-12-04: сервер снял категорию — локальный каталог (база и память) обновляется сразу, не дожидаясь карточки или ленты изменений.</summary>
+    public static void ForgetCategoryLocally(IReadOnlyCollection<string> ids)
+    {
+        if (ids.Count == 0)
+            return;
+        try
+        {
+            LocalProductRepository.Instance.ClearCategories(ids);
+            var set = ids.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var tile in CatalogCacheService.Products.ToArray())
+                if (set.Contains(tile.Id))
+                    tile.Category = null;
+            CatalogCacheService.NotifyCatalogChanged();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Склад: категория снята на сервере, но локальный каталог не обновлён ({ex.Message}) — донесёт лента.", "WARNING");
+        }
     }
 
     /// <param name="create">Категории ещё нет — сначала создать её на сервере.</param>

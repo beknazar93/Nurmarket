@@ -178,6 +178,9 @@ public static class CompanyInfoService
             if (!string.Equals(previousId, company?.Id, StringComparison.Ordinal))
                 RaiseCompanyChanged(company?.Id);
             ApplyCompanyToPreferences(company);
+            // 2026-12-04: «Мини»/«Своё» — после первой загрузки компании непокупленное закрывается (даже если список функций пуст и «не изменился»).
+            if (previousId is null && TariffGate.PaidOnlyIfBought)
+                TariffGate.RaisePacksChanged();
             // 2026-10-05, запрос NurCRM: бонусы на сервере — процент из настройки магазина, разовая выгрузка, очередь.
             _ = ServerLoyalty.AfterCompanyRefreshAsync(company?.Id);
             // 2026-10-31, ТЗ Умара: платные функции, включённые компании на сервере (GET users/company/addons/), — после входа и раз в 15 минут.

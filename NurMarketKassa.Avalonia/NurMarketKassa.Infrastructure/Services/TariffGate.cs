@@ -32,8 +32,9 @@ public static class TariffGate
     /// ИЛИ список addons ещё не получен (не загружен, нет связи, ошибка сервера) — тогда не блокируем, чтобы не ломать клиентов без связи.
     /// Закрывается только сам редактор макета; «Ценники» и печать обычных ценников это не затрагивает. (2026-11-27 было «открыт на любом тарифе» — отменено.)</summary>
     // 2026-11-28 (правило владельца «не менять настройки и сохранение у клиентов при обновлении»): «Старт»-клиент, у которого уже есть свои сохранённые шаблоны (LabelDesignsJson непустой), редактор не теряет.
+    // 2026-12-04: то же правило — на «Мини» и «Своё» (PaidOnlyIfBought).
     public static bool LabelEditorAvailable =>
-        !IsStartTariff
+        !PaidOnlyIfBought
         || UserPreferences.Instance.LabelEditorUnlocked
         || !string.IsNullOrWhiteSpace(UserPreferences.Instance.LabelDesignsJson)
         || !ServerAddons.IsLoaded(UserPreferences.Instance.LastDataAccountKey);
@@ -57,6 +58,20 @@ public static class TariffGate
         }
     }
 
+    // 2026-12-04 (решение владельца: «Своё» и «Мини» открывают только купленное): раньше платное закрывалось лишь по НАЗВАНИЮ «Старт», и всё, что называется иначе
+    // («Своё»/«Прайм», «Мини»), получало все пакеты без покупки. Для этих двух решаем по КОДУ тарифа. Купленное — по данным сервера: пакеты в company.features,
+    // дополнения kassa-… (ServerAddons), ключи активации. Пока сервер списков не отдал (нет связи, компания или дополнения не загружены, нет поля features) —
+    // «Мини» и «Своё» не закрываются, как раньше. «Старт», «Стандарт» и неизвестный тариф — без изменений. Облегчённый долг бесплатен везде (CanUseDebtBasics).
+    /// <summary>Платное открыто только купленное: «Старт», а также «Мини» и «Своё», когда список купленного получен с сервера.</summary>
+    public static bool PaidOnlyIfBought =>
+        IsStartTariff
+        || (CurrentPlanCode is PlanCodeMini or PlanCodeCustom
+            && CompanyInfoService.LastCompany?.Features is not null
+            && ServerAddons.IsLoaded(UserPreferences.Instance.LastDataAccountKey));
+
+    private static bool CompanyHasFeature(string code) =>
+        CompanyInfoService.LastCompany?.Features?.Contains(code, StringComparer.OrdinalIgnoreCase) ?? false;
+
     /// <summary>2026-10-05, владелец: «всё, что есть на тарифе «Стандарт», можно подключить и на «Старт», но абонплата за
     /// каждую услугу добавляется по 400 сом + подключение (активация) 1500 сом». Пакеты функций «Стандарта» — открываются на
     /// «Старте» серийным ключом в Маркетплейс → Доп. функции (LicenseKeys, slug пакета), список — UserPreferences.UnlockedPacks.</summary>
@@ -73,8 +88,8 @@ public static class TariffGate
     // 2026-10-05, ТЗ ч.13, п. 2 (сервер добавил 05.10): функция компании на сервере (features) открывает пакет на всех
     // устройствах — ключ на одном компьютере больше не «теряется» на другом.
     public static bool HasPack(string slug) =>
-        !IsStartTariff || UserPreferences.Instance.UnlockedPacks.Contains(slug, StringComparer.OrdinalIgnoreCase)
-        || (CompanyInfoService.LastCompany?.Features?.Contains(ServerFeatureCode(slug), StringComparer.OrdinalIgnoreCase) ?? false);
+        !PaidOnlyIfBought || UserPreferences.Instance.UnlockedPacks.Contains(slug, StringComparer.OrdinalIgnoreCase)
+        || CompanyHasFeature(ServerFeatureCode(slug));
 
     /// <summary>Код функции на сервере для пакета: salesanalytics → sales_analytics, остальные — как есть.</summary>
     public static string ServerFeatureCode(string slug) => slug == Packs.SalesAnalytics ? "sales_analytics" : slug;
@@ -290,7 +305,7 @@ public static class TariffGate
     /// <summary>Телеграм-бот владельца (2026-09-22). Правило, заданное владельцем: НОВЫЕ функции
     /// входят в «Стандарт», а на «Старт» покупаются в Маркетплейсе. Базовая касса — продажи,
     /// чеки, склад, печать — остаётся бесплатной на любом тарифе.</summary>
-    public static bool CanUseTelegramBot => !IsStartTariff || UserPreferences.Instance.TelegramBotUnlocked;
+    public static bool CanUseTelegramBot => !PaidOnlyIfBought || UserPreferences.Instance.TelegramBotUnlocked || CompanyHasFeature("telegram_bot"); // 2026-12-04: купленный пакет сервера
 
     public static string TelegramBotLockedMessage =>
         Tr.T("Телеграм-бот владельца входит в тариф «Стандарт». На «Старт» его можно активировать в Маркетплейс → Доп. функции.",
@@ -309,14 +324,14 @@ public static class TariffGate
              "SI maslahatchi va botdagi SI «Standart» tarifiga kiradi. «Start» tarifida ularni Marketpleys → Qo'shimcha funksiyalar bo'limida ulash mumkin.");
 
     /// <summary>Расширенные итоги смены: возвраты, списания, расход, оплата долгов и скидки.</summary>
-    public static bool CanUseShiftAnalytics => !IsStartTariff || UserPreferences.Instance.ShiftAnalyticsUnlocked;
+    public static bool CanUseShiftAnalytics => !PaidOnlyIfBought || UserPreferences.Instance.ShiftAnalyticsUnlocked || CompanyHasFeature("shift_analytics");
 
     public static string ShiftAnalyticsLockedMessage =>
         Tr.T("Расширенные итоги смены входят в тариф «Стандарт». На «Старт» их можно активировать в Маркетплейс → Доп. функции.",
              "Сменанын кеңейтилген жыйынтыктары «Стандарт» тарифине кирет. «Старт» тарифинде аларды Маркетплейс → Кошумча функциялар бөлүмүндө иштетүүгө болот.", "Extended shift totals are included in the “Standard” plan. On “Start”, they can be activated in Marketplace → Extras.", "Genişletilmiş vardiya sonuçları «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace → Ek özellikler bölümünden etkinleştirilebilir.", "Smenaning kengaytirilgan yakunlari «Standart» tarifiga kiradi. «Start» tarifida ularni Marketpleys → Qo'shimcha funksiyalar bo'limida faollashtirish mumkin.");
 
     /// <summary>Выгрузка аналитики продаж и склада в Excel и Word с графиками.</summary>
-    public static bool CanUseAnalyticsExport => !IsStartTariff || UserPreferences.Instance.AnalyticsExportUnlocked;
+    public static bool CanUseAnalyticsExport => !PaidOnlyIfBought || UserPreferences.Instance.AnalyticsExportUnlocked || CompanyHasFeature("analytics_export");
 
     public static string AnalyticsExportLockedMessage =>
         Tr.T("Выгрузка аналитики в Excel и Word входит в тариф «Стандарт». На «Старт» её можно активировать в Маркетплейс → Доп. функции.",

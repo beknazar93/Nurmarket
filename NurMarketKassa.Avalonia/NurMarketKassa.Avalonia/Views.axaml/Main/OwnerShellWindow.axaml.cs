@@ -845,21 +845,22 @@ public partial class OwnerShellWindow : Window, IMainShell
             () => { if (Authorize(PosPermissions.ViewProducts)) OpenSection("restock", () => App.GetRequiredService<RestockSuggestionsWindow>()); });
         // 2026-10-22, владелец: «Закупки как у веба» — история приходов, заказы поставщикам, рекомендуемый заказ, приём товара с оплатой
         // (PurchasesWindow). Тариф и право — как у «Поставщиков» (на «Старте» сайт закупки прячет), право — «Склад».
-        Add("purchases", "PurchasesIcon", PurchasesWindow.TitleText, !TariffGate.IsStartTariff,
+        // 2026-12-04: «Мини» и «Своё» — как «Старт» (закупки, поставщики, возвраты поставщикам, филиалы): пакета на них в прайсе сервера нет.
+        Add("purchases", "PurchasesIcon", PurchasesWindow.TitleText, !TariffGate.PaidOnlyIfBought,
             () => { if (Authorize(PosPermissions.ViewProducts)) OpenSection("purchases", () => new PurchasesWindow()); });
         // 2026-10-20, этап П1, владелец: «полностью возьми функционал (поставщиков) оттуда и нашим дизайном добавь нам» —
         // список поставщиков с долгом и карточка (SuppliersWindow); тариф и права — как у «Возвратов поставщикам».
         // 2026-10-20, живой аудит: свой значок (грузовик) — в «только значки» он совпадал с «Клиентами».
-        Add("suppliers", "SuppliersIcon", SuppliersWindow.TitleText, !TariffGate.IsStartTariff,
+        Add("suppliers", "SuppliersIcon", SuppliersWindow.TitleText, !TariffGate.PaidOnlyIfBought,
             () => { if (Authorize(PosPermissions.ViewProducts)) OpenSection("suppliers", () => new SuppliersWindow()); });
         // 2026-10-05, владелец: «возврат для поставщиков тоже добавь». Поставщики и закупки на сайте NurCRM на «Старте»
         // скрыты (платная услуга «Закупки») — здесь так же.
         Add("supplierreturns", "ReturnIcon", Tr.T("Возвраты поставщикам", "Жеткирүүчүлөргө кайтаруулар", "Returns to suppliers", "Tedarikçiye iadeler", "Yetkazib beruvchilarga qaytarishlar"),
-            !TariffGate.IsStartTariff,
+            !TariffGate.PaidOnlyIfBought,
             () => { if (Authorize(PosPermissions.ViewProducts)) OpenSection("supplierreturns", () => new SupplierReturnsWindow()); });
         // 2026-10-06, владелец: «на сайте есть филиалы — изучи и добавь в нашу админку тоже». Филиалы и перемещения товара
         // между складом и филиалами — те же, что на сайте NurCRM; права — как у «Склада». На «Старте» сайт раздел прячет — здесь так же.
-        Add("branches", "BranchesIcon", Tr.T("Филиалы", "Филиалдар", "Branches", "Şubeler", "Filiallar"), !TariffGate.IsStartTariff,
+        Add("branches", "BranchesIcon", Tr.T("Филиалы", "Филиалдар", "Branches", "Şubeler", "Filiallar"), !TariffGate.PaidOnlyIfBought,
             () => { if (Authorize(PosPermissions.ViewProducts)) OpenSection("branches", () => new BranchesWindow()); });
 
         // 2026-10-06, редизайн меню: «Продажи и деньги» (9 пунктов) разделены — «Продажи» (чеки, долги, прокат)

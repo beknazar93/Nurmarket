@@ -58,9 +58,17 @@ public partial class CustomerDisplayEditorWindow : Window
         _previewVm = CustomerDisplayViewModel.CreateDesignPreview(_sampleState, _draft);
         PreviewView.DataContext = _previewVm;
         Closed += (_, _) => _previewVm.Dispose();
+        Closed += (_, _) => EndMonitorPreview();
 
         LoadControls();
     }
+
+    /// <summary>2026-12-04 (настройки, этап 1, А5): настройки страницы «Монитор» с несохранёнными правками (монитор, колонки, реклама) — для
+    /// «Посмотреть на мониторе»; null — редактор открыт не оттуда, берутся сохранённые.</summary>
+    public CustomerDisplaySettings? PageSettings { get; init; }
+
+    private bool _monitorPreview;
+    private bool _openBeforePreview;
 
     /// <summary>true — настройки сохранены (для страниц, которые держат свою копию настроек).</summary>
     public bool Saved { get; private set; }
@@ -109,7 +117,8 @@ public partial class CustomerDisplayEditorWindow : Window
             "A sample receipt. The real customer display changes after you click “Save”.",
             "Örnek fiş. Gerçek müşteri ekranı «Kaydet»e bastıktan sonra değişir.",
             "Chek namunasi. Xaridorning haqiqiy ekrani «Saqlash» tugmasidan keyin o'zgaradi.");
-        ResetText.Text = Tr.T("Сбросить к умолчанию", "Демейкиге кайтаруу", "Reset to defaults", "Varsayılana sıfırla", "Standart holatga qaytarish");
+        MonitorPreviewButton.Content = Tr.T("Посмотреть на мониторе", "Монитордон көрүү", "Preview on the monitor", "Monitörde önizle", "Monitorda ko'rish");
+        ResetText.Text = Tr.T("Вернуть как было", "Мурункудай кайтаруу", "Restore the default", "Eskisine döndür", "Avvalgidek qaytarish"); // 2026-12-04 (настройки, этап 1, А6)
         CancelButton.Content = Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish");
         SaveButton.Content = Tr.T("Сохранить", "Сактоо", "Save", "Kaydet", "Saqlash");
     }
@@ -541,6 +550,41 @@ public partial class CustomerDisplayEditorWindow : Window
 
         Saved = true;
         Close(true);
+    }
+
+    /// <summary>2026-12-04 (настройки, этап 1, А5): бывший «Просмотр» страницы «Монитор» — образец чека в настоящем окне на выбранном мониторе, без сохранения.</summary>
+    private void MonitorPreview_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var service = App.GetRequiredService<AvaloniaCustomerDisplayService>();
+            var settings = (PageSettings ?? UserPreferences.Instance.CustomerDisplay).Clone();
+            settings.CopyAppearanceFrom(_draft);
+            if (!_monitorPreview)
+                _openBeforePreview = service.IsOpen;
+            _monitorPreview = true;
+            SetStatus(Tr.T("Предпросмотр открыт: ", "Алдын ала көрүү ачылды: ", "Preview opened: ", "Önizleme açıldı: ", "Oldindan ko'rish ochildi: ") + service.Preview(settings));
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Редактор экрана покупателя: просмотр на мониторе не открылся: {ex.Message}", "CUSTOMER_DISPLAY");
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void EndMonitorPreview()
+    {
+        if (!_monitorPreview)
+            return;
+        _monitorPreview = false;
+        try
+        {
+            App.GetRequiredService<AvaloniaCustomerDisplayService>().EndPreview(_openBeforePreview);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Редактор экрана покупателя: просмотр на мониторе не убран: {ex.Message}", "CUSTOMER_DISPLAY");
+        }
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e) => Close(false);

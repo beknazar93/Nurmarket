@@ -470,6 +470,10 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
             if (HasActiveFilter || HasHotkeyGroupFilter)
                 return Tr.T("Нет товаров по выбранному фильтру.", "Тандалган чыпка боюнча товар жок.", "No products match the filter.",
                     "Filtreye uyan ürün yok.", "Tanlangan filtr bo'yicha mahsulot yo'q.");
+            if (IsServicesTab) // 2026-12-04 (проверка сфер, баг 4): пустая вкладка «Услуги» говорит об услугах, а не о товарах
+                return Tr.T("Услуг пока нет — добавьте их в карточке товара с видом «Услуга».", "Кызматтар азырынча жок — аларды товар карточкасында «Кызмат» түрү менен кошуңуз.",
+                    "No services yet — add them as a product card of the “Service” type.", "Henüz hizmet yok — «Hizmet» türünde ürün kartı olarak ekleyin.",
+                    "Hozircha xizmatlar yo'q — ularni «Xizmat» turidagi mahsulot kartochkasi sifatida qo'shing.");
             if (_selectedTabIndex == 4)
                 return Tr.T("Комплектов пока нет — создайте их в программе владельца.", "Комплекттер азырынча жок — аларды ээсинин программасында түзүңүз.",
                     "No bundles yet — create them in the owner program.", "Henüz set yok — sahip programında oluşturun.",
@@ -479,8 +483,12 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>2026-12-04: открыта вкладка «Услуги» — в пустом каталоге кнопка «+ Добавить услугу».</summary>
+    public bool IsServicesTab => _selectedTabIndex == 5;
+
     private void RaiseEmptyState()
     {
+        OnPropertyChanged(nameof(IsServicesTab));
         OnPropertyChanged(nameof(IsNothingFound));
         OnPropertyChanged(nameof(IsCatalogTrulyEmpty));
         OnPropertyChanged(nameof(EmptyStateText));

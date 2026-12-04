@@ -74,6 +74,7 @@
   <x:String x:Key="csh.catalog.emptyError">Bu yerda hali bo'sh.&#x0a;Ulanishni tekshiring va katalogni yangilang.</x:String>
   <x:String x:Key="csh.catalog.refreshButton">Katalogni yangilash</x:String>
   <x:String x:Key="csh.catalog.addProductButton">+ Mahsulot qo'shish</x:String>
+  <x:String x:Key="csh.catalog.addServiceButton">+ Xizmat qo'shish</x:String>
   <x:String x:Key="csh.catalog.currency">so'm</x:String>
   <x:String x:Key="csh.catalog.favoriteTooltip">Sevimlilar</x:String>
   <x:String x:Key="csh.catalog.details">Batafsil</x:String>
@@ -497,7 +498,7 @@
   <x:String x:Key="hotkeys.instructions">Kerakli tugma yoki kombinatsiyani to'g'ridan-to'g'ri maydonda bosing. Delete yoki Backspace — tayinlashni bekor qilish. F1–F12 tezkor mahsulot guruhlariga band qilingan.</x:String>
   <x:String x:Key="hotkeys.cheatsheet">Kassir uchun eslatma</x:String>
   <x:String x:Key="hotkeys.pressKeysWatermark">Tugmalarni bosing</x:String>
-  <x:String x:Key="hotkeys.resetDefault">Standart bo'yicha</x:String>
+  <x:String x:Key="hotkeys.resetDefault">Avvalgidek qaytarish</x:String>
 
   <!-- Yorliq chop etish / muharrir, buyurtma chegirmasi, QR kesish -->
   <x:String x:Key="common.printer">Printer</x:String>
@@ -921,6 +922,8 @@
   <x:String x:Key="posSettings.monitor.clearDelayLabel">Ekranni tozalash (soniyadan keyin)</x:String>
   <x:String x:Key="posSettings.monitor.open">Ochish</x:String>
   <x:String x:Key="posSettings.monitor.show">Ko'rsatish</x:String>
+  <x:String x:Key="posSettings.monitor.showOnMonitor">Monitorda ko'rsatish</x:String>
+  <x:String x:Key="posSettings.monitor.hide">Yashirish</x:String>
 
   <!-- Sozlamalar: Tarozi bo'limi -->
   <x:String x:Key="posSettings.scale.subtitle">Ulanish sozlamalari va uskunaga so'rov yuborish</x:String>
@@ -1509,7 +1512,7 @@
   <x:String x:Key="scaleSetup.wizard.parse">Tahlil qilish</x:String>
   <x:String x:Key="scaleSetup.wizard.open">Yorliq bo‘yicha sozlash…</x:String>
   <x:String x:Key="scaleSetup.rules.title">Tarozi shtrix-kodda nimani chop etadi</x:String>
-  <x:String x:Key="scaleSetup.rules.reset">Qoidalarni tozalash (kassa yana so‘raydi)</x:String>
+  <x:String x:Key="scaleSetup.rules.reset">Avvalgidek qaytarish (kassa yana so‘raydi)</x:String>
   <x:String x:Key="scalesPlu.windowTitle">Tovarlarni taroziga yuborish</x:String>
   <x:String x:Key="scalesPlu.change">O‘zgartirish…</x:String>
   <x:String x:Key="scalesPlu.colStatus">Natija</x:String>

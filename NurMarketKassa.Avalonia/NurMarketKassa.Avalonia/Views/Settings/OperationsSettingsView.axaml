@@ -185,8 +185,9 @@
               </Grid>
               <!-- 2026-10-06, владелец: штраф за просрочку — в чеке долга и проката. Надписи — в коде (5 языков). -->
               <StackPanel Spacing="4" Margin="0,8,0,0">
-                <!-- 2026-11-21 (владелец: данные чека — только во вкладке «Чек»): штрафы за просрочку долга и проката перенесены в «Печать → Чек». -->
-                <Grid ColumnDefinitions="*,Auto">
+                <!-- 2026-11-21 (владелец: данные чека — только во вкладке «Чек»): штрафы за просрочку долга и проката перенесены в «Печать → Чек».
+                     2026-12-04 (настройки, этап 1, Б8): указатель «перенесено в Печать» убран с экрана (скрыт, имя кнопки оставлено для тестов). -->
+                <Grid ColumnDefinitions="*,Auto" IsVisible="False">
                   <TextBlock x:Name="ReceiptMovedText" x:FieldModifier="public" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                   <Button Grid.Column="1" x:Name="ReceiptMovedButton" x:FieldModifier="public" Classes="PrintGoldButton" Height="44" Margin="12,0,0,0" VerticalAlignment="Center"/>
                 </Grid>
@@ -466,6 +467,9 @@
               <TextBox Grid.Column="2" x:Name="LoyaltyEarnPercentBox" x:FieldModifier="public"
                        Classes="ModernTextBox digits" Height="44"/>
             </Grid>
+            <!-- 2026-12-04: процент сохраняется здесь же (уход с поля, Enter) — итог или причина отказа. -->
+            <TextBlock x:Name="LoyaltyEarnPercentStatus" x:FieldModifier="public" IsVisible="False"
+                       FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
             <TextBlock Text="{DynamicResource posSettings.operations.loyaltyHint}"
                        FontSize="12" TextWrapping="Wrap"
                        Foreground="{DynamicResource BrushTextSoft}"/>

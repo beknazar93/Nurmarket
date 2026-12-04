@@ -68,6 +68,8 @@
         <!-- 2026-10-27: красный текст BrushDanger на тёмной панели — 4,0–4,45:1, на мягко-красной при наведении 3,5:1; BrushDangerOnSoft — 5–6,4:1 (в светлой теме тот же #B91C1C). -->
         <Style Selector="Button.cart-action.danger">
             <Setter Property="Foreground" Value="{DynamicResource BrushDangerOnSoft}"/>
+            <!-- 2026-12-04 (проверка сфер, п. 5): на 1366×768 «Удалить чек» переносилось в две строки — не хватало нескольких пикселей. -->
+            <Setter Property="Padding" Value="4,4"/>
         </Style>
         <Style Selector="Button.cart-action.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Foreground" Value="{DynamicResource BrushDangerOnSoft}"/>

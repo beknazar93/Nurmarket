@@ -535,6 +535,7 @@ public sealed partial class NurMarketApiClient : IDisposable
         try
         {
             var uri = BuildUri("api/users/company/", null);
+            var sphereRead = MarketSphereSync.CompanyReadStarted(); // 2026-12-04: порядок «запрос компании / облачные настройки»
             using var req = new HttpRequestMessage(HttpMethod.Get, uri);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
 
@@ -549,7 +550,7 @@ public sealed partial class NurMarketApiClient : IDisposable
             using var doc = JsonDocument.Parse(jsonResponse);
             var company = ParseCompanyDto(doc.RootElement);
             // 2026-09-28: вид магазина компании (market_sphere, BE-18) — см. MarketSphereSync.
-            MarketSphereSync.RememberFromCompanyJson(company?.Id, doc.RootElement);
+            MarketSphereSync.RememberFromCompanyJson(company?.Id, doc.RootElement, sphereRead);
             StorefrontLink.RememberFromJson(doc.RootElement); // 2026-11-26: адрес витрины для QR на чеке (если сервер отдаёт slug в компании)
             PosLogger.Log(
                 $"Company loaded. CompanyId={MaskIdentifier(company?.Id)}, " +

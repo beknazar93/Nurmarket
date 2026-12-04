@@ -329,12 +329,14 @@
         <!-- 2026-10-19, этап О7: кнопки экрана — обводкой с промежутком (были слипшиеся серые); «Сохранить» — общая жёлтая
              btn-primary (была коричнево-оранжевая BrushWarning). Статус переносится, а не обрезается. -->
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button Classes="SettingsFlatButton" Content="{DynamicResource posSettings.monitor.open}" Click="OpenDisplay_Click"/>
-            <Button Classes="SettingsFlatButton" Content="{DynamicResource posSettings.monitor.show}" Click="ShowDisplay_Click"/>
-            <Button Classes="SettingsFlatButton" Content="{DynamicResource common.close}" Click="CloseDisplay_Click"/>
-            <Button Classes="SettingsFlatButton" Content="{DynamicResource monitorSettings.previewButton}" Click="Preview_Click"/>
-          </StackPanel>
+          <!-- 2026-12-04 (настройки, этап 1, А5): вместо «Открыть», «Показать», «Закрыть» и «Просмотр» — одна кнопка «Показать на мониторе / Скрыть».
+               «Просмотр» (образец чека на мониторе) переехал в редактор экрана покупателя. -->
+          <Button x:Name="DisplayToggleButton" Classes="SettingsFlatButton" VerticalAlignment="Center" Click="DisplayToggle_Click">
+            <Panel>
+              <TextBlock Text="{DynamicResource posSettings.monitor.showOnMonitor}" IsVisible="{Binding !IsDisplayOnMonitor}"/>
+              <TextBlock Text="{DynamicResource posSettings.monitor.hide}" IsVisible="{Binding IsDisplayOnMonitor}"/>
+            </Panel>
+          </Button>
           <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" VerticalAlignment="Center" Margin="12,0"
                      Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" FontSize="12.5"/>
           <Button Grid.Column="2" Classes="btn-primary" Height="42" MinWidth="140" Padding="22,0" Content="{DynamicResource common.save}" Click="Save_Click"/>

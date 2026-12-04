@@ -848,15 +848,22 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(Activate, DispatcherPriority.Background);
     }
 
-    private async void OpenHotkeySettings_Click(object? sender, RoutedEventArgs e)
+    private void OpenHotkeySettings_Click(object? sender, RoutedEventArgs e) => NavigateSettingsHotkeys();
+
+    /// <summary>2026-12-04 (настройки, этап 1, В1): «Горячие» в шапке и пункт ☰ открывают Настройки → «Клавиши» (одна страница вместо отдельного окна).
+    /// 2026-10-27, аудит С-17: клавиши меняют кнопки для всей кассы (можно снять «Оплату» с Enter) — как и остальные Настройки, только с правом «Настройки».</summary>
+    internal void NavigateSettingsHotkeys()
     {
-        // 2026-10-27, аудит С-17: «Горячие клавиши» меняют кнопки для всей кассы (можно снять «Оплату» с Enter) — как и
-        // остальные Настройки, только с правом «Настройки».
         if (!Authorize(PosPermissions.ViewSettings))
             return;
-        var dialog = new HotkeySettingsWindow(_hotkeys);
-        await dialog.ShowDialog<bool>(this).ConfigureAwait(true);
-        RestoreScannerFocus();
+        _viewModel.CloseSideMenu();
+        // уже открытые Настройки не дублируются — выходят вперёд и переходят на «Клавиши»
+        NurMarketKassa.AvaloniaHost.Views.Dialogs.WindowSingleton.ShowOnce(this, () =>
+        {
+            var settings = App.GetRequiredService<PosSettingsWindow>();
+            settings.Closed += (_, _) => RestoreScannerFocus(); // как после прежнего окна «Горячие клавиши»
+            return settings;
+        }).SelectNavTab("keys");
     }
 
     private void OnMainWindowKeyDown(object? sender, KeyEventArgs e)
@@ -2492,8 +2499,6 @@ public partial class MainWindow : Window
     }
 
     /// <summary>2026-10-27 (С-17): проверка права «Настройки» для окон, открываемых из меню ☰ (с понятным отказом).</summary>
-    internal bool AuthorizeSettings() => Authorize(PosPermissions.ViewSettings);
-
     internal void NavigateRemoteSupport() => ShowModuleWindow<RemoteSupportWindow>();
 
     internal void NavigateRestock()

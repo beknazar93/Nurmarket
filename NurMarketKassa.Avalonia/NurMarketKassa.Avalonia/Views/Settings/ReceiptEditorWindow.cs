@@ -144,7 +144,7 @@ public sealed class ReceiptEditorWindow : Window
         cancel.Click += (_, _) => Close();
         var save = SectionCards.Primary(L("Сохранить", "Сактоо", "Save", "Kaydet", "Saqlash"), isDefault: false);
         save.Click += (_, _) => SaveAndClose();
-        var reset = SectionCards.Secondary(L("Сбросить на стандарт", "Стандартка кайтаруу", "Reset to default", "Varsayılana sıfırla", "Standartga qaytarish"));
+        var reset = SectionCards.Secondary(L("Вернуть как было", "Мурункудай кайтаруу", "Restore the default", "Eskisine döndür", "Avvalgidek qaytarish")); // 2026-12-04 (настройки, этап 1, А6)
         reset.Click += (_, _) => { _template = ReceiptTemplate.Default(); Rebuild(); SetStatus(L("Стандартный вид чека. Нажмите «Сохранить», чтобы применить.", "Чектин стандарттык түрү. Колдонуу үчүн «Сактоо» басыңыз.", "Standard receipt look. Press “Save” to apply.", "Standart fiş görünümü. Uygulamak için «Kaydet».", "Standart chek ko‘rinishi. Qo‘llash uchun «Saqlash» ni bosing."), false); };
         var test = SectionCards.Secondary(L("Тест-печать", "Сыноо басуу", "Test print", "Deneme baskısı", "Sinov chop etish"));
         test.Click += async (_, _) => await TestPrintAsync(test);

@@ -1007,24 +1007,18 @@ public partial class SideMenuView : UserControl
         Dispatcher.UIThread.Post(UpdateDynamicRows);
     }
 
-    /// <summary>«Горячие клавиши» — то же окно, что у кнопки «Горячие» в шапке кассы.</summary>
-    private async void Hotkeys_Click(object? sender, RoutedEventArgs e)
+    /// <summary>«Горячие клавиши» — то же, что кнопка «Горячие» в шапке кассы: Настройки → «Клавиши» (2026-12-04, этап 1, В1).</summary>
+    private void Hotkeys_Click(object? sender, RoutedEventArgs e)
     {
         try
         {
             CloseMenu();
-            // 2026-10-27, аудит С-17: окно «Горячие клавиши» — только с правом «Настройки» (как и кнопка «Горячие» в шапке).
-            if (TopLevel.GetTopLevel(this) is MainKassir.MainWindow mainWindow && !mainWindow.AuthorizeSettings())
-                return;
-            if (TopLevel.GetTopLevel(this) is Window owner)
-            {
-                await new HotkeySettingsWindow(new PosHotkeyService()).ShowDialog<bool>(owner).ConfigureAwait(true);
-                owner.Focus();
-            }
+            // 2026-10-27, аудит С-17: клавиши — только с правом «Настройки» (проверка внутри NavigateSettingsHotkeys, как у кнопки в шапке).
+            (TopLevel.GetTopLevel(this) as MainKassir.MainWindow)?.NavigateSettingsHotkeys();
         }
         catch (Exception ex)
         {
-            PosLogger.Log($"Kassa: окно «Горячие клавиши» из меню не открылось: {ex.Message}", "WARNING");
+            PosLogger.Log($"Kassa: «Настройки → Клавиши» из меню не открылись: {ex.Message}", "WARNING");
         }
     }
 

@@ -4,7 +4,7 @@
      сканирует штрихкод с напечатанной этикетки, касса показывает два прочтения (вес / сумма), кассир
      жмёт то, что совпадает с этикеткой, — правило для ЭТОГО префикса сохраняется и действует сразу.
      Ниже — список правил по префиксам 20–29 с переключателями и пояснение раскладки компании.
-     Одна и та же панель — в Настройки → Весы → «Штрих-код этикеток» и в окне «Весы». -->
+     Панель — в Настройки → Весы → «Штрих-код: вес / сумма» (2026-12-04: краткая копия у этикеточных весов убрана). -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NurMarketKassa.AvaloniaHost.Views.Settings.ScaleBarcodeSetupPanel"
@@ -220,9 +220,6 @@
                 <TextBlock x:Name="RulesDescText" Classes="SettingsCardBody"/>
                 <StackPanel x:Name="RulesGrid"/>
                 <WrapPanel Margin="0,2,-8,-8">
-                    <!-- Только в кратком виде (раздел «Весы с этикетками»): переход к мастеру. -->
-                    <Button x:Name="OpenWizardButton" Classes="ScalePrimary" Margin="0,0,8,8" IsVisible="False"
-                            Content="{DynamicResource scaleSetup.wizard.open}" Click="OpenWizard_Click"/>
                     <Button x:Name="ShowAllButton" Classes="ScaleSecondary" Click="ShowAll_Click"/>
                     <Button x:Name="ResetRulesButton" Classes="ScaleSecondary"
                             Content="{DynamicResource scaleSetup.rules.reset}" Click="ResetRules_Click"/>

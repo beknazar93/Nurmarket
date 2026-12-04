@@ -207,4 +207,32 @@ public sealed class WarehouseBarcodeBranchTests
             await patch.Should().ThrowAsync<ApiException>();
         }
     }
+
+    [Fact] // 2026-12-04: снять категорию — bulk-update; в карточке пустое category_name не шлётся, отказ по категории не отменяет сохранение товара
+    public async Task Category_is_removed_by_the_bulk_update_request()
+    {
+        var (server, catalog) = await StartAsync(Branch);
+        using (server)
+        {
+            server.Json("PATCH", "/api/main/products/p1/", 200, "{\"id\":\"p1\"}");
+            server.Json("PATCH", "/api/main/products/bulk-update/", 200, "{\"updated\":1}");
+            var request = new ProductEditRequest { Name = "Вода", Price = 10, CategoryName = "", RemoveCategory = true };
+
+            await catalog.UpdateProductAsync("p1", request);
+
+            var sent = server.Server.LogEntries.Where(e => e.RequestMessage.Method == "PATCH").Select(e => (e.RequestMessage.Path, e.RequestMessage.Body!)).ToList();
+            sent.Should().HaveCount(2);
+            sent[0].Path.Should().Be("/api/main/products/p1/");
+            sent[0].Item2.Should().NotContain("category");
+            sent[1].Path.Should().Be("/api/main/products/bulk-update/");
+            sent[1].Item2.Should().Be("{\"ids\":[\"p1\"],\"category\":null}");
+            request.CategoryNotRemovedWhy.Should().BeNull();
+
+            server.Server.ResetMappings();
+            server.Json("PATCH", "/api/main/products/p1/", 200, "{\"id\":\"p1\"}");
+            server.Json("PATCH", "/api/main/products/bulk-update/", 400, "{\"detail\":\"Нельзя\"}");
+            await catalog.UpdateProductAsync("p1", request);
+            request.CategoryNotRemovedWhy.Should().Contain("Нельзя");
+        }
+    }
 }

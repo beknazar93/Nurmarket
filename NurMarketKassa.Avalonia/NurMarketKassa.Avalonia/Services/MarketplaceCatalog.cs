@@ -197,7 +197,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
     {
         var items = new List<MarketplaceItem>();
         var prefs = UserPreferences.Instance;
-        var start = TariffGate.IsStartTariff;
+        var start = TariffGate.PaidOnlyIfBought; // 2026-12-04: цены пакетов видят и «Мини», «Своё»
         var packPrice = new MarketplacePrice(TariffGate.PackActivationFee, MarketplacePricePeriod.OneTime, TariffGate.PackMonthlyFee);
 
         // 2026-10-27: карточка «Голосовое управление» убрана — есть ИИ-ассистент.
@@ -588,7 +588,9 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
                 items.Add(Gated("pack:" + slug, "🧩", "#7C3AED", title, description, description,
                     // 2026-10-23, ТЗ «Маркетплейс» (П-1, 5.14): «Что откроется» — по разделам пакета; общая плашка — что пакетами не открывается.
                     MarketplaceContent.PackFeatures(slug),
-                    [T("Тариф «Старт» (на «Стандарте» всё это уже входит в тариф)", "«Старт» тарифи («Стандарт» тарифинде мунун баары кирет)", "“Start” plan (all of this is already in “Standard”)", "«Start» tarifesi («Standart»'ta bunların hepsi dahildir)", "«Start» tarifi («Standart» tarifida bularning hammasi kiradi)")],
+                    [!TariffGate.IsStartTariff
+                        ? T("Тарифы «Своё» и «Мини» (на «Стандарте» всё это уже входит в тариф)", "«Өзүмдүкү» жана «Мини» тарифтери («Стандарт» тарифинде мунун баары кирет)", "“Custom” and “Mini” plans (all of this is already in “Standard”)", "«Özel» ve «Mini» tarifeleri («Standart»'ta bunların hepsi dahildir)", "«O'zimniki» va «Mini» tariflari («Standart» tarifida bularning hammasi kiradi)")
+                        : T("Тариф «Старт» (на «Стандарте» всё это уже входит в тариф)", "«Старт» тарифи («Стандарт» тарифинде мунун баары кирет)", "“Start” plan (all of this is already in “Standard”)", "«Start» tarifesi («Standart»'ta bunların hepsi dahildir)", "«Start» tarifi («Standart» tarifida bularning hammasi kiradi)")],
                     has, packPrice, openLabel: null,
                     hint: T("Подключено — разделы в меню.", "Туташтырылды — бөлүмдөр менюда.", "Connected — the sections are in the menu.", "Bağlandı — bölümler menüde.", "Ulandi — bo'limlar menyuda."),
                     tags: [T("Пакет «Стандарта»", "«Стандарт» пакети", "“Standard” pack", "«Standart» paketi", "«Standart» paketi")],
@@ -767,7 +769,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
             installedStatus = true;
         }
         // 2026-10-31 (ТЗ Умара): включено сервером без ключа — «Подключено» (функции, входящие в тариф «Стандарт», остаются «Входит в тариф»).
-        var byServer = !module && !byPlan && unlocked && ServerAddons.IsServerOnly(id) && !TariffGate.AllIncludedInPlan && !(id is "export" or "telegram" or "shiftstats" && !TariffGate.IsStartTariff)
+        var byServer = !module && !byPlan && unlocked && ServerAddons.IsServerOnly(id) && !TariffGate.AllIncludedInPlan && !(id is "export" or "telegram" or "shiftstats" && !TariffGate.PaidOnlyIfBought)
             && !(id == "scales" && TariffGate.ScalesIncludedInPlan); // 2026-11-30 (задача I): весы на «Стандарте» — «Входит в ваш тариф», а не «Подключено»
         if (byServer)
         {

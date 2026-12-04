@@ -14,7 +14,7 @@ using Xunit;
 namespace NurMarketKassa.UiTests.Screens;
 
 /// <summary>2026-11-21 («Печать чека! Редактор нужен! И наименование и цена не на одном уровне!»): «Редактор чека» (Настройки → Печать → Чек) в Avalonia.Headless — 1024×600 и 1366×768,
-/// ru / ky / uz: окно не выше и не шире экрана, текст не обрезан; предпросмотр на 58 и 80 мм; блок включается и переставляется — предпросмотр сразу меняется; «Сбросить на стандарт»; «Тест-печать»
+/// ru / ky / uz: окно не выше и не шире экрана, текст не обрезан; предпросмотр на 58 и 80 мм; блок включается и переставляется — предпросмотр сразу меняется; «Вернуть как было»; «Тест-печать»
 /// идёт в подмену (настоящий принтер не трогаем); «Сохранить» кладёт шаблон в настройки. Названия блоков и подписи — на 5 языках. Реквизиты чека — одно место (страница «Печать → Чек»).
 /// Снимки для глаз: %TEMP%\nurmarket-tests\ui-actual\receipt-editor-*.png.</summary>
 [Collection("UiScenarios")]
@@ -86,7 +86,7 @@ public sealed class ReceiptEditorUiTests : IDisposable
             UiShot.Settle(3);
             PaperHost(w).Width.Should().BeGreaterThan(w58, "80 мм шире 58 мм");
 
-            // Выключили «Товары» — предпросмотр без позиций; «Сбросить на стандарт» вернул.
+            // Выключили «Товары» — предпросмотр без позиций; «Вернуть как было» вернул.
             var draft = w.DraftForTests;
             draft.Block(ReceiptTemplate.Items).On = false;
             w.SelectForTests(ReceiptTemplate.Footer); // перестроить список и предпросмотр
@@ -136,10 +136,10 @@ public sealed class ReceiptEditorUiTests : IDisposable
             UserPreferences.Instance.ReceiptTemplateJson.Should().NotBeNullOrEmpty();
             ReceiptTemplateEngine.Load().Blocks[1].Id.Should().Be(firstBefore[0]);
 
-            // Сбросить на стандарт → сохранить → ключ пуст (стандартный чек, как раньше).
+            // «Вернуть как было» → сохранить → ключ пуст (стандартный чек, как раньше).
             var w2 = new ReceiptEditorWindow();
             using (var _ = UiShot.Render(w2, new UiSize(1366, 768))) { }
-            UiDrive.Click(w2, UiDrive.ButtonByText(w2, "Сбросить на стандарт"));
+            UiDrive.Click(w2, UiDrive.ButtonByText(w2, "Вернуть как было"));
             w2.DraftForTests.IsDefault().Should().BeTrue();
             UiDrive.Click(w2, UiDrive.ButtonByText(w2, "Сохранить"));
             UserPreferences.Instance.ReceiptTemplateJson.Should().BeNull();
@@ -182,6 +182,7 @@ public sealed class ReceiptEditorUiTests : IDisposable
     [Fact]
     public void ReceiptRequisites_LiveOnlyOnPrintPage_OldPlacesHaveLink()
     {
+        // 2026-12-04 (настройки, этап 1, Б8): указатели «перенесено в Печать» на «Экране» и «Операциях» скрыты; имя кнопки в разметке оставлено.
         var views = Path.Combine(Repo(), "NurMarketKassa.Avalonia", "Views", "Settings");
         foreach (var field in new[] { "StoreNameBox", "StoreAddressBox", "StoreInnBox", "ShowInnCheck", "DebtPenaltyBox", "RentalPenaltyBox", "ShowStoreNameCheck", "ShowAddressCheck", "ShowReceiptNumberCheck", "ShowDateCheck", "ShowItemsCheck", "ShowTotalCheck", "ShowQrCodeCheck" })
         {
