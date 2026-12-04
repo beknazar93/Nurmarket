@@ -106,6 +106,7 @@ public static class CatalogKeyboardNavigation
 
     public static void MoveKeyboardCursor(ListBox listBox, CatalogPanelViewModel catalog, Key key, Visual? source)
     {
+        (listBox as RecyclingListBox)?.FlushPending();
         var count = listBox.ItemCount;
         var current = IndexOfTileContaining(listBox, source);
         if (current < 0)
@@ -152,6 +153,7 @@ public static class CatalogKeyboardNavigation
             return;
 
         pageCommand.Execute(null);
+        (listBox as RecyclingListBox)?.FlushPending();
         // Плитки новой страницы должны получить размеры до того, как на них ставить фокус и
         // прокручивать к ним.
         listBox.UpdateLayout();
@@ -173,6 +175,7 @@ public static class CatalogKeyboardNavigation
     /// на саму плитку, а не на кнопку внутри неё; прокручивает сетку так, чтобы плитку было видно.</summary>
     public static bool FocusTile(ListBox listBox, int index)
     {
+        (listBox as RecyclingListBox)?.FlushPending(); // 2026-12-03: плитки новой страницы строятся порциями — курсору нужны все
         if (index < 0 || index >= listBox.ItemCount)
             return false;
 

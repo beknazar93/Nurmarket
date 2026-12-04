@@ -45,8 +45,9 @@ internal static partial class MarketplaceContent
         ],
         TariffGate.Packs.Debts =>
         [
-            T("Долги клиентов", "Кардарлардын карыздары", "Customer debts", "Müşteri borçları", "Mijozlar qarzlari"),
-            T("Оплата долга на кассе", "Кассада карыз төлөө", "Debt payment at the till", "Kasada borç ödeme", "Kassada qarz to'lash"),
+            // 2026-12-03: продажа в долг, оплата долга и список должников — бесплатны и на «Старте»; в пакете — остальное (рассрочка — по сфере магазина, не по пакету)
+            T("Напоминания должникам", "Карыздарларга эскертүү", "Debt reminders", "Borç hatırlatmaları", "Qarzdorlarga eslatmalar"),
+            T("Долги по давности", "Карыздар эскилиги боюнча", "Debts by age", "Süreye göre borçlar", "Qarzlar muddati bo'yicha"),
             T("Отложенные чеки", "Кийинкиге калтырылган чектер", "Parked receipts", "Bekletilen fişler", "Kechiktirilgan cheklar"),
         ],
         TariffGate.Packs.Service =>
@@ -176,16 +177,16 @@ internal static partial class MarketplaceContent
                 break;
             case TariffGate.Packs.Debts:
                 i.IconKey = "book-account-outline";
-                i.Tagline = T("Долги клиентов и отложенные чеки", "Кардарлардын карыздары жана кийинкиге калтырылган чектер",
-                    "Customer debts and parked receipts", "Müşteri borçları ve bekletilen fişler", "Mijozlar qarzlari va kechiktirilgan cheklar");
+                i.Tagline = T("Напоминания должникам, долги по давности и отложенные чеки", "Карыздарларга эскертүү, карыздар эскилиги боюнча жана кийинкиге калтырылган чектер",
+                    "Debt reminders, debts by age and parked receipts", "Borç hatırlatmaları, süreye göre borçlar ve bekletilen fişler", "Qarz eslatmalari, qarzlar muddati bo'yicha va kechiktirilgan cheklar"); // 2026-12-03: простой долг — уже в «Старте»; рассрочка — по сфере
                 i.Benefits =
                 [
-                    B("book-account-outline", T("Долги под контролем", "Карыздар көзөмөлдө", "Debts under control", "Borçlar kontrol altında", "Qarzlar nazoratda"),
-                        T("Долги покупателей можно оплатить прямо на кассе.",
-                          "Сатып алуучулардын карыздарын түз кассада төлөсө болот.",
-                          "Customers' debts can be paid right at the till.",
-                          "Müşteri borçları doğrudan kasada ödenebilir.",
-                          "Xaridorlar qarzini to'g'ridan-to'g'ri kassada to'lash mumkin.")),
+                    B("book-account-outline", T("Долги с напоминанием", "Эскертүүсү бар карыздар", "Debts with reminders", "Hatırlatmalı borçlar", "Eslatmali qarzlar"),
+                        T("Напоминание в WhatsApp и долги по давности. Продажа в долг и приём оплаты уже бесплатны на «Старте».",
+                          "WhatsApp'тагы эскертүү жана карыздар эскилиги боюнча. Карызга сатуу жана төлөм кабыл алуу «Старт» тарифинде буга чейин эле бекер.",
+                          "A WhatsApp reminder and debts by age. Selling on credit and taking payments are already free on “Start”.",
+                          "WhatsApp hatırlatması ve süreye göre borçlar. Veresiye satış ve ödeme alma «Start» tarifesinde zaten ücretsiz.",
+                          "WhatsApp eslatmasi va qarzlar muddati bo'yicha. Qarzga sotish va to'lov qabul qilish «Start» tarifida allaqachon bepul.")),
                     B("receipt-text-outline", T("Отложить чек и вернуться к нему", "Чекти кийинкиге калтырып, кайра кайтуу", "Park a receipt and return to it", "Fişi bekletip sonra geri dönün", "Chekni kechiktirib, unga qaytish"),
                         T("Чек можно отложить и вернуться к нему позже.",
                           "Чекти кийинкиге калтырып, кийинчерээк ага кайтууга болот.",

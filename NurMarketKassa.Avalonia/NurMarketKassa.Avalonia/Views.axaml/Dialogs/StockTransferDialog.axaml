@@ -135,7 +135,7 @@
             <TextBlock Classes="field" Text="{DynamicResource warehouse.transferWeight}"/>
             <!-- Вес вписывают руками, с весов или из накладной перевозчика: вес каждой строки
                  в карточке товара почти никогда не заполнен, и автоподсчёт давал ноль. -->
-            <TextBox x:Name="WeightBox" LostFocus="Field_Changed" Watermark="{DynamicResource loc.kassa.transfer.weightWatermark}"/>
+            <TextBox Classes="digits" x:Name="WeightBox" LostFocus="Field_Changed" Watermark="{DynamicResource loc.kassa.transfer.weightWatermark}"/>
           </StackPanel>
 
           <TextBlock x:Name="BranchHint" Grid.Row="2" Grid.ColumnSpan="5" Margin="0,10,0,0" FontSize="12.5"
@@ -161,7 +161,7 @@
                        Watermark="{DynamicResource warehouse.transferAddHint}"
                        TextChanged="ItemSearch_TextChanged"
                        KeyDown="ItemSearch_KeyDown"/>
-              <TextBox x:Name="ItemQuantityBox" Width="90" Text="1"/>
+              <TextBox Classes="digits" x:Name="ItemQuantityBox" Width="90" Text="1"/>
               <Button Classes="modal-secondary" Content="{DynamicResource warehouse.transferAddItem}"
                       Click="AddItem_Click"/>
               <Button Classes="modal-secondary" Content="{DynamicResource warehouse.transferPickFromList}"

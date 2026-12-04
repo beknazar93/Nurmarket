@@ -993,7 +993,12 @@ public sealed partial class PromotionsWindow
         return box;
     }
 
-    private TextBox NumBox(string text, string watermark = "") => Box(watermark, text);
+    private TextBox NumBox(string text, string watermark = "")
+    {
+        var box = Box(watermark, text);
+        box.Classes.Add("digits");
+        return box;
+    }
 
     private CheckBox Check(string text, bool value)
     {

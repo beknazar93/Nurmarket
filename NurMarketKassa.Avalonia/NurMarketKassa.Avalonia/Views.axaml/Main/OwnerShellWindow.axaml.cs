@@ -191,6 +191,8 @@ public partial class OwnerShellWindow : Window, IMainShell
         NurMarketKassa.AvaloniaHost.Services.SyncActivityWatcher.Attach(this);
         // 2026-10-18: вид меню на выбор — новое / бургер ☰ / старое (OwnerShellWindow.MenuStyle.cs).
         AttachMenuStyle();
+        // 2026-12-03 (задача D): колокольчик уведомлений — сроки годности и остатки (OwnerShellWindow.Bell.cs).
+        AttachNotifications();
         // 2026-10-05: на «Старте» подключили (или истёк тестовый доступ) пакет «Стандарта» — меню сразу по тарифу.
         // 2026-10-30 (стресс-тест 1.17.68): обработчики статических событий снимаются при закрытии окна — иначе каждое созданное окно программы
         // владельца оставалось в памяти навсегда (~6 МБ на окно; стенд: 30 открытий — +175 МБ, 35 из 35 окон живы).
@@ -771,6 +773,7 @@ public partial class OwnerShellWindow : Window, IMainShell
                 _rentalsBadge = badge;
             _navButtons[key] = button;
             _navEntries.Add(new NavEntry(key, text, currentGroupKey, button, open));
+            AttachNavFavoriteMenu(key, button); // 2026-12-04: правый щелчок или долгое нажатие — «В избранное»
             button.Click += (_, _) =>
             {
                 // 2026-10-04, телефон: выбор пункта закрывает меню на весь экран.
@@ -790,6 +793,8 @@ public partial class OwnerShellWindow : Window, IMainShell
                     // 2026-11-09: если права перепроверяются на сервере (Authorize), после подтверждения раздел откроется этим же действием.
                     _navOpenInProgress = open;
                     open();
+                    if (DialogNavKeys.Contains(key))
+                        RememberRecentNav(key); // 2026-12-04: пункты-окна в ShowSection не попадают
                 }
                 catch (Exception ex)
                 {
@@ -875,7 +880,7 @@ public partial class OwnerShellWindow : Window, IMainShell
         // 2026-11-20 (сфера «Автозапчасти», часть Б): «Продажи → Заказы под клиента» — список и статусы (продажу из заказа оформляют в кассе); право — «Склад».
         Add("partsorders", "EstimateIcon", Tr.T("Заказы под клиента", "Кардарга заказдар", "Customer orders", "Müşteri siparişleri", "Mijozga buyurtmalar"), AutoPartsRules.Active,
             () => { if (Authorize(PosPermissions.ViewProducts)) OpenSection("partsorders", () => new PartsOrdersWindow()); });
-        Add("debts", "DebtsIcon", Tr.T("Долги клиентов", "Кардарлардын карыздары", "Customer debts", "Müşteri borçları", "Mijozlar qarzlari"), TariffGate.CanUseDebts,
+        Add("debts", "DebtsIcon", Tr.T("Долги клиентов", "Кардарлардын карыздары", "Customer debts", "Müşteri borçları", "Mijozlar qarzlari"), TariffGate.CanUseDebtBasics,
             OpenDebts);
         // 2026-10-02, владелец: «и админку не забудь — при смене режима админка должна меняться». Прокат —
         // только в сферах «Одежда» и «Услуги»; в программе владельца — просмотр (выдача и возврат в кассе).

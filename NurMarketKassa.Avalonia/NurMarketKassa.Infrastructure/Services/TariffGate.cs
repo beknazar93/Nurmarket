@@ -99,8 +99,21 @@ public static class TariffGate
 
     public static bool CanUseSalary => HasPack(Packs.Salary);
 
-    /// <summary>Оплата долгов и отложенные чеки на кассе.</summary>
+    // 2026-12-03 (задача владельца «Добавь долг в тарифе старт облегченную»): долг делится на две части одним правилом здесь.
+    // Облегчённый долг — на любом тарифе бесплатно: продажа «в долг» (покупатель, предоплата), приём оплаты долга, список должников с чеками.
+    // Полный пакет (ключ / функция компании / тариф выше «Старта») — как раньше: отложенные чеки, напоминания, давность долгов, долги в «Клиентах».
+    // Рассрочка в пакет не входит — она зависит от сферы магазина (CanSellOnInstallment ниже).
+    /// <summary>Облегчённый долг (оплата долга на кассе, список должников) — бесплатен на любом тарифе. Права сотрудника проверяются отдельно.</summary>
+    public static bool CanUseDebtBasics => true;
+
+    /// <summary>Полный пакет долгов: отложенные чеки, напоминания должникам, долги по давности, долги в разделе «Клиенты».</summary>
     public static bool CanUseDebts => HasPack(Packs.Debts);
+
+    /// <summary>2026-12-03 (владелец: «верни флажок рассрочки! в сфере электроника одежда строймаг а в других убери!»): оформить НОВУЮ рассрочку при продаже «в долг»
+    /// можно только в «Электронике», «Одежде» и «Строймаге» (старое «hardware» — тоже Строймаг) — на любом тарифе и без пакета долгов; в остальных сферах — ни на каком.
+    /// Сфера — та же, что у всей кассы (<see cref="MarketSpheres.Profile"/>). Уже оформленные рассрочки это правило не трогает: они показываются и оплачиваются везде.</summary>
+    public static bool CanSellOnInstallment =>
+        MarketSpheres.Profile.Id is MarketSpheres.Clothing or ElectronicsProfile.Id or HardwareProfile.StroymagId;
 
     /// <summary>NurCRM в программе, база знаний, тех. поддержка, журнал ошибок.</summary>
     public static bool CanUseService => HasPack(Packs.Service);
@@ -167,6 +180,35 @@ public static class TariffGate
             };
         }
     }
+
+    // 2026-12-03 (решение владельца: «в тарифе Стандарт открыть всё»): ОДНО правило для всех шлагбаумов — на тарифе с кодом standard платные функции,
+    // дополнения и модули Маркетплейса открыты без ключей и покупок. Решаем только по коду standard: неизвестный тариф и остальные — как раньше.
+    // На диск и в облако это не пишется (см. ServerAddons.IncludedByPlan): сменили тариф — всё снова по ключам и серверу, настройки клиента не меняются.
+    /// <summary>Тариф компании — «Стандарт»: всё платное входит в тариф. Пока тариф не получен (запуск программы до входа, нет связи) — по прошлому входу этой компании
+    /// (<see cref="UserPreferences.StandardPlanCompanyKey"/>): иначе перезапуск без ключа сбрасывал бы выбранный язык.</summary>
+    public static bool AllIncludedInPlan
+    {
+        get
+        {
+            var prefs = UserPreferences.Instance;
+            var code = CurrentPlanCode;
+            if (code is null)
+                return CurrentPlanName is not { Length: > 0 } // незнакомое название тарифа — не «Стандарт»
+                       && prefs.StandardPlanCompanyKey is { Length: > 0 } seen && seen == prefs.LastDataAccountKey;
+            if (CompanyInfoService.LastCompany?.Id is { Length: > 0 } id)
+            {
+                var key = AppPaths.CompanyKey(id);
+                if (code == PlanCodeStandard)
+                    prefs.StandardPlanCompanyKey = key;
+                else if (prefs.StandardPlanCompanyKey == key)
+                    prefs.StandardPlanCompanyKey = null;
+            }
+            return code == PlanCodeStandard;
+        }
+    }
+
+    /// <summary>Подпись плитки Маркетплейса у того, что входит в тариф.</summary>
+    public static string IncludedInPlanText => Tr.T("Входит в ваш тариф", "Сиздин тарифке кирет", "Included in your plan", "Tarifinize dahil", "Tarifingizga kiradi");
 
     /// <summary>«Весы» входят в тариф: «Стандарт» и любой неизвестный код (и пока тариф не получен). На start / mini / custom — платное дополнение.</summary>
     public static bool ScalesIncludedInPlan => CurrentPlanCode is not (PlanCodeStart or PlanCodeMini or PlanCodeCustom);

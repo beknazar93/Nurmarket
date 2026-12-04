@@ -42,7 +42,7 @@ public static class CashierBadgeSkia
             ? Tr.T("Действует до ", "Мөөнөтү: ", "Valid until ", "Geçerlilik: ", "Amal qilish muddati: ") + u.ToLocalTime().ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)
             : Tr.T("Бессрочно", "Мөөнөтсүз", "No expiry", "Süresiz", "Muddatsiz");
 
-    private static bool[,] Matrix(string code)
+    internal static bool[,] Matrix(string code) // 2026-12-04: тот же QR — на памятке входа (EmployeeMemoSkia)
     {
         var hints = new Dictionary<EncodeHintType, object>
         {

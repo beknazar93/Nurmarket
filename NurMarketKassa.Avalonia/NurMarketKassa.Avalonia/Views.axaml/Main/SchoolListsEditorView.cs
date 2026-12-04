@@ -140,7 +140,7 @@ public sealed class SchoolListsEditorWindow : Window
         var title = new TextBlock { Text = string.IsNullOrWhiteSpace(item.Name) ? item.ProductId : item.Name, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
         grid.Children.Add(title);
-        var qty = SectionCards.Field(new TextBox { Text = item.Quantity.ToString(), Width = 72, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center });
+        var qty = SectionCards.Field(new TextBox { Classes = { "digits" }, Text = item.Quantity.ToString(), Width = 72, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center });
         AutomationProperties.SetName(qty, T("Количество", "Саны", "Quantity", "Miktar", "Miqdor") + ": " + title.Text);
         qty.TextChanged += (_, _) =>
             item.Quantity = int.TryParse((qty.Text ?? "").Trim(), out var q) ? Math.Clamp(q, 1, SchoolListStore.MaxQuantity) : 1;

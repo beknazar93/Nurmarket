@@ -28,9 +28,9 @@ internal sealed class InvoiceHeaderDialog : Window
     private readonly CalendarDatePicker _date = new() { MinHeight = 44, SelectedDateFormat = CalendarDatePickerFormat.Short, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBox _comment = new() { MinHeight = 44, MaxLength = 500 };
     private readonly ComboBox _pay = new() { MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly TextBox _paid = new() { MinHeight = 44 };
-    private readonly TextBox _discount = new() { MinHeight = 44 };
-    private readonly TextBox _discountPercent = new() { MinHeight = 44 };
+    private readonly TextBox _paid = new() { Classes = { "digits" }, MinHeight = 44 };
+    private readonly TextBox _discount = new() { Classes = { "digits" }, MinHeight = 44 };
+    private readonly TextBox _discountPercent = new() { Classes = { "digits" }, MinHeight = 44 };
     private readonly string[] _payKeys = { "", "cash", "debt", "partial" };
 
     public InvoiceHeaderDialog(SupplierReceipt r, SupplierApiService svc, ReceiptEditCaps caps, HeaderEdit? current)

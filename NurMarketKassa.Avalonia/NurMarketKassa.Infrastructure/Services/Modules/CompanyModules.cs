@@ -152,7 +152,7 @@ public sealed class CompanyModulesSnapshot
 }
 
 /// <summary>TrialUsed / AlreadyActive — 409 trial_used / already_active у POST users/company/features/trial/ (2026-11-21).</summary>
-public enum ModuleChangeStatus { Ok, Unsupported, NoConnection, Forbidden, UnknownModule, Conflict, Failed, TrialUsed, AlreadyActive }
+public enum ModuleChangeStatus { Ok, Unsupported, NoConnection, Forbidden, UnknownModule, Conflict, Failed, TrialUsed, AlreadyActive, PlanNotAllowed /* 2026-12-03: сервер отказал по тарифу */ }
 
 /// <summary>Итог «Включить» / «Выключить» модуль. Detail — текст сервера, если он есть.</summary>
 public sealed record ModuleChangeResult(ModuleChangeStatus Status, string? Detail = null);
@@ -712,6 +712,8 @@ public static class CompanyModules
                     _ = RefreshAsync(api, force: true, CancellationToken.None); // уже выключен — цель достигнута
                     return new ModuleChangeResult(ModuleChangeStatus.Ok);
                 }
+                if (ex.StatusCode == 402 || raw.Contains("plan_not_allowed", StringComparison.OrdinalIgnoreCase)) // 2026-12-03
+                    return new ModuleChangeResult(ModuleChangeStatus.PlanNotAllowed, TariffCustomRules.ServerText(ex));
                 if (ex.StatusCode == 403 || raw.Contains("permission_denied", StringComparison.OrdinalIgnoreCase))
                     return new ModuleChangeResult(ModuleChangeStatus.Forbidden);
                 if (raw.Contains("module_unknown", StringComparison.OrdinalIgnoreCase) || raw.Contains("profile_unknown", StringComparison.OrdinalIgnoreCase))
@@ -737,6 +739,11 @@ public static class CompanyModules
         ModuleChangeStatus.Ok => null,
         ModuleChangeStatus.Forbidden => Tr.T("Модули меняет только владелец или администратор компании.", "Модулдарды компаниянын ээси же администратору гана өзгөртөт.",
             "Only the company owner or an administrator can change modules.", "Modülleri yalnızca şirket sahibi veya yönetici değiştirebilir.", "Modullarni faqat kompaniya egasi yoki administrator o'zgartira oladi."),
+        ModuleChangeStatus.PlanNotAllowed => r.Detail ?? Tr.T("Сервер NurCRM не разрешил: по вашему тарифу эта функция на сервере не открыта — напишите в поддержку.",
+            "NurCRM сервери уруксат берген жок: сиздин тариф боюнча бул функция серверде ачык эмес — колдоо кызматына жазыңыз.",
+            "The NurCRM server refused: on your plan this feature is not open on the server — write to support.",
+            "NurCRM sunucusu izin vermedi: tarifenizde bu özellik sunucuda açık değil — destekle iletişime geçin.",
+            "NurCRM serveri ruxsat bermadi: tarifingizda bu funksiya serverda ochiq emas — qo'llab-quvvatlashga yozing."),
         ModuleChangeStatus.NoConnection => Tr.T("Нет связи с сервером — повторите, когда появится интернет.", "Сервер менен байланыш жок — интернет пайда болгондо кайра аракет кылыңыз.",
             "No connection to the server — try again when you are online.", "Sunucuyla bağlantı yok — internet geldiğinde tekrar deneyin.", "Server bilan aloqa yo'q — internet paydo bo'lganda qayta urinib ko'ring."),
         ModuleChangeStatus.UnknownModule => Tr.T("Сервер не знает этот модуль — обновите программу или обратитесь в поддержку.", "Сервер бул модулду билбейт — программаны жаңыртыңыз же колдоо кызматына кайрылыңыз.",

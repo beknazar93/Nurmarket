@@ -41,6 +41,10 @@ public sealed partial class ReceivingLineVm
         PackName = string.IsNullOrEmpty(_packName) ? null : _packName,
         SaleMode = _saleMode,
         PurchaseManual = _purchaseManual,
+        // 2026-12-03: бонус и скидка строки переживают перезапуск
+        IsBonus = _isBonus ? true : null,
+        ListPrice = _isBonus ? (_priceBeforeBonus > 0 ? _priceBeforeBonus : null) : HasDiscount ? _listPrice : null,
+        DiscountPercent = HasDiscount ? _discountPercent : null,
         PurchaseSource = PurchaseSource,
         SaleFromHistory = _saleFromHistory,
         VariantQuantities = VariantQuantities is { Count: > 0 } vq ? new Dictionary<string, double>(vq) : null,
@@ -48,6 +52,7 @@ public sealed partial class ReceivingLineVm
         ExtraBarcodes = ExtraBarcodes.Count > 0 ? ExtraBarcodes.ToList() : null, // 2026-11-20
         VariantNote = VariantNote.Length > 0 ? VariantNote : null, // 2026-11-20
         ScanPackNote = ScanPackNote.Length > 0 ? ScanPackNote : null,
+        ScannedQty = _scannedQty > 0 ? _scannedQty : null, // 2026-12-04: «Сверка сканером» переживает перезапуск
         // 2026-11-27: оптовая цена и «Срок годности и партия» переживают перезапуск
         WholesalePrice = _wholesalePrice > 0 ? _wholesalePrice : null,
         ExpiresAt = ExpiresAt,
@@ -104,6 +109,15 @@ public sealed partial class ReceivingLineVm
         vm._packName = (d.PackName ?? "").Trim();
         vm._saleMode = Enum.IsDefined(d.SaleMode) ? d.SaleMode : SalePriceMode.None;
         vm._purchaseManual = d.PurchaseManual;
+        // 2026-12-03: бонус и скидка — напрямую, без пересчётов
+        vm._isBonus = d.IsBonus == true && vm._purchasePrice <= 0;
+        if (vm._isBonus)
+            vm._priceBeforeBonus = Finite(d.ListPrice ?? 0, PriceHardMax);
+        else if (d.DiscountPercent is > 0 and < 100 && d.ListPrice is { } list && list > vm._purchasePrice)
+        {
+            vm._listPrice = Finite(list, PriceHardMax);
+            vm._discountPercent = d.DiscountPercent.Value;
+        }
         vm.PurchaseSource = Enum.IsDefined(d.PurchaseSource) ? d.PurchaseSource : PurchaseDefaultSource.None;
         vm._saleFromHistory = d.SaleFromHistory;
         if (d.VariantQuantities is { Count: > 0 })
@@ -114,6 +128,7 @@ public sealed partial class ReceivingLineVm
         if (d.ExtraBarcodes is { Count: > 0 })
             vm.ExtraBarcodes = d.ExtraBarcodes.Where(v => !string.IsNullOrWhiteSpace(v.Barcode)).ToList(); // 2026-11-20
         vm.ScanPackNote = d.ScanPackNote ?? "";
+        vm.ScannedQty = d.ScannedQty ?? 0; // 2026-12-04
         vm.VariantNote = d.VariantNote ?? ""; // 2026-11-20
         vm.CarcassFromDraft(d); // 2026-11-26: «Выход мяса при приходе»
         vm._wholesalePrice = d.WholesalePrice is { } w ? Finite(w, PriceHardMax) : 0; // 2026-11-27: оптовая цена и срок/партия — напрямую, пересчётов нет

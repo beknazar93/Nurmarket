@@ -154,9 +154,12 @@ internal static class SectionCards
         return pill;
     }
 
+    /// <summary>2026-12-03: метка подложки строки <see cref="LinesTable"/> с действием по двойному щелчку.</summary>
+    public const string LinesTableRowTag = "lines-table-row";
+
     /// <summary>Состав документа таблицей: товар | количество | цена | сумма (числа справа, ровными столбцами).</summary>
     public static Border LinesTable(Control host, IReadOnlyList<(string Name, string Qty, string Price, string Sum)> rows, string nameHeader, string qtyHeader, string priceHeader, string sumHeader,
-        IReadOnlySet<int>? highlight = null)
+        IReadOnlySet<int>? highlight = null, Action<int>? activate = null, string? activateHint = null)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
         var r = 0;
@@ -197,10 +200,26 @@ internal static class SectionCards
                 Grid.SetColumnSpan(back, 4);
                 grid.Children.Add(back);
             }
+            // 2026-12-03 (задача «двойной щелчок по товару в списке открывает правку»): прозрачная подложка во всю строку, тексты щелчок не перехватывают.
+            if (activate is not null)
+            {
+                var at = index;
+                var hit = new Border { Background = Brushes.Transparent, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand), Tag = LinesTableRowTag };
+                if (activateHint is not null)
+                    ToolTip.SetTip(hit, activateHint);
+                hit.DoubleTapped += (_, e) => { e.Handled = true; activate(at); };
+                Grid.SetRow(hit, r);
+                Grid.SetColumnSpan(hit, 4);
+                grid.Children.Add(hit);
+            }
+            var first = grid.Children.Count;
             Add(row.Name, 0, false, false, mark);
             Add(row.Qty, 1, false, true, mark);
             Add(row.Price, 2, false, true, mark);
             Add(row.Sum, 3, false, true, mark);
+            if (activate is not null)
+                for (var i = first; i < grid.Children.Count; i++)
+                    grid.Children[i].IsHitTestVisible = false;
             index++;
         }
         var box = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), Margin = new Thickness(0, 4, 0, 0), Child = grid };

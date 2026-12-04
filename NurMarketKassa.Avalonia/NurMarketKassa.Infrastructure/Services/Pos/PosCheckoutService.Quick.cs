@@ -156,6 +156,27 @@ public sealed partial class PosCheckoutService
         var fingerprint = body.ToJsonString(); // записывается на диск вместе с ключом; сравнивается всегда через QuickCheckoutBody.Fingerprint
 
         var key = _quickKey;
+
+        // 2026-12-03 (владелец: «верни отправку чеков как было! сразу падает на офлайн! делай отправку фоново, чтобы оплата проходила моментально»): чек оформляется локально
+        // СРАЗУ — атомарная запись в очередь с ключом = Idempotency-Key, остатки/смена/долг учитываются как у чека в очереди; отправка начинается немедленно в фоне
+        // (SyncService.SendInBackground) тем же ключом, повторы с паузами; «офлайн» не объявляется. Где без сервера нельзя — прежний путь с ожиданием (см. BackgroundBlocker).
+        if (request.BackgroundSend && BackgroundBlocker(request, cartJson, total, key) is null)
+        {
+            PosLogger.Log($"PAY background: чек оформлен локально, отправка в фоне, ключ {key}, method={request.PaymentMethod}, total={total:0.00}.", "PAYMENT");
+            DisarmServerWait();
+            request.Wait?.End();
+            var bg = await CompleteOfflineCheckoutAsync(request, cartJson, total, null, entryId: key, quickAttempted: true, background: true).ConfigureAwait(false);
+            if (bg.SavedOffline)
+            {
+                ForgetQuickKey();
+                ClearInFlight(key);
+            }
+
+            return bg;
+        }
+        else if (request.BackgroundSend)
+            PosLogger.Log($"PAY background: не применим ({BackgroundBlocker(request, cartJson, total, key)}) — ждём сервер прежним путём.", "PAYMENT");
+
         // 2026-10-29 (приёмка 1.17.65, В-1): ключ и тело — на диск ДО отправки (атомарно, с fsync) для ВСЕХ способов оплаты. Раньше запись была только при
         // неясном исходе: сбой процесса через 150 мс после «Оплатить» не оставлял следов, и повторное «Оплатить» уходило с новым ключом — вторая продажа.
         // Запись снимается при определённом исходе (успех, отказ по существу, чек в очереди с этим ключом).
@@ -535,6 +556,30 @@ public sealed partial class PosCheckoutService
                 finished.ServerWarningNote = ServerErrorCodes.LinesMergedToast();
         }
         return finished;
+    }
+
+    /// <summary>2026-12-03: почему этот чек НЕЛЬЗЯ оформить с отправкой в фоне (null — можно). Такие чеки идут прежним путём с ожиданием ответа сервера (до 2 с, потом очередь):
+    /// eKassa (фискальный чек выдаёт сервер), автономный режим/авария (свой офлайн-путь), объект прораба и «сверх лимита» (досылка их не передаёт), ключ уже мог уйти на сервер,
+    /// «в долг», который по кэшу клиентов нельзя провести без вопроса/отказа, смешанная с проблемой разбивки, неверная дата ПК.</summary>
+    private string? BackgroundBlocker(PosCheckoutRequest request, string cartJson, double total, string key)
+    {
+        if (NurMarketKassa.Services.Fiscal.FiscalSettings.ServerFiscalizes)
+            return "eKassa: фискальный чек выдаёт сервер";
+        if (_autonomous.IsCurrentSessionAutonomous || ServerOutageMonitor.IsOutage || OfflineModeHelper.SellLocally)
+            return "автономно/авария — офлайн-путь";
+        if (request.DeferToQueue)
+            return "кассир отложил чек";
+        if (!string.IsNullOrWhiteSpace(request.ClientObjectId) || request.OverrideCreditLimit)
+            return "объект прораба / сверх лимита — только онлайн";
+        if (string.Equals(_quickKeyMaybeSent, key, StringComparison.Ordinal))
+            return "ключ уже мог уйти на сервер";
+        if (!IsQueueablePayment(request.PaymentMethod) && CheckOfflineDebt(request, total, out _, out _) is { } debtGate)
+            return "долг по кэшу клиентов: " + (debtGate.OfflineDebtConfirmRequired ? "нужно подтверждение" : "отказ");
+        if (IsMixedPayment(request.PaymentMethod) && MixedOfflineProblem(request, cartJson, total) is { } mixed)
+            return "смешанная: " + mixed;
+        if (ServerClock.OfflineSaleBlockedByDeviceDate(out _))
+            return "дата ПК";
+        return null;
     }
 
     /// <summary>2026-10-29: снимок чека и его итог на момент нажатия «Оплатить» (до скидки окна оплаты) — по ним запись «неясная оплата»

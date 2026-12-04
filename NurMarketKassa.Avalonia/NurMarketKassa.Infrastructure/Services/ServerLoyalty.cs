@@ -421,6 +421,14 @@ public static class ServerLoyalty
                 if (next is null)
                     break;
                 attempted.Add(OpKey(next));
+                if (QueuedSaleRef.IsPlaceholder(next.SaleId))
+                {
+                    // 2026-12-03: баллы чека из очереди ждут номер продажи (иначе сервер не снимет их при возврате); остальные операции не задерживаем
+                    var (wait, saleId) = QueuedSaleRef.Resolve(next.SaleId!);
+                    if (wait)
+                        continue;
+                    next = next with { SaleId = saleId, Key = OpKey(next) };
+                }
                 var result = await TrySendAsync(next).ConfigureAwait(false);
                 if (result == SendResult.ServerError)
                 {

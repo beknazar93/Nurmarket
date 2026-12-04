@@ -73,6 +73,24 @@ public static class LossSalesStore
         return JsonSerializer.Serialize(all);
     }
 
+    /// <summary>2026-12-03: чек очереди принят сервером — запись «в убыток» получает номер продажи (<see cref="QueuedSaleRef"/>).</summary>
+    public static void Relink(string fromSaleId, string toSaleId)
+    {
+        lock (Gate)
+        {
+            if (!File.Exists(FilePath) || !ReadUnlocked().Any(r => r.SaleId == fromSaleId))
+                return;
+            AtomicFile.Update(FilePath, text =>
+            {
+                var all = JsonSerializer.Deserialize<List<LossSaleRecord>>(text ?? "[]") ?? new();
+                foreach (var r in all.Where(r => r.SaleId == fromSaleId))
+                    r.SaleId = toSaleId;
+                return JsonSerializer.Serialize(all);
+            });
+        }
+        try { Changed?.Invoke(); } catch { /* журнал — не повод ломать отправку */ }
+    }
+
     public static IReadOnlyList<LossSaleRecord> ReadAll()
     {
         lock (Gate)

@@ -10,6 +10,11 @@ public partial class MarketplaceView
 {
     private void UnlockServiceDesk(string slug)
     {
+        if (TariffGate.AllIncludedInPlan) // 2026-12-03: на «Стандарте» ключ не нужен — включаем модуль
+        {
+            _ = SetModuleAsync(slug, true);
+            return;
+        }
         var owner = TopLevel.GetTopLevel(this) as Window;
         var name = slug == "repair"
             ? Tr.T("Ремонт и сервис", "Оңдоо жана тейлөө", "Repair and service", "Tamir ve servis", "Ta'mirlash va servis")

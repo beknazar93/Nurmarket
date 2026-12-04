@@ -110,7 +110,7 @@
             <!-- 2026-10-21 (пакет 6, хвост К16): поле не заполняется заранее — кассир пересчитывает ящик и вводит сам; в поле
                  подсказка «ожидается N», рядом «= по системе» — одно касание, если пересчитал и сумма сошлась. -->
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-                <TextBox x:Name="ClosingCashBox" Height="48" FontSize="18" CornerRadius="8"
+                <TextBox Classes="digits" x:Name="ClosingCashBox" Height="48" FontSize="18" CornerRadius="8"
                          VerticalContentAlignment="Center"
                          TextChanged="ClosingCashBox_TextChanged"/>
                 <Button x:Name="UseExpectedButton" Grid.Column="1" Classes="modal-secondary" Margin="8,0,0,0"

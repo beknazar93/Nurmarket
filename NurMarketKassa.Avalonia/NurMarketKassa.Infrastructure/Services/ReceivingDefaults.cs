@@ -99,6 +99,19 @@ public static class ReceivingListOrder
     public static List<ReceivingLineVm> InAddedOrder(IEnumerable<ReceivingLineVm> lines) => lines.OrderBy(l => l.LineNo > 0 ? l.LineNo : int.MaxValue).ToList();
 }
 
+/// <summary>2026-12-03 (вынесено из «Склад → Приёмка» без изменений): две строки приёма — один и тот же товар по той же цене, их количество складывается.</summary>
+public static class ReceivingLineMerge
+{
+    public static bool SameGoods(ReceivingLineVm existing, ReceivingLineVm added) =>
+        existing.VariantQuantities is not { Count: > 0 }
+        && existing.IsBonus == added.IsBonus
+        && existing.Source == added.Source
+        && Math.Abs(existing.PurchasePrice - added.PurchasePrice) < 0.0001
+        && ((!string.IsNullOrWhiteSpace(added.ProductId) && string.Equals(existing.ProductId, added.ProductId, StringComparison.OrdinalIgnoreCase))
+            || (string.IsNullOrWhiteSpace(added.ProductId) && !string.IsNullOrWhiteSpace(added.Barcode)
+                && string.Equals(existing.Barcode, added.Barcode, StringComparison.OrdinalIgnoreCase)));
+}
+
 /// <summary>2026-11-06: ответ на вопрос «Поставщик не выбран».</summary>
 public enum NoSupplierChoice
 {

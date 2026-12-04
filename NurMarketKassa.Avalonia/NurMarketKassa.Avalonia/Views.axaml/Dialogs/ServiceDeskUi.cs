@@ -59,7 +59,7 @@ public static class ServiceDeskUi
 }
 
 /// <summary>Описание поля формы.</summary>
-public sealed record FormField(string Key, string Label, string Initial = "", bool Multiline = false, bool Enabled = true, string Hint = "", double Width = 360, int MaxLength = 200);
+public sealed record FormField(string Key, string Label, string Initial = "", bool Multiline = false, bool Enabled = true, string Hint = "", double Width = 360, int MaxLength = 200, bool Digits = false);
 
 /// <summary>2026-11-26 (владелец прислал снимок «Нового приёма в ремонт»: «Комплектация» шириной 734 вылезала за область содержимого, следующее поле торчало справа и обрезалось краем окна,
 /// «Срок, дней» — нижним краем): раньше ячейки формы были фиксированной ширины в WrapPanel (734 / 360 / 230 + отступ 14), а в окне 800 содержимому достаётся только 720
@@ -184,6 +184,8 @@ public sealed class ServiceDeskFormDialog : Window
                 Height = f.Multiline ? 72 : 44, FontSize = 15, VerticalContentAlignment = f.Multiline ? VerticalAlignment.Top : VerticalAlignment.Center,
                 CornerRadius = new CornerRadius(10),
             };
+            if (f.Digits)
+                box.Classes.Add("digits"); // 2026-12-03: сумма или срок — своя клавиатура открывает цифры
             ServiceDeskUi.Use(box, BackgroundProperty, "BrushInput");
             ServiceDeskUi.Use(box, ForegroundProperty, "BrushText");
             ServiceDeskUi.Use(box, BorderBrushProperty, "BrushInputBorder");

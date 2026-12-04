@@ -111,6 +111,10 @@ public sealed class DebtsView : UserControl
     internal sealed record DebtSale(string Id, string Number, DateTime At, string Item, double Total, double Paid, double Left, string Cashier, string Cashbox,
         bool Checking = false, bool Duplicate = false);
 
+    /// <summary>2026-12-03 (задача владельца, долг на «Старте»): давность долгов и напоминания в WhatsApp — только с полным пакетом долгов
+    /// (правило — <see cref="TariffGate.CanUseDebts"/>); облегчённый долг — список должников, их чеки и приём оплаты.</summary>
+    private static bool FullDebts => TariffGate.CanUseDebts;
+
     internal sealed record Debtor(string ClientId, string Name, string Phone, List<DebtSale> Sales)
     {
         public double Total => Sales.Sum(s => s.Left);
@@ -911,7 +915,12 @@ public sealed class DebtsView : UserControl
             // 2026-10-18, доводка О4: пустой раздел — с пояснением, что здесь появится.
             var empty = new TextBlock
             {
-                Text = T("Когда кассир продаст в долг (способ оплаты «В долг» с клиентом), клиент появится здесь — с суммой, датой и напоминанием в WhatsApp.",
+                Text = !FullDebts ? T("Когда кассир продаст в долг (способ оплаты «В долг» с клиентом), клиент появится здесь — с суммой, датой и чеками.",
+                    "Кассир карызга сатканда (кардар менен «Карызга» төлөм ыкмасы), кардар ушул жерде көрүнөт — суммасы, күнү жана чектери менен.",
+                    "When a cashier sells on credit (payment “On credit” with a customer), the customer appears here — with the amount, date and receipts.",
+                    "Kasiyer veresiye sattığında (müşteriyle «Veresiye» ödeme), müşteri burada görünür — tutar, tarih ve fişlerle.",
+                    "Kassir qarzga sotganda (mijoz bilan «Qarzga» to'lov usuli), mijoz shu yerda ko'rinadi — summa, sana va cheklar bilan.") // 2026-12-03: облегчённый долг — без напоминаний
+                    : T("Когда кассир продаст в долг (способ оплаты «В долг» с клиентом), клиент появится здесь — с суммой, датой и напоминанием в WhatsApp.",
                     "Кассир карызга сатканда (кардар менен «Карызга» төлөм ыкмасы), кардар ушул жерде көрүнөт — суммасы, күнү жана WhatsApp'тагы эскертүү менен.",
                     "When a cashier sells on credit (payment “On credit” with a customer), the customer appears here — with the amount, date and a WhatsApp reminder.",
                     "Kasiyer veresiye sattığında (müşteriyle «Veresiye» ödeme), müşteri burada görünür — tutar, tarih ve WhatsApp hatırlatmasıyla.",
@@ -938,9 +947,13 @@ public sealed class DebtsView : UserControl
 
         // Давность: до 7 дней, 8–30, больше 30 — по остатку долга.
         var sales = all.SelectMany(d => d.Sales).ToList();
+        _aging.IsVisible = FullDebts; // 2026-12-03: разбивка по давности — часть полного пакета долгов
+        if (FullDebts)
+        {
         AddAging(T("до 7 дней", "7 күнгө чейин", "up to 7 days", "7 güne kadar", "7 kungacha"), sales.Where(s => AgeDays(s.At) <= 7).Sum(s => s.Left), "BrushSuccess");
         AddAging(T("8–30 дней", "8–30 күн", "8–30 days", "8–30 gün", "8–30 kun"), sales.Where(s => AgeDays(s.At) is > 7 and <= 30).Sum(s => s.Left), "BrushWarning");
         AddAging(T("больше 30 дней", "30 күндөн ашык", "over 30 days", "30 günden fazla", "30 kundan ortiq"), sales.Where(s => AgeDays(s.At) > 30).Sum(s => s.Left), "BrushDanger", overdue: true);
+        }
 
         var query = (_search.Text ?? "").Trim();
         var digits = new string(query.Where(char.IsDigit).ToArray());
@@ -1062,17 +1075,21 @@ public sealed class DebtsView : UserControl
         var ageDot = new Avalonia.Controls.Shapes.Ellipse { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         Use(ageDot, Avalonia.Controls.Shapes.Shape.FillProperty, ageDays > 30 ? "BrushDanger" : ageDays > 7 ? "BrushWarning" : "BrushSuccess");
         var sumRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        ageDot.IsVisible = FullDebts; // 2026-12-03: цвет давности — вместе с разбивкой по давности (полный пакет)
         sumRow.Children.Add(ageDot);
         sumRow.Children.Add(sum);
         right.Children.Add(sumRow);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
         // 2026-11-08, владелец: «Нужно вернуть кнопку WA» — кнопка «WA» (значок WhatsApp) у каждого должника; без номера — неактивна, причина в подсказке
         // и короткой строкой под кнопками (раньше вместо неё стоял только серый текст, а «Напомнить в WhatsApp» не было видно у клиентов без номера в формате +996).
-        var wa = new NurMarketKassa.AvaloniaHost.Services.DebtWhatsAppButton();
-        wa.Update(d.ClientId, d.Name, d.Phone, d.Total, d.Oldest);
-        buttons.Children.Add(wa);
+        if (FullDebts) // 2026-12-03: напоминания должникам — только с полным пакетом долгов
+        {
+            var wa = new NurMarketKassa.AvaloniaHost.Services.DebtWhatsAppButton();
+            wa.Update(d.ClientId, d.Name, d.Phone, d.Total, d.Oldest);
+            buttons.Children.Add(wa);
+        }
         TextBlock? why = null;
-        if (d.ClientId.Length == 0 || DebtWhatsAppLink.NormalizePhone(d.Phone) is null)
+        if (FullDebts && (d.ClientId.Length == 0 || DebtWhatsAppLink.NormalizePhone(d.Phone) is null))
         {
             // 2026-10-18, этап О4 (аудит «Долги»): было непонятно, почему напоминания нет у всех — маленькая серая причина (подробно — в подсказке).
             why = new TextBlock

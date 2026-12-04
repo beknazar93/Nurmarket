@@ -64,6 +64,7 @@ public sealed class EstimateCalcDialog : Window
     private TextBox Field(string key, string label, double width = 150, string? watermark = null)
     {
         var box = EstimateUi.Box("Calc_" + key, "", width, label, watermark, maxLength: 10);
+        box.Classes.Add("digits");
         box.TextChanged += (_, _) => { if (!_filling) Recalc(); };
         // 2026-11-20: подпись 12,5 с отступом 4 px от поля, поле растягивается по ячейке (как EstimateUi.Labeled) — без наложений.
         var text = ServiceDeskUi.Text(label, 12.5, brush: "BrushTextSoft");

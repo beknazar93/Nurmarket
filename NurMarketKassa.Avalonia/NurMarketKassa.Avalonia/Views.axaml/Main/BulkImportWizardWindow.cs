@@ -116,7 +116,7 @@ public sealed partial class BulkImportWizardWindow : Window
     private readonly Border _mapPanel = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1) };
     private readonly WrapPanel _mapWrap = new() { Orientation = Orientation.Horizontal };
     private readonly Dictionary<ProductImportField, ColumnChoice> _choices = new();
-    private readonly TextBox _markupBox = new() { MinHeight = 44, Width = 90, MaxLength = 6, HorizontalAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly TextBox _markupBox = new() { Classes = { "digits" }, MinHeight = 44, Width = 90, MaxLength = 6, HorizontalAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly TextBlock _markupHint = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _defUnitCheck = new() { MinHeight = 44 };
     private readonly UnitPickerBox _defUnit = new() { Width = 190, HorizontalAlignment = HorizontalAlignment.Left, SecondaryClass = "modal-secondary", PrimaryClass = "modal-primary" };

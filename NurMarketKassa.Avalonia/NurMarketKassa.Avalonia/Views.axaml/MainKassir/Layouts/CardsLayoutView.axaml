@@ -141,16 +141,16 @@
                 <ScrollViewer Classes="lx-scroll" IsVisible="{Binding Catalog.HasProducts}">
                     <!-- 2026-10-20, живая проверка: «верхний ряд плиток срезан» — скан/щелчок выделял товар (SelectedProduct),
                          и список сам прокручивался к нему на полряда. Прокрутку к рамке стрелок делает CatalogKeyboardNavigation. -->
-                    <ListBox x:Name="CardsList" AutoScrollToSelectedItem="False" Classes="lx-tiles"
-                             ItemsSource="{Binding Catalog.Products}"
+                    <ctl:RecyclingListBox x:Name="CardsList" AutoScrollToSelectedItem="False" Classes="lx-tiles"
+                             Tiles="{Binding Catalog.Products}"
                              SelectedItem="{Binding Catalog.SelectedProduct}" SelectionMode="Single">
-                        <ListBox.ItemsPanel>
+                        <ctl:RecyclingListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <!-- 2026-11-27: как в «Классике» — разделение каталога по категориям (линия и заголовок группы), без него — обычный перенос плиток. -->
                                 <ctl:CatalogGroupedPanel HeaderInset="0" GroupGap="0"/>
                             </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate>
+                        </ctl:RecyclingListBox.ItemsPanel>
+                        <ctl:RecyclingListBox.ItemTemplate>
                             <DataTemplate x:DataType="pos:CatalogProductTileVm">
                                 <!-- 2026-10-19, К1: ширина — по ряду (KassaLayoutBase.FitTilesToRow, желаемая 172). -->
                                 <Button Classes="lx-tile" Width="{DynamicResource LxTileWidth}" Height="224" Margin="0,0,12,12"
@@ -171,7 +171,7 @@
                                                     </Border>
                                                     <Image Stretch="UniformToFill"
                                                            IsVisible="{Binding ProductImagePath, Converter={x:Static conv:ShowProductPhotoConverter.Instance}}"
-                                                           Source="{Binding ProductImagePath, Converter={x:Static conv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"/>
+                                                           ctl:CatalogThumb.Path="{Binding ProductImagePath}"/>
                                                     <!-- 2026-11-20: кнопка-лупа — увеличить фото (нажатие по плитке по-прежнему кладёт товар в чек; кнопка забирает нажатие себе) -->
                                                     <dlg:PhotoZoomButton HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4"/>
                                                     <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): бейдж «PLU 12» слева сверху обложки (здесь нет «i» и звёздочки; лупа — справа снизу). Без модуля не виден. -->
@@ -205,8 +205,8 @@
                                     </Border>
                                 </Button>
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                        </ctl:RecyclingListBox.ItemTemplate>
+                    </ctl:RecyclingListBox>
                 </ScrollViewer>
             </Panel>
 
@@ -302,7 +302,7 @@
                                                     </Button>
                                                     <!-- 2026-09-28: количество вводится с клавиатуры, как в «Классике» (раньше здесь был
                                                          только текст — точное количество в этом виде кассы ввести было нельзя). -->
-                                                    <TextBox Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5" MinWidth="44" Height="40" MinHeight="0"
+                                                    <TextBox Classes="digits" Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5" MinWidth="44" Height="40" MinHeight="0"
                                                              Padding="4,0" FontSize="15" FontWeight="Bold" TextAlignment="Center" VerticalContentAlignment="Center"
                                                              VerticalAlignment="Center"
                                                              Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushInputBorder}"

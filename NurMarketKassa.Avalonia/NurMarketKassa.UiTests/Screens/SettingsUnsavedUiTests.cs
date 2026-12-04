@@ -113,6 +113,86 @@ public sealed class SettingsUnsavedUiTests
         }
     }
 
+    /// <summary>2026-12-03 (живая проверка 1.18.2): «Настройки → Экран» → раскрыть «Производительность» → «Закрыть» без изменений — ложное
+    /// «Есть несохранённые изменения». Раскрытие и сворачивание разделов — не правка.</summary>
+    [AvaloniaFact]
+    public async Task Expanding_settings_groups_is_not_unsaved()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = TestHost.Services.GetRequiredService<NurMarketApiClient>();
+        await api.LoginAsync("cashier@test.kg", "12345678");
+        var window = TestHost.Services.GetRequiredService<PosSettingsWindow>();
+        try
+        {
+            window.Show();
+            UiShot.Settle(3, 30);
+            foreach (var (tab, field, groups) in new[]
+                     {
+                         ("screen", "_screenView", new[] { "PerfGroupToggle", "DisplayGroupToggle", "CashierGroupToggle", "LayoutGroupToggle" }),
+                         ("print", "_printView", new[] { "PrintAdvancedToggle" }),
+                     })
+            {
+                window.SelectNavTab(tab);
+                UiShot.Settle(10, 80);
+                TakeBaseline(window);
+                var page = (Control)typeof(PosSettingsWindow).GetField(field, Flags)!.GetValue(window)!;
+                foreach (var name in groups)
+                {
+                    var head = page.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(t => t.Name == name);
+                    head.IsChecked = head.IsChecked != true;
+                    UiShot.Settle(8, 40);
+                    Pending(window).Should().BeFalse("раскрыли раздел «" + name + "» — сохранять нечего");
+                }
+            }
+            window.Close();
+            UiShot.Pump();
+            window.IsVisible.Should().BeFalse("окно закрылось без вопроса");
+        }
+        finally
+        {
+            typeof(PosSettingsWindow).GetField("_closeConfirmed", Flags)!.SetValue(window, true);
+            if (window.IsVisible)
+                window.Close();
+            UiShot.Pump();
+        }
+    }
+
+    /// <summary>2026-12-04 (живая проверка 1.18.2): «Принимать сканы с телефонов» (Настройки → Печать) применяется сразу — это не «несохранённое изменение».
+    /// Сам тумблер в тесте не действует (_suppress): порт не открываем.</summary>
+    [AvaloniaFact]
+    public async Task Phone_scans_toggle_is_not_unsaved()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = TestHost.Services.GetRequiredService<NurMarketApiClient>();
+        await api.LoginAsync("cashier@test.kg", "12345678");
+        var window = TestHost.Services.GetRequiredService<PosSettingsWindow>();
+        try
+        {
+            window.Show();
+            UiShot.Settle(3, 30);
+            window.SelectNavTab("print");
+            UiShot.Settle(10, 80);
+            TakeBaseline(window);
+            var page = (Control)typeof(PosSettingsWindow).GetField("_printView", Flags)!.GetValue(window)!;
+            var card = page.GetLogicalDescendants().OfType<PhoneLinkSettingsView>().Single();
+            typeof(PhoneLinkSettingsView).GetField("_suppress", Flags)!.SetValue(card, true);
+            var toggle = (CheckBox)typeof(PhoneLinkSettingsView).GetField("_toggle", Flags)!.GetValue(card)!;
+            toggle.IsChecked = toggle.IsChecked != true;
+            UiShot.Settle(2, 20);
+            Pending(window).Should().BeFalse("тумблер приёма сканов применяется сразу");
+            window.Close();
+            UiShot.Pump();
+            window.IsVisible.Should().BeFalse("окно закрылось без вопроса");
+        }
+        finally
+        {
+            typeof(PosSettingsWindow).GetField("_closeConfirmed", Flags)!.SetValue(window, true);
+            if (window.IsVisible)
+                window.Close();
+            UiShot.Pump();
+        }
+    }
+
     /// <summary>2026-11-22 (фото владельца 58/59): при закрытии «Настройки → Обновления» без единой правки выскакивал вопрос «Есть несохранённые изменения».
     /// Первое нажатие в окне (кнопка «Обновления») запоминает исходное состояние полей Весов/Печати/Экрана; если страницы потом дозаполняются сами
     /// (загрузка с сервера, списки портов/принтеров), снимок расходился. Проверяем: вкладка «Обновления» + ожидание загрузки — правок нет.</summary>

@@ -106,7 +106,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     shell.OpenAllSales();
             };
             buttons.Children.Add(sales);
-            if (TariffGate.CanUseDebts)
+            if (TariffGate.CanUseDebtBasics) // 2026-12-03: список долгов есть и на «Старте»
             {
                 var debts = LinkButton(Tr.T("Долги клиентов", "Кардарлардын карыздары", "Customer debts", "Müşteri borçları", "Mijozlar qarzlari"));
                 debts.Click += (_, _) =>

@@ -1117,7 +1117,27 @@ public sealed class InvoiceEditorWindow : Window
                 similar.Click += (_, _) => ShowSimilarMenu(row, similar);
                 actionCell = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { action, similar } };
             }
-            var cells = new Control[] { no, actionCell, invoiceName, receiptName, bc.Root!, qty, purchase, price, sum, remove };
+            // 2026-12-03 (отзыв клиента): у прихода к товару склада — «✎ Изменить товар» под «Наименованием в чеке» (та же карточка, что в «Склад → Товары»; в узкой колонке «Действие»
+            // подпись обрезалась); только с правом «Склад: редактирование».
+            Control receiptCell = receiptName;
+            if (row.Existing is { } card && ReceivingCardEditor.Offered(card.Id))
+            {
+                // обычная кнопка без заданной высоты: у UiKit.Ghost высота 46 и шрифт 14 — длинная подпись (ky, uz) в узкой колонке обрезалась
+                var editCard = new Button
+                {
+                    Content = new TextBlock { Text = ReceivingCardEditor.ButtonText, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+                    FontSize = 12, MinHeight = 36, MinWidth = 0, Padding = new Thickness(4, 3), BorderThickness = new Thickness(1), Margin = new Thickness(4, 0, 4, 3),
+                    HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, // Stretch: иначе подпись брала узкую ширину и рвалась на три строки
+                    Focusable = false, Tag = "rcv-editproduct",
+                };
+                editCard.Classes.Add("sec-outline");
+                ToolTip.SetTip(editCard, ReceivingCardEditor.Hint);
+                Avalonia.Automation.AutomationProperties.SetName(editCard, ReceivingCardEditor.ButtonText + " " + card.Title);
+                editCard.Click += (_, _) => _ = EditExistingCardAsync(row);
+                receiptName.Height = 44;
+                receiptCell = new StackPanel { Children = { receiptName, editCard } };
+            }
+            var cells = new Control[] { no, actionCell, invoiceName, receiptCell, bc.Root!, qty, purchase, price, sum, remove };
             for (var c = 0; c < cells.Length; c++)
             {
                 Grid.SetRow(cells[c], r);
@@ -1307,6 +1327,44 @@ public sealed class InvoiceEditorWindow : Window
         flyout.Items.Add(new Separator());
         flyout.Items.Add(keep);
         flyout.ShowAt(anchor);
+    }
+
+    // ------------------------------------------------------------------ 2026-12-03: «✎ Изменить товар»
+
+    private async Task EditExistingCardAsync(DraftRow row)
+    {
+        if (_draft.Posting || row.Existing is not { } existing)
+            return;
+        if (await ReceivingCardEditor.OpenAsync(this, existing.Id).ConfigureAwait(true) is not { } edit || _draft.Posting)
+            return;
+        foreach (var same in _draft.Rows.Where(r => string.Equals(r.Existing?.Id, existing.Id, StringComparison.OrdinalIgnoreCase)).ToList())
+            ApplyCard(same, edit);
+        _repeatConfirmedFor = null;
+        RebuildRows();
+        UpdateTotal();
+    }
+
+    /// <summary>Строка накладной принимает сохранённую карточку: название, штрихкод, единица и цена продажи — из карточки, количество и цена закупки накладной остаются.</summary>
+    private static void ApplyCard(DraftRow row, ReceivingCardEditor.Result edit)
+    {
+        var (before, after, written) = edit;
+        var nameChanged = !string.Equals(before.Title.Trim(), after.Title.Trim(), StringComparison.Ordinal);
+        if (string.Equals(row.InvoiceName.Trim(), before.Title.Trim(), StringComparison.Ordinal))
+            row.InvoiceName = after.Title;
+        if (nameChanged)
+            row.ReceiptName = written ? "" : after.Title; // запись ещё не подтверждена — новое название уйдёт и с проведением
+        if (!string.IsNullOrWhiteSpace(after.Barcode) && (row.BarcodeFromCard || string.Equals(row.Barcode, (before.Barcode ?? "").Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            row.Barcode = after.Barcode!;
+            row.BarcodeFromCard = false;
+        }
+        row.Unit = string.IsNullOrWhiteSpace(after.Unit) ? "шт" : after.Unit!;
+        var priceChanged = Math.Abs(before.PriceValue - after.PriceValue) > 0.004;
+        var priceUntouched = !TryNum(row.Price, out var typed) || typed <= 0 || Math.Abs(typed - before.PriceValue) < 0.005;
+        if ((priceChanged || priceUntouched) && after.PriceValue > 0)
+            row.Price = Num(after.PriceValue, "0.##");
+        row.Line.ApplyCardEdit(before, after, written);
+        row.Existing = after;
     }
 
     /// <summary>Строка «Новый товар» → приход к выбранному товару склада (как строка «Приход» из шагов советника).</summary>

@@ -38,7 +38,7 @@ public static class SettingsCloudSync
     {
         "Language", "DarkTheme", "AccentTheme", "MainLayoutMode", "CatalogViewMode", "ShowCatalogPhotos", "CatalogTileScalePercent",
         "SingleClickToCart", "ResetManualAddQtyAfterAdd", "DiscountModePercent", "ShowQuickProducts", "QuickCheckoutEnabled",
-        "AutoShowTouchKeyboard", "HiddenSections", "OwnerSidebarCollapsed", "CatalogNoBarcodeFirst", // 2026-11-21: порядок каталога — личная привычка кассира
+        "AutoShowTouchKeyboard", "OwnScreenKeyboard", "ScalesAdvancedOpen", "HiddenSections", "OwnerSidebarCollapsed", "CatalogNoBarcodeFirst", // 2026-11-21: порядок каталога — личная привычка кассира
         "CatalogGroupByCategory", // 2026-11-27: разделение каталога по категориям — тоже личная привычка
         // 2026-10-18: вид меню программы владельца (новое / бургер ☰ / старое) — личная настройка, как скрытые разделы.
         "OwnerMenuStyle",
@@ -69,7 +69,7 @@ public static class SettingsCloudSync
     {
         "ShowStoreName", "ShowAddress", "ShowInn", "ShowReceiptNumber", "ShowDate", "ShowItems", "ShowTotal", "ShowQrCode",
         "ReceiptItemBarcode", "ReceiptItemBarcodeOwnLine", // 2026-11-27: штрихкод товара в чеке — вид чека общий на все кассы магазина
-        "StoreName", "StoreAddress", "StoreInn", "LoyaltyEnabled", "UpsellEnabled", "UnlockedPacks", "UnlockedThemeIds",
+        "StoreName", "StoreAddress", "StoreInn", "LoyaltyEnabled", "LoyaltyOnByPlan" /* 2026-12-03 */, "UpsellEnabled", "UnlockedPacks", "UnlockedThemeIds",
         "VoiceControlUnlocked", "LanguagePackUnlocked", "WarehouseAnalyticsUnlocked", "PriceTagEditorUnlocked", "LabelEditorUnlocked",
         "BulkPriceTagUnlocked", "AnalyticsExportUnlocked", "TelegramBotUnlocked", "ShiftAnalyticsUnlocked", "StaffTimesheetUnlocked", "RepairUnlocked", "TradeInUnlocked", "EstimateEnabled", "RentalEnabled", "CarcassYieldEnabled",
         "ScalesUnlocked", SecureCodesKey, CodesVersionKey, LegacyCodesKey, "DynamicPaymentQrEnabled", "VisibleBankNames", "CustomBankNames",
@@ -909,6 +909,7 @@ public static class SettingsCloudSync
         {
             if (Prop(key) is not { CanRead: true } p)
                 return false;
+            using var rawView = ServerAddons.RawView(); // 2026-12-03: умолчание — без открытого тарифом «Стандарт»
             var def = JsonNode.Parse(JsonSerializer.Serialize(p.GetValue(defaults), p.PropertyType));
             return JsonNode.DeepEquals(def, current);
         }

@@ -469,6 +469,7 @@ public partial class OwnerShellWindow
                 _navPeek = true;
         }
         _navGroup = key;
+        _navFavoritesMode = false; // 2026-12-04: выбрана группа — показываем её пункты, а не «Избранное»
         if (!string.IsNullOrEmpty(NavSearchText.Text))
             NavSearchText.Text = "";
         ApplySidebarLayout();

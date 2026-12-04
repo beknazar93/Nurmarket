@@ -242,7 +242,7 @@
                                                     </Button>
                                                     <!-- 2026-09-28: количество вводится с клавиатуры, как в «Классике» (раньше здесь был
                                                          только текст — точное количество в этом виде кассы ввести было нельзя). -->
-                                                    <TextBox Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5" MinWidth="48" Height="40" MinHeight="0"
+                                                    <TextBox Classes="digits" Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5" MinWidth="48" Height="40" MinHeight="0"
                                                              Padding="4,0" FontSize="14" FontWeight="SemiBold" TextAlignment="Center" VerticalContentAlignment="Center"
                                                              VerticalAlignment="Center"
                                                              Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushInputBorder}"
@@ -358,15 +358,15 @@
                         <ScrollViewer Grid.Row="2" Classes="lx-scroll">
                             <!-- 2026-10-20, живая проверка: «верхний ряд плиток срезан» — скан/щелчок выделял товар (SelectedProduct),
                                  и список сам прокручивался к нему на полряда. Прокрутку к рамке стрелок делает CatalogKeyboardNavigation. -->
-                            <ListBox x:Name="QuickProductsList" AutoScrollToSelectedItem="False" Classes="lx-tiles"
-                                     ItemsSource="{Binding Catalog.Products}"
+                            <ctl:RecyclingListBox x:Name="QuickProductsList" AutoScrollToSelectedItem="False" Classes="lx-tiles"
+                                     Tiles="{Binding Catalog.Products}"
                                      SelectedItem="{Binding Catalog.SelectedProduct}" SelectionMode="Single">
-                                <ListBox.ItemsPanel>
+                                <ctl:RecyclingListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <UniformGrid Columns="3"/>
                                     </ItemsPanelTemplate>
-                                </ListBox.ItemsPanel>
-                                <ListBox.ItemTemplate>
+                                </ctl:RecyclingListBox.ItemsPanel>
+                                <ctl:RecyclingListBox.ItemTemplate>
                                     <DataTemplate x:DataType="pos:CatalogProductTileVm">
                                         <Button Classes="lx-tile" Margin="3"
                                                 Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Catalog.SelectProductCommand}"
@@ -384,8 +384,8 @@
                                             </Border>
                                         </Button>
                                     </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                                </ctl:RecyclingListBox.ItemTemplate>
+                            </ctl:RecyclingListBox>
                         </ScrollViewer>
 
                         <!-- Листание -->

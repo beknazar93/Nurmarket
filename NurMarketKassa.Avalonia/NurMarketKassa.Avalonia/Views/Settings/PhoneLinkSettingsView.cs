@@ -25,6 +25,7 @@ public sealed class PhoneLinkSettingsView : Border
     private readonly StackPanel _phoneRows = new() { Spacing = 6 };
     private readonly TextBlock _note = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly Button _connect;
+    private readonly Button _buffer; // 2026-12-04: накопитель сканов — виден, когда приём с телефонов включён
     private bool _suppress;
 
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
@@ -35,6 +36,7 @@ public sealed class PhoneLinkSettingsView : Border
     public PhoneLinkSettingsView()
     {
         Classes.Add("SettingsCard");
+        Classes.Add(PosSettingsWindow.ImmediateSettingClass); // 2026-12-04 (живая проверка): тумблер применяется сразу — закрытие не спрашивает про несохранённое
         Padding = new Thickness(16); // 2026-11-19: как у всех карточек настроек (SettingsCard — 16), было 14
 
         var stack = new StackPanel { Spacing = 8 };
@@ -72,6 +74,12 @@ public sealed class PhoneLinkSettingsView : Border
         Avalonia.Automation.AutomationProperties.SetName(_connect, connectText);
         _connect.Click += async (_, _) => await OpenPairWindowAsync().ConfigureAwait(true);
         stack.Children.Add(_connect);
+
+        var bufferText = T("Накопитель сканов…", "Скан топтогуч…", "Scan collector…", "Okutma biriktirici…", "Skan to'plagich…");
+        _buffer = new Button { Name = "PhoneBufferSettingsButton", Content = bufferText, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(18, 0) };
+        Avalonia.Automation.AutomationProperties.SetName(_buffer, bufferText);
+        _buffer.Click += async (_, _) => await PhoneScanBufferWindow.OpenAsync(TopLevel.GetTopLevel(this) as Window).ConfigureAwait(true);
+        stack.Children.Add(_buffer);
 
         _note.Text = OperatingSystem.IsWindows()
             ? T("При первом включении Windows может спросить про брандмауэр («Разрешить доступ») — нажмите «Разрешить» для частной сети. Касса сама правил брандмауэра не создаёт.",
@@ -149,6 +157,7 @@ public sealed class PhoneLinkSettingsView : Border
         }
         _toggle.IsEnabled = canManage;
         _connect.IsEnabled = canManage && PhoneLinkHost.IsListening;
+        _buffer.IsVisible = enabled;
 
         if (!enabled)
         {

@@ -93,7 +93,7 @@
           <StackPanel Spacing="8">
             <TextBlock x:Name="IdleTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBox x:Name="IdleMinutesBox" Width="110" MinHeight="40" VerticalContentAlignment="Center" MaxLength="4"
+              <TextBox Classes="digits" x:Name="IdleMinutesBox" Width="110" MinHeight="40" VerticalContentAlignment="Center" MaxLength="4"
                        LostFocus="IdleMinutes_LostFocus" KeyDown="IdleMinutes_KeyDown"/>
               <TextBlock x:Name="IdleUnit" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>

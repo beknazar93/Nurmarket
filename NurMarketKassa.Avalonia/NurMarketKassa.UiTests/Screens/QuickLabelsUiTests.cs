@@ -140,7 +140,7 @@ public sealed class QuickLabelsUiTests : IDisposable
 
     private static string Desc(Control c) => c.GetType().Name + (string.IsNullOrEmpty(c.Name) ? "" : "#" + c.Name) + "«" + (Avalonia.Automation.AutomationProperties.GetName(c) ?? UiDrive.TextOf(c) ?? "") + "»";
 
-    private static string Mode(AppLanguage lang) => lang switch { AppLanguage.Kyrgyz => "Тез басуу", AppLanguage.Uzbek => "Tez chop etish", _ => "Быстрая печать" };
+    private static string Mode(AppLanguage lang) => lang switch { AppLanguage.Kyrgyz => "Басуу", AppLanguage.Uzbek => "Chop etish", _ => "Печать" }; // 2026-12-03: один вход «Печать»
     private static string Adding(AppLanguage lang) => lang switch { AppLanguage.Kyrgyz => "Товар кошуу", AppLanguage.Uzbek => "Mahsulot qo'shish", _ => "Добавление товаров" };
     private static string Settings(AppLanguage lang) => lang switch { AppLanguage.Kyrgyz => "Баа белгисин жалпы жөндөө", AppLanguage.Uzbek => "Narx yorlig'ining umumiy sozlamasi", _ => "Общая настройка ценника" };
 
@@ -156,7 +156,7 @@ public sealed class QuickLabelsUiTests : IDisposable
         {
             window.Hub.Mode.Should().Be(LabelsHubMode.Quick);
             var all = UiDrive.AllText(window);
-            all.Should().Contain(Mode(lang), "режим «Быстрая печать» на полосе режимов");
+            all.Should().Contain(Mode(lang), "режим «Печать» на полосе режимов");
             all.Should().Contain(Settings(lang)).And.Contain(Adding(lang));
             quick.PrintButton.IsEffectivelyVisible.Should().BeTrue();
             quick.PrintButton.Bounds.Height.Should().BeGreaterThanOrEqualTo(44, "«Печать» — вверху, цель нажатия не ниже 44 px");
@@ -620,7 +620,7 @@ public sealed class QuickLabelsUiTests : IDisposable
         var (window, quick) = Open(1366, 768, AppLanguage.Russian);
         try
         {
-            UiDrive.AllText(window).Should().Contain("Подробная печать").And.Contain("Редактор").And.Contain("Шаблоны");
+            UiDrive.AllText(window).Should().Contain("Все настройки печати").And.Contain("Ценники на полки").And.Contain("Редактор").And.Contain("Шаблоны");
             UiDrive.Click(window, ByName<Button>(quick, "QuickEditorButton"));
             UiShot.Settle(8, 40);
             window.Hub.Mode.Should().Be(LabelsHubMode.Editor);

@@ -10,10 +10,13 @@ public static class WriteOffHistoryStore
     /// <summary>2026-11-05 (аудит №3, Д-6): запись в журнал добавлена (из любого окна: списание из удаления, «± Остаток», пополнение) — открытый Склад перечитывает вкладку «Списание» сразу.</summary>
     public static event Action? Appended;
 
+    // 2026-12-04: notify=false — строки акта из нескольких товаров: Склад перечитывает журнал один раз, на последней, а не по разу на каждую.
     public static void Append(string productId, string productName, double quantity, string reason, string? cashierName,
-        double? unitCost = null)
+        double? unitCost = null, bool notify = true)
     {
         Db.AppendWriteOffHistory(productId, productName, quantity, reason, cashierName, unitCost);
+        if (!notify)
+            return;
         try { Appended?.Invoke(); } catch (Exception) { /* подписчик окна не должен ломать запись журнала */ }
     }
 

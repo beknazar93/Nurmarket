@@ -67,7 +67,7 @@ public sealed class BazaarHaggleDialog : Window
         }
 
         var agreedLabel = Label(T("Договорились за …", "Макулдашылган сумма …", "Agreed for …", "Anlaşılan tutar …", "Kelishilgan summa …"));
-        _amount = new TextBox { FontSize = 22, FontWeight = FontWeight.Bold, Height = 52, MaxLength = 14, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+        _amount = new TextBox { Classes = { "digits" }, FontSize = 22, FontWeight = FontWeight.Bold, Height = 52, MaxLength = 14, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
         _amount.TextChanged += (_, _) => { if (!_syncing) Refresh(); };
         _preview.Bind(TextBlock.ForegroundProperty, _preview.GetResourceObservable("BrushText"));
 

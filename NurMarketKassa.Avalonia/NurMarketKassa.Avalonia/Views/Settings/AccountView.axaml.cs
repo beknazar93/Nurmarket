@@ -228,7 +228,11 @@ public partial class AccountView : UserControl
             (Tr.T("Продажи, чеки, возвраты, печать", "Сатуу, чектер, кайтаруу, басып чыгаруу", "Sales, receipts, returns, printing", "Satış, fişler, iadeler, yazdırma", "Sotuv, cheklar, qaytarish, chop etish"), "✓", "✓"),
             (Tr.T("Склад, товары, калькуляция", "Кампа, товарлар, калькуляция", "Warehouse, products, pricing", "Depo, ürünler, hesaplama", "Ombor, mahsulotlar, kalkulyatsiya"), "✓", "✓"),
             (Tr.T("Весы на кассе, дисплей покупателя", "Кассадагы тараза, сатып алуучунун дисплейи", "Scales at the till, customer display", "Kasadaki terazi, müşteri ekranı", "Kassadagi tarozi, xaridor displeyi"), "✓", "✓"),
-            (Tr.T("Отложенные чеки, оплата долгов", "Кийинкиге калтырылган чектер, карыз төлөө", "Parked receipts, debt payments", "Bekletilen fişler, borç ödemeleri", "Kechiktirilgan cheklar, qarz to'lovi"), paid, "✓"),
+            // 2026-12-03: простой долг — на любом тарифе; в платной строке — отложенные чеки и расширенный долг
+            (Tr.T("Продажа в долг, оплата долга, список должников", "Карызга сатуу, карыз төлөө, карыздарлар тизмеси", "Sales on credit, debt payments, debtor list",
+                "Veresiye satış, borç ödemesi, borçlu listesi", "Qarzga sotuv, qarz to'lovi, qarzdorlar ro'yxati"), "✓", "✓"),
+            (Tr.T("Отложенные чеки, напоминания о долгах", "Кийинкиге калтырылган чектер, карыз эскертүүлөрү", "Parked receipts, debt reminders",
+                "Bekletilen fişler, borç hatırlatmaları", "Kechiktirilgan cheklar, qarz eslatmalari"), paid, "✓"), // 2026-12-03: рассрочка зависит от сферы магазина, а не от тарифа
             (Tr.T("Клиенты, воронка продаж, WhatsApp", "Кардарлар, сатуу воронкасы, WhatsApp", "Customers, sales funnel, WhatsApp", "Müşteriler, satış hunisi, WhatsApp", "Mijozlar, savdo voronkasi, WhatsApp"), paid, "✓"),
             (Tr.T("Продажи, финансы, аналитика, ABC, прибыль, продажи в убыток, план продаж", "Сатуулар, каржы, аналитика, ABC, пайда, зыян менен сатуулар, сатуу планы",
                 "Sales, finance, analytics, ABC, profit, sales at a loss, sales plan", "Satışlar, finans, analiz, ABC, kâr, zararına satışlar, satış planı",

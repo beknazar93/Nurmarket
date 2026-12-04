@@ -411,6 +411,33 @@ public sealed class AdvisorToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task Progress_names_the_section_before_the_data_is_taken_and_never_breaks_a_call()
+    {
+        var probe = new Probe();
+        var seen = new List<(string Text, int DataCalls)>();
+        AdvisorToolHost With(Func<string, bool> has, Action<string> progress) => new()
+        {
+            HasPermission = has, CapOn = _ => true, Progress = progress,
+            Data = (_, _) =>
+            {
+                probe.DataCalls++;
+                return Task.FromResult<object?>(new { total = 1 });
+            },
+        };
+
+        await new AdvisorToolDispatcher(With(_ => true, t => seen.Add((t, probe.DataCalls)))).CallAsync("get_section_data", "{\"section\":\"warehouse\"}", default);
+        seen.Should().ContainSingle().Which.DataCalls.Should().Be(0, "строка показывается до работы");
+        seen[0].Text.Should().Contain("Склад");
+
+        seen.Clear();
+        await new AdvisorToolDispatcher(With(_ => false, t => seen.Add((t, 0)))).CallAsync("get_section_data", "{\"section\":\"warehouse\"}", default);
+        seen.Should().BeEmpty("отказ в доступе — раздел советник не смотрит");
+
+        var broken = new AdvisorToolDispatcher(With(_ => true, _ => throw new InvalidOperationException()));
+        (await broken.CallAsync("get_section_data", "{\"section\":\"warehouse\"}", default)).Should().Contain("total");
+    }
+
+    [Fact]
     public async Task Fake_gemini_that_keeps_calling_tools_gets_a_round_without_tools()
     {
         var tools = new AdvisorToolDispatcher(Host(new Probe()));

@@ -264,7 +264,8 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
             chip.HorizontalContentAlignment = HorizontalAlignment.Left;
             chip.VerticalContentAlignment = VerticalAlignment.Top;
             chip.Margin = new Thickness(0, 0, 10, 10);
-            chip.Click += async (_, _) => await SendAsync(q).ConfigureAwait(true);
+            // 2026-12-04 (решение владельца): карточка ставит вопрос в поле — отправляет владелец сам (раньше вопрос уходил сразу).
+            chip.Click += (_, _) => InsertPrompt(q);
             _quick.Children.Add(chip);
         }
         // 2026-10-21: карточки-вопросы — одной высоты (по самой длинной): по-кыргызски вопрос и подпись переносятся на 2 строки
@@ -941,7 +942,9 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
             TelegramAiChat.OwnerAskResult result;
             // 2026-11-27 (владелец: «дай Нур-советнику доступ ко всем разделам»): инструменты — открыть, описать, данные раздела (только чтение, по правам).
             // ИИ вызывает их только при нужде; вызвал — к сроку ответа добавляется ExtraBudget (внутри AskOwnerAppAsync), без вызова срок прежний.
-            var tools = attachments.Count == 0 && image is null && ShouldOfferTools(question) ? CreateToolDispatcher() : null;
+            var tools = attachments.Count == 0 && image is null && ShouldOfferTools(question)
+                ? CreateToolDispatcher(d => Dispatcher.UIThread.Post(() => { setStage(2); SetStageDetail(thinking, d); }))
+                : null;
             if (attachments.Count == 0)
             {
                 // 2026-10-27: общий предел ≈12 с на вопрос (сводка тоже в нём): не успели — «ИИ долго отвечает — повторить?» с кнопкой.
@@ -972,6 +975,7 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
             Dictionary<string, object?>? scenario = null;
             // 2026-10-06, владелец: «к ИИ дай полный доступ к товарам» — строки «ТОВАР: {…}» → карточка «Выполнить».
             List<ProductActionPlan.Step>? productSteps = null;
+            AdvisorAnswerShape.Shape? shape = null; // 2026-12-04: блоки «ПОЧЕМУ»/«ДАЛЕЕ» — кнопками под ответом
             IReadOnlyList<string> skippedItems = Array.Empty<string>();
             List<(string Name, string? Phone, double Amount)>? debtReminders = null;
             var blockedCaps = new List<string>();
@@ -1001,6 +1005,11 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
                 // 2026-10-30: действия выключенных возможностей отброшены разбором — скажем об этом (ниже), а не промолчим.
                 blockedCaps = ProductActionPlan.LastBlocked.ToList();
                 (answer, debtReminders) = ExtractDebtReminders(answer);
+                if (image is null)
+                {
+                    shape = AdvisorAnswerShape.Parse(answer);
+                    answer = shape.Body;
+                }
                 if (answer.Trim().Length == 0 && blockedCaps.Count > 0)
                     answer = AdvisorCapabilities.BlockedText(blockedCaps[0]);
                 // 2026-10-21 (О6): просили ПОКАЗАТЬ список, а ИИ ответил действиями без таблицы (история 08.10: «выведи список всех 21» —
@@ -1034,6 +1043,10 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
             {
                 thinking.Text = OwnerAiContext.RevealCodes(TelegramAiChat.ToPlainText(answer), debtorNames);
                 AddAnswerExtras(thinking, question, thinking.Text ?? "", result.Included, localOnly: false, fallback: result.Fallback);
+                // 2026-12-04: «Почему так?» и «Дальше» (на вопрос голосом блоки не показываются — ответ озвучивается коротким).
+                if (shape is not null && !speak)
+                    AddShapeExtras(thinking, shape.Why.Select(w => OwnerAiContext.RevealCodes(TelegramAiChat.ToPlainText(w), debtorNames)).ToList(),
+                        shape.Next is { } next ? OwnerAiContext.RevealCodes(TelegramAiChat.ToPlainText(next), debtorNames) : null);
                 // 2026-11-27: прозрачность — какие разделы советник смотрел через инструменты («Использовано: …»).
                 if (tools is { Used.Count: > 0 })
                     AddToolsUsedLine(thinking, tools.Used);
@@ -1153,7 +1166,8 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
     }
 
     // ── История разговоров (2026-10-05). Сохраняются реплики (вопросы и ответы текстом); карточки фото и кнопки — нет.
-    private sealed record SavedLine(bool Owner, string Text);
+    // 2026-12-04: Why — пункты «Почему так» ответа (показываются по кнопке); в старых разговорах поля нет.
+    private sealed record SavedLine(bool Owner, string Text, string? Why = null);
 
     private sealed record SavedChat(string Id, DateTime At, string Title, List<SavedLine> Lines);
 
@@ -1176,7 +1190,7 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
         foreach (var child in _messages.Children)
         {
             if (child.Tag is MessageTag tag && !string.IsNullOrWhiteSpace(tag.Body.Text) && tag.Body.Text != thinking)
-                lines.Add(new SavedLine(tag.Owner, tag.Body.Text!));
+                lines.Add(new SavedLine(tag.Owner, tag.Body.Text!, _why.TryGetValue(tag.Body, out var why) ? why : null));
         }
         return lines;
     }
@@ -1187,7 +1201,8 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
         var first = lines.FirstOrDefault(l => l.Owner);
         if (first is null)
             return;
-        var title = first.Text.Length > 70 ? first.Text[..70] + "…" : first.Text;
+        // 2026-12-04: разговор, начатый запросом из каталога без правок, называется коротко («Неделя к неделе»).
+        var title = AdvisorPromptCatalog.TitleFor(first.Text) ?? (first.Text.Length > 70 ? first.Text[..70] + "…" : first.Text);
         var chats = LoadChats();
         var at = chats.FirstOrDefault(c => c.Id == _chatId)?.At ?? DateTime.Now;
         chats.RemoveAll(c => c.Id == _chatId);

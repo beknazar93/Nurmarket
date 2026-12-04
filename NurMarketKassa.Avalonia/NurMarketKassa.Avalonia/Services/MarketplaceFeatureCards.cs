@@ -138,9 +138,11 @@ public static class MarketplaceFeatureCards
             };
             var soon = def.Mode == Mode.Capability && !active;
             var monthly = PublicModules.PriceOf(id);
-            var price = monthly is { } m && def.Mode is Mode.Capability or Mode.Fiscal ? new MarketplacePrice(m, MarketplacePricePeriod.PerMonth) : null;
+            var inPlan = def.Mode is Mode.Capability or Mode.Fiscal && TariffGate.AllIncludedInPlan; // 2026-12-03: на «Стандарте» цены нет — входит в тариф (открывает по-прежнему сервер)
+            var price = !inPlan && monthly is { } m && def.Mode is Mode.Capability or Mode.Fiscal ? new MarketplacePrice(m, MarketplacePricePeriod.PerMonth) : null;
             var text = MarketplaceModuleContent.TextOf(id);
             var statusText = soon ? T("Скоро", "Жакында", "Coming soon", "Yakında", "Tez orada")
+                : inPlan ? TariffGate.IncludedInPlanText
                 : def.Mode switch
                 {
                     Mode.Builtin => Included(),
@@ -149,7 +151,7 @@ public static class MarketplaceFeatureCards
                     _ => T("Доступно", "Жеткиликтүү", "Available", "Kullanılabilir", "Mavjud"),
                 };
             var installed = !soon && (def.Mode == Mode.Builtin || (def.Mode is Mode.Capability or Mode.Fiscal && active)); // услуга поддержки — не «включена», а «Доступна»
-            var priceTerms = def.Mode switch
+            var priceTerms = inPlan ? MarketplaceModules.PlanTerms() : def.Mode switch
             {
                 Mode.Builtin => T("Входит в программу без доплаты.", "Программага кошумча төлөмсүз кирет.", "Included in the program at no extra charge.", "Programa ek ücretsiz dahildir.", "Dasturga qo'shimcha to'lovsiz kiradi."),
                 Mode.Service => T("Цену и срок называет поддержка до начала работы.", "Баасын жана мөөнөтүн колдоо иш башталганга чейин айтат.", "Support names the price and the time before the work starts.", "Fiyatı ve süreyi destek iş başlamadan söyler.", "Narx va muddatni qo'llab-quvvatlash ish boshlanishidan oldin aytadi."),

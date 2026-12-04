@@ -31,12 +31,13 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
         Tr.T("Просрочка", "Мөөнөтү өткөн", "Expired", "Son kullanma tarihi geçmiş", "Muddati o'tgan"),
         Tr.T("Порча упаковки", "Таңгагы бузулган", "Damaged packaging", "Ambalaj hasarlı", "Qadoq shikastlangan"),
         Tr.T("Списание для себя", "Өз керегине алуу", "Personal use", "Kişisel kullanım", "O'z ehtiyoji uchun hisobdan chiqarish"),
+        Tr.T("Подарок", "Белек", "Gift", "Hediye", "Sovg'a"), // 2026-12-04 (1.18.2, задача 2): отдельная причина — раньше подарки списывали «Другим»
         Tr.T("Другое", "Башка", "Other", "Diğer", "Boshqa"),
     };
 
     /// <summary>2026-11-05 (аудит №3, Т3-08): причина списания для примечания акта НА СЕРВЕРЕ — всегда по-русски (ключ), а не слово языка интерфейса:
     /// раньше в отчётах и на сайте была смесь «Другое», «Other», «Башка». Порядок — как в <see cref="WriteOffReasons"/>.</summary>
-    private static readonly string[] WriteOffReasonsRu = { "Брак", "Просрочка", "Порча упаковки", "Списание для себя", "Другое" };
+    private static readonly string[] WriteOffReasonsRu = { "Брак", "Просрочка", "Порча упаковки", "Списание для себя", "Подарок", "Другое" };
 
     public static string WriteOffReasonForServer(string? localized)
     {
@@ -213,36 +214,20 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
 
         if (acts is null || gen != _writeOffMergeGen)
             return;
-        var fromServer = new List<WriteOffHistoryRowVm>();
-        foreach (var act in acts)
+        // 2026-12-04: разбор серверных документов — общий с полным отчётом списаний (WriteOffAct.ServerLines).
+        var lines = WriteOffAct.ServerLines(acts).ToList();
+        var fromServer = lines.Select(line => new WriteOffHistoryRowVm
         {
-            if (!act.IsApplied || !act.Note.TrimStart().StartsWith("Списание", StringComparison.OrdinalIgnoreCase))
-                continue;
-            var reason = act.Note;
-            var colon = reason.IndexOf(':');
-            if (colon >= 0)
-                reason = reason[(colon + 1)..].Trim();
-            reason = System.Text.RegularExpressions.Regex.Replace(reason, @"\s*\([\d.,\s]+\)\s*$", "");
-            foreach (var line in act.Lines)
-            {
-                if (line.Delta >= 0)
-                    continue;
-                fromServer.Add(new WriteOffHistoryRowVm
-                {
-                    ProductName = line.Name,
-                    Quantity = -line.Delta,
-                    QuantityText = (-line.Delta).ToString("0.###"),
-                    Reason = reason,
-                    CashierName = act.CreatedByName,
-                    DateText = act.CreatedUtc == DateTime.MinValue ? "" : act.CreatedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
-                    SortUtc = act.CreatedUtc,
-                });
-            }
-        }
+            ProductName = line.Name,
+            Quantity = line.Quantity,
+            QuantityText = line.Quantity.ToString("0.###"),
+            Reason = line.Reason,
+            CashierName = line.Cashier,
+            DateText = line.CreatedUtc == DateTime.MinValue ? "" : line.CreatedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
+            SortUtc = line.CreatedUtc,
+        }).ToList();
 
-        var local = WriteOffHistory.Where(r => !fromServer.Any(s =>
-            string.Equals(s.ProductName, r.ProductName, StringComparison.OrdinalIgnoreCase)
-            && Math.Abs(s.Quantity - r.Quantity) < 0.001 && Math.Abs((s.SortUtc - r.SortUtc).TotalMinutes) <= 15)).ToList();
+        var local = WriteOffHistory.Where(r => !lines.Any(s => WriteOffAct.IsSameWriteOff(s, r.ProductName, r.Quantity, r.SortUtc))).ToList();
         var all = fromServer.Concat(local).OrderByDescending(r => r.SortUtc).Take(500).ToList();
         WriteOffHistory.Clear();
         foreach (var r in all)
@@ -286,7 +271,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
     /// <summary>Same click-to-pick-from-a-filtered-list pattern the cashier catalog search
     /// already uses reliably — AutoCompleteBox's SelectedItem binding turned out to not fire
     /// consistently on a suggestion click in this Avalonia version.</summary>
-    private static void ApplyNameSearch(string query, ObservableCollection<CatalogProductTileVm> results)
+    internal static void ApplyNameSearch(string query, ObservableCollection<CatalogProductTileVm> results)
     {
         results.Clear();
         var trimmed = query.Trim();
@@ -679,7 +664,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
         var expiry = c.Expiry;
         source = c.StockFilter switch
         {
-            "low" => source.Where(p => p.IsLowStock && p.Quantity > 0),
+            "low" => source.Where(p => p.IsRunningLow), // 2026-12-03: то же правило, что у колокольчика
             "out" => source.Where(p => p.Quantity <= 0),
             "expiry" => source.Where(p => expiry.ContainsKey(p.Id)).OrderBy(p => expiry[p.Id].DaysLeft),
             _ => source,
@@ -1046,7 +1031,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
             return;
         }
 
-        var existing = ReceivingLines.FirstOrDefault(l =>
+        var existing = ReceivingLines.FirstOrDefault(l => !l.IsBonus && // 2026-12-03: платный товар не прибавляется к бонусной строке
             string.Equals(l.Barcode, trimmed, StringComparison.OrdinalIgnoreCase));
 
         if (existing is not null)
@@ -1084,7 +1069,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
         {
             PurchaseReceivingService.LogScan(trimmed, "весовая этикетка (префикс весов настроен)", $"товар {weighedTile.Id}, {weighedLabel.Quantity:0.###}");
             RepeatScanGuard.Counted(trimmed); // 2026-11-09: код этикетки весов запоминается, но окно не вызывает (строки с таким штрихкодом нет)
-            var sameProduct = ReceivingLines.FirstOrDefault(l => string.Equals(l.ProductId, weighedTile.Id, StringComparison.OrdinalIgnoreCase));
+            var sameProduct = ReceivingLines.FirstOrDefault(l => !l.IsBonus && string.Equals(l.ProductId, weighedTile.Id, StringComparison.OrdinalIgnoreCase));
             if (sameProduct is not null)
             {
                 sameProduct.Quantity += weighedLabel.Quantity;
@@ -1106,10 +1091,10 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
             return;
 
         // Пока шёл запрос, тот же товар могли отсканировать ещё раз.
-        var raced = ReceivingLines.FirstOrDefault(l =>
+        var raced = ReceivingLines.FirstOrDefault(l => !l.IsBonus && (
             string.Equals(l.Barcode, line.Barcode, StringComparison.OrdinalIgnoreCase)
             || (!string.IsNullOrEmpty(line.ProductId)
-                && string.Equals(l.ProductId, line.ProductId, StringComparison.OrdinalIgnoreCase)));
+                && string.Equals(l.ProductId, line.ProductId, StringComparison.OrdinalIgnoreCase))));
         if (raced is not null)
         {
             ReceivingRepeatScan.AddTo(raced, quantity); // 2026-11-11 (Б-4): в единицах колонки (упаковка в режиме упаковок)
@@ -1250,7 +1235,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
     public ReceivingLineVm AddReceivingProduct(CatalogProductTileVm product, double quantity)
     {
         RepeatScanGuard.Reset(); // 2026-11-09: товар выбран из списка, а не отсканирован — отсчёт «тот же код подряд» начинается заново
-        var existing = ReceivingLines.FirstOrDefault(l =>
+        var existing = ReceivingLines.FirstOrDefault(l => !l.IsBonus &&
             string.Equals(l.ProductId, product.Id, StringComparison.OrdinalIgnoreCase));
 
         if (existing is not null)
@@ -1668,13 +1653,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
     {
         foreach (var line in restored)
         {
-            var same = line.VariantQuantities is { Count: > 0 } ? null : ReceivingLines.FirstOrDefault(l =>
-                l.VariantQuantities is not { Count: > 0 }
-                && l.Source == line.Source
-                && Math.Abs(l.PurchasePrice - line.PurchasePrice) < 0.0001
-                && ((!string.IsNullOrWhiteSpace(line.ProductId) && string.Equals(l.ProductId, line.ProductId, StringComparison.OrdinalIgnoreCase))
-                    || (string.IsNullOrWhiteSpace(line.ProductId) && !string.IsNullOrWhiteSpace(line.Barcode)
-                        && string.Equals(l.Barcode, line.Barcode, StringComparison.OrdinalIgnoreCase))));
+            var same = line.VariantQuantities is { Count: > 0 } ? null : ReceivingLines.FirstOrDefault(l => ReceivingLineMerge.SameGoods(l, line)); // 2026-12-03: общее правило с «Приёмом товара»
             if (same is not null)
                 same.Quantity += line.Quantity;
             else
@@ -1871,6 +1850,11 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
 
     /// <summary>2026-11-03 (аудит №3, Т3-02): true — последний вызов <see cref="RunWriteOffAsync"/> вернул управление, не дождавшись ответа сервера (акт отправлен, итог придёт фоном).</summary>
     public bool WriteOffPending { get; private set; }
+
+    /// <summary>2026-12-04: выбранный на вкладке товар (для акта из нескольких товаров) и очистка формы после того, как он списан актом.</summary>
+    public string WriteOffSelectedId => _writeOffProductId;
+
+    public void ResetWriteOffAfterAct() => ResetWriteOffForm();
 
     private void ResetWriteOffForm()
     {

@@ -25,6 +25,9 @@ public sealed class PurchasesSupplierPicker : Grid
     private readonly TextBox _search;
     private readonly StackPanel _list = new() { Spacing = 2 };
     private readonly Button _add;
+    private readonly Button _edit; // 2026-12-04 (видео клиента Umag, В8): «✎ Изменить поставщика» на месте
+    private bool _showEdit;
+    private bool _editing;
     private List<SupplierInfo> _all = new();
     private SupplierInfo? _selected;
     private bool _loading;
@@ -77,17 +80,20 @@ public sealed class PurchasesSupplierPicker : Grid
     /// <summary>2026-10-30: поля нового поставщика из накладной (SupplierResolve.Prefill) — «＋» откроет форму уже заполненной.</summary>
     public NurMarketKassa.AvaloniaHost.Views.Dialogs.SupplierResolve.Prefill? CreatePrefill { get; set; }
     public event Action<SupplierInfo?>? Changed;
+    /// <summary>2026-12-04 (В8): реквизиты выбранного поставщика изменены здесь же (было, стало). <see cref="Changed"/> не вызывается: поставщик тот же,
+    /// цены и товары приёма заново не подставляются.</summary>
+    public event Action<SupplierInfo, SupplierInfo>? Edited;
     public SupplierInfo? Selected => _selected;
     public IReadOnlyList<SupplierInfo> All => _all;
 
     public PurchasesSupplierPicker(SupplierApiService svc)
     {
         _svc = svc;
-        ColumnDefinitions = new ColumnDefinitions("*,Auto");
+        ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"); // 2026-12-04: средняя колонка — «✎», скрыта там, где ShowEdit не включён
         RowDefinitions = new RowDefinitions("Auto,Auto"); // 2026-11-28: вторая строка — подпись «из сохранённой копии» (скрыта, пока связь есть)
         Use(_note, TextBlock.ForegroundProperty, "BrushTextSoft");
         Grid.SetRow(_note, 1);
-        Grid.SetColumnSpan(_note, 2);
+        Grid.SetColumnSpan(_note, 3);
         Children.Add(_note);
         var chevron = new TextBlock { Text = "▾", FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         Use(_text, TextBlock.ForegroundProperty, "BrushText");
@@ -112,8 +118,21 @@ public sealed class PurchasesSupplierPicker : Grid
         ToolTip.SetTip(_add, addName);
         Avalonia.Automation.AutomationProperties.SetName(_add, addName);
         _add.Click += async (_, _) => await CreateAsync().ConfigureAwait(true);
-        Grid.SetColumn(_add, 1);
+        Grid.SetColumn(_add, 2);
         Children.Add(_add);
+
+        _edit = new Button
+        {
+            Content = "✎", Name = "SupplierEditButton", Width = 44, Height = 44, MinHeight = 44, Padding = new Thickness(0), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
+            FontSize = 17, Margin = new Thickness(8, 0, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, IsVisible = false,
+        };
+        _edit.Classes.Add("sec-outline");
+        var editName = T("Изменить поставщика", "Жеткирүүчүнү өзгөртүү", "Edit the supplier", "Tedarikçiyi düzenle", "Yetkazib beruvchini tahrirlash");
+        ToolTip.SetTip(_edit, editName);
+        Avalonia.Automation.AutomationProperties.SetName(_edit, editName);
+        _edit.Click += async (_, _) => await EditAsync().ConfigureAwait(true);
+        Grid.SetColumn(_edit, 1);
+        Children.Add(_edit);
 
         _search = new TextBox
         {
@@ -159,6 +178,17 @@ public sealed class PurchasesSupplierPicker : Grid
     {
         get => _add.IsVisible;
         set => _add.IsVisible = value;
+    }
+
+    /// <summary>2026-12-04 (В8): показывать «✎» у выбранного поставщика (только с правом менять поставщиков — тем же, что «＋»).</summary>
+    public bool ShowEdit
+    {
+        get => _showEdit;
+        set
+        {
+            _showEdit = value;
+            Render();
+        }
     }
 
     public async Task LoadAsync()
@@ -254,6 +284,8 @@ public sealed class PurchasesSupplierPicker : Grid
 
     private void Render()
     {
+        if (_edit is not null)
+            _edit.IsVisible = _showEdit && _selected is not null && NurMarketKassa.AvaloniaHost.Views.Dialogs.SupplierResolve.CanCreate();
         _text.Text = _selected?.Name
                      ?? (_loading ? T("Загружаю поставщиков…", "Жеткирүүчүлөр жүктөлүүдө…", "Loading suppliers…", "Tedarikçiler yükleniyor…", "Yetkazib beruvchilar yuklanmoqda…")
                          : AllowAll ? T("Все поставщики", "Бардык жеткирүүчүлөр", "All suppliers", "Tüm tedarikçiler", "Barcha yetkazib beruvchilar")
@@ -376,6 +408,61 @@ public sealed class PurchasesSupplierPicker : Grid
             return;
         PosLogger.Log($"Закупки: добавлен поставщик {created.Id}.", "INFO");
         Select(created);
+    }
+
+    /// <summary>2026-12-04 (видео клиента Umag, В8): реквизиты выбранного поставщика — тем же окном, что в «Поставщиках». Открываем только по свежему
+    /// списку с сервера: у поставщика из черновика или сохранённой копии заполнены не все поля, и сохранение затёрло бы их.</summary>
+    private async Task EditAsync()
+    {
+        if (_editing || _selected is not { } current || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        var title = T("Изменить поставщика", "Жеткирүүчүнү өзгөртүү", "Edit the supplier", "Tedarikçiyi düzenle", "Yetkazib beruvchini tahrirlash");
+        if (!NurMarketKassa.AvaloniaHost.Views.Dialogs.SupplierResolve.CanCreate())
+        {
+            PosDialogs.Info(owner, NurMarketKassa.AvaloniaHost.Views.Dialogs.SupplierResolve.AskOwnerText, title);
+            return;
+        }
+        _editing = true;
+        _edit.IsEnabled = false;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var load = await _svc.ListWithSnapshotAsync(cts.Token).ConfigureAwait(true);
+            var fresh = load.FromCache ? null : load.Items.FirstOrDefault(x => x.Id == current.Id);
+            if (fresh is null)
+            {
+                PosDialogs.Info(owner, load.FromCache
+                    ? T("Нет связи с сервером. Изменить поставщика можно, когда появится интернет.", "Сервер менен байланыш жок. Жеткирүүчүнү интернет пайда болгондо өзгөртсө болот.",
+                        "No connection to the server. You can edit the supplier when the internet is back.", "Sunucuyla bağlantı yok. Tedarikçiyi internet gelince düzenleyebilirsiniz.",
+                        "Server bilan aloqa yo'q. Yetkazib beruvchini internet paydo bo'lganda tahrirlash mumkin.")
+                    : T("Этого поставщика нет в списке сервера — выберите поставщика заново.", "Бул жеткирүүчү сервердин тизмесинде жок — жеткирүүчүнү кайра тандаңыз.",
+                        "This supplier is not in the server list — choose the supplier again.", "Bu tedarikçi sunucu listesinde yok — tedarikçiyi yeniden seçin.",
+                        "Bu yetkazib beruvchi server ro'yxatida yo'q — uni qaytadan tanlang."), title);
+                return;
+            }
+            var dialog = new SupplierEditDialog(_svc, fresh, load.Items);
+            await dialog.ShowDialog(owner).ConfigureAwait(true);
+            if (dialog.Saved is not { } saved || _selected?.Id != current.Id)
+                return;
+            _all = load.Items.Select(x => x.Id == saved.Id ? saved : x).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            _selected = saved;
+            _fromMemory = false;
+            _loadFailed = false;
+            Render();
+            PurchaseReceivingService.RememberSuppliers(_all);
+            PosLogger.Log($"Закупки: реквизиты поставщика {saved.Id} изменены из приёма товара.", "INFO");
+            Edited?.Invoke(current, saved);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Закупки: поставщик не открыт на изменение ({ex.Message}).", "WARNING");
+            PosDialogs.Info(owner, T("Не удалось открыть поставщика: ", "Жеткирүүчүнү ачуу мүмкүн болгон жок: ", "Couldn't open the supplier: ", "Tedarikçi açılamadı: ", "Yetkazib beruvchini ochib bo'lmadi: ") + ServerOutageMonitor.UserText(ex), title);
+        }
+        finally
+        {
+            _editing = false;
+            _edit.IsEnabled = true;
+        }
     }
 
     private void Use(AvaloniaObject target, AvaloniaProperty property, string key) => target.Bind(property, (target is Control own ? own : this).GetResourceObservable(key));

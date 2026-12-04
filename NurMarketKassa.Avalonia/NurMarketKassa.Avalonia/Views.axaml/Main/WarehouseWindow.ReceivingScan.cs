@@ -677,7 +677,7 @@ public partial class WarehouseWindow
             quantity = 1;
         CommitReceivingEdit();
         var line = _viewModel.AddReceivingProduct(row.Tile, quantity);
-        if (row.Item.LastPurchasePrice > 0 && line.PurchasePrice <= 0)
+        if (row.Item.LastPurchasePrice > 0 && line.PurchasePrice <= 0 && !line.IsBonus)
         {
             line.PurchasePrice = row.Item.LastPurchasePrice;
             line.ApplyAutoSale(); // 2026-10-28: последняя закупка у поставщика подставлена — цена по наценке (если строка в режиме «авто»)

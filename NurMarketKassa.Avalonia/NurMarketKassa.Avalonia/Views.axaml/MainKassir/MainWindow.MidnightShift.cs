@@ -170,7 +170,8 @@ public partial class MainWindow
             return;
         _midnightToastShown = true;
         PosLogger.Log($"Автозакрытие смены: предупреждение (смена открыта {openedAt:dd.MM HH:mm}, закроется {MidnightShiftRule.CloseAt(openedAt):dd.MM HH:mm}, осталось {left.TotalSeconds:0} с).", "SHIFT");
-        _prompts.ShowToast(line, isWarning: true);
+        // 2026-12-04 (живая проверка): окно «Внимание» останавливало такт — отсчёт замирал и смена не закрывалась, пока не нажмут «ОК». Плашка не ждёт; отсчёт — в шапке.
+        _prompts.ShowNotice(line);
         AlertSound.PlayChime();
     }
 
@@ -248,7 +249,7 @@ public partial class MainWindow
                 var text = MidnightShiftTexts.Closed(MidnightShiftRule.Now());
                 PosLogger.Log("Автозакрытие смены: смена закрыта, чек в корзине сохранён.", "SHIFT");
                 _viewModel.Catalog.StatusText = text;
-                _prompts.ShowToast(text, isWarning: true);
+                _prompts.ShowNotice(text, keep: true); // 2026-12-04: ночью нажать некому — плашка ждёт утра, ничего не останавливая
                 ClearMidnightWarning();
             }
             else if (_midnightAttempts >= MidnightMaxAttempts)

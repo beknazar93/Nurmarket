@@ -53,7 +53,7 @@ public sealed class SuppliersOfflineUiTests : IDisposable
     }
 
     /// <summary>Сервер отвечает: список поставщиков, долги и приходы.</summary>
-    private static void NetworkUp(string suppliers)
+    private static void NetworkUp(string suppliers, string kpiA = Kpi1500)
     {
         var fake = UiFake.Server;
         fake.Server.ResetMappings();
@@ -61,7 +61,7 @@ public sealed class SuppliersOfflineUiTests : IDisposable
         fake.StubProfile();
         fake.StubProducts();
         fake.Json("GET", "/api/main/clients/", 200, suppliers);
-        fake.Json("GET", "/api/main/clients/sa/kpis/", 200, Kpi1500);
+        fake.Json("GET", "/api/main/clients/sa/kpis/", 200, kpiA);
         foreach (var id in new[] { "sb", "sc", "sd" })
             fake.Json("GET", $"/api/main/clients/{id}/kpis/", 200, Kpi0);
         fake.Json("GET", "/api/main/clients/sa/deals/", 200, "{\"results\":[]}");
@@ -90,6 +90,42 @@ public sealed class SuppliersOfflineUiTests : IDisposable
     private static string Digits(string text) => new(text.Where(char.IsDigit).ToArray());
 
     private static Rect BoundsIn(Visual root, Control c) => new(c.TranslatePoint(default, root) ?? default, c.Bounds.Size);
+
+    /// <summary>2026-12-03 (живая проверка 1.18.2: после приёмки в «Поставщиках» оставался старый долг): долг поставщику записался — открытый список перечитывает
+    /// этого поставщика сам, без «Обновить».</summary>
+    [AvaloniaFact]
+    public async Task SuppliersWindow_DebtJustRecorded_IsReReadWithoutRefresh()
+    {
+        await TestHost.WarmAsync();
+        UiRobot.Reset();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        UiFake.Reset();
+        NetworkUp(Three);
+        var window = new SuppliersWindow();
+        window.AsOwnerSection();
+        try
+        {
+            using (UiShot.Render(window, new UiSize(1366, 768)))
+            {
+                Wait(() => Rows(window) == 3 && Digits(UiDrive.AllText(window)).Contains("1500"));
+                Digits(UiDrive.AllText(window)).Should().Contain("1500");
+
+                NetworkUp(Three, Kpi1500.Replace("1500.00", "2750.00"));
+                // то, что делает SupplierDebtRecorder после записи долга по приёмке
+                var raised = (Action<string>?)typeof(SupplierDebtRecorder).GetField("DebtRecorded", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null);
+                raised.Should().NotBeNull("открытый раздел подписан на записанный долг");
+                raised!("sa");
+                Wait(() => Digits(UiDrive.AllText(window)).Contains("2750"));
+
+                Digits(UiDrive.AllText(window)).Should().Contain("2750").And.NotContain("1500", "старая сумма не остаётся");
+                Rows(window).Should().Be(3);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 
     // ------------------------------------------------------------------ окно «Поставщики» (программа владельца)
 

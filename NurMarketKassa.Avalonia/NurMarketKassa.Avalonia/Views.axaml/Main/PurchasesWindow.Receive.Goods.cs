@@ -22,6 +22,23 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 // 2026-11-06: В15г — часть класса PurchasesWindow (Goods): перенесено из PurchasesWindow.Receive.cs без изменений логики.
 public partial class PurchasesWindow
 {
+    /// <summary>2026-12-03 (отзыв клиента): «✎ Изменить товар» в строке приёма — карточка товара поверх приёма; после сохранения строки этого товара берут новое название,
+    /// штрихкод, единицу и цены (ReceivingLineVm.ApplyCardEdit), количество и цена накладной остаются.</summary>
+    private async Task ReceiveEditProductAsync(ReceivingLineVm line)
+    {
+        if (_receive is not { Busy: false } s || line.ProductId is not { Length: > 0 } productId)
+            return;
+        line.CommitText();
+        if (await ReceivingCardEditor.OpenAsync(this, productId).ConfigureAwait(true) is not { } edit)
+            return;
+        foreach (var same in s.Lines.Where(l => string.Equals(l.ProductId, productId, StringComparison.OrdinalIgnoreCase)).ToList())
+            same.ApplyCardEdit(edit.Before, edit.After, edit.Written);
+        if (_receive != s)
+            return;
+        ReceiveRender(); // остаток и подписи строки — заново из строк (сами строки и набранное в них не меняются)
+        ReceiveFocusScan(s);
+    }
+
     private void ReceiveFocusCell(ReceiveState s, ReceivingLineVm line)
     {
         if (!s.RowMap.TryGetValue(line, out var p))
@@ -179,7 +196,8 @@ public partial class PurchasesWindow
         s.GoodsList = new ListBox
         {
             Height = 150, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0),
-            ItemTemplate = new FuncDataTemplate<SupplierGoodsRow>((r, _) => ReceiveGoodsRowView(r), true),
+            // 2026-12-04: без повторного использования — у строки свой флажок; пустое содержимое (список переустанавливают) — пустая панель.
+            ItemTemplate = new FuncDataTemplate<SupplierGoodsRow>((r, _) => r is null ? new Panel() : ReceiveGoodsRowView(s, r), false),
         };
         s.GoodsList.SelectionChanged += (_, _) =>
         {
@@ -212,14 +230,14 @@ public partial class PurchasesWindow
         s.GoodsPanel = new Border
         {
             CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(10, 6), Margin = new Thickness(0, 0, 0, 8), IsVisible = false,
-            Child = new StackPanel { Spacing = 6, Children = { head, s.GoodsSearch, s.GoodsList } },
+            Child = new StackPanel { Spacing = 6, Children = { head, ReceiveGoodsSearchRow(s), s.GoodsList } },
         };
         Use(s.GoodsPanel, Border.BackgroundProperty, "BrushPanel");
         Use(s.GoodsPanel, Border.BorderBrushProperty, "BrushBorder");
         return s.GoodsPanel;
     }
 
-    private Control ReceiveGoodsRowView(SupplierGoodsRow r)
+    private Control ReceiveGoodsRowView(ReceiveState s, SupplierGoodsRow r)
     {
         var name = new TextBlock { Text = r.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
@@ -227,9 +245,12 @@ public partial class PurchasesWindow
         Use(info, TextBlock.ForegroundProperty, "BrushTextSoft");
         var plus = new TextBlock { Text = "＋", FontSize = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 4, 0) };
         Use(plus, TextBlock.ForegroundProperty, "BrushText");
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), MinHeight = 40 };
-        g.Children.Add(new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name, info } });
-        Grid.SetColumn(plus, 1);
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), MinHeight = 40 };
+        g.Children.Add(ReceiveGoodsCheck(s, r)); // 2026-12-04 (В7): флажок — отметить несколько; нажатие по самой строке добавляет один товар, как раньше
+        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name, info } };
+        Grid.SetColumn(text, 1);
+        g.Children.Add(text);
+        Grid.SetColumn(plus, 2);
         g.Children.Add(plus);
         Avalonia.Automation.AutomationProperties.SetName(g, r.Name);
         return g;
@@ -273,6 +294,8 @@ public partial class PurchasesWindow
         s.SupplierIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         s.GoodsList.ItemsSource = null;
         s.GoodsSearch.Text = "";
+        s.GoodsChecked.Clear(); // 2026-12-04: отметки — только про товары этого поставщика
+        ReceiveGoodsMarked(s);
         s.GoodsOpen = false;
         s.GoodsPanel.IsVisible = false;
         if (supplier is null)
@@ -328,7 +351,8 @@ public partial class PurchasesWindow
             var name = tile?.Title is { Length: > 0 } tt ? tt : r.Name;
             if (name.Length == 0)
                 continue;
-            var info = (r.LastAt.Year >= 2000 ? r.LastAt.ToLocalTime().ToString("dd.MM.yyyy") + " · " : "") + Q(r.LastQuantity) + (r.LastPurchasePrice > 0 ? " × " + r.LastPurchasePrice.ToString("0.##", Ru) : "");
+            var info = (r.LastAt.Year >= 2000 ? r.LastAt.ToLocalTime().ToString("dd.MM.yyyy") + " · " : "") + Q(r.LastQuantity) + (r.LastPurchasePrice > 0 ? " × " + r.LastPurchasePrice.ToString("0.##", Ru) : "")
+                       + ReceiveGoodsExtra(tile); // 2026-12-04 (В7): цена продажи и штрихкод
             rows.Add(new SupplierGoodsRow(r.ProductId, name, tile?.Unit ?? "", r.LastPurchasePrice, info, $"{name} {tile?.Barcode} {tile?.Article}"));
         }
         foreach (var p in products.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -340,7 +364,8 @@ public partial class PurchasesWindow
             if (name.Length == 0)
                 continue;
             var info = (tile is not null ? T("остаток ", "калдык ", "stock ", "stok ", "qoldiq ") + Q(tile.Quantity) : "")
-                       + (p.PurchasePrice > 0 ? (tile is not null ? " · " : "") + T("закупка ", "сатып алуу ", "purchase ", "alış ", "xarid ") + p.PurchasePrice.ToString("0.##", Ru) : "");
+                       + (p.PurchasePrice > 0 ? (tile is not null ? " · " : "") + T("закупка ", "сатып алуу ", "purchase ", "alış ", "xarid ") + p.PurchasePrice.ToString("0.##", Ru) : "")
+                       + ReceiveGoodsExtra(tile);
             rows.Add(new SupplierGoodsRow(p.Id, name, tile?.Unit ?? "", p.PurchasePrice, info, $"{name} {tile?.Barcode ?? p.Code} {tile?.Article ?? p.Article}"));
         }
         s.GoodsRows = rows;
@@ -373,7 +398,7 @@ public partial class PurchasesWindow
     {
         try
         {
-            var line = s.Lines.FirstOrDefault(x => string.Equals(x.ProductId, row.ProductId, StringComparison.OrdinalIgnoreCase));
+            var line = s.Lines.FirstOrDefault(x => !x.IsBonus && string.Equals(x.ProductId, row.ProductId, StringComparison.OrdinalIgnoreCase)); // 2026-12-03: платный товар — не в бонусную строку
             if (line is not null)
                 line.Quantity += 1;
             else
@@ -387,7 +412,7 @@ public partial class PurchasesWindow
                         "Ürün okunamadı — tekrar deneyin.", "Mahsulotni o'qib bo'lmadi — qayta urinib ko'ring."), warning: true);
                     return;
                 }
-                if (s.Lines.FirstOrDefault(x => string.Equals(x.ProductId, line.ProductId, StringComparison.OrdinalIgnoreCase)) is { } raced)
+                if (s.Lines.FirstOrDefault(x => !x.IsBonus && string.Equals(x.ProductId, line.ProductId, StringComparison.OrdinalIgnoreCase)) is { } raced)
                 {
                     raced.Quantity += 1;
                     line = raced;

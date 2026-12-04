@@ -126,7 +126,7 @@ public partial class ScalesPluWindow
                    "Available with direct sending: Rongta “Directly over the network”, Shtrih-PRINT “Directly over the network”, TM-30F, Shtrih RS-200.",
                    "Doğrudan gönderimde kullanılabilir: Rongta «Doğrudan ağ üzerinden», Shtrih-PRINT «Doğrudan ağ üzerinden», TM-30F, Shtrih RS-200.",
                    "To‘g‘ridan-to‘g‘ri yuborishda mavjud: Rongta «To‘g‘ridan-to‘g‘ri tarmoq orqali», Shtrix-PRINT «To‘g‘ridan-to‘g‘ri tarmoq orqali», TM-30F, Shtrix RS-200.")
-            : profile.AutoSend && profile.PluNumbers.Count == 0 && profile.SentPlus.Count == 0
+            : profile.AutoSend && !ScaleAutoSendService.Prepared(profile)
                 ? Tr.T("Включится после первой отправки на весы кнопкой.", "Таразага баскыч менен биринчи жөнөткөндөн кийин күйөт.", "Starts after the first send to the scale by the button.", "Tartıya düğmeyle ilk gönderimden sonra başlar.", "Taroziga tugma bilan birinchi yuborishdan keyin yoqiladi.")
                 : ScaleAutoSendText.Last(profile.AutoSendAt, profile.AutoSendCount, profile.AutoSendError, profile.AutoSendRetryAt);
     }
@@ -143,6 +143,7 @@ public partial class ScalesPluWindow
     {
         var profile = LabelScaleStore.Active;
         profile.AutoSend = AutoSendCheck.IsChecked == true && ScaleAutoSendService.Supported(profile);
+        profile.AutoSendByDefault = false; // 2026-12-03: теперь это выбор владельца
         if (profile.AutoSend)
             ScaleAutoSendService.BaselineSignatures(profile); // что уже записано на весы, считается актуальным — первая автоотправка не шлёт весь список
         LabelScaleStore.Save();

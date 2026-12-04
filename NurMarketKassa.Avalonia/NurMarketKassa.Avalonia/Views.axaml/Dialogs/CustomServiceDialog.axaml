@@ -92,11 +92,11 @@
             <Grid ColumnDefinitions="*,12,120">
                 <StackPanel Grid.Column="0">
                     <TextBlock Classes="FieldLabel" Text="{DynamicResource customService.priceLabel}"/>
-                    <TextBox x:Name="PriceBox" Watermark="{DynamicResource customService.priceWatermark}"/>
+                    <TextBox Classes="digits" x:Name="PriceBox" Watermark="{DynamicResource customService.priceWatermark}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                     <TextBlock Classes="FieldLabel" Text="{DynamicResource customService.qtyLabel}"/>
-                    <TextBox x:Name="QuantityBox" Text="1"/>
+                    <TextBox Classes="digits" x:Name="QuantityBox" Text="1"/>
                 </StackPanel>
             </Grid>
 

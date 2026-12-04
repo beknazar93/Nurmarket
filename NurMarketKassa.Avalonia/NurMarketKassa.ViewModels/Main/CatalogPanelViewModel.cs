@@ -249,6 +249,20 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         });
     }
 
+    /// <summary>2026-12-03 (живая проверка 1.18.2, «цена-б» и Enter раньше 220 мс: товар не добавлялся, а второй Enter открывал оплату): набранный поиск ещё не применён —
+    /// применить его сейчас, на UI-потоке (и на большом каталоге: Enter должен выбрать из того, что набрано, а не из прежнего списка).
+    /// true — отбор до этого не был показан (кассир новый список ещё не видел).</summary>
+    public bool ApplyPendingSearch()
+    {
+        if (!_filterPending)
+            return false;
+        _searchDebounceCts?.Cancel();
+        ResetCurrentPage();
+        ApplyFilter();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
     /// <summary>2026-11-06 (шаг 8): с каталога такого размера отбор по тексту считаем не на UI-потоке (на слабом ПК 15 000 товаров — десятки миллисекунд зависания окна на каждое слово).
     /// Меньше — как раньше, сразу (никакой разницы кассиру и тестам).</summary>
     public const int BackgroundFilterThreshold = 2000;
@@ -775,6 +789,9 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
     }
     private void ClearSearch() => SearchText = "";
 
+    /// <summary>2026-12-03: товар выбран, а запрос поиска оставлен в поле («Запомнить последний поиск»).</summary>
+    public event EventHandler? SearchKept;
+
     private void SelectProduct(CatalogProductTileVm? product)
     {
         if (product is null)
@@ -787,7 +804,13 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
 
         _onProductSelected?.Invoke(product);
 
-        if (wasSearching)
+        // 2026-12-03 (просьба владельца «Запомнить последний поиск»): набранное остаётся в поле; окно выделяет его целиком, чтобы следующий ввод заменил, а не дописался.
+        if (UserPreferences.Instance.RememberLastSearch)
+        {
+            if (_searchText.Length > 0)
+                SearchKept?.Invoke(this, EventArgs.Empty);
+        }
+        else if (wasSearching)
         {
             SearchText = "";
             // 2026-10-22 (аудит 1.17.59, Б14): вкладку каталога после поиска не переключаем — кассир сам выбрал её, а касса
@@ -1353,20 +1376,18 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         var pageStart = Math.Min(_pageStarts[Math.Min(CurrentPage, _pageStarts.Count) - 1], filtered.Count);
         var pageEnd = CurrentPage < _pageStarts.Count ? _pageStarts[CurrentPage] : filtered.Count;
         var pageItems = filtered.GetRange(pageStart, Math.Max(0, pageEnd - pageStart));
-        if (Products.Count == pageItems.Count)
+        // 2026-12-03 (жалоба «микрофризы при поиске»): и когда товаров на странице стало больше или меньше, общие места правим заменой, а лишние снимаем или
+        // добавляем с конца — список кассы переиспользует готовые плитки (RecyclingListBox). Раньше при другом числе товаров страница очищалась и строилась заново.
+        var common = Math.Min(Products.Count, pageItems.Count);
+        for (var i = 0; i < common; i++)
         {
-            for (var i = 0; i < pageItems.Count; i++)
-            {
-                if (!ReferenceEquals(Products[i], pageItems[i]))
-                    Products[i] = pageItems[i];
-            }
+            if (!ReferenceEquals(Products[i], pageItems[i]))
+                Products[i] = pageItems[i];
         }
-        else
-        {
-            Products.Clear();
-            foreach (var product in pageItems)
-                Products.Add(product);
-        }
+        while (Products.Count > pageItems.Count)
+            Products.RemoveAt(Products.Count - 1);
+        for (var i = Products.Count; i < pageItems.Count; i++)
+            Products.Add(pageItems[i]);
 
         ProductCountText = _filteredProductCount == _allProducts.Count
             ? Tr.T($"Товаров: {_allProducts.Count}", $"Товарлар: {_allProducts.Count}", $"Products: {_allProducts.Count}", $"Ürün: {_allProducts.Count}", $"Mahsulotlar: {_allProducts.Count}")

@@ -157,6 +157,24 @@ public partial class WarehouseWindow
         };
         ToolTip.SetTip(ProductsGrid, T("Двойной щелчок по строке — открыть товар", "Сапты эки жолу басуу — товарды ачуу", "Double-click a row to open the product",
             "Ürünü açmak için satıra çift tıklayın", "Mahsulotni ochish uchun qatorni ikki marta bosing"));
+        // 2026-12-03: фильтр, выбранный из колокольчика программы владельца до того, как кнопки «Наличие» были построены.
+        if (_pendingStockFilter is { } pending)
+        {
+            _pendingStockFilter = null;
+            ApplyNavFilter(pending);
+        }
+    }
+
+    private string? _pendingStockFilter;
+
+    /// <summary>2026-12-03 (колокольчик программы владельца): «Склад» открывается впервые — кнопки фильтра строятся после загрузки каталога, тогда фильтр и ставится.</summary>
+    public void ApplyNavFilterWhenReady(string filter)
+    {
+        _pendingStockFilter = null;
+        if (_stockFilterButtons.Count == 0)
+            _pendingStockFilter = filter;
+        else
+            ApplyNavFilter(filter);
     }
 
     private bool _searchRowTight;
@@ -263,6 +281,7 @@ public partial class WarehouseWindow
     /// <summary>2026-10-06, владелец: «открывать товар на складе голосом». Вкладка «Товары», фильтры сброшены, в поиске — товар.</summary>
     public void ShowProduct(CatalogProductTileVm product)
     {
+        _pendingStockFilter = null; // 2026-12-03
         WarehouseTabs.SelectedItem = ProductsTabItem;
         if (_viewModel.StockFilter != "all")
             SetStockFilter("all");
@@ -330,6 +349,14 @@ public partial class WarehouseWindow
         ResetSaleUnitFilter();
         ProductSearchBox.Text = "";
         _viewModel.SetChangedFilter(keys);
+        ShowChangedBanner(T($"✨ Изменено ИИ: {keys.Count}  ✕", $"✨ ИИ өзгөрттү: {keys.Count}  ✕", $"✨ Changed by AI: {keys.Count}  ✕", $"✨ Yapay zekâ değiştirdi: {keys.Count}  ✕",
+            $"✨ SI o'zgartirdi: {keys.Count}  ✕"), summary);
+        Activate();
+    }
+
+    /// <summary>2026-12-04: плашка «показаны не все товары, ✕» — общая для «Изменено ИИ» и «Проверки магазина».</summary>
+    private void ShowChangedBanner(string text, string summary)
+    {
         if (_changedBanner is null)
         {
             _changedBanner = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 6), Margin = new Thickness(0, 0, 12, 4), Cursor = new Cursor(StandardCursorType.Hand) };
@@ -339,14 +366,12 @@ public partial class WarehouseWindow
         }
         _changedBanner.Child = new TextBlock
         {
-            Text = T($"✨ Изменено ИИ: {keys.Count}  ✕", $"✨ ИИ өзгөрттү: {keys.Count}  ✕", $"✨ Changed by AI: {keys.Count}  ✕", $"✨ Yapay zekâ değiştirdi: {keys.Count}  ✕",
-                $"✨ SI o'zgartirdi: {keys.Count}  ✕"),
-            FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center,
+            Text = text, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center,
+            MaxWidth = 460, TextWrapping = TextWrapping.Wrap,
         };
         ToolTip.SetTip(_changedBanner, summary + "\n\n" + T("Нажмите — показать все товары", "Басыңыз — бардык товарларды көрсөтүү", "Click to show all products",
             "Tüm ürünleri göstermek için tıklayın", "Bosing — barcha mahsulotlarni ko'rsatish"));
         _changedBanner.IsVisible = true;
-        Activate();
     }
 
     /// <summary>2026-10-20: проверка фильтров — «открыть товар» (голос/ИИ) сбрасывал только «Наличие»: при выбранных «Весовых»

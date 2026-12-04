@@ -89,7 +89,7 @@ public sealed class AccessRevokeUiTests : IDisposable
         // вернул «Клиентов» (долги всё ещё выключены) — «Оплата долга» снова есть (достаточно одного из двух)
         permissions.Denied.Remove(PosPermissions.ViewClients);
         menu.RefreshEntitlements();
-        menu.CanViewPayDebt.Should().Be(TariffGate.CanUseDebts);
+        menu.CanViewPayDebt.Should().Be(TariffGate.CanUseDebtBasics); // 2026-12-03: оплата долга бесплатна и на «Старте»
     }
 
     /// <summary>Ошибка 6: «Продажа ниже закупки» выдаётся из программы владельца тем же PATCH employees/{id}/, что и на сайте; null у сервера = не выдано; без изменения поле не шлётся.</summary>

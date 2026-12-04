@@ -684,11 +684,11 @@
                                     HorizontalScrollBarVisibility="Disabled">
                         <!-- 2026-10-20, живая проверка: «верхний ряд плиток срезан» — скан/щелчок выделял товар (SelectedProduct),
                              и список сам прокручивался к нему на полряда. Прокрутку к рамке стрелок делает CatalogKeyboardNavigation. -->
-                        <ListBox x:Name="CardsListBox" AutoScrollToSelectedItem="False" Classes="catalog-nav"
-                                 ItemsSource="{Binding Products}"
+                        <ctl:RecyclingListBox x:Name="CardsListBox" AutoScrollToSelectedItem="False" Classes="catalog-nav"
+                                 Tiles="{Binding Products}"
                                  SelectedItem="{Binding SelectedProduct}"
                                  SelectionMode="Single">
-                            <ListBox.ItemsPanel>
+                            <ctl:RecyclingListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <!-- 2026-10-04, владелец (Android): «каталоги по центру, по 2, чтобы отступы были равными» —
                                          на Android плитки по центру, в Windows — как раньше, слева. -->
@@ -696,8 +696,8 @@
                                          а при включённом разделении перед каждой категорией ставит полосу «метка · название · число · линия», категория — с новой строки. -->
                                     <ctl:CatalogGroupedPanel CenterRows="{OnPlatform False, Android=True}"/>
                                 </ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                            <ListBox.ItemTemplate>
+                            </ctl:RecyclingListBox.ItemsPanel>
+                            <ctl:RecyclingListBox.ItemTemplate>
                                 <DataTemplate x:DataType="pos:CatalogProductTileVm">
                                     <!-- Height, а не MinHeight: плитки с фотографией были выше
                                          остальных, и ряды шли «ступенькой». Ровная сетка — первое,
@@ -768,7 +768,7 @@
                                                                 dlg:ProductPhotoZoom.LongPress="True"
                                                                 ClipToBounds="True"
                                                                 IsVisible="{Binding ImageUrl, Converter={x:Static conv:ShowProductPhotoConverter.Instance}}">
-                                                            <Image Source="{Binding ProductImagePath, Converter={x:Static conv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"
+                                                            <Image ctl:CatalogThumb.Path="{Binding ProductImagePath}"
                                                                    Stretch="UniformToFill"/>
                                                         </Border>
                                                         <Panel Classes="type-badge-host" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,4">
@@ -915,8 +915,8 @@
                                         </Button>
                                     </Grid>
                                 </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                            </ctl:RecyclingListBox.ItemTemplate>
+                        </ctl:RecyclingListBox>
                       </ScrollViewer>
 
                         <Grid x:Name="TableGrid" IsVisible="False" RowDefinitions="Auto,*">
@@ -945,18 +945,18 @@
                                           HorizontalScrollBarVisibility="Disabled">
                             <!-- 2026-10-20, живая проверка: «верхний ряд плиток срезан» — скан/щелчок выделял товар (SelectedProduct),
                                  и список сам прокручивался к нему на полряда. Прокрутку к рамке стрелок делает CatalogKeyboardNavigation. -->
-                            <ListBox x:Name="TableListBox" AutoScrollToSelectedItem="False" Classes="catalog-nav"
-                                     ItemsSource="{Binding Products}"
+                            <ctl:RecyclingListBox x:Name="TableListBox" AutoScrollToSelectedItem="False" Classes="catalog-nav"
+                                     Tiles="{Binding Products}"
                                      SelectedItem="{Binding SelectedProduct}"
                                      SelectionMode="Single"
                                      HorizontalAlignment="Stretch">
                                 <!-- 2026-11-27: список строками — те же заголовки категорий (строки на всю ширину). На странице не больше 50 строк, виртуализация не нужна. -->
-                                <ListBox.ItemsPanel>
+                                <ctl:RecyclingListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <ctl:CatalogGroupedPanel StackItems="True" HeaderInset="2"/>
                                     </ItemsPanelTemplate>
-                                </ListBox.ItemsPanel>
-                                <ListBox.ItemTemplate>
+                                </ctl:RecyclingListBox.ItemsPanel>
+                                <ctl:RecyclingListBox.ItemTemplate>
                                     <DataTemplate x:DataType="pos:CatalogProductTileVm">
                                         <Border Background="{DynamicResource BrushPanel}"
                                                 BorderBrush="{DynamicResource BrushBorder}"
@@ -982,7 +982,7 @@
                                                         ZIndex="1" dlg:ProductPhotoZoom.OpenOnClick="True"
                                                         ToolTip.Tip="{DynamicResource csh.catalog.photoZoomTooltip}"
                                                         IsVisible="{Binding ProductImagePath, Converter={x:Static conv:ShowProductPhotoConverter.Instance}}">
-                                                    <Image Source="{Binding ProductImagePath, Converter={x:Static conv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"
+                                                    <Image ctl:CatalogThumb.Path="{Binding ProductImagePath}"
                                                            Stretch="UniformToFill"/>
                                                 </Border>
                                                 <!-- Whole clickable area is a real Button (not a same-Z-layer sibling
@@ -1088,8 +1088,8 @@
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                                </ctl:RecyclingListBox.ItemTemplate>
+                            </ctl:RecyclingListBox>
                             </ScrollViewer>
                         </Grid>
                     </Grid>

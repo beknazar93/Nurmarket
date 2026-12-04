@@ -56,8 +56,12 @@ public partial class MarketplaceView
                 "Staff salary calculation by sales and shifts.", "Satış ve vardiyalara göre personel maaşı hesaplama.", "Xodimlar ish haqini sotuv va smenalar bo'yicha hisoblash."));
         yield return (TariffGate.Packs.Debts,
             Tr.T("Долги и отложенные чеки", "Карыздар жана кийинкиге калтырылган чектер", "Debts and parked receipts", "Borçlar ve bekletilen fişler", "Qarzlar va kechiktirilgan cheklar"),
-            Tr.T("Оплата долгов покупателей на кассе и отложенные чеки.", "Кассада сатып алуучулардын карызын төлөө жана кийинкиге калтырылган чектер.",
-                "Customer debt payments at the till and parked receipts.", "Kasada müşteri borç ödemeleri ve bekletilen fişler.", "Kassada xaridorlar qarzini to'lash va kechiktirilgan cheklar."));
+            // 2026-12-03: простой долг (продажа в долг, оплата, список должников) бесплатен на «Старте» — в пакете остальное; рассрочка — по сфере магазина, не по пакету
+            Tr.T("Отложенные чеки, напоминания должникам и долги по давности. Продажа в долг и оплата долга уже есть на «Старте».",
+                "Кийинкиге калтырылган чектер, карыздарларга эскертүү жана карыздар эскилиги боюнча. Карызга сатуу жана карыз төлөө «Старт» тарифинде бар.",
+                "Parked receipts, debt reminders and debts by age. Selling on credit and debt payments are already on “Start”.",
+                "Bekletilen fişler, borç hatırlatmaları ve süreye göre borçlar. Veresiye satış ve borç ödemesi «Start» tarifesinde zaten var.",
+                "Kechiktirilgan cheklar, qarz eslatmalari va qarzlar muddati bo'yicha. Qarzga sotish va qarz to'lovi «Start» tarifida bor."));
         yield return (TariffGate.Packs.Service,
             Tr.T("NurCRM, база знаний и поддержка", "NurCRM, билим базасы жана колдоо", "NurCRM, knowledge base and support", "NurCRM, bilgi bankası ve destek", "NurCRM, bilimlar bazasi va yordam"),
             Tr.T("Сайт NurCRM внутри программы, база знаний, удалённая тех. поддержка и журнал ошибок.",

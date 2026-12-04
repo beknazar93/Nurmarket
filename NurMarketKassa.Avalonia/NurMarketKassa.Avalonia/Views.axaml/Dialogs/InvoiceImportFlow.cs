@@ -11,6 +11,22 @@ using NurMarketKassa.Services.InvoiceImport;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
+/// <summary>2026-12-03: приём, в который переносится накладная из файла.</summary>
+public interface IInvoiceImportTarget
+{
+    Task LoadSuppliersAsync();
+    IReadOnlyList<PurchaseReceivingService.Supplier> Suppliers { get; }
+    /// <summary>Выбранный поставщик приёма; null — «без поставщика».</summary>
+    PurchaseReceivingService.Supplier? CurrentSupplier { get; }
+    IReadOnlyList<ReceivingLineVm> Lines { get; }
+    void SupplierCreated(PurchaseReceivingService.Supplier supplier);
+    void SelectSupplier(PurchaseReceivingService.Supplier supplier);
+    void ResetSupplier();
+    int AddLines(IReadOnlyList<ReceivingLineVm> lines);
+    void NoteInvoice(InvoiceImportEntry entry, string number, DateTime? date);
+    void ShowInfo(string text);
+}
+
 /// <summary>2026-10-27, просьба владельца «добавь загрузку электронных накладных»: порядок действий кнопки «Загрузить накладную» в Склад → Приёмка
 /// (касса и программа владельца — одно окно). Права → выбор файла → разбор в фоне → (при нужде) сопоставление столбцов → сверка с каталогом →
 /// окно предпросмотра → строки в обычную приёмку (WarehouseViewModel.RestoreReceivingLines) и поставщик. Оприходование — прежней кнопкой «Оприходовать»
@@ -50,7 +66,11 @@ public static class InvoiceImportFlow
     ];
 
     /// <summary>Нажатие «Загрузить накладную» (path == null — выбрать файл) или файл, брошенный в окно.</summary>
-    public static async Task RunAsync(Window owner, WarehouseViewModel vm, string? path = null)
+    public static Task RunAsync(Window owner, WarehouseViewModel vm, string? path = null) =>
+        RunAsync(owner, new WarehouseInvoiceTarget(vm, owner), path);
+
+    /// <summary>2026-12-03: то же для любого приёма (получатель строк — <see cref="IInvoiceImportTarget"/>): «Склад → Приёмка» и «Закупки → Приём товара».</summary>
+    public static async Task RunAsync(Window owner, IInvoiceImportTarget target, string? path = null)
     {
         if (_running)
             return;
@@ -88,7 +108,7 @@ public static class InvoiceImportFlow
                 }
             }
 
-            await ImportFileAsync(owner, vm, path).ConfigureAwait(true);
+            await ImportFileAsync(owner, target, path).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -101,7 +121,7 @@ public static class InvoiceImportFlow
         }
     }
 
-    private static async Task ImportFileAsync(Window owner, WarehouseViewModel vm, string path)
+    private static async Task ImportFileAsync(Window owner, IInvoiceImportTarget target, string path)
     {
         var name = Path.GetFileName(path);
         var load = await Task.Run(() => InvoiceImportService.Load(path)).ConfigureAwait(true);
@@ -133,13 +153,13 @@ public static class InvoiceImportFlow
         // Поставщики кассы (нужны для подбора по ИНН/названию); без связи список пуст — приёмка допустима и без поставщика.
         try
         {
-            await vm.LoadReceivingSuppliersAsync().ConfigureAwait(true);
+            await target.LoadSuppliersAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
         {
             PosLogger.Log($"INVOICE_IMPORT: список поставщиков не загрузился: {ex.Message}", "WARNING");
         }
-        var suppliers = vm.ReceivingSuppliers.Where(s => !string.IsNullOrEmpty(s.Id)).ToList();
+        var suppliers = target.Suppliers.Where(s => !string.IsNullOrEmpty(s.Id)).ToList();
 
         var doc = load.Document;
         var plan = await Task.Run(() => InvoicePlan.Build(doc)).ConfigureAwait(true);
@@ -154,8 +174,8 @@ public static class InvoiceImportFlow
             FileName = name,
             FileHash = hash,
             Suppliers = suppliers,
-            CurrentSupplier = vm.HasReceivingSupplier ? vm.ReceivingSupplier : null,
-            TakenCodes = () => vm.ReceivingLines.Select(l => (string?)l.Barcode).ToList(),
+            CurrentSupplier = target.CurrentSupplier,
+            TakenCodes = () => target.Lines.Select(l => (string?)l.Barcode).ToList(),
             // 2026-10-30: «＋» — форма «Новый поставщик» с полями из накладной (название, ИНН, номер накладной в примечании), защита от дубля по ИНН/названию,
             // без права «Склад» — подсказка «Попросите владельца» (SupplierResolve).
             CreateSupplier = OfflineModeHelper.UseLocalOperations ? null : async (window, known, prefill) =>
@@ -163,7 +183,7 @@ public static class InvoiceImportFlow
                 var created = await SupplierResolve.CreateAsync(window, known, prefill).ConfigureAwait(true);
                 if (created is null)
                     return null;
-                vm.SelectOrAddReceivingSupplier(created);
+                target.SupplierCreated(created);
                 return created;
             },
             RemapColumns = table2 is null ? null : async window =>
@@ -197,15 +217,15 @@ public static class InvoiceImportFlow
 
         // В приёмке уже есть строки другого поставщика — не смешиваем молча.
         var supplier = result.Supplier;
-        var supplierAction = InvoiceSupplierRule.Decide(supplier, vm.HasReceivingSupplier ? vm.ReceivingSupplier : null, vm.ReceivingLines.Count);
+        var supplierAction = InvoiceSupplierRule.Decide(supplier, target.CurrentSupplier, target.Lines.Count);
         if (supplierAction == ReceivingSupplierAction.ConfirmSwitch)
         {
             var ok = await PosDialogs.ConfirmYesNoModalAsync(owner,
-                T($"В приёмке уже есть {vm.ReceivingLines.Count} {Tr.Plural(vm.ReceivingLines.Count, "позиция", "позиции", "позиций")} поставщика «{vm.ReceivingSupplier.Name}». Добавить накладную «{supplier.Name}» к ним? Поставщик приёмки сменится на «{supplier.Name}».",
-                    $"Кабыл алууда «{vm.ReceivingSupplier.Name}» жеткирүүчүсүнүн {vm.ReceivingLines.Count} позициясы бар. «{supplier.Name}» накладнойун аларга кошосузбу? Кабыл алуунун жеткирүүчүсү «{supplier.Name}» болуп өзгөрөт.",
-                    $"The receiving list already has {vm.ReceivingLines.Count} items from “{vm.ReceivingSupplier.Name}”. Add the “{supplier.Name}” invoice to them? The supplier will change to “{supplier.Name}”.",
-                    $"Mal kabulde «{vm.ReceivingSupplier.Name}» tedarikçisinin {vm.ReceivingLines.Count} kalemi var. «{supplier.Name}» faturası onlara eklensin mi? Tedarikçi «{supplier.Name}» olarak değişecek.",
-                    $"Qabulda «{vm.ReceivingSupplier.Name}» yetkazib beruvchisining {vm.ReceivingLines.Count} pozitsiyasi bor. «{supplier.Name}» yuk xati ularga qo'shilsinmi? Yetkazib beruvchi «{supplier.Name}» ga o'zgaradi."),
+                T($"В приёмке уже есть {target.Lines.Count} {Tr.Plural(target.Lines.Count, "позиция", "позиции", "позиций")} поставщика «{target.CurrentSupplier!.Name}». Добавить накладную «{supplier.Name}» к ним? Поставщик приёмки сменится на «{supplier.Name}».",
+                    $"Кабыл алууда «{target.CurrentSupplier!.Name}» жеткирүүчүсүнүн {target.Lines.Count} позициясы бар. «{supplier.Name}» накладнойун аларга кошосузбу? Кабыл алуунун жеткирүүчүсү «{supplier.Name}» болуп өзгөрөт.",
+                    $"The receiving list already has {target.Lines.Count} items from “{target.CurrentSupplier!.Name}”. Add the “{supplier.Name}” invoice to them? The supplier will change to “{supplier.Name}”.",
+                    $"Mal kabulde «{target.CurrentSupplier!.Name}» tedarikçisinin {target.Lines.Count} kalemi var. «{supplier.Name}» faturası onlara eklensin mi? Tedarikçi «{supplier.Name}» olarak değişecek.",
+                    $"Qabulda «{target.CurrentSupplier!.Name}» yetkazib beruvchisining {target.Lines.Count} pozitsiyasi bor. «{supplier.Name}» yuk xati ularga qo'shilsinmi? Yetkazib beruvchi «{supplier.Name}» ga o'zgaradi."),
                 T("Приёмка", "Кабыл алуу", "Receiving", "Mal kabul", "Qabul"),
                 T("Добавить", "Кошуу", "Add", "Ekle", "Qo'shish"), T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(true);
             if (!ok)
@@ -222,13 +242,13 @@ public static class InvoiceImportFlow
         {
             if (supplierAction == ReceivingSupplierAction.ConfirmReset)
             {
-                var keep = vm.ReceivingSupplier!;
+                var keep = target.CurrentSupplier!;
                 var okReset = await PosDialogs.ConfirmYesNoModalAsync(owner,
-                    T($"В приёмке уже есть {vm.ReceivingLines.Count} {Tr.Plural(vm.ReceivingLines.Count, "позиция", "позиции", "позиций")} поставщика «{keep.Name}», а у этой накладной поставщик не выбран. Добавить накладную к ним? Поставщик приёмки сбросится на «Без поставщика» — приход и долг на «{keep.Name}» не запишутся.",
-                        $"Кабыл алууда «{keep.Name}» жеткирүүчүсүнүн {vm.ReceivingLines.Count} позициясы бар, ал эми бул накладнойдо жеткирүүчү тандалган эмес. Аларга кошосузбу? Кабыл алуунун жеткирүүчүсү «Жеткирүүчүсүз» болуп калат — «{keep.Name}» үчүн киреше жана карыз жазылбайт.",
-                        $"The receiving list already has {vm.ReceivingLines.Count} items from “{keep.Name}”, and this invoice has no supplier selected. Add it to them? The supplier will be reset to “No supplier” — no receipt or debt will be recorded for “{keep.Name}”.",
-                        $"Mal kabulde «{keep.Name}» tedarikçisinin {vm.ReceivingLines.Count} kalemi var, bu faturada ise tedarikçi seçilmedi. Onlara eklensin mi? Tedarikçi «Tedarikçisiz» olarak sıfırlanır — «{keep.Name}» için giriş ve borç yazılmaz.",
-                        $"Qabulda «{keep.Name}» yetkazib beruvchisining {vm.ReceivingLines.Count} pozitsiyasi bor, bu yuk xatida esa yetkazib beruvchi tanlanmagan. Ularga qo'shilsinmi? Yetkazib beruvchi «Yetkazib beruvchisiz» ga qaytadi — «{keep.Name}» uchun kirim va qarz yozilmaydi."),
+                    T($"В приёмке уже есть {target.Lines.Count} {Tr.Plural(target.Lines.Count, "позиция", "позиции", "позиций")} поставщика «{keep.Name}», а у этой накладной поставщик не выбран. Добавить накладную к ним? Поставщик приёмки сбросится на «Без поставщика» — приход и долг на «{keep.Name}» не запишутся.",
+                        $"Кабыл алууда «{keep.Name}» жеткирүүчүсүнүн {target.Lines.Count} позициясы бар, ал эми бул накладнойдо жеткирүүчү тандалган эмес. Аларга кошосузбу? Кабыл алуунун жеткирүүчүсү «Жеткирүүчүсүз» болуп калат — «{keep.Name}» үчүн киреше жана карыз жазылбайт.",
+                        $"The receiving list already has {target.Lines.Count} items from “{keep.Name}”, and this invoice has no supplier selected. Add it to them? The supplier will be reset to “No supplier” — no receipt or debt will be recorded for “{keep.Name}”.",
+                        $"Mal kabulde «{keep.Name}» tedarikçisinin {target.Lines.Count} kalemi var, bu faturada ise tedarikçi seçilmedi. Onlara eklensin mi? Tedarikçi «Tedarikçisiz» olarak sıfırlanır — «{keep.Name}» için giriş ve borç yazılmaz.",
+                        $"Qabulda «{keep.Name}» yetkazib beruvchisining {target.Lines.Count} pozitsiyasi bor, bu yuk xatida esa yetkazib beruvchi tanlanmagan. Ularga qo'shilsinmi? Yetkazib beruvchi «Yetkazib beruvchisiz» ga qaytadi — «{keep.Name}» uchun kirim va qarz yozilmaydi."),
                     T("Приёмка", "Кабыл алуу", "Receiving", "Mal kabul", "Qabul"),
                     T("Добавить", "Кошуу", "Add", "Ekle", "Qo'shish"), T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(true);
                 if (!okReset)
@@ -237,13 +257,13 @@ public static class InvoiceImportFlow
                     return;
                 }
             }
-            vm.ReceivingSupplier = vm.ReceivingSuppliers.FirstOrDefault(s => string.IsNullOrEmpty(s.Id)) ?? vm.ReceivingSupplier;
+            target.ResetSupplier();
             PosLogger.Log("INVOICE_IMPORT: у накладной нет выбранного поставщика — поставщик приёмки сброшен на «Без поставщика».", "INVOICE_IMPORT");
         }
 
         if (supplier is not null)
-            vm.SelectOrAddReceivingSupplier(supplier);
-        var added = vm.RestoreReceivingLines(result.Lines.ToList());
+            target.SelectSupplier(supplier);
+        var added = target.AddLines(result.Lines.ToList());
 
         var supplierKey = InvoiceImportRegistry.SupplierKey(supplier?.Inn is { Length: > 0 } sInn ? sInn : result.FileInn, supplier?.Name ?? result.FileSupplierName, supplier?.Id);
         var entry = new InvoiceImportEntry
@@ -264,11 +284,8 @@ public static class InvoiceImportFlow
         if (path is { Length: > 0 })
             InvoiceImportRegistry.StoreFile(entry, path);
         // 2026-10-27 (ревью Ск-2): перед «Оприходовать» окно снова сверит накладную с журналом (уже оприходована / лежит дважды).
-        vm.NoteInvoiceInReceiving(entry);
         // 2026-10-30 (нумерация закупок): номер и дата накладной поставщика уйдут вместе с приходом (в комментарии прихода, рядом с номером документа ПР-…).
-        vm.ReceivingSupplierDocNumber = result.Number;
-        vm.ReceivingSupplierDocDate = result.Date;
-        vm.ConfirmInvoiceRepeats = repeats => ConfirmRepeatsAsync(owner, repeats);
+        target.NoteInvoice(entry, result.Number, result.Date);
         var newCount = result.Lines.Count(l => l.IsNew);
         PosLogger.Log($"INVOICE_IMPORT: накладная {name} перенесена в приёмку — строк {added}, новых товаров {newCount}, сумма {result.Total:0.##}, поставщик {(supplier is null ? "не выбран" : "выбран")}, пропущено нераспознанных {result.Unrecognized}.", "INVOICE_IMPORT");
 
@@ -278,15 +295,36 @@ public static class InvoiceImportFlow
                            + (result.Date is { } d ? (result.Number.Length > 0 ? " " : "") + T("от", "күнү", "dated", "tarih", "sana") + " " + d.ToString("dd.MM.yyyy") : "");
         if (invoiceLabel.Length > 0)
             invoiceLabel = " " + invoiceLabel;
-        vm.ShowReceivingInfo(T($"Накладная{invoiceLabel} добавлена: строк {added}, на {result.Total:N2}. Проверьте цены продажи и нажмите «Оприходовать».",
+        target.ShowInfo(T($"Накладная{invoiceLabel} добавлена: строк {added}, на {result.Total:N2}. Проверьте цены продажи и нажмите «Оприходовать».",
             $"Накладной{invoiceLabel} кошулду: саптар {added}, {result.Total:N2}. Сатуу баасын текшерип, «Кирешеге алуу» басыңыз.",
             $"Invoice{invoiceLabel} added: {added} lines, {result.Total:N2}. Check the sale prices and press “Receive”.",
             $"Fatura{invoiceLabel} eklendi: {added} satır, {result.Total:N2}. Satış fiyatlarını kontrol edip «Stoğa al»'a basın.",
             $"Yuk xati{invoiceLabel} qo'shildi: {added} qator, {result.Total:N2}. Sotuv narxlarini tekshirib, «Kirim qilish»ni bosing."));
     }
 
+    /// <summary>2026-12-03: «Склад → Приёмка» как получатель накладной.</summary>
+    private sealed class WarehouseInvoiceTarget(WarehouseViewModel vm, Window owner) : IInvoiceImportTarget
+    {
+        public Task LoadSuppliersAsync() => vm.LoadReceivingSuppliersAsync();
+        public IReadOnlyList<PurchaseReceivingService.Supplier> Suppliers => vm.ReceivingSuppliers;
+        public PurchaseReceivingService.Supplier? CurrentSupplier => vm.HasReceivingSupplier ? vm.ReceivingSupplier : null;
+        public IReadOnlyList<ReceivingLineVm> Lines => vm.ReceivingLines;
+        public void SupplierCreated(PurchaseReceivingService.Supplier supplier) => vm.SelectOrAddReceivingSupplier(supplier);
+        public void SelectSupplier(PurchaseReceivingService.Supplier supplier) => vm.SelectOrAddReceivingSupplier(supplier);
+        public void ResetSupplier() => vm.ReceivingSupplier = vm.ReceivingSuppliers.FirstOrDefault(s => string.IsNullOrEmpty(s.Id)) ?? vm.ReceivingSupplier;
+        public int AddLines(IReadOnlyList<ReceivingLineVm> lines) => vm.RestoreReceivingLines(lines);
+        public void NoteInvoice(InvoiceImportEntry entry, string number, DateTime? date)
+        {
+            vm.NoteInvoiceInReceiving(entry);
+            vm.ReceivingSupplierDocNumber = number;
+            vm.ReceivingSupplierDocDate = date;
+            vm.ConfirmInvoiceRepeats = repeats => ConfirmRepeatsAsync(owner, repeats);
+        }
+        public void ShowInfo(string text) => vm.ShowReceivingInfo(text);
+    }
+
     /// <summary>2026-10-27 (ревью Ск-2): перед «Оприходовать» — накладная уже оприходована раньше или лежит в приёмке дважды. true — провести всё равно.</summary>
-    private static Task<bool> ConfirmRepeatsAsync(Window owner, IReadOnlyList<InvoiceImportEntry> repeats)
+    internal static Task<bool> ConfirmRepeatsAsync(Window owner, IReadOnlyList<InvoiceImportEntry> repeats)
     {
         var list = string.Join("; ", repeats.Take(3).Select(e => $"№ {(e.Number.Length > 0 ? e.Number : "—")} ({(e.SupplierName.Length > 0 ? e.SupplierName : "—")}, {e.LoadedAt:dd.MM.yyyy HH:mm})"));
         return PosDialogs.ConfirmYesNoModalAsync(owner,

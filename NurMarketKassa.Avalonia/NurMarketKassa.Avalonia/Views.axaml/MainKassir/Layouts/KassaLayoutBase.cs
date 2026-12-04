@@ -229,7 +229,7 @@ public class KassaLayoutBase : UserControl, ICatalogKeyboardSurface
         _hookedLines = null;
     }
 
-    private static readonly string[] CartRowClasses = { "cd-line", "mn-line", "pr-line", "tb-row" };
+    private static readonly string[] CartRowClasses = { "cd-line", "mn-line", "pr-line", "tb-row", "sk-line" }; // 2026-12-04: + «Простая касса»
 
     /// <summary>2026-11-06: В6 Д4-06 — только что добавленную строку чека (новая позиция сверху) подсвечиваем на 0,7 с цветом
     /// BrushAccentSoft и прокручиваем к ней: при скане подряд видно, что товар пробился и какой. Как в основном виде

@@ -55,16 +55,19 @@ public sealed class PhoneScanHandler
     private readonly Func<string, CancellationToken, Task<LookupResult>> _lookup;
     private readonly Func<string, CancellationToken, Task<EnqueueResult>> _enqueue;
     private readonly PhoneLinkPairing? _store;
+    private readonly PhoneScanBuffer? _buffer; // 2026-12-04: накопитель сканов
     private readonly Func<DateTime> _utcNow;
     private readonly object _gate = new();
     private readonly Dictionary<string, SeqMemory> _seen = new(StringComparer.Ordinal);
     private readonly HashSet<string> _inFlight = new(StringComparer.Ordinal);
 
     /// <param name="store">Список телефонов, где seq переживают перезапуск; null — только в памяти (стенды).</param>
+    /// <param name="buffer">Накопитель сканов: пока он включён, коды складываются в него, а не в чек.</param>
     public PhoneScanHandler(Func<CancellationToken, Task<bool>> isTillReady,
         Func<string, CancellationToken, Task<LookupResult>> lookup, Func<string, CancellationToken, Task<EnqueueResult>> enqueue,
-        PhoneLinkPairing? store = null, Func<DateTime>? utcNow = null)
+        PhoneLinkPairing? store = null, Func<DateTime>? utcNow = null, PhoneScanBuffer? buffer = null)
     {
+        _buffer = buffer;
         _isTillReady = isTillReady;
         _lookup = lookup;
         _enqueue = enqueue;
@@ -90,6 +93,11 @@ public sealed class PhoneScanHandler
         // Этот скан уже был принят (телефон повторил из-за потерянного ответа) — не добавляем второй раз.
         if (WasSeen(call.Phone, seq))
             return PhoneLinkReply.Success(PhoneLinkCodes.Duplicate, null, echo);
+
+        // 2026-12-04: накопитель включён — скан складывается в него (любое окно кассы, «старость» скана не важна: в чек он не идёт).
+        // QR клиента и QR-бейдж кассира (секрет) в накопитель не кладутся — идут обычным путём.
+        if (_buffer is { Collecting: true } buffer && !CashierBadgeCode.LooksLikeBadge(code) && !ClientQrCode.TryParse(code, out _))
+            return await CollectAsync(buffer, call.Phone, code, seq, echo, ct).ConfigureAwait(false);
 
         // 2026-10-27, ревью С-1: телефон прислал время скана — старый скан не должен попасть в чек следующего покупателя.
         if (TryReadSeq(call.Body["at"], out var scannedAt) && scannedAt > 0)
@@ -151,6 +159,54 @@ public sealed class PhoneScanHandler
 
         if (!string.IsNullOrWhiteSpace(foundName))
             echo["name"] = foundName;
+        return PhoneLinkReply.Success(PhoneLinkCodes.Added, null, echo);
+    }
+
+    /// <summary>2026-12-04: скан в накопитель. Незнакомый код тоже запоминаем — разобрать можно за кассой.</summary>
+    private async Task<PhoneLinkReply> CollectAsync(PhoneScanBuffer buffer, string phone, string code, long seq, JsonObject echo, CancellationToken ct)
+    {
+        var flightKey = phone + "|" + seq;
+        lock (_gate)
+        {
+            if (!_inFlight.Add(flightKey))
+                return PhoneLinkReply.Fail(PhoneLinkCodes.Busy, "Этот скан уже обрабатывается, повторите.", echo);
+        }
+        string? name = null;
+        try
+        {
+            var stored = code;
+            try
+            {
+                using var lookupCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                lookupCts.CancelAfter(LookupBudget);
+                var found = await _lookup(code, lookupCts.Token).ConfigureAwait(false);
+                if (found.Kind == LookupKind.Found)
+                    name = found.Name;
+                if (!string.IsNullOrWhiteSpace(found.Code))
+                    stored = found.Code!;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // поиск не уложился — кладём код без названия
+            }
+            if (!buffer.Add(stored, name))
+                return PhoneLinkReply.Fail(PhoneLinkCodes.Busy, Tr.T("Накопитель сканов не принял код: он полон или не записан. Перенесите накопленное.",
+                    "Скан топтогуч кодду кабыл алган жок: толгон же жазылган жок. Топтолгонду которуңуз.", "The scan collector did not accept the code: it is full or could not be saved. Transfer what is collected.",
+                    "Okutma biriktirici kodu kabul etmedi: dolu veya yazılamadı. Birikenleri aktarın.", "Skan to'plagich kodni qabul qilmadi: to'lgan yoki yozilmadi. To'planganini ko'chiring."), echo);
+            lock (_gate)
+            {
+                Remember(phone, seq);
+                AddedCount++;
+            }
+        }
+        finally
+        {
+            lock (_gate)
+                _inFlight.Remove(flightKey);
+        }
+        echo["name"] = Tr.T("В накопитель: ", "Топтогучка: ", "Collected: ", "Biriktirildi: ", "To'plagichga: ")
+                       + (string.IsNullOrWhiteSpace(name) ? Tr.T("код без названия", "аталышы жок код", "code without a name", "adsız kod", "nomsiz kod") : name);
+        echo["buffered"] = true;
         return PhoneLinkReply.Success(PhoneLinkCodes.Added, null, echo);
     }
 

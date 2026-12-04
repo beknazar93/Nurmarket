@@ -155,6 +155,19 @@ public static class ServerAddons
     /// <summary>То же для текущей компании кассы.</summary>
     public static bool IsGranted(string slug) => IsGranted(slug, UserPreferences.Instance.LastDataAccountKey);
 
+    // 2026-12-03 (решение владельца: «в тарифе Стандарт открыть всё»): свойства *Unlocked открыты без ключа и без включения на сервере.
+    // «Лояльность», «Ремонт» и «Trade-in» сами НЕ включаются (баллы меняют сумму к оплате, ремонт и trade-in добавляют разделы в меню):
+    // они входят в тариф и включаются одной кнопкой в Маркетплейсе без ключа.
+    /// <summary>Функция открыта тарифом «Стандарт» сама. В режиме <see cref="RawView"/> (запись на диск и в облако) — нет.</summary>
+    public static bool IncludedByPlan(string slug) =>
+        _rawDepth == 0 && slug is not ("loyalty" or "repair" or "trade_in") && Array.IndexOf(Slugs, slug) >= 0 && TariffGate.AllIncludedInPlan;
+
+    /// <summary>Открыта без ключа: тарифом «Стандарт» или сервером.</summary>
+    public static bool IsOpenWithoutKey(string slug, string? account) => IncludedByPlan(slug) || IsGranted(slug, account);
+
+    /// <summary>«Лояльность», включённая кнопкой на «Стандарте» (<see cref="UserPreferences.LoyaltyOnByPlan"/>), действует только на «Стандарте».</summary>
+    internal static bool LoyaltyByPlan(bool switchedOn) => switchedOn && _rawDepth == 0 && TariffGate.AllIncludedInPlan;
+
     /// <summary>2026-11-28: список addons этой компании уже получен (с сервера или из кэша на диске). Нет списка (не загружен, нет связи, ошибка, кэш другой компании) —
     /// «функции нет в списке» ещё ничего не значит, поэтому замки «закрыто, если сервер не включил» (редактор этикеток) в этом случае не закрывают.</summary>
     public static bool IsLoaded(string? account) => !string.IsNullOrEmpty(account) && Current(account) is not null;

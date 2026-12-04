@@ -62,8 +62,8 @@ public sealed class VariantEditorWindow : Window
         public ProductVariantDto Source = new();
         public TextBox Size = new() { Width = 90, Classes = { "modal-field" } };
         public TextBox Color = new() { Width = 140, Classes = { "modal-field" } };
-        public TextBox Price = new() { Width = 100, Classes = { "modal-field" } };
-        public TextBox Qty = new() { Width = 80, Classes = { "modal-field" } };
+        public TextBox Price = new() { Width = 100, Classes = { "modal-field", "digits" } };
+        public TextBox Qty = new() { Width = 80, Classes = { "modal-field", "digits" } };
         public TextBox Barcode = new() { Width = 170, Classes = { "modal-field" } };
         public CheckBox Active = new() { IsChecked = true, VerticalAlignment = VerticalAlignment.Center, MinHeight = 44 };
         public Control? View;

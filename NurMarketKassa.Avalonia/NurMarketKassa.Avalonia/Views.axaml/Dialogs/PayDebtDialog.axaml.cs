@@ -121,8 +121,14 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
             _showHistory = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(ShowUnpaid));
+            ApplyDebtSalesTitle();
         }
     }
+
+    // 2026-12-04 (живая проверка): под «Историей» оставался заголовок «Непогашенные продажи».
+    private void ApplyDebtSalesTitle() => DebtSalesTitleText.Text = ShowHistory
+        ? Tr.T("Погашенные продажи", "Төлөнгөн сатуулар", "Paid sales", "Ödenen satışlar", "To'langan sotuvlar")
+        : Tr.T("Непогашенные продажи", "Төлөнбөгөн сатуулар", "Unpaid sales", "Ödenmemiş satışlar", "To'lanmagan sotuvlar");
 
     public bool ShowUnpaid => !ShowHistory;
 
@@ -240,7 +246,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
         HeaderTitleText.Text = Tr.T("Оплата долга", "Карыз төлөө", "Debt payment", "Borç ödemesi", "Qarzni to'lash");
         ClientLabelText.Text = Tr.T("Клиент", "Клиент", "Client", "Müşteri", "Mijoz");
         ClientSearchBox.Watermark = Tr.T("Поиск по имени или телефону…", "Аты же телефону боюнча издөө…", "Search by name or phone…", "İsim veya telefonla ara…", "Ism yoki telefon bo'yicha qidirish…");
-        DebtSalesTitleText.Text = Tr.T("Непогашенные продажи", "Төлөнбөгөн сатуулар", "Unpaid sales", "Ödenmemiş satışlar", "To'lanmagan sotuvlar");
+        ApplyDebtSalesTitle();
         MinimizeButton.SetValue(ToolTip.TipProperty, Tr.T("Свернуть", "Кичирейтүү", "Minimize", "Küçült", "Yig'ish"));
         CloseWindowButton.SetValue(ToolTip.TipProperty, Tr.T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish"));
 
@@ -568,6 +574,9 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
                 else
                     DebtHistory.Add(row);
             }
+            _paidHistoryLoaded = false; // 2026-12-03: список перечитан — погашенные чеки для «Истории» читаются заново
+            if (ShowHistory)
+                _ = LoadPaidDebtHistoryAsync(clientId, gen);
             OnPropertyChanged(nameof(TotalOwedText));
             // 2026-09-28: сумма «Погасить одной суммой» — весь долг по умолчанию.
             OnDebtSalesReloaded();
@@ -643,6 +652,45 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
             }
         }
         return false;
+    }
+
+    private bool _paidHistoryLoaded;
+
+    /// <summary>2026-12-03 (живая проверка: «История» пуста даже сразу после погашения): оплаченный долг сервер переводит в статус paid, и в списке долговых чеков
+    /// его больше нет. Погашенные чеки читаются из покупок клиента — только когда открыта «История», на оплату это не влияет; не получилось — запись в журнал.</summary>
+    private async Task LoadPaidDebtHistoryAsync(string clientId, int gen)
+    {
+        try
+        {
+            var sales = await _salesApi.PosSalesByClientAsync(clientId, 4, _closedCts.Token).ConfigureAwait(true);
+            if (gen != _debtLoadGen)
+                return; // выбран другой клиент или список перечитан
+            var known = new HashSet<string>(DebtSales.Concat(DebtHistory).Select(r => r.Id), StringComparer.OrdinalIgnoreCase);
+            var all = DebtHistory.Concat(sales.Where(DebtSaleListRules.IsPaidDebt).Select(ToPaidDebtRow).Where(r => known.Add(r.Id)))
+                .OrderByDescending(r => r.CreatedAt).ToList();
+            DebtHistory.Clear();
+            foreach (var row in all)
+                DebtHistory.Add(row);
+            _paidHistoryLoaded = true;
+        }
+        catch (OperationCanceledException) when (_closedCts.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Оплата долга: история погашенных чеков не получена: {ex.Message}", "WARNING");
+        }
+    }
+
+    private static DebtSaleRow ToPaidDebtRow(JsonElement sale)
+    {
+        var row = ToDebtSaleRow(sale);
+        var paid = DebtSaleListRules.PaidDebtAmount(sale);
+        return new DebtSaleRow
+        {
+            Id = row.Id, Number = row.Number, DateDisplay = row.DateDisplay, CreatedAt = row.CreatedAt, FirstItemName = row.FirstItemName,
+            OriginalAmount = paid, OriginalAmountDisplay = MoneyText.Som(paid),
+        };
     }
 
     /// <summary>2026-10-18: долги клиента с точным остатком по сделкам (remaining_debt) — общий загрузчик окна кассы и
@@ -1398,7 +1446,12 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
     }
 
     private void ShowUnpaidTab_Click(object? sender, RoutedEventArgs e) => ShowHistory = false;
-    private void ShowHistoryTab_Click(object? sender, RoutedEventArgs e) => ShowHistory = true;
+    private void ShowHistoryTab_Click(object? sender, RoutedEventArgs e)
+    {
+        ShowHistory = true;
+        if (!_paidHistoryLoaded && _selectedClient is { } client)
+            _ = LoadPaidDebtHistoryAsync(client.Id, _debtLoadGen);
+    }
 
     private void MinimizeButton_Click(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void CloseButton_Click(object? sender, RoutedEventArgs e) => Close();

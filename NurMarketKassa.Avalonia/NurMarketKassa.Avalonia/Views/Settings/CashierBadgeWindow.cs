@@ -63,6 +63,9 @@ internal sealed class CashierBadgeWindow : Window
         (365, () => Tr.T("1 год", "1 жыл", "1 year", "1 yıl", "1 yil")),
     };
 
+    /// <summary>2026-12-04 (1.18.2, задача 6): бейдж, выпущенный в этом окне и не отозванный, — его забирает «Памятка входа», открывшая окно. Живёт только в памяти.</summary>
+    public CashierBadgeCard? IssuedCard { get; private set; }
+
     public CashierBadgeWindow(string employeeId, string name, string? login)
     {
         _employeeId = employeeId;
@@ -316,6 +319,7 @@ internal sealed class CashierBadgeWindow : Window
         _qr.Data = code;
         _qrFrame.IsVisible = true;
         _issuedUntil = days > 0 ? DateTimeOffset.UtcNow.AddDays(days) : null;
+        IssuedCard = Card();
         RefreshOutputs();
         _qrHint.Text = Tr.T("QR показан один раз: сохраните картинку и распечатайте (или покажите кассиру). Потеряли — выпустите новый. Кассы получат бейдж при следующем обновлении настроек (вход или до минуты).",
             "QR бир жолу көрсөтүлөт: сүрөттү сактап, басып чыгарыңыз (же кассирге көрсөтүңүз). Жоготсоңуз — жаңысын чыгарыңыз. Кассалар бейджди жөндөөлөр кийинки жаңыртылганда алат (кирүүдө же бир мүнөткө чейин).",
@@ -356,6 +360,7 @@ internal sealed class CashierBadgeWindow : Window
             PosLogger.Log("QR-бейдж сотрудника отозван.", "STAFF");
         }
         _code = null;
+        IssuedCard = null;
         _qr.Data = null;
         _qrFrame.IsVisible = false;
         RefreshOutputs();
@@ -390,6 +395,7 @@ internal sealed class CashierBadgeWindow : Window
             _qr.Data = code;
             _qrFrame.IsVisible = true;
             _issuedUntil = days > 0 ? DateTimeOffset.UtcNow.AddDays(days) : null;
+            IssuedCard = Card();
             RefreshOutputs();
             _qrHint.Text = Tr.T("QR показан один раз: сохраните картинку и распечатайте (или покажите кассиру). Потеряли — выпустите новый. Бейдж уже работает на всех кассах компании.",
                 "QR бир жолу көрсөтүлөт: сүрөттү сактап, басып чыгарыңыз (же кассирге көрсөтүңүз). Жоготсоңуз — жаңысын чыгарыңыз. Бейдж компаниянын бардык кассаларында иштейт.",
@@ -443,6 +449,7 @@ internal sealed class CashierBadgeWindow : Window
             PosLogger.Log("QR-бейдж сотрудника отозван на сервере.", "STAFF");
             _serverActive = null;
             _code = null;
+            IssuedCard = null;
             _qr.Data = null;
             _qrFrame.IsVisible = false;
             RefreshOutputs();
@@ -688,7 +695,7 @@ internal sealed class CashierBadgeWindow : Window
             ShowNotice(T5("Файл сохранён здесь: ", "Файл бул жерге сакталды: ", "The file is saved here: ", "Dosya buraya kaydedildi: ", "Fayl bu yerga saqlandi: ") + _lastSavedPath);
     }
 
-    private static string SafeName(string name)
+    internal static string SafeName(string name)
     {
         var chars = name.Trim().ToCharArray();
         for (var i = 0; i < chars.Length; i++)

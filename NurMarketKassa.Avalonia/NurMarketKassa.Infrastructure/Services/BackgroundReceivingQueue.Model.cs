@@ -72,6 +72,10 @@ public sealed class JobLine
     public double PurchasePrice { get; set; }
     /// <summary>2026-11-05 (функция 11): доля доп. расходов прихода на единицу — переживает перезапуск вместе с задачей.</summary>
     public double LandedExtraPerUnit { get; set; }
+
+    /// <summary>2026-12-03: бонусная строка прихода (закупка 0, себестоимость товара не меняется).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsBonus { get; set; }
     public double SalePrice { get; set; }
     public string OriginalName { get; set; } = "";
     public string OriginalUnit { get; set; } = "";
@@ -122,6 +126,7 @@ public sealed class JobLine
         Quantity = l.Quantity,
         PurchasePrice = l.PurchasePrice,
         LandedExtraPerUnit = l.LandedExtraPerUnit,
+        IsBonus = l.IsBonus, // 2026-12-03
         SalePrice = l.SalePrice,
         OriginalName = l.OriginalName,
         OriginalUnit = l.OriginalUnit,
@@ -171,6 +176,7 @@ public sealed class JobLine
         vm.Quantity = Quantity;
         vm.PurchasePrice = PurchasePrice;
         vm.LandedExtraPerUnit = LandedExtraPerUnit;
+        vm.IsBonus = IsBonus; // 2026-12-03: повтор из очереди остаётся бонусом (себестоимость товара не затирается)
         vm.SalePrice = SalePrice;
         if (PackSaleSize >= 2)
             vm.SetPackSale(true, PackSaleSize, keepNumbers: true); // 2026-11-07: строка снова «упаковка с поштучной продажей» (возврат в приёмку, повтор задачи); числа уже в упаковках — не пересчитываются (2026-11-10: и цены товара склада из штучных тоже)
@@ -384,7 +390,9 @@ public sealed record ReceivingJobRequest(
     string? SupplierDocNumber = null,
     DateTime? SupplierDocDate = null,
     // 2026-11-26 (ТОП-15 п. 4): номер ЭСФ поставщика (поле «№ ЭСФ» в шапке приёма товара).
-    string? EsfNumber = null);
+    string? EsfNumber = null,
+    // 2026-12-04 (В12): комментарий кассира к приходу (поле «Комментарий» в шапке приёма товара).
+    string? UserComment = null);
 
 /// <summary>Итог шага после прихода, который выполняет окно-источник (пакет Q4: деньги закупки). Done=false — повторить позже.</summary>
 public sealed record FinisherResult(bool Done, string? Text = null, IReadOnlyList<string>? Errors = null);

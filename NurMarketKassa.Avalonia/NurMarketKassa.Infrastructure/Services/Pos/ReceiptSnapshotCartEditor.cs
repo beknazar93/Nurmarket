@@ -350,7 +350,8 @@ public static partial class ReceiptSnapshotCartEditor
         RepairMissingProductIds(items);
         root["items"] = items;
         var line = FindLineByItemId(items, itemId);
-        if (line == null || LineSaleUnitKey(line) is not null || (line["is_custom"] is JsonValue c && c.TryGetValue<bool>(out var custom) && custom))
+        if (line == null || LineSaleUnitKey(line) is not null || line[ManualPriceField] != null // 2026-12-03: цена кассира главнее уровня клиента
+            || (line["is_custom"] is JsonValue c && c.TryGetValue<bool>(out var custom) && custom))
             return false;
         if (line[PriceLevelField] is JsonValue marked && marked.TryGetValue<string>(out var current) && string.Equals(current, levelId, StringComparison.Ordinal))
             return false;
@@ -371,7 +372,7 @@ public static partial class ReceiptSnapshotCartEditor
     /// <summary>2026-11-14 (ответ Умара 13.11 вечер): quote не знает единиц продажи, упаковок и вариантов («пересчёт только для строк без единицы/упаковки/варианта»), сервер такие строки по уровню тоже не пересчитывает.
     /// Строка подходит для цены уровня, если она обычная: с товаром, не «Доп. услуга», без sale_unit / sale_package_id / варианта.</summary>
     public static bool IsPriceLevelEligible(JsonElement it) =>
-        !CartDisplayHelper.IsCustomLine(it) && ProductSaleUnits.LineKey(it) is null
+        !CartDisplayHelper.IsCustomLine(it) && ProductSaleUnits.LineKey(it) is null && !IsManualPriceLine(it) // 2026-12-03: цену ввёл кассир — уровни и ступени не трогают
         && string.IsNullOrWhiteSpace(CartDisplayHelper.SalePackageId(it)) && string.IsNullOrWhiteSpace(CartDisplayHelper.ServerVariantId(it))
         && !string.IsNullOrEmpty(CartDisplayHelper.TryProductId(it));
 
@@ -896,6 +897,8 @@ public static partial class ReceiptSnapshotCartEditor
             return false;
         if (line["is_wholesale"] is JsonValue w && w.TryGetValue<bool>(out var wholesale) && wholesale)
             return false;
+        if (line[ManualPriceField] is JsonValue mp && mp.TryGetValue<bool>(out var manual) && manual)
+            return false; // 2026-12-03: цену ввёл кассир (по праву) — сверка с каталогом её не перетирает
         if (!string.IsNullOrWhiteSpace(ExtractId(line["sale_package_id"])) || !string.IsNullOrWhiteSpace(ExtractId(line["server_variant_id"])))
             return false;
         // 2026-10-27 (ревью денег, К-4/К-5): штука из пачки без id упаковки и весовая строка с этикетки «по сумме» — цену не сверяем:

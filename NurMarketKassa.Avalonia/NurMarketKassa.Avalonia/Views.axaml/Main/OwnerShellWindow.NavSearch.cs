@@ -82,6 +82,7 @@ public partial class OwnerShellWindow
     private void ApplyNavFilter()
     {
         WireNavSearch();
+        RestoreNavFavoritesHidden(); // 2026-12-04: спрятанное под «Избранным и недавними» — на место, дальше обычные правила
         NavSearchText.Watermark = Tr.T("Найти раздел", "Бөлүмдү табуу", "Find a section", "Bölüm bul", "Bo'limni topish");
         var query = (NavSearchText.Text ?? "").Trim();
         var filtering = query.Length > 0;
@@ -89,6 +90,7 @@ public partial class OwnerShellWindow
         if (OldMenu)
         {
             ShowNavNoMatch(ApplyOldNavVisibility(query) == 0);
+            ApplyNavFavorites(filtering);
             UpdateTabsBar(); // 2026-10-19: полоса вкладок прячется (вид сменили на «Старое»)
             return;
         }
@@ -117,6 +119,7 @@ public partial class OwnerShellWindow
         NavGroupTitle.Text = current?.Title ?? "";
         NavGroupTitle.IsVisible = !filtering && current != null;
         ShowNavNoMatch(filtering && shown == 0);
+        ApplyNavFavorites(filtering); // 2026-12-04: «Избранное и недавние» (OwnerShellWindow.NavFavorites.cs)
         // 2026-10-19, вид «Вкладки»: вкладки группы открытого раздела (OwnerShellWindow.Tabs.cs).
         UpdateTabsBar();
     }
@@ -361,6 +364,8 @@ public partial class OwnerShellWindow
             e.Handled = true;
             if (!string.IsNullOrEmpty(NavSearchText.Text))
                 NavSearchText.Text = "";
+            else if (_navFavoritesMode)
+                ShowNavFavorites(false);
             else
             {
                 Focus();

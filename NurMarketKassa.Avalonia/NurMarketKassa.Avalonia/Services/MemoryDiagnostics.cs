@@ -8,7 +8,7 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 
 /// <summary>2026-11-05 (аудит №3, Р3-01 / В4-05): память программы владельца росла с 0,4 до 2,9–3,65 ГБ за часы, причина не найдена.
 /// Диагностика для следующего замера (в журнал, без тяжёлых действий): раз в 5 минут — куча, частная память, дескрипторы, потоки, число окон,
-/// кэш картинок поиска фото; при превышении 1 ГБ (не чаще раза в час) — ещё и размер живых объектов после сборки; и по каждому разделу —
+/// кэш картинок поиска фото; при превышении 1 ГБ (не чаще раза в час) — отдельная строка-предупреждение (принудительной сборки с 03.12.2026 нет); и по каждому разделу —
 /// «до / через 8 с после» открытия и закрытия (<see cref="LogAround"/>), чтобы видно было, какой раздел держит гигабайты.</summary>
 public static class MemoryDiagnostics
 {
@@ -81,9 +81,7 @@ public static class MemoryDiagnostics
             if ((process.PrivateMemorySize64 > OverBytes || GC.GetTotalMemory(false) > OverBytes) && DateTime.UtcNow - _lastHeavyUtc > TimeSpan.FromHours(1))
             {
                 _lastHeavyUtc = DateTime.UtcNow;
-                var before = GC.GetTotalMemory(false);
-                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-                PosLogger.Log($"ПАМЯТЬ >1 ГБ: после сборки живых объектов {Mb(GC.GetTotalMemory(false))} МБ (было {Mb(before)}), {Snapshot()}; окон {windows}.", "WARNING");
+                ReportOverLimit(windows);
             }
         }
         catch (Exception ex)
@@ -91,6 +89,11 @@ public static class MemoryDiagnostics
             PosLogger.Log($"ПАМЯТЬ: замер не удался ({ex.Message}).", "DEBUG");
         }
     }
+
+    // 2026-12-03 (клиент: «касса не отвечает 2–3 минуты», слабый моноблок): раньше здесь была GC.Collect(blocking, compacting) ради цифры «живых объектов» —
+    // она останавливает поток интерфейса, а на ПК с выгруженной на диск памятью тянет из подкачки всю кучу. Теперь только запись; сборки делает сам .NET.
+    public static void ReportOverLimit(int windows) =>
+        PosLogger.Log($"ПАМЯТЬ >1 ГБ (принудительная сборка не запускается): {Snapshot()}; окон {windows}.", "WARNING");
 
     /// <summary>Что-то открыли/закрыли (раздел): строка «до» сразу и «через 8 с» с разницей — по ней видно, кто растит память.</summary>
     public static void LogAround(string what)

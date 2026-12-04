@@ -271,17 +271,21 @@ public partial class OwnerShellWindow
                     $"Azalan {_attnStockMore} ürün daha", $"Yana {_attnStockMore} ta mahsulot tugayapti"),
                 // 2026-10-20, аудит программы владельца: «на исходе 81» ≠ «Заканчивается 154» на Складе — правила разные, пишем какое.
                 // 2026-10-27, С-7: порог теперь один (меньше 10) — подпись говорит, откуда число, и что оно совпадает со Складом.
-                Tr.T("Остаток меньше 10 — то же правило, что «Заканчивается» на Складе",
-                    "Калдык 10дон аз — Кампадагы «Түгөнүп баратат» менен бирдей эреже",
-                    "Fewer than 10 left — the same rule as “Running low” in Warehouse",
-                    "10'dan az kaldı — Depodaki «Azalan» ile aynı kural",
-                    "Qoldiq 10 dan kam — Ombordagi «Tugayapti» bilan bir xil qoida"),
+                // 2026-12-03: правило «Склада» целиком — «Минимальный остаток» товара, а без него меньше 10 (и «Нет в наличии»).
+                Tr.T("Остаток не выше минимума товара (без минимума — меньше 10) — то же правило, что на Складе",
+                    "Калдык товардын минимумунан жогору эмес (минимум жок болсо — 10дон аз) — Кампадагыдай эреже",
+                    "At or below the product's minimum (under 10 if none) — the same rule as in Warehouse",
+                    "Ürünün asgarisinde veya altında (yoksa 10'dan az) — Depodaki ile aynı kural",
+                    "Qoldiq mahsulot minimumidan oshmaydi (minimum yo'q bo'lsa — 10 dan kam) — Ombordagi qoida"),
                 restock, "restock"));
 
         foreach (var row in urgent.Concat(waiting))
             AttentionList.Children.Add(row);
         AttentionList.IsVisible = AttentionList.Children.Count > 0;
-        AttentionEmptyText.IsVisible = AttentionList.Children.Count == 0;
+        // 2026-12-03: пока над списком есть ненулевые «Сроки / Заканчивается / Нет в наличии» (OwnerShellWindow.Bell.cs), «Всё в порядке» не пишем.
+        var counts = _noticeSnapshot.Counts;
+        var noticesWait = AttentionSummary.IsVisible && counts.ExpiryProducts + counts.Low + counts.OutOfStock > 0;
+        AttentionEmptyText.IsVisible = AttentionList.Children.Count == 0 && !noticesWait;
         // 2026-11-06 (Б-4): без связи блок не висит на «Загрузка…» — через 15 с (или сразу при известном обрыве связи) честно: данных сервера нет, показано своё.
         var dataLoaded = _attnStockLoaded && _attnDebtsLoaded && AttentionRentalsLoaded;
         var noLink = _offline || ServerOutageMonitor.IsOutage || OfflineModeHelper.SellLocally || SessionExpiryMonitor.IsExpired
@@ -410,9 +414,25 @@ public partial class OwnerShellWindow
         // «Обновить» 36 + промежуток 10 + период + 10 + кнопка (значок 18, промежуток 8, подпись, поля 28) + правое поле 18.
         var tools = 36 + 10 + segment + 10 + 18 + 8 + TextWidth(AskAiText.Text, 14) + 28 + 18;
         // 2026-10-19: у «Вкладок» кнопки окна — в полосе вкладок, не в шапке сводки.
-        var captions = TabsMenu ? 0 : 140;
+        // 2026-12-03: рядом с кнопками окна — колокольчик уведомлений.
+        var captions = TabsMenu ? 0 : 140 + BellRoom;
+        // 2026-12-03: с колокольчиком во второй строке учитываем и «Год назад» — иначе подпись Советника уезжала в третью строку.
+        if (_headerTwoRows && BellRoom > 0)
+            tools += OverviewTools.Children.OfType<Border>().Skip(1).Where(x => x.IsVisible).Sum(x => x.DesiredSize.Width);
         // В две строки инструменты стоят под заголовком; в одну — рядом с ним (заголовку — не меньше его ширины).
         return _headerTwoRows ? tools + captions : TextWidth(DashboardTitle.Text, 28) + 12 + tools + captions;
+    }
+
+    /// <summary>2026-12-03: сколько нужно шапке «Сводки» в одну строку, когда есть колокольчик: заголовок целиком, инструменты (Советник — значком) и кнопки окна.</summary>
+    private double OneRowWithBellNeeded()
+    {
+        if (string.IsNullOrEmpty(DashboardTitle.Text))
+            return 0;
+        var title = new FormattedText(DashboardTitle.Text, UiCulture, FlowDirection.LeftToRight,
+            new Typeface(DashboardTitle.FontFamily, FontStyle.Normal, DashboardTitle.FontWeight), DashboardTitle.FontSize, null).Width;
+        var tools = OverviewTools.Children.Where(x => x.IsVisible && !ReferenceEquals(x, AskAiButton)).Sum(x => x.DesiredSize.Width)
+                    + (AskAiButton.IsVisible ? 44 : 0) + 18;
+        return title + 12 + tools + 140 + BellRoom;
     }
 
     private bool _headerTwoRows;
@@ -421,7 +441,8 @@ public partial class OwnerShellWindow
     /// шапке «Сводки» (не телефон) — две строки: заголовок с датой, под ним «Обновить», период и Советник.</summary>
     private void FitHeaderRows(double width)
     {
-        var twoRows = !_phoneLayout && OverviewTools.IsVisible && width < 860;
+        // 2026-12-03: колокольчик занял место — в одну строку, только если заголовок «Сводки» целиком помещается рядом с инструментами.
+        var twoRows = !_phoneLayout && OverviewTools.IsVisible && (width < 860 || BellRoom > 0 && width < OneRowWithBellNeeded());
         if (twoRows == _headerTwoRows)
             return;
         _headerTwoRows = twoRows;

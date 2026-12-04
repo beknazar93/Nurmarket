@@ -108,6 +108,8 @@ public sealed class SupplierCardView : UserControl
         Grid.SetRow(_scroll, 2);
         root.Children.Add(_scroll);
         Content = root;
+        Background = Brushes.Transparent; // 2026-12-03: чтобы второй щелчок двойного нажатия по пустому месту карточки тоже дошёл до неё
+        AddHandler(PointerPressedEvent, OnSecondClick, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         ShowHeader();
         BuildTabs();
@@ -122,6 +124,21 @@ public sealed class SupplierCardView : UserControl
     }
 
     private bool _started;
+
+    // 2026-12-03 (задача «двойной щелчок по поставщику в списке открывает правку»): первый щелчок по строке уже открыл карточку, второй приходит сюда.
+    private long _secondClickUntil;
+
+    /// <summary>Карточку только что открыли щелчком по строке списка: второй щелчок двойного нажатия открывает «Изменить».</summary>
+    public void ExpectSecondClick() => _secondClickUntil = Environment.TickCount64 + 900;
+
+    private void OnSecondClick(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (e.ClickCount != 2 || Environment.TickCount64 > _secondClickUntil || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+        _secondClickUntil = 0;
+        e.Handled = true; // кнопка карточки под курсором не должна нажаться вторым щелчком
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () => await EditAsync().ConfigureAwait(true));
+    }
 
     /// <summary>Список досчитал долги (kpis) — плитки «Сводки» берут их.</summary>
     public void UpdateSummary(SupplierSummary? summary)
@@ -629,7 +646,7 @@ public sealed class SupplierCardView : UserControl
     }
 
     /// <summary>Перечитать карточку после записи долга (долги, kpis, закупки).</summary>
-    private async Task ReloadAsync()
+    internal async Task ReloadAsync()
     {
         _errors.Clear();
         _loading = true;
@@ -1192,8 +1209,23 @@ public sealed class SupplierCardView : UserControl
             return Soft(T("По этому запросу товаров нет.", "Бул сурам боюнча товар жок.", "No products match.", "Eşleşen ürün yok.", "Mos mahsulot yo'q."));
         var rows = shown.Select(p => ((p.Code.Length > 0 ? p.Name + " · " + p.Code : p.Name),
             p.Quantity <= 0 ? T("нет", "жок", "none", "yok", "yo'q") : p.Quantity.ToString("0.###", Ru), MoneyText.Som(p.PurchasePrice), MoneyText.Som(p.Price))).ToList();
+        // 2026-12-03 (задача «двойной щелчок по товару открывает правку»): та же карточка, что в «Склад → Товары», только с правом «Склад: редактирование».
+        var canEdit = ReceivingCardEditor.CanEdit();
         return SectionCards.LinesTable(this, rows, T("Товар", "Товар", "Product", "Ürün", "Mahsulot"), T("Остаток", "Калдык", "In stock", "Stok", "Qoldiq"),
-            T("Цена закупки", "Сатып алуу баасы", "Purchase price", "Alış fiyatı", "Xarid narxi"), T("Цена продажи", "Сатуу баасы", "Sale price", "Satış fiyatı", "Sotuv narxi"));
+            T("Цена закупки", "Сатып алуу баасы", "Purchase price", "Alış fiyatı", "Xarid narxi"), T("Цена продажи", "Сатуу баасы", "Sale price", "Satış fiyatı", "Sotuv narxi"),
+            activate: canEdit ? i => _ = EditProductAsync(shown[i]) : null,
+            activateHint: canEdit ? T("Двойной щелчок — изменить товар", "Эки жолу басуу — товарды өзгөртүү", "Double-click to edit the product", "Ürünü düzenlemek için çift tıklayın", "Mahsulotni o'zgartirish uchun ikki marta bosing") : null);
+    }
+
+    private async Task EditProductAsync(SupplierProduct product)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner || await ReceivingCardEditor.OpenAsync(owner, product.Id).ConfigureAwait(true) is not { } result)
+            return;
+        var i = _products.FindIndex(x => x.Id == product.Id);
+        if (i < 0)
+            return;
+        _products[i] = _products[i] with { Name = result.After.Title, Price = result.After.PriceValue, PurchasePrice = result.After.PurchasePrice, Quantity = result.After.Quantity };
+        Render();
     }
 
     // ── Возвраты ──

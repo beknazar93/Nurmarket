@@ -30,6 +30,7 @@ public sealed class SupplierEditDialog : Window
     private readonly TextBox _address;
     private readonly TextBlock _duplicate = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _phoneNeeded = new() { Name = "SupplierPhoneNeeded", FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _cancel;
     private readonly Button _ok;
     private bool _saving;
@@ -57,6 +58,11 @@ public sealed class SupplierEditDialog : Window
         _name = Field(main, 0, 0, T("Название или ФИО *", "Аталышы же аты-жөнү *", "Name or company *", "Ad veya firma *", "Nomi yoki F.I.Sh. *"),
             T("Например: ОсОО «Шоро»", "Мисалы: ЖЧК «Шоро»", "E.g. Shoro LLC", "Örn.: Shoro Ltd.", "Masalan: «Shoro» MChJ"));
         _phone = Field(main, 0, 2, T("Телефон *", "Телефон *", "Phone *", "Telefon *", "Telefon *"), "+996 555 123 456");
+        // 2026-12-04 (живая проверка): у поставщика без телефона «Сохранить» была неактивна без объяснения — причина написана под самим полем.
+        _phoneNeeded.Text = T("Без телефона не сохранить — впишите номер.", "Телефонсуз сакталбайт — номерди жазыңыз.", "A phone is required to save — enter a number.",
+            "Telefon olmadan kaydedilemez — numarayı yazın.", "Telefonsiz saqlanmaydi — raqamni yozing.");
+        Use(_phoneNeeded, TextBlock.ForegroundProperty, "BrushWarning");
+        ((StackPanel)_phone.Parent!).Children.Add(_phoneNeeded);
         Use(_duplicate, TextBlock.ForegroundProperty, "BrushText");
         panel.Children.Add(_duplicate);
 
@@ -190,6 +196,8 @@ public sealed class SupplierEditDialog : Window
     private void UpdateState()
     {
         _ok.IsEnabled = !_saving && !string.IsNullOrWhiteSpace(_name.Text) && !string.IsNullOrWhiteSpace(_phone.Text);
+        // в пустой новой форме не ругаемся заранее: подсказка появляется, когда название уже есть (или у сохранённого поставщика нет телефона)
+        _phoneNeeded.IsVisible = string.IsNullOrWhiteSpace(_phone.Text) && (_existing is not null || !string.IsNullOrWhiteSpace(_name.Text));
         _error.IsVisible = false;
         // Такой номер уже есть (последние 9 цифр) — подсказка, не запрет: у двух поставщиков бывает один агент.
         var digits = Digits(_phone.Text);

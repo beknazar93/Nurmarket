@@ -1241,13 +1241,14 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(width, height));
             window.OpenReceive(new ReceivePrefill(null, null, null, null, new[] { ("pk1", "Ак Кант 1 кг", "шт", 5.0, (double?)960.0), ("pk2", "Печенье", "шт", 12.0, (double?)18.5) }));
             UiShot.Settle(16);
-            var sums = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text is { } x && x.Contains("4\u00A0800,00", StringComparison.Ordinal)).ToList();
-            sums.Should().NotBeEmpty($"сумма строки 5 × 960 = 4 800,00 с неразрывными пробелами найдена ({tag})");
-            foreach (var t in sums.Where(t => t.FontWeight == FontWeight.SemiBold && !t.Text!.Contains('·')))
+            // 2026-12-03: «Сумма закупки» стала вписываемым полем (одна строка, без «сом») — проверяем, что число с неразрывным пробелом видно в поле целиком.
+            var sums = window.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible && t.Text is { } x && x.StartsWith("4\u00A0800", StringComparison.Ordinal)).ToList();
+            sums.Should().NotBeEmpty($"сумма строки 5 × 960 = 4 800 с неразрывным пробелом найдена ({tag})");
+            foreach (var t in sums)
             {
-                t.Text.Should().NotContain(" ", $"в сумме нет обычного пробела — перенос между числом и «сом» невозможен ({tag})");
-                var oneLine = new FormattedText(t.Text!, System.Globalization.CultureInfo.CurrentUICulture, t.FlowDirection, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, null).Height;
-                t.Bounds.Height.Should().BeLessThanOrEqualTo(oneLine + 4, $"сумма «{t.Text}» в одну строку ({tag})");
+                t.Text.Should().NotContain(" ", $"в сумме нет обычного пробела ({tag})");
+                var textWidth = new FormattedText(t.Text!, System.Globalization.CultureInfo.CurrentUICulture, t.FlowDirection, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, null).Width;
+                t.Bounds.Width.Should().BeGreaterThanOrEqualTo(textWidth + t.Padding.Left + t.Padding.Right - 1, $"сумма «{t.Text}» помещается в поле ({tag})");
             }
             var footer = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text is { } x && x.StartsWith(lang == AppLanguage.Kyrgyz ? "Позициялар" : "Позиций", StringComparison.Ordinal));
             var lineHeight = new FormattedText("Ag", System.Globalization.CultureInfo.CurrentUICulture, footer.FlowDirection, new Typeface(footer.FontFamily, footer.FontStyle, footer.FontWeight, footer.FontStretch), footer.FontSize, null).Height;

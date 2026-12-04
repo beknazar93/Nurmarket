@@ -83,7 +83,7 @@
                            FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushTextSoft}"/>
                 <Grid ColumnDefinitions="*,8,Auto,8,Auto">
-                    <TextBox x:Name="ValueBox"
+                    <TextBox Classes="digits" x:Name="ValueBox"
                              Height="46"
                              Padding="12,0"
                              FontSize="18"
@@ -115,6 +115,11 @@
             <TextBlock x:Name="PreviewText" IsVisible="False"
                        FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
                        Foreground="{DynamicResource BrushText}"/>
+
+            <!-- 2026-12-03 (задача «правка цены на кассе по праву»): виден только тому, кому разрешено менять цену. Надпись — в коде. -->
+            <Button x:Name="ChangePriceButton" IsVisible="False"
+                    Classes="modal-cancel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    MinHeight="44" Click="ChangePrice_Click"/>
 
         </StackPanel>
     </dlg:ModalShell>

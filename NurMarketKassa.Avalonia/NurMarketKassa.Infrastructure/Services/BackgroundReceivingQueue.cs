@@ -193,6 +193,8 @@ public sealed partial class BackgroundReceivingQueue
         }
         if (!string.IsNullOrWhiteSpace(request.EsfNumber))
             job.State.EsfNumber = DocumentNumberingCore.NormalizeEsf(request.EsfNumber); // 2026-11-26
+        if (DocumentNumberingCore.NormalizeUserComment(request.UserComment) is { Length: > 0 } userComment)
+            job.State.UserComment = userComment; // 2026-12-04 (В12)
         job.Signature = SignatureOf(job);
 
         lock (_sync)

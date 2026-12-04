@@ -1,7 +1,10 @@
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 
 namespace NurMarketKassa.AvaloniaHost.Services;
@@ -18,7 +21,15 @@ public static class NumericFocus
     public const string FieldClass = "numField";
     public const string ZeroClass = "numZero";
 
+    /// <summary>2026-12-03: пометка «поле цифр» только для своей экранной клавиатуры (цифры и замена первым набором); поведение физической клавиатуры не меняет.
+    /// Ставится полям, у которых нет других признаков числа (см. <see cref="IsDigitsInput"/>).</summary>
+    public const string DigitsClass = "digits";
+
     private static readonly Regex ZeroText = new(@"^\s*0+([.,]0*)?\s*$", RegexOptions.Compiled);
+    /// <summary>Подсказка-пример числа: «9100», «1 500 000», «10 %».</summary>
+    private static readonly Regex NumberExample = new(@"^\s*\d[\d\s]*([.,]\d+)?\s*%?\s*$", RegexOptions.Compiled);
+    /// <summary>Дробное число в поле: «388,00», «1 250,5», «-3.25».</summary>
+    private static readonly Regex DecimalText = new(@"^\s*-?(\d{1,3}(\s\d{3})+|\d+)[.,]\d{1,3}\s*$", RegexOptions.Compiled);
     private static bool _registered;
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextBox, object> EnteredWithZero = new();
 
@@ -38,6 +49,17 @@ public static class NumericFocus
     private static bool IsNumericField(TextBox box) =>
         box.Classes.Contains(FieldClass) || box.Classes.Contains(ZeroClass) || box.Classes.Contains("num")
         || IsZeroText(box.Watermark);
+
+    /// <summary>2026-12-03 (живая проверка 1.18.2: «Погасить одной суммой» открывала буквы, а набор дописывался к «388,00»): числовое ли поле для своей клавиатуры —
+    /// ОДНО правило на все окна кассы и программы владельца: открывается цифровая раскладка, первый набор после выбора поля заменяет значение. Признаки: классы
+    /// числовых полей (в том числе <see cref="DigitsClass"/>), NumericUpDown, текст по правому краю (так в программе оформлены суммы), подсказка-пример числа,
+    /// в поле уже стоит дробное число.</summary>
+    public static bool IsDigitsInput(TextBox box) =>
+        !box.AcceptsReturn
+        && (IsNumericField(box) || box.Classes.Contains(DigitsClass) || box.Classes.Contains("pay-amount")
+            || box.HorizontalContentAlignment == HorizontalAlignment.Right || box.TextAlignment == TextAlignment.Right
+            || NumberExample.IsMatch(box.Watermark ?? "") || DecimalText.IsMatch(box.Text ?? "")
+            || box.TemplatedParent is NumericUpDown || box.TemplatedParent is TemplatedControl { TemplatedParent: NumericUpDown });
 
     private static bool Applies(TextBox box) =>
         !box.IsReadOnly && box.PasswordChar == default && !box.AcceptsReturn;

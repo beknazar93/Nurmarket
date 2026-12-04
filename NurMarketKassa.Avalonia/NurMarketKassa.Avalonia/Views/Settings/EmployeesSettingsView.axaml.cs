@@ -664,7 +664,9 @@ public partial class EmployeesSettingsView : UserControl
             RefreshList();
 
             if (!string.IsNullOrWhiteSpace(created?.Password))
-                PosDialogHost.Show(new EmployeeCredentialsDialog(created.Email ?? dialog.Email, created.Password), owner);
+                // 2026-12-04 (1.18.2, задача 6): в том же окне — «Памятка входа» (печать/PDF, QR-бейдж)
+                PosDialogHost.Show(new EmployeeCredentialsDialog(created.Email ?? dialog.Email, created.Password, name,
+                    _roles.FirstOrDefault(r => r.Id == dialog.RoleId)?.Name ?? "", created.Id), owner);
 
             ShowLoadStatus(
                 Tr.T(

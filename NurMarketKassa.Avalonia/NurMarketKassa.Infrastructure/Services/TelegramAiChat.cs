@@ -355,6 +355,9 @@ public static class TelegramAiChat
     {
         // 2026-11-05: язык ответа — язык ИИ (интерфейс или явная команда «кыргызча жооп бер»), а не язык вопроса и не догадка модели.
         var rules = new StringBuilder(AiVoiceLanguage.Rule()).Append("\n\n").Append(OwnerCorePrompt);
+        // 2026-12-04 (ИИ-советник, первая волна): вывод первой строкой, «ПОЧЕМУ:»/«ДАЛЕЕ:» в конце. У накладной по фото своя строгая форма — без этого правила.
+        if (!image)
+            rules.Append(' ').Append(AdvisorAnswerShape.Rule);
         if (access.DeniedPrompt() is { Length: > 0 } denied)
             rules.Append(' ').Append(denied);
         var q = (question ?? "").ToLowerInvariant();

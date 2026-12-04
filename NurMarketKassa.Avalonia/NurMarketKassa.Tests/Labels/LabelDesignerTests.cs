@@ -9,6 +9,11 @@ using SkiaSharp;
 
 namespace NurMarketKassa.Tests.Labels;
 
+// 2026-12-04: в полном прогоне Library_MirrorsToSharedStoreSettings падал («json is null»): тесты тарифа (коллекция ServerAddonsStatic) параллельно обнуляют
+// общую настройку UserPreferences.LabelDesignsJson. Тесты «Моих шаблонов» идут без параллели с остальными.
+[CollectionDefinition("LabelDesignLibrary", DisableParallelization = true)]
+public sealed class LabelDesignLibraryCollection { }
+
 /// <summary>2026-11-21 («Редактор ценников»): модель шаблона со своими элементами, расчёты холста (сетка, границы, выравнивание), рисование своих
 /// элементов (GDI+ и сцена/Skia), PDF, «Мои шаблоны» (общие настройки магазина), данные товара для этикетки.</summary>
 [Collection("LabelDesignLibrary")]

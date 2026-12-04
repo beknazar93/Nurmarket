@@ -57,6 +57,25 @@ public static class FraudMonitor
         }
     }
 
+    /// <summary>2026-12-03: кассир изменил цену товара в чеке. Журнал пишется всегда (кто, когда, было, стало); в Telegram — если мониторинг включён.</summary>
+    public static void OnPriceChange(string product, double oldPrice, double newPrice, bool byPin)
+    {
+        try
+        {
+            var e = NewEvent(FraudKinds.PriceChange, Math.Round(newPrice, 2), subject: product);
+            e.Value = Math.Round(oldPrice, 2);
+            e.Note = byPin ? Tr.T("разрешил старший по PIN", "улуу PIN менен уруксат берди", "allowed by a senior's PIN", "yetkili PIN ile izin verdi", "katta xodim PIN bilan ruxsat berdi") : null;
+            PosLogger.Log($"ФРОД: {FraudText.Describe(e)}", "SECURITY");
+            FraudEventStore.Append(e);
+            if (AntiFraudSettingsStore.Current.Fraud is { Enabled: true, Telegram: true })
+                _ = NotifyAsync(new[] { e });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Антифрод: изменение цены не записано ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
+    }
+
     /// <summary>Строки убраны из чека (после записи в журнал удалений): крупные — сразу, «много за смену» — когда счётчик смены перешёл порог.</summary>
     public static void OnRemovals(IReadOnlyList<CartRemovalRecord> records)
     {

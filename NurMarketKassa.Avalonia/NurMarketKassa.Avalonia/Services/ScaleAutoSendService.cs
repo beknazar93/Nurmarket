@@ -104,8 +104,9 @@ public static class ScaleAutoSendService
     public static bool Supported(LabelScaleProfile profile) =>
         ScaleAutoSendPolicy.Supported(profile.Brand, string.Equals(profile.RongtaSource, "lan", StringComparison.OrdinalIgnoreCase), profile.ShtrikhDirect, MassaKVerified);
 
-    /// <summary>Номера PLU закреплены (была хотя бы одна ручная отправка) — иначе автоотправка молчит: у РС-200 номеров нет, там смотрим на «что на весах».</summary>
-    private static bool Prepared(LabelScaleProfile profile) => profile.PluNumbers.Count > 0 || profile.SentPlus.Count > 0;
+    /// <summary>Номера PLU закреплены (была хотя бы одна ручная отправка) — иначе автоотправка молчит: у РС-200 номеров нет, там смотрим на «что на весах».
+    /// 2026-12-03: при галочке «по умолчанию» (владелец её не включал) нужна настоящая отправка — одни закреплённые окном номера не повод самим писать на весы.</summary>
+    public static bool Prepared(LabelScaleProfile profile) => profile.SentPlus.Count > 0 || !profile.AutoSendByDefault && profile.PluNumbers.Count > 0;
 
     private static IReadOnlyList<ScaleAutoSendProfile> Profiles() =>
         LabelScaleStore.All.Select(p => new ScaleAutoSendProfile

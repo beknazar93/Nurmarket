@@ -173,7 +173,11 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
     }
 
     /// <summary>Остаток на складе до приёмки — для сверки с накладной.</summary>
-    public double StockBefore { get; init; }
+    public double StockBefore { get => _stockBefore; init => _stockBefore = value; }
+
+    // 2026-12-03: поля, а не авто-свойства, — после «✎ Изменить товар» из приёмки значения карточки перечитываются (ReceivingLineVm.CardEdit.cs); снаружи по-прежнему только init.
+    private double _stockBefore, _originalPurchasePrice, _originalSalePrice, _originalMarkupPercent;
+    private string _originalName = "", _originalUnit = "";
 
     public double Quantity
     {
@@ -222,6 +226,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
             if (Set(ref _purchasePrice, value))
             {
                 if (!_inTextSet) _purchaseRaw = null;
+                NoteDiscountOnPurchaseChange(); // 2026-12-03: цену поменяли не расчётом скидки — «бонус»/«скидка» снимаются
                 OnPropertyChanged(nameof(LineTotal));
                 OnPropertyChanged(nameof(PurchasePriceText));
                 OnPropertyChanged(nameof(PurchaseInputText)); // 2026-11-07: «Закупка» таблицы Склада — за упаковку или за штуку
@@ -409,7 +414,8 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
     // поле оставили пустым — возвращается прежнее значение этого поля (не «молча 1»); Esc — откат всей правки ячейки.
 
     private sealed record CellSnapshot(double Quantity, double Purchase, double Sale, double PackCount, double PiecesPerPack, double PackPrice, bool PackPriceTyped,
-        bool PurchaseManual, SalePriceMode SaleMode, PurchaseDefaultSource PurchaseSource, bool PackMode, bool PackSaleOn, string Name, string Barcode, string Unit);
+        bool PurchaseManual, SalePriceMode SaleMode, PurchaseDefaultSource PurchaseSource, bool PackMode, bool PackSaleOn, string Name, string Barcode, string Unit,
+        (bool Bonus, double Before, double List, double Percent) Discount); // 2026-12-03: Esc возвращает и «бонус»/«скидку»
 
     private CellSnapshot? _cellSnapshot;
 
@@ -431,7 +437,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
     /// <summary>Снимок значений строки для окна, где у каждого поля свой снимок («Закупки → Приём товара»: фокус нового поля приходит раньше ухода из старого).</summary>
     public object CaptureCellState() =>
         new CellSnapshot(_quantity, _purchasePrice, _salePrice, _packCount, _piecesPerPack, _packPrice, _packPriceTyped, _purchaseManual, _saleMode, PurchaseSource,
-            _packMode, _packSale, _productName, _barcode, _unit);
+            _packMode, _packSale, _productName, _barcode, _unit, DiscountState());
 
     /// <summary>Esc по своему снимку поля (<see cref="CaptureCellState"/>).</summary>
     public void RestoreCellState(object? state)
@@ -468,6 +474,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
                     _packPrice = s.PackPrice;
                     _packPriceTyped = s.PackPriceTyped;
                     PurchasePrice = s.Purchase;
+                    RestoreDiscountState(s.Discount);
                     _purchaseManual = s.PurchaseManual;
                     SalePrice = s.Sale; // автонаценка могла пересчитать продажу от набранной закупки
                     _saleMode = s.SaleMode;
@@ -500,6 +507,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
                 _packPriceTyped = s.PackPriceTyped;
                 Quantity = s.Quantity;
                 PurchasePrice = s.Purchase;
+                RestoreDiscountState(s.Discount);
                 SalePrice = s.Sale;
             }
             finally
@@ -1538,6 +1546,8 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
             var parts = new List<string> { SourceText };
             if (NameRenamed) // 2026-11-09: рядом с источником — отметка, что название карточки поменяется (не одним цветом)
                 parts.Add(L("название изменено", "аты өзгөрдү", "name changed", "ad değişti", "nomi o'zgargan"));
+            if (DiscountNoteText.Length > 0) // 2026-12-03: бонус и скидка видны под названием
+                parts.Add(DiscountNoteText);
             var category = NurMarketKassa.Services.ReceivingPricing.CategoryOf(this);
             if (!string.IsNullOrWhiteSpace(category))
                 parts.Add(category!);
@@ -1778,8 +1788,8 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
 
     /// <summary>Название и единица товара со склада на момент сканирования: если их поправили в
     /// приёмке, при проведении они уходят в карточку товара.</summary>
-    public string OriginalName { get; init; } = "";
-    public string OriginalUnit { get; init; } = "";
+    public string OriginalName { get => _originalName; init => _originalName = value; }
+    public string OriginalUnit { get => _originalUnit; init => _originalUnit = value; }
 
     public bool NameOrUnitChanged =>
         !IsNew
@@ -1788,12 +1798,12 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
 
     /// <summary>Цены товара на момент сканирования: по ним видно, менял ли кладовщик цену, и
     /// только тогда она уходит на сервер.</summary>
-    public double OriginalPurchasePrice { get; init; }
-    public double OriginalSalePrice { get; init; }
+    public double OriginalPurchasePrice { get => _originalPurchasePrice; init => _originalPurchasePrice = value; }
+    public double OriginalSalePrice { get => _originalSalePrice; init => _originalSalePrice = value; }
 
     /// <summary>2026-10-24 (Б0): поле markup_percent товара на сервере на момент сканирования (0 — не задано). Нужно только кнопке
     /// «Обновить цены продажи» как запасной источник прежней наценки, когда прежних цен для расчёта нет.</summary>
-    public double OriginalMarkupPercent { get; init; }
+    public double OriginalMarkupPercent { get => _originalMarkupPercent; init => _originalMarkupPercent = value; }
 
     // ------------------------------------------------------------------ 2026-10-24 (Б0, ТЗ «Склад» 4.2–4.3): наценка и подорожание
 

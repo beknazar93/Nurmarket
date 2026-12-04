@@ -52,6 +52,7 @@ public partial class MainWindow
             // отвязывается при закрытии; Shutdown() раньше останавливал порт навсегда — новое окно к серверу не подключалось.
             PhoneLinkHost.Attach(this, IsPhoneTillReadyAsync, TryEnqueuePhoneScanAsync);
             Closed += (_, _) => PhoneLinkHost.Detach(this);
+            InitPhoneBufferBar(); // 2026-12-04: накопитель сканов — полоса под шапкой (MainWindow.PhoneBuffer.cs)
         }
         catch (Exception ex)
         {
@@ -223,6 +224,13 @@ public partial class MainWindow
                 }
             };
             items.Add(refresh);
+        }
+
+        if (PhoneLinkHost.Supported)
+        {
+            var buffer = new MenuItem { Header = PhoneT("Накопитель сканов с телефона…", "Телефон скан топтогучу…", "Phone scan collector…", "Telefon okutma biriktirici…", "Telefon skan to'plagichi…") };
+            buffer.Click += async (_, _) => await OpenPhoneBufferAsync().ConfigureAwait(true); // 2026-12-04
+            items.Add(buffer);
         }
 
         var unprinted = watcher.Unprinted();

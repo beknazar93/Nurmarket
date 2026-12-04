@@ -269,7 +269,7 @@ public partial class OwnerShellWindow
             row.Children.Add(percent);
 
             // 2026-10-05: «В долг» — по нажатию подробные долги клиентов.
-            if (string.Equals(method?.Trim(), "debt", StringComparison.OrdinalIgnoreCase) && TariffGate.CanUseDebts)
+            if (string.Equals(method?.Trim(), "debt", StringComparison.OrdinalIgnoreCase) && TariffGate.CanUseDebtBasics)
             {
                 row.Background = Brushes.Transparent;
                 row.Cursor = new Cursor(StandardCursorType.Hand);
@@ -415,7 +415,9 @@ public partial class OwnerShellWindow
             low = CatalogCacheService.Products
                 // 2026-10-27, аудит владельца С-7: порог «мало» один на программу — тот же, что у «Склада» и аналитики склада
                 // (меньше 10, нулевые — «Нет в наличии»). Было «5 и меньше»: на Сводке 81 товар, на Складе 158.
-                .Where(p => !p.IsService && !string.IsNullOrWhiteSpace(p.Title) && p.Quantity < NurMarketKassa.Services.StockSyncService.LowStockThreshold)
+                // 2026-12-03: и «Минимальный остаток» товара — то же правило, что на «Складе» и в колокольчике (CatalogProductTileVm.IsLow).
+                .Where(p => !p.IsService && !string.IsNullOrWhiteSpace(p.Title)
+                            && (p.Quantity <= 0 || NurMarketKassa.Models.Pos.CatalogProductTileVm.IsLow(p.Quantity, p.MinQuantity)))
                 .OrderBy(p => p.Quantity)
                 .ThenBy(p => p.Title)
                 .ToList();
@@ -432,6 +434,7 @@ public partial class OwnerShellWindow
         _attnStockLoaded = true;
 
         ApplyLowSizes();
+        RecalcNotifications(); // 2026-12-03: колокольчик и числа «Требует внимания» — вместе с остатками
         RenderAttention();
     }
 
@@ -695,7 +698,7 @@ public partial class OwnerShellWindow
     /// <summary>2026-10-05: «Долги клиентов» — из меню и по нажатию на «В долг» в «Сводке».</summary>
     private void OpenDebts()
     {
-        if (TariffGate.CanUseDebts && Authorize(PosPermissions.ViewSales))
+        if (TariffGate.CanUseDebtBasics && Authorize(PosPermissions.ViewSales))
             OpenSection("debts", () => new DebtsWindow());
     }
 

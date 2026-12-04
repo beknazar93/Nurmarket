@@ -176,7 +176,31 @@ public partial class ScalesPluWindow : Window
         // 2026-09-29: совсем низкое окно (1024×768 при 150 % — 472 точки) — полосу «как касса читает
         // этикетки» прячем: иначе таблице товаров остаётся одна строка. Те же настройки — в
         // Настройки → Весы → «Штрих-код: вес / сумма».
-        BarcodeStrip.IsVisible = height >= 540;
+        BarcodeStrip.IsVisible = AdvancedOpen && height >= 540; // 2026-12-03: полоса штрих-кода — под «Дополнительно»
+    }
+
+    // ------------------------------------------------------------------ «Дополнительно» (2026-12-03: окно упрощено)
+
+    private static bool AdvancedOpen => UserPreferences.Instance.ScalesAdvancedOpen;
+
+    private void Advanced_Click(object? sender, RoutedEventArgs e)
+    {
+        var prefs = UserPreferences.Instance;
+        prefs.ScalesAdvancedOpen = !prefs.ScalesAdvancedOpen;
+        prefs.SaveToDisk();
+        ApplyBrandVisibility();
+        ApplyResponsiveLayout();
+    }
+
+    private void UpdateAdvancedButton()
+    {
+        var title = Tr.T("Дополнительно", "Кошумча", "More options", "Ek seçenekler", "Qo‘shimcha");
+        AdvancedButton.Content = title + (AdvancedOpen ? " ▴" : " ▾");
+        ToolTip.SetTip(AdvancedButton, Tr.T("Номера PLU, кнопки весов, штрих-код этикетки, лист кнопок и файл для весов.",
+            "PLU номерлери, тараза баскычтары, этикетканын штрих-коду, баскычтар барагы жана тараза үчүн файл.",
+            "PLU numbers, scale keys, label barcode, key sheet and the file for the scale.",
+            "PLU numaraları, tartı tuşları, etiket barkodu, tuş listesi ve tartı dosyası.",
+            "PLU raqamlari, tarozi tugmalari, yorliq shtrix-kodi, tugmalar varag‘i va tarozi uchun fayl."));
     }
 
     private string SelectedBrand => _brand;
@@ -278,7 +302,7 @@ public partial class ScalesPluWindow : Window
         var direct = (_brand == BrandShtrikh && ShtrikhDirect) || IsDahuaWire || IsShtrikhPc || IsCas; // 2026-11-06: у РС-200 «Код в ШК» — код товара в файле импорта
         var barcodeColumn = ProductsGrid.Columns.FirstOrDefault(c => Equals(c.Tag, "BarcodeCode"));
         if (barcodeColumn is not null)
-            barcodeColumn.IsVisible = direct;
+            barcodeColumn.IsVisible = direct && AdvancedOpen; // 2026-12-03
         // Клавиши быстрого доступа (B1h) — только ШТРИХ-ПРИНТ напрямую: у TM-30F, Rongta и сервера
         // NurCRM команды записи клавиш в кассе нет.
         var hotkeyColumn = ProductsGrid.Columns.FirstOrDefault(c => Equals(c.Tag, "Hotkey"));
@@ -287,7 +311,7 @@ public partial class ScalesPluWindow : Window
             // 2026-09-30: у Rongta кнопка всегда = PLU: «!0L» весы подтверждают, но раскладку не меняют
             // (проверено на весах владельца: кнопка 1 после «1 → 66» осталась на ячейке 1).
             // Вписанная кнопка у Rongta = новый PLU товара (ScalesPluWindow.Keys.cs, HotkeyEditAsPluAsync).
-            hotkeyColumn.IsVisible = (_brand == BrandShtrikh && ShtrikhDirect) || IsDahuaWire;
+            hotkeyColumn.IsVisible = AdvancedOpen && ((_brand == BrandShtrikh && ShtrikhDirect) || IsDahuaWire);
         // 2026-09-30: у Rongta кнопка открывает «Настройки весов Rongta» → «Штрих-код».
         BarcodeSettingsButton.IsVisible = direct;
         UpdateBarcodeExample();
@@ -522,7 +546,8 @@ public partial class ScalesPluWindow : Window
         var isRongta = IsRongta;
         var isAi = IsFileBrand;
         // Номера PLU нужны только прямой отправке и серверу Штрих-М (у Rongta — свой файл, у AI — CSV).
-        PluStartRow.IsVisible = (!isRongta || IsRongtaLan) && !isAi;
+        UpdateAdvancedButton();
+        PluStartRow.IsVisible = AdvancedOpen && (!isRongta || IsRongtaLan) && !isAi;
         // 2026-09-29: «Постоянный PLU за товаром» — только там, где номера раздаёт касса (сервер
         // NurCRM нумерует сам, галочка там ничего не меняла).
         SequentialPluCheck.IsVisible = KassaNumbering;
@@ -537,7 +562,7 @@ public partial class ScalesPluWindow : Window
             : IsCasFile ? CasSaveFileText() // 2026-11-13: CAS без сети — главная кнопка сохраняет файл для CL-Works
             : _sendButtonDefaultText;
         // У AI-весов главная кнопка уже сохраняет файл — вторая такая же не нужна.
-        SaveFileButton.IsVisible = !isAi && !IsCasFile; // 2026-11-13: у CAS без сети главная кнопка уже сохраняет файл
+        SaveFileButton.IsVisible = AdvancedOpen && !isAi && !IsCasFile; // 2026-11-13: у CAS без сети главная кнопка уже сохраняет файл
         SaveFileButton.Content = IsCas ? CasSaveFileText() // 2026-11-13: у CAS по сети файл для CL-Works — запасной путь
             : IsMassaK ? MassaKSaveFileText() // 2026-11-13: у Масса-К вместо файла — пробный пакет в журнал
             : IsTm || IsShtrikhPc
@@ -552,11 +577,11 @@ public partial class ScalesPluWindow : Window
             BrandCas => CasSubtitle(), // 2026-11-13
             // 2026-09-29: номера PLU закреплены за товарами (ScalesPluWindow.PinnedPlu.cs) — «подряд» больше нет.
             BrandTm => Tr.T(
-                "Отмеченные товары уйдут прямо на весы по сети. У каждого товара постоянный номер PLU (колонка PLU) — отправки его не меняют; в штрих-код этикетки весы напечатают «Код в ШК». Запасной путь — файл для «Русского масштаба» («Сохранить файл»).",
-                "Белгиленген товарлар тармак аркылуу түз таразага кетет. Ар бир товардын туруктуу PLU номери бар (PLU тилкеси) — жөнөтүүлөр аны өзгөртпөйт; этикетканын штрих-кодуна тараза «ШКдагы код» басат. Запас жол — «Русский масштаб» үчүн файл («Файлды сактоо»).",
-                "The ticked goods go straight to the scale over the network. Every product has a fixed PLU number (PLU column) that sending does not change; the scale prints the “Code in barcode” into the label barcode. Fallback — a file for “Russian Scale” (“Save file”).",
-                "İşaretli ürünler ağ üzerinden doğrudan tartıya gider. Her ürünün sabit bir PLU numarası var (PLU sütunu) — gönderimler onu değiştirmez; tartı etiket barkoduna «Barkoddaki kod»u basar. Yedek yol — «Russkiy Masshtab» için dosya («Dosyayı kaydet»).",
-                "Belgilangan tovarlar tarmoq orqali to‘g‘ridan-to‘g‘ri taroziga ketadi. Har bir tovarning doimiy PLU raqami bor (PLU ustuni) — yuborishlar uni o‘zgartirmaydi; tarozi yorliq shtrix-kodiga «Shtrix-koddagi kod»ni chop etadi. Zaxira yo‘l — «Russkiy Masshtab» uchun fayl («Faylni saqlash»)."),
+                "Отмеченные товары уйдут прямо на весы по сети. У каждого товара постоянный номер PLU (колонка PLU) — отправки его не меняют; в штрих-код этикетки весы напечатают «Код в ШК». Запасной путь — файл для «Русского масштаба» («Дополнительно» → «Сохранить файл»).",
+                "Белгиленген товарлар тармак аркылуу түз таразага кетет. Ар бир товардын туруктуу PLU номери бар (PLU тилкеси) — жөнөтүүлөр аны өзгөртпөйт; этикетканын штрих-кодуна тараза «ШКдагы код» басат. Запас жол — «Русский масштаб» үчүн файл («Кошумча» → «Файлды сактоо»).",
+                "The ticked goods go straight to the scale over the network. Every product has a fixed PLU number (PLU column) that sending does not change; the scale prints the “Code in barcode” into the label barcode. Fallback — a file for “Russian Scale” (“More options” → “Save file”).",
+                "İşaretli ürünler ağ üzerinden doğrudan tartıya gider. Her ürünün sabit bir PLU numarası var (PLU sütunu) — gönderimler onu değiştirmez; tartı etiket barkoduna «Barkoddaki kod»u basar. Yedek yol — «Russkiy Masshtab» için dosya («Ek seçenekler» → «Dosyayı kaydet»).",
+                "Belgilangan tovarlar tarmoq orqali to‘g‘ridan-to‘g‘ri taroziga ketadi. Har bir tovarning doimiy PLU raqami bor (PLU ustuni) — yuborishlar uni o‘zgartirmaydi; tarozi yorliq shtrix-kodiga «Shtrix-koddagi kod»ni chop etadi. Zaxira yo‘l — «Russkiy Masshtab» uchun fayl («Qo‘shimcha» → «Faylni saqlash»)."),
             BrandAi => Tr.T(
                 "Касса сохранит файл (PLU, название, единица, цена) — загрузите его программой весов. Прямой заливки нет: у AI-весов нет общего протокола.",
                 "Касса файлды сактайт (PLU, аталышы, бирдиги, баасы) — аны тараза программасы менен жүктөңүз. Түз жүктөө жок: AI таразанын жалпы протоколу жок.",
@@ -1611,11 +1636,11 @@ public partial class ScalesPluWindow : Window
                 ? ""
                 : rongta
                 // 2026-11-21 (просьба владельца «старые ячейки стирать»): вместо «касса не умеет» — подсказка про кнопку «Стереть старые ячейки…».
-                ? Tr.T($" Сменился PLU у товаров: {movesText}. В старых ячейках Rongta остались прежние товары — их можно стереть кнопкой «Стереть старые ячейки».",
-                       $" PLU өзгөргөн товарлар: {movesText}. Rongta'нын эски уячаларында мурунку товарлар калды — аларды «Эски уячаларды өчүрүү» баскычы менен өчүрсө болот.",
-                       $" PLU changed for: {movesText}. The old Rongta slots still hold the previous goods — you can erase them with the “Erase old slots” button.",
-                       $" PLU'su değişen ürünler: {movesText}. Rongta'nın eski hücrelerinde önceki ürünler kaldı — «Eski hücreleri sil» düğmesiyle silebilirsiniz.",
-                       $" PLU o‘zgargan tovarlar: {movesText}. Rongta eski kataklarida oldingi tovarlar qoldi — ularni «Eski kataklarni o‘chirish» tugmasi bilan o‘chirishingiz mumkin.")
+                ? Tr.T($" Сменился PLU у товаров: {movesText}. В старых ячейках Rongta остались прежние товары — их можно стереть: «Дополнительно» → «Стереть старые ячейки».",
+                       $" PLU өзгөргөн товарлар: {movesText}. Rongta'нын эски уячаларында мурунку товарлар калды — аларды «Кошумча» → «Эски уячаларды өчүрүү» аркылуу өчүрсө болот.",
+                       $" PLU changed for: {movesText}. The old Rongta slots still hold the previous goods — you can erase them: “More options” → “Erase old slots”.",
+                       $" PLU'su değişen ürünler: {movesText}. Rongta'nın eski hücrelerinde önceki ürünler kaldı — «Ek seçenekler» → «Eski hücreleri sil» ile silebilirsiniz.",
+                       $" PLU o‘zgargan tovarlar: {movesText}. Rongta eski kataklarida oldingi tovarlar qoldi — ularni «Qo‘shimcha» → «Eski kataklarni o‘chirish» orqali o‘chirishingiz mumkin.")
                 : Tr.T($" Сменился PLU у товаров: {string.Join(", ", tmPlan.PluMoves.Select(m => $"«{rowsById.GetValueOrDefault(m.ProductId)?.Name}» {m.From} → {m.To}"))}. Старые ячейки и клавиши TM-30F проверьте в «Русском масштабе».",
                        $" PLU өзгөргөн товарлар: {string.Join(", ", tmPlan.PluMoves.Select(m => $"«{rowsById.GetValueOrDefault(m.ProductId)?.Name}» {m.From} → {m.To}"))}. TM-30F'тин эски уячаларын жана баскычтарын «Русский масштаб»та текшериңиз.",
                        $" PLU changed for: {string.Join(", ", tmPlan.PluMoves.Select(m => $"“{rowsById.GetValueOrDefault(m.ProductId)?.Name}” {m.From} → {m.To}"))}. Check the old slots and keys of the TM-30F in “Russian Scale”.",

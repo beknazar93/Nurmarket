@@ -926,7 +926,7 @@
                                                               CommandParameter="{Binding}">
                                                     <PathIcon Data="{StaticResource IconMinus}"/>
                                                 </RepeatButton>
-                                                <TextBox Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5"
+                                                <TextBox Classes="digits" Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5"
                                                          MinWidth="52" Height="44"
                                                          Background="{DynamicResource BrushInputAlt}"
                                                          BorderBrush="{DynamicResource BrushInputBorder}"
@@ -1050,7 +1050,7 @@
                                           AutomationProperties.Name="{DynamicResource csh.cart.decreaseTooltip}" Command="{Binding DecreaseManualQuantityCommand}">
                                 <PathIcon Data="{StaticResource IconMinus}" Width="15" Height="15"/>
                             </RepeatButton>
-                            <TextBox Grid.Column="1"
+                            <TextBox Classes="digits" Grid.Column="1"
                                      Text="{Binding ManualQuantity}" MaxLength="5"
                                      VerticalContentAlignment="Center"
                                      BorderThickness="0"

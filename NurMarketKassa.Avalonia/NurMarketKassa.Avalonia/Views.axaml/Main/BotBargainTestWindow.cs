@@ -16,7 +16,7 @@ public sealed class BotBargainTestWindow : Window
 {
     private readonly IBotBargainApi? _api;
     private readonly string _productId;
-    private readonly TextBox _offer = new() { Width = 180, MaxLength = 12, HorizontalAlignment = HorizontalAlignment.Left }; // 2026-11-26 (стресс-тест): поле было по центру окна, оторвано от подписи
+    private readonly TextBox _offer = new() { Classes = { "digits" }, Width = 180, MaxLength = 12, HorizontalAlignment = HorizontalAlignment.Left }; // 2026-11-26 (стресс-тест): поле было по центру окна, оторвано от подписи
     private readonly CheckBox _reset = new() { Content = T("Начать торг заново", "Соодалашууну кайрадан баштоо", "Start bargaining over", "Pazarlığı baştan başlat", "Savdolashishni qaytadan boshlash") };
     private readonly Button _send = Btn(T("Предложить цену", "Баа сунуштоо", "Offer a price", "Fiyat öner", "Narx taklif qilish"), primary: true);
     private readonly TextBlock _decision = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };

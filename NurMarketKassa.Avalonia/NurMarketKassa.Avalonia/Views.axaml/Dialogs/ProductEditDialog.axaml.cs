@@ -126,6 +126,8 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
     /// <summary>2026-11-07 («при каждом изменении товара весь склад загружается заново»): код сохранённого товара на сервере (правка — его id, создание — id из ответа сервера) —
     /// по нему окно обновляет в каталоге только этот товар (CatalogCacheService.RefreshProductsAsync), а не весь каталог. null — товар записан только локально (нет связи / в очереди).</summary>
     public string? SavedProductId { get; private set; }
+    /// <summary>2026-12-03: что ушло из окна при успешном «Сохранить» существующего или нового товара — строка приёмки обновляется по нему («✎ Изменить товар», ReceivingCardEditor).</summary>
+    public ProductEditRequest? SavedRequest { get; private set; }
 
     /// <summary>2026-09-07, по просьбе пользователя: при добавлении товара по неизвестному
     /// штрихкоду со сканера форма показывает только название/штрихкод/остаток/цены — остальное
@@ -135,7 +137,7 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
 
     /// <summary>2026-11-21 (отчёт «Проверка сфер», п. 5; ответ Умара 20.11: варианты работают в любой сфере — показывать по модулю variants): вкладка «Размеры и цвета» есть у сферы с модулем variants (Одежда),
     /// а также у товара, у которого размеры уже заведены (чтобы их не потерять из виду после смены сферы). Без ответа сервера модуль берётся из профиля сферы (Одежда).</summary>
-    public bool ShowVariantsTab => !IsQuickAddMode && (ModuleFeatures.Variants || (_existing is { Id: { Length: > 0 } variantProductId } && VariantBarcodeIndex.ForProduct(variantProductId).Count > 0));
+    public bool ShowVariantsTab => ShowFullForm && (ModuleFeatures.Variants || (_existing is { Id: { Length: > 0 } variantProductId } && VariantBarcodeIndex.ForProduct(variantProductId).Count > 0));
 
     /// <summary>2026-10-30 (приёмка 1.17.65, «Права»): закупка, наценка, прибыль и закупка упаковки видны только ролям с правом «видеть закупку»
     /// (как в ревизии склада и во вкладке «Поступления»). Кассиру поля скрыты; внутри окна значение хранится лишь затем, чтобы сохранение
@@ -316,6 +318,7 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
         InitSerialsBlock(existing); // 2026-11-13 (сервер sn1311): серийники и гарантия товара — только сфера «Электроника»
         InitAutoPartBlock(existing); // 2026-11-20 (ТЗ «Автозапчасти», АЗ5): блок «Автозапчасть» — только сфера «Автозапчасти»
         InitNoFactoryBarcodeCheck(existing); // 2026-11-21: отметка «Без заводского штрихкода»
+        InitShortForm(); // 2026-12-04 (1.18.2, задача 4): подписи кнопок короткой формы нового товара
         InitBazaarTiersBlock(existing); // 2026-11-21 («Базар», модуль «Цена по количеству»): ступени цены товара
         InitVatBlock(existing); // 2026-11-14 (П0-1): «Ставка НДС» товара — только при включённой фискализации
         Opened += (_, _) => _ = LoadMinimumQuantityAsync();
@@ -324,7 +327,7 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
         // Совсем низкое окно (< 700: моноблок 1366×768 с масштабом 125 %) — ещё плотнее и без подсказки про скан.
         SizeChanged += (_, e) =>
         {
-            MainTabStack.Spacing = e.NewSize.Height < 700 ? 6 : e.NewSize.Height < 820 ? 10 : 20;
+            ApplyMainSpacing(e.NewSize.Height);
             ScanHintHost.IsVisible = e.NewSize.Height >= 700;
             // 2026-10-18, этап 5: карточка не выше 85 % экрана — на 1024×768 без заголовка «Цены» цены видны без прокрутки.
             PricesHeader.IsVisible = e.NewSize.Height >= 700;
@@ -713,9 +716,13 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
                     Category = category;
                 if (string.IsNullOrWhiteSpace(Brand) && brand != null)
                     Brand = brand;
+                // 2026-12-04: единица из общей базы, если сервер её отдаёт; выбранную вручную (не «шт») не трогаем.
+                var unit = NurMarketKassa.Services.GlobalProducts.GlobalProductFields.Unit(globalProduct);
+                if (unit is not null && Unit == "шт")
+                    Unit = unit;
                 GlobalFound = true;
                 GlobalStatus = "✓ " + Tr.T("Найдено в базе NurCRM: ", "NurCRM базасынан табылды: ", "Found in the NurCRM base: ", "NurCRM tabanında bulundu: ", "NurCRM bazasidan topildi: ")
-                               + string.Join(" · ", new[] { globalName, category, brand }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                               + string.Join(" · ", new[] { globalName, category, brand, unit is null ? null : UnitCatalog.Display(unit) }.Where(x => !string.IsNullOrWhiteSpace(x)))
                                + Tr.T(". Укажите цены и количество.", ". Бааларды жана санын көрсөтүңүз.", ". Enter the prices and quantity.", ". Fiyatları ve miktarı girin.", ". Narx va miqdorni kiriting.");
                 PosLogger.Log($"Карточка товара: по штрихкоду {code} из общей базы NurCRM подставлены название, категория и бренд.", "CATALOG");
             }

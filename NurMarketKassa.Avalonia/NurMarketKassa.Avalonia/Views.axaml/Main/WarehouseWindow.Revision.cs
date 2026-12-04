@@ -241,7 +241,7 @@ public partial class WarehouseWindow
             "Tek tek sayım için: her okutma 1 ekler (koli için kendi adedi), sayı yazmaya gerek yok.",
             "Donalab sanash uchun: har bir skan 1 qo'shadi (qadoqda — uning soni), son kiritish shart emas."));
 
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 0, 0, 8) };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 8) };
         _revCategoryBox.Margin = new Thickness(8, 0, 0, 0);
         _revPlusOne.Margin = new Thickness(12, 0, 0, 0);
         Grid.SetColumn(_revCategoryBox, 1);
@@ -249,6 +249,15 @@ public partial class WarehouseWindow
         top.Children.Add(_revSearchBox);
         top.Children.Add(_revCategoryBox);
         top.Children.Add(_revPlusOne);
+        // 2026-12-04: накопитель сканов с телефона — кнопка только когда им есть смысл пользоваться.
+        var phone = BulkButton("", primary: false);
+        phone.Name = "RevisionPhoneButton";
+        phone.MinHeight = 40;
+        phone.Margin = new Thickness(12, 0, 0, 0);
+        phone.Click += async (_, _) => await RevisionOpenPhoneBufferAsync().ConfigureAwait(true);
+        PhoneScanBufferWindow.WatchEntry(phone);
+        Grid.SetColumn(phone, 3);
+        top.Children.Add(phone);
 
         // --- фильтры: Все / Посчитанные / Не посчитанные / С расхождением
         var pillsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
@@ -399,6 +408,7 @@ public partial class WarehouseWindow
 
         _revFactBox = new TextBox
         {
+            Classes = { "digits" },
             Width = 120,
             MinHeight = 40,
             FontSize = 20,

@@ -145,7 +145,7 @@ public sealed class LabelDesignerUiTests : IDisposable
         {
             hub.Mode.Should().Be(LabelsHubMode.Print);
             var texts = hub.GetVisualDescendants().OfType<ToggleButton>().Select(b => UiDrive.TextOf(b)).ToList();
-            texts.Should().Contain(new[] { LabelsHubView.ModeText(LabelsHubMode.Print), LabelsHubView.ModeText(LabelsHubMode.Editor), LabelsHubView.ModeText(LabelsHubMode.Templates) });
+            texts.Should().Contain(new[] { LabelsHubView.BackToSimpleText, LabelsHubView.ModeText(LabelsHubMode.Editor), LabelsHubView.ModeText(LabelsHubMode.Templates) });
             // Нажатие по кнопкам режимов — настоящее.
             var editorButton = hub.GetVisualDescendants().OfType<ToggleButton>().First(b => UiDrive.TextOf(b) == LabelsHubView.ModeText(LabelsHubMode.Editor));
             UiDrive.Click(window, editorButton);

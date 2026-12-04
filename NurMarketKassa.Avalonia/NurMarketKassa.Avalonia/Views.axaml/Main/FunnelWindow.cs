@@ -170,6 +170,7 @@ public sealed class FunnelWindow : Window, IOwnerSection
         _nameBox = UiKit.Input(this, T("Клиент (имя)", "Кардар (аты)", "Client (name)", "Müşteri (ad)", "Mijoz (ism)"));
         _phoneBox = UiKit.Input(this, T("Телефон", "Телефон", "Phone", "Telefon", "Telefon"));
         _amountBox = UiKit.Input(this, T("Сумма, сом", "Сумма, сом", "Amount, som", "Tutar, som", "Summa, so'm"));
+        _amountBox.Classes.Add("digits");
         _noteBox = UiKit.Input(this, T("Заметка: что хочет, когда перезвонить", "Эскертме: эмне каалайт, качан чалуу", "Note: what they want, when to call back", "Not: ne istiyor, ne zaman aranacak", "Izoh: nima xohlaydi, qachon qo'ng'iroq qilish"));
         // 2026-10-05: длинная подсказка на телефоне обрезалась («Instagram к») — короткая, понятная на всех языках.
         _instagramBox = UiKit.Input(this, "@instagram");

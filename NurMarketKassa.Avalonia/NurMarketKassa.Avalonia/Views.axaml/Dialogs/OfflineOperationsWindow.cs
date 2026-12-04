@@ -40,7 +40,7 @@ internal sealed class OfflineOperationsWindow : Window
     // оплата долга
     private readonly TextBox _search = new() { Height = 40 };
     private readonly ListBox _clientsList = new() { MaxHeight = 190 };
-    private readonly TextBox _amount = new() { FontSize = 20, FontWeight = FontWeight.Bold, Height = 48, MaxLength = 14 };
+    private readonly TextBox _amount = new() { Classes = { "digits" }, FontSize = 20, FontWeight = FontWeight.Bold, Height = 48, MaxLength = 14 };
     private readonly ComboBox _method = new() { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
     private List<OfflineClientRecord> _clients = new();
     private OfflineClientRecord? _client;
@@ -185,7 +185,7 @@ internal sealed class OfflineOperationsWindow : Window
                 var done = priors.SelectMany(p => p.Lines).Where(l => l.Key == line.Key || (l.Key is null && string.Equals(l.Name, line.Name, StringComparison.OrdinalIgnoreCase))).Sum(l => l.Quantity);
                 var left = Math.Max(0, line.Quantity - done);
                 var check = new CheckBox { Content = $"{line.Name} — {Q(line.Quantity)} × {MoneyText.Amount(line.UnitPrice)}", IsEnabled = left > 1e-6, MinWidth = 320 };
-                var qty = new TextBox { Text = Q(left), Width = 90, IsEnabled = left > 1e-6, Height = 36 };
+                var qty = new TextBox { Classes = { "digits" }, Text = Q(left), Width = 90, IsEnabled = left > 1e-6, Height = 36 };
                 var hint = Soft(T($"осталось {Q(left)}", $"калды {Q(left)}", $"left {Q(left)}", $"kalan {Q(left)}", $"qoldi {Q(left)}"));
                 check.IsCheckedChanged += (_, _) => RecalcReturn();
                 qty.TextChanged += (_, _) => RecalcReturn();

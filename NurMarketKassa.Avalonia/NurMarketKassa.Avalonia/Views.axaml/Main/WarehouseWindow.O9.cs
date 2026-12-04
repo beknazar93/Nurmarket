@@ -51,6 +51,7 @@ public partial class WarehouseWindow
                 Avalonia.Controls.Grid.SetColumn(ReceivingFastNextCheck, 1);
             }
             ReceivingMarkupButton.Content = compact ? "⚙" : T("Наценка…", "Кошумча %…", "Markup…", "Kâr oranı…", "Ustama…");
+            _bulkOpsToggleText?.Invoke(); // 2026-12-04: короткая подпись «Действия» на узком окне
         });
     }
 

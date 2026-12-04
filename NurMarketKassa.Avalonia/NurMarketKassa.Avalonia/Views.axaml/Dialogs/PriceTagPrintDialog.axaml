@@ -95,11 +95,11 @@
                 <Grid x:Name="PromoFieldsPanel" IsVisible="False" ColumnDefinitions="*,12,*">
                     <StackPanel Grid.Column="0" Spacing="4">
                         <TextBlock Classes="field-label" Text="{DynamicResource priceTag.oldPriceLabel}" TextWrapping="Wrap"/>
-                        <TextBox x:Name="OldPriceBox" TextChanged="PromoFields_Changed"/>
+                        <TextBox Classes="digits" x:Name="OldPriceBox" TextChanged="PromoFields_Changed"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Spacing="4">
                         <TextBlock Classes="field-label" Text="{DynamicResource priceTag.discountLabel}" TextWrapping="Wrap"/>
-                        <TextBox x:Name="DiscountBox" Watermark="-20%" TextChanged="PromoFields_Changed"/>
+                        <TextBox Classes="digits" x:Name="DiscountBox" Watermark="-20%" TextChanged="PromoFields_Changed"/>
                     </StackPanel>
                 </Grid>
 

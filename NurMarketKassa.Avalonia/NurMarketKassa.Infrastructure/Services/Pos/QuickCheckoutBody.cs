@@ -394,6 +394,8 @@ public static class QuickCheckoutBody
     {
         if (it.TryGetProperty("is_wholesale", out var w) && w.ValueKind == JsonValueKind.True)
             return true;
+        if (ReceiptSnapshotCartEditor.IsManualPriceLine(it))
+            return true; // 2026-12-03: цену строки ввёл кассир по праву «Изменение цены в кассе»
         // 2026-10-27 (ревью денег, К-4/К-5): штука из пачки без id упаковки и весовая строка с этикетки «по сумме» — цена выбрана не по карточке товара.
         if (it.TryGetProperty(ReceiptSnapshotCartEditor.PieceSaleField, out var piece) && piece.ValueKind == JsonValueKind.True)
             return true;

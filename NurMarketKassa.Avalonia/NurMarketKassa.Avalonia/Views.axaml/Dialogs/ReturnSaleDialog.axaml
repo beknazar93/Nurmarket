@@ -290,7 +290,7 @@
                           <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushTextSoft}" Text="{Binding ReturnQtyLabel}"/>
                           <Button Classes="btn-secondary" Width="44" Height="44" Padding="0" Content="−"
                                   AutomationProperties.Name="{Binding ReturnQtyLessName}" Click="ReturnQtyLess_Click"/>
-                          <TextBox Classes="ModernInput" Width="84" TextAlignment="Center" Text="{Binding ReturnQuantityText, Mode=OneWay}"
+                          <TextBox Classes="ModernInput digits" Width="84" TextAlignment="Center" Text="{Binding ReturnQuantityText, Mode=OneWay}"
                                    AutomationProperties.Name="{Binding ReturnQtyBoxName}"
                                    LostFocus="ReturnQtyBox_LostFocus" KeyDown="ReturnQtyBox_KeyDown"/>
                           <Button Classes="btn-secondary" Width="44" Height="44" Padding="0" Content="+"

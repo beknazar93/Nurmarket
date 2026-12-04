@@ -70,8 +70,8 @@ public partial class OperationsSettingsView
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*"), RowDefinitions = new RowDefinitions("Auto,4,Auto"), MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Left };
             var pinLabel = SmallLabel(Tr.T("PIN руководителя выше, %", "Жетекчинин PIN коду жогору, %", "Manager PIN above, %", "Yönetici PIN'i üzerinde, %", "Rahbar PIN kodi yuqori, %"));
             var hardLabel = SmallLabel(Tr.T("Только владелец выше, %", "Ээси гана жогору, %", "Owner only above, %", "Yalnızca sahip üzerinde, %", "Faqat egasi yuqori, %"));
-            _bazaarPinPercent = new TextBox { Height = 44, MaxLength = 5, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
-            _bazaarHardPercent = new TextBox { Height = 44, MaxLength = 5, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+            _bazaarPinPercent = new TextBox { Classes = { "digits" }, Height = 44, MaxLength = 5, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+            _bazaarHardPercent = new TextBox { Classes = { "digits" }, Height = 44, MaxLength = 5, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
             Grid.SetColumn(hardLabel, 2);
             Grid.SetRow(_bazaarPinPercent, 2);
             Grid.SetRow(_bazaarHardPercent, 2);

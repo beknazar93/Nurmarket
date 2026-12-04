@@ -131,6 +131,26 @@ public static class DocumentNumberingCore
         return t.Length > 40 ? t[..40].TrimEnd() : t;
     }
 
+    // 2026-12-04 (видео клиента Umag, В12 «комментарий к приходу»): отдельного поля у сервера нет — комментарий кассира уходит частью служебного комментария
+    // прихода («…; комментарий: 2 коробки мятые»), поэтому виден на всех устройствах и в печати накладной.
+    public const int UserCommentMax = 300;
+
+    private static readonly Regex UserComment = new(@"(?:^|;)\s*комментарий:\s*(?<n>[^;]+?)\s*(?=;|$)", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    /// <summary>Комментарий кассира перед отправкой: одной строкой, без «;» (разделитель частей), не длиннее 300 знаков. Слова, которые читаются обратно
+    /// как номер документа или накладной поставщика, обезвреживаются — комментарий не должен подменить номера прихода.</summary>
+    public static string NormalizeUserComment(string? text)
+    {
+        var t = Regex.Replace((text ?? "").Replace(';', ',').Trim(), @"\s+", " ");
+        t = Marker.Replace(t, m => "N" + m.Value[1..]);
+        t = Regex.Replace(t, "накладная поставщика:", "накладная поставщика —", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return t.Length > UserCommentMax ? t[..UserCommentMax].TrimEnd() : t;
+    }
+
+    /// <summary>Комментарий кассира из служебного комментария прихода. Нет — пусто.</summary>
+    public static string UserCommentFromText(string? text) =>
+        string.IsNullOrEmpty(text) || UserComment.Match(text) is not { Success: true } m ? "" : m.Groups["n"].Value.Trim();
+
     /// <summary>Подходит ли номер ЭСФ под набранный запрос: без учёта регистра, пробелов, дефисов и «№»; запрос из 3+ знаков находит и по части номера.</summary>
     public static bool EsfMatches(string? esf, string? query)
     {

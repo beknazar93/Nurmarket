@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.InvoiceImport;
 
@@ -57,7 +58,8 @@ public sealed class InvoiceColumnMapWindow : Window
 
     // Основные поля (названия, штрихкод, количество, цены) и «Ещё столбцы».
     private static readonly InvoiceField[] MainFields = [InvoiceField.Name, InvoiceField.Barcode, InvoiceField.Quantity, InvoiceField.Price, InvoiceField.Retail];
-    private static readonly InvoiceField[] ExtraFields = [InvoiceField.Unit, InvoiceField.Article, InvoiceField.Sum, InvoiceField.SumWithVat, InvoiceField.VatRate];
+    private static readonly InvoiceField[] ExtraFields = [InvoiceField.Unit, InvoiceField.Article, InvoiceField.Sum, InvoiceField.SumWithVat, InvoiceField.VatRate,
+        InvoiceField.PriceDiscounted, InvoiceField.SumDiscounted, InvoiceField.DiscountPercent, InvoiceField.DiscountSum]; // 2026-12-03: скидка поставщика
 
     public InvoiceColumnMapWindow(ProductFileTable table, int headerIndex, InvoiceColumnMapping initial, string fileName)
     {
@@ -335,7 +337,7 @@ public sealed class InvoiceColumnMapWindow : Window
     private void RefreshExtraToggle()
     {
         var chosen = ExtraFields.Count(f => _mapping.ColumnOf(f) >= 0);
-        var text = T("Ещё столбцы: ед. изм., артикул, суммы, НДС", "Дагы мамычалар: өлчөм, артикул, суммалар, НДС", "More columns: unit, article, amounts, VAT", "Diğer sütunlar: birim, kod, tutarlar, KDV", "Yana ustunlar: birlik, artikul, summalar, QQS");
+        var text = T("Ещё столбцы: ед. изм., артикул, суммы, НДС, скидка", "Дагы мамычалар: өлчөм, артикул, суммалар, НДС, арзандатуу", "More columns: unit, article, amounts, VAT, discount", "Diğer sütunlar: birim, kod, tutarlar, KDV, indirim", "Yana ustunlar: birlik, artikul, summalar, QQS, chegirma");
         if (chosen > 0)
             text += T($" (выбрано: {chosen})", $" (тандалды: {chosen})", $" (chosen: {chosen})", $" (seçili: {chosen})", $" (tanlangan: {chosen})");
         _extraToggle.Content = (_extraRows.IsVisible ? "▴ " : "▾ ") + text;
@@ -368,7 +370,7 @@ public sealed class InvoiceColumnMapWindow : Window
 
         var nameOrCode = _mapping.ColumnOf(InvoiceField.Name) >= 0 || _mapping.ColumnOf(InvoiceField.Barcode) >= 0;
         var hasQty = _mapping.ColumnOf(InvoiceField.Quantity) >= 0 || _mapping.QuantityOne;
-        var hasPrice = new[] { InvoiceField.Price, InvoiceField.PriceWithVat, InvoiceField.Sum, InvoiceField.SumWithVat }.Any(f => _mapping.ColumnOf(f) >= 0);
+        var hasPrice = new[] { InvoiceField.Price, InvoiceField.PriceWithVat, InvoiceField.Sum, InvoiceField.SumWithVat, InvoiceField.PriceDiscounted, InvoiceField.SumDiscounted }.Any(f => _mapping.ColumnOf(f) >= 0);
         MarkCaption(InvoiceField.Name, !nameOrCode);
         MarkCaption(InvoiceField.Quantity, !hasQty);
         MarkCaption(InvoiceField.Price, !hasPrice);
@@ -442,7 +444,11 @@ public sealed class InvoiceColumnMapWindow : Window
                 FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis,
                 Text = (item.Barcode.Length > 0 ? item.Barcode : T("без штрихкода", "штрих-коду жок", "no barcode", "barkod yok", "shtrix-kodsiz"))
                        + $" · {InvoiceText.Num(item.Quantity)} {item.Unit}".TrimEnd()
-                       + " × " + (price > 0 ? InvoiceText.Num(price) : T("нет цены", "баасы жок", "no price", "fiyat yok", "narx yo'q")),
+                       + " × " + (item.IsBonus ? ReceivingLineVm.BonusWord
+                           : price > 0 ? InvoiceText.Num(price) : T("нет цены", "баасы жок", "no price", "fiyat yok", "narx yo'q"))
+                       // 2026-12-03: видно, что цена взята со скидкой
+                       + (!item.IsBonus && item.PriceBeforeDiscount is { } was ? T($" (было {InvoiceText.Num(was)})", $" ({InvoiceText.Num(was)} болчу)", $" (was {InvoiceText.Num(was)})",
+                           $" (önceki {InvoiceText.Num(was)})", $" (avval {InvoiceText.Num(was)})") : ""),
             };
             details.Bind(TextBlock.ForegroundProperty, details.GetResourceObservable("BrushTextSoft"));
             _preview.Children.Add(new StackPanel { Children = { name, details } });

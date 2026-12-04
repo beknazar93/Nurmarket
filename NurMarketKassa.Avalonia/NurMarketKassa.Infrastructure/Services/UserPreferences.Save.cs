@@ -61,6 +61,8 @@ public sealed partial class UserPreferences
                 TransferAutoWaybill = TransferAutoWaybill,
                 TransferAutoOther = TransferAutoOther,
                 AskQtyOnRepeatScan = AskQtyOnRepeatScan,
+                HeldReceiptStaysHeld = HeldReceiptStaysHeld, // 2026-12-03
+                RememberLastSearch = RememberLastSearch, // 2026-12-03
                 LabelGapMm = LabelGapMm,
                 LabelOffsetXMm = LabelOffsetXMm,
                 LabelOffsetYMm = LabelOffsetYMm,
@@ -128,6 +130,8 @@ public sealed partial class UserPreferences
                 MasterUnlockedThemeIds = MasterUnlockedThemeIds,
                 Autostart = Autostart,
                 AutoShowTouchKeyboard = AutoShowTouchKeyboard,
+                OwnScreenKeyboard = OwnScreenKeyboard ? true : null, // 2026-12-03: пока выключена — в файле настроек ничего нового
+                ScalesAdvancedOpen = ScalesAdvancedOpen ? true : null, // 2026-12-03
                 LastLoginEmail = null,
                 LastCatalogUserKey = LastCatalogUserKey,
                 LastDataAccountKey = LastDataAccountKey,
@@ -224,6 +228,8 @@ public sealed partial class UserPreferences
                 DebtPaymentOptionsCompanyId = DebtPaymentOptionsCompanyId,
                 LastDebtPaymentMethod = LastDebtPaymentMethod, // 2026-11-26
                 LoyaltyEnabled = LoyaltyEnabled,
+                LoyaltyOnByPlan = LoyaltyOnByPlan, // 2026-12-03
+                StandardPlanCompanyKey = StandardPlanCompanyKey, // 2026-12-03
                 ShowQuickProducts = ShowQuickProducts,
                 UpsellEnabled = UpsellEnabled,
                 ScaleBrand = ScaleBrand,
@@ -261,6 +267,7 @@ public sealed partial class UserPreferences
                 QuickCheckoutEnabled = QuickCheckoutEnabled,
                 AcceptLateEnabled = AcceptLateEnabled,
                 PosHotkeys = PosHotkeys,
+                SimpleKassa = SimpleKassa,
                 LastFilterDateFrom = LastFilterDateFrom,
                 LastFilterDateTo = LastFilterDateTo,
                 LastFilterClient = LastFilterClient,
@@ -272,6 +279,9 @@ public sealed partial class UserPreferences
                 LastFilterOnlyFavorite = LastFilterOnlyFavorite,
                 OwnerSidebarCollapsed = OwnerSidebarCollapsed,
                 OwnerNavCollapsedGroups = OwnerNavCollapsedGroups,
+                OwnerNavFavorites = OwnerNavFavorites,
+                OwnerNavRecent = OwnerNavRecent,
+                ShortNewProductForm = ShortNewProductForm,
                 OwnerMenuStyle = OwnerMenuStyle,
                 KassaMenuStyle = KassaMenuStyle,
                 KassaMenuCollapsedGroups = KassaMenuCollapsedGroups,
@@ -464,6 +474,8 @@ public sealed partial class UserPreferences
         public bool? TransferAutoWaybill { get; set; }
         public bool? TransferAutoOther { get; set; }
         public bool? AskQtyOnRepeatScan { get; set; }
+        public bool? HeldReceiptStaysHeld { get; set; } // 2026-12-03
+        public bool? RememberLastSearch { get; set; } // 2026-12-03
         public double? LabelGapMm { get; set; }
         public double? LabelOffsetXMm { get; set; }
         public double? LabelOffsetYMm { get; set; }
@@ -531,6 +543,8 @@ public sealed partial class UserPreferences
         public List<string>? MasterUnlockedThemeIds { get; set; }
         public bool? Autostart { get; set; }
         public bool? AutoShowTouchKeyboard { get; set; }
+        public bool? OwnScreenKeyboard { get; set; }
+        public bool? ScalesAdvancedOpen { get; set; }
         public string? LastLoginEmail { get; set; }
         public string? LastCatalogUserKey { get; set; }
         public string? LastDataAccountKey { get; set; }
@@ -630,6 +644,8 @@ public sealed partial class UserPreferences
         public string? DebtPaymentOptionsCompanyId { get; set; }
         public string? LastDebtPaymentMethod { get; set; }
         public bool? LoyaltyEnabled { get; set; }
+        public bool? LoyaltyOnByPlan { get; set; } // 2026-12-03
+        public string? StandardPlanCompanyKey { get; set; } // 2026-12-03
         public bool? ShowQuickProducts { get; set; }
         public bool? UpsellEnabled { get; set; }
         public string? ScaleBrand { get; set; }
@@ -669,6 +685,9 @@ public sealed partial class UserPreferences
         public bool? QuickCheckoutEnabled { get; set; }
         public bool? AcceptLateEnabled { get; set; }
         public Dictionary<string, string>? PosHotkeys { get; set; }
+        // 2026-12-04: пока «Простую кассу» не включали, в файле нет и самого поля
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SimpleKassaSettings? SimpleKassa { get; set; }
         public DateTime? LastFilterDateFrom { get; set; }
         public DateTime? LastFilterDateTo { get; set; }
         public string? LastFilterClient { get; set; }
@@ -680,6 +699,9 @@ public sealed partial class UserPreferences
         public bool? LastFilterOnlyFavorite { get; set; }
         public bool? OwnerSidebarCollapsed { get; set; }
         public string? OwnerNavCollapsedGroups { get; set; }
+        public string? OwnerNavFavorites { get; set; }
+        public string? OwnerNavRecent { get; set; }
+        public bool? ShortNewProductForm { get; set; }
         public string? OwnerMenuStyle { get; set; }
         public string? KassaMenuStyle { get; set; }
         public string? KassaMenuCollapsedGroups { get; set; }

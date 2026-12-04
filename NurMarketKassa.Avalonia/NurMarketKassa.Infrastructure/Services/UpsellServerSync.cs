@@ -80,7 +80,7 @@ public static class UpsellServerSync
                     ["product_id"] = r.ProductId,
                     ["trigger_product_ids"] = string.IsNullOrWhiteSpace(r.TriggerProductId) ? new List<string>() : new List<string> { r.TriggerProductId! },
                     ["cart_id"] = r.CartKey,
-                    ["sale_id"] = string.IsNullOrWhiteSpace(r.SaleId) ? null : r.SaleId,
+                    ["sale_id"] = string.IsNullOrWhiteSpace(r.SaleId) || QueuedSaleRef.IsPlaceholder(r.SaleId) ? null : r.SaleId, // 2026-12-03: временная ссылка очереди — не номер продажи
                     ["price"] = r.Price.ToString("0.00", CultureInfo.InvariantCulture),
                     ["score"] = Math.Round(r.Score, 4),
                     ["device_id"] = device,

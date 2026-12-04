@@ -952,6 +952,7 @@ public sealed class DebtReminderWindow : Window
     private TextBox NumberBox(int value)
     {
         var box = UiKit.Input(this, "", 38);
+        box.Classes.Add("digits");
         box.Width = 110;
         box.HorizontalAlignment = HorizontalAlignment.Left;
         box.Text = value.ToString(CultureInfo.InvariantCulture);

@@ -140,7 +140,7 @@ public sealed partial class SiteEditorWindow
 
             var limitField = Field(box, T("Потолок вызовов ИИ в сутки (пусто — как задано сервером)", "Суткасына ЖИ чакыруулар чеги (бош — сервер койгондой)",
                 "AI calls per day ceiling (empty — as set by the server)", "Günlük yapay zekâ çağrı sınırı (boş — sunucudaki gibi)", "Sutkada SI chaqiruvlari chegarasi (bo'sh — server belgilaganidek)"));
-            var limitBox = new TextBox { Text = s.DailyLimit?.ToString(CultureInfo.InvariantCulture) ?? "", MinHeight = 38, Width = 180, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = 7 };
+            var limitBox = new TextBox { Classes = { "digits" }, Text = s.DailyLimit?.ToString(CultureInfo.InvariantCulture) ?? "", MinHeight = 38, Width = 180, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = 7 };
             limitField.Children.Add(limitBox);
             limitField.Children.Add(Hint(T("Когда потолок исчерпан, сайт без ИИ покажет «Помощник занят» и кнопки связи (Telegram, WhatsApp, телефон), а сообщение дойдёт до продавца.",
                 "Чек түгөнгөндө сайт ЖИсиз «Жардамчы бош эмес» жана байланыш баскычтарын (Telegram, WhatsApp, телефон) көрсөтөт, билдирүү сатуучуга жетет.",

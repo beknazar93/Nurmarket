@@ -172,7 +172,7 @@
 
               <StackPanel Grid.Column="2" Spacing="4">
                 <TextBlock Text="{DynamicResource posSettings.print.retriesOnFailure}" Classes="FieldLabel"/>
-                <TextBox x:Name="ReceiptRetryBox" x:FieldModifier="public" Classes="ModernTextBox" Height="44"/>
+                <TextBox x:Name="ReceiptRetryBox" x:FieldModifier="public" Classes="ModernTextBox digits" Height="44"/>
               </StackPanel>
             </Grid>
 
@@ -217,7 +217,7 @@
 
               <StackPanel Grid.Column="2" Spacing="4">
                 <TextBlock Text="{DynamicResource posSettings.print.graphicsDots}" Classes="FieldLabel"/>
-                <TextBox x:Name="GraphicWidthBox" x:FieldModifier="public" Text="384" Classes="ModernTextBox" Height="44"/>
+                <TextBox x:Name="GraphicWidthBox" x:FieldModifier="public" Text="384" Classes="ModernTextBox digits" Height="44"/>
               </StackPanel>
 
               <StackPanel Grid.Column="4" Spacing="4">
@@ -239,7 +239,7 @@
             <Grid ColumnDefinitions="*,12,2.2*">
               <StackPanel Grid.Column="0" Spacing="4">
                 <TextBlock Text="{DynamicResource posSettings.print.charsPerLine}" Classes="FieldLabel"/>
-                <TextBox x:Name="ReceiptCharWidthBox" x:FieldModifier="public" Classes="ModernTextBox" Height="44"/>
+                <TextBox x:Name="ReceiptCharWidthBox" x:FieldModifier="public" Classes="ModernTextBox digits" Height="44"/>
               </StackPanel>
               <TextBlock Grid.Column="2" Text="{DynamicResource posSettings.print.widthHint}" Classes="FieldLabel"
                          TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -295,7 +295,7 @@
 
               <StackPanel Grid.Column="4" Spacing="4">
                 <TextBlock Text="{DynamicResource posSettings.print.escR}" Classes="FieldLabel"/>
-                <TextBox x:Name="ReceiptEscRBox" x:FieldModifier="public" Classes="ModernTextBox" Height="44"/>
+                <TextBox x:Name="ReceiptEscRBox" x:FieldModifier="public" Classes="ModernTextBox digits" Height="44"/>
               </StackPanel>
             </Grid>
             </Border>
@@ -466,7 +466,7 @@
             </Grid>
             <StackPanel Spacing="4">
               <TextBlock x:Name="DebtPenaltyLabel" x:FieldModifier="public" FontSize="13" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
-              <TextBox x:Name="DebtPenaltyBox" x:FieldModifier="public" Classes="ModernTextBox" Height="44" MaxLength="120"/>
+              <TextBox x:Name="DebtPenaltyBox" x:FieldModifier="public" Classes="ModernTextBox digits" Height="44" MaxLength="120"/>
               <TextBlock x:Name="RentalPenaltyLabel" x:FieldModifier="public" FontSize="13" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap" Margin="0,6,0,0"/>
               <TextBox x:Name="RentalPenaltyBox" x:FieldModifier="public" Classes="ModernTextBox" Height="44" Width="160" HorizontalAlignment="Left" Watermark="0"/>
             </StackPanel>

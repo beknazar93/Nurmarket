@@ -24,6 +24,25 @@ public static class ProductExpiryIndex
 
     public static bool IsLoaded => _loadedUtc > DateTime.MinValue;
 
+    // 2026-12-03 (задача D, колокольчик владельца): строки по партиям того же ответа (без партий на сервере — по товару) и время получения; лишних запросов нет.
+    private static IReadOnlyList<StockExpiringRow> _rows = [];
+    private static int _generation;
+
+    public static IReadOnlyList<StockExpiringRow> Rows => _rows;
+
+    public static DateTime? LoadedAtUtc => IsLoaded ? _loadedUtc : null;
+
+    /// <summary>2026-12-03: смена компании — сроки прежней забываются (и ответ запроса, начатого до смены, не применяется).</summary>
+    public static void Clear()
+    {
+        Interlocked.Increment(ref _generation);
+        Api.SalesApiService.InvalidateReportCache(); // общий кэш отчётов (15 с) без компании в ключе: иначе сроки прежней компании вернулись бы из него
+        _marks = new(StringComparer.OrdinalIgnoreCase);
+        _rows = [];
+        _loadedUtc = DateTime.MinValue;
+        _failedUtc = DateTime.MinValue;
+    }
+
     /// <summary>Сроки с сервера (из кеша, если моложе 5 минут). Ошибка — прежние данные.</summary>
     public static async Task<IReadOnlyDictionary<string, Mark>> RefreshAsync(bool force = false, CancellationToken ct = default)
     {
@@ -35,14 +54,18 @@ public static class ProductExpiryIndex
             if (!force && (DateTime.UtcNow - _loadedUtc < MaxAge || DateTime.UtcNow - _failedUtc < MaxAge))
                 return _marks;
             var today = DateTime.Today;
+            var generation = Volatile.Read(ref _generation); // 2026-12-03
             // 2026-11-19 (склад К-5): при признаке expiry_batches «Скоро истекает» считает сервер по партиям (stock/expiring/). Ответ не распознан или ошибка — прежний отчёт аналитики.
             if (Api.ServerCapabilities.Has(Api.ServerCapabilities.ExpiryBatches))
             {
                 try
                 {
-                    if (await StockServerApi.ExpiringAsync(null, ct).ConfigureAwait(false) is { } byBatches)
+                    if (await StockServerApi.ExpiringRowsAsync(null, ct).ConfigureAwait(false) is { } batchRows)
                     {
-                        _marks = byBatches.ToDictionary(r => r.ProductId, r => new Mark(r.ProductId, r.Name, r.Date, r.DaysLeft, r.Expired, r.Quantity), StringComparer.OrdinalIgnoreCase);
+                        if (generation != Volatile.Read(ref _generation))
+                            return _marks;
+                        _rows = batchRows;
+                        _marks = ServerStock.GroupExpiring(batchRows).ToDictionary(r => r.ProductId, r => new Mark(r.ProductId, r.Name, r.Date, r.DaysLeft, r.Expired, r.Quantity), StringComparer.OrdinalIgnoreCase);
                         _loadedUtc = DateTime.UtcNow;
                         _failedUtc = DateTime.MinValue;
                         return _marks;
@@ -70,7 +93,10 @@ public static class ProductExpiryIndex
                     marks[id] = new Mark(id, Str(row, "name") ?? "", date.Date, days, expired, qty);
                 }
             }
+            if (generation != Volatile.Read(ref _generation))
+                return _marks;
             _marks = marks;
+            _rows = marks.Values.Select(m => new StockExpiringRow(m.ProductId, m.Name, m.Date, m.DaysLeft, m.Expired, m.Quantity)).ToList();
             _loadedUtc = DateTime.UtcNow;
             _failedUtc = DateTime.MinValue;
             return marks;

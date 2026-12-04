@@ -26,4 +26,5 @@ public sealed record LastSaleInfo(
     string? CartJson,
     DateTime SoldAt,
     string? NonCashReceivedText = null,
-    string? SaleNumber = null);
+    string? SaleNumber = null,
+    string? QueueEntryId = null); // 2026-12-03: чек фоновой отправки — id записи очереди (= ключ); после отправки плашка получает id продажи

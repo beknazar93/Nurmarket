@@ -434,7 +434,7 @@ public sealed class SideMenuViewModel : ViewModelBase
         // 2026-11-13 (живая проверка доступов, замечание 7): «Оплата долга» — как «Клиенты и долги» на сайте: скрыта, когда выключены и «Клиенты», и «Долги».
         CanViewPayDebt = (_permissions?.HasPermission(PosPermissions.ViewSales) ?? true)
                          && ((_permissions?.HasPermission(PosPermissions.ViewClients) ?? true) || (_permissions?.HasPermission(PosPermissions.ViewDebts) ?? true))
-                         && NurMarketKassa.Services.TariffGate.CanUseDebts;
+                         && NurMarketKassa.Services.TariffGate.CanUseDebtBasics; // 2026-12-03: оплата долга — и на «Старте» без пакета
         CanViewCrm = NurMarketKassa.Services.TariffGate.CanUseService && owner;
         // 2026-10-27, аудит С-17: «Логи и ошибки» — только с правом «Настройки» (владелец/админ).
         CanViewErrorLogs = NurMarketKassa.Services.TariffGate.CanUseService && (_permissions?.HasPermission(PosPermissions.ViewSettings) ?? true);

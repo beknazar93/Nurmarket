@@ -40,31 +40,30 @@ public static class OskAvoidance
     private static DispatcherTimer? _watch;
 
     /// <summary>Вызывается после запуска/подъёма клавиатуры по касанию поля: через ~0,5 с (клавиатура ещё появляется) подвинуть окно/прокрутку.</summary>
-    public static void AfterKeyboardShown(TextBox box)
+    public static async void AfterKeyboardShown(TextBox box)
     {
         if (!OperatingSystem.IsWindows())
             return;
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(550) };
-        timer.Tick += (_, _) =>
+        try
         {
-            timer.Stop();
-            try
-            {
-                Adjust(box);
-            }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"OSK: подвинуть поле не удалось: {ex.Message}", "WARNING");
-            }
-        };
-        timer.Start();
+            // 2026-12-03: клавиатура запускается в фоне — 0,55 с отсчитываем после запуска, как раньше.
+            await WindowsOperatingSystemKeyboardService.Pending.ConfigureAwait(true);
+            await Task.Delay(TimeSpan.FromMilliseconds(550)).ConfigureAwait(true);
+            // 2026-12-03: поиск процесса osk и его окна — тоже не на потоке интерфейса.
+            if (await FindOskAsync().ConfigureAwait(true) is { } osk)
+                Adjust(box, osk);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"OSK: подвинуть поле не удалось: {ex.Message}", "WARNING");
+        }
     }
 
-    private static void Adjust(TextBox box)
+    private static Task<PixelRect?> FindOskAsync() => Task.Run(() => TryGetOskRect(out var r) ? r : (PixelRect?)null);
+
+    private static void Adjust(TextBox box, PixelRect osk)
     {
         if (TopLevel.GetTopLevel(box) is not Window window || !box.IsEffectivelyVisible)
-            return;
-        if (!TryGetOskRect(out var osk))
             return;
         var scale = window.RenderScaling > 0 ? window.RenderScaling : 1.0;
         var fieldBottom = box.PointToScreen(new Point(0, box.Bounds.Height)).Y;
@@ -97,11 +96,15 @@ public static class OskAvoidance
         if (_watch is not null)
             return;
         _watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _watch.Tick += (_, _) =>
+        var checking = false;
+        _watch.Tick += async (_, _) =>
         {
+            if (checking)
+                return;
+            checking = true;
             try
             {
-                if (TryGetOskRect(out _))
+                if (await FindOskAsync().ConfigureAwait(true) is not null)
                     return;
                 _watch?.Stop();
                 _watch = null;
@@ -117,6 +120,10 @@ public static class OskAvoidance
             catch (Exception ex)
             {
                 PosLogger.Log($"OSK: возврат окна на место: {ex.Message}", "WARNING");
+            }
+            finally
+            {
+                checking = false;
             }
         };
         _watch.Start();

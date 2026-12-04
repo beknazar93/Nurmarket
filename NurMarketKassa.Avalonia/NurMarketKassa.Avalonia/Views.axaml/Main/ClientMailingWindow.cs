@@ -1062,6 +1062,7 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
     private TextBox NumberBox(string value)
     {
         var box = UiKit.Input(this, "", 38);
+        box.Classes.Add("digits");
         box.Width = 110;
         box.HorizontalAlignment = HorizontalAlignment.Left;
         box.MaxLength = 9;

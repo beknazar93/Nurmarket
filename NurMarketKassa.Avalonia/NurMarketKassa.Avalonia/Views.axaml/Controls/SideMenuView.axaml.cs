@@ -206,6 +206,11 @@ public partial class SideMenuView : UserControl
         NewPurchasesText.Text = purchases;
         OldPurchasesText.Text = purchases;
         AutomationProperties.SetName(OldPurchasesButton, purchases);
+        // 2026-12-03: проверка цены без чека — в обоих видах меню.
+        var priceCheck = Views.Dialogs.PriceCheckDialog.ActionText;
+        NewPriceCheckText.Text = priceCheck;
+        OldPriceCheckText.Text = priceCheck;
+        AutomationProperties.SetName(OldPriceCheckButton, priceCheck);
         NewDeferredCartsText.Text = Tr.T("Отложенные чеки", "Калтырылган чектер", "Held receipts", "Bekletilen fişler", "Kechiktirilgan cheklar");
         PartsOrdersText.Text = Tr.T("Заказы под клиента", "Кардарга заказдар", "Customer orders", "Müşteri siparişleri", "Mijozga buyurtmalar"); // 2026-11-20: Автозапчасти
         // 2026-10-20 (живой аудит кассы, К16): X-отчёт — цифры открытой смены без закрытия.
@@ -215,7 +220,6 @@ public partial class SideMenuView : UserControl
         NewXReportText.Text = Tr.T("X-отчёт", "X-отчёт", "X-report", "X raporu", "X-hisobot");
         NewXReportHint.Text = Tr.T("без закрытия смены", "сменаны жаппай", "shift stays open", "vardiya açık kalır", "smenani yopmasdan");
         NewCustomerDisplayText.Text = Tr.T("Экран покупателя", "Сатып алуучунун экраны", "Customer display", "Müşteri ekranı", "Xaridor ekrani");
-        NewKeyboardText.Text = Tr.T("Клавиатура Windows", "Windows клавиатурасы", "Windows keyboard", "Windows klavyesi", "Windows klaviaturasi");
         MenuSearchBox.Watermark = Tr.T("Найти действие…", "Аракетти табуу…", "Find an action…", "İşlem bul…", "Amalni topish…");
         NewNothingFound.Text = Tr.T("Ничего не найдено. Попробуйте другое слово: «чек», «возврат», «склад»…",
             "Эч нерсе табылган жок. Башка сөз менен издеңиз: «чек», «кайтаруу», «кампа»…",
@@ -295,6 +299,10 @@ public partial class SideMenuView : UserControl
         }
         CustomerDisplayKeyText.Text = gesture;
         CustomerDisplayKeyText.IsVisible = !string.IsNullOrWhiteSpace(gesture);
+        // 2026-12-04 (живая проверка): выбрана своя клавиатура — пункт открывает её, а назывался «Клавиатура Windows».
+        NewKeyboardText.Text = Services.OwnKeyboard.Enabled
+            ? Tr.T("Экранная клавиатура", "Экрандагы клавиатура", "On-screen keyboard", "Ekran klavyesi", "Ekran klaviaturasi")
+            : Tr.T("Клавиатура Windows", "Windows клавиатурасы", "Windows keyboard", "Windows klavyesi", "Windows klaviaturasi");
     }
 
     // ── ячейки: права (IsVisible кнопки) + поиск ──
@@ -399,6 +407,7 @@ public partial class SideMenuView : UserControl
         ["MiEstimate"] = "смета расчёт материала калькулятор стройка ремонт estimate calculator keşif hesap smeta kalkulyator",
         ["MiClients"] = "клиент клиенты покупатель customer client кардар müşteri musteri mijoz xaridor",
         ["MiPartsOrders"] = "заказ под клиента предоплата запчасти customer order prepayment кардарга заказ sipariş buyurtma",
+        ["MiPriceCheck"] = "проверка цены цена сколько стоит прайс price check how much баа текшерүү канча турат fiyat sorgulama kaç para narx tekshirish qancha turadi",
         ["MiDeferredCarts"] = "отлож отложенные корзина пауза hold held deferred калтыр кийинкиге bekle kechiktir savat",
         ["MiWarehouse"] = "склад товар товары остаток stock warehouse inventory кампа товар depo stok ombor tovar",
         // 2026-10-22 (закупки как в вебе): «закупки», «приход», «поставщик», «накладная» — на 5 языках.
@@ -969,6 +978,12 @@ public partial class SideMenuView : UserControl
     private void CloseShift_Click(object? sender, RoutedEventArgs e) => RunToolbar(m => m.Toolbar.CloseShiftCommand);
 
     private void DeferredCarts_Click(object? sender, RoutedEventArgs e) => RunToolbar(m => m.Basket.OpenDeferredCartsCommand);
+
+    private void PriceCheck_Click(object? sender, RoutedEventArgs e)
+    {
+        CloseMenu();
+        (_top as NurMarketKassa.AvaloniaHost.Views.MainKassir.MainWindow)?.ShowPriceCheck();
+    }
 
     /// <summary>2026-10-20 (живой аудит кассы, К16): «X-отчёт» — окно «Просмотр смены» по открытой смене (MainWindow.ShowXReport).</summary>
     private void XReport_Click(object? sender, RoutedEventArgs e)

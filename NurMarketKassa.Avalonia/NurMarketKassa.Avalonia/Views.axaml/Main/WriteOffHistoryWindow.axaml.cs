@@ -17,9 +17,54 @@ public partial class WriteOffHistoryWindow : Window
 {
     private List<HistoryRow> _allRows = new();
 
+    // 2026-12-04 (1.18.2, задача 2): период отчёта. Порядок — как кнопки; 0 — «Всё время» (как было до периодов).
+    private int _period;
+
+    /// <summary>Догрузка списаний других касс (только программа владельца) — проверки ждут её.</summary>
+    public System.Threading.Tasks.Task Pending { get; private set; } = System.Threading.Tasks.Task.CompletedTask;
+
+    private static string[] PeriodTexts => new[]
+    {
+        Tr.T("Всё время", "Бардык убакыт", "All time", "Tüm zamanlar", "Butun davr"),
+        Tr.T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun"),
+        Tr.T("7 дней", "7 күн", "7 days", "7 gün", "7 kun"),
+        Tr.T("Этот месяц", "Ушул ай", "This month", "Bu ay", "Shu oy"),
+        Tr.T("Прошлый месяц", "Өткөн ай", "Last month", "Geçen ay", "O'tgan oy"),
+    };
+
+    /// <summary>Попадает ли местное время записи в период (номер — как в кнопках).</summary>
+    public static bool InPeriod(DateTime local, int period, DateTime now)
+    {
+        var today = now.Date;
+        var month = new DateTime(today.Year, today.Month, 1);
+        return period switch
+        {
+            1 => local.Date == today,
+            2 => local.Date > today.AddDays(-7) && local.Date <= today,
+            3 => local >= month && local < month.AddMonths(1),
+            4 => local >= month.AddMonths(-1) && local < month,
+            _ => true,
+        };
+    }
+
     public WriteOffHistoryWindow()
     {
         InitializeComponent();
+        var texts = PeriodTexts;
+        for (var i = 0; i < texts.Length; i++)
+        {
+            var index = i;
+            var chip = new RadioButton { GroupName = "writeoff-period", Content = texts[i], IsChecked = i == 0, Margin = new Avalonia.Thickness(0, 0, 8, 0), MinHeight = 44, Tag = "writeoff-period" };
+            chip.Classes.Add("modal-seg");
+            chip.IsCheckedChanged += (_, _) =>
+            {
+                if (chip.IsChecked != true)
+                    return;
+                _period = index;
+                ApplyFilter(SearchBox.Text ?? "");
+            };
+            PeriodPanel.Children.Add(chip);
+        }
     }
 
     public static void Open(Window? owner)
@@ -32,32 +77,59 @@ public partial class WriteOffHistoryWindow : Window
 
     private void LoadHistory()
     {
-        _allRows = WriteOffHistoryStore.LoadReport(5000)
-            .Select(row =>
-            {
-                // У записей до 2026-09-24 себестоимости нет — берём текущую цену закупки товара.
-                var cost = row.UnitCost
-                    ?? LocalProductRepository.Instance.TryGetTileById(row.ProductId)?.PurchasePrice
-                    ?? 0;
-                return new HistoryRow
-            {
-                ProductName = row.ProductName,
-                Quantity = row.Quantity,
-                QuantityText = NurMarketKassa.Services.MoneyText.Weight(row.Quantity, "0.###"), // 2026-11-13 (Д-5): запятая (общий формат), было с точкой
-                UnitCost = cost,
-                UnitCostText = cost > 0 ? cost.ToString("N2", CultureInfo.GetCultureInfo("ru-RU")) : "—",
-                Total = cost * row.Quantity,
-                TotalText = cost > 0 ? (cost * row.Quantity).ToString("N2", CultureInfo.GetCultureInfo("ru-RU")) : "—",
-                Reason = row.Reason,
-                CashierName = string.IsNullOrWhiteSpace(row.CashierName) ? "—" : row.CashierName,
-                DateText = row.CreatedAt == DateTime.MinValue
-                    ? ""
-                    : row.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
-            };
-            })
+        var local = WriteOffHistoryStore.LoadReport(5000);
+        _allRows = local
+            .Select(row => Row(row.ProductId, row.ProductName, row.Quantity, row.UnitCost, row.Reason, row.CashierName, row.CreatedAt))
             .ToList();
 
         ApplyFilter(SearchBox.Text ?? "");
+
+        // 2026-12-04: у владельца к местному журналу добавляются списания всех касс компании (как на вкладке «Списание») — иначе итог за период пустой.
+        if (AppMode.IsOwner && ProductActions.InventoryApi is { } api)
+            Pending = MergeServerAsync(api, local.Select(r => (r.ProductId, r.ProductName, r.Quantity, r.UnitCost, r.Reason, r.CashierName, r.CreatedAt)).ToList());
+    }
+
+    private static HistoryRow Row(string productId, string name, double quantity, double? unitCost, string reason, string? cashier, DateTime createdAt)
+    {
+        // У записей до 2026-09-24 (и у серверных) себестоимости нет — берём текущую цену закупки товара.
+        var cost = unitCost
+            ?? LocalProductRepository.Instance.TryGetTileById(productId)?.PurchasePrice
+            ?? 0;
+        var ru = CultureInfo.GetCultureInfo("ru-RU");
+        return new HistoryRow
+        {
+            ProductName = name,
+            Quantity = quantity,
+            QuantityText = NurMarketKassa.Services.MoneyText.Weight(quantity, "0.###"), // 2026-11-13 (Д-5): запятая (общий формат), было с точкой
+            UnitCost = cost,
+            UnitCostText = cost > 0 ? cost.ToString("N2", ru) : "—",
+            Total = cost * quantity,
+            TotalText = cost > 0 ? (cost * quantity).ToString("N2", ru) : "—",
+            Reason = reason,
+            CashierName = string.IsNullOrWhiteSpace(cashier) ? "—" : cashier,
+            When = createdAt == DateTime.MinValue ? DateTime.MinValue : createdAt.ToLocalTime(),
+            DateText = createdAt == DateTime.MinValue ? "" : createdAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
+        };
+    }
+
+    private async System.Threading.Tasks.Task MergeServerAsync(NurMarketKassa.Services.Api.IInventoryApiService api,
+        List<(string ProductId, string ProductName, double Quantity, double? UnitCost, string Reason, string? CashierName, DateTime CreatedAt)> local)
+    {
+        try
+        {
+            if (await api.ListActsAsync().ConfigureAwait(true) is not { } acts)
+                return;
+            var lines = WriteOffAct.ServerLines(acts).ToList();
+            var own = local.Where(r => !lines.Any(s => WriteOffAct.IsSameWriteOff(s, r.ProductName, r.Quantity, r.CreatedAt.ToUniversalTime())))
+                .Select(r => Row(r.ProductId, r.ProductName, r.Quantity, r.UnitCost, r.Reason, r.CashierName, r.CreatedAt));
+            _allRows = lines.Select(s => Row(s.ProductId, s.Name, s.Quantity, null, s.Reason, s.Cashier, s.CreatedUtc))
+                .Concat(own).OrderByDescending(r => r.When).ToList();
+            ApplyFilter(SearchBox.Text ?? "");
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Отчёт списаний: документы сервера не получены ({ex.Message}).", "WARNING");
+        }
     }
 
     private void SearchBox_TextChanged(object? sender, TextChangedEventArgs e) =>
@@ -66,9 +138,11 @@ public partial class WriteOffHistoryWindow : Window
     private void ApplyFilter(string query)
     {
         query = query.Trim();
+        var now = DateTime.Now;
+        var inPeriod = _period == 0 ? _allRows : _allRows.Where(r => InPeriod(r.When, _period, now)).ToList();
         var filtered = string.IsNullOrEmpty(query)
-            ? _allRows
-            : _allRows.Where(r =>
+            ? inPeriod
+            : inPeriod.Where(r =>
                 SearchMatch.Matches(query, r.ProductName, r.Reason, r.CashierName)) // 2026-10-29: единый поиск
               .ToList();
 
@@ -85,11 +159,12 @@ public partial class WriteOffHistoryWindow : Window
         var ru = CultureInfo.GetCultureInfo("ru-RU");
         var totalCost = filtered.Sum(r => r.Total);
         TotalText.Text = Tr.T("Итого списано", "Жалпы эсептен чыгарылганы", "Total written off", "Toplam zayi edilen", "Jami hisobdan chiqarilgan")
+            + (_period == 0 ? "" : " (" + PeriodTexts[_period].ToLower(CultureInfo.CurrentCulture) + ")")
             + $": {NurMarketKassa.Services.MoneyText.Weight(totalQty, "0.###")} "
             + Tr.T("ед.", "бирд.", "units", "birim", "birlik")
             + " · " + totalCost.ToString("N2", ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm");
         ReasonsText.Text = string.Join("   ·   ", filtered
-            .GroupBy(r => string.IsNullOrWhiteSpace(r.Reason) ? "—" : r.Reason)
+            .GroupBy(r => string.IsNullOrWhiteSpace(r.Reason) ? "—" : NurMarketKassa.Services.WriteOffAct.ReasonOnly(r.Reason)) // 2026-12-04: по причине, без комментария
             .OrderByDescending(g => g.Sum(r => r.Total))
             .Select(g => $"{g.Key}: {g.Sum(r => r.Total).ToString("N2", ru)}"));
     }
@@ -108,5 +183,6 @@ public partial class WriteOffHistoryWindow : Window
         public string Reason { get; set; } = "";
         public string CashierName { get; set; } = "";
         public string DateText { get; set; } = "";
+        public DateTime When { get; set; }
     }
 }

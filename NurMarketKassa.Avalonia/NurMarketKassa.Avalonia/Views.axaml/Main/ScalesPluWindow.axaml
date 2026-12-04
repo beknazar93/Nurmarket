@@ -185,7 +185,7 @@
             <StackPanel x:Name="PluStartRow" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
                 <TextBlock Text="{DynamicResource scalesPlu.pluStartLabel}" VerticalAlignment="Center" Margin="0,0,6,0"
                            Foreground="{DynamicResource BrushTextSoft}" FontSize="12"/>
-                <TextBox Margin="0,0,10,0" x:Name="PluStartBox" Width="64" Height="36" Text="1"
+                <TextBox Classes="digits" Margin="0,0,10,0" x:Name="PluStartBox" Width="64" Height="36" Text="1"
                          LostFocus="PluStartBox_LostFocus"/>
                 <!-- 2026-09-29: галочка теперь значит «постоянный PLU за товаром» (номер закрепляется
                      один раз и не меняется от порядка списка); снята — PLU из карточки товара. -->
@@ -222,7 +222,7 @@
                         <DataGridTemplateColumn Header="{DynamicResource scalesPlu.colPlu}" Width="80" SortMemberPath="PluSortKey">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBox Text="{ReflectionBinding PluText, Mode=TwoWay}" MaxLength="5"
+                                    <TextBox Classes="digits" Text="{ReflectionBinding PluText, Mode=TwoWay}" MaxLength="5"
                                              IsReadOnly="{ReflectionBinding PluReadOnly}"
                                              Classes.pluNew="{ReflectionBinding PluTentative}"
                                              ToolTip.Tip="{ReflectionBinding PluHint}"
@@ -302,10 +302,12 @@
             </Grid>
         </Border>
 
-        <!-- Действия и ход отправки -->
+        <!-- Действия и ход отправки.
+             2026-12-03 (задача владельца: упростить окно): ход отправки — строкой выше кнопок, кнопки переносятся; номера PLU, кнопки весов, штрих-код этикетки,
+             «Лист кнопок» и файл для весов убраны под «Дополнительно» (по умолчанию свёрнуто, выбор запоминается). -->
         <Border Grid.Row="5" Classes="Strip" Margin="0,10,0,0">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="6" Margin="0,0,12,0">
+            <Grid RowDefinitions="Auto,Auto">
+                <StackPanel Grid.Row="0" VerticalAlignment="Center" Spacing="6" Margin="0,0,0,8">
                     <ProgressBar x:Name="SendProgress" Height="6" Minimum="0" Maximum="1" IsVisible="False"
                                  Foreground="{DynamicResource BrushAccent}"/>
                     <TextBlock x:Name="StatusText" FontSize="13" TextWrapping="Wrap"
@@ -316,18 +318,22 @@
                         <TextBlock x:Name="RongtaCheckText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
                     </Border>
                 </StackPanel>
-                <!-- 2026-11-13: проверка перед отправкой — список замечаний одним окном -->
-                <Button Grid.Column="1" x:Name="PreflightButton" Classes="nur-secondary SecondaryActionButton" Height="44"
-                        Margin="0,0,10,0" VerticalAlignment="Center" Click="Preflight_Click"
-                        Content="{DynamicResource scalesPlu.preflight}"/>
-                <!-- 2026-09-30: лист кнопок весов — печать на A4 и сохранение в Word -->
-                <Button Grid.Column="2" x:Name="KeySheetButton" Classes="SecondaryActionButton" Height="44"
-                        Margin="0,0,10,0" VerticalAlignment="Center" Click="KeySheet_Click"/>
-                <Button Grid.Column="3" x:Name="SaveFileButton" Classes="SecondaryActionButton" Height="44"
-                        Margin="0,0,10,0" VerticalAlignment="Center"
-                        Content="{DynamicResource scalesPlu.saveFile}" Click="SaveFile_Click"/>
-                <Button Grid.Column="4" x:Name="SendButton" Content="{DynamicResource scalesPlu.sendButton}"
-                        Classes="PrimaryActionButton" VerticalAlignment="Center" Click="Send_Click"/>
+                <WrapPanel Grid.Row="1" x:Name="ActionButtons" HorizontalAlignment="Right">
+                    <Button x:Name="AdvancedButton" Classes="SecondaryActionButton" Height="44"
+                            Margin="0,0,10,0" VerticalAlignment="Center" Click="Advanced_Click"/>
+                    <!-- 2026-11-13: проверка перед отправкой — список замечаний одним окном -->
+                    <Button x:Name="PreflightButton" Classes="nur-secondary SecondaryActionButton" Height="44"
+                            Margin="0,0,10,0" VerticalAlignment="Center" Click="Preflight_Click"
+                            Content="{DynamicResource scalesPlu.preflight}"/>
+                    <!-- 2026-09-30: лист кнопок весов — печать на A4 и сохранение в Word -->
+                    <Button x:Name="KeySheetButton" Classes="SecondaryActionButton" Height="44"
+                            Margin="0,0,10,0" VerticalAlignment="Center" Click="KeySheet_Click"/>
+                    <Button x:Name="SaveFileButton" Classes="SecondaryActionButton" Height="44"
+                            Margin="0,0,10,0" VerticalAlignment="Center"
+                            Content="{DynamicResource scalesPlu.saveFile}" Click="SaveFile_Click"/>
+                    <Button x:Name="SendButton" Content="{DynamicResource scalesPlu.sendButton}"
+                            Classes="PrimaryActionButton" VerticalAlignment="Center" Click="Send_Click"/>
+                </WrapPanel>
             </Grid>
         </Border>
     </Grid>

@@ -59,6 +59,16 @@ public sealed class ReceivingDraftLine
     // как считается цена: вручную / по наценке / из карточки; откуда закупка
     [JsonConverter(typeof(JsonStringEnumConverter))] public SalePriceMode SaleMode { get; set; }
     public bool PurchaseManual { get; set; }
+
+    /// <summary>2026-12-03: бонус и скидка строки (у старых черновиков полей нет).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsBonus { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? ListPrice { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? DiscountPercent { get; set; }
     [JsonConverter(typeof(JsonStringEnumConverter))] public PurchaseDefaultSource PurchaseSource { get; set; }
     public bool SaleFromHistory { get; set; }
 
@@ -68,6 +78,8 @@ public sealed class ReceivingDraftLine
     /// <summary>2026-11-20: доп. штрихкоды строки и подпись «пачка = N шт.» (в старых черновиках нет — null).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<NurMarketKassa.Models.Pos.AlternateBarcodeVariant>? ExtraBarcodes { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ScanPackNote { get; set; }
+    /// <summary>2026-12-04: отсканировано при «Сверке сканером» (в старых черновиках нет — null).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? ScannedQty { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? VariantNote { get; set; } // 2026-11-20: разбивка по вкусам объединённого товара
 
     /// <summary>2026-11-27: оптовая цена строки (в старых черновиках нет — null; 0 «не задана» в файл не пишется) и «Срок годности и партия» (раньше в черновик не попадали).</summary>
@@ -112,6 +124,10 @@ public sealed class ReceivingDraftFile
     public DateTime? DocDate { get; set; }
     /// <summary>2026-11-26 (ТОП-15 п. 4): номер ЭСФ поставщика из шапки приёма товара.</summary>
     public string? EsfNumber { get; set; }
+    /// <summary>2026-12-04: комментарий к приходу из шапки приёма товара (в старых черновиках нет — null).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Comment { get; set; }
+    /// <summary>2026-12-04: «Сверка сканером» была включена — после «Продолжить» остаётся включённой (отсканированное лежит в строках).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? VerifyOn { get; set; }
     // «Закупки → Приём товара»: по заказу и доп. расходы
     public string? OrderId { get; set; }
     public string? OrderNumber { get; set; }

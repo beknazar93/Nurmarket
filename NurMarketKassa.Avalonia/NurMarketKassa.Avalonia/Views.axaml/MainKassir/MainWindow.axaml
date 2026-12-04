@@ -580,7 +580,8 @@
                         <PathIcon Classes="header-icon" Data="{StaticResource IconKeyboard}"/>
                     </Button>
                     <!-- «⋯»: без фокуса, как кнопка клавиатуры (Enter сканера не должен открывать меню). Пункты — крупные (48 точек) для пальца. -->
-                    <Button Classes="top-tool header-tool header-more"
+                    <Button x:Name="HeaderMoreButton"
+                            Classes="top-tool header-tool header-more"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"
                             Focusable="False"

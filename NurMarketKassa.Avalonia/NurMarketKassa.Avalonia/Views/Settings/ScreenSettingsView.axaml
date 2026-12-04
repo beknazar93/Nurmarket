@@ -185,6 +185,15 @@
                 <CheckBox Grid.Column="1" x:Name="AutoTouchKeyboardCheck" x:FieldModifier="public" Classes="ToggleSwitch"/>
               </Grid>
 
+              <!-- 2026-12-03: своя экранная клавиатура вместо клавиатуры Windows (подписи — в коде, 5 языков) -->
+              <Grid x:Name="OwnKeyboardRow" ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                  <TextBlock x:Name="OwnKeyboardTitle" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="OwnKeyboardDesc" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <CheckBox Grid.Column="1" x:Name="OwnKeyboardCheck" x:FieldModifier="public" Classes="ToggleSwitch" VerticalAlignment="Top"/>
+              </Grid>
+
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0">
                   <TextBlock Text="{DynamicResource posSettings.screen.showCatalogPhotos}" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushText}"/>

@@ -44,8 +44,9 @@ public sealed partial class AiAdvisorWindow
     }
 
     /// <summary>Диспетчер инструментов на один ответ (лимит вызовов и строка «Использовано» — на ответ).</summary>
-    internal AdvisorToolDispatcher CreateToolDispatcher() => new(new AdvisorToolHost
+    internal AdvisorToolDispatcher CreateToolDispatcher(Action<string>? progress = null) => new(new AdvisorToolHost
     {
+        Progress = progress, // 2026-12-04: «Смотрю …» под этапами ответа
         HasPermission = HasPermissionNow,
         CapOn = AdvisorCapabilities.IsOn,
         InMenu = ProductActionPlan.MenuKeyVisible,

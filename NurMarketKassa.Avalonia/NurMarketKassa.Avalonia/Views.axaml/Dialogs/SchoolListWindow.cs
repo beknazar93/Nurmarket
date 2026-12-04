@@ -151,7 +151,7 @@ public sealed class SchoolListWindow : Window
         Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
 
-        var qty = SectionCards.Field(new TextBox { Text = plan.Item.Quantity.ToString(), Width = 72, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, IsEnabled = plan.CanAdd, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) });
+        var qty = SectionCards.Field(new TextBox { Classes = { "digits" }, Text = plan.Item.Quantity.ToString(), Width = 72, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, IsEnabled = plan.CanAdd, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) });
         AutomationProperties.SetName(qty, T("Количество", "Саны", "Quantity", "Miktar", "Miqdor") + ": " + name);
         qty.TextChanged += (_, _) => UpdateSummary();
         Grid.SetColumn(qty, 2);

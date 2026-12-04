@@ -331,6 +331,7 @@ public partial class WarehouseWindow
 
     private TextBlock _bulkOpsInfo = null!;
     private Button _bulkOpsToggle = null!;
+    private Action? _bulkOpsToggleText; // 2026-12-04: перерисовать подпись при смене узкой/широкой раскладки
 
     /// <summary>2026-10-29, жалоба владельца «нет цены, количества и единицы» и просьба «массовые операции»: панель «Для отмеченных строк» —
     /// установить единицу, наценку, цену продажи, количество сразу у многих строк (галочки слева). Пересчёт цены от наценки — та же функция,
@@ -358,7 +359,7 @@ public partial class WarehouseWindow
         var unitApply = BulkButton(TrB("Установить единицу", "Бирдикти коюу", "Set unit", "Birimi ayarla", "Birlikni qo'yish"), primary: false);
         unitApply.Click += (_, _) => BulkApplyToSelected("unit", unit.Value);
 
-        TextBox NumBox(string watermark, double width) => BulkInput(watermark, width);
+        TextBox NumBox(string watermark, double width) => BulkInput(watermark, width, digits: true);
         var markup = NumBox(TrB("Наценка, %", "Үстөк, %", "Markup, %", "Kâr, %", "Ustama, %"), 100);
         var markupApply = BulkButton(TrB("Установить наценку", "Үстөктү коюу", "Set markup", "Kârı ayarla", "Ustamani qo'yish"), primary: false);
         markupApply.Click += (_, _) => BulkApplyToSelected("markup", markup.Text ?? "");
@@ -386,8 +387,15 @@ public partial class WarehouseWindow
         // Панель свёрнута, пока её не откроют кнопкой «Действия над отмеченными»; кнопка видна, когда в списке есть строки.
         box.IsVisible = false;
         _bulkOpsToggle = BulkButton("", primary: false);
-        void ToggleText() => _bulkOpsToggle.Content = (box.IsVisible ? "▴ " : "▾ ")
-            + TrB("Действия над отмеченными", "Белгиленгендер үчүн аракеттер", "Actions on ticked rows", "İşaretlilerde işlemler", "Belgilanganlar ustida amallar");
+        void ToggleText()
+        {
+            var full = TrB("Действия над отмеченными", "Белгиленгендер үчүн аракеттер", "Actions on ticked rows", "İşaretlilerde işlemler", "Belgilanganlar ustida amallar");
+            // 2026-12-04: на узком окне (1024) подпись короче — иначе «Приём: … ▾» переносился на четвёртый ряд, и на 1024×600 под карточками оставалась одна строка; полное название — в подсказке.
+            _bulkOpsToggle.Content = (box.IsVisible ? "▴ " : "▾ ") + (_rcvCompactLayout == true ? TrB("Действия", "Аракеттер", "Actions", "İşlemler", "Amallar") : full);
+            Avalonia.Automation.AutomationProperties.SetName(_bulkOpsToggle, full);
+            ToolTip.SetTip(_bulkOpsToggle, full);
+        }
+        _bulkOpsToggleText = ToggleText;
         ToggleText();
         _bulkOpsToggle.IsVisible = false;
         _bulkOpsToggle.Click += (_, _) =>
@@ -581,9 +589,11 @@ public partial class WarehouseWindow
         return button;
     }
 
-    private static TextBox BulkInput(string watermark, double width)
+    private static TextBox BulkInput(string watermark, double width, bool digits = false)
     {
         var box = new TextBox { Watermark = watermark, MinHeight = 44, Width = width, VerticalContentAlignment = VerticalAlignment.Center };
+        if (digits)
+            box.Classes.Add("digits"); // 2026-12-03: числовая ячейка — своя клавиатура открывает цифры
         return box;
     }
 
@@ -599,7 +609,8 @@ public partial class WarehouseWindow
             "Seçili satır işlemleri için işaretle", "Tanlangan qatorlar uchun amallarga belgilash"));
 
         // Строка 1: галочка | код/вид | название | количество | ✕.
-        var barcode = new TextBlock { Text = row.Line.Barcode, FontSize = 13, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var barcode = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        barcode.Bind(TextBlock.TextProperty, new Binding("Line.Barcode")); // 2026-12-03: штрихкод мог поменяться в карточке («✎ Изменить товар»)
         barcode.Bind(TextBlock.ForegroundProperty, barcode.GetResourceObservable("BrushText"));
         // 2026-11-11 (жалоба владельца «наименование огромное»): сведения о товаре — одним текстом в 1–2 строки рядом со штрихкодом
         // («На складе · остаток 10 → 12 · цена 110 · ед.: шт.»), а не стопкой из четырёх строк и кнопки: стопка делала строку ~100 px,
@@ -690,7 +701,7 @@ public partial class WarehouseWindow
             row.Line.Quantity = Math.Max(Math.Min(step, row.Line.Quantity), Math.Round(row.Line.Quantity - step, 3));
             RefreshBulkLastScan(row);
         };
-        var qty = new TextBox { MinHeight = 44, Width = 68, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Tag = "qty" };
+        var qty = new TextBox { Classes = { "digits" }, MinHeight = 44, Width = 68, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Tag = "qty" };
         qty.Bind(TextBox.TextProperty, new Binding("Line.QtyInputText") { Mode = BindingMode.TwoWay, Converter = CommaDecimal });
         var plus = BulkButton("+", false, 44);
         plus.Width = 44;
@@ -716,19 +727,34 @@ public partial class WarehouseWindow
         HookReceivingCell(name, row.Line);
         HookReceivingCell(qty, row.Line);
         var line1 = BulkLine1Columns(new Grid());
-        name.Margin = new Thickness(8, 0, 0, 0);
+        // 2026-12-03 (отзыв клиента: «после приёмки долго ищешь тот же товар в Номенклатуре»): «✎ Изменить товар» — кнопка сразу за названием (та же карточка, что в «Склад → Товары»).
+        // В первой линии, чтобы карточка строки не становилась выше (на 1024×600 с подписью в ряду полей в список помещалась одна строка вместо двух). У новой строки и без права кнопки нет.
+        var editBtn = BulkButton("✎", false, 44);
+        editBtn.Width = 44;
+        editBtn.Height = 44;
+        editBtn.Padding = new Thickness(0);
+        editBtn.FontSize = 18;
+        editBtn.Margin = new Thickness(6, 0, 0, 0);
+        editBtn.Tag = "rcv-editproduct";
+        ToolTip.SetTip(editBtn, ReceivingCardEditor.ButtonText + "\n" + ReceivingCardEditor.Hint);
+        Avalonia.Automation.AutomationProperties.SetName(editBtn, ReceivingCardEditor.ButtonText + " " + row.Line.ProductName);
+        editBtn.Click += (_, _) => _ = EditReceivingProductAsync(row.Line);
+        var nameHost = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(editBtn, 1);
+        nameHost.Children.Add(name);
+        nameHost.Children.Add(editBtn);
         var col3 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { priceToggle } };
         qtyBox.Margin = new Thickness(8, 0, 0, 0);
         remove.Margin = new Thickness(8, 0, 0, 0);
         Grid.SetColumn(pick, 0);
         Grid.SetColumn(codeCol, 1);
-        Grid.SetColumn(name, 2);
+        Grid.SetColumn(nameHost, 2);
         Grid.SetColumn(col3, 3);
         Grid.SetColumn(qtyBox, 4);
         Grid.SetColumn(remove, 5);
         line1.Children.Add(pick);
         line1.Children.Add(codeCol);
-        line1.Children.Add(name);
+        line1.Children.Add(nameHost);
         line1.Children.Add(col3);
         line1.Children.Add(qtyBox);
         line1.Children.Add(remove);
@@ -743,12 +769,12 @@ public partial class WarehouseWindow
             if (e.Property == UnitPickerBox.ValueProperty && !string.Equals(unitPicker.Value, row.Line.Unit, StringComparison.Ordinal))
                 row.Line.Unit = unitPicker.Value;
         };
-        var purchase = BulkInput(TrB("Закупка *", "Сатып алуу *", "Cost *", "Alış *", "Xarid *"), 110);
+        var purchase = BulkInput(TrB("Закупка *", "Сатып алуу *", "Cost *", "Alış *", "Xarid *"), 110, digits: true);
         purchase.Bind(TextBox.TextProperty, new Binding("Line.PurchaseInputText") { Mode = BindingMode.TwoWay, Converter = CommaDecimal });
         // Наценка — по уходу из поля (иначе при вводе «25» поле переписывалось бы округлённым «25,03» на лету).
-        var markup = BulkInput(TrB("Наценка %", "Үстөк %", "Markup %", "Kâr %", "Ustama %"), 100);
+        var markup = BulkInput(TrB("Наценка %", "Үстөк %", "Markup %", "Kâr %", "Ustama %"), 100, digits: true);
         markup.Bind(TextBox.TextProperty, new Binding("Line.MarkupText") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus, Converter = CommaDecimal });
-        var sale = BulkInput(TrB("Продажа *", "Сатуу *", "Price *", "Satış *", "Sotuv *"), 110);
+        var sale = BulkInput(TrB("Продажа *", "Сатуу *", "Price *", "Satış *", "Sotuv *"), 110, digits: true);
         sale.Bind(TextBox.TextProperty, new Binding("Line.SalePriceText") { Mode = BindingMode.TwoWay, Converter = CommaDecimal });
         // 2026-10-28 (ДЕНЬГИ, «100.60» давало 10060): пока поле правят, в нём сырой набранный текст; по уходу из поля — нормальный показ («100,60»).
         purchase.Tag = "purchase"; // 2026-11-21: по тегам ячейку находит порядок Enter и фокус после скана (WarehouseWindow.ReceivingCards.cs)
@@ -839,7 +865,7 @@ public partial class WarehouseWindow
         };
         var categoryHost = Labeled(TrB("Категория", "Категория", "Category", "Kategori", "Kategoriya"), categoryRow);
         // 2026-11-21 (объединение «Массового добавления» и «Приёмки»): возможности прежней таблицы приёмки — «штук в упаковке» и ссылка выбора способа приёмки у строки, «Сгенерировать штрихкод» и «Найти в интернете» у нового товара.
-        var piecesBox = BulkInput(TrB("шт/упак.", "даана/таңгак", "pcs/pack", "adet/koli", "dona/qadoq"), 110);
+        var piecesBox = BulkInput(TrB("шт/упак.", "даана/таңгак", "pcs/pack", "adet/koli", "dona/qadoq"), 110, digits: true);
         piecesBox.Tag = "pieces";
         piecesBox.Bind(TextBox.TextProperty, new Binding("Line.PiecesInputText") { Mode = BindingMode.TwoWay, Converter = CommaDecimal });
         HookReceivingCell(piecesBox, row.Line);
@@ -1063,6 +1089,7 @@ public partial class WarehouseWindow
                 row.Line.EnableAutoSale();
             line2.IsVisible = prices || row.IsNewProduct || row.Line.PackMode; // 2026-11-21: ряд полей — у нового товара, по «Цены ▾» и в режиме упаковок (там «шт/упак.»)
             unitHost.IsVisible = prices || row.IsNewProduct; // 2026-11-21: единицу правят и у товара склада (как в прежней таблице приёмки)
+            editBtn.IsVisible = ReceivingCardEditor.Offered(row.Line); // 2026-12-03
             categoryHost.IsVisible = row.IsNewProduct;
             purchaseHost.IsVisible = prices;
             markupHost.IsVisible = prices;
@@ -1082,7 +1109,7 @@ public partial class WarehouseWindow
         };
         PropertyChangedEventHandler packHandler = (_, e) =>
         {
-            if (e.PropertyName is nameof(ReceivingLineVm.PackMode) or null)
+            if (e.PropertyName is nameof(ReceivingLineVm.PackMode) or nameof(ReceivingLineVm.Unit) or null) // 2026-12-03: Unit — единицу поменяли в карточке товара
                 Look();
         };
         border.AttachedToVisualTree += (_, _) =>

@@ -392,6 +392,10 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
         }
     }
 
+    /// <summary>2026-12-03 (живая проверка 1.18.2: «Склад» 229, колокольчик 228): «Заканчивается» — одно правило для «Склада», аналитики склада и колокольчика:
+    /// остаток есть, но малый; услуги остатка не имеют и в счёт не идут.</summary>
+    public bool IsRunningLow => !IsService && _quantity > 0 && IsLow(_quantity, _minQuantity);
+
     public double PurchasePrice { get; set; }
 
     private double? _minQuantity;

@@ -73,6 +73,7 @@ public sealed partial class PurchasesWindow
             s.Picker.Changed += _ => session.Touch();
             s.DocNumber.TextChanged += (_, _) => session.Touch();
             s.Esf.TextChanged += (_, _) => session.Touch(); // 2026-11-26
+            s.Comment.TextChanged += (_, _) => session.Touch(); // 2026-12-04
 
             if (!_receiveDraftDeactivatedWired)
             {
@@ -89,6 +90,7 @@ public sealed partial class PurchasesWindow
                     ReceiveDraftEnd();
             };
 
+            ReceiveHeldReload(s); // 2026-12-04 (В9): «Черновики (N)»
             _ = ReceiveDraftAskAsync(s, session);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -116,6 +118,8 @@ public sealed partial class PurchasesWindow
             Lines = ReceivingDraftRestore.Capture(s.Lines),
             DocNumber = string.IsNullOrWhiteSpace(s.DocNumber.Text) ? null : s.DocNumber.Text!.Trim(),
             EsfNumber = string.IsNullOrWhiteSpace(s.Esf.Text) ? null : s.Esf.Text!.Trim(), // 2026-11-26
+            Comment = string.IsNullOrWhiteSpace(s.Comment.Text) ? null : s.Comment.Text!.Trim(), // 2026-12-04
+            VerifyOn = s.Verify ? true : null, // 2026-12-04
             OrderId = s.OrderId,
             OrderNumber = s.OrderNumber,
             LandedTotal = s.LandedTotal,
@@ -133,6 +137,26 @@ public sealed partial class PurchasesWindow
 
     private async Task ReceiveDraftAskAsync(ReceiveState s, ReceivingDraftSession session)
     {
+        // 2026-12-04 (В9): открывают отложенный приём — без вопроса о черновике; файл «отложенного» убираем, только когда он записан как открытый.
+        if (_receiveOpenHeld is { } held)
+        {
+            _receiveOpenHeld = null; // до первого await: ReceiveHeldOpen читает это поле сразу после OpenReceive
+            try
+            {
+                ReceiveDraftRestore(s, session, held.File);
+                if (session.SaveNowAndCheck())
+                    ReceivingHeldDrafts.Delete(held.Id);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"Приёмка (закупки): отложенный приём не открыт: {ex}", "WARNING");
+                session.Arm();
+                ReceiveMessage(T("Не удалось открыть отложенный приём — он остался в списке.", "Калтырылган кабыл алууну ачуу мүмкүн болгон жок — ал тизмеде калды.",
+                    "Could not open the put-aside receiving — it stays in the list.", "Bekletilen mal kabul açılamadı — listede kaldı.", "Qoldirilgan qabulni ochib bo'lmadi — u ro'yxatda qoldi."), warning: true);
+            }
+            ReceiveHeldReload(s);
+            return;
+        }
         ReceivingDraftFile? file;
         try
         {
@@ -203,6 +227,8 @@ public sealed partial class PurchasesWindow
                 s.DocNumber.Text = file.DocNumber;
             if (!string.IsNullOrWhiteSpace(file.EsfNumber) && string.IsNullOrWhiteSpace(s.Esf.Text))
                 s.Esf.Text = file.EsfNumber; // 2026-11-26
+            if (!string.IsNullOrWhiteSpace(file.Comment) && string.IsNullOrWhiteSpace(s.Comment.Text))
+                s.Comment.Text = file.Comment; // 2026-12-04
             if (s.OrderId is null && !string.IsNullOrEmpty(file.OrderId))
             {
                 s.OrderId = file.OrderId;
@@ -218,6 +244,8 @@ public sealed partial class PurchasesWindow
             }
             foreach (var line in restored.Lines)
                 s.Lines.Add(line);
+            if (file.VerifyOn == true)
+                s.Verify = true; // 2026-12-04: сверка продолжается с тем же отсканированным
         }
         session.Adopt(file);
         session.Touch();

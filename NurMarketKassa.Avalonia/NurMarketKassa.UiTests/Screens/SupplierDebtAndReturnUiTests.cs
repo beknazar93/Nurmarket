@@ -471,6 +471,15 @@ public sealed class SupplierDebtAndReturnUiTests : IDisposable
             d.PickForTests(50);
             UiDrive.Click(d, UiDrive.Find<Button>(d, "SupplierPayConfirm"));
         });
+        // 2026-12-03: тест зависал — после оплаты карточка показывает окно «Оплачено …», а закрыть его было некому: оно открывалось внутри ожидания запроса
+        // и держало вложенный цикл сообщений навсегда (успевало ли окно открыться до конца ожидания — зависело от скорости ПК).
+        var message = "";
+        UiRobot.WhenOpened<PosAlertDialog>(a =>
+        {
+            message = UiDrive.AllText(a);
+            a.Close();
+        });
+        using var guard = UiRobot.Guard();
         try
         {
             UiRobot.WaitFor(() => host.GetVisualDescendants().OfType<Button>().Any(b => UiDrive.LabelOf(b) == "Долги"), 6000).Should().BeTrue("карточка загрузилась");
@@ -478,6 +487,8 @@ public sealed class SupplierDebtAndReturnUiTests : IDisposable
             UiShot.Settle(4);
             UiDrive.Click(host, ChipByLabel(host, "Погасить весь долг"));
             UiRobot.WaitFor(() => UiFake.Server.Server.LogEntries.Any(e => e.RequestMessage.Method == "POST" && e.RequestMessage.Path.EndsWith("/pay-supplier-debt/")), 8000).Should().BeTrue("оплата ушла на сервер");
+            UiRobot.WaitFor(() => message.Length > 0, 8000).Should().BeTrue("после оплаты — сообщение о результате");
+            Plain(message).Should().Contain("Оплачено 500,00");
             UiRobot.Problems.Should().BeEmpty();
             var posts = UiFake.Server.Server.LogEntries.Where(e => e.RequestMessage.Method == "POST" && e.RequestMessage.Path.Contains("/pay")).ToList();
             posts.Should().ContainSingle("половина долга — один запрос pay-supplier-debt, а не по взносам").Which.RequestMessage.Path.Should().Be("/api/main/clients/sup-1/pay-supplier-debt/");

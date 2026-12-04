@@ -255,7 +255,7 @@
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock x:Name="CostLabel" Classes="label"/>
-                                <TextBox x:Name="CostBox" Text="0" TextChanged="PriceInputs_Changed"/>
+                                <TextBox Classes="digits" x:Name="CostBox" Text="0" TextChanged="PriceInputs_Changed"/>
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock x:Name="ModeLabel" Classes="label"/>
@@ -266,12 +266,12 @@
                                         <Button x:Name="ModePriceButton" Classes="seg" Tag="price" Click="Mode_Click"/>
                                     </StackPanel>
                                 </Border>
-                                <TextBox x:Name="ModeValueBox" Text="30" Margin="0,8,0,0" TextChanged="PriceInputs_Changed"/>
+                                <TextBox Classes="digits" x:Name="ModeValueBox" Text="30" Margin="0,8,0,0" TextChanged="PriceInputs_Changed"/>
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock x:Name="TaxLabel" Classes="label"/>
                                 <WrapPanel x:Name="TaxChips"/>
-                                <TextBox x:Name="TaxBox" Text="0" TextChanged="PriceInputs_Changed"/>
+                                <TextBox Classes="digits" x:Name="TaxBox" Text="0" TextChanged="PriceInputs_Changed"/>
                                 <TextBlock x:Name="TaxHint" Classes="hint" Margin="2,6,0,0"/>
                             </StackPanel>
                             <StackPanel>
@@ -327,16 +327,16 @@
                     <Grid ColumnDefinitions="*,12,*,12,*,12,Auto">
                         <StackPanel>
                             <TextBlock x:Name="ExtraCostsLabel" Classes="label"/>
-                            <TextBox x:Name="ExtraCostsBox" Text="0" TextChanged="Batch_Changed"/>
+                            <TextBox Classes="digits" x:Name="ExtraCostsBox" Text="0" TextChanged="Batch_Changed"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock x:Name="RateLabel" Classes="label"/>
-                            <TextBox x:Name="RateBox" Text="1" TextChanged="Batch_Changed"/>
+                            <TextBox Classes="digits" x:Name="RateBox" Text="1" TextChanged="Batch_Changed"/>
                             <TextBlock x:Name="RateHint" Classes="hint" Margin="2,6,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="4">
                             <TextBlock x:Name="BatchMarkupLabel" Classes="label"/>
-                            <TextBox x:Name="BatchMarkupBox" Text="30" TextChanged="Batch_Changed"/>
+                            <TextBox Classes="digits" x:Name="BatchMarkupBox" Text="30" TextChanged="Batch_Changed"/>
                         </StackPanel>
                         <StackPanel Grid.Column="6">
                             <TextBlock x:Name="SplitLabel" Classes="label"/>
@@ -389,7 +389,7 @@
                     <WrapPanel x:Name="AuditFilters" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0">
                         <TextBlock x:Name="ThresholdLabel" Classes="hint" VerticalAlignment="Center"/>
-                        <TextBox x:Name="ThresholdBox" Text="15" Width="70" TextChanged="Audit_Changed"/>
+                        <TextBox Classes="digits" x:Name="ThresholdBox" Text="15" Width="70" TextChanged="Audit_Changed"/>
                     </StackPanel>
                     <TextBox Grid.Column="2" x:Name="AuditSearchBox" Width="260" TextChanged="Audit_Changed"/>
                     <!-- 2026-10-01, «проверка товаров не обновляется, выдаёт старые данные»: явное обновление с сервера. -->
@@ -420,27 +420,27 @@
                         <StackPanel Spacing="12">
                             <TextBlock x:Name="CostsTitle" Classes="h"/>
                             <Grid ColumnDefinitions="*,12,*">
-                                <StackPanel><TextBlock x:Name="RentLabel" Classes="label"/><TextBox x:Name="RentBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
-                                <StackPanel Grid.Column="2"><TextBlock x:Name="SalaryCostLabel" Classes="label"/><TextBox x:Name="SalaryBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
+                                <StackPanel><TextBlock x:Name="RentLabel" Classes="label"/><TextBox Classes="digits" x:Name="RentBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
+                                <StackPanel Grid.Column="2"><TextBlock x:Name="SalaryCostLabel" Classes="label"/><TextBox Classes="digits" x:Name="SalaryBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
                             </Grid>
                             <Grid ColumnDefinitions="*,12,*">
-                                <StackPanel><TextBlock x:Name="UtilitiesLabel" Classes="label"/><TextBox x:Name="UtilitiesBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
-                                <StackPanel Grid.Column="2"><TextBlock x:Name="OtherCostsLabel" Classes="label"/><TextBox x:Name="OtherBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
+                                <StackPanel><TextBlock x:Name="UtilitiesLabel" Classes="label"/><TextBox Classes="digits" x:Name="UtilitiesBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
+                                <StackPanel Grid.Column="2"><TextBlock x:Name="OtherCostsLabel" Classes="label"/><TextBox Classes="digits" x:Name="OtherBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
                             </Grid>
                             <Border Height="1" Background="{DynamicResource BrushBorder}" Margin="0,4"/>
                             <!-- 2026-10-21 (пакет 1, п. 111): 9 полей подряд — три группы с заголовками. -->
                             <TextBlock x:Name="SalesFiguresTitle" Classes="h"/>
                             <Grid ColumnDefinitions="*,12,*">
-                                <StackPanel><TextBlock x:Name="AvgMarginLabel" Classes="label"/><TextBox x:Name="AvgMarginBox" Text="25" TextChanged="BreakEven_Changed"/></StackPanel>
-                                <StackPanel Grid.Column="2"><TextBlock x:Name="BeTaxLabel" Classes="label"/><TextBox x:Name="BeTaxBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
+                                <StackPanel><TextBlock x:Name="AvgMarginLabel" Classes="label"/><TextBox Classes="digits" x:Name="AvgMarginBox" Text="25" TextChanged="BreakEven_Changed"/></StackPanel>
+                                <StackPanel Grid.Column="2"><TextBlock x:Name="BeTaxLabel" Classes="label"/><TextBox Classes="digits" x:Name="BeTaxBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
                             </Grid>
                             <Grid ColumnDefinitions="*,12,*">
-                                <StackPanel><TextBlock x:Name="AvgCheckLabel" Classes="label"/><TextBox x:Name="AvgCheckBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
-                                <StackPanel Grid.Column="2"><TextBlock x:Name="WorkDaysLabel" Classes="label"/><TextBox x:Name="WorkDaysBox" Text="30" TextChanged="BreakEven_Changed"/></StackPanel>
+                                <StackPanel><TextBlock x:Name="AvgCheckLabel" Classes="label"/><TextBox Classes="digits" x:Name="AvgCheckBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
+                                <StackPanel Grid.Column="2"><TextBlock x:Name="WorkDaysLabel" Classes="label"/><TextBox Classes="digits" x:Name="WorkDaysBox" Text="30" TextChanged="BreakEven_Changed"/></StackPanel>
                             </Grid>
                             <Border Height="1" Background="{DynamicResource BrushBorder}" Margin="0,4"/>
                             <TextBlock x:Name="GoalTitle" Classes="h"/>
-                            <StackPanel><TextBlock x:Name="GoalLabel" Classes="label"/><TextBox x:Name="GoalBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
+                            <StackPanel><TextBlock x:Name="GoalLabel" Classes="label"/><TextBox Classes="digits" x:Name="GoalBox" Text="0" TextChanged="BreakEven_Changed"/></StackPanel>
                             <!-- 2026-11-19: длинная подпись («Взять маржу и средний чек из продаж за 30 дней») на узком разделе переносится, а не обрезается -->
                             <Button x:Name="FillFromSalesButton" Classes="ghost" Click="FillFromSales_Click">
                                 <Button.ContentTemplate>
@@ -490,8 +490,8 @@
                     <Border Classes="card" VerticalAlignment="Top">
                         <StackPanel Spacing="12">
                             <TextBlock x:Name="PromoTitle" Classes="h"/>
-                            <StackPanel><TextBlock x:Name="PromoMarginLabel" Classes="label"/><TextBox x:Name="PromoMarginBox" Text="25" TextChanged="Promo_Changed"/></StackPanel>
-                            <StackPanel><TextBlock x:Name="PromoDiscountLabel" Classes="label"/><TextBox x:Name="PromoDiscountBox" Text="10" TextChanged="Promo_Changed"/></StackPanel>
+                            <StackPanel><TextBlock x:Name="PromoMarginLabel" Classes="label"/><TextBox Classes="digits" x:Name="PromoMarginBox" Text="25" TextChanged="Promo_Changed"/></StackPanel>
+                            <StackPanel><TextBlock x:Name="PromoDiscountLabel" Classes="label"/><TextBox Classes="digits" x:Name="PromoDiscountBox" Text="10" TextChanged="Promo_Changed"/></StackPanel>
                             <TextBlock x:Name="PromoHint" Classes="hint"/>
                         </StackPanel>
                     </Border>

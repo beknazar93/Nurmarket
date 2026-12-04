@@ -115,11 +115,12 @@ public partial class MainWindow
             {
                 case WorkTimeAction.EndWarning when _workTime.LastRule is { } rule:
                     PosLogger.Log($"Рабочее время: предупреждение, до конца {_workTime.LastMinutesLeft} мин ({WorkSchedule.Describe(rule)}).", "STAFF");
-                    _prompts.ShowToast(WorkSchedule.EndWarningText(_workTime.LastMinutesLeft, rule), true);
+                    _prompts.ShowNotice(WorkSchedule.EndWarningText(_workTime.LastMinutesLeft, rule)); // 2026-12-04: плашка — такты не стоят
                     break;
                 case WorkTimeAction.IdleWarning:
                     PosLogger.Log("Автовыход: предупреждение за минуту.", "STAFF");
-                    _prompts.ShowToast(WorkSchedule.IdleWarningText(), true);
+                    // 2026-12-04: окно «ОК» останавливало такты — автовыход не наступал, если за кассой никого.
+                    _prompts.ShowNotice(WorkSchedule.IdleWarningText());
                     break;
                 case WorkTimeAction.EndReached:
                     await AskEndOfWorkAsync().ConfigureAwait(true);

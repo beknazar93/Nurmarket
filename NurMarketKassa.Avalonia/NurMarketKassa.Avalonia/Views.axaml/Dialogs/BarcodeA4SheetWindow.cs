@@ -74,6 +74,9 @@ public sealed class BarcodeA4SheetWindow : Window
     /// <summary>Что сообщить в главном окне после закрытия (например, «отправлено на печать»).</summary>
     public string? ResultMessage { get; private set; }
 
+    /// <summary>2026-12-03: листы действительно ушли на принтер («Ценники на полки» отмечают цены напечатанными).</summary>
+    public bool Sent { get; private set; }
+
     public BarcodeA4SheetWindow(IReadOnlyList<BarcodePrintItem> items, IReadOnlyList<int?> perItemCopies, BarcodePrintSettings settings, string? storeName)
     {
         _settings = settings;
@@ -598,6 +601,7 @@ public sealed class BarcodeA4SheetWindow : Window
         switch (result)
         {
             case LabelPrintResult.Success:
+                Sent = true;
                 ResultMessage = T($"Листы A4 отправлены на печать: {labels} этикеток, {pages} листов.", $"A4 барактары басууга жөнөтүлдү: {labels} этикетка, {pages} барак.", $"A4 sheets sent to the printer: {labels} labels, {pages} sheets.", $"A4 sayfalar yazdırmaya gönderildi: {labels} etiket, {pages} sayfa.", $"A4 varaqlar chop etishga yuborildi: {labels} ta yorliq, {pages} ta varaq.");
                 _status.Text = ResultMessage;
                 Close();

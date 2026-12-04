@@ -16,6 +16,9 @@ public sealed record ReportMeta(
     string? GeneratedBy,
     string? Cashbox)
 {
+    /// <summary>2026-12-04 (живая проверка): когда в строке «период» стоит не период (выгрузка товаров по категории) — своя подпись; пустая — без подписи.</summary>
+    public string? PeriodLabel { get; init; }
+
     public static ReportMeta Create(string title, string? company, string? period) =>
         new(title, Clean(company), Clean(period), DateTime.Now,
             Clean(PosApp.CurrentUserDisplayName), OwnerSafeCashbox());
@@ -42,7 +45,7 @@ public sealed record ReportMeta(
             if (Company is not null)
                 parts.Add(Company);
             if (Period is not null)
-                parts.Add(ReportLabels.Period + ": " + Period);
+                parts.Add(PeriodLabel is null ? ReportLabels.Period + ": " + Period : PeriodLabel.Length == 0 ? Period : PeriodLabel + ": " + Period);
             return string.Join("   ·   ", parts);
         }
     }

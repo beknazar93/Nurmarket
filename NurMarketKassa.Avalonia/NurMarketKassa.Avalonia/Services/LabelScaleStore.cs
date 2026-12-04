@@ -74,6 +74,11 @@ public sealed class LabelScaleProfile
     /// включает автоотправку только на ЭТОМ компьютере (кассе или программе владельца). По умолчанию выключена у всех весов; владелец включает её в окне «Весы» (только марки с прямой отправкой).</summary>
     public bool AutoSend { get; set; }
 
+    /// <summary>2026-12-03 (задача владельца: автоотправка по умолчанию у НОВЫХ установок и новых весов): галочка стоит по умолчанию, владелец её сам не трогал. Такая галочка
+    /// ждёт настоящей отправки кнопкой (закреплённых номеров мало) и не считается признаком «весами уже пользовались». У прежних файлов поля нет — всё как было.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutoSendByDefault { get; set; }
+
     /// <summary>2026-11-13: когда была последняя автоотправка (местное время), сколько товаров ушло и чем закончилась (текст ошибки; пусто — успешно).</summary>
     public DateTime? AutoSendAt { get; set; }
     public int AutoSendCount { get; set; }
@@ -106,6 +111,7 @@ public sealed class LabelScaleProfile
         PluFromCatalog = PluFromCatalog,
         PluPinnedFrom = PluPinnedFrom,
         AutoSend = AutoSend,
+        AutoSendByDefault = AutoSendByDefault,
         AutoSendAt = AutoSendAt,
         AutoSendCount = AutoSendCount,
         AutoSendError = AutoSendError,
@@ -168,8 +174,9 @@ public static class LabelScaleStore
             Port = DefaultPort(brand),
             Password = brand == "shtrikh" ? "0030" : null,
             ShtrikhDirect = Active.ShtrikhDirect,
-            // 2026-11-13: автоотправка изменений у новых весов тоже ВЫКЛЮЧЕНА (решение координатора перед выпуском): владелец включает галочкой в окне «Весы» (только марки с прямой отправкой).
-            AutoSend = false,
+            // 2026-12-03 (задача владельца): у новых весов автоотправка изменений включена сразу (раньше, с 13.11, — выключена); действует только после первой отправки кнопкой и только у марок с прямой отправкой.
+            AutoSend = true,
+            AutoSendByDefault = true,
         };
         Model.Scales.Add(profile);
         Persist();
@@ -365,13 +372,14 @@ public static class LabelScaleStore
         return false;
     }
 
-    private static bool IsConfigured(LabelScaleProfile s) => !string.IsNullOrWhiteSpace(s.Ip) || s.AutoSend || s.SentPlus.Count > 0;
+    // 2026-12-03: галочка «по умолчанию» у новых весов не значит, что весами пользовались (иначе льготу получили бы все).
+    private static bool IsConfigured(LabelScaleProfile s) => !string.IsNullOrWhiteSpace(s.Ip) || s is { AutoSend: true, AutoSendByDefault: false } || s.SentPlus?.Count > 0;
 
     /// <summary>Текст label-scales.json: есть ли весы с адресом, автоотправкой или отправленными товарами (чистая проверка — тест).</summary>
     public static bool FileShowsConfiguredScales(string json)
     {
         var model = JsonSerializer.Deserialize<FileModel>(json, Json);
-        return model?.Scales is { } scales && scales.Any(s => !string.IsNullOrWhiteSpace(s.Ip) || s.AutoSend || (s.SentPlus?.Count ?? 0) > 0);
+        return model?.Scales is { } scales && scales.Any(IsConfigured);
     }
 
     /// <summary>2026-09-29: коды этикеток, записанные на все весы, — в запасной поиск кассы по
@@ -393,9 +401,11 @@ public static class LabelScaleStore
 
     private static FileModel Load()
     {
+        var newInstall = false;
         try
         {
             var path = FilePath(AppMode.DataFolderName);
+            newInstall = !File.Exists(path) && !(AppMode.IsOwner && File.Exists(FilePath("NurMarketKassa")) && FileShowsConfiguredScales(File.ReadAllText(FilePath("NurMarketKassa"))));
             if (File.Exists(path))
             {
                 var model = JsonSerializer.Deserialize<FileModel>(File.ReadAllText(path), Json);
@@ -427,6 +437,9 @@ public static class LabelScaleStore
         // Файла ещё нет — первые весы из прежних настроек (ничего не теряется).
         var first = new LabelScaleProfile { Id = Guid.NewGuid().ToString("N")[..10], Name = DefaultName(1) };
         CaptureInto(first);
+        // 2026-12-03: новая установка (ни файла, ни прежнего адреса весов) — автоотправка включена по умолчанию; у кого весы уже были настроены или файл не прочитался — как раньше.
+        if (newInstall && string.IsNullOrWhiteSpace(first.Ip))
+            first.AutoSend = first.AutoSendByDefault = true;
         return new FileModel { ActiveId = first.Id, Scales = { first } };
     }
 

@@ -12,6 +12,12 @@ public sealed class NullOperatingSystemKeyboardService : IOperatingSystemKeyboar
 
     public void ShowSystemKeyboard()
     {
+        // 2026-12-03: на Linux своя клавиатура программы работает, если выбрана в настройках.
+        if (OwnKeyboard.Enabled)
+        {
+            OwnKeyboard.ShowForActiveWindow();
+            return;
+        }
         if (_logged)
             return;
         _logged = true;

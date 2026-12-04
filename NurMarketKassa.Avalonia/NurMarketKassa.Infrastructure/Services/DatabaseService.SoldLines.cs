@@ -248,6 +248,7 @@ public sealed partial class DatabaseService
             using var connection = OpenConnection();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT DISTINCT sale_id FROM SoldLineItems WHERE sale_id IS NOT NULL AND sale_id <> '' "
+                + "AND sale_id NOT LIKE 'queue:%' " // 2026-12-03: чеки очереди — номера продажи ещё нет, на сервере их не ищут (и не убирают из истории)
                 + "AND sold_at >= $since AND sold_at < $until" + OwnRowsClause(command) + ";";
             command.Parameters.AddWithValue("$since", sinceUtc.ToString("O"));
             command.Parameters.AddWithValue("$until", untilUtc.ToString("O"));
@@ -279,7 +280,8 @@ public sealed partial class DatabaseService
             using var connection = OpenConnection();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT sale_id, sold_at, product_name, quantity, unit_price FROM SoldLineItems WHERE source = 'local' "
-                + "AND sale_id IS NOT NULL AND sale_id <> '' AND sold_at >= $since AND sold_at < $until" + OwnRowsClause(command) + " ORDER BY rowid;";
+                + "AND sale_id IS NOT NULL AND sale_id <> '' AND sale_id NOT LIKE 'queue:%' " // 2026-12-03: чек очереди «История чеков» показывает из самой очереди
+                + "AND sold_at >= $since AND sold_at < $until" + OwnRowsClause(command) + " ORDER BY rowid;";
             command.Parameters.AddWithValue("$since", sinceUtc.ToString("O"));
             command.Parameters.AddWithValue("$until", untilUtc.ToString("O"));
             using var reader = command.ExecuteReader();

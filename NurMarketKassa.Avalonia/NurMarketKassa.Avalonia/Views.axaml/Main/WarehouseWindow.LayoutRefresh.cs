@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -57,8 +59,10 @@ public partial class WarehouseWindow
         PropertyChanged += (_, e) =>
         {
             // по имени: в Android-оболочке окна (NurMarketKassa.Window) нет ClientSizeProperty
-            if (e.Property.Name is "ClientSize" || e.Property == WindowStateProperty)
+            // 2026-12-03: и поля окна — своя экранная клавиатура задаёт окну нижнее поле на свою высоту (OwnKeyboard.FitHost)
+            if (e.Property.Name is "ClientSize" or "Padding" || e.Property == WindowStateProperty)
             {
+                ApplyKeyboardRoom();
                 ApplyRootFill(); // сразу, до прохода раскладки по новому размеру
                 PostRelayout();
             }
@@ -104,10 +108,37 @@ public partial class WarehouseWindow
         InvalidateArrange();
     }
 
+    private List<Control>? _keyboardHidden;
+
+    /// <summary>2026-12-03: на низком экране (1366×768, 1024×768) под своей клавиатурой списку строк приёмки оставалось ~15 точек — поле, в которое печатают,
+    /// пропадало. Пока клавиатура открыта и места мало, убираются верхние ряды, без которых набор возможен: шапка окна, «Наценка для всех», «Поставщик».
+    /// Ряд, в котором сейчас набирают, не прячется; после закрытия клавиатуры всё возвращается.</summary>
+    private void ApplyKeyboardRoom()
+    {
+        var low = Padding.Bottom > 100 && VisibleHeight < 620 && ReceivingTabItem.IsSelected;
+        if (low == (_keyboardHidden is not null))
+            return;
+        if (low)
+        {
+            _keyboardHidden = new Control[] { WindowHeaderBorder, ReceivingCtlPanel, ReceivingSupplierBlock }
+                .Where(c => c.IsVisible && !c.IsKeyboardFocusWithin).ToList();
+            foreach (var c in _keyboardHidden)
+                c.IsVisible = false;
+            return;
+        }
+        foreach (var c in _keyboardHidden!)
+            c.IsVisible = !ReferenceEquals(c, ReceivingCtlPanel) || _rcvCompactLayout != true;
+        _keyboardHidden = null;
+    }
+
+    /// <summary>2026-12-03 (живая проверка 1.18.2: своя клавиатура закрывала «Оприходовать»): высота окна без его полей. Раньше брали всю высоту окна —
+    /// под поле, занятое клавиатурой, корень растягивался, и подвал с «Оприходовать» уходил под неё.</summary>
+    private double VisibleHeight => ClientSize.Height - Padding.Top - Padding.Bottom;
+
     /// <summary>Наименьшая высота корня = высота окна в точках содержимого (окно раздела владельца масштабируется обёрткой LayoutTransformControl) минус поля корня.</summary>
     internal void ApplyRootFill()
     {
-        var client = ClientSize.Height;
+        var client = VisibleHeight;
         if (client <= 0)
             return;
         var scale = LayoutScale();
@@ -122,7 +153,7 @@ public partial class WarehouseWindow
     /// На низком окне — только заголовок «Отсканируйте первый товар» (значок прячется ниже 640 px, подсказка — ниже 720 px).</summary>
     private void ApplyReceivingEmptyDensity()
     {
-        var height = ClientSize.Height;
+        var height = VisibleHeight;
         if (height <= 0)
             return;
         ReceivingEmptyHint.IsVisible = height >= 720;

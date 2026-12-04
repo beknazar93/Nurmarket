@@ -20,7 +20,7 @@ public sealed class FraudWindow : Window
     private readonly CheckBox _fEnabled = new(), _fTelegram = new(), _fRemoval = new(), _fMany = new(), _fReturn = new(), _fNoReceipt = new(), _fDiscount = new(), _fBelow = new(), _fShortage = new();
     private readonly TextBox _fRemovalSum, _fManyCount, _fReturnSum, _fDiscountPercent, _fShortageSum, _fQuietFrom, _fQuietTo;
     // PIN старшего
-    private readonly CheckBox _gEnabled = new(), _gDiscount = new(), _gReturn = new(), _gRemoval = new(), _gShortage = new();
+    private readonly CheckBox _gEnabled = new(), _gDiscount = new(), _gReturn = new(), _gRemoval = new(), _gShortage = new(), _gPrice = new();
     private readonly TextBox _gDiscountPercent, _gReturnSum, _gRemovalSum, _gShortageSum;
     // чеки в Telegram
     private readonly CheckBox _rEnabled = new(), _rBonus = new(), _rQr = new(), _rPaper = new();
@@ -163,11 +163,15 @@ public sealed class FraudWindow : Window
             Line(Check(_gReturn, T("возврат от", "кайтаруу төмөнкүдөн", "a return from", "iade şundan itibaren", "qaytarish dan"), g.Return), null, _gReturnSum, Som + T(" (пусто — любой)", " (бош — каалаган)", " (empty — any)", " (boş — herhangi)", " (bo'sh — istalgan)")),
             Line(Check(_gRemoval, T("удаление строки после пробития от", "сапты урандан кийин өчүрүү төмөнкүдөн", "removing a line after ringing it up from", "okutulan satırı silme şundan itibaren", "urilgan qatorni o'chirish dan"), g.RemovalAfterRing), null, _gRemovalSum, Som),
             Line(Check(_gShortage, T("закрытие смены с недостачей от", "жетишпестик менен сменаны жабуу төмөнкүдөн", "closing the shift with a shortage from", "eksikle vardiya kapatma şundan itibaren", "kamomad bilan smenani yopish dan"), g.ShiftShortage), null, _gShortageSum, Som),
-            Hint(T("PIN — тот же PIN владельца, что для старых чеков и просрочки; проверяется на сервере. Каждое подтверждение и отказ пишутся в журнал. Ручной цены и открытия ящика без продажи в кассе нет — их правил здесь тоже нет.",
-                "PIN — эски чектер жана мөөнөтү өткөн товар үчүн ээсинин ошол эле PIN коду; серверде текшерилет. Ар бир ырастоо жана баш тартуу журналга жазылат. Кассада кол менен баа жана сатуусуз кутуну ачуу жок — алардын эрежеси да жок.",
-                "The PIN is the same owner PIN as for old receipts and expired goods; it is checked on the server. Every confirmation and refusal is logged. The till has no manual price or opening the drawer without a sale, so there are no rules for them.",
-                "PIN, eski fişler ve süresi geçmiş ürünlerdeki sahip PIN'iyle aynıdır; sunucuda doğrulanır. Her onay ve ret günlüğe yazılır. Kasada elle fiyat ve satışsız çekmece açma yok, bu yüzden kuralları da yok.",
-                "PIN eski cheklar va muddati o'tgan mahsulotdagi ega PIN i bilan bir xil; serverda tekshiriladi. Har bir tasdiq va rad jurnalga yoziladi. Kassada qo'lda narx va sotuvsiz tortmani ochish yo'q — ularning qoidalari ham yo'q."))));
+            // 2026-12-03: правка цены товара в чеке появилась в кассе — её правило.
+            Check(_gPrice, T("изменение цены товара в чеке (кассиру без права цены кнопка появится и спросит PIN)", "чектеги товардын баасын өзгөртүү (баа укугу жок кассирге баскыч чыгып, PIN сурайт)",
+                "changing a product's price on a receipt (cashiers without the price right get the button and must enter the PIN)", "fişte ürün fiyatını değiştirme (fiyat yetkisi olmayan kasiyerde düğme görünür ve PIN sorar)",
+                "chekda mahsulot narxini o'zgartirish (narx huquqi yo'q kassirga tugma chiqadi va PIN so'raydi)"), g.ManualPrice),
+            Hint(T("PIN — тот же PIN владельца, что для старых чеков и просрочки; проверяется на сервере. Каждое подтверждение и отказ пишутся в журнал. Открытия ящика без продажи в кассе нет — его правила здесь тоже нет.",
+                "PIN — эски чектер жана мөөнөтү өткөн товар үчүн ээсинин ошол эле PIN коду; серверде текшерилет. Ар бир ырастоо жана баш тартуу журналга жазылат. Кассада сатуусуз кутуну ачуу жок — анын эрежеси да жок.",
+                "The PIN is the same owner PIN as for old receipts and expired goods; it is checked on the server. Every confirmation and refusal is logged. The till has no opening of the drawer without a sale, so there is no rule for it.",
+                "PIN, eski fişler ve süresi geçmiş ürünlerdeki sahip PIN'iyle aynıdır; sunucuda doğrulanır. Her onay ve ret günlüğe yazılır. Kasada satışsız çekmece açma yok, bu yüzden kuralı da yok.",
+                "PIN eski cheklar va muddati o'tgan mahsulotdagi ega PIN i bilan bir xil; serverda tekshiriladi. Har bir tasdiq va rad jurnalga yoziladi. Kassada sotuvsiz tortmani ochish yo'q — uning qoidasi ham yo'q."))));
 
         // ───── 4. Чеки в Telegram
         var link = TelegramReceiptLinks.ShopLink();
@@ -355,6 +359,7 @@ public sealed class FraudWindow : Window
             g.RemovalAfterRing = _gRemoval.IsChecked == true;
             g.RemovalAmount = N(_gRemovalSum, 500);
             g.ShiftShortage = _gShortage.IsChecked == true;
+            g.ManualPrice = _gPrice.IsChecked == true;
             g.ShortageAmount = N(_gShortageSum, 300);
 
             var r = d.Receipts;

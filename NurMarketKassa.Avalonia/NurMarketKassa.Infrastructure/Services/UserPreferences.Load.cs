@@ -128,6 +128,10 @@ public sealed partial class UserPreferences
                 p.TransferAutoWaybill = fromFile.TransferAutoWaybill.Value; // 2026-10-31
             if (fromFile.AskQtyOnRepeatScan is not null)
                 p.AskQtyOnRepeatScan = fromFile.AskQtyOnRepeatScan.Value; // 2026-11-09
+            if (fromFile.HeldReceiptStaysHeld is not null)
+                p.HeldReceiptStaysHeld = fromFile.HeldReceiptStaysHeld.Value; // 2026-12-03: поля нет — выключено
+            if (fromFile.RememberLastSearch is not null)
+                p.RememberLastSearch = fromFile.RememberLastSearch.Value; // 2026-12-03: поля нет — выключено
             if (fromFile.TransferAutoOther is not null)
                 p.TransferAutoOther = fromFile.TransferAutoOther.Value;
             if (fromFile.LabelGapMm is >= 0 and <= 20)
@@ -343,6 +347,8 @@ public sealed partial class UserPreferences
                 p.Autostart = fromFile.Autostart.Value;
             if (fromFile.AutoShowTouchKeyboard is not null)
                 p.AutoShowTouchKeyboard = fromFile.AutoShowTouchKeyboard.Value;
+            p.OwnScreenKeyboard = fromFile.OwnScreenKeyboard ?? false; // 2026-12-03: своя клавиатура
+            p.ScalesAdvancedOpen = fromFile.ScalesAdvancedOpen ?? false; // 2026-12-03: «Дополнительно» в окне «Весы»
             // Authentication input values are intentionally not restored from
             // Settings. Auto-login reads the encrypted session file directly.
             p.LastLoginEmail = "";
@@ -538,6 +544,10 @@ public sealed partial class UserPreferences
             p.LastDebtPaymentMethod = fromFile.LastDebtPaymentMethod is "cash" or "transfer" ? fromFile.LastDebtPaymentMethod : null; // 2026-11-26
             if (fromFile.LoyaltyEnabled is not null)
                 p.LoyaltyEnabled = fromFile.LoyaltyEnabled.Value;
+            if (fromFile.LoyaltyOnByPlan is not null) // 2026-12-03: «Лояльность», включённая на «Стандарте» без ключа (нет поля — выключено)
+                p.LoyaltyOnByPlan = fromFile.LoyaltyOnByPlan.Value;
+            if (fromFile.StandardPlanCompanyKey is not null) // 2026-12-03
+                p.StandardPlanCompanyKey = fromFile.StandardPlanCompanyKey;
             if (fromFile.ShowQuickProducts is not null)
                 p.ShowQuickProducts = fromFile.ShowQuickProducts.Value;
             if (fromFile.UpsellEnabled is not null)
@@ -621,6 +631,7 @@ public sealed partial class UserPreferences
                 p.AcceptLateEnabled = acceptLate; // 2026-11-01: нет в файле — выключено
             if (fromFile.PosHotkeys != null)
                 p.PosHotkeys = fromFile.PosHotkeys;
+            p.SimpleKassa = fromFile.SimpleKassa; // 2026-12-04: нет в файле — «Простая касса» выключена
             if (fromFile.LastFilterDateFrom.HasValue) p.LastFilterDateFrom = fromFile.LastFilterDateFrom;
             if (fromFile.LastFilterDateTo.HasValue) p.LastFilterDateTo = fromFile.LastFilterDateTo;
             if (fromFile.LastFilterClient is not null) p.LastFilterClient = fromFile.LastFilterClient;
@@ -632,6 +643,9 @@ public sealed partial class UserPreferences
             if (fromFile.LastFilterOnlyFavorite.HasValue) p.LastFilterOnlyFavorite = fromFile.LastFilterOnlyFavorite.Value;
             if (fromFile.OwnerSidebarCollapsed.HasValue) p.OwnerSidebarCollapsed = fromFile.OwnerSidebarCollapsed.Value;
             p.OwnerNavCollapsedGroups = fromFile.OwnerNavCollapsedGroups;
+            p.OwnerNavFavorites = fromFile.OwnerNavFavorites;
+            p.OwnerNavRecent = fromFile.OwnerNavRecent;
+            p.ShortNewProductForm = fromFile.ShortNewProductForm;
             p.OwnerMenuStyle = fromFile.OwnerMenuStyle;
             p.KassaMenuStyle = fromFile.KassaMenuStyle;
             p.KassaMenuCollapsedGroups = fromFile.KassaMenuCollapsedGroups;

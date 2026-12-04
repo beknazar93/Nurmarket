@@ -102,6 +102,8 @@ public partial class App : Application
     public static void ApplyMainLayoutMode(string mode)
     {
         UserPreferences.Instance.MainLayoutMode = mode;
+        if (UserPreferences.Instance.SimpleKassa is { Enabled: true } simple)
+            simple.Enabled = false; // 2026-12-04: выбрали вид кассы — «Простая касса» выключается, иначе выбор не был бы виден
         UserPreferences.Instance.SaveToDisk();
         GetRequiredService<MainWindowHostBridge>().Window?.RefreshLayoutMode();
         // 2026-09-28, «при смене вида кассы меняй и 2 экран покупателя тоже»: открытый экран
@@ -213,7 +215,7 @@ public partial class App : Application
             ExchangeCashCorrections.RecordIfKnownServerError(shiftId, key, overstated, cashOut, what);
         OfflineClientCache.Refresher = async (fullClients, ct) =>
         {
-            if (AppMode.IsOwner || AppHost is null || !TariffGate.CanUseDebts)
+            if (AppMode.IsOwner || AppHost is null || !TariffGate.CanUseDebtBasics) // 2026-12-03: список должников нужен и облегчённому долгу «Старта»
                 return;
             if (fullClients && AppHost.Services.GetService<IClientsApiService>() is { } clients)
                 await clients.GetClientsAsync(null, ct).ConfigureAwait(false);
@@ -236,6 +238,7 @@ public partial class App : Application
         // сама тихо обходит каталог (см. VariantBarcodeIndex). 2026-10-06 (О-74): и программа владельца — ей нужны остатки
         // размеров для «Заканчиваются размеры»; справочник общий, что проверила касса, программа не перепроверяет.
         CompanyInfoService.CompanyChanged += _ => VariantBarcodeIndex.Clear();
+        CompanyInfoService.CompanyChanged += _ => ProductExpiryIndex.Clear(); // 2026-12-03: сроки годности прежней компании не показывать новой
         _ = VariantBarcodeIndex.RunBackgroundAsync(
                 () => MarketSpheres.IsClothing,
                 () =>

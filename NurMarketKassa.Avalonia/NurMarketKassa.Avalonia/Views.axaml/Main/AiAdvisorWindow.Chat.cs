@@ -209,6 +209,9 @@ public sealed partial class AiAdvisorWindow
         _quick.Margin = new Thickness(0, 14, 0, 0);
         _quick.MaxWidth = 800;
         panel.Children.Add(_quick);
+        // 2026-12-04 (ИИ-советник, первая волна): готовые запросы по разделам — вставляются в поле.
+        if (BuildPromptCatalog() is { } catalog)
+            panel.Children.Add(catalog);
         // 2026-10-21 (И3): утренний отчёт за сегодня — сразу на пустом экране (как «For you» у лучших помощников).
         if (Cap("pro.morning") && OwnerMorningReport.Latest is { } morning && morning.BuiltAt.Date == DateTime.Today)
         {
@@ -315,7 +318,11 @@ public sealed partial class AiAdvisorWindow
         SaveCurrentChat();
         _messages.Children.Clear();
         foreach (var line in chat.Lines)
-            AddBubble(line.Text, line.Owner);
+        {
+            var body = AddBubble(line.Text, line.Owner);
+            if (line.Why is { Length: > 0 } why)
+                AddWhy(body, why); // 2026-12-04: «Почему так?» и в открытом заново разговоре
+        }
         _chatId = chat.Id;
         var turns = new List<(string Role, string Text)>();
         for (var i = 0; i + 1 < chat.Lines.Count; i++)
@@ -378,7 +385,7 @@ public sealed partial class AiAdvisorWindow
         actions.Children.Add(ActionLink(T("Копировать", "Көчүрүү", "Copy", "Kopyala", "Nusxalash"), async () =>
         {
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard && !string.IsNullOrWhiteSpace(body.Text))
-                await clipboard.SetTextAsync(body.Text).ConfigureAwait(true);
+                await clipboard.SetTextAsync(CopyText(body)).ConfigureAwait(true);
         }));
         if (VoiceChatRecorder.IsSupported)
             actions.Children.Add(ActionLink(T("Озвучить", "Үн менен окуу", "Read aloud", "Sesli oku", "Ovoz bilan o'qish"), () => SpeakAsync(body.Text ?? "")));

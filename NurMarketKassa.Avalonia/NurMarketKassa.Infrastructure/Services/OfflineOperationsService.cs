@@ -195,7 +195,7 @@ public static class OfflineOperationsService
         // вычитаются из остатка, чтобы без связи не выдать деньги за уже возвращённое.
         var foreign = !sale.IsLocal && ledger is { ForeignReturns: > 0.004m } ? ledger.ForeignReturns : 0m;
         if (foreign > 0m)
-            priors.Add(new OfflinePriorRefund { Id = "server-foreign", Amount = foreign });
+            priors.Add(new OfflinePriorRefund { Id = OfflineRefundPlanner.ForeignPriorId, Amount = foreign });
         decimal? debt = null;
         if (sale.Debt > 0.005m && OfflineClientCache.Get(sale.ClientId) is { } rec)
             debt = OfflineClientCache.KnownDebt(rec, includeRejectedSales: false);

@@ -1,0 +1,307 @@
+<layouts:KassaLayoutBase xmlns="https://github.com/avaloniaui"
+                         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                         xmlns:ctl="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
+                         xmlns:layouts="using:NurMarketKassa.AvaloniaHost.Views.MainKassir.Layouts"
+                         xmlns:conv="using:NurMarketKassa.AvaloniaHost.Converters"
+                         xmlns:vm="using:NurMarketKassa.ViewModels.Main"
+                         x:Class="NurMarketKassa.AvaloniaHost.Views.MainKassir.Layouts.SimpleKassaView"
+                         x:DataType="vm:MainWindowViewModel"
+                         x:CompileBindings="True"
+                         Background="{DynamicResource BrushWindowBackdrop}">
+
+    <!-- 2026-12-04 (отзывы клиентов, образец — касса на моноблоке): «Простая касса». Чек таблицей, внизу тёмная полоса: слева карточка
+         «Итого / Получено / Сдача», справа крупные главные кнопки (набор и порядок настраиваются), всё редкое — в «Доп. функции».
+         Цвета — только кисти темы. Корзина, оплата и сканер — те же, что у обычной кассы. Кнопки и страницы строит код вида. -->
+
+    <layouts:KassaLayoutBase.Styles>
+        <StyleInclude Source="avares://NurMarketKassa.Avalonia/Views.axaml/MainKassir/Layouts/LayoutStyles.axaml"/>
+
+        <Style Selector="Border.sk-band">
+            <Setter Property="Background" Value="{DynamicResource BrushSelectedBg}"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
+            <Setter Property="Padding" Value="10"/>
+        </Style>
+
+        <!-- Крупные кнопки: без фокуса (сканер заканчивает код клавишей Enter). -->
+        <Style Selector="Button.sk-key">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="MinWidth" Value="48"/>
+        </Style>
+        <Style Selector="Button.sk-key:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
+        </Style>
+        <Style Selector="Button.sk-key:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushPanelPressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
+        </Style>
+        <Style Selector="Button.sk-key.soft">
+            <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
+        </Style>
+        <Style Selector="Button.sk-key.active">
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccentStrong}"/>
+            <Setter Property="BorderThickness" Value="3"/>
+        </Style>
+        <Style Selector="Button.sk-key.danger">
+            <Setter Property="Background" Value="{DynamicResource BrushDangerFill}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.sk-key.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.sk-key.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushDangerFill}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.sk-key.pay">
+            <Setter Property="Background" Value="{DynamicResource BrushAccent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushAccentForeground}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.sk-key.pay:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushAccentStrong}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushAccentForeground}"/>
+        </Style>
+        <Style Selector="Button.sk-key.pay:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushAccentPressed}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushAccentForeground}"/>
+        </Style>
+        <Style Selector="Button.sk-key:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
+        </Style>
+        <Style Selector="TextBlock.sk-key-title">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="MaxLines" Value="2"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.pay TextBlock.sk-key-title">
+            <Setter Property="FontSize" Value="22"/>
+        </Style>
+        <Style Selector="TextBlock.sk-key-sign">
+            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.sk-key-hint">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="UserControl.lx-narrow TextBlock.sk-key-title">
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="UserControl.lx-narrow Button.pay TextBlock.sk-key-title">
+            <Setter Property="FontSize" Value="20"/>
+        </Style>
+
+        <!-- Строки чека. -->
+        <Style Selector="ListBox.sk-lines ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Border.sk-line">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="MinHeight" Value="48"/>
+        </Style>
+        <Style Selector="ListBox.sk-lines ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushAccentSoft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
+        </Style>
+        <Style Selector="TextBlock.sk-cell">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontFeatures" Value="{DynamicResource TabularNumbers}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+        <Style Selector="TextBlock.sk-num">
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+        <Style Selector="TextBlock.sk-total-label">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </layouts:KassaLayoutBase.Styles>
+
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto" Margin="8">
+
+        <!-- Верхняя строка: чеки, код товара, выход из режима. -->
+        <Border x:Name="TopCard" Classes="lx-card" Padding="8">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Basket.ReceiptTabs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="6"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ReceiptTabVm">
+                                <Button Classes="sk-key" Classes.active="{Binding IsActive}" MinHeight="44" Padding="12,0" VerticalAlignment="Center"
+                                        Command="{Binding SelectCommand}" CommandParameter="{Binding}">
+                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" MaxWidth="240" TextTrimming="CharacterEllipsis"/>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <Button x:Name="NewReceiptButton" Grid.Column="1" Classes="sk-key" Margin="6,0,0,0" Width="48" Height="44" MinHeight="44"
+                        VerticalAlignment="Center" Command="{Binding Basket.NewReceiptCommand}">
+                    <PathIcon Data="{StaticResource IconPlus}" Width="16" Height="16"/>
+                </Button>
+                <Border Grid.Column="2" x:Name="CodeField" Classes="lx-field" Margin="10,0,0,0" Width="260" MinHeight="44" VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <PathIcon Data="{StaticResource IconBarcode}" Margin="0,0,10,0"/>
+                        <TextBox x:Name="LayoutBarcodeInput" Grid.Column="1" Text="{Binding Basket.BarcodeInput}">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding Basket.AddByBarcodeCommand}"/>
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                    </Grid>
+                </Border>
+                <Button x:Name="ExitButton" Grid.Column="3" Classes="sk-key" Margin="10,0,0,0" MinHeight="44" Height="44" Padding="14,0"
+                        VerticalAlignment="Center" Click="Exit_Click">
+                    <TextBlock x:Name="ExitText" FontSize="13" FontWeight="Bold"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Середина: чек (или открытая страница кнопок) и «Моя панель». -->
+        <Grid x:Name="MiddleGrid" Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8">
+            <Border x:Name="ReceiptCard" Classes="lx-card" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,0,1" Background="{DynamicResource BrushPanelSoft}" Padding="12,10">
+                        <Grid ColumnDefinitions="36,*,104,96,96,116" Margin="0,0,14,0">
+                            <TextBlock Classes="lx-colhead" Text="№"/>
+                            <TextBlock x:Name="HeadName" Grid.Column="1" Classes="lx-colhead" Margin="8,0,0,0"/>
+                            <TextBlock x:Name="HeadPrice" Grid.Column="2" Classes="lx-colhead" Margin="8,0,0,0" TextAlignment="Right"/>
+                            <TextBlock x:Name="HeadQuantity" Grid.Column="3" Classes="lx-colhead" Margin="8,0,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="HeadDiscount" Grid.Column="4" Classes="lx-colhead" Margin="8,0,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="HeadSum" Grid.Column="5" Classes="lx-colhead" Margin="8,0,0,0" TextAlignment="Right"/>
+                        </Grid>
+                    </Border>
+                    <Panel Grid.Row="1">
+                        <TextBlock x:Name="EmptyText" IsVisible="{Binding Basket.IsEmpty}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource BrushTextSoft}"/>
+                        <ListBox x:Name="LinesList" Classes="sk-lines" ItemsSource="{Binding Basket.Lines}" Background="Transparent" Padding="0"
+                                 SelectionMode="Single" IsVisible="{Binding Basket.HasItems}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CartLineItemVm">
+                                    <Border Classes="sk-line">
+                                        <Grid ColumnDefinitions="36,*,104,96,96,116" Margin="0,0,14,0">
+                                            <TextBlock Classes="sk-cell" Margin="0" Text="{Binding ItemNumber}" Foreground="{DynamicResource BrushTextSoft}"/>
+                                            <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
+                                                <TextBlock Text="{Binding LossDisplayText}" IsVisible="{Binding HasLoss}" FontSize="12" FontWeight="Bold"
+                                                           TextWrapping="Wrap" Foreground="{DynamicResource BrushDanger}" ToolTip.Tip="{Binding LossTooltip}"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Classes="sk-cell sk-num" Text="{Binding UnitPrice, Converter={x:Static conv:MoneyConverter.Instance}}"/>
+                                            <TextBlock Grid.Column="3" Classes="sk-cell sk-num" FontWeight="Bold" TextWrapping="Wrap" Text="{Binding QuantityDisplay}"/>
+                                            <TextBlock Grid.Column="4" Classes="sk-cell sk-num" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasDiscount}"
+                                                       Foreground="{DynamicResource BrushDanger}" Text="{Binding DiscountDisplayText}"/>
+                                            <TextBlock Grid.Column="5" Classes="sk-cell sk-num" FontWeight="Bold" Foreground="{DynamicResource BrushMoney}"
+                                                       Text="{Binding LineTotal, Converter={x:Static conv:MoneyConverter.Instance}}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Panel>
+                    <StackPanel Grid.Row="2" Margin="12,0,12,6">
+                        <TextBlock Text="{Binding Basket.PendingQuantityText}" IsVisible="{Binding Basket.HasPendingQuantity}"
+                                   FontSize="13" FontWeight="Bold" Margin="0,6,0,0" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock Text="{Binding Basket.PromoNoticeText}" IsVisible="{Binding Basket.HasPromoNotice}"
+                                   FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" Margin="0,6,0,0" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock x:Name="CartMessageText" Text="{Binding Basket.CartMessage}" IsVisible="{Binding Basket.HasCartMessage}"
+                                   FontSize="13" TextWrapping="Wrap" MaxLines="3" Margin="0,6,0,0" Foreground="{DynamicResource BrushText}"/>
+                        <ctl:UpsellBannerView DataContext="{Binding Basket}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Страница кнопок вместо чека: «Быстрые товары», «Изменить товар», «Доп. функции». -->
+            <Border x:Name="PageCard" Classes="lx-card" ClipToBounds="True" IsVisible="False">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="*,Auto" Margin="12,8,12,4">
+                        <TextBlock x:Name="PageTitle" Classes="lx-title" FontSize="17" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <Button x:Name="PageCloseButton" Grid.Column="1" Classes="sk-key" MinHeight="44" Height="44" Padding="16,0" Margin="8,0,0,0"
+                                Click="ClosePage_Click">
+                            <TextBlock x:Name="PageCloseText" FontSize="13" FontWeight="Bold"/>
+                        </Button>
+                    </Grid>
+                    <!-- 2026-12-04: отступы — полем содержимого, а не Padding прокрутки (см. «Мою панель» ниже). -->
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="PageBody" Spacing="8" Margin="12,4,22,12"/>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <Border x:Name="PanelCard" Grid.Column="1" Classes="lx-card" Width="268" Margin="8,0,0,0" IsVisible="False">
+                <Grid RowDefinitions="Auto,*">
+                    <TextBlock x:Name="PanelTitle" Classes="lx-caption" Margin="12,10,12,6"/>
+                    <!-- 2026-12-04 (живая проверка: «Быстрые товары» показывалось как «Быстрые»): Padding прокрутки не вычитается при измерении содержимого — подпись
+                         мерилась в кнопке на 8 точек шире настоящей, и вторая строка пропадала. Отступы — полем самой сетки. -->
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <UniformGrid x:Name="PanelGrid" Columns="2" VerticalAlignment="Top" Margin="8,0,8,8"/>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Нижняя полоса: итог и главные кнопки. -->
+        <Border x:Name="Band" Grid.Row="2" Classes="sk-band">
+            <Grid ColumnDefinitions="290,*">
+                <Border x:Name="TotalsCard" Classes="lx-card" Padding="14,8" Margin="0,0,10,0">
+                    <Grid RowDefinitions="*,Auto,Auto,Auto">
+                        <!-- Подпись над суммой: рядом с длинной подписью («ЖЫЙЫНТЫГЫ») сумма ужималась до мелкой. -->
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TotalLabel" Classes="sk-total-label" FontSize="16"/>
+                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
+                                <TextBlock x:Name="TotalValue" FontSize="36" FontWeight="Bold" FontFeatures="{DynamicResource TabularNumbers}"
+                                           Foreground="{DynamicResource BrushMoney}"/>
+                            </Viewbox>
+                        </StackPanel>
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,2">
+                            <TextBlock x:Name="ReceivedLabel" Classes="sk-total-label"/>
+                            <TextBlock x:Name="ReceivedValue" Grid.Column="1" FontSize="18" FontWeight="SemiBold" TextAlignment="Right"
+                                       FontFeatures="{DynamicResource TabularNumbers}" Foreground="{DynamicResource BrushText}"/>
+                        </Grid>
+                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="0,2">
+                            <TextBlock x:Name="ChangeLabel" Classes="sk-total-label"/>
+                            <TextBlock x:Name="ChangeValue" Grid.Column="1" FontSize="18" FontWeight="SemiBold" TextAlignment="Right"
+                                       FontFeatures="{DynamicResource TabularNumbers}" Foreground="{DynamicResource BrushText}"/>
+                        </Grid>
+                        <TextBlock x:Name="TotalNote" Grid.Row="3" Classes="lx-muted" FontSize="12" TextWrapping="Wrap" MaxLines="2" IsVisible="False"/>
+                    </Grid>
+                </Border>
+                <Grid x:Name="ButtonGrid" Grid.Column="1" ColumnDefinitions="*,*,*,*"/>
+            </Grid>
+        </Border>
+    </Grid>
+</layouts:KassaLayoutBase>

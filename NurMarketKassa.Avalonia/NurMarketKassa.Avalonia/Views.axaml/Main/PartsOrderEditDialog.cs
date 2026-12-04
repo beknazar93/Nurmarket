@@ -27,7 +27,7 @@ public sealed class PartsOrderEditDialog : Window
     private readonly TextBox _search = new();
     private readonly StackPanel _found = new() { Spacing = 4 };
     private readonly StackPanel _lines = new() { Spacing = 6 };
-    private readonly TextBox _prepay = new();
+    private readonly TextBox _prepay = new() { Classes = { "digits" } };
     private readonly TextBox _due = new();
     private readonly TextBox _supplier = new();
     private readonly TextBox _comment = new();
@@ -268,6 +268,7 @@ public sealed class PartsOrderEditDialog : Window
         var qty = Box("OrderLineQty", T("Кол-во", "Саны", "Qty", "Adet", "Soni"), 80, 8);
         qty.Text = MoneyText.Qty(line.Qty);
         var price = Box("OrderLinePrice", T("Цена", "Баасы", "Price", "Fiyat", "Narx"), 110, 12);
+        qty.Classes.Add("digits"); price.Classes.Add("digits");
         price.Text = line.Price > 0m ? MoneyText.Weight(line.Price, "0.##") : "";
         qty.TextChanged += (_, _) => Recalc();
         price.TextChanged += (_, _) => Recalc();

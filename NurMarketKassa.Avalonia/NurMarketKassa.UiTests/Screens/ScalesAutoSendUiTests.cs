@@ -30,6 +30,7 @@ public sealed class ScalesAutoSendUiTests : IDisposable
     private readonly (bool Auto, DateTime? At, int Count, string? Error) _savedAuto;
     private readonly string _savedBrandOfProfile;
     private readonly (string Ip, int Port) _savedAddress;
+    private readonly bool _savedByDefault;
 
     public ScalesAutoSendUiTests()
     {
@@ -52,6 +53,8 @@ public sealed class ScalesAutoSendUiTests : IDisposable
         _profile.Ip = "127.0.0.1"; // 2026-11-29: автоотправка теперь всегда берёт адрес и способ из профиля (Activate) — у профиля тот же закрытый адрес
         _profile.Port = 9;
         _profile.Brand = "tm";
+        _savedByDefault = _profile.AutoSendByDefault;
+        _profile.AutoSendByDefault = false; // 2026-12-03: весы уже настроенного клиента (галочку поставил сам) — не «по умолчанию»
         _profile.AutoSend = true;
         _profile.AutoSendAt = new DateTime(2026, 11, 13, 14, 32, 0);
         _profile.AutoSendCount = 3;
@@ -70,6 +73,7 @@ public sealed class ScalesAutoSendUiTests : IDisposable
         (_profile.AutoSend, _profile.AutoSendAt, _profile.AutoSendCount, _profile.AutoSendError) = _savedAuto;
         _profile.PluNumbers.Remove("a");
         (_profile.Ip, _profile.Port) = _savedAddress;
+        _profile.AutoSendByDefault = _savedByDefault;
         // 2026-11-20: тест оставлял общим весам марку «tm» и (если создавал стартовые весы в кыргызском/другом языке) имя «Тараза 1» — снимок «Настройки → Весы»
         // (ru, «Весы 1 · Штрих-ПРИНТ») потом расходился в полном прогоне. Возвращаем марку и русское имя стартовых весов.
         _profile.Brand = _savedBrandOfProfile;

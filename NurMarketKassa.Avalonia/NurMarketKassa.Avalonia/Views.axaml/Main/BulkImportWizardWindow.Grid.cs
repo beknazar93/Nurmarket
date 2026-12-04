@@ -248,7 +248,10 @@ public partial class BulkImportWizardWindow
                 var box = new TextBox { VerticalContentAlignment = VerticalAlignment.Center, MinHeight = 40 };
                 var binding = new Binding(path) { Mode = BindingMode.TwoWay };
                 if (comma)
+                {
                     binding.Converter = WarehouseWindow.CommaDecimal;
+                    box.Classes.Add("digits");
+                }
                 box.Bind(TextBox.TextProperty, binding);
                 return box;
             }, supportsRecycling: false),
@@ -295,13 +298,13 @@ public partial class BulkImportWizardWindow
         _opsUnit = new UnitPickerBox { Width = 190, SecondaryClass = "modal-secondary", PrimaryClass = "modal-primary" };
         var unitApply = SectionCards.Secondary(T("Установить единицу", "Бирдикти коюу", "Set unit", "Birimi ayarla", "Birlikni qo'yish"));
         unitApply.Click += (_, _) => ApplyToChecked("unit", _opsUnit.Value);
-        _opsMarkup = new TextBox { MinHeight = 44, Width = 100, Watermark = T("Наценка, %", "Үстөк, %", "Markup, %", "Kâr, %", "Ustama, %"), VerticalContentAlignment = VerticalAlignment.Center };
+        _opsMarkup = new TextBox { Classes = { "digits" }, MinHeight = 44, Width = 100, Watermark = T("Наценка, %", "Үстөк, %", "Markup, %", "Kâr, %", "Ustama, %"), VerticalContentAlignment = VerticalAlignment.Center };
         var markupApply = SectionCards.Secondary(T("Установить наценку", "Үстөктү коюу", "Set markup", "Kârı ayarla", "Ustamani qo'yish"));
         markupApply.Click += (_, _) => ApplyToChecked("markup", _opsMarkup.Text ?? "");
-        _opsPrice = new TextBox { MinHeight = 44, Width = 120, Watermark = T("Цена продажи", "Сатуу баасы", "Sale price", "Satış fiyatı", "Sotuv narxi"), VerticalContentAlignment = VerticalAlignment.Center };
+        _opsPrice = new TextBox { Classes = { "digits" }, MinHeight = 44, Width = 120, Watermark = T("Цена продажи", "Сатуу баасы", "Sale price", "Satış fiyatı", "Sotuv narxi"), VerticalContentAlignment = VerticalAlignment.Center };
         var priceApply = SectionCards.Secondary(T("Установить цену", "Баа коюу", "Set price", "Fiyatı ayarla", "Narxni qo'yish"));
         priceApply.Click += (_, _) => ApplyToChecked("price", _opsPrice.Text ?? "");
-        _opsQty = new TextBox { MinHeight = 44, Width = 100, Watermark = T("Количество", "Саны", "Quantity", "Miktar", "Miqdor"), VerticalContentAlignment = VerticalAlignment.Center };
+        _opsQty = new TextBox { Classes = { "digits" }, MinHeight = 44, Width = 100, Watermark = T("Количество", "Саны", "Quantity", "Miktar", "Miqdor"), VerticalContentAlignment = VerticalAlignment.Center };
         var qtyApply = SectionCards.Secondary(T("Установить количество", "Санды коюу", "Set quantity", "Miktarı ayarla", "Miqdorni qo'yish"));
         qtyApply.Click += (_, _) => ApplyToChecked("qty", _opsQty.Text ?? "");
         foreach (var b in new[] { unitApply, markupApply, priceApply, qtyApply })

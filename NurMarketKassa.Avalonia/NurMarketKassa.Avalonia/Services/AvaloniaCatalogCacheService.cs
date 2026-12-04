@@ -965,7 +965,7 @@ public sealed class AvaloniaCatalogCacheService : ICatalogCacheService
         return await StartFullSync(cancellationToken, remote, reason: "версия каталога на сервере изменилась, лента не отвечает").ConfigureAwait(false);
     }
 
-    /// <summary>2026-11-02 (аудит №2, Н3-01): после УСПЕШНОЙ полной загрузки — уплотнение кучи. Состояние самой загрузки (списки, плитки) к этому
+    /// <summary>2026-11-02 (аудит №2, Н3-01): после УСПЕШНОЙ полной загрузки — освобождение памяти. Состояние самой загрузки (списки, плитки) к этому
     /// моменту уже освобождено (метод-тело завершён), поэтому сборщик может вернуть ОС страницы JSON, лежавшие в куче больших объектов.</summary>
     private async Task<CatalogSyncResult> SyncCatalogFullCoreAsync(CancellationToken cancellationToken = default,
         CatalogVersionInfo? knownVersion = null)
@@ -976,23 +976,24 @@ public sealed class AvaloniaCatalogCacheService : ICatalogCacheService
         return result;
     }
 
-    /// <summary>Уплотнение кучи один раз после полной загрузки (на Android так уже сделано в MainActivity). Кассир за чеком — только неблокирующий сбор
-    /// (без паузы экрана); иначе — один блокирующий уплотняющий сбор (десятки–сотни мс), раз в 8 часов.</summary>
+    /// <summary>Подсказка сборщику после полной загрузки — только неблокирующая (на Android так же, MainActivity).
+    /// 2026-12-03 (клиент: «касса не отвечает 2–3 минуты»): блокирующий уплотняющий сбор «пока чек не открыт» приходился как раз на начало набора в поиске,
+    /// а на слабом моноблоке с памятью в подкачке длился не «сотни мс». На слабом ПК (и в «Лёгком интерфейсе») принудительной сборки нет вовсе — чтобы не поднимать
+    /// всю кучу с диска; CompactOnce не ставим: он сработал бы позже, на случайной блокирующей сборке.</summary>
     private static void CompactMemoryAfterFullLoad()
     {
         try
         {
-            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-            if (SyncCenter.OpenCheck)
+            var (memory, cores) = WeakPcAdvisor.Probe();
+            var weak = UserPreferences.Instance.LowPerformanceMode || UserPreferences.LooksLikeWeakPc(memory, cores);
+            if (!weak)
                 GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
-            else
-                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-            // Одна строка для живого замера: рабочий набор процесса и управляемая куча после уплотнения.
-            PosLogger.Log($"CATALOG full: после загрузки память процесса {Environment.WorkingSet / (1024 * 1024)} МБ, управляемая куча {GC.GetTotalMemory(false) / (1024 * 1024)} МБ{(SyncCenter.OpenCheck ? " (сбор без паузы, кассир за чеком)" : " (уплотнено)")}.", "CATALOG");
+            // Одна строка для живого замера: рабочий набор процесса и управляемая куча после загрузки.
+            PosLogger.Log($"CATALOG full: после загрузки память процесса {Environment.WorkingSet / (1024 * 1024)} МБ, управляемая куча {GC.GetTotalMemory(false) / (1024 * 1024)} МБ{(weak ? " (слабый ПК — без принудительной сборки)" : " (фоновая сборка)")}.", "CATALOG");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            PosLogger.Log($"CATALOG full: уплотнение кучи не удалось: {ex.Message}", "CATALOG");
+            PosLogger.Log($"CATALOG full: сборка памяти не удалась: {ex.Message}", "CATALOG");
         }
     }
 

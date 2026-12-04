@@ -228,7 +228,42 @@ public sealed partial class InvoiceDocumentWindow
         ToolTip.SetTip(mark, row.MarkTip);
         mark.PointerPressed += (_, _) => _ = ShowLineHistoryAsync(row);
         sp.Children.Add(mark);
-        return sp;
+        // 2026-12-03 (отзыв клиента: «приёмку сделал, потом долго ищешь тот же товар в Номенклатуре»): «✎» — карточка товара прямо из накладной (только просмотр накладной,
+        // право «Склад: редактирование»; накладная, открытая из самой карточки товара, кнопку не показывает — карточка уже открыта под ней).
+        if (_edit || !ReceivingCardEditor.Offered(row.ProductId) || OpenedOverProductCard())
+            return sp;
+        var edit = QtyButton("✎", ReceivingCardEditor.ButtonText, () => _ = EditRowProductAsync(row));
+        edit.Tag = "rcv-editproduct";
+        edit.Height = edit.MinHeight = 32;
+        edit.Width = edit.MinWidth = 32;
+        edit.VerticalAlignment = VerticalAlignment.Center;
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        Grid.SetColumn(edit, 1);
+        grid.Children.Add(sp);
+        grid.Children.Add(edit);
+        return grid;
+    }
+
+    private bool OpenedOverProductCard()
+    {
+        for (var owner = Owner as Window; owner is not null; owner = owner.Owner as Window)
+            if (owner is NurMarketKassa.AvaloniaHost.Views.Dialogs.ProductEditDialog)
+                return true;
+        return false;
+    }
+
+    /// <summary>Проведённая накладная не меняется: после сохранения карточки обновляются только название и штрихкод строк этого товара на экране.</summary>
+    private async Task EditRowProductAsync(InvoiceRow row)
+    {
+        if (await ReceivingCardEditor.OpenAsync(this, row.ProductId).ConfigureAwait(true) is not { } edit)
+            return;
+        foreach (var same in _rows.Where(r => string.Equals(r.ProductId, row.ProductId, StringComparison.OrdinalIgnoreCase)))
+        {
+            same.Name = edit.After.Title;
+            if (!string.IsNullOrWhiteSpace(edit.After.Barcode) && (same.Barcode.Length == 0 || string.Equals(same.Barcode, (edit.Before.Barcode ?? "").Trim(), StringComparison.OrdinalIgnoreCase)))
+                same.Barcode = edit.After.Barcode!;
+        }
+        Refresh();
     }
 
     private async Task ShowLineHistoryAsync(InvoiceRow row)

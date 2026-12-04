@@ -115,7 +115,7 @@ public partial class WarehouseWindow
         if (product is null)
             return false;
 
-        var line = _viewModel.ReceivingLines.FirstOrDefault(l => string.Equals(l.ProductId, product.Id, StringComparison.OrdinalIgnoreCase));
+        var line = _viewModel.ReceivingLines.FirstOrDefault(l => !l.IsBonus && string.Equals(l.ProductId, product.Id, StringComparison.OrdinalIgnoreCase));
         if (line is null)
         {
             _suppressAutoVariantGrid = true;
@@ -127,7 +127,7 @@ public partial class WarehouseWindow
             {
                 _suppressAutoVariantGrid = false;
             }
-            line = _viewModel.ReceivingLines.FirstOrDefault(l => string.Equals(l.ProductId, product.Id, StringComparison.OrdinalIgnoreCase));
+            line = _viewModel.ReceivingLines.FirstOrDefault(l => !l.IsBonus && string.Equals(l.ProductId, product.Id, StringComparison.OrdinalIgnoreCase));
             if (line is null)
                 return false;
             line.SetVariants(new Dictionary<string, double>(), new Dictionary<string, string>());

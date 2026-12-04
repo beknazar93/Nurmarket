@@ -159,6 +159,10 @@ public sealed partial class AiAdvisorWindow
         Use(seconds, TextBlock.ForegroundProperty, "BrushTextSoft");
         row.Children.Add(seconds);
         content.Children.Insert(0, row);
+        // 2026-12-04: под этапами — что советник смотрит прямо сейчас (SetStageDetail); пока не смотрит — строки нет.
+        var detail = new TextBlock { Tag = "stage-detail", FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 4), IsVisible = false };
+        Use(detail, TextBlock.ForegroundProperty, "BrushTextSoft");
+        content.Children.Insert(1, detail);
         var started = DateTime.UtcNow;
         var current = 0;
         void Paint()
@@ -185,6 +189,7 @@ public sealed partial class AiAdvisorWindow
             {
                 timer.Stop(); // 2026-11-06 (Л4-26): и при закрытии окна
                 content.Children.Remove(row);
+                content.Children.Remove(detail);
                 return;
             }
             var s = (int)(DateTime.UtcNow - started).TotalSeconds;
@@ -492,12 +497,31 @@ public sealed partial class AiAdvisorWindow
     }
 
     /// <summary>Плитки цифр под вопрос — посчитаны программой (OwnerPeriodStats, OwnerShopFacts), не ИИ.</summary>
+    internal static IEnumerable<OwnerMorningReport.Tile> WeekTiles(OwnerPeriodStats.Comparison w)
+    {
+        var dates = $"{w.Current.From:dd.MM}–{w.Current.To:dd.MM}";
+        var previous = T("к прошлым 7 дням", "мурунку 7 күнгө карата", "vs previous 7 days", "önceki 7 güne göre", "oldingi 7 kunga nisbatan");
+        OwnerMorningReport.Tile Tile(string id, string title, string value, double? delta, string was) =>
+            new(id, $"{title}, {dates}", value, new[] { new OwnerMorningReport.Delta(delta, previous) },
+                T($"было {was}", $"мурда {was}", $"was {was}", $"önceki {was}", $"avval {was}"), false, "overview");
+        yield return Tile("wr", T("Выручка", "Киреше", "Revenue", "Ciro", "Tushum"), OwnerPeriodStats.Money(w.Current.Revenue), w.RevenueDeltaPercent,
+            OwnerPeriodStats.Money(w.Previous.Revenue));
+        yield return Tile("wc", T("Чеки", "Чектер", "Receipts", "Fişler", "Cheklar"), w.Current.Checks.ToString("0", System.Globalization.CultureInfo.InvariantCulture), w.ChecksDeltaPercent,
+            w.Previous.Checks.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
+        yield return Tile("wa", T("Средний чек", "Орточо чек", "Average receipt", "Ortalama fiş", "O'rtacha chek"), OwnerPeriodStats.Money(w.Current.AvgCheck),
+            w.Previous.AvgCheck > 0.005 ? (w.Current.AvgCheck - w.Previous.AvgCheck) / w.Previous.AvgCheck * 100 : null, OwnerPeriodStats.Money(w.Previous.AvgCheck));
+    }
+
     private static Control? BuildAnswerTiles(HashSet<Topic> topics, AiAccess access, string question)
     {
         var tiles = new List<OwnerMorningReport.Tile>();
         var stats = OwnerPeriodStats.Cached;
         string Money(double v) => OwnerPeriodStats.Money(v);
-        if (topics.Contains(Topic.Revenue) && stats is not null)
+        // 2026-12-04 (ИИ-советник, первая волна): вопрос про неделю — три плитки «неделя к неделе» (выручка, чеки, средний чек); цифры считает программа.
+        var asked = question.ToLowerInvariant();
+        if (topics.Contains(Topic.Revenue) && stats?.Compare("week_vs_prev") is { } week && new[] { "недел", "7 дн", "жума", "week", "hafta" }.Any(asked.Contains))
+            tiles.AddRange(WeekTiles(week));
+        else if (topics.Contains(Topic.Revenue) && stats is not null)
         {
             if (stats.Get("yesterday") is { } y)
             {

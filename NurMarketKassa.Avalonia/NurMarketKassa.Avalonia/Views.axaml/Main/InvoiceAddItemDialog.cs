@@ -23,8 +23,8 @@ internal sealed class InvoiceAddItemDialog : Window
 
     private readonly TextBox _search = new() { MinHeight = 44 };
     private readonly ListBox _list = new() { MaxHeight = 260, MinHeight = 120 };
-    private readonly TextBox _qty = new() { MinHeight = 44, Text = "1" };
-    private readonly TextBox _price = new() { MinHeight = 44 };
+    private readonly TextBox _qty = new() { Classes = { "digits" }, MinHeight = 44, Text = "1" };
+    private readonly TextBox _price = new() { Classes = { "digits" }, MinHeight = 44 };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _ok;
     private List<CatalogProductTileVm> _all = new();

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -207,6 +208,22 @@ public partial class WarehouseWindow
 
     /// <summary>Отменить начатую правку (перед удалением строки): снимок правки забывается, строка уйдёт без отката.</summary>
     private void CancelReceivingEdit() => FocusedReceivingLine()?.ForgetCellEdit();
+
+    /// <summary>2026-12-03 (отзыв клиента: «после приёмки долго ищешь тот же товар в Номенклатуре»): «✎ Изменить товар» — карточка товара поверх приёмки; после сохранения
+    /// строки этого товара берут новое название, штрихкод, единицу и цены (ReceivingLineVm.ApplyCardEdit), количество и цена накладной остаются.</summary>
+    private async Task EditReceivingProductAsync(ReceivingLineVm line)
+    {
+        if (_viewModel.IsReceivingPosting || line.ProductId is not { Length: > 0 } productId)
+            return;
+        CommitReceivingEdit(); // набранное в поле строки — в строку до открытия карточки
+        if (await ReceivingCardEditor.OpenAsync(this, productId).ConfigureAwait(true) is not { } edit)
+            return;
+        foreach (var same in _viewModel.ReceivingLines.Where(l => string.Equals(l.ProductId, productId, StringComparison.OrdinalIgnoreCase)).ToList())
+            same.ApplyCardEdit(edit.Before, edit.After, edit.Written);
+        RefreshReceivingSummary();
+        ReceivingScanBox.Focus();
+        await _viewModel.EnsureCatalogLoadedAsync().ConfigureAwait(true);
+    }
 
     /// <summary>Курсор в поле карточки строки (тег: name / qty / pieces / purchase / markup / sale); карточку ждём, пока таблица её построит (виртуализация).</summary>
     private void FocusReceivingCard(ReceivingLineVm line, string tag, int attempt = 0)

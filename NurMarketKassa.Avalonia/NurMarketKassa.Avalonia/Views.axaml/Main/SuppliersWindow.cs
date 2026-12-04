@@ -183,6 +183,10 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         });
         SupplierDebtRecorder.Changed += onQueue;
         Closed += (_, _) => SupplierDebtRecorder.Changed -= onQueue;
+        // 2026-12-03 (живая проверка 1.18.2): долг по приёмке записался — этот поставщик перечитывается сразу, старая сумма не показывается.
+        Action<string> onRecorded = supplierId => Avalonia.Threading.Dispatcher.UIThread.Post(async () => await RefreshSupplierDebtAsync(supplierId).ConfigureAwait(true));
+        SupplierDebtRecorder.DebtRecorded += onRecorded;
+        Closed += (_, _) => SupplierDebtRecorder.DebtRecorded -= onRecorded;
         // 2026-11-28: на экране сохранённая копия, а связь вернулась — список обновляется сам (без «Обновить»); подписка снимается при закрытии раздела.
         Action onRecovered = () => Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
         {
@@ -399,6 +403,47 @@ public sealed class SuppliersWindow : Window, IOwnerSection
             Render();
             PosLogger.Log($"Поставщики: не загружены ({ex.GetType().Name}: {ex.Message}).", "WARNING");
         }
+    }
+
+    /// <summary>2026-12-03: долг поставщику только что записан — пока сумма перечитывается, в строке и в плитках «…», а не прежнее число. Запросы — только по этому
+    /// поставщику; если идёт полная загрузка (она могла спросить сервер до записи долга) — она начинается заново.</summary>
+    private async Task RefreshSupplierDebtAsync(string supplierId)
+    {
+        if (!_loaded || _fromCache)
+            return;
+        if (_card is { } card && string.Equals(card.SupplierId, supplierId, StringComparison.OrdinalIgnoreCase))
+            _ = card.ReloadAsync();
+        var info = _suppliers.FirstOrDefault(s => string.Equals(s.Id, supplierId, StringComparison.OrdinalIgnoreCase));
+        if (info is null || !_summariesDone)
+        {
+            await LoadAsync().ConfigureAwait(true);
+            return;
+        }
+        var gen = _gen;
+        _summaries.Remove(info.Id);
+        _summariesDone = false;
+        RenderKpi();
+        Render();
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+            await _svc.LoadSummariesAsync(new[] { info }, s => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (gen == _gen)
+                    _summaries[s.Info.Id] = s;
+            }), cts.Token).ConfigureAwait(true);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Поставщики: долг {info.Id} после приёмки не перечитан ({ex.Message}).", "WARNING");
+        }
+        if (gen != _gen)
+            return;
+        _summariesDone = true;
+        RenderKpi();
+        Render();
+        _card?.UpdateSummary(_summaries.GetValueOrDefault(_card.SupplierId));
     }
 
     /// <summary>2026-11-28: сервер недоступен — показать сохранённую копию: список, долги и сроки на время копии (без запросов kpis/сделок: сервер всё равно молчит) и плашку.</summary>
@@ -680,7 +725,11 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         var row = new Button { Content = g };
         row.Classes.Add("sup-row");
         Avalonia.Automation.AutomationProperties.SetName(row, s.Name + (sum is { Debt: > 0.005 } ? " — " + T("мы должны ", "биз карызбыз ", "we owe ", "borcumuz ", "qarzimiz ") + MoneyText.Som(sum.Debt) : ""));
-        row.Click += (_, _) => OpenCard(s);
+        row.Click += (_, _) =>
+        {
+            OpenCard(s);
+            _card?.ExpectSecondClick(); // 2026-12-03: двойной щелчок по поставщику — сразу правка реквизитов
+        };
         return row;
     }
 

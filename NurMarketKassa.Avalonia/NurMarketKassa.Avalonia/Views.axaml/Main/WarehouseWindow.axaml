@@ -1285,7 +1285,7 @@
                             <Grid x:Name="ReceivingCtlGrid" ColumnDefinitions="Auto,Auto,*">
                                 <StackPanel x:Name="ReceivingMarkupGroup" Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock x:Name="ReceivingMarkupLabel" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                    <TextBox x:Name="ReceivingMarkupBox" Width="88" Height="44" FontSize="16" FontWeight="Bold" HorizontalContentAlignment="Right"/>
+                                    <TextBox Classes="digits" x:Name="ReceivingMarkupBox" Width="88" Height="44" FontSize="16" FontWeight="Bold" HorizontalContentAlignment="Right"/>
                                 </StackPanel>
                                 <CheckBox Grid.Column="1" x:Name="ReceivingFastNextCheck" Margin="14,0,0,0" MinHeight="44" VerticalAlignment="Center" Focusable="False"/>
                                 <TextBlock Grid.Column="2" x:Name="ReceivingHintText" Margin="14,0,0,0" VerticalAlignment="Center"
@@ -1312,7 +1312,7 @@
                                     ToolTip.Tip="{DynamicResource csh.cart.cameraScan}">
                                 <TextBlock Classes="mdl2" Text="&#xE722;" FontSize="18" VerticalAlignment="Center"/>
                             </Button>
-                            <TextBox x:Name="ReceivingQuantityBox" Width="90" Text="1"
+                            <TextBox Classes="digits" x:Name="ReceivingQuantityBox" Width="90" Text="1"
                                      KeyDown="ReceivingQuantity_KeyDown"/>
                             <Button Classes="SecondaryButton"
                                     Content="{DynamicResource warehouse.transferPickFromList}"
@@ -1617,9 +1617,9 @@
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
                                             <StackPanel Classes="rcv-edit-stack" Spacing="2" Classes.rcv-pack-edit="{ReflectionBinding PackMode}">
-                                                <TextBox Text="{ReflectionBinding QtyInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0"
+                                                <TextBox Classes="digits" Text="{ReflectionBinding QtyInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0"
                                                          VerticalContentAlignment="Center" HorizontalContentAlignment="Right" FontSize="14"/>
-                                                <TextBox Classes="rcv-pieces" IsVisible="{ReflectionBinding PackMode}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0" FontSize="13"
+                                                <TextBox Classes="rcv-pieces digits" IsVisible="{ReflectionBinding PackMode}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0" FontSize="13"
                                                          VerticalContentAlignment="Center" HorizontalContentAlignment="Right" Watermark="{x:Static views:WarehouseWindow.PackPiecesHintText}"
                                                          Text="{ReflectionBinding PiecesInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}"/>
                                                 <TextBlock FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" TextAlignment="Right" TextTrimming="CharacterEllipsis" Cursor="Hand"
@@ -1648,7 +1648,7 @@
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                <TextBox Text="{ReflectionBinding PurchaseInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0"
+                                                <TextBox Classes="digits" Text="{ReflectionBinding PurchaseInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0"
                                                          VerticalContentAlignment="Center" HorizontalContentAlignment="Right" FontSize="14"/>
                                                 <TextBlock FontSize="12" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushTextSoft}" Text="{ReflectionBinding PackPriceNote}" IsVisible="{ReflectionBinding PackMode}"/>
@@ -1894,7 +1894,7 @@
                                 <!-- Количество -->
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="{DynamicResource warehouse.qtyForWriteOffLabel}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextMuted}" FontSize="13" />
-                                    <TextBox x:Name="WriteOffQuantityBox"
+                                    <TextBox Classes="digits" x:Name="WriteOffQuantityBox"
                                              Text="{Binding WriteOffQuantity}"
                                              FontSize="16"
                                              FontWeight="Bold"/>
@@ -1930,6 +1930,10 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Command="{Binding WriteOffCommand}" />
+                                <!-- 2026-12-04 (1.18.2, задача 2): бой, просрочку и подарки — разом одним документом; одиночное списание выше без изменений. -->
+                                <Button x:Name="WriteOffActButton" Classes="SecondaryButton" Margin="0,-6,0,0" MinHeight="44"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                        Click="WriteOffAct_Click"/>
                             </StackPanel>
                         </Border>
                     </ScrollViewer>

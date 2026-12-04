@@ -16,6 +16,43 @@ public sealed class WindowsOperatingSystemKeyboardService : IOperatingSystemKeyb
 {
     public void ShowSystemKeyboard()
     {
+        // 2026-12-03: в настройках выбрана своя клавиатура — все кнопки «Клавиатура» открывают её.
+        if (OwnKeyboard.Enabled)
+        {
+            OwnKeyboard.ShowForActiveWindow();
+            return;
+        }
+        // 2026-12-03 (клиент: «зависает каждый раз, когда нужно писать», слабый сенсорный моноблок): поиск процесса, подъём чужого окна и запуск osk.exe
+        // (ShellExecute через антивирус) шли на потоке интерфейса — теперь в фоне. Пока прежний запуск не кончился, второй не начинаем (за 10 с не кончился — пробуем заново).
+        lock (Gate)
+        {
+            if (!_pending.IsCompleted && Environment.TickCount64 - _pendingTick < 10_000)
+                return;
+            _pendingTick = Environment.TickCount64;
+            var work = ShowWork;
+            _pending = Task.Run(() =>
+            {
+                try { work(); }
+                catch (Exception ex) { PosLogger.Log($"OSK launch failed: {ex.Message}", "UI"); }
+            });
+        }
+    }
+
+    private static readonly object Gate = new();
+    private static Task _pending = Task.CompletedTask;
+    private static long _pendingTick;
+
+    /// <summary>Что делает запуск в фоне; тесты подставляют своё, чтобы не открывать настоящую osk.exe.</summary>
+    public static Action ShowWork { get; set; } = RaiseOrStart;
+
+    /// <summary>Идущий (или последний) запуск/подъём клавиатуры — после него «подвинуть поле» (OskAvoidance).</summary>
+    public static Task Pending
+    {
+        get { lock (Gate) return _pending; }
+    }
+
+    private static void RaiseOrStart()
+    {
         try
         {
             // 2026-10-15: объекты Process освобождаются — вызов идёт при каждом касании поля (до раза в 700 мс), без Dispose копились дескрипторы.
@@ -27,8 +64,9 @@ public sealed class WindowsOperatingSystemKeyboardService : IOperatingSystemKeyb
                     var handle = running.MainWindowHandle;
                     if (handle != IntPtr.Zero)
                     {
-                        ShowWindow(handle, SW_SHOWNOACTIVATE);
-                        SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                        // 2026-12-03: асинхронные варианты — ответа чужого (возможно, зависшего) окна не ждём.
+                        ShowWindowAsync(handle, SW_SHOWNOACTIVATE);
+                        SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
                         PosLogger.Log("OSK: клавиатура уже запущена — окно поднято наверх", "UI");
                         return;
                     }
@@ -102,10 +140,10 @@ public sealed class WindowsOperatingSystemKeyboardService : IOperatingSystemKeyb
 
     private const int SW_SHOWNOACTIVATE = 4;
     private static readonly IntPtr HWND_TOPMOST = new(-1);
-    private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
+    private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_ASYNCWINDOWPOS = 0x4000;
 
     [DllImport("user32.dll")]
-    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    private static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);

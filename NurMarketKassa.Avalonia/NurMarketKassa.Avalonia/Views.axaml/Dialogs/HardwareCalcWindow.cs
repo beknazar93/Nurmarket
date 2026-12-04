@@ -49,19 +49,19 @@ internal sealed class HardwareCalcWindow : Window
     private RadioButton _modeArea = null!;
     private RadioButton _modeDims = null!;
 
-    private readonly TextBox _area = new();
-    private readonly TextBox _length = new();
-    private readonly TextBox _width = new();
-    private readonly TextBox _openings = new();
-    private readonly TextBox _pack = new();
-    private readonly TextBox _consumption = new();
-    private readonly TextBox _layers = new();
-    private readonly TextBox _perimeter = new();
-    private readonly TextBox _height = new();
-    private readonly TextBox _rollLength = new();
-    private readonly TextBox _rollWidth = new();
-    private readonly TextBox _rapport = new();
-    private readonly TextBox _reserve = new();
+    private readonly TextBox _area = new() { Classes = { "digits" } };
+    private readonly TextBox _length = new() { Classes = { "digits" } };
+    private readonly TextBox _width = new() { Classes = { "digits" } };
+    private readonly TextBox _openings = new() { Classes = { "digits" } };
+    private readonly TextBox _pack = new() { Classes = { "digits" } };
+    private readonly TextBox _consumption = new() { Classes = { "digits" } };
+    private readonly TextBox _layers = new() { Classes = { "digits" } };
+    private readonly TextBox _perimeter = new() { Classes = { "digits" } };
+    private readonly TextBox _height = new() { Classes = { "digits" } };
+    private readonly TextBox _rollLength = new() { Classes = { "digits" } };
+    private readonly TextBox _rollWidth = new() { Classes = { "digits" } };
+    private readonly TextBox _rapport = new() { Classes = { "digits" } };
+    private readonly TextBox _reserve = new() { Classes = { "digits" } };
     private readonly ComboBox _normBox = new();
 
     private StackPanel _areaPanel = null!;

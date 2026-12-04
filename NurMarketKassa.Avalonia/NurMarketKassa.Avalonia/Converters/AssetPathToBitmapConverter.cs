@@ -30,6 +30,15 @@ public sealed class AssetPathToBitmapConverter : IValueConverter
     // re-decoding the same file from disk on every resync (a real freeze on weak CPUs/disks).
     private static readonly ConcurrentDictionary<string, Bitmap?> _cache = new();
 
+    /// <summary>2026-12-03 (микрофризы поиска): готовая миниатюра из кэша без расшифровки; false — её там нет (см. CatalogThumb).</summary>
+    public static bool TryPeekThumb(string path, out Bitmap? bitmap)
+    {
+        if (!_cache.TryGetValue(path + "|" + ThumbParameter, out bitmap))
+            return false;
+        TouchThumb(path + "|" + ThumbParameter);
+        return true;
+    }
+
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is not string path || string.IsNullOrWhiteSpace(path))

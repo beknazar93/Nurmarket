@@ -844,6 +844,13 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
 
     internal async Task ApplyLineDiscountAsync(CartLineItemVm line)
     {
+        // 2026-12-03 (правка цены по праву): без права на скидку, но с разрешённой правкой цены — сразу окно цены.
+        var offerPrice = CanOfferLinePrice(line);
+        if (offerPrice && !_permissions.HasPermission(PosPermissions.ApplyDiscount))
+        {
+            await ChangeLinePriceAsync(line).ConfigureAwait(true);
+            return;
+        }
         if (!Authorize(PosPermissions.ApplyDiscount))
             return;
         if (string.IsNullOrWhiteSpace(line.ItemId))
@@ -855,8 +862,15 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         dialog.SetItemMode(line.Title, mode, value);
         // 2026-10-21 (пакет 6, п. 18): предпросмотр «Было → станет» — от цены × количество строки.
         dialog.SetPreviewBase(line.UnitPrice * line.Quantity);
+        if (offerPrice)
+            dialog.OfferPriceChange();
         if (await PosDialogHost.ShowModalAsync(dialog, this).ConfigureAwait(true) != true)
             return;
+        if (dialog.PriceRequested)
+        {
+            await ChangeLinePriceAsync(line).ConfigureAwait(true);
+            return;
+        }
 
         // 2026-11-05 (функции 2 и 12): скидка на позицию выше порога — PIN старшего (по настройке).
         var linePercent = dialog.ClearRequested ? 0 : FraudAnalyzer.DiscountPercentOf(dialog.DiscountMode,
@@ -1063,9 +1077,8 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
     /// </summary>
     private async Task OpenNextDeferredCartAsync()
     {
-        var oldest = DeferredCartsStore.LoadAll()
-            .OrderBy(x => x.SavedAt)
-            .FirstOrDefault();
+        // 2026-12-03: при включённой настройке «Отложенный чек остаётся отложенным» очередь сама не открывается (null).
+        var oldest = NurMarketKassa.ViewModels.Main.BasketPanelViewModel.NextDeferredAfterSale();
         if (oldest == null)
         {
             // Отложенных чеков нет — можно спокойно свернуть уже отработавшую доп. вкладку

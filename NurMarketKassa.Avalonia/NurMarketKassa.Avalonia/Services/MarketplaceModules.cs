@@ -17,10 +17,13 @@ internal static class MarketplaceModules
     internal sealed record Card(bool ServerMode, bool On, bool Included, decimal? Monthly, int TrialDays = 0, bool OnTrial = false, DateTimeOffset? TrialUntil = null, bool TrialUsed = false)
     {
         /// <summary>2026-11-21 (ответ Умара 21.11): «Попробовать 7 дней» — у выключенного модуля сервера с trial_days > 0, если проба ещё не использована (сервер ответил бы 409 trial_used).</summary>
-        public bool TrialAvailable => ServerMode && !On && !Included && TrialDays > 0 && !TrialUsed;
+        public bool TrialAvailable => ServerMode && !On && !Included && !InPlan && TrialDays > 0 && !TrialUsed;
+
+        /// <summary>2026-12-03 (решение владельца: «в Стандарте открыть всё»): тариф «Стандарт», а модуль не из сферы — входит в тариф: цены и пробы нет, включается кнопкой без ключа и покупки.</summary>
+        public bool InPlan => !Included && TariffGate.AllIncludedInPlan;
 
         /// <summary>Цена к показу: у модуля сферы и без ответа сервера цены нет (цену не придумываем).</summary>
-        public MarketplacePrice? Price => Included || Monthly is null ? null : new MarketplacePrice(Monthly, MarketplacePricePeriod.PerMonth);
+        public MarketplacePrice? Price => Included || InPlan || Monthly is null ? null : new MarketplacePrice(Monthly, MarketplacePricePeriod.PerMonth);
     }
 
     internal static Card For(string id, bool on)
@@ -33,6 +36,7 @@ internal static class MarketplaceModules
 
     /// <summary>Строка состояния: «Включено» / «Входит в вашу сферу» / «100 сом/мес» / «Не включено».</summary>
     internal static string StatusText(Card c) =>
+        c.InPlan ? TariffGate.IncludedInPlanText : // 2026-12-03
         c.On && c.OnTrial
             ? c.TrialUntil is { } until
                 ? T($"Проба до {Day(until)}", $"Сыноо {Day(until)} чейин", $"Trial until {Day(until)}", $"Deneme: {Day(until)} tarihine kadar", $"Sinov {Day(until)} gacha")
@@ -100,10 +104,16 @@ internal static class MarketplaceModules
 
     internal static bool IsLocalFree(string id, Card c) => (id == ModuleIds.CarcassYield || id == ModuleIds.PluCatalog) && !c.ServerMode;
 
+    /// <summary>2026-12-03: условия у того, что входит в «Стандарт».</summary>
+    internal static string PlanTerms() => T("Входит в ваш тариф — без ключа и покупки.", "Сиздин тарифке кирет — ачкычсыз жана сатып алуусуз.",
+        "Included in your plan — no key and no purchase.", "Tarifinize dahil — anahtar ve satın alma gerekmez.", "Tarifingizga kiradi — kalit va xaridsiz.");
+
     /// <summary>Условия цены на странице «подробно» (вместо прежних «Бесплатно» и «через поддержку»).</summary>
     internal static string Terms(string id)
     {
         var c = For(id, false);
+        if (c.InPlan && !IsLocalFree(id, c)) // 2026-12-03
+            return PlanTerms();
         if (IsLocalFree(id, c) && id == ModuleIds.PluCatalog) // 2026-11-28: «PLU весовых товаров в каталоге» — бесплатно, ничего не запоминается на кассе, кроме самого признака «включено»
             return T("Бесплатно: включается и выключается здесь, цену сервер не задаёт. Выключена по умолчанию; настройки каталога она не меняет.", "Бекер: ушул жерден күйгүзүлөт жана өчүрүлөт, баасын сервер коёт эмес. Демейки боюнча өчүк; каталогдун жөндөөлөрүн өзгөртпөйт.",
                 "Free: turn it on and off here, the server sets no price. Off by default; it does not change the catalog settings.", "Ücretsiz: burada açılıp kapatılır, fiyatı sunucu belirlemez. Varsayılan olarak kapalı; katalog ayarlarını değiştirmez.", "Bepul: shu yerda yoqiladi va o'chiriladi, narxni server belgilamaydi. Odatda o'chiq; katalog sozlamalarini o'zgartirmaydi.");

@@ -62,8 +62,10 @@ public sealed class PlannerRulesDialog : Window
         {
             d.Products.TryGetValue(r.Product.Id, out var pr);
             var pack = UiKit.Input(this, "—", 36);
+            pack.Classes.Add("digits");
             pack.Text = ShopAutomationText.FormatNumber(pr?.Pack ?? 0);
             var min = UiKit.Input(this, "—", 36);
+            min.Classes.Add("digits");
             min.Text = ShopAutomationText.FormatNumber(pr?.MinQty ?? 0);
             var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,110,110") };
             line.Children.Add(new TextBlock { Text = r.Product.Name, VerticalAlignment = VerticalAlignment.Center, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });

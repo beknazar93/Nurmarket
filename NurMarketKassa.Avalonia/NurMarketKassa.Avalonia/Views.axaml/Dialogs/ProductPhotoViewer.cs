@@ -715,7 +715,7 @@ public sealed class ProductPhotoViewerWindow : Window
         return await thumbs.GetFullPathAsync(authApi, apiBase, p.FullUrl!, ct).ConfigureAwait(true);
     }
 
-    private static async Task<string?> DefaultThumbLoader(ViewerPhoto p, CancellationToken ct)
+    internal static async Task<string?> DefaultThumbLoader(ViewerPhoto p, CancellationToken ct)
     {
         var url = !string.IsNullOrWhiteSpace(p.ThumbUrl) ? p.ThumbUrl : p.FullUrl;
         if (string.IsNullOrWhiteSpace(url))

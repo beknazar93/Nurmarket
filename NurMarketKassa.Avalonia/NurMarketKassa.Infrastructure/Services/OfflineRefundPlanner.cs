@@ -107,7 +107,8 @@ public static class RefundMath
             // цена неизвестна или сумма строки больше цены × кол-во (округление весов, надбавка) — пропорция суммы строки
             part = Round2(lineTotal * qty / total);
         }
-        return Round2(part * factor);
+        // 2026-12-03 (давний красный RefundChain): при скидке ~100 % округление доли скидки вверх давало сумму строки −0,01 — возврат без связи блокировался. Меньше нуля не бывает.
+        return Math.Max(0m, Round2(part * factor));
     }
 }
 
@@ -117,6 +118,9 @@ public static class RefundMath
 /// только внесённое).</summary>
 public static class OfflineRefundPlanner
 {
+    /// <summary>Прошлый возврат «не отсюда» (программа владельца, сайт, другая касса): известна только сумма.</summary>
+    public const string ForeignPriorId = "server-foreign";
+
     public static OfflineRefundPlan Plan(OfflineSaleSnapshot sale, IReadOnlyList<OfflinePriorRefund> priors,
         IReadOnlyList<(string Key, double Quantity)> requested, decimal? clientDebtKnown)
     {
@@ -160,9 +164,13 @@ public static class OfflineRefundPlanner
 
         var priorAmount = priors.Sum(p => p.Amount);
         var leftMoney = Math.Max(0m, sale.Total - priorAmount);
-        if (leftMoney <= 0.004m)
-            return Fail(Tr.T("По этому чеку уже возвращено всё, что оплачено.", "Бул чек боюнча төлөнгөндүн баары мурунтан кайтарылган.",
-                "Everything paid on this receipt has already been returned.", "Bu fişte ödenen her şey zaten iade edildi.", "Bu chek bo'yicha to'langan hamma narsa allaqachon qaytarilgan."));
+        // 2026-12-03 (скидка ~100 %, весовой товар): деньги по чеку уже выданы округлением частичных возвратов, а товар ещё не весь вернулся — его можно принять на 0 сом.
+        // Возвраты «не отсюда» состава не называют — там по-прежнему отказ.
+        var moneyGone = leftMoney <= 0.004m;
+        static string AllReturnedText() => Tr.T("По этому чеку уже возвращено всё, что оплачено.", "Бул чек боюнча төлөнгөндүн баары мурунтан кайтарылган.",
+            "Everything paid on this receipt has already been returned.", "Bu fişte ödenen her şey zaten iade edildi.", "Bu chek bo'yicha to'langan hamma narsa allaqachon qaytarilgan.");
+        if (moneyGone && (priors.Any(x => x.Id == ForeignPriorId) || sale.Lines.All(l => l.Quantity - returned[l.Key] <= 1e-6)))
+            return Fail(AllReturnedText());
 
         var plan = new OfflineRefundPlan { Ok = true };
         decimal linesSum = 0m;
@@ -224,7 +232,15 @@ public static class OfflineRefundPlanner
             plan.Clamped = linesSum > leftMoney + 0.004m;
         }
         // 2026-10-29 (ревью, Б-1): сумма возврата должна быть положительной — иначе операция не создаётся (раньше 0 уходил на сервер).
-        if (amount <= 0.004m)
+        // 2026-12-03: на 0 сом возвращается только товар, который и правда ничего не стоит: бесплатные позиции и остатки позиций с нулевой суммой,
+        // либо копеечные остатки, когда все деньги чека уже выданы прошлыми возвратами (допуск — по копейке на строку каждого возврата).
+        var zeroGoods = amount <= 0.004m && (!moneyGone && picked.All(p => p.Value == 0m)
+                        || moneyGone && linesSum <= 0.01m * (picked.Count + priors.Sum(p => Math.Max(1, p.Lines.Count))));
+        if (zeroGoods)
+            amount = 0m;
+        else if (amount <= 0.004m && moneyGone)
+            return Fail(AllReturnedText());
+        else if (amount <= 0.004m)
             return Fail(Tr.T("Сумма возврата нулевая — возвращать нечего.", "Кайтаруу суммасы нөл — кайтарыла турган нерсе жок.", "The return amount is zero — there is nothing to return.",
                 "İade tutarı sıfır — iade edilecek bir şey yok.", "Qaytarish summasi nol — qaytariladigan narsa yo'q."));
         plan.Last = last;
@@ -259,6 +275,9 @@ public static class OfflineRefundPlanner
                 rest -= take;
             }
         }
+        // 2026-12-03: все отмеченные позиции по расчёту стоят 0 (скидка ~100 %), а копейка округления чека ещё не выдана — она идёт в последнюю строку.
+        if (linesSum == 0m && amount > 0m)
+            lines[^1].Amount = amount;
         plan.Lines = lines;
 
         // Чем вернуть — как ReturnSaleDialog.ComputeRefundSplit.

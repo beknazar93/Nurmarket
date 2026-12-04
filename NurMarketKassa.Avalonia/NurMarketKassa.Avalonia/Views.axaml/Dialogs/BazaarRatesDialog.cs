@@ -55,6 +55,7 @@ public sealed class BazaarRatesDialog : Window
             label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("BrushTextSoft"));
             var box = new TextBox
             {
+                Classes = { "digits" },
                 Height = 52, FontSize = 20, FontWeight = FontWeight.Bold, MaxLength = 12, HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalContentAlignment = VerticalAlignment.Center, IsEnabled = _canEdit,
                 Text = rates.Rates.TryGetValue(code, out var r) ? r.ToString("0.####", CultureInfo.GetCultureInfo("ru-RU")) : "",

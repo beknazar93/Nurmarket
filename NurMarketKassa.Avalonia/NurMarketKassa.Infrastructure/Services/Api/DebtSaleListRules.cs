@@ -49,6 +49,26 @@ public static class DebtSaleListRules
     public static bool SummaryMismatch(double serverTotal, double saleRowsTotal, double allRowsTotal) =>
         Math.Abs(serverTotal - saleRowsTotal) > 0.01 && Math.Abs(serverTotal - allRowsTotal) > 0.01;
 
+    /// <summary>2026-12-03 (живая проверка: «Оплата долга → История» пуста сразу после погашения): погашенный долговой чек. Оплаченный долг сервер переводит в статус
+    /// <c>paid</c>, и из списка <c>status=debt</c> он уходит. Признак долгового чека — способ оплаты «debt» или записи об оплатах долга (<c>debt_payments</c>);
+    /// чек с остатком долга, отменённый и возвращённый целиком сюда не входят.</summary>
+    public static bool IsPaidDebt(JsonElement sale)
+    {
+        if (sale.ValueKind != JsonValueKind.Object || IdOf(sale).Length == 0)
+            return false;
+        var status = Text(sale, "status");
+        if (status is not ("paid" or "partially_returned") || (status == "partially_returned" && HasOpenDebt(sale)))
+            return false;
+        return Text(sale, "payment_method") == "debt" || SaleReceiptCardData.DebtPayments(sale) is { Count: > 0 };
+    }
+
+    /// <summary>Сколько погашено по долговому чеку: сумма оплат долга, а если сервер их в списке не отдаёт — сумма чека.</summary>
+    public static double PaidDebtAmount(JsonElement sale) =>
+        SaleReceiptCardData.DebtPayments(sale) is { Count: > 0 } payments ? (double)payments.Sum(p => p.Amount) : TryNumber(sale, "total") ?? 0;
+
+    private static string Text(JsonElement obj, string name) =>
+        obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()?.Trim().ToLowerInvariant() ?? "" : "";
+
     private static string IdOf(JsonElement sale)
     {
         if (sale.ValueKind != JsonValueKind.Object || !sale.TryGetProperty("id", out var id))

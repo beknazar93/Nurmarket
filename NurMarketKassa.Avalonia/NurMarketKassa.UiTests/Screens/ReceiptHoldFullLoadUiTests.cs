@@ -1,4 +1,5 @@
 using System.Reflection;
+using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using NurMarketKassa.Core.Contracts;
@@ -12,6 +13,7 @@ namespace NurMarketKassa.UiTests.Screens;
 /// <summary>2026-11-12 (аудит Fable, Т-12, пакет 1 «Остаток после прихода»): полная загрузка каталога — настоящим <c>AvaloniaCatalogCacheService</c> (через DI-хост), а не одним
 /// <c>TouchedSince</c>. Приход товара стоит в очереди (защита «приход в пути»), а сервер уже отдаёт остаток с этим приходом: полная загрузка не должна класть его на плитку и в базу —
 /// иначе очередь прибавила бы приход второй раз (Д-4: 20 вместо 10). Защита снята — серверное число применяется. Сервер — поддельный NurCRM (WireMock).</summary>
+// 2026-12-03: сценарии идут на потоке интерфейса ([AvaloniaFact]): обычный [Fact] зависал на 10 минут, если до него отработал сценарий с окнами (поток интерфейса простаивал, а загрузка ждала его).
 [Collection("UiScenarios")]
 public sealed class ReceiptHoldFullLoadUiTests
 {
@@ -47,7 +49,7 @@ public sealed class ReceiptHoldFullLoadUiTests
         StubCatalog(quantity);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task Full_catalog_load_does_not_put_the_server_stock_with_the_receipt_on_a_product_whose_receipt_is_still_queued()
     {
         TestHost.Ensure();
@@ -93,7 +95,7 @@ public sealed class ReceiptHoldFullLoadUiTests
 
     /// <summary>2026-11-13: запасной путь полной загрузки (статический <c>CatalogCacheService.SyncCatalogFullAsync</c>, когда хостовой службы каталога нет — SharedRefresh пуст) тоже держит остаток
     /// товара с приходом в пути: общий <c>StockSyncService.KeepLocalStockForTouched</c>. Раньше этот путь клал серверное 17 поверх 7.</summary>
-    [Fact]
+    [AvaloniaFact]
     public async Task Fallback_full_load_without_host_service_also_keeps_the_stock_of_a_product_whose_receipt_is_still_queued()
     {
         TestHost.Ensure();

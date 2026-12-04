@@ -47,13 +47,16 @@ public sealed class Wave12WarehouseTests : IDisposable
 
     // ───────────── С7: выбор строк «Списать просроченное» ─────────────
 
+    // 2026-12-03: «сегодня» теста зашито — раньше признак «просрочен» считался по настоящим часам, и с 02.12.2026 тест краснел (срок 01.12 стал просроченным).
+    private static readonly DateTime MarkToday = new(2026, 11, 6);
+
     private static ProductExpiryIndex.Mark Mark(string id, string name, DateTime date, double qty) =>
-        new(id, name, date, (int)(date.Date - DateTime.Today).TotalDays, date.Date < DateTime.Today, qty);
+        new(id, name, date, (int)(date.Date - MarkToday).TotalDays, date.Date < MarkToday, qty);
 
     [Fact]
     public void ExpiredWriteOff_Plan_SkipsRowsWithFreshReceipt_AndSumsOnlySelected()
     {
-        var today = new DateTime(2026, 11, 6);
+        var today = MarkToday;
         var marks = new[]
         {
             Mark("a", "Молоко", new DateTime(2026, 11, 1), 10),

@@ -23,9 +23,9 @@ internal sealed class CashierBadgePrinterDialog : Window
     private readonly ComboBox _printers = new() { MinHeight = 44, MinWidth = 320, HorizontalAlignment = HorizontalAlignment.Stretch };
     public string? Printer { get; private set; }
 
-    public CashierBadgePrinterDialog(IReadOnlyList<string> printers, string? preferred)
+    public CashierBadgePrinterDialog(IReadOnlyList<string> printers, string? preferred, string? title = null, string? note = null) // 2026-12-04: заголовок и подсказка — для «Памятки входа»
     {
-        Title = Tr.T("Печать бейджа на A4", "Бейджди A4 барагына басуу", "Print the badge on A4", "Rozeti A4'e yazdır", "Beydjni A4 ga chop etish");
+        Title = title ?? Tr.T("Печать бейджа на A4", "Бейджди A4 барагына басуу", "Print the badge on A4", "Rozeti A4'e yazdır", "Beydjni A4 ga chop etish");
         SectionCards.AsModal(this, 520);
         _printers.ItemsSource = printers;
         _printers.SelectedItem = preferred is not null && printers.Contains(preferred) ? preferred : printers.FirstOrDefault();
@@ -34,7 +34,7 @@ internal sealed class CashierBadgePrinterDialog : Window
         label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("BrushTextSoft"));
         var hint = new TextBlock
         {
-            Text = Tr.T("Бумага A4, масштаб 100 %. Бейдж печатается в верхней части листа — вырежьте по пунктирной линии.",
+            Text = note ?? Tr.T("Бумага A4, масштаб 100 %. Бейдж печатается в верхней части листа — вырежьте по пунктирной линии.",
                 "A4 кагаз, масштаб 100 %. Бейдж барактын жогорку бөлүгүнө басылат — үзүк сызык боюнча кесиңиз.",
                 "A4 paper, 100 % scale. The badge is printed in the upper part of the sheet — cut along the dashed line.",
                 "A4 kağıt, %100 ölçek. Rozet sayfanın üst kısmına basılır — kesik çizgi boyunca kesin.",

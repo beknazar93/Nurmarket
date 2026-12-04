@@ -296,6 +296,9 @@ public sealed partial class MarketplaceStoreView
 
     private static string InTariffWord() => Tr.T("Входит в тариф", "Тарифке кирет", "Included in the plan", "Tarifeye dahil", "Tarifga kiradi");
 
+    /// <summary>2026-12-03: «Входит в тариф» или «Входит в ваш тариф» — не «Куплено» и не подпись кнопки.</summary>
+    private static bool IsTariffText(string status) => status == InTariffWord() || status == NurMarketKassa.Services.TariffGate.IncludedInPlanText;
+
     /// <summary>2026-11-26 («Своё» собирается из Маркетплейса): вторые действия карточки + «Добавить в тариф «Своё»» / «Убрать из тарифа «Своё»» — для пакетов и функций, которые сервер знает
     /// (владелец; выбор общий с диалогом «Своё» — TariffDraft).</summary>
     private static IReadOnlyList<MarketplaceAction> SecondaryActions(MarketplaceItem item)
@@ -317,7 +320,6 @@ public sealed partial class MarketplaceStoreView
 
         // --- что сказать о цене и состоянии (цена — только пока функция не куплена; у купленной цены нет)
         var statusText = item.StatusText;
-        var tariff = InTariffWord();
         string headline = "", period = "", sub = "";
         if (item.IsComingSoon)
         {
@@ -339,7 +341,7 @@ public sealed partial class MarketplaceStoreView
         else if (item.Status == MarketplaceStatus.Installed || !string.IsNullOrEmpty(statusText))
         {
             // 2026-10-31 (ТЗ Умара): включено на сервере без ключа — «Подключено», а не «Куплено».
-            sub = statusText == tariff ? tariff : item.ConnectedByServer ? statusText : item.Price != null ? Tr.T("Куплено", "Сатып алынган", "Purchased", "Satın alındı", "Sotib olingan") : "";
+            sub = IsTariffText(statusText) ? statusText : item.ConnectedByServer ? statusText : item.Price != null ? Tr.T("Куплено", "Сатып алынган", "Purchased", "Satın alındı", "Sotib olingan") : "";
         }
         else if (item.Price is null)
         {
@@ -361,7 +363,7 @@ public sealed partial class MarketplaceStoreView
         }
         else if (item.Status == MarketplaceStatus.Installed || !string.IsNullOrEmpty(statusText))
         {
-            var label = string.IsNullOrEmpty(statusText) || statusText == tariff
+            var label = string.IsNullOrEmpty(statusText) || IsTariffText(statusText)
                 ? Tr.T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan")
                 : statusText;
             main = MainButton(label, "check", "btn-secondary", false, height, null);
@@ -762,7 +764,7 @@ public sealed partial class MarketplaceStoreView
         }
         else if (item.Status == MarketplaceStatus.Installed || !string.IsNullOrEmpty(item.StatusText))
         {
-            var state = item.StatusText == InTariffWord() ? InTariffWord()
+            var state = IsTariffText(item.StatusText) ? item.StatusText
                 : item.Price != null ? Tr.T("Куплено", "Сатып алынган", "Purchased", "Satın alındı", "Sotib olingan") : "";
             if (state.Length > 0)
                 price.Children.Add(MarketplaceDetailUi.Text(state, 14, "BrushSuccess", FontWeight.SemiBold));

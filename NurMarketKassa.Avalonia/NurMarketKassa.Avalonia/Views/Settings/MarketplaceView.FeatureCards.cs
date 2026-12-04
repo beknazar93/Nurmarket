@@ -123,8 +123,24 @@ public partial class MarketplaceView
         };
     }
 
+    /// <summary>2026-12-03 (решение владельца: «в Стандарте открыть всё»): включить или выключить «Лояльность», входящую в тариф, — без ключа; на другом тарифе признак не действует.</summary>
+    private void SetLoyaltyByPlan(bool on)
+    {
+        UserPreferences.Instance.LoyaltyOnByPlan = on;
+        UserPreferences.Instance.SaveToDisk();
+        RefreshLoyaltyCard();
+        TariffGate.RaisePacksChanged();
+        ScheduleStoreReload();
+        PosLogger.Log($"Маркетплейс: «Программа лояльности» (входит в тариф) {(on ? "включена" : "выключена")}.", "INFO");
+    }
+
     private void LoyaltyUnlockButton_Click(object? sender, RoutedEventArgs e)
     {
+        if (TariffGate.AllIncludedInPlan) // 2026-12-03: на «Стандарте» ключ не нужен
+        {
+            SetLoyaltyByPlan(true);
+            return;
+        }
         var owner = TopLevel.GetTopLevel(this) as Window;
         var serial = SerialActivationDialog.Show(owner, Tr.T("Программа лояльности", "Лоялдуулук программасы", "Loyalty program", "Sadakat programı", "Sodiqlik dasturi"));
         if (serial == null)

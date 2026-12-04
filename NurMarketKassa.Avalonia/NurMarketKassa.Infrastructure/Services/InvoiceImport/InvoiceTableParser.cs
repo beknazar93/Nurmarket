@@ -75,8 +75,7 @@ public static class InvoiceTableParser
             {
                 var m = InvoiceColumnMapping.AutoDetect(table.Rows[i].Cells);
                 var c = m.Columns;
-                var priceLike = c.ContainsKey(InvoiceField.Price) || c.ContainsKey(InvoiceField.PriceWithVat) || c.ContainsKey(InvoiceField.Sum) || c.ContainsKey(InvoiceField.SumWithVat);
-                if ((c.ContainsKey(InvoiceField.Name) || c.ContainsKey(InvoiceField.Barcode)) && priceLike && c.Count > looseBest)
+                if ((c.ContainsKey(InvoiceField.Name) || c.ContainsKey(InvoiceField.Barcode)) && InvoiceColumnMapping.HasPriceLike(c) && c.Count > looseBest)
                 {
                     looseBest = c.Count;
                     fallback = i;
@@ -122,9 +121,23 @@ public static class InvoiceTableParser
         var cSumVat = mapping.ColumnOf(InvoiceField.SumWithVat);
         var cVatRate = mapping.ColumnOf(InvoiceField.VatRate);
         var cVatSum = mapping.ColumnOf(InvoiceField.VatSum);
+        // 2026-12-03: столбцы скидки — цена и долг поставщику считаются со скидкой (InvoiceDiscount).
+        var cPriceDisc = mapping.ColumnOf(InvoiceField.PriceDiscounted);
+        var cSumDisc = mapping.ColumnOf(InvoiceField.SumDiscounted);
+        var cDiscPercent = mapping.ColumnOf(InvoiceField.DiscountPercent);
+        var cDiscSum = mapping.ColumnOf(InvoiceField.DiscountSum);
+        string HeaderOf(int c) => c >= 0 && c < headerCells.Length ? headerCells[c] : "";
+        var priceDiscWithVat = InvoiceColumnMapping.IsWithVatHeader(HeaderOf(cPriceDisc));
+        var sumDiscWithVat = InvoiceColumnMapping.IsWithVatHeader(HeaderOf(cSumDisc));
+        // Итоги: если есть «Сумма со скидкой», в строке «Итого» берём её.
+        var cTotalNet = cSumDisc >= 0 && !sumDiscWithVat ? cSumDisc : cSum;
+        var cTotalGross = cSumDisc >= 0 && sumDiscWithVat ? cSumDisc : cSumVat;
+        var discounted = 0;
+        var bonuses = 0;
+        double netBefore = 0, netAfter = 0;
 
         // Валюта — из заголовков столбцов цены/суммы («Цена за ед., руб.»).
-        foreach (var c in new[] { cPrice, cPriceVat, cSum, cSumVat })
+        foreach (var c in new[] { cPrice, cPriceVat, cSum, cSumVat, cPriceDisc, cSumDisc })
         {
             if (c >= 0 && c < headerCells.Length && InvoiceText.DetectCurrency(headerCells[c]) is { Length: > 0 } cur)
             {
@@ -155,9 +168,11 @@ public static class InvoiceTableParser
             if (IsNumberingRow(row.Cells) || IsRepeatedHeader(row.Cells, headerCells, mapping))
                 continue;
 
-            if (firstKey.Length > 0 && StartsWithAny(firstKey, TotalWords) && !LooksLikeItem(row, cName, cQty, cPrice, cSum))
+            var cLikePrice = cPrice >= 0 ? cPrice : cPriceDisc;
+            var cLikeSum = cSum >= 0 ? cSum : cSumDisc;
+            if (firstKey.Length > 0 && StartsWithAny(firstKey, TotalWords) && !LooksLikeItem(row, cName, cQty, cLikePrice, cLikeSum))
             {
-                ReadTotals(row, header, cSum, cSumVat, cVatSum, IsPageTotal(row.Cells), pageTotals);
+                ReadTotals(row, header, cTotalNet, cTotalGross, cVatSum, IsPageTotal(row.Cells), pageTotals);
                 reader.IgnoreTotals = true;
                 reader.Feed(row.Cells);
                 reader.IgnoreTotals = false;
@@ -165,7 +180,7 @@ public static class InvoiceTableParser
                 continue;
             }
 
-            if (items.Count > 0 && firstKey.Length > 0 && IsSignature(firstKey) && !LooksLikeItem(row, cName, cQty, cPrice, cSum))
+            if (items.Count > 0 && firstKey.Length > 0 && IsSignature(firstKey) && !LooksLikeItem(row, cName, cQty, cLikePrice, cLikeSum))
             {
                 ended = true;
                 reader.Feed(row.Cells);
@@ -180,9 +195,10 @@ public static class InvoiceTableParser
             var priceVat = InvoiceText.ParseNumberOrNull(Cell(row, cPriceVat));
             var sum = InvoiceText.ParseNumberOrNull(Cell(row, cSum));
             var sumVat = InvoiceText.ParseNumberOrNull(Cell(row, cSumVat));
+            var hasDiscountValue = InvoiceText.ParseNumberOrNull(Cell(row, cPriceDisc)) is not null || InvoiceText.ParseNumberOrNull(Cell(row, cSumDisc)) is not null;
 
             // Строка без числа вообще — заголовок группы («Бытовая техника»), подпись, пустышка: не товар.
-            var anyNumber = hasQty || price is not null || priceVat is not null || sum is not null || sumVat is not null;
+            var anyNumber = hasQty || price is not null || priceVat is not null || sum is not null || sumVat is not null || hasDiscountValue;
             if (!anyNumber && barcodeRaw.Length == 0)
             {
                 if (name.Length > 0)
@@ -205,7 +221,7 @@ public static class InvoiceTableParser
             }
             // 2026-10-27 (Ск-1): после строки итога (подвал страницы/накладной) товаром считается только строка с названием, количеством > 0 и ценой или суммой —
             // «в том числе НДС 50 250», «Масса груза» и подобные подписи с числом в столбце суммы товаром не становятся.
-            if (sawTotal && !(hasQty && qty > 0 && name.Length > 0 && (price is not null || sum is not null || priceVat is not null || sumVat is not null)))
+            if (sawTotal && !(hasQty && qty > 0 && name.Length > 0 && (price is not null || sum is not null || priceVat is not null || sumVat is not null || hasDiscountValue)))
             {
                 if (name.Length > 0)
                     reader.Feed(row.Cells);
@@ -255,6 +271,29 @@ public static class InvoiceTableParser
             if (rateText.Length > 0 && InvoiceText.TryParseNumber(rateText, out var rate))
                 item.VatPercent = rate > 0 && rate < 1 ? Math.Round(rate * 100, 2) : rate;
 
+            // 2026-12-03: скидка строки — цена и суммы становятся «со скидкой», 100 % — бонус.
+            if (cPriceDisc >= 0 || cSumDisc >= 0 || cDiscPercent >= 0 || cDiscSum >= 0)
+            {
+                var netWas = NetAmount(item);
+                var applied = InvoiceDiscount.Apply(item, new InvoiceDiscountCells
+                {
+                    PriceDiscounted = Cell(row, cPriceDisc),
+                    PriceDiscountedWithVat = priceDiscWithVat,
+                    SumDiscounted = Cell(row, cSumDisc),
+                    SumDiscountedWithVat = sumDiscWithVat,
+                    Percent = Cell(row, cDiscPercent),
+                    PercentHeaderHasPercent = HeaderOf(cDiscPercent).Contains('%'),
+                    Amount = Cell(row, cDiscSum),
+                    SumIsBeforeDiscount = InvoiceColumnMapping.IsBeforeDiscountHeader(HeaderOf(cSum)),
+                });
+                netBefore += netWas;
+                netAfter += NetAmount(item);
+                if (applied && (item.IsBonus || item.PriceBeforeDiscount is not null))
+                    discounted++;
+                if (item.IsBonus)
+                    bonuses++;
+            }
+
             // Сверка внутри строки: цена × количество = сумма (если НДС не объясняет разницу).
             if (item.Price is > 0 && item.Sum is > 0 && item.Quantity > 0)
             {
@@ -266,7 +305,7 @@ public static class InvoiceTableParser
                         $"tutar uyuşmuyor: {InvoiceText.Num(item.Quantity)} × {InvoiceText.Num(item.Price.Value)} = {InvoiceText.Num(expected)}, dosyada {InvoiceText.Num(item.Sum.Value)}",
                         $"summa mos kelmaydi: {InvoiceText.Num(item.Quantity)} × {InvoiceText.Num(item.Price.Value)} = {InvoiceText.Num(expected)}, faylda {InvoiceText.Num(item.Sum.Value)}"));
             }
-            if (item.UnitPrice(false) <= 0)
+            if (item.UnitPrice(false) <= 0 && !item.IsBonus)
                 item.Warnings.Add(Tr.T("нет цены", "баасы жок", "no price", "fiyat yok", "narx yo'q"));
 
             items.Add(item);
@@ -283,6 +322,15 @@ public static class InvoiceTableParser
                 header.VatTotalFromFile ??= Math.Round(pageTotals.Vat, 2);
         }
 
+        // 2026-12-03: «Итого» файла посчитан по суммам ДО скидки (столбца «сумма со скидкой» нет) — сверяем и показываем сумму уже со скидкой.
+        if (cSumDisc < 0 && netBefore - netAfter > 0.5 && (header.TotalFromFile ?? header.NetTotalFromFile) is { } fileTotal && Math.Abs(fileTotal - netBefore) <= Math.Max(0.5, netBefore * 0.001))
+        {
+            if (header.TotalFromFile is not null)
+                header.TotalFromFile = Math.Round(netAfter, 2);
+            if (header.NetTotalFromFile is not null)
+                header.NetTotalFromFile = Math.Round(netAfter, 2);
+        }
+
         // Итоги, оставшиеся ниже таблицы без слова «Итого» в первой ячейке, не ищем — только то, что прочли.
         if (header.Currency.Length == 0 && reader.CurrencyHint.Length > 0)
             header.Currency = reader.CurrencyHint;
@@ -293,6 +341,12 @@ public static class InvoiceTableParser
         if (items.Count == 0)
             doc.Warnings.Add(Tr.T("В таблице не найдено ни одной строки товара.", "Таблицадан бир да товар сабы табылган жок.", "No product rows found in the table.",
                 "Tabloda ürün satırı bulunamadı.", "Jadvalda mahsulot qatori topilmadi."));
+        if (discounted > 0)
+            doc.Warnings.Add(Tr.T($"Учтены скидки из файла: строк {discounted} (бонусных: {bonuses}). Цена закупки и долг поставщику — уже со скидкой.",
+                $"Файлдагы арзандатуулар эске алынды: {discounted} сап (бонус: {bonuses}). Сатып алуу баасы жана жеткирүүчүгө карыз — арзандатуу менен.",
+                $"Discounts from the file applied: {discounted} rows (bonus: {bonuses}). Purchase price and supplier debt already include them.",
+                $"Dosyadaki indirimler uygulandı: {discounted} satır (bonus: {bonuses}). Alış fiyatı ve tedarikçi borcu indirimli.",
+                $"Fayldagi chegirmalar hisobga olindi: {discounted} qator (bonus: {bonuses}). Xarid narxi va ta'minotchiga qarz — chegirma bilan."));
         if (skippedNoise > 0)
             doc.Warnings.Add(Tr.T($"Пропущено строк без чисел (заголовки групп, пояснения): {skippedNoise}.", $"Сандары жок саптар өткөрүлдү (топтун аталыштары, түшүндүрмөлөр): {skippedNoise}.",
                 $"Skipped rows without numbers (group titles, notes): {skippedNoise}.", $"Sayısız satırlar atlandı (grup başlıkları, notlar): {skippedNoise}.", $"Raqamsiz qatorlar o'tkazib yuborildi (guruh sarlavhalari, izohlar): {skippedNoise}."));
@@ -302,6 +356,9 @@ public static class InvoiceTableParser
     // ------------------------------------------------------------------ мелочи
 
     private static string Cell(ProductFileRow row, int column) => column >= 0 ? row[column] : "";
+
+    /// <summary>Сумма строки по цене закупки без НДС — для сверки «Итого» до и после скидки.</summary>
+    private static double NetAmount(InvoiceItem item) => Math.Max(0, item.Quantity) * item.UnitPrice(false);
 
     private static string Clean(string? s) => SpaceRun.Replace((s ?? "").Replace(' ', ' ').Trim(), " ");
 

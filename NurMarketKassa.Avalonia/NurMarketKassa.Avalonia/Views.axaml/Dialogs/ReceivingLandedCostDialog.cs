@@ -38,7 +38,7 @@ public sealed class ReceivingLandedCostDialog : Window
         Title = T("Доп. расходы прихода", "Кирүүнүн кошумча чыгымдары", "Extra delivery costs", "Ek giriş masrafları", "Kirimning qo'shimcha xarajatlari");
         SectionCards.AsModal(this, 912);
 
-        _amount = new TextBox { Width = 160, Height = 40, HorizontalAlignment = HorizontalAlignment.Left, Text = currentTotal > 0 ? currentTotal.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) : "" };
+        _amount = new TextBox { Classes = { "digits" }, Width = 160, Height = 40, HorizontalAlignment = HorizontalAlignment.Left, Text = currentTotal > 0 ? currentTotal.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) : "" };
         _amount.TextChanged += (_, _) => Rebuild();
         _byAmount = new RadioButton
         {

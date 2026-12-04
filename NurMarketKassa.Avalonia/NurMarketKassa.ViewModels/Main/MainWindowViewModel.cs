@@ -202,6 +202,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         StartCatalogWarmup();
 
         _ = CheckForUpdateInBackgroundAsync();
+        StartUpdateRecheck(UpdateRecheckInterval(_updateSettings ?? new UpdateSettings()));
         return Task.CompletedTask;
     }
 
@@ -219,7 +220,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     /// падает наружу: без настроенного ManifestUrl или при сетевой ошибке просто
     /// молча ничего не показывает.
     /// </summary>
-    private async Task CheckForUpdateInBackgroundAsync()
+    private async Task CheckForUpdateInBackgroundAsync(bool repeated = false)
     {
         if (_updateCheck is null)
             return;
@@ -229,13 +230,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
             return;
 
         var lastCheck = UserPreferences.Instance.LastUpdateCheckUtc;
-        if (lastCheck.HasValue &&
+        if (!repeated && lastCheck.HasValue &&
             DateTime.UtcNow - lastCheck.Value < TimeSpan.FromHours(Math.Max(0, settings.MinHoursBetweenChecks)))
             return;
 
         try
         {
-            var result = await _updateCheck.CheckAsync().ConfigureAwait(true);
+            // 2026-12-03: начало запроса (прокси, DNS) — тоже не на потоке интерфейса.
+            var result = await Task.Run(() => _updateCheck.CheckAsync()).ConfigureAwait(true);
 
             // Only spend the MinHoursBetweenChecks budget on a check that actually happened —
             // a skipped one (no ManifestUrl configured yet) must not delay the real first check.
@@ -265,10 +267,49 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
+    // 2026-12-03 (клиент сидел на 1.17.93 при вышедшей 1.17.99): версия проверялась только при запуске, а кассу неделями не перезапускают.
+    // Повтор — раз в несколько часов; только значок «Доступна версия» в шапке: ничего не скачивается, не ставится и окон не открывает.
+    private CancellationTokenSource? _updateRecheck;
+
+    /// <summary>Как часто повторять проверку: MinHoursBetweenChecks из настроек, но не чаще раза в 4 часа.</summary>
+    public static TimeSpan UpdateRecheckInterval(UpdateSettings settings) => TimeSpan.FromHours(Math.Max(4, settings.MinHoursBetweenChecks));
+
+    /// <summary>Запустить повтор проверки (второй вызов ничего не делает; проверка при запуске выключена — повтора нет).</summary>
+    public void StartUpdateRecheck(TimeSpan interval)
+    {
+        if (_updateCheck is null || _updateRecheck is not null || !(_updateSettings ?? new UpdateSettings()).CheckOnStartup)
+            return;
+        _updateRecheck = new CancellationTokenSource();
+        _ = RecheckForUpdateAsync(interval, _updateRecheck.Token);
+    }
+
+    public void StopUpdateRecheck()
+    {
+        _updateRecheck?.Cancel();
+        _updateRecheck = null;
+    }
+
+    private async Task RecheckForUpdateAsync(TimeSpan interval, CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(interval, token).ConfigureAwait(true);
+                await CheckForUpdateInBackgroundAsync(repeated: true).ConfigureAwait(true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // окно кассы закрыто
+        }
+    }
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
+        StopUpdateRecheck();
         Toolbar.Status.Dispose();
         // 2026-10-27, аудит С-24: модели каталога и чека подписаны на статические события — снимаем подписки.
         Catalog.Dispose();

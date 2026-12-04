@@ -60,6 +60,10 @@ public sealed class PosCheckoutRequest
     public bool OverrideCreditLimit { get; set; }
     /// <summary>2026-11-01 (К-08, code-review): состояние ожидания ЭТОЙ оплаты для окна «Проводим оплату…» (создаёт окно кассы; сервис оплаты заполняет).</summary>
     public PaymentWaitState? Wait { get; init; }
+    /// <summary>2026-12-03 (владелец: «оплата моментальная, отправка в фоне»): чек оформляется локально сразу (атомарная запись с тем же Idempotency-Key),
+    /// на сервер уходит в фоне. Ставит окно кассы; сервис сам откажется от фона там, где без сервера нельзя (eKassa, особые строки, лимит долга по кэшу неизвестен и т. п.).
+    /// false (по умолчанию, прочие вызовы) — прежний путь с ожиданием ответа сервера.</summary>
+    public bool BackgroundSend { get; init; }
 }
 
 /// <summary>2026-11-01 (К-08, code-review): что сейчас ждёт конкретная оплата — окно оплаты показывает «сервер отвечает медленно» только пока идёт запрос к серверу
@@ -137,6 +141,14 @@ public sealed class PosCheckoutResult
     /// <see cref="PosCheckoutRequest.OverrideCreditLimit"/>; ErrorMessage — понятный текст.</summary>
     public bool CreditLimitExceeded { get; init; }
 
+    /// <summary>2026-12-03: чек оформлен локально и отправляется на сервер в фоне (это не «офлайн»: сервер жив, ответа просто не ждали). SavedOffline при этом тоже true —
+    /// номера и id продажи ещё нет, учёт остатков/долга — как у чека в очереди.</summary>
+    public bool SentInBackground { get; init; }
+
+    /// <summary>2026-12-03: id записи очереди (= Idempotency-Key) чека, ждущего отправки (фон или без связи; в автономном режиме null) — по нему окно кассы узнаёт, что чек
+    /// уже проведён сервером, и привязывает к нему скидку, баллы и историю до получения номера продажи (<c>QueuedSaleRef</c>).</summary>
+    public string? QueueEntryId { get; init; }
+
     public static PosCheckoutResult Succeeded(
         double total,
         string? cartJson,
@@ -163,9 +175,11 @@ public sealed class PosCheckoutResult
         string? info = null,
         bool receiptPrintAttempted = false,
         bool receiptPrinted = false,
-        Task<bool>? receiptPrintTask = null) =>
+        Task<bool>? receiptPrintTask = null,
+        string? queueEntryId = null) =>
         new()
         {
+            QueueEntryId = queueEntryId,
             IsSuccess = true,
             SavedOffline = true,
             TotalAmount = total,

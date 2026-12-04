@@ -508,25 +508,30 @@ public partial class WarehouseWindow
             return;
         if (!EnsureCanEditProducts()) // 2026-11-03 (аудит №3, Т3-03)
             return;
+        await UploadPhotoForAsync(product, this).ConfigureAwait(true);
+    }
 
+    /// <summary>Выбор файла, предпросмотр и загрузка фото. true — фото ушло на сервер. 2026-12-04: вынесено из обработчика меню — то же из окна «Фото товара».</summary>
+    private async System.Threading.Tasks.Task<bool> UploadPhotoForAsync(CatalogProductTileVm product, Window owner)
+    {
         var catalogApi = App.AppHost?.Services.GetService<ICatalogApiService>();
         var photoPicker = App.AppHost?.Services.GetService<ISettingsImagePicker>();
         var prompts = App.AppHost?.Services.GetService<IUserPrompts>();
         if (catalogApi is null || photoPicker is null)
         {
             prompts?.ShowToast(Tr.T("Загрузка фото недоступна в этом режиме.", "Бул режимде сүрөт жүктөөгө болбойт.", "Photo upload isn't available in this mode.", "Bu modda fotoğraf yüklenemez.", "Bu rejimda rasm yuklab bo'lmaydi."));
-            return;
+            return false;
         }
 
         var filePath = await photoPicker.PickProductPhotoAsync().ConfigureAwait(true);
         if (string.IsNullOrWhiteSpace(filePath))
-            return;
+            return false;
 
         // 2026-10-27 (расследование витрины NBS): перед загрузкой — предпросмотр и явный ответ «Сделать главным / Добавить в галерею»
         // (раньше фото сразу уходило главным, и плохой кадр нельзя было отменить).
-        var choice = await ConfirmProductPhotoAsync(product, filePath).ConfigureAwait(true);
+        var choice = await ConfirmProductPhotoAsync(product, filePath, owner).ConfigureAwait(true);
         if (choice == ProductPhotoChoice.Cancel)
-            return;
+            return false;
         var asPrimary = choice == ProductPhotoChoice.Primary;
 
         try
@@ -538,7 +543,7 @@ public partial class WarehouseWindow
             if (string.IsNullOrWhiteSpace(uploadedUrl))
             {
                 prompts?.ShowToast(Tr.T("Не удалось загрузить фото.", "Сүрөттү жүктөө мүмкүн болгон жок.", "Could not upload the photo.", "Fotoğraf yüklenemedi.", "Rasmni yuklab bo'lmadi."), isWarning: true);
-                return;
+                return false;
             }
 
             // Show the picked file immediately — same bytes just landed on the server,
@@ -550,6 +555,7 @@ public partial class WarehouseWindow
             SuccessToast.Show(asPrimary
                 ? Tr.T("Фото товара загружено.", "Товардын сүрөтү жүктөлдү.", "Product photo uploaded.", "Ürün fotoğrafı yüklendi.", "Mahsulot rasmi yuklandi.")
                 : Tr.T("Фото добавлено в галерею товара.", "Сүрөт товардын галереясына кошулду.", "Photo added to the product gallery.", "Fotoğraf ürün galerisine eklendi.", "Rasm mahsulot galereyasiga qo'shildi."));
+            return true;
         }
         catch (ApiException ex)
         {
@@ -560,13 +566,45 @@ public partial class WarehouseWindow
         {
             prompts?.ShowToast(Tr.T("Не удалось загрузить фото — нет сети.", "Сүрөттү жүктөө мүмкүн болгон жок — тармак жок.", "Could not upload the photo — no network.", "Fotoğraf yüklenemedi — ağ bağlantısı yok.", "Rasmni yuklab bo'lmadi — tarmoq yo'q."), isWarning: true);
         }
+        return false;
+    }
+
+    /// <summary>2026-12-04 (удалить фото / сделать главным): окно «Фото товара» со всеми фото; право — то же, что на загрузку.</summary>
+    private async void ManagePhotos_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: CatalogProductTileVm product })
+            return;
+        if (!EnsureCanEditProducts())
+            return;
+        var catalogApi = App.AppHost?.Services.GetService<ICatalogApiService>();
+        var apiBaseUrl = App.AppHost?.Services.GetService<NurMarketKassa.Configuration.AppSettings>()?.ApiBaseUrl;
+        if (catalogApi is null)
+            return;
+        var window = new ProductPhotosWindow(product.Title, product.Id, catalogApi, apiBaseUrl)
+        {
+        };
+        window.UploadRequested = () => UploadPhotoForAsync(product, window);
+        await window.ShowDialog(this).ConfigureAwait(true);
+        if (window.Changed)
+            await ApplyPhotoChangeAsync(product, window.Photos).ConfigureAwait(true);
+    }
+
+    /// <summary>Плитка и строка товара после смены главного фото или удаления: новая картинка скачивается заново, удалённая — убирается.</summary>
+    private async System.Threading.Tasks.Task ApplyPhotoChangeAsync(CatalogProductTileVm product, IReadOnlyList<ProductPhotoItem> photos)
+    {
+        var main = photos.FirstOrDefault(p => p.IsPrimary) ?? photos.FirstOrDefault(p => !p.IsCameraReference);
+        product.ImageUrl = main?.ThumbUrl ?? main?.Url;
+        product.ProductImagePath = null;
+        App.AppHost?.Services.GetService<MySqlAuditService>()?.LogEvent("catalog", "product_photo_manage", new { productId = product.Id, left = photos.Count });
+        await RefreshCatalogQuietlyAsync(product.Id).ConfigureAwait(true);
+        LoadPageThumbnails();
     }
 
     private enum ProductPhotoChoice { Cancel, Primary, Gallery }
 
     /// <summary>2026-10-27: окно «Фото товара» перед загрузкой — крупный предпросмотр выбранного файла. У товара ещё нет фото — «Загрузить фото»
     /// (станет главным); есть — «Сделать главным» (по умолчанию, как было) или «Добавить в галерею» (главное остаётся прежним). Esc и ✕ — отмена.</summary>
-    private async System.Threading.Tasks.Task<ProductPhotoChoice> ConfirmProductPhotoAsync(CatalogProductTileVm product, string filePath)
+    private async System.Threading.Tasks.Task<ProductPhotoChoice> ConfirmProductPhotoAsync(CatalogProductTileVm product, string filePath, Window owner)
     {
         var tcs = new System.Threading.Tasks.TaskCompletionSource<ProductPhotoChoice>();
         var dialog = new Window { Title = Title };
@@ -617,7 +655,7 @@ public partial class WarehouseWindow
         var shell = SectionCards.Shell(Tr.T("Фото товара", "Товардын сүрөтү", "Product photo", "Ürün fotoğrafı", "Mahsulot rasmi"), product.Title, content, SectionCards.Buttons(buttons.ToArray()));
         shell.InitialFocus = primary;
         dialog.Content = shell;
-        await dialog.ShowDialog(this).ConfigureAwait(true);
+        await dialog.ShowDialog(owner).ConfigureAwait(true);
         return await tcs.Task.ConfigureAwait(true);
     }
 

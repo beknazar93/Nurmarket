@@ -61,6 +61,7 @@ public static class CompanyStoreRegistry
         "promotions-v2.json", "promo-products.json",             // 2026-11-27: акции v2 (набор для кассы, справочники) и категория/бренд/закупка товаров — данные компании
         "purchases", "revision", "supplier-debts",
         "rental-receipts.json", "upsell-sync.json", "client-docs", "funnel.json", "label-scales.json", "receiving-markup.json",
+        "shelf-tag-prices.json", "shelf-tag-prices.json.bak",  // 2026-12-03: с какими ценами напечатаны ценники на полки (товары компании)
         "shtrikhpc-pictures.json",                             // 2026-11-06: что уже записано в папки весов РС-200 (картинки товаров компании)
         "scale-config-backups",                                // 2026-11-06: копии Config.txt весов РС-200 перед записью настроек (ShtrikhPcConfigBackup) — настройки весов этой компании
         "salary_payouts.json", "startup-costs", "error-reports.json", "price-tag-template.json", "bonus-branch-rule.json",
@@ -108,6 +109,8 @@ public static class CompanyStoreRegistry
         // 2026-11-27 (check-store-registry, хранилища 1.17.96): сохранённые входы кассиров по QR-бейджу (CashierBadgeVault, секрет — токены кассиров компании)
         // не должны достаться другой компании на этом ПК; рассылка клиентам (ClientMailing: клиенты, «не беспокоить») и выбор частей/формата выгрузки в 1С (OneCExport).
         "cashier_badge_sessions.dat", "cashier_badge_sessions.dat.bak", "client-mailing.json", "onec-export.json",
+        // 2026-12-03: колокольчик программы владельца (StockNotificationCenter) — отметки «прочитано» и копия сроков годности товаров компании.
+        "owner-notifications.json", "owner-notifications.json.bak",
     ];
 
     /// <summary>Шаблоны имён в папке данных (флаги «бонусы импортированы» по компаниям, резервные копии настроек с ключами).</summary>
@@ -151,6 +154,7 @@ public static class CompanyStoreRegistry
         "Logs", "device-key.txt", "owner-shortcut.created", "server-capabilities.json", "server-capabilities.json.bak", // %LOCALAPPDATA%\NurMarketKassa
         // 2026-11-26 (Д2): служебные файлы этого компьютера, которых не было в реестре: вид окна приёмки, офлайн-вход, журнал обращений в поддержку, отчёты о сбоях.
         "receiving-view.json", "offline_auth_session.dat", "offline_auth_session.json", "support-requests.json", "CrashReports", "perf-summary-day.txt", "android-no-nested-loop",
+        "phone-scan-buffer.lock",                                    // 2026-12-04: замок переноса накопителя сканов (касса и владелец) — пустой файл этого ПК
         PreviousFolderName,                                          // сам карантин
     ];
 

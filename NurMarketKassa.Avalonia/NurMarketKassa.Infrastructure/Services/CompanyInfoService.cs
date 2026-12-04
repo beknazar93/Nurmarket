@@ -486,6 +486,7 @@ public static class CompanyInfoService
             prefs.StoreAddress = company.Address ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(company.EndDate))
             prefs.SubscriptionEndDateRaw = company.EndDate;
+        _ = TariffGate.AllIncludedInPlan; // 2026-12-03: запомнить тариф «Стандарт» этой компании до записи настроек
 
         prefs.SaveToDisk();
         OfflineAuthSessionStore.UpdateCompanyData(prefs.StoreInn, company.Address);

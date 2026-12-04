@@ -86,6 +86,9 @@ public sealed class RegistryDoc
 /// <summary>Итог по фильтру: документов, позиций, штук, сумма закупки, средняя наценка и ожидаемая прибыль.</summary>
 public readonly record struct RegistryTotals(int Docs, int Lines, double Qty, double Purchase, double? AvgMarkup, double Profit, bool Estimated, int LinesMissing);
 
+/// <summary>2026-12-04 (видео клиента Umag, В13): строка «Итого за день» в реестре закупок — по тому, что прошло фильтр.</summary>
+public sealed record RegistryDay(DateTime? Date, RegistryTotals Totals, double Returned);
+
 /// <summary>Отбор реестра. From/To — по дате документа; пустое — без ограничения.</summary>
 public sealed class RegistryFilter
 {
@@ -213,7 +216,8 @@ public static class PurchasesRegistry
 
     /// <summary>Поля документа для поиска (без строк): поставщик, принял, накладная поставщика, номер документа в трёх видах.</summary>
     private static string HeaderKey(RegistryDoc d) => SearchMatch.Key(d.SupplierName, d.CreatedBy, d.SupplierDoc, d.Esf, d.Warehouse,
-        DocumentNumbering.SearchKey(DocSeries.Receipt, d.Id), DocumentNumbering.ShortCode(d.Id), d.Number);
+        DocumentNumbering.SearchKey(DocSeries.Receipt, d.Id), DocumentNumbering.ShortCode(d.Id), d.Number,
+        DocumentNumberingCore.UserCommentFromText(d.Receipt?.Comment)); // 2026-12-04 (В12): приход находится и по комментарию кассира
 
     private static string DocKey(RegistryDoc d) => d.Key ??= HeaderKey(d) + SearchMatch.FieldSeparator + SearchMatch.Key(string.Join(" ", d.Lines.Select(l => l.Name + " " + l.Barcode + " " + l.Code)));
 
@@ -272,6 +276,34 @@ public static class PurchasesRegistry
         var m = ReceiptMarkupLog.Totals(lines.Select(x => (x.Qty, x.Purchase, x.View)));
         var docs = lines.Select(l => l.Doc).Distinct().ToList();
         return new RegistryTotals(docs.Count, lines.Count, Math.Round(lines.Sum(x => x.Qty), 3), Math.Round(lines.Sum(x => x.Sum), 2), m.AvgPercent, m.Profit, m.AnyEstimated, 0);
+    }
+
+    // ------------------------------------------------------------------ итоги по дням
+
+    /// <summary>2026-12-04 (В13): документы с заголовком перед каждым днём (порядок документов не меняется): RegistryDay, документы дня, следующий RegistryDay…</summary>
+    public static List<object> GroupByDay(IReadOnlyList<RegistryDoc> docs)
+    {
+        var items = new List<object>(docs.Count + 32);
+        foreach (var day in docs.GroupBy(d => d.At?.Date))
+        {
+            var list = day.ToList();
+            items.Add(new RegistryDay(day.Key, TotalsOfDocs(list), Math.Round(list.Sum(d => d.Returned), 2)));
+            items.AddRange(list);
+        }
+        return items;
+    }
+
+    /// <summary>То же для позиций: сумма дня — по строкам.</summary>
+    public static List<object> GroupByDay(IReadOnlyList<RegistryLine> lines)
+    {
+        var items = new List<object>(lines.Count + 32);
+        foreach (var day in lines.GroupBy(l => l.Doc.At?.Date))
+        {
+            var list = day.ToList();
+            items.Add(new RegistryDay(day.Key, TotalsOfLines(list), 0));
+            items.AddRange(list);
+        }
+        return items;
     }
 
     // ------------------------------------------------------------------ тексты (для окна и выгрузок)

@@ -24,6 +24,7 @@ internal static partial class MarketplaceContent
                 Fill(item);
                 MarketplaceDemos.Apply(item); // 2026-11-26: демонстрация работы (код-макет) и «Что получите» — для функций без GIF
                 MarketplaceExtras.Apply(item); // 2026-12-01 (1.18.0): бейджи, плашка, требования, «Похожие», «Что внутри», кадры настоящих окон — по Id, в том числе у общей карточки «Модуль»
+                ApplyIncludedInPlan(item); // 2026-12-03
             }
             catch (Exception ex)
             {
@@ -31,6 +32,23 @@ internal static partial class MarketplaceContent
                 PosLogger.Log($"Маркетплейс: контент «{item.Id}» не собрался: {ex.Message}", "WARNING");
             }
         }
+    }
+
+    /// <summary>2026-12-03 (решение владельца: «в Стандарте открыть всё»): на странице «подробно» вместо «активируйте ключом» и условий покупки — «входит в ваш тариф».</summary>
+    private static void ApplyIncludedInPlan(MarketplaceItem item)
+    {
+        if (!TariffGate.AllIncludedInPlan || item.Id is not ("loyalty" or "timesheet" or "analytics" or "pricetag" or "bulktag" or "labeleditor" or "language" or "repair" or "trade_in"))
+            return;
+        item.PriceTerms = MarketplaceModules.PlanTerms();
+        if (item.Id is "repair" or "trade_in" || item.HowTo.Count == 0)
+            return;
+        var steps = item.HowTo.ToArray();
+        steps[0] = item.Id == "loyalty"
+            ? T("Нажмите «Включить» на этой карточке — ключ не нужен.", "Бул карточкада «Күйгүзүү» баскычын басыңыз — ачкыч керек эмес.",
+                "Press “Turn on” on this card — no key is needed.", "Bu kartta «Aç»a basın — anahtar gerekmez.", "Shu kartochkada «Yoqish»ni bosing — kalit kerak emas.")
+            : T("Ключ не нужен: функция входит в ваш тариф.", "Ачкыч керек эмес: функция сиздин тарифке кирет.",
+                "No key is needed: the feature is included in your plan.", "Anahtar gerekmez: özellik tarifinize dahildir.", "Kalit kerak emas: funksiya tarifingizga kiradi.");
+        item.HowTo = [.. steps];
     }
 
     // Группа по Kind/Id (ТЗ 5.0). Функция, которой нет в таблице, остаётся в «Продажах» (значение по умолчанию).

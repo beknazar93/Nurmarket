@@ -484,7 +484,7 @@ public sealed class RepairOrdersWindow : Window, IOwnerSection
         }
         var dlg = new ServiceDeskFormDialog(Tr.T("Предоплата", "Алдын ала төлөм", "Prepayment", "Ön ödeme", "Oldindan to'lov"),
             Tr.T("Сервер сам внесёт сумму в открытую смену и запишет её в квитанцию.", "Сервер сумманы ачык сменага салып, квитанцияга жазат.", "The server will put the amount into the open shift and record it in the receipt.", "Sunucu tutarı açık vardiyaya girecek ve makbuza yazacak.", "Server summani ochiq smenaga kiritadi va kvitansiyaga yozadi."),
-            new List<FormField> { new("amount", Tr.T("Сумма, сом", "Сумма, сом", "Amount, som", "Tutar, som", "Summa, so'm"), "", MaxLength: 12, Width: 300) },
+            new List<FormField> { new("amount", Tr.T("Сумма, сом", "Сумма, сом", "Amount, som", "Tutar, som", "Summa, so'm"), "", MaxLength: 12, Width: 300, Digits: true) },
             v => RepairRules.TryParseMoney(v["amount"]) is not > 0m
                 ? new List<string> { Tr.T("Впишите сумму больше нуля — только цифры.", "Нөлдөн чоң сумманы жазыңыз — сандар гана.", "Enter an amount above zero — digits only.", "Sıfırdan büyük bir tutar girin — yalnızca rakam.", "Noldan katta summa kiriting — faqat raqamlar.") }
                 : new List<string>(),
@@ -531,10 +531,10 @@ public sealed class RepairOrdersWindow : Window, IOwnerSection
             new("fault", Tr.T("Неисправность", "Бузулуу", "Fault", "Arıza", "Nosozlik"), Multiline: true, Width: 734, MaxLength: 500),
             new("equipment", Tr.T("Комплектация", "Комплектация", "Included items", "Teslim edilenler", "Komplektatsiya"), Width: 734, MaxLength: 300,
                 Hint: Tr.T("зарядка, чехол, коробка, SIM…", "заряддагыч, чехол, куту, SIM…", "charger, case, box, SIM…", "şarj aleti, kılıf, kutu, SIM…", "zaryadka, g'ilof, quti, SIM…")),
-            new("estimate", Tr.T("Ориентир стоимости, сом", "Болжолдуу баа, сом", "Estimated price, som", "Tahmini ücret, som", "Taxminiy narx, so'm"), MaxLength: 12, Width: 230),
-            new("prepay", Tr.T("Предоплата, сом", "Алдын ала төлөм, сом", "Prepayment, som", "Ön ödeme, som", "Oldindan to'lov, so'm"), MaxLength: 12, Width: 230, Enabled: canPrepay,
+            new("estimate", Tr.T("Ориентир стоимости, сом", "Болжолдуу баа, сом", "Estimated price, som", "Tahmini ücret, som", "Taxminiy narx, so'm"), MaxLength: 12, Width: 230, Digits: true),
+            new("prepay", Tr.T("Предоплата, сом", "Алдын ала төлөм, сом", "Prepayment, som", "Ön ödeme, som", "Oldindan to'lov, so'm"), MaxLength: 12, Width: 230, Digits: true, Enabled: canPrepay,
                 Hint: canPrepay ? Tr.T("Принимается в кассу", "Кассага алынат", "Goes into the till", "Kasaya alınır", "Kassaga qabul qilinadi") : Tr.T("Предоплату принимает касса", "Алдын ала төлөмдү касса алат", "The till takes the prepayment", "Ön ödemeyi kasa alır", "Oldindan to'lovni kassa qabul qiladi")),
-            new("days", Tr.T("Срок, дней", "Мөөнөт, күн", "Due, days", "Süre, gün", "Muddat, kun"), MaxLength: 3, Width: 230),
+            new("days", Tr.T("Срок, дней", "Мөөнөт, күн", "Due, days", "Süre, gün", "Muddat, kun"), MaxLength: 3, Width: 230, Digits: true),
         };
         return new ServiceDeskFormDialog(Tr.T("Новый приём в ремонт", "Оңдоого жаңы кабыл алуу", "New repair intake", "Yeni tamir kabulü", "Ta'mirlashga yangi qabul"), null, fields, ValidateForm,
             Tr.T("Принять", "Кабыл алуу", "Accept", "Kabul et", "Qabul qilish"));
@@ -638,7 +638,7 @@ public sealed class RepairOrdersWindow : Window, IOwnerSection
         var initial = (o.FinalPrice > 0 ? o.FinalPrice : o.Estimate).ToString("0.##", CultureInfo.InvariantCulture);
         var dlg = new ServiceDeskFormDialog(Tr.T("Стоимость работ", "Иштин баасы", "Cost of the work", "İş bedeli", "Ish narxi"),
             Tr.T($"Предоплата уже внесена: {ServiceDeskUi.Som(o.Prepay)}. К доплате будет итог минус предоплата.", $"Алдын ала төлөм салынган: {ServiceDeskUi.Som(o.Prepay)}. Кошумча төлөм = жыйынтык минус алдын ала төлөм.", $"Prepayment already taken: {ServiceDeskUi.Som(o.Prepay)}. The amount due is the total minus the prepayment.", $"Ön ödeme alındı: {ServiceDeskUi.Som(o.Prepay)}. Ödenecek tutar = toplam − ön ödeme.", $"Oldindan to'lov olingan: {ServiceDeskUi.Som(o.Prepay)}. To'lanadigan summa = jami − oldindan to'lov."),
-            new List<FormField> { new("price", Tr.T("Итог, сом", "Жыйынтык, сом", "Total, som", "Toplam, som", "Jami, so'm"), initial, MaxLength: 12, Width: 300) },
+            new List<FormField> { new("price", Tr.T("Итог, сом", "Жыйынтык, сом", "Total, som", "Toplam, som", "Jami, so'm"), initial, MaxLength: 12, Width: 300, Digits: true) },
             v => RepairRules.TryParseMoney(v["price"]) is null
                 ? new List<string> { Tr.T("Сумма написана неверно — только цифры.", "Сумма туура эмес жазылган — сандар гана.", "The amount is written incorrectly — digits only.", "Tutar yanlış yazılmış — yalnızca rakam.", "Summa noto'g'ri yozilgan — faqat raqamlar.") }
                 : new List<string>(),

@@ -57,7 +57,8 @@ public static class UiShot
         // 2026-11-20: и сфера магазина: тест сфер, оставивший «Услуги», открывал снимок кассы на вкладке «Кызматтар» с пустым списком (main-kassa ky в полном прогоне).
         UserPreferences.Instance.MarketSphere = MarketSpheres.Grocery;
         UserPreferences.Instance.MarketSphereDetail = null;
-        foreach (var file in new[] { "state.json", "label-template.json", "barcode-print-settings.json" })
+        ProductExpiryIndex.Clear(); // 2026-12-03: числа колокольчика программы владельца — без сроков и отметок прежних тестов
+        foreach (var file in new[] { "state.json", "label-template.json", "barcode-print-settings.json", StockNotificationCenter.FileName })
         {
             try
             {

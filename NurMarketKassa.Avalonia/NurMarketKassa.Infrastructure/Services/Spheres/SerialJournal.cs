@@ -115,6 +115,24 @@ public static class SerialJournal
         }
     }
 
+    /// <summary>2026-12-03: серийники чека очереди записаны под id записи — после отправки чека переносим на номер продажи (<see cref="QueuedSaleRef"/>).</summary>
+    public static void Relink(string fromSaleId, string toSaleId)
+    {
+        lock (Gate)
+        {
+            if (!File.Exists(FilePath) || !ReadAll().Any(r => r.SaleId == fromSaleId))
+                return;
+            AtomicFile.Update(FilePath, text =>
+            {
+                var all = JsonSerializer.Deserialize<List<SerialRecord>>(text ?? "[]") ?? new();
+                foreach (var r in all.Where(r => r.SaleId == fromSaleId))
+                    r.SaleId = toSaleId;
+                return JsonSerializer.Serialize(all);
+            });
+        }
+        try { Changed?.Invoke(); } catch { /* журнал — не повод ломать отправку */ }
+    }
+
     public static void Append(IReadOnlyCollection<SerialRecord> records)
     {
         lock (Gate)

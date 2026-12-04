@@ -203,6 +203,9 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         // 2026-10-27: карточка «Голосовое управление» убрана — есть ИИ-ассистент.
 
         // --- Программа лояльности (1500 сом; после активации работает сама)
+        // 2026-12-03 (решение владельца: «в Стандарте открыть всё»): на «Стандарте» входит в тариф — без ключа; сама не включается (баллы меняют сумму к оплате), включают кнопкой здесь.
+        var loyaltyByPlan = TariffGate.AllIncludedInPlan;
+        var loyaltyOff = loyaltyByPlan && !prefs.LoyaltyEnabled;
         items.Add(Gated("loyalty", "🎁", "#DB2777",
             T("Программа лояльности", "Лоялдуулук программасы", "Loyalty program", "Sadakat programı", "Sodiqlik dasturi"),
             T("Бонусные баллы за покупки", "Сатып алуулар үчүн бонус упайлар", "Bonus points for purchases", "Alışveriş için bonus puanlar", "Xaridlar uchun bonus ballar"),
@@ -216,10 +219,14 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Списание баллов при следующей оплате", "Упайлар кийинки төлөмдө чегерилет", "Points are redeemed on the next payment", "Puanlar sonraki ödemede harcanır", "Ballar keyingi to'lovda ishlatiladi"),
              T("После активации включается сразу — отдельного тумблера нет", "Активдештирүүдөн кийин дароо күйөт — өзүнчө которгуч жок", "Turns on right after activation — there is no separate switch", "Etkinleştirmeden sonra hemen açılır — ayrı bir anahtar yoktur", "Faollashtirilgach darhol yoqiladi — alohida almashtirgich yo'q")],
             [T("Нужны клиенты в базе кассы", "Кассанын базасында кардарлар болушу керек", "Customers in the till database", "Kasa veritabanında müşteriler gerekir", "Kassa bazasida mijozlar bo'lishi kerak")],
-            prefs.LoyaltyEnabled, new MarketplacePrice(1500), openLabel: null,
-            hint: T("Работает автоматически на кассе — отдельно ничего открывать не нужно.", "Кассада автоматтык түрдө иштейт — өзүнчө эч нерсе ачуунун кереги жок.", "Works automatically at the till — nothing to open separately.", "Kasada otomatik çalışır — ayrıca bir şey açmanıza gerek yok.", "Kassada avtomatik ishlaydi — alohida hech narsani ochish shart emas."),
+            prefs.LoyaltyEnabled || loyaltyByPlan, loyaltyByPlan ? null : new MarketplacePrice(1500), openLabel: loyaltyOff ? MarketplaceModules.EnableLabel : null,
+            hint: loyaltyOff ? "" : T("Работает автоматически на кассе — отдельно ничего открывать не нужно.", "Кассада автоматтык түрдө иштейт — өзүнчө эч нерсе ачуунун кереги жок.", "Works automatically at the till — nothing to open separately.", "Kasada otomatik çalışır — ayrıca bir şey açmanıza gerek yok.", "Kassada avtomatik ishlaydi — alohida hech narsani ochish shart emas."),
             tags: [TagSales, T("Клиенты", "Кардарлар", "Customers", "Müşteriler", "Mijozlar")],
-            statusText: T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan"), installedStatus: true,
+            statusText: loyaltyByPlan ? TariffGate.IncludedInPlanText : T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan"), installedStatus: !loyaltyOff,
+            primaryCommand: loyaltyOff ? "plan-on:loyalty" : null,
+            secondary: loyaltyByPlan && prefs.LoyaltyOnByPlan && !prefs.IsKeyUnlocked("loyalty") && !ServerAddons.IsGranted("loyalty")
+                ? [new MarketplaceAction(T("Выключить", "Өчүрүү", "Turn off", "Kapat", "O'chirish"), () => _run("plan-off:loyalty"))]
+                : null,
             whatsNew: T("В Маркетплейсе с 05.09.2026", "Маркетплейсте 05.09.2026 тартып", "In the Marketplace since 05.09.2026", "Marketplace'te 05.09.2026'dan beri", "Marketpleysda 05.09.2026 dan beri"),
             featured: true, related: ["timesheet"]));
 
@@ -246,6 +253,8 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         // «Trade-in / скупка» — подключаемые функции любой сферы (не часть «Электроники»). Данные хранятся на кассе локально (сервер их пока не умеет),
         // деньги — только путями кассы. Цены 1200 и 1000 сом (решение владельца 13.11); подключает поддержка или ключ; коды сервера «kassa-repair» / «kassa-trade_in».
         var repairCard = MarketplaceModules.For(ModuleIds.Repair, prefs.RepairUnlocked); // 2026-11-21: модуль сервера repair (электроника — из коробки, без ключа)
+        // 2026-12-03: на «Стандарте» ремонт и trade-in входят в тариф — без ключа даже без ответа сервера о модулях: кнопка «Включить».
+        var repairToggle = repairCard.ServerMode || (repairCard.InPlan && !prefs.RepairUnlocked);
         items.Add(Gated("repair", "🛠", "#EA580C",
             T("Ремонт и сервис", "Оңдоо жана тейлөө", "Repair and service", "Tamir ve servis", "Ta'mirlash va servis"),
             T("Приём в ремонт: квитанция, статусы, выдача", "Оңдоого кабыл алуу: квитанция, статустар, берүү", "Repair intake: receipt, statuses, hand-over", "Tamire kabul: makbuz, durumlar, teslim", "Ta'mirlashga qabul: kvitansiya, statuslar, topshirish"),
@@ -259,10 +268,10 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Предоплата и возврат — через внесение и изъятие кассы", "Алдын ала төлөм жана кайтаруу — касса салуу жана алуу аркылуу", "Prepayment and refund go through the till cash in and out", "Ön ödeme ve iade kasa giriş ve çıkışı üzerinden", "Oldindan to'lov va qaytarish — kassa kirim va chiqimi orqali"),
              T("Журнал ремонтов — и в программе владельца", "Оңдоолор журналы — ээсинин программасында да", "The repair journal is in the owner's program too", "Tamir günlüğü sahibin programında da", "Ta'mirlar jurnali — egasining dasturida ham")],
             [T("Данные хранятся на этой кассе и не передаются между компьютерами (сервер ремонт пока не поддерживает)", "Маалымат ушул кассада сакталат жана компьютерлердин ортосунда берилбейт (сервер оңдоону азырынча колдобойт)", "Data is stored on this till and is not shared between computers (the server does not support repairs yet)", "Veriler bu kasada saklanır ve bilgisayarlar arasında paylaşılmaz (sunucu henüz tamiri desteklemiyor)", "Ma'lumotlar shu kassada saqlanadi va kompyuterlar o'rtasida uzatilmaydi (server ta'mirni hali qo'llamaydi)")],
-            repairCard.ServerMode || prefs.RepairUnlocked, repairCard.ServerMode ? repairCard.Price : repairCard.Price ?? new MarketplacePrice(null), // 2026-11-21: цена только с сервера (public/modules, сом/мес); прежние 1200 сом разово убраны
-            openLabel: repairCard.ServerMode && !repairCard.On ? MarketplaceModules.EnableLabel : T("Открыть ремонт", "Оңдоону ачуу", "Open repairs", "Tamirleri aç", "Ta'mirlarni ochish"),
-            module: repairCard.ServerMode, primaryCommand: repairCard.ServerMode && !repairCard.On ? "module-on:repair" : null,
-            statusText: repairCard.ServerMode ? MarketplaceModules.StatusText(repairCard) : "", installedStatus: repairCard.ServerMode && repairCard.On,
+            repairToggle || prefs.RepairUnlocked, repairCard.ServerMode || repairCard.InPlan ? repairCard.Price : repairCard.Price ?? new MarketplacePrice(null), // 2026-11-21: цена только с сервера (public/modules, сом/мес); прежние 1200 сом разово убраны
+            openLabel: repairToggle && !repairCard.On ? MarketplaceModules.EnableLabel : T("Открыть ремонт", "Оңдоону ачуу", "Open repairs", "Tamirleri aç", "Ta'mirlarni ochish"),
+            module: repairCard.ServerMode, primaryCommand: repairToggle && !repairCard.On ? "module-on:repair" : null,
+            statusText: repairCard.ServerMode || repairCard.InPlan ? MarketplaceModules.StatusText(repairCard) : "", installedStatus: (repairCard.ServerMode || repairCard.InPlan) && repairCard.On,
             secondary: repairCard.ServerMode ? MarketplaceModules.Secondary("repair", repairCard, true, _run) : null,
             hint: T("Раздел «Ремонт и сервис» — в меню кассы и в программе владельца.", "«Оңдоо жана тейлөө» бөлүмү — касса менюсунда жана ээсинин программасында.", "The “Repair and service” section is in the till menu and in the owner's program.", "«Tamir ve servis» bölümü kasa menüsünde ve sahip programında.", "«Ta'mirlash va servis» bo'limi — kassa menyusida va egasining dasturida."),
             tags: [TagSales, T("Сервис", "Тейлөө", "Service", "Servis", "Servis")],
@@ -271,6 +280,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
             note: T("Подойдёт любому магазину: электроника, телефоны, бытовая техника, часы, обувь. Пока сервер ремонт не умеет, квитанции ведутся на кассе; деньги идут только обычными путями кассы.", "Ар бир дүкөнгө ылайыктуу: электроника, телефон, тиричилик техникасы, саат, бут кийим. Сервер оңдоону азырынча колдобогондуктан, квитанциялар кассада жүргүзүлөт; акча кассанын кадимки жолдору менен гана өтөт.", "Suits any shop: electronics, phones, appliances, watches, shoes. Until the server supports repairs, receipts are kept on the till; money moves only through the till's ordinary paths.", "Her mağazaya uygun: elektronik, telefon, beyaz eşya, saat, ayakkabı. Sunucu tamiri desteklemeyene kadar makbuzlar kasada tutulur; para yalnızca kasanın olağan yollarıyla hareket eder.", "Har qanday do'konga mos: elektronika, telefonlar, maishiy texnika, soat, poyabzal. Server ta'mirni qo'llamaguncha kvitansiyalar kassada yuritiladi; pul faqat kassaning oddiy yo'llari orqali o'tadi.")));
 
         var tradeCard = MarketplaceModules.For(ModuleIds.TradeIn, prefs.TradeInUnlocked); // 2026-11-21: модуль сервера trade_in
+        var tradeToggle = tradeCard.ServerMode || (tradeCard.InPlan && !prefs.TradeInUnlocked); // 2026-12-03: как у ремонта
         items.Add(Gated("trade_in", "🔄", "#0891B2",
             T("Trade-in / скупка", "Trade-in / сатып алуу", "Trade-in / buy-back", "Trade-in / alım", "Trade-in / sotib olish"),
             T("Приём б/у у клиента: оценка, выплата или зачёт", "Кардардан б/у кабыл алуу: баалоо, төлөө же эсептөө", "Taking used items from customers: appraisal, payout or credit", "Müşteriden ikinci el alım: değerleme, ödeme veya mahsup", "Mijozdan b/u qabul qilish: baholash, to'lov yoki hisobga olish"),
@@ -284,10 +294,10 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Оприходование на склад как б/у, закупка = сумма выкупа", "Кампага б/у катары кирүү, сатып алуу = сатып алуу суммасы", "Received into stock as used, purchase price = buy-back amount", "İkinci el olarak depoya giriş, alış = alım tutarı", "Omborga b/u sifatida kirim, xarid = sotib olish summasi"),
              T("Печать акта приёма, журнал выкупов — и в программе владельца", "Кабыл алуу актысын басуу, сатып алуулар журналы — ээсинин программасында да", "Printing of the acceptance act, buy-back journal in the owner's program too", "Kabul tutanağı baskısı, alım günlüğü sahip programında da", "Qabul dalolatnomasini chop etish, sotib olishlar jurnali — egasining dasturida ham")],
             [T("Данные хранятся на этой кассе и не передаются между компьютерами (сервер trade-in пока не поддерживает)", "Маалымат ушул кассада сакталат жана компьютерлердин ортосунда берилбейт (сервер trade-in'ди азырынча колдобойт)", "Data is stored on this till and is not shared between computers (the server does not support trade-in yet)", "Veriler bu kasada saklanır ve bilgisayarlar arasında paylaşılmaz (sunucu henüz trade-in'i desteklemiyor)", "Ma'lumotlar shu kassada saqlanadi va kompyuterlar o'rtasida uzatilmaydi (server trade-in ni hali qo'llamaydi)")],
-            tradeCard.ServerMode || prefs.TradeInUnlocked, tradeCard.ServerMode ? tradeCard.Price : tradeCard.Price ?? new MarketplacePrice(null), // 2026-11-21: цена только с сервера (public/modules, сом/мес); прежние 1000 сом разово убраны
-            openLabel: tradeCard.ServerMode && !tradeCard.On ? MarketplaceModules.EnableLabel : T("Открыть trade-in", "Trade-in ачуу", "Open trade-in", "Trade-in'i aç", "Trade-in ni ochish"),
-            module: tradeCard.ServerMode, primaryCommand: tradeCard.ServerMode && !tradeCard.On ? "module-on:trade_in" : null,
-            statusText: tradeCard.ServerMode ? MarketplaceModules.StatusText(tradeCard) : "", installedStatus: tradeCard.ServerMode && tradeCard.On,
+            tradeToggle || prefs.TradeInUnlocked, tradeCard.ServerMode || tradeCard.InPlan ? tradeCard.Price : tradeCard.Price ?? new MarketplacePrice(null), // 2026-11-21: цена только с сервера (public/modules, сом/мес); прежние 1000 сом разово убраны
+            openLabel: tradeToggle && !tradeCard.On ? MarketplaceModules.EnableLabel : T("Открыть trade-in", "Trade-in ачуу", "Open trade-in", "Trade-in'i aç", "Trade-in ni ochish"),
+            module: tradeCard.ServerMode, primaryCommand: tradeToggle && !tradeCard.On ? "module-on:trade_in" : null,
+            statusText: tradeCard.ServerMode || tradeCard.InPlan ? MarketplaceModules.StatusText(tradeCard) : "", installedStatus: (tradeCard.ServerMode || tradeCard.InPlan) && tradeCard.On,
             secondary: tradeCard.ServerMode ? MarketplaceModules.Secondary("trade_in", tradeCard, true, _run) : null,
             hint: T("Раздел «Trade-in / скупка» — в меню кассы и в программе владельца.", "«Trade-in / сатып алуу» бөлүмү — касса менюсунда жана ээсинин программасында.", "The “Trade-in / buy-back” section is in the till menu and in the owner's program.", "«Trade-in / alım» bölümü kasa menüsünde ve sahip programında.", "«Trade-in / sotib olish» bo'limi — kassa menyusida va egasining dasturida."),
             tags: [TagSales, TagWarehouse],
@@ -747,8 +757,17 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         bool module = false, string? primaryCommand = null, MarketplaceAction[]? secondary = null)
     {
         var slug = id;
+        // 2026-12-03 (решение владельца: «в Стандарте открыть всё»): открытое тарифом — «Входит в ваш тариф», без цены, «Куплено» и «Подключено» (одно место для всех таких плиток).
+        var byPlan = !module && ServerAddons.IncludedByPlan(id);
+        if (byPlan)
+        {
+            unlocked = true;
+            price = null;
+            statusText = TariffGate.IncludedInPlanText;
+            installedStatus = true;
+        }
         // 2026-10-31 (ТЗ Умара): включено сервером без ключа — «Подключено» (функции, входящие в тариф «Стандарт», остаются «Входит в тариф»).
-        var byServer = !module && unlocked && ServerAddons.IsServerOnly(id) && !(id is "export" or "telegram" or "shiftstats" && !TariffGate.IsStartTariff)
+        var byServer = !module && !byPlan && unlocked && ServerAddons.IsServerOnly(id) && !TariffGate.AllIncludedInPlan && !(id is "export" or "telegram" or "shiftstats" && !TariffGate.IsStartTariff)
             && !(id == "scales" && TariffGate.ScalesIncludedInPlan); // 2026-11-30 (задача I): весы на «Стандарте» — «Входит в ваш тариф», а не «Подключено»
         if (byServer)
         {

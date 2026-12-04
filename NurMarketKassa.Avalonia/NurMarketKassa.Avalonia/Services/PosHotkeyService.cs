@@ -299,6 +299,49 @@ public sealed class PosHotkeyService
         return prefix + keyName;
     }
 
+    // 2026-12-04 («Простая касса»): свои клавиши крупных кнопок. В отличие от действий кассы здесь можно и F1–F12 без Ctrl —
+    // если на той же клавише группа быстрых товаров, она по-прежнему важнее (проверяет окно кассы).
+
+    /// <summary>Нажатие совпадает с сохранённой комбинацией.</summary>
+    public static bool Matches(KeyEventArgs e, string? gesture) =>
+        TryParse(gesture, out var key, out var modifiers) && e.Key == key && NormalizeModifiers(e.KeyModifiers) == modifiers;
+
+    /// <summary>Комбинация — одна клавиша F1–F12 без Ctrl/Alt (годится и из поля ввода).</summary>
+    public static bool IsBareFunctionKey(string? gesture) =>
+        TryParse(gesture, out var key, out var modifiers) && modifiers == KeyModifiers.None && IsPlainFunctionKey(key);
+
+    /// <summary>Комбинация без Ctrl/Alt/Win.</summary>
+    public static bool IsPlainGesture(string? gesture) => TryParse(gesture, out _, out var modifiers) && IsPlain(modifiers);
+
+    /// <summary>Как <see cref="TryCapture"/>, но для кнопок «Простой кассы»: F1–F12 разрешены; клавиша, уже занятая действием кассы, — нет.</summary>
+    public bool TryCaptureButtonKey(KeyEventArgs e, out string? gesture, out string? error)
+    {
+        gesture = null;
+        error = null;
+        var modifiers = NormalizeModifiers(e.KeyModifiers);
+        if (IsModifierKey(e.Key) || (modifiers == KeyModifiers.None && e.Key is Key.Tab or Key.Escape))
+            return false;
+        if (modifiers == KeyModifiers.None && e.Key is Key.Back or Key.Delete)
+        {
+            gesture = "";
+            return true;
+        }
+
+        if (!(modifiers == KeyModifiers.None && IsPlainFunctionKey(e.Key)))
+            error = ValidationError(e.Key, modifiers);
+        if (error is not null)
+            return true;
+        var captured = Format(e.Key, modifiers);
+        var taken = Definitions.FirstOrDefault(d => string.Equals(GetGesture(d.Action), captured, StringComparison.OrdinalIgnoreCase));
+        if (taken is not null)
+            error = Tr.T($"{Display(captured)} уже занята действием «{taken.Title}».", $"{Display(captured)} «{taken.Title}» аракетине берилген.",
+                $"{Display(captured)} is already used by “{taken.Title}”.", $"{Display(captured)} «{taken.Title}» eyleminde kullanılıyor.",
+                $"{Display(captured)} «{taken.Title}» amaliga band.");
+        else
+            gesture = captured;
+        return true;
+    }
+
     public static bool IsModifierKey(Key key) =>
         key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
             or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;

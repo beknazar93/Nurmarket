@@ -159,7 +159,12 @@ public static class OfflinePendingSalesStore
         try
         {
             if (snapshot is { IsAutonomous: false } sold)
+            {
                 RememberSyncedSaleForReturns(sold, saleId ?? sold.SyncedSaleId);
+                // 2026-12-03: скидка отчёта смены, история продаж, баллы, «в убыток», допродажа, серийники — с временной ссылки на номер продажи
+                if (!string.IsNullOrWhiteSpace(knownServerId))
+                    QueuedSaleRef.Relink(id, knownServerId!);
+            }
             if (snapshot is { OfflineDebt: true } debt)
             {
                 OfflineClientCache.ApplyConfirmed(debt.ClientId, debt.Id, debt.DebtAmount);
@@ -358,7 +363,8 @@ public static class OfflinePendingSalesStore
         {
             entry.Status = retryable ? OfflineSaleEntry.PendingSync : OfflineSaleEntry.Failed;
             // 2026-10-29: «в долг» без связи, отклонённый сервером, — «Требует проверки» (не «Ошибка отправки»): автоповтора нет, решает человек.
-            if (!retryable && entry.OfflineDebt)
+            // 2026-12-03: и чек фоновой отправки (покупатель уже ушёл) — отказ сервера по существу = «Требует проверки» с действиями, а не тихая «Ошибка отправки».
+            if (!retryable && (entry.OfflineDebt || entry.BackgroundSend))
                 entry.ReviewNeeded = true;
             entry.LastAttemptAt = DateTimeOffset.Now;
             entry.LastError = string.IsNullOrWhiteSpace(error) ? "Неизвестная ошибка синхронизации." : error.Trim();

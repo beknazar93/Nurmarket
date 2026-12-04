@@ -514,7 +514,8 @@ public sealed class InvoicePlan
             // 2026-10-27 (ревью Ск-3): строка с совпадением, требующим «Это он» (похожий товар, артикул при непохожем названии), не склеивается ни с чем и ни во что:
             // раньше она вливалась по id в строку, найденную по штрихкоду, и количество «похожего» товара зачислялось точному БЕЗ подтверждения.
             var key = row.Match.NeedsConfirm || row.UnitWarning ? "" : MergeKey(row);
-            if (key.Length > 0 && row.Included && merged.TryGetValue(key, out var first) && Math.Abs(first.Line.PurchasePrice - row.Line.PurchasePrice) < 0.0001)
+            if (key.Length > 0 && row.Included && merged.TryGetValue(key, out var first) && Math.Abs(first.Line.PurchasePrice - row.Line.PurchasePrice) < 0.0001
+                && first.Line.IsBonus == row.Line.IsBonus) // 2026-12-03: бонус не склеивается с платной строкой
             {
                 first.Line.Quantity += row.Line.Quantity;
                 first.MergedFrom.Add(item.SourceRow);
@@ -601,9 +602,20 @@ public sealed class InvoicePlan
     private void ApplyPrices(ReceivingLineVm line, InvoiceItem item, double purchase)
     {
         line.PurchasePrice = purchase;
+        // 2026-12-03: скидка из накладной — бонус (закупка 0) или пометка «было … · скидка …%».
+        if (item.IsBonus)
+            line.IsBonus = true;
+        else
+            NoteDiscount(line, item, purchase);
         if (item.RetailPrice is > 0)
             line.SalePrice = item.RetailPrice.Value;
         ApplyMarkup(line);
+    }
+
+    private static void NoteDiscount(ReceivingLineVm line, InvoiceItem item, double purchase)
+    {
+        if (item.DiscountFactor is > 0 and < 1 && purchase > 0)
+            line.SetImportedDiscount(Math.Round(purchase / item.DiscountFactor.Value, ReceivingPricing.PurchaseDecimals));
     }
 
     private void ApplyMarkup(ReceivingLineVm line)
@@ -700,7 +712,7 @@ public sealed class InvoicePlan
         if (key.Length == 0)
             return;
         var other = Rows.FirstOrDefault(r => !ReferenceEquals(r, row) && r.Included && !r.NeedsConfirm && !r.UnitWarning && MergeKey(r) == key
-            && Math.Abs(r.Line.PurchasePrice - row.Line.PurchasePrice) < 0.0001);
+            && Math.Abs(r.Line.PurchasePrice - row.Line.PurchasePrice) < 0.0001 && r.Line.IsBonus == row.Line.IsBonus);
         if (other is null)
             return;
         var keep = Rows.IndexOf(other) < Rows.IndexOf(row) ? other : row;
@@ -728,6 +740,7 @@ public sealed class InvoicePlan
             if (price > 0)
             {
                 row.Line.PurchasePrice = price;
+                NoteDiscount(row.Line, row.Item, price);
                 row.SetPriceRounding(price != original ? original : double.NaN, price);
             }
         }

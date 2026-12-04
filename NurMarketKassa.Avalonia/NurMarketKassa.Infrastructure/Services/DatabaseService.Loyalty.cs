@@ -417,6 +417,78 @@ public sealed partial class DatabaseService
         }
     }
 
+    /// <summary>2026-12-03: чек очереди принят сервером — записи под временной ссылкой (<see cref="QueuedSaleRef"/>) переносятся на номер продажи одной транзакцией.
+    /// Строки истории, успевшие подтянуться с сервера по этому номеру, заменяются своими; если запись под номером уже есть (скидка, баллы) — временная просто убирается.
+    /// Возвращает число перенесённых строк истории и чеки допродажи, которым надо сообщить номер серверу.</summary>
+    public (int SoldRows, List<string> UpsellCarts) RelinkQueuedSaleRef(string from, string to)
+    {
+        var carts = new List<string>();
+        var moved = 0;
+        _dbLock.EnterWriteLock();
+        try
+        {
+            using var connection = OpenConnection();
+            using var transaction = connection.BeginTransaction();
+            int Run(string sql)
+            {
+                using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText = sql;
+                command.Parameters.AddWithValue("$from", from);
+                command.Parameters.AddWithValue("$to", to);
+                return command.ExecuteNonQuery();
+            }
+
+            Run("DELETE FROM SoldLineItems WHERE sale_id = $to AND source = 'backfill' AND EXISTS (SELECT 1 FROM SoldLineItems WHERE sale_id = $from);");
+            moved = Run("UPDATE SoldLineItems SET sale_id = $to WHERE sale_id = $from;");
+            Run("UPDATE OR IGNORE ShiftSaleAdjustments SET sale_id = $to WHERE sale_id = $from;");
+            Run("DELETE FROM ShiftSaleAdjustments WHERE sale_id = $from;");
+            Run("UPDATE OR IGNORE ClientLoyaltyTransactions SET sale_id = $to WHERE sale_id = $from;");
+            Run("DELETE FROM ClientLoyaltyTransactions WHERE sale_id = $from;");
+            using (var select = connection.CreateCommand())
+            {
+                select.Transaction = transaction;
+                select.CommandText = "SELECT DISTINCT cart_key FROM UpsellEvents WHERE sale_id = $from AND cart_key IS NOT NULL AND cart_key <> '';";
+                select.Parameters.AddWithValue("$from", from);
+                using var reader = select.ExecuteReader();
+                while (reader.Read())
+                    carts.Add(reader.GetString(0));
+            }
+            Run("UPDATE UpsellEvents SET sale_id = $to WHERE sale_id = $from;");
+            transaction.Commit();
+        }
+        finally
+        {
+            _dbLock.ExitWriteLock();
+        }
+        return (moved, carts);
+    }
+
+    /// <summary>2026-12-03: временные ссылки «queue:…», ещё не перенесённые на номер продажи (сверка при запуске).</summary>
+    public List<string> LoadQueuedSaleRefs()
+    {
+        var result = new List<string>();
+        _dbLock.EnterReadLock();
+        try
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            // диапазоном, а не LIKE: так работает индекс по sale_id
+            const string range = " WHERE sale_id >= 'queue:' AND sale_id < 'queue;'";
+            command.CommandText = "SELECT sale_id FROM SoldLineItems" + range
+                                  + " UNION SELECT sale_id FROM ShiftSaleAdjustments" + range
+                                  + " UNION SELECT sale_id FROM ClientLoyaltyTransactions" + range + ";";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                result.Add(reader.GetString(0));
+        }
+        finally
+        {
+            _dbLock.ExitReadLock();
+        }
+        return result;
+    }
+
     /// <summary>Запоминает скидку и списанные бонусы проведённого чека. Повторный вызов для
     /// того же чека — no-op (ключ — id продажи), поэтому повтор офлайн-очереди не задвоит суммы.
     /// <paramref name="discountTotal"/> — ВСЯ скидка чека, включая бонусы;

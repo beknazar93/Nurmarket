@@ -143,7 +143,7 @@
             <CheckBox x:Name="AskRemovalReasonCheck" Classes="ToggleSwitch" IsCheckedChanged="AskRemovalReason_Changed"/>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock x:Name="RemovalThresholdLabel" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
-              <TextBox x:Name="RemovalThresholdBox" Width="110" MinHeight="40" VerticalContentAlignment="Center"
+              <TextBox Classes="digits" x:Name="RemovalThresholdBox" Width="110" MinHeight="40" VerticalContentAlignment="Center"
                        LostFocus="RemovalThreshold_LostFocus" KeyDown="RemovalThreshold_KeyDown"/>
               <TextBlock x:Name="RemovalThresholdUnit" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
@@ -464,7 +464,7 @@
                          Text="{DynamicResource posSettings.operations.loyaltyEarnPercent}"
                          Classes="FieldLabel" VerticalAlignment="Center"/>
               <TextBox Grid.Column="2" x:Name="LoyaltyEarnPercentBox" x:FieldModifier="public"
-                       Classes="ModernTextBox" Height="44"/>
+                       Classes="ModernTextBox digits" Height="44"/>
             </Grid>
             <TextBlock Text="{DynamicResource posSettings.operations.loyaltyHint}"
                        FontSize="12" TextWrapping="Wrap"

@@ -18,8 +18,8 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 internal sealed class HardwareCalcNormsView : Window
 {
     private readonly HardwareCalcSettings _settings;
-    private readonly TextBox _reserve = new();
-    private readonly TextBox _diagonal = new();
+    private readonly TextBox _reserve = new() { Classes = { "digits" } };
+    private readonly TextBox _diagonal = new() { Classes = { "digits" } };
     private readonly List<(CalcNorm Norm, TextBox PerM2, TextBox Layers)> _rows = new();
     private readonly TextBlock _error = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 
@@ -46,8 +46,8 @@ internal sealed class HardwareCalcNormsView : Window
         root.Children.Add(head);
         foreach (var norm in _settings.Norms)
         {
-            var perM2 = new TextBox();
-            var layers = new TextBox();
+            var perM2 = new TextBox() { Classes = { "digits" } };
+            var layers = new TextBox() { Classes = { "digits" } };
             _rows.Add((norm, perM2, layers));
             root.Children.Add(Row(HardwareCalcSettings.TitleOf(norm) + (norm.Kind == CalcKind.Paint ? ", " + T("л", "л", "l", "l", "l") : ", " + T("кг", "кг", "kg", "kg", "kg")), perM2, layers,
                 Fmt(norm.PerM2), Fmt(norm.Layers)));

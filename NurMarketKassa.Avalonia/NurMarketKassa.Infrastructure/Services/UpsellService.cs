@@ -126,6 +126,8 @@ public static class UpsellService
         if (string.IsNullOrWhiteSpace(cartKey) || string.IsNullOrWhiteSpace(saleId))
             return;
         DatabaseService.Instance.LinkUpsellEventsToSale(cartKey, saleId);
+        if (QueuedSaleRef.IsPlaceholder(saleId))
+            return; // 2026-12-03: чек в очереди — серверу номер сообщим после отправки (QueuedSaleRef.Relink)
         // 2026-10-05, ТЗ часть 7: и на сервере — события чека досылаются, затем link-sale.
         UpsellServerSync.LinkSaleLater(cartKey, saleId);
     }

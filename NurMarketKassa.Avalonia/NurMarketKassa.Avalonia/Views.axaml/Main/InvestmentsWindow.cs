@@ -428,6 +428,7 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IO
     private TextBox NumBox(decimal value, Action<decimal> set, string? watermark = null, double width = double.NaN, Action<string?>? problem = null)
     {
         var box = UiKit.Input(this, watermark ?? "0", 44);
+        box.Classes.Add("digits");
         if (!double.IsNaN(width))
             box.Width = width;
         box.Text = value == 0m ? "" : value.ToString("0.##", Ru);

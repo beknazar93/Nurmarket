@@ -311,6 +311,14 @@ public sealed partial class UserPreferences
     // 2026-11-09 (владелец: «при повторном скане того же товара — окно «Сколько штук?», и на закупках в десктопе»): «Склад → Приёмка» и «Закупки → Приём товара».
     // По умолчанию ВКЛ; кто набирает количество серией сканов «пик-пик», выключает в «Настройки → Операции». Только на этом компьютере (облачной синхронизации нет).
     public bool AskQtyOnRepeatScan { get; set; } = true;
+
+    // 2026-12-03 (отзыв клиента через владельца: «после другой продажи касса сама возвращается в отложенный чек, и при спешке его продают вместе с новым»):
+    // «Отложенный чек остаётся отложенным, пока не откроют сами». По умолчанию выключено — касса ведёт себя как раньше. Только на этом компьютере.
+    public bool HeldReceiptStaysHeld { get; set; }
+
+    // 2026-12-03 (просьба владельца): «Запомнить последний поиск» — набранный в поиске кассы текст сам не стирается после добавления товара
+    // и сохраняется после перезапуска. По умолчанию выключено — касса ведёт себя как раньше. Только на этом компьютере.
+    public bool RememberLastSearch { get; set; }
     public double LabelGapMm { get; set; } = 2;
     public double LabelOffsetXMm { get; set; }
     public double LabelOffsetYMm { get; set; }
@@ -614,25 +622,25 @@ public sealed partial class UserPreferences
     /// <summary>Платный «Языковой пакет» (2026-09-07): английский, турецкий и узбекский интерфейс.
     /// По умолчанию доступны только русский и кыргызский; активируется серийным номером в
     /// Маркетплейс → Доп. функции (см. LanguagePackGate).</summary>
-    public bool LanguagePackUnlocked { get => _keyLanguagePackUnlocked || ServerAddons.IsGranted("language", LastDataAccountKey); set => _keyLanguagePackUnlocked = value; }
+    public bool LanguagePackUnlocked { get => _keyLanguagePackUnlocked || ServerAddons.IsOpenWithoutKey("language", LastDataAccountKey); set => _keyLanguagePackUnlocked = value; }
     private bool _keyLanguagePackUnlocked;
 
     /// <summary>Аналитика склада и редактор ценников — тоже платные доп. услуги (2026-09-04),
     /// каждая со своим независимым флагом разблокировки (см. LicenseKeys).</summary>
-    public bool WarehouseAnalyticsUnlocked { get => _keyWarehouseAnalyticsUnlocked || ServerAddons.IsGranted("analytics", LastDataAccountKey); set => _keyWarehouseAnalyticsUnlocked = value; }
+    public bool WarehouseAnalyticsUnlocked { get => _keyWarehouseAnalyticsUnlocked || ServerAddons.IsOpenWithoutKey("analytics", LastDataAccountKey); set => _keyWarehouseAnalyticsUnlocked = value; }
     private bool _keyWarehouseAnalyticsUnlocked;
-    public bool PriceTagEditorUnlocked { get => _keyPriceTagEditorUnlocked || ServerAddons.IsGranted("pricetag", LastDataAccountKey); set => _keyPriceTagEditorUnlocked = value; }
+    public bool PriceTagEditorUnlocked { get => _keyPriceTagEditorUnlocked || ServerAddons.IsOpenWithoutKey("pricetag", LastDataAccountKey); set => _keyPriceTagEditorUnlocked = value; }
     private bool _keyPriceTagEditorUnlocked;
 
     /// <summary>Редактор этикеток (2026-09-07) — раньше был бесплатным (см. историю в
     /// MarketplaceView.AddLabelEditorCard), по явной просьбе пользователя стал платным.</summary>
-    public bool LabelEditorUnlocked { get => _keyLabelEditorUnlocked || ServerAddons.IsGranted("labeleditor", LastDataAccountKey); set => _keyLabelEditorUnlocked = value; }
+    public bool LabelEditorUnlocked { get => _keyLabelEditorUnlocked || ServerAddons.IsOpenWithoutKey("labeleditor", LastDataAccountKey); set => _keyLabelEditorUnlocked = value; }
     private bool _keyLabelEditorUnlocked;
 
     /// <summary>Массовая печать ценников (2026-09-04) — независимая от PriceTagEditorUnlocked
     /// доп. услуга (пользователь явно попросил разделить: активация одной не должна включать
     /// другую), хотя UI-код обеих живёт в одном месте (WarehouseWindow/BulkPriceTagPrintDialog).</summary>
-    public bool BulkPriceTagUnlocked { get => _keyBulkPriceTagUnlocked || ServerAddons.IsGranted("bulktag", LastDataAccountKey); set => _keyBulkPriceTagUnlocked = value; }
+    public bool BulkPriceTagUnlocked { get => _keyBulkPriceTagUnlocked || ServerAddons.IsOpenWithoutKey("bulktag", LastDataAccountKey); set => _keyBulkPriceTagUnlocked = value; }
     private bool _keyBulkPriceTagUnlocked;
 
     /// <summary>Голосовой замок (2026-09-05) — если голос, произнёсший команду, не совпадает с
@@ -643,24 +651,24 @@ public sealed partial class UserPreferences
 
     /// <summary>Доп. услуга «Выгрузка аналитики» (2026-09-22): отчёт по продажам и складу
     /// в Excel и Word с графиками. На «Стандарт» и выше входит в тариф, на «Старт» — платная.</summary>
-    public bool AnalyticsExportUnlocked { get => _keyAnalyticsExportUnlocked || ServerAddons.IsGranted("export", LastDataAccountKey); set => _keyAnalyticsExportUnlocked = value; }
+    public bool AnalyticsExportUnlocked { get => _keyAnalyticsExportUnlocked || ServerAddons.IsOpenWithoutKey("export", LastDataAccountKey); set => _keyAnalyticsExportUnlocked = value; }
     private bool _keyAnalyticsExportUnlocked;
 
     /// <summary>Доп. услуга «Телеграм-бот владельца» (2026-09-22): сводка по смене, ответы на
     /// команды (выручка, топ товаров, что заказать, должники) и напоминания о долге. На тарифе
     /// «Стандарт» и выше входит в тариф, на «Старт» — покупается в Маркетплейс → Доп. функции.</summary>
-    public bool TelegramBotUnlocked { get => _keyTelegramBotUnlocked || ServerAddons.IsGranted("telegram", LastDataAccountKey); set => _keyTelegramBotUnlocked = value; }
+    public bool TelegramBotUnlocked { get => _keyTelegramBotUnlocked || ServerAddons.IsOpenWithoutKey("telegram", LastDataAccountKey); set => _keyTelegramBotUnlocked = value; }
     private bool _keyTelegramBotUnlocked;
 
     /// <summary>Доп. услуга «Расширенные итоги смены» (2026-09-22): возвраты, списания, расход,
     /// оплата долгов и скидки в окне смены, X/Z-отчёте и сводке в Telegram. На «Стандарт» и выше
     /// входит в тариф, на «Старт» — платная.</summary>
-    public bool ShiftAnalyticsUnlocked { get => _keyShiftAnalyticsUnlocked || ServerAddons.IsGranted("shiftstats", LastDataAccountKey); set => _keyShiftAnalyticsUnlocked = value; }
+    public bool ShiftAnalyticsUnlocked { get => _keyShiftAnalyticsUnlocked || ServerAddons.IsOpenWithoutKey("shiftstats", LastDataAccountKey); set => _keyShiftAnalyticsUnlocked = value; }
     private bool _keyShiftAnalyticsUnlocked;
 
     /// <summary>Доп. услуга "Учёт сотрудников" (2026-09-05) — табель по кассирам (часы, смены,
     /// выручка), см. StaffTimesheetService/StaffTimesheetWindow.</summary>
-    public bool StaffTimesheetUnlocked { get => _keyStaffTimesheetUnlocked || ServerAddons.IsGranted("timesheet", LastDataAccountKey); set => _keyStaffTimesheetUnlocked = value; }
+    public bool StaffTimesheetUnlocked { get => _keyStaffTimesheetUnlocked || ServerAddons.IsOpenWithoutKey("timesheet", LastDataAccountKey); set => _keyStaffTimesheetUnlocked = value; }
     private bool _keyStaffTimesheetUnlocked;
 
     /// <summary>2026-11-13 (решение владельца: «ремонт и trade-in — как доп. услуги в маркетплейсе, чтобы желающие могли подключить»): «Ремонт и сервис» —
@@ -697,7 +705,7 @@ public sealed partial class UserPreferences
     /// флаг проставляется в true при первой загрузке файла без него (см.
     /// LoadFromDiskAndMergeDefaults) — апдейт не должен молча отключить уже работающие весы
     /// прямо на смене.</summary>
-    public bool ScalesUnlocked { get => _keyScalesUnlocked || ServerAddons.IsGranted("scales", LastDataAccountKey); set => _keyScalesUnlocked = value; }
+    public bool ScalesUnlocked { get => _keyScalesUnlocked || ServerAddons.IsOpenWithoutKey("scales", LastDataAccountKey); set => _keyScalesUnlocked = value; }
     private bool _keyScalesUnlocked;
 
     /// <summary>2026-11-30 (задача I, решение владельца): «Весы» (отправка цен/PLU на весы) — входят в «Стандарт», на «Старте», «Мини» и «Своё» подключаются отдельно. Тем, кто уже пользовался весами
@@ -934,8 +942,12 @@ public sealed partial class UserPreferences
     /// <summary>Бонусная программа (AI-фичи 2026-09-04) — баланс хранится ЛОКАЛЬНО на этой кассе
     /// (см. ClientLoyaltyStore), т.к. в API клиентов NurCRM пока нет поля для баллов. По умолчанию
     /// выключено — новая функция, меняющая сумму к оплате, не должна включаться сама собой.</summary>
-    public bool LoyaltyEnabled { get => _keyLoyaltyEnabled || ServerAddons.IsGranted("loyalty", LastDataAccountKey); set => _keyLoyaltyEnabled = value; }
+    public bool LoyaltyEnabled { get => _keyLoyaltyEnabled || ServerAddons.IsGranted("loyalty", LastDataAccountKey) || ServerAddons.LoyaltyByPlan(LoyaltyOnByPlan); set => _keyLoyaltyEnabled = value; }
     private bool _keyLoyaltyEnabled;
+
+    // 2026-12-03 (решение владельца: «в тарифе Стандарт открыть всё»): баллы меняют сумму к оплате, поэтому сами не включаются — на «Стандарте» их включают
+    // кнопкой в Маркетплейсе без ключа. Отдельный признак, а не ключ: на другом тарифе он не действует. Поле в user-settings.json необязательное (нет — выключено).
+    public bool LoyaltyOnByPlan { get; set; }
 
     /// <summary>Блок «Быстрые товары» (избранное) в пустом чеке «Классики». Владелец попросил
     /// возможность его отключить (2026-09-28); по умолчанию включён, как было.</summary>
@@ -985,8 +997,18 @@ public sealed partial class UserPreferences
     public bool AcceptLateEnabled { get; set; }
 
     public Dictionary<string, string> PosHotkeys { get; set; } = new();
+
+    // 2026-12-04 (отзывы клиентов): облегчённый вид «Простая касса»; null — не включали, обычная касса не меняется.
+    public SimpleKassaSettings? SimpleKassa { get; set; }
+
     public bool Autostart { get; set; }
     public bool AutoShowTouchKeyboard { get; set; } = true;
+
+    /// <summary>2026-12-03 (владелец: «клавиатуру можно»): вместо клавиатуры Windows — своя лёгкая экранная клавиатура программы (OwnKeyboard). По умолчанию выключено.</summary>
+    public bool OwnScreenKeyboard { get; set; }
+
+    /// <summary>2026-12-03 (задача владельца: упростить окно «Весы»): раскрыта ли часть «Дополнительно» (номера PLU, кнопки весов, штрих-код этикетки, файл). По умолчанию свёрнута.</summary>
+    public bool ScalesAdvancedOpen { get; set; }
     public CatalogViewMode CatalogViewMode { get; set; } = CatalogViewMode.Cards;
     /// <summary>Показывать ли загруженные фото товаров в плитках каталога кассира.</summary>
     public bool ShowCatalogPhotos { get; set; } = true;
@@ -1152,6 +1174,12 @@ public sealed partial class UserPreferences
     /// <summary>2026-10-06, владелец: «займись редизайном и удобством админки». Свёрнутые группы меню программы
     /// владельца — ключи через запятую (products, sales, reports…).</summary>
     public string? OwnerNavCollapsedGroups { get; set; }
+    /// <summary>2026-12-04 (1.18.2, задача 3): «Избранное» и «Недавние» разделы программы владельца — ключи пунктов меню через запятую.
+    /// null — ничего не отмечено (меню выглядит как раньше, пока не открыть «Избранное и недавние»).</summary>
+    public string? OwnerNavFavorites { get; set; }
+    public string? OwnerNavRecent { get; set; }
+    /// <summary>2026-12-04 (1.18.2, задача 4): короткая форма нового товара — основные поля, остальное под «Дополнительно». null — как раньше, полная форма.</summary>
+    public bool? ShortNewProductForm { get; set; }
     /// <summary>2026-10-18, владелец: вид меню программы владельца — "new" (тёмная колонка групп и колонка пунктов, по умолчанию),
     /// "burger" (меню спрятано, кнопка ☰ открывает его поверх раздела) или "old" (как до редизайна). Личная настройка.</summary>
     public string? OwnerMenuStyle { get; set; }
@@ -1182,6 +1210,9 @@ public sealed partial class UserPreferences
     /// компании (старт без сети, протухший токен, 5xx) касса не открывала платные разделы
     /// бесплатно — см. TariffGate.IsStartTariff.</summary>
     public string? LastKnownPlanName { get; set; }
+
+    /// <summary>2026-12-03: компания («c:&lt;id&gt;»), у которой при прошлом входе был тариф «Стандарт» (<see cref="TariffGate.AllIncludedInPlan"/>) — чтобы до ответа сервера открытое тарифом не закрывалось. Поле необязательное, в облако не уходит.</summary>
+    public string? StandardPlanCompanyKey { get; set; }
 
     public CustomerDisplaySettings CustomerDisplay { get; set; } = new();
 

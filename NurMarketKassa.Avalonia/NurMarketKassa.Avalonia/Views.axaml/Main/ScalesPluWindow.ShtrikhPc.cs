@@ -73,7 +73,7 @@ public partial class ScalesPluWindow
     /// <summary>Показывает/прячет то, что есть только у РС-200 (вызывается из ApplyBrandVisibility).</summary>
     private void UpdateShtrikhPcExtras()
     {
-        if (_pcFullButton is null && KeySheetButton.Parent is Grid grid)
+        if (_pcFullButton is null && KeySheetButton.Parent is Panel panel)
         {
             _pcFullButton = new Button
             {
@@ -83,13 +83,12 @@ public partial class ScalesPluWindow
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
                 Content = Tr.T("Полная выгрузка (с очисткой)…", "Толук жүктөө (тазалоо менен)…", "Full upload (with clearing)…", "Tam yükleme (temizlemeyle)…", "To‘liq yuklash (tozalash bilan)…"),
             };
-            Grid.SetColumn(_pcFullButton, Grid.GetColumn(KeySheetButton));
             _pcFullButton.Click += async (_, _) => await SendToShtrikhPcAsync(full: true).ConfigureAwait(true);
-            grid.Children.Add(_pcFullButton);
+            panel.Children.Insert(panel.Children.IndexOf(KeySheetButton) + 1, _pcFullButton);
         }
         if (_pcFullButton is not null)
-            _pcFullButton.IsVisible = IsShtrikhPc;
-        KeySheetButton.IsVisible = !IsShtrikhPc;
+            _pcFullButton.IsVisible = AdvancedOpen && IsShtrikhPc; // 2026-12-03: под «Дополнительно»
+        KeySheetButton.IsVisible = AdvancedOpen && !IsShtrikhPc;
     }
 
     /// <summary>Картинка товара для весов: из кэша миниатюр кассы, иначе скачивание по ссылке товара; затем BMP 288×288. null — фото не получилось.</summary>

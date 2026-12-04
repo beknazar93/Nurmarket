@@ -299,8 +299,8 @@ public sealed class TradeInWindow : Window, IOwnerSection
             new("serial", Tr.T("Серийный номер / IMEI", "Сериялык номер / IMEI", "Serial number / IMEI", "Seri numarası / IMEI", "Seriya raqami / IMEI"), MaxLength: 48),
             new("condition", Tr.T("Состояние (царапины, работает ли, аккаунт снят)", "Абалы (чийилген жерлери, иштейби, аккаунт чыгарылганбы)", "Condition (scratches, works or not, account removed)", "Durum (çizikler, çalışıyor mu, hesap kaldırıldı mı)", "Holati (chiziqlar, ishlaydimi, akkaunt o'chirilganmi)"), Multiline: true, Width: 734, MaxLength: 400),
             new("equipment", Tr.T("Комплектация", "Комплектация", "Included items", "Teslim edilenler", "Komplektatsiya"), Width: 734, MaxLength: 300),
-            new("appraisal", Tr.T("Оценка, сом", "Баа, сом", "Appraisal, som", "Değerleme, som", "Baho, so'm"), MaxLength: 12, Width: 230),
-            new("amount", Tr.T("Сумма выкупа, сом", "Сатып алуу суммасы, сом", "Buy-back amount, som", "Alım tutarı, som", "Sotib olish summasi, so'm"), MaxLength: 12, Width: 230),
+            new("appraisal", Tr.T("Оценка, сом", "Баа, сом", "Appraisal, som", "Değerleme, som", "Baho, so'm"), MaxLength: 12, Width: 230, Digits: true),
+            new("amount", Tr.T("Сумма выкупа, сом", "Сатып алуу суммасы, сом", "Buy-back amount, som", "Alım tutarı, som", "Sotib olish summasi, so'm"), MaxLength: 12, Width: 230, Digits: true),
         };
         return new ServiceDeskFormDialog(Tr.T("Новый выкуп (trade-in)", "Жаңы сатып алуу (trade-in)", "New buy-back (trade-in)", "Yeni alım (trade-in)", "Yangi sotib olish (trade-in)"),
             Tr.T("Принимаем б/у у физического лица. После сохранения: выплатить из кассы или зачесть в покупку.", "Жеке адамдан б/у кабыл алабыз. Сактагандан кийин: кассадан төлөө же сатып алууга эсептөө.", "We accept a used item from an individual. After saving: pay from the till or credit to a purchase.", "Bireyden ikinci el alıyoruz. Kaydettikten sonra: kasadan öde veya alışverişe mahsup et.", "Jismoniy shaxsdan b/u qabul qilamiz. Saqlagach: kassadan to'lash yoki xaridga hisobga olish."),
@@ -445,7 +445,7 @@ public sealed class TradeInWindow : Window, IOwnerSection
             return;
         var dlg = new ServiceDeskFormDialog(Tr.T("Оприходовать как б/у", "Б/у катары кирүү", "Receive as used", "İkinci el olarak al", "B/u sifatida kirim"),
             Tr.T($"Закупка = сумма выкупа {ServiceDeskUi.Som(r.Amount)}. Укажите цену продажи.", $"Сатып алуу = сатып алуу суммасы {ServiceDeskUi.Som(r.Amount)}. Сатуу баасын көрсөтүңүз.", $"Purchase price = buy-back amount {ServiceDeskUi.Som(r.Amount)}. Enter the resale price.", $"Alış = alım tutarı {ServiceDeskUi.Som(r.Amount)}. Satış fiyatını girin.", $"Xarid = sotib olish summasi {ServiceDeskUi.Som(r.Amount)}. Sotuv narxini kiriting."),
-            new List<FormField> { new("price", Tr.T("Цена продажи, сом", "Сатуу баасы, сом", "Resale price, som", "Satış fiyatı, som", "Sotuv narxi, so'm"), MaxLength: 12, Width: 300) },
+            new List<FormField> { new("price", Tr.T("Цена продажи, сом", "Сатуу баасы, сом", "Resale price, som", "Satış fiyatı, som", "Sotuv narxi, so'm"), MaxLength: 12, Width: 300, Digits: true) },
             v => RepairRules.TryParseMoney(v["price"]) is not { } p || p <= 0
                 ? new List<string> { Tr.T("Впишите цену продажи (больше нуля).", "Сатуу баасын жазыңыз (нөлдөн чоң).", "Enter the resale price (more than zero).", "Satış fiyatını girin (sıfırdan büyük).", "Sotuv narxini kiriting (noldan katta).") }
                 : new List<string>(),

@@ -30,8 +30,8 @@ public sealed class BotSellerSettingsWindow : Window
     private readonly StackPanel _hoursBox = new() { Spacing = 6 };
     private readonly TextBlock _perDayNote;
     private readonly TextBox _offReply = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 500, MinHeight = 56, MaxHeight = 110 };
-    private readonly TextBox _returnMinutes = new() { Width = 110, MaxLength = 4 };
-    private readonly TextBox _threshold = new() { Width = 160, MaxLength = 9 };
+    private readonly TextBox _returnMinutes = new() { Classes = { "digits" }, Width = 110, MaxLength = 4 };
+    private readonly TextBox _threshold = new() { Classes = { "digits" }, Width = 160, MaxLength = 9 };
     private readonly TextBox _rules = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 2000, MinHeight = 90, MaxHeight = 200 };
     private readonly TextBox _delivery = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 500, MinHeight = 56, MaxHeight = 110 };
     private readonly TextBox _payment = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 500, MinHeight = 56, MaxHeight = 110 };
@@ -46,8 +46,8 @@ public sealed class BotSellerSettingsWindow : Window
     // 2026-11-26 (торг, Ф2): блок «Торг» — виден при признаке bot_bargain и блоке seller_config.bargain в ответе сервера.
     private Border? _bargainCard;
     private readonly CheckBox _bgEnabled = new();
-    private readonly TextBox _bgMax = new() { MaxLength = 6 };
-    private readonly TextBox _bgMargin = new() { MaxLength = 6 };
+    private readonly TextBox _bgMax = new() { Classes = { "digits" }, MaxLength = 6 };
+    private readonly TextBox _bgMargin = new() { Classes = { "digits" }, MaxLength = 6 };
     private readonly ComboBox _bgSteps = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly CheckBox _bgOnlyMarked = new();
     private readonly CheckBox _bgDecline = new();

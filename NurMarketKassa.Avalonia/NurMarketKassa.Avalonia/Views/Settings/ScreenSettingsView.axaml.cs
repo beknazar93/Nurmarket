@@ -26,10 +26,21 @@ public partial class ScreenSettingsView : UserControl
     private static string AutoCashboxText =>
         Tr.T("Авто (первая активная касса)", "Авто (биринчи активдүү касса)", "Auto (first active till)", "Otomatik (ilk aktif kasa)", "Avto (birinchi faol kassa)");
 
+    private void ApplyOwnKeyboardTexts()
+    {
+        OwnKeyboardTitle.Text = Tr.T("Своя экранная клавиатура", "Программанын өз экрандык клавиатурасы", "The program's own on-screen keyboard", "Programın kendi ekran klavyesi", "Dasturning o'z ekran klaviaturasi");
+        OwnKeyboardDesc.Text = Tr.T("Вместо клавиатуры Windows: русский, кыргызский (ө, ү, ң), английский и цифры, крупные клавиши, не закрывает поле ввода. Открывается касанием поля или кнопкой «Клавиатура».",
+            "Windows клавиатурасынын ордуна: орус, кыргыз (ө, ү, ң), англис жана цифралар, чоң баскычтар, жазуу талаасын жаппайт. Талааны тийгенде же «Клавиатура» баскычы менен ачылат.",
+            "Instead of the Windows keyboard: Russian, Kyrgyz (ө, ү, ң), English and digits, large keys, never covers the input field. Opens by touching a field or with the “Keyboard” button.",
+            "Windows klavyesi yerine: Rusça, Kırgızca (ө, ү, ң), İngilizce ve rakamlar, büyük tuşlar, giriş alanını kapatmaz. Alana dokununca veya «Klavye» düğmesiyle açılır.",
+            "Windows klaviaturasi o'rniga: rus, qirg'iz (ө, ү, ң), ingliz va raqamlar, katta tugmalar, kiritish maydonini yopmaydi. Maydonga tegilganda yoki «Klaviatura» tugmasi bilan ochiladi.");
+    }
+
     private void OnLanguageChangedCashboxes()
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
+            ApplyOwnKeyboardTexts();
             if (CashboxCombo.ItemsSource is not IEnumerable<CashboxOption> current)
                 return;
             var selectedId = (CashboxCombo.SelectedItem as CashboxOption)?.Id;
@@ -133,6 +144,9 @@ public partial class ScreenSettingsView : UserControl
     public ScreenSettingsView()
     {
         InitializeComponent();
+        // 2026-12-03: своя экранная клавиатура — подписи на 5 языках из кода
+        ApplyOwnKeyboardTexts();
+        OwnKeyboardRow.IsVisible = !OperatingSystem.IsAndroid();
         // 2026-11-11 (Д-5, живой показ 1.17.85): переключатели и ползунки, которые применяются и сохраняются сразу (без «Сохранить»), — не повод
         // спрашивать при закрытии «Есть несохранённые изменения» (PosSettingsWindow.SnapshotEditable их пропускает).
         foreach (var immediate in new Control[] { QuickProductsCheck, UpsellCheck, NoBarcodeFirstCheck, GroupByCategoryCheck, PayDockBottomCheck, UiScaleSlider, TileSizeSlider, CompactAutoRadio, CompactOnRadio, CompactOffRadio, TouchModeAutoRadio, TouchModeOnRadio, TouchModeOffRadio })
@@ -162,6 +176,9 @@ public partial class ScreenSettingsView : UserControl
             BuildOwnerMenuStyleCard(KassaMenuStyles.Catalog); // 2026-10-19: вид меню ☰ кассы (старое / новое)
         BuildSectionsCard();
         BuildGraphicsRows(); // 2026-11-11: «Размытие фона под окнами» и «Режим отрисовки» в группе «Производительность»
+        // 2026-12-04 (отзывы клиентов): «Простая касса» — только в кассе Windows/Linux; в конце страницы, чтобы привычные пункты не сдвинулись.
+        if (!AppMode.IsOwner && !OperatingSystem.IsAndroid())
+            CardList.Children.Add(new SimpleKassaSettingsCard());
         // 2026-10-22 (аудит 1.17.59, П-Г): карточка «Оплата долга» и «Предоплата при продаже в долг» переехали во вкладку «Операции» (OperationsSettingsView).
         CashboxCombo.ItemsSource =new[] { new CashboxOption(null, AutoCashboxText) };
         CashboxCombo.SelectedIndex = 0;

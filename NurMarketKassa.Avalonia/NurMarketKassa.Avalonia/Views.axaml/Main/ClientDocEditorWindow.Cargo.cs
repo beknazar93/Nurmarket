@@ -38,6 +38,7 @@ public sealed partial class ClientDocEditorWindow
         _cargoCity = Box(T("Куда (город, адрес)", "Кайда (шаар, дарек)", "To (city, address)", "Nereye (şehir, adres)", "Qayerga (shahar, manzil)"), _ => SaveCargo());
         _cargoTrack = Box(T("Трек-номер", "Трек-номер", "Tracking number", "Takip numarası", "Trek raqami"), _ => SaveCargo());
         _cargoBags.MaxLength = 5;
+        _cargoBags.Classes.Add("digits");
         _cargoCarrier.MaxLength = 60;
         _cargoCity.MaxLength = 120;
         _cargoTrack.MaxLength = 60;
@@ -115,6 +116,7 @@ public sealed partial class ClientDocEditorWindow
                 Res(name, TextBlock.ForegroundProperty, "BrushText");
                 var places = Box(T("Мест", "Орун", "Places", "Koli", "Joy"), _ => { });
                 var gross = Box(T("Брутто, кг", "Брутто, кг", "Gross, kg", "Brüt, kg", "Brutto, kg"), _ => { });
+                places.Classes.Add("digits"); gross.Classes.Add("digits");
                 places.Height = gross.Height = 44;
                 places.HorizontalAlignment = gross.HorizontalAlignment = HorizontalAlignment.Stretch;
                 places.MaxLength = 5;

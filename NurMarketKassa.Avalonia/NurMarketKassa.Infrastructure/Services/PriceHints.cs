@@ -70,7 +70,7 @@ public static class PriceHints
         var hints = new List<PriceHint>();
         foreach (var l in lines)
         {
-            if (l.IsNew || string.IsNullOrEmpty(l.ProductId))
+            if (l.IsNew || l.IsBonus || string.IsNullOrEmpty(l.ProductId)) // 2026-12-03: бонус — не подешевление
                 continue;
             // 2026-11-05 (ревью волн 0–3, Н5): при включённой доставке сравниваем себестоимость с доставкой, а не только цену по накладной.
             var newPurchase = l.LandedExtraPerUnit > 0 ? l.CostPrice : l.PurchasePrice;

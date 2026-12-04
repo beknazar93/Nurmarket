@@ -22,7 +22,11 @@ public static class StockServerApi
     }
 
     /// <summary>GET api/main/stock/expiring/ — «Скоро истекает» по партиям. null — форма ответа не распознана.</summary>
-    public static async Task<List<StockExpiringRow>?> ExpiringAsync(NurMarketApiClient? api = null, CancellationToken ct = default, int? days = null, string? productId = null)
+    public static async Task<List<StockExpiringRow>?> ExpiringAsync(NurMarketApiClient? api = null, CancellationToken ct = default, int? days = null, string? productId = null) =>
+        await ExpiringRowsAsync(api, ct, days, productId).ConfigureAwait(false) is { } rows ? ServerStock.GroupExpiring(rows) : null;
+
+    /// <summary>2026-12-03: те же страницы без склейки по товару — по партиям (колокольчик программы владельца).</summary>
+    public static async Task<List<StockExpiringRow>?> ExpiringRowsAsync(NurMarketApiClient? api = null, CancellationToken ct = default, int? days = null, string? productId = null)
     {
         // 2026-11-19 (ответ Умара 19.11, К-4/К-5/К-8 п. 1, 4): настройки «скоро истекает» на сервере нет — days по умолчанию 30 (0–365), касса передаёт своё; ответ постраничный {days, today, count, page, page_size, results[]}.
         var all =new List<StockExpiringRow>();
@@ -38,7 +42,7 @@ public static class StockServerApi
                 query["product"] = productId.Trim();
             var d = await Client(api).RequestAsync(HttpMethod.Get, "api/main/stock/expiring/", null, query, ct, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
             if (ServerStock.ParseExpiringRaw(d, DateTime.Today) is not { } part)
-                return page == 1 ? null : ServerStock.GroupExpiring(all);
+                return page == 1 ? null : all;
             all.AddRange(part);
             var count = ServerStock.Num(d, "count");
             var pageSize = ServerStock.Num(d, "page_size") ?? 200;
@@ -46,7 +50,7 @@ public static class StockServerApi
             if (d.ValueKind != JsonValueKind.Object || count is not { } total || all.Count >= total || part.Count == 0 || part.Count < pageSize)
                 break;
         }
-        return ServerStock.GroupExpiring(all);
+        return all;
     }
 
     /// <summary>GET api/main/settings/stock/ — настройки склада (только чтение).</summary>

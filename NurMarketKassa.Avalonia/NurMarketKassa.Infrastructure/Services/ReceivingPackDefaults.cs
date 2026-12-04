@@ -134,7 +134,7 @@ public static class ReceivingPackDefaults
 
     /// <summary>В строке уже что-то введено руками или посчитано: количество не «1», упаковки или цена закупки/продажи.</summary>
     public static bool HasEnteredValues(ReceivingLineVm line) =>
-        Math.Abs(line.Quantity - 1) > 1e-9 || line.PackMode || line.PurchasePrice > 0 || line.SalePrice > 0;
+        Math.Abs(line.Quantity - 1) > 1e-9 || line.PackMode || line.PurchasePrice > 0 || line.SalePrice > 0 || line.IsBonus;
 
     /// <summary>2026-11-12 (аудит У-2): состояние строки до «Ко всем строкам» — чтобы вернуть кнопкой «Вернуть». Запоминаются только строки, которые изменятся.</summary>
     public sealed class Snapshot

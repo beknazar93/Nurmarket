@@ -20,6 +20,7 @@ Views.axaml\Dialogs\ExchangeWindow.cs;3
 Views.axaml\Dialogs\HardwareCalcWindow.cs;1
 Views.axaml\Dialogs\LabelDesignerView.cs;3
 Views.axaml\Dialogs\LabelDesignerView.Props.cs;3
+Views.axaml\Dialogs\LabelSceneRenderer.cs;1
 Views.axaml\Dialogs\LabelTemplateEditorDialog.axaml.cs;1
 Views.axaml\Dialogs\ModalShell.cs;2
 Views.axaml\Dialogs\OrderDiscountDialog.axaml.cs;2
@@ -31,6 +32,7 @@ Views.axaml\Dialogs\ProductEditDialog.axaml.cs;1
 Views.axaml\Dialogs\ProductEditDialog.Properties.cs;3
 Views.axaml\Dialogs\ProductEditDialog.Save.cs;4
 Views.axaml\Dialogs\QrCropDialog.axaml.cs;1
+Views.axaml\Dialogs\QuickLabelsView.cs;1
 Views.axaml\Dialogs\ReturnSaleDialog.Sales.cs;1
 Views.axaml\Dialogs\ReturnSaleDialog.Submit.cs;1
 Views.axaml\Dialogs\RongtaScaleSettingsWindow.axaml.cs;2
@@ -101,3 +103,4 @@ Views\Settings\MarketplaceStoreView.Detail.cs;1
 Views\Settings\MarketplaceStoreView.Storefront.cs;4
 Views\Settings\OperationsSettingsView.axaml.cs;1
 Views\Settings\OwnerMenuStylePicker.cs;1
+Views\Settings\ReceiptTapeSettingsCard.cs;2

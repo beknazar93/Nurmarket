@@ -100,12 +100,17 @@ namespace NurMarketKassa.ViewModels
         public string DebtPaidNowLabel => Tr.T("Внесено сейчас (0 — весь чек в долг)", "Азыр төлөндү (0 — бүт чек карызга)", "Paid now (0 — the whole receipt on credit)",
             "Şimdi ödenen (0 — fişin tamamı veresiye)", "Hozir to'landi (0 — butun chek qarzga)");
 
+        /// <summary>2026-12-03 (владелец: «верни флажок рассрочки… а в других убери»): флажок «Рассрочка» зависит от сферы магазина, а не от тарифа
+        /// (<see cref="TariffGate.CanSellOnInstallment"/>); без флажка долг — один платёж со сроком.</summary>
+        public bool CanUseInstallment => TariffGate.CanSellOnInstallment;
+
         /// <summary>Галочка «Рассрочка (несколько платежей)».</summary>
         public bool IsInstallment
         {
             get => _isInstallment;
             set
             {
+                value &= CanUseInstallment; // 2026-12-03: в сфере без рассрочки она не включается
                 if (_isInstallment == value)
                     return;
                 _isInstallment = value;

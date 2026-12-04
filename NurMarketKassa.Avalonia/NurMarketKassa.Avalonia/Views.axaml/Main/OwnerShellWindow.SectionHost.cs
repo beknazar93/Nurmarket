@@ -210,6 +210,8 @@ public partial class OwnerShellWindow
         // 2026-11-11 (снимок владельца: подсказка «Товары» висела поверх рейки после перехода в раздел): подсказки меню закрываем при смене раздела.
         NurMarketKassa.AvaloniaHost.Services.InputStateReset.CloseToolTips(this);
         _activeSection = section;
+        if (section is not null)
+            RememberRecentNav(section.Key); // 2026-12-04: «Недавние» разделы меню
         UpdateSectionExcelButton(section);
         var returning = section is { LastShown: > 0 };
         if (section != null)

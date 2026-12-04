@@ -80,6 +80,25 @@ public static class UiRobot
         UiShot.Settle(3, 20);
     }
 
+    /// <summary>2026-12-03: закрыть окно кассы теста без вопросов «Смена не закрыта» (как по сигналу установщика). Незакрытое окно остаётся подписанным на сканер
+    /// и добавляет чужие сканы в общую корзину прогона.</summary>
+    public static void CloseTill(Window main)
+    {
+        CloseAll();
+        var flag = NurMarketKassa.AvaloniaHost.App.ExitWithoutLoginRedirect;
+        NurMarketKassa.AvaloniaHost.App.ExitWithoutLoginRedirect = true;
+        try
+        {
+            main.Close();
+            UiShot.Settle(6, 30);
+        }
+        finally
+        {
+            NurMarketKassa.AvaloniaHost.App.ExitWithoutLoginRedirect = flag;
+            Main = null;
+        }
+    }
+
     /// <summary>Ждёт условие, прокручивая очередь интерфейса.</summary>
     public static bool WaitFor(Func<bool> condition, int ms = 4000)
     {

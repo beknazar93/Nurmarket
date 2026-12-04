@@ -779,6 +779,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
     {
         if (ServerOutageMonitor.State != ServerLinkState.Online)
             return ServerAnswerBudgetFast;
+        // 2026-12-03: eKassa (фискальный чек выдаёт сервер, в фон не уходит) — срок 1.18.1 (5 с при живом сервере), чтобы фискальный чек не уходил в очередь из-за 2 с.
+        if (NurMarketKassa.Services.Fiscal.FiscalSettings.ServerFiscalizes)
+            return ServerOutageMonitor.LastSuccessAt is { } lastFiscal && DateTimeOffset.Now - lastFiscal < TimeSpan.FromMinutes(2)
+                ? TimeSpan.FromSeconds(5)
+                : ServerAnswerBudgetFast;
         return ServerOutageMonitor.LastSuccessAt is { } last && DateTimeOffset.Now - last < TimeSpan.FromMinutes(2)
             ? ServerAnswerBudgetSlow
             : ServerAnswerBudgetFast;
@@ -1445,7 +1450,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         string? reason = null,
         string? entryId = null,
         bool quickAttempted = false,
-        string? submittedCartId = null)
+        string? submittedCartId = null,
+        bool background = false)
     {
         // Проверка стоит здесь, в единственной точке постановки чека в очередь, а не только на
         // ветке «мы заранее знаем, что офлайн». В очередь чек попадает ещё двумя путями — из
@@ -1505,6 +1511,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             // 2026-10-27 (аудит кассы, Н-6): клиент окна оплаты едет с чеком в очередь и на сервер при досылке.
             ClientId = request.ClientId,
             QuickCheckoutAttempted = quickAttempted,
+            BackgroundSend = background, // 2026-12-03: оплата моментальная — «Отправляется…», а не «офлайн»
         };
         if (isDebt)
         {
@@ -1586,8 +1593,12 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 WithDebtDueForReceipt(WithConsultantForReceipt(cartJsonSnapshot, request), request),
                 ReceiptPaymentMethodKey(request),
                 request.CashReceived,
-                offlineNote: isAutonomous ? "АВТОНОМНЫЙ РЕЖИМ" : "ОФФЛАЙН (ожидает выгрузку)")
+                offlineNote: background ? null : isAutonomous ? "АВТОНОМНЫЙ РЕЖИМ" : "ОФФЛАЙН (ожидает выгрузку)") // 2026-12-03: фоновая отправка — обычный чек без «офлайн» (номера и QR ещё нет)
             : null;
+
+        // 2026-12-03: отправка начинается сразу (без 5 с ожидания очереди), повторы с паузами — SyncService.SendInBackground.
+        if (background)
+            SyncService.Current?.SendInBackground(entry.Id);
 
         // 2026-09-10: автономная продажа никуда не "выгружается" (нет сервера/аккаунта, на
         // который выгружать) — "В очереди: N" тут вводит в заблуждение, как будто чек чего-то
@@ -1623,15 +1634,28 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 $"Veresiye satış bağlantısız yapıldı ({debtVerdict?.DataNote}) ve gönderilmeyi bekliyor. Müşterinin borcu gönderimden sonra sunucuda görünür. Sırada: {pending}.",
                 $"«Qarzga» sotuv aloqasiz rasmiylashtirildi ({debtVerdict?.DataNote}) va yuborilishini kutmoqda. Mijoz qarzi yuborilgandan keyin serverda paydo bo'ladi. Navbatda: {pending}.");
 
+        // 2026-12-03: фоновая отправка — кассиру нейтрально (не «сохранено локально»/«без связи»): чек оформлен, уходит на сервер сам.
+        if (background)
+            info = Tr.T("Оплата выполнена. Чек отправляется на сервер.", "Төлөм аткарылды. Чек серверге жөнөтүлүүдө.", "Payment completed. The receipt is being sent to the server.",
+                "Ödeme tamamlandı. Fiş sunucuya gönderiliyor.", "To'lov amalga oshirildi. Chek serverga yuborilmoqda.");
+
         // 2026-10-04: «чек не напечатан» добавляет к этому сообщению BasketPanelViewModel, когда фоновая
         // печать закончится неудачей (ReceiptPrintTask) — раньше здесь, после ожидания принтера.
-        return PosCheckoutResult.OfflineSaved(
+        var saved = PosCheckoutResult.OfflineSaved(
             total,
             cartJsonSnapshot,
             info,
             request.PrintReceipt,
             receiptPrinted: false,
-            receiptPrintTask: printTask);
+            receiptPrintTask: printTask,
+            queueEntryId: isAutonomous ? null : entry.Id); // 2026-12-03: к чеку очереди касса привязывает скидку/баллы/историю (QueuedSaleRef)
+        if (!background)
+            return saved;
+        return new PosCheckoutResult
+        {
+            IsSuccess = true, SavedOffline = true, SentInBackground = true, QueueEntryId = entry.Id, TotalAmount = saved.TotalAmount, CartJsonSnapshot = saved.CartJsonSnapshot,
+            InfoMessage = saved.InfoMessage, ReceiptPrintAttempted = saved.ReceiptPrintAttempted, ReceiptPrintTask = saved.ReceiptPrintTask,
+        };
     }
 
     private async Task<PosCheckoutResult> CompleteOnlineCheckoutAsync(

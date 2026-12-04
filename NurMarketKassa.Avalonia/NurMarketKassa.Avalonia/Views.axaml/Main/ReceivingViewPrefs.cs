@@ -13,6 +13,7 @@ public static class ReceivingViewPrefs
 {
     private static bool? _details;
     private static double _packSize;
+    private static bool _dayTotals;
     private static bool _loaded;
 
     /// <summary>Стенд проверки: свой файл вместо %APPDATA%\…\receiving-view.json (до первого обращения).</summary>
@@ -36,6 +37,8 @@ public static class ReceivingViewPrefs
                 _details = d.GetBoolean();
             if (root.TryGetProperty("pack_size", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetDouble(out var size) && ReceivingPackDefaults.IsValidSize(size))
                 _packSize = size;
+            if (root.TryGetProperty("day_totals", out var days) && days.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                _dayTotals = days.GetBoolean();
         }
         catch (Exception ex)
         {
@@ -53,6 +56,8 @@ public static class ReceivingViewPrefs
                 map["details"] = details;
             if (_packSize > 0)
                 map["pack_size"] = _packSize;
+            if (_dayTotals)
+                map["day_totals"] = true;
             AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(map));
         }
         catch (Exception ex)
@@ -98,12 +103,32 @@ public static class ReceivingViewPrefs
         Save();
     }
 
+    /// <summary>2026-12-04 (видео клиента Umag, В13): «Итоги по дням» в списке приходов (Закупки). По умолчанию выключено — список прежний.</summary>
+    public static bool DayTotals
+    {
+        get
+        {
+            EnsureLoaded();
+            return _dayTotals;
+        }
+    }
+
+    public static void SetDayTotals(bool shown)
+    {
+        EnsureLoaded();
+        if (_dayTotals == shown)
+            return;
+        _dayTotals = shown;
+        Save();
+    }
+
     /// <summary>Стенд: забыть выбор (как первый запуск).</summary>
     public static void ResetForTests()
     {
         _loaded = true;
         _details = null;
         _packSize = 0;
+        _dayTotals = false;
     }
 
     /// <summary>Стенд: как после перезапуска кассы — прочитать файл заново.</summary>
@@ -112,5 +137,6 @@ public static class ReceivingViewPrefs
         _loaded = false;
         _details = null;
         _packSize = 0;
+        _dayTotals = false;
     }
 }

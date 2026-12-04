@@ -5,7 +5,9 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Services.RemoteSupport;
+using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -211,10 +213,19 @@ public partial class RemoteSupportWindow
             Classes = { "nur-secondary" }, HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         write.Click += async (_, _) => await SupportRequestWindow.ShowAsync(Owner as Window ?? GetTopLevel(this) as Window, "меню").ConfigureAwait(true);
+        // 2026-12-04 (1.18.2, задача 7): «Сообщить об ошибке / предложить функцию» — только готовит текст и открывает WhatsApp, сама ничего не отправляет.
+        var feedback = new Button
+        {
+            Name = "FeedbackEntryButton",
+            Content = new TextBlock { Text = FeedbackWindow.EntryText(), TextWrapping = Avalonia.Media.TextWrapping.Wrap, TextAlignment = Avalonia.Media.TextAlignment.Center },
+            Classes = { "nur-secondary" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, MinHeight = 44,
+        };
+        Avalonia.Automation.AutomationProperties.SetName(feedback, FeedbackWindow.EntryText());
+        feedback.Click += async (_, _) => await PosDialogHost.ShowAsync(new FeedbackWindow(), Owner as Window ?? GetTopLevel(this) as Window).ConfigureAwait(true);
         card.Child = new StackPanel
         {
             Spacing = 8,
-            Children = { title, write, phone, hint, whatsApp, copy },
+            Children = { title, write, feedback, phone, hint, whatsApp, copy },
         };
         return card;
     }

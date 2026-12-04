@@ -225,7 +225,23 @@ public partial class ProductEditDialog
     // переключатель снова виден во всех режимах магазина, как на сайте NurCRM.
     public bool ShowWeightToggle => !IsQuickAddMode;
     public string Quantity { get => _quantity; set { _quantity = value; OnPropertyChanged(); OnPropertyChanged(nameof(ProfitText)); OnPropertyChanged(nameof(HasProfitText)); } }
-    public string PurchasePrice { get => ShowPurchase ? _purchasePrice : ""; set { _purchasePrice = value; OnPropertyChanged(); RaisePriceWarning(); } }
+    public string PurchasePrice { get => ShowPurchase ? _purchasePrice : ""; set { var before = TryParseNumber(_purchasePrice); _purchasePrice = value; OnPropertyChanged(); RaisePriceWarning(); RefreshMarkupAfterPurchase(before); } }
+
+    /// <summary>2026-12-04 (видео клиента Umag, В10): поменяли закупку — «Наценка, %» показывает наценку при нынешней цене продажи (сама цена продажи не меняется).
+    /// Раньше оставалась прежняя наценка и уходила на сервер, не совпадая с ценами. Вернули прежние закупку и цену — возвращается и прежняя наценка (лишнее не отправляется).</summary>
+    private void RefreshMarkupAfterPurchase(double? before)
+    {
+        if (!ShowPurchase || _suppressPriceSync || TryParseNumber(_purchasePrice) == before)
+            return;
+        if (_existing is not null && _purchasePrice.Trim() == _origPurchasePrice.Trim() && _price.Trim() == _origPrice.Trim())
+        {
+            _suppressPriceSync = true;
+            MarkupPercent = _origMarkupPercent;
+            _suppressPriceSync = false;
+            return;
+        }
+        RecalculateMarkupFromSale();
+    }
 
     /// <summary>2026-10-05, владелец: «если во время редактирования или создания товара закупочная цена превышает
     /// продажную — там должно быть красное предупреждение». Пусто — цены в порядке (или одна из них не введена).</summary>
@@ -631,6 +647,7 @@ public partial class ProductEditDialog
             OnPropertyChanged(nameof(IsProductKind));
             OnPropertyChanged(nameof(IsServiceKind));
             OnPropertyChanged(nameof(IsBundleKind));
+            RaiseShortForm(); // 2026-12-04: короткая форма — только у товара (не услуга и не комплект)
         }
     }
 

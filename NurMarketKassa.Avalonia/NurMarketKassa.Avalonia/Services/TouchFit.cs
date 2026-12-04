@@ -70,7 +70,7 @@ public static class TouchFit
         if (ForcedForTests is { } forced)
             return forced;
         var name = window.GetType().Name;
-        if (name is "OwnerShellWindow" || name.Contains("CustomerDisplay", StringComparison.Ordinal) || OperatingSystem.IsAndroid())
+        if (name is "OwnerShellWindow" or "OwnKeyboardWindow" || name.Contains("CustomerDisplay", StringComparison.Ordinal) || OperatingSystem.IsAndroid()) // 2026-12-03: у клавиш свои размеры
             return false;
         // 2026-11-29 (владелец: «Windows иногда видит сенсорный экран как мышь»): ручной выбор «Настройки → Экран → Сенсорный режим» сильнее автоопределения.
         if (ScreenProfile.TouchOverride is { } manual)

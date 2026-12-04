@@ -72,7 +72,9 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         {
             _singleInput = true;
             ApplySingleInputTexts();
+            ProductSearchBox.PointerEntered += (_, e) => ApplySearchHint(e.Pointer.Type is PointerType.Touch or PointerType.Pen); // 2026-12-03
             ProductSearchBox.KeyDown += ProductSearchBox_KeyDown;
+            ProductSearchBox.AddHandler(KeyDownEvent, ProductSearchBox_TrackReplacedQuery, RoutingStrategies.Tunnel); // 2026-12-03: «Запомнить последний поиск»
             AttachedToVisualTree += (_, _) =>
             {
                 Tr.LanguageChanged -= OnLanguageChangedSingleInput;
@@ -149,7 +151,16 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         if (!_singleInput)
             return;
         ProductSearchBox.Watermark = KassaMainViewRules.SearchWatermark(true);
-        ToolTip.SetTip(ProductSearchBox, KassaMainViewRules.SearchTooltip());
+        ApplySearchHint(byFinger: false);
+    }
+
+    /// <summary>2026-12-03 (фото клиента, сенсорный моноблок 4:3): подсказка поля поиска «висела» после касания и закрывала первый ряд плиток. На сенсорном экране её нет
+    /// (что вводить, написано в самом поле), с мышью — над полем, а не под ним (моноблок, который Windows видит как мышь, тоже не потеряет плитки).</summary>
+    private void ApplySearchHint(bool byFinger)
+    {
+        var touch = byFinger || (ScreenProfile.TouchOverride ?? ScreenProfile.HasTouchScreen);
+        ToolTip.SetPlacement(ProductSearchBox, PlacementMode.Top);
+        ToolTip.SetTip(ProductSearchBox, touch ? null : KassaMainViewRules.SearchTooltip());
     }
 
     /// <summary>2026-11-13 (Н-2): Enter в единственном поле ввода. Код (цифры) и «3*код» / «3*» — сразу в чек, как раньше «Добавить».
@@ -165,9 +176,12 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         e.Handled = true;
         var hasPrefix = ScanQuantityPrefix.TryParse(text, out var quantity, out var rest);
         var code = hasPrefix ? rest : text;
+        var remember = UserPreferences.Instance.RememberLastSearch; // 2026-12-03
         if (code.Length == 0 || LooksLikeCode(code))
         {
-            catalog.SearchText = "";
+            // 2026-12-03: код (в том числе скан, который окно не распознало как скан) запросом поиска не остаётся — в поле возвращается название, которое он заменил.
+            catalog.SearchText = remember ? _queryBeforeCode : "";
+            _queryBeforeCode = "";
             basket.EnqueueBarcode(text);
             return;
         }
@@ -178,16 +192,35 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
             catalog.SearchText = code;
             return;
         }
+        // 2026-12-03 (живая проверка 1.18.2): Enter раньше паузы набора смотрел на прежний список — сначала применяем набранное.
+        var unseen = catalog.ApplyPendingSearch();
         if (catalog.Products.Count == 1 && catalog.IsSearchActive)
         {
             var only = catalog.Products[0];
-            catalog.SearchText = "";
+            if (!remember)
+                catalog.SearchText = "";
             if (catalog.SelectProductCommand.CanExecute(only))
                 catalog.SelectProductCommand.Execute(only);
             return;
         }
-        if (catalog.Products.Count > 1)
+        // 2026-12-03: список, которого кассир ещё не видел, курсор не забирает — иначе быстрый повтор Enter открывал оплату; следующий Enter, как раньше, ставит рамку.
+        if (catalog.Products.Count > 1 && !unseen)
             TryEnterCatalogNavigation();
+    }
+
+    private string _queryBeforeCode = "";
+
+    /// <summary>2026-12-03 («Запомнить последний поиск»): название в поле выделено целиком и начинается новый ввод — запоминаем его:
+    /// если новым вводом окажется код (скан или PLU) с Enter, название вернётся в поле.</summary>
+    private void ProductSearchBox_TrackReplacedQuery(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+            return;
+        var text = ProductSearchBox.Text ?? "";
+        if (text.Length == 0)
+            _queryBeforeCode = "";
+        else if (Math.Abs(ProductSearchBox.SelectionEnd - ProductSearchBox.SelectionStart) >= text.Length && text.Any(char.IsLetter))
+            _queryBeforeCode = text;
     }
 
     /// <summary>Похоже на код, а не на название: только цифры и знаки штрихкода, не короче 4 знаков (так же считает сканер, MinBarcodeLen).</summary>

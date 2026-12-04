@@ -61,10 +61,13 @@
         </Grid>
 
         <!-- Поиск -->
-        <TextBox Grid.Row="1" x:Name="SearchBox"
-                  Watermark="{DynamicResource warehouse.writeOffHistorySearchWatermark}"
-                  Margin="0,0,0,10"
-                  TextChanged="SearchBox_TextChanged"/>
+        <StackPanel Grid.Row="1" Spacing="8" Margin="0,0,0,10">
+            <TextBox x:Name="SearchBox"
+                     Watermark="{DynamicResource warehouse.writeOffHistorySearchWatermark}"
+                     TextChanged="SearchBox_TextChanged"/>
+            <!-- 2026-12-04 (1.18.2, задача 2 «итог за период»): сводка и итог внизу считаются за выбранный период; по умолчанию «Всё время», как было. -->
+            <WrapPanel x:Name="PeriodPanel"/>
+        </StackPanel>
 
         <!-- Сводка -->
         <TextBlock Grid.Row="2" x:Name="SummaryText"
@@ -85,7 +88,15 @@
                     <DataGridTextColumn Header="{DynamicResource common.quantity}" Width="Auto" MinWidth="145" Binding="{Binding QuantityText}"/>
                     <DataGridTextColumn Header="{DynamicResource warehouse.writeOffUnitCost}" Width="Auto" MinWidth="175" Binding="{Binding UnitCostText}"/>
                     <DataGridTextColumn Header="{DynamicResource warehouse.writeOffLineTotal}" Width="Auto" MinWidth="110" Binding="{Binding TotalText}"/>
-                    <DataGridTextColumn Header="{DynamicResource warehouse.writeOffReasonLabel}" Width="1.3*" MinWidth="240" Binding="{Binding Reason}"/>
+                    <!-- 2026-12-03 (видео клиента): длинный комментарий причины обрезался — перенос в две строки и полный текст во всплывающей подсказке. -->
+                    <DataGridTemplateColumn Header="{DynamicResource warehouse.writeOffReasonLabel}" Width="1.3*" MinWidth="240">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Reason}" ToolTip.Tip="{Binding Reason}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" Margin="12,0" FontSize="12.5"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="{DynamicResource common.cashier}" Width="2*" MinWidth="110" Binding="{Binding CashierName}"/>
                 </DataGrid.Columns>
             </DataGrid>

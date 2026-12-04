@@ -42,16 +42,27 @@ public sealed partial class LabelsHubView
     /// <summary>Подпись кнопок режимов — для проверок.</summary>
     public static string ModeText(LabelsHubMode mode) => mode switch
     {
-        LabelsHubMode.Quick => T("Быстрая печать", "Тез басуу", "Quick print", "Hızlı yazdırma", "Tez chop etish"),
-        LabelsHubMode.Print => T("Подробная печать", "Толук басуу", "Detailed print", "Ayrıntılı yazdırma", "Batafsil chop etish"), // 2026-11-27: прежний режим «Печать» (карточки, A4, генерация) — рядом с «Быстрой»
+        // 2026-12-03 (задача владельца: объединить «Быструю» и «Подробную» печать): один вход «Печать»; прежняя «Подробная» — переключатель «Все настройки печати» в той же строке.
+        LabelsHubMode.Quick => T("Печать", "Басуу", "Print", "Yazdır", "Chop etish"),
+        LabelsHubMode.Print => T("Все настройки печати", "Басуунун бардык жөндөөлөрү", "All print settings", "Tüm yazdırma ayarları", "Barcha chop etish sozlamalari"),
         LabelsHubMode.Editor => T("Редактор", "Редактор", "Editor", "Düzenleyici", "Muharrir"),
         _ => T("Шаблоны", "Шаблондор", "Templates", "Şablonlar", "Shablonlar"),
     };
 
+    private const double MinBodyHeightTwoRowBar = 446;
+
+    /// <summary>Подпись переключателя, когда открыты все настройки печати.</summary>
+    public static string BackToSimpleText => "← " + T("Простая печать", "Жөнөкөй басуу", "Simple print", "Basit yazdırma", "Oddiy chop etish");
+
+    private Button _shelfButton = null!;
+
+    /// <summary>Кнопка «Ценники на полки» — для проверок.</summary>
+    public Button ShelfTagsButton => _shelfButton;
+
     partial void InitModes()
     {
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
-        foreach (var mode in new[] { LabelsHubMode.Quick, LabelsHubMode.Print, LabelsHubMode.Editor, LabelsHubMode.Templates })
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
+        foreach (var mode in new[] { LabelsHubMode.Quick, LabelsHubMode.Editor, LabelsHubMode.Templates, LabelsHubMode.Print })
         {
             var m = mode;
             var b = new ToggleButton
@@ -61,10 +72,20 @@ public sealed partial class LabelsHubView
             };
             b.Classes.Add("sec-outline");
             AutomationProperties.SetName(b, ModeText(m));
-            b.Click += (_, _) => ShowMode(m);
+            b.Margin = new Thickness(m == LabelsHubMode.Print ? 14 : 0, 0, 6, 6);
+            b.Click += (_, _) => ShowMode(m == LabelsHubMode.Print && Mode == LabelsHubMode.Print ? LabelsHubMode.Quick : m);
             _modeButtons[(int)m] = b;
             bar.Children.Add(b);
         }
+        // 2026-12-03 (задача владельца): отдельное окно «Ценники на полки» — отбор товаров, размер, предпросмотр, печать.
+        _shelfButton = new Button
+        {
+            Name = "ShelfTagsButton", Content = ShelfTagsWindow.WindowTitle + "…", MinHeight = 40, Padding = new Thickness(18, 0), CornerRadius = new CornerRadius(20), FontSize = 14, Focusable = false,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6),
+        };
+        _shelfButton.Classes.Add("sec-primary");
+        _shelfButton.Click += async (_, _) => await OpenShelfTagsAsync().ConfigureAwait(true);
+        bar.Children.Add(_shelfButton);
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         root.Children.Add(bar);
         // 2026-11-21: на низком окне (800×600: область 344 px под полосой режимов) нижняя строка «Печати» (страницы, «Назад»/«Вперёд») уходила за край и не прокручивалась.
@@ -74,7 +95,9 @@ public sealed partial class LabelsHubView
             Content = _body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
         };
-        bodyScroll.SizeChanged += (_, e) => _body.Height = Math.Max(e.NewSize.Height, MinBodyHeight);
+        // 2026-12-03: кнопки режимов с «Ценниками на полки» на узкой области (800×600) встают в два ряда — «Печати» нужна та же высота, что была,
+        // иначе «Назад» / «Вперёд» и «Массовая печать» оказывались ниже области без прокрутки.
+        bodyScroll.SizeChanged += (_, e) => _body.Height = Math.Max(e.NewSize.Height, bar.DesiredSize.Height > 60 ? MinBodyHeightTwoRowBar : MinBodyHeight);
         Grid.SetRow(bodyScroll, 1);
         root.Children.Add(bodyScroll);
         Content = root;
@@ -88,7 +111,12 @@ public sealed partial class LabelsHubView
             return;
         for (var i = 0; i < _modeButtons.Length; i++)
             if (_modeButtons[i] != null)
-                _modeButtons[i].IsChecked = i == (int)Mode;
+                _modeButtons[i].IsChecked = i == (int)Mode || i == (int)LabelsHubMode.Quick && Mode == LabelsHubMode.Print;
+        if (_modeButtons[(int)LabelsHubMode.Print] is { } all)
+        {
+            all.Content = Mode == LabelsHubMode.Print ? BackToSimpleText : ModeText(LabelsHubMode.Print);
+            AutomationProperties.SetName(all, (string)all.Content!);
+        }
         switch (Mode)
         {
             case LabelsHubMode.Quick:
@@ -134,6 +162,17 @@ public sealed partial class LabelsHubView
                 _templates.Refresh();
                 break;
         }
+    }
+
+    private async System.Threading.Tasks.Task OpenShelfTagsAsync()
+    {
+        var owner = TopLevel.GetTopLevel(this) as Window;
+        if (owner is null || !_printHost.Unlock(owner)) // те же право «Печать штрих-кодов» и покупка, что у печати
+            return;
+        _quick?.Flush();
+        _printHost.View?.SaveState();
+        await new ShelfTagsWindow().ShowDialog(owner).ConfigureAwait(true);
+        _quick?.Refresh();
     }
 
     private Control EditorOrGate()

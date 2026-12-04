@@ -64,13 +64,24 @@ public partial class PurchasesWindow
         Grid.SetColumn(total, footer.ColumnDefinitions.Count - 2);
         footer.Children.Add(total);
 
-        // БП-5: строка подсказок клавиш внизу мелким текстом.
-        footer.RowDefinitions = new RowDefinitions("Auto,Auto");
+        // БП-5: строка подсказок клавиш мелким текстом.
+        // 2026-12-03: строка сразу под таблицей — подсказка и (когда не помещаются в ряд «Сразу к скану», см. ApplyToolsLayout) кнопки «Из списка» · «+ Новый товар» · «Загрузить накладную»:
+        // отдельная строка под них отняла бы высоту у таблицы.
         ui.Hint.Text = ReceiveKeysHintText;
+        ui.Hint.MaxLines = 2; // 2026-12-04: в ряду добавилась «Сверка сканером» — подсказка клавиш не выше двух строк, целиком в подсказке при наведении
+        ui.Hint.TextTrimming = TextTrimming.CharacterEllipsis;
+        ToolTip.SetTip(ui.Hint, ReceiveKeysHintText);
+        ui.Hint.Margin = new Thickness(6, 0, 0, 0);
+        ui.Hint.VerticalAlignment = VerticalAlignment.Center;
         Use(ui.Hint, TextBlock.ForegroundProperty, "BrushTextSoft");
-        Grid.SetRow(ui.Hint, 1);
-        Grid.SetColumnSpan(ui.Hint, footer.ColumnDefinitions.Count);
-        footer.Children.Add(ui.Hint);
+        var addRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 4, 0, 0), Children = { s.AddBar!, ui.Hint } };
+        s.AddRow = addRow;
+        Grid.SetColumn(ui.Hint, 1);
+        page.RowDefinitions.Insert(page.RowDefinitions.Count - 1, new RowDefinition(GridLength.Auto));
+        Grid.SetRow(addRow, page.RowDefinitions.Count - 2);
+        Grid.SetRow(footer, page.RowDefinitions.Count - 1);
+        footer.Margin = new Thickness(0, 8, 0, 0);
+        page.Children.Add(addRow);
 
         // Плашка «Строка убрана · Вернуть» (5 с), как отмена в корзине кассы.
         var undoButton = UiKit.Ghost(this, T("Вернуть", "Кайтаруу", "Bring back", "Geri al", "Qaytarish"));

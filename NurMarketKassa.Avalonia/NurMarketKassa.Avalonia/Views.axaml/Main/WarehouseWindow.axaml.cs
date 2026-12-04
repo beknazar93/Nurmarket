@@ -102,6 +102,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
             (BulkImportButton.Parent as Panel)?.Children.Remove(BulkImportButton);
         // 2026-10-24, ТЗ «Склад», пакет Р2: вкладка «Ревизия» — «скан → факт» на движке RevisionSession (WarehouseWindow.Revision.cs).
         InitRevision();
+        InitPhoneBuffer(); // 2026-12-04: «С телефона» в приёмке (WarehouseWindow.PhoneBuffer.cs)
         WarehouseTabs.SelectionChanged += WarehouseTabs_SelectionChanged;
         RefreshPaidFeatureVisibility();
         // 2026-11-11 (Д-3): раскладка склада — с первого кадра и после смены вкладки/размера/окна (WarehouseWindow.LayoutRefresh.cs).
@@ -892,7 +893,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         // 2026-10-03, владелец: «„Мало на складе“: 22 в одном отчёте и 11 в другом». Здесь «Заканчивается»
         // считало вместе и малый остаток, и нулевые, а «Аналитика склада» — только малый. Теперь как там:
         // «Заканчивается» — остаток больше 0, но меньше 10; «Нет в наличии» — отдельно.
-        var low = products.Count(p => p.IsLowStock && p.Quantity > 0);
+        var low = products.Count(p => p.IsRunningLow); // 2026-12-03: то же правило, что у колокольчика
         var outOfStock = products.Count(p => p.Quantity <= 0);
 
         var totals = new List<KpiCardVm>
@@ -915,6 +916,9 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
     /// приём, что уже надёжно решил похожую проблему с кнопками в клиентской базе.</summary>
     private void InitializeWriteOffReasonPicker()
     {
+        // 2026-12-04: надпись кнопки акта — кодом (Tr.T на 5 языках), здесь же, где собираются причины на текущем языке.
+        WriteOffActButton.Content = new TextBlock { Text = Dialogs.WriteOffActWindow.ButtonText, TextWrapping = Avalonia.Media.TextWrapping.Wrap, TextAlignment = Avalonia.Media.TextAlignment.Center };
+        Avalonia.Automation.AutomationProperties.SetName(WriteOffActButton, Dialogs.WriteOffActWindow.ButtonText);
         WriteOffReasonListPanel.Children.Clear();
         foreach (var reason in _viewModel.WriteOffReasonOptions)
         {

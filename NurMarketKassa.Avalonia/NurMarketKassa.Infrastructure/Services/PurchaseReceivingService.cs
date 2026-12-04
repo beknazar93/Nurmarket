@@ -404,6 +404,9 @@ public sealed class PurchaseReceivingService
             parts.Add("ЭСФ №: " + esf);
             body["esf_number"] = esf;
         }
+        // 2026-12-04 (В12): комментарий кассира к приходу.
+        if (st?.UserComment is { Length: > 0 } note)
+            parts.Add("комментарий: " + note);
         // 2026-11-06: офлайн-приход — сервер сам ставит дату документа (поля «время прихода» в POST suppliers/{id}/receipt/ нет, вопрос Умару), поэтому настоящее время
         // приёма сохраняем в комментарии документа. Пометка считается один раз на ключ — повтор уходит с тем же телом.
         if (st?.GetOrMakeDelayNote(DateTime.Now) is { } delayNote)
@@ -698,13 +701,15 @@ public sealed class PurchaseReceivingService
             if (global is { } g)
             {
                 LogScan(code, "общая база NurCRM", "найден");
-                return new ReceivingLineVm
+                var fromBase = new ReceivingLineVm
                 {
                     Barcode = Str(g, "barcode") ?? code,
                     ProductName = Str(g, "name") ?? "",
                     Source = ReceivingSource.GlobalBase,
                     Quantity = quantity,
                 };
+                GlobalProducts.GlobalProductFields.ApplyTo(fromBase, g); // 2026-12-04: категория и единица общей базы, если есть в ответе
+                return fromBase;
             }
         }
         catch (AmbiguousBarcodeException)
@@ -907,7 +912,7 @@ public sealed class PurchaseReceivingService
                 problems.Add($"{name}: {ServerPriceLimits.SaleTooBigText}");
             if (ServerPriceLimits.PurchaseExceeds(line.PurchasePrice))
                 problems.Add($"{name}: {ServerPriceLimits.PurchaseTooBigText}");
-            if (line.PurchasePrice <= 0)
+            if (line.PurchasePrice <= 0 && !line.IsBonus) // 2026-12-03: бонус поставщика приходит с закупкой 0
                 problems.Add(Tr.T($"{name}: не указана цена закупки", $"{name}: сатып алуу баасы көрсөтүлгөн эмес",
                     $"{name}: purchase price missing", $"{name}: alış fiyatı belirtilmedi", $"{name}: xarid narxi ko'rsatilmagan"));
             if (requireSalePrice && line.SalePrice <= 0)
@@ -1046,7 +1051,7 @@ public sealed class PurchaseReceivingService
     public static bool ShouldWriteSalePrice(ReceivingLineVm line) =>
         line.SalePrice > 0 && (line.IsNew || line.Source == ReceivingSource.GlobalBase || line.LandedExtraPerUnit > 0
                                || Math.Abs(line.SalePrice - line.OriginalSalePrice) > 0.004
-                               || Math.Abs(line.PurchasePrice - line.OriginalPurchasePrice) > 0.00005);
+                               || (!line.IsBonus && Math.Abs(line.PurchasePrice - line.OriginalPurchasePrice) > 0.00005)); // 2026-12-03: у бонуса закупка карточки не меняется
 
     /// <summary>2026-10-31: дробное количество у НОВОГО штучного товара («2,5 шт») — ошибка строки, как в карточке товара и массовом добавлении
     /// (UnitCatalog.QuantityProblem). В Validate не входит: массовое сканирование и загрузка из файла проверяют это сами. «кг» (весовой), «л», «м» — можно.</summary>
@@ -1261,15 +1266,36 @@ public sealed class PurchaseReceivingService
 
                 line.ProductId = id;
                 // 2026-11-20: товар из общей базы создаётся по штрихкоду без тела — доп. штрихкоды строки дописываем отдельным PATCH (не получилось — только журнал, приход не страдает).
-                if (line.Source == ReceivingSource.GlobalBase && line.ExtraBarcodes.Count > 0)
+                // 2026-12-04: тем же PATCH — единица и категория строки (раньше выбранные «кг» и категория у такой строки молча терялись). Сразу после создания, до прихода:
+                // дробное количество сервер принимает только у весовых и мерных товаров.
+                if (line.Source == ReceivingSource.GlobalBase)
                 {
-                    try
+                    var extra = new Dictionary<string, object?>();
+                    if (line.ExtraBarcodes.Count > 0)
+                        extra["alternate_barcodes"] = InvoiceBarcodeRules.ToServerList(line.ExtraBarcodes);
+                    if (line.Unit != "шт")
                     {
-                        await Api.PatchProductFieldsAsync(id, new Dictionary<string, object?> { ["alternate_barcodes"] = InvoiceBarcodeRules.ToServerList(line.ExtraBarcodes) }, ct).ConfigureAwait(false);
+                        extra["unit"] = line.Unit;
+                        extra["is_weight"] = line.IsWeight;
                     }
-                    catch (Exception ex) when (Soft(ex))
+                    if (!string.IsNullOrWhiteSpace(line.CategoryName))
+                        extra["category_name"] = line.CategoryName.Trim();
+                    if (extra.Count > 0)
                     {
-                        PosLogger.Log($"Приёмка: доп. штрихкоды товара из общей базы не записаны ({ex.Message}).", "WARNING");
+                        try
+                        {
+                            await Api.PatchProductFieldsAsync(id, extra, ct).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (Soft(ex))
+                        {
+                            PosLogger.Log($"Приёмка: доп. поля товара из общей базы ({string.Join(", ", extra.Keys)}) не записаны ({ex.Message}).", "WARNING");
+                            if (extra.ContainsKey("unit") || extra.ContainsKey("category_name"))
+                                AddErr(Tr.T($"{line.ProductName}: товар создан, но единица и категория не записаны — поправьте их в карточке товара.",
+                                    $"{line.ProductName}: товар түзүлдү, бирок бирдиги жана категориясы жазылган жок — товардын карточкасында оңдоңуз.",
+                                    $"{line.ProductName}: the product was created, but the unit and category were not saved — fix them in the product card.",
+                                    $"{line.ProductName}: ürün oluşturuldu ama birim ve kategori kaydedilmedi — ürün kartında düzeltin.",
+                                    $"{line.ProductName}: mahsulot yaratildi, lekin birlik va kategoriya yozilmadi — mahsulot kartasida tuzating."));
+                        }
                     }
                 }
                 if (line.Source != ReceivingSource.GlobalBase)
@@ -1522,7 +1548,12 @@ public sealed class PurchaseReceivingService
             // документом прихода, наценки на сервере нет). Новый товар «своей» карточкой наценку получил при создании.
             bool PurchaseChanged(ReceivingLineVm l) => !l.IsNew && Math.Abs(l.PurchasePrice - l.OriginalPurchasePrice) > 0.00005;
             // 2026-11-05 (функция 11): доп. расходы прихода — себестоимость пишется в карточку отдельным PATCH (документ и долг поставщику остаются по накладной).
-            bool NeedsPricePatch(ReceivingLineVm l) => PriceChanged(l) || PurchaseChanged(l) || l.Source == ReceivingSource.GlobalBase || l.LandedExtraPerUnit > 0;
+            bool NeedsPricePatch(ReceivingLineVm l) => PriceChanged(l) || PurchaseChanged(l) || l.Source == ReceivingSource.GlobalBase || l.LandedExtraPerUnit > 0
+                                                       || (l.IsBonus && !l.IsNew);
+            // 2026-12-03: приход с бонусной строкой записал бы в карточку закупку 0 — возвращаем себестоимость: цену платной строки того же товара из этого прихода,
+            // а если все строки товара бонусные — прежнюю закупку карточки.
+            double BonusCardCost(ReceivingLineVm bonus) =>
+                ready.LastOrDefault(o => !o.IsBonus && string.Equals(o.ProductId, bonus.ProductId, StringComparison.OrdinalIgnoreCase)) is { } paid ? paid.CostPrice : bonus.OriginalPurchasePrice;
             double SaleToWrite(ReceivingLineVm l) =>
                 priceTargets.FirstOrDefault(t => ReferenceEquals(t.Line, l)) is { Line: not null, Target: > 0 } t ? t.Target : l.SalePrice;
             var verifiedSale = new HashSet<ReceivingLineVm>(ReferenceEqualityComparer.Instance); // 2026-11-07: строки, у которых ответ PATCH уже показал нужную цену — повторно не читаем
@@ -1548,14 +1579,17 @@ public sealed class PurchaseReceivingService
                             if (sale <= 0)
                                 PosLogger.Log($"PRICE_SYNC: цена продажи товара {line.ProductId} на сервере не прочитана — после прихода цену и наценку не пишем (цена из каталога ПК могла устареть).", "PRICE_SYNC");
                         }
+                        var cardCost = line.IsBonus ? BonusCardCost(line) : line.CostPrice;
+                        if (line.IsBonus && cardCost > 0)
+                            fields["purchase_price"] = Math.Round(cardCost, ReceivingPricing.PurchaseDecimals, MidpointRounding.AwayFromZero);
                         if (sale > 0)
                         {
                             fields["price"] = sale;
                             // 2026-11-05 (функция 11): с доп. расходами в карточку пишется себестоимость (накладная + доля расходов) и наценка от неё;
                             // только вместе с ценой продажи, чтобы сервер не пересчитал цену от новой закупки сам.
-                            if (line.LandedExtraPerUnit > 0)
+                            if (line.LandedExtraPerUnit > 0 && !line.IsBonus)
                                 fields["purchase_price"] = Math.Round(line.CostPrice, ReceivingPricing.PurchaseDecimals, MidpointRounding.AwayFromZero);
-                            if (ReceivingPricing.MarkupPercent(line.CostPrice, sale) is { } markup)
+                            if (ReceivingPricing.MarkupPercent(cardCost, sale) is { } markup)
                                 fields["markup_percent"] = markup;
                         }
                         else if (line.LandedExtraPerUnit > 0)
@@ -1575,7 +1609,7 @@ public sealed class PurchaseReceivingService
                     ServerPriceContract.Observe(patchResponse);
                     // 2026-11-07: ответ PATCH показывает цену продажи — совпала с записанной (проверено), нет — второй запрос и запись в итог приёмки.
                     if (fields.TryGetValue("price", out var sentPrice) && sentPrice is double sentSale
-                        && await EnsureSalePriceAsync(line, sentSale, line.CostPrice, patchResponse, errors, ct).ConfigureAwait(false) == true)
+                        && await EnsureSalePriceAsync(line, sentSale, line.IsBonus ? BonusCardCost(line) : line.CostPrice, patchResponse, errors, ct).ConfigureAwait(false) == true)
                         verifiedSale.Add(line);
                     st?.MarkPriceStepDone(line);
                 }
@@ -1694,18 +1728,17 @@ public sealed class PurchaseReceivingService
                     }
                     var target = Math.Round(preStock + line.Quantity, 6); // 2026-10-31: только шум double (оба слагаемых уже до 3 знаков)
 
-                    var fields = new Dictionary<string, object?>
-                    {
-                        // 2026-11-05 (функция 11): без поставщика долга нет — в карточку сразу идёт себестоимость (CostPrice = закупка + доля расходов; без расходов = закупка).
-                        ["purchase_price"] = Math.Round(line.CostPrice, ReceivingPricing.PurchaseDecimals, MidpointRounding.AwayFromZero), // 2026-11-01: PATCH товара принимает 4 знака (проверка бэкенда)
-                    };
+                    var fields = new Dictionary<string, object?>();
+                    // 2026-11-05 (функция 11): без поставщика долга нет — в карточку сразу идёт себестоимость (CostPrice = закупка + доля расходов; без расходов = закупка).
+                    if (!line.IsBonus) // 2026-12-03: бонус себестоимость карточки не меняет
+                        fields["purchase_price"] = Math.Round(line.CostPrice, ReceivingPricing.PurchaseDecimals, MidpointRounding.AwayFromZero); // 2026-11-01: PATCH товара принимает 4 знака (проверка бэкенда)
                     // 2026-11-06 (жалоба «Орук маркет»): цена продажи уходит в товар только если она есть, и только у строк, где она новая / изменена в этом приходе / нужна вместе с новой
                     // закупкой (чтобы сервер не пересчитал её сам). «Оставить без цены» (0) и нетронутая цена существующего товара в PATCH не попадают.
                     if (ShouldWriteSalePrice(line))
                     {
                         fields["price"] = line.SalePrice;
                         // 2026-10-24 (Б0, ТЗ «Склад» 4.2): наценка вместе с закупкой и продажей, как карточка товара.
-                        if (ReceivingPricing.MarkupPercent(line.CostPrice, line.SalePrice) is { } markupPercent)
+                        if (ReceivingPricing.MarkupPercent(line.CardCost, line.SalePrice) is { } markupPercent)
                             fields["markup_percent"] = markupPercent;
                     }
                     if (Math.Abs(stock - target) < 0.0005)
@@ -1734,7 +1767,7 @@ public sealed class PurchaseReceivingService
                     PatchRemove(st, line);
                     // 2026-11-07: ответ PATCH показал не ту цену продажи, что записали (сервер пересчитал по наценке товара) — вернуть введённую и сказать об этом (остаток к этому моменту уже записан).
                     if (fields.TryGetValue("price", out var writtenPrice) && writtenPrice is double writtenSale)
-                        await EnsureSalePriceAsync(line, writtenSale, line.CostPrice, noSupplierResponse, errors, ct).ConfigureAwait(false);
+                        await EnsureSalePriceAsync(line, writtenSale, line.CardCost, noSupplierResponse, errors, ct).ConfigureAwait(false);
                     lock (posted)
                         posted.Add(line);
                     st?.SetOutcome(line, "posted");
@@ -1935,7 +1968,7 @@ public sealed class PurchaseReceivingService
                 }
                 // 2026-11-07: вместе с ценой уходит и наценка ({price, markup_percent}, как карточка товара) — иначе на сервере оставались пересчитанные «20 %» от прошлой наценки.
                 var restoreFields = new Dictionary<string, object?> { ["price"] = x.Target };
-                if (ReceivingPricing.MarkupPercent(line.CostPrice, x.Target) is { } restoreMarkup)
+                if (ReceivingPricing.MarkupPercent(line.CardCost, x.Target) is { } restoreMarkup)
                     restoreFields["markup_percent"] = restoreMarkup;
                 var restoreResponse = await Api.PatchProductFieldsAsync(line.ProductId!, restoreFields, ct).ConfigureAwait(false);
                 Interlocked.Increment(ref restored);

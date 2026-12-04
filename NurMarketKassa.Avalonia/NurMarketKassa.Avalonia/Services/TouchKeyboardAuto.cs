@@ -18,7 +18,7 @@ internal static class TouchKeyboardAuto
 
     public static void Register()
     {
-        if (_registered || !OperatingSystem.IsWindows())
+        if (_registered || OperatingSystem.IsAndroid()) // 2026-12-03: своя клавиатура работает и на Linux
             return;
         _registered = true;
         InputElement.PointerReleasedEvent.AddClassHandler<TextBox>(OnReleased, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -32,12 +32,19 @@ internal static class TouchKeyboardAuto
             var fingerAsMouse = ScreenProfile.TouchOverride == true && e.InitialPressMouseButton == MouseButton.Left;
             if (!(e.Pointer.Type is PointerType.Touch or PointerType.Pen || fingerAsMouse)
                 || !UserPreferences.Instance.AutoShowTouchKeyboard
-                || box.IsReadOnly || !box.IsEnabled || TouchGuard.MultiTouchRecently)
+                || box.IsReadOnly || !box.IsEnabled || TouchGuard.MultiTouchRecently
+                || (!OperatingSystem.IsWindows() && !OwnKeyboard.Enabled))
                 return;
             // Касания подряд по полям — не дёргаем клавиатуру каждый раз.
             if (DateTime.UtcNow - _lastShownUtc < TimeSpan.FromMilliseconds(700))
                 return;
             _lastShownUtc = DateTime.UtcNow;
+            // 2026-12-03: выбрана своя клавиатура — открывается она (место выбирает сама, поле не закрывает)
+            if (OwnKeyboard.Enabled)
+            {
+                OwnKeyboard.Show(box);
+                return;
+            }
             App.GetRequiredService<IOperatingSystemKeyboardService>().ShowSystemKeyboard();
             // 2026-11-28 (Tovi 1024×768): клавиатура закрывает нижнюю треть экрана — поле под ней поднимается (OskAvoidance).
             OskAvoidance.AfterKeyboardShown(box);

@@ -85,7 +85,7 @@ public sealed class ReceivingMarkupDialog : Window
             Content = T("Считать цену продажи сама, когда я ввожу закупку вручную", "Сатып алуу баасын кол менен киргизгенде сатуу баасы өзү эсептелсин",
                 "Calculate the sale price automatically when I enter the purchase price by hand", "Alış fiyatını elle girdiğimde satış fiyatı otomatik hesaplansın", "Xarid narxini qo'lda kiritganimda sotuv narxi o'zi hisoblansin"),
         };
-        _default = new TextBox { Text = ReceivingMarkupSettings.PercentBoxText(s.DefaultPercent), Watermark = T("выкл.", "өчүк", "off", "kapalı", "o'chiq"), Width = 120, Height = 40, IsEnabled = _canEdit, HorizontalAlignment = HorizontalAlignment.Left };
+        _default = new TextBox { Classes = { "digits" }, Text = ReceivingMarkupSettings.PercentBoxText(s.DefaultPercent), Watermark = T("выкл.", "өчүк", "off", "kapalı", "o'chiq"), Width = 120, Height = 40, IsEnabled = _canEdit, HorizontalAlignment = HorizontalAlignment.Left };
         _rounding = new ComboBox { Width = 330, MinHeight = 40, IsEnabled = _canEdit, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var r in new[] { SaleRounding.WholeUp, SaleRounding.Half, SaleRounding.Tenth, SaleRounding.None })
             _rounding.Items.Add(new ComboBoxItem { Content = RoundingTitle(r), Tag = r });

@@ -219,6 +219,13 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         SkipUpsellCommand = new RelayCommand(SkipUpsell, () => _upsell != null);
         _upsellChanged = () => _dispatcher.InvokeAsync(ScheduleUpsell);
         UserPreferences.UpsellEnabledChanged += _upsellChanged;
+        // 2026-12-03: чек фоновой отправки проведён сервером — плашка «Продажа прошла» получает id продажи (копия чека — с номером и QR).
+        _backgroundSent = (entryId, saleId) => _dispatcher.Post(() =>
+        {
+            if (LastSale is { QueueEntryId: { } queued } last && string.Equals(queued, entryId, StringComparison.Ordinal))
+                LastSale = last with { SavedOffline = false, SaleId = saleId ?? last.SaleId };
+        });
+        BackgroundCheckoutNotice.Sent += _backgroundSent;
         UpdateCartTotals();
         RebuildReceiptTabs();
     }
@@ -227,6 +234,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     private readonly Action _showQuickChanged;
     private readonly Action _languageChanged;
     private readonly Action _upsellChanged;
+    private readonly Action<string, string?> _backgroundSent;
     private int _disposed;
 
     /// <summary>2026-10-27 (С-24): отписка от статических событий — модель чека больше не нужна (смена кассира, выход на вход).</summary>
@@ -238,6 +246,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         UserPreferences.ShowQuickProductsChanged -= _showQuickChanged;
         Tr.LanguageChanged -= _languageChanged;
         UserPreferences.UpsellEnabledChanged -= _upsellChanged;
+        BackgroundCheckoutNotice.Sent -= _backgroundSent;
     }
 
     public event EventHandler? StateChanged;
@@ -881,8 +890,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 double loss = 0;
                 var cost = UnitCostOf(line);
                 line.UnitCost = cost;
-                line.CanWholesale = line.IsWholesale || WholesalePriceOf(line) > 0;
-                if (cost > 0 && (line.HasDiscount || share > 0))
+                line.CanWholesale = !line.IsManualPrice && (line.IsWholesale || WholesalePriceOf(line) > 0); // 2026-12-03: цену кассира опт не перебивает
+                if (cost > 0 && (line.HasDiscount || line.IsManualPrice || share > 0)) // 2026-12-03: цена, введённая кассиром, тоже может уйти ниже закупки
                 {
                     var net = Math.Max(0, line.LineTotal) * (1 - share);
                     loss = Math.Round(Math.Max(0, cost * line.Quantity - net), 2);
@@ -1230,14 +1239,14 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     /// <summary>2026-11-13: строки чека, проданные после скидки (на строку и/или на чек — <paramref name="orderDiscount"/>) ниже закупки. Закупочной цены нет — не проверяем. Вызывать на UI-потоке.</summary>
     private IReadOnlyList<BelowCostHit> FindBelowCostHits(double orderDiscount) =>
         BelowCostGuard.Find(
-            Lines.Select(l => new BelowCostLine(l.Title, ToMoney(UnitCostOf(l)), ToMoney(l.Quantity), ToMoney(l.LineTotal), l.HasDiscount)).ToList(),
+            Lines.Select(l => new BelowCostLine(l.Title, ToMoney(UnitCostOf(l)), ToMoney(l.Quantity), ToMoney(l.LineTotal), l.HasDiscount || l.IsManualPrice)).ToList(),
             ToMoney(orderDiscount));
 
     /// <summary>2026-10-20 (живой аудит кассы, К5): тот же расчёт убытка, что LossWarningText, но прямо по чеку (корзине), а не по
     /// строкам экрана. Окно кассы записывает скидку в чек БЕЗ обновления экрана и экрана покупателя, спрашивает «Продажа в
     /// убыток… применить?» по этому тексту и только после «Да» показывает скидку (раньше покупатель видел её до ответа).
     /// null — убытка нет.</summary>
-    public string? LossWarningTextFromCart()
+    public string? LossWarningTextFromCart(bool afterPriceChange = false)
     {
         try
         {
@@ -1256,7 +1265,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 var cost = UnitCostOf(CartDisplayHelper.TryProductId(it), CartDisplayHelper.SalePackageId(it));
                 var qty = CartDisplayHelper.LineQuantity(it);
                 var lineTotal = TotalOf(it);
-                var hasDiscount = CartDisplayHelper.EffectiveLineDiscount(it) > 1e-6
+                var hasDiscount = CartDisplayHelper.EffectiveLineDiscount(it) > 1e-6 || ReceiptSnapshotCartEditor.IsManualPriceLine(it) // 2026-12-03
                                   || lineTotal + 1e-6 < CartDisplayHelper.UnitPrice(it) * qty;
                 if (cost <= 0 || !(hasDiscount || share > 0))
                     continue;
@@ -1270,7 +1279,13 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             var total = loss.Sum(l => l.Loss);
             var lossWord = Tr.T("убыток", "зыян", "loss", "zarar", "zarar");
             var list = string.Join("\n", loss.Take(5).Select(l => $"• {l.Title}: {lossWord} {MoneyText.Som(l.Loss)}"));
-            PosLogger.Log($"Скидка в убыток: {total:0.00} сом по {loss.Count} поз. (до применения).", "CART");
+            PosLogger.Log($"{(afterPriceChange ? "Цена" : "Скидка")} в убыток: {total:0.00} сом по {loss.Count} поз. (до применения).", "CART");
+            if (afterPriceChange) // 2026-12-03: правка цены, а не скидка
+                return Tr.T($"С такой ценой товар продаётся дешевле закупки — убыток {MoneyText.Amount(total)} сом.\n{list}",
+                    $"Мындай баа менен товар сатып алуу баасынан арзан сатылат — зыян {MoneyText.Amount(total)} сом.\n{list}",
+                    $"At this price the item sells below cost — loss {MoneyText.Amount(total)} som.\n{list}",
+                    $"Bu fiyatla ürün alış fiyatının altında satılıyor — zarar {MoneyText.Amount(total)} som.\n{list}",
+                    $"Bunday narxda mahsulot xarid narxidan arzon sotiladi — zarar {MoneyText.Amount(total)} so'm.\n{list}");
             return Tr.T(
                 $"Со скидкой товар продаётся дешевле закупки — убыток {MoneyText.Amount(total)} сом.\n{list}",
                 $"Арзандатуу менен товар сатып алуу баасынан арзан сатылат — зыян {MoneyText.Amount(total)} сом.\n{list}",
@@ -1327,7 +1342,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             foreach (var line in Lines)
             {
                 var cost = UnitCostOf(line);
-                if (cost <= 0 || !(line.HasDiscount || share > 0))
+                if (cost <= 0 || !(line.HasDiscount || line.IsManualPrice || share > 0))
                     continue;
                 var net = Math.Max(0, line.LineTotal) * (1 - share);
                 var loss = Math.Round(Math.Max(0, cost * line.Quantity - net), 2);
@@ -2861,6 +2876,10 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 ClientNameForReceipt = checkoutVm.IsDebtMode ? checkoutVm.SelectedClient?.Name : null,
                 ClientPhoneForReceipt = checkoutVm.IsDebtMode ? checkoutVm.SelectedClient?.Phone : null,
                 Wait = paymentWait,
+                // 2026-12-03 (владелец: «оплата моментальная, отправка в фоне»): чек оформляется сразу, на сервер уходит в фоне. Кроме чека с бонусами клиента:
+                // баллы привязываются к id продажи (без него возврат не отменит баллы) — такой чек ждёт ответ прежним путём (до 2 с, потом очередь).
+                BackgroundSend = !(UserPreferences.Instance.LoyaltyEnabled && !string.IsNullOrWhiteSpace(checkoutVm.ClientId)
+                                   && (checkoutVm.PointsRedeemed >= 0.005 || checkoutVm.EarnedPointsPreview >= 0.005)),
             };
             var result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
 
@@ -3077,9 +3096,14 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                     PosLogger.Log($"Кэш клиентов: долг после онлайн-продажи не пересчитан: {ex.Message}", "WARNING");
                 }
             }
-            RecordSoldLineItemsForHistory(TryReadSaleId(result));
-            RecordLossSale(TryReadSaleId(result), lossLines);
-            CreditOrRedeemLoyaltyPoints(checkoutVm, result);
+            // 2026-12-03: чек в очереди (фоновая отправка или без связи) номера продажи ещё не имеет — привязки пишутся под временной ссылкой и переносятся после отправки
+            var queuedId = result.SavedOffline ? result.QueueEntryId : null;
+            var saleRef = TryReadSaleId(result) ?? (string.IsNullOrWhiteSpace(queuedId) ? null : QueuedSaleRef.Of(queuedId));
+            RecordSoldLineItemsForHistory(saleRef);
+            RecordLossSale(saleRef, lossLines);
+            CreditOrRedeemLoyaltyPoints(checkoutVm, result, saleRef);
+            if (!string.IsNullOrWhiteSpace(queuedId))
+                QueuedSaleRef.RelinkIfSynced(queuedId); // фоновая отправка успела раньше этих записей
             // 2026-10-04, стресс-тест на Android: касса, закрытая сразу после оплаты (сбой, разряд, смахнули из
             // недавних), при запуске восстанавливала ОПЛАЧЕННЫЙ чек с товарами — риск продать их второй раз.
             // Корзина к этому месту уже новая (PosCheckoutService), а на диск состояние попадало только после окна
@@ -3097,7 +3121,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
 
             if (_checkoutUiFlow != null)
             {
-                var successMessage = result.SavedOffline
+                // 2026-12-03: фоновая отправка — для кассира это обычная прошедшая оплата (не «сохранено до восстановления связи»).
+                var successMessage = result.SavedOffline && !result.SentInBackground
                     ? OfflineModeHelper.IsServerOutage
                         // 2026-09-29: авария сервера — кассиру коротко, что с чеком, без причин сбоя.
                         ? Tr.T("Чек сохранён, отправится автоматически.", "Чек сакталды, автоматтык түрдө жөнөтүлөт.",
@@ -3140,6 +3165,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 // 2026-10-04: чек оплачен — клиент QR остаётся у этого покупателя, а не переходит к следующему.
                 ForgetReceiptClient(paidSessionId);
                 SyncLinesAndTotals();
+                // 2026-12-03: фоновая отправка могла пройти, пока шло окно «Платёж принят», — тогда плашка сразу с номером продажи
+                var sentId = result.SentInBackground && result.QueueEntryId is { } bgId && OfflineOperationsStore.ServerIdOf(bgId) is { Length: > 0 } serverId ? serverId : null;
                 // 2026-10-18, ревью этапа 6: что реально проведено — для плашки «Продажа прошла» и копии именно этого чека.
                 LastSale = new LastSaleInfo(
                     result.TotalAmount,
@@ -3147,13 +3174,14 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                     _lastCashReceivedForDisplay,
                     cashReceived,
                     _lastChangeDueForDisplay,
-                    result.SavedOffline,
-                    TryReadSaleId(result),
+                    result.SavedOffline && sentId is null,
+                    TryReadSaleId(result) ?? sentId,
                     result.CartJsonSnapshot,
                     DateTime.Now,
                     // 2026-10-21 (ревью денег, п. 1): безналичная часть — для журнала возвратов.
                     checkoutVm.NonCashReceivedForApi,
-                    TryReadSaleNumber(result));
+                    TryReadSaleNumber(result),
+                    result.SentInBackground ? result.QueueEntryId : null);
                 // 2026-11-05 (волна 2-Б, функция 8): клиент с привязанным к боту телефоном получает чек в Telegram (в фоне; выключено — ничего).
                 TelegramReceiptDelivery.AfterSale(checkoutVm.ClientId, checkoutVm.SelectedClient?.Phone, result.CartJsonSnapshot, TryReadSaleNumber(result), result.TotalAmount,
                     checkoutVm.PaymentMethod, cashReceived, DateTime.Now, result.SavedOffline);
@@ -3419,12 +3447,12 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     /// <summary>Бонусная программа (AI-фичи 2026-09-04) — локальная, см. ClientLoyaltyStore.
     /// Начисляет заработанные баллы и списывает те, что кассир применил в диалоге оплаты, ОДНИМ
     /// изменением баланса (earned - redeemed), а не двумя отдельными записями.</summary>
-    private void CreditOrRedeemLoyaltyPoints(CheckoutViewModel checkoutVm, PosCheckoutResult result)
+    private void CreditOrRedeemLoyaltyPoints(CheckoutViewModel checkoutVm, PosCheckoutResult result, string? saleRef)
     {
         // Скидку и списанные бонусы записываем ВСЕГДА, ещё до проверок бонусной программы:
         // скидка бывает и на чеке без клиента, а отчёту смены она нужна не меньше. Сервер
         // разделить эти две величины не может — он получает их одной суммой.
-        RecordSaleAdjustmentForReports(checkoutVm, result);
+        RecordSaleAdjustmentForReports(checkoutVm, saleRef);
 
         if (!UserPreferences.Instance.LoyaltyEnabled)
             return;
@@ -3440,19 +3468,14 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
 
             // 2026-09-13, живой баг: без привязки к ID продажи полный возврат чека не мог
             // найти и отменить эти же баллы — покупатель сохранял бонусы за возвращённый
-            // товар навсегда. ID есть только у продажи, прошедшей ОНЛАЙН (сервер возвращает
-            // его в ответе на чек) — офлайн-очередь получает серверный ID только после
-            // реплея, к этому моменту здесь уже поздно; для офлайн-продаж запись просто не
-            // создаётся, как и раньше.
+            // товар навсегда.
             // 2026-09-21: здесь стоял PosSaleRowFormatter.TrySaleId — извлекатель для СТРОКИ
             // СПИСКА продаж. Он знает только id/sale_id/uuid/pk и не умеет ни вложенный
             // "sale": {...}, ни обёртку "data": {...}, которую checkout иногда возвращает.
             // На таком ответе id не находился, баллы при этом уже были начислены выше —
-            // то есть возврат чека не мог их отменить НИКОГДА. CheckoutResponseHelper.TrySaleId
-            // разбирает все эти формы и используется везде, где id продажи берут из checkout'а.
-            var saleId = result.CheckoutResponse is { } response
-                ? CheckoutResponseHelper.TrySaleId(response)
-                : null;
+            // то есть возврат чека не мог их отменить НИКОГДА.
+            // 2026-12-03: у чека в очереди saleId — временная ссылка (QueuedSaleRef): серверная операция с баллами ждёт номер продажи, локальная запись переносится на него.
+            var saleId = saleRef;
             // 2026-10-05, запрос NurCRM: бонусы на сервере — списание и начисление отдельными операциями с номером чека
             // (сначала списание, чтобы хватило баланса). Без связи — очередь ServerLoyalty.
             var redeemed = checkoutVm.PointsRedeemed;
@@ -3469,11 +3492,11 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             {
                 ClientLoyaltyStore.RecordTransaction(saleId, clientId, delta);
             }
-            else
+            else if (Math.Abs(delta) >= 0.005)
             {
                 // Баланс уже изменён (иначе списанные баллы остались бы у покупателя), но без
-                // id продажи привязки нет и возврат эти баллы не отменит. Для офлайн-продажи это
-                // известное ограничение, для онлайновой — признак, что ответ сервера изменился.
+                // id продажи привязки нет и возврат эти баллы не отменит. Для автономного режима это
+                // известное ограничение, для онлайновой продажи — признак, что ответ сервера изменился.
                 PosLogger.Log(
                     $"Лояльность: баллы изменены на {delta:0.##}, но id продажи не найден — возврат их не отменит " +
                     $"(offline={result.SavedOffline}).",
@@ -3488,14 +3511,11 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
 
     /// <summary>Складывает в локальную таблицу скидку чека и ту её часть, что оплачена
     /// бонусами — отсюда отчёты смены берут строки «Скидки» и «Оплачено бонусами».
-    /// Для офлайн-продажи id ещё нет, и запись просто не создаётся (как и у бонусов).</summary>
-    private void RecordSaleAdjustmentForReports(CheckoutViewModel checkoutVm, PosCheckoutResult result)
+    /// 2026-12-03: для чека в очереди <paramref name="saleId"/> — временная ссылка (QueuedSaleRef), после отправки запись переносится на номер продажи.</summary>
+    private static void RecordSaleAdjustmentForReports(CheckoutViewModel checkoutVm, string? saleId)
     {
         try
         {
-            var saleId = result.CheckoutResponse is { } response
-                ? CheckoutResponseHelper.TrySaleId(response)
-                : null;
             if (string.IsNullOrEmpty(saleId))
                 return;
 
@@ -4624,6 +4644,9 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         //  • если кроме оплаченной остались только отложенные — оплаченная (уже пустая) остаётся
         //    новым чеком для следующего покупателя.
         var emptyOther = _sessions.FirstOrDefault(s => s.Id != paidId && s.DeferredAt == null && IsEmptySession(s));
+        // 2026-12-03 (отзыв клиента: «после другой продажи касса возвращается в отложенный чек, при спешке его продают вместе с новым»):
+        // настройка «Отложенный чек остаётся отложенным» — касса сама не переходит ни в один чек с товарами, только в пустой.
+        var keepHeld = NurMarketKassa.Services.UserPreferences.Instance.HeldReceiptStaysHeld;
         OpenReceiptSession? target;
         if (index == 0)
         {
@@ -4636,7 +4659,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             target = (!string.IsNullOrEmpty(previousId) && previousId != paidId
                 ? _sessions.FirstOrDefault(s => s.Id == previousId)
                 : null) ?? _sessions[0];
-            if (target.DeferredAt != null)
+            if (target.DeferredAt != null || (keepHeld && !IsEmptySession(target)))
             {
                 target = emptyOther;
                 if (target is null && wasStillActive)
@@ -4657,6 +4680,13 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         SyncLinesAndTotals();
         RaiseCartCommands();
     }
+
+    /// <summary>2026-12-03: какой чек из очереди «Отложенные» касса открывает сама после оплаты — самый старый; null — никакой
+    /// (очередь пуста или включено «Отложенный чек остаётся отложенным, пока не откроют сами»).</summary>
+    public static NurMarketKassa.Services.DeferredCartEntry? NextDeferredAfterSale() =>
+        NurMarketKassa.Services.UserPreferences.Instance.HeldReceiptStaysHeld
+            ? null
+            : NurMarketKassa.Services.DeferredCartsStore.LoadAll().OrderBy(x => x.SavedAt).FirstOrDefault();
 
     private bool IsEmptySession(OpenReceiptSession session) =>
         session.Id == _activeSessionId ? LineCount == 0 : GetSessionSummary(session).Lines == 0;
@@ -4806,10 +4836,19 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             foreach (var (noteId, promoNote) in PromoLineNotes())
                 volumeNotes[noteId] = volumeNotes.TryGetValue(noteId, out var vn) && !string.IsNullOrWhiteSpace(vn) ? vn + " · " + promoNote : promoNote;
             var showHaggle = ShowHaggle;
+            var manualIds = new HashSet<string>(StringComparer.Ordinal); // 2026-12-03: строки с ценой, введённой кассиром
             if (_cart.HasCart && _cart.Root.ValueKind == JsonValueKind.Object)
                 foreach (var it in CartDisplayHelper.EnumerateItems(_cart.Root))
+                {
                     if (it.TryGetProperty("is_wholesale", out var w) && w.ValueKind == JsonValueKind.True && CartDisplayHelper.TryItemId(it) is { } wid)
                         wholesaleIds.Add(wid);
+                    if (ReceiptSnapshotCartEditor.ManualPriceWas(it) is { } was && CartDisplayHelper.TryItemId(it) is { } mid)
+                    {
+                        manualIds.Add(mid);
+                        var note = ReceiptSnapshotCartEditor.ManualPriceNote(was);
+                        volumeNotes[mid] = volumeNotes.TryGetValue(mid, out var other) && !string.IsNullOrWhiteSpace(other) ? note + " · " + other : note;
+                    }
+                }
             foreach (var item in _cart.Items)
             {
                 // Insert at the top: the cashier scans items in sequence and wants the most
@@ -4843,6 +4882,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                     FixedDiscountAmount = item.FixedDiscountAmount is { } fixedAmount ? (double)fixedAmount : null,
                     PromoBasePrice = item.PromoBasePrice,
                     IsWholesale = wholesaleIds.Contains(item.Id ?? ""),
+                    IsManualPrice = manualIds.Contains(item.Id ?? ""),
                     WholesaleCommand = WholesaleLineCommand,
                     PriceNote = volumeNotes.TryGetValue(item.Id ?? "", out var volumeNote) ? volumeNote : "",
                     ShowHaggle = showHaggle,
@@ -4896,6 +4936,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         && Nullable.Equals(a.FixedDiscountAmount, b.FixedDiscountAmount)
         && Nullable.Equals(a.PromoBasePrice, b.PromoBasePrice)
         && a.IsWholesale == b.IsWholesale
+        && a.IsManualPrice == b.IsManualPrice
         && a.PriceNote == b.PriceNote
         && a.ShowHaggle == b.ShowHaggle
         && a.VariantId == b.VariantId
@@ -5146,8 +5187,11 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         try
         {
             EnsureCartInitialized();
+            var before = SnapshotQuantities();
             _cart.AddCustomItem(title, isExpense ? -price : price, quantity);
             SyncLinesAndTotals();
+            // 2026-12-04 (живая проверка «Простой кассы»): добавленная строка объявляется, как у товара, — иначе выделенной оставалась старая и «+», «−», «Удалить» действовали на неё.
+            AfterProductAdded(before);
             CartMessage = isExpense
                 ? Tr.T("Расход добавлен в чек.", "Чыгаша чекке кошулду.", "Expense added to the receipt.", "Gider fişe eklendi.", "Xarajat chekka qo'shildi.")
                 : Tr.T("Услуга добавлена в чек.", "Кызмат чекке кошулду.", "Service added to the receipt.", "Hizmet fişe eklendi.", "Xizmat chekka qo'shildi.");

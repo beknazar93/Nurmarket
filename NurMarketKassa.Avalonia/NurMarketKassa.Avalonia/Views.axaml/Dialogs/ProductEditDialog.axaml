@@ -239,7 +239,7 @@
             <!-- 2026-10-02, владелец: «сделай редизайн как таб-меню внутри модалки». Вид товара — сегментный
                  переключатель под заголовком, поля — по вкладкам вместо одной длинной прокрутки. -->
             <Grid Grid.Row="0" ColumnDefinitions="*,8,*,8,*" Margin="0,0,0,10"
-                  IsVisible="{Binding !IsQuickAddMode}">
+                  IsVisible="{Binding ShowFullForm}">
                 <Button Grid.Column="0" Classes="KindButton" Classes.Selected="{Binding IsProductKind}"
                         Content="{DynamicResource product.kindProduct}" Click="KindProduct_Click"/>
                 <Button Grid.Column="2" Classes="KindButton" Classes.Selected="{Binding IsServiceKind}"
@@ -308,7 +308,13 @@
                                        Foreground="{DynamicResource BrushDanger}"/>
                             <StackPanel x:Name="BarcodeSuggestPanel" Spacing="6" IsVisible="False"/>
                             <!-- 2026-11-21: отметка «Без заводского штрихкода» (хлеб, выпечка…) — такие товары стоят в начале каталога кассы; подпись — в коде (ProductEditDialog.NoFactory.cs). -->
-                            <CheckBox x:Name="NoFactoryBarcodeCheck" HorizontalAlignment="Stretch" MinHeight="40"/> <!-- 2026-11-26: цель касания не ниже 40 px (DesignAuditUiTests) -->
+                            <!-- 2026-12-04 (1.18.2, задача 4): справа — «Короткая форма» (только у нового товара), в той же строке: поля ниже не сдвигаются. -->
+                            <Grid ColumnDefinitions="*,Auto">
+                                <CheckBox x:Name="NoFactoryBarcodeCheck" HorizontalAlignment="Stretch" MinHeight="40"/> <!-- 2026-11-26: цель касания не ниже 40 px (DesignAuditUiTests) -->
+                                <!-- высота 44, как у всех кнопок; отрицательные поля — чтобы строка осталась 40 и поля ниже не сдвинулись -->
+                                <Button x:Name="ShortFormOnButton" Grid.Column="1" Classes="SecondaryButton" Margin="12,-2,0,-2" Padding="12,0" MinHeight="44"
+                                        VerticalAlignment="Center" VerticalContentAlignment="Center" IsVisible="{Binding ShowShortFormToggle}" Click="ShortFormOn_Click"/>
+                            </Grid>
 
                             <!-- 2026-10-04, клиент: «включил весовой — поле PLU выталкивает цену вниз, полстроки не видно».
                                  PLU теперь в той же строке, что и тумблер «Весовой»: высота вкладки не меняется. -->
@@ -326,7 +332,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="3" Spacing="6" Width="150" Margin="14,0,0,0" VerticalAlignment="Bottom" IsVisible="{Binding IsWeight}">
                                     <TextBlock Classes="FieldLabel" Text="{DynamicResource product.pluLabel}" TextWrapping="Wrap"/>
-                                    <TextBox Text="{Binding Plu}" Watermark="{DynamicResource product.pluWatermark}"
+                                    <TextBox Classes="digits" Text="{Binding Plu}" Watermark="{DynamicResource product.pluWatermark}"
                                              ToolTip.Tip="{DynamicResource product.pluWatermark}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="5" Spacing="6">
@@ -362,7 +368,7 @@
                             <TextBlock Text="{Binding ProfitText}" IsVisible="{Binding HasProfitText}" TextWrapping="Wrap" FontSize="12.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushTextSoft}"/>
                             <!-- 2026-10-11, тестировщик (склад.md, 2.1.1): оптовая цена (и скидка) — на «Основном», рядом с ценами. -->
-                            <StackPanel IsVisible="{Binding !IsQuickAddMode}">
+                            <StackPanel IsVisible="{Binding ShowFullForm}">
                                 <Grid ColumnDefinitions="*,18,*">
                                     <StackPanel Grid.Column="0" Spacing="8">
                                         <TextBlock Classes="FieldLabel" Text="{DynamicResource product.wholesalePriceLabel}"/>
@@ -376,7 +382,7 @@
                             </StackPanel>
                             <!-- 2026-10-11, тестировщик (склад.md, 2.1.3): минимальный остаток — ниже него товар в «Заканчивается».
                                  2026-10-20, аудит программы владельца: перенесён с «Упаковки» на «Основное» (там его было не найти). -->
-                            <StackPanel Spacing="8" Width="220" HorizontalAlignment="Left" IsVisible="{Binding !IsQuickAddMode}">
+                            <StackPanel Spacing="8" Width="220" HorizontalAlignment="Left" IsVisible="{Binding ShowFullForm}">
                                 <TextBlock Classes="FieldLabel" x:Name="MinimumQuantityLabel"/>
                                 <TextBox Classes="numField" Text="{Binding MinimumQuantity}"/>
                             </StackPanel>
@@ -384,7 +390,7 @@
                             <StackPanel x:Name="SerialsBlock" Spacing="8" Width="260" HorizontalAlignment="Left" IsVisible="False">
                                 <CheckBox x:Name="TrackSerialsCheck"/>
                                 <TextBlock Classes="FieldLabel" x:Name="WarrantyMonthsLabel"/>
-                                <TextBox x:Name="WarrantyMonthsBox"/>
+                                <TextBox Classes="digits" x:Name="WarrantyMonthsBox"/>
                             </StackPanel>
                             <!-- 2026-10-05, владелец: закупка дороже продажи — красное предупреждение (ProductEditDialog.PriceWarning). -->
                             <Border IsVisible="{Binding HasPriceWarning}" CornerRadius="8" Padding="12,8" BorderThickness="1"
@@ -395,7 +401,7 @@
                             <!-- 2026-10-11, тестировщик (склад.md, 2.1.1): горячая клавиша — на «Основном».
                                  2026-10-18, ревью этапа 5: под ценами (раньше — над ними) — на моноблоке 1366×768 при 125 %
                                  цены (главное в окне) видны без прокрутки; горячая клавиша нужна не каждому товару. -->
-                            <StackPanel IsVisible="{Binding !IsQuickAddMode}">
+                            <StackPanel IsVisible="{Binding ShowFullForm}">
                                 <StackPanel Spacing="8">
                                     <TextBlock Classes="FieldLabel" Text="{DynamicResource product.hotkeyLabel}"/>
                                     <!-- Обычный ComboBox не открывался в этом окне — у него
@@ -426,10 +432,17 @@
                                     </Border>
                                 </StackPanel>
                             </StackPanel>
+                            <!-- 2026-12-04 (1.18.2, задача 4): короткая форма нового товара — остальные поля и вкладки по кнопке «Дополнительно». -->
+                            <WrapPanel IsVisible="{Binding IsShortForm}">
+                                <Button x:Name="ShortFormMoreButton" Classes="SecondaryButton" Margin="0,0,12,8" Padding="18,0" MinHeight="44"
+                                        VerticalContentAlignment="Center" Click="ShortFormMore_Click"/>
+                                <Button x:Name="ShortFormOffButton" Classes="SecondaryButton" Margin="0,0,0,8" Padding="14,0" MinHeight="44"
+                                        VerticalContentAlignment="Center" Click="ShortFormOff_Click"/>
+                            </WrapPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
-                <TabItem x:Name="AltBarcodesTab" Header="{DynamicResource product.tabCategory}" IsVisible="{Binding !IsQuickAddMode}">
+                <TabItem x:Name="AltBarcodesTab" Header="{DynamicResource product.tabCategory}" IsVisible="{Binding ShowAltBarcodesTab}">
                     <ScrollViewer Classes="hide-scrollbar" Padding="0,14,4,6">
                         <StackPanel Spacing="20" Margin="0,0,0,240">
                             <StackPanel Spacing="22" HorizontalAlignment="Stretch">
@@ -507,7 +520,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
-                <TabItem Header="{DynamicResource product.tabPackage}" IsVisible="{Binding !IsQuickAddMode}">
+                <TabItem Header="{DynamicResource product.tabPackage}" IsVisible="{Binding ShowFullForm}">
                     <ScrollViewer Classes="hide-scrollbar" Padding="0,14,4,6">
                         <StackPanel Spacing="20" Margin="0,0,0,240">
                             <StackPanel Spacing="14" IsVisible="{Binding !IsQuickAddMode}">
@@ -668,7 +681,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
-                <TabItem Header="{DynamicResource product.tabMore}" IsVisible="{Binding !IsQuickAddMode}">
+                <TabItem Header="{DynamicResource product.tabMore}" IsVisible="{Binding ShowFullForm}">
                     <ScrollViewer Classes="hide-scrollbar" Padding="0,14,4,6">
                         <StackPanel Spacing="20" Margin="0,0,0,240">
                             <StackPanel Spacing="22" HorizontalAlignment="Stretch">
@@ -797,19 +810,19 @@
                                     <Grid ColumnDefinitions="*,16,*,16,*,16,*">
                                         <StackPanel Grid.Column="0" Spacing="8">
                                             <TextBlock Classes="FieldLabel" Text="{DynamicResource product.heightLabel}"/>
-                                            <TextBox Text="{Binding HeightCm}"/>
+                                            <TextBox Classes="digits" Text="{Binding HeightCm}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Spacing="8">
                                             <TextBlock Classes="FieldLabel" Text="{DynamicResource product.widthLabel}"/>
-                                            <TextBox Text="{Binding WidthCm}"/>
+                                            <TextBox Classes="digits" Text="{Binding WidthCm}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="4" Spacing="8">
                                             <TextBlock Classes="FieldLabel" Text="{DynamicResource product.depthLabel}"/>
-                                            <TextBox Text="{Binding DepthCm}"/>
+                                            <TextBox Classes="digits" Text="{Binding DepthCm}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="6" Spacing="8">
                                             <TextBlock Classes="FieldLabel" Text="{DynamicResource product.weightKgLabel}"/>
-                                            <TextBox Text="{Binding WeightKg}"/>
+                                            <TextBox Classes="digits" Text="{Binding WeightKg}"/>
                                         </StackPanel>
                                     </Grid>
 

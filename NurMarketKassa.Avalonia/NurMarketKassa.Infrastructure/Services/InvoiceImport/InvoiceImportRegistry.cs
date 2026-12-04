@@ -69,6 +69,9 @@ public static class InvoiceImportRegistry
 
         /// <summary>2026-11-22: «Количество = 1 для всех» (в файле нет столбца количества). У старых записей поля нет — false.</summary>
         public bool QuantityOne { get; set; }
+
+        /// <summary>2026-12-03: запись сделана версией, знающей столбцы скидки. У старых записей false — скидку подбираем по заголовкам заново.</summary>
+        public bool DiscountAware { get; set; }
     }
 
     public sealed class Store
@@ -352,6 +355,16 @@ public static class InvoiceImportRegistry
                 if (Enum.TryParse<InvoiceField>(name, out var field) && column >= 0 && column < headers.Count)
                     mapping.Set(field, column);
             }
+            // 2026-12-03: столбцы, запомненные до появления полей скидки, дополняются скидкой из заголовков (свободные столбцы).
+            if (!entry.DiscountAware)
+            {
+                foreach (var (field, column) in InvoiceColumnMapping.AutoDetect(headers).Columns)
+                {
+                    if (field is InvoiceField.PriceDiscounted or InvoiceField.SumDiscounted or InvoiceField.DiscountPercent or InvoiceField.DiscountSum
+                        && mapping.ColumnOf(field) < 0 && !mapping.Columns.Values.Contains(column))
+                        mapping.Set(field, column);
+                }
+            }
             return mapping.Columns.Count == 0 ? null : mapping;
         }
     }
@@ -361,7 +374,7 @@ public static class InvoiceImportRegistry
         lock (Sync)
         {
             var store = Read();
-            store.Mappings[Signature(headers)] = new MappingEntry { SavedAt = DateTime.Now, Columns = mapping.Columns.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value), QuantityOne = mapping.QuantityOne && !mapping.Columns.ContainsKey(InvoiceField.Quantity) };
+            store.Mappings[Signature(headers)] = new MappingEntry { SavedAt = DateTime.Now, Columns = mapping.Columns.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value), QuantityOne = mapping.QuantityOne && !mapping.Columns.ContainsKey(InvoiceField.Quantity), DiscountAware = true };
             foreach (var old in store.Mappings.OrderByDescending(kv => kv.Value.SavedAt).Skip(MaxMappings).Select(kv => kv.Key).ToList())
                 store.Mappings.Remove(old);
             Write(store);

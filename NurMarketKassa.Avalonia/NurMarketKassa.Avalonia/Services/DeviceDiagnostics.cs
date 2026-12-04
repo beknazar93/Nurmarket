@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using NurMarketKassa.Services;
 
@@ -6,8 +8,11 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 
 /// <summary>2026-12-02 (плохой отзыв клиента: «режим слабого устройства ухудшает, рандомные ошибки»): чтобы в журнале было видно, на каком железе и в каких режимах работает касса,
 /// — одна строка при старте (ядра, память, отрисовка, экран, сенсор, «Сенсорный режим», «Лёгкий интерфейс») и лёгкий сторож подвисаний интерфейса: если поток интерфейса
-/// не отвечал дольше 500 мс — строка [UI] (не чаще раза в 10 с). Сторож — таймер 250 мс, сам ничего не грузит.</summary>
-public static class DeviceDiagnostics
+/// не отвечал дольше 500 мс — строка [UI] (не чаще раза в 10 с). Сторож — таймер 250 мс, сам ничего не грузит.
+/// 2026-12-03 (клиент: «не отвечает 2–3 минуты»): в строке — чем был занят ПК за это время (паузы сборщика, процессорное время, ошибки страниц = подкачка, свободная память,
+/// последнее поле в фокусе — только имя, без набранного). Пока интерфейс молчит дольше 5 с, фоновый сторож пишет строку сразу (кассир может закрыть «не отвечающую»
+/// программу раньше, чем она оживёт): что делает поток интерфейса по данным Windows (подкачка, ожидание другого процесса, замок). Стеки не снимаются.</summary>
+public static partial class DeviceDiagnostics
 {
     /// <summary>Порог: дольше этого интерфейс «подвис» (мс сверх такта таймера).</summary>
     public const double StallThresholdMs = 500;
@@ -41,6 +46,12 @@ public static class DeviceDiagnostics
             var prefs = UserPreferences.Instance;
             PosLogger.Log(HardwareLine(cores, memory, RenderModeSettings.Current?.Effective ?? "—", w, h, scale, ScreenProfile.HasTouchScreen, prefs.TouchMode, prefs.LowPerformanceMode), "INFO");
 
+            _uiThreadId = OperatingSystem.IsWindows() ? (int)GetCurrentThreadId() : 0;
+            InputElement.GotFocusEvent.AddClassHandler<InputElement>(NoteFocus, RoutingStrategies.Bubble, handledEventsToo: true);
+            _beat = new Beat(Environment.TickCount64, Capture());
+            _watchTick = Environment.TickCount64;
+            _watchdog = new Timer(_ => Watch(), null, 2000, 2000);
+
             var interval = TimeSpan.FromMilliseconds(250);
             var last = DateTime.UtcNow;
             var lastLog = DateTime.MinValue;
@@ -50,11 +61,14 @@ public static class DeviceDiagnostics
                 var now = DateTime.UtcNow;
                 var lag = (now - last - interval).TotalMilliseconds;
                 last = now;
+                var before = _beat;
+                var sample = Capture();
+                _beat = new Beat(Environment.TickCount64, sample);
                 if (!ShouldLogStall(lag, lastLog, now))
                     return;
                 lastLog = now;
                 StallCount++;
-                PosLogger.Log($"Интерфейс не отвечал около {lag:0} мс (подвисание). Всего за запуск: {StallCount}.", "UI");
+                PosLogger.Log($"Интерфейс не отвечал около {lag:0} мс (подвисание). Всего за запуск: {StallCount}. {Details(before?.Sample ?? sample, sample)}", "UI");
             };
             timer.Start();
         }

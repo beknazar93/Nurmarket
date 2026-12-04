@@ -65,6 +65,15 @@ public sealed class InvoiceItem
     /// <summary>Ставка как текст из файла («20 %», «Без НДС»).</summary>
     public string VatText { get; set; } = "";
 
+    /// <summary>2026-12-03: бонус поставщика (скидка 100 %) — закупка 0, в долг не идёт.</summary>
+    public bool IsBonus { get; set; }
+
+    /// <summary>2026-12-03: цена за единицу до скидки из файла (для показа); null — скидки не было.</summary>
+    public double? PriceBeforeDiscount { get; set; }
+
+    /// <summary>2026-12-03: во сколько раз цена со скидкой меньше обычной (0,9 = скидка 10 %); null — скидки не было.</summary>
+    public double? DiscountFactor { get; set; }
+
     public List<string> Warnings { get; } = [];
 
     /// <summary>Закупка за единицу: «Цена за ед.»; нет цены — сумма ÷ количество. 0 — не определить.</summary>

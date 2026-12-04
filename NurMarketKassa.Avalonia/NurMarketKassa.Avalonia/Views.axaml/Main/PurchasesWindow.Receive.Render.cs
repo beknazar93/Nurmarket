@@ -37,6 +37,8 @@ public partial class PurchasesWindow
         ReceiveTiles();
         ReceiveSteps();
         ReceiveFooter();
+        ReceiveHeldRefresh(s); // 2026-12-04 (В9): «Черновики ▾» — по наличию набранного и отложенных
+        ReceiveVerifyRefresh(s); // 2026-12-04 (В11): «Сверка сканером» — итог и пометки строк
     }
 
     /// <summary>2026-11-12 (аудит Д-9): сумма в ячейке и в итоге не рвётся между числом и «сом» («4 800,00» / «сом» на разных строках) — пробелы внутри суммы неразрывные.</summary>
@@ -301,8 +303,16 @@ public partial class PurchasesWindow
         numText.HorizontalAlignment = HorizontalAlignment.Center;
         numText.Margin = new Thickness(0, 0, 4, 0);
         var numLine = OnFieldLine(numText);
-        Grid.SetColumn(numLine, 0);
-        g.Children.Add(numLine);
+        // 2026-12-03 (отзыв клиента): «✎ Изменить товар» — под номером строки (та же карточка, что в «Склад → Товары»): место там свободно, строка не растёт и название не сужается.
+        // У новой строки и без права «Склад: редактирование» кнопки нет.
+        var editButton = new Button { Content = "✎", Width = 32, MinWidth = 32, MinHeight = ReceiveTouchMin(32), Padding = new Thickness(0), Margin = new Thickness(0, 6, 4, 0), HorizontalAlignment = HorizontalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, FontSize = 15, IsVisible = ReceivingCardEditor.Offered(line), Tag = "rcv-editproduct", Focusable = true };
+        ToolTip.SetTip(editButton, ReceivingCardEditor.ButtonText + "\n" + ReceivingCardEditor.Hint);
+        Avalonia.Automation.AutomationProperties.SetName(editButton, ReceivingCardEditor.ButtonText + " " + line.ProductName);
+        editButton.Click += (_, _) => _ = ReceiveEditProductAsync(line);
+        var numColumn = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { numLine, editButton } };
+        Grid.SetColumn(numColumn, 0);
+        g.Children.Add(numColumn);
 
         var stock = Cell(line.IsNew ? "—" : Q(line.StockBefore) + " " + line.Unit, "BrushTextSoft", 13.5);
         stock.TextAlignment = TextAlignment.Right;
@@ -379,6 +389,7 @@ public partial class PurchasesWindow
         Use(packPriceNote, TextBlock.ForegroundProperty, "BrushTextSoft");
         var packLossText = new TextBlock { FontSize = 12, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right, HorizontalAlignment = HorizontalAlignment.Right, IsVisible = false };
         Use(packLossText, TextBlock.ForegroundProperty, "BrushDanger");
+        var verifyNote = ReceiveVerifyNote(s, line); // 2026-12-04 (В11): «скан: 3 из 5» под «Принимаем»
         parts.Qty = qty;
         parts.Purchase = purchase;
         parts.Markup = markup;
@@ -397,6 +408,11 @@ public partial class PurchasesWindow
             echo.Remove(b); // кассир набрал своё — дальше каждое изменение его
             return false;
         }
+        // 2026-12-03: «Сумма закупки» — вписываемая (как в бумажной накладной); под ценой закупки — «+ Скидка» и «Бонус».
+        var sum = ReceiveSumBox(s, line, Echo);
+        var discount = ReceiveDiscountBlock(s, line, Echo);
+        foreach (var b in new[] { sum, discount.Percent, discount.Price })
+            echo[b] = b.Text ?? "";
         // Под закупкой — «▲ +12 %» (оранжевым) и «было 45,00»; под продажей — «маржа 4 %» (красным); значения те же, что в Склад → Приёмка (ReceivingLineVm).
         // 2026-10-29: под закупкой — «↑ дороже на 5 сом (+10 %)» красным / «↓ дешевле на 2 сом» зелёным / «без изменений», «новый товар» серым;
         // под продажей — статус «авто (по общей наценке 30 %)» или «вручную · Как у всех», «прибыль 14 сом с шт.», красная пометка маржи.
@@ -418,8 +434,6 @@ public partial class PurchasesWindow
             }
         };
         var saleSub = new StackPanel { Margin = new Thickness(0, -2, 10, 0), HorizontalAlignment = HorizontalAlignment.Stretch, Children = { autoText, profitText, lowText } };
-        var sum = Cell(NoWrap(MoneyText.Som(line.LineTotal)), "BrushText", 13.5, FontWeight.SemiBold);
-        sum.TextAlignment = TextAlignment.Right;
 
         // Обновление чисел строки без пересборки (курсор остаётся в поле): все поля, где сейчас не стоит курсор, показывают актуальные значения.
         void Sync(bool force)
@@ -470,7 +484,9 @@ public partial class PurchasesWindow
                 badge.Source = line.Source;
                 netButton.IsVisible = line.CanSearchInternet;
                 genButton.IsVisible = line.CanGenerateBarcode; // 2026-11-10
+                editButton.IsVisible = ReceivingCardEditor.Offered(line); // 2026-12-03
                 ReceiveBarcodeApply(line, bcCell); // 2026-11-20: штрихкод, «Сканировать», «+N»
+                ReceiveVerifyNoteSync(s, line, verifyNote); // 2026-12-04
                 scanPackNote.IsVisible = line.ScanPackNote.Length > 0;
                 scanPackNote.Text = line.ScanPackNote.Length > 0 ? line.ScanPackNote + " · " + T("количество можно поправить", "санды оңдосо болот", "you can change the quantity", "miktarı değiştirebilirsiniz", "miqdorni o'zgartirish mumkin") : "";
                 meta.Text = MetaText();
@@ -481,11 +497,15 @@ public partial class PurchasesWindow
                 renamedNote.Text = line.NameWasHint;
                 nameBox.FontStyle = line.NameRenamed ? FontStyle.Italic : FontStyle.Normal;
                 ToolTip.SetTip(nameBox, line.NameRenamed ? line.ProductName + "\n" + line.NameWasHint : line.ProductName.Length > 0 ? line.ProductName : null); // 2026-11-10: полное название при наведении
-                sum.Text = NoWrap(MoneyText.Som(line.LineTotal));
+                Put(sum, ReceiveSum(line));
+                sum.IsReadOnly = line.CarcassOn; // «Выход мяса» считает сумму сам
+                discount.Sync(Put);
                 numText.Text = line.LineNo > 0 ? line.LineNo.ToString(CultureInfo.InvariantCulture) : "";
                 Avalonia.Automation.AutomationProperties.SetName(numText, T("Позиция", "Позиция", "Item", "Kalem", "Pozitsiya") + " " + numText.Text);
-                changeText.Text = line.PurchaseChangeText + (line.PurchaseWasText.Length > 0 ? "\n" + line.PurchaseWasText : "") // 2026-10-29 (спека Fable): «↑ дороже на 5 сом (+3 %)» + «было 145,00»
-                    + (line.LandedCostText.Length > 0 ? "\n" + line.LandedCostText : ""); // 2026-11-06 (В12, ЖП Н-6): «с расходами 2,125»
+                changeText.Text = line.HasDiscount || line.IsBonus ? line.LandedCostText // 2026-12-03: «было … · скидка …» / «Бонус» уже написано над этой подписью
+                    : line.PurchaseChangeText + (line.PurchaseWasText.Length > 0 ? "\n" + line.PurchaseWasText : "") // 2026-10-29 (спека Fable): «↑ дороже на 5 сом (+3 %)» + «было 145,00»
+                      + (line.LandedCostText.Length > 0 ? "\n" + line.LandedCostText : ""); // 2026-11-06 (В12, ЖП Н-6): «с расходами 2,125»
+                changeText.IsVisible = changeText.Text.Length > 0;
                 Use(changeText, TextBlock.ForegroundProperty, line.IsChangeUp ? "BrushDanger" : line.IsChangeDown ? "BrushSuccess" : "BrushTextSoft");
                 changeText.FontWeight = line.IsChangeUp || line.IsChangeDown ? FontWeight.SemiBold : FontWeight.Normal;
                 ToolTip.SetTip(changeText, line.PurchaseChangeHint);
@@ -628,7 +648,7 @@ public partial class PurchasesWindow
         };
         // 2026-11-10 (жалоба владельца «удобства не удобно», как в «Склад → Приёмка»): вход в поле (клик, Tab, Enter) — всё число выделено, набор заменяет; пока набирают,
         // пустое поле остаётся пустым; ушли из поля, оставив его пустым, — прежнее значение поля; Esc — откат правки поля.
-        foreach (var (cell, field) in new (TextBox, ReceivingCellField?)[] { (qty, ReceivingCellField.Quantity), (pieces, ReceivingCellField.Pieces), (purchase, ReceivingCellField.Purchase), (markup, null), (sale, ReceivingCellField.Sale) })
+        foreach (var (cell, field) in new (TextBox, ReceivingCellField?)[] { (qty, ReceivingCellField.Quantity), (pieces, ReceivingCellField.Pieces), (purchase, ReceivingCellField.Purchase), (markup, null), (sale, ReceivingCellField.Sale), (sum, ReceivingCellField.Purchase) })
         {
             string? textOnEnter = null;
             cell.GotFocus += (_, _) =>
@@ -701,16 +721,19 @@ public partial class PurchasesWindow
         Chain(qty, () => line.PackMode ? pieces : purchase);
         Chain(pieces, () => purchase);
         Chain(purchase, () => sale);
+        Chain(sum, () => sale);
+        Chain(discount.Percent, () => sale);
+        Chain(discount.Price, () => sale);
         Chain(sale, () => wholesale.IsVisible ? wholesale : null); // 2026-11-27: «Оптовая цена» — после цены продажи, если поле открыто; иначе — в поле скана, как раньше
         Chain(wholesale, () => null);
 
         // 2026-10-30 (баг владельца): подписи под «Закупкой» («без изменений» + «было 35,00») и «Продажей» («прибыль …») разной высоты сдвигали поля по вертикали
         // (поля центрировались вместе с подписями). Теперь все четыре поля прижаты к верху строки (одинаковая линия 40 px), подписи — под полем и ряд не двигают;
         // «На складе», «Сумма закупки», название и «✕» — по центру этой же линии (OnFieldLine). Деньги и расчёт не менялись — только разметка.
-        var qtyBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { qty, pieces, packNameBox, packNote, packToggle } };
+        var qtyBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { qty, pieces, packNameBox, packNote, packToggle, verifyNote } };
         Grid.SetColumn(qtyBox, 3);
         g.Children.Add(qtyBox);
-        var purchaseBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { purchase, purchaseSub } };
+        var purchaseBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { purchase, discount.Fields, discount.Note, purchaseSub } };
         Grid.SetColumn(purchaseBox, 4);
         g.Children.Add(purchaseBox);
         var markupBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { markup } };
@@ -719,9 +742,10 @@ public partial class PurchasesWindow
         var saleBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { sale, saleSub, wholesale, wholesaleAdd } };
         Grid.SetColumn(saleBox, 6);
         g.Children.Add(saleBox);
-        var sumLine = OnFieldLine(sum);
-        Grid.SetColumn(sumLine, 7);
-        g.Children.Add(sumLine);
+        // 2026-12-03: ссылки «+ Скидка» и «Бонус» — под суммой: там место свободно, и строка не растёт (под ценой закупки они сдвигали третью строку и её «✕» за край таблицы).
+        var sumBox = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { OnFieldLine(sum), discount.Links } };
+        Grid.SetColumn(sumBox, 7);
+        g.Children.Add(sumBox);
 
         var remove = new Button { Content = "✕", Width = 44, Height = 44, MinHeight = 44, Padding = new Thickness(0), CornerRadius = new CornerRadius(10), Background = Brushes.Transparent, BorderThickness = new Thickness(0),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -2, 0, 0), FontSize = 15 }; // 2026-10-30: 44 px по центру линии полей (40 px)
@@ -850,6 +874,7 @@ public partial class PurchasesWindow
     {
         if (_receive is not { } s || s.Busy)
             return;
+        s.CommitPending?.Invoke(); // 2026-12-03: F9 из поля «сумма / цена со скидкой» — сначала дописать набранное
         s.Busy = true;
         ReceiveFooter();
         try
@@ -936,6 +961,10 @@ public partial class PurchasesWindow
         if (PurchaseReceivingService.SalePriceChanges(lines) is { Count: > 0 } changedPrices
             && !await ReceiveConfirmPriceChangesAsync(changedPrices).ConfigureAwait(true))
             return;
+        // 2026-12-04 (В11): сверка сканером включена и не сошлась — показываем расхождения до окна оплаты.
+        if (s.Verify && ReceivingScanVerify.Mismatches(s.Lines) is { Count: > 0 } mismatches
+            && (!await ReceiveVerifyConfirmPostAsync(mismatches).ConfigureAwait(true) || _receive != s))
+            return;
         var total = Math.Round(lines.Sum(l => l.LineTotal), 2);
         // 2026-11-06: без поставщика окна оплаты нет — долг поставщику невозможен (ReceivingSupplierRule.DebtAllowed), оплата не записывается, товары идут прямо на склад.
         PurchasePayment? pay = null;
@@ -947,6 +976,10 @@ public partial class PurchasesWindow
                 return;
             pay = chosen;
         }
+        // 2026-12-03: накладная из файла в приёме уже оприходована раньше (или лежит дважды) — приход и долг удвоились бы (как в «Склад → Приёмка»).
+        if (s.Invoices.Count > 0 && NurMarketKassa.Services.InvoiceImport.InvoiceImportRegistry.FindRepeats(s.Invoices) is { Count: > 0 } repeats
+            && (!await InvoiceImportFlow.ConfirmRepeatsAsync(this, repeats).ConfigureAwait(true) || _receive != s))
+            return;
         var sinceConfirm = System.Diagnostics.Stopwatch.StartNew();
 
         // Оплата выбрана — всё нужное для финишера (смена, касса, срок долга) запоминаем в задаче сейчас: к концу фоновой работы смена могла смениться.
@@ -976,8 +1009,9 @@ public partial class PurchasesWindow
         try
         {
             jobId = BackgroundReceivingQueue.Instance.Enqueue(new ReceivingJobRequest(ReceivingJobSource.Purchases, lines, supplier, paidNow, employee, pay?.DueDays ?? 30, fields,
-                "purchases", pay is null ? null : PurchaseFinishPayload.From(pay, s.OrderId, shiftId), SupplierDocNumber: supplier is null ? null : s.DocNumber.Text,
-                EsfNumber: supplier is null ? null : s.Esf.Text)); // 2026-11-26 (ТОП-15 п. 4): № ЭСФ уходит с приходом
+                "purchases", pay is null ? null : PurchaseFinishPayload.From(pay, s.OrderId, shiftId), SupplierDocNumber: supplier is null ? null : s.DocNumber.Text, SupplierDocDate: supplier is null ? null : s.DocDate,
+                EsfNumber: supplier is null ? null : s.Esf.Text, // 2026-11-26 (ТОП-15 п. 4): № ЭСФ уходит с приходом
+                UserComment: supplier is null ? null : s.Comment.Text)); // 2026-12-04 (В12)
         }
         catch (Exception ex)
         {
@@ -993,15 +1027,40 @@ public partial class PurchasesWindow
         {
             s.DocNumber.Text = ""; // 2026-10-30: номер накладной поставщика ушёл с приходом
             s.Esf.Text = "";       // 2026-11-26: и номер ЭСФ
+            s.Comment.Text = "";   // 2026-12-04: и комментарий
         }
         s.LandedTotal = 0; // 2026-11-05 (функция 11): доп. расходы ушли с этим приходом (доли — в строках задачи)
+        // 2026-12-04 (живая проверка): строки сверки «нет в накладной» (количество 0, только скан) после проведения оставались на странице — относились к этому приходу.
+        // Собираем до обнуления сканов.
+        var verifyExtras = s.Lines.Where(l => l.Quantity <= 0 && l.ScannedQty > 0).ToList();
+        if (s.Verify) // 2026-12-04: сверка относилась к этому приходу
+        {
+            s.Verify = false;
+            foreach (var l in s.Lines.ToList())
+                l.ScannedQty = 0;
+        }
         // Задача на диске — список очищаем сразу и готовимся к следующей накладной (заказ уже закрыт этой задачей — к новому приёму не привязываем).
         _bgWaiting.Add(jobId);
         _purchasePackBar?.ResetAfterPosting(); // 2026-11-12 (Л-9, решение владельца): приход поставлен в очередь — способ приёма снова «В штуках»
         foreach (var line in lines)
             ReceivingPackSizes.Remember(line); // 2026-11-07: «штук в упаковке» запоминается локально — в следующий раз подставится (в карточку товара на сервере не пишется)
-        foreach (var line in lines)
-            s.Lines.Remove(line);
+        var postedInvoices = s.Invoices.Select(e => e.Id).ToList(); // 2026-12-03: накладные этого приёма — проведены
+        s.Posting = true;
+        try
+        {
+            foreach (var line in lines.Concat(verifyExtras))
+                s.Lines.Remove(line);
+        }
+        finally
+        {
+            s.Posting = false;
+        }
+        if (verifyExtras.Count > 0)
+            PosLogger.Log($"Приём товара: строки сверки «нет в накладной» убраны после проведения ({verifyExtras.Count}): {string.Join(", ", verifyExtras.Take(10).Select(l => l.ProductName))}.", "STOCK");
+        if (postedInvoices.Count > 0)
+            NurMarketKassa.Services.InvoiceImport.InvoiceImportRegistry.MarkPosted(postedInvoices);
+        s.Invoices.Clear();
+        s.DocDate = null;
         if (s.OrderId is not null)
         {
             s.OrderId = null;
@@ -1058,6 +1117,8 @@ public partial class PurchasesWindow
             // Отказ сервера / не отправлялись: строки снова в списке — поправить и повторить (как при ошибке раньше); «исход неизвестен» остаётся в очереди.
             foreach (var back in BackgroundReceivingQueue.Instance.TakeBackLines(job.Id))
                 s.Lines.Add(back);
+            if (string.IsNullOrWhiteSpace(s.Comment.Text) && job.State.UserComment is { Length: > 0 } keptComment)
+                s.Comment.Text = keptComment; // 2026-12-04: приход не прошёл — комментарий не набирать заново
             ReceiveRender();
         }
         if (posted.Count > 0)
@@ -1072,7 +1133,12 @@ public partial class PurchasesWindow
                 await done.ShowDialog(this).ConfigureAwait(true);
             }
             else
+            {
                 noSupplierText = BackgroundResultText(job, out noSupplierWarning); // 2026-11-06: приход без поставщика — накладной нет, итог строкой
+                if (!string.IsNullOrWhiteSpace(s.Comment.Text)) // 2026-12-04: молча комментарий не теряем
+                    noSupplierText += " " + T("Комментарий не сохранён: без поставщика накладная не создаётся.", "Комментарий сакталган жок: жеткирүүчүсүз накладной түзүлбөйт.",
+                        "The comment was not saved: without a supplier no invoice is created.", "Yorum kaydedilmedi: tedarikçisiz fatura oluşmaz.", "Izoh saqlanmadi: yetkazib beruvchisiz yuk xati yaratilmaydi.");
+            }
         }
         else if (_receive == s)
             ReceiveMessage(BackgroundResultText(job, out _), warning: true);

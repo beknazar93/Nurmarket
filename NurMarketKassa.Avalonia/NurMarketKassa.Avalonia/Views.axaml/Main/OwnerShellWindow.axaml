@@ -1194,6 +1194,8 @@
                         <Border Grid.Column="2" Classes="card" x:Name="AttentionCard">
                             <StackPanel Spacing="12">
                                 <TextBlock x:Name="AttentionTitle" Classes="cardTitle"/>
+                                <!-- 2026-12-03 (задача D): «Сроки: N · Заканчивается: M · Нет в наличии: K» — переходы на «Склад» (OwnerShellWindow.Bell.cs). -->
+                                <WrapPanel x:Name="AttentionSummary" Orientation="Horizontal" Margin="0,0,-8,-8" IsVisible="False"/>
                                 <StackPanel x:Name="AttentionList" Spacing="8">
                                     <Border Classes="skel" Height="40"/>
                                     <Border Classes="skel" Height="40"/>

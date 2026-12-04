@@ -154,7 +154,7 @@ public static class ReceivingRepeatScan
         var c = (code ?? "").Trim();
         if (c.Length == 0)
             return null;
-        var list = lines as IReadOnlyCollection<ReceivingLineVm> ?? lines.ToList();
+        var list = lines.Where(l => !l.IsBonus).ToList(); // 2026-12-03: «+N» повторного скана — только в платную строку
         var byBarcode = list.FirstOrDefault(l => string.Equals(l.Barcode, c, StringComparison.OrdinalIgnoreCase));
         if (byBarcode is not null)
             return byBarcode;

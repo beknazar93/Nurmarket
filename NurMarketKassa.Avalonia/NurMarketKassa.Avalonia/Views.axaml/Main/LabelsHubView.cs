@@ -74,6 +74,9 @@ public sealed partial class LabelsHubView : UserControl
         ApplyMode();
         if (Mode == LabelsHubMode.Quick && BarcodePrintTabHost.CanPrint)
             Quick.Refresh();
+        // 2026-12-03: «Изменились цены» («Ценники на полки») отсчитывается с первого захода во вкладку.
+        if (!ShelfPriceTracker.HasBaseline && CatalogCacheService.Products.Count > 0)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => ShelfPriceTracker.Changed(CatalogCacheService.Products.ToList()), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>Закрытие окна/раздела: остановить таймеры печати.</summary>

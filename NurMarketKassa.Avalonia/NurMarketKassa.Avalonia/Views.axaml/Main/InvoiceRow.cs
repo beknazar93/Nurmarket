@@ -15,8 +15,11 @@ internal sealed class InvoiceRow : INotifyPropertyChanged
     public string LineId { get; init; } = "";
     public string ProductId { get; init; } = "";
     public string Code { get; init; } = "";
-    public string Barcode { get; set; } = "";
-    public string Name { get; init; } = "";
+    private string _barcode = "";
+    public string Barcode { get => _barcode; set { _barcode = value; RaiseAll(nameof(Barcode)); } }
+    private string _name = "";
+    /// <summary>2026-12-03: меняется после «✎ Изменить товар» (карточка товара из накладной).</summary>
+    public string Name { get => _name; set { _name = value; RaiseAll(nameof(Name)); } }
     public string Unit { get; init; } = "";
     /// <summary>Сколько «живёт» в приходе при открытии формы (проведено − возвращено + доприходы).</summary>
     public double OrigQty { get; init; }

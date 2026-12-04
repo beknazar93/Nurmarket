@@ -27,7 +27,7 @@ public partial class OperationsSettingsView
         var defaultRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         var defaultLabel = new TextBlock { Text = Tr.T("Гарантия по умолчанию, мес.:", "Демейки кепилдик, ай:", "Default warranty, months:", "Varsayılan garanti, ay:", "Odatiy kafolat, oy:"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
         defaultLabel.Bind(TextBlock.ForegroundProperty, defaultLabel.GetResourceObservable("BrushText"));
-        var defaultBox = new TextBox { Width = 90, MaxLength = 3, Name = "ElectronicsDefaultWarranty", Text = current.DefaultWarrantyMonths.ToString(CultureInfo.InvariantCulture) };
+        var defaultBox = new TextBox { Classes = { "digits" }, Width = 90, MaxLength = 3, Name = "ElectronicsDefaultWarranty", Text = current.DefaultWarrantyMonths.ToString(CultureInfo.InvariantCulture) };
         defaultRow.Children.Add(defaultLabel);
         defaultRow.Children.Add(defaultBox);
         ExchangeRulesPanel.Children.Add(defaultRow);
@@ -58,7 +58,7 @@ public partial class OperationsSettingsView
         {
             var serial = new CheckBox { Content = category, IsChecked = ElectronicsProfile.NeedsSerialIn(category, current.SerialCategories), FontSize = 13, MinWidth = 220, VerticalAlignment = VerticalAlignment.Center };
             serial.Bind(CheckBox.ForegroundProperty, serial.GetResourceObservable("BrushText"));
-            var months = new TextBox { Width = 70, MaxLength = 3, VerticalAlignment = VerticalAlignment.Center,
+            var months = new TextBox { Classes = { "digits" }, Width = 70, MaxLength = 3, VerticalAlignment = VerticalAlignment.Center,
                 Watermark = Tr.T("мес.", "ай", "mo.", "ay", "oy"),
                 Text = current.WarrantyByCategory.FirstOrDefault(kv => string.Equals(kv.Key, category, StringComparison.CurrentCultureIgnoreCase)) is { Key: not null } kv2 && kv2.Key.Length > 0
                     ? kv2.Value.ToString(CultureInfo.InvariantCulture) : "" };

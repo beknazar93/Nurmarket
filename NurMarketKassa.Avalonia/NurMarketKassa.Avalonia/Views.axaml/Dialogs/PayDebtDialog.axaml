@@ -193,7 +193,7 @@
                     <Grid x:Name="MixedGrid" ColumnDefinitions="Auto,160,*" IsEnabled="{Binding CanEditPayment}">
                         <TextBlock Grid.Column="0" Text="{Binding MixedNonCashLabel}" VerticalAlignment="Center"
                                    FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" Margin="0,0,10,0"/>
-                        <TextBox Grid.Column="1" x:Name="MixedNonCashBox" Text="{Binding MixedNonCashText, Mode=TwoWay}"
+                        <TextBox Classes="digits" Grid.Column="1" x:Name="MixedNonCashBox" Text="{Binding MixedNonCashText, Mode=TwoWay}"
                                  FontWeight="Bold" MinHeight="44"/>
                         <TextBlock Grid.Column="2" Text="{Binding MixedHint}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"
                                    Margin="12,0,0,0" Foreground="{DynamicResource BrushTextSoft}"/>
@@ -211,7 +211,7 @@
                     <Grid x:Name="PayAllGrid" ColumnDefinitions="Auto,160,Auto" IsEnabled="{Binding CanEditPayment}">
                         <TextBlock x:Name="PayAllLabelText" Grid.Column="0" Text="{Binding PayAllLabel}" VerticalAlignment="Center"
                                    FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" Margin="0,0,10,0"/>
-                        <TextBox Grid.Column="1" x:Name="PayAllAmountBox" Text="{Binding PayAllAmountText, Mode=TwoWay}"
+                        <TextBox Classes="digits" Grid.Column="1" x:Name="PayAllAmountBox" Text="{Binding PayAllAmountText, Mode=TwoWay}"
                                  FontWeight="Bold" MinHeight="44"/>
                         <Button Grid.Column="2" x:Name="PayAllButton" Classes="modal-primary" Margin="8,0,0,0"
                                 Content="{Binding PayAllButtonLabel}" Click="PayAll_Click"
@@ -326,7 +326,7 @@
                                                VerticalAlignment="Center" FontStyle="Italic" Foreground="{DynamicResource BrushWarning}"/>
                                     <!-- 2026-10-21 (ревью денег, A2): долг без продажи — сумма без поля и без «Оплатить» (только «одной суммой»). -->
                                     <TextBlock Text="{Binding AmountDisplay}" IsVisible="{Binding IsNoSale}" VerticalAlignment="Center" FontWeight="Bold"/>
-                                    <TextBox Text="{Binding AmountToPayText, Mode=TwoWay}" IsVisible="{Binding CanPayByReceipt}"
+                                    <TextBox Classes="digits" Text="{Binding AmountToPayText, Mode=TwoWay}" IsVisible="{Binding CanPayByReceipt}"
                                              IsEnabled="{Binding DataContext.CanEditPayment, RelativeSource={RelativeSource AncestorType=Window}}"
                                              FontWeight="Bold"
                                              MinHeight="44"

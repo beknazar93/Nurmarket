@@ -183,6 +183,12 @@ public partial class OperationsSettingsView : UserControl
         OpsCardList.Children.Add(new PurchaseEditSettingsCard());
         // 2026-11-09: «Спрашивать количество при повторном скане» (Склад → Приёмка и Закупки → Приём товара) — один тумблер, по умолчанию ВКЛ.
         OpsCardList.Children.Add(new ReceivingRepeatScanSettingsCard());
+        // 2026-12-03 (отзыв клиента): «Отложенный чек остаётся отложенным, пока не откроют сами» — только в кассе, по умолчанию ВЫКЛ.
+        if (!NurMarketKassa.Services.AppMode.IsOwner)
+            OpsCardList.Children.Add(new HeldReceiptSettingsCard());
+        // 2026-12-03 (просьба владельца): «Запомнить последний поиск» — только в кассе, по умолчанию ВЫКЛ.
+        if (!NurMarketKassa.Services.AppMode.IsOwner)
+            OpsCardList.Children.Add(new RememberSearchSettingsCard());
         // 2026-11-14 (П0-1): «Налоги и ККМ» — режим фискализации, ставки НДС и НсП; только владелец и администратор, только когда сервер знает fiscal_kassa (FiscalSettingsCard).
         OpsCardList.Children.Add(new FiscalSettingsCard());
         // 2026-10-30: тумблеры возможностей Нур Советника — карточка из кода сразу за карточкой Telegram-бота и ключей ИИ.

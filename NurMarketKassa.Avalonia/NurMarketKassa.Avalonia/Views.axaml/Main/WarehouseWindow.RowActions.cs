@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
 
@@ -102,6 +103,10 @@ public partial class WarehouseWindow
         menu.Items.Add(NoFactoryRowMenuItem(product)); // 2026-11-21: отметка «Без заводского штрихкода» (хлеб, выпечка…) — товар стоит в начале каталога кассы
         menu.Items.Add(RowMenuItem(Tr.T("Загрузить фото", "Сүрөт жүктөө", "Upload photo", "Fotoğraf yükle", "Rasm yuklash"),
             IconPhoto, UploadPhoto_Click, product));
+        // 2026-12-04 (удалить фото / сделать главным): загрузка осталась отдельным пунктом, как была; управление уже загруженными — вторым.
+        menu.Items.Add(RowMenuItem(ProductPhotosWindow.MenuText, IconPhoto, ManagePhotos_Click, product));
+        // 2026-12-04 (задача 5): выгрузка товаров в Excel — сразу выбрана категория этого товара.
+        menu.Items.Add(RowMenuItem(ProductBulkWindow.ExportText, IconReceipts, ExportCategory_Click, product));
         // «Удалить» — последним, под чертой и красным: не рядом с частыми действиями (подтверждение — в самом обработчике).
         menu.Items.Add(new Separator());
         menu.Items.Add(RowMenuItem(Tr.T("Удалить", "Өчүрүү", "Delete", "Sil", "O'chirish"),

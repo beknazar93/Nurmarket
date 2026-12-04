@@ -865,6 +865,28 @@ public sealed partial class CatalogApiService : ICatalogApiService
         return null;
     }
 
+    // 2026-12-04 (удалить фото / сделать главным): работа с уже загруженными фото товара — те же адреса, что у загрузки.
+    public Task<JsonElement> ListProductImagesAsync(string productId, CancellationToken ct = default) =>
+        _client.RequestAsync(HttpMethod.Get, $"api/main/products/{Uri.EscapeDataString(productId.Trim())}/images/", null, null, ct);
+
+    public Task SetProductImagePrimaryAsync(string productId, string imageId, bool isPrimary, CancellationToken ct = default) =>
+        _client.RequestAsync(HttpMethod.Patch, ProductImagePath(productId, imageId), new Dictionary<string, object?> { ["is_primary"] = isPrimary }, null, ct);
+
+    public async Task DeleteProductImageAsync(string productId, string imageId, CancellationToken ct = default)
+    {
+        try
+        {
+            await _client.RequestAsync(HttpMethod.Delete, ProductImagePath(productId, imageId), null, null, ct).ConfigureAwait(false);
+        }
+        catch (ApiException ex) when (ex.StatusCode == 404)
+        {
+            // фото уже удалили (с сайта или с телефона) — цель достигнута
+        }
+    }
+
+    private static string ProductImagePath(string productId, string imageId) =>
+        $"api/main/products/{Uri.EscapeDataString(productId.Trim())}/images/{Uri.EscapeDataString(imageId.Trim())}/";
+
     public async Task<int> GetWeightProductCountAsync(CancellationToken ct = default)
     {
         var qs = new Dictionary<string, string> { ["is_weight"] = "true", ["page"] = "1", ["page_size"] = "1" };

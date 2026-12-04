@@ -131,6 +131,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private CheckBox LowPerformanceModeCheck => _screenView.LowPerformanceModeCheck;
         private CheckBox AutostartCheck => _screenView.AutostartCheck;
         private CheckBox AutoTouchKeyboardCheck => _screenView.AutoTouchKeyboardCheck;
+        private CheckBox OwnKeyboardCheck => _screenView.OwnKeyboardCheck;
         private CheckBox ShowCatalogPhotosCheck => _screenView.ShowCatalogPhotosCheck;
         private RadioButton LanguageRussianRadio => _screenView.LanguageRussianRadio;
         private RadioButton LanguageKyrgyzRadio => _screenView.LanguageKyrgyzRadio;
@@ -405,6 +406,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
 #endif
             AutostartCheck.IsChecked = prefs.Autostart || AutostartHelper.IsEnabled();
             AutoTouchKeyboardCheck.IsChecked = prefs.AutoShowTouchKeyboard;
+            OwnKeyboardCheck.IsChecked = prefs.OwnScreenKeyboard; // 2026-12-03
             ShowCatalogPhotosCheck.IsChecked = prefs.ShowCatalogPhotos;
             foreach (var (radio, language) in LanguageRadios())
             {
@@ -897,7 +899,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
         {
             if (c is RadioButton { Classes: var tabClasses } && tabClasses.Contains("SectionTab"))
                 return true; // вкладка раздела — переход, а не значение
-            for (var node = c; node is not null && !ReferenceEquals(node, page); node = node.LogicalParent)
+            if (c is Avalonia.Controls.Primitives.ToggleButton { Classes: var headClasses } && headClasses.Contains("SettingsGroupHeader"))
+                return true; // 2026-12-03 (живая проверка): раскрыли «Производительность» и «Закрыть» — спрашивало про несохранённое; заголовок раздела — не значение
+            for(var node = c; node is not null && !ReferenceEquals(node, page); node = node.LogicalParent)
                 if (node is StyledElement { Classes: var classes } && classes.Contains(ImmediateSettingClass))
                     return true;
             return false;
@@ -2306,6 +2310,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
             prefs.TrueFullscreen = TrueFullscreenCheck.IsChecked == true;
             prefs.Autostart = AutostartCheck.IsChecked == true;
             prefs.AutoShowTouchKeyboard = AutoTouchKeyboardCheck.IsChecked == true;
+            prefs.OwnScreenKeyboard = OwnKeyboardCheck.IsChecked == true; // 2026-12-03: выключили — открытая своя клавиатура прячется
+            if (!prefs.OwnScreenKeyboard)
+                NurMarketKassa.AvaloniaHost.Services.OwnKeyboard.Hide();
             prefs.ShowCatalogPhotos = ShowCatalogPhotosCheck.IsChecked == true;
             foreach (var product in CatalogCacheService.Products)
                 product.RefreshPhotoVisibility();

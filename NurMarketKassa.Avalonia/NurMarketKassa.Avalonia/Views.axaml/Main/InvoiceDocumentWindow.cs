@@ -321,6 +321,8 @@ public sealed partial class InvoiceDocumentWindow : Window
                 _r.SupplierDocNumber + (_r.SupplierDocDate is { } sd ? " · " + sd.ToString("dd.MM.yyyy", Ru) : ""));
         if (_r.EsfNumber.Length > 0) // 2026-11-26 (ТОП-15 п. 4): номер ЭСФ поставщика
             Item(T("№ ЭСФ", "ЭСФ №", "ESF no.", "ESF no.", "ESF №"), _r.EsfNumber);
+        if (DocumentNumberingCore.UserCommentFromText(_r.Comment) is { Length: > 0 } userComment) // 2026-12-04 (В12): комментарий кассира к приходу; длинный — коротко, целиком в подсказке
+            Item(T("Комментарий", "Комментарий", "Comment", "Yorum", "Izoh"), userComment.Length > 60 ? userComment[..60].TrimEnd() + "…" : userComment, userComment.Length > 60 ? userComment : null);
         Item(T("Принял", "Кабыл алды", "Received by", "Kabul eden", "Qabul qildi"), _r.CreatedBy.Length > 0 ? _r.CreatedBy : "—");
         Item(T("Дата", "Күнү", "Date", "Tarih", "Sana"), _r.CreatedAt?.ToString("dd.MM.yyyy HH:mm", Ru) ?? "—", _edit ? soon : null, grey: _edit); // дата проведения (created_at) сервер не меняет
         if (_showMoney)
@@ -685,6 +687,8 @@ public sealed partial class InvoiceDocumentWindow : Window
         var supplierDoc = PurchaseNumberUi.WithEsf(PurchaseNumberUi.SupplierDocText(_r.SupplierDocNumber, _r.SupplierDocDate), _r.EsfNumber); // 2026-11-26: ЭСФ — в примечании печатной копии
         var totals = withMarkup && _showMoney ? (MarkupTotals?)ReceiptMarkupLog.Totals(_rows.Where(x => x.Qty > 0).Select(x => (x.Qty, x.Purchase, new MarkupView(InvoiceMath.MarkupFromSale(x.Purchase, x.Sale), x.Sale, 0, x.SaleEstimated, false, false)))) : null;
         var note = PurchaseDocs.ReceiptNote(supplierDoc.Length > 0 ? char.ToUpperInvariant(supplierDoc[0]) + supplierDoc[1..] : null, totals);
+        if (DocumentNumberingCore.UserCommentFromText(_r.Comment) is { Length: > 0 } userComment) // 2026-12-04 (В12)
+            note = (note is { Length: > 0 } ? note + "\n" : "") + T("Комментарий: ", "Комментарий: ", "Comment: ", "Yorum: ", "Izoh: ") + userComment;
         // «ИСПРАВЛЕНО · версия N от … · причина: …» — шапкой примечания у правленной накладной.
         if (ReceiptEditService.CorrectedStamp(_store.Get(_r.Id)) is { } stamp)
             note = stamp + (note is { Length: > 0 } ? "\n" + note : "");

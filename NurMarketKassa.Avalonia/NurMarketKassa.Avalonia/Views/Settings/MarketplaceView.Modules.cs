@@ -43,13 +43,13 @@ public partial class MarketplaceView
                     ClearLocalModuleFlag(id);
                 else if (id is ModuleIds.Estimate or ModuleIds.Rental)
                     SetLocalModuleFlag(id);
-                else if (id is ModuleIds.Repair or ModuleIds.TradeIn)
+                else if (id is ModuleIds.Repair or ModuleIds.TradeIn && !TariffGate.AllIncludedInPlan) // 2026-12-03: на «Стандарте» ключ не спрашиваем
                 {
                     UnlockServiceDesk(id); // по-старому: ключ
                     return;
                 }
                 else
-                    AddonRequestAlert(owner, Tr.T("Модуль", "Модуль", "Module", "Modül", "Modul"), CompanyModules.Describe(new ModuleChangeResult(ModuleChangeStatus.Unsupported)) ?? "", PosAlertKind.Info);
+                    AddonRequestAlert(owner, Tr.T("Модуль", "Модуль", "Module", "Modül", "Modul"), CompanyModules.Describe(id is ModuleIds.Repair or ModuleIds.TradeIn ? result : new ModuleChangeResult(ModuleChangeStatus.Unsupported)) ?? "", PosAlertKind.Info);
             }
             else
             {

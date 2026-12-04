@@ -226,7 +226,7 @@ internal static class DialogScreenFit
         if (OperatingSystem.IsAndroid() || window.WindowState != WindowState.Normal)
             return false;
         var name = window.GetType().Name;
-        if (name.Contains("CustomerDisplay", StringComparison.Ordinal) || name is "SplashWindow" or "MainWindow" or "OwnerShellWindow")
+        if (name.Contains("CustomerDisplay", StringComparison.Ordinal) || name is "SplashWindow" or "MainWindow" or "OwnerShellWindow" or "OwnKeyboardWindow") // 2026-12-03: клавиатура сама выбирает место
             return false;
         var main = (Avalonia.Application.Current?.ApplicationLifetime
             as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
@@ -263,7 +263,7 @@ internal static class DialogScreenFit
             if (window.WindowState != WindowState.Normal)
                 return;
             var name = window.GetType().Name;
-            if (name.Contains("CustomerDisplay", StringComparison.Ordinal) || name is "SplashWindow" or "MainWindow" or "OwnerShellWindow")
+            if (name.Contains("CustomerDisplay", StringComparison.Ordinal) || name is "SplashWindow" or "MainWindow" or "OwnerShellWindow" or "OwnKeyboardWindow") // 2026-12-03
                 return;
             var main = (Avalonia.Application.Current?.ApplicationLifetime
                 as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;

@@ -113,6 +113,10 @@ public static class SupplierDebtRecorder
     /// <summary>Журнал изменился (окна перечитывают очередь). Может прийти не с UI-потока.</summary>
     public static event Action? Changed;
 
+    /// <summary>2026-12-03 (живая проверка 1.18.2: после приёмки в «Поставщиках» оставался старый долг): долг поставщику (id) записан на сервере — открытый список
+    /// и карточка перечитывают именно этого поставщика. Может прийти не с UI-потока.</summary>
+    public static event Action<string>? DebtRecorded;
+
     private static string CurrentCompany => CompanyIdOverride ?? CompanyInfoService.LastCompany?.Id ?? "";
     private static string CurrentProgram => AppMode.IsOwner ? "owner" : "kassa";
 
@@ -401,6 +405,8 @@ public static class SupplierDebtRecorder
         e.UpdatedAt = DateTime.Now;
         var saved = Save(list);
         RaiseChanged();
+        try { DebtRecorded?.Invoke(e.SupplierId); }
+        catch (Exception ex) { PosLogger.Log($"Долги поставщикам: обработчик записанного долга упал ({ex.Message}).", "WARNING"); }
         var kind = outcome switch
         {
             "server" => SupplierDebtResultKind.ServerCreated,

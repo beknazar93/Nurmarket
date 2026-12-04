@@ -63,6 +63,7 @@ public partial class WarehouseWindow
         Closed += (_, _) => _barcodesHub?.Shutdown();
         InitLabelsRequests(); // входы из Маркетплейса и прихода (WarehouseWindow.LabelsEntry.cs)
         InitBulkBar(); // 2026-11-22: выбор галочками и панель массовых действий (WarehouseWindow.BulkBar.cs)
+        InitShopHealth(); // 2026-12-04: «Проверка магазина» в шапке склада (WarehouseWindow.ShopHealth.cs)
     }
 
     /// <summary>Название единственной вкладки печати и редакторов.</summary>

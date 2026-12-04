@@ -16,6 +16,22 @@ public partial class OrderDiscountDialog : Window
     public string DiscountValue { get; private set; } = "";
     public bool ClearRequested { get; private set; }
 
+    /// <summary>2026-12-03: вместо скидки нажали «Изменить цену» — окно цены открывает вызывающий.</summary>
+    public bool PriceRequested { get; private set; }
+
+    /// <summary>2026-12-03: показать «Изменить цену товара» (только в режиме позиции и только тому, кому это разрешено).</summary>
+    public void OfferPriceChange()
+    {
+        ChangePriceButton.Content = LinePriceDialog.ActionText;
+        ChangePriceButton.IsVisible = true;
+    }
+
+    private void ChangePrice_Click(object? sender, RoutedEventArgs e)
+    {
+        PriceRequested = true;
+        Close(true);
+    }
+
     // 2026-10-04: переключение тумблера кассиром запоминается (UserPreferences.DiscountModePercent),
     // программные установки при открытии окна — нет.
     private bool _initializing = true;

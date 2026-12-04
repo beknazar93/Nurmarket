@@ -348,6 +348,7 @@ public sealed class BarcodeExtrasDialog : Window
         Avalonia.Automation.AutomationProperties.SetName(row.Name, T("Название варианта", "Вариантын аталышы", "Variant name", "Varyant adı", "Variant nomi") + " " + code);
         row.Qty = SectionCards.Field(new TextBox
         {
+            Classes = { "digits" },
             Text = qty > 0 ? MoneyText.Qty(qty) : "" /* 2026-11-21: общий форматтер количества (запятая; разбор поля её принимает) */, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
         });

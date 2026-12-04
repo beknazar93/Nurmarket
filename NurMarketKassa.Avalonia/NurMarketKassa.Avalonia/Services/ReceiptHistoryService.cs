@@ -734,7 +734,7 @@ public static class ReceiptHistoryService
         {
             // Тот же построитель и та же пометка, что у чека, который напечатала сама оплата
             // (PosCheckoutService.CompleteOfflineCheckoutAsync), но с временем продажи.
-            var note = local.IsAutonomous ? "АВТОНОМНЫЙ РЕЖИМ" : "ОФФЛАЙН (ожидает выгрузку)";
+            var note = local.IsAutonomous ? "АВТОНОМНЫЙ РЕЖИМ" : local.BackgroundSend ? null : "ОФФЛАЙН (ожидает выгрузку)"; // 2026-12-03: фоновая отправка — без «офлайн»
             return CartReceiptTextBuilder.BuildSimpleReceipt(
                 local.CartJson,
                 note,
@@ -929,7 +929,7 @@ public static class ReceiptHistoryService
 
             text ??= CartReceiptTextBuilder.BuildSimpleReceipt(
                 sale.CartJson ?? "{}",
-                sale.SavedOffline ? "ОФФЛАЙН (ожидает выгрузку)" : null,
+                sale.SavedOffline && sale.QueueEntryId is null ? "ОФФЛАЙН (ожидает выгрузку)" : null, // 2026-12-03: фоновая отправка — без «офлайн»
                 sale.PaymentMethod,
                 sale.CashReceivedText,
                 receiptTime: sale.SoldAt,
@@ -1162,6 +1162,9 @@ public static class ReceiptHistoryService
             return Tr.T("Требует проверки", "Текшерүү керек", "Needs review", "Kontrol gerekli", "Tekshirish kerak");
         if (entry.IsFailedUpload)
             return Tr.T("Ошибка отправки", "Жөнөтүү катасы", "Send error", "Gönderme hatası", "Yuborishda xato");
+        // 2026-12-03 (оплата моментальная): чек фоновой отправки при живом сервере — «Отправляется…», не «ждёт»/«офлайн».
+        if (entry.IsPendingUpload && entry.Local!.BackgroundSend && !ServerOutageMonitor.IsOutage)
+            return Tr.T("Отправляется…", "Жөнөтүлүүдө…", "Sending…", "Gönderiliyor…", "Yuborilmoqda…");
         if (entry.IsPendingUpload)
             return Tr.T("Ждёт отправки", "Жөнөтүүнү күтөт", "Waiting to be sent", "Gönderilmeyi bekliyor", "Yuborilishini kutmoqda");
         if (entry.IsLocal)

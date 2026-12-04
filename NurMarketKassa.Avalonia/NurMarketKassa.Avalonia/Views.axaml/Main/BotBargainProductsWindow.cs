@@ -262,8 +262,8 @@ public sealed class BotBargainProductsWindow : Window
         allowed.Items.Add(new ComboBoxItem { Content = T("Разрешён", "Уруксат", "Allowed", "İzinli", "Ruxsat"), Tag = "true" });
         allowed.Items.Add(new ComboBoxItem { Content = T("Запрещён", "Тыюу салынган", "Forbidden", "Yasak", "Taqiqlangan"), Tag = "false" });
         allowed.SelectedIndex = p.Allowed switch { true => 1, false => 2, _ => 0 };
-        var minPrice = new TextBox { MaxLength = 14, Text = p.MinPrice is { } mp ? mp.ToString("0.##", CultureInfo.InvariantCulture) : "" };
-        var maxDiscount = new TextBox { MaxLength = 6, Text = p.MaxDiscountPercent is { } md ? md.ToString("0.##", CultureInfo.InvariantCulture) : "" };
+        var minPrice = new TextBox { Classes = { "digits" }, MaxLength = 14, Text = p.MinPrice is { } mp ? mp.ToString("0.##", CultureInfo.InvariantCulture) : "" };
+        var maxDiscount = new TextBox { Classes = { "digits" }, MaxLength = 6, Text = p.MaxDiscountPercent is { } md ? md.ToString("0.##", CultureInfo.InvariantCulture) : "" };
         var status = Soft("", 12.5);
         var save = Btn(T("Сохранить", "Сактоо", "Save", "Kaydet", "Saqlash"), primary: true);
 

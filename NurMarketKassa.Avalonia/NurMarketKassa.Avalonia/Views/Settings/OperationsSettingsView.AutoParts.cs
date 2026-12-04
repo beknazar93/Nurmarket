@@ -25,7 +25,7 @@ public partial class OperationsSettingsView
         var daysRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         var daysLabel = new TextBlock { Text = Tr.T("Срок возврата, дней:", "Кайтаруу мөөнөтү, күн:", "Return period, days:", "İade süresi, gün:", "Qaytarish muddati, kun:"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
         daysLabel.Bind(TextBlock.ForegroundProperty, daysLabel.GetResourceObservable("BrushText"));
-        var daysBox = new TextBox { Width = 90, Text = AutoPartsRules.GetReturnDays().ToString(CultureInfo.InvariantCulture), MaxLength = 3 };
+        var daysBox = new TextBox { Classes = { "digits" }, Width = 90, Text = AutoPartsRules.GetReturnDays().ToString(CultureInfo.InvariantCulture), MaxLength = 3 };
         var noInstalled = new CheckBox { Content = Tr.T("Не принимать установленные детали и электрику", "Орнотулган тетиктерди жана электриканы кабыл албоо", "Do not accept installed parts and electrical parts", "Takılmış parçaları ve elektrik aksamını kabul etme", "O'rnatilgan detallar va elektrikani qabul qilmaslik"),
             IsChecked = AutoPartsRules.GetNoInstalled(), FontSize = 13, Margin = new Thickness(0, 4, 0, 0) };
         noInstalled.Bind(CheckBox.ForegroundProperty, noInstalled.GetResourceObservable("BrushText"));

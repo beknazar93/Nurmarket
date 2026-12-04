@@ -158,6 +158,8 @@ public sealed partial class SyncService : IDisposable
             OfflinePendingSalesStore.MarkFailed(entry.Id, "Синхронизация была прервана перезапуском кассы.", retryable: true);
         }
 
+        QueuedSaleRef.Reconcile(); // 2026-12-03: чек отправлен, а привязки к номеру продажи не успели перенестись (программу закрыли)
+
         // 2026-09-29: сервер ожил после аварии — очередь досылается сразу, а не через 45 с.
         ServerOutageMonitor.Recovered += OnServerRecovered;
         SessionExpiryMonitor.Changed += OnSessionChanged; // 2026-10-30
@@ -172,6 +174,68 @@ public sealed partial class SyncService : IDisposable
         };
         _loopTask = RunLoopAsync(_cts.Token);
         Current = this; // 2026-11-06: «Неотправленное» отправляет записи тем же путём (SyncService.Outbox.cs)
+    }
+
+    /// <summary>2026-12-03: паузы фоновой отправки чека, оформленного при живом сервере (0 — сразу). Всего ~1,5 мин; дальше чек досылает обычный цикл (45 с) или «сервер ожил».</summary>
+    internal static readonly TimeSpan[] BackgroundSendPauses =
+    {
+        TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30),
+    };
+
+    /// <summary>2026-12-03 (владелец: «делай отправку фоново, чтобы оплата проходила моментально»): чек только что оформлен локально с ключом = id записи —
+    /// отправляем сразу и повторяем с паузами, пока он в очереди. Проход очереди один на всех (_syncGate): одновременной двойной отправки одного чека нет,
+    /// а сервер по ключу вернёт ту же продажу (replayed) при любом повторе.</summary>
+    public void SendInBackground(string entryId)
+    {
+        if (_disposed || _autonomous.IsCurrentSessionAutonomous || string.IsNullOrWhiteSpace(entryId))
+            return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                foreach (var pause in BackgroundSendPauses)
+                {
+                    if (pause > TimeSpan.Zero)
+                        await Task.Delay(pause, _cts.Token).ConfigureAwait(false);
+                    // Авария/вход заново — очередь дошлёт событие «сервер ожил»/«вошли» (OnServerRecovered/OnSessionChanged).
+                    if (_disposed || ServerOutageMonitor.IsOutage || SessionExpiryMonitor.IsExpired)
+                        return;
+                    var entry = OfflinePendingSalesStore.TryGetById(entryId);
+                    if (entry is null || entry.CheckoutCompleted || entry.ReviewNeeded
+                        || string.Equals(entry.Status, OfflineSaleEntry.Synced, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(entry.Status, OfflineSaleEntry.Failed, StringComparison.OrdinalIgnoreCase))
+                        return;
+                    if (!IsOnline)
+                        await ProbeNowAsync(_cts.Token).ConfigureAwait(false);
+                    if (IsOnline)
+                        await SyncPendingAsync(_cts.Token, waitForGate: true).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Фоновая отправка чека {entryId} не завершена: {ex.Message} — досылка продолжит по циклу.", "OFFLINE");
+            }
+        });
+    }
+
+    /// <summary>2026-12-03: сколько подряд сетевых сбоев фоновой отправки (сбрасывается успехом). «Автономно» объявляем только при настоящей недоступности:
+    /// не меньше трёх сбоев подряд И чек ждёт дольше минуты — а не из-за одного медленного ответа.</summary>
+    private int _backgroundNetFailures;
+
+    internal static readonly TimeSpan BackgroundOutageAfter = TimeSpan.FromSeconds(60);
+
+    private bool IsSoftBackgroundFailure(OfflineSaleEntry entry)
+    {
+        if (!entry.BackgroundSend)
+            return false;
+        var failures = Interlocked.Increment(ref _backgroundNetFailures);
+        var soft = failures < 3 || DateTimeOffset.Now - entry.CreatedAt < BackgroundOutageAfter;
+        if (soft)
+            PosLogger.Log($"OFFLINE replay: фоновая отправка чека {entry.Id} — сетевой сбой {failures} подряд, «Автономно» не объявляем (повторим).", "OFFLINE");
+        return soft;
     }
 
     private void OnQueueAppended()
@@ -524,6 +588,9 @@ public sealed partial class SyncService : IDisposable
                 OfflinePendingSalesStore.MarkSynced(entry.Id, saleId);
                 OfflinePendingSalesStore.RemoveSynced(entry.Id);
                 Interlocked.Increment(ref _replayedCount);
+                Interlocked.Exchange(ref _backgroundNetFailures, 0); // 2026-12-03: сервер ответил — счёт сбоев фоновой отправки заново
+                if (entry.BackgroundSend)
+                    BackgroundCheckoutNotice.RaiseSent(entry.Id, saleId);
                 // Соседи перестают вычитать этот чек из остатка, как только увидят его на сервере.
                 Lan.LanJournal.PublishUploaded(entry.Id, saleId);
             }
@@ -546,6 +613,12 @@ public sealed partial class SyncService : IDisposable
                 OfflinePendingSalesStore.MarkFailed(entry.Id, ServerOutageMonitor.Describe(ex), retryable: true);
                 PosLogger.Log($"OFFLINE replay: чек {entry.Id} — ошибка запроса без обрыва связи, пропускаю: {ex.Message}", "OFFLINE");
             }
+            catch (HttpRequestException ex) when (IsSoftBackgroundFailure(entry))
+            {
+                // 2026-12-03: фоновая отправка только что оформленного чека — сбой связи не включает «Автономно» сразу; чек ждёт, SendInBackground повторит с паузой.
+                OfflinePendingSalesStore.MarkFailed(entry.Id, ServerOutageMonitor.Describe(ex), retryable: true);
+                break;
+            }
             catch (HttpRequestException ex)
             {
                 // 2026-10-29: «Офлайн» ставим только при настоящем обрыве (есть причина от сокета/TLS); иначе (3 сбоя подряд) просто стоп прохода.
@@ -559,6 +632,12 @@ public sealed partial class SyncService : IDisposable
                 // не авария.
                 if (ex.InnerException is not null)
                     ServerOutageMonitor.ReportFailure(ReplayContext, ex, hard: true);
+                break;
+            }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested && IsSoftBackgroundFailure(entry))
+            {
+                // 2026-12-03: медленный ответ на фоновую отправку — не «офлайн» (см. IsSoftBackgroundFailure); тот же ключ уйдёт повтором.
+                OfflinePendingSalesStore.MarkFailed(entry.Id, ServerOutageMonitor.Describe(ex), retryable: true);
                 break;
             }
             catch (TaskCanceledException ex)
@@ -615,7 +694,8 @@ public sealed partial class SyncService : IDisposable
                 if (ex.StatusCode is 408 or (>= 502 and <= 599))
                 {
                     stopBatch = true;
-                    ServerOutageMonitor.ReportFailure(ReplayContext, ex, hard: true);
+                    if (!IsSoftBackgroundFailure(entry)) // 2026-12-03: фоновая отправка — шлюз/таймаут один раз ещё не авария
+                        ServerOutageMonitor.ReportFailure(ReplayContext, ex, hard: true);
                 }
                 else if (ex.StatusCode is 409 or 423 or 425 or 429 && !debtBusinessReject)
                 {
@@ -706,6 +786,10 @@ public sealed partial class SyncService : IDisposable
     /// В шапке кассы об этом же говорит красная плашка «Отклонено: M» (MainStatusViewModel).</summary>
     private static void NotifyOwnerAboutRejected(OfflineSaleEntry entry, string? reason)
     {
+        // 2026-12-03 (оплата моментальная, отправка в фоне): покупатель уже ушёл — кассир должен ЗАМЕТИТЬ отказ сервера сразу (тост под шапкой + красная плашка «Отклонено»),
+        // чек не теряется: «Требует проверки» в «Истории кассы» с действиями «Повторить отправку» / «Закрыть без отправки».
+        if (entry.BackgroundSend && !entry.OwnerNotified)
+            BackgroundCheckoutNotice.RaiseRejected(entry, reason);
         try
         {
             if (entry.OwnerNotified)

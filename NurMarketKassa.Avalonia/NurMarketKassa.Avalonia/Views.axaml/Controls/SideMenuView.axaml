@@ -573,6 +573,25 @@
                                        TextTrimming="CharacterEllipsis"/>
                         </Grid>
                     </Button>
+                    <!-- 2026-12-03: проверка цены без чека (подпись — в коде, 5 языков). -->
+                    <Button x:Name="OldPriceCheckButton" Classes="sidebar-menu-item" Click="PriceCheck_Click">
+                        <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
+                            <Path Grid.Column="0"
+                                  Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  VerticalAlignment="Center"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.7"
+                                  StrokeLineCap="Round"
+                                  StrokeJoin="Round"
+                                  Data="M3,12 L12,3 H21 V12 L12,21 Z M16,7 V8"/>
+                            <TextBlock Grid.Column="2" x:Name="OldPriceCheckText"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                    </Button>
                     <Button Classes="sidebar-menu-item"
                             IsVisible="{Binding CanViewWarehouse}"
                             Command="{Binding NavigateWarehouseCommand}">
@@ -1444,6 +1463,15 @@
                                     </StackPanel>
                                     <Border x:Name="DeferredCartsCount" Classes="km-count"><TextBlock/></Border>
                                 </Panel>
+                            </Button>
+                        </Panel>
+                        <!-- 2026-12-03: проверка цены без чека. -->
+                        <Panel Classes="km-cell">
+                            <Button x:Name="MiPriceCheck" Classes="km-tile sales km-act" Click="PriceCheck_Click">
+                                <StackPanel Classes="km-tile-body">
+                                    <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="M3,12 L12,3 H21 V12 L12,21 Z M16,7 V8"/></Border>
+                                    <TextBlock x:Name="NewPriceCheckText" Classes="km-tile-text"/>
+                                </StackPanel>
                             </Button>
                         </Panel>
                         <Panel Classes="km-cell">

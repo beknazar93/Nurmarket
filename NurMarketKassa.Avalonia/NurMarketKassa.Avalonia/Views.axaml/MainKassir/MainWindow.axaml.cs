@@ -25,6 +25,7 @@ using ApiThrottle = NurMarketKassa.Services.Api.ApiThrottle; // 2026-10-30: «С
 using NurMarketKassa.Services.Hardware;
 using NurMarketKassa.Ui.Shared;
 using NurMarketKassa.ViewModels.Main;
+using NurMarketKassa.AvaloniaHost.Views.MainKassir.Layouts;
 
 namespace NurMarketKassa.AvaloniaHost.Views.MainKassir;
 
@@ -230,6 +231,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnArrowKeyTunnel, RoutingStrategies.Tunnel);
         // 2026-10-20: Enter готового скана — сканеру, раньше «Оплаты» и кнопки с фокусом (см. OnScanEnterTunnel).
         AddHandler(KeyDownEvent, OnScanEnterTunnel, RoutingStrategies.Tunnel);
+        InstallRememberedSearchSelection(); // 2026-12-03: «Запомнить последний поиск»
         InstallPopupScanHook();
         // 2026-09-16, тоже Tunnel и по той же причине: если фокус остался внутри списка
         // каталога (обычное дело после клика мышкой по плитке товара — фокус оседает на кнопке
@@ -799,6 +801,12 @@ public partial class MainWindow : Window
         // поднимало её наверх, закрыть можно было лишь крестиком osk).
         if (OperatingSystem.IsWindows() && WindowsOperatingSystemKeyboardService.TryCloseVisible())
             return;
+        // 2026-12-03: своя клавиатура — то же правило: повторное нажатие прячет.
+        if (OwnKeyboard.IsShown)
+        {
+            OwnKeyboard.Hide();
+            return;
+        }
         App.GetRequiredService<IOperatingSystemKeyboardService>().ShowSystemKeyboard();
 
         // 2026-09-30, «экранная клавиатура не работает»: без поля ввода в фокусе набранное на
@@ -862,6 +870,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        // 2026-12-04: «Простая касса» — свои клавиши крупных кнопок (F2, F3…); группа быстрых товаров на той же клавише важнее.
+        if (SimpleView is { } simple && !_viewModel.IsSideMenuOpen && simple.TryHandleKey(e, FocusManager?.GetFocusedElement() is TextBox))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // 2026-10-28: F5 — «Обновить» (как кнопка ⟳ во всех видах кассы). Если на F5 назначена группа быстрых товаров — она важнее.
         if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None && !_viewModel.Catalog.HasProductsInHotkeyGroup("F5"))
         {
@@ -890,6 +905,13 @@ public partial class MainWindow : Window
             if (_viewModel.IsSideMenuOpen)
             {
                 _viewModel.CloseSideMenu();
+                return;
+            }
+
+            // 2026-12-04: в «Простой кассе» Esc сначала закрывает страницу кнопок и возвращает чек.
+            if (SimpleView?.ClosePage() == true)
+            {
+                RestoreScannerFocus();
                 return;
             }
 
@@ -1022,6 +1044,13 @@ public partial class MainWindow : Window
         if (focused is TextBox || ActiveCatalogSurface?.ContainsFocus(focused) == true)
             return;
 
+        // 2026-12-04: в «Простой кассе» стрелки вверх/вниз выбирают строку чека.
+        if (e.Key is Key.Up or Key.Down && SimpleView?.MoveSelection(e.Key == Key.Up ? -1 : 1) == true)
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (ActiveCatalogSurface?.TryEnterCatalogNavigation() == true)
             e.Handled = true;
     }
@@ -1041,7 +1070,7 @@ public partial class MainWindow : Window
     /// Фильтр менял список слева и держался, пока его не снимут тем же нажатием: продавец
     /// терял из виду остальной каталог и не всегда понимал, почему товаров стало мало. Окно
     /// живёт ровно один выбор: нажал товар — он в чеке, окно закрылось, каталог не тронут.</summary>
-    private void OpenHotkeyGroup(string group)
+    internal void OpenHotkeyGroup(string group)
     {
         // Цикл (2026-09-28): другая F-клавиша при открытом окне закрывает его и открывает
         // свою группу сразу — раньше окно не менялось, его надо было закрыть и нажать снова.
@@ -1094,7 +1123,10 @@ public partial class MainWindow : Window
                 ExecuteCommand(_viewModel.Basket.ApplyOrderDiscountCommand);
                 break;
             case PosHotkeyAction.FocusProductSearch:
-                ActiveCatalogSurface?.FocusProductSearch();
+                if (SimpleView is { } simple)
+                    simple.OpenSearch(); // 2026-12-04: в «Простой кассе» поиск — на странице быстрых товаров
+                else
+                    ActiveCatalogSurface?.FocusProductSearch();
                 break;
             case PosHotkeyAction.Pay:
                 ExecuteCommand(_viewModel.Basket.PayCommand);
@@ -1116,7 +1148,7 @@ public partial class MainWindow : Window
             return;
 
         var basket = _viewModel.Basket;
-        var line = basket.Lines.FirstOrDefault();
+        var line = SimpleView?.SelectedLine ?? basket.Lines.FirstOrDefault(); // 2026-12-04: в «Простой кассе» строка чека выделена всегда
         if (line is null)
         {
             basket.CartMessage = Tr.T("Выберите товар стрелками в каталоге или отсканируйте штрихкод.",
@@ -1166,6 +1198,8 @@ public partial class MainWindow : Window
             selected = CartPanelView.GetVisualDescendants().OfType<BasketPanelView>().FirstOrDefault()?.SelectedLine;
         else if (AltLayoutHost.IsVisible && _altLayout is OneCLayoutView oneC)
             selected = oneC.SelectedLine;
+        else if (SimpleView is { } simple)
+            selected = simple.SelectedLine; // 2026-12-04
         return selected is not null && _viewModel.Basket.Lines.Contains(selected) ? selected : null;
     }
 
@@ -1489,8 +1523,12 @@ public partial class MainWindow : Window
                 }
                 else
                 {
-                    search.Text = "";
-                    PosLogger.Log("Скан в поле поиска каталога: код ушёл в чек, поиск очищен.", "SCAN");
+                    // 2026-12-03 («Запомнить последний поиск»): скан не становится запросом — в поле возвращается то, что было до него.
+                    var remember = UserPreferences.Instance.RememberLastSearch;
+                    search.Text = remember ? _searchBoxBeforeScan : "";
+                    PosLogger.Log(remember
+                        ? "Скан в поле поиска каталога: код ушёл в чек, прежний поиск оставлен."
+                        : "Скан в поле поиска каталога: код ушёл в чек, поиск очищен.", "SCAN");
                 }
                 RestoreScannerFocus();
                 return;
@@ -1505,6 +1543,8 @@ public partial class MainWindow : Window
         _searchFastRun = delta is >= 0 and < 50 ? _searchFastRun + 1 : 0;
         if (quantityBox && _searchFastRun == 0)
             _quantityBoxBeforeScan = search.Text ?? ""; // начало возможной серии сканера: текст поля до первой цифры
+        else if (!quantityBox && _searchFastRun == 0)
+            _searchBoxBeforeScan = search.Text ?? ""; // 2026-12-03: то же для поля поиска каталога
         _lastSearchKeyTick = now;
         _lastSearchKeyRaw = raw;
         var handled = e.Handled;
@@ -2675,9 +2715,11 @@ public partial class MainWindow : Window
     {
         // 2026-09-28: раскладок стало шесть (см. KassaLayouts). «Классика» и «1С» объявлены в
         // разметке окна, остальные создаются здесь при выборе и живут, пока выбраны.
-        var mode = KassaLayouts.Normalize(UserPreferences.Instance.MainLayoutMode);
+        // 2026-12-04: «Простая касса» включается отдельной настройкой поверх выбранного вида (после выключения он вернётся).
+        var simple = SimpleKassaOn;
+        var mode = simple ? SimpleKassaLayoutId : KassaLayouts.Normalize(UserPreferences.Instance.MainLayoutMode);
         var isOneC = mode == KassaLayouts.OneC;
-        var isAlternative = KassaLayouts.IsAlternative(mode);
+        var isAlternative = simple || KassaLayouts.IsAlternative(mode);
 
         if (!isAlternative)
         {
@@ -2686,7 +2728,7 @@ public partial class MainWindow : Window
         }
         else if (_altLayout is null || _altLayoutId != mode)
         {
-            _altLayout = KassaLayouts.CreateView(mode);
+            _altLayout = simple ? new SimpleKassaView() : KassaLayouts.CreateView(mode);
             _altLayoutId = mode;
             if (_altLayout is not null)
                 _altLayout.DataContext = _viewModel;
@@ -2698,6 +2740,8 @@ public partial class MainWindow : Window
         MainContentGrid.IsVisible = !isOneC && !isAlternative;
         OneCLayout.IsVisible = isOneC;
         AltLayoutHost.IsVisible = isAlternative && _altLayout is not null;
+        (_altLayout as SimpleKassaView)?.Rebuild(); // 2026-12-04: набор кнопок могли изменить в настройках
+        RefreshSimpleKassaMenuItem();
 
         // Раскладку переключили на ходу — фокус мог остаться в спрятанной, возвращаем его сканеру.
         // При первом показе окна (и повторном выборе той же раскладки) фокус не трогаем — как раньше.
@@ -2732,7 +2776,13 @@ public partial class MainWindow : Window
         // тогда считается от компактного размера 1000×660 — на 1024×768 и 1366×768 касса остаётся
         // в 100% вместо 78–84%, кнопки не мельчают. Остальные виды кассы под компактный размер не
         // рассчитаны — у них всё по-прежнему (1280×840, без класса).
-        if (KassaLayouts.Normalize(UserPreferences.Instance.MainLayoutMode) == KassaLayouts.Standard)
+        if (SimpleKassaOn)
+        {
+            // 2026-12-04: «Простая касса» рассчитана на 1000×660 — на 1024×768 остаётся в 100 %, кнопки не мельчают.
+            UiScaleHelper.Apply(UiScaleTransform, CompactDesignWidth, CompactDesignHeight);
+            SetCompactLayout(false);
+        }
+        else if (KassaLayouts.Normalize(UserPreferences.Instance.MainLayoutMode) == KassaLayouts.Standard)
         {
             UiScaleHelper.ApplyAdaptive(UiScaleTransform, 1280, 840,
                 new UiScaleHelper.CompactLayoutPolicy(CompactDesignWidth, CompactDesignHeight, SetCompactLayout));
@@ -3239,7 +3289,7 @@ public partial class MainWindow : Window
         else if (level > _shiftAgeToastLevel)
         {
             _shiftAgeToastLevel = level;
-            _prompts.ShowToast(line, isWarning: true);
+            _prompts.ShowNotice(line); // 2026-12-04: раньше ShowToast(isWarning) на Windows открывал окно «Внимание»
         }
     }
 
@@ -3273,7 +3323,7 @@ public partial class MainWindow : Window
         UpdateShiftBalanceUi();
         _viewModel.Toolbar.NotifyShiftStateChanged();
         _viewModel.Catalog.StatusText = ServerShiftTexts.Block(info);
-        _prompts.ShowToast(ServerShiftTexts.Summary(info), isWarning: true);
+        _prompts.ShowNotice(ServerShiftTexts.Summary(info), keep: true); // 2026-12-04: окно «Внимание» задерживало окно Z и сводку, пока не нажмут «ОК»
 
         // 2026-10-27 (аудит кассы, Н-13): автозакрытие сервером раньше давало только тост — без Z-окна, без сводки в Telegram, а экран
         // покупателя продолжал показывать закрытую смену. Теперь: экран покупателя закрывается, хвосты внесений/изъятий этой смены
@@ -4360,6 +4410,30 @@ public partial class MainWindow : Window
 
     /// <summary>2026-10-20 (живой аудит кассы, К16): «X-отчёт» из меню ☰ — текущие цифры открытой смены без её закрытия (то же
     /// окно «Просмотр смены», что после закрытия: продажи, наличные/безнал, возвраты, оплаты долга, внесения/изъятия).</summary>
+    private bool _priceCheckOpen;
+
+    /// <summary>2026-12-03: «Проверка цены» из меню ☰ — цена товара без добавления в чек.</summary>
+    internal async void ShowPriceCheck()
+    {
+        if (_priceCheckOpen)
+            return;
+        _priceCheckOpen = true;
+        _viewModel.CloseSideMenu();
+        try
+        {
+            await new Dialogs.PriceCheckDialog().ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Окно «Проверка цены» не открылось: {ex.Message}", "WARNING");
+        }
+        finally
+        {
+            _priceCheckOpen = false;
+            RestoreScannerFocus();
+        }
+    }
+
     internal async void ShowXReport()
     {
         if (_xReportOpening)

@@ -68,7 +68,7 @@ public sealed class InvoiceImportWindow : Window
     private readonly TextBox _numberBox = new() { MinHeight = 44, MinWidth = 120, MaxLength = 40, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly TextBox _dateBox = new() { MinHeight = 44, MinWidth = 124, MaxLength = 30, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly CheckBox _withVat = new() { MinHeight = 44 };
-    private readonly TextBox _markupBox = new() { MinHeight = 44, MinWidth = 90, MaxLength = 6, VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly TextBox _markupBox = new() { Classes = { "digits" }, MinHeight = 44, MinWidth = 90, MaxLength = 6, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly RadioButton _genCode = new() { GroupName = "InvoiceNewCode", IsChecked = true, MinHeight = 44 };
     private readonly RadioButton _noCode = new() { GroupName = "InvoiceNewCode", MinHeight = 44 };
     private readonly Border _optionsRow = new();

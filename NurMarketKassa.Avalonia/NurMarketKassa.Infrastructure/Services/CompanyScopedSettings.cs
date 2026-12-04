@@ -34,6 +34,8 @@ public static class CompanyScopedSettings
     {
         var fresh = new UserPreferences();
         var changed = 0;
+        // 2026-12-03: сбрасываем и сравниваем только «ключи» — иначе открытое тарифом «Стандарт» или сервером записалось бы новой компании как купленное.
+        using var rawView = ServerAddons.RawView();
         foreach (var p in typeof(UserPreferences).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             if (!p.CanRead || !p.CanWrite || p.GetIndexParameters().Length > 0 || Keep.Contains(p.Name))

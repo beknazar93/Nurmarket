@@ -19,7 +19,7 @@ namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 /// <summary>
 /// Диалог оплаты Avalonia-кассы: выбор способа оплаты, скидка и подтверждение суммы.
 /// </summary>
-public partial class CheckoutDialog : Window
+public partial class CheckoutDialog : Window, IOwnKeyboardAware
 {
     private readonly CheckoutViewModel _viewModel;
     private readonly IDialogService _dialogService;
@@ -332,6 +332,9 @@ public partial class CheckoutDialog : Window
         }
         if (e.KeyModifiers != KeyModifiers.None || BankComboBox.IsDropDownOpen)
             return;
+        // 2026-12-03 (живая проверка: «▶» своей клавиатуры в конце суммы переключала на «Безналичные»): её стрелки только двигают курсор в поле.
+        if (OwnKeyboard.IsSending && e.Key is Key.Left or Key.Right)
+            return;
 
         var focused = FocusManager?.GetFocusedElement();
         var onOption = focused is RadioButton option && Array.IndexOf(PaymentOptions, option) >= 0;
@@ -387,6 +390,16 @@ public partial class CheckoutDialog : Window
             case Key.Enter when onOption || onBank || nothingFocused:
                 e.Handled = true;
                 Pay();
+                break;
+
+            // 2026-12-03 (живая проверка: «В долг», поле «Внесено сейчас» — на кнопке «Enter», а Enter чек не проводил ни физический, ни своей клавиатуры):
+            // Enter здесь = «Оплатить», проверки те же, что у кнопки. Удерживаемый Enter (автоповтор) второй раз не проводит; на Android «Готово» только прячет клавиатуру.
+            case Key.Enter when ReferenceEquals(focused, DebtPaidBox) && _viewModel.IsDebtMode:
+                e.Handled = true;
+                if (OperatingSystem.IsAndroid())
+                    FocusManager?.ClearFocus();
+                else if (FirstPressOfFunctionKey(Key.Enter))
+                    Pay();
                 break;
 
             // 2026-10-20, живая проверка: в «Смешанной» Enter в полях сумм ничего не делал (поле съедало
@@ -808,6 +821,16 @@ public partial class CheckoutDialog : Window
         && window.ClientSize.Width >= MinDockOwnerWidth
         && window.ClientSize.Height >= MinDockOwnerHeight;
 
+    /// <summary>2026-12-03 (живая проверка: своя клавиатура на 1920×1080 закрывала «Оплатить» и «Отмену»): прилипшее окно оплаты встаёт над ней — подвал закреплён,
+    /// тело прокручивается; клавиатуру спрятали — прежнее место. false — окно не прилипло, его двигает сама клавиатура.</summary>
+    bool IOwnKeyboardAware.ArrangeForKeyboard() => _dockOwner is { } dockOwner && ApplyDock(dockOwner);
+
+    /// <summary>Область без полосы, занятой своей клавиатурой.</summary>
+    private static PixelRect AboveKeyboard(PixelRect area) =>
+        OwnKeyboard.Occupied is { } keyboard && keyboard.Y < area.Bottom && keyboard.Y > area.Y
+            ? new PixelRect(area.X, area.Y, area.Width, keyboard.Y - area.Y)
+            : area;
+
     /// <summary>Считает и ставит место и размер окна по клиентской области окна target (в пределах рабочей области его экрана):
     /// ширина и число колонок — по ширине главного окна; потолок высоты (MaxHeight) — его высота минус 2×8; по вертикали — по центру
     /// клиентской области (2026-10-27; при области ниже 700 или в режиме «bottom» — низ окна у низа области минус 8); по горизонтали — слева от чека, если он справа и слева от него хватает места, иначе — у правого края минус 8.</summary>
@@ -844,6 +867,7 @@ public partial class CheckoutDialog : Window
             var screen = target.Screens.ScreenFromWindow(target);
             if (screen is not null)
                 area = area.Intersect(screen.WorkingArea);
+            area = AboveKeyboard(area);
             if (area.Width < 300 * scaling || area.Height < 360 * scaling)
                 return false;
 
@@ -863,7 +887,7 @@ public partial class CheckoutDialog : Window
             _dockY = y;
             if ((_userDx != 0 || _userDy != 0) && screen is not null)
             {
-                var wa = screen.WorkingArea;
+                var wa = AboveKeyboard(screen.WorkingArea);
                 var wPx = (int)Math.Round(width * scaling);
                 var hPx = (int)Math.Round(height * scaling);
                 x = Math.Clamp(x + _userDx, wa.X, Math.Max(wa.X, wa.Right - wPx));

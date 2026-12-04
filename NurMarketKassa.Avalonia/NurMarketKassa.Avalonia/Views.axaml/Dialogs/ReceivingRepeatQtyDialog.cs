@@ -56,6 +56,7 @@ public sealed class ReceivingRepeatQtyDialog : Window
         var start = initial > 0 ? ReceivingRepeatScan.Format(initial) : "1";
         _box = new TextBox
         {
+            Classes = { "digits" },
             Name = "RepeatQtyBox", Text = start, FontSize = 22, FontWeight = FontWeight.Bold, Height = 52, MinWidth = 120, MaxLength = 12,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
         };

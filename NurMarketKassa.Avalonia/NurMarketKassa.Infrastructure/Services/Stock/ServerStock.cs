@@ -27,8 +27,8 @@ public sealed record StockPolicies(string CostingMethod, bool Batches, string Ex
     public const string Allow = "allow", Warn = "warn", Block = "block";
 }
 
-/// <summary>Строка отчёта «Скоро истекает» (<c>GET stock/expiring/</c>): по партиям.</summary>
-public sealed record StockExpiringRow(string ProductId, string Name, DateTime Date, int DaysLeft, bool Expired, double Quantity);
+/// <summary>Строка отчёта «Скоро истекает» (<c>GET stock/expiring/</c>): по партиям. 2026-12-03: + партия и её номер (уведомления программы владельца).</summary>
+public sealed record StockExpiringRow(string ProductId, string Name, DateTime Date, int DaysLeft, bool Expired, double Quantity, string BatchId = "", string LotNo = "");
 
 public enum StockSaleDecision { Ok, Warn, Block }
 
@@ -118,7 +118,8 @@ public static class ServerStock
             var days = Num(r, "days_left") is { } dl ? (int)dl : (int)(date.Value.Date - today.Date).TotalDays;
             var expired = string.Equals(Str(r, "status"), "expired", StringComparison.OrdinalIgnoreCase) || days < 0
                 || r.TryGetProperty("expired", out var ex) && ex.ValueKind == JsonValueKind.True;
-            rows.Add(new StockExpiringRow(id, Str(r, "name") is { Length: > 0 } n ? n : Str(r, "product_name"), date.Value.Date, days, expired, Num(r, "remaining") ?? Num(r, "qty_left") ?? Num(r, "quantity") ?? Num(r, "qty") ?? 0));
+            rows.Add(new StockExpiringRow(id, Str(r, "name") is { Length: > 0 } n ? n : Str(r, "product_name"), date.Value.Date, days, expired, Num(r, "remaining") ?? Num(r, "qty_left") ?? Num(r, "quantity") ?? Num(r, "qty") ?? 0,
+                Str(r, "batch_id"), Str(r, "lot_no")));
         }
         return rows;
     }

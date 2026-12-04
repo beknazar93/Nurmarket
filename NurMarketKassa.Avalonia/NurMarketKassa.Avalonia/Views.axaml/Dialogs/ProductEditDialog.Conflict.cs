@@ -74,6 +74,9 @@ public partial class ProductEditDialog
                 case "description": Description = V("description"); _origDescription = _description.Trim(); break;
             }
         }
+        // 2026-12-04: свежие цены подставлены и своих правок цен не осталось — пересчитанная наценка это не правка кассира, отдельно её не шлём.
+        if (diffs.Any(d => d.Key is "price" or "purchase_price") && _purchasePrice.Trim() == _origPurchasePrice && _price.Trim() == _origPrice)
+            _origMarkupPercent = _markupPercent.Trim();
         if (AutoPartVisible && diffs.Any(d => d.Key is "attributes" or "storage_location") && _existing is not null)
         {
             PartMetaStore.Remember(_existing.Id, fresh);

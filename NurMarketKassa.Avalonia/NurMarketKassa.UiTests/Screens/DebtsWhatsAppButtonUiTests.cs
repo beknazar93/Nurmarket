@@ -37,6 +37,56 @@ public sealed class DebtsWhatsAppButtonUiTests
 
     private static bool IsWa(Button b) => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "WA");
 
+    /// <summary>2026-12-03 (долг на «Старте»): без пакета долгов — список должников и их чеки есть, напоминаний (WA) и разбивки по давности нет.</summary>
+    [AvaloniaFact]
+    public async Task DebtsWindow_OnStartWithoutPack_IsThePlainDebtorList()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Kyrgyz);
+        var prefs = UserPreferences.Instance;
+        var plan = prefs.LastKnownPlanName;
+        var packs = prefs.UnlockedPacks.ToList();
+        prefs.LastKnownPlanName = "Старт";
+        prefs.UnlockedPacks.Clear();
+        DebtsWindow? window = null;
+        try
+        {
+            TariffGate.CanUseDebts.Should().BeFalse();
+            window = new DebtsWindow();
+            var view = (DebtsView)window.Content!;
+            var viewType = typeof(DebtsView);
+            var saleType = viewType.GetNestedType("DebtSale", BindingFlags.NonPublic)!;
+            var debtorType = viewType.GetNestedType("Debtor", BindingFlags.NonPublic)!;
+            var debtors = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(debtorType))!;
+            debtors.Add(Debtor(debtorType, saleType, "c1", "Айбек Асанов", "0700 123 456", Sale(saleType, "s1", "101", 40, 12345.5)));
+            viewType.GetField("_loadStarted", NonPublic)!.SetValue(view, true);
+            viewType.GetField("_debtors", NonPublic)!.SetValue(view, debtors);
+
+            using var _ = UiShot.Render(window, new UiSize(1024, 600));
+            viewType.GetMethod("Render", NonPublic)!.Invoke(view, null);
+            UiShot.Settle(6);
+
+            window.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.Text == "Айбек Асанов", "должник в списке");
+            window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && IsWa(b)).Should().BeEmpty("напоминания — в полном пакете");
+            ((StackPanel)viewType.GetField("_aging", NonPublic)!.GetValue(view)!).IsEffectivelyVisible.Should().BeFalse("давность — в полном пакете");
+
+            using var shot = UiShot.Render(window);
+            using var image = SKImage.FromBitmap(shot);
+            using var data = image.Encode(SKEncodedImageFormat.Png, 90);
+            var dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "ui-actual");
+            Directory.CreateDirectory(dir);
+            File.WriteAllBytes(Path.Combine(dir, "debts-start-lite-ky-1024x600.png"), data.ToArray());
+        }
+        finally
+        {
+            prefs.LastKnownPlanName = plan;
+            prefs.UnlockedPacks.Clear();
+            prefs.UnlockedPacks.AddRange(packs);
+            window?.Close();
+            UiShot.Pump();
+        }
+    }
+
     [AvaloniaTheory]
     [MemberData(nameof(Cases))]
     public async Task DebtsWindow_ShowsWaButton_EnabledOnlyWithPhone_AndFits1024x600(UiTheme theme, AppLanguage lang)

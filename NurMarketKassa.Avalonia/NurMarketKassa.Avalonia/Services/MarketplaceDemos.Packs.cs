@@ -209,23 +209,18 @@ public static partial class MarketplaceDemos
         () => [T("Магазинам с несколькими кассирами", "Бир нече кассири бар дүкөндөргө", "Shops with several cashiers", "Birkaç kasiyeri olan mağazalara", "Bir nechta kassirli do'konlarga"),
                T("Владельцам, считающим зарплату вручную", "Эмгек акыны кол менен эсептеген ээлерге", "Owners who count pay by hand", "Maaşı elle hesaplayan sahiplere", "Ish haqini qo'lda hisoblaydigan egalarga")]);
 
-        // ── Долги и отложенные чеки ──
+        // ── Долги и отложенные чеки ── 2026-12-03: продажа в долг, оплата и список должников уже в «Старте» — пример показывает то, что даёт пакет (рассрочка — по сфере магазина, не по пакету)
         d["pack:debts"] = new(() =>
         [
-            Step(T("1. Покупатель в долг — в списке видно, сколько он должен", "1. Сатып алуучу карызга — тизмеде канча карыз экени көрүнөт", "1. A customer on credit — the list shows how much they owe", "1. Veresiye alıcı — listede ne kadar borçlu olduğu görünür", "1. Qarzga olgan xaridor — ro'yxatda qancha qarzi ko'rinadi"),
-                T("Долги клиентов", "Кардарлардын карыздары", "Customer debts", "Müşteri borçları", "Mijozlar qarzlari"),
-                Row(T("Айбек Сыдыков", "Айбек Сыдыков", "Aibek Sydykov", "Aybek Sıdıkov", "Aybek Sidiqov"), T("Долг 1 200", "Карыз 1 200", "Debt 1,200", "Borç 1.200", "Qarz 1 200"), MockTone.Bad, true),
-                Row(T("Гульмира Осмонова", "Гульмира Осмонова", "Gulmira Osmonova", "Gülmira Osmonova", "Gulmira Osmonova"), T("Долг 350", "Карыз 350", "Debt 350", "Borç 350", "Qarz 350"), MockTone.Warn)),
-            Step(T("2. Клиент пришёл отдать долг — примите оплату прямо на кассе", "2. Кардар карызын төлөөгө келди — төлөмдү кассада эле алыңыз", "2. The customer came to pay — take the payment at the till", "2. Müşteri borcunu ödemeye geldi — ödemeyi kasada alın", "2. Mijoz qarzini to'lashga keldi — to'lovni kassada qabul qiling"),
-                T("Оплата долга", "Карызды төлөө", "Debt payment", "Borç ödemesi", "Qarzni to'lash"),
-                Input(T("Сумма", "Сумма", "Amount", "Tutar", "Summa"), "500", true),
-                Chips(0, T("Наличные", "Накта акча", "Cash", "Nakit", "Naqd"), T("Карта", "Карта", "Card", "Kart", "Karta")),
-                Btn(T("Принять оплату", "Төлөмдү алуу", "Accept payment", "Ödemeyi al", "To'lovni qabul qilish"), true)),
-            Step(T("3. Долг уменьшился — остаток записан сразу", "3. Карыз азайды — калдык дароо жазылды", "3. The debt went down — the balance is recorded at once", "3. Borç azaldı — kalan hemen kaydedildi", "3. Qarz kamaydi — qoldiq darhol yozildi"),
-                T("Долги клиентов", "Кардарлардын карыздары", "Customer debts", "Müşteri borçları", "Mijozlar qarzlari"),
-                Note(T("Принято 500. Осталось 700", "500 алынды. 700 калды", "500 accepted. 700 left", "500 alındı. 700 kaldı", "500 qabul qilindi. 700 qoldi"), MockTone.Good),
-                Row(T("Айбек Сыдыков", "Айбек Сыдыков", "Aibek Sydykov", "Aybek Sıdıkov", "Aybek Sidiqov"), T("Долг 700", "Карыз 700", "Debt 700", "Borç 700", "Qarz 700"), MockTone.Warn, true)),
-            Step(T("4. Покупатель ушёл за деньгами — чек можно отложить и вернуться", "4. Сатып алуучу акча үчүн кетти — чекти кийинкиге калтырып, кайтып келсе болот", "4. The customer went for money — park the receipt and come back", "4. Alıcı para almaya gitti — fişi bekletip geri dönebilirsiniz", "4. Xaridor pul uchun ketdi — chekni kechiktirib, qaytib kelish mumkin"),
+            Step(T("1. Видно, какие долги старые", "1. Кайсы карыздар эски экени көрүнөт", "1. You see which debts are old", "1. Hangi borçların eski olduğu görünür", "1. Qaysi qarzlar eski ekani ko'rinadi"),
+                T("Долги по давности", "Карыздар эскилиги боюнча", "Debts by age", "Süreye göre borçlar", "Qarzlar muddati bo'yicha"),
+                Row(T("Айбек Сыдыков · 34 дня", "Айбек Сыдыков · 34 күн", "Aibek Sydykov · 34 days", "Aybek Sıdıkov · 34 gün", "Aybek Sidiqov · 34 kun"), T("Долг 1 200", "Карыз 1 200", "Debt 1,200", "Borç 1.200", "Qarz 1 200"), MockTone.Bad, true),
+                Row(T("Гульмира Осмонова · 3 дня", "Гульмира Осмонова · 3 күн", "Gulmira Osmonova · 3 days", "Gülmira Osmonova · 3 gün", "Gulmira Osmonova · 3 kun"), T("Долг 350", "Карыз 350", "Debt 350", "Borç 350", "Qarz 350"), MockTone.Warn)),
+            Step(T("2. Напомните должнику в WhatsApp — «Отправить» жмёте вы сами", "2. Карыздарга WhatsApp'тан эскертиңиз — «Жөнөтүүнү» өзүңүз басасыз", "2. Remind the debtor on WhatsApp — you press “Send” yourself", "2. Borçluya WhatsApp'tan hatırlatın — «Gönder»e siz basarsınız", "2. Qarzdorga WhatsApp'da eslating — «Yuborish»ni o'zingiz bosasiz"),
+                T("Напоминание", "Эскертүү", "Reminder", "Hatırlatma", "Eslatma"),
+                Note(T("Здравствуйте! Напоминаем о долге 1 200 сом.", "Саламатсызбы! 1 200 сом карызды эске салабыз.", "Hello! A reminder about your debt of 1,200 som.", "Merhaba! 1.200 som borcunuzu hatırlatırız.", "Assalomu alaykum! 1 200 so'm qarzingizni eslatamiz."), MockTone.Good),
+                Btn("WhatsApp", true)),
+            Step(T("3. Покупатель ушёл за деньгами — чек можно отложить и вернуться", "3. Сатып алуучу акча үчүн кетти — чекти кийинкиге калтырып, кайтып келсе болот", "3. The customer went for money — park the receipt and come back", "3. Alıcı para almaya gitti — fişi bekletip geri dönebilirsiniz", "3. Xaridor pul uchun ketdi — chekni kechiktirib, qaytib kelish mumkin"),
                 T("Отложенные чеки", "Кийинкиге калтырылган чектер", "Parked receipts", "Bekletilen fişler", "Kechiktirilgan cheklar"),
                 Row(T("Чек №15 · 3 товара", "№15 чек · 3 товар", "Receipt #15 · 3 items", "Fiş №15 · 3 ürün", "№15 chek · 3 mahsulot"), "840", MockTone.Normal, true),
                 Row(T("Чек №14 · 1 товар", "№14 чек · 1 товар", "Receipt #14 · 1 item", "Fiş №14 · 1 ürün", "№14 chek · 1 mahsulot"), "120"),
@@ -233,18 +228,18 @@ public static partial class MarketplaceDemos
         ],
         () =>
         [
-            Gain("book-account-outline", T("Долги под контролем", "Карыздар көзөмөлдө", "Debts under control", "Borçlar kontrolde", "Qarzlar nazoratda"),
-                T("Видно, кто и сколько должен, — без тетрадки и памяти.", "Ким канча карыз экени көрүнөт — дептерсиз жана эстен тайбай.", "You see who owes how much — no notebook, no memory.", "Kimin ne kadar borçlu olduğu görünür — defter ve hafıza gerekmez.", "Kim qancha qarzdorligi ko'rinadi — daftarsiz va esdan emas.")),
-            Gain("cash-multiple", T("Оплата долга на кассе", "Карызды кассада төлөө", "Debt paid at the till", "Borç kasada ödenir", "Qarz kassada to'lanadi"),
-                T("Клиент платит прямо на кассе, остаток обновляется сам.", "Кардар түз эле кассада төлөйт, калдык өзү жаңыланат.", "The customer pays at the till and the balance updates itself.", "Müşteri doğrudan kasada öder, kalan kendiliğinden güncellenir.", "Mijoz to'g'ridan-to'g'ri kassada to'laydi, qoldiq o'zi yangilanadi.")),
+            Gain("book-account-outline", T("Напоминание без набора текста", "Текст тербестен эскертүү", "A reminder without typing", "Yazmadan hatırlatma", "Matn termasdan eslatma"),
+                T("Готовый текст в WhatsApp — отправляете сами.", "WhatsApp'та даяр текст — өзүңүз жөнөтөсүз.", "A ready text in WhatsApp — you send it yourself.", "WhatsApp'ta hazır metin — siz gönderirsiniz.", "WhatsApp'da tayyor matn — o'zingiz yuborasiz.")),
+            Gain("cash-multiple", T("Старые долги на виду", "Эски карыздар көрүнүп турат", "Old debts in sight", "Eski borçlar göz önünde", "Eski qarzlar ko'z oldida"),
+                T("Разбивка по давности и напоминание в WhatsApp.", "Эскилиги боюнча бөлүү жана WhatsApp'тагы эскертүү.", "A breakdown by age and a WhatsApp reminder.", "Süreye göre döküm ve WhatsApp hatırlatması.", "Muddat bo'yicha taqsimot va WhatsApp eslatmasi.")),
             Gain("clock-outline", T("Очередь не стоит", "Кезек күтпөйт", "No queue standing", "Kuyruk beklemez", "Navbat kutmaydi"),
                 T("Отложили чек — обслужили следующего, потом вернулись.", "Чекти калтырып — кийинкисине кызмат кылып, кийин кайтып келдиңиз.", "Park the receipt, serve the next customer, then come back.", "Fişi beklettiniz — sıradakine baktınız, sonra döndünüz.", "Chekni kechiktirdingiz — keyingisiga xizmat qildingiz, keyin qaytdingiz.")),
         ],
-        () => T("Клиент, купивший в долг, остаётся в списке долгов, а оплату можно принять прямо на кассе; чек можно отложить и вернуться к нему позже. Пример: долг Айбека 1 200 — он приносит 500, остаётся 700, а недооформленный чек №15 на 840 ждёт в отложенных.",
-            "Карызга сатып алган кардар карыздар тизмесинде калат, ал эми төлөмдү түз эле кассада алса болот; чекти кийинкиге калтырып, кийин кайтып келсе болот. Мисал: Айбектин карызы 1 200 — ал 500 алып келет, 700 калат, ал эми аякталбаган №15 чек 840 кийинкиге калтырылгандарда күтөт.",
-            "A customer who bought on credit stays in the debt list, you can take the payment right at the till, and a receipt can be parked and resumed later. Example: Aibek owes 1,200 — he brings 500, 700 remains, and the unfinished receipt #15 for 840 waits among the parked ones.",
-            "Veresiye alan müşteri borç listesinde kalır, ödeme doğrudan kasada alınabilir; fiş bekletilip sonra devam edilebilir. Örnek: Aybek'in borcu 1.200 — 500 getirir, 700 kalır, tamamlanmamış 840'lık 15 numaralı fiş bekletilenlerde durur.",
-            "Qarzga olgan xaridor qarzlar ro'yxatida qoladi, to'lovni to'g'ridan-to'g'ri kassada qabul qilish mumkin; chekni kechiktirib, keyin davom ettirish mumkin. Misol: Aybekning qarzi 1 200 — u 500 olib keladi, 700 qoladi, tugallanmagan 840 lik №15 chek kechiktirilganlarda kutadi."),
+        () => T("Продажа в долг, приём оплаты и список должников уже есть на «Старте». Пакет добавляет долги по давности, напоминания в WhatsApp и отложенные чеки. Пример: долг Айбека 1 200 висит 34 дня — вы отправляете ему напоминание, а недооформленный чек №15 на 840 ждёт в отложенных.",
+            "Карызга сатуу, төлөм кабыл алуу жана карыздарлар тизмеси «Старт» тарифинде бар. Пакет карыздарды эскилиги боюнча, WhatsApp эскертүүлөрүн жана кийинкиге калтырылган чектерди кошот. Мисал: Айбектин 1 200 карызы 34 күндөн бери турат — ага эскертүү жөнөтөсүз, ал эми аякталбаган №15 чек 840 кийинкиге калтырылгандарда күтөт.",
+            "Selling on credit, taking payments and the debtor list are already on “Start”. The pack adds debts by age, WhatsApp reminders and parked receipts. Example: Aibek's 1,200 debt is 34 days old — you send him a reminder, and the unfinished receipt #15 for 840 waits among the parked ones.",
+            "Veresiye satış, ödeme alma ve borçlu listesi «Start» tarifesinde zaten var. Paket süreye göre borçlar, WhatsApp hatırlatmaları ve bekletilen fişleri ekler. Örnek: Aybek'in 1.200 borcu 34 gündür duruyor — ona hatırlatma gönderirsiniz, tamamlanmamış 840'lık 15 numaralı fiş bekletilenlerde durur.",
+            "Qarzga sotish, to'lov qabul qilish va qarzdorlar ro'yxati «Start» tarifida bor. Paket qarzlar muddati bo'yicha, WhatsApp eslatmalari va kechiktirilgan cheklarni qo'shadi. Misol: Aybekning 1 200 qarzi 34 kundan beri turibdi — unga eslatma yuborasiz, tugallanmagan 840 lik №15 chek kechiktirilganlarda kutadi."),
         () => [T("Магазинам, которые продают в долг", "Карызга сатуучу дүкөндөргө", "Shops that sell on credit", "Veresiye satış yapan mağazalara", "Qarzga sotadigan do'konlarga"),
                T("Кассам с очередью", "Кезеги бар кассаларга", "Tills with queues", "Kuyruklu kasalara", "Navbatli kassalarga")]);
 

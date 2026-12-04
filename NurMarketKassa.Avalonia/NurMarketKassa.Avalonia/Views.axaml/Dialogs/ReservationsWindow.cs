@@ -38,7 +38,7 @@ public sealed class ReservationsWindow : Window
     private readonly TextBlock _message = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBox _productBox = new() { Name = "ReserveProduct" };
     private readonly StackPanel _hits = new() { Spacing = 2 };
-    private readonly TextBox _qtyBox = new() { Name = "ReserveQty", Text = "1" };
+    private readonly TextBox _qtyBox = new() { Classes = { "digits" }, Name = "ReserveQty", Text = "1" };
     private readonly TextBox _commentBox = new() { Name = "ReserveComment" };
     private readonly TextBox _untilBox = new() { Name = "ReserveUntil" };
     private readonly Button _reserve;

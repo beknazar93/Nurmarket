@@ -29,6 +29,7 @@ public sealed class QuickLabelsView : UserControl
 
     private const double PxPerMm = 4.5;
     private const int PreviewCount = 4;
+    private const int ShelfPreviewCount = 2; // в окне «Ценники на полки» — один ряд, чтобы помещался без прокрутки
     private const double WideWidth = 940;
 
     private QuickLabelSettings _settings = QuickLabelSettingsStore.Load();
@@ -66,14 +67,34 @@ public sealed class QuickLabelsView : UserControl
     private readonly WrapPanel _previewStrip;
     private readonly TextBlock _previewCaption, _previewWarn, _status;
     private readonly Grid _cards;
+    private readonly StackPanel _leftColumn = new();
     private readonly Border _settingsCard, _addCard, _previewCard;
     private readonly ScrollViewer _scroll;
 
     /// <summary>Кнопка «Расширенный редактор»: во вкладке переключает на режим «Редактор».</summary>
     public Action? OpenEditorRequested { get; set; }
 
-    public QuickLabelsView()
+    // 2026-12-03 (задача владельца «Ценники на полки»): тот же вид в отдельном окне — всегда «Ценник», вместо поиска и массового добавления свой отбор товаров.
+    private readonly bool _shelf;
+    private QuickLabelKind _keptKind;
+    private readonly StackPanel _addPanel;
+
+    /// <summary>Товары, ценники которых отправлены на печать (термопринтер или A4).</summary>
+    public event Action<IReadOnlyList<CatalogProductTileVm>>? Printed;
+
+    public QuickLabelsView() : this(null)
     {
+    }
+
+    /// <summary><paramref name="shelfPicker"/> — отбор товаров окна «Ценники на полки»; null — обычная «Печать».</summary>
+    internal QuickLabelsView(Control? shelfPicker)
+    {
+        _shelf = shelfPicker is not null;
+        if (_shelf)
+        {
+            _keptKind = _settings.Kind;
+            _settings.Kind = QuickLabelKind.Tag; // выбранный в «Печати» вид не меняется (см. FlushSave)
+        }
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
         FontFamily = new FontFamily("Segoe UI, Inter, Noto Sans");
@@ -238,11 +259,20 @@ public sealed class QuickLabelsView : UserControl
         Soft(_listEmpty, true);
         _listRows = new StackPanel { Spacing = 4 };
         var listScroll = new ScrollViewer { Content = _listRows, MaxHeight = 240, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        _addCard = Card(new StackPanel
+        _addPanel = new StackPanel
         {
             Spacing = 6,
             Children = { Title(T("Добавление товаров", "Товар кошуу", "Add products", "Ürün ekleme", "Mahsulot qo'shish")), _search, _results, bulkCaption, _bulk, bulkRow, listHead, _listEmpty, listScroll },
-        });
+        };
+        if (shelfPicker is not null)
+        {
+            _search.IsVisible = bulkCaption.IsVisible = _bulk.IsVisible = _bulkAdd.IsVisible = false;
+            kindSegment.IsVisible = _editorButton.IsVisible = false;
+            _addPanel.Children.Insert(1, shelfPicker);
+            _listEmpty.Text = T("Список пуст. Отметьте товары выше или отсканируйте штрихкод.", "Тизме бош. Жогорудан товарларды тандаңыз же штрих-кодду сканерлеңиз.",
+                "The list is empty. Pick products above or scan a barcode.", "Liste boş. Yukarıdan ürün seçin veya barkod okutun.", "Ro'yxat bo'sh. Yuqoridan mahsulot tanlang yoki shtrix-kodni skanerlang.");
+        }
+        _addCard = Card(_addPanel);
 
         // ---- предпросмотр
         _previewStrip = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -250,12 +280,11 @@ public sealed class QuickLabelsView : UserControl
         Soft(_previewCaption, false);
         _previewWarn = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Bind(_previewWarn, TextBlock.ForegroundProperty, "BrushWarning");
-        _previewCard = Card(new StackPanel { Spacing = 6, Children = { Title(T("Предпросмотр", "Алдын ала көрүү", "Preview", "Önizleme", "Oldindan ko'rish")), _previewStrip, _previewCaption, _previewWarn } });
+        _previewCard = Card(new StackPanel { Spacing = _shelf ? 2 : 6, Children = { Title(T("Предпросмотр", "Алдын ала көрүү", "Preview", "Önizleme", "Oldindan ko'rish")), _previewStrip, _previewCaption, _previewWarn } });
+        if (_shelf)
+            _previewCard.Padding = new Thickness(14, 6); // 2026-12-03: плотнее, чтобы помещался и на экране 1024×768
 
         _cards = new Grid();
-        _cards.Children.Add(_settingsCard);
-        _cards.Children.Add(_addCard);
-        _cards.Children.Add(_previewCard);
         _status = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0) };
         Bind(_status, TextBlock.ForegroundProperty, "BrushText");
         AutomationProperties.SetAutomationId(_status, "QuickStatus");
@@ -273,6 +302,12 @@ public sealed class QuickLabelsView : UserControl
         _previewTimer.Tick += (_, _) => RefreshPreview();
         _saveTimer.Tick += (_, _) => FlushSave();
         SizeChanged += (_, e) => { if (e.WidthChanged) ApplyLayout(e.NewSize.Width); };
+        if (_shelf)
+        {
+            _scroll.SizeChanged += (_, _) => FitShelfPreview();
+            _settingsCard.SizeChanged += (_, _) => FitShelfPreview();
+            _previewCard.SizeChanged += (_, _) => FitShelfPreview();
+        }
         AttachedToVisualTree += (_, _) =>
         {
             _basis = LabelTemplateStore.Load();
@@ -315,6 +350,11 @@ public sealed class QuickLabelsView : UserControl
         if (_saveTimer.IsEnabled)
             return; // свои правки ещё не записаны — не затираем
         _settings = QuickLabelSettingsStore.Load();
+        if (_shelf)
+        {
+            _keptKind = _settings.Kind;
+            _settings.Kind = QuickLabelKind.Tag;
+        }
         _basis = LabelTemplateStore.Load();
         SyncFromSettings();
         RefreshPreview();
@@ -467,10 +507,26 @@ public sealed class QuickLabelsView : UserControl
         SchedulePreview();
     }
 
+    /// <summary>Записать отложенные правки настроек сейчас (перед открытием «Ценников на полки»).</summary>
+    internal void Flush()
+    {
+        if (_saveTimer.IsEnabled)
+            FlushSave();
+    }
+
     private void FlushSave()
     {
         _saveTimer.Stop();
+        if (!_shelf)
+        {
+            QuickLabelSettingsStore.Save(_settings);
+            return;
+        }
+        // 2026-12-03: из «Ценников на полки» сохраняются только настройки самого ценника; вид, выбранный в «Печати», остаётся прежним.
+        _keptKind = QuickLabelSettingsStore.Load().Kind;
+        _settings.Kind = _keptKind;
         QuickLabelSettingsStore.Save(_settings);
+        _settings.Kind = QuickLabelKind.Tag;
     }
 
     // ------------------------------------------------------------------ добавление товаров
@@ -695,7 +751,7 @@ public sealed class QuickLabelsView : UserControl
         try
         {
             var template = BuildTemplate();
-            var items = BuildPrintItems().Take(PreviewCount).ToList();
+            var items = BuildPrintItems().Take(_shelf ? ShelfPreviewCount : PreviewCount).ToList();
             var sample = items.Count == 0;
             if (sample)
                 items.Add(new BarcodePrintItem(new CatalogProductTileVm("sample", T("Образец товара", "Товардын үлгүсү", "Sample product", "Örnek ürün", "Mahsulot namunasi"), "85.00 сом", false) { Barcode = "4870145004807" }, "4870145004807", 1));
@@ -728,6 +784,8 @@ public sealed class QuickLabelsView : UserControl
                 $"{QuickLabelPlan.SizeText(template.WidthMm, template.HeightMm)} mm · as it will print" + (sample ? " · sample" : ""),
                 $"{QuickLabelPlan.SizeText(template.WidthMm, template.HeightMm)} mm · yazıcıda böyle çıkar" + (sample ? " · örnek" : ""),
                 $"{QuickLabelPlan.SizeText(template.WidthMm, template.HeightMm)} mm · printerda shunday chiqadi" + (sample ? " · namuna" : ""));
+            if (_shelf)
+                Dispatcher.UIThread.Post(FitShelfPreview, DispatcherPriority.Loaded);
             _previewWarn.IsVisible = warn;
             _previewWarn.Text = warn
                 ? T("Текст не помещается в этикетку — уменьшите шрифт или выберите размер больше.", "Текст этикеткага батпайт — шрифтти кичирейтиңиз же чоңураак өлчөм тандаңыз.",
@@ -749,13 +807,32 @@ public sealed class QuickLabelsView : UserControl
         if (wide == _wide && _cards.RowDefinitions.Count > 0)
             return;
         _wide = wide;
+        _cards.Children.Clear();
+        _leftColumn.Children.Clear();
+        // 2026-12-03 (живая проверка 1.18.2): в «Ценниках на полки» предпросмотр стоял под высокой карточкой добавления и уходил ниже окна —
+        // там он в левой колонке сразу под настройками, а добавление товаров справа.
+        if (wide && _shelf)
+        {
+            _leftColumn.Children.Add(_settingsCard);
+            _leftColumn.Children.Add(_previewCard);
+            _cards.Children.Add(_leftColumn);
+            _cards.Children.Add(_addCard);
+        }
+        else
+            _cards.Children.AddRange(new Control[] { _settingsCard, _addCard, _previewCard });
         foreach (var c in new Control[] { _settingsCard, _addCard, _previewCard })
         {
             Grid.SetRow(c, 0);
             Grid.SetColumn(c, 0);
             Grid.SetColumnSpan(c, 1);
         }
-        if (wide)
+        if (wide && _shelf)
+        {
+            _cards.ColumnDefinitions = new ColumnDefinitions("*,*");
+            _cards.RowDefinitions = new RowDefinitions("Auto");
+            Grid.SetColumn(_addCard, 1);
+        }
+        else if (wide)
         {
             _cards.ColumnDefinitions = new ColumnDefinitions("*,*");
             _cards.RowDefinitions = new RowDefinitions("Auto,Auto");
@@ -769,6 +846,25 @@ public sealed class QuickLabelsView : UserControl
             _cards.RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
             Grid.SetRow(_previewCard, 1);
             Grid.SetRow(_addCard, 2);
+        }
+    }
+
+    /// <summary>2026-12-03: окно «Ценники на полки» — картинки предпросмотра уменьшаются так, чтобы карточка помещалась без прокрутки (не меньше 90 точек по высоте).</summary>
+    private void FitShelfPreview()
+    {
+        if (!_shelf || _scroll.Bounds.Height <= 0 || _previewStrip.Bounds.Width <= 0 || _previewStrip.Children.Count == 0)
+            return;
+        var template = BuildTemplate();
+        var chrome = _previewCard.Bounds.Height - _previewStrip.Bounds.Height;
+        var free = _scroll.Bounds.Height - _settingsCard.Bounds.Height - _settingsCard.Margin.Bottom - chrome - 10;
+        var scale = Math.Min(PxPerMm, Math.Min(free / template.HeightMm, (_previewStrip.Bounds.Width / ShelfPreviewCount - 10) / template.WidthMm));
+        scale = Math.Max(scale, Math.Min(PxPerMm, 90 / template.HeightMm));
+        foreach (var image in _previewStrip.Children.OfType<Border>().Select(b => b.Child).OfType<Image>())
+        {
+            if (Math.Abs(image.Height - template.HeightMm * scale) < 0.5)
+                continue;
+            image.Width = template.WidthMm * scale;
+            image.Height = template.HeightMm * scale;
         }
     }
 
@@ -893,6 +989,8 @@ public sealed class QuickLabelsView : UserControl
         }
         if (labels > 0)
             LabelPrinterSelector.LogSent(printer, printer.DevicePath, labels);
+        if (done > 0)
+            Printed?.Invoke(items.Take(done).Select(i => i.Product).ToList());
         var noCode = items.Count(i => string.IsNullOrWhiteSpace(i.Barcode));
         var noCodeNote = noCode > 0 && _settings.Active.Barcode
             ? " " + T($"У {noCode} товаров нет штрихкода — этикетка напечатана без него.", $"{noCode} товарда штрих-код жок — этикетка аныз басылды.", $"{noCode} products have no barcode — the label was printed without it.", $"{noCode} ürünün barkodu yok — etiket barkodsuz basıldı.", $"{noCode} ta mahsulotda shtrix-kod yo'q — yorliq usiz chop etildi.")
@@ -923,6 +1021,8 @@ public sealed class QuickLabelsView : UserControl
         await window.ShowDialog(owner).ConfigureAwait(true);
         if (!string.IsNullOrEmpty(window.ResultMessage))
             SetStatus(window.ResultMessage);
+        if (window.Sent)
+            Printed?.Invoke(items.Select(i => i.Product).ToList());
     }
 
     // ------------------------------------------------------------------ мелкие помощники построения

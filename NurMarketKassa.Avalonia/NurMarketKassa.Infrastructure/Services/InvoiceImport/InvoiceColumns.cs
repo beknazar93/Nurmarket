@@ -20,6 +20,11 @@ public enum InvoiceField
     SumWithVat,
     VatRate,
     VatSum,
+    // 2026-12-03: столбцы скидки (раньше пропускались — закупка и долг поставщику выходили по цене до скидки). Расчёт — InvoiceDiscount.
+    PriceDiscounted,
+    SumDiscounted,
+    DiscountPercent,
+    DiscountSum,
 }
 
 /// <summary>Какой столбец таблицы какому полю накладной соответствует. Один столбец — одно поле.</summary>
@@ -54,7 +59,12 @@ public sealed class InvoiceColumnMapping
     public bool IsComplete =>
         (_columns.ContainsKey(InvoiceField.Name) || _columns.ContainsKey(InvoiceField.Barcode))
         && (_columns.ContainsKey(InvoiceField.Quantity) || QuantityOne) // 2026-11-22: «Количество = 1 для всех» заменяет столбец количества
-        && (_columns.ContainsKey(InvoiceField.Price) || _columns.ContainsKey(InvoiceField.PriceWithVat) || _columns.ContainsKey(InvoiceField.Sum) || _columns.ContainsKey(InvoiceField.SumWithVat));
+        && HasPriceLike(_columns);
+
+    /// <summary>Есть столбец, из которого берётся цена закупки.</summary>
+    internal static bool HasPriceLike(IReadOnlyDictionary<InvoiceField, int> c) =>
+        c.ContainsKey(InvoiceField.Price) || c.ContainsKey(InvoiceField.PriceWithVat) || c.ContainsKey(InvoiceField.Sum) || c.ContainsKey(InvoiceField.SumWithVat)
+        || c.ContainsKey(InvoiceField.PriceDiscounted) || c.ContainsKey(InvoiceField.SumDiscounted);
 
     public static string FieldLabel(InvoiceField field) => field switch
     {
@@ -69,6 +79,10 @@ public sealed class InvoiceColumnMapping
         InvoiceField.Sum => Tr.T("Сумма (без НДС)", "Сумма (НДСсиз)", "Amount (excl. VAT)", "Tutar (KDV hariç)", "Summa (QQSsiz)"),
         InvoiceField.SumWithVat => Tr.T("Сумма с НДС", "НДС менен сумма", "Amount incl. VAT", "KDV'li tutar", "QQS bilan summa"),
         InvoiceField.VatRate => Tr.T("Ставка НДС", "НДС ставкасы", "VAT rate", "KDV oranı", "QQS stavkasi"),
+        InvoiceField.PriceDiscounted => Tr.T("Цена со скидкой", "Арзандатылган баа", "Price after discount", "İndirimli fiyat", "Chegirmali narx"),
+        InvoiceField.SumDiscounted => Tr.T("Сумма со скидкой", "Арзандатылган сумма", "Amount after discount", "İndirimli tutar", "Chegirmali summa"),
+        InvoiceField.DiscountPercent => Tr.T("Скидка, %", "Арзандатуу, %", "Discount, %", "İndirim, %", "Chegirma, %"),
+        InvoiceField.DiscountSum => Tr.T("Скидка, сумма", "Арзандатуу суммасы", "Discount amount", "İndirim tutarı", "Chegirma summasi"),
         _ => Tr.T("Сумма НДС", "НДС суммасы", "VAT amount", "KDV tutarı", "QQS summasi"),
     };
 
@@ -93,6 +107,58 @@ public sealed class InvoiceColumnMapping
     internal static bool IsPurchaseHeader(string k) =>
         Has(k, "закуп", "входящ", "себестоим", "sebestoim", "purchase", "costprice", "xarid", "сатыпалуу") || Is(k, "cost");
 
+    private static readonly string[] DiscountWords = ["скидк", "скидочн", "discount", "chegirma", "жеңилдик", "жеңилдиг", "жеңилдет", "ndirim", "iskonto"];
+
+    /// <summary>«Без скидки», «до скидки» — обычная цена/сумма, а не скидка.</summary>
+    private static readonly string[] BeforeDiscountWords = ["безскидк", "доскидк", "безучетаскидк", "безучётаскидк", "withoutdiscount", "beforediscount", "excldiscount", "chegirmasiz", "ndirimsiz",
+        "ndirimöncesi", "ndirimoncesi", "жеңилдиксиз", "жеңилдиккечейин", "арзандатуусуз"];
+
+    private static readonly string[] AfterDiscountWords = ["соскидк", "сучетомскидк", "сучётомскидк", "послескидк", "свычетомскидк", "повычетускидк", "поскидк", "скидочн", "afterdiscount", "discounted",
+        "withdiscount", "chegirmabilan", "chegirmali", "chegirmadankeyin", "ndirimli", "ndirimsonrasi", "ndirimsonrası", "жеңилдикменен", "жеңилдетилген", "жеңилдиктенкийин"];
+
+    private static readonly string[] RetailWords = ["розн", "продаж", "retail", "sale", "сатуу", "sotuv", "satış", "satis"];
+
+    /// <summary>Заголовок суммы/цены «без скидки» — значит, скидку к ней надо применить.</summary>
+    internal static bool IsBeforeDiscountHeader(string? header) => Has(ProductImportMapping.Key(header), BeforeDiscountWords);
+
+    /// <summary>Цена/сумма в столбце — «с НДС».</summary>
+    internal static bool IsWithVatHeader(string? header)
+    {
+        var k = ProductImportMapping.Key(header);
+        return Has(k, "сндс", "сучетомндс", "включаяндс", "вклндс", "withvat", "inclvat", "сналогом", "ндсменен", "kdvdahil", "qqsbilan", "qqsli");
+    }
+
+    private static InvoiceField? ClassifyDiscount(string header, string k)
+    {
+        var priceWord = Has(k, "цена", "price", "баасы", "баа", "narx", "fiyat", "прайс") && !Has(k, "ценность");
+        var sumWord = Has(k, SumWords);
+        var withVat = IsWithVatHeader(header);
+
+        if (Has(k, BeforeDiscountWords))
+        {
+            if (Has(k, RetailWords) && priceWord)
+                return InvoiceField.Retail;
+            if (sumWord)
+                return withVat ? InvoiceField.SumWithVat : InvoiceField.Sum;
+            return priceWord || IsPurchaseHeader(k) ? withVat ? InvoiceField.PriceWithVat : InvoiceField.Price : null;
+        }
+
+        if (Has(k, RetailWords))
+            return null; // «Цена продажи со скидкой» — не закупка
+        if (Has(k, AfterDiscountWords))
+        {
+            if (sumWord)
+                return InvoiceField.SumDiscounted;
+            return priceWord || IsPurchaseHeader(k) || Has(k, "скидочн") ? InvoiceField.PriceDiscounted : null;
+        }
+
+        if (header.Contains('%') || Has(k, "процент", "percent", "foiz", "пайыз", "yüzde", "oran"))
+            return InvoiceField.DiscountPercent;
+        if (sumWord || Has(k, "сом", "kgs", "руб", "som"))
+            return InvoiceField.DiscountSum;
+        return InvoiceField.DiscountPercent; // просто «Скидка» — процент или сумма, разбирается по значениям строки (InvoiceDiscount)
+    }
+
     /// <summary>Какому полю соответствует заголовок. null — столбец не нужен («№ п/п», «Код по ОКЕИ», «Количество мест»…).</summary>
     public static InvoiceField? Classify(string? header)
     {
@@ -108,8 +174,9 @@ public sealed class InvoiceColumnMapping
         if (Has(k, "водномместе", "водном", "вединомместе", "вупаковке", "вкоробке", "одномместе"))
             return null;
         // 2026-10-27 (ревью Ск-18): «Сумма скидки» — не сумма строки (иначе сумма строки = скидка).
-        if (Has(k, "скидк", "discount", "chegirma", "жеңилдик", "жеңилдиги"))
-            return null;
+        // 2026-12-03: сами столбцы скидки больше не пропускаются — по ним считается цена со скидкой.
+        if (Has(k, DiscountWords))
+            return ClassifyDiscount(header!, k);
 
         var vat = Has(k, VatWords);
         var sumWord = Has(k, SumWords);
@@ -237,8 +304,7 @@ public sealed class InvoiceColumnMapping
         var nameOrCode = has.ContainsKey(InvoiceField.Name) || has.ContainsKey(InvoiceField.Barcode);
         if (!nameOrCode || !has.ContainsKey(InvoiceField.Quantity))
             return 0;
-        var priceLike = has.ContainsKey(InvoiceField.Price) || has.ContainsKey(InvoiceField.PriceWithVat) || has.ContainsKey(InvoiceField.Sum) || has.ContainsKey(InvoiceField.SumWithVat);
-        if (!priceLike)
+        if (!HasPriceLike(has))
             return 0;
         return has.Count;
     }

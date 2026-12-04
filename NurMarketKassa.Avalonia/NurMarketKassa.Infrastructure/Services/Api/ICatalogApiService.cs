@@ -63,6 +63,15 @@ public interface ICatalogApiService
     /// <summary>Загрузка фото товара (POST /api/main/products/{id}/images/). Возвращает URL нового фото.</summary>
     Task<string?> UploadProductImageAsync(string productId, string localFilePath, bool isPrimary, CancellationToken ct = default);
 
+    /// <summary>2026-12-04 (удалить фото / сделать главным): галерея товара — GET /api/main/products/{id}/images/.</summary>
+    Task<JsonElement> ListProductImagesAsync(string productId, CancellationToken ct = default);
+
+    /// <summary>2026-12-04: отметка «главное» у фото — PATCH /api/main/products/{id}/images/{imageId}/ {is_primary}.</summary>
+    Task SetProductImagePrimaryAsync(string productId, string imageId, bool isPrimary, CancellationToken ct = default);
+
+    /// <summary>2026-12-04: удалить фото — DELETE /api/main/products/{id}/images/{imageId}/. «Уже нет» (404) — не ошибка.</summary>
+    Task DeleteProductImageAsync(string productId, string imageId, CancellationToken ct = default);
+
     /// <summary>Создание нового товара (POST /api/main/products/). Возвращает созданную карточку.</summary>
     Task<JsonElement> CreateProductAsync(ProductEditRequest request, CancellationToken ct = default);
 

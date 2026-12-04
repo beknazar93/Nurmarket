@@ -39,7 +39,7 @@ public partial class OperationsSettingsView
         var daysRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         var daysLabel = new TextBlock { Text = Tr.T("Срок, дней:", "Мөөнөт, күн:", "Period, days:", "Süre, gün:", "Muddat, kun:"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
         daysLabel.Bind(TextBlock.ForegroundProperty, daysLabel.GetResourceObservable("BrushText"));
-        var daysBox = new TextBox { Width = 90, Text = UserPreferences.Instance.ExchangeDaysLimit.ToString(CultureInfo.InvariantCulture), MaxLength = 3 };
+        var daysBox = new TextBox { Classes = { "digits" }, Width = 90, Text = UserPreferences.Instance.ExchangeDaysLimit.ToString(CultureInfo.InvariantCulture), MaxLength = 3 };
         daysBox.TextChanged += (_, _) =>
         {
             if (!int.TryParse((daysBox.Text ?? "").Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var days) || days > 365)

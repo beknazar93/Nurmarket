@@ -66,6 +66,7 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
         RefreshExpiryWatcher.Current.Changed += OnLoginExpiryChanged; // 2026-11-06
         RefreshLoginExpiry();
         InfoToastRequested += OnInfoToastRequested;
+        BackgroundCheckoutNotice.Rejected += OnBackgroundCheckoutRejected; // 2026-12-03: отказ сервера по чеку фоновой отправки — заметный тост кассиру
         SyncCenter.Changed += OnSyncCenterChanged;
         _dispatcher.Post(RefreshStatusToolTip);
     }
@@ -98,6 +99,13 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
     }
 
     private void OnInfoToastRequested(string text, bool warning) => _dispatcher.Post(() => ShowToast(text, recovery: !warning));
+
+    private void OnBackgroundCheckoutRejected(string entryId, string text) => _dispatcher.Post(() =>
+    {
+        ShowToast(text, recovery: false);
+        QueuedCount = OfflinePendingSalesStoreSafeCount();
+        FailedCount = OfflinePendingSalesStoreSafeFailedCount();
+    });
 
     private void OnLanguageChanged() => _dispatcher.Post(() =>
     {
@@ -350,11 +358,14 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
                 $"Yuborilmadi: {queued} · Rad etildi: {failed}")
             : "";
 
+    // 2026-12-03 (оплата моментальная, отправка в фоне): пока сервер не в аварии, чеки не «в очереди», а «отправляются» — нейтральный статус, не «офлайн».
     private static string FormatQueueText(int queued) =>
-        queued > 0
-            ? Tr.T($"В очереди: {queued}", $"Кезекте: {queued}",
-                $"Queued: {queued}", $"Sırada: {queued}", $"Navbatda: {queued}")
-            : "";
+        queued <= 0
+            ? ""
+            : !ServerOutageMonitor.IsOutage && !SessionExpiryMonitor.IsExpired
+                ? Tr.T($"Отправляется: {queued}", $"Жөнөтүлүүдө: {queued}", $"Sending: {queued}", $"Gönderiliyor: {queued}", $"Yuborilmoqda: {queued}")
+                : Tr.T($"В очереди: {queued}", $"Кезекте: {queued}",
+                    $"Queued: {queued}", $"Sırada: {queued}", $"Navbatda: {queued}");
 
     /// <summary>2026-11-06 (В-9): зелёная точка «онлайн» — только при действующей сессии. Сессия потеряна — точка жёлтая, рядом одна надпись «🔑 Войдите снова».</summary>
     public bool ShowOnlineDot => IsOnline && !SessionExpiryMonitor.IsExpired;
@@ -622,6 +633,7 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
         SessionExpiryMonitor.Changed -= OnSessionExpiryChanged;
         RefreshExpiryWatcher.Current.Changed -= OnLoginExpiryChanged;
         InfoToastRequested -= OnInfoToastRequested;
+        BackgroundCheckoutNotice.Rejected -= OnBackgroundCheckoutRejected;
         SyncCenter.Changed -= OnSyncCenterChanged;
         _lifetimeCts.Cancel();
         _lifetimeCts.Dispose();

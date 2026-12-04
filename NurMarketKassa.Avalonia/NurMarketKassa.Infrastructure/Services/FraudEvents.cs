@@ -26,8 +26,10 @@ public static class FraudKinds
     public const string ProtectionOff = "protection_off";
     /// <summary>2026-11-06: В12 (Л5-06, хвост) — ревизия с крупным расхождением проведена без проверки PIN владельца (нет связи с сервером). Amount — недостача.</summary>
     public const string RevisionNoPin = "revision_no_pin";
+    /// <summary>2026-12-03: кассир изменил цену товара в чеке. Subject — товар, Value — цена была, Amount — стала.</summary>
+    public const string PriceChange = "price_change";
 
-    public static readonly string[] All = { Removal, RemovalMany, Return, ReturnNoReceipt, Discount, BelowCost, Shortage, PinOk, PinDenied, Irregular, ProtectionOff, RevisionNoPin };
+    public static readonly string[] All = { Removal, RemovalMany, Return, ReturnNoReceipt, Discount, BelowCost, Shortage, PinOk, PinDenied, Irregular, ProtectionOff, RevisionNoPin, PriceChange };
 
     /// <summary>Баллы подозрительности за одно событие. Подтверждённое PIN-ом (pin_ok) баллов не даёт: старший всё видел.</summary>
     public static int Weight(string kind) => kind switch
@@ -43,6 +45,7 @@ public static class FraudKinds
         Irregular => 1,
         ProtectionOff => 3,
         RevisionNoPin => 3,
+        PriceChange => 1,
         _ => 0,
     };
 }
@@ -300,6 +303,7 @@ public static class FraudText
         FraudKinds.Shortage => Tr.T("Недостача при закрытии смены", "Смена жабылганда жетишпестик", "Shortage at shift close", "Vardiya kapanışında eksik", "Smena yopilishida kamomad"),
         FraudKinds.PinOk => Tr.T("Действие подтверждено PIN", "Аракет PIN менен ырасталды", "Action confirmed by PIN", "İşlem PIN ile onaylandı", "Amal PIN bilan tasdiqlandi"),
         FraudKinds.PinDenied => Tr.T("PIN не принят — действие отменено", "PIN кабыл алынган жок — аракет токтотулду", "PIN rejected — action cancelled", "PIN kabul edilmedi — işlem iptal", "PIN qabul qilinmadi — amal bekor qilindi"),
+        FraudKinds.PriceChange => Tr.T("Изменена цена в чеке", "Чектеги баа өзгөртүлдү", "Price changed on a receipt", "Fişte fiyat değiştirildi", "Chekda narx o'zgartirildi"),
         FraudKinds.Irregular => Tr.T("Некорректный чек", "Туура эмес чек", "Irregular receipt", "Düzensiz fiş", "Noto'g'ri chek"),
         FraudKinds.ProtectionOff => Tr.T("Защита выключена", "Коргоо өчүрүлдү", "Protection switched off", "Koruma kapatıldı", "Himoya o'chirildi"),
         FraudKinds.RevisionNoPin => Tr.T("Ревизия без проверки PIN (нет связи)", "PIN текшерилбей ревизия (байланыш жок)", "Stocktake without a PIN check (offline)", "PIN doğrulanmadan sayım (bağlantı yok)", "PIN tekshirilmagan inventarizatsiya (aloqa yo'q)"),
@@ -353,6 +357,12 @@ public static class FraudText
                 var tail = e.Value > 0 ? $" ({e.Value:0.#} %)" : e.Amount > 0 ? " (" + sum + ")" : "";
                 return who + Tr.T($"{ActionName(e.Subject)} — старший ввёл PIN{tail}", $"{ActionName(e.Subject)} — улуу PIN киргизди{tail}",
                     $"{ActionName(e.Subject)} — senior entered the PIN{tail}", $"{ActionName(e.Subject)} — yetkili PIN girdi{tail}", $"{ActionName(e.Subject)} — katta PIN kiritdi{tail}");
+            }
+            case FraudKinds.PriceChange:
+            {
+                var was = MoneyText.Som(e.Value);
+                return who + Tr.T($"цена в чеке{subj}: было {was}, стало {sum}", $"чектеги баа{subj}: {was} болчу, {sum} болду", $"receipt price{subj}: was {was}, now {sum}",
+                    $"fişteki fiyat{subj}: önceki {was}, yeni {sum}", $"chekdagi narx{subj}: avval {was}, endi {sum}") + (string.IsNullOrWhiteSpace(e.Note) ? "" : " (" + e.Note + ")");
             }
             case FraudKinds.ProtectionOff:
                 return who + Tr.T($"выключил защиту: {ProtectionName(e.Subject)}", $"коргоону өчүрдү: {ProtectionName(e.Subject)}", $"switched off protection: {ProtectionName(e.Subject)}",

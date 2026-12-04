@@ -79,13 +79,25 @@ public sealed class CheckoutWave9Tests
     [Fact]
     public void Debt_Installment_KeepsItsOwnDates_NoDefaultSingleDueDate()
     {
-        var vm = Create(900);
-        vm.IsInstallment = true;
+        var sphere = UserPreferences.Instance.MarketSphere;
+        var detail = UserPreferences.Instance.MarketSphereDetail;
+        UserPreferences.Instance.MarketSphere = MarketSpheres.Clothing; // 2026-12-03: рассрочка есть не во всех сферах
+        UserPreferences.Instance.MarketSphereDetail = null;
+        try
+        {
+            var vm = Create(900);
+            vm.IsInstallment = true;
 
-        vm.IsDebt = true;
+            vm.IsDebt = true;
 
-        vm.DebtDueDate.Should().BeNull("при рассрочке срок «одним платежом» не ставится");
-        vm.InstallmentFirstDate.Should().NotBeNull();
+            vm.DebtDueDate.Should().BeNull("при рассрочке срок «одним платежом» не ставится");
+            vm.InstallmentFirstDate.Should().NotBeNull();
+        }
+        finally
+        {
+            UserPreferences.Instance.MarketSphere = sphere;
+            UserPreferences.Instance.MarketSphereDetail = detail;
+        }
     }
 
     [Fact]

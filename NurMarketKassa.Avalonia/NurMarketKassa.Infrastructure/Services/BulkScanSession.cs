@@ -691,13 +691,17 @@ public sealed class BulkScanSession : INotifyPropertyChanged, IDisposable
             if (global is { } foreignGlobal && !PurchaseReceivingService.ServerAnswerHasCode(foreignGlobal, ProductCodeLookup.Candidates(code), requireField: false))
                 global = null;
             if (global is { } g)
-                return (new ReceivingLineVm
+            {
+                var fromBase = new ReceivingLineVm
                 {
                     Barcode = JStr(g, "barcode") ?? code,
                     ProductName = JStr(g, "name") ?? "",
                     Source = ReceivingSource.GlobalBase,
                     Quantity = 1,
-                }, true);
+                };
+                GlobalProducts.GlobalProductFields.ApplyTo(fromBase, g); // 2026-12-04: категория и единица общей базы, если есть в ответе
+                return (fromBase, true);
+            }
             return (null, true);
         }
         catch (AmbiguousBarcodeException)
@@ -732,7 +736,11 @@ public sealed class BulkScanSession : INotifyPropertyChanged, IDisposable
                 found.ProductName = cur.ProductName;
             found.PurchasePrice = cur.PurchasePrice;
             found.SalePrice = cur.SalePrice;
-            found.CategoryName = cur.CategoryName;
+            // 2026-12-04: вписанное оператором, пока шла проверка, главнее; пустое — из общей базы.
+            if (!string.IsNullOrWhiteSpace(cur.CategoryName))
+                found.CategoryName = cur.CategoryName;
+            if (cur.Unit != "шт")
+                found.Unit = cur.Unit;
         }
         else
         {

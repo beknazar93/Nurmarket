@@ -148,6 +148,11 @@ public partial class MarketplaceView : UserControl
                 case "open":
                     OpenFeature(id);
                     break;
+                case "plan-on": // 2026-12-03: входит в «Стандарт», но включается кнопкой — «Лояльность»
+                case "plan-off":
+                    if (id == "loyalty")
+                        SetLoyaltyByPlan(verb == "plan-on");
+                    break;
                 case "module-on": // 2026-11-21: модуль компании на сервере — включить
                     _ = SetModuleAsync(id, true);
                     break;

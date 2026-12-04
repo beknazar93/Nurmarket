@@ -32,8 +32,11 @@ public partial class ProductEditDialog
     /// <summary>2026-09-17: не своя экранная клавиатура — пользователь уже один раз (2026-09-15,
     /// см. MainWindow.ToggleKeyboard) явно попросил вернуть системную клавиатуру Windows вместо
     /// самодельной, та же логика применяется и здесь.</summary>
-    private void ToggleKeyboard_Click(object? sender, RoutedEventArgs e) =>
+    private void ToggleKeyboard_Click(object? sender, RoutedEventArgs e)
+    {
+        OpenKeyboardRoom(); // 2026-12-04: в короткой форме запас прокрутки под клавиатурой появляется вместе с ней
         App.GetRequiredService<IOperatingSystemKeyboardService>().ShowSystemKeyboard();
+    }
 
     public string ErrorMessage { get => _errorMessage; private set { _errorMessage = value; OnPropertyChanged(); } }
     public string StatusMessage { get => _statusMessage; private set { _statusMessage = value; OnPropertyChanged(); } }
@@ -463,6 +466,7 @@ public partial class ProductEditDialog
                 }
             }
 
+            SavedRequest = request; // 2026-12-03
             Saved = true;
             Close(true);
         }

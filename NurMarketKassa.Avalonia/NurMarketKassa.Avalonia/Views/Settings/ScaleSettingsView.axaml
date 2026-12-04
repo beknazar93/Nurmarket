@@ -205,7 +205,7 @@
                             <StackPanel Grid.Column="2" Spacing="4">
                                 <TextBlock Text="{DynamicResource posSettings.scale.baudRate}" Classes="FieldLabel"/>
                                 <TextBox x:Name="ScaleBaudBox" x:FieldModifier="public"
-                                         Text="9600" Classes="ModernTextBox"
+                                         Text="9600" Classes="ModernTextBox digits"
                                          IsEnabled="{Binding IsChecked, ElementName=ScaleEnabledCheck}"/>
                             </StackPanel>
                         </Grid>
@@ -223,7 +223,7 @@
                             <StackPanel Grid.Column="2" Spacing="4">
                                 <TextBlock Text="{DynamicResource posSettings.scale.pollInterval}" Classes="FieldLabel"/>
                                 <TextBox x:Name="ScalePollBox" x:FieldModifier="public"
-                                         Text="0" Classes="ModernTextBox"
+                                         Text="0" Classes="ModernTextBox digits"
                                          IsEnabled="{Binding IsChecked, ElementName=ScaleEnabledCheck}"/>
                             </StackPanel>
                         </Grid>
@@ -268,7 +268,7 @@
                                       Classes="TouchComboBox" HorizontalAlignment="Stretch"
                                       IsEnabled="{Binding IsChecked, ElementName=Scale2EnabledCheck}"/>
                             <TextBox Grid.Row="0" Grid.Column="5" x:Name="Scale2BaudBox" x:FieldModifier="public"
-                                     Text="9600" Classes="ModernTextBox"
+                                     Text="9600" Classes="ModernTextBox digits"
                                      IsEnabled="{Binding IsChecked, ElementName=Scale2EnabledCheck}"/>
 
                             <CheckBox Grid.Row="2" Grid.Column="0" x:Name="Scale3EnabledCheck" x:FieldModifier="public"
@@ -279,7 +279,7 @@
                                       Classes="TouchComboBox" HorizontalAlignment="Stretch"
                                       IsEnabled="{Binding IsChecked, ElementName=Scale3EnabledCheck}"/>
                             <TextBox Grid.Row="2" Grid.Column="5" x:Name="Scale3BaudBox" x:FieldModifier="public"
-                                     Text="9600" Classes="ModernTextBox"
+                                     Text="9600" Classes="ModernTextBox digits"
                                      IsEnabled="{Binding IsChecked, ElementName=Scale3EnabledCheck}"/>
                         </Grid>
                     </StackPanel>
@@ -346,7 +346,7 @@
                             <StackPanel Grid.Column="2" Spacing="4">
                                 <TextBlock Text="{DynamicResource posSettings.scale.baudRate}" Classes="FieldLabel"/>
                                 <TextBox x:Name="PoleDisplayBaudBox" x:FieldModifier="public"
-                                         Text="2400" Classes="ModernTextBox"
+                                         Text="2400" Classes="ModernTextBox digits"
                                          IsEnabled="{Binding IsChecked, ElementName=PoleDisplayEnabledCheck}"/>
                             </StackPanel>
                         </Grid>

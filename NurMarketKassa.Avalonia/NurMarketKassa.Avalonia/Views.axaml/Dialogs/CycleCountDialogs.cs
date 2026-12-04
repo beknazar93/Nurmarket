@@ -30,9 +30,9 @@ public sealed class CycleCountDialog : Window
         Title = T("Пересчёт дня", "Күндүн кайра саноосу", "Daily count", "Günün sayımı", "Kunlik qayta sanash");
         SectionCards.AsModal(this, 912);
 
-        _count = new TextBox { Width = 90, Height = 40, Text = data.DayCount.ToString() };
+        _count = new TextBox { Classes = { "digits" }, Width = 90, Height = 40, Text = data.DayCount.ToString() };
         _count.TextChanged += (_, _) => Rebuild();
-        _threshold = new TextBox { Width = 130, Height = 40, IsEnabled = canEditSettings, Text = data.PinThreshold.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) };
+        _threshold = new TextBox { Classes = { "digits" }, Width = 130, Height = 40, IsEnabled = canEditSettings, Text = data.PinThreshold.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) };
 
         TextBlock Label(string text)
         {

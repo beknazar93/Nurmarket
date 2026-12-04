@@ -198,7 +198,7 @@ public sealed class StockAnalyticsTests : IDisposable
         var units = products.Sum(p => p.Quantity);
         var purchaseValue = products.Sum(p => p.Quantity * p.PurchasePrice);
         var saleValue = products.Sum(p => p.Quantity * LocalCartService.ParsePrice(p.PriceLine));
-        var low = products.Count(p => p.IsLowStock && p.Quantity > 0);
+        var low = products.Count(p => p.IsRunningLow);
         var outOfStock = products.Count(p => p.Quantity <= 0);
 
         var r = StockAnalytics.Build(products, true);

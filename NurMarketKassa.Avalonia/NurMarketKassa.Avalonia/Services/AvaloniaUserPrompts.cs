@@ -38,6 +38,9 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
     public void ShowWarning(string message) =>
         RunOnUi(() => _ = PosAlertDialog.ShowAsync(null, Tr.T("Внимание", "Көңүл буруңуз", "Warning", "Uyarı", "Diqqat"), message, PosAlertKind.Warning));
 
+    // 2026-12-04: на Android сообщения и так без ожидания; отдельных плашек-окон там нет.
+    public void ShowNotice(string message, bool keep = false) => ShowWarning(message);
+
     public void ShowError(string message) =>
         RunOnUi(() => _ = PosAlertDialog.ShowAsync(null, Tr.T("Ошибка", "Ката", "Error", "Hata", "Xato"), message, PosAlertKind.Error));
 
@@ -89,6 +92,10 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
     public void ShowWarning(string message) =>
         RunOnUi(() =>
             PosMessageBox.Show(message, Tr.T("Внимание", "Көңүл буруңуз", "Warning", "Uyarı", "Diqqat"), MessageBoxButton.OK, MessageBoxImage.Warning));
+
+    // 2026-12-04: предупреждение по времени (конец смены, конец рабочего дня, автовыход) — плашка: окно «ОК» останавливало такты таймеров.
+    public void ShowNotice(string message, bool keep = false) =>
+        SuccessToast.Show(message, ToastKind.Warning, keep ? null : TimeSpan.FromSeconds(30), sticky: keep);
 
     public void ShowError(string message) =>
         RunOnUi(() =>

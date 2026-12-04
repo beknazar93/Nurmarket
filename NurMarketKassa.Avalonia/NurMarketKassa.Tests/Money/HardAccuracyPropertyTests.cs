@@ -443,6 +443,45 @@ public sealed class HardAccuracyPropertyTests : IDisposable
             sumDebt.Should().Be(sale.Debt, "долг по чеку закрыт полностью");
         }, iter: 400, threads: 1);
 
+    /// <summary>2026-12-03 (давний красный RefundChain, зерно 8Jqzo_NqHDb1): весовой товар при скидке ~100 % — деньги по чеку ушли частичными возвратами (округление), а часть товара
+    /// ещё у покупателя: без связи возврат блокировался. Теперь товар принимается на 0 сом; возврат подарка без остальных позиций — тоже. Денег сверх оплаченного это не даёт.</summary>
+    [Fact]
+    public void Regression_GoodsLeftAfterAllMoneyReturned_CanStillBeReturnedForZero()
+    {
+        var sale = new OfflineSaleSnapshot { SaleRef = "W", Method = "cash", IsLocal = true, Total = 0.02m, LinesTotal = 2.06m, PaidCash = 0.02m };
+        sale.Lines.Add(new OfflineSaleLine { Key = "0", Name = "Мясо", Quantity = 1.725, UnitPrice = 1.00m, LineTotal = 1.73m });
+        sale.Lines.Add(new OfflineSaleLine { Key = "1", Name = "Яблоко", Quantity = 0.696, UnitPrice = 0.47m, LineTotal = 0.33m });
+        var priors = new List<OfflinePriorRefund>
+        {
+            new() { Id = "r0", Amount = 0.01m, Cash = 0.01m, Lines = { ((string?)"0", "Мясо", 1.0) } },
+            new() { Id = "r1", Amount = 0.01m, Cash = 0.01m, Lines = { ((string?)"0", "Мясо", 0.7) } },
+        };
+
+        var rest = OfflineRefundPlanner.Plan(sale, priors, new[] { ("0", 0.025), ("1", 0.696) }, clientDebtKnown: 0m);
+        rest.Ok.Should().BeTrue(rest.Error);
+        rest.Amount.Should().Be(0m);
+        rest.Cash.Should().Be(0m);
+        rest.Lines.Select(l => l.Quantity).Should().Equal(0.025, 0.696);
+
+        // возвраты «не отсюда» состава не называют — отказ, как раньше
+        OfflineRefundPlanner.Plan(sale, new[] { new OfflinePriorRefund { Id = OfflineRefundPlanner.ForeignPriorId, Amount = 0.02m } }, new[] { ("1", 0.696) }, 0m)
+            .Ok.Should().BeFalse();
+        // весь товар уже вернули — возвращать нечего
+        priors.Add(new OfflinePriorRefund { Id = "r2", Lines = { ((string?)"0", "Мясо", 0.025), ((string?)"1", "Яблоко", 0.696) } });
+        OfflineRefundPlanner.Plan(sale, priors, new[] { ("1", 0.1) }, 0m).Ok.Should().BeFalse();
+
+        // один подарок (весовой, скидка 100 %) без остальных позиций
+        // весовой товар со скидкой почти 100 %: округление доли скидки вверх не уводит сумму строки в минус
+        RefundMath.LineRefund(1859.69m, 0.337, 0.01m, 0.112, 1m).Should().BeGreaterThanOrEqualTo(0m);
+        var gift = new OfflineSaleSnapshot { SaleRef = "G", Method = "cash", IsLocal = true, Total = 100m, LinesTotal = 100m, PaidCash = 100m };
+        gift.Lines.Add(new OfflineSaleLine { Key = "0", Name = "Товар", Quantity = 1, UnitPrice = 100m, LineTotal = 100m });
+        gift.Lines.Add(new OfflineSaleLine { Key = "1", Name = "Подарок", Quantity = 0.5, UnitPrice = 80m, LineTotal = 0m });
+        var only = OfflineRefundPlanner.Plan(gift, Array.Empty<OfflinePriorRefund>(), new[] { ("1", 0.2) }, 0m);
+        only.Ok.Should().BeTrue(only.Error);
+        only.Amount.Should().Be(0m);
+        only.Whole.Should().BeFalse("на сервер уходит именно эта строка, а не весь чек");
+    }
+
     /// <summary>Дефект, найденный свойством выше (26.11.2026): чек с позицией, отданной бесплатно (скидка 100 %, сумма строки 0), без связи не возвращался ЦЕЛИКОМ —
     /// «сумма возврата по позиции нулевая». И остаток позиции после частичных возвратов, чьи копейки уже ушли округлением, тоже. Теперь: сумма = оплаченное, товар возвращается.</summary>
     [Fact]
@@ -463,10 +502,9 @@ public sealed class HardAccuracyPropertyTests : IDisposable
         first.Ok.Should().BeTrue(first.Error);
         var prior = new OfflinePriorRefund { Id = "r1", Amount = first.Amount, Cash = first.Cash, Lines = { ("0", "Яблоко", 2.972) } };
         var rest = OfflineRefundPlanner.Plan(tiny, new[] { prior }, new[] { ("0", 0.157) }, clientDebtKnown: 0m);
-        if (first.Amount < tiny.Total)
-            rest.Ok.Should().BeTrue(rest.Error);
-        else
-            rest.Ok.Should().BeFalse("всё оплаченное уже возвращено");
+        // 2026-12-03: даже если всё оплаченное уже выдано, остаток товара принимается — на 0 сом (раньше отказ, и товар без связи вернуть было нельзя).
+        rest.Ok.Should().BeTrue(rest.Error);
+        rest.Amount.Should().Be(Math.Max(0m, tiny.Total - first.Amount));
     }
 
     /// <summary>Дефект, найденный свойством (26.11.2026, seed 0Q90qsyKPZMp): после многих частичных возвратов, округлённых вниз, последний возврат «всего остатка» урезался до суммы строк,

@@ -1111,8 +1111,9 @@
                                 <!-- 2026-11-06 (Д4-13): короткая подпись «Рассрочка» в одну строку, полный текст — в подсказке. -->
                                 <!-- 2026-11-21 (обход кассы, № 9): у стандартного флажка квадрат стоит в верхних 32 px, а подпись центрируется по MinHeight 44 — квадрат был на ≈ 5 px выше текста.
                                      Высота 32 (квадрат и подпись на одной линии) + отступ 6 сверху и снизу — строка по-прежнему 44. -->
-                                <CheckBox Grid.Column="1" MinHeight="32" Margin="0,6" VerticalAlignment="Center" IsChecked="{Binding IsInstallment, Mode=TwoWay}"
-                                          ToolTip.Tip="{Binding InstallmentCheckHint}">
+                                <!-- 2026-12-03: флажок «Рассрочка» — только в сферах «Электроника», «Одежда», «Строймаг» (TariffGate.CanSellOnInstallment), тариф не важен. -->
+                                <CheckBox x:Name="InstallmentCheck" Grid.Column="1" MinHeight="32" Margin="0,6" VerticalAlignment="Center" IsChecked="{Binding IsInstallment, Mode=TwoWay}"
+                                          IsVisible="{Binding CanUseInstallment}" ToolTip.Tip="{Binding InstallmentCheckHint}">
                                     <TextBlock Text="{Binding InstallmentCheckText}" FontSize="13" TextWrapping="NoWrap"
                                                VerticalAlignment="Center"/>
                                 </CheckBox>
@@ -1135,7 +1136,7 @@
                                 </WrapPanel>
                                 <TextBlock Text="{Binding InstallmentCountLabel}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
                                 <WrapPanel Orientation="Horizontal">
-                                    <TextBox Text="{Binding InstallmentCountText}" Width="70" Height="44" Margin="0,0,8,6" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
+                                    <TextBox Classes="digits" Text="{Binding InstallmentCountText}" Width="70" Height="44" Margin="0,0,8,6" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
                                     <WrapPanel IsVisible="{Binding IsInstallmentByDays}">
                                         <Button Classes="SecondaryButton" Content="2" Command="{Binding SetInstallmentCountCommand}" CommandParameter="2" Margin="0,0,6,6"/>
                                         <Button Classes="SecondaryButton" Content="3" Command="{Binding SetInstallmentCountCommand}" CommandParameter="3" Margin="0,0,6,6"/>
@@ -1155,7 +1156,7 @@
                                 </WrapPanel>
                                 <TextBlock Text="{Binding InstallmentIntervalLabel}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
                                 <WrapPanel Orientation="Horizontal">
-                                    <TextBox Text="{Binding InstallmentIntervalText}" Width="70" Height="44" Margin="0,0,8,6" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
+                                    <TextBox Classes="digits" Text="{Binding InstallmentIntervalText}" Width="70" Height="44" Margin="0,0,8,6" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
                                     <WrapPanel IsVisible="{Binding IsInstallmentByDays}">
                                         <Button Classes="SecondaryButton" Content="{Binding IntervalEveryDayText}" Command="{Binding SetInstallmentIntervalCommand}" CommandParameter="1" Margin="0,0,6,6"/>
                                         <Button Classes="SecondaryButton" Content="{Binding IntervalEveryOtherDayText}" Command="{Binding SetInstallmentIntervalCommand}" CommandParameter="2" Margin="0,0,6,6"/>
@@ -1364,7 +1365,7 @@
                                                Foreground="{DynamicResource BrushTextSoft}"/>
                                 </StackPanel>
                                 <Grid ColumnDefinitions="88,8,*">
-                                    <TextBox Grid.Column="0" Text="{Binding PointsToRedeemInput}"
+                                    <TextBox Classes="digits" Grid.Column="0" Text="{Binding PointsToRedeemInput}"
                                              Watermark="{Binding LoyaltyRedeemLabel}"
                                              Height="44" VerticalContentAlignment="Center"/>
                                     <Button Grid.Column="2" Classes="pay-quick last" Focusable="False" Click="RedeemPoints_Click" IsEnabled="{Binding CanRedeemPoints}" HorizontalAlignment="Stretch">
@@ -1436,7 +1437,7 @@
                                 <StackPanel Grid.Column="0" Spacing="4">
                                     <TextBlock Text="{Binding ConsultantPercentLabel}" FontSize="12" TextWrapping="Wrap"
                                                Foreground="{DynamicResource BrushTextMuted}"/>
-                                    <TextBox Text="{Binding ConsultantPercentInput}"
+                                    <TextBox Classes="digits" Text="{Binding ConsultantPercentInput}"
                                              Watermark="{Binding ConsultantPercentWatermark}"
                                              IsEnabled="{Binding HasSelectedConsultant}"
                                              Height="44" Padding="10,6" CornerRadius="8" FontWeight="Bold"

@@ -30,7 +30,7 @@ public sealed class DebtPaymentSettingsCard : Border
     {
         Classes.Add("SettingsCard");
         Padding = new Thickness(16); // 2026-11-19: как у всех карточек настроек (SettingsCard — 16), было 14
-        IsVisible = TariffGate.CanUseDebts;
+        IsVisible = TariffGate.CanUseDebtBasics; // 2026-12-03: приём оплаты долга есть и на «Старте»
         var stack = new StackPanel { Spacing = 6 };
         stack.Children.Add(new TextBlock
         {

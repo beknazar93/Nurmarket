@@ -122,7 +122,8 @@ public static class PhoneLinkHost
                     ct => _isTillReady is { } ready ? ready(ct) : Task.FromResult(false),
                     LookupAsync,
                     (code, ct) => _enqueue is { } post ? post(code, ct) : Task.FromResult(PhoneScanHandler.EnqueueResult.TillInactive),
-                    Pairing);
+                    Pairing,
+                    buffer: PhoneScanBuffer.Default); // 2026-12-04: накопитель сканов
                 _server = new PhoneLinkServer(Pairing, BuildHostInfo);
                 _server.Knocked += (address, op, code) => Knocked?.Invoke(address, op, code); // 2026-11-27: «телефон стучался»
                 _server.Register("scan", _scan.HandleAsync);
@@ -172,6 +173,7 @@ public static class PhoneLinkHost
             if (!Supported)
                 return;
             Pairing.Reload();
+            PhoneScanBuffer.Default.Reset(); // 2026-12-04: накопитель — свой у каждой компании
             bool attached;
             lock (Gate)
                 attached = _owner is not null;

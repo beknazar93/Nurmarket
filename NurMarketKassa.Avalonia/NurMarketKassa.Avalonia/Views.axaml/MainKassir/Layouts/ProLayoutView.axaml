@@ -290,10 +290,10 @@
                         <ScrollViewer Classes="lx-scroll" IsVisible="{Binding Catalog.HasProducts}">
                             <!-- 2026-10-20, живая проверка: «верхний ряд плиток срезан» — скан/щелчок выделял товар (SelectedProduct),
                                  и список сам прокручивался к нему на полряда. Прокрутку к рамке стрелок делает CatalogKeyboardNavigation. -->
-                            <ListBox x:Name="ResultsList" AutoScrollToSelectedItem="False" Classes="lx-tiles"
-                                     ItemsSource="{Binding Catalog.Products}"
+                            <ctl:RecyclingListBox x:Name="ResultsList" AutoScrollToSelectedItem="False" Classes="lx-tiles"
+                                     Tiles="{Binding Catalog.Products}"
                                      SelectedItem="{Binding Catalog.SelectedProduct}" SelectionMode="Single">
-                                <ListBox.ItemTemplate>
+                                <ctl:RecyclingListBox.ItemTemplate>
                                     <DataTemplate x:DataType="pos:CatalogProductTileVm">
                                         <Button Classes="lx-tile"
                                                 Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Catalog.SelectProductCommand}"
@@ -308,7 +308,7 @@
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             <Image Stretch="UniformToFill"
                                                                    IsVisible="{Binding ProductImagePath, Converter={x:Static conv:ShowProductPhotoConverter.Instance}}"
-                                                                   Source="{Binding ProductImagePath, Converter={x:Static conv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"/>
+                                                                   ctl:CatalogThumb.Path="{Binding ProductImagePath}"/>
                                                         </Panel>
                                                     </Border>
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
@@ -341,8 +341,8 @@
                                             </Border>
                                         </Button>
                                     </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                                </ctl:RecyclingListBox.ItemTemplate>
+                            </ctl:RecyclingListBox>
                         </ScrollViewer>
                     </Panel>
                 </Grid>
@@ -463,7 +463,7 @@
                                                 </Button>
                                                 <!-- 2026-09-28: количество вводится с клавиатуры, как в «Классике» (раньше здесь был
                                                      только текст — точное количество в этом виде кассы ввести было нельзя). -->
-                                                <TextBox Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5" MinWidth="40" Height="40" MinHeight="0"
+                                                <TextBox Classes="digits" Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5" MinWidth="40" Height="40" MinHeight="0"
                                                          Padding="4,0" FontSize="14" FontWeight="SemiBold" TextAlignment="Center" VerticalContentAlignment="Center"
                                                          VerticalAlignment="Center"
                                                          Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushInputBorder}"

@@ -61,7 +61,7 @@ public static class StockAnalytics
                 min > 0 ? min : CatalogProductTileVm.LowStockQuantityThreshold,
                 salePrice, showPurchase ? p.PurchasePrice : null,
                 p.Quantity * salePrice, showPurchase ? p.Quantity * p.PurchasePrice : null,
-                p.IsLowStock && p.Quantity > 0);
+                p.IsRunningLow); // 2026-12-03: то же правило, что у «Склада» и колокольчика
             rows.Add(row);
 
             if (salePrice <= 0)

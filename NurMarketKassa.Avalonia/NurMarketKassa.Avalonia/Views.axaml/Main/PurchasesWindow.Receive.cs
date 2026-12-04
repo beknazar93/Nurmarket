@@ -46,6 +46,7 @@ public sealed partial class PurchasesWindow
         /// <summary>2026-10-30 (нумерация закупок): «Номер накладной поставщика» в шапке приёмки.</summary>
         public TextBox DocNumber = null!;
         public TextBox Esf = null!; // 2026-11-26 (ТОП-15 п. 4): № ЭСФ поставщика
+        public TextBox Comment = null!; // 2026-12-04 (видео Umag, В12): комментарий к приходу
         public readonly ObservableCollection<ReceivingLineVm> Lines = new();
         public readonly StackPanel Rows = new();
         public readonly StackPanel Steps = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -81,6 +82,19 @@ public sealed partial class PurchasesWindow
         public ListBox GoodsList = null!;
         public readonly TextBlock GoodsTitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         public List<SupplierGoodsRow> GoodsRows = new();
+        // 2026-12-04 (видео клиента Umag, В7): отмеченные товары поставщика — добавляются в приём все сразу.
+        public readonly HashSet<string> GoodsChecked = new(StringComparer.OrdinalIgnoreCase);
+        public Button GoodsCheckAll = null!, GoodsAddChecked = null!;
+        public bool GoodsAdding;
+        /// <summary>2026-12-04 (видео клиента Umag, В11): «Сверка сканером» — кнопка, плашка итога, «Принять по скану».</summary>
+        public bool Verify;
+        public Button? VerifyButton;
+        public Button VerifyAccept = null!;
+        public TextBlock VerifyText = null!;
+        public Border? VerifyBar;
+        /// <summary>2026-12-04 (видео клиента Umag, В9): «Черновики ▾» и число отложенных приёмов.</summary>
+        public Button? Held;
+        public int HeldCount;
         public HashSet<string> SupplierIds = new(StringComparer.OrdinalIgnoreCase);
         /// <summary>2026-11-06: последняя закупка каждого товара у выбранного поставщика (приходы с сервера) — цена закупки строки по умолчанию.</summary>
         public Dictionary<string, ReceivingDefaults.SupplierPrice> SupplierPrices = new(StringComparer.OrdinalIgnoreCase);
@@ -90,6 +104,13 @@ public sealed partial class PurchasesWindow
         public bool GoodsPicking;
         public bool AddedFromPanel;
         public ReceivingLineVm? Highlight;
+        // 2026-12-03: накладные из файла, строки которых лежат в приёме (проверка «уже оприходована» перед отправкой), дата накладной и правка поля «сумма / скидка», которую надо дописать перед «Оприходовать».
+        public readonly List<NurMarketKassa.Services.InvoiceImport.InvoiceImportEntry> Invoices = new();
+        public DateTime? DocDate;
+        public bool InvoicesWatched, Posting;
+        public Action? CommitPending;
+        /// <summary>2026-12-03: кнопки «Из списка · + Новый товар · Загрузить накладную» и строка под таблицей, где они лежат, если не помещаются в ряд «Сразу к скану».</summary>
+        public Panel? AddBar, AddRow;
         public readonly Dictionary<ReceivingLineVm, RowParts> RowMap = new();
         // Скан внутри ячейки таблицы (поле «Количество» и др.): быстрая серия символов + Enter — это сканер, а не человек.
         /// <summary>2026-11-09 (владелец: «повторный скан того же товара — спросить количество»): «тот же код подряд» этой приёмки (закрыли приёмку — отсчёт заново).</summary>
@@ -150,11 +171,14 @@ public sealed partial class PurchasesWindow
         };
         s.Title = title;
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 0, 0, 12) };
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) };
         head.Children.Add(back);
         Grid.SetColumn(title, 1);
         head.Children.Add(title);
-        Grid.SetColumn(s.Steps, 2);
+        s.Held = ReceiveBuildHeldButton(s); // 2026-12-04 (В9): «Черновики ▾» — скрыта, пока откладывать нечего и отложенных нет
+        Grid.SetColumn(s.Held, 2);
+        head.Children.Add(s.Held);
+        Grid.SetColumn(s.Steps, 3);
         s.Steps.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(s.Steps);
         page.Children.Add(head);
@@ -162,6 +186,17 @@ public sealed partial class PurchasesWindow
         // Шаг 1: поставщик (поиск и «＋») и плитки «Поставщик / Позиций / Количество / Сумма накладной».
         s.Picker = new PurchasesSupplierPicker(_svc);
         s.Picker.SetSuppliers(_filterSupplier.All);
+        // 2026-12-04 (видео клиента Umag, В8): «✎ Изменить поставщика» прямо в приёме. Цены и товары не перезагружаются (поставщик тот же); меняется только название.
+        s.Picker.ShowEdit = true;
+        s.Picker.Edited += (before, after) =>
+        {
+            if (_receive != s)
+                return;
+            if (before.Name != after.Name)
+                s.GoodsTitle.Text = s.GoodsTitle.Text?.Replace($"«{before.Name}»", $"«{after.Name}»").Replace($"“{before.Name}”", $"“{after.Name}”");
+            _receiveDraft?.Touch();
+            ReceiveRefresh();
+        };
         s.Picker.Changed += sup =>
         {
             _ = ReceiveLoadGoodsAsync(s, sup);
@@ -211,6 +246,26 @@ public sealed partial class PurchasesWindow
         Grid.SetRow(s.Esf, 1);
         Grid.SetColumn(s.Esf, 3);
         supplierRow.Children.Add(s.Esf);
+        // 2026-12-04 (видео клиента Umag, В12): «Комментарий» к приходу — под выбором поставщика, где вторая строка шапки пустовала; высота шапки не растёт.
+        var commentLabel = UiKit.Label(this, T("Комментарий", "Комментарий", "Comment", "Yorum", "Izoh"));
+        commentLabel.VerticalAlignment = VerticalAlignment.Center;
+        commentLabel.Margin = new Thickness(0, 8, 12, 0);
+        Grid.SetRow(commentLabel, 1);
+        supplierRow.Children.Add(commentLabel);
+        s.Comment = UiKit.Input(this, T("не обязательно", "милдеттүү эмес", "optional", "isteğe bağlı", "ixtiyoriy"), 44);
+        s.Comment.Name = "ReceiveCommentBox";
+        s.Comment.MaxLength = DocumentNumberingCore.UserCommentMax;
+        s.Comment.Margin = new Thickness(0, 8, 0, 0);
+        s.Comment.VerticalAlignment = VerticalAlignment.Top;
+        Avalonia.Automation.AutomationProperties.SetName(s.Comment, commentLabel.Text);
+        ToolTip.SetTip(s.Comment, T("Комментарий сохранится вместе с приходом: виден в накладной и в печати, по нему можно найти приход. Без поставщика накладная не создаётся — и комментарий не сохраняется.",
+            "Комментарий кирүү менен бирге сакталат: накладнойдо жана басып чыгарууда көрүнөт, ал боюнча кирүүнү табууга болот. Жеткирүүчүсүз накладной түзүлбөйт — комментарий да сакталбайт.",
+            "The comment is saved with the delivery: it is shown on the invoice and in print, and you can find the delivery by it. Without a supplier no invoice is created, so the comment is not saved.",
+            "Yorum girişle birlikte kaydedilir: faturada ve çıktıda görünür, girişi bununla bulabilirsiniz. Tedarikçisiz fatura oluşmaz — yorum da kaydedilmez.",
+            "Izoh kirim bilan birga saqlanadi: yuk xatida va chopda ko'rinadi, kirimni shu bo'yicha topish mumkin. Yetkazib beruvchisiz yuk xati yaratilmaydi — izoh ham saqlanmaydi."));
+        Grid.SetRow(s.Comment, 1);
+        Grid.SetColumn(s.Comment, 1);
+        supplierRow.Children.Add(s.Comment);
         Grid.SetRow(supplierRow, 1);
         page.Children.Add(supplierRow);
         s.Tiles.Margin = new Thickness(0, 0, 0, 10);
@@ -385,6 +440,25 @@ public sealed partial class PurchasesWindow
                 fastBox.Margin = two ? new Thickness(0, 8, 0, 0) : new Thickness(0);
             }
             packBar.ShowWide(wide);
+            // 2026-12-03: кнопки приёма — в свободном конце ряда «Сразу к скану», если помещаются (таблица не теряет высоту), иначе под таблицей.
+            if (s.AddBar is { } add && s.AddRow is { } addRow)
+            {
+                var inTools = ReferenceEquals(add.Parent, fastBox);
+                var addWidth = add.DesiredSize.Width - add.Margin.Left - add.Margin.Right;
+                var free = (two ? width - padding - core : width - padding - core - others - scanMin) - (wide ? packBar.WideWidth + 12 : compactWidth);
+                var fits = measured && addWidth > 1 && free >= addWidth + 16 + (inTools ? 0 : 24);
+                if (fits != inTools)
+                {
+                    ((Panel)add.Parent!).Children.Remove(add);
+                    add.Margin = new Thickness(fits ? 16 : 0, 0, 0, 0);
+                    add.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+                    if (fits)
+                        fastBox.Children.Add(add);
+                    else
+                        addRow.Children.Insert(0, add);
+                    changed = true;
+                }
+            }
             if (!changed)
                 layoutRechecks = 0;
             else if (layoutRechecks < 3)
@@ -393,11 +467,13 @@ public sealed partial class PurchasesWindow
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => ApplyToolsLayout(page.Bounds.Width), Avalonia.Threading.DispatcherPriority.Background); // ширины сменившихся видов известны только после раскладки
             }
         }
+        s.AddBar = ReceiveBuildAddBar(s);
         var toolsBox = new StackPanel { Children = { tools } };
         s.SuggestBox = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 8), IsVisible = false, Child = s.Suggest };
         Use(s.SuggestBox, Border.BackgroundProperty, "BrushPanel");
         Use(s.SuggestBox, Border.BorderBrushProperty, "BrushBorder");
         toolsBox.Children.Add(s.SuggestBox);
+        toolsBox.Children.Add(ReceiveBuildVerifyBar(s)); // 2026-12-04 (В11): плашка сверки — скрыта, пока сверка выключена
         toolsBox.Children.Add(ReceiveBuildGoodsPanel(s));
         // 2026-10-25 (Q4): плашка «Операция выполняется в фоне» — жёлто-нейтральная (фон BrushWarningSoft), обычные сообщения — как раньше, без фона.
         s.MessageBox = new Border { CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 0, 8), IsVisible = false, Child = s.Message };
@@ -475,7 +551,8 @@ public sealed partial class PurchasesWindow
             ApplyToolsLayout(e.NewSize.Width);
             var narrow = e.NewSize.Width < 1000;
             // Низкий экран (касса 1024×600): плитки прячутся — те же цифры в строке итога внизу.
-            s.Tiles.IsVisible = e.NewSize.Height >= 600;
+            // 2026-12-04: порог 640 вместо 600 — на 1024×640 строка в режиме упаковок не помещалась в таблицу целиком, ссылка способа приёмки уезжала под нижний ряд.
+            s.Tiles.IsVisible = e.NewSize.Height >= 640;
             // 2026-10-24: панель «Товары поставщика» — выше на большом окне, ниже на 1024×600 (таблице остаётся место).
             s.GoodsList.Height = e.NewSize.Height >= 700 ? 220 : e.NewSize.Height >= 520 ? 150 : 110;
             if (narrow == s.Narrow && s.Head.ColumnDefinitions.Count > 0)
@@ -599,6 +676,11 @@ public sealed partial class PurchasesWindow
             return;
         ReceiveMessage(null);
         var code = ProductCodeLookup.Normalize(text);
+        if (s.Verify) // 2026-12-04 (В11): идёт сверка — скан не меняет количество накладной
+        {
+            await ReceiveVerifyCodeAsync(s, code, text).ConfigureAwait(true);
+            return;
+        }
         // 2026-11-09 (владелец: «при повторном скане того же товара остановить сканер и спросить количество — и на закупках в десктопе»): тот же код сразу после добавления,
         // строка с ним уже в приёме — окно «Сколько штук?» вместо +1. Весовая этикетка (строки с таким штрихкодом нет) и код без строки идут как обычно.
         if (s.RepeatGuard.Check(code) == ReceivingScanVerdict.Repeat && ReceivingRepeatScan.FindLine(s.Lines, code) is { } again)
@@ -725,7 +807,7 @@ public sealed partial class PurchasesWindow
                 return;
             var target = line;
             var added = true;
-            if (line.ProductId is { Length: > 0 } && s.Lines.FirstOrDefault(x => string.Equals(x.ProductId, line.ProductId, StringComparison.OrdinalIgnoreCase)) is { } same)
+            if (line.ProductId is { Length: > 0 } && s.Lines.FirstOrDefault(x => !x.IsBonus && string.Equals(x.ProductId, line.ProductId, StringComparison.OrdinalIgnoreCase)) is { } same)
             {
                 ReceivingRepeatScan.AddTo(same, 1); // 2026-11-11 (Б-4): в единицах колонки (упаковка в режиме упаковок)
                 target = same;
@@ -834,7 +916,10 @@ public sealed partial class PurchasesWindow
             b.Click += (_, _) =>
             {
                 s.Scan.Text = "";
-                ReceiveAddTile(p, 1);
+                if (s.Verify)
+                    ReceiveVerifyTile(s, p, null); // 2026-12-04 (В11): выбор из подсказок во время сверки — один «скан»
+                else
+                    ReceiveAddTile(p, 1);
             };
             s.Suggest.Children.Add(b);
         }
@@ -851,7 +936,7 @@ public sealed partial class PurchasesWindow
         if (_receive is not { } s)
             return;
         s.RepeatGuard.Reset(); // 2026-11-09: товар добавлен не сканом кода (название, подсказка, панель поставщика) — отсчёт «тот же код подряд» заново; скан кода после этого вызывает Counted
-        var line = s.Lines.FirstOrDefault(x => string.Equals(x.ProductId, tile.Id, StringComparison.OrdinalIgnoreCase));
+        var line = s.Lines.FirstOrDefault(x => !x.IsBonus && string.Equals(x.ProductId, tile.Id, StringComparison.OrdinalIgnoreCase));
         // 2026-11-20 («приход пачкой»): скан кода УПАКОВКИ (доп. штрихкод с «штук в упаковке» N) — количество строки +N штук с подписью «пачка = N шт.». В режиме «упаковками» (колонка — упаковки) скан
         // остаётся +1 упаковка. Продажа по скану упаковки (PackScanRules) не затрагивается.
         var pack = byScan && scannedCode is not null && (line is null || !line.PackMode) ? InvoiceBarcodeRules.PackFor(tile, scannedCode) : null;

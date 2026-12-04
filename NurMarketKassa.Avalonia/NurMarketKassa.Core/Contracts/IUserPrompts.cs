@@ -11,6 +11,11 @@ public interface IUserPrompts
         ConfirmAsync(message);
     void ShowToast(string message, bool isWarning = false);
     void ShowWarning(string message);
+
+    /// <summary>2026-12-04 (живая проверка 1.18.2): предупреждение, которое НИЧЕГО не ждёт и не останавливает (плашка в углу): отсчёт до автозакрытия смены стоял,
+    /// пока не нажмут «ОК» в окне, и само это окно считалось «открытым окном». <paramref name="keep"/> = true — плашка не гаснет, пока её не нажмут.
+    /// Реализация по умолчанию (для заглушек) — обычное предупреждение.</summary>
+    void ShowNotice(string message, bool keep = false) => ShowToast(message, isWarning: true);
     void ShowError(string message);
 
     /// <summary>Запрашивает пароль кассы (Company.cashier_password) для подтверждения

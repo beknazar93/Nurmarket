@@ -20,7 +20,7 @@ public sealed class ReceivingBatchDialog : Window
     private readonly ReceivingLineVm _line;
     private readonly TextBox _expires = new() { Name = "BatchExpires" };
     private readonly TextBox _produced = new() { Name = "BatchProduced" };
-    private readonly TextBox _shelf = new() { Name = "BatchShelfDays" };
+    private readonly TextBox _shelf = new() { Classes = { "digits" }, Name = "BatchShelfDays" };
     private readonly TextBox _lot = new() { Name = "BatchLotNo", MaxLength = 64 };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     // 2026-11-27: у каждого поля свой текст ошибки прямо под ним (раньше одна общая красная строка внизу — под «Партия №», хотя дата была в другом поле)

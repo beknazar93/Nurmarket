@@ -27,6 +27,7 @@ public partial class WarehouseWindow
         _bulkBarPrintButton.Classes.Add("PrimaryButton");
         _bulkBarPrintButton.Click += BulkBarPrint_Click;
         BulkBarActions.Children.Add(_bulkBarPrintButton);
+        InitBulkActions(); // 2026-12-04: «Действия ▾» — категория, цена, архив, Excel (WarehouseWindow.BulkActions.cs)
         // Страница сменилась (поиск, фильтр, листание) — галочка шапки показывает состояние новой страницы.
         _viewModel.PropertyChanged += (_, e) =>
         {

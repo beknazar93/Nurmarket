@@ -108,7 +108,7 @@ public partial class ProductEditDialog
 
         // 2026-11-20 (склейка с исполнителем Б): признаки для чека/возврата — гарантия, «Электрика», «Установленные не принимаются». С 2026-11-20 (С5) уходят на сервер в attributes (warranty_days / electric / no_return); файл кассы (AutoPartsProductMeta) — кэш.
         panel.Children.Add(Label(Tr.T("Гарантия, дней", "Кепилдик, күн", "Warranty, days", "Garanti, gün", "Kafolat, kun")));
-        _apWarranty = new TextBox { MaxLength = 4, Width = 160, HorizontalAlignment = HorizontalAlignment.Left, Watermark = Tr.T("нет", "жок", "none", "yok", "yo'q") };
+        _apWarranty = new TextBox { Classes = { "digits" }, MaxLength = 4, Width = 160, HorizontalAlignment = HorizontalAlignment.Left, Watermark = Tr.T("нет", "жок", "none", "yok", "yo'q") };
         _apWarranty.TextChanged += (_, _) =>
         {
             var digits = new string((_apWarranty.Text ?? "").Where(char.IsAsciiDigit).ToArray());

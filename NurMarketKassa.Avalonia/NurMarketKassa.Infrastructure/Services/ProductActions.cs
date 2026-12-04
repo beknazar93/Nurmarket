@@ -64,6 +64,49 @@ public static class ProductActions
 
     public static string Qty(double v) => v.ToString("0.###", Ru);
 
+    /// <summary>2026-12-04 (акт списания из нескольких товаров): по товару могло остаться прошлое изменение остатка без ответа сервера. null — можно продолжать;
+    /// текст — почему сейчас нельзя (не проверено, либо прошлое оказалось проведено — пусть человек посмотрит на остаток, прежде чем списывать ещё раз).</summary>
+    internal static async Task<string?> UnresolvedChangeAsync(CatalogProductTileVm product, IInventoryApiService api, CancellationToken ct)
+    {
+        if (!PendingChanges.TryGetValue(product.Id, out var pending))
+            return null;
+        if (Environment.TickCount64 - pending.Tick is < 0 or >= 600_000)
+        {
+            PendingChanges.TryRemove(product.Id, out _);
+            return null;
+        }
+
+        InventorySessionInfo? info;
+        try
+        {
+            info = await api.GetSessionAsync(pending.SessionId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Акт списания: прошлое изменение {pending.SessionId} по «{product.Title}» не проверено ({ex.Message}).", "WARNING");
+            return T($"«{product.Title}»: прошлое изменение остатка осталось без ответа сервера. Проверьте остаток и повторите позже.",
+                $"«{product.Title}»: мурунку калдык өзгөртүүгө сервер жооп берген жок. Калдыкты текшерип, кийинчерээк кайталаңыз.",
+                $"“{product.Title}”: the previous stock change got no answer from the server. Check the stock and retry later.",
+                $"«{product.Title}»: önceki stok değişikliği yanıtsız kaldı. Stoğu kontrol edip daha sonra tekrar deneyin.",
+                $"«{product.Title}»: oldingi qoldiq o'zgarishi javobsiz qoldi. Qoldiqni tekshirib, keyinroq qaytaring.");
+        }
+
+        PendingChanges.TryRemove(product.Id, out _);
+        if (info is { IsApplied: true })
+        {
+            StockSyncService.ScheduleStockReread(product.Id, TimeSpan.Zero);
+            return T($"«{product.Title}»: прошлое изменение остатка уже проведено на сервере. Проверьте остаток: если товар уже списан — уберите строку, иначе нажмите «Провести» ещё раз.",
+                $"«{product.Title}»: мурунку калдык өзгөртүү серверде өткөрүлгөн. Калдыкты текшериңиз: товар чыгарылган болсо — сапты алып салыңыз, болбосо «Өткөрүү» баскычын дагы басыңыз.",
+                $"“{product.Title}”: the previous stock change is already posted on the server. Check the stock: if the product is already written off, remove the line, otherwise press “Post” again.",
+                $"«{product.Title}»: önceki stok değişikliği sunucuda işlenmiş. Stoğu kontrol edin: ürün zaten düşüldüyse satırı kaldırın, değilse «İşle»ye tekrar basın.",
+                $"«{product.Title}»: oldingi qoldiq o'zgarishi serverda o'tkazilgan. Qoldiqni tekshiring: mahsulot chiqarilgan bo'lsa — qatorni olib tashlang, aks holda «O'tkazish»ni yana bosing.");
+        }
+
+        if (info is not null)
+            PosLogger.Log($"Акт списания: прошлый черновик {pending.SessionId} по «{product.Title}» не проведён — новый акт считается от текущего остатка; старый можно удалить на NurCRM.", "WARNING");
+        return null;
+    }
+
     /// <summary>2026-11-05 (аудит №3, Т3-10): количество с запятой и единицей («2,5 кг», «3 шт.»); единица не задана — «кг» для весового, иначе «шт.».</summary>
     public static string QtyWithUnit(double v, string? unit, bool mustWeigh) =>
         Qty(v) + " " + (string.IsNullOrWhiteSpace(unit) ? (mustWeigh ? "кг" : "шт.") : unit.Trim());

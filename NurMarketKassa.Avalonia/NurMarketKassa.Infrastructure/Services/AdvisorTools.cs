@@ -44,6 +44,9 @@ public sealed class AdvisorToolHost
 
     public bool ActionsEnabled { get; init; }
 
+    /// <summary>2026-12-04, причина: пока советник ходит по разделам, на экране были только три общих этапа. Короткая строка «Смотрю «Склад»…» перед каждым обращением.</summary>
+    public Action<string>? Progress { get; init; }
+
     /// <summary>Сегодня (для периодов; в тестах — фиксированная дата).</summary>
     public Func<DateTime> Today { get; init; } = () => DateTime.Today;
 }
@@ -115,6 +118,18 @@ public sealed class AdvisorToolDispatcher
 
     /// <summary>Закупка и прибыль видны: право «Аналитика» (как разделы «Прибыль и деньги», «ABC») и тумблер «priv.purchase».</summary>
     public bool PurchaseVisible => Safe(() => _host.HasPermission(PosPermissions.ViewAnalytics)) && Safe(() => _host.CapOn("priv.purchase"));
+
+    private void Report(string text)
+    {
+        try
+        {
+            _host.Progress?.Invoke(text);
+        }
+        catch (Exception)
+        {
+            // показ хода работы не должен ломать сам вызов
+        }
+    }
 
     private static bool Safe(Func<bool> f)
     {
@@ -336,6 +351,7 @@ public sealed class AdvisorToolDispatcher
                     return access.Reason;
                 if (_host.Open is not { } open)
                     return "НЕ ОТКРЫТО: открывать разделы можно только в программе владельца.";
+                Report(Tr.T($"Открываю «{section.Title}»…", $"«{section.Title}» ачып жатам…", $"Opening “{section.Title}”…", $"«{section.Title}» açılıyor…", $"«{section.Title}» ochilyapti…"));
                 var outcome = await open(section.Id, ct).ConfigureAwait(false);
                 if (outcome.Ok)
                     MarkUsed(section.Title + Tr.T(" (открыт)", " (ачылды)", " (opened)", " (açıldı)", " (ochildi)"));
@@ -351,6 +367,8 @@ public sealed class AdvisorToolDispatcher
                 if (section is null)
                     return "НЕТ ТАКОГО РАЗДЕЛА. Можно вызвать list_sections.";
                 area(section.Id);
+                Report(Tr.T($"Читаю описание «{section.Title}»…", $"«{section.Title}» сүрөттөмөсүн окуп жатам…", $"Reading about “{section.Title}”…",
+                    $"«{section.Title}» açıklaması okunuyor…", $"«{section.Title}» tavsifi o'qilyapti…"));
                 MarkUsed(section.Title + Tr.T(" (описание)", " (сүрөттөмө)", " (description)", " (açıklama)", " (tavsif)"));
                 var access = Check(section, forData: false);
                 var o = new JsonObject
@@ -383,9 +401,11 @@ public sealed class AdvisorToolDispatcher
                 var top = int.TryParse(Arg(args, "top"), out var t) ? Math.Clamp(t, 1, 30) : 15;
                 var request = new AdvisorDataRequest(section.DataArea, section, from, to, label, Arg(args, "query") is { Length: > 0 } q ? (q.Length > 80 ? q[..80] : q) : null, top,
                     PurchaseVisible, p => Safe(() => _host.HasPermission(p)));
+                var shown = section.Title + (label.Length > 0 && section.DataArea is "sales" or "summary" or "shifts" or "staff" or "analytics" or "bot_sales" or "bot_offers" or "bot_dialogs" or "purchases"
+                    ? " · " + label : "");
+                Report(Tr.T($"Смотрю: {shown}…", $"Карап жатам: {shown}…", $"Looking at: {shown}…", $"Bakılıyor: {shown}…", $"Ko'ryapman: {shown}…"));
                 var value = await data(request, ct).ConfigureAwait(false);
-                MarkUsed(section.Title + (label.Length > 0 && section.DataArea is "sales" or "summary" or "shifts" or "staff" or "analytics" or "bot_sales" or "bot_offers" or "bot_dialogs" or "purchases"
-                    ? " · " + label : ""));
+                MarkUsed(shown);
                 if (value is null)
                     return $"ДАННЫХ НЕТ: «{section.TitleRu}» за {label} — пусто или сервер не ответил. Так и скажи.";
                 var payload = new JsonObject { ["section"] = section.TitleRu, ["period"] = label, ["data"] = JsonNode.Parse(AdvisorRedactor.Compact(value, PurchaseVisible, MaxResultChars - 300)) };

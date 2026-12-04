@@ -95,8 +95,8 @@ public partial class ProductEditDialog
 
     private void AddTierRow(string qty, string price)
     {
-        var q = new TextBox { Text = qty, MaxLength = 8, Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
-        var p = new TextBox { Text = price, MaxLength = 12, Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+        var q = new TextBox { Classes = { "digits" }, Text = qty, MaxLength = 8, Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+        var p = new TextBox { Classes = { "digits" }, Text = price, MaxLength = 12, Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
         var remove = new Button { Content = "✕", Width = 44, Height = 44, Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center };
         remove.Classes.Add("modal-cancel");
         var row = Row();

@@ -1553,7 +1553,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
     {
         var field = Field(host, label);
         var value = Number(path);
-        var box = new TextBox { Text = value is { } v ? v.ToString("0.##", CultureInfo.InvariantCulture) : "", Watermark = T("не задано", "коюлган эмес", "not set", "ayarlanmadı", "belgilanmagan"), MinHeight = 38, Width = 180, HorizontalAlignment = HorizontalAlignment.Left };
+        var box = new TextBox { Classes = { "digits" }, Text = value is { } v ? v.ToString("0.##", CultureInfo.InvariantCulture) : "", Watermark = T("не задано", "коюлган эмес", "not set", "ayarlanmadı", "belgilanmagan"), MinHeight = 38, Width = 180, HorizontalAlignment = HorizontalAlignment.Left };
         box.TextChanged += (_, _) =>
         {
             var text = (box.Text ?? "").Replace(',', '.').Replace(" ", "");

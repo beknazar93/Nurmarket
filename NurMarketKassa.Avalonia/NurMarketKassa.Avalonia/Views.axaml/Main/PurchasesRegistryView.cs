@@ -213,6 +213,7 @@ internal sealed class PurchasesRegistryView : UserControl
         _toolbar.Children.Add(_warehouse);
         _toolbar.Children.Add(_search);
         _toolbar.Children.Add(_chips);
+        _toolbar.Children.Add(BuildDayToggle()); // 2026-12-04 (В13): «Итоги по дням»
         _toolbar.Children.Add(refresh);
         _toolbar.Children.Add(export);
         _toolbar.Children.Add(print);
@@ -242,6 +243,7 @@ internal sealed class PurchasesRegistryView : UserControl
         {
             RegistryDoc d => DocRow(d),
             RegistryLine l => LineRow(l),
+            RegistryDay day => DayRow(day),
             _ => new Panel(),
         });
         _list.ContainerPrepared += (_, e) => e.Container.Classes.Add("rg-item");
@@ -630,6 +632,8 @@ internal sealed class PurchasesRegistryView : UserControl
     private void RebuildList(bool columnsChanged = false)
     {
         var items = _mode == "docs" ? _shownDocs.Cast<object>().ToList() : _shownLines.Cast<object>().ToList();
+        if (ReceivingViewPrefs.DayTotals && items.Count > 0) // 2026-12-04 (В13)
+            items = _mode == "docs" ? PurchasesRegistry.GroupByDay(_shownDocs) : PurchasesRegistry.GroupByDay(_shownLines);
         BuildHead();
         // 2026-10-30: данные приходят страницами и список обновляется на ходу — прокрутка не сбрасывается; колонки сменились (ширина, режим) — строки строим заново.
         var scroll = _list.Scroll as ScrollViewer;
@@ -1093,6 +1097,66 @@ internal sealed class PurchasesRegistryView : UserControl
         {
             PosLogger.Log($"Реестр закупок: документ не открылся ({ex.Message}).", "WARNING");
         }
+    }
+
+    // ------------------------------------------------------------------ итоги по дням (2026-12-04, видео клиента Umag, В13)
+
+    private Control BuildDayToggle()
+    {
+        var host = new Border { Margin = new Thickness(0, 0, 8, 8), VerticalAlignment = VerticalAlignment.Top };
+        void Build()
+        {
+            var text = T("Итоги по дням", "Күндүк жыйынтык", "Daily totals", "Günlük toplamlar", "Kunlik jamlar");
+            var chip = UiKit.Chip(this, text, ReceivingViewPrefs.DayTotals);
+            chip.Name = "RegistryDayTotals";
+            chip.MinHeight = 44;
+            Avalonia.Automation.AutomationProperties.SetName(chip, text);
+            ToolTip.SetTip(chip, T("Перед приходами каждого дня — строка «Итого за день» по текущему фильтру.", "Ар бир күндүн кирүүлөрүнүн алдында азыркы чыпка боюнча «Күндүн жыйынтыгы» сабы.",
+                "A “Day total” row before each day's deliveries, following the current filter.", "Her günün girişlerinden önce geçerli filtreye göre «Gün toplamı» satırı.",
+                "Har kunning kirimlari oldidan joriy filtr bo'yicha «Kun jami» qatori."));
+            chip.Click += (_, _) =>
+            {
+                ReceivingViewPrefs.SetDayTotals(!ReceivingViewPrefs.DayTotals);
+                Build();
+                RebuildList(true);
+            };
+            host.Child = chip;
+        }
+        Build();
+        return host;
+    }
+
+    /// <summary>Текст строки дня. Деньги — только при праве на закупочные цены.</summary>
+    internal static string DayText(RegistryDay day, bool money, bool linesMode)
+    {
+        var date = day.Date is { } d
+            ? (d == PeriodRange.Today() ? T("Сегодня, ", "Бүгүн, ", "Today, ", "Bugün, ", "Bugun, ") : d == PeriodRange.Today().AddDays(-1) ? T("Вчера, ", "Кечээ, ", "Yesterday, ", "Dün, ", "Kecha, ") : "")
+              + d.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+            : T("Без даты", "Күнү жок", "No date", "Tarihsiz", "Sanasiz");
+        var t = day.Totals;
+        var parts = new List<string> { T("Итого за день ", "Күндүн жыйынтыгы ", "Day total ", "Gün toplamı ", "Kun jami ") + "— " + date };
+        if (!linesMode)
+            parts.Add(T("приходов: ", "кирүүлөр: ", "deliveries: ", "giriş: ", "kirimlar: ") + N(t.Docs));
+        parts.Add(T("позиций: ", "позициялар: ", "items: ", "kalem: ", "pozitsiyalar: ") + N(t.Lines));
+        parts.Add(T("штук: ", "даана: ", "pieces: ", "adet: ", "dona: ") + (t.LinesMissing > 0 ? "…" : PurchasesRegistry.QtyText(t.Qty)));
+        if (money)
+        {
+            parts.Add(T("сумма: ", "сумма: ", "amount: ", "tutar: ", "summa: ") + Money(t.Purchase));
+            if (day.Returned > 0.005)
+                parts.Add(T("возврат: ", "кайтаруу: ", "returned: ", "iade: ", "qaytarma: ") + Money(day.Returned));
+        }
+        return string.Join("  ·  ", parts);
+    }
+
+    private Control DayRow(RegistryDay day)
+    {
+        var text = new TextBlock { Text = DayText(day, _money, _mode == "lines"), FontSize = 13, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        text.Classes.Add("num");
+        Use(text, TextBlock.ForegroundProperty, "BrushText");
+        var box = new Border { Name = "RegistryDayRow", Padding = new Thickness(10, 8, 14, 8), BorderThickness = new Thickness(0, 0, 0, 1), MinHeight = 36, Child = text };
+        Use(box, Border.BackgroundProperty, "BrushPanelSoft");
+        Use(box, Border.BorderBrushProperty, "BrushBorder");
+        return box;
     }
 
     // ------------------------------------------------------------------ итог по фильтру
