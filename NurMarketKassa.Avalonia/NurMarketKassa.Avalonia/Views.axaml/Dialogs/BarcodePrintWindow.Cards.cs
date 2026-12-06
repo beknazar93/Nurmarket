@@ -193,7 +193,7 @@ public partial class BarcodePrintView
         {
             list = await Task.Run(() => source.Where(p =>
             {
-                var ch = BarcodePrintCatalog.Choices(p);
+                var ch = ChoicesOf(p);
                 return ch.Count > 0 && ProblemOf(ch[0].Code, template) != null;
             }).ToList()).ConfigureAwait(true);
         }
@@ -262,7 +262,7 @@ public partial class BarcodePrintView
                 continue;
             }
             var st = GetSel(p.Id);
-            var choices = BarcodePrintCatalog.Choices(p);
+            var choices = ChoicesOf(p);
             var idx = string.IsNullOrWhiteSpace(it.Barcode) ? -1 : choices.FindIndex(c => string.Equals(c.Code, it.Barcode.Trim(), StringComparison.OrdinalIgnoreCase));
             st.BarcodeIndex = Math.Max(idx, 0);
             st.Copies = it.Copies > 0 ? Math.Clamp(it.Copies, 1, 99) : null; // 2026-11-11: 0 — «по умолчанию» (выбранные товары из вкладки «Товары»)
@@ -295,6 +295,7 @@ public partial class BarcodePrintView
 
     private void RenderPage()
     {
+        UpdatePluUi(); // 2026-12-04: настройки ПЛУ видны, когда в каталоге есть весовые товары с ПЛУ
         var listView = PrepareView(); // 2026-11-22: вид «Список» (BarcodePrintWindow.List.cs) — весь найденный список строками, без страниц и карточек
         _cardsPanel.Children.Clear();
         _cards.Clear();
@@ -417,7 +418,7 @@ public partial class BarcodePrintView
         return s;
     }
 
-    private bool IsPrintable(CatalogProductTileVm p) => !_template.Barcode.Enabled || BarcodePrintCatalog.HasPrintableCode(p);
+    private bool IsPrintable(CatalogProductTileVm p) => !_template.Barcode.Enabled || HasCode(p); // 2026-12-04: HasCode — с учётом «Штрихкода по ПЛУ»
 
     // ---- П-2: замечания по штрихкоду до печати ----
 
@@ -503,7 +504,7 @@ public partial class BarcodePrintView
 
     private Border BuildCard(CatalogProductTileVm p)
     {
-        var choices = BarcodePrintCatalog.Choices(p);
+        var choices = ChoicesOf(p);
         var st = GetSel(p.Id);
         if (st.BarcodeIndex >= choices.Count)
             st.BarcodeIndex = 0;
@@ -544,6 +545,7 @@ public partial class BarcodePrintView
             // 2026-11-01 (П-3): «(основной)», «(доп.) Клубничный», «(упаковка ×10)», «(размер) 44, Красный»
             foreach (var c in choices)
                 combo.Items.Add(c.Code + "  " + (c.IsMain ? T("(основной)", "(негизги)", "(main)", "(ana)", "(asosiy)")
+                    : c.IsPlu ? PluNote(p)
                     : c.IsSize ? T("(размер)", "(өлчөм)", "(size)", "(beden)", "(o'lcham)") + " " + c.VariantName
                     : c.Quantity > 1 ? T($"(упаковка ×{c.Quantity:0.##})", $"(таңгак ×{c.Quantity:0.##})", $"(pack ×{c.Quantity:0.##})", $"(paket ×{c.Quantity:0.##})", $"(qadoq ×{c.Quantity:0.##})") + (c.VariantName != null ? " " + c.VariantName : "")
                     : T("(доп.)", "(кошумча)", "(extra)", "(ek)", "(qo'sh.)") + (c.VariantName != null ? " " + c.VariantName : "")));

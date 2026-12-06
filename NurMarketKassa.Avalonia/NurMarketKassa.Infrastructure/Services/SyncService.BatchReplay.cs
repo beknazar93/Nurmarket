@@ -160,6 +160,15 @@ public sealed partial class SyncService
                     OfflinePendingSalesStore.MarkFailed(entry.Id, CheckoutIdempotency.ConflictReviewText(), retryable: false);
                     NotifyOwnerAboutRejected(entry, CheckoutIdempotency.ConflictReviewText());
                 }
+                else if (status == 409 && result.GetRawText().Contains("total_mismatch", StringComparison.OrdinalIgnoreCase))
+                {
+                    // 2026-12-05 (строгий режим сервера): сумма не сошлась — повтор того же пакета ничего не изменит (раньше 409 уходил в «повторим пакетом» бесконечно). «Требует проверки», очередь идёт дальше.
+                    var reason = TotalMismatchReviewText(result);
+                    PosLogger.Log($"OFFLINE replay batch: чек {entry.Id} — 409 total_mismatch: {Detail(result)}. Повторно не шлём, на проверку.", "WARNING");
+                    OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                    OfflinePendingSalesStore.MarkFailed(entry.Id, reason, retryable: false);
+                    NotifyOwnerAboutRejected(entry, reason);
+                }
                 else
                 {
                     later++;

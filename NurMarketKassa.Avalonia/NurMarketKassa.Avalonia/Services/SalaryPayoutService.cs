@@ -207,7 +207,7 @@ internal static class SalaryPayoutService
                 var cashboxId = IdOf(x, "cashbox") ?? Opt(x, "cashbox_id");
                 var box = cashboxes.FirstOrDefault(b => string.Equals(b.Id, cashboxId, StringComparison.OrdinalIgnoreCase));
                 if (box is null && !string.IsNullOrEmpty(cashboxId))
-                    box = new PayoutCashbox(cashboxId, Opt(x, "cashbox_name") ?? cashboxId[..Math.Min(8, cashboxId.Length)], "pos_shift", false);
+                    box = new PayoutCashbox(cashboxId, ReadableNames.Till(Opt(x, "cashbox_name")), "pos_shift", false); // 2026-12-05: без служебного номера
                 if (box is null)
                     continue;
                 double? expected = double.TryParse(Opt(x, "expected_cash"), NumberStyles.Number, CultureInfo.InvariantCulture, out var e) ? e : null;
@@ -260,7 +260,7 @@ internal static class SalaryPayoutService
             var id = IdOf(x) ?? Opt(x, "uuid");
             if (string.IsNullOrEmpty(id))
                 continue;
-            var name = Opt(x, "name") ?? Opt(x, "title") ?? id[..Math.Min(8, id.Length)];
+            var name = Opt(x, "name") ?? Opt(x, "title") ?? ReadableNames.Till(null) + " " + (list.Count + 1); // 2026-12-05: цифра различает кассы без названия
             var role = Opt(x, "role") ?? Opt(x, "cashbox_role") ?? "";
             bool? consumption = x.TryGetProperty("is_consumption", out var c) && c.ValueKind is JsonValueKind.True or JsonValueKind.False
                 ? c.GetBoolean()

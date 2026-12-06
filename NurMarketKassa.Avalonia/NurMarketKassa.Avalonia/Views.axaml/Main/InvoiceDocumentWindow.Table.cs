@@ -270,7 +270,7 @@ public sealed partial class InvoiceDocumentWindow
     {
         if (row.LineEdits.Count == 0)
             return;
-        await PosDialogHost.ShowAsync(new LineHistoryDialog(row.Name, _docNumber, row.LineEdits), this).ConfigureAwait(true);
+        await PosDialogHost.ShowAsync(new LineHistoryDialog(row.Name, ShownNumber, row.LineEdits), this).ConfigureAwait(true);
     }
 
     private Control QtyEditor(InvoiceRow row)

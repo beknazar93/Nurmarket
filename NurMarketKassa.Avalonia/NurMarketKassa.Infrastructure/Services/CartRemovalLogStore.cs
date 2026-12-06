@@ -40,7 +40,8 @@ public sealed class CartRemovalRecord
     public string? Note { get; set; }
 
     /// <summary>Чей код доступа ввели (Настройки → Сотрудники), <see cref="CartRemovalLogStore.ConfirmedBySiteCode"/> —
-    /// «Код на удаление из корзины» с сайта; null — код не спрашивали.</summary>
+    /// «Код на удаление из корзины» с сайта; null — код не спрашивали.
+    /// 2026-12-05: «@badge:Имя» — подтверждено сканом бейджа старшего; несколько подтверждений — с новой строки (<see cref="CartRemovalLogStore.Confirmations"/>).</summary>
     public string? ConfirmedBy { get; set; }
 }
 
@@ -48,7 +49,11 @@ public sealed class CartRemovalRecord
 public sealed record CartRemovalReasonRequest(string Title, double Quantity, string Unit, double LineTotal, bool CanRemoveOne);
 
 /// <summary>Ответ окна: код причины (или null, если только заметка), заметка, убрать только 1 шт.</summary>
-public sealed record CartRemovalReasonAnswer(string? Reason, string? Note, bool OnlyOne);
+public sealed record CartRemovalReasonAnswer(string? Reason, string? Note, bool OnlyOne)
+{
+    /// <summary>2026-12-05: чем подтвердили окно PIN перед этим вопросом (<see cref="CartRemovalLogStore.BadgeConfirmation"/>) — чтобы записать в журнал именно этой строки.</summary>
+    public string? SeniorConfirmedBy { get; init; }
+}
 
 /// <summary>2026-10-17, редизайн (этап 4, макет MCancelled / FIXES.md «Л · MCancelled»): журнал «Удалено из чека».
 /// Касса пишет сюда каждую строку, убранную из текущего чека до оплаты (корзина у строки, Num −, голос,
@@ -66,6 +71,22 @@ public static class CartRemovalLogStore
     public const string KindShiftClose = "shift_close";
 
     public const string ConfirmedBySiteCode = "@site";
+
+    // 2026-12-05: подтверждение бейджем пишется в то же поле ConfirmedBy (схема журнала не менялась): приставка вида «@badge:» и имя.
+    public const string ConfirmedByBadgePrefix = "@badge:";
+
+    public static string BadgeConfirmation(string name) => ConfirmedByBadgePrefix + name.Replace('\r', ' ').Replace('\n', ' ').Trim();
+
+    /// <summary>Два подтверждения одного удаления (окно PIN и окно кода) в одно поле; одинаковые не повторяются.</summary>
+    public static string? JoinConfirmations(string? first, string? second) =>
+        string.IsNullOrWhiteSpace(first) ? second
+        : string.IsNullOrWhiteSpace(second) || second == first ? first
+        : first + "\n" + second;
+
+    /// <summary>Разбор поля ConfirmedBy: (true — бейдж, имя) или (false — чей код / <see cref="ConfirmedBySiteCode"/>).</summary>
+    public static IEnumerable<(bool Badge, string Who)> Confirmations(string? confirmedBy) =>
+        (confirmedBy ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.StartsWith(ConfirmedByBadgePrefix, StringComparison.Ordinal) ? (true, part[ConfirmedByBadgePrefix.Length..]) : (false, part));
 
     public const int KeepDays = 90;
     public const int MaxRecords = 20000;

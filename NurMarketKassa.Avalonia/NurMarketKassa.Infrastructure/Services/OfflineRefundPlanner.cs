@@ -395,6 +395,15 @@ public static class OfflineRefundPlanner
             {
                 var qty = CartDisplayHelper.LineQuantity(item);
                 decimal.TryParse(CartDisplayHelper.LineTotal(item), NumberStyles.Any, CultureInfo.InvariantCulture, out var lineTotal);
+                // 2026-12-05: при правиле «каждая весовая строка вниз до шага весов» сумма строки возврата — как в итоге чека (раньше без округления вниз:
+                // переплата до ~0,99 на строку при шаге 1 сом, и последний возврат мог быть отклонён).
+                if (qty > 0 && CartDisplayHelper.LineIsWeightProduct(item) && QuantityRules.WeightLineFloorEnabled() && CartDisplayHelper.UnitPrice(item) >= 0)
+                {
+                    var gross = WeighedAmount.Gross(item, qty, CartDisplayHelper.UnitPrice(item));
+                    if (gross >= 0m)
+                        lineTotal = Math.Max(0m, QuantityRules.FloorToStep(gross, QuantityRules.WeightStep())
+                                                 - QuantityRules.RoundMoney(QuantityRules.ToMoneyDecimal(CartDisplayHelper.EffectiveLineDiscount(item))));
+                }
                 // 2026-10-29 (ревью, Б-1): строка с нулевым количеством или отрицательной суммой («Расход») — чек для возврата без связи не подходит целиком.
                 if (!(qty > 0) || lineTotal < 0m || CartDisplayHelper.UnitPrice(item) < 0)
                     return null;

@@ -204,7 +204,7 @@ public sealed class DebtPaymentMethodUiTests : IDisposable
         };
         var type = typeof(PayDebtDialog).Assembly.GetTypes().Single(t => t.Name == "ShiftDetailsDialog");
         var build = type.GetMethod("BuildPrintableReport", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var text = (string)build.Invoke(null, [shift, null, null, null])!;
+        var text = (string)build.Invoke(null, [shift, null, null, null, false])!;
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
 
         var cashTitle = lang switch { AppLanguage.Kyrgyz => "Карыздарды накталай төлөө", AppLanguage.Uzbek => "Qarz to'lovlari naqd:", _ => "Оплата долгов наличными" };

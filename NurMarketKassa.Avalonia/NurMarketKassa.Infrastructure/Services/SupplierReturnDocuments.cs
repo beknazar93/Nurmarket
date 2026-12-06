@@ -142,7 +142,7 @@ public static class SupplierReturnDocuments
             OrgInn = First(profile.Inn, company?.Inn, prefs.StoreInn),
             OrgAddress = First(profile.Address, company?.Address, prefs.StoreAddress),
             OrgPhone = First(profile.Phone),
-            Warehouse = First(r.Warehouse),
+            Warehouse = StaffNames.IsServiceId(r.Warehouse) ? ReadableNames.Warehouse(null) : First(r.Warehouse), // 2026-12-05
             SupplierName = supplierName,
             SupplierInn = First(supplier?.Inn),
             SupplierAddress = First(supplier?.Address),
@@ -171,6 +171,10 @@ public static class SupplierReturnDocuments
                 data.ReceiptNumber = DocumentNumbering.ShortCode(r.ReceiptId);
             }
         }
+        // 2026-12-05: в накладной вместо обрезка служебного кода — «без номера»
+        data.Number = DocumentNumbering.Shown(data.Number, r.Id);
+        if (data.HasReceipt)
+            data.ReceiptNumber = DocumentNumbering.Shown(data.ReceiptNumber, r.ReceiptId);
         foreach (var line in r.Lines)
             data.Lines.Add(new SupplierReturnDocLine(line.ProductName, line.Article, line.Barcode,
                 string.IsNullOrWhiteSpace(line.Unit) ? Pick(lang, "шт", "даана", "pcs", "adet", "dona") : line.Unit.Trim(), line.Qty, Math.Max(0, line.PurchasePrice), line.Total));
@@ -233,7 +237,8 @@ public static class SupplierReturnDocuments
 
     /// <summary>Имя файла: «Накладная на возврат товара поставщику ВП-2026-000010.pdf».</summary>
     public static string FileName(SupplierReturnDocData data, string extension) =>
-        ExportFileName.Build(Title(data.Lang), data.Number, null, extension);
+        // 2026-12-05: в имени файла у документа без номера остаётся код — иначе разные документы назывались бы одинаково
+        ExportFileName.Build(Title(data.Lang), data.Number == ReadableNames.NoNumber() ? DocumentNumbering.ShortCode(data.ReturnId) : data.Number, null, extension);
 
     /// <summary>Имя документа для очереди печати.</summary>
     public static string PrintName(SupplierReturnDocData data) => Title(data.Lang) + " " + data.Number;

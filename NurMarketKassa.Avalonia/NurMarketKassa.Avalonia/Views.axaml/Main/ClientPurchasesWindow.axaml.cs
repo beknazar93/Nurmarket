@@ -280,7 +280,7 @@ public sealed class ClientPurchasesWindow : Window
                 {
                     SaleId = ReadString(sale, "id") ?? "",
                     DateText = ReadDate(sale),
-                    ReceiptText = ReadReceiptNumber(sale) ?? ShortId(ReadString(sale, "id")),
+                    ReceiptText = ReadReceiptNumber(sale) ?? "—", // 2026-12-05: без номера — прочерк (дата и сумма в этой же строке), не обрезок служебного кода
                     PaymentText = DescribePayment(ReadString(sale, "payment_method")),
                     AmountText = amount.ToString("N2", CultureInfo.CurrentCulture) + " "
                                  + Tr.T("сом", "сом", "som", "som", "so'm"),
@@ -443,7 +443,7 @@ public sealed class ClientPurchasesWindow : Window
         var full = ReturnSaleLauncher.IsFullyReturned(row.Status, row.ReturnStatus);
         _returnButton.IsEnabled = !full;
         ToolTip.SetTip(_returnButton, full ? ReturnSaleLauncher.FullyReturnedHint : null);
-        Avalonia.Automation.AutomationProperties.SetName(_returnButton, ReturnSaleLauncher.ButtonText + " — " + row.ReceiptText);
+        Avalonia.Automation.AutomationProperties.SetName(_returnButton, ReturnSaleLauncher.ButtonText + " — " + (row.ReceiptText == "—" ? row.DateText : row.ReceiptText));
     }
 
     private static decimal ReadAmount(JsonElement sale)
@@ -480,19 +480,6 @@ public sealed class ClientPurchasesWindow : Window
         }
 
         return null;
-    }
-
-    /// <summary>Короткий номер чека из идентификатора продажи.
-    ///
-    /// Читаемого номера сервер по продажам не отдаёт вовсе (проверено запросом к API): в
-    /// ответе есть только id-GUID. Окно «Продажи» подставляет порядковые номера, но они свои у
-    /// каждой страницы списка и к конкретному чеку не привязаны — по такому номеру чек не
-    /// найти. Первые восемь символов идентификатора, наоборот, у чека всегда одни и те же:
-    /// их можно записать в тетрадь, назвать по телефону и найти этот же чек здесь.</summary>
-    private static string ShortId(string? id)
-    {
-        var text = (id ?? "").Replace("-", "");
-        return text.Length >= 8 ? text[..8].ToUpperInvariant() : "—";
     }
 
     private static string? ReadString(JsonElement element, string property)

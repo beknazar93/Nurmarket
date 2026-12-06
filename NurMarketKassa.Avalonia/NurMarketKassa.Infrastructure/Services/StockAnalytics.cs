@@ -58,7 +58,7 @@ public static class StockAnalytics
             var min = p.MinQuantity is > 0 ? p.MinQuantity.Value : 0;
             var row = new StockProductRow(
                 p.Id, p.Title, CategoryKeyOf(p), p.Unit ?? "", p.Quantity, min,
-                min > 0 ? min : CatalogProductTileVm.LowStockQuantityThreshold,
+                min, // 2026-12-05: порог — только «Минимальный остаток» карточки (как на сервере)
                 salePrice, showPurchase ? p.PurchasePrice : null,
                 p.Quantity * salePrice, showPurchase ? p.Quantity * p.PurchasePrice : null,
                 p.IsRunningLow); // 2026-12-03: то же правило, что у «Склада» и колокольчика
@@ -121,7 +121,7 @@ public static class StockAnalytics
 
 /// <summary>Один товар в аналитике склада. <c>PurchasePrice</c> и <c>PurchaseValue</c> — null, если у роли нет права видеть закупку.</summary>
 /// <param name="MinQuantity">«Минимальный остаток» карточки; 0 — не задан.</param>
-/// <param name="Threshold">Порог «заканчивается»: минимум карточки, иначе общий (10).</param>
+/// <param name="Threshold">Порог «заканчивается»: минимум карточки; 0 — порога нет.</param>
 public sealed record StockProductRow(
     string Id, string Title, string Category, string Unit, double Quantity, double MinQuantity, double Threshold,
     double SalePrice, double? PurchasePrice, double SaleValue, double? PurchaseValue, bool Low)

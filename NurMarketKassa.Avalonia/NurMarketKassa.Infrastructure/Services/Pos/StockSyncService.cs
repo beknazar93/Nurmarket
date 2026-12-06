@@ -12,7 +12,6 @@ namespace NurMarketKassa.Services;
 /// <summary>Синхронизация остатков каталога с API и корректировка после продаж.</summary>
 public static class StockSyncService
 {
-    public const double LowStockThreshold = CatalogProductTileVm.LowStockQuantityThreshold;
 
     /// <summary>
     /// Читает остаток из JSON товара. Поддерживает плоские поля и массив stocks[] с привязкой к кассе.

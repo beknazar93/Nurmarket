@@ -221,6 +221,8 @@ public static class PriceLevelPricing
     /// <summary>Подмена для тестов: «связь есть».</summary>
     public static Func<bool>? OnlineOverride { get; set; }
 
+    private static readonly TimeSpan QuoteBudget = TimeSpan.FromSeconds(2);
+
     private static bool Online => OnlineOverride?.Invoke() ?? !(OfflineModeHelper.UseLocalOperations || OfflineModeHelper.IsServerOutage);
 
     public static async Task<PriceLevelResult> ResolveAsync(string clientId, string levelId, IReadOnlyList<PriceLevelLine> lines, CancellationToken ct = default)
@@ -233,15 +235,18 @@ public static class PriceLevelPricing
         var api = (ApiOverride ?? ServerLoyalty.ApiProvider)?.Invoke();
         if (Online && api is not null && !string.IsNullOrEmpty(api.AccessToken) && lines.Count > 0)
         {
+            // 2026-12-05 (ТЗ «оплата на плохой связи», п. 2): расчёт идёт до окна оплаты — молчащий сервер ждём не дольше QuoteBudget (было 15 с), дальше цены из памяти кассы.
+            using var quoteBudget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            quoteBudget.CancelAfter(QuoteBudget);
             try
             {
-                quoted = await new PriceLevelsApi(api).QuoteAsync(clientId, lines.Select(l => (l.ProductId, l.Qty)), ct).ConfigureAwait(false);
+                quoted = await new PriceLevelsApi(api).QuoteAsync(clientId, lines.Select(l => (l.ProductId, l.Qty)), quoteBudget.Token).ConfigureAwait(false);
                 if (quoted.Count == 0)
                     error = "quote: ответ без цен";
                 else
                     PriceLevelCache.Remember(levelId, quoted);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 error = ex.Message;
                 PosLogger.Log($"Цены уровня {levelId}: quote не удался ({ex.Message}) — берём последние полученные.", "WARNING");

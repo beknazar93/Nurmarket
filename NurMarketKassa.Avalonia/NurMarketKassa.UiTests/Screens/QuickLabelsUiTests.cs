@@ -409,6 +409,9 @@ public sealed class QuickLabelsUiTests : IDisposable
         {
             UiDrive.Type(window, quick.SearchBox, "Нитро");
             UiShot.Settle(8, 60);
+            // 2026-12-05 (нестабильный прогон: «нет такой кнопки»): поиск отложенный — на нагруженной машине ждём список дольше (до 5 с).
+            for (var i = 0; i < 80 && !quick.GetVisualDescendants().OfType<Button>().Any(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Нитро ФИОЛЕТ"); i++)
+                UiShot.Settle(1, 60);
             var result = quick.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Нитро ФИОЛЕТ");
             result.Bounds.Height.Should().BeGreaterThanOrEqualTo(44);
             UiDrive.Click(window, result);

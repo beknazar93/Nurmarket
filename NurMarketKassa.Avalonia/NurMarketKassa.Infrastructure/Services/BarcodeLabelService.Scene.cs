@@ -35,6 +35,7 @@ public static partial class BarcodeLabelService
         string productName, string barcode, string? priceText, LabelTemplate template,
         string? sku = null, string? unit = null, string? storeName = null, string? variantText = null)
     {
+        template = PluLabels.WithBand(template); // 2026-12-04: крупный «ПЛУ» весового товара (выключен — шаблон тот же)
         var variantElement = template.Variant;
         if (!string.IsNullOrWhiteSpace(variantText) && variantElement is not { Enabled: true })
             productName = productName + " — " + variantText!.Trim();

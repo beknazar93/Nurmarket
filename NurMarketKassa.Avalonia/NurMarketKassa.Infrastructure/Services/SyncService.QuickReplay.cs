@@ -146,6 +146,13 @@ public sealed partial class SyncService
                 OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
                 throw new ReplayDeferredException(BelowCostGuard.ReplayRejectedText(ex, entry.CartJson)) { NeedsReview = true };
             }
+            // 2026-12-05: 403 по праву can_* — продажи нет; старым путём не идём (то же право), чек не держит очередь: «Требует проверки».
+            catch (ApiException ex) when (ServerErrorCodes.DeniedRight(ex) is { } right)
+            {
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 403 по праву {right}: {ex.Message}. На проверку.", "WARNING");
+                OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                throw new ReplayDeferredException(ServerErrorCodes.RightDeniedReviewText(right, ex.Message)) { NeedsReview = true };
+            }
             // 2026-11-13 (сервер sn1311): офлайн-чек сервер по серийнику не отклоняет (повтор помечает duplicate), но если отказ всё же пришёл (чек старше срока офлайна,
             // проверки включены) — продажи нет; старым путём не идём: чек на проверку с понятным текстом, деньги и номера сохранены.
             catch (ApiException ex) when (ServerErrorCodes.IsSerialError(ex))
@@ -154,12 +161,20 @@ public sealed partial class SyncService
                 OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
                 throw new ReplayDeferredException(ServerErrorCodes.SerialFriendly(ex) ?? ex.Message) { NeedsReview = true };
             }
+            // 2026-12-05 (строгий режим сервера): 409 total_mismatch — сервер насчитал другую сумму и продажу не провёл. Тот же ключ с тем же телом даст то же самое (раньше чек повторялся бесконечно,
+            // держал все чеки новее и закрытие смены). «Требует проверки», владельцу — оповещение, очередь идёт дальше; старым путём (без сверки суммы) не отправляется.
+            catch (ApiException ex) when (PosQuoteService.IsTotalMismatch(ex))
+            {
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 409 total_mismatch: {ex.Message}. На проверку.", "WARNING");
+                OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                throw new ReplayDeferredException(TotalMismatchReviewText(ex.Payload)) { NeedsReview = true };
+            }
             // 2026-10-29 (аварийный аудит, п. 3): второй 500 подряд и 4xx на ключ, который МОГ уже дойти до сервера (keyMaybeSent), больше не
             // отправляют чек старым путём без ключа — сервер мог записать продажу до сбоя, и старый путь создал бы дубль. Исключение уходит
             // в SyncBatchAsync: 500 — чек остаётся в очереди и досылается тем же ключом, 4xx — «Некорректные чеки» (решает человек).
             // Старый путь остаётся только для чека, чей ключ ещё ни разу не отправлялся.
             catch (ApiException ex) when (keyMaybeSent == false
-                                          && ex.StatusCode is >= 400 and < 500
+                                          && ex.StatusCode is >= 400 and < 500 and not 426 // 2026-12-05: «сборка устарела» старым путём не обходим — чек ждёт обновления
                                           && !PosCheckoutService.IsQuickTransientStatus(ex.StatusCode))
             {
                 // Продажи с этим ключом нет (иначе был бы 200-повтор) — пробуем старым путём.
@@ -248,6 +263,22 @@ public sealed partial class SyncService
         && entry.CheckoutSubmittedAt is null
         && string.IsNullOrWhiteSpace(entry.SyncCartId);
 
+    /// <summary>2026-12-05: причина «Требует проверки» для чека очереди, не принятого из-за расхождения суммы (409 total_mismatch); суммы — из ответа сервера, если он их прислал.</summary>
+    internal static string TotalMismatchReviewText(JsonElement? payload)
+    {
+        var sums = "";
+        if (payload is { ValueKind: JsonValueKind.Object } p
+            && ServerErrorCodes.Number(p, "server_total") is { } server && ServerErrorCodes.Number(p, "expected_total") is { } expected)
+            sums = Tr.T($" Касса: {expected:0.00} сом, сервер: {server:0.00} сом.", $" Касса: {expected:0.00} сом, сервер: {server:0.00} сом.",
+                $" Till: {expected:0.00} som, server: {server:0.00} som.", $" Kasa: {expected:0.00} som, sunucu: {server:0.00} som.", $" Kassa: {expected:0.00} so'm, server: {server:0.00} so'm.");
+        return Tr.T(
+            "Требует проверки: сумма чека на сервере не совпала с суммой кассы (изменились цена, акция или скидка), сервер продажу не провёл." + sums + " Деньги уже приняты, чек сохранён: сверьте его на сайте и проведите вручную или верните в очередь.",
+            "Текшерүү керек: сервердеги чектин суммасы кассаныкына дал келген жок (баа, акция же арзандатуу өзгөргөн), сервер сатууну өткөргөн жок." + sums + " Акча алынган, чек сакталды: аны сайтта салыштырып, кол менен өткөрүңүз же кезекке кайтарыңыз.",
+            "Needs review: the server's receipt total did not match the till's (price, promotion or discount changed), and the server did not record the sale." + sums + " The money has been taken and the receipt is kept: check it on the website and post it by hand, or return it to the queue.",
+            "Kontrol gerekli: sunucudaki fiş tutarı kasadakiyle uyuşmadı (fiyat, kampanya veya indirim değişti), sunucu satışı kaydetmedi." + sums + " Para alındı, fiş saklandı: sitede kontrol edip elle işleyin veya kuyruğa geri alın.",
+            "Tekshirish kerak: serverdagi chek summasi kassanikiga mos kelmadi (narx, aksiya yoki chegirma o'zgargan), server sotuvni o'tkazmadi." + sums + " Pul olingan, chek saqlandi: uni saytda solishtirib, qo'lda o'tkazing yoki navbatga qaytaring.");
+    }
+
     /// <summary>Тело pos/checkout/ для чека очереди — для одиночной и пакетной досылки. null — чек этому пути не подходит.</summary>
     internal static System.Text.Json.Nodes.JsonObject? BuildQuickReplayBody(OfflineSaleEntry entry)
     {
@@ -269,7 +300,10 @@ public sealed partial class SyncService
             entry.ConsultantCommissionEnabled,
             entry.ConsultantCommissionPercent,
             printReceipt: false,
-            out var unsupported);
+            out var unsupported,
+            entry.ClientObjectId, // 2026-12-05: объект прораба и «сверх лимита» едут с чеком очереди (раньше досылка их теряла: долг без объекта или отказ credit_limit_exceeded)
+            entry.OverrideCreditLimit,
+            keepExpenseLines: true); // 2026-12-05: офлайн-досылка («offline»: true) — строку с минусом сервер принимает сам
         if (body == null)
         {
             PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} не подходит ({unsupported}) — старый путь.", "OFFLINE");

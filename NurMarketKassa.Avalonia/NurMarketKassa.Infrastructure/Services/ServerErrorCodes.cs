@@ -48,6 +48,41 @@ public static class ServerErrorCodes
         "Bu işlem sahibin veya yöneticinin PIN'i ile onaylanmalı. Tekrar deneyin ve PIN'i girin.",
         "Bu amalni egasi yoki administrator PIN kodi bilan tasdiqlash kerak. Qayta urinib, PIN kiriting.");
 
+    // 2026-12-05 (строгий режим сервера): сборка отклонена как устаревшая (426 или код client_outdated); денежная операция требует открытую смену (shift_required).
+    public const string ClientOutdated = "client_outdated";
+    public const string ShiftRequired = "shift_required";
+
+    public static bool IsClientOutdated(Exception? ex) => ex is ApiException { StatusCode: 426 } || Is(ex, ClientOutdated);
+
+    public static string ClientOutdatedText() => Tr.T(
+        "Эта версия программы устарела, сервер NurCRM её не принимает. Обновите программу. Чеки и операции из очереди сохранены и уйдут после обновления.",
+        "Программанын бул версиясы эскирген, NurCRM сервери аны кабыл албайт. Программаны жаңыртыңыз. Кезектеги чектер жана операциялар сакталды, жаңыртуудан кийин жөнөтүлөт.",
+        "This version of the app is outdated and the NurCRM server does not accept it. Update the app. Queued receipts and operations are kept and will be sent after the update.",
+        "Programın bu sürümü eski, NurCRM sunucusu kabul etmiyor. Programı güncelleyin. Kuyruktaki fişler ve işlemler saklandı, güncellemeden sonra gönderilecek.",
+        "Dasturning bu versiyasi eskirgan, NurCRM serveri uni qabul qilmaydi. Dasturni yangilang. Navbatdagi cheklar va amallar saqlandi, yangilangandan keyin yuboriladi.");
+
+    public static bool IsShiftRequired(Exception? ex) =>
+        ex is ApiException { StatusCode: >= 400 and < 500, Payload: { ValueKind: JsonValueKind.Object or JsonValueKind.Array } p }
+        && p.GetRawText().Contains(ShiftRequired, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>2026-12-05: 403 с названием права <c>can_*</c> (в code / required / required_permission / тексте) — нет права именно на это действие: возвращается название права, иначе null.
+    /// Тариф и подписка (402, 403 без can_*) сюда не относятся.</summary>
+    public static string? DeniedRight(Exception? ex)
+    {
+        if (ex is not ApiException { StatusCode: 403, Payload: { ValueKind: JsonValueKind.Object or JsonValueKind.Array } p })
+            return null;
+        var m = System.Text.RegularExpressions.Regex.Match(p.GetRawText(), "(?<![a-z0-9_])can_[a-z_]+", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? m.Value.ToLowerInvariant() : null;
+    }
+
+    /// <summary>2026-12-05: причина «Требует проверки» для чека или операции очереди, отклонённых по праву сотрудника.</summary>
+    public static string RightDeniedReviewText(string right, string serverText) => Tr.T(
+        $"Требует проверки: у сотрудника, под которым вошли в кассу, нет права на это действие ({right}). Запись сохранена: владелец выдаёт право, затем «Повторить отправку». Ответ сервера: {serverText}",
+        $"Текшерүү керек: кассага кирген кызматкердин бул аракетке укугу жок ({right}). Жазуу сакталды: ээси укук берет, андан кийин «Жөнөтүүнү кайталоо». Сервердин жообу: {serverText}",
+        $"Needs review: the employee signed in to the till has no right for this action ({right}). The record is kept: the owner grants the right, then press “Retry sending”. Server reply: {serverText}",
+        $"Kontrol gerekli: kasaya giriş yapan çalışanın bu işlem için yetkisi yok ({right}). Kayıt saklandı: sahip yetkiyi verir, sonra «Göndermeyi tekrarla». Sunucu yanıtı: {serverText}",
+        $"Tekshirish kerak: kassaga kirgan xodimda bu amal uchun huquq yo'q ({right}). Yozuv saqlandi: egasi huquq beradi, so'ng «Yuborishni takrorlash». Server javobi: {serverText}");
+
     /// <summary>Код из тела ответа (<c>code</c>, иначе <c>error</c>), строчными; null — нет.</summary>
     public static string? Code(Exception? ex) => ex is ApiException { Payload: { } p } ? Code(p) : null;
 
@@ -373,7 +408,7 @@ public static class ServerErrorCodes
     }
 
     /// <summary>Понятный текст по коду ошибки; null — код не известен (показывается слово сервера).</summary>
-    public static string? Friendly(Exception? ex) => BelowCostGuard.IsServerDenial(ex) ? BelowCostGuard.ServerDeniedText(ex, null) : SerialFriendly(ex) ?? HardwareFriendly(ex) ?? Code(ex) switch // 2026-11-13: отказ «ниже закупки» (can_sell_below_cost); ошибки серийных номеров (sn1311); 2026-11-14: строймаркет
+    public static string? Friendly(Exception? ex) => IsClientOutdated(ex) ? ClientOutdatedText() : BelowCostGuard.IsServerDenial(ex) ? BelowCostGuard.ServerDeniedText(ex, null) : SerialFriendly(ex) ?? HardwareFriendly(ex) ?? Code(ex) switch // 2026-11-13: отказ «ниже закупки» (can_sell_below_cost); ошибки серийных номеров (sn1311); 2026-11-14: строймаркет
     {
         DuplicateLine => DuplicateLineText(),
         NegativeStock when ex is ApiException { StatusCode: 409 } => NegativeStockText(),

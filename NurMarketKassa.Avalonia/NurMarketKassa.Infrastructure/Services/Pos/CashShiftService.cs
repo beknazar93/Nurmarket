@@ -256,7 +256,8 @@ public sealed class CashShiftService : ICashShiftService
                     && !string.Equals(pinned, openedCashboxId, StringComparison.OrdinalIgnoreCase))
                 {
                     PosLogger.Log($"Открытие смены: у кассира уже открыта смена на другой кассе ({openedCashboxName ?? openedCashboxId}), эта касса закреплена в настройках.", "SHIFT");
-                    var otherName = openedCashboxName ?? openedCashboxId;
+                    // 2026-12-05: без названия в ответе берём его из списка касс — служебный номер кассиру не показываем
+                    var otherName = await ReadableNames.TillAsync(_shiftApi, openedCashboxName, openedCashboxId, cancellationToken).ConfigureAwait(false);
                     return CashShiftOperationResult.Failed(Tr.T(
                         $"У вас уже открыта смена на кассе «{otherName}». Вторую смену сервер не открывает: " +
                         $"закройте ту смену (на той кассе или на сайте) либо выберите в настройках кассу «{otherName}».",
@@ -887,10 +888,11 @@ public sealed class CashShiftService : ICashShiftService
             body = inner;
         if (body.ValueKind != JsonValueKind.Object)
             return null;
-        foreach (var name in new[] { "cashier_name", "opened_by_name", "user_name", "cashier" })
-            if (body.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()))
-                return v.GetString()!.Trim();
-        return null;
+        StaffNames.RememberFrom(body);
+        foreach (var name in new[] { "cashier_display", "cashier_name", "opened_by_name", "user_name", "cashier" })
+            if (body.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && StaffNames.Clean(v.GetString()) is { } given)
+                return given; // 2026-12-05: служебный номер вместо имени не показываем
+        return body.TryGetProperty("cashier", out var id) && id.ValueKind == JsonValueKind.String ? StaffNames.TryResolve(id.GetString()) : null;
     }
 
     private static bool IsOfflineShiftId(string? shiftId) =>

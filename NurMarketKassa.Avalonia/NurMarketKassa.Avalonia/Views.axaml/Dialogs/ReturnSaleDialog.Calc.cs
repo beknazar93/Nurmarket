@@ -357,6 +357,15 @@ public partial class ReturnSaleDialog
     {
         if (string.IsNullOrEmpty(saleId))
             return "—";
+        if (KnownSaleNumber(saleId) is { } known)
+            return known;
+        // 2026-12-05: номера нет — «без номера · дата · сумма» вместо серверного кода продажи
+        var current = string.Equals(saleId, _currentSaleId, StringComparison.OrdinalIgnoreCase);
+        return NurMarketKassa.Services.ReadableNames.NoNumber(current ? _currentSaleDate : null, current ? _currentSaleTotal : null);
+    }
+
+    private string? KnownSaleNumber(string saleId)
+    {
         var row = FilteredSales.FirstOrDefault(r => string.Equals(r.SaleId, saleId, StringComparison.OrdinalIgnoreCase));
         if (row != null)
             return row.DisplayNumber;
@@ -368,16 +377,8 @@ public partial class ReturnSaleDialog
         // (старше первых 35 продаж) — номер тот же, что показала история (он считается по тому
         // же правилу, что и здесь, — как на сайте), а не обрезанный код продажи.
         return string.Equals(saleId, InitialSaleId?.Trim(), StringComparison.OrdinalIgnoreCase)
-               && !string.IsNullOrWhiteSpace(InitialReceiptNumber)
-            ? InitialReceiptNumber!
-            : TruncateId(saleId);
-    }
-
-    private static string TruncateId(string? id)
-    {
-        if (string.IsNullOrEmpty(id))
-            return "—";
-        return id.Length <= 36 ? id : id[..32] + "…";
+            ? NurMarketKassa.Services.StaffNames.Clean(InitialReceiptNumber)
+            : null;
     }
 
 

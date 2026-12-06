@@ -7,6 +7,7 @@ namespace NurMarketKassa.Tests.Labels;
 
 /// <summary>2026-11-28 (ответы владельца: ценник с «Артикул: 0» напечатан из кассы; принтер на фото 1 — Epson A4): подпись артикула в своём тексте шаблона
 /// не печатается у товара без артикула; сетка листа A4 и сетка «Ценники A4» не заходят в непечатные поля Epson (3/3/3/14 мм).</summary>
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class LabelA4EpsonAndSkuCaptionTests
 {
     private static readonly PrinterMargins Epson = new(3, 3, 3, 14);

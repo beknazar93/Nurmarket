@@ -11,6 +11,7 @@ namespace NurMarketKassa.Tests.Security;
 
 /// <summary>2026-11-13 (живая проверка доступов): меню кассы пересчитывается при каждом обновлении прав («Настройки», «Удалено из чека», «Оплата долга»); действия корзины
 /// (удаление, оплата) проверяются по актуальным правам: отнятое — отказ с названием права, возвращённое — снова работает без «Отложить». Права — изменяемая заглушка.</summary>
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class AccessRevokeUiTests : IDisposable
 {
     private readonly AppLanguage _oldLanguage = UserPreferences.Instance.Language;

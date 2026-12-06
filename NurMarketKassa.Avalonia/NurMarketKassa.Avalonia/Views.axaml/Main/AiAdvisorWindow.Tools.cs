@@ -164,7 +164,7 @@ public sealed partial class AiAdvisorWindow
         {
             ["new_in_marketplace"] = new JsonArray(fresh),
             ["sections_total"] = AdvisorSections.All.Count,
-            ["recent_sections"] = new JsonArray(new[] { "promotions", "mailing", "repair", "telegrambot.offers", "telegrambot.bargain", "telegrambot.dialogs", "settings.onec", "estimate", "partsorders", "staffreport", "investments" }
+            ["recent_sections"] = new JsonArray(new[] { "promotions", "mailing", "repair", "telegrambot.offers", "telegrambot.bargain", "telegrambot.dialogs", "settings.onec", "estimate", "partsorders", "staffreport", "investments", "discountreport" }
                 .Select(AdvisorSections.Find).Where(s => s is not null).Select(s => (JsonNode)new JsonObject { ["id"] = s!.Id, ["title"] = s.TitleRu, ["about"] = s.About }).ToArray()),
         };
     }

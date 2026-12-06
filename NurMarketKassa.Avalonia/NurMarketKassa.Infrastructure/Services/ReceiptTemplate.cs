@@ -144,7 +144,7 @@ public static class ReceiptLineStyle
         bold = false;
         size = 1;
         var i = 0;
-        while (i < line.Length && line[i] is LaidOut or BoldMark or BigMark or HugeMark)
+        while (i < line.Length && line[i] is LaidOut or BoldMark or BigMark or HugeMark or CompactReceipt.Mark)
         {
             if (line[i] == BoldMark) bold = true;
             else if (line[i] == BigMark) size = 2;
@@ -159,9 +159,14 @@ public static class ReceiptLineStyle
     {
         if (string.IsNullOrEmpty(text))
             return text ?? "";
+        // 2026-12-04 (компактный чек): строки реквизитов «подпись TAB значение» в предпросмотрах показываются текстом.
+        if (text.Contains(CompactReceipt.RequisiteMark))
+            text = string.Join("\n", text.Split('\n').SelectMany(l => CompactReceipt.TryRequisite(l, out var label, out var value)
+                ? CompactReceipt.RequisiteText(label, value, ReceiptLayout.CharWidth)
+                : new[] { l }));
         var sb = new StringBuilder(text.Length);
         foreach (var ch in text)
-            if (ch is not (LaidOut or BoldMark or BigMark or HugeMark or SectionMark))
+            if (ch is not (LaidOut or BoldMark or BigMark or HugeMark or SectionMark or CompactReceipt.Mark))
                 sb.Append(ch);
         return sb.ToString();
     }
@@ -257,18 +262,24 @@ public static class ReceiptTemplateEngine
 
         foreach (var setting in template.Blocks)
         {
-            if (!setting.On)
-                continue;
-            if (ReceiptTemplate.IsCustomTextBlock(setting.Id))
+            // 2026-12-04 (компактный чек): реквизиты с QR — перед благодарностью (даже выключенной: у фискального чека они обязательны).
+            if (setting.Id == ReceiptTemplate.Footer && sections.TryGetValue(CompactReceipt.RequisitesSection, out var requisites))
+                Emit(null, requisites);
+            if (setting.On)
             {
-                Emit(setting, CustomTextLines(setting, width));
-                continue;
+                if (ReceiptTemplate.IsCustomTextBlock(setting.Id))
+                    Emit(setting, CustomTextLines(setting, width));
+                else if (sections.TryGetValue(setting.Id, out var body))
+                    Emit(setting, body);
             }
-            if (sections.TryGetValue(setting.Id, out var body))
-                Emit(setting, body);
+            // 2026-12-04: у компактного чека оплата идёт под «ИТОГО», а выключается вместе с блоком «Скидки и оплата».
+            if (setting.Id == ReceiptTemplate.Total && template.Block(ReceiptTemplate.Totals) is { On: true } totals
+                && sections.TryGetValue(CompactReceipt.PaymentSection, out var payment))
+                Emit(totals, payment);
         }
         // Разделы, которых нет в шаблоне (построитель новее шаблона), — в конец, как есть.
-        foreach (var id in order.Where(id => id != "_pre" && template.Blocks.All(b => b.Id != id)))
+        foreach (var id in order.Where(id => id != "_pre" && id != CompactReceipt.PaymentSection && id != CompactReceipt.RequisitesSection
+                     && template.Blocks.All(b => b.Id != id)))
             Emit(null, sections[id]);
 
         return ReceiptLineStyle.LaidOut + string.Join("\n", output) + "\n";
@@ -379,6 +390,7 @@ internal static class ReceiptPrintPipeline
     internal static string Prepare(string text, int width, int rightMarginChars = 1)
     {
         var prepared = ReceiptLineStyle.IsLaidOut(text) ? text : ReceiptSanitizer.StripShiftCashboxAndEnsureWelcome(text);
-        return ReceiptTextFormatter.FormatForPrinter(prepared, width, rightMarginChars).Trim().ToUpperInvariant();
+        var formatted = ReceiptTextFormatter.FormatForPrinter(prepared, width, rightMarginChars).Trim();
+        return CompactReceipt.IsCompact(text) ? formatted : formatted.ToUpperInvariant(); // 2026-12-04: компактный чек — обычными буквами, как свёрстан
     }
 }

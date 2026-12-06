@@ -166,6 +166,7 @@ public partial class OwnerShellWindow
         }
         RevenueDelta.IsVisible = ChecksDelta.IsVisible = AvgDelta.IsVisible = ProfitDelta.IsVisible = false;
         KpiCompareNote.IsVisible = false;
+        ApplyRevenueCaption(0m); // 2026-12-05: цифры нет — и приписки о долге нет
 
         // Строки и колонки сетки графика не трогаем (замена определений между замером и раскладкой роняла Grid) — блок стоит
         // рядом с сеткой, в общей панели карточки, и убирается в ApplyChart. Карточку, в которой уже что-то показано
@@ -722,6 +723,7 @@ public partial class OwnerShellWindow
         RevenueDelta.IsVisible = ChecksDelta.IsVisible = AvgDelta.IsVisible = ProfitDelta.IsVisible = sharedNote == null;
 
         SetMoney(RevenueValue, Num(cards, "revenue"));
+        ApplyRevenueCaption(NurMarketKassa.Services.PaymentMethodRows.RepaidDebtIncluded(report)); // 2026-12-05
         SetDelta(RevenueDelta, Num(cards, "revenue"), prevRevenue, hint, noneBefore);
 
         ChecksValue.Inlines = null;
@@ -745,6 +747,19 @@ public partial class OwnerShellWindow
             $"Сводка сервера NurCRM за период «{PeriodNameForAi()}»: выручка {Num(cards, "revenue"):0.##} сом, чеков {Num(cards, "transactions"):0}, " +
             $"средний чек {Num(cards, "avg_check"):0.##} сом, валовая прибыль {Num(cards, "gross_profit"):0.##} сом" +
             (margin != 0 ? $" (маржа {margin:0.#}%)" : "") + ".");
+    }
+
+    private decimal _repaidDebtShown;
+
+    /// <summary>2026-12-05 («Сводка» 228,20 против 198,20 в окне смены под одной подписью): выручка сервера включает погашенный долг по чекам —
+    /// тогда так и написано, с суммой. Формулы не менялись.</summary>
+    private void ApplyRevenueCaption(decimal repaidDebt)
+    {
+        _repaidDebtShown = repaidDebt;
+        RevenueLabel.Text = NurMarketKassa.Services.PaymentMethodRows.RevenueLabel(repaidDebt,
+            Tr.T("Выручка (без долга)", "Түшүм (карызсыз)", "Revenue (excl. debt)", "Ciro (borç hariç)", "Tushum (qarzsiz)"));
+        RevenueNote.Text = repaidDebt > 0m ? NurMarketKassa.Services.PaymentMethodRows.RepaidDebtNote(repaidDebt) : "";
+        RevenueNote.IsVisible = repaidDebt > 0m;
     }
 
     /// <summary>Название выбранного периода «Сводки» для «ИИ-советника».</summary>

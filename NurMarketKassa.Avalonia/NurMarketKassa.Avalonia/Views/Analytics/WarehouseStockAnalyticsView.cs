@@ -274,21 +274,21 @@ public sealed class WarehouseStockAnalyticsView : UserControl
     {
         // ---- плитки
         _tiles.Children.Clear();
-        _tiles.Children.Add(Tile(Tr.T("Всего товаров (позиций)", "Бардык товарлар (позициялар)", "Products (items) in total", "Toplam ürün (kalem)", "Jami mahsulotlar (pozitsiyalar)"), r.Positions.ToString("N0")));
-        _tiles.Children.Add(Tile(Tr.T("Единиц на складе", "Кампадагы бирдиктер", "Units in stock", "Stoktaki adet", "Ombordagi birliklar"), r.Units.ToString("#,0.###"))); // 2026-11-27: с разрядами, как «Единиц на складе» в «Склад → Товары»
+        _tiles.Children.Add(Tile(Tr.T("Всего товаров (позиций)", "Бардык товарлар (позициялар)", "Products (items) in total", "Toplam ürün (kalem)", "Jami mahsulotlar (pozitsiyalar)"), MoneyText.Count(r.Positions)));
+        _tiles.Children.Add(Tile(Tr.T("Единиц на складе", "Кампадагы бирдиктер", "Units in stock", "Stoktaki adet", "Ombordagi birliklar"), MoneyText.Weight(r.Units, "#,0.###"))); // 2026-11-27: с разрядами, как «Единиц на складе» в «Склад → Товары»
         if (r.PurchaseValue is { } buy)
             _tiles.Children.Add(Tile(Tr.T("Стоимость по закупке", "Сатып алуу баасы боюнча", "Value at purchase price", "Alış fiyatıyla değer", "Xarid narxidagi qiymat"), MoneyText.Som(buy)));
         _tiles.Children.Add(Tile(Tr.T("Стоимость по продаже", "Сатуу баасы боюнча", "Value at sale price", "Satış fiyatıyla değer", "Sotuv narxidagi qiymat"), MoneyText.Som(r.SaleValue)));
         if (r.Markup is { } markup)
             _tiles.Children.Add(Tile(Tr.T("Потенциальная наценка", "Мүмкүн болгон кошумча баа", "Potential markup", "Potansiyel kâr marjı", "Potensial ustama"), MoneyText.Som(markup),
                 r.MarkupPercent is { } pct ? "+" + MoneyText.Weight(pct, "0.#") + " % " + Tr.T("к закупке", "сатып алууга карата", "on cost", "maliyete göre", "xaridga nisbatan") : null));
-        _tiles.Children.Add(Tile(Tr.T("Нет в наличии", "Калдыкта жок", "Out of stock", "Stokta yok", "Mavjud emas"), r.OutOfStock.ToString("N0")));
-        _tiles.Children.Add(Tile(Tr.T("Заканчивается", "Түгөнүп баратат", "Running low", "Tükenmek üzere", "Tugab bormoqda"), r.Low.ToString("N0"),
-            Tr.T("ниже минимума карточки или меньше 10", "карточканын минимумунан төмөн же 10дон аз", "below the card minimum or under 10", "kart minimumunun altında veya 10'dan az", "karta minimumidan past yoki 10 dan kam")));
-        _tiles.Children.Add(Tile(Tr.T("В минусе", "Минуста", "Negative stock", "Eksi stok", "Minusda"), r.Negative.ToString("N0")));
-        _tiles.Children.Add(Tile(Tr.T("Без цены", "Баасыз", "No price", "Fiyatsız", "Narxsiz"), r.NoPrice.ToString("N0")));
-        _tiles.Children.Add(Tile(Tr.T("Без штрихкода", "Штрихкодсуз", "No barcode", "Barkodsuz", "Shtrixkodsiz"), r.NoBarcode.ToString("N0")));
-        _tiles.Children.Add(Tile(Tr.T("Без категории", "Категориясыз", "No category", "Kategorisiz", "Kategoriyasiz"), r.NoCategory.ToString("N0")));
+        _tiles.Children.Add(Tile(Tr.T("Нет в наличии", "Калдыкта жок", "Out of stock", "Stokta yok", "Mavjud emas"), MoneyText.Count(r.OutOfStock)));
+        _tiles.Children.Add(Tile(Tr.T("Заканчивается", "Түгөнүп баратат", "Running low", "Tükenmek üzere", "Tugab bormoqda"), MoneyText.Count(r.Low),
+            Tr.T("не выше минимума карточки", "карточканын минимумунан жогору эмес", "at or below the card minimum", "kart minimumunda veya altında", "karta minimumidan oshmaydi")));
+        _tiles.Children.Add(Tile(Tr.T("В минусе", "Минуста", "Negative stock", "Eksi stok", "Minusda"), MoneyText.Count(r.Negative)));
+        _tiles.Children.Add(Tile(Tr.T("Без цены", "Баасыз", "No price", "Fiyatsız", "Narxsiz"), MoneyText.Count(r.NoPrice)));
+        _tiles.Children.Add(Tile(Tr.T("Без штрихкода", "Штрихкодсуз", "No barcode", "Barkodsuz", "Shtrixkodsiz"), MoneyText.Count(r.NoBarcode)));
+        _tiles.Children.Add(Tile(Tr.T("Без категории", "Категориясыз", "No category", "Kategorisiz", "Kategoriyasiz"), MoneyText.Count(r.NoCategory)));
 
         // ---- строка состояния
         var parts = new List<string>();

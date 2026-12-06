@@ -13,7 +13,8 @@ public static class DrawerBreakdownBuilder
     private static string Som => Tr.T("сом", "сом", "som", "som", "so'm");
 
     public static void Fill(Control host, Panel panel, decimal opening, decimal cashSales, decimal debtPaidCash, decimal deposits,
-        decimal withdrawals, decimal returns, decimal expected, decimal previousShiftReturns = 0m, decimal otherShiftOut = 0m, decimal otherShiftBack = 0m)
+        decimal withdrawals, decimal returns, decimal expected, decimal previousShiftReturns = 0m, decimal otherShiftOut = 0m, decimal otherShiftBack = 0m,
+        string? restLabel = null, string? cashOnlyNote = null) // 2026-12-05 (карточка смены): подписи строки остатка и пояснения внизу; null — прежние (окно «Закрыть смену»)
     {
         // 2026-11-13 (проверка денег, п. 7): returns — все наличные возвраты смены со знаком (в итоге ящика), previousShiftReturns — их часть, сторно возвратов ПРОШЛОЙ смены (отрицательная: деньги вернулись
         // в ящик). Раньше сумма уходила в минус, строка «Возвраты» пряталась (returns > 0), а разница висела «Корректировкой». Теперь строка своя, итог тот же.
@@ -82,7 +83,7 @@ public static class DrawerBreakdownBuilder
         var rest = expected - sum;
         // 2026-10-23 (аудит, круг 8, В-7): строка «Корректировка» — только если |остаток| ≥ 0,01 (копеечный хвост округления не показываем).
         if (Math.Abs(rest) >= 0.01m)
-            Row(Tr.T("Корректировка по данным сервера (возврат/предоплата)", "Сервер маалыматы боюнча оңдоо (кайтаруу/алдын ала төлөм)", "Adjustment from server data (return/prepayment)",
+            Row(restLabel ?? Tr.T("Корректировка по данным сервера (возврат/предоплата)", "Сервер маалыматы боюнча оңдоо (кайтаруу/алдын ала төлөм)", "Adjustment from server data (return/prepayment)",
                     "Sunucu verisine göre düzeltme (iade/ön ödeme)", "Server ma'lumoti bo'yicha tuzatish (qaytarish/oldindan to'lov)"),
                 Math.Abs(rest), rest > 0m ? "+" : "−", tip: Tr.T(
                     "Сервер учёл в сумме по системе то, чего нет в строках выше: возвращённую продажу, предоплаты по долгам, возврат безналом. Ящик под эту строку не подгоняйте — пересчитайте наличные.",
@@ -101,7 +102,7 @@ public static class DrawerBreakdownBuilder
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 6, 0, 0),
-                Text = Tr.T("Здесь только наличные. Чек, полностью возвращённый наличными, показан и в продажах, и в возвратах — на «В ящике должно быть» это не влияет. Возвраты на карту и в счёт долга сюда не входят (они только в карточке «Возвраты» выше).",
+                Text = cashOnlyNote ?? Tr.T("Здесь только наличные. Чек, полностью возвращённый наличными, показан и в продажах, и в возвратах — на «В ящике должно быть» это не влияет. Возвраты на карту и в счёт долга сюда не входят (они только в карточке «Возвраты» выше).",
                     "Бул жерде накталай гана. Толугу менен накталай кайтарылган чек сатууларда да, кайтарууларда да көрсөтүлөт — «Кассада болушу керек» өзгөрбөйт. Картага жана карызга эсептелген кайтаруулар бул жерде жок (жогорудагы «Кайтаруулар» карточкасында гана).",
                     "Cash only. A receipt fully returned in cash appears in both sales and returns — this does not change “Should be in the drawer”. Returns to card and against debt are not included here (only in the “Returns” card above).",
                     "Burada yalnızca nakit. Tamamen nakit iade edilen fiş hem satışlarda hem iadelerde görünür — «Çekmecede olması gereken» değişmez. Karta ve borca yapılan iadeler burada yok (yalnızca yukarıdaki «İadeler» kartında).",

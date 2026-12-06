@@ -5,6 +5,7 @@ using NurMarketKassa.Services;
 namespace NurMarketKassa.Tests.Advisor;
 
 /// <summary>2026-12-04 (ИИ-советник, первая волна): каталог готовых запросов — разделы розницы, языки, права и тумблеры.</summary>
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class AdvisorPromptCatalogTests
 {
     private static IReadOnlyList<AdvisorPrompt> For(Func<string, bool>? has = null, Func<string, bool>? cap = null) =>

@@ -34,7 +34,7 @@ public static class CrashReportService
             var fileName = $"crash_{DateTime.Now:yyyyMMdd_HHmmss_fff}.txt";
             var path = Path.Combine(ReportsDirectory, fileName);
 
-            var appVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "?";
+            var appVersion = AppVersionInfo.CurrentVersion.ToString(); // 2026-12-05
             var report = new StringBuilder()
                 .AppendLine($"Время: {DateTime.Now:yyyy-MM-dd HH:mm:ss}")
                 .AppendLine($"Контекст: {context}")

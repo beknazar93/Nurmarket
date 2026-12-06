@@ -137,7 +137,7 @@ public sealed class SchoolListsEditorWindow : Window
     private Control BuildItemRow(SchoolList list, SchoolListItem item)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), MinHeight = 44 };
-        var title = new TextBlock { Text = string.IsNullOrWhiteSpace(item.Name) ? item.ProductId : item.Name, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = ReadableNames.ProductById(item.ProductId, item.Name), FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
         grid.Children.Add(title);
         var qty = SectionCards.Field(new TextBox { Classes = { "digits" }, Text = item.Quantity.ToString(), Width = 72, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center });

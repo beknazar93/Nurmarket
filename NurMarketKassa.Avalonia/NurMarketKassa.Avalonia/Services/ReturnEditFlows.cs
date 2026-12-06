@@ -439,11 +439,11 @@ public static class ReturnEditFlows
             return r.NumberDisplay;
         try
         {
-            return DocumentNumbering.Text(DocSeries.Return, r.Id, DocumentNumbering.ShortCode(r.Id));
+            return DocumentNumbering.Shown(DocumentNumbering.Text(DocSeries.Return, r.Id, DocumentNumbering.ShortCode(r.Id)), r.Id);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            return DocumentNumbering.ShortCode(r.Id);
+            return DocumentNumbering.Shown(DocumentNumbering.ShortCode(r.Id), r.Id);
         }
     }
 

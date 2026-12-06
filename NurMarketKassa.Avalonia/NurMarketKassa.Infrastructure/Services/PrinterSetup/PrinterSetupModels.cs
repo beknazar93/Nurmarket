@@ -66,6 +66,9 @@ public sealed record PrinterCandidate(
     PrinterRole RoleGuess,
     PrinterLanguage LanguageGuess)
 {
+    /// <summary>2026-12-05: порт LPT «выбрать вручную» — в системе не обнаружен.</summary>
+    public bool NotDetected { get; init; }
+
     /// <summary>Нужна очередь Windows (USB есть, очереди нет).</summary>
     public bool NeedsQueue => Kind == PrinterCandidateKind.UsbWithoutQueue && !string.IsNullOrWhiteSpace(PortName);
 

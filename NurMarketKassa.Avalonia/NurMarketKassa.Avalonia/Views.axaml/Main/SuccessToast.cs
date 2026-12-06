@@ -41,6 +41,19 @@ public static class SuccessToast
             CloseQuietly(item.Window);
     }
 
+    /// <summary>2026-12-05: убрать плашку с этим текстом — то, о чём она сообщала, уже позади.</summary>
+    public static void Dismiss(string text)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => Dismiss(text));
+            return;
+        }
+
+        foreach (var item in Active.Where(a => string.Equals(a.Text, text, StringComparison.Ordinal)).ToList())
+            CloseQuietly(item.Window);
+    }
+
     private static void Hook()
     {
         if (_hooked)

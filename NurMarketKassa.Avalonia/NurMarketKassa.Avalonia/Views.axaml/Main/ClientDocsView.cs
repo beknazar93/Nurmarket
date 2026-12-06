@@ -253,12 +253,25 @@ public static class ClientDocsUi
         }
     }
 
+    /// <summary>2026-12-05: основание по чеку — «чек № 6005»; номера нет — «чек от 05.12.2026 14:20» (раньше подставлялся обрезок служебного кода).</summary>
+    internal static string ReceiptBasis(string? number, string? createdAt)
+    {
+        if (StaffNames.Clean(number) is { } known && known != "—")
+            return T("чек № ", "чек № ", "receipt No. ", "fiş No. ", "chek № ") + known;
+        if (DateTimeOffset.TryParse(createdAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
+        {
+            var date = at.LocalDateTime.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+            return T($"чек от {date}", $"{date} чеги", $"receipt of {date}", $"{date} tarihli fiş", $"{date} dagi chek");
+        }
+        return T("чек без номера", "номери жок чек", "receipt without a number", "numarasız fiş", "raqamsiz chek");
+    }
+
     /// <summary>«Накладная по чеку»: строки проведённой продажи → новая накладная (основание — чек), редактор.</summary>
     public static ClientDoc WaybillFromSale(JsonElement sale, string? receiptNumber, Buyer? buyer)
     {
         var doc = NewDoc(ClientDocKind.Waybill, buyer);
         AppendSaleLines(doc, sale);
-        doc.BasedOn = T("чек № ", "чек № ", "receipt No. ", "fiş No. ", "chek № ") + (string.IsNullOrWhiteSpace(receiptNumber) ? "—" : receiptNumber!.Trim());
+        doc.BasedOn = ReceiptBasis(receiptNumber, Str(sale, "created_at"));
         // Скидка чека (итог меньше суммы строк) — скидкой документа.
         if (sale.ValueKind == JsonValueKind.Object && sale.TryGetProperty("total", out var tot)
             && double.TryParse(tot.ValueKind == JsonValueKind.String ? tot.GetString() : tot.GetRawText(), NumberStyles.Any, CultureInfo.InvariantCulture, out var total)

@@ -47,12 +47,11 @@ public sealed class AlternateBarcodeVariant
 /// </summary>
 public sealed class CatalogProductTileVm : INotifyPropertyChanged
 {
-    public const double LowStockQuantityThreshold = 10.0;
-
-    /// <summary>2026-11-06 (В12, Б-8): «заканчивается». Если у товара задан «Минимальный остаток» (карточка, minimum_quantity) — остаток не выше него; иначе общий порог 10
-    /// (остаток меньше 10). Раньше поле «Минимальный остаток» писалось на сервер, но нигде не использовалось: товар с минимумом 50 при остатке 20 не помечался.</summary>
+    /// <summary>Подсветка остатка: нет в наличии (0 и меньше) или не выше «Минимального остатка» карточки.
+    /// 2026-12-05 (одно правило с сервером, preset=stock_below_min): «ниже минимума» — только minimum_quantity > 0 и 0 < остаток <= минимума
+    /// (<see cref="IsRunningLow"/>); нулевые и минусовые — только «нет в наличии». Общий порог 10 для товаров без минимума убран: сервер их не считает.</summary>
     public static bool IsLow(double quantity, double? minQuantity) =>
-        minQuantity is > 0 ? quantity <= minQuantity.Value : quantity < LowStockQuantityThreshold;
+        quantity <= 0 || minQuantity is > 0 && quantity <= minQuantity.Value;
 
     private string? _barcode;
     private string? _stockInfo;
@@ -393,14 +392,14 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
     }
 
     /// <summary>2026-12-03 (живая проверка 1.18.2: «Склад» 229, колокольчик 228): «Заканчивается» — одно правило для «Склада», аналитики склада и колокольчика:
-    /// остаток есть, но малый; услуги остатка не имеют и в счёт не идут.</summary>
+    /// остаток есть, но не выше минимума карточки (2026-12-05, как на сервере); услуги остатка не имеют и в счёт не идут, архивных в каталоге кассы нет.</summary>
     public bool IsRunningLow => !IsService && _quantity > 0 && IsLow(_quantity, _minQuantity);
 
     public double PurchasePrice { get; set; }
 
     private double? _minQuantity;
 
-    /// <summary>2026-11-06 (В12, Б-8): «Минимальный остаток» из карточки (minimum_quantity). null или 0 — не задан, действует общий порог 10 (<see cref="IsLow"/>).</summary>
+    /// <summary>2026-11-06 (В12, Б-8): «Минимальный остаток» из карточки (minimum_quantity). null или 0 — не задан, «ниже минимума» не бывает (<see cref="IsLow"/>).</summary>
     public double? MinQuantity
     {
         get => _minQuantity;

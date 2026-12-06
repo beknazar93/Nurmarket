@@ -115,6 +115,13 @@ public partial class MarketplaceView
             PosLogger.Log($"Маркетплейс: ключ принят сервером — функция компании {code}.", "INFO");
             await CompanyInfoService.RefreshAsync(App.AuthApi).ConfigureAwait(true);
         }
+        // 2026-12-05: «ключ занят другой компанией» и «слишком много попыток» — окончательный ответ сервера. Раньше касса после него проверяла ключ сама и открывала пакет.
+        catch (Exception ex) when (FeatureKeyRefusal.IsFinal(ex))
+        {
+            PosLogger.Log($"Маркетплейс: сервер отказал по ключу функции ({(ex as ApiException)?.StatusCode}) — локальной проверки нет.", "WARNING");
+            PosAlertDialog.Show(owner, title, FeatureKeyRefusal.Text(ex), PosAlertKind.Error);
+            return;
+        }
         catch (Exception ex)
         {
             PosLogger.Log($"Маркетплейс: сервер не включил функцию по ключу ({ex.Message}) — проверка ключа кассой.", "WARNING");

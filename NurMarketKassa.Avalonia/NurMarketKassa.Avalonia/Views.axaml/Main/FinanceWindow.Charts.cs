@@ -55,6 +55,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
             if (list.Count > 0)
                 PosLogger.Log($"Возвраты с сервера: {list.Count}, первый: {list[0].CreatedAt:O}", "SALES");
 
+            // 2026-12-05: имя кассира — из ответа (cashier_name); где поля нет, по номеру из списка сотрудников / смен
+            await StaffNames.EnsureAsync(list.Where(r => StaffNames.Clean(r.CashierName) is null).Select(r => r.CashierId), token).ConfigureAwait(true);
             var items = list
                 .OrderByDescending(r => r.CreatedAt)
                 .Select(r => new RefundItem
@@ -77,7 +79,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     ProductName = r.ItemsText ?? "—",
                     QuantityDisplay = r.ItemsQty > 0 ? NurMarketKassa.Services.MoneyText.Weight(r.ItemsQty, "0.###") : "", // 2026-11-13 (Д-5): запятая (общий формат), было с точкой
                     Reason = r.Reason ?? "",
-                    Cashier = r.CashierId ?? "", // 2026-11-13 (Л-5): для сводки «по кассирам» (имя, если сервер его присылает)
+                    Cashier = StaffNames.Display(r.CashierId, r.CashierName), // 2026-11-13 (Л-5): для сводки «по кассирам»; 2026-12-05: имя вместо служебного номера
+                    CashierKey = r.CashierId ?? "",
                     Fiscal = r.Fiscal, // 2026-11-14 (П0-1): реквизиты ККМ возврата
                     DeletedBy = string.IsNullOrWhiteSpace(r.Reason) ? "—" : r.Reason!,
                 })
@@ -173,7 +176,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
         {
             if (RefundsReportText == null)
                 return;
-            var rows = refunds.Where(r => r.IsExact && !r.IsVoided).Select(r => new ReturnReasonRow(r.Reason, r.Cashier, r.TotalAmount)).ToList();
+            var rows = refunds.Where(r => r.IsExact && !r.IsVoided).Select(r => new ReturnReasonRow(r.Reason, r.Cashier, r.TotalAmount, r.CashierKey)).ToList();
             if (rows.Count == 0)
             {
                 RefundsReportText.IsVisible = false;
@@ -262,6 +265,17 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
             // ── Базовые показатели ──
             TotalSalesText.Text = $"{net:N2} {Som}";
+            // 2026-12-05 (плитки 113,20 + 85,00 при выручке 228,20): разница — долг по чекам, уже погашенный; так и подписано, с суммой.
+            var repaidDebt = _serverSummary?.RepaidDebtInRevenue ?? 0m;
+            // 2026-12-05: без сводки сервера сумма — по чекам кассы, непогашенный долг внутри: подписи плиток и графика по дням говорят об этом.
+            var openDebtInside = _serverSummary?.Revenue is null && sales.Any(s => PaymentMethodRows.MayBeOpenDebt(s.Status, s.PaymentMethod, s.Id));
+            FinRevenueLabel.Text = PaymentMethodRows.RevenueLabel(repaidDebt, Tr.T("Выручка (без долга)", "Түшүм (карызсыз)", "Revenue (excl. credit)", "Ciro (veresiyesiz)", "Tushum (qarzsiz)"), openDebtInside);
+            FinReceiptsLabel.Text = PaymentMethodRows.ReceiptsLabel(repaidDebt, Tr.T("Чеки (без долга)", "Чектер (карызсыз)", "Receipts (excl. credit)", "Fişler (veresiyesiz)", "Cheklar (qarzsiz)"), openDebtInside);
+            DailyRevenueNote.Text = openDebtInside
+                ? Tr.T("вместе с продажами в долг", "карызга сатуулар менен", "including sales on credit", "veresiye satışlar dahil", "qarzga sotuvlar bilan")
+                : Tr.T("без продаж в долг", "карызга сатуусуз", "excluding sales on credit", "veresiye satışlar hariç", "qarzga sotuvlarsiz");
+            FinRevenueNote.Text = repaidDebt > 0m ? PaymentMethodRows.RepaidDebtNote(repaidDebt) : "";
+            FinRevenueNote.IsVisible = repaidDebt > 0m;
             TotalRefundsText.Text = $"{_serverSummary?.Returns ?? realReturns:N2} {Som}";
             CashText.Text = $"{cashSales:N2} {Som}";
             NonCashText.Text = $"{nonCash:N2} {Som}";
@@ -1430,6 +1444,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
             public string Reason { get; set; } = "";
             /// <summary>2026-11-13 (Л-5): кассир, оформивший возврат (как его отдаёт сервер) — сводка «по кассирам».</summary>
             public string Cashier { get; set; } = "";
+            /// <summary>2026-12-05: номер кассира (не показывается) — разные люди с неполученным именем не складываются в одну строку сводки.</summary>
+            public string CashierKey { get; set; } = "";
             public string ProductName { get; set; } = "";
             public string QuantityDisplay { get; set; } = "";
             public string DeletedBy { get; set; } = "";

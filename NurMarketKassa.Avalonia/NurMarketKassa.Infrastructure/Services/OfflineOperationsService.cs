@@ -402,16 +402,14 @@ public static class OfflineOperationsService
     public static string Title(OfflineOperationEntry op)
     {
         var sum = MoneyText.Som(op.Amount);
+        var number = StaffNames.Clean(op.ReceiptNumber) ?? ReadableNames.NoNumber(); // 2026-12-05: без номера — не обрезок служебного кода
         return op.Kind == OfflineOperationEntry.KindDebtPayment
             ? Tr.T($"Оплата долга: {op.ClientName} — {sum}", $"Карыз төлөмү: {op.ClientName} — {sum}", $"Debt payment: {op.ClientName} — {sum}",
                 $"Borç ödemesi: {op.ClientName} — {sum}", $"Qarz to'lovi: {op.ClientName} — {sum}")
-            : Tr.T($"Возврат по чеку {op.ReceiptNumber ?? ShortRef(op.SaleRef)} — {sum}", $"{op.ReceiptNumber ?? ShortRef(op.SaleRef)} чеги боюнча кайтаруу — {sum}",
-                $"Return for receipt {op.ReceiptNumber ?? ShortRef(op.SaleRef)} — {sum}", $"{op.ReceiptNumber ?? ShortRef(op.SaleRef)} fişi iadesi — {sum}",
-                $"{op.ReceiptNumber ?? ShortRef(op.SaleRef)} chek bo'yicha qaytarish — {sum}");
+            : Tr.T($"Возврат по чеку {number} — {sum}", $"{number} чеги боюнча кайтаруу — {sum}",
+                $"Return for receipt {number} — {sum}", $"{number} fişi iadesi — {sum}",
+                $"{number} chek bo'yicha qaytarish — {sum}");
     }
-
-    public static string ShortRef(string? id) =>
-        string.IsNullOrWhiteSpace(id) ? "—" : id.Length > 8 ? "№" + id[..6] : "№" + id;
 
     public static string Inv(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 }

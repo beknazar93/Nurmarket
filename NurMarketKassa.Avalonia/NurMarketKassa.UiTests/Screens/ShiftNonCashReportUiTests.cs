@@ -86,7 +86,7 @@ public sealed class ShiftNonCashReportUiTests
         var shift = server.ApplyTo(Shift(id));
         var type = typeof(ShiftDetailsDialog);
         var build = type.GetMethod("BuildPrintableReport", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var text = (string)build.Invoke(null, [shift, server, ((int Count, decimal Sum)?)(2, 500m), null])!;
+        var text = (string)build.Invoke(null, [shift, server, ((int Count, decimal Sum)?)(2, 500m), null, false])!;
 
         var printed = ReceiptPrintPipeline.Prepare(text, 32);
         var lines = printed.Split('\n');

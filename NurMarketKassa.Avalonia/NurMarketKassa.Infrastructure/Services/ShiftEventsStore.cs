@@ -171,6 +171,10 @@ public static class ShiftEventsStore
             ? new List<(DateTime, double, string?, string?)>()
             : Db.ListShiftEventsWithSource(shiftId!, kind);
 
+    /// <summary>06.12.2026 (аналитика: список оплат долгов за период): записи этих видов за период (UTC) по всем сменам; null — журнал не прочитан.</summary>
+    public static List<(string Kind, DateTime CreatedAt, double Amount, string? Note)>? ListBetween(string[] kinds, DateTime fromUtc, DateTime toUtc) =>
+        Db.ListShiftEventsBetween(kinds, fromUtc, toUtc);
+
     /// <summary>Суммы по видам событий за период (UTC) — для аналитики продаж.</summary>
     /// <summary>Возвраты за период без возвратов по отменённым на сервере чекам: такой чек целиком
     /// выпадает из выручки сам, и его возврат иначе вычелся бы второй раз.</summary>

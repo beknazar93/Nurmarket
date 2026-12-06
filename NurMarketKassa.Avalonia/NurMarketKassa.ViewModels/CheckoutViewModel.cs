@@ -175,6 +175,7 @@ namespace NurMarketKassa.ViewModels
             }
 
             CashReceived = ShowDec(totals.TotalDue);
+            _cashIsAuto = true; // 2026-12-05: сумму подставила касса — первое «+ купюра» начнёт с нуля
             _lastCashReceived = CashReceived;
             // 2026-09-29: последний выбор кассира в «Напечатать чек» (UserPreferences.CheckoutPrintReceipt);
             // кто его не трогал — как раньше, по «Печатать чек после оплаты» в настройках.
@@ -509,7 +510,10 @@ namespace NurMarketKassa.ViewModels
                 if (_paymentMethod == value)
                     return;
                 if (_paymentMethod == "cash")
+                {
                     _lastCashReceived = _cashReceived;
+                    _lastCashAuto = _cashIsAuto;
+                }
                 _paymentMethod = value;
                 OnPropertyChanged();
                 if (_paymentMethod == "cash")
@@ -528,6 +532,7 @@ namespace NurMarketKassa.ViewModels
                 if (_cashReceived == value)
                     return;
                 _cashReceived = value;
+                _cashIsAuto = false; // 2026-12-05: сумму поменяли; кто подставляет её сам — ставит признак после присваивания
                 OnPropertyChanged();
                 UpdateCashState();
                 ErrorMessage = "";
@@ -1110,7 +1115,13 @@ namespace NurMarketKassa.ViewModels
         public ObservableCollection<BankAccount> Banks
         {
             get => _banks;
-            set { _banks = value; OnPropertyChanged(); }
+            set
+            {
+                var previous = _banks;
+                _banks = value;
+                WatchBanks(previous, value); // 2026-12-05: ряд кнопок банков (CheckoutViewModel.QuickPay.cs)
+                OnPropertyChanged();
+            }
         }
 
         public BankAccount? SelectedBank
@@ -1119,6 +1130,7 @@ namespace NurMarketKassa.ViewModels
             set
             {
                 _selectedBank = value;
+                MarkSelectedBankChip();
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(QrCodePath));
                 OnPropertyChanged(nameof(HasQrCode));
@@ -1274,11 +1286,17 @@ namespace NurMarketKassa.ViewModels
         // (NormalizeDecimal) и отправка на сервер по-прежнему через точку — расчёт денег не меняется.
         private static string ShowDec(double value) => value.ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
 
-        private void SetCash(double amount) =>
+        private void SetCash(double amount)
+        {
             CashReceived = ShowDec(amount);
+            _cashIsAuto = false; // 2026-12-05: кнопка круглой суммы — купюра покупателя, «+» прибавляет к ней
+        }
 
-        private void SetExactCash() =>
+        private void SetExactCash()
+        {
             CashReceived = ShowDec(_effectiveTotalDue);
+            _cashIsAuto = true; // 2026-12-05: «Ровно» — это итог, а не купюры: «+» начнёт с нуля
+        }
 
         private void ClearCash() => CashReceived = "";
 
@@ -1326,7 +1344,12 @@ namespace NurMarketKassa.ViewModels
             {
                 var cash = ParseCash();
                 if (cash == null || Math.Abs(cash.Value - previousTotal) < 1e-9)
+                {
+                    // 2026-12-05: та же цифра, что набрал кассир (итог не изменился), остаётся «набранной».
+                    var auto = _cashIsAuto || cash == null || Math.Abs(cash.Value - _effectiveTotalDue) >= 0.005;
                     CashReceived = ShowDec(_effectiveTotalDue);
+                    _cashIsAuto = auto;
+                }
             }
 
             UpdateCashState();
@@ -1455,11 +1478,10 @@ namespace NurMarketKassa.ViewModels
 
         private void RestoreCashAmount()
         {
-            var restored = CheckoutValidation.TryParseAmount(_lastCashReceived, out var cash) == CheckoutValidation.AmountParse.Ok
-                && cash + 1e-9 >= _effectiveTotalDue
-                    ? cash
-                    : _effectiveTotalDue;
-            CashReceived = ShowDec(restored);
+            var kept = CheckoutValidation.TryParseAmount(_lastCashReceived, out var cash) == CheckoutValidation.AmountParse.Ok
+                && cash + 1e-9 >= _effectiveTotalDue;
+            CashReceived = ShowDec(kept ? cash : _effectiveTotalDue);
+            _cashIsAuto = !kept || _lastCashAuto; // 2026-12-05
         }
 
         private bool CanExecutePay(object? _)

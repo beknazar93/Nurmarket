@@ -25,9 +25,6 @@ public sealed class ScaleTokensStaticTests
         // 2026-11-27: размер ползунка (кружок 32 px, цель касания — строка 44 по ключу) и переключатель не ниже 40 px (проход DesignAuditUiTests) — промежуточных значений в шкале нет
         "AppControlStyles.axaml|Property=\"Height\" Value=\"32\"",
         "AppControlStyles.axaml|Property=\"MinHeight\" Value=\"40\"",
-        // 2026-11-30: толщина горизонтальной полосы прокрутки в сенсорном режиме (14 вместо 8, TouchFit 28.11, коммит 1.17.99) — размер элемента управления для пальца, шага шкалы высот такого нет;
-        // вертикальная (MinWidth 14) проверкой не ловится. Тест краснел с 1.17.99 (UI-прогон перед выпуском не запускали), к правкам 1.18.0 отношения нет.
-        "AppControlStyles.axaml|Property=\"MinHeight\" Value=\"14\"",
     ];
 
     private static readonly Regex Number = new(

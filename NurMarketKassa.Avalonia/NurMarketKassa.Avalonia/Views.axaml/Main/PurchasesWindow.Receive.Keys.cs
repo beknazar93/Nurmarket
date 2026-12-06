@@ -206,7 +206,7 @@ public partial class PurchasesWindow
     }
 
     /// <summary>БП-10: после проведения — «Печать этикеток (N)» на принятые товары с карточкой (та же печать, что «Этикетки на приход» Склада). Только с правом печати и где печать работает.</summary>
-    private async Task ReceiveOfferLabelsAsync(IReadOnlyList<JobLine> posted)
+    private async Task ReceiveOfferLabelsAsync(IReadOnlyList<JobLine> posted, string caption)
     {
         if (!BarcodePrintAccess.IsAllowed() || !LabelPrinterSelector.PrintingSupported)
             return;
@@ -225,7 +225,7 @@ public partial class PurchasesWindow
             T($"Печать этикеток ({items.Count})", $"Этикетка басуу ({items.Count})", $"Print labels ({items.Count})", $"Etiket yazdır ({items.Count})", $"Yorliq chop etish ({items.Count})"),
             T("Не сейчас", "Азыр эмес", "Not now", "Şimdi değil", "Hozir emas"), PosConfirmAccent.Primary, enterCancels: true).ConfigureAwait(true);
         if (print)
-            WarehouseWindow.RequestLabels(this, items); // 2026-11-21: печать — единая вкладка Склада «Ценники и штрихкоды»
+            WarehouseWindow.RequestLabels(this, items, caption); // 2026-12-04: окно только с товарами этого прихода
     }
 
     /// <summary>2026-11-27: «🏷 Ценники» до проведения — товары склада из накладной (с количеством) уходят в «Ценники и штрихкоды»: копий = количество строки (меняется в окне печати).
@@ -248,7 +248,7 @@ public partial class PurchasesWindow
         if (_receive != s)
             return;
         ReceiveMessage(plan.NotInCatalog > 0 ? ReceiptLabelsUi.NotInCatalogNote(plan.NotInCatalog) : null);
-        WarehouseWindow.RequestLabels(this, plan.Items);
+        WarehouseWindow.RequestLabels(this, plan.Items, ReceiptLabelsUi.Caption(ReceiptLabelsUi.DraftText(s.DocNumber.Text), s.Picker.Selected?.Name));
     }
 }
 

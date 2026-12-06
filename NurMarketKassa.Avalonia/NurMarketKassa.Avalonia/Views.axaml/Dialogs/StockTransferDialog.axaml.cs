@@ -137,7 +137,7 @@ public partial class StockTransferDialog : Window
             {
                 WhenText = l.At.ToString("dd.MM.yyyy HH:mm"),
                 StatusText = DescribeStatus(l.Status),
-                EmployeeText = l.Employee ?? "—",
+                EmployeeText = StaffNames.Show(l.Employee) ?? "—", // 2026-12-05
                 Note = l.Note ?? "",
             })
             .ToList();

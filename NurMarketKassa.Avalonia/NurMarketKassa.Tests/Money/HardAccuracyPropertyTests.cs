@@ -369,10 +369,13 @@ public sealed class HardAccuracyPropertyTests : IDisposable
         return snap!;
     }
 
+    // 2026-12-05: цепочки возвратов — и при правиле «весовая строка вниз до шага» (0,01 и 1 сом).
     [Fact]
     public void RefundChain_NeverExceedsSoldOrPaid_AndFullReturnGivesBackExactlyWhatWasPaid() =>
-        Gen.Select(CartGen, Gen.Int[0, 4], Gen.Int[1, 99], Gen.Int[0, int.MaxValue].Array[12]).Sample((spec, method, sharePct, picks) =>
+        Gen.Select(CartGen, Gen.Int[0, 4], Gen.Int[1, 99], Gen.Int[0, int.MaxValue].Array[12], Gen.Int[0, 2]).Sample((spec, method, sharePct, picks, rule) =>
         {
+            QuantityRules.WeightLineFloorEnabled = rule == 0 ? () => false : () => true;
+            QuantityRules.WeightStep = rule == 2 ? () => 1m : () => 0.01m;
             var cart = Build(spec);
             var sale = Sale(cart, method, sharePct);
             if (sale.Total <= 0.004m)
@@ -442,6 +445,27 @@ public sealed class HardAccuracyPropertyTests : IDisposable
             sumNonCash.Should().Be(sale.PaidNonCash, "безнала — ровно оплаченный");
             sumDebt.Should().Be(sale.Debt, "долг по чеку закрыт полностью");
         }, iter: 400, threads: 1);
+
+    /// <summary>2026-12-05: три весовые строки 100 сом × 0,999 кг, каждая вниз до 1 сома — в чеке 297, каждый возврат строки без связи ровно 99,00.</summary>
+    [Fact]
+    public void Regression_WeightLineFloor_EachOfflineRefundIsFlooredLine()
+    {
+        QuantityRules.WeightLineFloorEnabled = () => true;
+        QuantityRules.WeightStep = () => 1m;
+        var line = new LineSpec(10000, true, 999, 0, 0);
+        var sale = Sale(Build(new CartSpec([line, line, line], 0, 0)), 0, 50);
+
+        sale.Total.Should().Be(297m);
+        sale.Lines.Should().OnlyContain(l => l.LineTotal == 99m);
+        var priors = new List<OfflinePriorRefund>();
+        foreach (var l in sale.Lines)
+        {
+            var plan = OfflineRefundPlanner.Plan(sale, priors, new[] { (l.Key, l.Quantity) }, clientDebtKnown: 0m);
+            plan.Ok.Should().BeTrue(plan.Error);
+            plan.Amount.Should().Be(99m);
+            priors.Add(new OfflinePriorRefund { Id = "r" + l.Key, Amount = plan.Amount, Cash = plan.Cash, Lines = { ((string?)l.Key, l.Name, l.Quantity) } });
+        }
+    }
 
     /// <summary>2026-12-03 (давний красный RefundChain, зерно 8Jqzo_NqHDb1): весовой товар при скидке ~100 % — деньги по чеку ушли частичными возвратами (округление), а часть товара
     /// ещё у покупателя: без связи возврат блокировался. Теперь товар принимается на 0 сом; возврат подарка без остальных позиций — тоже. Денег сверх оплаченного это не даёт.</summary>

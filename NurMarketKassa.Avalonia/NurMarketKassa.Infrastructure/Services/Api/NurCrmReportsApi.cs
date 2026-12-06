@@ -93,7 +93,10 @@ public static class NurCrmReportsApi
         // 2026-11-11 (живой показ 1.17.85, Д-7: «Возврат №7328e9cf»): свой номер документа возврата, если сервер его присылает (number / doc_number / return_number).
         string? Number = null,
         // 2026-11-14 (П0-1): фискальные реквизиты возврата (fiscal_* ответа сервера); null — сервер полей не прислал (старый сервер).
-        NurMarketKassa.Services.Fiscal.FiscalRequisites? Fiscal = null);
+        NurMarketKassa.Services.Fiscal.FiscalRequisites? Fiscal = null,
+        // 2026-12-05 («По кассирам: 47e1e614-…»): имя кассира из ответа (cashier_name — сервер добавил 05.12) — первый источник имени; у ответов без поля имя
+        // ищет StaffNames. CashierId остаётся номером (по нему отбираются возвраты смены).
+        string? CashierName = null);
 
     /// <summary>GET api/main/pos/returns/?date_from&amp;date_to&amp;shift&amp;sale.
     ///
@@ -152,6 +155,7 @@ public static class NurCrmReportsApi
                     if (id is null || !seen.Add(id))
                         continue;
                     added++;
+                    StaffNames.Remember(Str(row, "cashier"), Str(row, "cashier_name") ?? Str(row, "cashier_display")); // 2026-12-05: пара «номер — имя» пригодится и другим экранам
                     var names = new List<string>();
                     var itemReasons = new List<string>();
                     var qty = 0m;
@@ -174,7 +178,7 @@ public static class NurCrmReportsApi
                         Long(row, "sale_number"),
                         Dec(row, "amount") ?? 0m,
                         row.TryGetProperty("is_full", out var full) && full.ValueKind == JsonValueKind.True,
-                        Str(row, "cashier_name") ?? Str(row, "cashier_display") ?? Str(row, "cashier"), // 2026-11-13 (Л-5): имя кассира, если сервер его присылает (иначе прежнее поле — id или имя)
+                        Str(row, "cashier") ?? Str(row, "cashier_name") ?? Str(row, "cashier_display"), // 2026-12-05: сначала номер кассира, имя — отдельным полем CashierName
                         Str(row, "shift"),
                         Str(row, "created_at") is { } at
                             && DateTimeOffset.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.None, out var created)
@@ -185,7 +189,8 @@ public static class NurCrmReportsApi
                         ReasonOf(row) ?? (itemReasons.Count > 0 ? string.Join("; ", itemReasons) : null),
                         ReturnEditState.Parse(row),
                         Str(row, "number") ?? Str(row, "doc_number") ?? Str(row, "return_number"),
-                        row.TryGetProperty("fiscal_status", out _) ? NurMarketKassa.Services.Fiscal.FiscalRequisites.Parse(row) : null));
+                        row.TryGetProperty("fiscal_status", out _) ? NurMarketKassa.Services.Fiscal.FiscalRequisites.Parse(row) : null,
+                        Str(row, "cashier_name") ?? Str(row, "cashier_display")));
                 }
 
                 var hasNext = data.ValueKind == JsonValueKind.Object
@@ -235,7 +240,12 @@ public static class NurCrmReportsApi
     /// сервер начнёт его заполнять). ВРЕМЕННО (2026-09-28): shift у возвратов всегда пустой, поэтому
     /// отбираем по кассиру смены и времени: возврат сделан этим кассиром между открытием и закрытием
     /// смены (у кассира одновременно открыта только одна своя смена). null — сервер недоступен.</summary>
-    public static async Task<(int Count, decimal Sum)?> ReturnsForShiftAsync(ServerShiftReport report, CancellationToken ct = default)
+    public static async Task<(int Count, decimal Sum)?> ReturnsForShiftAsync(ServerShiftReport report, CancellationToken ct = default) =>
+        await ReturnsListForShiftAsync(report, ct).ConfigureAwait(false) is { } chosen ? (chosen.Count, chosen.Sum(r => r.Amount)) : null;
+
+    /// <summary>2026-12-05 (карточка смены, вкладка «Возвраты»): сами возвраты смены — тот же отбор, из которого считается <see cref="ReturnsForShiftAsync"/>,
+    /// чтобы список и цифра плитки не расходились. null — сервер недоступен или в отчёте нет времени открытия.</summary>
+    public static async Task<IReadOnlyList<PosReturn>?> ReturnsListForShiftAsync(ServerShiftReport report, CancellationToken ct = default)
     {
         if (report.OpenedAt is not { } opened || string.IsNullOrWhiteSpace(report.ShiftId))
             return null;
@@ -246,9 +256,12 @@ public static class NurCrmReportsApi
             opened.LocalDateTime.Date.AddDays(-1),
             closed.LocalDateTime.Date.AddDays(1),
             ct: ct).ConfigureAwait(false);
-        if (list is null)
-            return null;
+        return list is null ? null : PickShiftReturns(list, report, opened, closed);
+    }
 
+    /// <summary>Отбор возвратов одной смены из списка за её даты (без сети).</summary>
+    public static IReadOnlyList<PosReturn> PickShiftReturns(IReadOnlyList<PosReturn> list, ServerShiftReport report, DateTimeOffset opened, DateTimeOffset closed)
+    {
         var byShift = list.Where(r => string.Equals(r.ShiftId, report.ShiftId, StringComparison.OrdinalIgnoreCase)).ToList();
         var chosen = byShift.Count > 0 || list.Any(r => !string.IsNullOrEmpty(r.ShiftId))
             ? byShift
@@ -258,7 +271,7 @@ public static class NurCrmReportsApi
                               && string.Equals(r.CashierId, report.CashierId, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         chosen.RemoveAll(IsVoided); // 2026-11-11: аннулированные — не в итогах смены
-        return (chosen.Count, chosen.Sum(r => r.Amount));
+        return chosen;
     }
 
     // ── BE-08: постоянный номер чека ───────────────────────────────────────────────────

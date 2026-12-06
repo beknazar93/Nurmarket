@@ -737,6 +737,26 @@
                                        VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
+                    <!-- 2026-12-04 (этап 1): «Доп. функции» — «Старт», «Мини», «Своё», владелец и администратор (подпись — в коде, 5 языков). -->
+                    <Button x:Name="OldExtrasButton" Classes="sidebar-menu-item"
+                            IsVisible="{Binding CanViewExtras}"
+                            Command="{Binding NavigateExtrasCommand}">
+                        <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
+                            <Path Grid.Column="0"
+                                  Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  VerticalAlignment="Center"
+                                  Fill="Transparent"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.7"
+                                  StrokeJoin="Round"
+                                  Data="M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M17,14 V20 M14,17 H20"/>
+                            <TextBlock Grid.Column="2" x:Name="OldExtrasText"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                    </Button>
                     <Button Classes="sidebar-menu-item"
                             IsVisible="{Binding CanViewRestock}"
                             Tag="new:restock" Command="{Binding NavigateRestockCommand}">
@@ -1049,7 +1069,7 @@
                     </Button>
                     <!-- 2026-10-17, редизайн (этап 4): журнал «Удалено из чека» — владельцу и администратору. -->
                     <Button Classes="sidebar-menu-item"
-                            IsVisible="{Binding CanViewSettings}"
+                            IsVisible="{Binding ShowCartRemovalsItem}"
                             Command="{Binding NavigateCartRemovalsCommand}">
                         <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
                             <Path Grid.Column="0"
@@ -1589,8 +1609,17 @@
                                 </StackPanel>
                             </Button>
                         </Panel>
+                        <!-- 2026-12-04 (этап 1): «Доп. функции». -->
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiRemovals" Classes="km-tile km-act" IsVisible="{Binding CanViewSettings}" Command="{Binding NavigateCartRemovalsCommand}">
+                            <Button x:Name="MiExtras" Classes="km-tile km-act" IsVisible="{Binding CanViewExtras}" Command="{Binding NavigateExtrasCommand}">
+                                <StackPanel Classes="km-tile-body">
+                                    <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M17,14 V20 M14,17 H20"/></Border>
+                                    <TextBlock x:Name="NewExtrasText" Classes="km-tile-text"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                        <Panel Classes="km-cell">
+                            <Button x:Name="MiRemovals" Classes="km-tile km-act" IsVisible="{Binding ShowCartRemovalsItem}" Command="{Binding NavigateCartRemovalsCommand}">
                                 <Panel>
                                     <StackPanel Classes="km-tile-body">
                                         <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="M4 6 L20 6 M9 6 L9 4 L15 4 L15 6 M6 6 L7 20 L17 20 L18 6 M10 10 L10 16 M14 10 L14 16"/></Border>

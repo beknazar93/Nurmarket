@@ -122,7 +122,8 @@ public sealed class ReturnSearchQuery
 }
 
 /// <summary>2026-11-13 (Л-5): строка отчёта «Возвраты по причинам и кассирам» — один возврат (причина, кассир, сумма).</summary>
-public sealed record ReturnReasonRow(string? Reason, string? Cashier, decimal Amount);
+/// <remarks>2026-12-05: <c>CashierKey</c> — номер кассира: по нему считаются разные люди, даже если подпись у них одинаковая (имя не получено).</remarks>
+public sealed record ReturnReasonRow(string? Reason, string? Cashier, decimal Amount, string? CashierKey = null);
 
 /// <summary>Группа отчёта: причина или кассир, число возвратов и сумма.</summary>
 public sealed record ReturnGroup(string Name, int Count, decimal Sum);
@@ -134,14 +135,26 @@ public static class ReturnReasonReport
     public static (IReadOnlyList<ReturnGroup> ByReason, IReadOnlyList<ReturnGroup> ByCashier) Build(IEnumerable<ReturnReasonRow> rows, string noReason, string noCashier)
     {
         var list = rows.ToList();
-        return (Group(list, r => Clean(r.Reason, noReason), noReason), Group(list, r => Clean(r.Cashier, noCashier), noCashier));
+        return (Group(list, r => Clean(r.Reason, noReason), r => Clean(r.Reason, noReason)),
+            Numbered(Group(list, r => string.IsNullOrWhiteSpace(r.CashierKey) ? "n:" + Clean(r.Cashier, noCashier) : "k:" + r.CashierKey.Trim(), r => Clean(r.Cashier, noCashier))));
     }
 
-    private static IReadOnlyList<ReturnGroup> Group(List<ReturnReasonRow> rows, Func<ReturnReasonRow, string> key, string empty) =>
+    private static IReadOnlyList<ReturnGroup> Group(List<ReturnReasonRow> rows, Func<ReturnReasonRow, string> key, Func<ReturnReasonRow, string> name) =>
         rows.GroupBy(key, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new ReturnGroup(g.Key, g.Count(), g.Sum(r => Math.Abs(r.Amount))))
+            .Select(g => new ReturnGroup(name(g.First()), g.Count(), g.Sum(r => Math.Abs(r.Amount))))
             .OrderByDescending(g => g.Sum).ThenByDescending(g => g.Count).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+
+    /// <summary>2026-12-05: одинаковые подписи разных кассиров различаются порядковым «(2)», «(3)».</summary>
+    private static IReadOnlyList<ReturnGroup> Numbered(IReadOnlyList<ReturnGroup> groups)
+    {
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        return groups.Select(g =>
+        {
+            var n = seen[g.Name] = seen.GetValueOrDefault(g.Name) + 1;
+            return n == 1 ? g : g with { Name = $"{g.Name} ({n})" };
+        }).ToList();
+    }
 
     /// <summary>Подпись группы: пробелы схлопнуты, первая строка, не длиннее 60 знаков; пусто — <paramref name="empty"/>.</summary>
     public static string Clean(string? text, string empty)

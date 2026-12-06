@@ -1085,6 +1085,9 @@
   <x:String x:Key="shiftHistoryView.empty">Смен пока нет. Смена появится после первого открытия кассы.</x:String>
   <x:String x:Key="shiftHistoryView.colShiftNumber">№</x:String>
   <x:String x:Key="common.revenue">Выручка</x:String>
+  <!-- 2026-12-05: список смен показывает выручку вместе с продажами в долг. -->
+  <x:String x:Key="shift.revenueWithDebt">Выручка с долгом</x:String>
+  <x:String x:Key="shift.revenueWithDebtColumn" xml:space="preserve">Выручка&#10;с долгом</x:String>
   <x:String x:Key="shiftHistoryView.overallPlanTitle">Общий план по кассе</x:String>
   <x:String x:Key="shift.openingBalanceLabel">Баланс на начало</x:String>
   <x:String x:Key="shift.depositedLabel">+ Внесено</x:String>

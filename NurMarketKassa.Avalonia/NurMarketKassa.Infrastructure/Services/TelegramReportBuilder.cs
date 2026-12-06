@@ -267,14 +267,22 @@ public static class TelegramReportBuilder
     internal static string LowStockTitle() => TelegramBotText.T("<b>Заканчивается на складе</b>", "<b>Кампада түгөнүп жатат</b>", "<b>Running low in stock</b>",
         "<b>Stokta azalanlar</b>", "<b>Omborda tugayapti</b>");
 
-    internal static string NoLowStockText(double threshold) => TelegramBotText.T($"Товаров с остатком ниже {threshold:0.##} нет.", $"Калдыгы {threshold:0.##} төмөн товар жок.",
-        $"No products with stock below {threshold:0.##}.", $"Stoğu {threshold:0.##} altında ürün yok.", $"Qoldig'i {threshold:0.##} dan kam mahsulot yo'q.");
+    internal static string NoLowStockText() => TelegramBotText.T("Товаров ниже минимального остатка нет (минимум задаётся в карточке товара).",
+        "Минималдуу калдыктан төмөн товар жок (минимум товардын карточкасында коюлат).", "No products below the minimum stock (the minimum is set on the product card).",
+        "Asgari stokun altında ürün yok (asgari miktar ürün kartında belirlenir).", "Minimal qoldiqdan kam mahsulot yo'q (minimum mahsulot kartochkasida beriladi).");
 
-    /// <summary>Товары с нулевым или почти нулевым остатком — без привязки к скорости продаж.</summary>
-    public static string BuildLowStock(double threshold = NurMarketKassa.Models.Pos.CatalogProductTileVm.LowStockQuantityThreshold, int take = 20)
+    // 2026-12-05: нулевые и минусовые в «заканчивается» не входят — одной строкой, сколько их «нет в наличии» (по каталогу кассы).
+    internal static string? OutOfStockLine()
+    {
+        var count = TelegramCatalog.Products.Count(p => !p.IsService && p.Quantity <= 0);
+        return count == 0 ? null : TelegramBotText.T($"\nНет в наличии: {count}.", $"\nКалдыкта жок: {count}.", $"\nOut of stock: {count}.", $"\nStokta yok: {count}.", $"\nMavjud emas: {count}.");
+    }
+
+    /// <summary>Товары ниже минимального остатка (одно правило с сервером — <see cref="NurMarketKassa.Models.Pos.CatalogProductTileVm.IsRunningLow"/>), без привязки к скорости продаж.</summary>
+    public static string BuildLowStock(int take = 20)
     {
         var low = TelegramCatalog.Products
-            .Where(p => p.Quantity < threshold)
+            .Where(p => p.IsRunningLow)
             .OrderBy(p => p.Quantity)
             .Take(take)
             .ToList();
@@ -284,13 +292,13 @@ public static class TelegramReportBuilder
         sb.AppendLine();
 
         if (low.Count == 0)
-        {
-            sb.AppendLine(NoLowStockText(threshold));
-            return sb.ToString();
-        }
+            sb.AppendLine(NoLowStockText());
 
         foreach (var product in low)
             sb.AppendLine($"• {Escape(product.Title)} — {product.Quantity:0.###}");
+
+        if (OutOfStockLine() is { } none)
+            sb.AppendLine(none);
 
         return sb.ToString();
     }

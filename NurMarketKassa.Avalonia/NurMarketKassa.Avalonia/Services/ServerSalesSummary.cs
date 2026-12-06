@@ -35,6 +35,16 @@ public sealed class ServerSalesSummary
     public decimal? Revenue { get; private init; }
     public int? Transactions { get; private init; }
 
+    /// <summary>2026-12-05: сколько в <see cref="Revenue"/> долга по чекам, уже погашенного (в выручке смены «без долга» его нет); 0 — нет.</summary>
+    public decimal RepaidDebtInRevenue
+    {
+        get
+        {
+            var (cash, mixed, _, nonCash) = Split();
+            return Revenue is { } revenue && PaymentTotals.Count > 0 ? PaymentMethodRows.RepaidDebtIncluded(revenue, cash, mixed, nonCash) : 0m;
+        }
+    }
+
     /// <summary>2026-11-27: cards.credit_sales_total — «продано в долг целиком» (в выручку не входит; null — сервер не прислал).</summary>
     public decimal? CreditSalesTotal { get; private init; }
 
@@ -148,7 +158,7 @@ public sealed class ServerSalesSummary
     /// безнал = остальное — то же правило, что окна применяли к списку продаж.</summary>
     public (decimal Cash, decimal Mixed, decimal Debt, decimal NonCash) Split()
     {
-        decimal cash = 0m, mixed = 0m, debt = 0m;
+        decimal cash = 0m, mixed = 0m, debt = 0m, cashless = 0m;
         foreach (var (method, total) in PaymentTotals)
         {
             if (method == "cash" || method.Contains("нал", StringComparison.Ordinal))
@@ -157,13 +167,16 @@ public sealed class ServerSalesSummary
                 mixed += total;
             else if (method == "debt")
                 debt += total;
+            else
+                cashless += total; // 2026-12-04: безналичные и прочие строки — см. PaymentMethodRows.NonCash
         }
 
         // 2026-10-31 (живой обход, В-5): cards.revenue — «без долга» (наличные + безнал = выручка, проверено на неделе: 4 411 + 1 566,60 = 5 977,60,
         // долг 45,00 лежит отдельно в payment_methods). Раньше долг вычитался из выручки второй раз, и безнал был занижен на сумму долга.
         // 2026-11-27 (живой проход): долговой чек, погашенный потом наличными, входит в выручку и строкой «debt» — его не в безнал
         // (было: наличные 263 + карта 85 + погашенный долг 65 → «Безнал 150»). Расчёт — PaymentMethodRows.NonCash.
-        return (cash, mixed, debt, PaymentMethodRows.NonCash(Revenue ?? 0m, cash, mixed, debt, CreditSalesTotal));
+        return (cash, mixed, debt, PaymentMethodRows.NonCash(Revenue ?? 0m, cash, mixed, debt, CreditSalesTotal,
+            PaymentTotals.Count > 0 ? cashless : null));
     }
 
     private static decimal? Parse(JsonElement value)

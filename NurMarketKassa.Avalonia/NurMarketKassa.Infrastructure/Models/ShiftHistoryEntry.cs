@@ -12,6 +12,10 @@ public sealed class ShiftHistoryEntry
     /// <summary>2026-11-02 (аудит №2, В-13): id кассира на сервере (поле cashier ответа) — табель группирует по нему, а не по имени
     /// (однофамильцы не сливаются, переименование не делит). Пусто — сервер id не дал, группируем по имени.</summary>
     public string CashierId { get; init; } = "";
+
+    /// <summary>2026-12-05 (карточка смены, сравнение с прошлой сменой): касса смены (поля cashbox / cashbox_name списка смен). Пусто — сервер не дал.</summary>
+    public string CashboxId { get; init; } = "";
+    public string CashboxName { get; init; } = "";
     public string Status { get; init; } = "Закрыта";
     public decimal Revenue { get; init; }
 

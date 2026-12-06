@@ -172,6 +172,8 @@ public sealed partial class UserPreferences
                 BlindCountFirstAttempt = BlindCountFirstAttempt,
                 AskCartRemovalReason = AskCartRemovalReason,
                 CartRemovalReasonThreshold = CartRemovalReasonThreshold,
+                RemovalBadgeApproval = RemovalBadgeApproval, // 2026-12-05: подтверждение удаления бейджем
+                RemovalApprovalBadgesJson = RemovalApprovalBadgesJson, // 2026-12-05
                 // Токен шифруется DPAPI под текущего пользователя Windows: файл, скопированный
                 // на другой компьютер, расшифровать нельзя.
                 TelegramBotTokenProtected = WindowsDpapiHelper.ProtectToBase64(TelegramBotToken),
@@ -322,6 +324,7 @@ public sealed partial class UserPreferences
                 ReceiptQrSize = ReceiptQrSize,
                 ReceiptQrAlign = ReceiptQrAlign,
                 ReceiptQrCaption = ReceiptQrCaption,
+                ReceiptCompact = ReceiptCompact,
                 ReceiptTopMarginMm = ReceiptTopMarginMm,
                 ReceiptBottomMarginMm = ReceiptBottomMarginMm,
                 PrintShopQr = PrintShopQr,
@@ -588,6 +591,8 @@ public sealed partial class UserPreferences
         public string? BlindCountFirstAttempt { get; set; }
         public bool? AskCartRemovalReason { get; set; }
         public double? CartRemovalReasonThreshold { get; set; }
+        public bool? RemovalBadgeApproval { get; set; } // 2026-12-05
+        public string? RemovalApprovalBadgesJson { get; set; } // 2026-12-05
         public string? TelegramBotTokenProtected { get; set; }
         public string? TelegramChatId { get; set; }
         public string? TelegramChatTitle { get; set; }
@@ -742,6 +747,7 @@ public sealed partial class UserPreferences
         public int? ReceiptQrSize { get; set; }
         public int? ReceiptQrAlign { get; set; }
         public string? ReceiptQrCaption { get; set; }
+        public bool? ReceiptCompact { get; set; }
         public int? ReceiptTopMarginMm { get; set; }
         public int? ReceiptBottomMarginMm { get; set; }
         public bool? PrintShopQr { get; set; }

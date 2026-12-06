@@ -33,11 +33,8 @@ public sealed class UpdateCheckService : IUpdateCheckService
 
     public async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken = default)
     {
-        // GetEntryAssembly() is the running .exe (NurMarketKassa.Avalonia); GetExecutingAssembly()
-        // would instead resolve to this Infrastructure.dll's own (unrelated, unversioned) assembly.
-        var currentVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString()
-            ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString()
-            ?? "0.0.0.0";
+        // 2026-12-05: версия сборки программы (AppVersionInfo) — на Android GetEntryAssembly пуст, и сравнивалась версия Infrastructure (1.0.0.0).
+        var currentVersion = AppVersionInfo.CurrentVersion.ToString();
 
         if (string.IsNullOrWhiteSpace(_settings.ManifestUrl))
             return new UpdateCheckResult(false, false, currentVersion, null, null, null);

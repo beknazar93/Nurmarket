@@ -393,7 +393,9 @@ public sealed class StaffTimesheetWindowTests
         var loader = new ShiftMonthLoader(
             (_, _) => Task.FromResult<IReadOnlyList<ShiftHistoryEntry>?>(null),
             fetchMonthPage: async (y, m, p, ct) => await shiftApi.ConstructionShiftsMonthPageAsync(y, m, p, ct) is { } r ? (ShiftHistoryService.Parse(r.Rows), r.HasNext) : null,
-            monthFilterAvailable: _ => Task.FromResult(true));
+            monthFilterAvailable: _ => Task.FromResult(true),
+            // 2026-12-05: загрузчик берёт месяцы «с нужного по сегодняшний» — «сегодня» у него то же, что у окна (08.11.2026), иначе с декабря запросов два.
+            utcNow: () => DateTime.SpecifyKind(Today.AddHours(12), DateTimeKind.Local).ToUniversalTime());
         var deps = new TimesheetDeps
         {
             MonthShifts = (since, force, progress, ct) => loader.LoadAsync(since, force, progress, ct),

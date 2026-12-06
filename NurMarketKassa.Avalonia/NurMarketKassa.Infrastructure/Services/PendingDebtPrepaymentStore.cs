@@ -208,7 +208,8 @@ public static class PendingDebtPrepaymentStore
     }
 
     /// <summary>Снимает записи старше <see cref="MaxAge"/>.</summary>
-    public static void DropExpired()
+    /// <param name="beforeRemove">2026-12-05: вызывается для каждой записи ДО снятия — кассир узнаёт о ней не только из журнала.</param>
+    public static void DropExpired(Action<Entry>? beforeRemove = null)
     {
         lock (Gate)
         {
@@ -218,7 +219,10 @@ public static class PendingDebtPrepaymentStore
             if (dropped.Count == 0)
                 return;
             foreach (var e in dropped)
+            {
                 PosLogger.Log($"Предоплата долга по продаже {e.SaleId} ({e.CashReceived}) не довнесена за {MaxAge.TotalDays:0} дн. — снята с очереди, внесите вручную через «Оплата долга».", "WARNING");
+                beforeRemove?.Invoke(e);
+            }
             all.RemoveAll(e => e.CreatedUtc < limit);
             SaveNoLock(all);
         }

@@ -179,6 +179,8 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         static double Num(JsonElement e, string name) =>
             double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0;
 
+        // 2026-12-05: кассир может прийти служебным номером — для показа и Excel берём имя
+        await StaffNames.EnsureAsync(sales.EnumerateArray().Select(x => (string?)Str(x, "cashier")).ToList()).ConfigureAwait(false);
         var result = new List<ServerLossSale>();
         foreach (var sale in sales.EnumerateArray())
         {
@@ -193,7 +195,7 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
                 }
             }
             DateTimeOffset.TryParse(Str(sale, "date"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at);
-            result.Add(new ServerLossSale(at, Str(sale, "doc_number"), Str(sale, "cashier"), Str(sale, "branch_name"), Num(sale, "total_loss"), lines));
+            result.Add(new ServerLossSale(at, Str(sale, "doc_number"), StaffNames.Show(Str(sale, "cashier")), Str(sale, "branch_name"), Num(sale, "total_loss"), lines));
         }
         return result.OrderByDescending(r => r.At).ToList();
     }

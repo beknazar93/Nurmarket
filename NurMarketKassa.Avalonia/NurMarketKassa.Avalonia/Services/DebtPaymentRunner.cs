@@ -936,6 +936,8 @@ internal static class DebtPaymentRunner
     {
         if (DebtPaymentFlow.IsNoDebt(ex))
             return DebtPaymentFlow.NoDebtMessage;
+        if (ServerErrorCodes.IsShiftRequired(ex)) // 2026-12-05 (строгий режим сервера)
+            return NurMarketKassa.Services.DebtPrepaymentTexts.PaymentNeedsShift();
         if (ex is ApiException { StatusCode: 404 })
             return bySale
                 ? T("Чек не найден на сервере — оплата не проведена. Обновите список.", "Чек серверден табылган жок — төлөм өткөн жок. Тизмени жаңыртыңыз.",

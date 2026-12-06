@@ -102,8 +102,9 @@ public sealed class SalesQueueOutboxSource : IOutboxBatchSource
             Source = SourceName,
             Id = e.Id,
             Kind = OutboxKind.Sale,
-            Title = Tr.T("Чек ", "Чек ", "Receipt ", "Fiş ", "Chek ") + OfflineOperationsService.ShortRef(e.Id) + " · " + e.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture),
-            Subtitle = cashier,
+            // 2026-12-05: у чека без связи ещё нет номера — вместо обрезка служебного кода «без номера · дата»
+            Title = Tr.T("Чек ", "Чек ", "Receipt ", "Fiş ", "Chek ") + ReadableNames.NoNumber(e.CreatedAt.ToLocalTime().DateTime),
+            Subtitle = StaffNames.Show(cashier), // 2026-12-05: имя вместо служебного номера
             Amount = total,
             LinesCount = lines.Count,
             CreatedAt = e.CreatedAt,
@@ -213,9 +214,9 @@ public sealed class OfflineOperationsOutboxSource : IOutboxBatchSource
             Id = o.Id,
             Kind = refund ? OutboxKind.Return : OutboxKind.DebtPayment,
             Title = refund
-                ? Tr.T("Возврат по чеку ", "Чек боюнча кайтаруу ", "Return for receipt ", "Fiş iadesi ", "Chek bo'yicha qaytarish ") + (o.ReceiptNumber ?? OfflineOperationsService.ShortRef(o.SaleRef))
+                ? Tr.T("Возврат по чеку ", "Чек боюнча кайтаруу ", "Return for receipt ", "Fiş iadesi ", "Chek bo'yicha qaytarish ") + (StaffNames.Clean(o.ReceiptNumber) ?? ReadableNames.NoNumber())
                 : Tr.T("Оплата долга: ", "Карыз төлөмү: ", "Debt payment: ", "Borç ödemesi: ", "Qarz to'lovi: ") + (o.ClientName ?? "—"),
-            Subtitle = o.CashierName,
+            Subtitle = StaffNames.Show(o.CashierName),
             Amount = o.Amount,
             LinesCount = o.Lines.Count == 0 ? null : o.Lines.Count,
             CreatedAt = o.CreatedAt,
@@ -284,7 +285,7 @@ public sealed class OfflineOperationsOutboxSource : IOutboxBatchSource
         sb.AppendLine("ID операции (ключ повтора): " + o.Id);
         sb.AppendLine("Создана: " + OutboxFormat.Time(o.CreatedAt));
         sb.AppendLine("Сумма: " + OutboxFormat.Money(o.Amount));
-        sb.AppendLine("Кассир: " + (o.CashierName ?? "—") + "; смена: " + (o.ShiftId ?? "—"));
+        sb.AppendLine("Кассир: " + StaffNames.Show(o.CashierName ?? "—") + "; смена: " + (o.ShiftId ?? "—"));
         sb.AppendLine("Статус: " + OutboxText.RawStatus(o.Status) + (string.IsNullOrWhiteSpace(o.LastError) ? "" : "; ошибка: " + o.LastError));
         foreach (var l in o.Lines)
             sb.AppendLine($"  {l.Name} × {OutboxFormat.Qty(l.Quantity)} = {OutboxFormat.Money(l.Amount)}");
@@ -334,7 +335,9 @@ public sealed class ShiftCloseOutboxSource : IOutboxSource
                 Source = SourceName,
                 Id = e.ShiftId,
                 Kind = OutboxKind.ShiftClose,
-                Title = Tr.T("Закрытие смены ", "Сменаны жабуу ", "Closing shift ", "Vardiya kapatma ", "Smenani yopish ") + (e.ShiftId.Length > 8 ? e.ShiftId[..8] : e.ShiftId),
+                // 2026-12-05: вместо обрезка номера смены — когда её закрыли на кассе (две смены за день различаются временем)
+                Title = Tr.T("Закрытие смены · ", "Сменаны жабуу · ", "Closing shift · ", "Vardiya kapatma · ", "Smenani yopish · ")
+                        + DateTime.SpecifyKind(e.ClosedLocallyAtUtc, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture),
                 Amount = decimal.TryParse(e.ClosingCash, NumberStyles.Any, CultureInfo.InvariantCulture, out var cash) ? cash : null,
                 CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(e.ClosedLocallyAtUtc, DateTimeKind.Utc)),
                 Status = OutboxStatus.Waiting,
@@ -414,7 +417,7 @@ public sealed class ReceivingOutboxSource : IOutboxSource
             Kind = OutboxKind.Receiving,
             // 2026-11-06 (живой тест, В-3): без поставщика — так и пишем (в «Приходах в фоне» после досылки приход виден как «принят … · отправлен …», здесь — «принят …» в причине).
             Title = j.SourceText + " · " + (supplier ?? Tr.T("без поставщика", "жеткирүүчүсүз", "no supplier", "tedarikçisiz", "yetkazib beruvchisiz")),
-            Subtitle = j.Employee,
+            Subtitle = StaffNames.Show(j.Employee),
             Amount = (decimal)j.Total,
             LinesCount = j.LineCount,
             CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(j.ReceivedAt, DateTimeKind.Local)), // время ПРИЁМА (с поправкой часов), а не отправки

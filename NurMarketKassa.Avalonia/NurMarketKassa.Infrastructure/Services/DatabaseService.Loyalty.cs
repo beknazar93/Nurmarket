@@ -185,6 +185,47 @@ public sealed partial class DatabaseService
         return list;
     }
 
+    /// <summary>06.12.2026 (аналитика: список оплат долгов за период): события видов <paramref name="kinds"/> за период (UTC); только чтение.
+    /// null — прочитать не удалось (это не «записей нет»).</summary>
+    public List<(string Kind, DateTime CreatedAt, double Amount, string? Note)>? ListShiftEventsBetween(string[] kinds, DateTime fromUtc, DateTime toUtc)
+    {
+        var list = new List<(string, DateTime, double, string?)>();
+        _dbLock.EnterReadLock();
+        try
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            var names = new List<string>();
+            for (var i = 0; i < kinds.Length; i++)
+            {
+                names.Add("$k" + i);
+                command.Parameters.AddWithValue("$k" + i, kinds[i]);
+            }
+            command.CommandText = $"SELECT kind, created_at, amount, note FROM ShiftEvents WHERE kind IN ({string.Join(",", names)}) AND created_at >= $from AND created_at < $to ORDER BY created_at;";
+            command.Parameters.AddWithValue("$from", fromUtc.ToString("O"));
+            command.Parameters.AddWithValue("$to", toUtc.ToString("O"));
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var at = DateTime.TryParse(reader.GetString(1), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)
+                    ? parsed
+                    : DateTime.MinValue;
+                list.Add((reader.GetString(0), at, reader.GetDouble(2), reader.IsDBNull(3) ? null : reader.GetString(3)));
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"ShiftEvents period list read failed: {ex.Message}", "WARNING");
+            return null;
+        }
+        finally
+        {
+            _dbLock.ExitReadLock();
+        }
+
+        return list;
+    }
+
     /// <summary>Строки продаж по номерам продаж — товары чеков для подробного отчёта смены.</summary>
     public Dictionary<string, List<(string ProductName, double Quantity, double UnitPrice)>> LoadSoldLinesBySaleIds(IReadOnlyCollection<string> saleIds)
     {

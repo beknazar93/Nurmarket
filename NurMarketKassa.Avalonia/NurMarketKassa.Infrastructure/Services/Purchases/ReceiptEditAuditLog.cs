@@ -136,7 +136,8 @@ public static class ReceiptEditAuditLog
             ? d.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) : v; // 2026-11-01: на экране «1 → 1,01», в журнале (jsonl) — исходные значения
         // 2026-11-05 (аудит №3, Н-7): запятую и обрезку нулей применяем только к числовым полям — номер накладной «00123» и комментарий «1.5» показываем как есть.
         var numeric = f.Field is "sale_price" or "markup_percent" or "quantity" or "purchase_price" or "discount" or "payment" or "removed" or "added_item";
-        return $"{f.Subject}: {label} {(numeric ? Disp(f.Before) : f.Before)} → {(numeric ? Disp(f.After) : f.After)}{pending}";
+        string Other(string v) => f.Field == "supplier" && StaffNames.IsServiceId(v) ? ReadableNames.Supplier(null) : v; // 2026-12-05: в записи остаётся как было
+        return $"{f.Subject}: {label} {(numeric ? Disp(f.Before) : Other(f.Before))} → {(numeric ? Disp(f.After) : Other(f.After))}{pending}";
     }
 
     private static string N(double? v) => v is { } x ? x.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : "?";

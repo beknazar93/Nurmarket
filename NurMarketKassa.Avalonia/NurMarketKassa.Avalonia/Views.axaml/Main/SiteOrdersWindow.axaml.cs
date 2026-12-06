@@ -1174,7 +1174,7 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
             return item.Name!;
         if (ProductNames.TryGetValue(item.ProductId, out var name))
             return item.VariantText.Length > 0 ? $"{name} ({item.VariantText})" : name; // 2026-10-22 (витрина одежды)
-        return Tr.T("Товар", "Товар", "Product", "Ürün", "Mahsulot") + (item.ProductId.Length >= 8 ? " " + item.ProductId[..8] : "");
+        return ReadableNames.ProductById(item.ProductId); // 2026-12-05: название из каталога или «Товар без названия», не обрезок служебного кода
     }
 
     private void RenderUpdated()
@@ -1249,6 +1249,15 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
         if (Owner is OwnerShellWindow shell)
         {
             shell.OpenSiteSettings();
+            return;
+        }
+
+        // 2026-12-04 (этап 1): окно открывается и из кассы («Доп. функции») — настройки витрины требуют того же права, что и там.
+        var permissions = App.AppHost?.Services.GetService(typeof(NurMarketKassa.Core.Contracts.IPermissionService)) as NurMarketKassa.Core.Contracts.IPermissionService;
+        if (permissions is not null && !permissions.HasPermission(NurMarketKassa.Core.Contracts.PosPermissions.ViewSettings))
+        {
+            _ = Views.Dialogs.PosAlertDialog.ShowAsync(this, Views.Dialogs.ExtraFeaturesDialog.MenuText,
+                PermissionService.DeniedMessage(permissions, NurMarketKassa.Core.Contracts.PosPermissions.ViewSettings), Views.Dialogs.PosAlertKind.Warning);
             return;
         }
 

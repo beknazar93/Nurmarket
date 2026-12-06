@@ -68,7 +68,9 @@ public partial class ScaleSettingsView : UserControl
 
     /// <summary>2026-11-12, решение владельца («где настройки весов в кассе и в программе владельца?! оставь их»; отменяет 11.11 «убрать из кассы»):
     /// «Весы с этикетками» (список весов, «Настройки весов Rongta/TM/Штрих», отправка товаров, проверка связи) — и в кассе, и в программе владельца.</summary>
-    private bool LabelScalesHere => OwnerSectionMode || NurMarketKassa.Services.AppMode.IsOwner; // 2026-11-29 (решение владельца: «из кассы убери настройки и отправки на весы»): в кассе вкладки нет, код и данные (label-scales.json) на месте — вернуть можно, поставив true
+    // 2026-11-29 (решение владельца: «из кассы убери настройки и отправки на весы»): в кассе вкладки нет. 2026-12-04 (этап 4): на «Старте», «Мини» и «Своё» она снова в кассе — у кого весы куплены или идёт льгота (TariffGate.ScalesInKassa).
+    // 2026-12-04 (решение владельца): в кассе вкладка — только вошедшему владельцу или администратору (TariffGate.ScalesSetupHere); кассиру её нет.
+    private bool LabelScalesHere => OwnerSectionMode || NurMarketKassa.Services.TariffGate.ScalesSetupHere;
 
     /// <summary>2026-11-12: «Штрих-код: вес / сумма» — и в кассе (как в 1.17.85), и в программе владельца (правила едут через облако ScaleBarcodeRulesSync).</summary>
     private bool BarcodeRulesHere => true;
@@ -133,6 +135,13 @@ public partial class ScaleSettingsView : UserControl
                 _lastSection = 0;
         }
         ShowSection(_lastSection);
+    }
+
+    /// <summary>2026-12-04 (этап 4): в кассе набор купленного изменился — вкладка «Весы с этикетками» появляется или прячется; ничего не изменилось — страницу не трогаем.</summary>
+    public void RefreshKassaScalesTab()
+    {
+        if (!OwnerSectionMode && TabLabelButton.IsVisible != LabelScalesHere)
+            RefreshPluCardVisibility();
     }
 
     private void SectionTab_Click(object? sender, RoutedEventArgs e)
@@ -229,6 +238,7 @@ public partial class ScaleSettingsView : UserControl
     {
         ScaleListHost.Children.Clear();
         RefreshScalesNotice();
+        RefreshOwnerCopyCard();
         var canDelete = LabelScaleStore.All.Count > 1;
         foreach (var profile in LabelScaleStore.All)
             ScaleListHost.Children.Add(BuildScaleRow(profile, canDelete));
@@ -259,6 +269,39 @@ public partial class ScaleSettingsView : UserControl
         _scalesNotice = new Border { Padding = new Thickness(16), Child = panel, Name = "ScalesNotice" };
         _scalesNotice.Classes.Add("SettingsCard");
         PluCard.Children.Insert(0, _scalesNotice);
+    }
+
+    private Border? _ownerCopyCard;
+
+    /// <summary>2026-12-04 (этап 4): в кассе («Старт», «Мини», «Своё») — копия настроек весов из программы владельца этого компьютера, только по кнопке (OwnerScalesCopy).
+    /// Нечего копировать, другая компания или это сама программа владельца — карточки нет.</summary>
+    private void RefreshOwnerCopyCard()
+    {
+        if (_ownerCopyCard is not null)
+        {
+            PluCard.Children.Remove(_ownerCopyCard);
+            _ownerCopyCard = null;
+        }
+        if (OwnerSectionMode || !NurMarketKassa.AvaloniaHost.Services.OwnerScalesCopy.Available)
+            return;
+        var label = new TextBlock { Text = NurMarketKassa.AvaloniaHost.Services.OwnerScalesCopy.CardText, TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Brush("BrushText", Brushes.Black), Name = "OwnerScalesCopyText" };
+        var copy = RowButton(NurMarketKassa.AvaloniaHost.Services.OwnerScalesCopy.ButtonText, false);
+        copy.Name = "OwnerScalesCopyButton";
+        copy.HorizontalAlignment = HorizontalAlignment.Left;
+        copy.Click += async (_, _) =>
+        {
+            if (await NurMarketKassa.AvaloniaHost.Services.OwnerScalesCopy.RunAsync(TopLevel.GetTopLevel(this) as Window).ConfigureAwait(true))
+            {
+                BuildScaleList();
+                RefreshBarcodeSummary();
+            }
+        };
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(label);
+        panel.Children.Add(copy);
+        _ownerCopyCard = new Border { Padding = new Thickness(16), Child = panel, Name = "OwnerScalesCopyCard" };
+        _ownerCopyCard.Classes.Add("SettingsCard");
+        PluCard.Children.Insert(_scalesNotice is null ? 0 : 1, _ownerCopyCard);
     }
 
     private Control BuildScaleRow(LabelScaleProfile profile, bool canDelete)

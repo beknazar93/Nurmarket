@@ -135,8 +135,8 @@ public sealed class StockOpsOutboxSource : IOutboxSource
             Source = SourceName,
             Id = j.Id,
             Kind = write ? OutboxKind.StockWriteOff : OutboxKind.StockTransfer,
-            Title = write ? (j.ProductName ?? "—") + " × " + ProductActions.Qty(j.Quantity) : j.Title ?? "—",
-            Subtitle = j.Actor,
+            Title = write ? ReadableNames.ProductById(j.ProductId, j.ProductName) + " × " + ProductActions.Qty(j.Quantity) : j.Title ?? "—", // 2026-12-05: без служебных номеров
+            Subtitle = StaffNames.Show(j.Actor),
             LinesCount = null,
             CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(j.CreatedAt, DateTimeKind.Local)),
             Status = failed ? OutboxStatus.Error : j.Status == StockOpStatus.Sending ? OutboxStatus.Sending : OutboxStatus.Waiting,

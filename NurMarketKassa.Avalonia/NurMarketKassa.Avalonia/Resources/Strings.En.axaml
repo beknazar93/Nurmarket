@@ -1085,6 +1085,9 @@
   <x:String x:Key="shiftHistoryView.empty">No shifts yet. A shift appears after the till is opened for the first time.</x:String>
   <x:String x:Key="shiftHistoryView.colShiftNumber">No.</x:String>
   <x:String x:Key="common.revenue">Revenue</x:String>
+  <!-- 2026-12-05: список смен показывает выручку вместе с продажами в долг. -->
+  <x:String x:Key="shift.revenueWithDebt">Revenue (incl. debt)</x:String>
+  <x:String x:Key="shift.revenueWithDebtColumn" xml:space="preserve">Revenue&#10;+ debt</x:String>
   <x:String x:Key="shiftHistoryView.overallPlanTitle">Till overview</x:String>
   <x:String x:Key="shift.openingBalanceLabel">Opening balance</x:String>
   <x:String x:Key="shift.depositedLabel">+ Cash in</x:String>

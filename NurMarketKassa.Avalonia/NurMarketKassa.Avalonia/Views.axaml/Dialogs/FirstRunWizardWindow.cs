@@ -143,11 +143,17 @@ public sealed class FirstRunWizardWindow : Window
             ActionButton("WizardScale", T("Настроить весы", "Таразаны жөндөө", "Set up scales", "Teraziyi ayarla", "Tarozini sozlash"), _actions.SetupScale, primary: false)),
         4 => StepPanel(
             T("Первые товары", "Алгачкы товарлар", "First products", "İlk ürünler", "Birinchi mahsulotlar"),
-            T("Добавьте хотя бы три товара: отсканируйте штрихкод, впишите название и цену. Загрузка списка из файла — в программе владельца.",
+            ImportAccess.Allowed // 2026-12-04 (этап 2): на «Старте», «Мини» и «Своё» владельцу загрузка из файла доступна в кассе
+                ? T("Добавьте хотя бы три товара: отсканируйте штрихкод, впишите название и цену. Загрузка списка из файла — меню «Доп. функции».",
+                    "Жок дегенде үч товар кошуңуз: штрихкодду сканерлеп, атын жана баасын жазыңыз. Тизмени файлдан жүктөө — «Кошумча функциялар» менюсунда.",
+                    "Add at least three products: scan the barcode, type the name and the price. Loading a list from a file is in the “Extra tools” menu.",
+                    "En az üç ürün ekleyin: barkodu okutun, adını ve fiyatını yazın. Listeyi dosyadan yükleme — «Ek işlevler» menüsünde.",
+                    "Kamida uchta mahsulot qo'shing: shtrix-kodni skanerlang, nomi va narxini yozing. Ro'yxatni fayldan yuklash — «Qo'shimcha funksiyalar» menyusida.")
+                : T("Добавьте хотя бы три товара: отсканируйте штрихкод, впишите название и цену. Загрузка списка из файла — в программе владельца.",
                 "Жок дегенде үч товар кошуңуз: штрихкодду сканерлеп, атын жана баасын жазыңыз. Тизмени файлдан жүктөө — ээсинин программасында.",
                 "Add at least three products: scan the barcode, type the name and the price. Loading a list from a file is in the owner program.",
                 "En az üç ürün ekleyin: barkodu okutun, adını ve fiyatını yazın. Listeyi dosyadan yükleme — sahip programında.",
-                "Kamida uchta mahsulot qo'shing: shtrix-kodni skanerlang, nomi va narxini yozing. Ro'yxatni fayldan yuklash — egasi dasturida."),
+                    "Kamida uchta mahsulot qo'shing: shtrix-kodni skanerlang, nomi va narxini yozing. Ro'yxatni fayldan yuklash — egasi dasturida."),
             CurrentLine(ProductCountText(_actions.ProductCount())),
             new WrapPanel
             {

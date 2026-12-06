@@ -9,6 +9,7 @@ namespace NurMarketKassa.Tests.Hardware;
 
 /// <summary>2026-11-13: «родной» протокол весов Rongta (UDP 5001) — байт в байт с пакетами RLS1000, пойманными локальной ловушкой (RongtaUdpFixtures).
 /// Главное — тип штрихкода карточки: байт 42 записи, двоичный (17 → 0x11).</summary>
+[Collection("ScaleNetworkTests")] // 2026-12-05: сетевая имитация весов со сроком ответа — не параллельно (под общей нагрузкой ответ не успевал: NoReply)
 public sealed class RongtaUdpProtocolTests
 {
     private static byte[] H(string hex) => Convert.FromHexString(hex);

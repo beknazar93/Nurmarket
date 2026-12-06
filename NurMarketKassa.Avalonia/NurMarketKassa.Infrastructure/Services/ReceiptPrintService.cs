@@ -211,6 +211,34 @@ public static class ReceiptPrintService
                 EscPosTextReceiptPrinter.PrintFiscal(fcfg, text);
                 return;
             }
+
+            // 2026-12-04: копия фискального чека в графическом режиме — всегда своей картинкой (пометка «КОПИЯ», QR фискальный, без своего QR и витрины).
+            if (EkassaReceiptCopy.TryUnflag(ref text))
+            {
+                if (!prefs.GraphicReceiptEnabled)
+                    throw new InvalidOperationException("Графический чек выключен в настройках кассы.");
+                var copyGraphic = prefs.ToGraphicReceiptSettings();
+                ValidateGraphicSettings(copyGraphic);
+                PrinterPortService.SendRawBytes(copyGraphic.DevicePath, EkassaReceiptCopy.BuildGraphicPayload(text, copyGraphic), copyGraphic.RetryCount);
+                return;
+            }
+
+            // 2026-12-04 (ekassa_print): графический режим — компактный фискальный чек картинкой; не построился — дальше прежний путь с текстом сервера.
+            if (EkassaCompactReceipt.TrySplit(text, out var compactFiscal, out var serverText))
+            {
+                if (prefs.GraphicReceiptEnabled)
+                {
+                    var fiscalGraphic = prefs.ToGraphicReceiptSettings();
+                    ValidateGraphicSettings(fiscalGraphic);
+                    if (TryBuildGraphicFiscal(compactFiscal, fiscalGraphic) is { } fiscalBytes)
+                    {
+                        PrinterPortService.SendRawBytes(fiscalGraphic.DevicePath, fiscalBytes, fiscalGraphic.RetryCount);
+                        return;
+                    }
+                }
+
+                text = serverText;
+            }
         }
 
         // 2026-11-26 (отчёт «Конкуренты», п. 3): адрес витрины магазина для второго QR («Заказать онлайн»); выключено или витрины нет — null.
@@ -224,6 +252,14 @@ public static class ReceiptPrintService
                 throw new InvalidOperationException("Графический чек выключен в настройках кассы.");
 
             var graphic = prefs.ToGraphicReceiptSettings();
+            if (CompactReceipt.IsCompact(text))
+            {
+                // 2026-12-04: компактный чек в графическом режиме рисуется целиком (Skia) — с QR слева и реквизитами справа.
+                ValidateGraphicSettings(graphic);
+                var bytes = CompactReceiptRaster.BuildGraphicPayload(text, graphic, prefs.PrintReceiptLinkQr ? linkQrUrl : null, shopQrUrl);
+                PrinterPortService.SendRawBytes(graphic.DevicePath, bytes, graphic.RetryCount);
+                return;
+            }
             // 2026-11-26 (красивый чек по QR): в графическом режиме QR со ссылкой — картинкой в то же место, что и свой QR (оплаты); если свой QR включён, он важнее.
             string? linkPng = null;
             if (prefs.PrintReceiptLinkQr && linkQrUrl != null && !(graphic.ShowQrCode && !string.IsNullOrEmpty(graphic.QrCodePath) && File.Exists(graphic.QrCodePath)))
@@ -275,6 +311,25 @@ public static class ReceiptPrintService
         else
         {
             PrintText(prefs.ToReceiptPrinterSettings(), text, null, prefs.PrintReceiptLinkQr ? linkQrUrl : null, shopQrUrl);
+        }
+    }
+
+    /// <summary>2026-12-04: байты компактного фискального чека для графического режима; null — не построились (печатается текст сервера).
+    /// Своего QR (оплаты) и QR витрины на фискальном чеке нет.</summary>
+    internal static byte[]? TryBuildGraphicFiscal(string compactText, GraphicReceiptSettings settings)
+    {
+        try
+        {
+            var paper = settings.PaperWidthPixels > 0 ? settings.PaperWidthPixels : ReceiptLayout.RasterWidthPixels;
+            if (!EkassaCompactReceipt.QrFits(compactText, paper))
+                return null;
+            settings.ShowQrCode = false;
+            return CompactReceiptRaster.BuildGraphicPayload(compactText, settings, null, null);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"eKassa: компактный фискальный чек картинкой не построен ({ex.GetType().Name}: {ex.Message}) — печатаю текст сервера.", "WARNING");
+            return null;
         }
     }
 

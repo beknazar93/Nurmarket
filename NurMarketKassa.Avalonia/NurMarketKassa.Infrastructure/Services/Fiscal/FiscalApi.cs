@@ -206,7 +206,14 @@ public static class FiscalApi
         if (ValidateReportPeriod(from, to) is { } problem)
             throw new ApiException(problem, 400);
         var data = await api.RequestAsync(HttpMethod.Get, ReportPath, null, ReportQuery(from, to, page, pageSize), ct).ConfigureAwait(false);
-        return ParseReport(data, page, pageSize);
+        var report = ParseReport(data, page, pageSize);
+        // 2026-12-05: у кассира без имени в отчёте только служебный номер — спрашиваем список сотрудников и разбираем заново
+        if (report.Rows.Any(r => r.Cashier == StaffNames.Unknown))
+        {
+            await StaffNames.EnsureAsync(CashierIds(data), ct).ConfigureAwait(false);
+            report = ParseReport(data, page, pageSize);
+        }
+        return report;
     }
 
     internal static FiscalReportPage ParseReport(JsonElement data, int page, int pageSize)
@@ -224,6 +231,13 @@ public static class FiscalApi
         return new FiscalReportPage(rows, count, page, pageSize, hasNext);
     }
 
+    private static List<string?> CashierIds(JsonElement data)
+    {
+        var list = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("results", out var res) ? res : data;
+        return list.ValueKind != JsonValueKind.Array ? []
+            : list.EnumerateArray().Where(r => r.ValueKind == JsonValueKind.Object).Select(r => (string?)Text(r, "cashier")).ToList();
+    }
+
     private static FiscalReportRow? ParseRow(JsonElement row)
     {
         var id = Text(row, "id");
@@ -238,6 +252,7 @@ public static class FiscalApi
             cashier = Text(row, "cashier_display");
         if (cashier.Length == 0)
             cashier = Text(row, "cashier");
+        cashier = StaffNames.Show(cashier); // 2026-12-05: служебный номер — именем
         var method = Text(row, "payment_method");
         var error = Text(row, "fiscal_error");
         return new FiscalReportRow(id, Text(row, "number"), created, total, cashier, method, FiscalStatusNames.Parse(Text(row, "fiscal_status")), error.Length == 0 ? null : error);

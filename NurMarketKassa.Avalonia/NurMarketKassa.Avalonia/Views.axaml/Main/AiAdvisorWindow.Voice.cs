@@ -948,7 +948,7 @@ public sealed partial class AiAdvisorWindow
         {
             var tiles = CatalogCacheService.Products.Where(p => !p.IsService).ToList();
             var selected = filter == "out" ? tiles.Where(p => p.Quantity <= 0)
-                : filter == "low" ? tiles.Where(p => p.IsLowStock && p.Quantity > 0)
+                : filter == "low" ? tiles.Where(p => p.IsRunningLow)
                 : Enumerable.Empty<NurMarketKassa.Models.Pos.CatalogProductTileVm>();
             var list = selected.OrderBy(p => p.Quantity).ThenBy(p => p.Title).ToList();
             return (list.Count, list.Take(12).Select(p => p.Title).ToList());

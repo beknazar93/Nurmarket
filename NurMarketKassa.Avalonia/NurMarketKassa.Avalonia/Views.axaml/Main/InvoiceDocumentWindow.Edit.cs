@@ -231,7 +231,7 @@ public sealed partial class InvoiceDocumentWindow
     {
         if (!_edit || _busy)
             return;
-        var dialog = new InvoiceAddItemDialog(_docNumber, _supplier?.Name ?? _r.SupplierName, _patchMode);
+        var dialog = new InvoiceAddItemDialog(ShownNumber, _supplier?.Name ?? _r.SupplierName, _patchMode);
         await PosDialogHost.ShowAsync(dialog, this).ConfigureAwait(true);
         if (dialog.Result is not { } pick)
             return;
@@ -390,7 +390,7 @@ public sealed partial class InvoiceDocumentWindow
             }
             Say("");
 
-            var dialog = new InvoiceEditPreviewDialog(plan, PayForEdit, _docNumber, _r, _supplier?.Name ?? _r.SupplierName, _baseVersion, _revertOf > 0, VerifyOwnerPasswordAsync,
+            var dialog = new InvoiceEditPreviewDialog(plan, PayForEdit, ShownNumber, _r, _supplier?.Name ?? _r.SupplierName, _baseVersion, _revertOf > 0, VerifyOwnerPasswordAsync,
                 priced.Select(p => ReceiptEditAuditLog.FieldText(new ReceiptEditAuditField { Field = "sale_price", Subject = p.Name, Before = p.SaleBefore?.ToString("0.##") ?? "?", After = p.SaleAfter.ToString("0.##") })
                     + (p.MarkupAfter is { } mk ? $" ({T("наценка", "үстөк", "markup", "kâr", "ustama")} {p.MarkupBefore?.ToString("0.#") ?? "?"} → {mk:0.#} %)" : "")).Concat(patch is null ? Array.Empty<string>() : patch.Diffs.Where(d => d.Field is not ("quantity" or "removed" or "added_item")).Select(ReceiptEditAuditLog.FieldText)).ToList(), addedRows, patch, patch is null ? null : _rows.Where(r => !r.ReadOnlyRow && !r.IsPendingAdd && r.Input is not null && (r.Changed || r.PurchaseChanged || r.SaleChanged))
                     .Select(r => new PreviewRow(r.Name, r.OrigQty, r.Qty - r.OrigQty, r.Qty, r.Stock, ReceivingPricing.LineTotal(r.Qty, r.Purchase) - ReceivingPricing.LineTotal(r.OrigQty, r.OrigPurchase))).ToList());
@@ -478,6 +478,10 @@ public sealed partial class InvoiceDocumentWindow
             result.Reason, Operator(), Environment.MachineName, result.Compensation, cashbox, IsOwner(), ReceiptEditPolicy.Current, _baseFingerprint, _baseVersion, _revertOf, InQueue(), _r.SupplierName,
             UserId(), PayloadText(App.AuthApi?.UserPayload ?? default, "role"), _patchMode && _caps.SalePrice ? null : PriceEdits(), _patchMode ? null : AddedItems(), _patchMode ? BuildPatchPlan() : null);
         var res = await NewService().ApplyAsync(req).ConfigureAwait(true);
+        // 2026-12-05 (строгий режим сервера): такой номер накладной у поставщика уже есть — спрашиваем; «да» — новая отправка с allow_duplicate и новым ключом.
+        if (res.Duplicate is { } twin && req.Patch is { Header: { } header } patch
+            && await ReceivingDecisionPrompt.ConfirmDuplicateAsync(this, twin).ConfigureAwait(true))
+            res = await NewService().ApplyAsync(req with { Patch = patch with { Header = header with { AllowDuplicate = true } } }).ConfigureAwait(true);
         if (res.Ok)
         {
             foreach (var q in _store.Queue(_r.Id))
@@ -605,7 +609,7 @@ public sealed partial class InvoiceDocumentWindow
         {
             PosLogger.Log($"Накладная {_docNumber}: серверная история правок не получена ({ex.Message}).", "INFO");
         }
-        var dialog = new InvoiceHistoryDialog(_r, _docNumber, _store.Get(_r.Id), canRevert, _showMoney, server);
+        var dialog = new InvoiceHistoryDialog(_r, ShownNumber, _store.Get(_r.Id), canRevert, _showMoney, server);
         await PosDialogHost.ShowAsync(dialog, this).ConfigureAwait(true);
         if (dialog.RevertVersion is not { } v)
             return;

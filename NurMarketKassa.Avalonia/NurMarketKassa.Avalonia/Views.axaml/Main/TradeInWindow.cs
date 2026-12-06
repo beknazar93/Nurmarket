@@ -462,7 +462,14 @@ public sealed class TradeInWindow : Window, IOwnerSection
         var r = _deps.Store.Find(id);
         if (r is null || !TradeInRules.CanStock(r) || resalePrice <= 0)
             return false;
-        var (ok, error) = await _deps.Stock(TradeInRules.StockLine(r, resalePrice)).ConfigureAwait(true);
+        var line = TradeInRules.StockLine(r, resalePrice);
+        var (ok, error) = await _deps.Stock(line).ConfigureAwait(true);
+        // 2026-12-05 (строгий режим сервера): отказ, снимаемый подтверждением (например, перепродажа дешевле выкупа) — спрашиваем и повторяем с разрешением.
+        if (!ok && line.RefusalCode is { } code && await _confirm(ProductRefusals.Question(code), Title ?? "").ConfigureAwait(true))
+        {
+            line.Allow(code);
+            (ok, error) = await _deps.Stock(line).ConfigureAwait(true);
+        }
         if (!ok)
         {
             Say(Tr.T("Не оприходовано: ", "Кирүү жасалган жок: ", "Not received into stock: ", "Stoğa alınmadı: ", "Kirim qilinmadi: ") + error + " " + Tr.T("Проверьте интернет и повторите.", "Интернетти текшерип, кайталаңыз.", "Check the internet and try again.", "İnterneti kontrol edip tekrar deneyin.", "Internetni tekshirib, qayta urinib ko'ring."));

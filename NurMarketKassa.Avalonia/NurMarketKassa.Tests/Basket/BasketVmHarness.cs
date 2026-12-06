@@ -105,9 +105,14 @@ internal sealed class FakeWindows : IWindowService
 
     public bool RentalRequestOnFirst { get; set; }
 
+    /// <summary>2026-12-05: кассир в окне оплаты нажал «Оплатить» (результат true).</summary>
+    public bool ConfirmPayment { get; set; }
+
     public Task<TResult?> ShowDialogAsync<TViewModel, TResult>(TViewModel viewModel) where TViewModel : class
     {
         PaymentDialogs++;
+        if (ConfirmPayment && viewModel is CheckoutViewModel && (bool?)true is TResult confirmed)
+            return Task.FromResult<TResult?>(confirmed);
         if (RentalRequestOnFirst && PaymentDialogs == 1 && viewModel is CheckoutViewModel checkout)
             typeof(CheckoutViewModel).GetProperty(nameof(CheckoutViewModel.RentalRequested), BindingFlags.Public | BindingFlags.Instance)!.SetValue(checkout, true);
         return Task.FromResult(default(TResult));
@@ -125,11 +130,11 @@ internal sealed class BasketVmHarness : IDisposable
     public FakeWindows Windows { get; } = new();
     public BasketPanelViewModel Vm { get; }
 
-    public BasketVmHarness(Func<string, Task>? onBarcodeNotFound = null)
+    public BasketVmHarness(Func<string, Task>? onBarcodeNotFound = null, Func<CatalogProductTileVm, string?, Task>? addProductFromCatalog = null)
     {
         CartTestHelper.StartEmptyCart(Cart);
         Vm = new BasketPanelViewModel(Cart, Prompts, new FakeCheckout(), new FakeDeferred(), new FakeDisplay(), Windows, new FakeDialogs(), new InlineDispatcher(),
-            onBarcodeNotFound: onBarcodeNotFound);
+            onBarcodeNotFound: onBarcodeNotFound, addProductFromCatalog: addProductFromCatalog);
     }
 
     public void AddProduct(string id, string title, decimal price, double qty = 1)

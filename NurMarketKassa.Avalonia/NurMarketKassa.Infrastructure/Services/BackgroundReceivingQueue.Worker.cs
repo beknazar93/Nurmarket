@@ -387,8 +387,11 @@ public sealed partial class BackgroundReceivingQueue
         lock (_sync)
         {
             foreach (var (vm, jl) in map)
+            {
                 if (!string.IsNullOrWhiteSpace(vm.ProductId))
                     jl.ProductId = vm.ProductId;
+                jl.RefusalCode = vm.RefusalCode; // 2026-12-05: отказ, снимаемый подтверждением пользователя
+            }
 
             if (result is not null)
                 foreach (var vm in result.PostedLines)

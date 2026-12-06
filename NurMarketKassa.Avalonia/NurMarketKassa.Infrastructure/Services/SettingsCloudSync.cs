@@ -107,6 +107,8 @@ public static class SettingsCloudSync
         ScaleBarcodeRulesSync.CloudKey,
         // 2026-11-27: реестр QR-бейджей кассиров (хэши кодов, без секретов) — выпускает/отзывает владелец, проверяют все кассы. null в облако не уходит.
         CashierBadgeRegistry.CloudKey,
+        // 2026-12-05: подтверждение удаления бейджем старшего — тумблер и реестр «QR для подтверждения удалений» (хэши) — правило магазина.
+        "RemovalBadgeApproval", RemovalBadgeApproval.CloudKey,
     };
 
     /// <summary>2026-10-27, Б-1: новые общие ключи правил (удаления, слепой пересчёт) не «заполняют пустое облако» значением по умолчанию
@@ -114,7 +116,8 @@ public static class SettingsCloudSync
     /// владелец их изменил.
     /// 2026-11-11: правила весовых штрихкодов — так же. 2026-11-12 (Л-3, аудит Fable): ТЗ изменено — касса с собственными правилами заполняет ими пустое облако один раз
     /// (иначе первое же правило владельца заменяло бы всё, что у кассы настроено); для этого ключ из набора убран, а условие — в фильтре _lastCompany ниже.</summary>
-    private static readonly HashSet<string> NoAutoFillKeys = new() { "AskCartRemovalReason", "CartRemovalReasonThreshold", "BlindCashCount" };
+    private static readonly HashSet<string> NoAutoFillKeys = new() { "AskCartRemovalReason", "CartRemovalReasonThreshold", "BlindCashCount",
+        "RemovalBadgeApproval", RemovalBadgeApproval.CloudKey }; // 2026-12-05: обновление само ничего в облако не пишет; уходит только изменённое в программе
 
     private static readonly string[] AllKeys = PersonalKeys.Concat(SecretKeys).Concat(CompanyKeys).ToArray();
 

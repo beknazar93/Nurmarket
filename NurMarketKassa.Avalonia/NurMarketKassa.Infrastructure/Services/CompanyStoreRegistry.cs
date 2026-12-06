@@ -111,10 +111,13 @@ public static class CompanyStoreRegistry
         "cashier_badge_sessions.dat", "cashier_badge_sessions.dat.bak", "client-mailing.json", "onec-export.json",
         // 2026-12-03: колокольчик программы владельца (StockNotificationCenter) — отметки «прочитано» и копия сроков годности товаров компании.
         "owner-notifications.json", "owner-notifications.json.bak",
+        // 2026-12-05: память имён сотрудников по служебным номерам (StaffNames) — сотрудники компании.
+        "staff-names.json", "staff-names.json.bak",
     ];
 
     /// <summary>Шаблоны имён в папке данных (флаги «бонусы импортированы» по компаниям, резервные копии настроек с ключами).</summary>
     public static readonly string[] CompanyPatterns = ["loyalty-imported-*.flag", "user-settings.json.bak*", "telegram-updates-*.json", "bulk-journal-*.json",
+        "label-scales.before-owner-copy-*.json", // 2026-12-04: запасной список весов кассы перед копией из программы владельца
         // 2026-11-06 (аудит №5, Л5-03): запасные файлы отложенной записи (AtomicFile) — иначе при следующем запуске RecoverPending вернёт состояние прежней компании на место рабочего файла.
         "*.pending", "*.pending.old"];
 
@@ -151,7 +154,8 @@ public static class CompanyStoreRegistry
         "user-settings.json", "user-settings.json.before-restore", // настройки терминала (компанийные поля сбрасываются отдельно; копии user-settings.json.bak* уносятся — см. CompanyPatterns)
         "VoiceModel", "WebView2", "global-products.sqlite",          // модель голоса, профиль WebView2, общий справочник товаров
         "accounts", "local_accounts",                                // прежний каталог accounts\{ключ} и автономные аккаунты этого ПК
-        "Logs", "device-key.txt", "owner-shortcut.created", "server-capabilities.json", "server-capabilities.json.bak", // %LOCALAPPDATA%\NurMarketKassa
+        "Logs", "device-key.txt", "owner-shortcut.created", "owner-shortcut.state", "install-choice.pending", // 2026-12-04: ярлык программы владельца — про этот ПК
+         "server-capabilities.json", "server-capabilities.json.bak", // %LOCALAPPDATA%\NurMarketKassa
         // 2026-11-26 (Д2): служебные файлы этого компьютера, которых не было в реестре: вид окна приёмки, офлайн-вход, журнал обращений в поддержку, отчёты о сбоях.
         "receiving-view.json", "offline_auth_session.dat", "offline_auth_session.json", "support-requests.json", "CrashReports", "perf-summary-day.txt", "android-no-nested-loop",
         "phone-scan-buffer.lock",                                    // 2026-12-04: замок переноса накопителя сканов (касса и владелец) — пустой файл этого ПК

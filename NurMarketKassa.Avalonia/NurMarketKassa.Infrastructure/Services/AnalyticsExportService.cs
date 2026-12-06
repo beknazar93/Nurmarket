@@ -55,7 +55,10 @@ public static class AnalyticsExportService
     private static string LReturns => Tr.T("Возвраты", "Кайтаруулар", "Returns", "İadeler", "Qaytarishlar");
     private static string LWriteOffs => Tr.T("Списания", "Эсептен чыгаруулар", "Write-offs", "Zayiatlar", "Hisobdan chiqarishlar");
     private static string LExpenses => Tr.T("Расход", "Чыгым", "Expenses", "Giderler", "Xarajatlar");
-    private static string LDebtPayments => Tr.T("Оплата долгов", "Карыздарды төлөө", "Debt payments", "Borç ödemeleri", "Qarz to'lovlari");
+    // 06.12.2026 (владелец: «оплата долга — наличными или безналом»): вместо одной строки «Оплата долгов» (сумма журнала этой кассы; у владельца — 0)
+    // — наличные, безнал и всего отдельными строками (DebtRepaymentsReport: сервер, без него — «только эта касса» или «нет данных»).
+    private static IReadOnlyList<(string Label, decimal? Value)> DebtLines(AnalyticsReportData data) =>
+        (data.DebtRepayments ?? DebtRepaymentsReport.Local(data.FromLocal, data.ToLocal)).ExportLines();
     private static string LCatalogItems => Tr.T("Позиций в каталоге", "Каталогдогу позициялар", "Catalog items", "Katalogdaki ürünler", "Katalogdagi pozitsiyalar");
     private static string LStockValue => Tr.T("Склад по ценам продажи", "Кампа сатуу баасы менен", "Stock at selling prices", "Satış fiyatlarıyla stok", "Ombor sotish narxlarida");
     private static string LIndicator => Tr.T("Показатель", "Көрсөткүч", "Indicator", "Gösterge", "Ko'rsatkich");
@@ -183,7 +186,9 @@ public static class AnalyticsExportService
             .. expenses.DepositsValue > 0.005
                 ? new[] { new XlKeyValue(ReportLabels.WithUnit(expenses.DepositsLabel, Currency), expenses.DepositsValue, XlKind.Money) }
                 : Array.Empty<XlKeyValue>(),
-            new XlKeyValue(ReportLabels.WithUnit(LDebtPayments, Currency), data.DebtPayments, XlKind.Money),
+            .. DebtLines(data).Select(l => l.Value is { } v
+                ? new XlKeyValue(ReportLabels.WithUnit(l.Label, Currency), (double)v, XlKind.Money)
+                : new XlKeyValue(l.Label, "—", XlKind.Text)),
             new XlKeyValue(LCatalogItems, data.StockPositions, XlKind.Integer),
             new XlKeyValue(ReportLabels.WithUnit(LStockValue, Currency), data.StockValue, XlKind.Money),
         ], LIndicator, LValue);
@@ -491,7 +496,9 @@ public static class AnalyticsExportService
                 .. expenses.DepositsValue > 0.005
                     ? new[] { new[] { ReportLabels.WithUnit(expenses.DepositsLabel, Currency), ReportFormat.Money(expenses.DepositsValue) } }
                     : Array.Empty<string[]>(),
-                [ReportLabels.WithUnit(LDebtPayments, Currency), ReportFormat.Money(data.DebtPayments)],
+                .. DebtLines(data).Select(l => l.Value is { } v
+                    ? new[] { ReportLabels.WithUnit(l.Label, Currency), ReportFormat.Money((double)v) }
+                    : new[] { l.Label, "—" }),
                 [LCatalogItems, ReportFormat.Integer(data.StockPositions)],
                 [ReportLabels.WithUnit(LStockValue, Currency), ReportFormat.Money(data.StockValue)],
             ]);

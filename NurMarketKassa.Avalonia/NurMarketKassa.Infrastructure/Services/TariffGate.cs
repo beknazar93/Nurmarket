@@ -58,6 +58,21 @@ public static class TariffGate
         }
     }
 
+    // 2026-12-04 (решение владельца по плану «касса и программа владельца вместе», этап 1): одно правило для «Старта», «Мини» и «Своё» — минимум разделов владельца
+    // живёт в кассе. Решаем по коду тарифа; без связи — по сохранённому названию (CurrentPlanCode). «Стандарт» и неизвестный тариф — без изменений.
+    /// <summary>«Старт», «Мини» или «Своё»: разделы владельца, пункт «Доп. функции» и вкладка «Сотрудники» — в кассе.</summary>
+    public static bool IsKassaSectionsPlan => IsStartTariff || CurrentPlanCode is PlanCodeStart or PlanCodeMini or PlanCodeCustom;
+
+    /// <summary>«Мини» или «Своё» (не «Старт»).</summary>
+    public static bool IsMiniOrCustomPlan => !IsStartTariff && CurrentPlanCode is PlanCodeMini or PlanCodeCustom;
+
+    /// <summary>Платный раздел владельца В КАССЕ. На «Мини» и «Своё» эти разделы появились в кассе впервые, поэтому открываются только купленные
+    /// (ключ или функция компании) — и тогда, когда список купленного ещё не получен. Остальные тарифы и автономный режим — как <see cref="HasPack"/>.</summary>
+    public static bool HasPackForKassaSection(string slug) =>
+        IsMiniOrCustomPlan && !AppMode.OwnerSectionsInKassa
+            ? UserPreferences.Instance.UnlockedPacks.Contains(slug, StringComparer.OrdinalIgnoreCase) || CompanyHasFeature(ServerFeatureCode(slug))
+            : HasPack(slug);
+
     // 2026-12-04 (решение владельца: «Своё» и «Мини» открывают только купленное): раньше платное закрывалось лишь по НАЗВАНИЮ «Старт», и всё, что называется иначе
     // («Своё»/«Прайм», «Мини»), получало все пакеты без покупки. Для этих двух решаем по КОДУ тарифа. Купленное — по данным сервера: пакеты в company.features,
     // дополнения kassa-… (ServerAddons), ключи активации. Пока сервер списков не отдал (нет связи, компания или дополнения не загружены, нет поля features) —
@@ -161,20 +176,26 @@ public static class TariffGate
         {
             if (Api.ServerCapabilities.Plan?.Code is { Length: > 0 } code)
                 return code.Trim().ToLowerInvariant();
-            var name = CurrentPlanName is { Length: > 0 } live ? live : CachedPlanName;
-            if (string.IsNullOrWhiteSpace(name))
-                return null;
-            if (Api.TariffCustomRules.ResolvePlanCode(Api.TariffApi.CachedCatalog, name) is { Length: > 0 } byCatalog)
-                return byCatalog.ToLowerInvariant();
-            return name.Trim().ToLowerInvariant() switch
-            {
-                "старт" or "start" => PlanCodeStart,
-                "мини" or "mini" => PlanCodeMini,
-                "своё" or "свое" or "прайм" or "prime" or "custom" => PlanCodeCustom,
-                "стандарт" or "standard" => PlanCodeStandard,
-                _ => null,
-            };
+            return PlanCodeByName(CurrentPlanName is { Length: > 0 } live ? live : CachedPlanName);
         }
+    }
+
+    /// <summary>Код тарифа по названию: каталог public/tariffs → известные названия; null — названия нет или оно незнакомое.
+    /// 2026-12-04: вынесено из <see cref="CurrentPlanCode"/> — нужно и <see cref="OwnerShortcutFlow.ConfirmedPlan"/>.</summary>
+    public static string? PlanCodeByName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+        if (Api.TariffCustomRules.ResolvePlanCode(Api.TariffApi.CachedCatalog, name) is { Length: > 0 } byCatalog)
+            return byCatalog.ToLowerInvariant();
+        return name.Trim().ToLowerInvariant() switch
+        {
+            "старт" or "start" => PlanCodeStart,
+            "мини" or "mini" => PlanCodeMini,
+            "своё" or "свое" or "прайм" or "prime" or "custom" => PlanCodeCustom,
+            "стандарт" or "standard" => PlanCodeStandard,
+            _ => null,
+        };
     }
 
     /// <summary>Название тарифа для окон («Старт», «Мини», «Своё», «Стандарт»): по каталогу сервера, иначе по коду, иначе название из профиля компании.</summary>
@@ -245,11 +266,18 @@ public static class TariffGate
     /// <summary>Сколько дней доступа к «Весам» получают те, кто ими уже пользовался (мягкий переход на платное дополнение).</summary>
     public const int ScalesGraceDays = 30;
 
-    /// <summary>Льгота идёт: дата в user-settings.json не раньше сегодняшней (включительно).</summary>
-    public static bool ScalesGraceActive => UserPreferences.Instance.ScalesGraceUntil is { } until && until.Date >= Today;
+    // 2026-12-04 (этап 4 «касса и программа владельца вместе»): у действующих клиентов льготу уже решила программа владельца и записала в свой user-settings.json.
+    // Касса на «Старте», «Мини» и «Своё» читает эту дату (только чтение, только той же компании) и свою заново не выдаёт — иначе 30 дней начинались бы дважды.
+    private static DateTime? OwnerProgramScalesGrace =>
+        AppMode.IsOwner || AppMode.OwnerSectionsInKassa || ScalesIncludedInPlan ? null : UserPreferences.OwnerProgramScalesGraceUntil;
+
+    private static DateTime? ScalesGraceDate => new[] { UserPreferences.Instance.ScalesGraceUntil, OwnerProgramScalesGrace }.Max();
+
+    /// <summary>Льгота идёт: дата в user-settings.json (в кассе — и в настройках программы владельца этого ПК) не раньше сегодняшней (включительно).</summary>
+    public static bool ScalesGraceActive => ScalesGraceDate is { } until && until.Date >= Today;
 
     /// <summary>Дата конца льготы, пока она идёт (для плашки «подключите до дд.мм»); иначе null.</summary>
-    public static DateTime? ScalesGraceUntilDate => ScalesGraceActive ? UserPreferences.Instance.ScalesGraceUntil!.Value.Date : null;
+    public static DateTime? ScalesGraceUntilDate => ScalesGraceActive ? ScalesGraceDate!.Value.Date : null;
 
     /// <summary>Один раз решает, нужна ли льгота: тариф платный для весов, дополнение не куплено (список addons получен), и весы уже настроены → сегодня + 30 дней; иначе записывается «льготы нет»
     /// (вчерашняя дата), и больше не решается — льгота не повторяется. «Стандарт» и неизвестный тариф ничего не получают и ничего не пишут. true — льгота выдана сейчас.</summary>
@@ -258,7 +286,7 @@ public static class TariffGate
         lock (ScalesGraceSync)
         {
             var prefs = UserPreferences.Instance;
-            if (prefs.ScalesGraceUntil is not null || ScalesIncludedInPlan || prefs.ScalesUnlocked)
+            if (prefs.ScalesGraceUntil is not null || ScalesIncludedInPlan || ScalesAutonomousKassa || prefs.ScalesUnlocked || OwnerProgramScalesGrace is not null)
                 return false;
             if (!ServerAddons.IsLoaded(prefs.LastDataAccountKey) || ScalesInUseProbe is not { } probe)
                 return false; // не знаем, куплено ли дополнение / приложение ещё не готово — решим позже
@@ -281,7 +309,7 @@ public static class TariffGate
     {
         get
         {
-            if (ScalesIncludedInPlan)
+            if (ScalesIncludedInPlan || ScalesAutonomousKassa)
                 return true;
             var prefs = UserPreferences.Instance;
             if (prefs.ScalesUnlocked)
@@ -294,6 +322,46 @@ public static class TariffGate
             return ScalesGraceActive;
         }
     }
+
+    // 2026-12-04 (решение владельца, этап 4 плана «касса и программа владельца вместе»): на «Старте», «Мини» и «Своё» у кого весы куплены (или идёт льгота), вкладка
+    // «Весы с этикетками», отправка цен и автоотправка есть и в кассе. Решение 29.11 «отправку на весы убрать из кассы» отменено только для этих трёх тарифов.
+    /// <summary>Весы с этикетками — в КАССЕ. Строже, чем <see cref="CanUseScales"/>: кто не купил (и пока список купленного не получен), не видит в кассе ничего нового.
+    /// 2026-12-05: кроме автономной кассы (<see cref="ScalesAutonomousKassa"/>) — там весы всегда.</summary>
+    public static bool ScalesInKassa
+    {
+        get
+        {
+            if (ScalesAutonomousKassa)
+                return true;
+            if (AppMode.IsOwner || ScalesIncludedInPlan)
+                return false;
+            if (UserPreferences.Instance.ScalesUnlocked || CompanyHasFeature("scales"))
+                return true;
+            EnsureScalesGraceDecided();
+            return ScalesGraceActive;
+        }
+    }
+
+    // 2026-12-05 (решение владельца): в автономном режиме программы владельца нет — весы с этикетками (вкладка, отправка, автоотправка) снова в кассе, как в 1.17.99;
+    // тарифы NurCRM (в том числе сохранённое название тарифа прежнего входа) и покупка дополнения на неё не действуют. Облачный режим не меняется.
+    /// <summary>Касса в автономном режиме (без NurCRM): весы с этикетками — всегда здесь.</summary>
+    public static bool ScalesAutonomousKassa => !AppMode.IsOwner && AppMode.OwnerSectionsInKassa;
+
+    /// <summary>Есть ли в этой программе отправка товаров и цен на весы: программа владельца — всегда (дальше действует <see cref="CanUseScales"/>), касса — <see cref="ScalesInKassa"/>.</summary>
+    public static bool ScalesSendingHere => AppMode.IsOwner || ScalesInKassa;
+
+    // 2026-12-04 (решение владельца): не купившим на «Старте», «Мини» и «Своё» в Маркетплейсе кассы нужна плитка «Весы» с замком и ценой — иначе купить из кассы неоткуда.
+    /// <summary>Касса на тарифе, где весы с этикетками подключаются отдельно и после покупки работают здесь (куплено или ещё нет).</summary>
+    public static bool ScalesPlanForKassa => !AppMode.IsOwner && !AppMode.OwnerSectionsInKassa && !ScalesIncludedInPlan;
+
+    /// <summary>2026-12-05: тексты Маркетплейса «где делается» называют и кассу — где весы в кассе есть или покупаются (включая автономную).</summary>
+    public static bool ScalesTextsNameKassa => ScalesPlanForKassa || ScalesAutonomousKassa;
+
+    // 2026-12-04 (решение владельца): настройка весов с этикетками в кассе — только вошедшему владельцу или администратору (по роли из профиля). Взвешивание
+    // и автоотправка, включённая владельцем, от роли не зависят: они смотрят на ScalesInKassa.
+    /// <summary>Можно ли ЗДЕСЬ и СЕЙЧАС настраивать весы с этикетками (вкладка, окно «Весы», копия настроек): программа владельца — всегда, касса — где есть весы и вошёл владелец или администратор.</summary>
+    // 2026-12-05: в автономном режиме ролей NurCRM нет (профиль пуст, учётная запись одна — локальный владелец), поэтому роль там не проверяется.
+    public static bool ScalesSetupHere => AppMode.IsOwner || ScalesInKassa && (ScalesAutonomousKassa || EmployeeAccessGate.CurrentUserIsOwnerOrAdmin());
 
     public static string ScalesLockedMessage =>
         Tr.T("Отправка цен на весы входит в тариф «Стандарт». На «Старте», «Мини» и «Своё» она подключается отдельно в Маркетплейс → Доп. функции.",

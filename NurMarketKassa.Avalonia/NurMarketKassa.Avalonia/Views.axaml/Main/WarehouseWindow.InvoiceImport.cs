@@ -28,6 +28,14 @@ public partial class WarehouseWindow
         InvoiceImportFlow.AttachDrop(this, () => ReferenceEquals(WarehouseTabs.SelectedItem, ReceivingTabItem), () => _viewModel);
     }
 
+    /// <summary>2026-12-04 (этап 2): «Накладная из файла» из «Доп. функций» кассы — вкладка «Приёмка» и та же кнопка «Загрузить накладную».</summary>
+    public void StartInvoiceImport()
+    {
+        if (!ImportAccess.Allowed || !SelectNavTab("receiving"))
+            return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => ReceivingInvoiceImport_Click(this, new RoutedEventArgs()), Avalonia.Threading.DispatcherPriority.Background);
+    }
+
     private async void ReceivingInvoiceImport_Click(object? sender, RoutedEventArgs e)
     {
         ReceivingInvoiceImportButton.IsEnabled = false; // от двойного нажатия

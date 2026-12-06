@@ -38,6 +38,8 @@ public static class TestHost
                 .ConfigureServices(services => configure.Invoke(null, [services]))
                 .Build();
             host.StartAsync().GetAwaiter().GetResult();
+            // 2026-12-04: пустая папка данных выглядит новой установкой, а у новой чек «Компактный». Сценарии проверяют прежний чек; компактный включают сами.
+            UserPreferences.Instance.ReceiptCompact = false;
 
             SetStatic(nameof(AvaloniaApp.AppHost), host);
             UiDispatcherHolder.Current = host.Services.GetRequiredService<IDispatcher>();

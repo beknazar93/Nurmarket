@@ -28,9 +28,16 @@ public sealed class OwnerNotificationsUiTests : IDisposable
     private readonly List<CatalogProductTileVm> _saved = CatalogCacheService.Products.ToList();
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "bell-" + Guid.NewGuid().ToString("N")[..8]);
 
+    // 2026-12-05: в общем прогоне окно кассы прежнего теста остаётся живым и на CatalogChanged перечитывает каталог из базы, затирая товары этого сценария
+    // (3 красных: нет «Остаток в минусе» и товара p-out; воспроизводится открытым окном кассы). На время сценария прежние подписчики отключаются, потом возвращаются.
+    private static readonly FieldInfo CatalogChangedField = typeof(CatalogCacheService).GetField("CatalogChanged", BindingFlags.NonPublic | BindingFlags.Static)!;
+    private readonly Delegate? _foreignCatalogListeners;
+
     public OwnerNotificationsUiTests()
     {
         TestHost.Ensure();
+        _foreignCatalogListeners = (Delegate?)CatalogChangedField.GetValue(null);
+        CatalogChangedField.SetValue(null, null);
         UiFake.Reset();
         IsOwnerProp.SetValue(null, true);
         Directory.CreateDirectory(_dir);
@@ -46,6 +53,7 @@ public sealed class OwnerNotificationsUiTests : IDisposable
         ProductExpiryIndex.Clear();
         CatalogCacheService.Products.Clear();
         CatalogCacheService.Products.AddRange(_saved);
+        CatalogChangedField.SetValue(null, Delegate.Combine(_foreignCatalogListeners, (Delegate?)CatalogChangedField.GetValue(null)));
         try { Directory.Delete(_dir, true); } catch (IOException) { }
     }
 
@@ -62,7 +70,7 @@ public sealed class OwnerNotificationsUiTests : IDisposable
         CatalogCacheService.Products.Clear();
         CatalogCacheService.Products.AddRange(
         [
-            P("p-low", "Сахар-песок высшего сорта в бумажной упаковке по одному килограмму", 3),
+            P("p-low", "Сахар-песок высшего сорта в бумажной упаковке по одному килограмму", 3, min: 5),
             P("p-min", "Мука", 40, min: 50),
             P("p-out", "Хлеб", 0),
             P("p-neg", "Масло", -1),
@@ -151,6 +159,30 @@ public sealed class OwnerNotificationsUiTests : IDisposable
             CatalogCacheService.NotifyCatalogChanged();
             UiShot.Settle(5);
             BadgeText(shell).Should().BeEmpty("повторно не шумит");
+        }
+        finally
+        {
+            shell.Close();
+            UiShot.Pump();
+        }
+    }
+
+    // 2026-12-06 (живая проверка): «тёплый старт» кладёт каталог в память без событий — числа остатков не должны оставаться прочерком.
+    [AvaloniaFact]
+    public async Task SummaryChips_FillWhenCatalogArrivesWithoutEvents()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        await TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("owner@test.kg", "12345678");
+        CatalogCacheService.Products.Clear();
+        StubExpiry();
+        var shell = new OwnerShellWindow { Width = UiSize.Large.Width, Height = UiSize.Large.Height };
+        shell.Show();
+        try
+        {
+            RunUntil(() => Chip(shell, "AttnChipLow") is { } c && Texts(c) == "Заканчивается: —").Should().BeTrue("каталога ещё нет: {0}", UiDrive.AllText(shell));
+            FillCatalog();
+            RunUntil(() => Chip(shell, "AttnChipLow") is { } c && Texts(c) == "Заканчивается: 2").Should().BeTrue("каталог появился без событий: {0}", UiDrive.AllText(shell));
+            Texts(Chip(shell, "AttnChipOut")!).Should().Be("Нет в наличии: 2");
         }
         finally
         {

@@ -310,6 +310,7 @@ public static class CartDisplayHelper
     public static List<(string Id, string DisplayName, bool IsActive)> ListCashboxes(JsonElement data)
     {
         var result = new List<(string, string, bool)>();
+        var unnamed = 0;
         foreach (var el in UnwrapListElements(data))
         {
             if (el.ValueKind != JsonValueKind.Object)
@@ -318,7 +319,8 @@ public static class CartDisplayHelper
             if (string.IsNullOrEmpty(i))
                 continue;
 
-            var name = TryCashboxDisplayName(el) ?? i;
+            // 2026-12-05: касса без названия — понятная подпись (с порядковым номером, чтобы две такие различались), а не служебный номер
+            var name = StaffNames.Clean(TryCashboxDisplayName(el)) ?? ReadableNames.Till(null) + (++unnamed > 1 ? $" ({unnamed})" : "");
             var isActive = !el.TryGetProperty("is_active", out var activeEl) ||
                            activeEl.ValueKind != JsonValueKind.False;
             result.Add((i, name, isActive));
@@ -433,7 +435,7 @@ public static class CartDisplayHelper
         {
             var ps = JsonScalarToString(pid);
             if (!string.IsNullOrEmpty(ps))
-                return $"Товар #{ps}";
+                return StaffNames.IsServiceId(ps) ? ReadableNames.ProductById(ps) : $"Товар #{ps}"; // 2026-12-05: служебный номер товара не показываем
         }
 
         return "—";

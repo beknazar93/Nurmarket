@@ -31,6 +31,9 @@ public sealed class ReceiptHoldFullLoadUiTests
     {
         var service = TestHost.Services.GetRequiredService<ICatalogCacheService>();
         // «Свежая загрузка 15 с» пропустила бы вторую и третью загрузки подряд — забываем итог прежней.
+        // 2026-12-05 (нестабильный прогон): новая просьба присоединяется к уже идущей загрузке (например, фоновой от прежнего сценария), начатой ещё «под защитой», — сперва дожидаемся её.
+        if (typeof(NurMarketKassa.AvaloniaHost.Services.AvaloniaCatalogCacheService).GetField("_inFlightSync", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(service) is Task { IsCompleted: false } running)
+            await Task.WhenAny(running, Task.Delay(TimeSpan.FromSeconds(30)));
         typeof(NurMarketKassa.AvaloniaHost.Services.AvaloniaCatalogCacheService).GetField("_lastSuccessfulResult", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(service, null);
         var result = await service.SyncCatalogFullAsync(CancellationToken.None);
         await UiDispatcherHolder.InvokeAsync(() => { }); // запись общего списка каталога идёт через UI-поток — дожидаемся её

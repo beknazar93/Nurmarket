@@ -79,6 +79,15 @@ public sealed class LabelScaleProfile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AutoSendByDefault { get; set; }
 
+    /// <summary>2026-12-04 (этап 4): автоотправка ИЗ КАССЫ («Старт», «Мини», «Своё») действует только после отдельного включения здесь. Прежняя галочка в файле кассы
+    /// (с 29.11 касса на весы не писала) и галочка «по умолчанию» у новых весов сами ничего не отправляют. В программе владельца поле не используется.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutoSendInKassa { get; set; }
+
+    /// <summary>2026-12-04 (этап 4): человек включил автоотправку в кассе, зная, что она включена и в программе владельца на эти же весы. Без этого касса ставит свою на паузу.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutoSendDespiteOwner { get; set; }
+
     /// <summary>2026-11-13: когда была последняя автоотправка (местное время), сколько товаров ушло и чем закончилась (текст ошибки; пусто — успешно).</summary>
     public DateTime? AutoSendAt { get; set; }
     public int AutoSendCount { get; set; }
@@ -112,6 +121,8 @@ public sealed class LabelScaleProfile
         PluPinnedFrom = PluPinnedFrom,
         AutoSend = AutoSend,
         AutoSendByDefault = AutoSendByDefault,
+        AutoSendInKassa = AutoSendInKassa,
+        AutoSendDespiteOwner = AutoSendDespiteOwner,
         AutoSendAt = AutoSendAt,
         AutoSendCount = AutoSendCount,
         AutoSendError = AutoSendError,
@@ -125,7 +136,7 @@ public sealed class LabelScaleProfile
 /// «выбранные сейчас» весы. Выбор весов (Activate) переписывает в них адрес и способ этих весов,
 /// поэтому окна марок, проверка связи и отправка работают как раньше; после правки полей
 /// CaptureActive записывает их обратно в профиль. Первый профиль собирается из прежних настроек.</summary>
-public static class LabelScaleStore
+public static partial class LabelScaleStore
 {
     private const string FileName = "label-scales.json";
 
@@ -410,23 +421,7 @@ public static class LabelScaleStore
             {
                 var model = JsonSerializer.Deserialize<FileModel>(File.ReadAllText(path), Json);
                 if (model is not null && model.Scales.Count > 0)
-                {
-                    foreach (var s in model.Scales)
-                    {
-                        s.Brand = NormalizeBrand(s.Brand);
-                        s.Categories ??= new();
-                        s.ProductIds ??= new();
-                        s.Hotkeys ??= new();
-                        // 2026-09-29: файл от прежней версии — полей закреплённых PLU в нём нет.
-                        s.PluNumbers ??= new();
-                        s.BarcodeCodes ??= new();
-                        s.SentPlus ??= new();
-                        s.StaleSlots ??= new(); // 2026-11-21
-                        if (string.IsNullOrWhiteSpace(s.Id))
-                            s.Id = Guid.NewGuid().ToString("N")[..10];
-                    }
-                    return model;
-                }
+                    return Normalize(model);
             }
         }
         catch (Exception ex)
@@ -441,6 +436,26 @@ public static class LabelScaleStore
         if (newInstall && string.IsNullOrWhiteSpace(first.Ip))
             first.AutoSend = first.AutoSendByDefault = true;
         return new FileModel { ActiveId = first.Id, Scales = { first } };
+    }
+
+    /// <summary>Поля, которых нет в файлах прежних версий (вынесено из Load 2026-12-04 — так же читается файл программы владельца).</summary>
+    private static FileModel Normalize(FileModel model)
+    {
+        foreach (var s in model.Scales)
+        {
+            s.Brand = NormalizeBrand(s.Brand);
+            s.Categories ??= new();
+            s.ProductIds ??= new();
+            s.Hotkeys ??= new();
+            // 2026-09-29: файл от прежней версии — полей закреплённых PLU в нём нет.
+            s.PluNumbers ??= new();
+            s.BarcodeCodes ??= new();
+            s.SentPlus ??= new();
+            s.StaleSlots ??= new(); // 2026-11-21
+            if (string.IsNullOrWhiteSpace(s.Id))
+                s.Id = Guid.NewGuid().ToString("N")[..10];
+        }
+        return model;
     }
 
     /// <summary>Стенд снимков (без экрана) выставляет true отражением: ничего не пишется на диск.</summary>

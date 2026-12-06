@@ -206,6 +206,11 @@ public partial class SideMenuView : UserControl
         NewPurchasesText.Text = purchases;
         OldPurchasesText.Text = purchases;
         AutomationProperties.SetName(OldPurchasesButton, purchases);
+        // 2026-12-04 (этап 1): «Доп. функции» — в обоих видах меню.
+        var extras = Views.Dialogs.ExtraFeaturesDialog.MenuText;
+        NewExtrasText.Text = extras;
+        OldExtrasText.Text = extras;
+        AutomationProperties.SetName(OldExtrasButton, extras);
         // 2026-12-03: проверка цены без чека — в обоих видах меню.
         var priceCheck = Views.Dialogs.PriceCheckDialog.ActionText;
         NewPriceCheckText.Text = priceCheck;
@@ -418,6 +423,7 @@ public partial class SideMenuView : UserControl
         ["MiIrregular"] = "некорректные ошибка ошибки очередь отправка чек чеки irregular failed error туура эмес чек hatalı fiş notogri chek",
         // 2026-11-06: «Неотправленное» — очередь на сервер и ручная отправка.
         ["MiOutbox"] = "неотправленное неотправленные не отправлено очередь отправить сервер приход накладная unsent outbox queue send sync жөнөтүлбөгөн кезек жөнөтүү gönderilmeyen kuyruk gönder yuborilmagan navbat yuborish",
+        ["MiExtras"] = "доп функции калькуляция табель акции сайт заказы витрина удалено из чека extra tools calculator timesheet promotions website кошумча калькуляция акция ek işlevler hesaplama kampanya qoshimcha aksiya sayt",
         ["MiRemovals"] = "удалено удаление удалить из чека журнал removed deleted чектен алынган silinen fiş chekdan olib tashlangan",
         ["MiSalesFinance"] = "продажи финансы выручка отчёт отчет sales finance revenue report сатуу каржы отчёт satış satis finans rapor sotuv moliya hisobot",
         ["MiAbc"] = "abc авс анализ analysis анализ analiz tahlil отчёт report",

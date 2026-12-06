@@ -56,8 +56,10 @@ public static class AppMode
 
     /// <summary>Итог для меню кассы: разделы владельца в кассе остаются в автономном режиме и на
     /// тарифе «Старт» — решение владельца 2026-09-26: кассу урезаем только со «Стандарта»
-    /// (на «Старте» программа владельца тоже ставится, но касса остаётся прежней).</summary>
-    public static bool ShowOwnerSectionsInKassa => OwnerSectionsInKassa || TariffGate.IsStartTariff;
+    /// (на «Старте» программа владельца тоже ставится, но касса остаётся прежней).
+    /// 2026-12-04 (решение владельца, этап 1 «касса и программа владельца вместе»): то же — на «Мини» и «Своё» (платное только купленное,
+    /// TariffGate.HasPackForKassaSection).</summary>
+    public static bool ShowOwnerSectionsInKassa => OwnerSectionsInKassa || TariffGate.IsKassaSectionsPlan;
 
     /// <summary>Вызывается первой строкой запуска, до любых путей к данным.</summary>
     public static void Initialize(string[] args)

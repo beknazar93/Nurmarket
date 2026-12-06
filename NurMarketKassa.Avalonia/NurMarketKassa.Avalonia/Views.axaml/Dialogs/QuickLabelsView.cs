@@ -50,6 +50,7 @@ public sealed class QuickLabelsView : UserControl
     // общая настройка
     private readonly TextBlock _settingsTitle;
     private readonly CheckBox _frame, _price, _barcode, _extra, _store;
+    private readonly CheckBox _plu, _pluBarcode; // 2026-12-04: «ПЛУ крупно» и «Штрихкод по ПЛУ» весовых товаров
     private readonly TextBlock _frameText, _storeText;
     private readonly Slider _fontSlider;
     private readonly TextBlock _fontValue, _sizeCaption;
@@ -150,10 +151,23 @@ public sealed class QuickLabelsView : UserControl
         ToolTip.SetTip(_extra, T("Если у товара есть дополнительные штрихкоды (упаковка, коробка) — на каждый из них печатается своя этикетка.", "Товарда кошумча штрих-коддор (таңгак, куту) болсо — алардын ар бирине өзүнчө этикетка басылат.",
             "If a product has extra barcodes (pack, box), a separate label is printed for each of them.", "Ürünün ek barkodları (paket, koli) varsa, her biri için ayrı etiket basılır.", "Mahsulotda qo'shimcha shtrix-kodlar (qadoq, quti) bo'lsa, ularning har biriga alohida yorliq chop etiladi."));
         _store = Check(_storeText, "QuickStore");
-        foreach (var c in new[] { _frame, _price, _barcode, _extra, _store })
+        // 2026-12-04 (владелец: «добавь возможность добавить плу весовых товаров в штрих коды и ценники»): обе выключены, видны при весовых товарах с ПЛУ.
+        _plu = Check(new TextBlock { Text = T("ПЛУ крупно (весовые)", "ПЛУ чоң (салмактуулар)", "Large PLU (weighed)", "Büyük PLU (tartılı)", "Katta PLU (tortiladigan)"), TextWrapping = TextWrapping.Wrap, MaxWidth = 260 }, "QuickPlu");
+        ToolTip.SetTip(_plu, T("Крупный номер ПЛУ внизу у весовых товаров. Штучные товары и товары без ПЛУ печатаются как раньше.",
+            "Салмактуу товарларда ылдыйда чоң ПЛУ номери. Даана жана ПЛУсуз товарлар мурункудай басылат.",
+            "A large PLU number at the bottom for weighed products. Piece goods and products without a PLU print as before.",
+            "Tartılı ürünlerde altta büyük PLU numarası. Adetli ve PLU'suz ürünler eskisi gibi basılır.",
+            "Tortiladigan mahsulotlarda pastda katta PLU raqami. Donali va PLU siz mahsulotlar avvalgidek chop etiladi."));
+        _pluBarcode = Check(new TextBlock { Text = T("Штрихкод по ПЛУ (весовые)", "ПЛУ боюнча штрих-код (салмактуулар)", "PLU barcode (weighed)", "PLU barkodu (tartılı)", "PLU shtrix-kodi (tortiladigan)"), TextWrapping = TextWrapping.Wrap, MaxWidth = 260 }, "QuickPluBarcode");
+        ToolTip.SetTip(_pluBarcode, T("Весовым товарам с ПЛУ печатается внутренний штрихкод кассы (29 + ПЛУ + 00000): при сканировании касса находит товар и спрашивает вес. В карточку товара код не записывается.",
+            "ПЛУсу бар салмактуу товарларга кассанын ички штрих-коду басылат (29 + ПЛУ + 00000): сканерлегенде касса товарды таап, салмагын сурайт. Код товардын карточкасына жазылбайт.",
+            "Weighed products with a PLU get the register's internal barcode (29 + PLU + 00000): when scanned, the register finds the product and asks for the weight. The code is not written to the product card.",
+            "PLU'lu tartılı ürünlere kasanın dahili barkodu basılır (29 + PLU + 00000): okutulunca kasa ürünü bulur ve ağırlığı sorar. Kod ürün kartına yazılmaz.",
+            "PLU li tortiladigan mahsulotlarga kassaning ichki shtrix-kodi chop etiladi (29 + PLU + 00000): skanerlanganda kassa mahsulotni topadi va vaznini so'raydi. Kod mahsulot kartochkasiga yozilmaydi."));
+        foreach (var c in new[] { _frame, _price, _barcode, _extra, _store, _plu, _pluBarcode })
             c.IsCheckedChanged += (_, _) => FlagsChanged();
         var checks = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var c in new[] { _frame, _price, _barcode, _extra, _store })
+        foreach (var c in new[] { _frame, _price, _barcode, _extra, _store, _plu, _pluBarcode })
         {
             c.Margin = new Thickness(0, 0, 16, 0);
             checks.Children.Add(c);
@@ -325,6 +339,9 @@ public sealed class QuickLabelsView : UserControl
 
     // ------------------------------------------------------------------ состояние для проверок и вкладки
 
+    /// <summary>2026-12-04: окно печати из накладной — кнопки «Расширенный редактор» в нём нет (редактор — режим вкладки склада).</summary>
+    internal void HideEditorButton() => _editorButton.IsVisible = false;
+
     /// <summary>Настройки (рабочая копия; сохраняются сами).</summary>
     public QuickLabelSettings Settings => _settings;
 
@@ -409,6 +426,10 @@ public sealed class QuickLabelsView : UserControl
             _barcode.IsChecked = p.Barcode;
             _extra.IsChecked = p.ExtraBarcode;
             _store.IsChecked = p.Store && store.Length > 0;
+            _plu.IsChecked = p.Plu; // 2026-12-04
+            _pluBarcode.IsChecked = p.PluBarcode;
+            _pluBarcode.IsEnabled = p.Barcode;
+            UpdatePluUi();
             SyncFont();
             _widthBox.Value = (decimal)p.WidthMm;
             _heightBox.Value = (decimal)p.HeightMm;
@@ -449,7 +470,22 @@ public sealed class QuickLabelsView : UserControl
         p.Barcode = _barcode.IsChecked == true;
         p.ExtraBarcode = _extra.IsChecked == true;
         p.Store = _store.IsChecked == true;
+        var pluBarcodeWas = p.PluBarcode;
+        p.Plu = _plu.IsChecked == true; // 2026-12-04
+        p.PluBarcode = _pluBarcode.IsChecked == true;
+        _pluBarcode.IsEnabled = p.Barcode;
         Changed();
+        if (pluBarcodeWas != p.PluBarcode)
+            ListChanged(); // подписи кодов в списке
+    }
+
+    /// <summary>2026-12-04: настройки ПЛУ видны, когда в каталоге есть весовые товары с ПЛУ (или уже включены) — в остальных магазинах вид прежний.</summary>
+    private void UpdatePluUi()
+    {
+        var p = _settings.Active;
+        var any = PluLabels.AnyIn(CatalogCacheService.Products);
+        _plu.IsVisible = any || p.Plu;
+        _pluBarcode.IsVisible = any || p.PluBarcode;
     }
 
     private void FontChanged()
@@ -697,7 +733,14 @@ public sealed class QuickLabelsView : UserControl
         var name = new TextBlock { Text = p.Title, FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
         Bind(name, TextBlock.ForegroundProperty, "BrushText");
         ToolTip.SetTip(name, p.Title);
-        var codeText = noCode ? T("нет штрихкода", "штрих-код жок", "no barcode", "barkod yok", "shtrix-kod yo'q") : entry.Code ?? p.Barcode ?? "";
+        // 2026-12-04: «Штрихкод по ПЛУ» — в строке тот код, который напечатается.
+        var shelfCode = _settings.Active.PluBarcode && _settings.Active.Barcode && (entry.Code is null || string.Equals(entry.Code, p.Barcode?.Trim(), StringComparison.OrdinalIgnoreCase))
+            ? PluLabels.ShelfBarcode(p, CatalogCacheService.Products, out _)
+            : null;
+        if (shelfCode != null)
+            noCode = false;
+        var codeText = shelfCode != null ? PluLabels.Caption(p.Plu ?? 0) + " · " + shelfCode
+            : noCode ? T("нет штрихкода", "штрих-код жок", "no barcode", "barkod yok", "shtrix-kod yo'q") : entry.Code ?? p.Barcode ?? "";
         var code = new TextBlock { Text = codeText, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
         if (noCode)
             Bind(code, TextBlock.ForegroundProperty, "BrushWarning");
@@ -739,7 +782,7 @@ public sealed class QuickLabelsView : UserControl
     }
 
     /// <summary>Позиции для печати по списку и настройкам («Доп. штрихкод» добавляет этикетки на дополнительные коды).</summary>
-    public List<BarcodePrintItem> BuildPrintItems() => QuickLabelPlan.BuildItems(_list.Items, _settings.Active.ExtraBarcode);
+    public List<BarcodePrintItem> BuildPrintItems() => QuickLabelPlan.BuildItems(_list.Items, _settings.Active.ExtraBarcode, _settings.Active.PluBarcode && _settings.Active.Barcode);
 
     /// <summary>Шаблон этикетки по текущим настройкам — тот же, что уходит на принтер.</summary>
     public LabelTemplate BuildTemplate() => QuickLabelPlan.BuildTemplate(_settings.Active, _basis);
@@ -754,7 +797,13 @@ public sealed class QuickLabelsView : UserControl
             var items = BuildPrintItems().Take(_shelf ? ShelfPreviewCount : PreviewCount).ToList();
             var sample = items.Count == 0;
             if (sample)
-                items.Add(new BarcodePrintItem(new CatalogProductTileVm("sample", T("Образец товара", "Товардын үлгүсү", "Sample product", "Örnek ürün", "Mahsulot namunasi"), "85.00 сом", false) { Barcode = "4870145004807" }, "4870145004807", 1));
+            {
+                // 2026-12-04: включён ПЛУ — образец весовой с ПЛУ 12, иначе настройку на образце не видно.
+                var p = _settings.Active;
+                var pluSample = p.Plu || p.PluBarcode;
+                var code = p.PluBarcode ? Core.Application.PluShelfBarcode.Build(12) ?? "4870145004807" : "4870145004807";
+                items.Add(new BarcodePrintItem(new CatalogProductTileVm("sample", T("Образец товара", "Товардын үлгүсү", "Sample product", "Örnek ürün", "Mahsulot namunasi"), "85.00 сом", pluSample) { Barcode = code, Plu = pluSample ? 12 : null }, code, 1));
+            }
             var store = UserPreferences.Instance.StoreName;
             var made = new List<Bitmap>();
             var warn = false;
@@ -786,16 +835,33 @@ public sealed class QuickLabelsView : UserControl
                 $"{QuickLabelPlan.SizeText(template.WidthMm, template.HeightMm)} mm · printerda shunday chiqadi" + (sample ? " · namuna" : ""));
             if (_shelf)
                 Dispatcher.UIThread.Post(FitShelfPreview, DispatcherPriority.Loaded);
-            _previewWarn.IsVisible = warn;
-            _previewWarn.Text = warn
+            var warning = warn
                 ? T("Текст не помещается в этикетку — уменьшите шрифт или выберите размер больше.", "Текст этикеткага батпайт — шрифтти кичирейтиңиз же чоңураак өлчөм тандаңыз.",
                     "The text does not fit the label — reduce the font or choose a bigger size.", "Metin etikete sığmıyor — yazı boyutunu küçültün veya daha büyük boyut seçin.", "Matn yorliqqa sig'masligi — shriftni kichraytiring yoki kattaroq o'lcham tanlang.")
                 : "";
+            // 2026-12-04: «Штрихкод по ПЛУ» кому-то не напечатается (повтор ПЛУ и т. п.) — причина под предпросмотром.
+            if (PluProblem() is { } pluProblem)
+                warning = warning.Length == 0 ? pluProblem : warning + " " + pluProblem;
+            _previewWarn.IsVisible = warning.Length > 0;
+            _previewWarn.Text = warning;
         }
         catch (Exception ex)
         {
             PosLogger.Log($"Quick labels: preview failed: {ex}", "WARNING");
         }
+    }
+
+    private string? PluProblem()
+    {
+        if (!_settings.Active.PluBarcode || !_settings.Active.Barcode)
+            return null;
+        foreach (var entry in _list.Items.Take(500))
+        {
+            PluLabels.ShelfBarcode(entry.Product, CatalogCacheService.Products, out var problem);
+            if (problem != null)
+                return problem;
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ раскладка
@@ -965,7 +1031,7 @@ public sealed class QuickLabelsView : UserControl
                     var (price, data) = BarcodePrintCatalog.LabelFor(it, template);
                     var itemTemplate = template.Clone();
                     itemTemplate.Item = data;
-                    var request = new LabelPrintRequest(it.Product.Title, it.Barcode ?? "", price, it.Copies, printer.DevicePath, itemTemplate, it.Product.Article, it.Product.Unit, store, it.VariantText, Guid.NewGuid().ToString("N"));
+                    var request = new LabelPrintRequest(it.Product.Title, it.Barcode ?? "", price, it.Copies, printer.DevicePath, itemTemplate, it.Product.Article, it.Product.Unit, store, it.VariantText, $"{Guid.NewGuid():N}");
                     last = print(request);
                     if (last != LabelPrintResult.Success)
                     {

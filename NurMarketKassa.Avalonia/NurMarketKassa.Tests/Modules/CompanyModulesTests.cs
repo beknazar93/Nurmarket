@@ -510,6 +510,25 @@ public sealed class CompanyModulesTests : IDisposable
         _server.Server.LogEntries.Count(e => e.RequestMessage.Method == "GET" && e.RequestMessage.Path == "/api/users/company/modules/").Should().BeGreaterThanOrEqualTo(2, "перед повтором модули перечитаны");
     }
 
+    /// <summary>2026-12-05: пока идёт другой запрос модулей (фоновое обновление после входа), обязательное перечитывание не пропускается молча, а дожидается и читает заново —
+    /// иначе повтор после version_conflict уходил со старой версией (так же падали тесты этого класса в общем прогоне).</summary>
+    [Fact]
+    public async Task ForcedRefresh_WhileAnotherIsRunning_WaitsAndReadsAgain()
+    {
+        _server.Json("GET", "/api/users/company/modules/", 200, StroymagJson, TimeSpan.FromMilliseconds(600));
+        var api = await LoginAsync();
+        Sphere("grocery", "stroymag");
+
+        var first = CompanyModules.RefreshAsync(api, force: true);
+        var second = CompanyModules.RefreshAsync(api, force: true);
+        var background = CompanyModules.RefreshAsync(api, force: false);
+
+        (await background).Should().BeFalse("фоновое в очередь не становится");
+        (await first).Should().BeTrue();
+        (await second).Should().BeTrue("обязательное — дождалось и прочитало");
+        _server.Server.LogEntries.Count(e => e.RequestMessage.Method == "GET" && e.RequestMessage.Path == "/api/users/company/modules/").Should().Be(2);
+    }
+
     // ───────────── пробный период и profile_source (ответ Умара 21.11) ─────────────
 
     [Fact]

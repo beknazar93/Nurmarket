@@ -368,6 +368,8 @@ public sealed partial class NurMarketApiClient
                 // в RefreshAccessAsync (исправлено 2026-09-29 только там); false — только отказ по существу.
                 if (ServerOutageMonitor.IsServerFailureStatus((int)resp.StatusCode))
                     throw new ApiException($"HTTP {(int)resp.StatusCode}", (int)resp.StatusCode);
+                if ((int)resp.StatusCode == 426) // 2026-12-05: «сборка устарела» — не отзыв входа: сессию не стираем, показываем «обновите программу»
+                    throw new ApiException(ServerErrorCodes.ClientOutdatedText(), 426);
                 await ThrowIfForeignForbiddenAsync(resp, ct).ConfigureAwait(false); // 2026-11-03 (Д-1)
                 return false;
             }

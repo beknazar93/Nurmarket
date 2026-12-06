@@ -203,6 +203,8 @@ public static class AdvisorNavRouter
             "кассиры и часы|отчет по кассирам|кассиры|продажи по часам|по дням недели|кассирлер жана сааттар|cashiers and hours|cashiers report|kasiyerler ve saatler|kassirlar va soatlar"),
         S("losssales", "losssales", "Продажи в убыток", "Зыян менен сатуулар", "Sales at a loss", "Zararına satışlar", "Zarariga sotuvlar",
             "продажи в убыток|убыток|убытки|убыточные продажи|продаю в минус|зыян менен сатуулар|зыян|sales at a loss|loss sales|selling at a loss|zararina satislar|zararina satis|zarar|zarariga sotuvlar|zarar"),
+        S("discountreport", "discountreport", "Отчёт по скидкам", "Арзандатуулар отчёту", "Discount report", "İndirim raporu", "Chegirmalar hisoboti", // 2026-12-05
+            "отчет по скидкам|отчет скидок|все скидки|скидки|арзандатуулар отчету|арзандатуулар|discount report|discounts report|discounts|indirim raporu|indirimler|chegirmalar hisoboti|chegirmalar"),
         S("fiscalreport", "fiscalreport", "Продажи без фискального чека", "Фискалдык чексиз сатуулар", "Sales without a fiscal receipt", "Mali fişsiz satışlar", "Fiskal chekisiz sotuvlar",
             "продажи без фискального чека|фискальный чек|фискальные чеки|не пробит|ккм|онлайн ккм|фискалдык чек|фискалдык чексиз сатуулар|ккм|sales without a fiscal receipt|fiscal receipt|fiscal receipts|cash register|mali fis|mali fissiz satislar|okc|fiskal chek|fiskal chekisiz sotuvlar|kkm"),
         S("sizesreport", "sizesreport", "Размеры и цвета", "Өлчөмдөр жана түстөр", "Sizes and colours", "Bedenler ve renkler", "O'lchamlar va ranglar",
@@ -351,7 +353,7 @@ public static class AdvisorNavRouter
     private static bool IsPlaceWord(string token) => new[] { "раздел", "вкладк", "страниц", "окно", "section", "tab", "page", "bolum", "sekme", "sayfa", "bolim", "varaq", "барак", "болум" }.Any(token.StartsWith);
 
     /// <summary>Разделы, где «покажи …» — обычно вопрос о данных (ответ таблицей в чате), а не просьба перейти (решение владельца 07.10: вкладки только по «открой»).</summary>
-    private static readonly HashSet<string> DataSections = new() { "warehouse", "debts", "clients", "salesfinance", "salary", "analytics", "profitcash", "abc", "overview", "losssales" };
+    private static readonly HashSet<string> DataSections = new() { "warehouse", "debts", "clients", "salesfinance", "salary", "analytics", "profitcash", "abc", "overview", "losssales", "discountreport" };
 
     // ── Нечёткое сопоставление слов ────────────────────────────────────────────────────────────────────────────
 

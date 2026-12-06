@@ -418,7 +418,13 @@ public partial class MainWindow
                     break;
                 case "scales":
                     await App.GetRequiredService<NurMarketKassa.AvaloniaHost.Views.PosSettingsWindow>().ShowDialog(this).ConfigureAwait(true);
-                    result = Tr.T("Настройки весов открывались. Вернуться: меню ☰ → «Настройки» → «Весы». Отправка цен на весы — в программе владельца.",
+                    result = TariffGate.ScalesSetupHere // 2026-12-04 (этап 4): где весы подключены для кассы, отправка — здесь же (владельцу и администратору)
+                        ? Tr.T("Настройки весов открывались. Вернуться: меню ☰ → «Настройки» → «Весы». Отправка цен на весы — там же, вкладка «Весы с этикетками».",
+                            "Тараза жөндөөлөрү ачылды. Кайтуу: ☰ меню → «Жөндөөлөр» → «Тараза». Таразага баа жөнөтүү — ошол эле жерде, «Этикеткалуу тараза» өтмөгү.",
+                            "Scale settings were opened. To return: menu ☰ → “Settings” → “Scales”. Sending prices to scales is there too, on the “Label scales” tab.",
+                            "Terazi ayarları açıldı. Geri dönmek için: ☰ menü → «Ayarlar» → «Terazi». Tartıya fiyat gönderme de orada, «Etiketli tartı» sekmesinde.",
+                            "Tarozi sozlamalari ochildi. Qaytish: ☰ menyu → «Sozlamalar» → «Tarozi». Taroziga narx yuborish ham o‘sha yerda, «Yorliqli tarozi» bo‘limida.")
+                        : Tr.T("Настройки весов открывались. Вернуться: меню ☰ → «Настройки» → «Весы». Отправка цен на весы — в программе владельца.",
                         "Тараза жөндөөлөрү ачылды. Кайтуу: ☰ меню → «Жөндөөлөр» → «Тараза». Таразага баа жөнөтүү — ээсинин программасында.",
                         "Scale settings were opened. To return: menu ☰ → “Settings” → “Scales”. Sending prices to scales is done in the owner program.",
                         "Terazi ayarları açıldı. Geri dönmek için: ☰ menü → «Ayarlar» → «Terazi». Tartıya fiyat gönderme sahibin programında yapılır.",

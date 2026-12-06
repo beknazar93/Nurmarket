@@ -139,8 +139,9 @@ public partial class StaffTimesheetWindow : Window, IOwnerSectionExcel, IOwnerSe
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
             var list = await api.GetEmployeesAsync(timeout.Token).ConfigureAwait(false);
+            var unnamed = 0; // 2026-12-05: без имени и почты — подпись с цифрой вместо служебного номера (цифра не даёт объединить разных людей)
             return list?.Where(e => !string.IsNullOrWhiteSpace(e.Id))
-                       .Select(e => (e.Id!, !string.IsNullOrWhiteSpace(e.FullName) ? e.FullName! : e.Email ?? e.Id!)).ToList()
+                       .Select(e => (e.Id!, !string.IsNullOrWhiteSpace(e.FullName) ? e.FullName! : e.Email ?? StaffNames.TryResolve(e.Id) ?? StaffNames.Unknown + " " + ++unnamed)).ToList()
                    ?? new List<(string, string)>();
         }
         catch (Exception ex)

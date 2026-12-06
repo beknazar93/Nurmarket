@@ -11,10 +11,10 @@ public sealed class ShopHealthTests
     private static readonly DateTime Now = new(2026, 12, 4, 12, 0, 0);
 
     private static CatalogProductTileVm P(string id, double price = 100, double purchase = 60, double qty = 50, string? barcode = "auto", string category = "Хлеб",
-        string? kind = null, int? plu = null) =>
+        string? kind = null, int? plu = null, double? min = null) =>
         new(id, "Товар " + id, price.ToString("0.00", CultureInfo.InvariantCulture) + " сом", false)
         {
-            PurchasePrice = purchase, Quantity = qty, Barcode = barcode == "auto" ? "47000000" + id : barcode, Category = category, Kind = kind, Plu = plu,
+            PurchasePrice = purchase, MinQuantity = min, Quantity = qty, Barcode = barcode == "auto" ? "47000000" + id : barcode, Category = category, Kind = kind, Plu = plu,
         };
 
     private static ShopHealthInput Input(IReadOnlyList<CatalogProductTileVm> products, bool purchase = true, IReadOnlyDictionary<string, ProductExpiryIndex.Mark>? expiry = null,
@@ -35,7 +35,7 @@ public sealed class ShopHealthTests
             P("4", category: " "),
             P("5", qty: -3),
             P("6", barcode: "111"), P("7", barcode: "111"),
-            P("8", qty: 2),
+            P("8", qty: 2, min: 5),
         ]));
         found.Select(f => f.Key).Should().Equal("no-price", "below-cost", "negative", "duplicate-barcode", "low", "no-barcode", "no-category");
         found.Single(f => f.Key == "duplicate-barcode").ProductIds.Should().Equal("6", "7");

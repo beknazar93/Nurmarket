@@ -381,7 +381,7 @@ public partial class ReturnSaleDialog
             l.Quantity > 0 ? l.Quantity : 1,
             l.Quantity > 0 ? Math.Round(l.RefundSum / (decimal)l.Quantity, 2) : l.RefundSum)).ToList();
         var saleId = _currentSaleId;
-        var window = new ExchangeWindow(saleId, _currentReceiptNumber ?? DisplaySaleNumber(saleId), _currentSaleDate, lines);
+        var window = new ExchangeWindow(saleId, _currentReceiptNumber ?? KnownSaleNumber(saleId), _currentSaleDate, lines);
         if (await PosDialogHost.ShowModalAsync(window, this).ConfigureAwait(true) != true || window.Outcome is not { } done)
         {
             // 2026-10-16, ревью: обмен остался без ответа сервера и мог пройти — строки и количества к возврату

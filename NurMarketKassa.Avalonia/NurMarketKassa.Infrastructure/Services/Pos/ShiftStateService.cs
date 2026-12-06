@@ -102,8 +102,9 @@ public sealed class ShiftStateService : IShiftStateService
                     "SHIFT");
                 // 2026-11-02 (К2-15, аудит №2): раньше — только строка в журнале. Две кассы одного кассира молча садились в одну смену; теперь кассир видит, что касса переключена,
                 // и что делать, если это другой компьютер.
-                var wasCashbox = PosApp.PosCashboxDisplayName ?? PosApp.PosCashboxId ?? "—";
-                var nowCashbox = own.CashboxName ?? own.CashboxId;
+                // 2026-12-05: в сообщении кассиру — названия касс, не служебные номера
+                var wasCashbox = ReadableNames.Till(PosApp.PosCashboxDisplayName);
+                var nowCashbox = await ReadableNames.TillAsync(_shiftApi, own.CashboxName, own.CashboxId, cancellationToken).ConfigureAwait(false);
                 PosApp.PosCashboxId = own.CashboxId;
                 if (!string.IsNullOrWhiteSpace(own.CashboxName))
                     PosApp.PosCashboxDisplayName = own.CashboxName;

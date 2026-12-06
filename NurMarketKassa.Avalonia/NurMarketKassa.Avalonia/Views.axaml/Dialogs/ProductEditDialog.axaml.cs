@@ -789,7 +789,32 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
         view.OpenReceipt = (row, filePath) => ProductReceiptsActions.OpenReceiptAsync(this, api, row, productId, filePath);
         view.OpenSupplier = row => ProductReceiptsActions.OpenSupplierAsync(this, api, row);
         _receiptsView = view;
-        ReceiptsHost.Child = view;
+        // 2026-12-05 («История товара»): над поступлениями — кнопка окна с журналом изменений, движением и продажами по месяцам (отдельной вкладки нет: шесть вкладок уже впритык).
+        var history = new Button { Name = "ProductHistoryButton", Content = ProductHistoryWindow.ButtonText, MinHeight = 44, Padding = new Thickness(16, 0), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 8) };
+        history.Classes.Add("SecondaryButton");
+        Avalonia.Automation.AutomationProperties.SetName(history, ProductHistoryWindow.ButtonText);
+        history.Click += async (_, _) =>
+        {
+            history.IsEnabled = false; // второй щелчок, пока окно открыто, второго не открывает
+            try
+            {
+                await PosDialogHost.ShowAsync(ProductHistoryWindow.ForProduct(productId, _existing.Title, _existing.Unit ?? ""), this).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"История товара: окно не открылось — {ex}", "ERROR");
+            }
+            finally
+            {
+                history.IsEnabled = true;
+            }
+        };
+        var host = new DockPanel();
+        DockPanel.SetDock(history, Dock.Top);
+        host.Children.Add(history);
+        host.Children.Add(view);
+        ReceiptsHost.Child = host;
         HistoryTab.IsVisible = true;
     }
 

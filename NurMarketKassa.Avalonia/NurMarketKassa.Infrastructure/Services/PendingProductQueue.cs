@@ -880,6 +880,11 @@ public sealed class PendingProductQueue
                 delay = ServerPoll;
                 waitingForServer = true;
             }
+            else if (ServerErrorCodes.IsClientOutdated(ex)) // 2026-12-05: сборка устарела — товар ждёт обновления программы, не «отклонён»
+            {
+                delay = ServerPoll;
+                waitingForServer = true;
+            }
             else if (code == 429)
             {
                 var block = ApiThrottle.RemainingBlock + TimeSpan.FromSeconds(1);

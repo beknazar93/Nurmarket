@@ -43,10 +43,17 @@ public static class MidnightShiftTexts
             $"Harakat bo'lmasa, smena soat {t} da yopiladi. Hisobotni topshiring yoki smenani yoping");
     }
 
-    /// <summary>Итог после автозакрытия (уведомление и строка статуса). Чек в корзине сохранён.</summary>
-    public static string Closed(DateTime at)
+    /// <summary>Итог после автозакрытия (уведомление и строка статуса). <paramref name="at"/> — когда смену закрыл сервер/касса, а не когда закрыли окна после этого.
+    /// 2026-12-05: про сохранённый чек — только когда в корзине что-то есть (<paramref name="cartKept"/>).</summary>
+    public static string Closed(DateTime at, bool cartKept = true)
     {
         var t = at.ToString("HH:mm", CultureInfo.InvariantCulture);
+        if (!cartKept)
+            return Tr.T($"Смена закрыта автоматически в {t} — откройте новую смену.",
+                $"Смена саат {t}да автоматтык түрдө жабылды — жаңы смена ачыңыз.",
+                $"The shift was closed automatically at {t} — open a new shift.",
+                $"Vardiya saat {t}'de otomatik olarak kapatıldı — yeni vardiya açın.",
+                $"Smena soat {t} da avtomatik yopildi — yangi smena oching.");
         return Tr.T($"Смена закрыта автоматически в {t}. Чек в корзине сохранён — откройте новую смену.",
             $"Смена саат {t}да автоматтык түрдө жабылды. Себеттеги чек сакталды — жаңы смена ачыңыз.",
             $"The shift was closed automatically at {t}. The receipt in the basket is kept — open a new shift.",

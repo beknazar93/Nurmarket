@@ -148,6 +148,16 @@
               <TextBlock x:Name="RemovalThresholdUnit" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
             <TextBlock x:Name="CartRemovalDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+            <!-- 2026-12-05 (просьба владельца): подтверждение удаления бейджем старшего. Тексты — в коде (RefreshRemovalBadgeUi). -->
+            <StackPanel x:Name="RemovalBadgePanel" Spacing="8" Margin="0,8,0,0">
+              <CheckBox x:Name="RemovalBadgeCheck" Classes="ToggleSwitch" IsCheckedChanged="RemovalBadge_Changed"/>
+              <TextBlock x:Name="RemovalBadgeDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+              <WrapPanel x:Name="RemovalBadgeButtons">
+                <Button x:Name="MyRemovalBadgeButton" Classes="btn-secondary" MinHeight="44" Margin="0,0,10,8" Click="MyRemovalBadge_Click"/>
+                <Button x:Name="RevokeRemovalBadgesButton" Classes="btn-secondary" MinHeight="44" Margin="0,0,10,8" Click="RevokeRemovalBadges_Click"/>
+              </WrapPanel>
+              <TextBlock x:Name="RemovalBadgeStatusText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}" IsVisible="False"/>
+            </StackPanel>
           </StackPanel>
         </Border>
 

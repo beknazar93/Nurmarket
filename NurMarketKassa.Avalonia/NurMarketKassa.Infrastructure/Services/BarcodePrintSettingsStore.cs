@@ -28,6 +28,11 @@ public sealed class BarcodePrintSettings
     public string CopiesMode { get; set; } = "default";
     /// <summary>Режим сканера «скан → в печать».</summary>
     public bool ScanToQueue { get; set; }
+    /// <summary>2026-12-04: «Штрихкод по ПЛУ» — весовым товарам с ПЛУ печатается внутренний код ценника (<see cref="Core.Application.PluShelfBarcode"/>). Выключено по умолчанию.</summary>
+    public bool PluBarcode { get; set; }
+    /// <summary>2026-12-04: окно «Виды ценников…» — «ПЛУ крупно» и «Штрихкод по ПЛУ» весовых товаров. Выключены по умолчанию.</summary>
+    public bool PriceTagPlu { get; set; }
+    public bool PriceTagPluBarcode { get; set; }
     /// <summary>Что было в окне при закрытии (копии и выбор товаров не запоминаются).</summary>
     public string? LastSearch { get; set; }
     public int LastFilter { get; set; }

@@ -70,6 +70,7 @@ public static class AdvisorSections
         ["profitcash"] = new("Прибыль и деньги: прибыль (P&L), движение денег, сверка отчётов.", Analytics, "read.analytics", "summary"),
         ["investments"] = new("Инвестиции и окупаемость: вложения в магазин, инвесторы, выплаты, срок окупаемости.", SettingsRight, null, null),
         ["losssales"] = new("Продажи в убыток: чеки, где цена со скидкой ниже закупки.", Analytics, "read.analytics", "analytics"),
+        ["discountreport"] = new("Отчёт по скидкам: каждая строка со скидкой (товар или весь чек), цена до и после, кассир и клиент, выгрузка в Excel.", Analytics, "read.analytics", null), // 2026-12-05
         ["bonusanalytics"] = new("Бонусы: начисленные и списанные баллы программы лояльности.", Analytics, null, null, "лояльност"),
         ["staffreport"] = new("Кассиры и часы: продажи по кассирам, по часам и дням недели, сравнение периодов.", Analytics, "read.staff", "staff"),
         ["fiscalreport"] = new("Продажи без фискального чека: сверка с ККМ.", Analytics, "read.sales", null),

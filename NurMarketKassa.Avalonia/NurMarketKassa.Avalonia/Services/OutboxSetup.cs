@@ -56,7 +56,7 @@ public static class OutboxSetup
         {
             PosLogger.Log($"Неотправленное: роль не определена, права кассира ({ex.Message}).", "WARNING");
         }
-        return new OutboxAccess(admin, NurMarketKassa.PosApp.CurrentUserDisplayName);
+        return new OutboxAccess(admin, NurMarketKassa.PosApp.CurrentUserDisplayName, NurMarketKassa.PosApp.CurrentUserId);
     }
 
     /// <summary>«Войти»: тот же вопрос «Сессия истекла», что показывают окна кассы и владельца (кнопка «Войти» ведёт на экран входа).</summary>
@@ -100,7 +100,7 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
                 Kind = OutboxKind.CashOperation,
                 Title = (withdrawal ? Tr.T("Изъятие", "Алуу", "Withdrawal", "Para çıkışı", "Olish") : Tr.T("Внесение", "Киргизүү", "Deposit", "Para girişi", "Kiritish"))
                         + (string.IsNullOrWhiteSpace(o.Comment) ? "" : " · " + o.Comment),
-                Subtitle = o.UserId,
+                Subtitle = StaffNames.Show(o.UserId), // 2026-12-05: имя вместо служебного номера (Owner — по-прежнему номер)
                 Amount = o.Amount,
                 CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(o.At, DateTimeKind.Local)),
                 Status = OutboxStatus.Waiting,
@@ -130,7 +130,7 @@ public sealed class CashOperationsOutboxSource : IOutboxSource
     {
         var op = ShiftCashOperationsStore.PendingAll().FirstOrDefault(o => string.Equals(o.Id, id, StringComparison.OrdinalIgnoreCase));
         return op.Id is null ? null
-            : $"{op.Type}: {op.Amount.ToString("0.00", CultureInfo.InvariantCulture)}\nID операции (ключ source_id): {op.Id}\nСоздана: {op.At:dd.MM.yyyy HH:mm:ss}\nСмена: {op.ShiftId ?? "—"}\nКассир: {op.UserId}\nКомментарий: {op.Comment}";
+            : $"{op.Type}: {op.Amount.ToString("0.00", CultureInfo.InvariantCulture)}\nID операции (ключ source_id): {op.Id}\nСоздана: {op.At:dd.MM.yyyy HH:mm:ss}\nСмена: {op.ShiftId ?? "—"}\nКассир: {StaffNames.Show(op.UserId)}\nКомментарий: {op.Comment}";
     }
 
     public IDisposable Subscribe(Action changed)

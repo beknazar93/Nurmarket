@@ -30,7 +30,7 @@ internal static class Program
         // Программа владельца ставится вместе с кассой (тот же exe с ключом --owner): её ярлык
         // появляется при установке и при обновлении, уходит при удалении (см. OwnerShortcuts).
         VelopackApp.Build()
-            // 2026-09-30: при установке — выбор «обе программы / только касса» при первом запуске.
+            // 2026-09-30: при установке — выбор «обе программы / только касса»; 2026-12-04: решается после первого входа по тарифу (OwnerShortcutFlow).
             .OnAfterInstallFastCallback(_ => NurMarketKassa.AvaloniaHost.Services.OwnerShortcuts.MarkInstallChoicePending())
             .OnAfterUpdateFastCallback(_ => NurMarketKassa.AvaloniaHost.Services.OwnerShortcuts.EnsureCreated(evenIfCreatedBefore: false))
             .OnBeforeUninstallFastCallback(_ => NurMarketKassa.AvaloniaHost.Services.OwnerShortcuts.Remove())
@@ -82,8 +82,8 @@ internal static class Program
 
         StartShowRequestListener();
 
-        // 2026-09-30, «в новых установках не устанавливается админка»: если хук установки не смог
-        // сделать ярлык программы владельца, касса досоздаёт его при запуске (см. OwnerShortcuts).
+        // 2026-12-04: до входа (тариф неизвестен) ярлык программы владельца не спрашиваем и не создаём — это делает OwnerShortcutFlow после входа
+        // (в том числе досоздаёт не сделанный хуком установки, жалоба 30.09); здесь — только перенос ярлыков со старыми названиями.
         NurMarketKassa.AvaloniaHost.Services.OwnerShortcuts.EnsureOnStartup();
 
         // 2026-11-11: режим отрисовки Windows (настройка «Режим отрисовки») — до построения окна: решение, маркер аварийного отката, строка в журнал.

@@ -178,9 +178,10 @@ public sealed class ReceiptHistoryPeriodTests : IDisposable
     }
 
     // 2026-11-27: «История чеков» была пуста за Сегодня/Неделю/Месяц при чеках на кассе (живая проверка 1.17.97) — касса показывает свои продажи из базы, если сервер список не дал.
-    private static string OwnSale(string saleId, DateTime at, string item)
+    // 2026-12-05: время продажи в базе кассы — UTC (так пишет касса, BasketPanelViewModel); раньше тест писал местное, и после 18:00 (UTC+6) чек «уезжал» из «Сегодня».
+    private static string OwnSale(string saleId, string item)
     {
-        SoldLineItemsStore.AppendSale(new[] { ("p-" + saleId, item, 1.0, 50.0, at) }, saleId);
+        SoldLineItemsStore.AppendSale(new[] { ("p-" + saleId, item, 1.0, 50.0, DateTime.UtcNow) }, saleId);
         return saleId;
     }
 
@@ -189,7 +190,7 @@ public sealed class ReceiptHistoryPeriodTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiFake.Reset();
-        var id = OwnSale("own-" + Guid.NewGuid().ToString("N"), DateTime.Now.AddMinutes(-1), "Бальзам");
+        var id = OwnSale("own-" + Guid.NewGuid().ToString("N"), "Бальзам");
         StubSales(); // сервер ответил 200, но пустым списком
 
         var today = await ReceiptHistoryService.LoadAsync(ReceiptHistoryPeriod.Today);
@@ -206,7 +207,7 @@ public sealed class ReceiptHistoryPeriodTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiFake.Reset();
-        var id = OwnSale("srv-" + Guid.NewGuid().ToString("N"), DateTime.Now.AddMinutes(-1), "Бальзам");
+        var id = OwnSale("srv-" + Guid.NewGuid().ToString("N"), "Бальзам");
         StubSales(Row(id, "002168", DateTime.Now.AddMinutes(-1), "Бальзам"));
 
         var today = await ReceiptHistoryService.LoadAsync(ReceiptHistoryPeriod.Today);
@@ -219,7 +220,7 @@ public sealed class ReceiptHistoryPeriodTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiFake.Reset();
-        var id = OwnSale("off-" + Guid.NewGuid().ToString("N"), DateTime.Now.AddMinutes(-1), "Бальзам");
+        var id = OwnSale("off-" + Guid.NewGuid().ToString("N"), "Бальзам");
         var saved = PosApp.IsOfflineBootstrap;
         PosApp.IsOfflineBootstrap = true; // касса в офлайн-режиме: сервер не спрашивается
         try

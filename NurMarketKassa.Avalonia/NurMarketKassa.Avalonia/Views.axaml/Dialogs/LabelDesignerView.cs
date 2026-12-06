@@ -147,7 +147,7 @@ public sealed partial class LabelDesignerView : UserControl
             // Одинаковые id (шаблон скопирован руками) — второй элемент нельзя было выбрать: выбор и удаление попадали в первый.
             if (string.IsNullOrWhiteSpace(x.Id) || !ids.Add(x.Id))
             {
-                x.Id = Guid.NewGuid().ToString("N")[..8];
+                x.Id = $"{Guid.NewGuid():N}"[..8];
                 ids.Add(x.Id);
             }
         }
@@ -298,6 +298,7 @@ public sealed partial class LabelDesignerView : UserControl
         LabelExtraKind.Line => T("Линия", "Сызык", "Line", "Çizgi", "Chiziq"),
         LabelExtraKind.Logo => T("Логотип", "Логотип", "Logo", "Logo", "Logotip"),
         LabelExtraKind.ShopQr => T("QR магазина", "Дүкөндүн QR'ы", "Shop QR", "Mağaza QR'ı", "Do'kon QR'i"),
+        LabelExtraKind.Plu => T("ПЛУ весового", "Салмактуунун ПЛУсу", "PLU (weighed)", "PLU (tartılı)", "PLU (tortiladigan)"), // 2026-12-04
         _ => kind.ToString(),
     };
 
@@ -557,6 +558,7 @@ public sealed partial class LabelDesignerView : UserControl
         RefreshSampleFromProduct();
         var t = _t.Clone();
         t.Item = _sampleData;
+        t.PluBand = false; // 2026-12-04: в редакторе элементы стоят там, где их поставили; свой «ПЛУ» — отдельным элементом (галочка «ПЛУ крупно» действует в окнах печати)
         return t;
     }
 
@@ -836,7 +838,7 @@ public sealed partial class LabelDesignerView : UserControl
             return;
         Push();
         var copy = x.CloneExtra();
-        copy.Id = Guid.NewGuid().ToString("N")[..8];
+        copy.Id = $"{Guid.NewGuid():N}"[..8];
         copy.XMm += 2;
         copy.YMm += 2;
         LabelDesignerMath.ClampInside(copy, _t);

@@ -13,7 +13,8 @@ public static class ActionGuard
 {
     /// <summary>true — действие можно выполнять. Ничего не бросает. 2026-11-06 (аудит №5): сбой проверки, когда PIN нужен, = отказ (кроме закрытия смены с недостачей).</summary>
     /// <param name="value">Процент скидки (Discount) или сумма в сомах (Return, RemovalAfterRing, ShiftShortage).</param>
-    public static async Task<bool> ConfirmAsync(GuardAction action, double value, string? subject = null)
+    /// <param name="onSeniorBadge">2026-12-05: задан только удалением из чека — тогда окно PIN принимает и бейдж старшего (если включено), сюда приходит его имя.</param>
+    public static async Task<bool> ConfirmAsync(GuardAction action, double value, string? subject = null, Action<string>? onSeniorBadge = null)
     {
         var needsPin = false; // 2026-11-06 (аудит №5, Л5-06/Л5-10): знаем ли мы, что PIN нужен, — от этого зависит, чем кончается сбой самой проверки
         try
@@ -24,7 +25,12 @@ public static class ActionGuard
             needsPin = true;
 
             PosLogger.Log($"PIN старшего: нужен для действия «{ActionGuardPolicy.Describe(action, value)}».", "SECURITY");
-            var granted = await ExpiredSaleGuard.AskOwnerPinAsync().ConfigureAwait(true);
+            var granted = await ExpiredSaleGuard.AskOwnerPinAsync(onSeniorBadge is null ? null : name =>
+            {
+                // 2026-12-05: в «Подозрительных операциях» видно, что подтверждено бейджем и чьим.
+                subject = $"{subject} · {Tr.T("бейдж старшего", "улуунун бейджи", "senior's badge", "yetkili rozeti", "katta xodim beydji")}: {name}".TrimStart(' ', '·');
+                onSeniorBadge(name);
+            }).ConfigureAwait(true);
             // 2026-11-05 (ревью волн 0–3, С13): без связи PIN проверить нельзя — закрытие смены с недостачей не блокируем: предупреждение, запись в журнал антифрода
             // («PIN не проверен — нет связи»), подтверждение владельцем — позже. Остальные действия (скидка, возврат…) по-прежнему требуют PIN.
             if (!granted && action == GuardAction.ShiftShortage && ExpiredSaleGuard.LastPinCheckUnavailable)

@@ -32,6 +32,8 @@ public sealed class WindowHeaderAndSettingsUiTests
     public async Task FinanceAndSales_ShareOneHeader(int width, int height, AppLanguage lang)
     {
         await TestHost.WarmAsync();
+        // 2026-12-05 (в группе падал, отдельно проходил): заглушки продаж от соседнего сценария давали «Финансам» кассы карточку сводки между шапкой и периодом — начинаем со стандартных.
+        UiFake.Reset();
         UiShot.Setup(UiTheme.Dark, lang);
         var finance = Svc<FinanceWindow>();
         var sales = Svc<SalesWindow>();

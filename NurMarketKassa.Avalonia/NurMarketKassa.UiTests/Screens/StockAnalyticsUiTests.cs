@@ -54,8 +54,8 @@ public sealed class StockAnalyticsUiTests : IDisposable
                 PurchasePrice = 10 + rnd.Next(500),
                 Unit = "шт",
             };
+            t.MinQuantity = i % 5 == 0 ? 5 : null; // 2026-12-05: «заканчивается» — только с минимумом карточки
             t.Quantity = qty;
-            t.IsLowStock = CatalogProductTileVm.IsLow(qty, null);
             CatalogCacheService.Products.Add(t);
         }
     }

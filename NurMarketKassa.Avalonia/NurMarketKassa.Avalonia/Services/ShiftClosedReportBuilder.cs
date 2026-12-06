@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
@@ -17,6 +18,48 @@ public static class ShiftClosedReportBuilder
 
     public static bool IsServerShift(string? id) =>
         !string.IsNullOrWhiteSpace(id) && !id.StartsWith("offline-", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>2026-12-05 (X без ответа сервера: автономный режим и таймаут давали выручку 0): открытая смена по данным кассы — продажи из LocalShiftTotals,
+    /// долги, внесения и возвраты — из журналов смены. Итоги сервера из памяти (<paramref name="before"/>) берутся, только если чеков в них больше, чем помнит касса.</summary>
+    /// <param name="drawerCash">«Касса:» в шапке (EffectiveShiftCashBalance, уже с поправками ExchangeCashCorrections); null — неизвестна.</param>
+    public static ShiftModel BuildOpen(string shiftId, ShiftBalanceHelper.ShiftTotals? before, LocalShiftTotals.Result? local, DateTime? openedAt, string cashier, decimal? drawerCash)
+    {
+        var useLocal = local is not null && local.SalesCount >= (before?.SalesCount ?? 0);
+        var events = ShiftEventsStore.TotalsForShift(shiftId);
+        var debtPaidCash = (decimal)events.GetValueOrDefault(ShiftEventsStore.KindDebtPayment);
+        var debtPaid = debtPaidCash + (decimal)events.GetValueOrDefault(ShiftEventsStore.KindDebtPaymentNonCash);
+        var cashSales = useLocal ? local!.CashSales : before?.CashSales;
+        var opening = before?.OpeningCash;
+        if (opening is null && drawerCash is { } drawer)
+        {
+            // Начальная сумма без сервера — обратным счётом от «Касса:» по общей формуле (как у Z после закрытия без связи).
+            var (deposits, withdrawals) = ShiftCashOperationsStore.SumsForShift(shiftId);
+            var cashReturns = ShiftEventsStore.ListForShift(shiftId, ShiftEventsStore.KindReturn)
+                .Sum(e => (decimal)(CloseShiftDialog.ParseNote(e.Note, "cash") ?? e.Amount));
+            var derived = drawer - ((cashSales ?? 0m) + debtPaidCash + deposits - withdrawals - cashReturns);
+            if (derived >= 0m)
+                opening = derived;
+        }
+
+        return new ShiftModel
+        {
+            Id = shiftId,
+            ShiftNumber = shiftId,
+            OpenedAt = openedAt,
+            Cashier = cashier,
+            Status = "Активна", // 2026-10-27 (Н-12): один признак статуса с ShiftHistoryService (ShiftModel.IsActive), иначе значок серый
+            Revenue = (useLocal ? local!.TotalSales : before?.TotalSales) ?? 0m,
+            OpeningCash = opening,
+            CashSales = cashSales,
+            NonCashSales = useLocal ? local!.NonCashSales : before?.NonCashSales,
+            DebtSales = useLocal ? debtPaid > 0.005m ? null : local!.DebtSales : before?.DebtSales, // долг могли погасить в этой же смене — без сервера остаток неизвестен
+            SalesCount = useLocal ? local!.SalesCount : before?.SalesCount,
+            ExpenseTotal = useLocal ? null : before?.ExpenseTotal,
+            IncomeTotal = useLocal ? null : before?.IncomeTotal,
+            // Окно X прибавляет поправки само (ShiftDetailsDialog.ServerExpectedWithFix) — здесь они вычитаются.
+            ExpectedCash = drawerCash - ExchangeCashCorrections.ForShift(shiftId),
+        };
+    }
 
     /// <param name="expectedForReport">«В ящике должно быть» из окна закрытия уже БЕЗ поправок ExchangeCashCorrections (окно Z прибавит их само).</param>
     /// <param name="localDebtPaid">Оплаты долгов в смене по журналу кассы (наличные + безнал) — только для запасного пути 3.</param>

@@ -21,6 +21,12 @@ public sealed class QuickLabelProfile
     public bool ExtraBarcode { get; set; }
     /// <summary>Название магазина мелко сверху (UserPreferences.StoreName).</summary>
     public bool Store { get; set; }
+    /// <summary>2026-12-04 (владелец: «добавь возможность добавить плу весовых товаров в штрих коды и ценники»): крупный «ПЛУ» снизу у весовых товаров.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Plu { get; set; }
+    /// <summary>2026-12-04: весовым с PLU вместо штрихкода карточки печатается внутренний код ценника (<see cref="Core.Application.PluShelfBarcode"/>); в карточку не пишется.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PluBarcode { get; set; }
     /// <summary>Размер шрифта названия и цены, пункты; 0 — по размеру этикетки.</summary>
     public double FontSize { get; set; }
     public double WidthMm { get; set; } = 57;
@@ -212,6 +218,7 @@ public static class QuickLabelPlan
         t.StoreName.Enabled = p.Store;
         t.Sku.Enabled = false;
         t.Unit.Enabled = false;
+        t.PluBand = p.Plu; // 2026-12-04
         t.Variant = new LabelElementLayout { Enabled = false };
         var size = EffectiveFontSize(p);
         var storeSize = Math.Clamp(Math.Round(size * 0.6, 1), 5, 10);
@@ -347,7 +354,9 @@ public static class QuickLabelPlan
 
     /// <summary>Позиции для печати. Код задан (скан доп. штрихкода, из приёмки) — печатается он. Иначе основной штрихкод товара (у товара без основного — первый доп.);
     /// «Доп. штрихкод» — плюс отдельная этикетка на каждый дополнительный код (упаковка, не размеры одежды). Товар без штрихкода печатается без кода.</summary>
-    public static List<BarcodePrintItem> BuildItems(IEnumerable<QuickEntry> entries, bool includeExtra)
+    /// <param name="pluBarcode">2026-12-04: «Штрихкод по ПЛУ» — весовому товару вместо основного (или отсутствующего) штрихкода печатается код ценника
+    /// (<see cref="PluLabels.ShelfBarcode"/>). Выбранный дополнительный штрихкод (упаковка) не подменяется; печатать нельзя (повтор PLU) — код прежний.</param>
+    public static List<BarcodePrintItem> BuildItems(IEnumerable<QuickEntry> entries, bool includeExtra, bool pluBarcode = false)
     {
         var result = new List<BarcodePrintItem>();
         foreach (var e in entries)
@@ -358,6 +367,11 @@ public static class QuickLabelPlan
             if (e.Code is not null)
                 primary = choices.FirstOrDefault(c => string.Equals(c.Code, e.Code, StringComparison.OrdinalIgnoreCase));
             primary ??= e.Code is null ? choices.FirstOrDefault(c => c.IsMain) ?? choices.FirstOrDefault() : null;
+            if (pluBarcode && (e.Code is null || primary is { IsMain: true }) && PluLabels.ShelfBarcode(e.Product, CatalogCacheService.Products, out _) is { } shelfCode)
+            {
+                result.Add(new BarcodePrintItem(e.Product, shelfCode, copies)); // 2026-12-04: код ценника по PLU
+                continue;
+            }
             if (primary is null && e.Code is not null)
             {
                 result.Add(new BarcodePrintItem(e.Product, e.Code, copies)); // код не из карточки (скан, весовой) — как есть

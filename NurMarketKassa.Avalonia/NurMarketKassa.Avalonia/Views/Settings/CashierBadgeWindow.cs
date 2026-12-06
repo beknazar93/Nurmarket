@@ -23,6 +23,8 @@ internal sealed class CashierBadgeWindow : Window
     private readonly string _employeeId;
     private readonly string _name;
     private readonly string? _login;
+    // 2026-12-05 (просьба владельца): то же окно выпускает «QR для подтверждения удалений» — свой реестр, только локальная схема, войти по такому QR нельзя.
+    private readonly bool _approval;
     private readonly TextBlock _status = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox _validity = new() { MinHeight = 44, MinWidth = 220 };
     private readonly TextBox _pin;
@@ -66,12 +68,33 @@ internal sealed class CashierBadgeWindow : Window
     /// <summary>2026-12-04 (1.18.2, задача 6): бейдж, выпущенный в этом окне и не отозванный, — его забирает «Памятка входа», открывшая окно. Живёт только в памяти.</summary>
     public CashierBadgeCard? IssuedCard { get; private set; }
 
-    public CashierBadgeWindow(string employeeId, string name, string? login)
+    /// <summary>Реестр, с которым работает окно: бейджи входа или «QR для подтверждения удалений» (<see cref="_approval"/>).</summary>
+    private string? RegistryJson
     {
+        get => _approval ? UserPreferences.Instance.RemovalApprovalBadgesJson : UserPreferences.Instance.CashierBadgesJson;
+        set
+        {
+            if (_approval)
+                UserPreferences.Instance.RemovalApprovalBadgesJson = value;
+            else
+                UserPreferences.Instance.CashierBadgesJson = value;
+        }
+    }
+
+    public CashierBadgeWindow(string employeeId, string name, string? login) : this(employeeId, name, login, removalApproval: false)
+    {
+    }
+
+    // 2026-12-05: «QR для подтверждения удалений» — отдельной перегрузкой, прежний конструктор из трёх параметров остаётся (его создают и тесты через Activator).
+    public CashierBadgeWindow(string employeeId, string name, string? login, bool removalApproval)
+    {
+        _approval = removalApproval;
         _employeeId = employeeId;
         _name = string.IsNullOrWhiteSpace(name) ? (login ?? "") : name.Trim();
         _login = login;
-        Title = Tr.T("QR для входа", "Кирүү үчүн QR", "Sign-in QR", "Giriş QR'ı", "Kirish uchun QR");
+        Title = removalApproval
+            ? Tr.T("QR для подтверждения удалений", "Өчүрүүнү ырастоо үчүн QR", "Removal approval QR", "Silme onayı QR'ı", "O'chirishni tasdiqlash QR'i")
+            : Tr.T("QR для входа", "Кирүү үчүн QR", "Sign-in QR", "Giriş QR'ı", "Kirish uchun QR");
         SectionCards.AsModal(this, 780); // 2026-11-27 (живая проверка 1.17.97, D6): после выпуска QR внизу 4 кнопки — при 640 «Выпустить QR» обрезалась справа
 
         foreach (var v in Validities)
@@ -107,6 +130,12 @@ internal sealed class CashierBadgeWindow : Window
                 "Kassir QR'ni kassaning kirish ekranida skanerga yaqinlashtiradi — kassa uning nomidan, uning huquqlari bilan ochiladi. QR'da parol yo'q: bu tasodifiy kalit, kassa faqat uning izini saqlaydi. Har bir kassada birinchi marta (va faqat NurCRM kirish muddati tugasa qayta) kassir parolni bir marta kiritadi. Beydj yo'qolsa — «Bekor qilish»ni bosing."),
             FontSize = 13, TextWrapping = TextWrapping.Wrap,
         };
+        if (_approval)
+            about.Text = Tr.T("Этим QR вы подтверждаете удаление товара из чека на кассе кассира: отсканируйте его в окне кода или PIN. Войти в кассу по нему нельзя. Касса проверяет QR на сервере NurCRM — нужна связь, и вы должны оставаться администратором или владельцем. Храните как ключ; PIN защитит, если QR сфотографируют. Потеряли — нажмите «Отозвать».",
+                "Бул QR менен кассирдин кассасында чектен товарды өчүрүүнү ырастайсыз: аны код же PIN терезесинде сканерлеңиз. Ал менен кассага кирүүгө болбойт. Касса QR'ды NurCRM серверинде текшерет — байланыш керек жана сиз администратор же ээси бойдон калышыңыз керек. Ачкыч катары сактаңыз; QR сүрөткө тартылса PIN коргойт. Жоготсоңуз — «Жокко чыгаруу» басыңыз.",
+                "With this QR you approve removing an item from a receipt on a cashier's till: scan it in the code or PIN window. It cannot sign in to the till. The till checks the QR on the NurCRM server — a connection is needed and you must still be an administrator or the owner. Keep it like a key; a PIN protects you if the QR is photographed. Lost — press “Revoke”.",
+                "Bu QR ile kasiyerin kasasında fişten ürün silmeyi onaylarsınız: kod veya PIN penceresinde okutun. Bununla kasaya giriş yapılamaz. Kasa QR'ı NurCRM sunucusunda doğrular — bağlantı gerekir ve hâlâ yönetici veya sahip olmalısınız. Anahtar gibi saklayın; QR fotoğraflanırsa PIN korur. Kaybolursa «İptal et»e basın.",
+                "Bu QR bilan kassir kassasida chekdan mahsulot o'chirishni tasdiqlaysiz: uni kod yoki PIN oynasida skanerlang. U bilan kassaga kirib bo'lmaydi. Kassa QR'ni NurCRM serverida tekshiradi — aloqa kerak va siz hali ham administrator yoki egasi bo'lishingiz kerak. Kalit kabi saqlang; QR suratga olinsa PIN himoya qiladi. Yo'qolsa — «Bekor qilish»ni bosing.");
         about.Bind(TextBlock.ForegroundProperty, about.GetResourceObservable("BrushTextSoft"));
         _about = about;
 
@@ -145,7 +174,7 @@ internal sealed class CashierBadgeWindow : Window
 
         Content = SectionCards.Shell(Title!, _name, content, SectionCards.Buttons(close, _revoke, issue));
         RefreshOutputs();
-        _serverMode = CashierBadgeServer.IssueSupported;
+        _serverMode = !_approval && CashierBadgeServer.IssueSupported;
         if (_serverMode)
         {
             _aboutLocal = about.Text;
@@ -203,7 +232,7 @@ internal sealed class CashierBadgeWindow : Window
             return;
         }
         var now = DateTimeOffset.UtcNow;
-        var active = CashierBadgeRegistry.ActiveFor(CashierBadgeRegistry.Parse(UserPreferences.Instance.CashierBadgesJson), _employeeId, now);
+        var active = CashierBadgeRegistry.ActiveFor(CashierBadgeRegistry.Parse(RegistryJson), _employeeId, now);
         _revoke.IsVisible = active is not null;
         if (active is null)
         {
@@ -294,7 +323,7 @@ internal sealed class CashierBadgeWindow : Window
         }
         var prefs = UserPreferences.Instance;
         var now = DateTimeOffset.UtcNow;
-        var current = CashierBadgeRegistry.Parse(prefs.CashierBadgesJson);
+        var current = CashierBadgeRegistry.Parse(RegistryJson);
         if (CashierBadgeRegistry.ActiveFor(current, _employeeId, now) is not null)
         {
             var ok = await PosConfirmDialog.ShowModalAsync(this,
@@ -310,10 +339,10 @@ internal sealed class CashierBadgeWindow : Window
         var days = Validities[Math.Clamp(_validity.SelectedIndex, 0, Validities.Length - 1)].Days;
         var (list, code, record) = CashierBadgeRegistry.Issue(current, _employeeId, _name, _login, now,
             days > 0 ? TimeSpan.FromDays(days) : null, pin.Length > 0 ? pin : null);
-        prefs.CashierBadgesJson = CashierBadgeRegistry.Serialize(list);
+        RegistryJson = CashierBadgeRegistry.Serialize(list);
         prefs.SaveToDisk();
         _pin.Text = "";
-        PosLogger.Log($"QR-бейдж выпущен (бейдж {CashierBadgeCode.Mask(record.Id)}, срок {(days > 0 ? days + " дн." : "бессрочно")}, PIN {(record.RequiresPin ? "да" : "нет")}).", "STAFF");
+        PosLogger.Log($"{(_approval ? "QR для подтверждения удалений" : "QR-бейдж")} выпущен (бейдж {CashierBadgeCode.Mask(record.Id)}, срок {(days > 0 ? days + " дн." : "бессрочно")}, PIN {(record.RequiresPin ? "да" : "нет")}).", "STAFF");
 
         _code = code;
         _qr.Data = code;
@@ -326,6 +355,12 @@ internal sealed class CashierBadgeWindow : Window
             "The QR is shown once: save the image and print it (or show it to the cashier). Lost — issue a new one. Tills receive the badge at the next settings update (sign-in or within a minute).",
             "QR bir kez gösterilir: resmi kaydedip yazdırın (veya kasiyere gösterin). Kaybolursa yenisini oluşturun. Kasalar rozeti bir sonraki ayar güncellemesinde alır (girişte veya bir dakika içinde).",
             "QR bir marta ko'rsatiladi: rasmni saqlab, chop eting (yoki kassirga ko'rsating). Yo'qolsa — yangisini chiqaring. Kassalar beydjni sozlamalar keyingi yangilanganda oladi (kirishda yoki bir daqiqagacha).");
+        if (_approval)
+            _qrHint.Text = Tr.T("QR показан один раз: сохраните картинку или распечатайте. Потеряли — выпустите новый. Подтверждать им можно, когда настройки уйдут на сервер (обычно до минуты).",
+                "QR бир жолу көрсөтүлөт: сүрөттү сактаңыз же басып чыгарыңыз. Жоготсоңуз — жаңысын чыгарыңыз. Жөндөөлөр серверге жөнөтүлгөндө (адатта бир мүнөткө чейин) ырастоого болот.",
+                "The QR is shown once: save the image or print it. Lost — issue a new one. It can approve once the settings reach the server (usually within a minute).",
+                "QR bir kez gösterilir: resmi kaydedin veya yazdırın. Kaybolursa yenisini oluşturun. Ayarlar sunucuya ulaşınca (genellikle bir dakika içinde) onay verebilir.",
+                "QR bir marta ko'rsatiladi: rasmni saqlang yoki chop eting. Yo'qolsa — yangisini chiqaring. Sozlamalar serverga yetgach (odatda bir daqiqagacha) tasdiqlash mumkin.");
         RefreshStatus();
     }
 
@@ -341,7 +376,9 @@ internal sealed class CashierBadgeWindow : Window
             return;
         var ok = await PosConfirmDialog.ShowModalAsync(this,
             Tr.T("Отозвать QR-бейдж?", "QR-бейдж жокко чыгарылсынбы?", "Revoke the QR badge?", "QR rozet iptal edilsin mi?", "QR-beydj bekor qilinsinmi?"),
-            Tr.T("По этому QR больше нельзя будет войти ни на одной кассе (кассы узнают при следующем обновлении настроек). Вход паролем остаётся.",
+            _approval ? Tr.T("Этим QR больше нельзя будет подтверждать удаления.", "Бул QR менен өчүрүүнү ырастоого болбой калат.", "This QR will no longer approve removals.",
+                "Bu QR artık silmeyi onaylayamayacak.", "Bu QR endi o'chirishni tasdiqlay olmaydi.")
+            : Tr.T("По этому QR больше нельзя будет войти ни на одной кассе (кассы узнают при следующем обновлении настроек). Вход паролем остаётся.",
                 "Бул QR менен эч бир кассага кирүүгө болбой калат (кассалар жөндөөлөр кийинки жаңыртылганда билет). Сырсөз менен кирүү калат.",
                 "No till will accept this QR any more (tills learn of it at the next settings update). Password sign-in stays.",
                 "Bu QR ile artık hiçbir kasaya girilemeyecek (kasalar bir sonraki ayar güncellemesinde öğrenir). Şifreyle giriş kalır.",
@@ -352,10 +389,10 @@ internal sealed class CashierBadgeWindow : Window
         if (!ok)
             return;
         var prefs = UserPreferences.Instance;
-        var list = CashierBadgeRegistry.Parse(prefs.CashierBadgesJson);
+        var list = CashierBadgeRegistry.Parse(RegistryJson);
         if (CashierBadgeRegistry.Revoke(list, _employeeId, DateTimeOffset.UtcNow))
         {
-            prefs.CashierBadgesJson = CashierBadgeRegistry.Serialize(list);
+            RegistryJson = CashierBadgeRegistry.Serialize(list);
             prefs.SaveToDisk();
             PosLogger.Log("QR-бейдж сотрудника отозван.", "STAFF");
         }
@@ -480,7 +517,7 @@ internal sealed class CashierBadgeWindow : Window
             if (file is null)
                 return;
             await using var stream = await file.OpenWriteAsync();
-            RenderBadge(_code, _name).Save(stream);
+            RenderBadge(_code, _name, _approval).Save(stream);
             PosLogger.Log("QR-бейдж сохранён картинкой.", "STAFF");
             RememberSaved(file.TryGetLocalPath());
         }
@@ -573,9 +610,13 @@ internal sealed class CashierBadgeWindow : Window
     }
 
     /// <summary>Что видно на бумаге: имя, роль (из списка сотрудников сервера), магазин, срок и код QR. Пароля и PIN нет.</summary>
-    internal CashierBadgeCard? Card() => _code is null
-        ? null
-        : new CashierBadgeCard(_code, _name, EmployeeDirectory.TryGet(_employeeId)?.RoleName ?? "", UserPreferences.Instance.StoreName ?? "", _issuedUntil);
+    internal CashierBadgeCard? Card()
+    {
+        if (_code is null)
+            return null;
+        var card = new CashierBadgeCard(_code, _name, EmployeeDirectory.TryGet(_employeeId)?.RoleName ?? "", UserPreferences.Instance.StoreName ?? "", _issuedUntil);
+        return _approval ? new RemovalApprovalBadgeCard(card.Code, card.Name, card.Role, card.Store, card.ValidUntil) : card;
+    }
 
     private void RememberSaved(string? localPath)
     {
@@ -607,7 +648,8 @@ internal sealed class CashierBadgeWindow : Window
         if (printer is null)
             return;
         ShowNotice(T5("Печатаю…", "Басылууда…", "Printing…", "Yazdırılıyor…", "Chop etilmoqda…"));
-        var docName = T5("Бейдж кассира ", "Кассирдин бейджи ", "Cashier badge ", "Kasiyer rozeti ", "Kassir beydji ") + _name;
+        var docName = (_approval ? T5("QR для подтверждения удалений ", "Өчүрүүнү ырастоо QR'ы ", "Removal approval QR ", "Silme onayı QR'ı ", "O'chirishni tasdiqlash QR'i ")
+            : T5("Бейдж кассира ", "Кассирдин бейджи ", "Cashier badge ", "Kasiyer rozeti ", "Kassir beydji ")) + _name;
         var error = PrintA4Override is { } o ? await o(printer, card) : await Task.Run(() => CashierBadgePrint.PrintA4(printer, docName, card));
         Finish(error, T5("Отправлено на печать (лист A4).", "Басууга жөнөтүлдү (A4 барагы).", "Sent to the printer (A4 sheet).", "Yazdırmaya gönderildi (A4 sayfa).", "Chop etishga yuborildi (A4 varaq)."));
     }
@@ -705,7 +747,7 @@ internal sealed class CashierBadgeWindow : Window
         return s.Length == 0 ? "cashier" : s;
     }
 
-    internal static RenderTargetBitmap RenderBadge(string code, string name)
+    internal static RenderTargetBitmap RenderBadge(string code, string name, bool removalApproval = false)
     {
         const int w = 600, h = 760, qrSize = 480;
         var rtb = new RenderTargetBitmap(new PixelSize(w, h), new Vector(96, 96));
@@ -728,7 +770,9 @@ internal sealed class CashierBadgeWindow : Window
         var title = new FormattedText(name, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface("Segoe UI", FontStyle.Normal, FontWeight.Bold), 34, Brushes.Black) { MaxTextWidth = w - 40, TextAlignment = TextAlignment.Center };
         ctx.DrawText(title, new Point(20, top + size + 30));
-        var caption = new FormattedText(Tr.T("Вход в кассу NurCRM", "NurCRM кассасына кирүү", "NurCRM till sign-in", "NurCRM kasa girişi", "NurCRM kassasiga kirish"),
+        var caption = new FormattedText(removalApproval
+                ? Tr.T("Подтверждение удалений NurCRM", "NurCRM өчүрүүнү ырастоо", "NurCRM removal approval", "NurCRM silme onayı", "NurCRM o'chirishni tasdiqlash")
+                : Tr.T("Вход в кассу NurCRM", "NurCRM кассасына кирүү", "NurCRM till sign-in", "NurCRM kasa girişi", "NurCRM kassasiga kirish"),
             CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 22, Brushes.DimGray) { MaxTextWidth = w - 40, TextAlignment = TextAlignment.Center };
         ctx.DrawText(caption, new Point(20, top + size + 82));
         return rtb;

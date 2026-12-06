@@ -664,9 +664,6 @@ public partial class IrregularReceiptsWindow : Window
         }
     }
 
-    private static string ShortId(string? id) =>
-        string.IsNullOrEmpty(id) ? "" : (id.Length >= 8 ? id[..8].ToUpperInvariant() : id.ToUpperInvariant());
-
     /// <summary>«Посмотреть» для локального (ещё не синхронизированного) чека — по определению
     /// экрана "Некорректные чеки" здесь ВСЕГДА локальные записи (см. класс doc-comment), поэтому
     /// в отличие от SalesWindow.ShowReceiptDetailsByIdAsync тут нет ветки похода на сервер.</summary>
@@ -681,7 +678,7 @@ public partial class IrregularReceiptsWindow : Window
             var details = new List<string>
             {
                 row.StatusText,
-                $"{row.DateText} {row.TimeText}" + (string.IsNullOrWhiteSpace(row.Cashier) ? "" : " · " + row.Cashier),
+                $"{row.DateText} {row.TimeText}" + (string.IsNullOrWhiteSpace(row.Cashier) ? "" : " · " + StaffNames.Show(row.Cashier)),
                 new string('-', 24),
             };
             details.AddRange((row.RawNote ?? "").Split(new[] { ". ", "; " }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim().TrimEnd('.') + "."));
@@ -717,7 +714,7 @@ public partial class IrregularReceiptsWindow : Window
 
             _currentReceiptJson = json;
             _currentReceiptTitle = Tr.T("Чек (офлайн)", "Чек (офлайн)", "Receipt (offline)", "Fiş (çevrimdışı)", "Chek (oflayn)")
-                + " " + ShortId(row.Id);
+                + " " + ReadableNames.NoNumber(row.CreatedAt.LocalDateTime); // 2026-12-05: у чека без связи ещё нет номера — не обрезок служебного кода
             PopupTitle.Text = _currentReceiptTitle;
             PopupItemsControl.ItemsSource = items;
             ReceiptDetailsPopup.IsOpen = true;

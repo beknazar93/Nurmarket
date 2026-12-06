@@ -191,14 +191,14 @@ public static class ServerLoyalty
             PosLogger.Log($"Бонусы на сервере: {op.Reason} {op.Delta:+0.##;-0.##}, баланс клиента {(double.IsNaN(balance) ? "?" : balance.ToString("0.##", CultureInfo.InvariantCulture))}.", "INFO");
             return SendResult.Done;
         }
-        catch (ApiException ex) when (ex.StatusCode is >= 400 and < 500 && ex.StatusCode != 401 && ex.StatusCode != 408 && ex.StatusCode != 429)
+        catch (ApiException ex) when (ex.StatusCode is >= 400 and < 500 && ex.StatusCode != 401 && ex.StatusCode != 408 && ex.StatusCode != 429 && ex.StatusCode != 426)
         {
             // «Недостаточно бонусов» (списали на другой кассе) и т. п. — повтор не поможет.
             PosLogger.Log($"Бонусы: сервер не принял {op.Reason} {op.Delta:+0.##;-0.##} ({ex.StatusCode}: {ex.Message}).", "WARNING");
             NotifyRejected(op, ex.Message);
             return SendResult.Rejected;
         }
-        catch (ApiException ex) when (ex.StatusCode is 401 or 408 or 429)
+        catch (ApiException ex) when (ex.StatusCode is 401 or 408 or 426 or 429) // 2026-12-05: 426 — ждёт обновления программы
         {
             // 2026-11-28 (аудит «10 из 10», касса): 401 (вход истёк), 408 и 429 — не сбой самой операции: сервер её не рассматривал. Раньше они шли в счётчик
             // «20 ответов ошибкой» и после ~30 минут (таймер 90 с) операция снималась с очереди как «не принятая»: ночью с истёкшим входом баллы покупателя
@@ -229,7 +229,10 @@ public static class ServerLoyalty
                 ? Tr.T("списание", "алуу", "redemption", "harcama", "yechish")
                 : Tr.T("начисление", "эсептөө", "accrual", "kazanım", "hisoblash");
             var amount = Math.Abs(op.Delta).ToString("0.##", CultureInfo.InvariantCulture);
-            var sale = string.IsNullOrWhiteSpace(op.SaleId) ? "" : Tr.T($", чек {op.SaleId}", $", чек {op.SaleId}", $", receipt {op.SaleId}", $", fiş {op.SaleId}", $", chek {op.SaleId}");
+            // 2026-12-05: служебный код продажи в «Некорректные чеки» не пишем (он остаётся в журнале программы)
+            if (StaffNames.IsServiceId(op.SaleId))
+                PosLogger.Log($"Бонусы: отказ сервера по операции чека {op.SaleId}.", "WARNING");
+            var sale = StaffNames.Clean(op.SaleId) is not { } saleNo ? "" : Tr.T($", чек {saleNo}", $", чек {saleNo}", $", receipt {saleNo}", $", fiş {saleNo}", $", chek {saleNo}");
             IrregularReceiptsStore.Append(new IrregularReceiptEntry
             {
                 Tag = IrregularReceiptEntry.BonusRejected,

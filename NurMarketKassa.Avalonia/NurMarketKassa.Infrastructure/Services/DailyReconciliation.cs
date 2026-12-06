@@ -129,7 +129,8 @@ public static class DailyReconciliation
             var status = onServer.Status.ToLowerInvariant();
             if (!sale.HasRefunds && (status is "paid" or "debt") && Math.Abs(sale.Total - onServer.Total) > MoneyTolerance)
             {
-                var number = sale.Number is { Length: > 0 } n ? "№" + n : sale.Id;
+                // 2026-12-05: чек без номера — «без номера · дата», не служебный код продажи
+                var number = sale.Number is { Length: > 0 } n ? "№" + n : ReadableNames.NoNumber(sale.At.LocalDateTime);
                 findings.Add(new Finding(Kind.AmountDiffers, Tr.T(
                     $"Чек {number}: на кассе {Money(sale.Total)}, на сервере {Money(onServer.Total)}.",
                     $"Чек {number}: кассада {Money(sale.Total)}, серверде {Money(onServer.Total)}.",
@@ -141,7 +142,7 @@ public static class DailyReconciliation
         if (missing.Count > 0)
         {
             var first = missing.OrderBy(m => m.At).First();
-            var number = first.Number is { Length: > 0 } n ? "№" + n : first.Id;
+            var number = first.Number is { Length: > 0 } n ? "№" + n : ReadableNames.NoNumber();
             findings.Insert(0, new Finding(Kind.MissingOnServer, Tr.T(
                 $"Чеков на кассе, которых нет на сервере: {missing.Count} на сумму {Money(missing.Sum(m => m.Total))} (самый ранний — {number}, {first.At.LocalDateTime:dd.MM HH:mm}).",
                 $"Кассада бар, серверде жок чектер: {missing.Count}, суммасы {Money(missing.Sum(m => m.Total))} (эң алгачкы — {number}, {first.At.LocalDateTime:dd.MM HH:mm}).",

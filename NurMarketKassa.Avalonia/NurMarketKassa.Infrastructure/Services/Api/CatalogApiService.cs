@@ -954,9 +954,26 @@ public sealed partial class CatalogApiService : ICatalogApiService
             {
                 last = ex;
             }
+            catch (ApiException ex) when (ProductRefusals.CodeOf(ex) is not null)
+            {
+                throw ProductRefusals.Translate(ex); // 2026-12-05: строгий режим сервера
+            }
         }
 
         throw last!;
+    }
+
+    /// <summary>2026-12-05 (строгий режим сервера): отказы barcode_checksum / price_zero / price_below_cost — понятным текстом без чисел сервера (<see cref="ProductRefusals"/>).</summary>
+    private static async Task<JsonElement> TranslatedRefusalAsync(Task<JsonElement> request)
+    {
+        try
+        {
+            return await request.ConfigureAwait(false);
+        }
+        catch (ApiException ex) when (ProductRefusals.CodeOf(ex) is not null)
+        {
+            throw ProductRefusals.Translate(ex);
+        }
     }
 
     public async Task<JsonElement> UpdateProductAsync(string productId, ProductEditRequest request, CancellationToken ct = default)
@@ -976,7 +993,7 @@ public sealed partial class CatalogApiService : ICatalogApiService
                 request.Attributes = NurMarketKassa.Models.Pos.AutoPartAttrWire.Sanitize(own);
             }
         }
-        var saved = await _client.RequestAsync(HttpMethod.Patch, path, BuildProductBody(request), null, ct).ConfigureAwait(false);
+        var saved = await TranslatedRefusalAsync(_client.RequestAsync(HttpMethod.Patch, path, BuildProductBody(request), null, ct)).ConfigureAwait(false);
         request.CategoryNotRemovedWhy = null;
         if (request.RemoveCategory)
         {
@@ -1064,26 +1081,27 @@ public sealed partial class CatalogApiService : ICatalogApiService
         }
     }
 
-    public Task<JsonElement> CreateProductFromGlobalBarcodeAsync(string barcode, string name, double price, CancellationToken ct = default) =>
-        _client.RequestAsync(
-            HttpMethod.Post,
-            "api/main/products/create-by-barcode/",
-            new Dictionary<string, object?>
-            {
-                ["barcode"] = barcode.Trim(),
-                ["name"] = name.Trim(),
-                ["price"] = price.ToString("0.##", CultureInfo.InvariantCulture),
-            },
-            null,
-            ct);
+    public Task<JsonElement> CreateProductFromGlobalBarcodeAsync(string barcode, string name, double price, CancellationToken ct = default,
+        IReadOnlyDictionary<string, object?>? allow = null)
+    {
+        var body = new Dictionary<string, object?>
+        {
+            ["barcode"] = barcode.Trim(),
+            ["name"] = name.Trim(),
+            ["price"] = price.ToString("0.##", CultureInfo.InvariantCulture),
+        };
+        foreach (var kv in allow ?? new Dictionary<string, object?>())
+            body[kv.Key] = kv.Value; // 2026-12-05: подтверждённые пользователем флаги allow_*
+        return TranslatedRefusalAsync(_client.RequestAsync(HttpMethod.Post, "api/main/products/create-by-barcode/", body, null, ct));
+    }
 
     public Task<JsonElement> PatchProductFieldsAsync(string productId, IReadOnlyDictionary<string, object?> fields, CancellationToken ct = default)
     {
         // 2026-11-11 (ответ Умара): цена выше предела сервера (продажа/опт 9 999 999,999, закупка 9 999 999 999,9999) — понятный отказ вместо ошибки сервера.
         if (ServerPriceLimits.ProductPriceProblem(FieldNumber(fields, "price"), FieldNumber(fields, "wholesale_price"), FieldNumber(fields, "purchase_price")) is { } priceProblem)
             throw new ApiException(priceProblem, 400);
-        return _client.RequestAsync(
-            HttpMethod.Patch, $"api/main/products/{Uri.EscapeDataString(productId.Trim())}/", fields, null, ct);
+        return TranslatedRefusalAsync(_client.RequestAsync(
+            HttpMethod.Patch, $"api/main/products/{Uri.EscapeDataString(productId.Trim())}/", fields, null, ct));
     }
 
     private static IReadOnlyDictionary<string, string>? IfMatch(string? version) =>
@@ -1321,6 +1339,9 @@ public sealed partial class CatalogApiService : ICatalogApiService
                 })
                 .ToArray();
         }
+
+        // 2026-12-05 (строгий режим сервера): флаги — только после подтверждения пользователя.
+        ProductRefusals.Apply(body, r.AllowInvalidBarcode, r.AllowZeroPrice, r.AllowBelowCost);
 
         // Убираем поля, которых не было в источнике данных (см. ProductEditRequest.SendQuantity
         // и соседние). Сервер трактует тело как «стало столько», поэтому отправить сюда ноль

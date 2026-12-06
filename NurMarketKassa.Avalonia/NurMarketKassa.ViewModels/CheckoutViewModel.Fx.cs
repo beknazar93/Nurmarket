@@ -120,7 +120,7 @@ namespace NurMarketKassa.ViewModels
             OnPropertyChanged(nameof(FxSomExtra));
             OnPropertyChanged(nameof(FxEquivalentText));
             if (code is null)
-                CashReceived = ShowDec(_effectiveTotalDue); // назад к сомам: «Получено» = итог, как при открытии окна
+                SetExactCash(); // назад к сомам: «Получено» = итог, как при открытии окна (2026-12-05: и считается подставленной кассой)
         }
 
         /// <summary>Строка под полем: «= 1 750,00 сом по курсу 87,5» или подсказка, что вводить.</summary>

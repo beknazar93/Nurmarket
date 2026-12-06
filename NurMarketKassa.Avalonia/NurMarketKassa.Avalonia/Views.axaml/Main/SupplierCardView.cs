@@ -403,6 +403,7 @@ public sealed class SupplierCardView : UserControl
             var keyId = PayKeyId(deal.Id, current.Id, current.Remaining, choice);
             var key = PendingMoneyKeys.GetOrCreate(PayKeySignature(keyId));
             var cashflowsBefore = fresh?.Cashflows.Count ?? deal.Cashflows.Count;
+            var cashflowsInReply = -1; // 2026-12-06: расходы из ответа pay-supplier-debt/ (частичная оплата)
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -410,9 +411,9 @@ public sealed class SupplierCardView : UserControl
                 if (choice.IsFull) // взнос целиком — как всегда (подтверждённый вызов, именно этот взнос); часть — pay-supplier-debt
                     await _svc.PayInstallmentAsync(_info.Id, deal.Id, current.Id, key, payNote, cts.Token, null, choice.Method).ConfigureAwait(true);
                 else // 2026-11-26 (ответ Умара 26.11 16:20): частично можно платить ЛЮБОЙ взнос — pay-supplier-debt с installment_id (сначала этот взнос; сумма ≤ остатка взноса, дальше не уходит)
-                    await _svc.PaySupplierDebtAsync(_info.Id, choice.Amount, choice.Method, key, payNote, cts.Token, null, current.Id).ConfigureAwait(true);
+                    cashflowsInReply = (await _svc.PaySupplierDebtAsync(_info.Id, choice.Amount, choice.Method, key, payNote, cts.Token, null, current.Id).ConfigureAwait(true)).CashflowCount;
                 PendingMoneyKeys.Forget(PayKeySignature(keyId));
-                PosLogger.Log($"PAYMENT: оплата взноса поставщику {_info.Id}: сделка {deal.Id}, взнос {current.Id}, {choice.Amount:0.00} сом из {current.Remaining:0.00} ({choice.Method}) — сервер принял.", "PAYMENT");
+                PosLogger.Log($"PAYMENT: оплата взноса поставщику {_info.Id}: сделка {deal.Id}, взнос {current.Id}, {choice.Amount:0.00} сом из {current.Remaining:0.00} ({choice.Method}) — сервер принял.{(choice.IsFull ? "" : $" Расходов в ответе: {cashflowsInReply}.")}", "PAYMENT");
             }
             catch (Exception ex)
             {
@@ -437,8 +438,9 @@ public sealed class SupplierCardView : UserControl
             // Движение денег: сервер пишет расход только если принял кассу; нет нового движения — честно сказать владельцу.
             var after = _deals.FirstOrDefault(x => x.Id == deal.Id);
             var paidNow = after?.Installments.FirstOrDefault(x => x.Id == current.Id)?.Remaining ?? 0;
-            var note = after is not null && after.Cashflows.Count <= cashflowsBefore
-                ? "\n" + T("Но сервер не записал расход в кассу — внесите его на сайте NurCRM вручную, иначе касса компании не уменьшится.",
+            // 2026-12-06 (живая проверка): при частичной оплате расход есть в ответе сервера, а у сделки не появляется — без этой проверки владелец вносил бы его вручную второй раз.
+            var note = cashflowsInReply <= 0 && after is not null && after.Cashflows.Count <= cashflowsBefore
+                ?"\n" + T("Но сервер не записал расход в кассу — внесите его на сайте NurCRM вручную, иначе касса компании не уменьшится.",
                     "Бирок сервер чыгымды кассага жазган жок — аны NurCRM сайтына кол менен киргизиңиз, болбосо компаниянын кассасы азаймайт.",
                     "But the server did not record the cash expense — enter it manually on the NurCRM website, otherwise the company cashbox won't decrease.",
                     "Ancak sunucu kasa giderini kaydetmedi — NurCRM sitesinde elle girin, aksi halde şirket kasası azalmaz.",

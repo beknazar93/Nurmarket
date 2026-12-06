@@ -12,8 +12,14 @@ namespace NurMarketKassa.Tests.Hardware;
 /// систематически занижает вес почти на каждой продаже по суммовому штрих-коду.</summary>
 // 2026-11-05: общая коллекция со ScaleAmountUnitTests — оба меняют статические настройки парсера и не должны идти параллельно.
 [Collection("UserPreferences")]
-public sealed class WeightBarcodeParserTests
+public sealed class WeightBarcodeParserTests : IDisposable
 {
+    private readonly (string Layout, string Mode, string Unit) _saved = (WeightBarcodeParser.Layout, WeightBarcodeParser.Mode, WeightBarcodeParser.AmountUnit);
+
+    // 2026-12-05 (нестабильные прогоны: BarcodeSample_IsReadByKassaParser читал вес 3,92 вместо 0,392): после себя возвращаем настройки парсера —
+    // последний тест класса оставлял режим «по сумме» всему процессу.
+    public void Dispose() => (WeightBarcodeParser.Layout, WeightBarcodeParser.Mode, WeightBarcodeParser.AmountUnit) = _saved;
+
     public WeightBarcodeParserTests()
     {
         // Статические Layout/Mode/AmountUnit — сброс к дефолтам перед каждым тестом, чтобы

@@ -77,7 +77,7 @@ public static class OwnerSalesReportData
                     continue;
                 if (!string.IsNullOrWhiteSpace(r.CompanyId) && (string.IsNullOrWhiteSpace(companyId) || !string.Equals(r.CompanyId, companyId, StringComparison.OrdinalIgnoreCase)))
                     continue;
-                var name = OwnerReportsMath.CashierName(r.Cashier);
+                var name = OwnerReportsMath.CashierName(StaffNames.Show(r.Cashier)); // 2026-12-05: без служебного номера
                 map[name] = map.GetValueOrDefault(name) + 1;
             }
         }

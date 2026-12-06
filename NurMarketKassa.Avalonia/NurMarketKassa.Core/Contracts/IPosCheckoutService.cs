@@ -18,6 +18,9 @@ public interface IPosCheckoutService
     Task<string?> RestartSaleSessionAsync(CancellationToken cancellationToken = default);
 }
 
+/// <summary>2026-12-05: чем закончилась проверка предоплаты долга: <paramref name="Confirmed"/> — на сервере она учтена.</summary>
+public sealed record DebtPrepaymentOutcome(bool Confirmed, string Message);
+
 /// <summary>Параметры оплаты из диалога Checkout.</summary>
 public sealed class PosCheckoutRequest
 {
@@ -111,6 +114,10 @@ public sealed class PosCheckoutResult
     /// «чек не напечатан; используйте повторную печать». null — печать не запрашивалась (или прошла до
     /// возврата, тогда смотрите <see cref="ReceiptPrinted"/>).</summary>
     public Task<bool>? ReceiptPrintTask { get; init; }
+
+    /// <summary>2026-12-05: продажа «в долг» с предоплатой — касса в фоне узнаёт, учтена ли она на сервере; по итогу кассиру показывается
+    /// <see cref="DebtPrepaymentOutcome.Message"/> вместо <see cref="InfoMessage"/> («проверяется»). null — предоплаты не было.</summary>
+    public Task<DebtPrepaymentOutcome>? DebtPrepaymentTask { get; init; }
     /// <summary>2026-09-28, продажа №1136: сервер провёл продажу на сумму, отличную от итога окна
     /// оплаты (например, акцию товара поменяли на сайте в последние минуты). Продажа уже есть —
     /// кассиру показывается это сообщение с разницей, чтобы вернуть или добрать деньги.</summary>
@@ -156,9 +163,11 @@ public sealed class PosCheckoutResult
         string? info = null,
         bool receiptPrintAttempted = false,
         bool receiptPrinted = false,
-        Task<bool>? receiptPrintTask = null) =>
+        Task<bool>? receiptPrintTask = null,
+        Task<DebtPrepaymentOutcome>? debtPrepaymentTask = null) =>
         new()
         {
+            DebtPrepaymentTask = debtPrepaymentTask,
             IsSuccess = true,
             TotalAmount = total,
             CartJsonSnapshot = cartJson,

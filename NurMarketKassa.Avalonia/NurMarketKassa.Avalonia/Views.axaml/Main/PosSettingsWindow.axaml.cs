@@ -140,6 +140,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 radio.IsVisible = LanguagePackGate.IsAvailable(language);
             _screenView.LanguagePackHint.IsVisible = !LanguagePackGate.IsUnlocked;
             RefreshOwnerScalesTab();
+            _scaleView.RefreshKassaScalesTab(); // 2026-12-04 (этап 4): купили или отключили «Весы» при открытых Настройках кассы — вкладка появляется / прячется сразу
         });
 
         /// <summary>2026-11-20, владелец: «весы в настройки засунь» — в программе владельца «Весы» — страница Настроек (пункт меню ☰ убран); видна, как был виден пункт:
@@ -337,7 +338,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // Карточка процента бонусов видна только после покупки программы лояльности —
             // без неё настройка бессмысленна (баллы не начисляются вообще).
             _operationsView.LoyaltyCard.IsVisible = prefs.LoyaltyEnabled;
-            _loyaltyShown = prefs.LoyaltyEarnPercent.ToString("0.##", CultureInfo.InvariantCulture);
+            _loyaltyShown = MoneyText.Weight(prefs.LoyaltyEarnPercent, "0.##"); // 2026-12-05: запятая, как все числа на экране
             _operationsView.LoyaltyEarnPercentBox.Text = _loyaltyShown;
             // 2026-12-04: раньше процент, введённый на «Операциях», сохраняла только «Сохранить» вкладки «Печать» и он молча терялся — теперь пишется там, где вводится.
             _operationsView.LoyaltyEarnPercentBox.LostFocus += (_, _) => CommitLoyaltyPercent();
@@ -485,7 +486,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             PoleDisplayComCombo.ItemsSource = poleDisplayPorts;
             PoleDisplayComCombo.SelectedItem = poleDisplayPorts.FirstOrDefault(p =>
                 string.Equals(p.DevicePath, prefs.PoleDisplayComPort, StringComparison.OrdinalIgnoreCase))
-                ?? poleDisplayPorts.FirstOrDefault();
+                ?? poleDisplayPorts.FirstOrDefault(p => !p.NotDetected); // 2026-12-05: «вручную (не обнаружен)» сам не подставляется
 
             SelectComboByTag(ReceiptEncCombo, prefs.ReceiptEncoding.ToLowerInvariant());
             string tableTag = prefs.ReceiptEscPosTable?.ToString() ?? "";
@@ -1537,6 +1538,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             ClearPrintError();
             var prefs = UserPreferences.Instance;
             var (size, align, caption, top, bottom) = (prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption, prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm);
+            var compact = prefs.ReceiptCompact; // 2026-12-04: вид чека карточка тоже подставляет — возвращаем
             try
             {
                 _printView.TapeCard.Apply(prefs);
@@ -1563,6 +1565,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             finally
             {
                 (prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption, prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm) = (size, align, caption, top, bottom);
+                prefs.ReceiptCompact = compact;
             }
         }
 
@@ -1582,7 +1585,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
             // 2026-11-01 (LAN): у сетевого принтера отдельной пробы на потоке интерфейса нет — недоступность покажет сама печать (таймаут 3 с, в фоне)
             var probe = NetworkPrinterAddress.IsNetworkPort(devicePath) ? new PrinterPortService.PortProbeResult(true, "", "tcp") : PrinterPortService.ProbePort(devicePath);
-            if (!probe.IsAvailable)
+            // 2026-12-05: LPT, выбранный вручную, всё равно пробуем напечатать — ошибку с советами покажет сама печать
+            if (!probe.IsAvailable && !HardwarePortHelper.LooksLikeLptPort(devicePath))
             {
                 StatusText.Text = Tr.T($"❌ Порт недоступен: {probe.Message}", $"❌ Порт жеткиликсиз: {probe.Message}", $"❌ Port unavailable: {probe.Message}", $"❌ Port kullanılamıyor: {probe.Message}", $"❌ Port mavjud emas: {probe.Message}");
                 RefreshPrinterPortStatus();
@@ -1679,7 +1683,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             var prefs = UserPreferences.Instance;
             if (!double.TryParse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) || value > 100)
             {
-                var kept = prefs.LoyaltyEarnPercent.ToString("0.##", CultureInfo.InvariantCulture);
+                var kept = MoneyText.Weight(prefs.LoyaltyEarnPercent, "0.##");
                 box.Text = _loyaltyShown = kept;
                 ShowLoyaltyStatus(Tr.T($"Процент бонусов не сохранён: введите число от 0 до 100. Оставлено {kept} %.",
                     $"Бонус пайызы сакталган жок: 0дөн 100гө чейинки сан киргизиңиз. {kept} % калтырылды.",
@@ -1688,8 +1692,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                     $"Bonus foizi saqlanmadi: 0 dan 100 gacha son kiriting. {kept} % qoldirildi."));
                 return;
             }
-            box.Text = _loyaltyShown = value.ToString("0.##", CultureInfo.InvariantCulture); // не больше двух знаков
-            value = double.Parse(_loyaltyShown, CultureInfo.InvariantCulture);
+            box.Text = _loyaltyShown = MoneyText.Weight(value, "0.##"); // не больше двух знаков
+            value = double.Parse(_loyaltyShown.Replace(',', '.'), CultureInfo.InvariantCulture);
             // 2026-10-05, запрос NurCRM: «процент начисления в настройку магазина» — общий для всех касс и приложения NurCRM.
             var toServer = Math.Abs(value - ServerLoyalty.EarnPercent) > 0.001;
             if (Math.Abs(value - prefs.LoyaltyEarnPercent) > 0.001)

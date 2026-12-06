@@ -97,12 +97,16 @@ public sealed class OutboxItem
 }
 
 /// <summary>Кто смотрит окно. Кассир видит и отправляет свои записи, владелец/админ — все и может убирать.</summary>
-public sealed record OutboxAccess(bool IsAdmin, string? UserName)
+public sealed record OutboxAccess(bool IsAdmin, string? UserName, string? UserId = null)
 {
     /// <summary>Запись видна: админу — любая; остальным — свои и общие (без владельца).</summary>
+    /// <remarks>2026-12-05: «свои» — и по имени, и по номеру кассира: внесения и изъятия помнят номер, и кассир не видел собственные неотправленные операции.</remarks>
     public bool CanSee(OutboxItem item) =>
         IsAdmin || string.IsNullOrWhiteSpace(item.Owner)
-        || string.Equals(item.Owner.Trim(), (UserName ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+        || Same(item.Owner, UserName) || Same(item.Owner, UserId);
+
+    private static bool Same(string owner, string? mine) =>
+        !string.IsNullOrWhiteSpace(mine) && string.Equals(owner.Trim(), mine.Trim(), StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Источник записей одной очереди. Реализация обязана отправлять тем же путём и тем же ключом, что автоматика.</summary>

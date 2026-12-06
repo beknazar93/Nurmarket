@@ -206,7 +206,7 @@ public sealed class AvaloniaPosCheckoutUiFlow : IPosCheckoutUiFlow
                 // 2026-10-27, владелец: «вид чека как в мобилке» — предпросмотр после оплаты показывает бумагу чека; текст для печати — прежний (receiptText).
                 var preview = SafeReceiptCard(cartJson, paymentMethod, cashReceived) is { } card
                     ? new ReceiptPreviewDialog(card)
-                    : new ReceiptPreviewDialog(receiptText);
+                    : new ReceiptPreviewDialog(ReceiptLineStyle.Strip(receiptText)); // 2026-12-04: без служебных знаков (компактный чек)
                 await PosDialogHost.ShowAsync(preview, owner).ConfigureAwait(true);
                 if (preview.IsPrintRequested)
                     await PrintReceiptAsync(owner, cartJson, paymentMethod, cashReceived).ConfigureAwait(true);

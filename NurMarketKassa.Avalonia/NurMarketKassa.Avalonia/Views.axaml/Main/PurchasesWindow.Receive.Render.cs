@@ -946,6 +946,8 @@ public partial class PurchasesWindow
             ReceiveRefresh();
             if (!proceed)
                 return;
+            foreach (var l in lines.Where(l => l.SalePrice <= 0))
+                l.AllowZeroPrice = true; // 2026-12-05 (строгий режим сервера): «Оставить без цены» — подтверждение уже дано
         }
         // 2026-11-05 (функция 11): количество могли поправить после «Доп. расходы…» — доли пересчитываем и показываем превью «закупка → с расходами»; долг поставщику не меняется.
         if (s.LandedTotal > 0)
@@ -1109,6 +1111,15 @@ public partial class PurchasesWindow
     /// <summary>Задача закончилась за 0,5 с: как раньше — «Оприходование завершено» (накладная, печать), не принятые строки возвращаются в список.</summary>
     private async Task ReceiveShowResultAsync(ReceiveState s, ReceivingJob job)
     {
+        // 2026-12-05 (строгий режим сервера): серверу нужен ответ кассира — спрашиваем; «да» — приход уходит повторно в фоне, строки в список не возвращаем.
+        var duplicate = job.NeedsDuplicateDecision;
+        if (job.NeedsDecision && await ReceivingDecisionPrompt.ResolveAsync(this, job).ConfigureAwait(true))
+        {
+            _bgShown.Remove(job.Id); // итог повторной отправки покажем по её завершении
+            if (_receive == s)
+                ReceiveMessage(BackgroundNoticeText, notice: true);
+            return;
+        }
         var posted = job.Lines.Where(l => l.Outcome == ReceivingLineOutcome.Posted).ToList();
         string? noSupplierText = null;
         var noSupplierWarning = false;
@@ -1119,6 +1130,12 @@ public partial class PurchasesWindow
                 s.Lines.Add(back);
             if (string.IsNullOrWhiteSpace(s.Comment.Text) && job.State.UserComment is { Length: > 0 } keptComment)
                 s.Comment.Text = keptComment; // 2026-12-04: приход не прошёл — комментарий не набирать заново
+            // 2026-12-05: номер накладной возвращается вместе со строками — без него сервер повтор уже не заметит.
+            if (duplicate && string.IsNullOrWhiteSpace(s.DocNumber.Text) && job.State.SupplierDocNumber is { Length: > 0 } keptNumber)
+            {
+                s.DocNumber.Text = keptNumber;
+                s.DocDate = job.State.SupplierDocDate;
+            }
             ReceiveRender();
         }
         if (posted.Count > 0)
@@ -1146,7 +1163,7 @@ public partial class PurchasesWindow
         if (_receive != s)
             return;
         if (posted.Count > 0)
-            await ReceiveOfferLabelsAsync(posted).ConfigureAwait(true); // 2026-11-11 (аудит «Закупки», БП-10): «Печать этикеток (N)» после проведения
+            await ReceiveOfferLabelsAsync(posted, ReceiptLabelsUi.Caption(ReceiptLabelsUi.PostedText(job.ReceiptAt ?? DateTime.Now), job.Supplier?.Name)).ConfigureAwait(true); // 2026-11-11 (аудит «Закупки», БП-10): «Печать этикеток (N)» после проведения
         if (_receive != s)
             return;
         // Всё принято — назад к истории (с новым приходом наверху); не всё — строки с ошибкой остаются, их можно поправить и повторить.

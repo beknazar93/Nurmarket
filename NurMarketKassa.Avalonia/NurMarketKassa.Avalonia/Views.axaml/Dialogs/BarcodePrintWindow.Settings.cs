@@ -47,7 +47,7 @@ public partial class BarcodePrintView
             _search.SelectAll();
             return;
         }
-        var choices = BarcodePrintCatalog.Choices(product);
+        var choices = ChoicesOf(product);
         if (choices.Count == 0 || !IsPrintable(product))
         {
             SetStatus(T($"У товара «{product.Title}» нет штрихкода для печати.", $"«{product.Title}» товарында басуу үчүн штрих-код жок.", $"“{product.Title}” has no barcode to print.", $"«{product.Title}» ürününün yazdırılacak barkodu yok.", $"«{product.Title}» mahsulotida chop etish uchun shtrix-kod yo'q."));
@@ -165,7 +165,7 @@ public partial class BarcodePrintView
         {
             if (!_sel.TryGetValue(p.Id, out var st) || !st.Selected)
                 continue;
-            var choices = BarcodePrintCatalog.Choices(p);
+            var choices = ChoicesOf(p);
             var choice = choices.Count == 0 ? null : choices[Math.Clamp(st.BarcodeIndex, 0, choices.Count - 1)];
             var code = choice?.Code;
             if (code == null && _template.Barcode.Enabled)
@@ -401,7 +401,7 @@ public partial class BarcodePrintView
             var dropped = 0;
             if (_template.Barcode.Enabled)
                 foreach (var p in CatalogCacheService.Products)
-                    if (_sel.TryGetValue(p.Id, out var st) && st.Selected && !BarcodePrintCatalog.HasPrintableCode(p)) { SetSelected(st, false); dropped++; }
+                    if (_sel.TryGetValue(p.Id, out var st) && st.Selected && !HasCode(p)) { SetSelected(st, false); dropped++; }
             RenderPage();
             UpdateSelectionUi();
             if (dropped > 0)
@@ -475,13 +475,15 @@ public partial class BarcodePrintView
             CatalogProductTileVm? sample = null;
             foreach (var p in CatalogCacheService.Products)
                 if (_sel.TryGetValue(p.Id, out var st) && st.Selected) { sample = p; break; }
+            if (_template.PluBand || _settings.PluBarcode)
+                sample ??= _found.FirstOrDefault(x => PluLabels.PluFor(x) != null); // 2026-12-04: включён ПЛУ — образцом весовой товар, иначе настройку не видно
             sample ??= _found.FirstOrDefault(BarcodePrintCatalog.HasBarcode) ?? _found.FirstOrDefault();
             var name = sample?.Title ?? T("Образец товара", "Товардын үлгүсү", "Sample product", "Örnek ürün", "Mahsulot namunasi");
             var code = "4870145004807";
             var previewTemplate = _template;
             if (sample != null)
             {
-                var ch = BarcodePrintCatalog.Choices(sample);
+                var ch = ChoicesOf(sample);
                 if (ch.Count > 0)
                 {
                     var picked = ch[Math.Clamp(GetSel(sample.Id).BarcodeIndex, 0, ch.Count - 1)];
@@ -526,6 +528,8 @@ public partial class BarcodePrintView
         _showSku.IsChecked = _template.Sku.Enabled;
         _showUnit.IsChecked = _template.Unit.Enabled;
         _showStore.IsChecked = _template.StoreName.Enabled;
+        _showPlu.IsChecked = _template.PluBand; // 2026-12-04
+        UpdatePluUi();
         _barPx = LabelAutoLayout.BarcodeHeightPx(_template);
         _barHeightBox.Value = BarMmFromPx(_barPx);
         _barHeightHint.IsVisible = false;

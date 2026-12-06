@@ -107,7 +107,8 @@ public interface ICatalogApiService
     /// <summary>Завести товар из общей базы на свой склад: POST products/create-by-barcode/
     /// {barcode, name, price}. Для штрихкода, которого нет в общей базе, сервер отвечает 404 —
     /// такой товар создаётся обычной карточкой (<see cref="CreateProductAsync"/>).</summary>
-    Task<JsonElement> CreateProductFromGlobalBarcodeAsync(string barcode, string name, double price, CancellationToken ct = default);
+    Task<JsonElement> CreateProductFromGlobalBarcodeAsync(string barcode, string name, double price, CancellationToken ct = default,
+        IReadOnlyDictionary<string, object?>? allow = null);
 
     /// <summary>PATCH только перечисленных полей товара. Общий <see cref="UpdateProductAsync"/>
     /// отправляет карточку целиком и перетёр бы на сервере всё, чего касса не знает.</summary>
@@ -255,6 +256,10 @@ public sealed class ProductEditRequest
     /// <summary>2026-11-01 (аудит 10 из 10, С-03): ключ повтора создания товара — уходит заголовком Idempotency-Key (не в тело). Тот же
     /// ключ при повторной попытке (фоновое создание после таймаута), чтобы сервер, поддерживающий заголовок, не завёл второй товар.</summary>
     public string? IdempotencyKey { get; set; }
+    /// <summary>2026-12-05 (строгий режим сервера): пользователь подтвердил запись, которую сервер без флага не принимает (штрихкод с неверной контрольной цифрой, цена 0, цена ниже закупки).</summary>
+    public bool AllowInvalidBarcode { get; set; }
+    public bool AllowZeroPrice { get; set; }
+    public bool AllowBelowCost { get; set; }
     /// <summary>2026-11-06 (класс Б, Б-3): ключи тела запроса (name, unit, is_weight, plu, kind, article, barcode, category_name, brand_name, hotkey_group), которые кассир при правке
     /// существующего товара НЕ менял — PATCH их не шлёт. Раньше они уходили всегда «как открыли»: карточка, открытая из памяти кассы (сервер не ответил), с «шт»/не весовой/без штрихкода
     /// затирала на сервере настоящие значения. null — шлём всё (создание товара, массовые загрузки).</summary>

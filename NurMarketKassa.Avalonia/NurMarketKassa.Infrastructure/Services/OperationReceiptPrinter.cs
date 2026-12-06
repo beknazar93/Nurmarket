@@ -38,7 +38,7 @@ public static class OperationReceiptPrinter
             originalReceiptNumber, lines, refundTotal, reason, isWholeSale, cashierName, barcodes), "возврата");
     }
 
-    private static string? TryFiscalReturnText(string saleId)
+    internal static string? TryFiscalReturnText(string saleId)
     {
         try
         {
@@ -58,7 +58,7 @@ public static class OperationReceiptPrinter
                 if (ok.Id is not null)
                 {
                     FiscalServerReceipt.PrintedReturns.Add(ok.Id);
-                    return FiscalServerReceipt.Marker + ok.Text;
+                    return EkassaCompactReceipt.Compose(ok.Text!, TryEkassaPrintAnswer(saleId), ok.Id, ok.Fd); // 2026-12-04: компактный вид по ekassa_print_returns[]
                 }
                 if (fresh.Any(r => string.Equals(r.Status, "error", StringComparison.OrdinalIgnoreCase)))
                     break;
@@ -72,6 +72,27 @@ public static class OperationReceiptPrinter
             PosLogger.Log($"eKassa: фискальный возврат продажи {saleId}: {ex.Message} — обычный чек.", "WARNING");
         }
         return null;
+    }
+
+    /// <summary>2026-12-04: сколько ждём поля ekassa_print_returns для компактного вида (возврат в eKassa уже пробит — ответ обычно мгновенный).</summary>
+    private static readonly TimeSpan EkassaPrintWait = TimeSpan.FromSeconds(5);
+
+    /// <summary>2026-12-04: ответ pos/sales/{id}/receipt/ с полями фискального чека — только при виде «Компактный». Не получен — пустой ответ,
+    /// печатается уже полученный receipt_txt возврата.</summary>
+    private static System.Text.Json.JsonElement TryEkassaPrintAnswer(string saleId)
+    {
+        if (!ReceiptStyle.IsCompact || PosApp.SalesApi is not NurMarketKassa.Services.Api.SalesApiService api)
+            return default;
+        try
+        {
+            using var cts = new CancellationTokenSource(EkassaPrintWait);
+            return api.PosFiscalReceiptAsync(saleId, cts.Token).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"eKassa: поля фискального чека возврата по продаже {saleId} не получены ({ex.Message}) — печатаю текст сервера.", "PRINTER");
+            return default;
+        }
     }
 
     /// <summary>2026-10-06 (О-30, магазин одежды): чек обмена — что вернули, что выдали, доплата или сдача.</summary>

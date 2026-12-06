@@ -890,13 +890,13 @@ public sealed class TariffCustomWindow : Window
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             var order = await _api.SubmitCustomAsync(codes, SelectionModules(), removed, _period, key, cts.Token).ConfigureAwait(true);
             _attemptKey = null;
-            // 2026-11-21 (живая проверка на ТЕСТ Своё): сервер отдаёт номер заявки GUID-ом (36 знаков) — в тексте это некрасиво; длинный номер показываем первыми 8 знаками.
-            var shownId = order.OrderId.Length > 12 ? order.OrderId[..8].ToUpperInvariant() : order.OrderId;
-            _done.Text = T($"Заявка №{shownId} принята — менеджер свяжется с вами. Платить сейчас ничего не нужно.",
-                $"№{shownId} өтүнүч кабыл алынды — менеджер сиз менен байланышат. Азыр эч нерсе төлөбөйсүз.",
-                $"Request No. {shownId} received — a manager will contact you. Nothing to pay now.",
-                $"{shownId} numaralı talep alındı — bir yönetici sizinle iletişime geçecek. Şimdi ödeme gerekmez.",
-                $"№{shownId} ariza qabul qilindi — menejer siz bilan bog'lanadi. Hozir to'lash shart emas.");
+            // 2026-12-05: сервер отдаёт номер заявки служебным кодом (GUID) — не показываем ни целиком, ни обрезком; короткий настоящий номер — показываем.
+            var shownId = StaffNames.IsServiceId(order.OrderId) || order.OrderId.Length is 0 or > 12 ? "" : " №" + order.OrderId;
+            _done.Text = T($"Заявка{shownId} принята — менеджер свяжется с вами. Платить сейчас ничего не нужно.",
+                $"Өтүнүч{shownId} кабыл алынды — менеджер сиз менен байланышат. Азыр эч нерсе төлөбөйсүз.",
+                $"Request{shownId} received — a manager will contact you. Nothing to pay now.",
+                $"Talep{shownId} alındı — bir yönetici sizinle iletişime geçecek. Şimdi ödeme gerekmez.",
+                $"Ariza{shownId} qabul qilindi — menejer siz bilan bog'lanadi. Hozir to'lash shart emas.");
             _done.IsVisible = true;
             foreach (var row in _packRows.Values)
                 row.Box.IsEnabled = false;

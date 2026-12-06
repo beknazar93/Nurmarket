@@ -243,7 +243,7 @@ public sealed class ReservationsWindow : Window
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("2.4*,0.9*,2*,1.2*,Auto"), Margin = new Thickness(0, 6), Tag = "reservation-row" };
         var cells = new[]
         {
-            r.ProductName.Length > 0 ? r.ProductName : r.ProductId,
+            ReadableNames.ProductById(r.ProductId, r.ProductName), // 2026-12-05: без служебного номера
             ServerStock.Q(r.Qty),
             r.Comment.Length > 0 ? r.Comment : "—",
             r.ExpiresAt is { } e ? T("до ", "чейин ", "until ", "şu tarihe kadar ", "gacha ") + e.ToString("dd.MM.yyyy") : "—",

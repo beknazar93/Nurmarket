@@ -99,7 +99,9 @@ public partial class AccountView : UserControl
         CashboxText.Text = string.IsNullOrWhiteSpace(session.PosCashboxDisplayName) ? "—" : session.PosCashboxDisplayName;
         ShiftText.Text = string.IsNullOrWhiteSpace(session.ActiveShiftId)
             ? Tr.T("не открыта", "ачылган эмес", "not open", "açık değil", "ochilmagan")
-            : Tr.T("открыта", "ачык", "open", "açık", "ochiq") + " · №" + session.ActiveShiftId![..Math.Min(8, session.ActiveShiftId.Length)].ToUpperInvariant();
+            // 2026-12-05: вместо «№» с обрезком служебного номера — когда смена открыта (если касса это уже знает)
+            : Tr.T("открыта", "ачык", "open", "açık", "ochiq")
+              + (NurMarketKassa.Core.Contracts.ShiftAgeWarning.Get(session.ActiveShiftId) is { } openedAt ? " · " + ReadableNames.Shift(openedAt) : "");
     }
 
     private async Task LoadAsync()

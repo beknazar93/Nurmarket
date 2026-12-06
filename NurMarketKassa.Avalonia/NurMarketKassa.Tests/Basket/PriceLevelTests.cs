@@ -177,6 +177,24 @@ public sealed class PriceLevelTests : IDisposable
         result.FromCache.Should().BeTrue();
     }
 
+    /// <summary>2026-12-05 (оплата на плохой связи, п. 2): расчёт цен уровня идёт до окна оплаты — молчащий сервер ждём не дольше 2 с (раньше 15 с), дальше цены из памяти.</summary>
+    [Fact]
+    public async Task Pricing_SilentServer_TakesMemoryInTwoSeconds()
+    {
+        PriceLevelCache.Remember("l1", new Dictionary<string, decimal> { ["p1"] = 480m });
+        _fake.Slow("POST", "/api/main/price-levels/quote/", TimeSpan.FromSeconds(10), "{\"items\":[]}");
+        await ApiAsync();
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = await PriceLevelPricing.ResolveAsync("c1", "l1", Lines());
+        watch.Stop();
+        Console.WriteLine($"A2 уровень цен, сервер молчит: {watch.Elapsed.TotalSeconds:0.0} с");
+
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3));
+        result.FromCache.Should().BeTrue();
+        result.PriceByItem["i1"].Should().Be(480m);
+    }
+
     [Fact]
     public async Task Pricing_OnlineQuoteWithoutProduct_DoesNotTakeStaleMemory()
     {

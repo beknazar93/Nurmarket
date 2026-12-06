@@ -944,18 +944,19 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 DateTime.TryParse(closedProp.GetString(), out var closedDt) ? closedDt : DateTime.MinValue;
 
             var idText = row.TryGetProperty("id", out var idProp) ? (idProp.GetString() ?? "") : "";
-            var shortId = idText.Length >= 8 ? idText[..8].ToUpperInvariant() : idText.ToUpperInvariant();
 
             var salesCount = row.TryGetProperty("sales_count", out var scProp) && scProp.ValueKind == JsonValueKind.Number
                 ? scProp.GetInt32() : 0;
             var salesTotal = row.TryGetProperty("sales_total", out var stProp) ? ParseDecimal(stProp) : 0m;
             var cashboxName = row.TryGetProperty("cashbox_name", out var cbProp) ? (cbProp.GetString() ?? "—") : "—";
             var cashierName = row.TryGetProperty("cashier_display", out var chProp) ? (chProp.GetString() ?? "—") : "—";
+            StaffNames.RememberFrom(row); // 2026-12-05: пара «номер — имя» пригодится там, где сервер даёт только номер
             var cashboxId = TryCashboxId(row) ?? "";
 
             return new ShiftCardVm
             {
-                Title = $"{Tr.T("Смена", "Смена", "Shift", "Vardiya", "Smena")} #{shortId}",
+                // 2026-12-05: вместо обрезка служебного номера — дата и время открытия (две смены за день различаются временем)
+                Title = ReadableNames.Shift(openedAt == DateTime.MinValue ? null : openedAt),
                 IsOpen = isOpen,
                 StatusText = isOpen
                     ? Tr.T("Открыта", "Ачык", "Open", "Açık", "Ochiq")

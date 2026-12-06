@@ -279,7 +279,7 @@ public partial class MainWindow : Window
 
         // Разделы владельца в кассе — в автономном режиме и на тарифе «Старт» (см.
         // AppMode.ShowOwnerSectionsInKassa). С «Стандарта» они в программе «NurMarket Владелец»,
-        // которая ставится вместе с кассой (ярлык создаёт OwnerShortcuts при установке и обновлении).
+        // которая ставится вместе с кассой (ярлык — OwnerShortcuts; с 04.12.2026 ставить ли его, решает тариф: OwnerShortcutFlow).
         NurMarketKassa.Services.AppMode.OwnerSectionsInKassa =
             App.GetRequiredService<IAutonomousAuthService>().IsCurrentSessionAutonomous;
         // 2026-10-02: прокат (одежда и услуги). Залог приходуется в кассу смены — перед прокатом
@@ -311,6 +311,8 @@ public partial class MainWindow : Window
             if (Authorize(PosPermissions.ViewSettings))
                 _ = PosDialogHost.ShowAsync(new CartRemovalsWindow(), this);
         };
+        // 2026-12-04 (этап 1 «касса и программа владельца вместе»): «Доп. функции» (MainWindow.Extras.cs).
+        _viewModel.SideMenu.NavigateExtrasAction ??= NavigateExtras;
         // 2026-10-02: «Оформить как прокат» из окна оплаты.
         _viewModel.Basket.RentalFromCart ??= async (items, clientId, clientName) =>
         {
@@ -2606,6 +2608,9 @@ public partial class MainWindow : Window
             return;
         StartWorkTimeWatch();
         StartMidnightShiftWatch(); // 2026-11-28: автозакрытие смены в 23:59 (только «Продуктовый», только если было движение)
+        StartOwnerShortcutWatch(); // 2026-12-04: ярлык программы владельца по тарифу (MainWindow.OwnerShortcut.cs)
+        PhoneRequestBar.Released += RestoreScannerFocus; // 2026-12-05: «укажите номер телефона» — после кнопок фокус снова у сканера
+        PhoneRequestBar.Start();
 
         // Здесь (а не в InitializeApplicationAsync) — окно уже гарантированно видимо и может
         // быть owner'ом диалога, независимо от того, был ли _appInitialized уже true к этому
@@ -3098,6 +3103,8 @@ public partial class MainWindow : Window
         _shiftWatchTimer?.Stop(); // 2026-10-22 (П1)
         StopWorkTimeWatch(); // 2026-11-08: слежение за рабочим временем и бездействием
         StopMidnightShiftWatch(); // 2026-11-28
+        _ownerShortcutTimer?.Stop(); // 2026-12-04
+        PhoneRequestBar.Stop(); // 2026-12-05
         _balanceRefreshTimer?.Stop(); // 2026-10-27: разовый таймер обновления остатка не должен пережить окно
         ServerOutageMonitor.QueueFlushed -= OnQueueFlushed;
         MarketSpheres.Changed -= OnMarketSphereChanged;
@@ -3223,7 +3230,8 @@ public partial class MainWindow : Window
             if (string.Equals(_foreignShiftToastShiftId, key, StringComparison.OrdinalIgnoreCase))
                 return;
             _foreignShiftToastShiftId = key;
-            var who = string.IsNullOrWhiteSpace(cashierName) ? cashierId : cashierName!;
+            NurMarketKassa.Services.StaffNames.Remember(cashierId, cashierName);
+            var who = NurMarketKassa.Services.StaffNames.Display(cashierId, cashierName); // 2026-12-05: имя, а не служебный номер (номер остаётся в журнале)
             PosLogger.Log($"Открытая смена {key} принадлежит другому кассиру ({who}, id {cashierId}); за кассой id {me}.", "SHIFT");
             _ = PosAlertDialog.ShowAsync(this, Tr.T("Внимание", "Көңүл буруңуз", "Warning", "Uyarı", "Diqqat"),
                 Tr.T($"Смена открыта кассиром «{who}». Продажи запишутся на его смену. Если за кассой вы — закройте эту смену (Z) и откройте свою.",
@@ -3970,6 +3978,9 @@ public partial class MainWindow : Window
                 }
             }
 
+            if (!_session.IsShiftOpen)
+                _shiftTotals = null; // 2026-12-05: смену закрыли (в том числе не отсюда)
+
             _viewModel.Toolbar.RefreshUserTitle();
             _viewModel.Toolbar.Status.RefreshFromSession();
             UpdateShiftBalanceUi();
@@ -4045,6 +4056,7 @@ public partial class MainWindow : Window
 
         NurMarketKassa.App.SyncToSession(_session);
         App.PosCashboxId = NurMarketKassa.App.PosCashboxId;
+        DismissMidnightClosedNotice(); // 2026-12-05
         // 2026-11-08: автоотметка прихода в табеле (если включена в настройках; по умолчанию выкл) — к деньгам смены отношения не имеет.
         StaffAutoMark.OnShiftOpened();
 
@@ -4124,8 +4136,9 @@ public partial class MainWindow : Window
     private int _shiftClosing;
 
     /// <param name="keepCart">2026-11-28: true — автозакрытие в 23:59 (MainWindow.MidnightShift.cs): чек в корзине не стирается, кассир продолжит его после открытия новой смены.</param>
+    /// <param name="onClosed">2026-12-05: смена только что закрыта (до окон и отчёта Z) — автозакрытие берёт отсюда время.</param>
     private async Task ApplyShiftClosedAsync(decimal? closingCash, bool allowWithoutShiftsRight = false,
-        ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null, bool keepCart = false)
+        ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null, bool keepCart = false, Action? onClosed = null)
     {
         if (!_session.IsShiftOpen || (!allowWithoutShiftsRight && !AuthorizeShifts()))
             return;
@@ -4143,7 +4156,7 @@ public partial class MainWindow : Window
         _viewModel.Catalog.StatusText = closingStatus;
         try
         {
-            await ApplyShiftClosedCoreAsync(closingCash, allowWithoutShiftsRight, reportBeforeClose, totalsFromCloseDialog, keepCart).ConfigureAwait(true);
+            await ApplyShiftClosedCoreAsync(closingCash, allowWithoutShiftsRight, reportBeforeClose, totalsFromCloseDialog, keepCart, onClosed).ConfigureAwait(true);
         }
         finally
         {
@@ -4239,7 +4252,7 @@ public partial class MainWindow : Window
         OfflinePendingSalesStore.LoadPendingForSync().Count(e => string.Equals(e.ShiftId, shiftId, StringComparison.OrdinalIgnoreCase));
 
     private async Task ApplyShiftClosedCoreAsync(decimal? closingCash, bool allowWithoutShiftsRight,
-        ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null, bool keepCart = false)
+        ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null, bool keepCart = false, Action? onClosed = null)
     {
         NurMarketKassa.App.SyncFromSession(_session);
         // Захватываем ДО закрытия — CloseShiftAsync при успехе обнуляет ActiveShiftId, а
@@ -4296,6 +4309,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        onClosed?.Invoke(); // 2026-12-05
+        _shiftTotals = null; // 2026-12-05: итоги закрытой смены не должны попасть в X следующей
         // 2026-11-02 (приёмка 1.17.73, п. 1): «Смена закрыта офлайн… не отправлено N» и любые предупреждения при закрытии — окном (плашка
         // гасла через несколько секунд, а там числа и что делать дальше); обычное «смена закрыта» — плашка.
         if (!string.IsNullOrWhiteSpace(result.InfoMessage))
@@ -4320,7 +4335,7 @@ public partial class MainWindow : Window
 
         if (!keepCart)
             _viewModel.Basket.ClearAfterShiftClose(shiftIdBeforeClose); // 2026-10-17, этап 4: смена — для журнала удалений
-        else
+        else if (_viewModel.Basket.HasItems)
             PosLogger.Log("Закрытие смены: чек в корзине сохранён (автозакрытие).", "SHIFT"); // 2026-11-28
         NurMarketKassa.App.SyncToSession(_session);
 
@@ -4456,7 +4471,8 @@ public partial class MainWindow : Window
         try
         {
             ShiftModel? shift = null;
-            if (!ServerOutageMonitor.IsOutage && !shiftId.StartsWith("offline-", StringComparison.OrdinalIgnoreCase))
+            if (!ServerOutageMonitor.IsOutage && !shiftId.StartsWith("offline-", StringComparison.OrdinalIgnoreCase)
+                && !App.GetRequiredService<IAutonomousAuthService>().IsCurrentSessionAutonomous) // 2026-12-05: автономной смены на сервере нет
             {
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(_windowCts.Token);
                 cts.CancelAfter(TimeSpan.FromSeconds(8));
@@ -4471,27 +4487,20 @@ public partial class MainWindow : Window
                 }
             }
 
-            var totals = _shiftTotals;
-            shift ??= new ShiftModel
+            // 2026-12-05: без ответа сервера (автономный режим, обрыв, таймаут) — цифры по данным кассы; раньше был только снимок _shiftTotals, и выручка выходила 0.
+            var fromTill = shift is null;
+            if (shift is null)
             {
-                Id = shiftId,
-                ShiftNumber = shiftId,
-                OpenedAt = totals?.OpenedAt,
-                Cashier = NurMarketKassa.PosApp.CurrentUserDisplayName ?? "—",
-                Status = "Активна", // 2026-10-27 (Н-12): один признак статуса с ShiftHistoryService (ShiftModel.IsActive), иначе значок серый
-                Revenue = totals?.TotalSales ?? 0m,
-                OpeningCash = totals?.OpeningCash,
-                CashSales = totals?.CashSales,
-                NonCashSales = totals?.NonCashSales,
-                DebtSales = totals?.DebtSales,
-                SalesCount = totals?.SalesCount,
-                ExpenseTotal = totals?.ExpenseTotal,
-                IncomeTotal = totals?.IncomeTotal,
-            };
+                var totals = _shiftTotals;
+                var openedAt = totals?.OpenedAt ?? ShiftAgeWarning.Get(shiftId);
+                shift = ShiftClosedReportBuilder.BuildOpen(shiftId, totals, LocalShiftTotals.Compute(shiftId, openedAt), openedAt,
+                    NurMarketKassa.PosApp.CurrentUserDisplayName ?? "—", EffectiveShiftCashBalance);
+            }
             var dialog = new ShiftDetailsDialog(shift)
             {
                 Title = Tr.T("X-отчёт (смена не закрывается)", "X-отчёт (смена жабылбайт)", "X-report (the shift stays open)",
                     "X raporu (vardiya kapanmaz)", "X-hisobot (smena yopilmaydi)"),
+                LocalReport = fromTill, // 2026-12-05: сервер не ответил — окно его не подгружает и не пишет «Ещё не на сервере»
             };
             PosLogger.Log($"X-отчёт открыт: смена {shiftId}.", "SHIFT");
             await PosDialogHost.ShowAsync(dialog, this).ConfigureAwait(true);

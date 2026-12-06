@@ -95,7 +95,7 @@ public static class SupportLogService
         var company = CompanyInfoService.LastCompany?.Name;
         if (string.IsNullOrWhiteSpace(company))
             company = UserPreferences.Instance.StoreName;
-        var version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "?";
+        var version = AppVersionInfo.CurrentVersion.ToString(3); // 2026-12-05
         var sb = new StringBuilder()
             .AppendLine(title)
             .AppendLine($"Компания: {(string.IsNullOrWhiteSpace(company) ? "—" : company)}")

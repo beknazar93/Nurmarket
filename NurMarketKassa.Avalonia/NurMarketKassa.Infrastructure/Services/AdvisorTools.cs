@@ -291,7 +291,8 @@ public sealed class AdvisorToolDispatcher
             timeout.CancelAfter(CallTimeout);
             var work = RunAsync(name, args, timeout.Token, a => area = a);
             var delay = Task.Delay(CallTimeout, ct);
-            if (await Task.WhenAny(work, delay).ConfigureAwait(false) != work)
+            // 2026-12-05: у отмены и у ожидания один срок — отмена могла сработать первой, и вместо «НЕ УСПЕЛО» выходила «ошибка программы».
+            if (await Task.WhenAny(work, delay).ConfigureAwait(false) != work || (work.IsCanceled && timeout.IsCancellationRequested))
             {
                 ct.ThrowIfCancellationRequested();
                 timeout.Cancel();

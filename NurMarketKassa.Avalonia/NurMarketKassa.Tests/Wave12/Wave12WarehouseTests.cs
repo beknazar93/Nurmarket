@@ -240,10 +240,11 @@ public sealed class Wave12WarehouseTests : IDisposable
     {
         CatalogProductTileVm.IsLow(20, 50).Should().BeTrue("минимум 50, остаток 20 → заканчивается (ДО: порог 10 для всех)");
         CatalogProductTileVm.IsLow(20, null).Should().BeFalse();
-        CatalogProductTileVm.IsLow(9, null).Should().BeTrue();
+        CatalogProductTileVm.IsLow(9, null).Should().BeFalse("2026-12-05: без минимума «ниже минимума» нет, как на сервере");
+        CatalogProductTileVm.IsLow(0, null).Should().BeTrue("нет в наличии подсвечивается");
         CatalogProductTileVm.IsLow(9, 2).Should().BeFalse("минимум 2, остаток 9 → не заканчивается (ДО: помечался при 9)");
         CatalogProductTileVm.IsLow(2, 2).Should().BeTrue();
-        CatalogProductTileVm.IsLow(5, 0).Should().BeTrue("0 = минимум не задан → общий порог 10");
+        CatalogProductTileVm.IsLow(5, 0).Should().BeFalse("0 = минимум не задан");
 
         var tile = new CatalogProductTileVm("m1", "Товар", "10,00 сом", false, null) { Quantity = 20 };
         tile.IsLowStock.Should().BeFalse();

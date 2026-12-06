@@ -17,6 +17,8 @@ public sealed class ReceiptTapeSettingsCard : Border
     private readonly ComboBox _size = new() { Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _align = new() { Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBox _caption = new() { Height = 44, MaxLength = 40 };
+    // 2026-12-04 (компактный чек по примеру владельца): вид чека продажи.
+    private readonly ComboBox _style = new() { Name = "ReceiptStyleCombo", Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Border _paper = new() { Width = PaperPx, Background = Brushes.White, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly StackPanel _paperBody = new() { Orientation = Orientation.Vertical };
     private bool _loading;
@@ -49,6 +51,8 @@ public sealed class ReceiptTapeSettingsCard : Border
                  })
             _align.Items.Add(new ComboBoxItem { Content = s });
         _caption.Watermark = Tr.T("Без подписи", "Жазуусуз", "No caption", "Yazısız", "Yozuvsiz");
+        _style.Items.Add(new ComboBoxItem { Content = Tr.T("Обычный", "Кадимки", "Standard", "Standart", "Oddiy") });
+        _style.Items.Add(new ComboBoxItem { Content = Tr.T("Компактный", "Ыкчам", "Compact", "Kompakt", "Ixcham") });
 
         var root = new StackPanel { Spacing = 12 };
         root.Children.Add(new TextBlock { Text = Tr.T("Отступы и QR чека", "Чектин отступтары жана QR", "Receipt margins and QR", "Fiş boşlukları ve QR", "Chek chetlari va QR"), Classes = { "SettingsCardTitle" }, FontSize = 14 });
@@ -58,6 +62,8 @@ public sealed class ReceiptTapeSettingsCard : Border
             "If the tape comes out with a large blank space, reduce the margins. The bottom margin must be enough for the cutter not to touch the last line: many printers need at least 6–8 mm.",
             "Şerit büyük boşlukla çıkıyorsa boşlukları azaltın. Alt boşluk, bıçağın son satıra değmeyeceği kadar olmalı: birçok yazıcı için en az 6–8 mm gerekir.",
             "Lenta katta bo'sh joy bilan chiqsa — chetlarni kamaytiring. Pastki chet pichoq oxirgi qatorga tegmasligi uchun yetarli bo'lishi kerak: ko'p printerlarda kamida 6–8 mm kerak.")));
+        root.Children.Add(Field(Tr.T("Вид чека продажи", "Сатуу чегинин көрүнүшү", "Sales receipt layout", "Satış fişi görünümü", "Savdo cheki ko'rinishi"), _style));
+        root.Children.Add(Hint(StyleHint));
         root.Children.Add(Field(Tr.T("Отступ сверху (мм)", "Жогорку отступ (мм)", "Top margin (mm)", "Üst boşluk (mm)", "Yuqori chet (mm)"), _top));
         root.Children.Add(Field(Tr.T("Отступ снизу перед отрезкой (мм)", "Кесүүдөн мурунку төмөнкү отступ (мм)", "Bottom margin before cut (mm)", "Kesmeden önce alt boşluk (mm)", "Kesishdan oldin pastki chet (mm)"), _bottom));
         root.Children.Add(Field(Tr.T("Размер QR", "QR өлчөмү", "QR size", "QR boyutu", "QR o'lchami"), _size));
@@ -81,6 +87,17 @@ public sealed class ReceiptTapeSettingsCard : Border
         _caption.TextChanged += (_, _) => Refresh();
         Load(UserPreferences.Instance);
     }
+
+    /// <summary>2026-12-04: пояснение к виду чека — общее для карточки и редактора чека.</summary>
+    internal static string StyleHint => Tr.T(
+        "Компактный: товар в две строки, внизу QR слева и реквизиты справа; размер шрифта чека из настроек на него не действует. Фискальный чек eKassa — тоже компактный, если сервер прислал все данные; иначе текст сервера.",
+        "Ыкчам: товар эки сапта, астында солдо QR жана оңдо реквизиттер; жөндөөлөрдөгү чек шрифтинин өлчөмү ага таасир этпейт. eKassa фискалдык чеги да ыкчам, эгер сервер бардык маалыматты жиберсе; болбосо сервердин тексти.",
+        "Compact: each item in two lines, QR on the left and details on the right at the bottom; the receipt font size setting does not apply to it. An eKassa fiscal receipt is compact too when the server sends all its data; otherwise the server text.",
+        "Kompakt: her ürün iki satır, altta solda QR, sağda bilgiler; ayarlardaki fiş yazı boyutu ona uygulanmaz. eKassa mali fişi de sunucu tüm bilgileri gönderirse kompakt; aksi halde sunucu metni.",
+        "Ixcham: har bir tovar ikki qatorda, pastda chapda QR, o'ngda rekvizitlar; sozlamalardagi chek shrifti o'lchami unga ta'sir qilmaydi. eKassa fiskal cheki ham server barcha ma'lumotni yuborsa ixcham; aks holda server matni.");
+
+    /// <summary>2026-12-04: выбран «Компактный» чек (ещё не сохранённое значение поля).</summary>
+    public bool Compact { get => _style.SelectedIndex == 1; set => _style.SelectedIndex = value ? 1 : 0; }
 
     private static TextBlock Hint(string text) => new() { Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Classes = { "FieldLabel" } };
 
@@ -113,7 +130,7 @@ public sealed class ReceiptTapeSettingsCard : Border
     /// <summary>2026-12-02: «Редактор чека» сохранил отступы и QR — карточка показывает то же (иначе «Сохранить» страницы записало бы старые значения поверх).</summary>
     public void SetLook(ReceiptTapeLook look)
     {
-        var p = new UserPreferences();
+        var p = new UserPreferences { ReceiptCompact = Compact }; // 2026-12-04: вид чека этим не меняется
         look.ApplyTo(p);
         Load(p);
     }
@@ -126,6 +143,7 @@ public sealed class ReceiptTapeSettingsCard : Border
         _size.SelectedIndex = Math.Clamp(p.ReceiptQrSize, 0, 2);
         _align.SelectedIndex = ReceiptQrSizes.Align(p.ReceiptQrAlign);
         _caption.Text = ReceiptQrSizes.Caption(p.ReceiptQrCaption);
+        Compact = p.ReceiptCompact;
         _loading = false;
         Refresh();
     }
@@ -137,6 +155,7 @@ public sealed class ReceiptTapeSettingsCard : Border
         p.ReceiptQrSize = SizeIndex;
         p.ReceiptQrAlign = AlignIndex;
         p.ReceiptQrCaption = CaptionValue;
+        p.ReceiptCompact = Compact;
     }
 
     /// <summary>Предпросмотр «бумаги» 1:2 (1 мм = 4 px, 1 точка принтера = 0,5 px): верхний отступ, подпись, QR по раскладке печати, нижний отступ и линия отреза.</summary>
@@ -154,7 +173,7 @@ public sealed class ReceiptTapeSettingsCard : Border
         if (caption.Length > 0)
             _paperBody.Children.Add(new TextBlock
             {
-                Text = caption.ToUpperInvariant(), Foreground = Brushes.Black, FontSize = 11, FontWeight = FontWeight.SemiBold,
+                Text = caption.ToUpperInvariant(), Foreground = Brushes.Black, FontSize = 12, FontWeight = FontWeight.SemiBold, // 2026-12-05: кегль не меньше 12
                 HorizontalAlignment = align == 0 ? HorizontalAlignment.Left : align == 2 ? HorizontalAlignment.Right : HorizontalAlignment.Center,
                 Margin = new Thickness(4, 4, 4, 0),
             });

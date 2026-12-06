@@ -96,6 +96,11 @@ public sealed class LabelTemplate
     /// генерации этикетки.</summary>
     public string? SkuCustomText { get; set; }
 
+    /// <summary>2026-12-04 (владелец: «добавь возможность добавить плу весовых товаров в … ценники»): крупный «ПЛУ» полосой внизу этикетки весового товара
+    /// (<see cref="PluLabels.WithBand"/>). Выключено по умолчанию и в файл не пишется — прежние шаблоны выглядят и сохраняются как раньше.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PluBand { get; set; }
+
     /// <summary>2026-11-19: «Рамка» (веб-редактор ценников) — тонкая рамка по контуру этикетки. Поля нет в старом файле — false, вид прежних шаблонов не меняется.</summary>
     public bool Frame { get; set; }
 
@@ -139,6 +144,7 @@ public sealed class LabelTemplate
         PriceCurrencyText = PriceCurrencyText,
         PriceHideDecimals = PriceHideDecimals,
         SkuCustomText = SkuCustomText,
+        PluBand = PluBand,
         Frame = Frame,
         FrameThicknessMm = FrameThicknessMm,
         FrameRadiusMm = FrameRadiusMm,

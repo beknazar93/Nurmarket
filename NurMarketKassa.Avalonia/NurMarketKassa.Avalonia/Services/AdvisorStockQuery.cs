@@ -504,9 +504,9 @@ public static class AdvisorStockQuery
                 found = rows.Where(r => r.Qty < -1e-9).OrderBy(r => r.Qty);
                 title = T("Товары с отрицательным остатком", "Калдыгы терс товарлар", "Products with negative stock", "Stoku negatif ürünler", "Qoldig'i manfiy mahsulotlar"); break;
             case Kind.Low:
-                found = rows.Where(r => r.Qty > 1e-9 && r.Qty < CatalogProductTileVm.LowStockQuantityThreshold).OrderBy(r => r.Qty);
-                title = T($"Заканчиваются (остаток меньше {CatalogProductTileVm.LowStockQuantityThreshold:0})", $"Түгөнүп жатат (калдыгы {CatalogProductTileVm.LowStockQuantityThreshold:0}дан аз)", $"Running low (stock under {CatalogProductTileVm.LowStockQuantityThreshold:0})",
-                    $"Azalıyor (stok {CatalogProductTileVm.LowStockQuantityThreshold:0}'dan az)", $"Tugayapti (qoldiq {CatalogProductTileVm.LowStockQuantityThreshold:0} dan kam)");
+                found = rows.Where(r => r.Tile.IsRunningLow).OrderBy(r => r.Qty); // 2026-12-05: одно правило с сервером и «Складом»
+                title = T("Заканчиваются (не выше минимального остатка)", "Түгөнүп жатат (минималдуу калдыктан жогору эмес)", "Running low (at or below the minimum stock)",
+                    "Azalıyor (asgari stokta veya altında)", "Tugayapti (minimal qoldiqdan oshmaydi)");
                 nav = "warehouse.low"; canOrder = true; break;
             case Kind.NoBarcode:
                 found = rows.Where(r => string.IsNullOrWhiteSpace(r.Tile.Barcode)).OrderBy(r => r.Tile.Title, StringComparer.CurrentCultureIgnoreCase);

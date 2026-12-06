@@ -149,7 +149,7 @@ public sealed record ReturnEditState(
             (int)Num(x, "version"), voided, canEdit == true && !voided, canVoid == true && !voided, canEdit is not null || canVoid is not null,
             Date(x, "closed_at") ?? Date(x, "posted_at"), Date(x, "editable_until"), Date(x, "server_now"), Str(x, "edit_block_reason"),
             // 2026-11-11: поля voided_* реального сервера (voided_reason / voided_by) — плюс прежние имена из нашего ТЗ
-            Date(x, "voided_at"), First(x, "voided_by_name", "voided_by"), First(x, "void_reason", "voided_reason"), First(x, "void_approved_by_name", "voided_approved_by_name"), (int)Num(x, "edit_count"),
+            Date(x, "voided_at"), StaffNames.Show(First(x, "voided_by_name", "voided_by")), First(x, "void_reason", "voided_reason"), First(x, "void_approved_by_name", "voided_approved_by_name"), (int)Num(x, "edit_count"),
             receivedUtc ?? DateTime.UtcNow, ParseOwnerOverride(x), ParseEditableFields(x));
     }
 
@@ -771,7 +771,15 @@ public sealed class ReturnEditApi
         {
             throw ReturnEditErrors.Classify(ex);
         }
-        return ParseHistory(d);
+        var history = ParseHistory(d);
+        if (history.Any(h => h.User == StaffNames.Unknown))
+        {
+            var rows = d.ValueKind == JsonValueKind.Object && d.TryGetProperty("results", out var r) ? r : d;
+            if (rows.ValueKind == JsonValueKind.Array)
+                await StaffNames.EnsureAsync(rows.EnumerateArray().Select(x => (string?)ReturnEditState.Str(x, "user")).ToList(), ct).ConfigureAwait(false);
+            history = ParseHistory(d); // 2026-12-05: имена после запроса списка сотрудников
+        }
+        return history;
     }
 
     public static List<ReturnHistoryEntry> ParseHistory(JsonElement d)
@@ -787,6 +795,7 @@ public sealed class ReturnEditApi
                 continue;
             var user = ReturnEditState.Str(x, "user_name") is { Length: > 0 } u ? u
                 : x.TryGetProperty("user", out var uo) && uo.ValueKind == JsonValueKind.Object ? ReturnEditState.Str(uo, "name") : ReturnEditState.Str(x, "user");
+            user = StaffNames.Show(user); // 2026-12-05: служебный номер — именем
             JsonElement? snapshot = x.TryGetProperty("snapshot", out var s) && s.ValueKind == JsonValueKind.Object ? s.Clone() : null;
             var diff = x.TryGetProperty("diff", out var df) ? df.ValueKind == JsonValueKind.String ? df.GetString() ?? "" : df.ValueKind == JsonValueKind.Array ? df.GetRawText() : "" : "";
             list.Add(new ReturnHistoryEntry((int)ReturnEditState.Num(x, "version"), ReturnEditState.Str(x, "action").ToLowerInvariant(),

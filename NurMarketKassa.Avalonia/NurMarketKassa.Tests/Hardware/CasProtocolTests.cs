@@ -10,6 +10,7 @@ namespace NurMarketKassa.Tests.Hardware;
 
 /// <summary>2026-11-13: весы CAS. Эталоны — hex-примеры документа CAS «CL5000J Communication Protocol» (05.10.2007, Rev 1.0, стр. 2–8): кадры записи PLU, стирания,
 /// чтения штрихкода, ответы весов. Сеть — только локальная «ловушка» 127.0.0.1 (на настоящие весы тесты ничего не шлют).</summary>
+[Collection("ScaleNetworkTests")] // 2026-12-05: сетевая имитация весов со сроком ответа — не параллельно (под общей нагрузкой ответ не успевал: NoReply)
 public sealed class CasProtocolTests
 {
     private static byte[] H(string hex) => Convert.FromHexString(hex.Replace(" ", ""));
@@ -164,10 +165,23 @@ public sealed class CasProtocolTests
     [Fact]
     public void BarcodeSample_IsReadByKassaParser()
     {
-        var sample = CasBarcodeFormat.BuildSample("DDIIIIIWWWWWC", 20, 12, 392)!;
-        WeightBarcodeParser.TryParse(sample, out var parsed).Should().BeTrue();
-        parsed.ProductCode.TrimStart('0').Should().Be("12");
-        parsed.Value.Should().BeApproximately(0.392, 0.0005);
+        // 2026-12-05 (нестабильные прогоны): настройки парсера общие на процесс — ставим заводские на время проверки и возвращаем.
+        var saved = (WeightBarcodeParser.Layout, WeightBarcodeParser.Mode, WeightBarcodeParser.AmountUnit, WeightBarcodeParser.AmountPrefixes, WeightBarcodeParser.WeightPrefixes, WeightBarcodeParser.CustomLayouts);
+        try
+        {
+            (WeightBarcodeParser.Layout, WeightBarcodeParser.Mode, WeightBarcodeParser.AmountUnit) = ("plu", "auto", "tiyin");
+            WeightBarcodeParser.AmountPrefixes = new HashSet<string>();
+            WeightBarcodeParser.WeightPrefixes = new HashSet<string>();
+            WeightBarcodeParser.CustomLayouts = Array.Empty<NurMarketKassa.Core.Domain.WeightBarcodeCustomLayout>();
+            var sample = CasBarcodeFormat.BuildSample("DDIIIIIWWWWWC", 20, 12, 392)!;
+            WeightBarcodeParser.TryParse(sample, out var parsed).Should().BeTrue();
+            parsed.ProductCode.TrimStart('0').Should().Be("12");
+            parsed.Value.Should().BeApproximately(0.392, 0.0005);
+        }
+        finally
+        {
+            (WeightBarcodeParser.Layout, WeightBarcodeParser.Mode, WeightBarcodeParser.AmountUnit, WeightBarcodeParser.AmountPrefixes, WeightBarcodeParser.WeightPrefixes, WeightBarcodeParser.CustomLayouts) = saved;
+        }
     }
 
     // ------------------------------------------------------------------ настройки и файл

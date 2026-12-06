@@ -160,7 +160,7 @@ public static class ScalesGate
     /// <summary>Что показать плашкой на странице весов: льгота идёт — «станут платными…»; закрыто — «отдельное дополнение…»; иначе null.</summary>
     public static string? NoticeText()
     {
-        if (TariffGate.ScalesIncludedInPlan)
+        if (TariffGate.ScalesIncludedInPlan || TariffGate.ScalesAutonomousKassa) // 2026-12-05: автономной кассе дополнение не предлагаем
             return null;
         if (!TariffGate.CanUseScales)
             return LockedTitle() + ". " + Tr.T("Подключите, чтобы отправлять товары на весы.", "Товарларды таразага жөнөтүү үчүн туташтырыңыз.", "Connect it to send products to the scales.", "Ürünleri teraziye göndermek için bağlayın.", "Mahsulotlarni taroziga yuborish uchun ulang.");

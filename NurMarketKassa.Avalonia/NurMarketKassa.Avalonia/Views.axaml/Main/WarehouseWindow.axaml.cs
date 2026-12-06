@@ -892,7 +892,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         var saleValue = products.Sum(p => p.Quantity * ParsePriceValue(p.PriceLine));
         // 2026-10-03, владелец: «„Мало на складе“: 22 в одном отчёте и 11 в другом». Здесь «Заканчивается»
         // считало вместе и малый остаток, и нулевые, а «Аналитика склада» — только малый. Теперь как там:
-        // «Заканчивается» — остаток больше 0, но меньше 10; «Нет в наличии» — отдельно.
+        // «Заканчивается» — остаток больше 0 и не выше «Минимального остатка» (2026-12-05, как на сервере); «Нет в наличии» — отдельно.
         var low = products.Count(p => p.IsRunningLow); // 2026-12-03: то же правило, что у колокольчика
         var outOfStock = products.Count(p => p.Quantity <= 0);
 

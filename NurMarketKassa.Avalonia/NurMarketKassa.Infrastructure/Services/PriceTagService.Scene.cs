@@ -15,7 +15,9 @@ public static partial class PriceTagService
         var heightPx = Math.Max((int)(heightMm / 25.4 * BarcodeLabelService.Dpi), 10);
         var items = new List<LabelSceneItem>();
         var wPx = BarcodeLabelService.MmToPx(widthMm);
-        var hPx = BarcodeLabelService.MmToPx(heightMm);
+        var fullHeightPx = BarcodeLabelService.MmToPx(heightMm);
+        // 2026-12-04: есть ПЛУ — вид рисуется в уменьшенной высоте, внизу полоса «ПЛУ N» (как в GenerateBitmap).
+        var hPx = data.Plu is > 0 ? BarcodeLabelService.MmToPx(heightMm - PluLabels.BandHeightMm(heightMm)) : fullHeightPx;
 
         void Text(double x, double y, double w, double h, string? text, bool bold, uint color, bool italic = false, bool strike = false)
         {
@@ -53,7 +55,7 @@ public static partial class PriceTagService
             {
                 var colored = kind == PriceTagKind.PromotionalColored;
                 if (colored)
-                    items.Add(new LabelSceneRect(0, 0, wPx, hPx, SceneAccent));
+                    items.Add(new LabelSceneRect(0, 0, wPx, fullHeightPx, SceneAccent));
                 var textColor = colored ? SceneWhite : SceneBlack;
                 Text(0.05, 0.04, 0.9, 0.20, data.ProductName, false, textColor);
                 if (!string.IsNullOrWhiteSpace(data.OldPriceText))
@@ -87,6 +89,12 @@ public static partial class PriceTagService
                 Text(0.58, 0.08, 0.37, 0.50, data.ProductName, false, SceneBlack);
                 Text(0.05, 0.70, 0.9, 0.26, data.PriceText, true, SceneBlack);
                 break;
+        }
+        if (data.Plu is > 0 and var plu)
+        {
+            var r = (X: wPx * 0.05f, Y: hPx, W: wPx * 0.9f, H: fullHeightPx - hPx);
+            items.Add(new LabelSceneText(r.X, r.Y, r.W, r.H, PluLabels.Caption(plu), "Arial", true, false, false,
+                kind == PriceTagKind.PromotionalColored ? SceneWhite : SceneBlack, 0, Math.Clamp(r.H * 0.72f, 6f, 48f)));
         }
         return new LabelScene(widthPx, heightPx, items);
     }

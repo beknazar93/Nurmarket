@@ -379,6 +379,9 @@ public sealed partial class UserPreferences
     public int ReceiptQrAlign { get; set; } = 1;
     /// <summary>Подпись над QR электронного чека; null — стандартная «Электронный чек», пусто — без подписи.</summary>
     public string? ReceiptQrCaption { get; set; }
+    // 2026-12-04 (компактный чек по примеру владельца): вид чека продажи. false — прежний («Обычный»), true — «Компактный» (CompactReceipt).
+    // У действующих клиентов чек не меняется (в старом файле настроек поля нет — false); новой установке без следов прежней — true (UserPreferences.Load.cs).
+    public bool ReceiptCompact { get; set; }
     /// <summary>Отступ сверху чека, мм (0–30), по умолчанию 0.</summary>
     public int ReceiptTopMarginMm { get; set; } = ReceiptMargins.DefaultTopMm;
     /// <summary>Отступ снизу перед отрезкой, мм (0–30), по умолчанию 8.</summary>
@@ -747,6 +750,14 @@ public sealed partial class UserPreferences
 
     /// <summary>2026-10-17, этап 4: порог суммы строки (сом) для вопроса о причине удаления.</summary>
     public double CartRemovalReasonThreshold { get; set; } = 1000;
+
+    /// <summary>2026-12-05 (просьба владельца): в окнах кода доступа и PIN владельца при удалении из чека можно отсканировать бейдж администратора или владельца
+    /// (<see cref="RemovalBadgeApproval"/>). По умолчанию выключено — обновление ничего не меняет. Общее для магазина (SettingsCloudSync).</summary>
+    public bool RemovalBadgeApproval { get; set; }
+
+    /// <summary>2026-12-05: реестр «QR для подтверждения удалений» администраторов и владельца (только хэши, формат <see cref="CashierBadgeRegistry"/>);
+    /// войти в кассу по ним нельзя. Общее для магазина; null — не выпускали.</summary>
+    public string? RemovalApprovalBadgesJson { get; set; }
 
     /// <summary>Телеграм-бот владельца: вечерняя сводка по смене приходит ему в телефон.
     /// Токен в памяти лежит открытым, а НА ДИСК пишется через DPAPI (см. SaveToDisk) — файл

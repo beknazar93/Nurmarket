@@ -25,6 +25,9 @@ public sealed class CatalogFeedPage
     public string? NextCursor { get; init; }
     public bool HasMore { get; init; }
     public string? ETag { get; init; }
+    /// <summary>2026-12-04: товары здесь — полные карточки сервера (по id или из products/list/), а не сокращённые записи ленты.
+    /// Тогда отсутствие ключа <c>category</c> значит «категории нет» (см. CatalogFeedSync.KeepLocalForAbsentFields).</summary>
+    public bool FullCards { get; init; }
     /// <summary>Для журнала: чем закончился разбор (имена полей ответа / причина «не поддерживается»).</summary>
     public string Note { get; init; } = "";
 }

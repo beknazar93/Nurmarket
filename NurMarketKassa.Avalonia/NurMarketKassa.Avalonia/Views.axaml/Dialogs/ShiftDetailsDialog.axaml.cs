@@ -70,6 +70,7 @@ public partial class ShiftDetailsDialog : Window
     public ShiftDetailsDialog()
     {
         InitializeComponent();
+        InitTabs(); // 2026-12-05 (карточка смены вкладками) — ShiftDetailsDialog.Tabs.cs
         Opened += (_, _) => OnOpened();
         Closed += (_, _) => _cts.Cancel();
         // 2026-09-30: «Товары за смену» догружаются после открытия, и окно растёт вниз от места,
@@ -107,14 +108,20 @@ public partial class ShiftDetailsDialog : Window
         }
         if (_provisional)
             ShowProvisionalNote();
+        _opened = true;
 
         if (LocalReport)
         {
             // 2026-10-30: цифры — из данных кассы, с сервера ничего не подгружаем; «Товары за смену» — по локальной истории кассы.
             _serverProductsFailed = true;
+            if (_shift is { IsActive: true } open)
+                BindShift(open); // 2026-12-05: X по данным кассы — перерисовать без «Ещё не на сервере» (конструктор рисовал до LocalReport)
             if (!_provisional)
             {
-                LocalDataNote.Text = Tr.T("Данные по кассе без связи; сверка с сервером после отправки.",
+                LocalDataNote.Text = AppMode.OwnerSectionsInKassa && !AppMode.IsOwner
+                    ? Tr.T("Данные этой кассы (автономный режим).", "Ушул кассанын маалыматтары (автономдуу режим).", "Data from this till (autonomous mode).",
+                        "Bu kasanın verileri (otonom mod).", "Shu kassa ma'lumotlari (avtonom rejim).")
+                    : Tr.T("Данные по кассе без связи; сверка с сервером после отправки.",
                     "Байланышсыз касса маалыматтары боюнча; серверге жөнөткөндөн кийин салыштырылат.",
                     "Till data without a connection; reconciled with the server after sending.",
                     "Bağlantısız kasa verileri; gönderimden sonra sunucuyla karşılaştırılır.",
@@ -128,11 +135,15 @@ public partial class ShiftDetailsDialog : Window
                 if (_provisional && IsServerShift(local.Id))
                     _ = RefreshProvisionalAsync(local.Id, null);
             }
+            StartTabsAfterOpen();
             return;
         }
 
         if (_shift is not { } shift || !IsServerShift(shift.Id))
+        {
+            StartTabsAfterOpen();
             return;
+        }
 
         // Список продаж смены нужен любой плитке «Продажи/Наличные/…» — к нажатию он уже здесь.
         SaleRows();
@@ -148,6 +159,7 @@ public partial class ShiftDetailsDialog : Window
             _ = RefreshFromServerAsync(shift.Id);
         if (_provisional)
             _ = RefreshProvisionalAsync(shift.Id, _reportTask);
+        StartTabsAfterOpen(); // после отчёта смены: сравнение и выбранная вкладка ждут именно его
     }
 
     /// <summary>2026-11-27 (A): пометка «предварительно» над цифрами Z.</summary>
@@ -280,9 +292,12 @@ public partial class ShiftDetailsDialog : Window
                 return report;
 
             _report = report;
-            if (_provisional && IsClosedOnServer(report))
+            var finished = _provisional && IsClosedOnServer(report);
+            if (finished)
                 FinishProvisional();
             BindShift(_shift);
+            if (finished)
+                ReloadTabs(); // 2026-12-05: уже открытые вкладки и сравнение — по окончательному отчёту
 
             // Возвраты смены: пока сервер не пишет смену возврата, returns_total в отчёте 0 —
             // досчитываем по списку возвратов сервера (кассир смены, время смены).
@@ -483,16 +498,9 @@ public partial class ShiftDetailsDialog : Window
             shift = report.ApplyTo(shift, keepShiftExpected: _provisional); // 2026-11-27 (A): пока отчёт предварительный — «в ящике должно быть» из окна закрытия
         _shift = shift;
         BindShiftProducts(shift);
-        // 2026-09-15, по просьбе пользователя ("номер смены исправь") — сырой GUID нечитаем на
-        // экране (36 символов). Тот же приём, что уже проверен в FinanceWindow.ParseShiftRow:
-        // первые 8 символов заглавными как короткий номер смены.
-        var shiftCode = string.IsNullOrWhiteSpace(shift.ShiftNumber)
-            ? "—"
-            : (shift.ShiftNumber.Length > 8 ? shift.ShiftNumber[..8].ToUpperInvariant() : shift.ShiftNumber.ToUpperInvariant());
-        // 2026-11-06: В6 Д4-18 — вместо технического кода (C31F8ECE) под подписью «Смена» — дата и время открытия; код остался в подсказке (по нему смену ищут на сервере и в печатном отчёте).
-        // 2026-11-21 (обход кассы, № 15): рядом уже есть «Открыта 20.11.2026 00:31» — «Смена 20.11 00:31» повторяла то же другим форматом. Теперь «Смена» — короткий номер (по нему смену ищут на сервере и в печатном отчёте), а дата открытия — только в «Открыта»; нет номера — дата, как раньше.
-        ShiftNumberText.Text = shiftCode != "—" ? shiftCode : shift.OpenedAt is { } openedForTitle ? openedForTitle.ToString("dd.MM HH:mm") : shiftCode;
-        ToolTip.SetTip(ShiftNumberText, shiftCode == "—" ? null : Tr.T($"Код смены: {shiftCode}", $"Смена коду: {shiftCode}", $"Shift code: {shiftCode}", $"Vardiya kodu: {shiftCode}", $"Smena kodi: {shiftCode}"));
+        // 2026-12-05 (владелец: служебные номера заменить на понятное): «Смена от дд.мм чч:мм» вместо обрезка кода; подпись поля скрыта, чтобы слово «Смена» не повторялось.
+        ShiftNumberLabel.IsVisible = false;
+        ShiftNumberText.Text = ReadableNames.Shift(shift.OpenedAt);
         OpenedAtText.Text = shift.OpenedAt?.ToString("dd.MM.yyyy HH:mm") ?? "—";
         ClosedAtText.Text = shift.ClosedAt?.ToString("dd.MM.yyyy HH:mm") ?? "—";
         // 2026-10-23 (аудит, круг 8, В-7): после закрытия смены «Кассир: —». Если имени в смене нет, а смена своя (активная на этой кассе,
@@ -522,8 +530,12 @@ public partial class ShiftDetailsDialog : Window
         // 2026-10-23 (аудит К5, п. 3): выручка — без продаж в долг (как «Сводка» владельца и сайт); долговые продажи — строкой ниже.
         RevenueText.Text = $"{shift.RevenueNoDebt:N2} {Som}";
         CreditSalesText.IsVisible = shift.CreditSales > 0m;
-        CreditSalesText.Text = Tr.T($"Продажи в долг: {shift.CreditSales:N2} {Som}", $"Карызга сатуулар: {shift.CreditSales:N2} {Som}",
-            $"Credit sales: {shift.CreditSales:N2} {Som}", $"Veresiye satışlar: {shift.CreditSales:N2} {Som}", $"Qarzga sotuvlar: {shift.CreditSales:N2} {Som}");
+        // 2026-12-05: в списке смен «Выручка с долгом», здесь без долга — называем второе число, чтобы они не казались расхождением.
+        CreditSalesText.Text = Tr.T($"Продажи в долг: {shift.CreditSales:N2} {Som}. Вместе с ними — {shift.Revenue:N2} {Som}: это «Выручка с долгом» в списке смен.",
+            $"Карызга сатуулар: {shift.CreditSales:N2} {Som}. Алар менен бирге — {shift.Revenue:N2} {Som}: бул сменалар тизмесиндеги «Түшүм + карыз».",
+            $"Credit sales: {shift.CreditSales:N2} {Som}. Together with them — {shift.Revenue:N2} {Som}: this is “Revenue (incl. debt)” in the shift list.",
+            $"Veresiye satışlar: {shift.CreditSales:N2} {Som}. Onlarla birlikte — {shift.Revenue:N2} {Som}: vardiya listesindeki «Ciro (borç dahil)» budur.",
+            $"Qarzga sotuvlar: {shift.CreditSales:N2} {Som}. Ular bilan birga — {shift.Revenue:N2} {Som}: bu smenalar ro'yxatidagi «Tushum (qarz bilan)».");
         SalesCountText.Text = shift.SalesCount?.ToString() ?? "—";
         CashText.Text = shift.CashSales is { } cash ? $"{cash:N2} {Som}" : "—";
         CardText.Text = shift.NonCashSales is { } card ? $"{card:N2} {Som}" : "—";
@@ -564,6 +576,11 @@ public partial class ShiftDetailsDialog : Window
 
         // 2026-10-23 (аудит Б-8): «в ящике должно быть / факт / расхождение» — формула та же, что в печатном Z-отчёте ниже.
         // Фактическая сумма известна только у закрытой смены; у открытой (X-отчёт) показываем ожидаемую и «ещё не пересчитано».
+        DrawerNotOnServerText.IsVisible = false;
+        _drawerDiff = null;
+        BreakdownNoDataText.IsVisible = shift.OpeningCash is null;
+        if (shift.OpeningCash is null)
+            DrawerBreakdown.IsVisible = false;
         if (shift.OpeningCash is { } drawerOpening)
         {
             // 2026-10-27 (аудит кассы, С-7): запасная формула (нет ожидаемой суммы сервера) раньше не знала внесений, оплат долгов
@@ -577,15 +594,26 @@ public partial class ShiftDetailsDialog : Window
             DrawerExpectedText.Text = $"{drawerExpected:N2} {Som}";
             // 2026-10-27 (ревью, См-4): запасная формула вычитает только НАЛИЧНЫЕ возвраты; раскладка получала все (ReturnsTotal), и при безналичном
             // возврате строки не давали итог (лишняя «Корректировка»). Без суммы сервера в раскладку идёт та же наличная часть, что и в итог.
-            DrawerBreakdownBuilder.Fill(this, DrawerBreakdown, drawerOpening, shift.CashSales ?? 0m, _report?.DebtPaymentsCash ?? 0m, deposits, withdrawals,
+            DrawerBreakdownBuilder.Fill(this, DrawerBreakdown, drawerOpening, shift.CashSales ?? 0m,
+                // 2026-12-05: без отчёта сервера — оплаты долгов из журнала кассы, как в печати и в «в ящике должно быть» (было 0 и «Корректировка»).
+                _report?.DebtPaymentsCash ?? (decimal)ShiftEventsStore.TotalsForShift(shift.Id).GetValueOrDefault(ShiftEventsStore.KindDebtPayment), deposits, withdrawals,
                 // 2026-11-01 (Ж-07): и с суммой сервера в раскладку — наличная часть возвратов (раньше все способы: «Возвраты −12 / Корректировка +12»).
                 cashReturnsForExpected, drawerExpected,
                 previousShiftReturns: ShiftEventsStore.ReturnTotalsForShift(shift.Id).PrevCash, // 2026-11-13 (проверка денег, п. 7): сторно возврата прошлой смены — отдельной строкой
-                otherShiftOut: _report?.ReturnsOtherShiftParts.Out ?? 0m, otherShiftBack: _report?.ReturnsOtherShiftParts.Back ?? 0m); // 2026-11-28 (ответ Умара): возвраты по чекам других смен
+                otherShiftOut: _report?.ReturnsOtherShiftParts.Out ?? 0m, otherShiftBack: _report?.ReturnsOtherShiftParts.Back ?? 0m, // 2026-11-28 (ответ Умара): возвраты по чекам других смен
+                restLabel: Tr.T("Корректировка: прочее / не объяснено (по данным сервера)", "Оңдоо: башка / түшүндүрүлгөн эмес (сервер маалыматы боюнча)", // 2026-12-05
+                    "Adjustment: other / unexplained (server data)", "Düzeltme: diğer / açıklanamayan (sunucu verisi)", "Tuzatish: boshqa / tushuntirilmagan (server ma'lumoti)"),
+                // 2026-12-05: плитка «Возвраты» теперь на другой вкладке — не «выше».
+                cashOnlyNote: Tr.T("Здесь только наличные. Чек, полностью возвращённый наличными, показан и в продажах, и в возвратах — на «В ящике должно быть» это не влияет. Возвраты на карту и в счёт долга сюда не входят (они на вкладке «Возвраты»).",
+                    "Бул жерде накталай гана. Толугу менен накталай кайтарылган чек сатууларда да, кайтарууларда да көрсөтүлөт — «Кассада болушу керек» өзгөрбөйт. Картага жана карызга эсептелген кайтаруулар бул жерде жок («Кайтаруулар» бөлүмүндө).",
+                    "Cash only. A receipt fully returned in cash appears in both sales and returns — this does not change “Should be in the drawer”. Returns to card and against debt are not included here (see the “Returns” tab).",
+                    "Burada yalnızca nakit. Tamamen nakit iade edilen fiş hem satışlarda hem iadelerde görünür — «Çekmecede olması gereken» değişmez. Karta ve borca yapılan iadeler burada yok («İadeler» sekmesinde).",
+                    "Bu yerda faqat naqd. To'liq naqd qaytarilgan chek sotuvlarda ham, qaytarishlarda ham ko'rinadi — «Qutida bo'lishi kerak» o'zgarmaydi. Kartaga va qarzga hisoblangan qaytarishlar bu yerda yo'q («Qaytarishlar» bo'limida)."));
             AppendNotOnServerRow(shift, drawerExpected);
             if (shift.ClosingCash is { } drawerActual)
             {
                 var drawerDiff = drawerActual - drawerExpected;
+                _drawerDiff = drawerDiff;
                 DrawerActualText.Text = $"{drawerActual:N2} {Som}";
                 DrawerDiffText.Text = $"{(drawerDiff > 0m ? "+" : "")}{drawerDiff:N2} {Som}";
             }
@@ -660,11 +688,9 @@ public partial class ShiftDetailsDialog : Window
     /// Строка под раскладкой: сколько «ещё не на сервере» и сколько будет в ящике с этим.</summary>
     private void AppendNotOnServerRow(ShiftModel shift, decimal expected)
     {
-        if (!shift.IsActive || !IsServerShift(shift.Id))
+        if (!shift.IsActive || !IsServerShift(shift.Id) || _localMode) // 2026-12-05: отчёт по данным кассы это уже включает
             return;
-        var (pendingDeposits, pendingWithdrawals) = ShiftCashOperationsStore.PendingSumsForShift(shift.Id);
-        var queuedCash = OfflineQueueCash.Snapshot(shift.Id).Cash.Values.Sum();
-        var notOnServer = ShiftDrawerMath.NotOnServer(pendingDeposits, pendingWithdrawals, queuedCash);
+        var notOnServer = CashNotOnServer(shift);
         if (notOnServer == 0m)
             return;
         var sign = notOnServer > 0m ? "+" : "−";
@@ -673,14 +699,25 @@ public partial class ShiftDetailsDialog : Window
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 6, 0, 0),
-            Text = Tr.T($"Ещё не на сервере: {sign}{Math.Abs(notOnServer):N2} {Som} (внесения/изъятия без связи, чеки в очереди). С ними в ящике: {expected + notOnServer:N2} {Som} — столько показывает «Касса» в шапке.",
-                $"Серверде дагы жок: {sign}{Math.Abs(notOnServer):N2} {Som} (байланышсыз киргизүү/алуулар, кезектеги чектер). Алар менен кассада: {expected + notOnServer:N2} {Som} — башкы тилкедеги «Касса» ушуну көрсөтөт.",
-                $"Not on the server yet: {sign}{Math.Abs(notOnServer):N2} {Som} (offline deposits/withdrawals, queued receipts). With them the drawer should hold {expected + notOnServer:N2} {Som} — this is what “Cash” in the header shows.",
-                $"Henüz sunucuda değil: {sign}{Math.Abs(notOnServer):N2} {Som} (bağlantısız para giriş/çıkışları, kuyruktaki fişler). Bunlarla çekmecede {expected + notOnServer:N2} {Som} olmalı — üstteki «Kasa» bunu gösterir.",
-                $"Hali serverda yo'q: {sign}{Math.Abs(notOnServer):N2} {Som} (aloqasiz kiritish/olishlar, navbatdagi cheklar). Ular bilan qutida {expected + notOnServer:N2} {Som} bo'lishi kerak — tepadagi «Kassa» shuni ko'rsatadi.")
+            Text = Tr.T($"Ещё не на сервере: {sign}{Math.Abs(notOnServer):N2} {Som} (внесения/изъятия, возвраты и оплаты долгов без связи, чеки в очереди). С ними в ящике: {expected + notOnServer:N2} {Som} — столько показывает «Касса» в шапке.",
+                $"Серверде дагы жок: {sign}{Math.Abs(notOnServer):N2} {Som} (байланышсыз киргизүү/алуулар, кайтаруулар жана карыз төлөөлөр, кезектеги чектер). Алар менен кассада: {expected + notOnServer:N2} {Som} — башкы тилкедеги «Касса» ушуну көрсөтөт.",
+                $"Not on the server yet: {sign}{Math.Abs(notOnServer):N2} {Som} (offline deposits/withdrawals, returns and debt payments, queued receipts). With them the drawer should hold {expected + notOnServer:N2} {Som} — this is what “Cash” in the header shows.",
+                $"Henüz sunucuda değil: {sign}{Math.Abs(notOnServer):N2} {Som} (bağlantısız para giriş/çıkışları, iadeler ve borç ödemeleri, kuyruktaki fişler). Bunlarla çekmecede {expected + notOnServer:N2} {Som} olmalı — üstteki «Kasa» bunu gösterir.",
+                $"Hali serverda yo'q: {sign}{Math.Abs(notOnServer):N2} {Som} (aloqasiz kiritish/olishlar, qaytarishlar va qarz to'lovlari, navbatdagi cheklar). Ular bilan qutida {expected + notOnServer:N2} {Som} bo'lishi kerak — tepadagi «Kassa» shuni ko'rsatadi.")
         };
         note.Bind(TextBlock.ForegroundProperty, note.GetResourceObservable("BrushTextSoft"));
         DrawerBreakdown.Children.Add(note);
+        DrawerNotOnServerText.Text = note.Text; // 2026-12-05: раскладка теперь на вкладке «Деньги», а это предупреждение — и на «Обзоре»
+        DrawerNotOnServerText.IsVisible = true;
+    }
+
+    /// <summary>Наличные, которых ещё нет в ожидаемой сумме сервера: внесения/изъятия без связи и чеки офлайн-очереди, а с 2026-12-05 — и возвраты (−) и оплаты долгов (+)
+    /// без связи (как «Касса:» в шапке). Последние — только когда ожидаемая сумма взята с сервера: запасная формула уже считает их по журналу кассы.</summary>
+    private static decimal CashNotOnServer(ShiftModel shift)
+    {
+        var (pendingDeposits, pendingWithdrawals) = ShiftCashOperationsStore.PendingSumsForShift(shift.Id);
+        var sum = ShiftDrawerMath.NotOnServer(pendingDeposits, pendingWithdrawals, OfflineQueueCash.Snapshot(shift.Id).Cash.Values.Sum());
+        return ServerExpectedWithFix(shift) is null ? sum : sum + OfflineOperationsStore.PendingCashDelta(shift.Id);
     }
 
     /// <summary>Возвраты, списания, расход, оплата долгов и скидки за смену.
@@ -705,14 +742,7 @@ public partial class ShiftDetailsDialog : Window
 
         // 2026-11-13 (проверка денег, п. 7): сторно возврата прошлой смены — отдельная строка под плиткой, в «Возвраты» смены оно не входит (раньше уводило сумму в минус)
         var returnTotals = ShiftEventsStore.ReturnTotalsForShift(shiftId);
-        var returns = (double)returnTotals.Amount;
-        // 2026-09-28 (BE-09/BE-10): возвраты — с сервера: из отчёта смены, а пока он их не считает
-        // (returns_total = 0, у возвратов нет смены) — по списку возвратов сервера. Локальный
-        // журнал — только если сервера нет.
-        if (_report is { ReturnsTotal: > 0m } withReturns)
-            returns = (double)withReturns.ReturnsTotal;
-        else if (_serverShiftReturns is { } serverReturns)
-            returns = (double)serverReturns.Sum;
+        var returns = ShiftReturnsSum(returnTotals.Amount);
         var writeOffs = Get(ShiftEventsStore.KindWriteOff);
         // Расход — с сервера, если он его прислал: касса видит только свои операции, и
         // экран расходился бы с печатным чеком, где эта цифра уже серверная.
@@ -823,6 +853,15 @@ public partial class ShiftDetailsDialog : Window
             $"of which paid with points: {pointsRedeemed:N2}",
             $"puanla ödenen: {pointsRedeemed:N2}",
             $"shundan bonus bilan: {pointsRedeemed:N2}");
+    }
+
+    /// <summary>Сумма плитки «Возвраты» (2026-12-05 — отдельным методом: её же называет вкладка «Возвраты»). 2026-09-28 (BE-09/BE-10): возвраты — с сервера:
+    /// из отчёта смены, а пока он их не считает (returns_total = 0, у возвратов нет смены) — по списку возвратов сервера. Локальный журнал — только если сервера нет.</summary>
+    private double ShiftReturnsSum(decimal journal)
+    {
+        if (_report is { ReturnsTotal: > 0m } withReturns)
+            return (double)withReturns.ReturnsTotal;
+        return _serverShiftReturns is { } serverReturns ? (double)serverReturns.Sum : (double)journal;
     }
 
     /// <summary>2026-10-22 (аудит 1.17.59, П-Д): плитка «Долг» красная только когда долг есть; «Долг 0,00» — обычная плитка
@@ -1042,7 +1081,7 @@ public partial class ShiftDetailsDialog : Window
                 ? (r.ReturnsCount, r.ReturnsTotal)
                 : _serverShiftReturns;
             var rentals = _rentalsTask is { IsCompleted: true } rentalsTask ? await rentalsTask.ConfigureAwait(true) : null; // 2026-11-03 (С-11): незагруженный прокат не ждём
-            var report = BuildPrintableReport(_shift, _report, returns, rentals);
+            var report = BuildPrintableReport(_shift, _report, returns, rentals, _localMode);
             // 2026-11-03 (ревью С-4): что-то из данных сервера не успело загрузиться за 3 с — печатаем по данным кассы и ЧЕСТНО пишем об этом на бумаге
             // (иначе отчёт без долгов смены/проката/ожидаемой суммы сервера уйдёт в кассовую папку как полный).
             var missing = new List<string>();
@@ -1086,12 +1125,8 @@ public partial class ShiftDetailsDialog : Window
     /// как раньше, по итогам смены и журналу этой кассы.</param>
     /// <param name="returns">Возвраты смены с сервера (число, сумма); null — не известны.</param>
     private static string BuildPrintableReport(ShiftModel shift, ServerShiftReport? server = null, (int Count, decimal Sum)? returns = null,
-        RentalShiftSummary? rentals = null)
+        RentalShiftSummary? rentals = null, bool localReport = false)
     {
-        var shortNumber = string.IsNullOrWhiteSpace(shift.ShiftNumber)
-            ? "—"
-            : (shift.ShiftNumber.Length > 8 ? shift.ShiftNumber[..8].ToUpperInvariant() : shift.ShiftNumber.ToUpperInvariant());
-
         // 2026-10-27 (аудит кассы, С-8, Н-19): раньше и X, и Z печатались одним заголовком «ОТЧЁТ ПО СМЕНЕ» и только по-русски;
         // X (смена открыта) вообще не печатал «в ящике должно быть». Теперь заголовок — X или Z, подписи на 5 языках (Tr.T),
         // ожидаемая сумма в ящике печатается всегда, фактическая и расхождение — когда смена закрыта (пересчёт сделан).
@@ -1102,7 +1137,7 @@ public partial class ShiftDetailsDialog : Window
         sb.AppendLine(closed
             ? Tr.T("*** Z-ОТЧЁТ (смена закрыта) ***", "*** Z-ОТЧЁТ (смена жабылды) ***", "*** Z-REPORT (shift closed) ***", "*** Z RAPORU (vardiya kapandı) ***", "*** Z-HISOBOT (smena yopildi) ***")
             : Tr.T("*** X-ОТЧЁТ (смена открыта) ***", "*** X-ОТЧЁТ (смена ачык) ***", "*** X-REPORT (shift open) ***", "*** X RAPORU (vardiya açık) ***", "*** X-HISOBOT (smena ochiq) ***"));
-        sb.AppendLine($"{Tr.T("Смена", "Смена", "Shift", "Vardiya", "Smena")}: {shortNumber}");
+        sb.AppendLine(ReadableNames.Shift(shift.OpenedAt)); // 2026-12-05: вместо обрезка служебного номера смены
         sb.AppendLine($"{Tr.T("Кассир", "Кассир", "Cashier", "Kasiyer", "Kassir")}: {(string.IsNullOrWhiteSpace(shift.Cashier) ? "—" : shift.Cashier)}");
         sb.AppendLine($"{Tr.T("Открыта", "Ачылган", "Opened", "Açılış", "Ochilgan")}: {shift.OpenedAt?.ToString("dd.MM.yyyy HH:mm") ?? "—"}");
         sb.AppendLine($"{Tr.T("Закрыта", "Жабылган", "Closed", "Kapanış", "Yopilgan")}: {shift.ClosedAt?.ToString("dd.MM.yyyy HH:mm") ?? "—"}");
@@ -1215,11 +1250,10 @@ public partial class ShiftDetailsDialog : Window
                 sb.AppendLine($"{Tr.T("Фактический остаток", "Чыныгы калдык", "Actual balance", "Fiili bakiye", "Haqiqiy qoldiq")}: {actual.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
                 sb.AppendLine($"{Tr.T("Расхождение", "Айырма", "Difference", "Fark", "Farq")}: {diff.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)} {Som}");
             }
-            else if (!closed && IsServerShift(shift.Id))
+            else if (!closed && !localReport && IsServerShift(shift.Id))
             {
                 // 2026-10-27 (С-9): X-отчёт — по ответу сервера; «Касса» в шапке считает ещё и то, что до сервера не дошло.
-                var (pendingDeposits, pendingWithdrawals) = ShiftCashOperationsStore.PendingSumsForShift(shift.Id);
-                var notOnServer = ShiftDrawerMath.NotOnServer(pendingDeposits, pendingWithdrawals, OfflineQueueCash.Snapshot(shift.Id).Cash.Values.Sum());
+                var notOnServer = CashNotOnServer(shift);
                 if (notOnServer != 0m)
                     sb.AppendLine($"{Tr.T("Ещё не на сервере", "Серверде дагы жок", "Not on the server yet", "Henüz sunucuda değil", "Hali serverda yo'q")}: {notOnServer.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)} {Som}; "
                                   + $"{Tr.T("с ними в ящике", "алар менен кассада", "with them in the drawer", "bunlarla çekmecede", "ular bilan qutida")}: {(expected + notOnServer).ToString("0.00", CultureInfo.InvariantCulture)} {Som}");

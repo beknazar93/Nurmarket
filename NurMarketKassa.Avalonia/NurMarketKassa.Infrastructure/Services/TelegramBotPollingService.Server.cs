@@ -21,10 +21,6 @@ namespace NurMarketKassa.Services;
 /// </summary>
 public sealed partial class TelegramBotPollingService
 {
-    /// <summary>Порог «заканчивается» для /ostatki. 2026-10-03: был 3, а склад и аналитика считают
-    /// «мало» ниже 10 — отчёты не сходились («22 в одном, 11 в другом»). Теперь один порог на всё.</summary>
-    private const double LowStockThreshold = NurMarketKassa.Models.Pos.CatalogProductTileVm.LowStockQuantityThreshold;
-
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
 
     /// <summary>2026-09-29 (стресс-тест бота): последняя сводка должников. /dolg может прислать любой,
@@ -213,8 +209,8 @@ public sealed partial class TelegramBotPollingService
             return null;
         try
         {
-            var (items, count) = await _debtsApi.GetLowStockProductsAsync(LowStockThreshold, ct: ct).ConfigureAwait(false);
-            return BuildLowStockFromServer(items, count, LowStockThreshold);
+            var (items, count) = await _debtsApi.GetLowStockProductsAsync(ct: ct).ConfigureAwait(false);
+            return BuildLowStockFromServer(items, count);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -227,9 +223,13 @@ public sealed partial class TelegramBotPollingService
         }
     }
 
-    /// <summary>Тот же вид, что у TelegramReportBuilder.BuildLowStock: меньший остаток — выше.</summary>
-    internal static string BuildLowStockFromServer(IReadOnlyList<JsonElement> items, int? count, double threshold, int take = 20)
+    /// <summary>Тот же вид, что у TelegramReportBuilder.BuildLowStock: меньший остаток — выше.
+    /// 2026-12-05: null — среди ответа есть товар вне правила «0 < остаток <= минимума» (сервер не применил preset=stock_below_min): отчёт строится по каталогу кассы.</summary>
+    internal static string? BuildLowStockFromServer(IReadOnlyList<JsonElement> items, int? count, int take = 20)
     {
+        if (items.Any(p => !(ClientDebtsApiService.ReadDouble(p, "minimum_quantity") is { } min && min > 0
+                             && ClientDebtsApiService.ReadDouble(p, "quantity") is { } qty && qty > 0 && qty <= min)))
+            return null;
         var rows = items
             .Select(p => (
                 Name: ClientDebtsApiService.ReadString(p, "name") ?? TelegramBotText.T("Без названия", "Аталышы жок", "No name", "İsimsiz", "Nomsiz"),
@@ -245,8 +245,7 @@ public sealed partial class TelegramBotPollingService
 
         if (rows.Count == 0)
         {
-            sb.AppendLine(TelegramReportBuilder.NoLowStockText(threshold));
-            return sb.ToString();
+            sb.AppendLine(TelegramReportBuilder.NoLowStockText());
         }
 
         foreach (var row in rows.Take(take))
@@ -257,11 +256,14 @@ public sealed partial class TelegramBotPollingService
 
         var total = Math.Max(count ?? rows.Count, rows.Count);
         if (total > take)
-            sb.AppendLine(TelegramBotText.T($"\n<i>…и ещё {total - take}. Всего с остатком до {threshold:0.##}: {total}.</i>",
-                $"\n<i>…жана дагы {total - take}. Калдыгы {threshold:0.##} чейин: {total}.</i>",
-                $"\n<i>…and {total - take} more. Total with stock up to {threshold:0.##}: {total}.</i>",
-                $"\n<i>…ve {total - take} tane daha. Stoğu {threshold:0.##} altında toplam: {total}.</i>",
-                $"\n<i>…va yana {total - take}. Qoldig'i {threshold:0.##} gacha jami: {total}.</i>"));
+            sb.AppendLine(TelegramBotText.T($"\n<i>…и ещё {total - take}. Всего ниже минимума: {total}.</i>",
+                $"\n<i>…жана дагы {total - take}. Минимумдан төмөн баары: {total}.</i>",
+                $"\n<i>…and {total - take} more. Total below the minimum: {total}.</i>",
+                $"\n<i>…ve {total - take} tane daha. Asgarinin altında toplam: {total}.</i>",
+                $"\n<i>…va yana {total - take}. Minimumdan kam jami: {total}.</i>"));
+
+        if (TelegramReportBuilder.OutOfStockLine() is { } none)
+            sb.AppendLine(none);
 
         return sb.ToString();
     }

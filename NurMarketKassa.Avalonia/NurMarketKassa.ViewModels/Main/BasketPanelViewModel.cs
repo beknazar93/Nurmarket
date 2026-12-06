@@ -2052,6 +2052,38 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 }
             }
 
+            // 2026-12-04 (владелец: «добавь возможность добавить плу весовых товаров в штрих коды»): ценник кассы с PLU весового товара (29 + PLU + 00000). Веса и суммы
+            // в нём нет — товар добавляется обычным путём, окно взвешивания спрашивает или берёт вес. Товара с таким PLU нет — дальше как для любого незнакомого кода.
+            if (PluShelfBarcode.TryParse(barcode, out var shelfPlu))
+            {
+                var shelfProduct = PluLabels.FindWeighed(shelfPlu, CatalogCacheService.Products, out var shelfAmbiguous);
+                if (shelfAmbiguous)
+                {
+                    PosLogger.Log($"[SCALE] shelf tag {barcode}: PLU {shelfPlu} belongs to several weighed products — not added", "CART");
+                    await RunOnUiThreadAsync(() => _prompts.ShowWarning(PluLabels.Duplicate(shelfPlu))).ConfigureAwait(false);
+                    return;
+                }
+                // Ценник напечатан до смены PLU: номер освободился или перешёл другому товару — те же вопросы, что для этикетки весов.
+                if (ScalePluHistory.CheckLabel(shelfPlu.ToString("00000", CultureInfo.InvariantCulture), shelfProduct) is { } staleTag)
+                {
+                    if (staleTag.Kind == ScalePluHistory.LabelProblemKind.Freed)
+                    {
+                        await RunOnUiThreadAsync(() => _prompts.ShowWarning(staleTag.Message)).ConfigureAwait(false);
+                        return;
+                    }
+                    if (!await _prompts.ConfirmAsync(staleTag.Message, Tr.T("Добавить", "Кошуу", "Add", "Ekle", "Qo'shish"),
+                            Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(true))
+                        return;
+                    ScalePluHistory.Accept(staleTag);
+                }
+                if (shelfProduct != null)
+                {
+                    PosLogger.Log($"[DEBUG] Barcode is a PLU shelf tag: PLU {shelfPlu}, product {shelfProduct.Id}.", "CART");
+                    await AddFoundCatalogProductAsync(shelfProduct).ConfigureAwait(true);
+                    return;
+                }
+            }
+
             // Штрих-код весов (Штрих-М и совместимые) несёт вес прямо в самом коде — обычным
             // поиском по штрих-коду товар так не найти, код на каждое взвешивание уникален.
             // 2026-10-06 (Р-08, магазин одежды): в сфере «Одежда» весовых этикеток обычно нет, а внутренние
@@ -2182,7 +2214,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             // 2026-11-13 (Н-2): количество из «N*» не было использовано (весовая этикетка — вес в самом коде; товар не найден) — не оставляем его следующему товару.
             if (quantityBeforeScan != "1" && ManualQuantity == quantityBeforeScan && (prefixQuantityText is not null || ScanQuantityPrefix.LooksLikeScaleLabel(barcode)))
             {
-                var scaleLabel = ScanQuantityPrefix.LooksLikeScaleLabel(barcode);
+                // 2026-12-04: в ценнике с PLU веса нет — сообщения «вес взят из штрихкода» для него не бывает.
+                var scaleLabel = ScanQuantityPrefix.LooksLikeScaleLabel(barcode) && !PluShelfBarcode.TryParse(barcode, out _);
                 await RunOnUiThreadAsync(() =>
                 {
                     ManualQuantity = "1";
@@ -2658,6 +2691,13 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         // него отрицательной продаже. Ловим это здесь, ДО похода на сервер, с понятным сообщением
         // вместо непонятной серверной ошибки (см. CartTotalsCalculator.RawTotal).
         var precheckTotals = CartTotalsCalculator.Calculate(_cart.Root);
+        // 2026-12-05 (строгий режим сервера): «Расход» / Trade-in уходят скидкой на чек — ровно 0 тоже не отправить (раньше такой чек шёл на сервер и отклонялся пустой продажей).
+        if (!OfflineModeHelper.UseLocalOperations && ExpenseLines.Has(_cart.Root) && precheckTotals.RawTotal is >= -0.005 and < 0.005)
+        {
+            CartMessage = ExpenseLines.UnpayableText();
+            return;
+        }
+
         if (precheckTotals.RawTotal < -0.005)
         {
             CartMessage = Tr.T(
@@ -2824,7 +2864,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 // 2026-11-13: перед отказом — перечитать профиль (право могли выдать на сайте).
                 if (belowCostHits is { Count: > 0 })
                 {
-                    await BelowCostGuard.RecheckProfileAsync().ConfigureAwait(false);
+                    // 2026-12-05 (ТЗ «оплата на плохой связи», п. 6): профиль не ответил за 1,5 с — отказываем по правам, что есть (запрос доработает сам; повторная «Оплатить» увидит новое право).
+                    await Task.WhenAny(BelowCostGuard.RecheckProfileAsync(), Task.Delay(BelowCostRecheckWait)).ConfigureAwait(false);
                     belowCostNoRight = !CanSellBelowCost;
                 }
                 if (belowCostNoRight && belowCostHits is { Count: > 0 })
@@ -2876,10 +2917,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 ClientNameForReceipt = checkoutVm.IsDebtMode ? checkoutVm.SelectedClient?.Name : null,
                 ClientPhoneForReceipt = checkoutVm.IsDebtMode ? checkoutVm.SelectedClient?.Phone : null,
                 Wait = paymentWait,
-                // 2026-12-03 (владелец: «оплата моментальная, отправка в фоне»): чек оформляется сразу, на сервер уходит в фоне. Кроме чека с бонусами клиента:
-                // баллы привязываются к id продажи (без него возврат не отменит баллы) — такой чек ждёт ответ прежним путём (до 2 с, потом очередь).
-                BackgroundSend = !(UserPreferences.Instance.LoyaltyEnabled && !string.IsNullOrWhiteSpace(checkoutVm.ClientId)
-                                   && (checkoutVm.PointsRedeemed >= 0.005 || checkoutVm.EarnedPointsPreview >= 0.005)),
+                // 2026-12-03 (владелец: «оплата моментальная, отправка в фоне»): чек оформляется сразу, на сервер уходит в фоне.
+                BackgroundSend = CanSendInBackground(UserPreferences.Instance.LoyaltyEnabled, checkoutVm.ClientId, checkoutVm.PointsRedeemed),
             };
             var result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
 
@@ -3204,6 +3243,9 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             // не напечатался, кассир видит то же сообщение, что раньше показывалось сразу после оплаты.
             if (result.ReceiptPrintTask is { } printTask)
                 _ = ReportReceiptNotPrintedAsync(printTask, result.SavedOffline);
+            // 2026-12-05: долг с предоплатой — итог фоновой проверки заменяет «касса проверяет».
+            if (result.DebtPrepaymentTask is { } debtPrepayment)
+                _ = ReportDebtPrepaymentAsync(debtPrepayment, result.InfoMessage);
 
             if (_checkoutUiFlow != null)
             {
@@ -3271,6 +3313,27 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
 
     /// <summary>2026-10-04, п. 9: дождаться фоновой печати чека и, если чек не напечатан, сказать кассиру
     /// теми же словами, что и раньше (тогда — сразу после оплаты, до сброса чека).</summary>
+    /// <summary>2026-12-05: учтена — спокойное подтверждение на месте «проверяет» (если строку уже сменило другое сообщение, не перебиваем).
+    /// Не подтверждена — тост и строка под чеком (когда она свободна): сначала проверить долг, деньги повторно не брать.</summary>
+    private async Task ReportDebtPrepaymentAsync(Task<DebtPrepaymentOutcome> check, string? checkingMessage)
+    {
+        try
+        {
+            var outcome = await check.ConfigureAwait(false);
+            if (!outcome.Confirmed)
+                CatalogCacheService.RaiseToast(outcome.Message, true);
+            await RunOnUiThreadAsync(() =>
+            {
+                if (string.Equals(CartMessage, checkingMessage, StringComparison.Ordinal) || (!outcome.Confirmed && !HasCartMessage))
+                    CartMessage = outcome.Message;
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"PAY: итог проверки предоплаты долга не показан: {ex.Message}", "PAYMENT");
+        }
+    }
+
     private async Task ReportReceiptNotPrintedAsync(Task<bool> printTask, bool savedOffline)
     {
         bool printed;
@@ -3447,6 +3510,14 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     /// <summary>Бонусная программа (AI-фичи 2026-09-04) — локальная, см. ClientLoyaltyStore.
     /// Начисляет заработанные баллы и списывает те, что кассир применил в диалоге оплаты, ОДНИМ
     /// изменением баланса (earned - redeemed), а не двумя отдельными записями.</summary>
+    /// <summary>2026-12-05 (ТЗ «оплата на плохой связи», п. 5, осторожный вариант): ждать сервер заставляет только СПИСАНИЕ баллов (на другой кассе их могли уже потратить).
+    /// Начисление не держит кассира: у чека в очереди операция ждёт номер продажи (<see cref="QueuedSaleRef"/>) и уходит после отправки чека.</summary>
+    public static bool CanSendInBackground(bool loyaltyEnabled, string? clientId, double pointsRedeemed) =>
+        !(loyaltyEnabled && !string.IsNullOrWhiteSpace(clientId) && pointsRedeemed >= 0.005);
+
+    /// <summary>2026-12-05: сколько оплата ждёт перечитывание профиля перед отказом «ниже закупки».</summary>
+    private static readonly TimeSpan BelowCostRecheckWait = TimeSpan.FromSeconds(1.5);
+
     private void CreditOrRedeemLoyaltyPoints(CheckoutViewModel checkoutVm, PosCheckoutResult result, string? saleRef)
     {
         // Скидку и списанные бонусы записываем ВСЕГДА, ещё до проверок бонусной программы:
@@ -4019,6 +4090,9 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 .ConfigureAwait(true)) // 2026-11-29: было false — на Android (асинхронное окно кода) продолжение уходило в пул, а SyncLinesAndTotals меняет Lines экрана; true возвращает на UI-поток
             return;
 
+        // 2026-12-05: кто подтвердил — окно PIN бейджем старшего (если так) и окно кода.
+        var confirmedBy = CartRemovalLogStore.JoinConfirmations(reason?.SeniorConfirmedBy, _lastAccessCodeOwner);
+
         // 2026-10-17, этап 4: снимок строки до удаления — для журнала «Удалено из чека».
         var removed = CurrentCartItems().FirstOrDefault(item => string.Equals(item.Id, line.ItemId, StringComparison.Ordinal));
         if (reason is { OnlyOne: true } && removed is { MustWeigh: false, Quantity: > 1 })
@@ -4030,7 +4104,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             _cart.UpdateQuantity(line.ItemId, Math.Round(removed.Quantity - 1, 0));
             var after = CurrentCartItems().FirstOrDefault(item => string.Equals(item.Id, line.ItemId, StringComparison.Ordinal));
             double? oneTotal = after is null ? null : Math.Round(totalBefore - (double)after.LineTotal, 2);
-            LogCartRemovals(new[] { removed }, CartRemovalLogStore.KindOne, reason, _lastAccessCodeOwner, onlyOne: true,
+            LogCartRemovals(new[] { removed }, CartRemovalLogStore.KindOne, reason, confirmedBy, onlyOne: true,
                 oneLineTotal: oneTotal);
             RefreshChangedLine(line);
             return;
@@ -4038,7 +4112,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
 
         _cart.RemoveItem(line.ItemId);
         if (removed is not null)
-            LogCartRemovals(new[] { removed }, CartRemovalLogStore.KindLine, reason, _lastAccessCodeOwner);
+            LogCartRemovals(new[] { removed }, CartRemovalLogStore.KindLine, reason, confirmedBy);
         SyncLinesAndTotals();
         RaiseCartCommands();
     }
@@ -4446,15 +4520,23 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         if (!NurMarketKassa.Services.EmployeeAccessGate.IsActiveFor(action, _permissions))
             return true;
 
-        return await _prompts.ConfirmWithCodeAsync(title, message,
-            entered =>
-            {
-                // 2026-10-18, ревью: проверка и «чей код» — один расчёт PBKDF2.
-                if (!NurMarketKassa.Services.EmployeeAccessGate.TryValidate(action, entered, out var matchedBy))
-                    return false;
-                _lastAccessCodeOwner = matchedBy;
-                return true;
-            }).ConfigureAwait(false);
+        Func<string, bool> validator = entered =>
+        {
+            // 2026-10-18, ревью: проверка и «чей код» — один расчёт PBKDF2.
+            if (!NurMarketKassa.Services.EmployeeAccessGate.TryValidate(action, entered, out var matchedBy))
+                return false;
+            _lastAccessCodeOwner = matchedBy;
+            return true;
+        };
+
+        // 2026-12-05 (просьба владельца): удаление из чека можно подтвердить и сканом бейджа администратора или владельца (настройка, по умолчанию выключена).
+        if (action != NurMarketKassa.Services.EmployeeAccessGate.CartDelete || !UserPreferences.Instance.RemovalBadgeApproval)
+            return await _prompts.ConfirmWithCodeAsync(title, message, validator).ConfigureAwait(false);
+
+        var answer = await _prompts.ConfirmRemovalWithCodeAsync(title, message, validator).ConfigureAwait(false);
+        if (answer.BadgeApprover is { } senior)
+            _lastAccessCodeOwner = CartRemovalLogStore.BadgeConfirmation(senior);
+        return answer.Granted;
     }
 
     /// <summary>2026-10-17, этап 4: последний подошедший код доступа (имя сотрудника или «код с сайта»).</summary>

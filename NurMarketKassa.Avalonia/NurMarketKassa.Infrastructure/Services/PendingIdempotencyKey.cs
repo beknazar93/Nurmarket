@@ -83,5 +83,6 @@ public sealed class PendingIdempotencyKey
     /// сайт), — деньги не выдаются, ключ забывается.</summary>
     public static bool IsOutcomeUnknown(Exception ex) =>
         ex is not ApiException { StatusCode: >= 400 and < 500 and not 408 and not 429 and not 423 and not 425 } api
-        || (api.StatusCode is 409 && !ServerPriceContract.IsPriceChanged(api) && !RefundAmountMath.TryParseExceeds(api, out _));
+        || (api.StatusCode is 409 && !ServerPriceContract.IsPriceChanged(api) && !RefundAmountMath.TryParseExceeds(api, out _)
+            && !ReceiptDuplicate.Is(api)); // 2026-12-05: 409 receipt_duplicate — приход не проведён, решает кассир (повтор — с новым ключом)
 }

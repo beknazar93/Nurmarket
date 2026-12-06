@@ -8,6 +8,7 @@ namespace NurMarketKassa.Tests.Basket;
 
 // 2026-12-03 (отзыв клиента: «после другой продажи касса возвращается в отложенный чек, и при спешке его продают вместе с новым»):
 // настройка «Отложенный чек остаётся отложенным, пока не откроют сами» — по умолчанию выключена.
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class HeldReceiptStaysHeldTests : IDisposable
 {
     private readonly bool _was = UserPreferences.Instance.HeldReceiptStaysHeld;

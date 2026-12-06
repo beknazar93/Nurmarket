@@ -663,8 +663,8 @@ public sealed partial class SyncService : IDisposable
                 var verdict = ReplayErrorPolicy.Classify(ex.StatusCode,
                     ex.Payload is { ValueKind: JsonValueKind.Object or JsonValueKind.Array });
                 // Отказ про смену («смена закрыта») идёт обычным путём ниже (привязка к смене снимается), даже если код 403.
-                if (verdict == ReplayVerdict.RetryNotifyOwner
-                    && (ex.Message.Contains("смен", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("shift", StringComparison.OrdinalIgnoreCase)))
+                var shiftRefusal = IsShiftRefusal(ex); // 2026-12-05: по коду ответа — на tr/uz в тексте нет ни «смен», ни «shift»
+                if (verdict == ReplayVerdict.RetryNotifyOwner && shiftRefusal)
                     verdict = ReplayVerdict.Rejected;
                 // 2026-11-13 (сервер bc1112): отказ «ниже закупки без права can_sell_below_cost» — не «ждём прав» (403 иначе RetryNotifyOwner: чек висел бы в очереди вечно), а отклонён с причиной.
                 var belowCostDenied = BelowCostGuard.IsServerDenial(ex);
@@ -672,6 +672,14 @@ public sealed partial class SyncService : IDisposable
                 {
                     verdict = ReplayVerdict.Rejected;
                     OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true); // «Требует проверки»: автоповтора нет, решает человек
+                }
+                // 2026-12-05: 403 по праву can_* — отказ по этому чеку, а не по тарифу: раньше он держал всю очередь (RetryNotifyOwner). «Требует проверки», остальные чеки идут дальше.
+                var deniedRight = belowCostDenied ? null : ServerErrorCodes.DeniedRight(ex);
+                if (deniedRight != null)
+                {
+                    verdict = ReplayVerdict.Rejected;
+                    shiftRefusal = false;
+                    OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
                 }
                 // 2026-10-29: «в долг» без связи — деловой отказ сервера (лимит долга, клиент удалён/заблокирован), в том числе 409, — не повод повторять:
                 // чек уходит в «Требует проверки» с причиной, очередь идёт дальше. Обычный 409 «ключ ещё выполняется» остаётся временным.
@@ -707,10 +715,11 @@ public sealed partial class SyncService : IDisposable
                 // уходит в «Некорректные чеки».
                 if (!retryable
                     && entry.ShiftId?.StartsWith("offline-", StringComparison.OrdinalIgnoreCase) == true
-                    && (ex.Message.Contains("смен", StringComparison.OrdinalIgnoreCase)
-                        || ex.Message.Contains("shift", StringComparison.OrdinalIgnoreCase)))
+                    && shiftRefusal)
                     retryable = true;
-                var failText = belowCostDenied ? BelowCostGuard.ReplayRejectedText(ex, entry.CartJson) : ex.Message;
+                var failText = belowCostDenied ? BelowCostGuard.ReplayRejectedText(ex, entry.CartJson)
+                    : deniedRight != null ? ServerErrorCodes.RightDeniedReviewText(deniedRight, ex.Message)
+                    : ex.Message;
                 if (verdict == ReplayVerdict.RetryNotifyOwner)
                 {
                     // Тариф/подписка/права: остальные чеки получат тот же ответ — проход прекращаем, чек ждёт; владельцу — одно оповещение.
@@ -720,6 +729,12 @@ public sealed partial class SyncService : IDisposable
                         $"The NurCRM server does not allow this receipt yet (code {ex.StatusCode}: plan, subscription or permissions). The receipt is saved and will be sent automatically once the server allows it. Server reply: {ex.Message}",
                         $"NurCRM sunucusu fişe henüz izin vermiyor (kod {ex.StatusCode}: tarife, abonelik veya yetkiler). Fiş kayıtlı, sunucu izin verince kendiliğinden gönderilecek. Sunucu yanıtı: {ex.Message}",
                         $"NurCRM serveri chekka hozircha ruxsat bermayapti (kod {ex.StatusCode}: tarif, obuna yoki huquqlar). Chek saqlandi, server ruxsat berishi bilan o'zi yuboriladi. Server javobi: {ex.Message}");
+                    if (ServerErrorCodes.IsClientOutdated(ex)) // 2026-12-05: 426 — «обновите программу», кассиру тостом один раз за запуск
+                    {
+                        failText = ServerErrorCodes.ClientOutdatedText();
+                        if (Interlocked.Exchange(ref _outdatedTold, 1) == 0)
+                            CatalogCacheService.RaiseToast(failText, true);
+                    }
                     NotifyOwnerAboutRejected(entry, failText);
                 }
                 else if (verdict == ReplayVerdict.Retry && ex.StatusCode is >= 400 and < 500 and not (401 or 408 or 409 or 423 or 425 or 429))
@@ -743,8 +758,7 @@ public sealed partial class SyncService : IDisposable
                     && !string.IsNullOrWhiteSpace(entry.ShiftId)
                     && !entry.OfflineDebt
                     && !entry.ShiftId!.StartsWith("offline-", StringComparison.OrdinalIgnoreCase)
-                    && (ex.Message.Contains("смен", StringComparison.OrdinalIgnoreCase)
-                        || ex.Message.Contains("shift", StringComparison.OrdinalIgnoreCase)))
+                    && shiftRefusal)
                 {
                     retryable = true;
                     var closedShiftId = entry.ShiftId!;
@@ -780,6 +794,15 @@ public sealed partial class SyncService : IDisposable
                 break;
         }
     }
+
+    /// <summary>2026-12-05: тост «обновите программу» уже показан.</summary>
+    private static int _outdatedTold;
+
+    /// <summary>2026-12-05: отказ про смену — по коду ответа (shift_closed / shift_not_owned / shift_required) на любом языке кассы; запасной признак — слово в тексте.</summary>
+    private static bool IsShiftRefusal(ApiException ex) =>
+        OfflineRejection.IsShiftCode(ex)
+        || ex.Message.Contains("смен", StringComparison.OrdinalIgnoreCase)
+        || ex.Message.Contains("shift", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>2026-10-29 (аварийный аудит кассы, п. 8): чек отклонён сервером или требует проверки — одно сообщение владельцу в Telegram
     /// (если бот подключён) на чек; деньги покупателя взяты, а продажи на сервере нет, и без оповещения это лежало бы днями.
@@ -838,8 +861,6 @@ public sealed partial class SyncService : IDisposable
 
     private async Task<string?> ReplayOfflineSaleAsync(OfflineSaleEntry entry, CancellationToken ct)
     {
-        string cartId;
-
         // Повтор ПОСЛЕ отправленного checkout'а. Раньше этой ветки не было: если ответ сервера не
         // дошёл (обрыв/таймаут), следующий цикл через 45 с просто проводил чек заново — деньги
         // списывались с покупателя один раз, а продажа появлялась в NurCRM дважды. Поля
@@ -947,9 +968,7 @@ public sealed partial class SyncService : IDisposable
                 // не дошла. Её содержимое пересобираем заново (см. RebuildReplayCartAsync): раньше
                 // здесь шли «сразу к оплате» с тем, что лежит в корзине, и если сервер отклонил чек
                 // из-за лишних позиций, повтор отклонялся точно так же — бесконечно.
-                cartId = entry.SyncCartId!;
-                await RebuildReplayCartAsync(entry, cartId, ct).ConfigureAwait(false);
-                return await SubmitReplayCheckoutAsync(entry, cartId, ct).ConfigureAwait(false);
+                return await RebuildAndSubmitReplayAsync(entry, entry.SyncCartId!, ct).ConfigureAwait(false);
             }
 
             // Корзины больше нет (сервер убирает незакрытые корзины при закрытии смены, живой
@@ -963,13 +982,45 @@ public sealed partial class SyncService : IDisposable
             });
         }
 
-        var start = await _sales.PosSalesStartAsync(entry.CashboxId, ct).ConfigureAwait(false);
-        cartId = CartDisplayHelper.TryCartId(start) ?? "";
-        if (string.IsNullOrEmpty(cartId))
-            throw new ApiException("Сервер не вернул cart_id для синхронизации офлайн-чека.", 500);
+        return await RebuildAndSubmitReplayAsync(entry, null, ct).ConfigureAwait(false);
+    }
 
-        await RebuildReplayCartAsync(entry, cartId, ct).ConfigureAwait(false);
-        return await SubmitReplayCheckoutAsync(entry, cartId, ct).ConfigureAwait(false);
+    /// <summary>2026-12-05: досылка старым путём — только пока корзиной не занята оплата кассира (<see cref="ServerCartGate"/>). Корзина понадобилась кассиру до отправки checkout —
+    /// чек откладывается (checkout не уходил, дубля быть не может). <paramref name="cartId"/> null — открыть новую (sales/start).</summary>
+    private async Task<string?> RebuildAndSubmitReplayAsync(OfflineSaleEntry entry, string? cartId, CancellationToken ct)
+    {
+        using var lease = await ServerCartGate.EnterReplayAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (cartId is null)
+            {
+                var start = await _sales.PosSalesStartAsync(entry.CashboxId, lease.Token).ConfigureAwait(false);
+                cartId = CartDisplayHelper.TryCartId(start) ?? "";
+                if (string.IsNullOrEmpty(cartId))
+                    throw new ApiException("Сервер не вернул cart_id для синхронизации офлайн-чека.", 500);
+            }
+
+            await RebuildReplayCartAsync(entry, cartId, lease.Token).ConfigureAwait(false);
+        }
+        catch (Exception) when (lease.Preempted && !ct.IsCancellationRequested)
+        {
+            throw ReplayPreempted(entry);
+        }
+
+        if (!lease.TryCommit())
+            throw ReplayPreempted(entry);
+        return await SubmitReplayCheckoutAsync(entry, cartId, ct, lease).ConfigureAwait(false);
+    }
+
+    private static ReplayDeferredException ReplayPreempted(OfflineSaleEntry entry)
+    {
+        PosLogger.Log($"OFFLINE replay: чек {entry.Id} — серверная корзина понадобилась кассиру, досылка отложена до следующего прохода.", "OFFLINE");
+        return new ReplayDeferredException(Tr.T(
+            "Касса занята оплатой — чек отправится на следующем проходе.",
+            "Касса төлөм менен алек — чек кийинки жолу жөнөтүлөт.",
+            "The till is busy with a payment — the receipt will be sent on the next pass.",
+            "Kasa ödeme ile meşgul — fiş sonraki geçişte gönderilecek.",
+            "Kassa to'lov bilan band — chek keyingi o'tishda yuboriladi."));
     }
 
     /// <summary>Корзина на сервере = ровно позиции офлайн-чека. 2026-09-26, стресс-тест: оплата
@@ -984,7 +1035,9 @@ public sealed partial class SyncService : IDisposable
         // 2026-10-29 (приёмка 1.17.65, Б-1): лимит времени на чек. Чек на сотни позиций (по запросу на позицию) раньше держал очередь
         // по 12 минут. Теперь по истечении лимита чек откладывается (до checkout ещё не дошли — дубля быть не может), очередь идёт дальше.
         using var budgetCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        budgetCts.CancelAfter(ReplayErrorPolicy.ReplayRebuildBudget);
+        using var snapshot = JsonDocument.Parse(string.IsNullOrWhiteSpace(entry.CartJson) ? "{}" : entry.CartJson);
+        var budget = ReplayErrorPolicy.RebuildBudget(CartDisplayHelper.EnumerateItems(snapshot.RootElement).Count()); // 2026-12-05: по размеру чека
+        budgetCts.CancelAfter(budget);
         try
         {
             var removed = await CartSaleSessionHelper.EnsureServerCartEmptyAsync(_sales, cartId, budgetCts.Token).ConfigureAwait(false);
@@ -995,11 +1048,16 @@ public sealed partial class SyncService : IDisposable
             // «Доп. услуга» и поштучную продажу из пачки. Прежняя local-копия этого цикла молча
             // пропускала строки без product_id и теряла sale_package_id.
             await StagingCartService.PushItemsFromSnapshotAsync(_sales, cartId, entry.CartJson, budgetCts.Token).ConfigureAwait(false);
-            await StagingCartService.ApplyOrderDiscountFromSnapshotAsync(_sales, cartId, entry.CartJson, budgetCts.Token).ConfigureAwait(false);
+            // 2026-12-05: чек с «Расходом» идёт скидкой — чужой процент на переиспользованной корзине снимается, а итог корзины сверяется с чеком ДО проведения (скидка не дважды и не потеряна).
+            var expense = ExpenseLines.Has(entry.CartJson);
+            await StagingCartService.ApplyOrderDiscountFromSnapshotAsync(_sales, cartId, entry.CartJson, budgetCts.Token,
+                expense ? await _sales.PosCartGetAsync(cartId, budgetCts.Token).ConfigureAwait(false) : null).ConfigureAwait(false);
+            if (expense)
+                await CheckExpenseCartTotalAsync(entry, cartId, budgetCts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && budgetCts.IsCancellationRequested)
         {
-            PosLogger.Log($"OFFLINE replay: чек {entry.Id} — сборка корзины не уложилась в {ReplayErrorPolicy.ReplayRebuildBudget.TotalSeconds:0} с, очередь идёт дальше.", "OFFLINE");
+            PosLogger.Log($"OFFLINE replay: чек {entry.Id} — сборка корзины не уложилась в {budget.TotalSeconds:0} с, очередь идёт дальше.", "OFFLINE");
             throw new ReplayDeferredException(Tr.T(
                 "Большой чек не успел собраться на сервере за отведённое время — очередь идёт дальше, чек будет отправлен на следующем проходе.",
                 "Чоң чек сервердеги убакытка үлгүргөн жок — кезек улантылат, чек кийинки жолу жөнөтүлөт.",
@@ -1009,7 +1067,18 @@ public sealed partial class SyncService : IDisposable
         }
     }
 
-    private async Task<string?> SubmitReplayCheckoutAsync(OfflineSaleEntry entry, string cartId, CancellationToken ct)
+    /// <summary>2026-12-05: итог серверной корзины чека с «Расходом» должен сойтись с итогом кассира; не сошёлся — чек не проводим, «Требует проверки».</summary>
+    private async Task CheckExpenseCartTotalAsync(OfflineSaleEntry entry, string cartId, CancellationToken ct)
+    {
+        using var doc = JsonDocument.Parse(entry.CartJson);
+        var expected = CartTotalsCalculator.Calculate(doc.RootElement).TotalDue;
+        if (!ExpenseLines.ServerTotalDiffers(await _sales.PosCartGetAsync(cartId, ct).ConfigureAwait(false), expected, out var server))
+            return;
+        OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+        throw new ReplayDeferredException(ExpenseLines.ServerTotalDiffersText(server, expected)) { NeedsReview = true };
+    }
+
+    private async Task<string?> SubmitReplayCheckoutAsync(OfflineSaleEntry entry, string cartId, CancellationToken ct, IDisposable? cartLease = null)
     {
         var body = new Dictionary<string, string>
         {
@@ -1017,6 +1086,7 @@ public sealed partial class SyncService : IDisposable
             ["print_receipt"] = "false",
             ["cash_received"] = entry.CashReceived ?? "",
         };
+        PrepaymentMethod.AddTo(body, entry.PaymentMethod, entry.NonCashReceived); // 2026-12-05: предоплата долга безналом
         PosCheckoutService.AddConsultant(body, entry.ConsultantId, entry.ConsultantCommissionEnabled, entry.ConsultantCommissionPercent);
         if (!string.IsNullOrWhiteSpace(entry.ClientId))
             body["client_id"] = entry.ClientId!.Trim(); // 2026-10-27 (Н-6): как у интерактивной оплаты (BuildCheckoutRequestBody)
@@ -1046,6 +1116,7 @@ public sealed partial class SyncService : IDisposable
 
         var result = await _sales.PosCheckoutAsync(cartId, body, ct).ConfigureAwait(false);
         OfflinePendingSalesStore.Update(entry.Id, e => e.CheckoutCompleted = true);
+        cartLease?.Dispose(); // 2026-12-05: checkout прошёл — корзина свободна; сверка остатков идёт без неё
 
         await ResyncStockAfterReplayAsync(entry, ct).ConfigureAwait(false);
         return CheckoutResponseHelper.TrySaleId(result);

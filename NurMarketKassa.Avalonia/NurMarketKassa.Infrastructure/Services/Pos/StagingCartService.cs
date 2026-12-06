@@ -110,9 +110,14 @@ public static class StagingCartService
         }
 
         var pushedGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // 2026-12-05 (negative_price): строки с минусом («Расход», Trade-in) на сервер строкой не уходят — их сумму ставит скидкой на чек ApplyOrderDiscountFromSnapshotAsync.
+        // Итог не больше нуля — уходят как есть, и сервер откажет: молча строка не теряется.
+        var expenseAsDiscount = ExpenseLines.IsConvertible(doc.RootElement);
         foreach (var it in CartDisplayHelper.EnumerateItems(doc.RootElement))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (expenseAsDiscount && ExpenseLines.IsExpense(it))
+                continue;
             var productId = CartDisplayHelper.TryProductId(it);
             if (string.IsNullOrEmpty(productId))
             {
@@ -437,6 +442,9 @@ public static class StagingCartService
         // скидку в процентах»). В снимке могут оказаться оба поля сразу — тогда PATCH уходил с
         // двумя ключами и отклонялся целиком, то есть скидка на сервер не попадала вовсе.
         body = OrderDiscountHelper.SanitizePatchBody(body);
+        // 2026-12-05 (negative_price): строки с минусом не перенесены — вместо них и вместо скидки чека одна сумма, ровно до итога кассира.
+        if (ExpenseLines.IsConvertible(root) && ExpenseLines.CombinedOrderDiscount(root) is > 0m and var replaced)
+            body = new Dictionary<string, string> { ["order_discount_total"] = replaced.ToString("0.00", CultureInfo.InvariantCulture) };
 
         // Серверная корзина ПЕРЕИСПОЛЬЗУЕТСЯ, а её очистка (CartSaleSessionHelper.
         // EnsureServerCartEmptyAsync) удаляет только позиции — поля скидки она не трогает.
@@ -562,6 +570,14 @@ public static class StagingCartService
             || items.ValueKind != JsonValueKind.Array)
         {
             return false;
+        }
+
+        // 2026-12-05: скидка суммой уже стоит на самой корзине (повтор досылки на ту же корзину) — раскладывать по строкам нельзя, она легла бы второй раз.
+        if (TryReadDecimal(cart, "order_discount_total", out var onCart) && onCart > 0.005m)
+        {
+            var same = Math.Abs(onCart - amount) <= 0.005m;
+            PosLogger.Log($"Скидка на чек {onCart:0.##} уже стоит на корзине — по строкам {amount:0.##} не раскладываю.", same ? "PAYMENT" : "WARNING");
+            return same;
         }
 
         var ids = new List<string>();

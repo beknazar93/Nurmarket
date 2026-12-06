@@ -77,7 +77,8 @@ public partial class WarehouseWindow
         ReceivingRemoveWithUndo(line);
     }
 
-    /// <summary>2026-11-27: «🏷 Ценники» в приёмке склада — позиции с количеством (новые товары без карточки не входят) → вкладка «Ценники и штрихкоды»; цена в накладной новая — спрашиваем.</summary>
+    /// <summary>2026-11-27: «🏷 Ценники» в приёмке склада — позиции с количеством (новые товары без карточки не входят); цена в накладной новая — спрашиваем.
+    /// 2026-12-04: печать — отдельным окном только с товарами этой приёмки (раньше добавлялись в общий список вкладки вместе с прошлыми).</summary>
     private async void ReceivingLabels_Click(object? sender, RoutedEventArgs e)
     {
         if (!BarcodePrintAccess.Ensure(this))
@@ -96,7 +97,7 @@ public partial class WarehouseWindow
             return;
         if (plan.NotInCatalog > 0)
             ReceivingSummaryText.Text = ReceiptLabelsUi.NotInCatalogNote(plan.NotInCatalog);
-        OpenLabelsTabWith(plan.Items);
+        RequestLabels(this, plan.Items, ReceiptLabelsUi.Caption(ReceiptLabelsUi.DraftText(null), _viewModel.ReceivingSupplier?.Name));
     }
 
     private async void ReceivingClear_Click(object? sender, RoutedEventArgs e)
@@ -120,6 +121,9 @@ public partial class WarehouseWindow
         }
         CancelReceivingEdit();
         _viewModel.ReceivingLines.Clear();
+        // 2026-12-06 (живая проверка): номер накладной поставщика в складской приёмке не виден — без сброса он уходил со следующим приходом и вызывал ложный вопрос о дубле.
+        _viewModel.ReceivingSupplierDocNumber = null;
+        _viewModel.ReceivingSupplierDocDate = null;
         _rcvSelectedLine = null; // 2026-11-22: «выбранной» строки больше нет
         CloseReceivingPopups();
         RefreshReceivingSummary();

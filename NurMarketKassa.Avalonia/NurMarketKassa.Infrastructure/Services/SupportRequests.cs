@@ -259,7 +259,7 @@ public static class SupportRequestService
             Id = DateTime.Now.ToString("yyMMdd-HHmmss"),
             CreatedAt = DateTime.Now,
             Description = CleanDescription(description),
-            Version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "?",
+            Version = AppVersionInfo.CurrentVersion.ToString(3), // 2026-12-05
             Company = company ?? "",
             Branch = branch,
             Source = source,

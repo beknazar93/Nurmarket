@@ -569,7 +569,7 @@ internal sealed class ProductReceiptsView : UserControl
             get
             {
                 if (!string.IsNullOrWhiteSpace(Row.Employee))
-                    yield return T("принял ", "кабыл алды ", "by ", "teslim aldı ", "qabul qildi ") + Row.Employee;
+                    yield return T("принял ", "кабыл алды ", "by ", "teslim aldı ", "qabul qildi ") + StaffNames.Show(Row.Employee); // 2026-12-05
                 var pay = PayText();
                 if (pay.Length > 0)
                     yield return pay;
@@ -675,9 +675,7 @@ internal static class ProductReceiptsActions
         var debt = SupplierDebtRecorder.DoneKeys().Contains(SupplierDebtRecorder.MarkerForReceipt(detail.Id));
         // 2026-10-30: «Накладная №…» из карточки товара — та же форма «Накладная прихода», что и в «Закупках».
         var dialog = new InvoiceDocumentWindow(detail, note, debt, supplier, new PurchaseReceiptContext(productId, filePath));
-        await PosDialogHost.ShowAsync(dialog, owner).ConfigureAwait(true);
-        if (dialog.Action == "labels" && dialog.LabelItems is { Count: > 0 } labelItems) // 2026-11-27: «🏷 Ценники» в накладной
-            WarehouseWindow.RequestLabels(owner, labelItems);
+        await PosDialogHost.ShowAsync(dialog, owner).ConfigureAwait(true); // «🏷 Ценники» печатаются поверх самой накладной (2026-12-04)
     }
 
     public static async Task OpenSupplierAsync(Window owner, SupplierApiService api, ProductReceiptRow row)

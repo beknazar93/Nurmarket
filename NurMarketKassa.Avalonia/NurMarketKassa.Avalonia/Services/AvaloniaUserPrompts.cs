@@ -97,6 +97,8 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
     public void ShowNotice(string message, bool keep = false) =>
         SuccessToast.Show(message, ToastKind.Warning, keep ? null : TimeSpan.FromSeconds(30), sticky: keep);
 
+    public void DismissNotice(string message) => SuccessToast.Dismiss(message); // 2026-12-05
+
     public void ShowError(string message) =>
         RunOnUi(() =>
             PosMessageBox.Show(message, Tr.T("Ошибка", "Ката", "Error", "Hata", "Xato"), MessageBoxButton.OK, MessageBoxImage.Error));
@@ -112,6 +114,24 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
         return await RunOnUiAsync(() =>
             PasswordPromptDialog.Show(null, title, message, validator)).ConfigureAwait(true);
     }
+
+    // 2026-12-05 (просьба владельца): то же окно кода при удалении из чека принимает и скан бейджа старшего. На Android бейдж окнам не доставляется
+    // (CashierBadgeInputGuard только гасит его) — там остаётся реализация по умолчанию, только код.
+    public async Task<RemovalConfirmation> ConfirmRemovalWithCodeAsync(string title, string message, Func<string, bool> validator)
+    {
+        return await RunOnUiAsync(() =>
+        {
+            var dialog = new PasswordPromptDialog(title, message, validator);
+            if (NurMarketKassa.Services.UserPreferences.Instance.RemovalBadgeApproval)
+                dialog.AllowSeniorBadge(RemovalBadgeFactory());
+            var granted = PosDialogHost.Show(dialog, null) == true;
+            return new RemovalConfirmation(granted, granted ? dialog.BadgeApprover : null);
+        }).ConfigureAwait(true);
+    }
+
+    /// <summary>Проверка бейджа по серверу; тесты подставляют свою.</summary>
+    internal static Func<NurMarketKassa.Services.RemovalBadgeApproval> RemovalBadgeFactory { get; set; } =
+        () => NurMarketKassa.Services.RemovalBadgeApproval.Create(App.GetRequiredService<NurMarketKassa.Services.NurMarketApiClient>());
 #endif
 
     private static void RunOnUi(Action action)

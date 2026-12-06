@@ -267,8 +267,11 @@ public sealed class InvoiceEditorWindow : Window
         }
 
         /// <summary>Задача закончена (done / partial / failed / needs_check). Повторный вызов для той же задачи ничего не делает.</summary>
-        public static void Finalize(ReceivingJob job)
+        public static void Finalize(ReceivingJob job, bool declined = false)
         {
+            // 2026-12-05 (строгий режим сервера): ничего не проведено и кассир ещё не ответил на вопрос — хвост ждёт: после «да» задача пройдёт и закончится как обычно.
+            if (job.NeedsDecision && job.PostedCount == 0 && !declined)
+                return;
             Tail? tail;
             lock (Tails)
             {
@@ -1830,8 +1833,15 @@ public sealed class InvoiceEditorWindow : Window
             return;
         }
 
+        // 2026-12-05 (строгий режим сервера): серверу нужен ответ кассира — спрашиваем до разбора итога; «да» — задача уходит повторно в фоне.
+        if (job.NeedsDecision && await ReceivingDecisionPrompt.ResolveAsync(this, job).ConfigureAwait(true))
+        {
+            Close(T("Приход отправлен повторно — выполняется в фоне", "Кирүү кайра жөнөтүлдү — фондо аткарылууда", "The delivery was sent again — running in the background",
+                "Mal kabul yeniden gönderildi — arka planda yürütülüyor", "Kirim qayta yuborildi — fonda bajarilmoqda"));
+            return;
+        }
         // Успела: итог — как раньше. Остатки плиток, каталог и долг поставщику уже сделала очередь.
-        BackgroundPosting.Finalize(job);
+        BackgroundPosting.Finalize(job, declined: true);
         var restored = new List<DraftRow>();
         if (job.Status != ReceivingJobStatus.Done)
         {
@@ -1849,6 +1859,7 @@ public sealed class InvoiceEditorWindow : Window
                     continue;
                 if (!string.IsNullOrWhiteSpace(b.ProductId))
                     l.ProductId = b.ProductId; // созданный при этой попытке товар второй раз не создаётся
+                (l.AllowInvalidBarcode, l.AllowZeroPrice, l.AllowBelowCost) = (b.AllowInvalidBarcode, b.AllowZeroPrice, b.AllowBelowCost); // 2026-12-05
                 restored.Add(rows[i]);
                 bi++;
             }

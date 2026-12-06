@@ -178,7 +178,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
                 ProductName = row.ProductName,
                 QuantityText = row.Quantity.ToString("0.###"),
                 Reason = row.Reason,
-                CashierName = row.CashierName ?? "",
+                CashierName = StaffNames.Show(row.CashierName) ?? "", // 2026-12-05: без служебного номера
                 DateText = row.CreatedAt == DateTime.MinValue
                     ? ""
                     : row.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
@@ -222,7 +222,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
             Quantity = line.Quantity,
             QuantityText = line.Quantity.ToString("0.###"),
             Reason = line.Reason,
-            CashierName = line.Cashier,
+            CashierName = StaffNames.Show(line.Cashier),
             DateText = line.CreatedUtc == DateTime.MinValue ? "" : line.CreatedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
             SortUtc = line.CreatedUtc,
         }).ToList();
@@ -1503,15 +1503,22 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
         }
 
         // 2026-11-06: нет цены продажи — спрашиваем ДО постановки в очередь: цена/наценка или «Оставить без цены» (цена товара не трогается). «Отмена» — вернуться.
-        if (ConfirmMissingSalePrices is { } askMissing && ReceivingPricing.MissingSalePrice(lines).Count > 0
-            && !await askMissing(lines).ConfigureAwait(true))
-            return;
+        if (ConfirmMissingSalePrices is { } askMissing && ReceivingPricing.MissingSalePrice(lines).Count > 0)
+        {
+            if (!await askMissing(lines).ConfigureAwait(true))
+                return;
+            foreach (var l in lines.Where(l => l.SalePrice <= 0))
+                l.AllowZeroPrice = true; // 2026-12-05 (строгий режим сервера): «Оставить без цены» — подтверждение уже дано
+        }
 
         // 2026-10-29, спека Fable: цена продажи НИЖЕ закупки — «Провести» спрашивает подтверждение (маржа < 10 % — проводить можно без вопроса).
         if (ConfirmBelowCost is { } askBelow
-            && lines.Where(l => l.IsBelowCost).ToList() is { Count: > 0 } below
-            && !await askBelow(below).ConfigureAwait(true))
-            return;
+            && lines.Where(l => l.IsBelowCost).ToList() is { Count: > 0 } below)
+        {
+            if (!await askBelow(below).ConfigureAwait(true))
+                return;
+            below.ForEach(l => l.AllowBelowCost = true); // 2026-12-05 (строгий режим сервера): подтверждение уже дано
+        }
 
         // 2026-10-24, ТЗ «Склад» (Б1): меняются цены продажи у товаров со склада — короткое подтверждение со списком (окно задаёт обработчик).
         // 2026-10-25: подтверждение остаётся до постановки в очередь (это действие кассира, а не ожидание сервера).
@@ -1602,8 +1609,25 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
                 SetReceivingNotice(BackgroundNoticeText, isError: false, jobId);
             return;
         }
+        // 2026-12-05 (строгий режим сервера): серверу нужен ответ кассира (повторная накладная / «сохранить всё равно?»); «да» — приход уходит повторно в фоне.
+        var twin = done.NeedsDuplicateDecision;
+        if (done.NeedsDecision && ConfirmReceivingDecision is { } askDecision && await askDecision(done).ConfigureAwait(true))
+        {
+            _myReceivingJobs.Add(jobId);
+            SetReceivingNotice(BackgroundNoticeText, isError: false, jobId);
+            return;
+        }
         ShowReceivingJobResult(done);
+        // 2026-12-05: номер накладной возвращается вместе со строками — без него сервер повтор уже не заметит.
+        if (twin && string.IsNullOrWhiteSpace(ReceivingSupplierDocNumber))
+        {
+            ReceivingSupplierDocNumber = done.State.SupplierDocNumber;
+            ReceivingSupplierDocDate = done.State.SupplierDocDate;
+        }
     }
+
+    /// <summary>2026-12-05: вопрос по приходу, без ответа на который сервер его не принимает (ставит окно склада); true — приход отправлен повторно.</summary>
+    public Func<ReceivingJob, Task<bool>>? ConfirmReceivingDecision { get; set; }
 
     /// <summary>Итог задачи, завершившейся за 0,5 с: успех — лёгкое уведомление (в программе владельца — плашка в окне), ошибка —
     /// плашка; строки, которые точно не проведены, возвращаются в список (как было: непринятые остаются, их можно поправить).</summary>
@@ -1655,7 +1679,12 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
         {
             var same = line.VariantQuantities is { Count: > 0 } ? null : ReceivingLines.FirstOrDefault(l => ReceivingLineMerge.SameGoods(l, line)); // 2026-12-03: общее правило с «Приёмом товара»
             if (same is not null)
+            {
                 same.Quantity += line.Quantity;
+                same.AllowInvalidBarcode |= line.AllowInvalidBarcode; // 2026-12-05: разрешение пользователя не теряется при склейке строк
+                same.AllowZeroPrice |= line.AllowZeroPrice;
+                same.AllowBelowCost |= line.AllowBelowCost;
+            }
             else
                 ReceivingLines.Insert(0, line);
         }

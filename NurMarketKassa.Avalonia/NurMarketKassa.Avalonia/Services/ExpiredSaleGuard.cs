@@ -118,7 +118,8 @@ public static class ExpiredSaleGuard
 
     /// <summary>PIN владельца (та же проверка на сервере, что для «проведения старого чека»). PIN нигде не сохраняется.</summary>
     // 2026-11-05 (волна 2-Б, функция 12): internal — тот же вопрос PIN использует ActionGuard (права кассира по действиям).
-    internal static async Task<bool> AskOwnerPinAsync()
+    // 2026-12-05 (просьба владельца): onSeniorBadge передаёт только удаление из чека — тогда в этом же окне годится и бейдж администратора/владельца.
+    internal static async Task<bool> AskOwnerPinAsync(Action<string>? onSeniorBadge = null)
     {
         LastPinCheckUnavailable = false;
         var prompts = App.GetRequiredService<IUserPrompts>();
@@ -128,9 +129,23 @@ public static class ExpiredSaleGuard
         for (var attempt = 0; attempt < 3; attempt++)
         {
             string? entered = null;
-            var granted = await prompts.ConfirmWithCodeAsync(
-                Tr.T("PIN владельца", "Ээсинин PIN коду", "Owner PIN", "Sahip PIN'i", "Egasining PIN kodi"), info,
-                code => { entered = code?.Trim(); return !string.IsNullOrEmpty(entered); }).ConfigureAwait(true);
+            var title = Tr.T("PIN владельца", "Ээсинин PIN коду", "Owner PIN", "Sahip PIN'i", "Egasining PIN kodi");
+            Func<string, bool> take = code => { entered = code?.Trim(); return !string.IsNullOrEmpty(entered); };
+            bool granted;
+            if (onSeniorBadge is not null && UserPreferences.Instance.RemovalBadgeApproval)
+            {
+                var answer = await prompts.ConfirmRemovalWithCodeAsync(title, info, take).ConfigureAwait(true);
+                if (answer is { Granted: true, BadgeApprover: { } senior })
+                {
+                    onSeniorBadge(senior); // бейдж уже проверен по серверу — PIN не нужен
+                    return true;
+                }
+                granted = answer.Granted;
+            }
+            else
+            {
+                granted = await prompts.ConfirmWithCodeAsync(title, info, take).ConfigureAwait(true);
+            }
             if (!granted || string.IsNullOrEmpty(entered))
                 return false;
             var verified = await sync.VerifyOwnerPinForLateAsync(entered).ConfigureAwait(true);

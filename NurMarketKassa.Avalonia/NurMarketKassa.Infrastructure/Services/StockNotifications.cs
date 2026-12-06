@@ -65,7 +65,7 @@ public static class StockNotifications
         return map.Values.OrderBy(n => n.Kind).ThenBy(n => n.Date).ThenBy(n => n.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    /// <summary>Остатки по каталогу: «в минусе», «нет в наличии», «заканчивается» (минимальный остаток карточки, иначе общий порог — <see cref="CatalogProductTileVm.IsLow"/>,
+    /// <summary>Остатки по каталогу: «в минусе», «нет в наличии», «заканчивается» (не выше минимального остатка карточки — <see cref="CatalogProductTileVm.IsLow"/>,
     /// то же правило, что на «Складе»). Услуги остатка не имеют.</summary>
     public static List<StockNotice> Stock(IEnumerable<CatalogProductTileVm> products)
     {
@@ -74,7 +74,7 @@ public static class StockNotifications
         {
             if (p.IsService || string.IsNullOrWhiteSpace(p.Id) || string.IsNullOrWhiteSpace(p.Title))
                 continue;
-            var threshold = p.MinQuantity is > 0 ? p.MinQuantity.Value : CatalogProductTileVm.LowStockQuantityThreshold;
+            var threshold = p.MinQuantity is > 0 ? p.MinQuantity.Value : 0; // 2026-12-05: без минимума порога нет
             StockNoticeKind kind;
             if (p.IsNegativeStock)
                 kind = StockNoticeKind.Negative;

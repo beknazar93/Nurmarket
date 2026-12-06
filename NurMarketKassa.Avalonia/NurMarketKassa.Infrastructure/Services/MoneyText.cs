@@ -88,5 +88,8 @@ public static class MoneyText
 
     public static string Qty(decimal value) => Qty((double)value);
 
+    /// <summary>2026-12-05: счётчик (товаров, позиций) для плиток — целое с разрядами: «15 517».</summary>
+    public static string Count(long value) => value.ToString("#,0", Format);
+
     public static string Currency => Tr.T("сом", "сом", "som", "som", "so'm");
 }

@@ -172,11 +172,53 @@
             <Setter Property="Rows" Value="1"/>
             <Setter Property="Columns" Value="0"/>
         </Style>
+        <!-- 2026-12-05: «Ровно N» — одной строкой; в тесном ряду (цифровой блок, плотный вид) — слово над суммой. -->
+        <Style Selector="StackPanel.exact-lines">
+            <Setter Property="Orientation" Value="Horizontal"/>
+            <Setter Property="Spacing" Value="4"/>
+        </Style>
+        <Style Selector="UniformGrid.pay-quick-grid.keypad StackPanel.exact-lines, .tiny StackPanel.exact-lines">
+            <Setter Property="Orientation" Value="Vertical"/>
+            <Setter Property="Spacing" Value="0"/>
+        </Style>
         <Style Selector=".two-col Button.pay-quick">
             <Setter Property="Height" Value="{DynamicResource NurHeightLarge}"/>
         </Style>
         <Style Selector=".tiny Button.pay-quick, UniformGrid.pay-quick-grid.keypad Button.pay-quick">
             <Setter Property="Height" Value="{DynamicResource NurHeightControl}"/>
+        </Style>
+
+        <!-- 2026-12-05 (идея из инструкции UMAG, одобрил владелец): «+50 … +1000» — получено набирают купюрами. От готовых сумм выше отличаются знаком «+»,
+             приглушённым фоном и жирной рамкой; «Сброс» обнуляет набранное. Одна строка 44 (в окне 400 кнопка ≈ 60 по ширине): второй ряд увёл бы
+             «Сдачу» за край; при цифровом блоке — сбоку от него (класс side). Focusable=False — Enter по-прежнему «Оплатить». -->
+        <Style Selector="Button.pay-add">
+            <Setter Property="Height" Value="{DynamicResource NurHeightControl}"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}"/>
+            <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.pay-add.clear">
+            <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.pay-add.side">
+            <Setter Property="Height" Value="NaN"/>
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
         </Style>
 
         <!-- 2026-11-06 (Д4-16): клавиша цифрового блока — высота не меньше 48, ширина не меньше 64 (UniformGrid делит ширину колонки на три). -->
@@ -234,6 +276,37 @@
             <Setter Property="Background" Value="{DynamicResource BrushSelectedBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushSelectedBorder}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushSelectedFg}"/>
+        </Style>
+
+        <!-- 2026-12-05: банк в одно касание (стоит после due-seg — иначе его высота и поля перекрыли бы эти) — ряд кнопок (в одну колонку — по две в ряд). Клавиатура — как у прежнего списка: Tab на ряд, ↑/↓ — банк,
+             ←/→ — способ оплаты, Enter — «Оплатить»; рамку фокуса рисует BankKeys поверх ряда (сами кнопки Focusable=False). -->
+        <Style Selector="UniformGrid.pay-bank-grid">
+            <Setter Property="Rows" Value="1"/>
+            <Setter Property="Columns" Value="0"/>
+        </Style>
+        <Style Selector="Window:not(.two-col) UniformGrid.pay-bank-grid">
+            <Setter Property="Rows" Value="0"/>
+            <Setter Property="Columns" Value="2"/>
+        </Style>
+        <Style Selector="Button.due-seg.pay-bank">
+            <Setter Property="Height" Value="NaN"/>
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="Padding" Value="2,2"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="ContentControl.bank-keys">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_Ring" Background="Transparent" BorderBrush="Transparent" BorderThickness="2"
+                            CornerRadius="{DynamicResource NurRadiusControl}"/>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        </Style>
+        <Style Selector="ContentControl.bank-keys:focus /template/ Border#PART_Ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushFocusRing}"/>
         </Style>
 
         <!-- Подписи разделов. 2026-10-19, К1 (аудит 19.10, проблема 7): обычным регистром, 13 полужирным. -->
@@ -534,6 +607,11 @@
         <Style Selector=".two-col Button.foot-cancel">
             <Setter Property="Width" Value="168"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
+        </Style>
+        <!-- 2026-12-05: в одной колонке (окно 400) на «Отмену» приходится 147 px, и в «Сенсорной» подпись резалась до «Отме…» — поля кнопки уже
+             (10 вместо 18); доли 4:6 и вид в две колонки не меняются. -->
+        <Style Selector="Window:not(.two-col) Button.foot-cancel">
+            <Setter Property="Padding" Value="10,0"/>
         </Style>
 
         <!-- Плашка результата под итогом: «Сдача» (зелёная), «Не хватает» (красная), «В долг уйдёт» (жёлтая). -->
@@ -858,9 +936,17 @@
                             <!-- «Ровно N» (ExactCashCommand) и подсказки круглых сумм (2026-09-17: ближайшие 3 круглые
                                  суммы не меньше итога) — одной строкой, ширина делится поровну между видимыми. -->
                             <UniformGrid Classes="pay-quick-grid" Classes.keypad="{Binding ShowKeypad}" Margin="0,0,-8,-8">
+                                <!-- 2026-12-05: сумма не обрезается: строки без переносов, не помещается — Viewbox уменьшает; в тесном ряду слово над суммой. -->
                                 <Button Classes="pay-quick exact" Focusable="False"
-                                        Content="{Binding ExactCashLabel}"
-                                        Command="{Binding ExactCashCommand}"/>
+                                        AutomationProperties.Name="{Binding ExactCashLabel}"
+                                        Command="{Binding ExactCashCommand}">
+                                    <Viewbox StretchDirection="DownOnly">
+                                        <StackPanel Classes="exact-lines">
+                                            <TextBlock Text="{Binding ExactCashWord}" TextWrapping="NoWrap" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding ExactCashAmount}" TextWrapping="NoWrap" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Viewbox>
+                                </Button>
                                 <Button Classes="pay-quick" Focusable="False"
                                         Content="{Binding CashSuggestion1Display}"
                                         Command="{Binding ApplyCashSuggestion1Command}"
@@ -873,6 +959,23 @@
                                         Content="{Binding CashSuggestion3Display}"
                                         Command="{Binding ApplyCashSuggestion3Command}"
                                         IsVisible="{Binding HasCashSuggestion3}"/>
+                            </UniformGrid>
+
+                            <!-- 2026-12-05: прибавить купюру к «Получено» (подставленную кассой сумму первое нажатие заменяет). Выбрана валюта — ряда нет:
+                                 там «Получено» считается по курсу, а сомы добавляют своим полем. -->
+                            <UniformGrid x:Name="CashAddGrid" Rows="1" Margin="0,2,-6,-6">
+                                <UniformGrid.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="!ShowKeypad"/>
+                                        <Binding Path="!ShowFxInput"/>
+                                    </MultiBinding>
+                                </UniformGrid.IsVisible>
+                                <Button Classes="pay-add" Focusable="False" Content="+50" Tag="50" Click="CashAdd_Click"/>
+                                <Button Classes="pay-add" Focusable="False" Content="+100" Tag="100" Click="CashAdd_Click"/>
+                                <Button Classes="pay-add" Focusable="False" Content="+200" Tag="200" Click="CashAdd_Click"/>
+                                <Button Classes="pay-add" Focusable="False" Content="+500" Tag="500" Click="CashAdd_Click"/>
+                                <Button Classes="pay-add" Focusable="False" Content="+1000" Tag="1000" Click="CashAdd_Click"/>
+                                <Button Classes="pay-add clear" Focusable="False" Content="{Binding ClearCashText}" Tag="clear" Click="CashAdd_Click"/>
                             </UniformGrid>
 
                             <!-- 2026-11-21 («Базар», модуль «Валюты»): «Принято в валюте». Кнопки валют (USD / RUB / CNY — только с курсом); выбрана валюта — сумма в валюте и (необязательно) сомы,
@@ -972,11 +1075,14 @@
                             <TextBlock Text="{Binding CardPayHint}" IsVisible="{Binding IsCardPay}"
                                        Foreground="{DynamicResource BrushTextSoft}" FontSize="12" TextWrapping="Wrap"/>
                             <StackPanel IsVisible="{Binding IsQrPay}" Spacing="6">
+                            <!-- 2026-12-05 (идея из инструкции UMAG, одобрил владелец): 2…4 банка — кнопками в ряд, больше — прежний список, один — выбирать нечего. -->
+                            <StackPanel IsVisible="{Binding ShowBankPicker}" Spacing="6">
                             <TextBlock Text="{DynamicResource csh.checkout.selectBank}" Classes="pay-label" TextWrapping="NoWrap"/>
 
                             <ComboBox x:Name="BankComboBox"
                                       ItemsSource="{Binding Banks}"
                                       SelectedItem="{Binding SelectedBank, Mode=TwoWay}"
+                                      IsVisible="{Binding ShowBankList}"
                                       Height="44"
                                       HorizontalAlignment="Stretch">
                                 <ComboBox.ItemTemplate>
@@ -985,6 +1091,30 @@
                                     </DataTemplate>
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
+
+                            <Panel IsVisible="{Binding ShowBankChips}" Margin="0,0,0,-6">
+                                <ItemsControl x:Name="BankChipsList" ItemsSource="{Binding BankChips}" Margin="0,0,-6,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Classes="pay-bank-grid"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BankChipVm">
+                                            <Button Classes="due-seg pay-bank" Classes.selected="{Binding IsSelected}" Focusable="False"
+                                                    AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:CheckoutViewModel)DataContext).SelectBankChipCommand}"
+                                                    CommandParameter="{Binding Account}">
+                                                <TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ContentControl x:Name="BankKeys" Classes="bank-keys" Focusable="True" IsTabStop="True" IsHitTestVisible="False" Margin="-3,-3,-3,3"
+                                                AutomationProperties.Name="{DynamicResource csh.checkout.selectBank}"/>
+                            </Panel>
+                            </StackPanel>
 
                             <!-- QR загружен — карточка «QR для оплаты» (картинка, сумма, подсказка про Enter). Видимость: способ с банком (внешняя обёртка) и загруженный QR.
                                  2026-11-12: маленькая карточка — только когда QR видит покупатель на своём (втором) экране; картинка — QR окна оплаты (с суммой, если включено);
@@ -1190,6 +1320,8 @@
 
                         <!-- 2026-11-06 (Д4-16, решение владельца): цифровой блок 3×4 для сенсорной кассы (тема «Сенсорная», не Android). Это не экранная клавиатура:
                              только цифры, запятая и стереть — вводит в поле суммы, где стоит курсор (наличные / внесено сейчас / наличная часть); кнопки Focusable=False. -->
+                        <!-- 2026-12-05: при цифровом блоке купюры «+» стоят сбоку от него, а не отдельным рядом: на 1024×600 лишний ряд уводил «0» и «стереть» за край. -->
+                        <Grid ColumnDefinitions="*,Auto">
                         <UniformGrid x:Name="KeypadGrid" Columns="3" Rows="4" IsVisible="{Binding ShowKeypad}" Margin="-2,0">
                             <Button Classes="pay-key" Focusable="False" Content="7" Tag="7" Click="Keypad_Click"/>
                             <Button Classes="pay-key" Focusable="False" Content="8" Tag="8" Click="Keypad_Click"/>
@@ -1207,6 +1339,22 @@
                                           Width="20" Height="20"/>
                             </Button>
                         </UniformGrid>
+                        <Grid x:Name="CashAddSide" Grid.Column="1" Width="168" Margin="6,0,-2,0" ColumnDefinitions="*,*" RowDefinitions="*,*,*,*">
+                            <Grid.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="ShowKeypad"/>
+                                    <Binding Path="IsCashMode"/>
+                                    <Binding Path="!ShowFxInput"/>
+                                </MultiBinding>
+                            </Grid.IsVisible>
+                            <Button Classes="pay-add side" Focusable="False" Content="+50" Tag="50" Click="CashAdd_Click"/>
+                            <Button Grid.Column="1" Classes="pay-add side" Focusable="False" Content="+100" Tag="100" Click="CashAdd_Click"/>
+                            <Button Grid.Row="1" Classes="pay-add side" Focusable="False" Content="+200" Tag="200" Click="CashAdd_Click"/>
+                            <Button Grid.Row="1" Grid.Column="1" Classes="pay-add side" Focusable="False" Content="+500" Tag="500" Click="CashAdd_Click"/>
+                            <Button Grid.Row="2" Grid.ColumnSpan="2" Classes="pay-add side" Focusable="False" Content="+1000" Tag="1000" Click="CashAdd_Click"/>
+                            <Button Grid.Row="3" Grid.ColumnSpan="2" Classes="pay-add side clear" Focusable="False" Content="{Binding ClearCashText}" Tag="clear" Click="CashAdd_Click"/>
+                        </Grid>
+                        </Grid>
                     </StackPanel>
                     </Border>
 

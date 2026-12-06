@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.UiTests.Harness;
@@ -197,9 +198,190 @@ public sealed class LightInterfaceAndTouchUiTests : IDisposable
         var css = File.ReadAllText(Path.Combine(Repo(), "NurMarketKassa.Avalonia", "Themes", "AppControlStyles.axaml"));
         css.Should().Contain("Window.touch-mode ScrollViewer:not(.cart-scroll):not(.hide-scrollbar)").And.Contain("AllowAutoHide");
         css.Should().Contain("Window.touch-mode ComboBoxItem");
-        css.Should().Contain("Window.touch-mode DataGrid.touch-rows DataGridRow");
+        css.Should().Contain("Window.touch-mode DataGrid.touch-rows DataGridRow /template/ DataGridCellsPresenter"); // 2026-12-05: настоящую высоту меряют TouchRows_*
         foreach (var f in new[] { "Views.axaml\\Dialogs\\ReturnSaleDialog.axaml", "Views.axaml\\Main\\SalesWindow.axaml", "Views.axaml\\Dialogs\\CashHistoryDialog.axaml" })
             File.ReadAllText(Path.Combine(Repo(), "NurMarketKassa.Avalonia", f)).Should().Contain("touch-rows", $"{f}: строки таблицы в сенсорном режиме не ниже 44");
+    }
+
+    /// <summary>2026-12-05: размеры сенсорных стилей заданы ключами (ScaleTokensStaticTests) — ключи находятся, значения прежние: 44 и 12.</summary>
+    [AvaloniaFact]
+    public async Task TouchStyles_ResourceKeys_ResolveToSameSizes()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var item = new ComboBoxItem { Content = "x" };
+        var scroll = new ScrollViewer
+        {
+            Height = 60, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Visible,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Visible,
+            Content = new Border { Width = 2000, Height = 2000 },
+        };
+        var w = new Window { Width = 400, Height = 300, Content = new StackPanel { Children = { item, scroll } } };
+        w.Classes.Add("touch-mode");
+        // Режим — принудительно: подписки TouchFit от соседних тестов иначе снимают класс окна при изменении размера (в общем прогоне пункт получался 36).
+        TouchFit.Register();
+        TouchFit.ForcedForTests = true;
+        try
+        {
+            w.Show();
+            UiShot.Settle(4);
+            item.MinHeight.Should().Be(44);
+            var bars = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().ToList();
+            bars.Single(b => b.Orientation == Avalonia.Layout.Orientation.Vertical).MinWidth.Should().Be(12);
+            bars.Single(b => b.Orientation == Avalonia.Layout.Orientation.Horizontal).MinHeight.Should().Be(12);
+            // Как в программе: класс окна переключается на ходу — без него общий пункт 36, с ним снова 44.
+            w.Classes.Set("touch-mode", false);
+            UiShot.Settle(2);
+            item.MinHeight.Should().Be(36);
+            w.Classes.Set("touch-mode", true);
+            UiShot.Settle(2);
+            item.MinHeight.Should().Be(44);
+        }
+        finally
+        {
+            w.Close();
+            UiShot.Pump();
+            TouchFit.ResetForTests();
+        }
+    }
+
+    // ───────────── 2026-12-05: строки таблиц чеков — настоящая высота ─────────────
+
+    private sealed record TouchRow(string Name, int Number);
+
+    private static List<double> RowHeights(DataGrid grid) =>
+        grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible && r.Bounds.Height > 0 && r.DataContext is not null)
+            .Select(r => Math.Round(r.Bounds.Height, 1)).ToList();
+
+    /// <summary>Высоты строк в обычном режиме → в сенсорном (класс окна touch-mode, как ставит TouchFit) → снова в обычном.</summary>
+    private static void AssertTouchRows(Window w, DataGrid grid, string what, double? normal)
+    {
+        w.Classes.Set(TouchFit.TouchModeClass, false);
+        UiShot.Settle(4, 30);
+        var before = RowHeights(grid);
+        before.Should().NotBeEmpty($"{what}: строки есть");
+        if (normal is { } n)
+            before.Should().OnlyContain(h => h == n, $"{what}: вне сенсорного режима высота строк прежняя ({string.Join(" ", before)})");
+        File.AppendAllText(Path.Combine(Path.GetTempPath(), "nurmarket-tests", "touch-rows.txt"), $"{DateTime.Now:HH:mm:ss} {what}: обычный {string.Join(" ", before)}");
+        w.Classes.Set(TouchFit.TouchModeClass, true);
+        UiShot.Settle(4, 30);
+        var touch = RowHeights(grid);
+        touch.Should().NotBeEmpty().And.OnlyContain(h => h >= 44, $"{what}: в сенсорном режиме строка не ниже 44 ({string.Join(" ", touch)})");
+        File.AppendAllText(Path.Combine(Path.GetTempPath(), "nurmarket-tests", "touch-rows.txt"), $" | сенсорный {string.Join(" ", touch)}{Environment.NewLine}");
+        w.Classes.Set(TouchFit.TouchModeClass, false);
+        UiShot.Settle(4, 30);
+        RowHeights(grid).Should().Equal(before, $"{what}: выключили сенсорный режим — высота вернулась");
+    }
+
+    /// <summary>2026-12-05: стиль «touch-rows» не действовал — селектор потомка не проходит сквозь шаблон таблицы; меряем настоящую высоту строк.
+    /// Простая таблица без класса — высота не меняется и в сенсорном режиме (глобально строки не трогаем).</summary>
+    [AvaloniaFact]
+    public async Task TouchRows_RealRowHeight_44_OnlyInTouchMode_AndOnlyForMarkedGrids()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        DataGrid Make(bool marked)
+        {
+            var g = new DataGrid { Height = 200, ItemsSource = new[] { new TouchRow("а", 1), new TouchRow("б", 2) }, AutoGenerateColumns = false };
+            g.Columns.Add(new DataGridTextColumn { Header = "x", Binding = new Avalonia.Data.Binding(nameof(TouchRow.Name)) });
+            if (marked)
+                g.Classes.Add("touch-rows");
+            return g;
+        }
+        var marked = Make(true);
+        var plain = Make(false);
+        var w = new Window { Width = 600, Height = 500, Content = new StackPanel { Children = { marked, plain } } };
+        try
+        {
+            w.Show();
+            UiShot.Settle(4, 30);
+            AssertTouchRows(w, marked, "таблица touch-rows", 32);
+            w.Classes.Set(TouchFit.TouchModeClass, true);
+            UiShot.Settle(4, 30);
+            RowHeights(plain).Should().NotBeEmpty().And.OnlyContain(h => h == 32, "таблицы без класса touch-rows не меняются");
+        }
+        finally
+        {
+            w.Close();
+            UiShot.Pump();
+            TouchFit.ResetForTests();
+        }
+    }
+
+    /// <summary>2026-12-05: то же в настоящем окне «История кассы» (у него своя высота строки 40).</summary>
+    [AvaloniaFact]
+    public async Task TouchRows_CashHistoryDialog_RealRowHeight()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var rows = Enumerable.Range(1, 3).Select(i => new NurMarketKassa.AvaloniaHost.Views.FinanceWindow.CashSessionEntry
+            { Amount = 100 * i, UserId = "Айбек", Type = "Приход", Comment = "размен" }).ToList();
+        var dialog = new NurMarketKassa.AvaloniaHost.Views.Dialogs.CashHistoryDialog(rows);
+        try
+        {
+            UiShot.Render(dialog, new UiSize(880, 560));
+            UiShot.Settle(4, 30);
+            AssertTouchRows(dialog, dialog.GetVisualDescendants().OfType<DataGrid>().Single(), "История кассы", 41); // 40 по стилю окна + линия под строкой
+        }
+        finally
+        {
+            dialog.Close();
+            UiShot.Pump();
+            TouchFit.ResetForTests();
+        }
+    }
+
+    /// <summary>2026-12-05: настоящие «Возврат» и «Продажи» (чеки с поддельного сервера): в сенсорном режиме каждая строка не ниже 44, вне его высоты те же, что были.</summary>
+    [AvaloniaFact]
+    public async Task TouchRows_ReturnDialogAndSales_RealRowHeight()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var shift = PosApp.ActiveShiftId;
+        PosApp.ActiveShiftId = null;
+        UiFake.Reset();
+        string Row(int n) => "{\"id\":\"s-" + n + "\",\"number\":" + n + ",\"status\":\"paid\",\"return_status\":\"none\",\"total\":\"100.00\",\"payment_method\":\"cash\",\"created_at\":\""
+            + DateTimeOffset.Now.AddMinutes(-5).ToString("O") + "\",\"first_item_name\":\"Сахар\",\"user_display\":\"Айбек\"}";
+        UiFake.Server.Json("GET", "/api/main/pos/sales/", 200, "{\"count\":3,\"next\":null,\"previous\":null,\"results\":[" + Row(1) + "," + Row(2) + "," + Row(3) + "]}");
+        UiFake.Server.Json("GET", "/api/main/pos/returns/", 200, "[]");
+        await TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("cashier@test.kg", "12345678");
+        try
+        {
+            foreach (var (name, make, grid) in new (string, Func<Window>, string)[]
+            {
+                ("Возврат", () => new NurMarketKassa.AvaloniaHost.Views.Dialogs.ReturnSaleDialog(), "SalesDataGrid"),
+                ("Продажи", () => TestHost.Services.GetRequiredService<NurMarketKassa.AvaloniaHost.Views.SalesWindow>(), "SalesGrid"),
+            })
+            {
+                var w = make();
+                try
+                {
+                    UiShot.Render(w, new UiSize(1366, 768));
+                    var g = w.FindControl<DataGrid>(grid)!;
+                    for (var i = 0; i < 100 && RowHeights(g).Count < 3; i++)
+                        UiShot.Settle(1, 50);
+                    UiShot.Settle(4, 30);
+                    AssertTouchRows(w, g, name, null);
+                    w.Classes.Set(TouchFit.TouchModeClass, true);
+                    UiShot.Settle(4, 30);
+                    using var shot = UiShot.Render(w);
+                    using var data = SkiaSharp.SKImage.FromBitmap(shot).Encode(SkiaSharp.SKEncodedImageFormat.Png, 90);
+                    var dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "ui-actual");
+                    Directory.CreateDirectory(dir);
+                    File.WriteAllBytes(Path.Combine(dir, "touch-rows-" + grid + ".png"), data.ToArray());
+                }
+                finally
+                {
+                    w.Close();
+                    UiShot.Pump();
+                }
+            }
+        }
+        finally
+        {
+            PosApp.ActiveShiftId = shift;
+            TouchFit.ResetForTests();
+        }
     }
 
     private static string Repo()

@@ -63,7 +63,8 @@ public interface IReceiptEditServer
 public sealed record PatchLine(string LineId, string ProductId, string Name, double? Qty, double? PurchasePrice, double? SalePrice, bool Delete, bool IsNew, string ClientRowId = "");
 
 /// <summary>2026-11-01: реквизиты накладной (null — не менять). Скидка: сумма или процент (если сервер сообщает receipt_edit_discount).</summary>
-public sealed record PatchHeader(string? SupplierId, string? DocumentNumber, DateTime? DocumentDate, string? Comment, string? PaymentType, double? PaidAmount, double? Discount, double? DiscountPercent);
+public sealed record PatchHeader(string? SupplierId, string? DocumentNumber, DateTime? DocumentDate, string? Comment, string? PaymentType, double? PaidAmount, double? Discount, double? DiscountPercent,
+    bool AllowDuplicate = false); // 2026-12-05: пользователь подтвердил номер накладной, который уже есть у поставщика
 
 /// <summary>2026-11-01: что отправить серверным PATCH + журнал «было → стало» по каждому полю. Version — версия документа, прочитанная окном (If-Match).</summary>
 public sealed record PatchPlan(PatchHeader? Header, IReadOnlyList<PatchLine> Lines, IReadOnlyList<ReceiptEditAuditField> Diffs, double TotalBefore, double TotalAfter, int Version, bool SalePriceInLines);
@@ -219,7 +220,8 @@ public sealed record EditRequest(
 /// <summary>2026-11-01: товар, которого нет в накладной, добавляется ДОПОЛНИТЕЛЬНЫМ приходом к ней (PATCH прихода у сервера нет): тот же поставщик, способ оплаты как у правки.</summary>
 public sealed record AddedItem(string ProductId, string Name, string Unit, double Qty, double Price);
 
-public sealed record EditResult(bool Ok, int Version, string? Error, bool Conflict, bool Partial, ReceiptEditRecord? Record, ReceiptEditPlan? Plan, bool NeedsManualCheck = false);
+public sealed record EditResult(bool Ok, int Version, string? Error, bool Conflict, bool Partial, ReceiptEditRecord? Record, ReceiptEditPlan? Plan, bool NeedsManualCheck = false,
+    ReceiptDuplicateInfo? Duplicate = null); // 2026-12-05: 409 receipt_duplicate — окно спрашивает «провести ещё раз?»
 
 public sealed class ReceiptEditService
 {
@@ -388,6 +390,8 @@ public sealed class ReceiptEditService
                 body["supplier_id"] = sid;
             if (h.DocumentNumber is not null)
                 body["document_number"] = h.DocumentNumber;
+            if (h.AllowDuplicate)
+                body[ReceiptDuplicate.AllowField] = true;
             if (h.DocumentDate is { } dd)
                 body["document_date"] = dd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (h.Comment is not null)
@@ -475,6 +479,7 @@ public sealed class ReceiptEditService
     {
         "version_conflict", "negative_stock", "has_returns", "debt_already_paid", "period_closed", "edit_window_expired", "permission_denied", "reason_required",
         "receipt_fully_returned", "idempotency_conflict", "validation_error", "fractional_not_allowed", "variants_not_supported",
+        ReceiptDuplicate.Code, // 2026-12-05: такая накладная уже есть — ничего не изменено
     };
 
     /// <summary>2026-11-01 (приёмка 1.17.72, Н-1): для шага patch СНАЧАЛА разбираем ответ сервера. Определённый отказ — код из списка (409 / 412 / 423 / 403 / 400 / 422) или любая
@@ -700,6 +705,7 @@ public sealed class ReceiptEditService
     {
         string? stopError = null;
         var conflict = false;
+        ReceiptDuplicateInfo? duplicate = null; // 2026-12-05
         var comment = EditComment(docNumber, record);
         // возвраты раньше доприходов: остаток сначала уменьшается, потом растёт
         foreach (var step in record.Steps.OrderBy(s => s.Kind is "return" or "patch" ? 0 : s.Kind == "price" ? 2 : 1).ToList()) // 2026-11-01: цены товара — после возвратов и доприходов
@@ -748,7 +754,9 @@ public sealed class ReceiptEditService
                 step.Error = ex.Message;
                 step.Status = "failed";
                 conflict = code == "version_conflict" || ex.StatusCode == 412;
-                stopError = PatchErrorText(conflict ? "version_conflict" : code, ex);
+                if (ReceiptDuplicate.Is(ex))
+                    duplicate = ReceiptDuplicate.Parse(ex); // 2026-12-05
+                stopError = duplicate is not null ? ReceiptDuplicate.Describe(duplicate) : PatchErrorText(conflict ? "version_conflict" : code, ex);
             }
             catch (Exception ex)
             {
@@ -774,14 +782,15 @@ public sealed class ReceiptEditService
             return new EditResult(true, record.Version, null, false, false, record, plan);
         }
         // Ничего не проведено и сервер отказал по существу — правка «не удалась» и дальше не блокирует; ответ не дошёл — ждёт повтора тем же ключом.
-        record.Status = done > 0 ? "partial" : record.Steps.Any(s => s.Status is "unknown" or "pending") ? "applying" : "failed";
+        // 2026-12-05: отказ «такая накладная уже есть» на первом шаге — следующие шаги не отправлялись; правка «не удалась» и не мешает повтору с подтверждением.
+        record.Status = done > 0 ? "partial" : duplicate is null && record.Steps.Any(s => s.Status is "unknown" or "pending") ? "applying" : "failed";
         if (done > 0)
             _store.Mutate(receipt.Id, h => h.Version = Math.Max(h.Version, record.Version));
         else
             _store.Mutate(receipt.Id, _ => { });
         PosLogger.Log($"AUDIT: правка накладной {docNumber} v{record.Version} не доведена до конца ({done} из {record.Steps.Count} шагов): {stopError}", "WARNING");
         ReceiptEditAuditLog.Write(record, record.Status); // 2026-11-01: partial / applying / failed — тоже в ленту (повтор того же состояния не дублируется)
-        return new EditResult(false, record.Version, stopError, conflict, done > 0, record, plan);
+        return new EditResult(false, record.Version, stopError, conflict, done > 0, record, plan, Duplicate: duplicate);
     }
 
     /// <summary>Сервер не ответил на вопрос «проведён ли шаг» — повторно не шлём (лучше остановиться, чем задвоить деньги).</summary>

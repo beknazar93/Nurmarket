@@ -6,6 +6,7 @@ namespace NurMarketKassa.Tests.Estimate;
 
 /// <summary>2026-11-19: «Смета» (ТЗ 19.11.2026) — запас и округление вверх, суммы и скидки, закупка и маржа, срок, пересчёт цен, калькуляторы материала (границы, проёмы, запас, упаковки),
 /// локальное хранилище (запись, чтение, повреждённый файл, копия .bak), тексты (без закупки), «В чек» (изменение цены и остатка). Файлы — во временной папке.</summary>
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class EstimateTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nurmarket-estimate-" + Guid.NewGuid().ToString("N")[..8]);

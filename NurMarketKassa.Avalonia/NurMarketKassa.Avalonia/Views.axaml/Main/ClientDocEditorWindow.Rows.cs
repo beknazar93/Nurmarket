@@ -187,7 +187,7 @@ public sealed partial class ClientDocEditorWindow
                 var when = DateTimeOffset.TryParse(ClientDocsUi.Str(sale, "created_at"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var w) ? w.LocalDateTime.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : "—";
                 var number = ReceiptNumber(sale);
                 var total = double.TryParse(ClientDocsUi.Str(sale, "total"), NumberStyles.Any, CultureInfo.InvariantCulture, out var t) ? t : 0;
-                var b = UiKit.Ghost(this, $"{when} · № {number} · {ClientDocsUi.Money(total)} {ClientDocsUi.Som}");
+                var b = UiKit.Ghost(this, $"{when} · {(number is null ? ReadableNames.NoNumber() : "№ " + number)} · {ClientDocsUi.Money(total)} {ClientDocsUi.Som}");
                 b.Height = 44;
                 b.Focusable = true;
                 b.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -202,7 +202,7 @@ public sealed partial class ClientDocEditorWindow
                         ClientDocsUi.AppendSaleLines(_doc, detail);
                         if (string.IsNullOrWhiteSpace(_doc.BasedOn))
                         {
-                            _doc.BasedOn = T("чек № ", "чек № ", "receipt No. ", "fiş No. ", "chek № ") + number;
+                            _doc.BasedOn = ClientDocsUi.ReceiptBasis(number, ClientDocsUi.Str(sale, "created_at"));
                             _filling = true;
                             _basedOn.Text = _doc.BasedOn;
                             _filling = false;
@@ -228,13 +228,13 @@ public sealed partial class ClientDocEditorWindow
         }
     }
 
-    internal static string ReceiptNumber(JsonElement sale)
+    /// <summary>Номер чека из ответа сервера; номера нет — null (2026-12-05: раньше подставлялся обрезок служебного кода).</summary>
+    internal static string? ReceiptNumber(JsonElement sale)
     {
         foreach (var key in new[] { "receipt_number", "receipt_no", "check_number", "check_no", "sale_number", "number" })
-            if (ClientDocsUi.Str(sale, key) is { Length: > 0 } v)
-                return v.Trim();
-        var id = (ClientDocsUi.Str(sale, "id") ?? "").Replace("-", "");
-        return id.Length >= 8 ? id[..8].ToUpperInvariant() : "—";
+            if (ClientDocsUi.Str(sale, key) is { Length: > 0 } v && StaffNames.Clean(v) is { } number)
+                return number;
+        return null;
     }
 
     // ───────────────────────────── предпросмотр ─────────────────────────────

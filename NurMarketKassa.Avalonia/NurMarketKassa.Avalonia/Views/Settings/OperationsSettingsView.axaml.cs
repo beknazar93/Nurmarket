@@ -514,17 +514,25 @@ public partial class OperationsSettingsView : UserControl
         RemovalThresholdLabel.Text = Tr.T("если сумма строки от", "эгер саптын суммасы", "if the line amount is at least",
             "satır tutarı en az", "agar qator summasi kamida");
         RemovalThresholdUnit.Text = Tr.T("сом", "сомдон ашса", "som", "som ise", "so'm bo'lsa");
+        // 2026-12-05 (живая проверка): в новом виде меню «Удалено из чека» лежит в группе «Работа», в старом — в «Системе»; называем оба
+        // (текст читают и в программе владельца, где вид меню кассы неизвестен).
+        // 2026-12-04 (этап 1): на «Старте», «Мини» и «Своё» у владельца журнал открывается из «Доп. функций».
+        var where = NurMarketKassa.Services.OwnerExtras.MenuAvailable
+            ? "☰ → " + NurMarketKassa.AvaloniaHost.Views.Dialogs.ExtraFeaturesDialog.MenuText
+            : Tr.T("☰ → Работа; в старом виде меню — ☰ → Система", "☰ → Иш; менюнун эски көрүнүшүндө — ☰ → Система", "☰ → Work; in the classic menu — ☰ → System",
+                "☰ → İş; klasik menüde — ☰ → Sistem", "☰ → Ish; eski menyu ko'rinishida — ☰ → Tizim");
         CartRemovalDesc.Text = NurMarketKassa.Services.OwnerOnlySettings.EmployeesPath(Tr.T(
-            "Обычное удаление — сразу, без окна. Журнал «Удалено из чека» (☰ → Система) пишется всегда на этой кассе (на все кассы — нужен сервер NurCRM). Код на удаление из корзины для кассиров — в Настройки → Сотрудники и на сайте.",
-            "Кадимки өчүрүү — дароо, терезесиз. «Чектен алынгандар» журналы (☰ → Система) ушул кассада дайыма жазылат (бардык кассалар үчүн — NurCRM сервери керек). Кассирлер үчүн себеттен өчүрүү коду — Жөндөөлөр → Кызматкерлер бөлүмүндө жана сайтта.",
-            "A normal removal happens at once, without a window. The “Removed from receipt” log (☰ → System) is always kept on this till (for all tills — needs the NurCRM server). The cart-removal code for cashiers is in Settings → Staff and on the website.",
-            "Normal silme hemen, pencere olmadan yapılır. «Fişten çıkarılanlar» günlüğü (☰ → Sistem) bu kasada her zaman tutulur (tüm kasalar için — NurCRM sunucusu gerekir). Kasiyerler için sepetten silme kodu Ayarlar → Çalışanlar bölümünde ve web sitesindedir.",
-            "Oddiy o'chirish darhol, oynasiz. «Chekdan olib tashlanganlar» jurnali (☰ → Tizim) shu kassada doim yoziladi (barcha kassalar uchun — NurCRM serveri kerak). Kassirlar uchun savatdan o'chirish kodi — Sozlamalar → Xodimlar bo'limida va saytda."));
+            $"Обычное удаление — сразу, без окна. Журнал «Удалено из чека» ({where}) пишется всегда на этой кассе (на все кассы — нужен сервер NurCRM). Код на удаление из корзины для кассиров — в Настройки → Сотрудники и на сайте.",
+            $"Кадимки өчүрүү — дароо, терезесиз. «Чектен алынгандар» журналы ({where}) ушул кассада дайыма жазылат (бардык кассалар үчүн — NurCRM сервери керек). Кассирлер үчүн себеттен өчүрүү коду — Жөндөөлөр → Кызматкерлер бөлүмүндө жана сайтта.",
+            $"A normal removal happens at once, without a window. The “Removed from receipt” log ({where}) is always kept on this till (for all tills — needs the NurCRM server). The cart-removal code for cashiers is in Settings → Staff and on the website.",
+            $"Normal silme hemen, pencere olmadan yapılır. «Fişten çıkarılanlar» günlüğü ({where}) bu kasada her zaman tutulur (tüm kasalar için — NurCRM sunucusu gerekir). Kasiyerler için sepetten silme kodu Ayarlar → Çalışanlar bölümünde ve web sitesindedir.",
+            $"Oddiy o'chirish darhol, oynasiz. «Chekdan olib tashlanganlar» jurnali ({where}) shu kassada doim yoziladi (barcha kassalar uchun — NurCRM serveri kerak). Kassirlar uchun savatdan o'chirish kodi — Sozlamalar → Xodimlar bo'limida va saytda."));
         // Обработчики сравнивают значение перед записью — эти установки лишнего сохранения не делают.
         var prefs = UserPreferences.Instance;
         AskRemovalReasonCheck.IsChecked = prefs.AskCartRemovalReason;
         RemovalThresholdBox.Text = prefs.CartRemovalReasonThreshold.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         CartRemovalDesc.Text += " " + SharedForAllTillsNote();
+        RefreshRemovalBadgeUi(); // 2026-12-05
     }
 
     private void AskRemovalReason_Changed(object? sender, RoutedEventArgs e)

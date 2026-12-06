@@ -148,7 +148,7 @@ internal static class CashierBadgeClipboard
             return (CopyWindows(png), null);
         if (top?.Clipboard is not { } clipboard || top.StorageProvider is not { } storage)
             return (false, null);
-        var path = Path.Combine(Path.GetTempPath(), "nurmarket-badge-" + Guid.NewGuid().ToString("N")[..8] + ".png");
+        var path = Path.Combine(Path.GetTempPath(), "nurmarket-badge-" + $"{Guid.NewGuid():N}"[..8] + ".png");
         await File.WriteAllBytesAsync(path, png).ConfigureAwait(true);
         var file = await storage.TryGetFileFromPathAsync(new Uri(path)).ConfigureAwait(true);
         if (file is null)

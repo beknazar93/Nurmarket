@@ -75,6 +75,7 @@ public static partial class BarcodeLabelService
         string productName, string barcode, string? priceText, LabelTemplate template,
         string? sku, string? unit, string? storeName, int dpi, string? variantText = null)
     {
+        template = PluLabels.WithBand(template); // 2026-12-04: крупный «ПЛУ» весового товара (выключен — шаблон тот же)
         // 2026-10-06 (О-25): строка «Размер и цвет» выключена в шаблоне — дописываем к названию, иначе размер не виден.
         var variantElement = template.Variant;
         if (!string.IsNullOrWhiteSpace(variantText) && variantElement is not { Enabled: true })
@@ -879,6 +880,7 @@ public static partial class BarcodeLabelService
     public static bool HasTextOverflow(string productName, string? priceText, LabelTemplate template,
         string? sku = null, string? unit = null, string? storeName = null, string? variantText = null)
     {
+        template = PluLabels.WithBand(template); // 2026-12-04: как при рисовании — с полосой «ПЛУ»
         // 2026-10-29: Android/Linux — System.Drawing недоступен; жёлтая строка «текст не помещается» там не показывалась.
         // 2026-11-06 (В18): теперь проверка идёт по размерам текста Skia (перенос по словам, высота строк) — строка видна и там.
         if (!OperatingSystem.IsWindows())

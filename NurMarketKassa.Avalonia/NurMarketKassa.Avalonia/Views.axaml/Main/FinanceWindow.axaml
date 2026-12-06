@@ -371,6 +371,8 @@
                                 <!-- 2026-10-24 (приёмка, ПР-5): подпись «(без долга)» задаётся в коде через Tr.T -->
                                 <TextBlock x:Name="FinRevenueLabel" Classes="sec-kpi-label" Text="{DynamicResource common.revenue}" />
                                 <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="TotalSalesText" Classes="sec-kpi-value" /></Viewbox>
+                                <!-- 2026-12-05: погашенный долг внутри выручки; текст — в коде. -->
+                                <TextBlock x:Name="FinRevenueNote" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                         <Border Classes="sec-kpi" Tag="returns" Cursor="Hand" PointerPressed="Kpi_PointerPressed" ToolTip.Tip="{DynamicResource finance.kpiDetailsTip}">
@@ -575,6 +577,8 @@
                                             <Border x:Name="PaymentPieCard" Classes="KpiCard">
                                                 <StackPanel x:Name="PaymentSplitPie" Spacing="10"/>
                                             </Border>
+                                            <!-- 06.12.2026 (владелец: «оплата долга — наличными или безналом»): блок строит FinanceWindow.DebtRepayments.cs -->
+                                            <ContentControl x:Name="DebtRepaymentsHost" Margin="0,12,0,0"/>
 
                                             <TextBlock Text="{DynamicResource finance.revenueByDayTitle}" FontWeight="SemiBold" FontSize="14" Margin="0,16,0,8" Foreground="{DynamicResource BrushText}"/>
                                             <Border Classes="KpiCard">
@@ -826,7 +830,7 @@
                                             </Grid>
                                             <Grid ColumnDefinitions="*,*,*">
                                                 <StackPanel Grid.Column="0">
-                                                    <TextBlock Text="{DynamicResource common.revenue}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                    <TextBlock Text="{DynamicResource shift.revenueWithDebt}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                                                     <TextBlock Text="{Binding RevenueText}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1">

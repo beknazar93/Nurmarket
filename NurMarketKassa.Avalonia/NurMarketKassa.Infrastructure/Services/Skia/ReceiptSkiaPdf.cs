@@ -5,7 +5,7 @@ namespace NurMarketKassa.Services;
 /// <summary>2026-11-06 (В18, А5-04): PDF чека на SkiaSharp (SKDocument) для Android — там нативная библиотека QuestPDF (glibc) не загружается, и PDF не создавался.
 /// Вид тот же, что у <see cref="ReceiptPaperPdf"/> (QuestPDF): лента 80 мм, поля 4 мм, высота по содержимому, шапка магазина, плашка вида документа, пары
 /// «подпись — значение», позиции, «ИТОГО» крупно, оплата, возвраты, подвал. Ничего не печатает на принтер — только пишет файл PDF. На Windows и Linux остаётся QuestPDF.</summary>
-public static class ReceiptSkiaPdf
+public static partial class ReceiptSkiaPdf
 {
     private const float MmToPt = 72f / 25.4f;
     private const uint Ink = 0xFF1B2330, Soft = 0xFF6B7686, RuleColor = 0xFFB0B7C3, Red = 0xFFB42318, Warn = 0xFFB54708, Chip = 0xFFEEF1F5;
@@ -23,6 +23,8 @@ public static class ReceiptSkiaPdf
     /// <summary>Байты PDF чека (одна страница шириной 80 мм).</summary>
     public static byte[] Render(SaleReceiptCardData d)
     {
+        if (ReceiptStyle.IsCompact) // 2026-12-05: «Компактный чек» — и PDF компактный
+            return RenderCompact(d);
         var pageW = 80f * MmToPt;
         var margin = 4f * MmToPt;
         var w = pageW - 2 * margin;
@@ -191,7 +193,11 @@ public static class ReceiptSkiaPdf
         Center(Tr.T("Спасибо за покупку!", "Сатып алганыңыз үчүн рахмат!", "Thank you for your purchase!", "Alışveriş için teşekkürler!", "Xaridingiz uchun rahmat!"), T(8.5f, true), 6);
         Center("NurCRM", T(7f, false, Soft));
 
-        var pageH = y + margin;
+        return Page(pageW, y + margin, ops);
+    }
+
+    private static byte[] Page(float pageW, float pageH, List<Action<SKCanvas>> ops)
+    {
         using var stream = new SKDynamicMemoryWStream();
         using (var doc = SKDocument.CreatePdf(stream))
         {

@@ -433,7 +433,7 @@ public partial class App : Application
 
             NurMarketKassa.AvaloniaHost.Services.MemoryDiagnostics.Start(); // 2026-11-05 (аудит №3, Р3-01): раз в 5 минут — память в журнал
             NurMarketKassa.AvaloniaHost.Services.ScalesGate.Install(); // 2026-11-30 (задача I): «Весы» — отдельное дополнение; тариф узнаёт, настроены ли весы (льгота 30 дней)
-            NurMarketKassa.AvaloniaHost.Services.ScaleAutoSendService.Start(); // 2026-11-13: автоотправка изменённых товаров на весы (только у весов с включённой галочкой); 2026-11-29: стартует только в программе владельца (Start сам проверяет режим)
+            NurMarketKassa.AvaloniaHost.Services.ScaleAutoSendService.Start(); // 2026-11-13: автоотправка изменённых товаров на весы (только у весов с включённой галочкой); 2026-11-29: отправка на весы — в программе владельца; 2026-12-04: и в кассе на «Старте», «Мини» и «Своё», где весы подключены (служба сама проверяет на каждом цикле)
             // 2026-11-13 (Л-12): раз в сутки в фоне — сверка «касса ↔ сервер»; кассиру тост ТОЛЬКО при расхождениях, подробности — запись WARNING в «Логи и ошибки»; сама ничего не правит.
             NurMarketKassa.Services.DailyReconciliation.Start(report => MainStatusViewModel.TryShowInfoToast(report.ShortText, warning: true));
             // 2026-11-29 (жалоба «смена сферы магазина в вебе не влияет в десктопе»): вид магазина взят с сайта — кассиру короткое сообщение; меню пересобирается сразу (TariffGate.PacksChanged),

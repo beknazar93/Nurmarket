@@ -63,8 +63,19 @@ public sealed class RentalsApi
         var query = new Dictionary<string, string>();
         if (!string.IsNullOrWhiteSpace(status))
             query["status"] = status;
-        var data = await _api.RequestAsync(HttpMethod.Get, Root, null, query, ct).ConfigureAwait(false);
-        return Rows(data).Select(Parse).ToList();
+        // 2026-12-05: раньше читалась только первая страница — прокаты за ней «пропадали» (нельзя было принять возврат). Идём по next (не больше 20 страниц), повторы по id отбрасываем.
+        var all = new List<RentalDto>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var next = query;
+        for (var page = 0; page < 20 && next != null; page++)
+        {
+            var data = await _api.RequestAsync(HttpMethod.Get, Root, null, next, ct).ConfigureAwait(false);
+            foreach (var dto in Rows(data).Select(Parse))
+                if (dto.Id.Length == 0 || seen.Add(dto.Id))
+                    all.Add(dto);
+            next = NurMarketApiClient.NextPageQuery(data);
+        }
+        return all;
     }
 
     /// <summary>Новый прокат. depositType: money | document; для документа — его описание

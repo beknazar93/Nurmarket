@@ -104,6 +104,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
         {
             if (Set(ref _barcode, (value ?? "").Trim()))
             {
+                AllowInvalidBarcode = false; // 2026-12-05: разрешение относилось к прежнему штрихкоду
                 OnPropertyChanged(nameof(CanSearchInternet)); // 2026-11-09
                 OnPropertyChanged(nameof(CanGenerateBarcode)); // 2026-11-10
             }
@@ -117,6 +118,14 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
     /// <summary>2026-11-20 («в один товар и доп. штрихкоды»): разбивка прихода по вкусам/вариантам объединённого товара («Асу: Клубничный 10, Лимонный 5») — сервер остаток по доп. штрихкодам не делит,
     /// поэтому разбивка уходит в комментарий документа прихода. Пусто — обычная строка.</summary>
     public string VariantNote { get; set; } = "";
+
+    /// <summary>2026-12-05 (строгий режим сервера): пользователь разрешил записать товар этой строки с неверной контрольной цифрой штрихкода / ценой 0 / ценой ниже закупки
+    /// (флаги allow_*). Меняется штрихкод или цена — разрешение снимается.</summary>
+    public bool AllowInvalidBarcode { get; set; }
+    public bool AllowZeroPrice { get; set; }
+    public bool AllowBelowCost { get; set; }
+    /// <summary>2026-12-05: код отказа сервера по этой строке при последней попытке (barcode_checksum / price_zero / price_below_cost); null — такого отказа не было.</summary>
+    public string? RefusalCode { get; set; }
 
     /// <summary>2026-11-20: подпись «пачка = 12 шт.» — количество строки поставлено сканом кода упаковки (доп. штрихкод с «штук в упаковке»); пусто — обычная строка. Количество можно поправить руками.</summary>
     public string ScanPackNote { get; set; } = "";
@@ -225,6 +234,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
         {
             if (Set(ref _purchasePrice, value))
             {
+                AllowBelowCost = false; // 2026-12-05: разрешение «ниже закупки» относилось к прежним ценам
                 if (!_inTextSet) _purchaseRaw = null;
                 NoteDiscountOnPurchaseChange(); // 2026-12-03: цену поменяли не расчётом скидки — «бонус»/«скидка» снимаются
                 OnPropertyChanged(nameof(LineTotal));
@@ -271,6 +281,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
         {
             if (Set(ref _salePrice, value))
             {
+                AllowBelowCost = AllowZeroPrice = false; // 2026-12-05
                 if (!_inTextSet) _saleRaw = null;
                 OnPropertyChanged(nameof(SalePriceText));
                 NotifyPricing();

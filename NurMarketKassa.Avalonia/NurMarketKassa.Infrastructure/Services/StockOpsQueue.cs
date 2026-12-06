@@ -323,6 +323,11 @@ public sealed class StockOpsQueue
                 Requeue(job, null);
                 return SendOutcome.NoConnection; // нужен вход — ждём, ничего не теряется
             }
+            if (ServerErrorCodes.IsClientOutdated(ex)) // 2026-12-05: сборка устарела — запись ждёт обновления программы
+            {
+                Requeue(job, ServerErrorCodes.ClientOutdatedText());
+                return SendOutcome.NoConnection;
+            }
             if (PendingIdempotencyKey.IsOutcomeUnknown(ex) || ex is HttpRequestException or TimeoutException or IOException or OperationCanceledException)
             {
                 PosLogger.Log($"Склад без связи: запись {job.Id} не отправлена ({ex.GetType().Name}: {ex.Message}) — остаётся в очереди.", "STOCK");
@@ -348,7 +353,7 @@ public sealed class StockOpsQueue
         {
             await deps.PostTransfer(job.BodyJson!, job.IdempotencyKey!, ct).ConfigureAwait(false);
         }
-        catch (ApiException ex) when (ex.StatusCode is >= 400 and < 500 and not 401 and not 408 and not 429 and not 423 and not 425 && !PendingIdempotencyKey.IsOutcomeUnknown(ex))
+        catch (ApiException ex) when (ex.StatusCode is >= 400 and < 500 and not 401 and not 408 and not 429 and not 423 and not 425 and not 426 && !PendingIdempotencyKey.IsOutcomeUnknown(ex))
         {
             // Сервер отказал по существу (обычно: на складе уже не хватает товара) — человек решает; тот же ключ при «Повторить» сервер ответит тем же.
             throw new StockOpRejectedException(ReceivingServerMessages.Describe(ex));
@@ -358,7 +363,7 @@ public sealed class StockOpsQueue
     private async Task SendWriteOffAsync(StockOpJob job, StockOpsDeps deps, CancellationToken ct)
     {
         var productId = job.ProductId ?? throw new StockOpRejectedException("—");
-        var name = job.ProductName ?? productId;
+        var name = ReadableNames.ProductById(productId, job.ProductName); // 2026-12-05: в сообщениях — название, не служебный номер
         var current = await deps.ReadStock(productId, ct).ConfigureAwait(false)
                       ?? throw new HttpRequestException("Сервер не вернул остаток товара.");
 

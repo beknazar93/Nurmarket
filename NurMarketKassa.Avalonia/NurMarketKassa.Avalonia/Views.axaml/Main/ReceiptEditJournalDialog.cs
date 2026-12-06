@@ -94,7 +94,7 @@ internal sealed class ReceiptEditJournalDialog : Window
         {
             var card = new StackPanel { Spacing = 2 };
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            head.Children.Add(Line(e.DocNumber.Length > 0 ? e.DocNumber : "№ " + (e.ReceiptId.Length > 8 ? e.ReceiptId[..8] : e.ReceiptId), size: 15, w: FontWeight.Bold));
+            head.Children.Add(Line(e.DocNumber.Length > 0 ? DocumentNumbering.Shown(e.DocNumber, e.ReceiptId) : ReadableNames.NoNumber(), size: 15, w: FontWeight.Bold)); // 2026-12-05
             head.Children.Add(Line($"v{e.Version}" + (e.Kind == "revert" ? T($" · откат v{e.RevertedVersion}", $" · v{e.RevertedVersion} кайтаруу", $" · rollback of v{e.RevertedVersion}", $" · v{e.RevertedVersion} geri alma", $" · v{e.RevertedVersion} qaytarish") : ""), "BrushTextSoft"));
             if (ReceiptEditAuditLog.IsBackdated(e.ReceiptAt, e.At))
                 head.Children.Add(SectionCards.Pill(this, T("задним числом", "эски датада", "backdated", "geriye dönük", "orqaga sanada"), "BrushWarningSoft", "BrushText"));

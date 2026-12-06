@@ -389,6 +389,48 @@ public sealed partial class BackgroundReceivingQueue
         return true;
     }
 
+    /// <summary>2026-12-05 (строгий режим сервера): кассир ответил «провести ещё раз» на «такая накладная уже есть» — тот же приход уходит с allow_duplicate=true
+    /// и новым ключом повтора. false — задача ничего такого не ждёт (уже подтверждена, строки забраны) — второй раз не подтверждается.</summary>
+    public bool ConfirmDuplicate(string id)
+    {
+        EnsureLoaded();
+        lock (_sync)
+        {
+            var job = _jobs.FirstOrDefault(j => j.Id == id);
+            if (job is null || !job.NeedsDuplicateDecision || !SameCompany(job.CompanyId, CurrentCompany))
+                return false;
+            lock (job.State.Gate)
+                job.State.AllowDuplicate = true;
+            PosLogger.Log($"Приход в фоне: задача {id} — накладная уже есть на сервере (приход {job.State.Duplicate?.Number}), кассир подтвердил повторную проводку.", "STOCK");
+        }
+        return Retry(id); // отметка уже стоит — второй ответ «да» сюда не дойдёт (NeedsDuplicateDecision ложно)
+    }
+
+    /// <summary>2026-12-05 (строгий режим сервера): пользователь ответил «сохранить всё равно» — строкам с отказом ставится разрешение (allow_*), задача уходит повторно.
+    /// false — повторить в этой задаче нельзя (приход документом уже проведён): разрешение сохранено, строки возвращаются в приёмку и проводятся заново.</summary>
+    public bool AllowRefusedLines(string id)
+    {
+        EnsureLoaded();
+        lock (_sync)
+        {
+            var job = _jobs.FirstOrDefault(j => j.Id == id);
+            if (job is null || !job.NeedsAllowDecision || !SameCompany(job.CompanyId, CurrentCompany))
+                return false;
+            foreach (var l in job.Lines.Where(l => l.NeedsAllow))
+            {
+                l.AllowInvalidBarcode |= l.RefusalCode == ProductRefusals.BarcodeChecksum;
+                l.AllowZeroPrice |= l.RefusalCode == ProductRefusals.PriceZero;
+                l.AllowBelowCost |= l.RefusalCode == ProductRefusals.PriceBelowCost;
+                // Отказ по существу ничего не записал: прошлое «создание посылали» не должно мешать повтору.
+                lock (job.State.Gate)
+                    job.State.CreateAttempted.Remove(l.Key);
+                PosLogger.Log($"Приход в фоне: задача {id}, «{l.ProductName}» — пользователь разрешил запись ({l.RefusalCode}).", "STOCK");
+            }
+            Save();
+        }
+        return Retry(id);
+    }
+
     /// <summary>2026-11-06 («Неотправленное → Отправить сейчас»): снять паузу повтора у этого прихода и у всех, кто стоит в очереди РАНЬШЕ него (порядок FIFO не нарушаем), и разбудить воркер.
     /// Отправляет по-прежнему тот же воркер, по одной задаче, с прежним ключом прихода — второй приход создать нельзя. Идущую попытку и завершённые задачи не трогает.
     /// false — такой активной задачи нет.</summary>

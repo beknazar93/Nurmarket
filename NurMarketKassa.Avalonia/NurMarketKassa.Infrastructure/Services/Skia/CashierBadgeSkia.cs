@@ -5,7 +5,11 @@ namespace NurMarketKassa.Services;
 
 /// <summary>2026-12-01 (1.18.0, просьба владельца): данные бейджа кассира для печати и PDF. Только то, что видно на бумаге: код QR (случайный ключ, не пароль),
 /// имя, роль, магазин и срок. Пароля сотрудника и PIN здесь нет и быть не может.</summary>
-public sealed record CashierBadgeCard(string Code, string Name, string Role, string Store, DateTimeOffset? ValidUntil);
+public record CashierBadgeCard(string Code, string Name, string Role, string Store, DateTimeOffset? ValidUntil);
+
+/// <summary>2026-12-05: «QR для подтверждения удалений» — тот же бейдж без новых данных, отличается только подсказкой внизу (не «на экране входа»).</summary>
+public sealed record RemovalApprovalBadgeCard(string Code, string Name, string Role, string Store, DateTimeOffset? ValidUntil)
+    : CashierBadgeCard(Code, Name, Role, Store, ValidUntil);
 
 /// <summary>Формат листа бейджа: A4 (карточка с линией обрезки) или узкая чековая лента.</summary>
 public enum CashierBadgeFormat { A4, Ribbon }
@@ -36,6 +40,11 @@ public static class CashierBadgeSkia
 
     internal static string HintText() =>
         Tr.T("Поднесите к сканеру на экране входа", "Кирүү экранындагы сканерге жакындатыңыз", "Hold it to the scanner on the sign-in screen", "Giriş ekranındaki tarayıcıya tutun", "Kirish ekranidagi skanerga yaqinlashtiring");
+
+    internal static string ApprovalHintText() =>
+        Tr.T("Подтверждение удалений: отсканируйте в окне кода", "Өчүрүүнү ырастоо: код терезесинде сканерлеңиз", "Removal approval: scan in the code window", "Silme onayı: kod penceresinde okutun", "O'chirishni tasdiqlash: kod oynasida skanerlang");
+
+    private static string HintFor(CashierBadgeCard card) => card is RemovalApprovalBadgeCard ? ApprovalHintText() : HintText();
 
     internal static string ValidityText(DateTimeOffset? until) =>
         until is { } u
@@ -110,7 +119,7 @@ public static class CashierBadgeSkia
         y += side + 8f * k;
 
         Center(ValidityText(c.ValidUntil), T(11f * k, true), 1, 4f * k);
-        Center(HintText(), T(10.5f * k, false, Soft, italic: true), 3, 2f * k);
+        Center(HintFor(c), T(10.5f * k, false, Soft, italic: true), 3, 2f * k);
         return y + pad;
     }
 
@@ -219,7 +228,7 @@ public static class CashierBadgeSkia
             sb.Append(Wrap(card.Role.Trim(), w)).Append('\n');
         sb.Append('\n').Append("QR\t").Append(card.Code).Append('\n');
         sb.Append(Wrap(ValidityText(card.ValidUntil), w)).Append('\n');
-        sb.Append(Wrap(HintText(), w)).Append('\n');
+        sb.Append(Wrap(HintFor(card), w)).Append('\n');
         return sb.ToString();
     }
 }

@@ -658,14 +658,16 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             _checks.Children.Add(Row(name, "⚠ " + Tr.T("разница ", "айырма ", "diff ", "fark ", "farq ") + diff.ToString("N2", Ru), false, stacked: true, check: CheckState.Warn));
             if (c.TryGetProperty("examples", out var ex) && ex.ValueKind == JsonValueKind.Array && ex.GetArrayLength() > 0)
             {
-                // 2026-11-19 (живой обход владельца): вместо сырых UUID — короткие номера (первые 8 знаков, как в «Продажи и финансы»); полный список — по «Показать подробности».
+                // 2026-12-05: вместо служебных кодов (и их обрезков) — номер чека или дата с суммой, у товара — название; полный список — по «Показать подробности».
+                // Сами коды пишем в журнал — по ним расхождение найдёт поддержка NurCRM.
                 var ids = ex.EnumerateArray().Take(8).Select(x => x.ToString()).ToList();
-                var shown = ids.Take(3).Select(ShortReceiptNo).ToList();
-                _checks.Children.Add(Soft(Tr.T("Чеки: ", "Чектер: ", "Receipts: ", "Fişler: ", "Cheklar: ")
-                    + string.Join(", ", shown) + (ids.Count > shown.Count ? $" +{ids.Count - shown.Count}" : "")));
-                var full = Soft(name + ": " + string.Join(", ", ids.Select(x => "№" + x)));
+                PosLogger.Log($"Сверка отчётов: «{name}» — примеры: {string.Join(", ", ids)}.", "API");
+                var line = Soft("");
+                var full = Soft("");
                 full.Margin = new Thickness(12, 2, 0, 0);
+                _checks.Children.Add(line);
                 details.Children.Add(full);
+                _ = ShowExamplesAsync(name, ids, line, full);
             }
         }
 
@@ -698,8 +700,50 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
     private static string ShowDetailsText => Tr.T("Показать подробности", "Толугураак көрсөтүү", "Show details", "Ayrıntıları göster", "Batafsil ko'rsatish");
     private static string HideDetailsText => Tr.T("Скрыть подробности", "Жашыруу", "Hide details", "Ayrıntıları gizle", "Yashirish");
 
-    /// <summary>2026-11-19: короткий номер чека — как ShortId в «Нерегулярных чеках»: длинный UUID режем до 8 знаков, короткий номер оставляем.</summary>
-    private static string ShortReceiptNo(string id) => "№" + (id.Length > 12 ? id[..8].ToUpperInvariant() : id);
+    /// <summary>2026-12-05: примеры расхождения — сначала «без номера», потом по мере ответов сервера номера, даты с суммами и названия товаров.</summary>
+    private static async Task ShowExamplesAsync(string checkName, IReadOnlyList<string> ids, TextBlock line, TextBlock full)
+    {
+        var labels = ids.Select(id => StaffNames.IsServiceId(id) ? ReadableNames.NoNumber() : "№" + id).ToArray();
+        void Show()
+        {
+            line.Text = Tr.T("Чеки: ", "Чектер: ", "Receipts: ", "Fişler: ", "Cheklar: ")
+                + string.Join(", ", labels.Take(3)) + (labels.Length > 3 ? $" +{labels.Length - 3}" : "");
+            full.Text = checkName + ": " + string.Join(", ", labels);
+        }
+
+        Show();
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (!StaffNames.IsServiceId(ids[i]))
+                continue;
+            labels[i] = await ExampleLabelAsync(ids[i]).ConfigureAwait(true);
+            Show();
+        }
+    }
+
+    private static async Task<string> ExampleLabelAsync(string id)
+    {
+        try
+        {
+            if (StaffNames.Clean(CatalogCacheService.FindProductById(id)?.Title) is { } product)
+                return product;
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            var sale = await SaleDetailCache.GetAsync(id, cts.Token).ConfigureAwait(true);
+            if (sale.ValueKind == JsonValueKind.Object)
+            {
+                if (ClientDocEditorWindow.ReceiptNumber(sale) is { } number)
+                    return "№" + number.TrimStart('№');
+                DateTime? at = sale.TryGetProperty("created_at", out var c) && c.ValueKind == JsonValueKind.String
+                    && DateTimeOffset.TryParse(c.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var when) ? when.LocalDateTime : null;
+                return ReadableNames.NoNumber(at, Num(sale, "total") is { } total ? (decimal)total : null);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Сверка отчётов: пример не прочитан ({ex.Message}).", "API");
+        }
+        return ReadableNames.NoNumber();
+    }
 
     /// <summary>2026-11-05 (Н-10, приёмка 1.17.75): названия проверок сервер присылает только по-русски — известные переводим на язык программы, незнакомые показываем как есть.</summary>
     private static string LocalizeCheckName(string name) => name.Trim() switch

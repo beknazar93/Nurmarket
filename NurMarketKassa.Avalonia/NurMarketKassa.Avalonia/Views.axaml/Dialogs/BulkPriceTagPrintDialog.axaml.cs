@@ -93,6 +93,26 @@ public partial class BulkPriceTagPrintDialog : Window
         UpdateSelectionCount();
         ApplyKindUi();
         UpdateEmptyText();
+        SetupPlu();
+    }
+
+    /// <summary>2026-12-04 (владелец: «добавь возможность добавить плу весовых товаров в штрих коды и ценники»).</summary>
+    private void SetupPlu()
+    {
+        var settings = BarcodePrintSettingsStore.Load();
+        PluCheck.Content = new TextBlock { Text = Tr.T("ПЛУ крупно (весовые)", "ПЛУ чоң (салмактуулар)", "Large PLU (weighed)", "Büyük PLU (tartılı)", "Katta PLU (tortiladigan)"), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        PluBarcodeCheck.Content = new TextBlock { Text = Tr.T("Штрихкод по ПЛУ (весовые)", "ПЛУ боюнча штрих-код (салмактуулар)", "PLU barcode (weighed)", "PLU barkodu (tartılı)", "PLU shtrix-kodi (tortiladigan)"), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        PluCheck.IsChecked = settings.PriceTagPlu;
+        PluBarcodeCheck.IsChecked = settings.PriceTagPluBarcode;
+        PluPanel.IsVisible = settings.PriceTagPlu || settings.PriceTagPluBarcode || PluLabels.AnyIn(CatalogCacheService.Products);
+    }
+
+    private void Plu_Changed(object? sender, RoutedEventArgs e)
+    {
+        var settings = BarcodePrintSettingsStore.Load();
+        settings.PriceTagPlu = PluCheck.IsChecked == true;
+        settings.PriceTagPluBarcode = PluBarcodeCheck.IsChecked == true;
+        BarcodePrintSettingsStore.Save(settings);
     }
 
     /// <summary>2026-10-26: из Склада и Маркетплейса теперь открывается единое окно «Печать штрихкодов и ценников»
@@ -337,6 +357,20 @@ public partial class BulkPriceTagPrintDialog : Window
             prefs.BulkPriceTagCopies = copies;
             prefs.SaveToDisk();
 
+            // 2026-12-04: ПЛУ весовых товаров — крупная полоса и/или код ценника; код в карточку товара не записывается.
+            var pluBand = PluCheck.IsChecked == true;
+            var pluBarcode = PluBarcodeCheck.IsChecked == true;
+            var customPlu = option.Kind == PriceTagKind.Custom && _customTemplate.Extras.Any(x => x.Enabled && x.Kind == LabelExtraKind.Plu);
+            string? pluProblem = null;
+            string? BarcodeOf(CatalogProductTileVm product)
+            {
+                if (!pluBarcode)
+                    return product.Barcode;
+                var code = PluLabels.ShelfBarcode(product, CatalogCacheService.Products, out var problem);
+                pluProblem ??= problem;
+                return code ?? product.Barcode;
+            }
+
             // 2026-11-01 (Н-4): цена с запятой, как в остальных окнах печати (BarcodePrintCatalog.LabelPrice).
             var dataList = selected.Select(row =>
             {
@@ -344,7 +378,8 @@ public partial class BulkPriceTagPrintDialog : Window
                 var hardware = option.Kind == PriceTagKind.HardwareUnitPack ? HardwarePriceTag.Build(row.Product) : (HardwarePriceTag.Texts?)null;
                 return new PriceTagData(
                     ProductName: row.Product.Title,
-                    Barcode: row.Product.Barcode,
+                    Barcode: BarcodeOf(row.Product),
+                    Plu: pluBand || customPlu ? PluLabels.PluFor(row.Product) : null,
                     PriceText: hardware?.UnitPrice ?? BarcodePrintCatalog.LabelPrice(row.Product),
                     Sku: row.Product.Article,
                     Unit: row.Product.Unit,
@@ -404,9 +439,9 @@ public partial class BulkPriceTagPrintDialog : Window
 
             // Товары, чей штрих-код напечатан иначе (Code 128 вместо EAN) или не напечатан
             // (кириллица, не влезает). Раньше один такой товар ронял всю массовую печать.
-            var problemCount = selected.Count(row => (option.Kind == PriceTagKind.Custom
-                ? BarcodeLabelService.DescribeBarcodeProblem(row.Product.Barcode, _customTemplate)
-                : PriceTagService.DescribeBarcodeProblem(option.Kind, row.Product.Barcode, widthMm, heightMm)) is not null);
+            var problemCount = dataList.Count(d => (option.Kind == PriceTagKind.Custom
+                ? BarcodeLabelService.DescribeBarcodeProblem(d.Barcode, _customTemplate)
+                : PriceTagService.DescribeBarcodeProblem(option.Kind, d.Barcode, widthMm, heightMm)) is not null);
             var problemNote = problemCount == 0 ? "" : " " + Tr.T(
                 $"Замечания по штрих-коду у {problemCount} товаров (неверный EAN — напечатан как Code 128, кириллица, слишком длинный или плотный код) — подробности в окне печати ценника этого товара.",
                 $"{problemCount} товардын штрих-кодунда эскертүү бар (туура эмес EAN — Code 128 катары басылды, кирилл тамгалары, өтө узун же тыгыз код) — чоо-жайы ошол товардын баа белгисин басып чыгаруу терезесинде.",
@@ -417,10 +452,13 @@ public partial class BulkPriceTagPrintDialog : Window
             // 2026-11-01 (Н-5): «Со штрих-кодом»/«Подробный»/QR — товары без штрих-кода печатаются без него; считаем их и пишем.
             var needsCode = option.Kind is PriceTagKind.WithBarcode or PriceTagKind.Detailed or PriceTagKind.WithQr or PriceTagKind.HardwareUnitPack
                 || (option.Kind == PriceTagKind.Custom && _customTemplate.Barcode.Enabled);
-            var noCode = needsCode ? selected.Count(row => string.IsNullOrWhiteSpace(row.Product.Barcode)) : 0;
+            var noCode = needsCode ? dataList.Count(d => string.IsNullOrWhiteSpace(d.Barcode)) : 0;
             if (noCode > 0)
                 problemNote += " " + Tr.T($"У {noCode} товаров нет штрих-кода — на их ценниках его нет.", $"{noCode} товардо штрих-код жок — алардын баа белгилеринде ал жок.",
                     $"{noCode} products have no barcode — their tags are printed without it.", $"{noCode} ürünün barkodu yok — etiketleri barkodsuz basıldı.", $"{noCode} ta mahsulotda shtrix-kod yo'q — ularning narx yorliqlarida u yo'q.");
+
+            if (pluProblem != null)
+                problemNote += " " + pluProblem;
 
             if (result != LabelPrintResult.Success || cancelled)
             {

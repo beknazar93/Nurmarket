@@ -10,6 +10,7 @@ namespace NurMarketKassa.Tests.Returns;
 /// <summary>2026-11-12 (владелец: «редактирование накладной возврата поставщику — стресс-тест»): расчёт и тело правки возврата поставщику на 1 / 30 / 500 / 2000 строках —
 /// время, точность суммы до копейки (decimal, от нуля), дробные количества (кг/л не округляются), штучные — только целые, подпись ключа повтора стабильна
 /// (тот же состав — тот же Idempotency-Key, любое изменение — другой), строки с 0 не уходят. Окно и сервер — в UiTests (SupplierReturnEditStressUiTests).</summary>
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class SupplierReturnEditStressTests : IDisposable
 {
     private readonly AppLanguage _oldLanguage = UserPreferences.Instance.Language;
@@ -112,6 +113,7 @@ public sealed class SupplierReturnEditStressTests : IDisposable
 }
 
 // 2026-11-21 (владелец: «редактор возвраты поставщикам нету!»): предпросмотр «что изменится» при правке накладной возврата поставщику
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class SupplierReturnEditPreviewTests : IDisposable
 {
     private readonly AppLanguage _oldLanguage = UserPreferences.Instance.Language;

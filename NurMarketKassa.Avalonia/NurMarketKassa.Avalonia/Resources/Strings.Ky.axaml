@@ -1085,6 +1085,9 @@
   <x:String x:Key="shiftHistoryView.empty">Азырынча смена жок. Кассаны биринчи жолу ачкандан кийин смена пайда болот.</x:String>
   <x:String x:Key="shiftHistoryView.colShiftNumber">№</x:String>
   <x:String x:Key="common.revenue">Түшүм</x:String>
+  <!-- 2026-12-05: список смен показывает выручку вместе с продажами в долг. -->
+  <x:String x:Key="shift.revenueWithDebt">Түшүм + карыз</x:String>
+  <x:String x:Key="shift.revenueWithDebtColumn" xml:space="preserve">Түшүм&#10;+ карыз</x:String>
   <x:String x:Key="shiftHistoryView.overallPlanTitle">Касса боюнча жалпы көрүнүш</x:String>
   <x:String x:Key="shift.openingBalanceLabel">Баштапкы баланс</x:String>
   <x:String x:Key="shift.depositedLabel">+ Салынды</x:String>

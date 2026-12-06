@@ -1,6 +1,7 @@
 ﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.OwnerShellWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:services="using:NurMarketKassa.AvaloniaHost.Services"
         x:CompileBindings="False"
         Title="NurCRM Владелец"
         Height="860"
@@ -975,7 +976,10 @@
 
         <!-- ============================== Сводка ============================== -->
         <!-- 2026-10-19: строка 0 — полоса вкладок вида меню «Вкладки» (в остальных видах скрыта, высота 0). -->
-        <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,*">
+        <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
+
+            <!-- 2026-12-05 (задача бэкенда): «укажите номер телефона» — полоса под разделом (владелец/админ), раздел не закрывает. -->
+            <services:PhoneRequestBanner Grid.Row="3" x:Name="PhoneRequestBar"/>
 
             <!-- 2026-10-19, вид меню «Вкладки» (OwnerShellWindow.Tabs.cs): «NBS · Товары» мелко, под ней пункты группы вкладками;
                  справа — плашка проката и кнопки окна (переносятся сюда из шапки). Не помещаются — последние в «Ещё ▾».
@@ -1122,6 +1126,8 @@
                                 <TextBlock x:Name="RevenueLabel" Classes="kpiLabel"/>
                                 <TextBlock x:Name="RevenueValue" Classes="kpiValue" Text="—"/>
                                 <TextBlock x:Name="RevenueDelta" Classes="deltaLine" Text="—"/>
+                                <!-- 2026-12-05: погашенный долг внутри выручки (в смене «без долга» его нет); текст — в коде. -->
+                                <TextBlock x:Name="RevenueNote" Classes="deltaLine" IsVisible="False"/>
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="2" Classes="card">

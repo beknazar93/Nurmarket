@@ -45,23 +45,24 @@ public static class BelowCostGuard
 
     private static string RightName() => Tr.T("Продажа ниже закупки", "Сатып алуудан төмөн сатуу", "Sell below cost", "Alışın altında satış", "Xarid narxidan past sotish");
 
+    // 2026-12-05 (название товара в отказе — заметно): список товаров стоит ПЕРЕД объяснением, а не в конце длинного текста.
     private static string List(IReadOnlyList<BelowCostHit> hits) =>
-        hits.Count == 0 ? "" : "\n" + string.Join("\n", hits.Take(5).Select(h => $"• {h.Title}"));
+        hits.Count == 0 ? "" : string.Join("\n", hits.Take(5).Select(h => $"• {h.Title}")) + "\n\n";
 
     /// <summary>Сообщение кассиру до отправки: что случилось, какое право нужно и что делать. <paramref name="hits"/> может быть пустым (окно скидки: список даёт текст убытка).</summary>
-    public static string BlockedText(IReadOnlyList<BelowCostHit> hits) => Tr.T(
-        $"Скидка опускает цену ниже закупочной — для такой продажи нужно право «{RightName()}». Уменьшите скидку или попросите старшего (владельца или администратора) оформить продажу.{List(hits)}",
-        $"Арзандатуу баанын сатып алуу баасынан төмөн түшүрөт — мындай сатуу үчүн «{RightName()}» укугу керек. Арзандатууну азайтыңыз же улуу кызматкерден (ээси же администратор) сатууну жасоону сураныңыз.{List(hits)}",
-        $"The discount drops the price below the purchase price — such a sale needs the “{RightName()}” permission. Reduce the discount or ask a senior (owner or administrator) to make the sale.{List(hits)}",
-        $"İndirim fiyatı alış fiyatının altına düşürüyor — bu satış için «{RightName()}» yetkisi gerekir. İndirimi azaltın veya yetkiliden (sahip veya yönetici) satışı yapmasını isteyin.{List(hits)}",
-        $"Chegirma narxni xarid narxidan pastga tushiryapti — bunday sotuv uchun «{RightName()}» huquqi kerak. Chegirmani kamaytiring yoki katta xodimdan (egasi yoki administrator) sotuvni rasmiylashtirishni so'rang.{List(hits)}");
+    public static string BlockedText(IReadOnlyList<BelowCostHit> hits) => List(hits) + Tr.T(
+        $"Скидка опускает цену ниже закупочной — для такой продажи нужно право «{RightName()}». Уменьшите скидку или попросите старшего (владельца или администратора) оформить продажу.",
+        $"Арзандатуу баанын сатып алуу баасынан төмөн түшүрөт — мындай сатуу үчүн «{RightName()}» укугу керек. Арзандатууну азайтыңыз же улуу кызматкерден (ээси же администратор) сатууну жасоону сураныңыз.",
+        $"The discount drops the price below the purchase price — such a sale needs the “{RightName()}” permission. Reduce the discount or ask a senior (owner or administrator) to make the sale.",
+        $"İndirim fiyatı alış fiyatının altına düşürüyor — bu satış için «{RightName()}» yetkisi gerekir. İndirimi azaltın veya yetkiliden (sahip veya yönetici) satışı yapmasını isteyin.",
+        $"Chegirma narxni xarid narxidan pastga tushiryapti — bunday sotuv uchun «{RightName()}» huquqi kerak. Chegirmani kamaytiring yoki katta xodimdan (egasi yoki administrator) sotuvni rasmiylashtirishni so'rang.");
 
     /// <summary>2026-11-13 (ответ Умара 13.11, п. 1): точный код отказа сервера — 400 <c>{"code":"price_below_cost","min_price":"…","required_permission":"can_sell_below_cost","unit_price":"…"}</c>;
     /// в checkout и bulk ошибка лежит в строке, с <c>index</c>.</summary>
     public const string ServerCode = "price_below_cost";
 
-    /// <summary>Что сервер сказал про строку: номер позиции в чеке (с нуля), минимальная цена (<c>min_price</c>). Поля могут отсутствовать.</summary>
-    public sealed record BelowCostRefusal(int? Index, decimal? MinPrice);
+    /// <summary>Что сервер сказал про строку: номер позиции в чеке (с нуля), минимальная цена (<c>min_price</c>), название товара (<c>product_name</c>, сервер с 05.12.2026). Поля могут отсутствовать.</summary>
+    public sealed record BelowCostRefusal(int? Index, decimal? MinPrice, string? ProductName = null);
 
     /// <summary>Отказ «ниже закупки» (точный код price_below_cost; запасные признаки — can_sell_below_cost / below_cost / «ниже закупочной» в 400/403/422). Продажи на сервере нет — отказ до записи.</summary>
     public static bool IsServerDenial(Exception? ex) => ParseRefusal(ex) is not null;
@@ -76,7 +77,9 @@ public static class BelowCostGuard
             try
             {
                 if (FindRefusalRow(payload, 0) is { } row)
-                    return new BelowCostRefusal(IntOf(row, "index"), ServerErrorCodes.Number(row, "min_price"));
+                    return new BelowCostRefusal(IntOf(row, "index"),
+                        ServerErrorCodes.Number(row, "min_price") ?? (payload.ValueKind == JsonValueKind.Object ? ServerErrorCodes.Number(payload, "min_price") : null),
+                        NameOf(row) ?? NameOf(payload));
             }
             catch (InvalidOperationException)
             {
@@ -94,8 +97,15 @@ public static class BelowCostGuard
         }
         var heuristic = raw.Contains("can_sell_below_cost") || raw.Contains("sell_below_cost") || raw.Contains("below_cost")
                         || raw.Contains("below cost") || raw.Contains("ниже закупочн") || raw.Contains("ниже закупк");
-        return heuristic ? new BelowCostRefusal(null, null) : null;
+        return heuristic ? new BelowCostRefusal(null, null, api.Payload is { } body ? NameOf(body) : null) : null;
     }
+
+    // 2026-12-05: название товара из строки отказа (errors[] чека, ошибка корзины); пустое или не строка — нет.
+    private static string? NameOf(JsonElement o) =>
+        o.ValueKind == JsonValueKind.Object && o.TryGetProperty("product_name", out var n) && n.ValueKind == JsonValueKind.String
+        && !string.IsNullOrWhiteSpace(n.GetString())
+            ? n.GetString()!.Trim()
+            : null;
 
     private static JsonElement? FindRefusalRow(JsonElement el, int depth)
     {
@@ -103,12 +113,13 @@ public static class BelowCostGuard
             return null;
         if (el.ValueKind == JsonValueKind.Object)
         {
-            if (el.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String
-                && string.Equals(c.GetString(), ServerCode, StringComparison.OrdinalIgnoreCase))
-                return el;
+            // 2026-12-05: код бывает и наверху, и в строке errors[] — берём вложенную строку: index и product_name лежат в ней.
             foreach (var prop in el.EnumerateObject())
                 if (prop.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array && FindRefusalRow(prop.Value, depth + 1) is { } found)
                     return found;
+            if (el.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String
+                && string.Equals(c.GetString(), ServerCode, StringComparison.OrdinalIgnoreCase))
+                return el;
         }
         else if (el.ValueKind == JsonValueKind.Array)
         {
@@ -163,9 +174,19 @@ public static class BelowCostGuard
         $"Satış yapılmadı: indirimden sonraki fiyat alış fiyatının altında ve «{RightName()}» yetkiniz yok. Ürünler fişte duruyor — indirimi azaltın veya sahibinden (yöneticiden) isteyin.{detail}",
         $"Sotuv o'tkazilmadi: chegirmadan keyingi narx xarid narxidan past, sizda esa «{RightName()}» huquqi yo'q. Mahsulotlar chekda qoldi — chegirmani kamaytiring yoki egasidan (administratordan) so'rang.{detail}");
 
-    /// <summary>Тот же текст по самому отказу и корзине-JSON (позиция по <c>index</c>, минимальная цена).</summary>
-    public static string ServerDeniedText(Exception? ex, string? cartJson) =>
-        ServerDeniedText(LineDetail(ParseRefusal(ex), TitleAtIndex(cartJson, ParseRefusal(ex)?.Index)));
+    // 2026-12-05: сервер назвал товар (product_name) — название первой строкой текста (в окне оплаты и в тосте фонового чека его видно сразу);
+    // старый ответ без поля — как раньше: позиция по index из корзины в конце текста.
+    private static string WithProductFirst(Exception? ex, string? cartJson, Func<string, string> text)
+    {
+        var refusal = ParseRefusal(ex);
+        if (refusal?.ProductName is not { } name)
+            return text(LineDetail(refusal, TitleAtIndex(cartJson, refusal?.Index)));
+        return Tr.T($"Ниже закупочной: «{name}».", $"Сатып алуу баасынан төмөн: «{name}».", $"Below the purchase price: “{name}”.", $"Alış fiyatının altında: «{name}».", $"Xarid narxidan past: «{name}».")
+               + "\n" + text(LineDetail(refusal, null));
+    }
+
+    /// <summary>Тот же текст по самому отказу и корзине-JSON (название товара, позиция по <c>index</c>, минимальная цена).</summary>
+    public static string ServerDeniedText(Exception? ex, string? cartJson) => WithProductFirst(ex, cartJson, ServerDeniedText);
 
     /// <summary>Причина для чека из очереди «Неотправленное»: сервер отклонил при досылке — чек и деньги сохранены, решает человек.</summary>
     public static string ReplayRejectedText(string detail = "") => Tr.T(
@@ -175,7 +196,6 @@ public static class BelowCostGuard
         $"Kontrol gerekli: sunucu kuyruktaki fişi kabul etmedi — indirimli fiyat alış fiyatının altında ve kasiyerde «{RightName()}» yetkisi yok. Fiş ve para saklandı.{detail} Sahibinden yetkiyi vermesini isteyin (app.nurcrm.kg: Personel → Erişimler) ve «Göndermeyi tekrarla»'ya basın — fiş aynı anahtarla gider, çift kayıt olmaz. Veya fişi «Göndermeden kapat» ile kapatın. Bu satışı kontrol etmeden sitede yeniden işlemeyin: çift kayıt olabilir.",
         $"Tekshirish kerak: server navbatdagi chekni qabul qilmadi — chegirmadan keyingi narx xarid narxidan past, kassirda esa «{RightName()}» huquqi yo'q. Chek va pul saqlandi.{detail} Egasidan huquqni berishni so'rang (app.nurcrm.kg: Xodimlar → Huquqlar) va «Yuborishni takrorlash»ni bosing — chek o'sha kalit bilan ketadi, takror bo'lmaydi. Yoki chekni «Yubormasdan yopish» tugmasi bilan yoping. Bu sotuvni tekshirmasdan saytda qayta o'tkazmang: takror bo'lishi mumkin.");
 
-    /// <summary>Причина для чека очереди по самому отказу: позиция берётся по index из корзины чека (<paramref name="cartJson"/>).</summary>
-    public static string ReplayRejectedText(Exception? ex, string? cartJson) =>
-        ReplayRejectedText(LineDetail(ParseRefusal(ex), TitleAtIndex(cartJson, ParseRefusal(ex)?.Index)));
+    /// <summary>Причина для чека очереди по самому отказу: название товара из ответа сервера, иначе позиция по index из корзины чека (<paramref name="cartJson"/>).</summary>
+    public static string ReplayRejectedText(Exception? ex, string? cartJson) => WithProductFirst(ex, cartJson, ReplayRejectedText);
 }

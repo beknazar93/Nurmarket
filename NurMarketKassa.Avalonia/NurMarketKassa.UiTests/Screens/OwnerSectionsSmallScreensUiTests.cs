@@ -136,6 +136,7 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
         yield return ("profitcash", () => new ProfitCashReconcileWindow());
         yield return ("investments", () => new InvestmentsWindow());
         yield return ("losssales", () => new LossSalesWindow());
+        yield return ("discountreport", () => new DiscountsReportWindow());
         yield return ("bonusanalytics", () => new BonusAnalyticsWindow());
         yield return ("staffreport", () => new StaffReportsWindow());
         yield return ("fiscalreport", () => new FiscalSalesReportWindow());

@@ -106,7 +106,7 @@ public partial class WriteOffHistoryWindow : Window
             Total = cost * quantity,
             TotalText = cost > 0 ? (cost * quantity).ToString("N2", ru) : "—",
             Reason = reason,
-            CashierName = string.IsNullOrWhiteSpace(cashier) ? "—" : cashier,
+            CashierName = string.IsNullOrWhiteSpace(cashier) ? "—" : StaffNames.Show(cashier), // 2026-12-05
             When = createdAt == DateTime.MinValue ? DateTime.MinValue : createdAt.ToLocalTime(),
             DateText = createdAt == DateTime.MinValue ? "" : createdAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
         };

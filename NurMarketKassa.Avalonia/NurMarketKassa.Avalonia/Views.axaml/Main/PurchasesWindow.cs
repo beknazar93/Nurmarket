@@ -909,7 +909,8 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
     {
         var g = DataGrid();
         // 2026-10-30 (нумерация закупок): первая колонка — номер документа (ПР-2026-000123; пока история не сверена — прежний короткий код) и дата.
-        var number = DocumentNumbering.ReceiptText(r); // 2026-11-06 (Б-3): серверный number_display, как в окне документа (раньше — номер кассы, расходился на единицу)
+        var code = DocumentNumbering.ReceiptText(r); // 2026-11-06 (Б-3): серверный number_display, как в окне документа (раньше — номер кассы, расходился на единицу)
+        var number = DocumentNumbering.Shown(code, r.Id); // 2026-12-05: пока номера нет — «без номера», а не обрезок служебного кода
         Put(g, 0, Two(number, (r.CreatedAt?.ToString("dd.MM.yyyy HH:mm", Ru) ?? "—")));
         Put(g, 1, Two(r.SupplierName.Length > 0 ? r.SupplierName : "—",
             T("принял: ", "кабыл алды: ", "by: ", "kabul: ", "qabul qildi: ") + (r.CreatedBy.Length > 0 ? r.CreatedBy : "—")
@@ -959,7 +960,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             rowAction = new StackPanel { Orientation = Orientation.Horizontal, Children = { action, del } };
         }
         var shell = RowShell(g, $"{number}, {r.SupplierName}, {r.CreatedAt:dd.MM.yyyy}, {MoneyText.Som(r.Total)}", () => _ = ShowReceiptAsync(r), rowAction);
-        PurchaseNumberUi.AttachCopyMenu(shell, number);
+        PurchaseNumberUi.AttachCopyMenu(shell, code);
         return shell;
     }
 
@@ -1064,7 +1065,8 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
     private Control ReturnRow(SupplierReturnInfo r)
     {
         var g = DataGrid();
-        var returnNumber = DocumentNumbering.Text(DocSeries.Return, r.Id, DocumentNumbering.ShortCode(r.Id)); // 2026-10-30: номер возврата ВП-2026-000123
+        var returnCode = DocumentNumbering.Text(DocSeries.Return, r.Id, DocumentNumbering.ShortCode(r.Id)); // 2026-10-30: номер возврата ВП-2026-000123
+        var returnNumber = DocumentNumbering.Shown(returnCode, r.Id); // 2026-12-05
         Put(g, 0, Two(returnNumber, r.CreatedAt?.ToString("dd.MM.yyyy HH:mm", Ru) ?? "—"));
         Put(g, 1, Two(r.SupplierName, string.Join(", ", r.Lines.Take(2).Select(l => l.ProductName)) + (r.Lines.Count > 2 ? ", …" : ""), bold: true));
         var items = Cell(r.Lines.Count.ToString(CultureInfo.InvariantCulture), "BrushText", 13.5);
@@ -1087,7 +1089,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         money.Children.Add(reason);
         Put(g, 4, money);
         var returnShell = RowShell(g, $"{returnNumber}, {r.SupplierName}, {r.CreatedAt:dd.MM.yyyy}, {MoneyText.Som(r.Total)}", () => _ = ShowReturnAsync(r), null);
-        PurchaseNumberUi.AttachCopyMenu(returnShell, returnNumber);
+        PurchaseNumberUi.AttachCopyMenu(returnShell, returnCode);
         return returnShell;
     }
 
@@ -1201,10 +1203,6 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
                 break;
             case "repeat":
                 OpenReceive(ReceivePrefill.FromReceipt(detail));
-                break;
-            case "labels": // 2026-11-27: «🏷 Ценники» в накладной — копий = принятое количество
-                if (dialog.LabelItems is { Count: > 0 } labelItems)
-                    WarehouseWindow.RequestLabels(this, labelItems);
                 break;
         }
     }

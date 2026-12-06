@@ -21,13 +21,13 @@ public static class ShiftHistoryService
         try
         {
             if (!fresh && NurMarketKassa.AvaloniaHost.App.ShiftApi.TryGetRecentShiftsList(RecentListMaxAge, out var recent))
-                return Parse(recent);
+                return await ParseNamedAsync(recent, cancellationToken).ConfigureAwait(false);
 
             var payload = await NurMarketKassa.AvaloniaHost.App.ShiftApi
                 .ConstructionShiftsListAsync(ct: cancellationToken)
                 .ConfigureAwait(false);
             LastLoadFailed = false;
-            return Parse(payload);
+            return await ParseNamedAsync(payload, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -42,14 +42,14 @@ public static class ShiftHistoryService
         async (page, ct) =>
         {
             var rows = await NurMarketKassa.AvaloniaHost.App.ShiftApi.ConstructionShiftsPageAsync(page, ct).ConfigureAwait(false);
-            return rows is { } r ? Parse(r) : null;
+            return rows is { } r ? await ParseNamedAsync(r, ct).ConfigureAwait(false) : null;
         },
         () => NurMarketKassa.AvaloniaHost.App.AuthApi?.AccessToken,
         // 2026-11-19 (ответ Умара: признак shifts_month_filter): есть признак — смены месяца одним запросом ?month=YYYY-MM&page_size=100; нет признака — перебор страниц выше.
         fetchMonthPage: async (year, month, page, ct) =>
         {
             var res = await NurMarketKassa.AvaloniaHost.App.ShiftApi.ConstructionShiftsMonthPageAsync(year, month, page, ct).ConfigureAwait(false);
-            return res is { } p ? (Parse(p.Rows), p.HasNext) : null;
+            return res is { } p ? (await ParseNamedAsync(p.Rows, ct).ConfigureAwait(false), p.HasNext) : null;
         },
         monthFilterAvailable: MonthFilterAvailableAsync);
 
@@ -84,7 +84,7 @@ public static class ShiftHistoryService
             var payload = await NurMarketKassa.AvaloniaHost.App.ShiftApi
                 .ConstructionShiftGetAsync(shiftId, cancellationToken)
                 .ConfigureAwait(false);
-            return Parse(payload)
+            return (await ParseNamedAsync(payload, cancellationToken).ConfigureAwait(false))
                 .FirstOrDefault(s => string.Equals(s.ShiftNumber, shiftId, StringComparison.OrdinalIgnoreCase));
         }
         catch (Exception ex)
@@ -93,6 +93,31 @@ public static class ShiftHistoryService
                 PosLogger.Log($"Смена {shiftId} не прочитана с сервера: {ex.Message}", "SHIFTS");
             return null;
         }
+    }
+
+    /// <summary>2026-12-05: разбор + имена: если у смен остался неизвестный кассир (только служебный номер), один раз спрашиваем сервер и разбираем заново.</summary>
+    private static async Task<IReadOnlyList<ShiftHistoryEntry>> ParseNamedAsync(JsonElement payload, CancellationToken ct)
+    {
+        var list = Parse(payload);
+        var unnamed = list.Where(s => s.Cashier == StaffNames.Unknown).Select(s => (string?)s.CashierId).ToList();
+        if (unnamed.Count == 0)
+        {
+            StaffNames.Save();
+            return list;
+        }
+        await StaffNames.EnsureAsync(unnamed, ct).ConfigureAwait(false);
+        return Parse(payload);
+    }
+
+    /// <summary>2026-12-05: имя кассира смены. Раньше при пустом cashier_display выводился номер из cashier / user_id.</summary>
+    private static string CashierName(JsonElement row)
+    {
+        StaffNames.RememberFrom(row);
+        foreach (var key in new[] { "cashier_display", "cashier", "cashier_name", "user_name" })
+            if (StaffNames.Clean(TryString(row, key)) is { } name)
+                return name;
+        var shown = StaffNames.Display(TryString(row, "cashier", "cashier_id", "user_id"), null);
+        return shown.Length > 0 ? shown : "—";
     }
 
     public static IReadOnlyList<ShiftHistoryEntry> Parse(JsonElement payload)
@@ -115,8 +140,11 @@ public static class ShiftHistoryService
                 // "user_name" в ответе сервера пусты, и в итоге показывался "user_id" (голый
                 // GUID) — воспроизведено пользователем в StaffTimesheetWindow (2026-09-05), но
                 // тот же баг был и в уже существующем окне "История смен" (тот же Parse).
-                Cashier = TryString(row, "cashier_display", "cashier", "cashier_name", "user_name", "user_id") ?? "—",
+                Cashier = CashierName(row),
                 CashierId = TryString(row, "cashier", "cashier_id", "user_id") ?? "",
+                // 2026-12-05 (карточка смены): касса смены — для сравнения с прошлой сменой этой кассы.
+                CashboxId = TryString(row, "cashbox", "cashbox_id") ?? "",
+                CashboxName = TryString(row, "cashbox_name", "cashbox_display") ?? "",
                 Status = isOpen ? "Активна" : "Закрыта",
                 // "sales_total" — та же история, что и с cashier_display: реальное поле выручки
                 // в ответе сервера, подтверждено FinanceWindow.ParseShiftRow (2026-09-05,

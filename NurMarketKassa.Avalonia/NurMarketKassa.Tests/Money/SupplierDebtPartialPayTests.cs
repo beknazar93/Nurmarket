@@ -226,6 +226,21 @@ public sealed class SupplierDebtPartialPayTests : IDisposable
         entry.RequestMessage.Headers!["Idempotency-Key"].Should().Contain("key-psd-" + method, "и заголовком");
         result.Paid.Should().Be(double.Parse(expectedAmount, System.Globalization.CultureInfo.InvariantCulture));
         result.Left.Should().Be(1000 - amount, "left из ответа сервера");
+        result.CashflowCount.Should().Be(0, "пустой список расходов в ответе");
+    }
+
+    // 2026-12-06 (живая проверка): расход по частичной оплате берётся из ответа сервера — иначе программа ложно просит внести его вручную
+    [Theory]
+    [InlineData("{\"paid\":\"1.00\",\"left\":\"0.00\",\"cashflows\":[{\"id\":\"c1\",\"amount\":\"1.00\"}]}", 1)]
+    [InlineData("{\"paid\":\"1.00\",\"left\":\"0.00\"}", -1)]
+    public async Task Pay_supplier_debt_counts_cashflows_from_the_reply(string reply, int expected)
+    {
+        _fake.Json("POST", "/api/main/clients/s1/pay-supplier-debt/", 200, reply);
+        var api = await LoggedInAsync(_fake);
+
+        var result = await new SupplierApiService(api).PaySupplierDebtAsync("s1", 1, "cash", "key-cf-" + expected, "note");
+
+        result.CashflowCount.Should().Be(expected);
     }
 
     [Fact]

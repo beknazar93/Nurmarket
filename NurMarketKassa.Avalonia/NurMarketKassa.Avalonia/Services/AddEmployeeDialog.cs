@@ -24,7 +24,7 @@ public sealed class AddEmployeeDialog : Window
     public string FirstName { get; private set; } = "";
     public string LastName { get; private set; } = "";
     public string RoleId { get; private set; } = "";
-    /// <summary>2026-10-28: телефон и номер (track_number) — необязательные поля схемы сервера.</summary>
+    /// <summary>2026-10-28: телефон и номер (track_number) — необязательные поля схемы сервера. 2026-12-05 (задача бэкенда): телефон обязателен, 9–15 цифр, в виде «+996…».</summary>
     public string Phone { get; private set; } = "";
     public string TrackNumber { get; private set; } = "";
     public EmployeeAccessFlags AccessFlags { get; private set; } = new();
@@ -79,7 +79,7 @@ public sealed class AddEmployeeDialog : Window
         topFields.Children.Add(_lastNameBox);
         topFields.Children.Add(Label(Tr.T("Роль *", "Ролу *", "Role *", "Rol *", "Roli *")));
         topFields.Children.Add(_roleBox);
-        topFields.Children.Add(Label(Tr.T("Телефон", "Телефон", "Phone", "Telefon", "Telefon")));
+        topFields.Children.Add(Label(Tr.T("Телефон *", "Телефон *", "Phone *", "Telefon *", "Telefon *")));
         topFields.Children.Add(_phoneBox);
         topFields.Children.Add(Label(Tr.T("Номер сотрудника (необязательно)", "Кызматкердин номери (милдеттүү эмес)", "Employee number (optional)", "Personel numarası (isteğe bağlı)", "Xodim raqami (majburiy emas)")));
         topFields.Children.Add(_trackBox);
@@ -113,16 +113,17 @@ public sealed class AddEmployeeDialog : Window
         var last = _lastNameBox.Text?.Trim() ?? "";
         var role = _roleBox.SelectedItem as RoleInfoDto;
 
-        if (email.Length == 0 || first.Length == 0 || last.Length == 0 || role?.Id is null)
+        var phoneText = (_phoneBox.Text ?? "").Trim(); // 2026-12-05: телефон нового сотрудника обязателен
+        if (email.Length == 0 || first.Length == 0 || last.Length == 0 || role?.Id is null || phoneText.Length == 0)
         {
             // 2026-10-22 (модалки, пакет 4): ошибка под полями, фокус — в первое незаполненное.
-            Control firstEmpty = email.Length == 0 ? _emailBox : first.Length == 0 ? _firstNameBox : last.Length == 0 ? _lastNameBox : _roleBox;
+            Control firstEmpty = email.Length == 0 ? _emailBox : first.Length == 0 ? _firstNameBox : last.Length == 0 ? _lastNameBox : role?.Id is null ? _roleBox : _phoneBox;
             SectionCards.ShowError(_errorText, Tr.T(
-                "Заполните Email, Имя, Фамилию и выберите роль.",
-                "Email'ди, атын жана фамилиясын толтуруп, ролду тандаңыз.",
-                "Fill in the email, first name and last name, and select a role.",
-                "E-posta, Ad ve Soyad alanlarını doldurun ve bir rol seçin.",
-                "Email, ism va familiyani kiriting hamda rolni tanlang."), firstEmpty);
+                "Заполните Email, Имя, Фамилию, телефон и выберите роль.",
+                "Email'ди, атын, фамилиясын жана телефонун толтуруп, ролду тандаңыз.",
+                "Fill in the email, first name, last name and phone, and select a role.",
+                "E-posta, Ad, Soyad ve telefonu doldurun ve bir rol seçin.",
+                "Email, ism, familiya va telefonni kiriting hamda rolni tanlang."), firstEmpty);
             return;
         }
 
@@ -132,10 +133,9 @@ public sealed class AddEmployeeDialog : Window
             SectionCards.ShowError(_errorText, EmployeeFieldValidation.EmailError, _emailBox);
             return;
         }
-        var phone = (_phoneBox.Text ?? "").Trim();
-        if (phone.Length > 0 && !EmployeeFieldValidation.IsPhone(phone))
+        if (!PhoneRequestNotices.TryNormalize(phoneText, out var phone)) // 2026-12-05: та же проверка, что у напоминания о телефоне
         {
-            SectionCards.ShowError(_errorText, EmployeeFieldValidation.PhoneError, _phoneBox);
+            SectionCards.ShowError(_errorText, PhoneRequestNotices.PhoneError, _phoneBox);
             return;
         }
 

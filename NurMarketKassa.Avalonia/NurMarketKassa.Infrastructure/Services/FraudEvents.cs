@@ -332,7 +332,7 @@ public static class FraudText
     /// <summary>Одна строка о событии: кто, что, сколько.</summary>
     public static string Describe(FraudEvent e)
     {
-        var who = string.IsNullOrWhiteSpace(e.Cashier) ? "" : e.Cashier.Trim() + ": ";
+        var who = string.IsNullOrWhiteSpace(e.Cashier) ? "" : StaffNames.Show(e.Cashier.Trim()) + ": "; // 2026-12-05: без служебного номера
         var sum = MoneyText.Som(e.Amount);
         var subj = string.IsNullOrWhiteSpace(e.Subject) ? "" : " «" + e.Subject!.Trim() + "»";
         switch (e.Kind)

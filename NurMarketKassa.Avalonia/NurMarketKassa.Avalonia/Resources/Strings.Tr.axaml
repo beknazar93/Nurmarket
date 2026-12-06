@@ -1085,6 +1085,9 @@
   <x:String x:Key="shiftHistoryView.empty">Henüz vardiya yok. İlk kasa açılışından sonra vardiya görünür.</x:String>
   <x:String x:Key="shiftHistoryView.colShiftNumber">No.</x:String>
   <x:String x:Key="common.revenue">Ciro</x:String>
+  <!-- 2026-12-05: список смен показывает выручку вместе с продажами в долг. -->
+  <x:String x:Key="shift.revenueWithDebt">Ciro (borç dahil)</x:String>
+  <x:String x:Key="shift.revenueWithDebtColumn" xml:space="preserve">Ciro&#10;+ borç</x:String>
   <x:String x:Key="shiftHistoryView.overallPlanTitle">Kasa genel bakışı</x:String>
   <x:String x:Key="shift.openingBalanceLabel">Açılış bakiyesi</x:String>
   <x:String x:Key="shift.depositedLabel">+ Yatırılan</x:String>

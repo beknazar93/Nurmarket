@@ -112,7 +112,7 @@ public sealed class ReturnsOtherShiftUiTests
             OpeningCash = 1000m, ClosingCash = 1335m,
         });
         var build = typeof(ShiftDetailsDialog).GetMethod("BuildPrintableReport", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var text = (string)build.Invoke(null, [shift, server, ((int Count, decimal Sum)?)null, null])!;
+        var text = (string)build.Invoke(null, [shift, server, ((int Count, decimal Sum)?)null, null, false])!;
         return ReceiptPrintPipeline.Prepare(text, 32);
     }
 

@@ -33,6 +33,8 @@ public sealed class BarcodeA4SheetWindow : Window
 
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
+    private static string Mm(double value) => MoneyText.Weight(value, "0.#"); // 2026-12-05: миллиметры — общим форматтером, с запятой
+
     private readonly BarcodePrintSettings _settings;
     private readonly A4SheetOptions _o;
     private readonly string? _storeName;
@@ -149,7 +151,7 @@ public sealed class BarcodeA4SheetWindow : Window
         _paper = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         _paper.Items.Add(T("Обычный лист (сетка)", "Кадимки барак (тор)", "Plain sheet (grid)", "Düz sayfa (ızgara)", "Oddiy varaq (to'r)"));
         foreach (var f in A4SheetService.Formats)
-            _paper.Items.Add($"{f.CellW:0.##}×{f.CellH:0.##} " + T("мм", "мм", "mm", "mm", "mm") + " — " + f.PerSheet + " " + T("шт.", "дана", "pcs", "adet", "dona") + $" ({f.Columns}×{f.Rows})");
+            _paper.Items.Add($"{MoneyText.Weight(f.CellW, "0.##")}×{MoneyText.Weight(f.CellH, "0.##")} " + T("мм", "мм", "mm", "mm", "mm") + " — " + f.PerSheet + " " + T("шт.", "дана", "pcs", "adet", "dona") + $" ({f.Columns}×{f.Rows})");
         _paper.Items.Add(T("Свой формат…", "Жеке формат…", "Custom format…", "Özel format…", "Maxsus format…"));
         _paper.SelectedIndex = PaperIndexOf(_o.Preset);
         _startCell = Num(1, 400, Math.Clamp(_o.StartCell, 1, 400));
@@ -479,11 +481,11 @@ public sealed class BarcodeA4SheetWindow : Window
                     $"The custom grid does not fit the sheet: only {geo.Columns}×{geo.Rows} cells fit, the rest are not printed. Reduce the margin, step or cell size. ", $"Özel ızgara sayfaya sığmıyor: sayfaya {geo.Columns}×{geo.Rows} hücre sığıyor, gerisi basılmaz. Kenar boşluğunu, adımı veya hücre boyutunu azaltın. ", $"Maxsus to'r varaqqa sig'maydi: varaqqa {geo.Columns}×{geo.Rows} katak sig'adi, qolganlari chop etilmaydi. Chekka, qadam yoki katak o'lchamini kamaytiring. ");
             // 2026-11-28 (Epson A4: снизу непечатное поле ~14 мм): ячейки готового формата / «Своего» заходят в поле, которое принтер не печатает.
             if (A4SheetService.CellsOutsidePrintable(geo, _printerMargins) && _printerMargins is { } pm)
-                fitText += T($"Часть ячеек попадает в непечатное поле принтера (слева {pm.LeftMm:0.#}, сверху {pm.TopMm:0.#}, справа {pm.RightMm:0.#}, снизу {pm.BottomMm:0.#} мм) — края этих этикеток не напечатаются. Выберите формат с полями или «Сдвиг». ",
-                    $"Уячыктардын бир бөлүгү принтердин басылбаган талаасына түшөт (солдо {pm.LeftMm:0.#}, үстүндө {pm.TopMm:0.#}, оңдо {pm.RightMm:0.#}, ылдыйда {pm.BottomMm:0.#} мм) — ал этикеткалардын четтери басылбайт. Талаалуу форматты же «Жылдырууну» тандаңыз. ",
-                    $"Some cells fall into the printer's unprintable margin (left {pm.LeftMm:0.#}, top {pm.TopMm:0.#}, right {pm.RightMm:0.#}, bottom {pm.BottomMm:0.#} mm) — the edges of those labels will not print. Choose a format with margins or use “Shift”. ",
-                    $"Bazı hücreler yazıcının basılamayan kenarına düşüyor (sol {pm.LeftMm:0.#}, üst {pm.TopMm:0.#}, sağ {pm.RightMm:0.#}, alt {pm.BottomMm:0.#} mm) — bu etiketlerin kenarları basılmaz. Kenar boşluklu bir format seçin veya «Kaydırma» kullanın. ",
-                    $"Kataklarning bir qismi printerning chop etilmaydigan chetiga tushadi (chapda {pm.LeftMm:0.#}, tepada {pm.TopMm:0.#}, o'ngda {pm.RightMm:0.#}, pastda {pm.BottomMm:0.#} mm) — bu yorliqlarning chetlari chop etilmaydi. Chekkali formatni yoki «Siljitish»ni tanlang. ");
+                fitText += T($"Часть ячеек попадает в непечатное поле принтера (слева {Mm(pm.LeftMm)}, сверху {Mm(pm.TopMm)}, справа {Mm(pm.RightMm)}, снизу {Mm(pm.BottomMm)} мм) — края этих этикеток не напечатаются. Выберите формат с полями или «Сдвиг». ",
+                    $"Уячыктардын бир бөлүгү принтердин басылбаган талаасына түшөт (солдо {Mm(pm.LeftMm)}, үстүндө {Mm(pm.TopMm)}, оңдо {Mm(pm.RightMm)}, ылдыйда {Mm(pm.BottomMm)} мм) — ал этикеткалардын четтери басылбайт. Талаалуу форматты же «Жылдырууну» тандаңыз. ",
+                    $"Some cells fall into the printer's unprintable margin (left {Mm(pm.LeftMm)}, top {Mm(pm.TopMm)}, right {Mm(pm.RightMm)}, bottom {Mm(pm.BottomMm)} mm) — the edges of those labels will not print. Choose a format with margins or use “Shift”. ",
+                    $"Bazı hücreler yazıcının basılamayan kenarına düşüyor (sol {Mm(pm.LeftMm)}, üst {Mm(pm.TopMm)}, sağ {Mm(pm.RightMm)}, alt {Mm(pm.BottomMm)} mm) — bu etiketlerin kenarları basılmaz. Kenar boşluklu bir format seçin veya «Kaydırma» kullanın. ",
+                    $"Kataklarning bir qismi printerning chop etilmaydigan chetiga tushadi (chapda {Mm(pm.LeftMm)}, tepada {Mm(pm.TopMm)}, o'ngda {Mm(pm.RightMm)}, pastda {Mm(pm.BottomMm)} mm) — bu yorliqlarning chetlari chop etilmaydi. Chekkali formatni yoki «Siljitish»ni tanlang. ");
             _warning.IsVisible = fitText.Length > 0 || (_o.ShowBarcode && noCode > 0);
             _warning.Text = fitText + (_o.ShowBarcode && noCode > 0 ? T($"У {noCode} товаров нет штрихкода — штрихкод на их этикетках не напечатается.", $"{noCode} товардо штрих-код жок — алардын этикеткаларында штрих-код басылбайт.",
                 $"{noCode} products have no barcode — it will not be printed on their labels.", $"{noCode} ürünün barkodu yok — etiketlerine barkod basılmaz.", $"{noCode} ta mahsulotda shtrix-kod yo'q — ularning yorliqlariga shtrix-kod chop etilmaydi.") : "");

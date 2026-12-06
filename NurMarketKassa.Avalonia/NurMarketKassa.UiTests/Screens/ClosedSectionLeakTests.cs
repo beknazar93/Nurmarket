@@ -42,6 +42,7 @@ public sealed class ClosedSectionLeakTests
         ["rentals"] = () => new RentalsWindow(null, null),
         ["investments"] = () => new InvestmentsWindow(),
         ["losssales"] = () => new LossSalesWindow(),
+        ["discountreport"] = () => new DiscountsReportWindow(),
         ["bonusanalytics"] = () => new BonusAnalyticsWindow(),
         ["sizesreport"] = () => new SizesReportWindow(),
         ["salary"] = () => new SalaryWindow(),
@@ -216,7 +217,7 @@ public sealed class ClosedSectionLeakTests
         UiShot.Settle(3, 30);
         var open = typeof(OwnerShellWindow).GetMethod("OpenSection", BindingFlags.NonPublic | BindingFlags.Instance, null, [typeof(string), typeof(Func<Window>)], null)!;
         WeakReference? sf = null, db = null;
-        foreach (var key in new[] { "salesfinance", "debts", "abc", "investments", "losssales", "bonusanalytics", "funnel", "mailing", "calculator" })
+        foreach (var key in new[] { "salesfinance", "debts", "abc", "investments", "losssales", "discountreport", "bonusanalytics", "funnel", "mailing", "calculator" })
         {
             var create = key switch { "salesfinance" => Sections["sales+finance"], _ => Sections[key] };
             Window? w = null;

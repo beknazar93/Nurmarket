@@ -15,6 +15,8 @@ public sealed class ReceiptSnapshotTests
     private sealed class PrefsScope : IDisposable
     {
         private readonly UserPreferences _p = UserPreferences.Instance;
+        // 2026-12-05 (нестабильный прогон: снимок «в долг» один раз вышел компактным): вид чека зависел от того, кто шёл раньше, — закрепляем прежний вид.
+        private readonly bool? _oldStyle = ReceiptStyle.Override;
         private readonly string? _oldAntiFraudDir = AntiFraudSettingsStore.DataDirOverride;
         private readonly string? _oldBot = UserPreferences.Instance.TelegramBotUsername;
         private readonly string _antiFraudDir = Path.Combine(Path.GetTempPath(), "nurmarket-w1-snap-" + Guid.NewGuid().ToString("N")[..8]);
@@ -37,6 +39,7 @@ public sealed class ReceiptSnapshotTests
             _p.ShowTotal = true;
             _p.DebtLatePenaltyText = "";
             PosApp.CurrentUserDisplayName = "Айгуль К.";
+            ReceiptStyle.Override = false;
             Directory.CreateDirectory(_antiFraudDir);
             AntiFraudSettingsStore.DataDirOverride = _antiFraudDir;
             AntiFraudSettingsStore.Reset();
@@ -58,6 +61,7 @@ public sealed class ReceiptSnapshotTests
             _p.ShowTotal = _old.Total;
             _p.DebtLatePenaltyText = _old.Penalty;
             PosApp.CurrentUserDisplayName = _old.User;
+            ReceiptStyle.Override = _oldStyle;
             _p.TelegramBotUsername = _oldBot;
             AntiFraudSettingsStore.DataDirOverride = _oldAntiFraudDir;
             AntiFraudSettingsStore.Reset();

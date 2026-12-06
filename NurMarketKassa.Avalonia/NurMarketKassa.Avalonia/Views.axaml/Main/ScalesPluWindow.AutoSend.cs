@@ -119,35 +119,76 @@ public partial class ScalesPluWindow
         ToolTip.SetTip(AutoSendCheck, AutoSendHint);
         ToolTip.SetTip(AutoSendInfoText, AutoSendHint); // 2026-11-29: та же подсказка и у подписи под галочкой
         AutoSendCheck.IsEnabled = supported;
-        AutoSendCheck.IsChecked = supported && profile.AutoSend;
+        var on = supported && profile.AutoSend && (AppMode.IsOwner || ScaleAutoSendService.EnabledInKassa(profile)); // 2026-12-04: в кассе — только включённая здесь; 2026-12-05: в автономной — и поставленная до 1.18.0
+        AutoSendCheck.IsChecked = on;
         AutoSendInfoText.Text = !supported
             ? Tr.T("Доступно при прямой отправке: Rongta «Напрямую по сети», Штрих-ПРИНТ «Напрямую по сети», TM-30F, Штрих РС-200.",
                    "Түз жөнөтүүдө жеткиликтүү: Rongta «Тармак аркылуу түз», Штрих-ПРИНТ «Тармак аркылуу түз», TM-30F, Штрих РС-200.",
                    "Available with direct sending: Rongta “Directly over the network”, Shtrih-PRINT “Directly over the network”, TM-30F, Shtrih RS-200.",
                    "Doğrudan gönderimde kullanılabilir: Rongta «Doğrudan ağ üzerinden», Shtrih-PRINT «Doğrudan ağ üzerinden», TM-30F, Shtrih RS-200.",
                    "To‘g‘ridan-to‘g‘ri yuborishda mavjud: Rongta «To‘g‘ridan-to‘g‘ri tarmoq orqali», Shtrix-PRINT «To‘g‘ridan-to‘g‘ri tarmoq orqali», TM-30F, Shtrix RS-200.")
-            : profile.AutoSend && !ScaleAutoSendService.Prepared(profile)
+            : on && ScaleAutoSendService.PausedByOwner(profile)
+                ? Tr.T("На паузе: на эти весы автоотправка включена и в программе владельца. Выключите её там или снимите и поставьте эту галочку заново.",
+                       "Тыныгууда: бул таразага автожөнөтүү ээсинин программасында да күйүк. Ал жерден өчүрүңүз же бул белгини алып, кайра коюңуз.",
+                       "Paused: auto-send to this scale is also on in the owner program. Turn it off there, or untick and tick this box again.",
+                       "Duraklatıldı: bu tartıya otomatik gönderim sahip programında da açık. Orada kapatın veya bu işareti kaldırıp yeniden koyun.",
+                       "To‘xtatib turilibdi: bu taroziga avtoyuborish egasi dasturida ham yoqilgan. U yerda o‘chiring yoki bu belgini olib, qayta qo‘ying.")
+            : on && !ScaleAutoSendService.Prepared(profile)
                 ? Tr.T("Включится после первой отправки на весы кнопкой.", "Таразага баскыч менен биринчи жөнөткөндөн кийин күйөт.", "Starts after the first send to the scale by the button.", "Tartıya düğmeyle ilk gönderimden sonra başlar.", "Taroziga tugma bilan birinchi yuborishdan keyin yoqiladi.")
                 : ScaleAutoSendText.Last(profile.AutoSendAt, profile.AutoSendCount, profile.AutoSendError, profile.AutoSendRetryAt);
     }
 
-    /// <summary>2026-11-29: подсказка к галочке (и к подписи под ней). Цена, название или новый весовой товар уходят на весы сами через 1–2 минуты; работает только в той программе, где включена, и пока она открыта.</summary>
-    internal static string AutoSendHint => Tr.T(
-        "Цена, название или новый весовой товар — через 1–2 минуты уйдут на весы сами, тихо, только изменённые. Работает только в той программе (программе владельца), где галочка включена, и пока она открыта; включайте на одном компьютере для одних весов.",
-        "Баа, аталыш же жаңы салмактуу товар 1–2 мүнөттөн кийин таразага өзү, тынчыраак, өзгөргөндөрү гана жөнөтүлөт. Ал галочка күйгүзүлгөн программада (ээсинин программасында) гана жана ал ачык турганда гана иштейт; бир таразага бир компьютерде күйгүзүңүз.",
-        "A price, a name or a new weighed product goes to the scale by itself in 1–2 minutes, quietly, changed ones only. Works only in the program (the owner's program) where the box is ticked, and only while it is open; turn it on on one computer for one scale.",
-        "Fiyat, ad veya yeni tartılı ürün 1–2 dakika içinde kendiliğinden, sessizce, yalnızca değişenler tartıya gider. Yalnızca onay kutusunun işaretli olduğu programda (sahibin programı) ve o program açıkken çalışır; bir tartı için tek bilgisayarda açın.",
-        "Narx, nom yoki yangi vaznli tovar 1–2 daqiqada o‘zi, jimgina, faqat o‘zgarganlari taroziga ketadi. Faqat belgi yoqilgan dasturda (egasining dasturi) va u ochiq turganda ishlaydi; bitta tarozi uchun bitta kompyuterda yoqing.");
+    /// <summary>2026-11-29: подсказка к галочке (и к подписи под ней). Цена, название или новый весовой товар уходят на весы сами через 1–2 минуты; работает только в той программе, где включена, и пока она открыта.
+    /// 2026-12-04: на «Старте», «Мини» и «Своё» такой программой может быть и касса.</summary>
+    internal static string AutoSendHint
+    {
+        get
+        {
+            var kassa = TariffGate.IsKassaSectionsPlan || TariffGate.ScalesAutonomousKassa; // 2026-12-05: и автономная касса
+            return Tr.T(
+                "Цена, название или новый весовой товар — через 1–2 минуты уйдут на весы сами, тихо, только изменённые. Работает только в той программе ("
+                    + (kassa ? "программе владельца или кассе" : "программе владельца") + "), где галочка включена, и пока она открыта; включайте на одном компьютере для одних весов.",
+                "Баа, аталыш же жаңы салмактуу товар 1–2 мүнөттөн кийин таразага өзү, тынчыраак, өзгөргөндөрү гана жөнөтүлөт. Ал галочка күйгүзүлгөн программада ("
+                    + (kassa ? "ээсинин программасында же кассада" : "ээсинин программасында") + ") гана жана ал ачык турганда гана иштейт; бир таразага бир компьютерде күйгүзүңүз.",
+                "A price, a name or a new weighed product goes to the scale by itself in 1–2 minutes, quietly, changed ones only. Works only in the program ("
+                    + (kassa ? "the owner's program or the till" : "the owner's program") + ") where the box is ticked, and only while it is open; turn it on on one computer for one scale.",
+                "Fiyat, ad veya yeni tartılı ürün 1–2 dakika içinde kendiliğinden, sessizce, yalnızca değişenler tartıya gider. Yalnızca onay kutusunun işaretli olduğu programda ("
+                    + (kassa ? "sahibin programı veya kasa" : "sahibin programı") + ") ve o program açıkken çalışır; bir tartı için tek bilgisayarda açın.",
+                "Narx, nom yoki yangi vaznli tovar 1–2 daqiqada o‘zi, jimgina, faqat o‘zgarganlari taroziga ketadi. Faqat belgi yoqilgan dasturda ("
+                    + (kassa ? "egasining dasturi yoki kassa" : "egasining dasturi") + ") va u ochiq turganda ishlaydi; bitta tarozi uchun bitta kompyuterda yoqing.");
+        }
+    }
 
-    private void AutoSendCheck_Click(object? sender, RoutedEventArgs e)
+    private async void AutoSendCheck_Click(object? sender, RoutedEventArgs e)
     {
         var profile = LabelScaleStore.Active;
-        profile.AutoSend = AutoSendCheck.IsChecked == true && ScaleAutoSendService.Supported(profile);
+        var on = AutoSendCheck.IsChecked == true && ScaleAutoSendService.Supported(profile);
+        var despiteOwner = false;
+        // 2026-12-04 (этап 4): включая автоотправку в кассе, человек подтверждает, что она не работает одновременно из программы владельца на те же весы.
+        if (on && !AppMode.IsOwner && !TariffGate.ScalesAutonomousKassa) // 2026-12-05: в автономном режиме программы владельца нет — спрашивать не о чем
+        {
+            var ownerSends = LabelScaleStore.OwnerAutoSendsTo(profile.Ip);
+            if (!await OwnerScalesCopy.Ask(this, OwnerScalesCopy.KassaAutoSendQuestion(profile, ownerSends)).ConfigureAwait(true)
+                || LabelScaleStore.Find(profile.Id) is not { } live)
+            {
+                UpdateAutoSendControls();
+                return;
+            }
+            profile = live;
+            despiteOwner = ownerSends;
+        }
+        profile.AutoSend = on;
         profile.AutoSendByDefault = false; // 2026-12-03: теперь это выбор владельца
+        if (!AppMode.IsOwner)
+        {
+            profile.AutoSendInKassa = on;
+            profile.AutoSendDespiteOwner = despiteOwner;
+        }
         if (profile.AutoSend)
             ScaleAutoSendService.BaselineSignatures(profile); // что уже записано на весы, считается актуальным — первая автоотправка не шлёт весь список
         LabelScaleStore.Save();
-        PosLogger.Log($"Весы «{profile.Name}»: автоотправка изменений на этом компьютере " + (profile.AutoSend ? "включена." : "выключена."), "SCALES");
+        PosLogger.Log($"Весы «{profile.Name}»: автоотправка изменений на этом компьютере " + (profile.AutoSend ? "включена" : "выключена")
+                      + (AppMode.IsOwner ? "." : despiteOwner ? " в кассе (подтверждено: включена и в программе владельца)." : " в кассе."), "SCALES");
         UpdateAutoSendControls();
     }
 

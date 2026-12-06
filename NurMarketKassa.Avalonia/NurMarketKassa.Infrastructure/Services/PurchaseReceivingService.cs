@@ -158,6 +158,7 @@ public sealed class PurchaseReceivingService
     /// <summary>Отказ по строке в приходе из очереди: сеть/таймаут/5xx/429 — «исход неизвестен» (повторим), 4xx — «отказ» (не повторяем сами).</summary>
     private static void NoteLineFailure(ReceivingPostState? st, ReceivingLineVm line, Exception ex)
     {
+        line.RefusalCode = ProductRefusals.CodeOf(ex); // 2026-12-05: окно спросит «сохранить всё равно?»
         if (st is null)
             return;
         st.NoteFailure(ex);
@@ -222,6 +223,8 @@ public sealed class PurchaseReceivingService
 
         var sendKey = st.BeginSend();
         body["idempotency_key"] = sendKey;
+        if (st.AllowDuplicate)
+            body[ReceiptDuplicate.AllowField] = true; // 2026-12-05: кассир подтвердил повторную накладную
         await AddDocumentFieldsAsync(body, sendKey, st, ct).ConfigureAwait(false);
         AppendVariantNotes(body, ready); // 2026-11-20
         AppendCarcassNotes(body, ready); // 2026-11-26: «Выход мяса при приходе»
@@ -263,11 +266,17 @@ public sealed class PurchaseReceivingService
             else if (!IsQueueRetryable(ex))
             {
                 DocumentNumbering.Store.Release(DocSeries.Receipt, sendKey); // 2026-10-30: отказ сервера — номер не использован
+                if (ReceiptDuplicate.Is(ex)) // 2026-12-05: такая накладная уже есть — запоминаем, какая, и ждём решения кассира
+                    lock (st.Gate)
+                    {
+                        st.Duplicate = ReceiptDuplicate.Parse(ex);
+                        st.AllowDuplicate = false;
+                    }
                 st.MarkRejected();
             }
             errors.Add(Tr.T("Приход от поставщика не проведён: ", "Жеткирүүчүдөн келген товар кабыл алынган жок: ",
                 "The supplier delivery was not posted: ", "Tedarikçiden mal kabulü yapılamadı: ",
-                "Yetkazib beruvchidan kirim o'tkazilmadi: ") + Msg2(ex));
+                "Yetkazib beruvchidan kirim o'tkazilmadi: ") + (ReceiptDuplicate.Is(ex) ? ReceiptDuplicate.Describe(st.Duplicate) : Msg2(ex)));
             return (false, null, null, null, null);
         }
     }
@@ -438,6 +447,9 @@ public sealed class PurchaseReceivingService
             {
                 var id = Str(receipt, "id");
                 if (id is null || st.ReceiptClaimed?.Invoke(id) == true)
+                    continue;
+                // 2026-12-05: уже существовавшую накладную (о ней сказал receipt_duplicate) не принимаем за свою повторную отправку.
+                if (string.Equals(id, st.Duplicate?.ReceiptId, StringComparison.OrdinalIgnoreCase))
                     continue;
                 var supplierId = Str(receipt, "supplier") ?? Str(receipt, "supplier_id");
                 var supplierName = Str(receipt, "supplier_name");
@@ -1040,6 +1052,7 @@ public sealed class PurchaseReceivingService
             fields["quantity"] = newStock;
         if (Math.Abs(stock - line.StockBefore) > 0.0005)
             PosLogger.Log($"Приёмка: остаток товара {line.ProductId} изменился с начала приёмки ({line.StockBefore:0.###} → {stock:0.###}) — пересчитан свежий.", "STOCK");
+        line.ApplyAllows(fields); // 2026-12-05
         await Api.PatchProductFieldsAsync(line.ProductId!, fields, ct).ConfigureAwait(false);
         PosLogger.Log($"Приёмка: товар {line.ProductId} переведён на упаковку по {per:0.###} шт (было {(cardPer > 0 ? $"упаковка по {cardPer:0.###}" : "штуки")}), остаток {stock:0.###} → {newStock:0.###}.", "STOCK");
         return true;
@@ -1190,6 +1203,7 @@ public sealed class PurchaseReceivingService
         {
             if (st is { Interrupted: true })
                 return;
+            line.RefusalCode = null; // 2026-12-05
             try
             {
                 // 2026-10-25: прошлая попытка уже посылала создание этого товара, а ответа мы не видели — не создаём второй: ищем
@@ -1220,7 +1234,9 @@ public sealed class PurchaseReceivingService
                 JsonElement response;
                 if (line.Source == ReceivingSource.GlobalBase)
                 {
-                    response = await Api.CreateProductFromGlobalBarcodeAsync(line.Barcode, line.ProductName, line.SalePrice, ct)
+                    var allow = new Dictionary<string, object?>();
+                    line.ApplyAllows(allow); // 2026-12-05
+                    response = await Api.CreateProductFromGlobalBarcodeAsync(line.Barcode, line.ProductName, line.SalePrice, ct, allow)
                         .ConfigureAwait(false);
                 }
                 else
@@ -1249,6 +1265,9 @@ public sealed class PurchaseReceivingService
                         PackageQuantity = line.PackSaleSize >= 2 ? line.PackSaleSize : null,
                         PackagePiecePrice = line.PackSaleSize >= 2 ? PackPieceSalePrice(line) : null,
                         PackageName = line.PackName, // 2026-11-10: «Пачка»/«Упаковка» (пусто — «упаковка», как раньше)
+                        AllowInvalidBarcode = line.AllowInvalidBarcode, // 2026-12-05: подтверждено пользователем
+                        AllowZeroPrice = line.AllowZeroPrice,
+                        AllowBelowCost = line.AllowBelowCost,
                     }, ct).ConfigureAwait(false);
                 }
 
@@ -1282,6 +1301,7 @@ public sealed class PurchaseReceivingService
                         extra["category_name"] = line.CategoryName.Trim();
                     if (extra.Count > 0)
                     {
+                        line.ApplyAllows(extra); // 2026-12-05
                         try
                         {
                             await Api.PatchProductFieldsAsync(id, extra, ct).ConfigureAwait(false);
@@ -1605,6 +1625,7 @@ public sealed class PurchaseReceivingService
                         st?.MarkPriceStepDone(line);
                         continue; // 2026-10-27 (Ск-7): цену не пишем, названия/единицы менять нечего — пустой PATCH не шлём
                     }
+                    line.ApplyAllows(fields); // 2026-12-05
                     var patchResponse = await Api.PatchProductFieldsAsync(line.ProductId!, fields, ct).ConfigureAwait(false);
                     ServerPriceContract.Observe(patchResponse);
                     // 2026-11-07: ответ PATCH показывает цену продажи — совпала с записанной (проверено), нет — второй запрос и запись в итог приёмки.
@@ -1749,6 +1770,7 @@ public sealed class PurchaseReceivingService
                         PatchSet(st, line, preStock, target);
                     }
                     AddNameAndUnit(line, fields);
+                    line.ApplyAllows(fields); // 2026-12-05
                     JsonElement noSupplierResponse = default;
                     try
                     {
@@ -1855,7 +1877,9 @@ public sealed class PurchaseReceivingService
                 break;
             try
             {
-                await Api.PatchProductFieldsAsync(line.ProductId!, new Dictionary<string, object?> { ["wholesale_price"] = line.WholesalePrice }, ct).ConfigureAwait(false);
+                var wholesale = new Dictionary<string, object?> { ["wholesale_price"] = line.WholesalePrice };
+                line.ApplyAllows(wholesale); // 2026-12-05
+                await Api.PatchProductFieldsAsync(line.ProductId!, wholesale, ct).ConfigureAwait(false);
                 PosLogger.Log($"Приёмка: оптовая цена товара {line.ProductId} записана ({line.WholesalePrice:0.###}).", "CATALOG");
             }
             catch (Exception ex) when (Soft(ex))
@@ -1970,6 +1994,7 @@ public sealed class PurchaseReceivingService
                 var restoreFields = new Dictionary<string, object?> { ["price"] = x.Target };
                 if (ReceivingPricing.MarkupPercent(line.CardCost, x.Target) is { } restoreMarkup)
                     restoreFields["markup_percent"] = restoreMarkup;
+                line.ApplyAllows(restoreFields); // 2026-12-05
                 var restoreResponse = await Api.PatchProductFieldsAsync(line.ProductId!, restoreFields, ct).ConfigureAwait(false);
                 Interlocked.Increment(ref restored);
                 PosLogger.Log($"Приход: у товара {line.ProductId} цена продажи после прихода {serverPrice:0.##} вместо {x.Target:0.##} (сервер пересчитал от цены закупки {line.PurchasePrice:0.##}) — возвращена {x.Target:0.##}.", "STOCK");
@@ -2354,6 +2379,7 @@ public sealed class PurchaseReceivingService
         var fields = new Dictionary<string, object?> { ["price"] = target };
         if (ReceivingPricing.MarkupPercent(costBase, target) is { } markup)
             fields["markup_percent"] = markup;
+        line.ApplyAllows(fields); // 2026-12-05
         double? after = null;
         string? failure = null;
         try

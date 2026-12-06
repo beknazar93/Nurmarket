@@ -101,6 +101,7 @@ public sealed partial class BarcodePrintView : UserControl
     private readonly TextBlock _printerChipText;
     private readonly ComboBox _printerCombo;
     private readonly CheckBox _showName, _showPrice, _showBarcode, _showDigits, _showSku, _showUnit, _showStore;
+    private readonly CheckBox _showPlu, _pluBarcode; // 2026-12-04: «ПЛУ крупно» и «Штрихкод по ПЛУ» весовых товаров (BarcodePrintWindow.Plu.cs)
     private readonly NumericUpDown _barHeightBox;
     private readonly TextBlock _barHeightHint;
     private readonly ComboBox _thicknessCombo;
@@ -484,6 +485,7 @@ public sealed partial class BarcodePrintView : UserControl
         _showSku = Check(T("Артикул", "Артикул", "SKU", "Stok kodu", "Artikul"), _template.Sku.Enabled);
         _showUnit = Check(T("Ед. изм.", "Өлч. бирд.", "Unit", "Birim", "O'lchov birligi"), _template.Unit.Enabled);
         _showStore = Check(T("Магазин", "Дүкөн", "Store", "Mağaza", "Do'kon"), _template.StoreName.Enabled);
+        (_showPlu, _pluBarcode) = BuildPluChecks(); // 2026-12-04
         // 2026-11-01 (П-1): высота штрихкода — в миллиметрах (внутри по-прежнему пиксели 96 dpi шаблона), рядом «≈ N точек 203 dpi».
         _barHeightBox = new NumericUpDown { Minimum = 4, Maximum = 80, Value = BarMmFromPx(_barPx), Increment = 0.5m, FormatString = "0.0", Width = 118, MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Left };
         _barDotsHint = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
@@ -547,7 +549,7 @@ public sealed partial class BarcodePrintView : UserControl
         var showCaption = new TextBlock { Text = T("Отображать на этикетке:", "Этикеткада көрсөтүү:", "Show on the label:", "Etikette göster:", "Yorliqda ko'rsatish:"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         Use(showCaption, TextBlock.ForegroundProperty, "BrushTextSoft");
         rowB.Children.Add(showCaption);
-        foreach (var c in new[] { _showName, _showPrice, _showBarcode, _showDigits, _showSku, _showUnit, _showStore })
+        foreach (var c in new[] { _showName, _showPrice, _showBarcode, _showDigits, _showSku, _showUnit, _showStore, _showPlu, _pluBarcode })
         {
             c.Margin = new Thickness(0, 0, 12, 0);
             rowB.Children.Add(c);
@@ -730,6 +732,8 @@ public sealed partial class BarcodePrintView : UserControl
         _showSku.IsCheckedChanged += (_, _) => FlagChanged(() => _template.Sku.Enabled = _showSku.IsChecked == true, relayout: true);
         _showUnit.IsCheckedChanged += (_, _) => FlagChanged(() => _template.Unit.Enabled = _showUnit.IsChecked == true, relayout: true);
         _showStore.IsCheckedChanged += (_, _) => FlagChanged(() => _template.StoreName.Enabled = _showStore.IsChecked == true, relayout: true);
+        _showPlu.IsCheckedChanged += (_, _) => FlagChanged(() => _template.PluBand = _showPlu.IsChecked == true, relayout: false); // 2026-12-04: раскладку не меняет — полоса добавляется при рисовании
+        _pluBarcode.IsCheckedChanged += (_, _) => PluBarcodeChanged();
         _barHeightBox.ValueChanged += (_, _) =>
         {
             if (_init)

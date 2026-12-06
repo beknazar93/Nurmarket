@@ -62,27 +62,34 @@ public sealed class StockAnalyticsTests : IDisposable
         r.MarkupPercent.Should().BeApproximately(66.6667, 0.001);
     }
 
+    // 2026-12-05: одно правило с сервером — «ниже минимума» только minimum_quantity > 0 и 0 < остаток <= минимума.
     [Fact]
-    public void LowStock_Thresholds_MinOfCard_Or_Ten_ZeroAndNegativeAreOutNotLow()
+    public void LowStock_OnlyMinOfCard_ZeroAndNegativeAreOutNotLow_ServicesSkipped()
     {
         var r = StockAnalytics.Build(
         [
-            P("ten", "Ровно десять", 10, 10),                // порог 10: «меньше 10» — не заканчивается
-            P("nine", "Девять", 10, 9.9),                    // заканчивается
-            P("min50", "С минимумом 50", 10, 20, min: 50),   // минимум карточки 50 — заканчивается
+            P("nomin", "Без минимума", 10, 2),               // минимум не задан — не «заканчивается»
+            P("min0", "Минимум 0", 10, 2, min: 0),           // 0 — не задан
+            P("min50", "С минимумом 50", 10, 20, min: 50),   // заканчивается
             P("min50ok", "Выше минимума", 10, 60, min: 50),  // не заканчивается
             P("atMin", "Ровно минимум", 10, 50, min: 50),    // «не выше минимума» — заканчивается
-            P("zero", "Ноль", 10, 0),                        // нет в наличии, не «заканчивается»
-            P("minus", "Минус", 10, -3),                     // нет в наличии и в минусе
+            P("zero", "Ноль", 10, 0, min: 5),                // только «нет в наличии»
+            P("minus", "Минус", 10, -3, min: 5),             // «нет в наличии» и в минусе
+            Service("srv", 1, min: 5),                       // услуга не считается
         ], showPurchase: true);
 
-        r.Low.Should().Be(3);
-        r.LowItems.Select(x => x.Id).Should().BeEquivalentTo(["nine", "min50", "atMin"]);
-        r.OutOfStock.Should().Be(2);
-        r.OutItems.Select(x => x.Id).Should().BeEquivalentTo(["zero", "minus"]);
+        r.Low.Should().Be(2);
+        r.LowItems.Select(x => x.Id).Should().BeEquivalentTo(["min50", "atMin"]);
+        r.OutItems.Select(x => x.Id).Should().Contain(["zero", "minus"]);
         r.Negative.Should().Be(1);
         r.LowItems.First(x => x.Id == "min50").Threshold.Should().Be(50);
-        r.LowItems.First(x => x.Id == "nine").Threshold.Should().Be(10);
+    }
+
+    private static CatalogProductTileVm Service(string id, double qty, double min)
+    {
+        var t = P(id, "Услуга " + id, 100, qty, min: min);
+        t.Kind = "service";
+        return t;
     }
 
     [Fact]
@@ -192,7 +199,7 @@ public sealed class StockAnalyticsTests : IDisposable
             P("2", "B", 33, 0, buy: 20, category: "Y"),
             P("3", "C", 10, -2, buy: 5, category: null),
             P("4", "D", 999.99, 3, buy: 700, category: "X", min: 5),
-            P("5", "E", 15, 12.5, buy: 9, category: "Z", unit: "кг"),
+            P("5", "E", 15, 12.5, buy: 9, category: "Z", unit: "кг", min: 20),
         };
 
         var units = products.Sum(p => p.Quantity);

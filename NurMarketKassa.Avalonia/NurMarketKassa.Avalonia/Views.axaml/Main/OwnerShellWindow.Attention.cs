@@ -133,6 +133,27 @@ public partial class OwnerShellWindow
         ApplyLowStock();
     }
 
+    /// <summary>2026-12-06 (живая проверка): при «тёплом старте» каталог попадает в память без события CacheUpdated — «Заканчивается» и «Нет в наличии» стояли
+    /// прочерком до смены периода (или 15 минут). Пока каталог пуст — раз в 2 с проверяем, не появился ли (не дольше 10 минут).</summary>
+    private void WaitForAttentionCatalog()
+    {
+        if (CatalogCacheService.Products.Count > 0)
+            return;
+        var left = 300;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) =>
+        {
+            var loaded = CatalogCacheService.Products.Count > 0;
+            if (!loaded && !_loggingOut && --left > 0)
+                return;
+            timer.Stop();
+            if (loaded && !_loggingOut)
+                ApplyLowStock();
+        };
+        Closed += (_, _) => timer.Stop();
+        timer.Start();
+    }
+
     private void RenderAttention()
     {
         if (AttentionList is null)
@@ -142,6 +163,7 @@ public partial class OwnerShellWindow
             _attnCatalogHooked = true;
             CatalogCacheService.CacheUpdated += OnAttentionCatalogUpdated;
             Closed += (_, _) => CatalogCacheService.CacheUpdated -= OnAttentionCatalogUpdated;
+            WaitForAttentionCatalog(); // 2026-12-06
         }
         HookUnsentWatch(); // 2026-11-06 (Б-4)
         AttentionList.Children.Clear();
@@ -271,12 +293,12 @@ public partial class OwnerShellWindow
                     $"Azalan {_attnStockMore} ürün daha", $"Yana {_attnStockMore} ta mahsulot tugayapti"),
                 // 2026-10-20, аудит программы владельца: «на исходе 81» ≠ «Заканчивается 154» на Складе — правила разные, пишем какое.
                 // 2026-10-27, С-7: порог теперь один (меньше 10) — подпись говорит, откуда число, и что оно совпадает со Складом.
-                // 2026-12-03: правило «Склада» целиком — «Минимальный остаток» товара, а без него меньше 10 (и «Нет в наличии»).
-                Tr.T("Остаток не выше минимума товара (без минимума — меньше 10) — то же правило, что на Складе",
-                    "Калдык товардын минимумунан жогору эмес (минимум жок болсо — 10дон аз) — Кампадагыдай эреже",
-                    "At or below the product's minimum (under 10 if none) — the same rule as in Warehouse",
-                    "Ürünün asgarisinde veya altında (yoksa 10'dan az) — Depodaki ile aynı kural",
-                    "Qoldiq mahsulot minimumidan oshmaydi (minimum yo'q bo'lsa — 10 dan kam) — Ombordagi qoida"),
+                // 2026-12-05: одно правило с сервером — «ниже минимума» только у товаров с «Минимальным остатком»; без порога 10.
+                Tr.T("Нет в наличии или не выше минимального остатка товара — то же правило, что на Складе",
+                    "Калдыкта жок же товардын минималдуу калдыгынан жогору эмес — Кампадагыдай эреже",
+                    "Out of stock or at or below the product's minimum — the same rule as in Warehouse",
+                    "Stokta yok veya ürünün asgarisinde/altında — Depodaki ile aynı kural",
+                    "Mavjud emas yoki mahsulot minimumidan oshmaydi — Ombordagi qoida"),
                 restock, "restock"));
 
         foreach (var row in urgent.Concat(waiting))

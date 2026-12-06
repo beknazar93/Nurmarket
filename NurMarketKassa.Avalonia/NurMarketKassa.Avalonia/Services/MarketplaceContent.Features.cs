@@ -151,6 +151,8 @@ internal static partial class MarketplaceContent
     /// <summary>2026-11-30 (задача I): условия цены «Весов» — «Входит в ваш тариф» на «Стандарте»; иначе цена с сервера (нет цены — без суммы).</summary>
     private static string ScalesTerms()
     {
+        if (TariffGate.ScalesAutonomousKassa) // 2026-12-05: у автономной кассы тарифа нет
+            return T("Открыто в автономном режиме.", "Автономдук режимде ачык.", "Open in autonomous mode.", "Otonom modda açıktır.", "Avtonom rejimda ochiq.");
         if (TariffGate.ScalesIncludedInPlan)
             return T("Входит в ваш тариф", "Сиздин тарифке кирет", "Included in your plan", "Tarifinize dahildir", "Tarifingizga kiradi");
         var price = ScalesGate.PriceSentence();
@@ -168,11 +170,23 @@ internal static partial class MarketplaceContent
         // 2026-12-01 (1.18.0): отправка цен на весы — только в программе владельца (с кассы её убрали), строка «Цены с кассы…» была неверной.
         i.Tagline = T("Цены из программы владельца — сразу на весы с этикетками", "Ээсинин программасындагы баалар — дароо этикеткалуу таразага",
             "Prices from the owner's program — straight to label scales", "Sahip programındaki fiyatlar — doğrudan etiketli teraziye", "Egasi dasturidagi narxlar — to'g'ridan-to'g'ri yorliqli taroziga");
-        i.LongDescription = T("Отправляет весовые товары с PLU-кодами на весы с печатью этикеток: Штрих, Rongta, TM-30F (Dahua); для AI-весов готовит файл. Всё делается в программе владельца: Настройки → Весы. Пример: сыр Российский был 640, стал 690 сом — при включённой автоотправке через 3 минуты на ваших весах цена 690, и этикетка печатается уже с ней. Взвешивание на кассе через COM остаётся бесплатным.",
-            "PLU коддору бар салмактуу товарларды этикетка басуучу таразаларга жөнөтөт: Штрих, Rongta, TM-30F (Dahua); AI-таразалар үчүн файл даярдайт. Баары ээсинин программасында жасалат: Жөндөөлөр → Тараза. Мисал: Орус быштагы 640 болчу, 690 сом болду — автожөнөтүү күйгөндө 3 мүнөттөн кийин таразаңызда баа 690, этикетка да ушул баа менен чыгат. Кассада COM аркылуу тартуу акысыз бойдон калат.",
-            "Sends weighed products with PLU codes to label-printing scales: Shtrikh, Rongta, TM-30F (Dahua); prepares a file for AI scales. Everything is done in the owner's program: Settings → Scales. Example: Russian cheese was 640, now 690 som — with auto-send on, in 3 minutes your scales show 690 and the label prints with it. Weighing at the till over COM stays free.",
-            "PLU kodlu tartılı ürünleri etiket basan terazilere gönderir: Shtrikh, Rongta, TM-30F (Dahua); AI teraziler için dosya hazırlar. Her şey sahip programında yapılır: Ayarlar → Tartılar. Örnek: Rus peyniri 640'tı, 690 som oldu — otomatik gönderim açıkken 3 dakika sonra terazilerinizde fiyat 690 olur, etiket de bu fiyatla basılır. Kasada COM ile tartım ücretsiz kalır.",
-            "PLU kodli vaznli mahsulotlarni yorliq bosuvchi tarozilarga yuboradi: Shtrix, Rongta, TM-30F (Dahua); AI tarozilar uchun fayl tayyorlaydi. Hammasi egasi dasturida qilinadi: Sozlamalar → Tarozilar. Misol: Rus pishlog'i 640 edi, 690 so'm bo'ldi — avtoyuborish yoqilgan bo'lsa, 3 daqiqadan keyin tarozilaringizda narx 690, yorliq ham shu narx bilan chiqadi. Kassada COM orqali tortish bepul qoladi.");
+        // 2026-12-04 (этап 4): где весы подключены для кассы, «где делается» называет и кассу. 2026-12-04: и тем, кто в кассе ещё только покупает (ScalesPlanForKassa).
+        var where = NurMarketKassa.Services.TariffGate.ScalesTextsNameKassa
+            ? T("Всё делается в кассе или программе владельца: Настройки → Весы.", "Баары кассада же ээсинин программасында жасалат: Жөндөөлөр → Тараза.",
+                "Everything is done in the till or the owner's program: Settings → Scales.", "Her şey kasada veya sahip programında yapılır: Ayarlar → Tartılar.", "Hammasi kassada yoki egasi dasturida qilinadi: Sozlamalar → Tarozilar.")
+            : T("Всё делается в программе владельца: Настройки → Весы.", "Баары ээсинин программасында жасалат: Жөндөөлөр → Тараза.",
+                "Everything is done in the owner's program: Settings → Scales.", "Her şey sahip programında yapılır: Ayarlar → Tartılar.", "Hammasi egasi dasturida qilinadi: Sozlamalar → Tarozilar.");
+        i.LongDescription = T("Отправляет весовые товары с PLU-кодами на весы с печатью этикеток: Штрих, Rongta, TM-30F (Dahua); для AI-весов готовит файл.",
+                "PLU коддору бар салмактуу товарларды этикетка басуучу таразаларга жөнөтөт: Штрих, Rongta, TM-30F (Dahua); AI-таразалар үчүн файл даярдайт.",
+                "Sends weighed products with PLU codes to label-printing scales: Shtrikh, Rongta, TM-30F (Dahua); prepares a file for AI scales.",
+                "PLU kodlu tartılı ürünleri etiket basan terazilere gönderir: Shtrikh, Rongta, TM-30F (Dahua); AI teraziler için dosya hazırlar.",
+                "PLU kodli vaznli mahsulotlarni yorliq bosuvchi tarozilarga yuboradi: Shtrix, Rongta, TM-30F (Dahua); AI tarozilar uchun fayl tayyorlaydi.")
+            + " " + where + " "
+            + T("Пример: сыр Российский был 640, стал 690 сом — при включённой автоотправке через 3 минуты на ваших весах цена 690, и этикетка печатается уже с ней. Взвешивание на кассе через COM остаётся бесплатным.",
+                "Мисал: Орус быштагы 640 болчу, 690 сом болду — автожөнөтүү күйгөндө 3 мүнөттөн кийин таразаңызда баа 690, этикетка да ушул баа менен чыгат. Кассада COM аркылуу тартуу акысыз бойдон калат.",
+                "Example: Russian cheese was 640, now 690 som — with auto-send on, in 3 minutes your scales show 690 and the label prints with it. Weighing at the till over COM stays free.",
+                "Örnek: Rus peyniri 640'tı, 690 som oldu — otomatik gönderim açıkken 3 dakika sonra terazilerinizde fiyat 690 olur, etiket de bu fiyatla basılır. Kasada COM ile tartım ücretsiz kalır.",
+                "Misol: Rus pishlog'i 640 edi, 690 so'm bo'ldi — avtoyuborish yoqilgan bo'lsa, 3 daqiqadan keyin tarozilaringizda narx 690, yorliq ham shu narx bilan chiqadi. Kassada COM orqali tortish bepul qoladi.");
         i.KeyFacts =
         [
             T("4 марки весов", "Таразанын 4 маркасы", "4 scale brands", "4 terazi markası", "4 ta tarozi markasi"),
@@ -214,9 +228,13 @@ internal static partial class MarketplaceContent
             T($"Подключите дополнение на «Старте», «Мини» или «Своё» (на «Стандарте» входит в тариф).{priceNote}", $"«Старт», «Мини» же «Өзүмдүкү» тарифинде кошумчаны туташтырыңыз («Стандартта» тарифке кирет).{priceNote}",
                 $"Connect the add-on on “Start”, “Mini” or “Custom” (included in the “Standard” plan).{priceNote}", $"«Start», «Mini» veya «Özel» tarifesinde eki bağlayın («Standart»'ta tarifeye dahildir).{priceNote}",
                 $"«Start», «Mini» yoki «O'zimniki» tarifida qo'shimchani ulang («Standart»da tarifga kiradi).{priceNote}"),
-            T("В программе владельца: Настройки → Весы → „Весы с этикетками“ → „+ Добавить весы“.", "Ээсинин программасында: Жөндөөлөр → Тараза → „Этикеткалуу тараза“ → „+ Тараза кошуу“.",
-                "In the owner's program: Settings → Scales → “Label scales” → “+ Add a scale”.", "Sahip programında: Ayarlar → Tartılar → «Etiketli tartı» → «+ Tartı ekle».",
-                "Egasi dasturida: Sozlamalar → Tarozilar → «Yorliqli tarozi» → «+ Tarozi qo'shish»."),
+            NurMarketKassa.Services.TariffGate.ScalesTextsNameKassa // 2026-12-04 (этап 4): весы настраиваются и в кассе
+                ? T("В кассе или программе владельца: Настройки → Весы → „Весы с этикетками“ → „+ Добавить весы“.", "Кассада же ээсинин программасында: Жөндөөлөр → Тараза → „Этикеткалуу тараза“ → „+ Тараза кошуу“.",
+                    "In the till or the owner's program: Settings → Scales → “Label scales” → “+ Add a scale”.", "Kasada veya sahip programında: Ayarlar → Tartılar → «Etiketli tartı» → «+ Tartı ekle».",
+                    "Kassada yoki egasi dasturida: Sozlamalar → Tarozilar → «Yorliqli tarozi» → «+ Tarozi qo'shish».")
+                : T("В программе владельца: Настройки → Весы → „Весы с этикетками“ → „+ Добавить весы“.", "Ээсинин программасында: Жөндөөлөр → Тараза → „Этикеткалуу тараза“ → „+ Тараза кошуу“.",
+                    "In the owner's program: Settings → Scales → “Label scales” → “+ Add a scale”.", "Sahip programında: Ayarlar → Tartılar → «Etiketli tartı» → «+ Tartı ekle».",
+                    "Egasi dasturida: Sozlamalar → Tarozilar → «Yorliqli tarozi» → «+ Tarozi qo'shish»."),
             T("„Отправить товары“ → отметьте товары → „Отправить на весы“.", "„Товарларды жөнөтүү“ → товарларды белгилеңиз → „Таразага жиберүү“.",
                 "“Send goods” → tick the products → “Send to the scale”.", "«Ürünleri gönder» → ürünleri işaretleyin → «Tartıya gönder».",
                 "«Tovarlarni yuborish» → mahsulotlarni belgilang → «Taroziga yuborish»."),

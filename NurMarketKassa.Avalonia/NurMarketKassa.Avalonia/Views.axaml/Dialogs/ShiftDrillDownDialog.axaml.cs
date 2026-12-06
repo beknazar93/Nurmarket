@@ -71,14 +71,11 @@ public partial class ShiftDrillDownDialog : Window
         _saleRows = saleRows;
         Shell.Title = TitleFor(kind);
         // 2026-11-26 (владелец, фото «Оплата долгов»: «Смена 76EE49C5» кассиру непонятна): в заголовке — «Смена от 24.11.2026 13:42» (дата открытия), код смены не показываем;
-        // нет даты открытия — короткий код, как раньше.
+        // 2026-12-05: и без даты открытия код не показываем.
         var opened = shift.OpenedAt is { } openedAt ? openedAt.ToString("dd.MM.yyyy HH:mm") : null;
-        var number = string.IsNullOrWhiteSpace(shift.ShiftNumber)
-            ? "—"
-            : shift.ShiftNumber[..Math.Min(8, shift.ShiftNumber.Length)].ToUpperInvariant();
         Shell.Subtitle = (opened is not null
                 ? Tr.T($"Смена от {opened} — ", $"{opened} ачылган смена — ", $"Shift from {opened} — ", $"{opened} tarihli vardiya — ", $"{opened} dagi smena — ")
-                : Tr.T($"Смена {number} — ", $"Смена {number} — ", $"Shift {number} — ", $"Vardiya {number} — ", $"Smena {number} — "))
+                : ReadableNames.Shift(null) + " — ")
             + (shift.ClosedAt is { } closed ? closed.ToString("dd.MM.yyyy HH:mm") : Tr.T("сейчас", "азыр", "now", "şu an", "hozir"));
         Opened += async (_, _) => await LoadAsync();
     }
@@ -98,7 +95,7 @@ public partial class ShiftDrillDownDialog : Window
 
     private static string Money(double value) => value.ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm");
 
-    private static string MethodText(string method) => method.ToLowerInvariant() switch
+    internal static string MethodText(string method) => method.ToLowerInvariant() switch // 2026-12-05: и для списков вкладок карточки смены
     {
         "cash" => Tr.T("наличные", "накталай", "cash", "nakit", "naqd"),
         "transfer" or "card" or "qr" or "noncash" or "cashless" or "bank" => Tr.T("безналичные", "накталай эмес", "cashless", "nakitsiz", "naqdsiz"), // 2026-11-29: qr — тоже безнал
@@ -156,7 +153,7 @@ public partial class ShiftDrillDownDialog : Window
             KindCard when IsPeriod => sales.Where(s => s.PaymentMethod is not ("cash" or "debt" or "")),
             // 2026-11-29: card и qr (ключи сервера от других устройств) и банки (mbank, optima …) — тоже безнал: раньше такие чеки не попадали под плитку «Безналичные».
             KindCard => sales.Where(s => NurMarketKassa.Core.Application.PaymentMethodKinds.IsNonCash(s.PaymentMethod) || s.PaymentMethod is "mixed"),
-            KindDebt => sales.Where(s => s.Status == "debt" || s.PaymentMethod == "debt" || s.Debt > 0.005),
+            KindDebt => sales.Where(s => ShiftCardData.IsDebtSale(s.Status, s.PaymentMethod, s.Debt)), // 2026-12-05: то же правило у вкладки «Долги»
             KindDiscounts => sales.Where(s => s.Discount > 0.005),
             _ => sales,
         };
@@ -167,7 +164,7 @@ public partial class ShiftDrillDownDialog : Window
 
         var rows = list.Select(s =>
         {
-            var receiptNo = s.Number ?? s.Id[..Math.Min(8, s.Id.Length)].ToUpperInvariant();
+            var receiptNo = StaffNames.Clean(s.Number) ?? ReadableNames.NoNumber(); // 2026-12-05: не обрезок служебного кода
             // За период — ещё и дата; время чеков «Финансов» уже местное.
             var when = IsPeriod ? s.CreatedAt.ToString("dd.MM HH:mm") : s.CreatedAt.ToLocalTime().ToString("HH:mm");
             var header = Tr.T($"{when} · чек {receiptNo} · {MethodText(s.PaymentMethod)}",
@@ -264,12 +261,7 @@ public partial class ShiftDrillDownDialog : Window
         {
             // 2026-11-26 (владелец, фото «Возвраты»: «cash=119.75;noncash=0.00;debt=454.25» — внутренний код): время, номер чека, что возвращено, и как —
             // «Наличными 119,75 · В счёт долга 454,25». Номер и товары — из журнала возвратов по чекам (нет записи — только способ).
-            rows = ShiftEventsStore.ListDetailedForShift(_shift!.Id, kind).Select(e =>
-            {
-                var ledger = ShiftEventText.SaleIdFromSource(e.SourceId) is { } saleId ? SaleReturnLedger.Get(saleId) : null;
-                var refund = ShiftEventText.FindRefund(ledger, e.CreatedAt, e.Amount);
-                return new Row(TimeText(e.CreatedAt), Money(e.Amount), ShiftEventText.ReturnDetails(e.Note, e.Amount, ledger?.Number, refund?.Lines));
-            }).ToList();
+            rows = LocalReturnRows(_shift!.Id).Select(r => new Row(TimeText(r.At), Money(r.Amount), r.Details)).ToList();
         }
         else
         {
@@ -297,6 +289,21 @@ public partial class ShiftDrillDownDialog : Window
             $"Kayıt: {events.Count} · toplam {totalText}",
             $"Yozuvlar: {events.Count} · jami {totalText}"), total);
     }
+
+    /// <summary>2026-12-05: возвраты смены по журналу этой кассы (время UTC, сумма, как вернули) — общие с вкладкой «Возвраты» карточки смены.</summary>
+    internal static List<(DateTime At, double Amount, string Details)> LocalReturnRows(string shiftId) =>
+        ShiftEventsStore.ListDetailedForShift(shiftId, ShiftEventsStore.KindReturn).Select(e =>
+        {
+            var ledger = ShiftEventText.SaleIdFromSource(e.SourceId) is { } saleId ? SaleReturnLedger.Get(saleId) : null;
+            var refund = ShiftEventText.FindRefund(ledger, e.CreatedAt, e.Amount);
+            return (e.CreatedAt, e.Amount, ShiftEventText.ReturnDetails(e.Note, e.Amount, ledger?.Number, refund?.Lines));
+        }).ToList();
+
+    /// <summary>2026-12-05: оплаты долгов смены по журналу этой кассы (наличные и безнал, смешанная — одной строкой) — для вкладки «Долги» карточки смены.</summary>
+    internal static List<ShiftEventText.DebtRow> LocalDebtRows(string shiftId) =>
+        ShiftEventText.BuildDebtRows(
+            ShiftEventsStore.ListDetailedForShift(shiftId, ShiftEventsStore.KindDebtPayment).Select(e => (e.CreatedAt, e.Amount, (string?)e.Note, NonCash: false, (string?)e.SourceId))
+                .Concat(ShiftEventsStore.ListDetailedForShift(shiftId, ShiftEventsStore.KindDebtPaymentNonCash).Select(e => (e.CreatedAt, e.Amount, (string?)e.Note, NonCash: true, (string?)e.SourceId))));
 
     /// <summary>Возвраты за период — уже загруженные окном «Финансы» (сервер, pos/returns).</summary>
     private (List<Row> Rows, string Summary, double Total) LoadPeriodEvents()

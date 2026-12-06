@@ -166,7 +166,7 @@ public partial class PriceTagPrintDialog : Window
         _printersLoaded = true;
         if (!isA4 && PrinterCombo.SelectedItem is null && printers.Count > 0)
             StatusText.Text = LabelPrinterSelector.HintText(resolution!.State);
-        if (printers.Count == 0)
+        if (printers.All(x => x.NotDetected) && PrinterCombo.SelectedItem is null) // 2026-12-05: пункты LPT «вручную» найденными не считаются
             StatusText.Text = isA4
                 ? Tr.T("Не найдено ни одного установленного в Windows принтера.", "Windows'то орнотулган принтер табылган жок.", "No printers installed in Windows were found.", "Windows'ta yüklü hiçbir yazıcı bulunamadı.", "Windows'da o'rnatilgan printer topilmadi.")
                 : Tr.T("Не найдено ни одного принтера.", "Принтер табылган жок.", "No printers found.", "Hiç yazıcı bulunamadı.", "Hech qanday printer topilmadi.");

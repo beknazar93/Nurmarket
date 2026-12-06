@@ -167,6 +167,28 @@ public sealed class BelowCostRightTests
         ServerOutageMonitor.FriendlyError(ex).Should().Be(expected);
     }
 
+    // 2026-12-05: сервер присылает product_name (errors[] чека, ошибка корзины) — название первой строкой везде; старый ответ без поля — как раньше.
+    [Theory]
+    [InlineData("""{"code":"price_below_cost","errors":[{"index":0,"code":"price_below_cost","min_price":"120.00","product_id":"p-1","product_name":"Колбаса"}]}""")]
+    [InlineData("""{"code":"price_below_cost","product_name":"Колбаса","min_price":"120.00"}""")]
+    public void Refusal_WithProductName_NamesTheProductFirst(string json)
+    {
+        var ex = Refusal(400, json);
+        foreach (var text in new[] { BelowCostGuard.ServerDeniedText(ex, null), ServerErrorCodes.Friendly(ex), PaymentErrorMessages.ForCashier(ex), BelowCostGuard.ReplayRejectedText(ex, null) })
+            text.Should().StartWith("Ниже закупочной: «Колбаса».\n").And.Contain("120");
+    }
+
+    [Fact]
+    public void Refusal_WithoutProductName_IsAsBefore()
+    {
+        var ex = Refusal(400, """{"errors":[{"index":0,"code":"price_below_cost","min_price":"5"}]}""");
+        const string cart = """{"items":[{"name":"Хлеб","quantity":1,"unit_price":"4"}]}""";
+        var refusal = BelowCostGuard.ParseRefusal(ex);
+        refusal!.ProductName.Should().BeNull();
+        BelowCostGuard.ServerDeniedText(ex, cart).Should().Be(BelowCostGuard.ServerDeniedText(BelowCostGuard.LineDetail(refusal, "Хлеб"))).And.StartWith("Продажа не проведена");
+        BelowCostGuard.BlockedText([new BelowCostHit("Хлеб", 10m)]).Should().StartWith("• Хлеб", "локальный отказ тоже начинается с названия");
+    }
+
     [Theory]
     [InlineData(403, """{"code":"read_only"}""")]
     [InlineData(400, """{"code":"duplicate_line"}""")]

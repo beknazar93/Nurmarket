@@ -349,7 +349,7 @@ public sealed class CatalogFeedSync
             var fixedCount = 0;
             if (rows.Count > 0)
             {
-                var page = new CatalogFeedPage { Status = CatalogFeedStatus.Ok, Items = rows, Note = $"недавних {rows.Count}" };
+                var page = new CatalogFeedPage { Status = CatalogFeedStatus.Ok, Items = rows, Note = $"недавних {rows.Count}", FullCards = true };
                 var r = Apply(page, _apiBaseUrl(), _allowStock(), _stockGuardFactory?.Invoke());
                 fixedCount = r.Added + r.Changed + r.Deleted;
             }
@@ -559,7 +559,7 @@ public sealed class CatalogFeedSync
                 // остаются локальными, а не затираются пустыми до следующей полной загрузки (пропадали поштучная продажа, доп. штрихкоды, PLU весов).
                 if (local is not null)
                 {
-                    KeepLocalForAbsentFields(item, tile, local);
+                    KeepLocalForAbsentFields(item, tile, local, page.FullCards);
                     // 2026-11-11: остаток из ленты к товару не применяется (своя/соседняя продажа, очередь) — это продажа, а не правка карточки: карточку не читаем.
                     if (stockOk && IsNewShortChange(item, id))
                     {
@@ -613,7 +613,8 @@ public sealed class CatalogFeedSync
 
     /// <summary>2026-10-27 (ревью, К-11): поля, которых в присланной карточке нет вовсе (ключа нет — не «пустой список»), берём из локальной записи.
     /// Ключ есть и пуст (сервер сознательно очистил) — применяется как пришло.</summary>
-    internal static void KeepLocalForAbsentFields(JsonElement item, CatalogProductTileVm tile, CatalogProductTileVm local)
+    /// <param name="fullCard">2026-12-04: <paramref name="item"/> — полная карточка сервера (по id / products/list/): нет ключа category — категорию сняли.</param>
+    internal static void KeepLocalForAbsentFields(JsonElement item, CatalogProductTileVm tile, CatalogProductTileVm local, bool fullCard = false)
     {
         // 2026-11-01 (живая проверка 1.17.72, Б-2): сокращённая карточка ленты после продажи без единицы и признака «весовой» превращала весовой товар
         // в штучный («шт.», пропадало окно взвешивания). Нет НИ ОДНОГО ключа единицы/веса — берём единицу и признак из локальной записи
@@ -675,7 +676,10 @@ public sealed class CatalogFeedSync
             tile.WeightKg = local.WeightKg;
         if (!item.TryGetProperty("minimum_quantity", out _))
             tile.MinQuantity = local.MinQuantity; // 2026-11-06 (В12, Б-8)
-        if (!item.TryGetProperty("category", out _))
+        // 2026-12-04 (живая проверка 1.18.3: касса 10+ минут держала снятую категорию): у товара без категории сервер не присылает ключ category вовсе —
+        // по журналу кассы карточка, прочитанная по id после снятия, и сверка недавних базу не меняли. В сокращённой записи ленты ключа нет всегда (оставляем
+        // свою категорию), а в полной карточке его отсутствие значит «категории нет» — так же читает и полная загрузка каталога.
+        if (!item.TryGetProperty("category", out _) && !(fullCard && SaysNoCategory(item)))
             tile.Category = local.Category;
         if (!item.TryGetProperty("brand", out _))
             tile.Brand = local.Brand;
@@ -687,6 +691,20 @@ public sealed class CatalogFeedSync
         if (!item.TryGetProperty("hotkey_group", out _))
             tile.HotkeyGroup = local.HotkeyGroup;
     }
+
+    /// <summary>2026-12-04: карточка не сокращённая (есть единица/вес или вид, и штрихкод) и категорию не называет никаким другим ключом.</summary>
+    private static bool SaysNoCategory(JsonElement item)
+    {
+        if (NewProductCardBackfill.IsShortFeedCard(item) || !item.TryGetProperty("barcode", out _))
+            return false;
+        foreach (var key in OtherCategoryKeys)
+            if (item.TryGetProperty(key, out var v) && v.ValueKind is not JsonValueKind.Null
+                && !(v.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(v.GetString())))
+                return false;
+        return true;
+    }
+
+    private static readonly string[] OtherCategoryKeys = ["category_name", "category_title", "category_id"];
 
     /// <summary>2026-11-06 (И-3): ключи, из которых ProductImageUrl собирает адрес фото.</summary>
     private static readonly string[] ImageKeys =

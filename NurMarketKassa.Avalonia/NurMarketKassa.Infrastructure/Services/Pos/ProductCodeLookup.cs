@@ -25,6 +25,8 @@ public static class ProductCodeLookup
         WeightLabel,
         Article,
         Server,
+        /// <summary>2026-12-04: ценник кассы с PLU весового товара (PluShelfBarcode) — веса в коде нет.</summary>
+        PluTag,
     }
 
     public sealed record Hit(CatalogProductTileVm Product, HitKind Kind, ProductVariantDto? Variant = null);
@@ -107,6 +109,13 @@ public static class ProductCodeLookup
             if (VariantBarcodeIndex.Find(key) is { } variant
                 && (FindById(snapshot, variant.ProductId) ?? LocalProductRepository.Instance.TryGetTileById(variant.ProductId)) is { } variantProduct)
                 return new Hit(variantProduct, HitKind.Variant, variant.Variant);
+
+            // 2026-12-04 (владелец: «добавь возможность добавить плу весовых товаров в штрих коды»): ценник кассы с PLU (29 + PLU + 00000) — единственный весовой товар
+            // с этим PLU. Веса в коде нет, поэтому находится и там, где этикетку весов не разбирают (приёмка).
+            if (PluShelfBarcode.TryParse(key, out var shelfPlu)
+                && PluLabels.FindWeighed(shelfPlu, snapshot, out _) is { } shelfProduct
+                && ScalePluHistory.CheckLabel(shelfPlu.ToString("00000", System.Globalization.CultureInfo.InvariantCulture), shelfProduct) is null)
+                return new Hit(shelfProduct, HitKind.PluTag);
 
             // Этикетка весов (префиксы 20–29): товар по коду внутри (PLU, артикул, код товара, коды, записанные на весы).
             if (allowWeightLabel && WeightLabelAllowedHere(key))

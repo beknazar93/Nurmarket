@@ -186,12 +186,9 @@ public partial class OwnerShellWindow
             ChartLegend.Children.Add(legend);
     }
 
-    private void ApplyPayments(JsonElement report)
+    /// <summary>Строки «Способов оплаты» из отчёта сервера — одни для «Сводки» и «Итога дня» кассы (2026-12-04), по убыванию суммы.</summary>
+    internal static List<(string Method, double Count, double Total)> PaymentRows(JsonElement report)
     {
-        PaymentsBar.Children.Clear();
-        PaymentsBar.ColumnDefinitions.Clear();
-        PaymentsLegend.Children.Clear();
-
         var methods = new List<(string Method, double Count, double Total)>();
         if (report.ValueKind == JsonValueKind.Object
             && report.TryGetProperty("charts", out var charts)
@@ -215,6 +212,16 @@ public partial class OwnerShellWindow
         methods = NurMarketKassa.Services.PaymentMethodRows.MergeCardQrTransfer(methods); // 2026-11-29: card, qr и transfer — одна строка «Безналичные»
 
         methods.Sort((a, b) => b.Total.CompareTo(a.Total));
+        return methods;
+    }
+
+    private void ApplyPayments(JsonElement report)
+    {
+        PaymentsBar.Children.Clear();
+        PaymentsBar.ColumnDefinitions.Clear();
+        PaymentsLegend.Children.Clear();
+
+        var methods = PaymentRows(report);
         var sum = methods.Sum(m => m.Total);
         PaymentsCountText.Text = sum > 0 ? $"{Whole(sum)} {Som()}" : "";
         PaymentsEmptyText.IsVisible = methods.Count == 0;
@@ -401,6 +408,28 @@ public partial class OwnerShellWindow
         ApplyLowStock();
     }
 
+    /// <summary>Товары «на исходе» из каталога программы (без услуг), по возрастанию остатка — одно правило для «Сводки» и «Итога дня» кассы (2026-12-04).</summary>
+    internal static List<NurMarketKassa.Models.Pos.CatalogProductTileVm> LowStockProducts()
+    {
+        try
+        {
+            return CatalogCacheService.Products
+                // 2026-10-27, аудит владельца С-7: порог «мало» один на программу — тот же, что у «Склада» и аналитики склада
+                // (меньше 10, нулевые — «Нет в наличии»). Было «5 и меньше»: на Сводке 81 товар, на Складе 158.
+                // 2026-12-03: и «Минимальный остаток» товара — то же правило, что на «Складе» и в колокольчике (CatalogProductTileVm.IsLow).
+                // 2026-12-05: «нет в наличии» (0 и меньше) и «ниже минимума» (правило сервера); товары без минимума с остатком сюда не попадают.
+                .Where(p => !p.IsService && !string.IsNullOrWhiteSpace(p.Title) && (p.Quantity <= 0 || p.IsRunningLow))
+                .OrderBy(p => p.Quantity)
+                .ThenBy(p => p.Title)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Сводка: список «Заканчивается» не построен ({ex.Message}).", "WARNING");
+            return [];
+        }
+    }
+
     /// <summary>2026-09-30: «Заканчивается на складе» — товары с самым малым остатком из каталога
     /// программы (без услуг: у них остатка нет). Пересчитывается вместе со сводкой; каталог уже в
     /// памяти, запросов к серверу нет. 2026-10-18, этап О1: показываются строками блока «Требует внимания»
@@ -409,25 +438,7 @@ public partial class OwnerShellWindow
     {
         _attnStock.Clear();
         _attnStockMore = 0;
-        List<NurMarketKassa.Models.Pos.CatalogProductTileVm> low;
-        try
-        {
-            low = CatalogCacheService.Products
-                // 2026-10-27, аудит владельца С-7: порог «мало» один на программу — тот же, что у «Склада» и аналитики склада
-                // (меньше 10, нулевые — «Нет в наличии»). Было «5 и меньше»: на Сводке 81 товар, на Складе 158.
-                // 2026-12-03: и «Минимальный остаток» товара — то же правило, что на «Складе» и в колокольчике (CatalogProductTileVm.IsLow).
-                .Where(p => !p.IsService && !string.IsNullOrWhiteSpace(p.Title)
-                            && (p.Quantity <= 0 || NurMarketKassa.Models.Pos.CatalogProductTileVm.IsLow(p.Quantity, p.MinQuantity)))
-                .OrderBy(p => p.Quantity)
-                .ThenBy(p => p.Title)
-                .ToList();
-        }
-        catch (Exception ex)
-        {
-            PosLogger.Log($"Сводка: список «Заканчивается» не построен ({ex.Message}).", "WARNING");
-            low = [];
-        }
-
+        var low = LowStockProducts();
         foreach (var p in low.Take(AttentionStockRows))
             _attnStock.Add(new AttentionStock(p.Title, p.Quantity, p.Unit));
         _attnStockMore = Math.Max(0, low.Count - AttentionStockRows);
@@ -702,7 +713,7 @@ public partial class OwnerShellWindow
             OpenSection("debts", () => new DebtsWindow());
     }
 
-    private static string PaymentLabel(string method) => (method ?? "").Trim().ToLowerInvariant() switch
+    internal static string PaymentLabel(string method) => (method ?? "").Trim().ToLowerInvariant() switch
     {
         "cash" => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
         "transfer" or "card" or "qr" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал
@@ -715,7 +726,7 @@ public partial class OwnerShellWindow
         var other => other,
     };
 
-    private static string ChecksWord(double count)
+    internal static string ChecksWord(double count)
     {
         var n = (long)Math.Round(count);
         var ru = (n % 10 == 1 && n % 100 != 11) ? "чек"

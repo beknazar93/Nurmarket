@@ -16,7 +16,10 @@ namespace NurMarketKassa.ViewModels
         public string OrderDiscountLabel => Tr.T("Скидка на чек", "Чекке арзандатуу", "Receipt discount", "Fiş indirimi", "Chek chegirmasi");
         public string BonusesLabel => Tr.T("Бонусами", "Бонус менен", "With bonuses", "Puanla", "Bonus bilan");
         public string MoneyUnitText => Tr.T("сом", "сом", "som", "som", "so'm");
-        public string ExactCashLabel => $"{Tr.T("Ровно", "Так", "Exact", "Tam", "Aniq")} {MoneyText.Amount(_effectiveTotalDue)}";
+        // 2026-12-05: слово и сумма — отдельно: в тесной кнопке они встают в две строки, а не переносятся с обрезкой (было видно только «Ровно»).
+        public string ExactCashWord => Tr.T("Ровно", "Так", "Exact", "Tam", "Aniq");
+        public string ExactCashAmount => MoneyText.Amount(_effectiveTotalDue);
+        public string ExactCashLabel => $"{ExactCashWord} {ExactCashAmount}";
         public string QrCardTitle => Tr.T("QR для оплаты", "Төлөм үчүн QR", "QR for payment", "Ödeme için QR", "To'lov uchun QR");
         public string QrManualHint => Tr.T("Enter подтверждает вручную — QR не обязателен", "Enter кол менен ырастайт — QR милдеттүү эмес",
             "Enter confirms manually — QR is optional", "Enter elle onaylar — QR zorunlu değil", "Enter qo'lda tasdiqlaydi — QR shart emas");
@@ -200,7 +203,7 @@ namespace NurMarketKassa.ViewModels
 
         private static readonly string[] RedesignProperties =
         {
-            nameof(ExactCashLabel), nameof(HasLineDiscounts), nameof(LineDiscountsDisplay), nameof(OrderDiscountDisplay),
+            nameof(ExactCashLabel), nameof(ExactCashAmount), nameof(HasLineDiscounts), nameof(LineDiscountsDisplay), nameof(OrderDiscountDisplay),
             nameof(HasPointsRedeemed), nameof(ShowSubtotalRow), nameof(PointsRedeemedDisplay), nameof(ShowResultPlate), nameof(ResultTitle),
             nameof(ResultAmountDisplay), nameof(ResultFormula), nameof(HasResultFormula), nameof(ResultIsOk), nameof(ResultIsShort),
             nameof(ResultIsWarn), nameof(SelectedClientInitials), nameof(SelectedClientShortName), nameof(SelectedClientSubline),

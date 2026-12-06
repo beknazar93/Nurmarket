@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Services.Api;
@@ -68,6 +69,14 @@ public static class BackgroundReceiptsHost
             // 2026-10-26 (М1): готовая часть массовой пачки (сотня строк) — не повод для плашки: итог всей пачки показывает окно по BatchFinished.
             if (job.Source == ReceivingJobSource.Bulk && job.Status == ReceivingJobStatus.Done)
                 return;
+            // 2026-12-05 (строгий режим сервера): «такая накладная уже есть» / «сохранить всё равно?» — нужен ответ кассира. Короткая пауза — окно-источник
+            // (оно ждало задачу) спрашивает первым. Сотни строк массовой пачки списком не спрашиваем — там плашка и кнопка в «Приходах в фоне».
+            if (job.NeedsDecision && job.Source != ReceivingJobSource.Bulk)
+            {
+                var id = job.Id;
+                DispatcherTimer.RunOnce(() => _ = OfferDecisionAsync(id), TimeSpan.FromMilliseconds(600));
+                return;
+            }
             // Окно-источник само ждёт задачу 0,5 с и показывает итог — быстрый конец не дублируем.
             if (job.FinishedAt is { } finished && finished - job.CreatedAt <= TimeSpan.FromMilliseconds(700))
                 return;
@@ -82,6 +91,40 @@ public static class BackgroundReceiptsHost
         catch (Exception ex)
         {
             PosLogger.Log($"Приходы в фоне: уведомление не показано: {ex.Message}", "WARNING");
+        }
+    }
+
+    /// <summary>2026-12-05: спросить о подтверждении там, где кассир сейчас работает с приходами; в других окнах (например, во время продажи) окно поверх не открываем —
+    /// залипающая плашка, по нажатию — «Приходы в фоне» и тот же вопрос.</summary>
+    private static async Task OfferDecisionAsync(string jobId)
+    {
+        try
+        {
+            var job = BackgroundReceivingQueue.Instance.Snapshot().FirstOrDefault(j => j.Id == jobId);
+            if (job is not { NeedsDecision: true } || ReceivingDecisionPrompt.IsAsking(jobId))
+                return;
+            var active = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.LastOrDefault(w => w.IsActive);
+            if (active is WarehouseWindow or PurchasesWindow or InvoiceEditorWindow or BackgroundReceiptsWindow)
+            {
+                await ReceivingDecisionPrompt.ResolveAsync(active, job).ConfigureAwait(true);
+                return;
+            }
+            var what = job.NeedsDuplicateDecision
+                ? ReceiptDuplicate.Describe(job.State.Duplicate)
+                : T("Сервер не принял часть товаров без подтверждения.", "Сервер айрым товарларды ырастоосуз кабыл алган жок.", "The server did not accept some products without confirmation.",
+                    "Sunucu bazı ürünleri onaysız kabul etmedi.", "Server ayrim mahsulotlarni tasdiqsiz qabul qilmadi.");
+            SuccessToast.Show(what + " " + T("Нажмите, чтобы решить.", "Чечүү үчүн басыңыз.", "Click to decide.", "Karar vermek için tıklayın.", "Qaror qilish uchun bosing."),
+                ToastKind.Error, TimeSpan.FromSeconds(7), () =>
+                {
+                    var owner = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                    var window = BackgroundReceiptsWindow.ShowOrActivate(owner is { IsVisible: true } ? owner : null);
+                    if (BackgroundReceivingQueue.Instance.Snapshot().FirstOrDefault(j => j.Id == jobId) is { } fresh)
+                        _ = ReceivingDecisionPrompt.ResolveAsync(window, fresh);
+                }, sticky: true);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Приходы в фоне: вопрос о подтверждении не показан: {ex.Message}", "WARNING");
         }
     }
 

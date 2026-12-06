@@ -896,7 +896,7 @@ public sealed class SupplierReturnDialog : Window
             var data = await _api.ConstructionCashboxesListAsync().ConfigureAwait(true);
             _cashboxes = Rows(data).Select(x => (SupplierReturnsWindow.Str(x, "id"), SupplierReturnsWindow.Str(x, "name") is { Length: > 0 } n ? n : SupplierReturnsWindow.Str(x, "title")))
                 .Where(x => x.Item1.Length > 0).ToList();
-            _cashbox.ItemsSource = _cashboxes.Select(x => x.Name.Length > 0 ? x.Name : x.Id[..8]).ToList();
+            _cashbox.ItemsSource = _cashboxes.Select((x, i) => x.Name.Length > 0 ? x.Name : ReadableNames.Till(null) + " " + (i + 1)).ToList(); // 2026-12-05
             // 2026-10-23 (аудит Б-7, круг 4): закупка платится из «Основной кассы компании» (на NBS — роль pos_main), а не из «Переменных
             // расходов» (expense_variable, стоит в списке раньше) — возврат по умолчанию туда же. Порядок: имя «Основн…», затем роль pos_main;
             // кассу расходов не берём; иначе — прошлый выбор.

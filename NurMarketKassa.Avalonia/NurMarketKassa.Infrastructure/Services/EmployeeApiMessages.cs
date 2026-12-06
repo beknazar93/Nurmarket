@@ -30,10 +30,35 @@ public static class EmployeeApiMessages
         return Describe(ex);
     }
 
+    /// <summary>2026-12-05: 409 last_admin / open_shift при удалении сотрудника — у каждого свой понятный текст.</summary>
+    public static bool IsKnownConflict(Exception? ex) => ConflictText(ex) is not null;
+
+    private static string? ConflictText(Exception? ex)
+    {
+        if (ex is not ApiException { StatusCode: 409 or 400 or 403, Payload: { ValueKind: JsonValueKind.Object } p })
+            return null;
+        var raw = p.GetRawText();
+        if (raw.Contains("last_admin", StringComparison.OrdinalIgnoreCase))
+            return Tr.T("Этого сотрудника удалить нельзя: он владелец или единственный администратор, без него в программу некому будет войти с правами управления. Сначала назначьте другого администратора.",
+                "Бул кызматкерди өчүрүүгө болбойт: ал ээси же жалгыз администратор, ансыз башкаруу укугу менен кирүүчү калбайт. Адегенде башка администратор дайындаңыз.",
+                "This employee cannot be deleted: they are the owner or the only administrator, and nobody would be left with management rights. Appoint another administrator first.",
+                "Bu personel silinemez: sahip veya tek yönetici; silinirse yönetim yetkisi olan kimse kalmaz. Önce başka bir yönetici atayın.",
+                "Bu xodimni o'chirib bo'lmaydi: u egasi yoki yagona administrator, usiz boshqaruv huquqiga ega hech kim qolmaydi. Avval boshqa administrator tayinlang.");
+        if (raw.Contains("open_shift", StringComparison.OrdinalIgnoreCase))
+            return Tr.T("У сотрудника открыта смена. Сначала закройте его смену (в кассе или на app.nurcrm.kg), затем повторите удаление.",
+                "Кызматкердин сменасы ачык. Адегенде анын сменасын жабыңыз (кассада же app.nurcrm.kg сайтында), андан кийин өчүрүүнү кайталаңыз.",
+                "The employee has an open shift. Close their shift first (in the till or on app.nurcrm.kg), then delete again.",
+                "Personelin açık vardiyası var. Önce vardiyasını kapatın (kasada veya app.nurcrm.kg sitesinde), sonra silmeyi tekrarlayın.",
+                "Xodimning smenasi ochiq. Avval uning smenasini yoping (kassada yoki app.nurcrm.kg saytida), so'ng o'chirishni takrorlang.");
+        return null;
+    }
+
     public static string Describe(Exception ex)
     {
         if (ex is not ApiException api)
             return ex.Message;
+        if (ConflictText(ex) is { } conflict)
+            return conflict;
 
         var server = (api.Message ?? "").Trim();
         var low = server.ToLowerInvariant();

@@ -212,8 +212,8 @@ public partial class OwnerShellWindow
         SetAttentionChip(1, "AttnChipLow", StockNoticeKind.Low, "low",
             Tr.T($"Заканчивается: {low}", $"Түгөнүп баратат: {low}", $"Running low: {low}", $"Azalan: {low}", $"Tugayapti: {low}"),
             c.Low > 0 ? "BrushWarning" : "BrushBorderStrong",
-            Tr.T("Остаток не выше «Минимального остатка» товара, а если он не задан — меньше 10", "Калдык товардын «Минималдуу калдыгынан» жогору эмес, ал коюлбаса — 10дон аз",
-                "Stock at or below the product's minimum, or under 10 when no minimum is set", "Stok, ürünün asgari miktarında veya altında; belirtilmemişse 10'dan az", "Qoldiq mahsulotning minimal qoldig'idan oshmaydi, u berilmagan bo'lsa — 10 dan kam"));
+            Tr.T("Остаток больше нуля и не выше «Минимального остатка» товара", "Калдык нөлдөн көп жана товардын «Минималдуу калдыгынан» жогору эмес",
+                "Stock above zero and at or below the product's minimum", "Stok sıfırın üstünde ve ürünün asgari miktarında veya altında", "Qoldiq noldan katta va mahsulotning minimal qoldig'idan oshmaydi"));
         SetAttentionChip(2, "AttnChipOut", StockNoticeKind.OutOfStock, "out",
             Tr.T($"Нет в наличии: {none}", $"Калдыкта жок: {none}", $"Out of stock: {none}", $"Stokta yok: {none}", $"Mavjud emas: {none}"),
             c.OutOfStock > 0 ? "BrushDanger" : "BrushBorderStrong",

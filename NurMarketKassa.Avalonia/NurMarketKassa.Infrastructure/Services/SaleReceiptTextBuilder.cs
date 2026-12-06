@@ -49,6 +49,10 @@ public static class SaleReceiptTextBuilder
         var w = ReceiptLayout.CharWidth;
         var prefs = UserPreferences.Instance;
         var sb = new StringBuilder(700);
+        var compact = ReceiptStyle.IsCompact; // 2026-12-04: вид чека «Компактный» (CompactReceipt); false — копия строка в строку как раньше
+        var fiscal = compact ? CompactReceipt.AcceptedFiscal(sale) : null; // фискальные реквизиты — только у принятого чека при включённом фискальном шаблоне
+        // 2026-12-04: в компактном чеке все суммы пишутся одинаково («1485.12»), в обычном — как раньше.
+        string Amt(decimal v) => compact ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("N2", CultureInfo.CurrentCulture);
 
         void Line(string s = "") => sb.Append(s).Append('\n');
         void Dash() => Line(new string('-', w));
@@ -57,20 +61,25 @@ public static class SaleReceiptTextBuilder
         // 2026-10-16, решение владельца: чек нефискальный (ККМ не подключена) — «Контрольно-кассовый чек»
         // выдавал его за фискальный документ, это риск для магазина перед ГНС.
         Mark(ReceiptTemplate.Title);
-        Line(ReceiptLineLayout.Center("Товарный чек", w));
+        Line(ReceiptLineLayout.Center(fiscal is null ? "Товарный чек" : "Кассовый чек", w));
         Line();
 
         Mark(ReceiptTemplate.Store);
-        if (prefs.ShowStoreName)
-            Line($"Маркет - {prefs.StoreName ?? "MARKET PLUS"}");
-
-        if (prefs.ShowInn && !string.IsNullOrWhiteSpace(prefs.StoreInn))
-            Line($"ИНН: {prefs.StoreInn.Trim()}");
-
-        if (prefs.ShowAddress && !string.IsNullOrWhiteSpace(prefs.StoreAddress))
+        if (compact)
+            CompactReceipt.StoreHeader(sb, prefs, w);
+        else
         {
-            foreach (var addr in ReceiptLineLayout.WrapCenter(prefs.StoreAddress.Trim(), w))
-                Line(addr);
+            if (prefs.ShowStoreName)
+                Line($"Маркет - {prefs.StoreName ?? "MARKET PLUS"}");
+
+            if (prefs.ShowInn && !string.IsNullOrWhiteSpace(prefs.StoreInn))
+                Line($"ИНН: {prefs.StoreInn.Trim()}");
+
+            if (prefs.ShowAddress && !string.IsNullOrWhiteSpace(prefs.StoreAddress))
+            {
+                foreach (var addr in ReceiptLineLayout.WrapCenter(prefs.StoreAddress.Trim(), w))
+                    Line(addr);
+            }
         }
 
         // Кассир. В чеке, который печатается сразу после продажи, эта строка есть
@@ -79,7 +88,13 @@ public static class SaleReceiptTextBuilder
         // пробил. Берём из самой продажи, если сервер вернул, иначе — текущего кассира.
         Mark(ReceiptTemplate.Meta);
         var cashier = CartDisplayHelper.TryCashierName(sale) ?? PosApp.CurrentUserDisplayName;
-        if (!string.IsNullOrWhiteSpace(cashier))
+        DateTime? soldAt = prefs.ShowDate && Str(sale, "created_at") is { } createdText
+                           && DateTime.TryParse(createdText, CultureInfo.InvariantCulture, DateTimeStyles.None, out var created)
+            ? created
+            : null;
+        if (compact)
+            CompactReceipt.Meta(sb, receiptNumber, soldAt, cashier, w);
+        else if (!string.IsNullOrWhiteSpace(cashier))
             Line($"Кассир - {cashier.Trim()}");
 
         // Консультант продажи — сервер отдаёт его имя в consultant_display.
@@ -89,17 +104,16 @@ public static class SaleReceiptTextBuilder
             && !string.IsNullOrWhiteSpace(consultant.GetString()))
             Line($"Консультант - {consultant.GetString()!.Trim()}");
 
-        if (!string.IsNullOrWhiteSpace(receiptNumber))
+        if (!compact && !string.IsNullOrWhiteSpace(receiptNumber))
             Line($"Чек №: {receiptNumber.Trim()}");
 
         // 2026-09-25: дата, время, способ оплаты, «Внесено/Сдача» и долг — как в чеке, который
         // печатается сразу при продаже (CartReceiptTextBuilder). Раньше в предпросмотре и
         // повторной печати их не было, и один и тот же чек на бумаге выглядел по-разному.
-        if (prefs.ShowDate && Str(sale, "created_at") is { } createdText
-            && DateTime.TryParse(createdText, CultureInfo.InvariantCulture, DateTimeStyles.None, out var created))
+        if (!compact && soldAt is { } sold)
         {
-            Line($"Дата - {created:dd.MM.yyyy}");
-            Line($"Время - {created:HH:mm}");
+            Line($"Дата - {sold:dd.MM.yyyy}");
+            Line($"Время - {sold:HH:mm}");
         }
 
         if (Str(sale, "client_name") is { } client)
@@ -114,6 +128,9 @@ public static class SaleReceiptTextBuilder
         var lineCount = 0; // 2026-11-02 (К3-07)
         var anyWeighed = false;
         List<SerialRecord>? serialRecords = null; // 2026-11-12 (ЭЛ3): читается из журнала один раз, и только в сфере «Электроника»
+        var compactItems = compact ? CartDisplayHelper.EnumerateSaleLineItems(sale).Select(CompactItem).ToList() : null;
+        if (compactItems != null)
+            CompactReceipt.ItemsHeader(sb, compactItems, w);
         foreach (var line in CartDisplayHelper.EnumerateSaleLineItems(sale))
         {
             lineCount++;
@@ -129,16 +146,19 @@ public static class SaleReceiptTextBuilder
 
             // Название целиком с переносом — обрезать нельзя, кассир по нему сверяет товар.
             // 2026-11-27 (чек Умага): штрихкод товара по опции «Печатать штрихкод товара в чеке» (выключена — строка прежняя).
-            foreach (var part in ReceiptItemBarcode.NameLines(name, ReceiptItemBarcode.ForLine(line), w, ReceiptLineLayout.WrapLeft))
+            foreach (var part in ReceiptItemBarcode.NameLines(compact ? $"{lineCount}. {name}" : name, ReceiptItemBarcode.ForLine(line), w, ReceiptLineLayout.WrapLeft))
                 Line(part);
 
-            foreach (var part in ReceiptLineLayout.FormatItemBlock(
-                         $"{qty.ToString("0.###", CultureInfo.InvariantCulture)} x {price:N2}",
-                         sumDec.ToString("N2", CultureInfo.CurrentCulture),
-                         w))
-            {
-                Line(part);
-            }
+            if (compactItems != null)
+                CompactReceipt.ItemRow(sb, compactItems[lineCount - 1], compactItems, w);
+            else
+                foreach (var part in ReceiptLineLayout.FormatItemBlock(
+                             $"{qty.ToString("0.###", CultureInfo.InvariantCulture)} x {price:N2}",
+                             sumDec.ToString("N2", CultureInfo.CurrentCulture),
+                             w))
+                {
+                    Line(part);
+                }
 
             // 2026-11-12 (ЭЛ3, сфера «Электроника»): серийники и гарантия этой продажи из журнала кассы (повторная печать с сервера); у других сфер — ничего.
             // 2026-11-13 (сервер sn1311): сервер вернул serial_numbers / warranty_until строки — печатаем их; нет (старый сервер, флаг выключен) — журнал кассы, как раньше.
@@ -180,7 +200,7 @@ public static class SaleReceiptTextBuilder
         var roundingLabel = anyWeighed ? "Округление весовых" : "Округление";
         void RoundingLine() =>
             Line(ReceiptLineLayout.FormatLabelAmount(
-                roundingLabel, (rounding < 0 ? "-" : "+") + Math.Abs(rounding).ToString("N2", CultureInfo.CurrentCulture), w));
+                roundingLabel, (rounding < 0 ? "-" : "+") + Amt(Math.Abs(rounding)), w));
 
         if (discount > 0.005m)
         {
@@ -196,9 +216,9 @@ public static class SaleReceiptTextBuilder
             if (subtotal is { } sum)
             {
                 Line(ReceiptLineLayout.FormatLabelAmount(
-                    "Сумма", sum.ToString("N2", CultureInfo.CurrentCulture), w));
+                    compact ? "Итого без скидки:" : "Сумма", compact ? ReceiptLineLayout.WithSom(Amt(sum)) : Amt(sum), w));
                 Line(ReceiptLineLayout.FormatLabelAmount(
-                    "Скидка", "-" + discount.ToString("N2", CultureInfo.CurrentCulture), w));
+                    compact ? "Ваша скидка:" : "Скидка", compact ? ReceiptLineLayout.WithSom("-" + Amt(discount)) : "-" + Amt(discount), w));
                 if (rounding != 0m && subtotal == linesTotal)
                     RoundingLine();
             }
@@ -206,9 +226,8 @@ public static class SaleReceiptTextBuilder
         else if (rounding != 0m)
             RoundingLine();
 
+        var paymentStart = sb.Length; // 2026-12-04: у компактного чека всё про оплату переносится под «ИТОГО»
         var method = (Str(sale, "payment_method") ?? "").ToLowerInvariant();
-        if (CartReceiptTextBuilder.FormatPaymentMethodLine(method) is { } methodLine)
-            Line(methodLine);
         // 2026-10-27 (аудит кассы, С-6, С-15): копия чека после возврата печаталась с «Внесено/Сдача», которые сервер уже пересчитал
         // (70,59 / 20,19 вместо 100 / 28,60), и без пометки «возврат»; смешанная — без долей нал/безнал. Берём то, что касса записала
         // при оплате (SaleReturnLedger); записи нет — «Внесено/Сдача» после возврата не печатаем, лучше пусто, чем выдуманные цифры.
@@ -234,20 +253,36 @@ public static class SaleReceiptTextBuilder
             }
         }
 
-        if (method == "cash" && received is > 0)
+        // 2026-12-04: компактный чек — «Оплачено / Сдача» одной строкой вместо «Способ оплаты», «Внесено» и «Сдача»; чего не знаем — не печатаем.
+        var compactPaid = compact && ((method == "cash" && received is > 0)
+                                      || (CompactReceipt.IsNonCash(method) && !anyReturn)
+                                      || (method is "mixed" or "split" && saleLedger is { Total: > 0m } paidParts && paidParts.PaidCash + paidParts.PaidNonCash > 0.005m));
+        if (CartReceiptTextBuilder.FormatPaymentMethodLine(method) is { } methodLine && !compactPaid)
+            sb.Insert(paymentStart, methodLine + "\n");
+
+        if (compactPaid)
+        {
+            if (method == "cash")
+                CompactReceipt.Paid(sb, received!.Value, serverChange ?? Math.Max(0, received.Value - paidTotal), received.Value, null, w);
+            else if (CompactReceipt.IsNonCash(method))
+                CompactReceipt.Paid(sb, due, 0m, null, due, w);
+            else
+                CompactReceipt.Paid(sb, saleLedger!.PaidCash + saleLedger.PaidNonCash, null, saleLedger.PaidCash, saleLedger.PaidNonCash, w);
+        }
+        else if (method == "cash" && received is > 0)
         {
             Line(ReceiptLineLayout.FormatLabelAmount(
-                "Внесено", ReceiptLineLayout.WithSom(received.Value.ToString("N2", CultureInfo.CurrentCulture)), w));
+                "Внесено", ReceiptLineLayout.WithSom(Amt(received.Value)), w));
             var change = serverChange ?? Math.Max(0, received.Value - paidTotal);
             Line(ReceiptLineLayout.FormatLabelAmount(
-                "Сдача", ReceiptLineLayout.WithSom(change.ToString("N2", CultureInfo.CurrentCulture)), w));
+                "Сдача", ReceiptLineLayout.WithSom(Amt(change)), w));
         }
-        if (method is "mixed" or "split" && saleLedger is { Total: > 0m } mixedLedger && mixedLedger.PaidCash + mixedLedger.PaidNonCash > 0.005m)
+        if (!compactPaid && method is "mixed" or "split" && saleLedger is { Total: > 0m } mixedLedger && mixedLedger.PaidCash + mixedLedger.PaidNonCash > 0.005m)
         {
             Line(ReceiptLineLayout.FormatLabelAmount(
-                "Наличными", ReceiptLineLayout.WithSom(mixedLedger.PaidCash.ToString("N2", CultureInfo.CurrentCulture)), w));
+                "Наличными", ReceiptLineLayout.WithSom(Amt(mixedLedger.PaidCash)), w));
             Line(ReceiptLineLayout.FormatLabelAmount(
-                "Безналичными", ReceiptLineLayout.WithSom(mixedLedger.PaidNonCash.ToString("N2", CultureInfo.CurrentCulture)), w));
+                "Безналичными", ReceiptLineLayout.WithSom(Amt(mixedLedger.PaidNonCash)), w));
         }
         if (method == "debt")
         {
@@ -258,17 +293,17 @@ public static class SaleReceiptTextBuilder
             var paidNow = ledger is { Total: > 0m } ? ledger.PaidCash + ledger.PaidNonCash : received ?? 0m;
             if (paidNow > 0.005m)
                 Line(ReceiptLineLayout.FormatLabelAmount(
-                    "Оплачено", ReceiptLineLayout.WithSom(paidNow.ToString("N2", CultureInfo.CurrentCulture)), w));
+                    "Оплачено", ReceiptLineLayout.WithSom(Amt(paidNow)), w));
             var debtNow = ledger is { Total: > 0m } ? ledger.Debt : Math.Max(0m, due - paidNow);
             Line(ReceiptLineLayout.FormatLabelAmount(
-                "В долг", ReceiptLineLayout.WithSom(debtNow.ToString("N2", CultureInfo.CurrentCulture)), w));
+                "В долг", ReceiptLineLayout.WithSom(Amt(debtNow)), w));
             if (ledger is { DebtSchedule.Count: > 1 })
             {
                 Line($"Рассрочка: {ledger.DebtSchedule.Count} плат.");
                 var no = 0;
                 foreach (var p in ledger.DebtSchedule)
                     Line(ReceiptLineLayout.FormatLabelAmount($"{++no}) {p.Date:dd.MM.yyyy}",
-                        p.Amount.ToString("N2", CultureInfo.CurrentCulture), w));
+                        Amt(p.Amount), w));
             }
             else if (ledger?.DebtDueDate is { } dueDate)
             {
@@ -277,15 +312,34 @@ public static class SaleReceiptTextBuilder
             if (!CartDisplayHelper.IsSaleFullyReturned(sale) && Money(sale, "remaining_debt") is { } remaining) // 2026-11-01: возвращённый целиком чек — долг 0
             {
                 Line(ReceiptLineLayout.FormatLabelAmount(
-                    "Остаток долга", ReceiptLineLayout.WithSom(remaining.ToString("N2", CultureInfo.CurrentCulture)), w));
+                    "Остаток долга", ReceiptLineLayout.WithSom(Amt(remaining)), w));
             }
             if (ledger?.ClientPhone is { Length: > 0 } phone && CartReceiptTextBuilder.MaskPhone(phone) is { Length: > 0 } masked)
                 Line($"Телефон клиента: {masked}");
         }
 
+        var paymentText = "";
+        if (compact)
+        {
+            paymentText = sb.ToString(paymentStart, sb.Length - paymentStart);
+            sb.Length = paymentStart;
+        }
+
         Mark(ReceiptTemplate.Total);
-        Line(ReceiptLineLayout.FormatLabelAmount(
-            "ИТОГО", ReceiptLineLayout.WithSom(due.ToString("N2", CultureInfo.CurrentCulture)), w));
+        if (compact)
+        {
+            CompactReceipt.Total(sb, ReceiptLineLayout.WithSom(due.ToString("0.00", CultureInfo.InvariantCulture)), w);
+            Mark(CompactReceipt.PaymentSection);
+            Dash();
+            if (paymentText.Length > 0)
+            {
+                sb.Append(paymentText);
+                Dash();
+            }
+        }
+        else
+            Line(ReceiptLineLayout.FormatLabelAmount(
+                "ИТОГО", ReceiptLineLayout.WithSom(due.ToString("N2", CultureInfo.CurrentCulture)), w));
 
         // 2026-11-20 (Автозапчасти, часть Б): блок «Гарантия и возврат»; у других сфер пусто.
         Mark(ReceiptTemplate.Warranty);
@@ -301,10 +355,10 @@ public static class SaleReceiptTextBuilder
             if (saleLedger is { Refunds.Count: > 0 } withRefunds)
             {
                 Line(ReceiptLineLayout.FormatLabelAmount(
-                    "Возвращено", ReceiptLineLayout.WithSom(withRefunds.Refunded.ToString("N2", CultureInfo.CurrentCulture)), w));
+                    "Возвращено", ReceiptLineLayout.WithSom(Amt(withRefunds.Refunded)), w));
                 if (!fullyReturned)
                     Line(ReceiptLineLayout.FormatLabelAmount(
-                        "Итого после возврата", ReceiptLineLayout.WithSom(Math.Max(0m, withRefunds.Total - withRefunds.Refunded).ToString("N2", CultureInfo.CurrentCulture)), w));
+                        "Итого после возврата", ReceiptLineLayout.WithSom(Amt(Math.Max(0m, withRefunds.Total - withRefunds.Refunded))), w));
             }
         }
 
@@ -316,7 +370,35 @@ public static class SaleReceiptTextBuilder
             Line(ReceiptLineLayout.Center(DateTime.Now.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture), w));
         }
 
+        if (compact)
+        {
+            // 2026-12-04: QR и реквизиты перед благодарностью (у обычного чека благодарность копии добавляет принтерный конвейер — у компактного пишем сами).
+            CompactReceipt.AppendRequisites(sb, CompactReceipt.Requisites(receiptNumber,
+                Str(sale, "cashbox_name") ?? Str(sale, "cashbox_display"), SaleReceiptCardData.ShiftNo(sale), fiscal));
+            Mark(ReceiptTemplate.Footer);
+            Line(ReceiptLineLayout.Center("СПАСИБО ЗА ПОКУПКУ!", w));
+            return CompactReceipt.Finish(sb.ToString()).TrimEnd('\n');
+        }
+
         return ReceiptTemplateEngine.Apply(sb.ToString()).TrimEnd('\n');
+    }
+
+    /// <summary>2026-12-04 (компактный чек): суммы строки проданного чека с сервера — только его поля, ничего не пересчитывается в итоге.</summary>
+    private static CompactReceipt.Item CompactItem(JsonElement line)
+    {
+        var qty = CartDisplayHelper.LineQuantity(line);
+        var price = (decimal)CartDisplayHelper.UnitPrice(line);
+        if (!decimal.TryParse(CartDisplayHelper.LineTotal(line), NumberStyles.Any, CultureInfo.InvariantCulture, out var net))
+            net = (decimal)qty * price;
+        var discount = 0m;
+        foreach (var key in new[] { "discount_total", "line_discount", "discount" })
+            if (Money(line, key) is { } d && d > 0.005m)
+            {
+                discount = d;
+                break;
+            }
+        return new CompactReceipt.Item($"{qty.ToString("0.###", CultureInfo.InvariantCulture)} x {price.ToString("0.00", CultureInfo.InvariantCulture)}",
+            QuantityRules.RoundMoney((decimal)qty * price), discount, net, net.ToString("0.00", CultureInfo.InvariantCulture));
     }
 
     private static string? Str(JsonElement obj, string key) =>

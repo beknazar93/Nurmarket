@@ -157,7 +157,7 @@ internal sealed class OfflineOperationsWindow : Window
     {
         var at = s.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture);
         var queued = s.IsLocal ? " · " + OfflineDebtRules.QueuedNote : "";
-        var num = !string.IsNullOrWhiteSpace(s.ReceiptNumber) ? s.ReceiptNumber : OfflineOperationsService.ShortRef(s.SaleRef);
+        var num = StaffNames.Clean(s.ReceiptNumber) ?? ReadableNames.NoNumber(); // 2026-12-05: дата и сумма — рядом в этой же строке
         var debt = s.Debt > 0.005m ? " · " + T("в долг", "карызга", "on credit", "veresiye", "qarzga") : "";
         return $"{at} · {num} · {MoneyText.Som(s.Total)}{debt}{queued}";
     }
@@ -316,7 +316,7 @@ internal sealed class OfflineOperationsWindow : Window
 
         // Чек возврата с пометкой «оформлен без связи» — как и с интернетом, выдача денег подтверждается бумагой. Печать в фоне.
         var printLines = plan.Lines.Select(l => (Name: l.Name, Quantity: l.Quantity > 0 ? l.Quantity : 1, UnitPrice: l.Quantity > 0 ? l.Amount / (decimal)l.Quantity : l.Amount, Sum: l.Amount)).ToList();
-        var printNumber = sale.ReceiptNumber ?? OfflineOperationsService.ShortRef(sale.SaleRef);
+        var printNumber = StaffNames.Clean(sale.ReceiptNumber); // 2026-12-05: без номера строка «По чеку №» не печатается (раньше — обрезок служебного кода)
         var printReason = "ОФОРМЛЕН БЕЗ СВЯЗИ" + (string.IsNullOrWhiteSpace(reason) ? "" : " · " + reason);
         var printTask = Task.Run(() => OperationReceiptPrinter.PrintReturn(printNumber, printLines, plan.Amount, printReason, plan.Whole, op.CashierName));
         var printError = await printTask.ConfigureAwait(true);

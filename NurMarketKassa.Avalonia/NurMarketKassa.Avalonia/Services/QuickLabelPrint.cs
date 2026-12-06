@@ -48,8 +48,10 @@ public static class QuickLabelPrint
     /// <summary>true — этикетка отправлена или кассиру показана ошибка; false — нужно прежнее окно (нет штрихкода, замечание, принтер не выбран).</summary>
     private static async Task<bool> TryPrintAsync(Window? owner, CatalogProductTileVm product)
     {
-        var template = LabelTemplateStore.Load();
-        var barcode = product.Barcode?.Trim();
+        var template = PluLabels.ForProduct(LabelTemplateStore.Load(), product); // 2026-12-04: ПЛУ весового товара
+        var settings = BarcodePrintSettingsStore.Load();
+        // 2026-12-04: «Штрихкод по ПЛУ» окна печати действует и здесь — весовому товару печатается код ценника.
+        var barcode = (settings.PluBarcode ? PluLabels.ShelfBarcode(product, CatalogCacheService.Products, out _) : null) ?? product.Barcode?.Trim();
         // Нет штрихкода — окно объяснит («У товара не указан штрих-код»).
         if (template.Barcode.Enabled && string.IsNullOrWhiteSpace(barcode))
             return false;
@@ -57,7 +59,7 @@ public static class QuickLabelPrint
         if (template.Barcode.Enabled && BarcodeLabelService.DescribeBarcodeProblem(barcode, template) is not null)
             return false;
 
-        var copies = Math.Clamp(BarcodePrintSettingsStore.Load().DefaultCopies, 1, 99);
+        var copies = Math.Clamp(settings.DefaultCopies, 1, 99);
         var name = product.Title;
         var priceText = BarcodePrintCatalog.LabelPrice(product);
         var article = product.Article;

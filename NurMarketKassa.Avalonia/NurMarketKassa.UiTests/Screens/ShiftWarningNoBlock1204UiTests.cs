@@ -142,6 +142,65 @@ public sealed class ShiftWarningNoBlock1204UiTests : IDisposable
         }
     }
 
+    /// <summary>2026-12-05 (живая проверка): смену закрыли в 08:14, а в тексте было 08:16 (время бралось после окна Z); писал «чек в корзине сохранён» при пустой
+    /// корзине; плашка висела и после открытия следующей смены.</summary>
+    [AvaloniaFact]
+    public async Task MidnightClosedNotice_CloseTime_NoCartForEmptyCart_GoneWhenNextShiftOpens()
+    {
+        var main = await OpenMainAsync(grocery: true);
+        try
+        {
+            var clock = new DateTime(2026, 12, 5, 8, 12, 0);
+            MidnightShiftRule.NowProvider = () => clock;
+            ShiftAgeWarning.Remember(_shiftId, new DateTime(2026, 12, 4, 9, 0, 0));
+            var deposit = new CashOperationModel
+            {
+                Type = "Внесение", Kind = CashOperationModel.ResolveKind("Внесение"), Amount = 100m, Cashier = "тест", Reason = "Прочее", Comment = "тест",
+            };
+            ShiftCashOperationsStore.Append(deposit); // движение в смене
+            ShiftCashOperationsStore.MarkSynced(deposit.Id, "flow-1"); // уже на сервере — перед закрытием досылать нечего
+            UiFake.Server.Json("POST", $"/api/construction/shifts/{_shiftId}/close/", 200, "{\"id\":\"" + _shiftId + "\",\"status\":\"closed\"}");
+            var reportShown = false;
+            UiRobot.WhenOpened<NurMarketKassa.AvaloniaHost.Views.Dialogs.ShiftDetailsDialog>(report =>
+            {
+                reportShown = true;
+                clock = new DateTime(2026, 12, 5, 8, 16, 0); // окно отчёта простояло две минуты
+                report.Close();
+            });
+            using var guard = UiRobot.Guard(8000);
+
+            await (Task)Call(main, "MidnightShiftTickAsync")!;
+            clock = new DateTime(2026, 12, 5, 8, 14, 0);
+            await (Task)Call(main, "MidnightShiftTickAsync")!;
+            var until = Environment.TickCount64 + 40000;
+            while (Field<int>(main, "_midnightClosing") != 0 && Environment.TickCount64 < until)
+            {
+                await Task.Delay(50);
+                UiShot.Pump();
+            }
+            Session.IsShiftOpen.Should().BeFalse("смена закрылась сама: " + string.Join("; ", UiRobot.Problems) + " " + UiRobot.OpenNames());
+            reportShown.Should().BeTrue("после закрытия показан отчёт");
+            var expected = MidnightShiftTexts.Closed(new DateTime(2026, 12, 5, 8, 14, 0), cartKept: false);
+            Field<string?>(main, "_midnightClosedNotice").Should().Be(expected, "время — когда закрыли, корзина пуста");
+            expected.Should().Contain("08:14").And.NotContain("корзин");
+            ToastShown(expected).Should().BeTrue("уведомление ждёт кассира");
+
+            await (Task)Call(main, "MidnightShiftTickAsync")!;
+            ToastShown(expected).Should().BeTrue("пока смену не открыли, уведомление остаётся");
+
+            var next = Guid.NewGuid().ToString();
+            PosApp.ActiveShiftId = next;
+            Session.ActiveShiftId = next;
+            await (Task)Call(main, "MidnightShiftTickAsync")!;
+            UiShot.Settle(3, 20);
+            ToastShown(expected).Should().BeFalse("открыта следующая смена — уведомление о прежней убрано");
+        }
+        finally
+        {
+            CloseMain(main);
+        }
+    }
+
     [AvaloniaFact]
     public async Task ServerCloseWarnings_30_15_5_AreNotModal()
     {

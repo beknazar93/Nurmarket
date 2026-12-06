@@ -71,10 +71,14 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
     private async Task<CartRemovalReasonAnswer?> AskCartRemovalReasonAsync(CartRemovalReasonRequest request)
     {
         // 2026-11-05 (функция 12): удаление крупной строки после пробития — PIN старшего (по настройке); отказ = «Оставить», строка остаётся.
-        if (!await ActionGuard.ConfirmAsync(GuardAction.RemovalAfterRing, request.LineTotal, request.Title).ConfigureAwait(true))
+        // 2026-12-05: вместо PIN можно отсканировать бейдж старшего (по настройке) — кто это был, уходит в журнал вместе с ответом.
+        string? senior = null;
+        if (!await ActionGuard.ConfirmAsync(GuardAction.RemovalAfterRing, request.LineTotal, request.Title, name => senior = name).ConfigureAwait(true))
             return null;
         var dlg = new CartRemovalReasonDialog(request);
-        return await PosDialogHost.ShowModalAsync(dlg, this).ConfigureAwait(true) == true ? dlg.Answer : null;
+        if (await PosDialogHost.ShowModalAsync(dlg, this).ConfigureAwait(true) != true || dlg.Answer is not { } answer)
+            return null;
+        return senior is null ? answer : answer with { SeniorConfirmedBy = CartRemovalLogStore.BadgeConfirmation(senior) };
     }
 
     /// <summary>2026-10-01: варианты товара (размер/цвет) с сервера. null — сервер недоступен: товар

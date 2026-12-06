@@ -273,7 +273,9 @@ public sealed class TimesheetMarksService
             return true;
         if (employeeKey.StartsWith("n:", StringComparison.Ordinal) && string.Equals(employeeKey[2..], shift.Cashier, StringComparison.OrdinalIgnoreCase))
             return true;
-        return !string.IsNullOrWhiteSpace(employeeName) && string.Equals(employeeName.Trim(), shift.Cashier?.Trim(), StringComparison.OrdinalIgnoreCase);
+        // 2026-12-05: подпись «имя не получено» — не имя: по ней смены разных людей не объединяем
+        return !string.IsNullOrWhiteSpace(employeeName) && employeeName.Trim() != StaffNames.Unknown
+               && string.Equals(employeeName.Trim(), shift.Cashier?.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Часы по закрытым сменам сотрудника по календарным дням.
@@ -342,10 +344,17 @@ public sealed class TimesheetMarksService
     public static List<(string Key, string Name)> MergeEmployees(IEnumerable<(string Key, string Name)> fromServer, IEnumerable<ShiftHistoryEntry> shifts, IEnumerable<TimesheetMark> marks)
     {
         var result = new List<(string Key, string Name)>();
+        var unnamed = 0;
         void Add(string key, string name)
         {
-            if (string.IsNullOrWhiteSpace(name) || name == "—")
-                name = key;
+            // 2026-12-05: пусто, служебный номер и «имя не получено» — не имя: людей по такому не объединяем, неизвестных различаем цифрой
+            if (string.IsNullOrWhiteSpace(name) || name == "—" || name == StaffNames.Unknown || StaffNames.IsServiceId(name))
+            {
+                if (result.Any(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase)))
+                    return;
+                name = !StaffNames.IsServiceId(key) ? key
+                    : StaffNames.TryResolve(key) ?? (++unnamed == 1 ? StaffNames.Unknown : StaffNames.Unknown + " " + unnamed);
+            }
             var i = result.FindIndex(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase)
                                           || string.Equals(r.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
             if (i < 0)

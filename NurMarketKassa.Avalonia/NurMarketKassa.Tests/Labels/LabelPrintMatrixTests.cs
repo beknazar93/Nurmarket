@@ -13,6 +13,7 @@ namespace NurMarketKassa.Tests.Labels;
 /// EAN-13/EAN-8/Code 128/QR/пусто, 203/300/600 dpi. Проверяется: ни одна строка текста и ни один штрих не выходит за этикетку (GDI+ — печать и
 /// предпросмотр Windows; сцена Skia — Linux/Android и PDF), артикул «0» не печатается, цена и цифры под штрихкодом не обрезаются «…», длинное
 /// название переносится, а не режется. Снимки части матрицы — в %TEMP%\nurmarket-label-matrix (для отчёта).</summary>
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class LabelPrintMatrixTests
 {
     private readonly ITestOutputHelper _out;

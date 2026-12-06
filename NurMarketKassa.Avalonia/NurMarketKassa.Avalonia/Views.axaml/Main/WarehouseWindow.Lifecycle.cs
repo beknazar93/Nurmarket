@@ -412,16 +412,17 @@ public partial class WarehouseWindow
 
     /// <summary>2026-11-22 (владелец: «при нажатии на печать этикетки выводил настройки и печать, либо открывал штрихкоды с выбранным товаром»): пункт «Печать этикетки»
     /// в меню «⋯» товара больше не печатает молча — открывает вкладку «Штрихкоды» с этим товаром (там копии, размер, принтер, предпросмотр и «Печать»).
-    /// Если товар отмечен галочкой вместе с другими — открываются все отмеченные. Права и покупку проверяет сама вкладка.</summary>
+    /// Если товар отмечен галочкой вместе с другими — открываются все отмеченные. 2026-12-04: вместо вкладки — отдельное окно печати только с этими товарами
+    /// (<see cref="OpenPickedLabelsAsync"/>); права и покупку проверяет оно.</summary>
     private void QuickLabel_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: CatalogProductTileVm product })
             return;
 
-        OpenBarcodesTab(LabelMenuTargets(product));
+        _ = OpenPickedLabelsAsync(LabelMenuTargets(product));
     }
 
-    /// <summary>Какие товары передать во вкладку «Штрихкоды» из пункта «Печать этикетки»: отмеченные галочкой (если среди них этот товар и их больше одного) или только этот.</summary>
+    /// <summary>Какие товары передать в печать из пункта «Печать этикетки»: отмеченные галочкой (если среди них этот товар и их больше одного) или только этот.</summary>
     public IReadOnlyList<string> LabelMenuTargets(CatalogProductTileVm product)
         => _printPicked.Count > 1 && _printPicked.Contains(product.Id) ? _printPicked.ToList() : new List<string> { product.Id };
 

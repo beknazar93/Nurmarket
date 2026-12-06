@@ -4,8 +4,9 @@
 DIR="$(cd "$(dirname "$0")" && pwd)"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/NurMarketKassa"
 if [ "$1" = "--remove" ]; then
-  rm -f "$APPS/nurmarket-kassa.desktop" "$APPS/nurmarket-owner.desktop" "$ICONS/nurmarket-kassa.png"
+  rm -f "$APPS/nurmarket-kassa.desktop" "$APPS/nurmarket-owner.desktop" "$ICONS/nurmarket-kassa.png" "$DATA/install-choice.pending" "$DATA/owner-shortcut.created" "$DATA/owner-shortcut.state"
   echo "Ярлыки удалены."
   exit 0
 fi
@@ -13,6 +14,15 @@ fi
 chmod +x "$DIR/NurMarketKassa.Avalonia" "$DIR/nurmarket-owner.sh" 2>/dev/null
 mkdir -p "$APPS" "$ICONS"
 cp "$DIR/nurmarket-kassa.png" "$ICONS/nurmarket-kassa.png"
+# 2026-12-04: значок программы владельца. Первая установка (значков ещё нет) — касса решит после первого входа по тарифу.
+# Значок владельца уже есть — обновляем; есть только значок кассы — программу владельца убрали, не возвращаем
+# (вернуть: касса → Настройки → Обновления → «Программа владельца»).
+OWNER=no
+if [ -f "$APPS/nurmarket-owner.desktop" ]; then
+  OWNER=yes
+elif [ ! -f "$APPS/nurmarket-kassa.desktop" ] && [ ! -f "$DATA/owner-shortcut.created" ]; then
+  mkdir -p "$DATA" && : > "$DATA/install-choice.pending"
+fi
 cat > "$APPS/nurmarket-kassa.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -26,6 +36,7 @@ Terminal=false
 Categories=Office;Finance;
 StartupWMClass=NurMarketKassa.Avalonia
 EOF
+if [ "$OWNER" = yes ]; then
 cat > "$APPS/nurmarket-owner.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -39,6 +50,12 @@ Terminal=false
 Categories=Office;Finance;
 StartupWMClass=NurMarketKassa.Avalonia
 EOF
-chmod +x "$APPS/nurmarket-kassa.desktop" "$APPS/nurmarket-owner.desktop"
+chmod +x "$APPS/nurmarket-owner.desktop"
+fi
+chmod +x "$APPS/nurmarket-kassa.desktop"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" 2>/dev/null
-echo "Готово: «NurCRM Касса» и «NurCRM Владелец» появились в меню приложений."
+if [ "$OWNER" = yes ]; then
+  echo "Готово: «NurCRM Касса» и «NurCRM Владелец» есть в меню приложений."
+else
+  echo "Готово: «NurCRM Касса» есть в меню приложений. Значок «NurCRM Владелец» касса добавит после входа, если он нужен на вашем тарифе."
+fi

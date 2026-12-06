@@ -169,6 +169,38 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
         }
 
+        private bool _discountsOpening;
+
+        /// <summary>2026-12-05 (идея из UMAG, одобрена владельцем): нажатие на плитку «Скидки» — отчёт по всем скидкам за тот же период
+        /// (и в отдельных «Продажах», и в «Продажах и финансах», куда плитка переезжает). Тариф — как у соседних отчётов, право проверяется при открытии.
+        /// Вид плитки не меняется — только рука и подсказка, как у плиток «Финансов».</summary>
+        private void AttachDiscountReport()
+        {
+            if (!DiscountsReportWindow.CanOpenFromKassa || TileOf(DiscountsText) is not Border tile)
+                return;
+            tile.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+            tile.Bind(ToolTip.TipProperty, tile.GetResourceObservable("finance.kpiDetailsTip"));
+            tile.PointerPressed += (_, e) =>
+            {
+                e.Handled = true;
+                if (_discountsOpening)
+                    return;
+                _discountsOpening = true;
+                // Окно — после обработчика нажатия (на Android иначе касания копят окна друг на друге, см. FinanceWindow.Kpi_PointerPressed).
+                Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+                {
+                    try
+                    {
+                        await DiscountsReportWindow.OpenFromKassaAsync(TopLevel.GetTopLevel(tile) as Window, _historyFrom, _historyTo);
+                    }
+                    finally
+                    {
+                        _discountsOpening = false;
+                    }
+                });
+            };
+        }
+
         /// <summary>Плитка (прямой элемент ряда плиток), в которой лежит надпись.</summary>
         private static Control TileOf(Control control)
         {

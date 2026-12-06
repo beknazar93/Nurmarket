@@ -14,7 +14,7 @@ internal sealed class CashierBadgePinWindow : Window
 
     public string? Pin { get; private set; }
 
-    private CashierBadgePinWindow(string? name)
+    private CashierBadgePinWindow(string? name, bool approval)
     {
         Title = Tr.T("PIN бейджа", "Бейдждин PIN-коду", "Badge PIN", "Rozet PIN'i", "Beydj PIN-kodi");
         SectionCards.AsModal(this, 420);
@@ -37,12 +37,14 @@ internal sealed class CashierBadgePinWindow : Window
             }
         };
 
-        var ok = SectionCards.Primary(Tr.T("Войти", "Кирүү", "Sign in", "Giriş yap", "Kirish"));
+        var ok = SectionCards.Primary(approval
+            ? Tr.T("Подтвердить", "Ырастоо", "Confirm", "Onayla", "Tasdiqlash") // 2026-12-05: подтверждение удаления — не вход
+            : Tr.T("Войти", "Кирүү", "Sign in", "Giriş yap", "Kirish"));
         ok.Click += (_, _) => Confirm();
         var cancel = SectionCards.Cancel(Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"));
         cancel.Click += (_, _) => Close(false);
 
-        var who = string.IsNullOrWhiteSpace(name)
+        var who = string.IsNullOrWhiteSpace(name) || approval
             ? Tr.T("Введите PIN-код бейджа.", "Бейдждин PIN-кодун киргизиңиз.", "Enter the badge PIN.", "Rozet PIN'ini girin.", "Beydj PIN-kodini kiriting.")
             : Tr.T($"Кассир: {name}. Введите PIN-код бейджа.", $"Кассир: {name}. Бейдждин PIN-кодун киргизиңиз.", $"Cashier: {name}. Enter the badge PIN.",
                 $"Kasiyer: {name}. Rozet PIN'ini girin.", $"Kassir: {name}. Beydj PIN-kodini kiriting.");
@@ -60,9 +62,9 @@ internal sealed class CashierBadgePinWindow : Window
     }
 
     /// <summary>PIN или null (окно закрыто).</summary>
-    public static async Task<string?> AskAsync(Window owner, string? name)
+    public static async Task<string?> AskAsync(Window owner, string? name, bool approval = false)
     {
-        var w = new CashierBadgePinWindow(name);
+        var w = new CashierBadgePinWindow(name, approval);
         var ok = await PosDialogHost.ShowAsync(w, owner);
         return ok == true ? w.Pin : null;
     }

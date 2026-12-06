@@ -224,7 +224,8 @@ public static class CustomerOrderErrors
         var code = ServerErrorCodes.Code(ex);
         return code switch
         {
-            ShiftNotOpen => Tr.T("Нет открытой смены. Откройте смену и повторите: предоплата и выдача проходят через кассу смены.",
+            // 2026-12-05: сервер называет это и shift_required
+            ShiftNotOpen or ServerErrorCodes.ShiftRequired => Tr.T("Нет открытой смены. Откройте смену и повторите: предоплата и выдача проходят через кассу смены.",
                 "Ачык смена жок. Сменаны ачып, кайра аракет кылыңыз: алдын ала төлөм жана берүү смена кассасы аркылуу өтөт.",
                 "No open shift. Open a shift and try again: the prepayment and the hand-over go through the shift cash.",
                 "Açık vardiya yok. Vardiya açıp tekrar deneyin: ön ödeme ve teslim vardiya kasasından geçer.",

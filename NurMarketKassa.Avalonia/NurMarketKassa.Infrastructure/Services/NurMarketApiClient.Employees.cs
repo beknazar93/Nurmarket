@@ -567,7 +567,7 @@ public sealed partial class NurMarketApiClient
     }
 
     /// <summary>2026-10-28: параметры запроса следующей страницы из поля next (ссылка) или null, если страниц больше нет.</summary>
-    private static Dictionary<string, string>? NextPageQuery(JsonElement data)
+    internal static Dictionary<string, string>? NextPageQuery(JsonElement data)
     {
         if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("next", out var nx) || nx.ValueKind != JsonValueKind.String)
             return null;

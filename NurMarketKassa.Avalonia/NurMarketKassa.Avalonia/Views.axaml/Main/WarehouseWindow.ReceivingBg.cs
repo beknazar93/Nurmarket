@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 
@@ -27,6 +28,7 @@ public partial class WarehouseWindow
         _viewModel.ConfirmPackSale ??= ConfirmPackSaleAsync; // 2026-11-07: «упаковка с поштучной продажей» — подтверждение перед проведением
         _viewModel.ConfirmMissingSalePrices ??= ConfirmMissingSalePricesAsync; // 2026-11-06: «У N позиций нет цены продажи»
         BackgroundReceivingQueue.Instance.JobFinished += OnReceivingQueueJobFinished;
+        _viewModel.ConfirmReceivingDecision = job => ReceivingDecisionPrompt.ResolveAsync(this, job); // 2026-12-05
         BackgroundReceivingQueue.Instance.CatalogRefreshed += OnReceivingQueueCatalogRefreshed;
         ReceivingCommitBusyText.Text = Tr.T("Оприходую…", "Кабыл алып жатам…", "Receiving…", "Stoğa alıyorum…", "Kirim qilyapman…");
         InitReceivingKeys(); // 2026-11-11 (аудит «Закупки», БП-5/6): клавиши, «Итого приход», «Вернуть», «Подробнее ▸»

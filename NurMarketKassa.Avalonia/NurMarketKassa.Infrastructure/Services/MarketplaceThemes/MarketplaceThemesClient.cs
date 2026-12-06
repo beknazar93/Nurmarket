@@ -281,7 +281,8 @@ public sealed class MarketplaceThemesClient
         return rel.StartsWith("api/", StringComparison.OrdinalIgnoreCase) && !rel.Contains("..", StringComparison.Ordinal) && !rel.Contains('?') ? rel : fallback;
     }
 
-    private static readonly Version AppVersion = typeof(MarketplaceThemesClient).Assembly.GetName().Version ?? new Version(0, 0);
+    // 2026-12-05: версия программы, а не Infrastructure (1.0.0) — иначе тема с min_app_version считалась требующей обновления.
+    private static Version AppVersion => AppVersionInfo.CurrentVersion;
 
     /// <summary>Версия программы не ниже требуемой (min_app_version); пусто/непонятно — подходит.</summary>
     public static bool MeetsMinAppVersion(string? minVersion, Version? app = null)

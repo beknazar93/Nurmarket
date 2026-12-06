@@ -439,6 +439,10 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 ErrorMessage = null;
                 _loadFailed = false;
 
+                // 06.12.2026: оплаты долгов наличными / безналом за период — и при пропавшем сервере (тогда журнал этой кассы); в «Продажах и финансах» блока нет.
+                if (!_isOwnerSection || _isAnalyticsSection)
+                    _ = ApplyDebtRepaymentsAsync(from, to, token);
+
                 // 2026-09-29: сервер не отвечает (ServerOutageMonitor) — сразу данные кассы с пометкой
                 // времени, без ожидания таймаутов каждого запроса и без ошибок.
                 if (ServerOutageMonitor.IsOutage)
@@ -589,7 +593,6 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 // LoadTopItemsAsync UpdateStats вызывается повторно и обновляет уже настоящую маржу.
                 // 2026-09-25, сверка с сайтом: выручка, способы оплаты и прибыль — только по
                 // оплаченным чекам (SaleItem.CountsAsRevenue); список и история — по всем.
-                DailyRevenueNote.Text = Tr.T("без продаж в долг", "карызга сатуусуз", "excluding sales on credit", "veresiye satışlar hariç", "qarzga sotuvlarsiz");
             var revenueSales = sales.Where(s => s.CountsAsRevenue).ToList();
                 // Выручка, чеки, оплаты, возвраты и прибыль — цифры сайта (см. ServerSalesSummary,
                 // получена выше); null — считаем сами по списку.

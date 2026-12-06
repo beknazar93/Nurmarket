@@ -215,12 +215,11 @@ public sealed class ClientDebtsApiService : IDisposable
 
     // ── BE-05: малый остаток ─────────────────────────────────────────────────────────
 
-    /// <summary>GET /api/main/products/list/?quantity_lte=N&amp;is_service=false — товары (без услуг)
-    /// с остатком не больше N. Возвращает строки как есть и общее число из "count" (если сервер его
+    /// <summary>GET /api/main/products/list/?preset=stock_below_min&amp;is_service=false — товары (без услуг)
+    /// ниже минимального остатка (2026-12-05: правило сервера; было quantity_lte=10). Возвращает строки как есть и общее число из "count" (если сервер его
     /// прислал). Сортировку по остатку сервер не делает (ordering=quantity проверен 28.09 — без
     /// эффекта), поэтому её делает вызывающий.</summary>
     public async Task<(List<JsonElement> Items, int? Count)> GetLowStockProductsAsync(
-        double threshold,
         int maxPages = 10,
         CancellationToken ct = default)
     {
@@ -230,7 +229,7 @@ public sealed class ClientDebtsApiService : IDisposable
         {
             var query = new Dictionary<string, string>
             {
-                ["quantity_lte"] = threshold.ToString("0.###", CultureInfo.InvariantCulture),
+                ["preset"] = "stock_below_min",
                 ["is_service"] = "false",
                 ["page"] = page.ToString(CultureInfo.InvariantCulture),
             };

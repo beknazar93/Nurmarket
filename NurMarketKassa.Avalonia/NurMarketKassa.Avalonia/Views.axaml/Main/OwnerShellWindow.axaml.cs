@@ -255,6 +255,7 @@ public partial class OwnerShellWindow : Window, IMainShell
             FitMinSizeToScreen();
             // 2026-11-30 (задача H): срок подписки во время работы — как у кассы (раньше у владельца монитора не было).
             StartSubscriptionMonitor();
+            PhoneRequestBar.Start(); // 2026-12-05: напоминание «укажите номер телефона» (само останавливается с окном)
             // ABC — параллельно с загрузкой сводки: он считается локально и сервера не ждёт.
             _ = RefreshAbcAsync();
             await RefreshAsync().ConfigureAwait(true);
@@ -642,7 +643,7 @@ public partial class OwnerShellWindow : Window, IMainShell
             : Tr.T("Спец. дата", "Башка дата", "Custom dates", "Özel tarih", "Boshqa sana");
 
         // 2026-10-23: единое название с кассой (shiftDetails.revenueLabel), круг 6.
-        RevenueLabel.Text = Tr.T("Выручка (без долга)", "Түшүм (карызсыз)", "Revenue (excl. debt)", "Ciro (borç hariç)", "Tushum (qarzsiz)");
+        ApplyRevenueCaption(_repaidDebtShown); // 2026-12-05: подпись зависит от того, есть ли в выручке погашенный долг
         ChecksLabel.Text = Tr.T("Чеки", "Чектер", "Receipts", "Fişler", "Cheklar");
         AvgLabel.Text = Tr.T("Средний чек", "Орточо чек", "Average receipt", "Ortalama fiş", "O'rtacha chek");
         // 2026-10-18, ревью О1: маржа последних карточек сохраняется и при смене языка.
@@ -915,6 +916,9 @@ public partial class OwnerShellWindow : Window, IMainShell
         // 2026-10-05: аналитика — как «Аналитика» и «ABC», не на «Старте».
         Add("losssales", "LossIcon", Tr.T("Продажи в убыток", "Зыян менен сатуулар", "Sales at a loss", "Zararına satışlar", "Zarariga sotuvlar"), TariffGate.CanUseSalesAnalytics,
             () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("losssales", () => new LossSalesWindow()); });
+        // 2026-12-05, идея из UMAG (одобрена владельцем): отчёт по всем скидкам — права и тариф как у «Аналитики» и «Продаж в убыток».
+        Add("discountreport", "IconPercent", DiscountsReportWindow.TitleText, TariffGate.CanUseSalesAnalytics,
+            () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("discountreport", () => new DiscountsReportWindow()); });
         // 2026-10-28, запрос владельца «Общая аналитика по бонусам»: раздел «Бонусы» (BonusAnalyticsWindow) — права и тариф как у «Аналитики».
         Add("bonusanalytics", "ClientsIcon", Tr.T("Бонусы", "Бонустар", "Bonuses", "Bonuslar", "Bonuslar"), TariffGate.CanUseSalesAnalytics,
             () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("bonusanalytics", () => new BonusAnalyticsWindow()); });

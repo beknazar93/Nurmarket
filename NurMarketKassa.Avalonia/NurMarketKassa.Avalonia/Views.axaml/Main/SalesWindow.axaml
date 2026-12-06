@@ -166,6 +166,8 @@
                     <!-- 2026-10-24 (аудит, круг 8, С-5): подпись «(без долга)» задаётся в коде через Tr.T -->
                     <TextBlock x:Name="RevenueLabel" Classes="sec-kpi-label" Text="{DynamicResource common.revenue}" />
                     <Viewbox Classes="sec-kpi-fit"><TextBlock x:Name="TotalSalesText" Classes="sec-kpi-value" /></Viewbox>
+                    <!-- 2026-12-05: погашенный долг внутри выручки; текст — в коде. -->
+                    <TextBlock x:Name="RevenueNoteText" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0" IsVisible="False" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
             <Border Classes="sec-kpi">

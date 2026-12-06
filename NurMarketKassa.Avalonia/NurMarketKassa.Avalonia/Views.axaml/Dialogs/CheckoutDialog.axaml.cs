@@ -162,6 +162,7 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
     private long _lastBurstCharAt;
     private TextBox? _burstBox;
     private string? _burstText;
+    private bool _burstCashAuto; // 2026-12-05: была ли сумма в «Получено» подставлена кассой до скана
 
     private static long KeyTime() =>
         AvaloniaKeyboardWedgeBarcodeService.KeyPressTimestamp() is { } ts ? (long)ts : Environment.TickCount64;
@@ -195,6 +196,7 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
                 _burstCode = "";
                 _burstBox = FocusManager?.GetFocusedElement() as TextBox;
                 _burstText = _burstBox?.Text;
+                _burstCashAuto = _viewModel.IsCashAmountAuto;
             }
             _burstChars++;
             _burstCode += ScanCharOf(e.Key, (e.KeyModifiers & KeyModifiers.Shift) != 0);
@@ -224,6 +226,8 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
         {
             _burstBox.Text = _burstText;
             _burstBox.SelectAll();
+            if (ReferenceEquals(_burstBox, CashReceivedBox))
+                _viewModel.RestoreCashAmountAuto(_burstCashAuto); // иначе «+ купюра» после скана прибавлялась бы к итогу
         }
         if (!string.IsNullOrEmpty(queuedCode) && _viewModel.ScanSink is { } sink)
         {
@@ -298,6 +302,21 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
         box.SelectionStart = box.SelectionEnd = caret;
     }
 
+    // 2026-12-05 (идея из инструкции UMAG): «+ купюра» и «Сброс». Курсор остаётся в «Получено», сумма выделена, как при открытии окна: цифры с клавиатуры
+    // заменят её целиком, Enter — «Оплатить». На Android фокус не ставим (открылась бы клавиатура телефона).
+    private void CashAdd_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag })
+            return;
+        if (int.TryParse(tag, NumberStyles.None, CultureInfo.InvariantCulture, out var bill))
+            _viewModel.AddCash(bill);
+        else
+            _viewModel.ClearCashCommand.Execute(null);
+        if (!OperatingSystem.IsAndroid())
+            CashReceivedBox.Focus();
+        CashReceivedBox.SelectAll();
+    }
+
     private void Pay()
     {
         if (_viewModel.PayCommand.CanExecute(null))
@@ -338,7 +357,9 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
 
         var focused = FocusManager?.GetFocusedElement();
         var onOption = focused is RadioButton option && Array.IndexOf(PaymentOptions, option) >= 0;
-        var onBank = ReferenceEquals(focused, BankComboBox);
+        var onBankList = ReferenceEquals(focused, BankComboBox);
+        var onBankKeys = ReferenceEquals(focused, BankKeys); // 2026-12-05: ряд кнопок банков — клавиши те же, что у списка
+        var onBank = onBankList || onBankKeys;
         var nothingFocused = focused is null || ReferenceEquals(focused, this);
 
         switch (e.Key)
@@ -357,10 +378,16 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
                 e.Handled = MovePaymentMethod(e.Key == Key.Down ? 1 : -1);
                 break;
 
+            // 2026-12-05: в ряду кнопок банков ↑/↓ выбирают банк (в списке это делает сам ComboBox).
+            case Key.Up or Key.Down when onBankKeys:
+                e.Handled = true;
+                _viewModel.StepBank(e.Key == Key.Down ? 1 : -1);
+                break;
+
             // 2026-10-30 (редизайн): F1–F4 — способ оплаты (Наличные, Безналичные, В долг, Смешанная), F5 — выбор клиента,
             // F6 — списать/снять бонусы, F7 — «Напечатать чек». Работают из любого поля окна.
             // 2026-10-30 (приёмка 1.17.67): F4 на свёрнутом списке банков раскрывает его (как в обычном списке), а не выбирает «Смешанную».
-            case Key.F4 when onBank:
+            case Key.F4 when onBankList:
                 e.Handled = true;
                 BankComboBox.IsDropDownOpen = true;
                 break;

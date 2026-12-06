@@ -23,7 +23,11 @@ public sealed record SupplierRequisites(string Name, string Phone, string Email,
 
 /// <summary>GET clients/{id}/kpis/: у поставщика debt — наш долг ему (сумма remaining_debt сделок-долгов), prepayment — предоплаты.</summary>
 /// <summary>2026-11-26: ответ pay-supplier-debt — сколько оплачено и сколько долга осталось (null — сервер не прислал «left»; тогда долг перечитывается).</summary>
-public sealed record SupplierDebtPayResult(double Paid, double? Left, JsonElement Raw);
+public sealed record SupplierDebtPayResult(double Paid, double? Left, JsonElement Raw)
+{
+    /// <summary>2026-12-06 (живая проверка): сколько движений денег сервер вернул в самом ответе (cashflows[]); −1 — поля в ответе нет.</summary>
+    public int CashflowCount => Raw.ValueKind == JsonValueKind.Object && Raw.TryGetProperty("cashflows", out var c) && c.ValueKind == JsonValueKind.Array ? c.GetArrayLength() : -1;
+}
 
 /// <summary>2026-11-26: ответ POST suppliers/{id}/returns/ — id возврата и долг поставщику после возврата (supplier_debt; null — сервер не прислал).</summary>
 public sealed record SupplierReturnPosted(string? Id, double? SupplierDebt);
@@ -86,7 +90,9 @@ public sealed record SupplierReceipt(
     // 2026-11-01 (проверка бэкенда): готовый номер документа от сервера («ПР-2026-000073») — для показа, если поле пришло.
     string NumberDisplay = "",
     // 2026-11-26 (ТОП-15 п. 4): номер ЭСФ поставщика — поле esf_number (когда сервер начнёт его отдавать, ТЗ Умару) или пометка «ЭСФ №: …» в комментарии прихода.
-    string EsfNumber = "");
+    string EsfNumber = "",
+    // 2026-12-05 (карточка смены, вкладка «Закупы»): смена прихода (поле shift в схеме сервера). Пусто — сервер не указал.
+    string ShiftId = "");
 
 /// <summary>2026-11-06 (аудит №5, Л5-13): приход изменён на другом устройстве между показом и удалением (412). <see cref="Current"/> — перечитанный приход (null, если перечитать не вышло);
 /// повторять удаление можно только после повторного подтверждения пользователя: <c>DeleteReceiptAsync(..., knownVersion: CurrentVersion)</c> с новым ключом.</summary>
@@ -709,8 +715,9 @@ public sealed class SupplierApiService
     public async Task<List<ServerEditVersion>> GetReceiptHistoryAsync(string receiptId, CancellationToken ct = default)
     {
         var d = await GetJsonAsync($"api/main/suppliers/receipts/{Esc(receiptId)}/history/", null, ct).ConfigureAwait(false);
+        await StaffNames.EnsureAsync(Rows(d).Select(x => (string?)Str(x, "user")).ToList(), ct).ConfigureAwait(false); // 2026-12-05: кто правил — именем
         return Rows(d).Select(x => new ServerEditVersion((int)Num(x, "version"), Date(Str(x, "at")) ?? Date(Str(x, "created_at")),
-            Str(x, "user") is { Length: > 0 } u ? u : x.TryGetProperty("user", out var uo) && uo.ValueKind == JsonValueKind.Object ? Str(uo, "name") : Str(x, "user_name"),
+            StaffNames.Show(Str(x, "user") is { Length: > 0 } u ? u : x.TryGetProperty("user", out var uo) && uo.ValueKind == JsonValueKind.Object ? Str(uo, "name") : Str(x, "user_name")),
             Str(x, "device"), Str(x, "reason"), Num(x, "total"), Str(x, "lines_diff") is { Length: > 0 } ld ? ld : x.TryGetProperty("lines_diff", out var arr) && arr.ValueKind == JsonValueKind.Array ? arr.GetRawText() : ""))
             .OrderByDescending(v => v.Version).ToList();
     }
@@ -766,7 +773,27 @@ public sealed class SupplierApiService
     /// <summary>2026-11-05: карточка одного возврата (GET suppliers/returns/{id}/) — для накладной на возврат: может нести номер, артикулы и склад,
     /// которых нет в строке списка.</summary>
     public async Task<SupplierReturnInfo> GetReturnAsync(string returnId, CancellationToken ct = default) =>
-        ParseReturn(await GetJsonAsync($"api/main/suppliers/returns/{Esc(returnId)}/", null, ct).ConfigureAwait(false));
+        await NameWarehouseAsync(ParseReturn(await GetJsonAsync($"api/main/suppliers/returns/{Esc(returnId)}/", null, ct).ConfigureAwait(false)), ct).ConfigureAwait(false);
+
+    /// <summary>2026-12-05: склад возврата сервер отдаёт служебным номером — для накладной берём название из списка складов; не получилось — «Склад без названия».
+    /// На сервер это поле обратно не отправляется.</summary>
+    private async Task<SupplierReturnInfo> NameWarehouseAsync(SupplierReturnInfo info, CancellationToken ct)
+    {
+        if (!StaffNames.IsServiceId(info.Warehouse))
+            return info;
+        string? name = null;
+        try
+        {
+            var list = await GetJsonAsync("api/main/warehouses/", new Dictionary<string, string> { ["page_size"] = "200" }, ct).ConfigureAwait(false);
+            name = Rows(list).Where(w => string.Equals(Str(w, "id"), info.Warehouse, StringComparison.OrdinalIgnoreCase))
+                .Select(w => Str(w, "name") is { Length: > 0 } n ? n : Str(w, "title")).FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+        {
+            PosLogger.Log($"Склады: список не получен ({ex.Message}).", "API");
+        }
+        return info with { Warehouse = ReadableNames.Warehouse(name) };
+    }
 
     /// <summary>Возвраты поставщику (GET suppliers/returns/ — те же, что в разделе «Возвраты поставщикам»).</summary>
     /// <summary>2026-11-11: есть ли у сервера правка/аннулирование возврата поставщику (признак supplier_return_edit_24h; ждёт не дольше 5 с, сбой — false).
@@ -998,7 +1025,8 @@ public sealed class SupplierApiService
             Str(x, "supplier_document_number") is { Length: > 0 } sdn ? sdn : Str(x, "document_number") is { Length: > 0 } dn ? dn : DocumentNumberingCore.SupplierDocFromText(comment).Number,
             Date(Str(x, "supplier_document_date")) ?? Date(Str(x, "document_date")) ?? DocumentNumberingCore.SupplierDocFromText(comment).Date,
             (int)Num(x, "version"), Str(x, "payment_type"), Num(x, "paid_amount"), Num(x, "discount"), Num(x, "discount_percent"), Str(x, "number_display"),
-            Str(x, "esf_number") is { Length: > 0 } esf ? DocumentNumberingCore.NormalizeEsf(esf) : DocumentNumberingCore.EsfFromText(comment));
+            Str(x, "esf_number") is { Length: > 0 } esf ? DocumentNumberingCore.NormalizeEsf(esf) : DocumentNumberingCore.EsfFromText(comment),
+            Str(x, "shift"));
     }
 
     /// <summary>Возврат из ответа сервера (строка списка suppliers/returns/ или карточка suppliers/returns/{id}/). 2026-11-05: публичный — по нему же

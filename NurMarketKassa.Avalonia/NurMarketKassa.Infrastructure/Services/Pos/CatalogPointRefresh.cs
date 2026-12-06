@@ -70,7 +70,7 @@ public static class CatalogPointRefresh
         if (cards.Count == 0)
             return new Outcome(wanted.Count, 0, 0, 0, 0, notFetched);
 
-        var page = new CatalogFeedPage { Status = CatalogFeedStatus.Ok, Items = cards, Note = $"точечно {cards.Count}" };
+        var page = new CatalogFeedPage { Status = CatalogFeedStatus.Ok, Items = cards, Note = $"точечно {cards.Count}", FullCards = true };
         var applied = CatalogFeedSync.Apply(page, apiBaseUrl, allowStock: true, stockGuard);
         PosLogger.Log($"CATALOG: точечное обновление — прочитано {cards.Count} из {wanted.Count} карточек за {watch.ElapsedMilliseconds} мс; в базе добавлено {applied.Added}, изменено {applied.Changed}, удалено {applied.Deleted}; весь каталог не качаем.", "CATALOG");
         return new Outcome(wanted.Count, cards.Count, applied.Added, applied.Changed, applied.Deleted, notFetched);

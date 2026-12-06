@@ -3,6 +3,7 @@
         xmlns:controls="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
         xmlns:views="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
         xmlns:mainKassir="using:NurMarketKassa.AvaloniaHost.Views.MainKassir"
+        xmlns:services="using:NurMarketKassa.AvaloniaHost.Services"
         xmlns:vm="using:NurMarketKassa.ViewModels.Main"
         xmlns:pos="using:NurMarketKassa.Models.Pos"
         x:Class="NurMarketKassa.AvaloniaHost.Views.MainKassir.MainWindow"
@@ -344,6 +345,8 @@
         <DockPanel>
         <Border DockPanel.Dock="Bottom" Height="{DynamicResource OrnamentBandHeight}"
                 Background="{DynamicResource BrushOrnamentBand}" IsHitTestVisible="False"/>
+        <!-- 2026-12-05 (задача бэкенда): «укажите номер телефона» — полоса под шапкой (только владелец/админ), продажу не закрывает; текст и кнопки — PhoneRequestBanner. -->
+        <services:PhoneRequestBanner x:Name="PhoneRequestBar" DockPanel.Dock="Bottom"/>
         <!-- 2026-10-23 (аудит П-3): плашка «Смена идёт N ч» — отдельная полоса под шапкой на всю ширину (в центре шапки
              её обрезало и прятало под значками); с 23:45 красная — и фон, и текст (раньше текст оставался жёлтым). -->
         <!-- 2026-10-23 (аудит Б-3): фон/рамка заданы стилем, а не атрибутом — локальное значение перебивало красный стиль,

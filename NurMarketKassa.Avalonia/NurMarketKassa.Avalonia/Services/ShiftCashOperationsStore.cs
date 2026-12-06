@@ -41,6 +41,17 @@ public static class ShiftCashOperationsStore
         }
     }
 
+    /// <summary>2026-12-05 (карточка смены, вкладка «Деньги»): внесения и изъятия одной смены по журналу ЭТОЙ кассы, по времени, — запасом, когда движений с сервера нет.</summary>
+    public static IReadOnlyList<CashOperationModel> ListForShift(string? shiftId) =>
+        string.IsNullOrWhiteSpace(shiftId)
+            ? Array.Empty<CashOperationModel>()
+            : LoadStored()
+                .Where(x => string.Equals(x.ShiftId, shiftId, StringComparison.OrdinalIgnoreCase))
+                .Select(Map)
+                .Where(o => o.Kind is CashOperationKind.Deposit or CashOperationKind.Withdrawal)
+                .OrderBy(o => o.CreatedAt)
+                .ToList();
+
     public static void Append(CashOperationModel operation)
     {
         lock (FileLock)

@@ -183,8 +183,7 @@ public static class ErrorReportService
         }
     }
 
-    private static string AppVersion =>
-        (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version?.ToString(3) ?? "";
+    private static string AppVersion => AppVersionInfo.CurrentVersion.ToString(3); // 2026-12-05: и на Android версия программы, а не 1.0.0
 
     /// <summary>Раздел журнала → категория отчёта из ТЗ (payment, shift, print, …).</summary>
     private static string MapCategory(string category, string message, bool payFailed)

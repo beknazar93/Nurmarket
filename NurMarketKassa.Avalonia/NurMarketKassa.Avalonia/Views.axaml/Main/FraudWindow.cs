@@ -242,12 +242,15 @@ public sealed class FraudWindow : Window
                 _scores.Children.Add(Hint(T("На этой неделе подозрительных действий нет.", "Бул жумада шектүү аракеттер жок.", "No suspicious actions this week.", "Bu hafta şüpheli işlem yok.", "Bu hafta shubhali amallar yo'q.")));
             else
                 foreach (var s in week.Where(s => s.Points > 0))
+                {
+                    var who = StaffNames.Show(s.Cashier); // 2026-12-05: счёт по-прежнему по записанному кассиру, на экране — имя
                     _scores.Children.Add(new TextBlock
                     {
                         FontSize = 13.5, TextWrapping = TextWrapping.Wrap,
-                        Text = T($"{s.Cashier} — {s.Points} б. ({s.Events} действ., на {MoneyText.Som(s.Amount)})", $"{s.Cashier} — {s.Points} упай ({s.Events} аракет, {MoneyText.Som(s.Amount)})",
-                            $"{s.Cashier} — {s.Points} pts ({s.Events} actions, {MoneyText.Som(s.Amount)})", $"{s.Cashier} — {s.Points} puan ({s.Events} işlem, {MoneyText.Som(s.Amount)})", $"{s.Cashier} — {s.Points} ball ({s.Events} amal, {MoneyText.Som(s.Amount)})"),
+                        Text = T($"{who} — {s.Points} б. ({s.Events} действ., на {MoneyText.Som(s.Amount)})", $"{who} — {s.Points} упай ({s.Events} аракет, {MoneyText.Som(s.Amount)})",
+                            $"{who} — {s.Points} pts ({s.Events} actions, {MoneyText.Som(s.Amount)})", $"{who} — {s.Points} puan ({s.Events} işlem, {MoneyText.Som(s.Amount)})", $"{who} — {s.Points} ball ({s.Events} amal, {MoneyText.Som(s.Amount)})"),
                     });
+                }
 
             _events.Children.Clear();
             if (all.Count == 0)

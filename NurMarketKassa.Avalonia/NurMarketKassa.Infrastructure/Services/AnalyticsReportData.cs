@@ -30,6 +30,10 @@ public sealed class AnalyticsReportData
     /// <summary>2026-11-26: внесения в ящик за период по журналу этой кассы (сервер не ответил — других данных нет). Не выручка и не расход.</summary>
     public double CashDeposits { get; init; }
     public double DebtPayments { get; init; }
+
+    /// <summary>06.12.2026 (владелец: «оплата долга — наличными или безналом»): разбивка для выгрузок; заполняет <see cref="BuildAsync"/> при full,
+    /// null — выгрузка возьмёт журнал кассы (<see cref="DebtRepaymentsReport.Local"/>).</summary>
+    public DebtRepaymentsReport? DebtRepayments { get; set; }
     public int ReceiptCount { get; init; }
 
     public double AverageReceipt => ReceiptCount > 0 ? Revenue / ReceiptCount : 0;
@@ -408,6 +412,9 @@ public sealed class AnalyticsReportData
 
         var built = await Task.Run(() => Build(fromLocal, toLocal, includeSeasonality, server), ct).ConfigureAwait(false);
         built.ServerFailed = serverFailed;
+        // 06.12.2026: оплаты долгов наличными / безналом — только для выгрузки (ABC после каждой продажи их не запрашивает).
+        if (full)
+            built.DebtRepayments = await DebtRepaymentsReport.LoadAsync(fromLocal, toLocal, ct).ConfigureAwait(false);
         return built;
     }
 

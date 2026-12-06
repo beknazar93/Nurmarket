@@ -18,6 +18,44 @@ public sealed partial class UserPreferences
         : string.Equals(fromFile?.Trim(), "off", StringComparison.OrdinalIgnoreCase) ? "off"
         : "auto";
 
+    private const string FreshReceiptMarker = "receipt-compact.new";
+
+    /// <summary>2026-12-04: вид чека из файла настроек. Файл есть, а поля нет — клиент обновился: чек остаётся прежним.</summary>
+    public static bool ResolveReceiptCompact(bool? fromFile) => fromFile ?? false;
+
+    /// <summary>2026-12-04: настроек нет — новая это установка или нет? Новая: ни в одной папке настроек нет ни копии user-settings.json.bak, ни базы кассы
+    /// (и старой базы рядом с программой). Признак запоминается файлом-меткой: пока новая касса ни разу не сохранила настройки, а база уже появилась, она
+    /// остаётся «новой». Любое сомнение (ошибка диска) — прежний вид чека.</summary>
+    public static bool ResolveFreshReceiptCompact() => ResolveFreshReceiptCompact(NurMarketKassa.Services.AppPaths.Roaming, AppContext.BaseDirectory);
+
+    /// <summary>То же для заданных папок (тесты): <paramref name="roaming"/> — папка настроек, <paramref name="programDir"/> — папка программы.</summary>
+    internal static bool ResolveFreshReceiptCompact(string roaming, string programDir)
+    {
+        try
+        {
+            var marker = Path.Combine(roaming, SettingsAppFolder, FreshReceiptMarker);
+            if (File.Exists(marker))
+                return true;
+            if (File.Exists(Path.Combine(programDir, "data", "pos_local.db")))
+                return false;
+            foreach (var folder in SettingsSearchFolders)
+            {
+                if (File.Exists(Path.Combine(roaming, folder, "user-settings.json.bak")))
+                    return false;
+                var data = Path.Combine(roaming, folder, "data");
+                if (Directory.Exists(data) && Directory.EnumerateFiles(data, "*.db").Any())
+                    return false;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+            File.WriteAllText(marker, "");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static void LoadFromDiskAndMergeDefaults(AppSettings appDefaults)
     {
         var p = Instance;
@@ -40,7 +78,11 @@ public sealed partial class UserPreferences
         {
             var settingsPath = FindExistingSettingsFile();
             if (settingsPath == null || !File.Exists(settingsPath))
+            {
+                if (settingsPath == null)
+                    p.ReceiptCompact = ResolveFreshReceiptCompact(); // 2026-12-04: новой установке — «Компактный» чек
                 return;
+            }
 
             // 2026-11-01 (аудит 10 из 10, Н-05): битый user-settings.json читаем через AtomicFile — он сам берёт целую копию .bak
             // (пишется при каждом сохранении), восстанавливает рабочий файл и пишет WARNING. Раньше касса стартовала с настройками
@@ -226,6 +268,7 @@ public sealed partial class UserPreferences
             if (fromFile.ReceiptQrAlign.HasValue)
                 p.ReceiptQrAlign = ReceiptQrSizes.Align(fromFile.ReceiptQrAlign.Value);
             p.ReceiptQrCaption = fromFile.ReceiptQrCaption;
+            p.ReceiptCompact = ResolveReceiptCompact(fromFile.ReceiptCompact); // 2026-12-04: старый файл без поля — прежний чек
             if (fromFile.ReceiptTopMarginMm.HasValue)
                 p.ReceiptTopMarginMm = ReceiptMargins.ClampMm(fromFile.ReceiptTopMarginMm.Value);
             if (fromFile.ReceiptBottomMarginMm.HasValue)
@@ -426,6 +469,11 @@ public sealed partial class UserPreferences
                 p.AskCartRemovalReason = fromFile.AskCartRemovalReason.Value;
             if (fromFile.CartRemovalReasonThreshold is { } removalThreshold && removalThreshold >= 0)
                 p.CartRemovalReasonThreshold = removalThreshold;
+            // 2026-12-05: подтверждение удаления бейджем (нет в файле — выключено).
+            if (fromFile.RemovalBadgeApproval is not null)
+                p.RemovalBadgeApproval = fromFile.RemovalBadgeApproval.Value;
+            if (!string.IsNullOrWhiteSpace(fromFile.RemovalApprovalBadgesJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.RemovalApprovalBadgesJson) <= CashierBadgeRegistry.MaxJsonBytes)
+                p.RemovalApprovalBadgesJson = fromFile.RemovalApprovalBadgesJson;
             if (!string.IsNullOrWhiteSpace(fromFile.TelegramBotTokenProtected))
                 p.TelegramBotToken = WindowsDpapiHelper.UnprotectFromBase64(fromFile.TelegramBotTokenProtected);
             if (!string.IsNullOrWhiteSpace(fromFile.TelegramChatId))

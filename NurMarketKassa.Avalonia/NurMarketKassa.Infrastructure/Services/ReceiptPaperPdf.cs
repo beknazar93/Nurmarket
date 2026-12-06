@@ -22,7 +22,8 @@ public static class ReceiptPaperPdf
     public static void Create(SaleReceiptCardData d, string path)
     {
         // 2026-11-06 (В18, А5-04): на Android нативная библиотека QuestPDF не загружается — PDF чека пишет SkiaSharp (тот же вид).
-        if (OperatingSystem.IsAndroid())
+        // 2026-12-05 (жалоба: при «Компактном чеке» PDF был обычного вида): компактный PDF рисует тот же SkiaSharp на всех платформах.
+        if (OperatingSystem.IsAndroid() || ReceiptStyle.IsCompact)
         {
             ReceiptSkiaPdf.Create(d, path);
             return;

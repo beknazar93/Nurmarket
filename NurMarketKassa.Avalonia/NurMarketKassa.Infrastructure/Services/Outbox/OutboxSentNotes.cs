@@ -58,9 +58,14 @@ public static class OutboxSentNotes
         try
         {
             string? cartJson = null;
-            try { cartJson = OfflinePendingSalesStore.TryGetById(entryId)?.CartJson; }
+            DateTime? soldAt = null;
+            try
+            {
+                if (OfflinePendingSalesStore.TryGetById(entryId) is { } entry)
+                    (cartJson, soldAt) = (entry.CartJson, entry.CreatedAt.ToLocalTime().DateTime);
+            }
             catch (Exception ex) when (ex is not OutOfMemoryException) { /* названия — только для показа */ }
-            var text = BuildText(entryId, response, cartJson);
+            var text = BuildText(entryId, response, cartJson, soldAt);
             if (text is null)
                 return;
             lock (Gate)
@@ -80,7 +85,7 @@ public static class OutboxSentNotes
     }
 
     /// <summary>Текст пометки по ответу сервера; null — предупреждений про цену/остаток нет. Чистая функция (для тестов).</summary>
-    public static string? BuildText(string entryId, JsonElement response, string? cartJson)
+    public static string? BuildText(string entryId, JsonElement response, string? cartJson, DateTime? soldAtLocal = null)
     {
         var warnings = CheckoutWarnings.Parse(response);
         var below = new List<string>();
@@ -104,7 +109,7 @@ public static class OutboxSentNotes
                     hasStockNegative = true;
                     var label = x.ValueKind switch
                     {
-                        JsonValueKind.String => x.GetString(),
+                        JsonValueKind.String => x.GetString() is { } item && StaffNames.IsServiceId(item) ? ReadableNames.ProductById(item) : x.GetString(),
                         JsonValueKind.Number => x.GetRawText(),
                         JsonValueKind.Object => FirstString(x, "name", "product_name", "title") ?? NameOf(cartJson, Idx(x), FirstString(x, "product_id", "product", "id")),
                         _ => null,
@@ -120,7 +125,7 @@ public static class OutboxSentNotes
             parts.Add(Tr.T("продано ниже закупки", "сатып алуу баасынан төмөн сатылды", "sold below the purchase price", "alış fiyatının altında satıldı", "xarid narxidan past sotildi") + Names(below));
         if (minus.Count > 0 || CheckoutWarnings.Has(warnings, CheckoutWarnings.NegativeStock) || hasStockNegative)
             parts.Add(Tr.T("ушло в минус по остатку", "калдык боюнча минуска кетти", "went negative on stock", "stokta eksiye düştü", "qoldiq bo'yicha minusga ketdi") + Names(minus));
-        var reference = OfflineOperationsService.ShortRef(entryId);
+        var reference = ReadableNames.NoNumber(soldAtLocal); // 2026-12-05: вместо обрезка служебного кода чека
         var list = string.Join("; ", parts);
         return Tr.T($"Чек {reference} отправлен, но: {list}.", $"Чек {reference} жөнөтүлдү, бирок: {list}.", $"Receipt {reference} was sent, but: {list}.", $"Fiş {reference} gönderildi, ancak: {list}.", $"Chek {reference} yuborildi, lekin: {list}.");
     }
@@ -171,7 +176,7 @@ public static class OutboxSentNotes
             if (CatalogCacheService.FindProductById(productId)?.Title is { Length: > 0 } title)
                 return title;
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { /* каталог не готов — покажем id */ }
-        return productId;
+        catch (Exception ex) when (ex is not OutOfMemoryException) { /* каталог не готов — подпись ниже */ }
+        return ReadableNames.Product(productId); // 2026-12-05: служебный номер товара не показываем
     }
 }

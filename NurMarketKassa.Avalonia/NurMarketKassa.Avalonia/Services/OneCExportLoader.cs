@@ -66,7 +66,7 @@ internal static class OneCExportLoader
                 if (list is null)
                     warnings.Add(NoServer(OneCExport.PartTitle(OneCExport.Part.Returns)));
                 else
-                    returns.AddRange(list.Select(r => new OneCExport.ReturnRow(r.Id, !string.IsNullOrWhiteSpace(r.Number) ? r.Number! : "№" + ShortId(r.Id),
+                    returns.AddRange(list.Select((r, i) => new OneCExport.ReturnRow(r.Id, !string.IsNullOrWhiteSpace(r.Number) ? r.Number! : Unnumbered(i + 1),
                         r.CreatedAt?.LocalDateTime, r.SaleNumber?.ToString(CultureInfo.InvariantCulture) ?? "", Math.Round(r.Amount, 2, MidpointRounding.AwayFromZero),
                         r.Reason ?? "", r.ItemsText ?? "")));
             }
@@ -107,7 +107,7 @@ internal static class OneCExportLoader
                     {
                         if (!seen.Add(r.Id) || (r.CreatedAt is { } at && (at.Date < from || at.Date > to)))
                             continue;
-                        receipts.Add(Receipt(r));
+                        receipts.Add(Receipt(r, receipts.Count + 1));
                     }
                     if (!hasNext || list.Count == 0)
                         break;
@@ -167,11 +167,11 @@ internal static class OneCExportLoader
                 OneCExport.Money(p.PriceValue), OneCExport.Money(p.PurchasePrice), OneCExport.Qty(p.Quantity)))
             .ToList();
 
-    private static OneCExport.ReceiptRow Receipt(SupplierReceipt r)
+    private static OneCExport.ReceiptRow Receipt(SupplierReceipt r, int order)
     {
         // 2026-11-26 (стресс-тест): без номера раньше в «Номер прихода» уходил весь служебный комментарий («№ …; накладная …; ЭСФ …») — теперь короткий номер
         var number = new[] { r.NumberDisplay, r.ServerNumber }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
-        return new OneCExport.ReceiptRow(r.Id, number ?? "№" + ShortId(r.Id), r.CreatedAt, r.SupplierName, r.SupplierDocNumber, OneCExport.Money(r.Total),
+        return new OneCExport.ReceiptRow(r.Id, number ?? Unnumbered(order), r.CreatedAt, r.SupplierName, r.SupplierDocNumber, OneCExport.Money(r.Total),
             r.Lines.Select(l =>
             {
                 var qty = OneCExport.Qty(l.Qty);
@@ -181,7 +181,8 @@ internal static class OneCExportLoader
             }).ToList(), r.EsfNumber);
     }
 
-    private static string ShortId(string id) => id.Length > 8 ? id[..8] : id;
+    /// <summary>2026-12-05: документ без номера — «без номера 3» (вместо обрезка служебного кода); порядковая цифра различает документы и связывает шапку со строками.</summary>
+    private static string Unnumbered(int order) => ReadableNames.NoNumber() + " " + order.ToString(CultureInfo.InvariantCulture);
 
     private static string? Str(JsonElement obj, string key) =>
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString())

@@ -170,6 +170,8 @@ public sealed class SideMenuViewModel : ViewModelBase
     /// <summary>2026-10-22 (закупки как в вебе): «Закупки» — права и режим как у «Склада», но не на «Старте» (на сайте закупки на
     /// «Старте» скрыты — платная услуга), скрывается в «Показывать разделы» (kassa.purchases).</summary>
     public bool CanViewPurchases => CanViewWarehouse && !NurMarketKassa.Services.TariffGate.PaidOnlyIfBought // 2026-12-04: и на «Мини», «Своё»
+                                    // 2026-12-04 (этап 1): склад «Мини» и «Своё» пришёл в кассу — закупок там нет и без связи
+                                    && (NurMarketKassa.Services.AppMode.OwnerSectionsInKassa || !NurMarketKassa.Services.TariffGate.IsMiniOrCustomPlan)
                                     && !NurMarketKassa.Services.SectionVisibility.IsHidden("kassa.purchases");
     public bool CanViewSettings => _permissions?.HasPermission(PosPermissions.ViewSettings) ?? true;
 
@@ -318,6 +320,23 @@ public sealed class SideMenuViewModel : ViewModelBase
 
     private ICommand? _navigateCartRemovalsCommand;
 
+    /// <summary>2026-12-04 (этап 1 «касса и программа владельца вместе»): пункт «Доп. функции» — «Старт», «Мини», «Своё», только владелец и администратор
+    /// (OwnerExtras.MenuAvailable); окно открывает главное окно кассы.</summary>
+    public Action? NavigateExtrasAction { get; set; }
+
+    private ICommand? _navigateExtrasCommand;
+
+    public ICommand NavigateExtrasCommand => _navigateExtrasCommand ??= new RelayCommand(() =>
+    {
+        CloseMenuCommand.Execute(null);
+        NavigateExtrasAction?.Invoke();
+    });
+
+    public bool CanViewExtras => NurMarketKassa.Services.OwnerExtras.MenuAvailable;
+
+    /// <summary>2026-12-04: «Удалено из чека» в основном меню; у кого есть «Доп. функции» — пункт переехал туда.</summary>
+    public bool ShowCartRemovalsItem => CanViewSettings && !CanViewExtras;
+
     public ICommand NavigateCartRemovalsCommand => _navigateCartRemovalsCommand ??= new RelayCommand(() =>
     {
         CloseMenuCommand.Execute(null);
@@ -414,6 +433,8 @@ public sealed class SideMenuViewModel : ViewModelBase
         // 2026-11-13 (живая проверка доступов, ошибка 1): «Настройки» и «Удалено из чека» (CanViewSettings — вычисляемое свойство) не обновлялись на лету, пока право не менялось
         // перезаходом. Все вычисляемые права меню уведомляются при каждом пересчёте (остальные — сохраняемые, ниже).
         OnPropertyChanged(nameof(CanViewSettings));
+        OnPropertyChanged(nameof(CanViewExtras));        // 2026-12-04
+        OnPropertyChanged(nameof(ShowCartRemovalsItem)); // 2026-12-04
         // 2026-09-26, разделение программ: склад, продажи, финансы, зарплата, ABC, клиенты, CRM и
         // пополнение — в программе владельца. В кассе они остаются только в автономном режиме
         // (см. AppMode.OwnerSectionsInKassa).
@@ -426,16 +447,18 @@ public sealed class SideMenuViewModel : ViewModelBase
         CanViewReturn = _permissions?.HasPermission(PosPermissions.EmployeeReturn) ?? true;
         // 2026-10-05, владелец: на «Старте» функции «Стандарта» подключаются пакетами (TariffGate.Packs).
         CanViewDeferredReceipts = NurMarketKassa.Services.TariffGate.CanUseDebts;
-        CanViewRestock = NurMarketKassa.Services.TariffGate.CanUseRestock && owner;
-        CanViewFinance = (_permissions?.HasPermission(PosPermissions.ViewAnalytics) ?? true) && NurMarketKassa.Services.TariffGate.CanUseSalesAnalytics && owner;
-        CanViewSalary = (_permissions?.HasPermission(PosPermissions.ViewSettings) ?? true) && NurMarketKassa.Services.TariffGate.CanUseSalary && owner;
-        CanViewSales = (_permissions?.HasPermission(PosPermissions.ViewSales) ?? true) && NurMarketKassa.Services.TariffGate.CanUseSalesAnalytics && owner;
-        CanViewClients = (_permissions?.HasPermission(PosPermissions.ViewClients) ?? true) && NurMarketKassa.Services.TariffGate.CanViewClients && owner;
+        // 2026-12-04 (этап 1): разделы владельца в кассе на «Мини» и «Своё» — только купленные (HasPackForKassaSection); остальные тарифы — как раньше.
+        static bool Pack(string slug) => NurMarketKassa.Services.TariffGate.HasPackForKassaSection(slug);
+        CanViewRestock = Pack(NurMarketKassa.Services.TariffGate.Packs.Restock) && owner;
+        CanViewFinance = (_permissions?.HasPermission(PosPermissions.ViewAnalytics) ?? true) && Pack(NurMarketKassa.Services.TariffGate.Packs.SalesAnalytics) && owner;
+        CanViewSalary = (_permissions?.HasPermission(PosPermissions.ViewSettings) ?? true) && Pack(NurMarketKassa.Services.TariffGate.Packs.Salary) && owner;
+        CanViewSales = (_permissions?.HasPermission(PosPermissions.ViewSales) ?? true) && Pack(NurMarketKassa.Services.TariffGate.Packs.SalesAnalytics) && owner;
+        CanViewClients = (_permissions?.HasPermission(PosPermissions.ViewClients) ?? true) && Pack(NurMarketKassa.Services.TariffGate.Packs.Clients) && owner;
         // 2026-11-13 (живая проверка доступов, замечание 7): «Оплата долга» — как «Клиенты и долги» на сайте: скрыта, когда выключены и «Клиенты», и «Долги».
         CanViewPayDebt = (_permissions?.HasPermission(PosPermissions.ViewSales) ?? true)
                          && ((_permissions?.HasPermission(PosPermissions.ViewClients) ?? true) || (_permissions?.HasPermission(PosPermissions.ViewDebts) ?? true))
                          && NurMarketKassa.Services.TariffGate.CanUseDebtBasics; // 2026-12-03: оплата долга — и на «Старте» без пакета
-        CanViewCrm = NurMarketKassa.Services.TariffGate.CanUseService && owner;
+        CanViewCrm = Pack(NurMarketKassa.Services.TariffGate.Packs.Service) && owner;
         // 2026-10-27, аудит С-17: «Логи и ошибки» — только с правом «Настройки» (владелец/админ).
         CanViewErrorLogs = NurMarketKassa.Services.TariffGate.CanUseService && (_permissions?.HasPermission(PosPermissions.ViewSettings) ?? true);
         CanViewRemoteSupport = NurMarketKassa.Services.TariffGate.CanUseService;

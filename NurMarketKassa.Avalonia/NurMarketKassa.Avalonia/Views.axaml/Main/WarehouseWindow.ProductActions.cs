@@ -77,6 +77,29 @@ public partial class WarehouseWindow
 
     private bool _openCardOnReceipts;
 
+    /// <summary>2026-12-05: «История товара» из меню строки — отдельное окно только для просмотра (правка товара не нужна, права на неё не требуются).</summary>
+    private bool _historyBusy;
+
+    private async void ProductHistory_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_historyBusy || sender is not Button { Tag: CatalogProductTileVm product } || string.IsNullOrWhiteSpace(product.Id))
+            return;
+        _historyBusy = true;
+        try
+        {
+            var dialog = NurMarketKassa.AvaloniaHost.Views.Dialogs.ProductHistoryWindow.ForProduct(product.Id, product.Title, product.Unit ?? "");
+            await NurMarketKassa.AvaloniaHost.Views.Dialogs.PosDialogHost.ShowAsync(dialog, this).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"История товара: окно не открылось — {ex}", "ERROR");
+        }
+        finally
+        {
+            _historyBusy = false;
+        }
+    }
+
     /// <summary>2026-10-30 (приёмка 1.17.66, мелочь): карточка товара открывалась дважды от одного действия (вживую 19:19:42: два ProductEditDialog с разницей 0,25 с) — второй
     /// щелчок/событие приходил, пока первый ещё догружал карточку с сервера. Пока карточка открывается или открыта, новые открытия игнорируются.</summary>
     private bool _editProductBusy;

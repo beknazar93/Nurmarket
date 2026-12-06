@@ -31,7 +31,8 @@ public partial class LabelPrintDialog : Window, INotifyPropertyChanged
     public ObservableCollection<DiscoveredPrinter> Printers { get; } = new();
 
     public string ProductName => _product.Title;
-    public string Barcode => _product.Barcode ?? "";
+    public string Barcode => _pluBarcode ?? _product.Barcode ?? "";
+    private readonly string? _pluBarcode; // 2026-12-04: «Штрихкод по ПЛУ» окна печати — код ценника весового товара
     // 2026-11-07 (живая проверка 1.17.81): в предпросмотре и печати «Этикетка…» цена шла как хранится («60.00 сом», точка) — теперь «60,00 сом», как на листе и в окне печати штрихкодов.
     public string PriceText => BarcodePrintCatalog.LabelPriceText(_product.PriceLine);
     public bool HasBarcode => !string.IsNullOrWhiteSpace(Barcode);
@@ -108,6 +109,7 @@ public partial class LabelPrintDialog : Window, INotifyPropertyChanged
     {
         _product = product;
         _template = LabelTemplateStore.Load();
+        _pluBarcode = BarcodePrintSettingsStore.Load().PluBarcode ? PluLabels.ShelfBarcode(product, CatalogCacheService.Products, out _) : null;
         InitializeComponent();
         DataContext = this;
 
@@ -147,7 +149,7 @@ public partial class LabelPrintDialog : Window, INotifyPropertyChanged
         // Подсказки — только если окно ещё ничего не сказало (нет штрихкода / предупреждение предпросмотра важнее).
         if (!string.IsNullOrEmpty(StatusMessage))
             return;
-        if (Printers.Count == 0)
+        if (Printers.All(x => x.NotDetected) && !resolution.IsReady) // 2026-12-05: пункты LPT «вручную» найденными не считаются
             StatusMessage = Tr.T("Не найдено ни одного установленного принтера в Windows.", "Windows'то бир дагы орнотулган принтер табылган жок.", "No printers are installed in Windows.", "Windows'ta yüklü yazıcı bulunamadı.", "Windows'da birorta ham o'rnatilgan printer topilmadi.");
         else if (!resolution.IsReady)
             StatusMessage = LabelPrinterSelector.HintText(resolution.State);
@@ -165,7 +167,7 @@ public partial class LabelPrintDialog : Window, INotifyPropertyChanged
         try
         {
             // 2026-10-29: Android/Linux — System.Drawing недоступен, картинку рисует Avalonia (LabelSceneRenderer).
-            Preview = LabelSceneRenderer.LabelPreview(ProductName, Barcode, PriceText, _template, Sku, Unit, StoreName);
+            Preview = LabelSceneRenderer.LabelPreview(ProductName, Barcode, PriceText, PluLabels.ForProduct(_template, _product), Sku, Unit, StoreName); // 2026-12-04: ПЛУ
 
             // Штрих-код не в выбранном формате / не напечатается — объясняем почему.
             var warning = BarcodeLabelService.DescribeBarcodeProblem(Barcode, _template);
@@ -207,7 +209,7 @@ public partial class LabelPrintDialog : Window, INotifyPropertyChanged
         StatusMessage = Tr.T("Печать…", "Басып чыгарылууда…", "Printing…", "Yazdırılıyor…", "Chop etilmoqda…");
         try
         {
-            var request = new LabelPrintRequest(ProductName, Barcode, PriceText, (int)(Copies ?? 1), SelectedPrinter.DevicePath, _template, Sku, Unit, StoreName);
+            var request = new LabelPrintRequest(ProductName, Barcode, PriceText, (int)(Copies ?? 1), SelectedPrinter.DevicePath, PluLabels.ForProduct(_template, _product), Sku, Unit, StoreName);
             var printerUsed = SelectedPrinter;
             var result = await Task.Run(() => BarcodeLabelService.Print(request)).ConfigureAwait(true);
             if (result == LabelPrintResult.Success)

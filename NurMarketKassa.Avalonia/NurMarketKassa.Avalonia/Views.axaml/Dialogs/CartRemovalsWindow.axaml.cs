@@ -136,21 +136,24 @@ public partial class CartRemovalsWindow : Window
         if (!string.IsNullOrWhiteSpace(r.Unit))
             qty += " " + r.Unit;
         var reason = ReasonText(r);
+        // 2026-12-05: подтверждение бейджем видно прямо в строке (на сенсоре подсказки нет) — второй строкой под причиной.
+        var senior = CartRemovalLogStore.Confirmations(r.ConfirmedBy).FirstOrDefault(c => c.Badge);
+        var shown = senior.Badge ? reason + "\n" + Tr.T($"Бейдж: {senior.Who}", $"Бейдж: {senior.Who}", $"Badge: {senior.Who}", $"Rozet: {senior.Who}", $"Beydj: {senior.Who}") : reason;
 
         var row = Themed(new Border
         {
             MinHeight = 44,
             Padding = new Thickness(12, 0),
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = BuildRow(time, string.IsNullOrWhiteSpace(r.Cashier) ? "—" : r.Cashier, r.Title, qty,
-                CartRemovalReasonDialog.FormatMoney(r.LineTotal), reason, isHeader: false),
+            Child = BuildRow(time, string.IsNullOrWhiteSpace(r.Cashier) ? "—" : StaffNames.Show(r.Cashier), r.Title, qty,
+                CartRemovalReasonDialog.FormatMoney(r.LineTotal), shown, isHeader: false),
         }, Border.BorderBrushProperty, "BrushBorder");
         ToolTip.SetTip(row, Tooltip(r, reason));
         return row;
     }
 
     /// <summary>Причина: из окна «Убрать из чека?» (с комментарием) или как убрали — очистка, удаление вкладки, смена.</summary>
-    private static string ReasonText(CartRemovalRecord r)
+    internal static string ReasonText(CartRemovalRecord r) // 2026-12-05: и для вкладки «Удалённые» карточки смены
     {
         var kind = r.Kind switch
         {
@@ -176,15 +179,24 @@ public partial class CartRemovalsWindow : Window
             r.Title,
             reason,
         };
-        if (!string.IsNullOrWhiteSpace(r.ConfirmedBy))
+        // 2026-12-05: подтверждений может быть два (окно PIN и окно кода), и подтверждение бывает бейджем старшего.
+        foreach (var (badge, name) in CartRemovalLogStore.Confirmations(r.ConfirmedBy))
         {
-            var who = r.ConfirmedBy == CartRemovalLogStore.ConfirmedBySiteCode
+            if (badge)
+            {
+                lines.Add(BadgeText(name));
+                continue;
+            }
+            var who = name == CartRemovalLogStore.ConfirmedBySiteCode
                 ? Tr.T("код с сайта", "сайттагы код", "code from the website", "web sitesindeki kod", "saytdagi kod")
-                : r.ConfirmedBy;
+                : name;
             lines.Add(Tr.T($"Код доступа: {who}", $"Кирүү коду: {who}", $"Access code: {who}", $"Erişim kodu: {who}", $"Kirish kodi: {who}"));
         }
         return string.Join("\n", lines);
     }
+
+    private static string BadgeText(string name) =>
+        Tr.T($"Бейдж старшего: {name}", $"Улуунун бейджи: {name}", $"Senior's badge: {name}", $"Yetkili rozeti: {name}", $"Katta xodim beydji: {name}");
 
     private Grid BuildRow(string time, string cashier, string title, string qty, string sum, string reason, bool isHeader)
     {

@@ -491,15 +491,13 @@ public partial class WarehouseWindow
                 T($"наценка {(sale - purchase).ToString("N0", RuCulture)} {som}", $"үстөк {(sale - purchase).ToString("N0", RuCulture)} {som}", $"markup {(sale - purchase).ToString("N0", RuCulture)} {som}",
                     $"kâr payı {(sale - purchase).ToString("N0", RuCulture)} {som}", $"ustama {(sale - purchase).ToString("N0", RuCulture)} {som}"), null, null),
             Card(T("Заканчивается", "Түгөнүп баратат", "Running low", "Tükenmek üzere", "Tugab bormoqda"), low.ToString("N0", RuCulture),
-                // 2026-11-06 (Б2-Т, живой тест Этапа 2): правило — «Минимальный остаток» карточки, а без него общий порог; подпись раньше называла только порог.
                 // 2026-11-11 (жалоба «по дизайну почему пустота»): в плитке — короткая суть, полная фраза и «нажмите, чтобы показать» — в подсказке (иначе плитка в 3 строки раздувала весь ряд).
-                T($"ниже минимума (<{CatalogProductTileVm.LowStockQuantityThreshold:0} без него)", $"минимумдан төмөн (жок болсо <{CatalogProductTileVm.LowStockQuantityThreshold:0})",
-                    $"below minimum (<{CatalogProductTileVm.LowStockQuantityThreshold:0} if none)", $"asgarinin altı (yoksa <{CatalogProductTileVm.LowStockQuantityThreshold:0})",
-                    $"minimaldan kam (yo'q bo'lsa <{CatalogProductTileVm.LowStockQuantityThreshold:0})"),
+                // 2026-12-05: одно правило с сервером — только товары с «Минимальным остатком»; общего порога 10 больше нет.
+                T("не выше минимума", "минимумдан жогору эмес", "at or below minimum", "asgaride veya altında", "minimumdan oshmaydi"),
                 low > 0 ? "BrushWarning" : null, "low",
-                T($"ниже минимального остатка (без него — меньше {CatalogProductTileVm.LowStockQuantityThreshold:0}) — нажмите, чтобы показать", $"минималдуу калдыктан төмөн (жок болсо — {CatalogProductTileVm.LowStockQuantityThreshold:0} кем) — көрсөтүү үчүн басыңыз",
-                    $"below the minimum stock (without it — under {CatalogProductTileVm.LowStockQuantityThreshold:0}) — click to show", $"asgari stokun altı (yoksa — {CatalogProductTileVm.LowStockQuantityThreshold:0} altı) — göstermek için tıklayın",
-                    $"minimal qoldiqdan kam (u bo'lmasa — {CatalogProductTileVm.LowStockQuantityThreshold:0} dan kam) — ko'rsatish uchun bosing")),
+                T("остаток больше нуля и не выше «Минимального остатка» карточки — нажмите, чтобы показать", "калдык нөлдөн көп жана карточканын «Минималдуу калдыгынан» жогору эмес — көрсөтүү үчүн басыңыз",
+                    "stock above zero and at or below the card's minimum — click to show", "stok sıfırın üstünde ve kartın asgari miktarında veya altında — göstermek için tıklayın",
+                    "qoldiq noldan katta va kartochkadagi minimumdan oshmaydi — ko'rsatish uchun bosing")),
             Card(T("Нет в наличии", "Калдыкта жок", "Out of stock", "Stokta yok", "Mavjud emas"), outOfStock.ToString("N0", RuCulture),
                 T("остаток 0", "калдык 0", "stock 0", "stok 0", "qoldiq 0"),
                 outOfStock > 0 ? "BrushDanger" : null, "out",

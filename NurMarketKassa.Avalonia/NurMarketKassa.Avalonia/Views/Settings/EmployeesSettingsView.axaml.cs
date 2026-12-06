@@ -337,7 +337,7 @@ public partial class EmployeesSettingsView : UserControl
                 {
                     await authApi.DeleteEmployeeAsync(employee.ServerId!);
                 }
-                catch (ApiException ex) when (ex.StatusCode is 400 or 403 or 404 or 429 or >= 500)
+                catch (ApiException ex) when (ex.StatusCode is 400 or 403 or 404 or 429 or >= 500 || EmployeeApiMessages.IsKnownConflict(ex)) // 2026-12-05: 409 last_admin / open_shift
                 {
                     throw new ApiException(EmployeeApiMessages.Describe(ex), ex.StatusCode, ex.Payload);
                 }

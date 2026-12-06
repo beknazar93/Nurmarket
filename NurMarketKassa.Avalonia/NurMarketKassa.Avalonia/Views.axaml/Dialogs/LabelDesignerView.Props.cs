@@ -531,6 +531,13 @@ public sealed partial class LabelDesignerView
             case LabelExtraKind.Brand:
                 _props.Children.Add(Hint(T("Бренд из карточки товара.", "Товар карточкасындагы бренд.", "Brand from the product card.", "Ürün kartındaki marka.", "Mahsulot kartasidagi brend.")));
                 break;
+            case LabelExtraKind.Plu: // 2026-12-04
+                _props.Children.Add(Hint(T("ПЛУ из карточки весового товара. У штучных товаров и товаров без ПЛУ элемент пустой.",
+                    "Салмактуу товардын карточкасындагы ПЛУ. Даана товарларда жана ПЛУсуз товарларда элемент бош.",
+                    "The PLU from a weighed product card. The element stays empty for piece goods and products without a PLU.",
+                    "Tartılı ürün kartındaki PLU. Adetli ürünlerde ve PLU'suz ürünlerde öğe boş kalır.",
+                    "Tortiladigan mahsulot kartasidagi PLU. Donali va PLU siz mahsulotlarda element bo'sh.")));
+                break;
             case LabelExtraKind.Cell:
                 _props.Children.Add(Hint(T("Ячейка из карточки товара («Автозапчасти»).", "Товар карточкасындагы уяча («Автозапчасти»).", "Cell from the product card (“Auto parts”).", "Ürün kartındaki hücre («Oto yedek parça»).", "Mahsulot kartasidagi katak («Avtoehtiyot qismlar»).")));
                 break;

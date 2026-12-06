@@ -8,31 +8,53 @@ public static partial class MarketplaceExtras
 {
     private static MarketplaceExtra Scales() => new()
     {
-        Tagline = T("Цены из программы владельца — сразу на весы с этикетками", "Ээсинин программасындагы баалар — дароо этикеткалуу таразага",
-            "Prices from the owner's program — straight to label scales", "Sahip programındaki fiyatlar — doğrudan etiketli teraziye", "Egasi dasturidagi narxlar — to'g'ridan-to'g'ri yorliqli taroziga"),
+        // 2026-12-04 (этап 4): где весы есть и в кассе, страница не говорит «только в программе владельца» — и тем, кто в кассе ещё только покупает (TariffGate.ScalesTextsNameKassa).
+        Tagline = NurMarketKassa.Services.TariffGate.ScalesTextsNameKassa
+            ? T("Цены — сразу на весы с этикетками, из кассы или программы владельца", "Баалар — кассадан же ээсинин программасынан дароо этикеткалуу таразага",
+                "Prices straight to label scales, from the till or the owner's program", "Fiyatlar kasadan veya sahip programından doğrudan etiketli teraziye", "Narxlar kassadan yoki egasi dasturidan to'g'ridan-to'g'ri yorliqli taroziga")
+            : T("Цены из программы владельца — сразу на весы с этикетками", "Ээсинин программасындагы баалар — дароо этикеткалуу таразага",
+                "Prices from the owner's program — straight to label scales", "Sahip programındaki fiyatlar — doğrudan etiketli teraziye", "Egasi dasturidagi narxlar — to'g'ridan-to'g'ri yorliqli taroziga"),
         Facts =
         [
             T("Штрих · Rongta · TM-30F", "Штрих · Rongta · TM-30F", "Shtrikh · Rongta · TM-30F", "Shtrikh · Rongta · TM-30F", "Shtrix · Rongta · TM-30F"),
             T("Цены на весы сами (до 3 мин)", "Баа таразага өзү кетет (3 мүн. чейин)", "Prices sent automatically, ≤ 3 min", "Fiyat kendiliğinden gider (≤ 3 dk)", "Narx o'zi ketadi (3 daqiqagacha)"),
             T("Входит в «Стандарт»", "«Стандарт» тарифине кирет", "Included in “Standard”", "«Standart» tarifine dahil", "«Standart» tarifiga kiradi"),
         ],
-        AutoNote = T("Цены уходят на весы из программы владельца. Включите автоотправку — поменяли цену, и весы обновятся сами не позже чем через 3 минуты (пока программа открыта). Взвешивание на кассе бесплатно.",
+        AutoNote = NurMarketKassa.Services.TariffGate.ScalesTextsNameKassa
+            ? T("Цены уходят на весы из кассы или программы владельца. Включите автоотправку в одной из них — поменяли цену, и весы обновятся сами не позже чем через 3 минуты (пока программа открыта). Взвешивание на кассе бесплатно.",
+                "Баа таразага кассадан же ээсинин программасынан кетет. Автожөнөтүүнү алардын биринде күйгүзүңүз — баа өзгөрсө, тараза өзү жаңыланат, көп дегенде 3 мүнөттө (программа ачык турганда). Кассада тартуу акысыз.",
+                "Prices go to the scales from the till or the owner's program. Turn auto-send on in one of them: change a price and the scale updates itself within 3 minutes (while the program is open). Weighing at the till is free.",
+                "Fiyatlar teraziye kasadan veya sahip programından gider. Otomatik gönderimi bunlardan birinde açın: fiyatı değiştirirsiniz, terazi en geç 3 dakikada kendiliğinden güncellenir (program açıkken). Kasada tartım ücretsizdir.",
+                "Narxlar taroziga kassadan yoki egasi dasturidan ketadi. Avtoyuborishni ulardan birida yoqing — narx o'zgarsa, tarozi o'zi yangilanadi, ko'pi bilan 3 daqiqada (dastur ochiq turganda). Kassada tortish bepul.")
+            : T("Цены уходят на весы из программы владельца. Включите автоотправку — поменяли цену, и весы обновятся сами не позже чем через 3 минуты (пока программа открыта). Взвешивание на кассе бесплатно.",
             "Баа ээсинин программасынан таразага кетет. Автожөнөтүүнү күйгүзүңүз — баа өзгөрсө, тараза өзү жаңыланат, көп дегенде 3 мүнөттө (программа ачык турганда). Кассада тартуу акысыз.",
             "Prices go to the scales from the owner's program. Turn on auto-send: change a price and the scale updates itself within 3 minutes (while the program is open). Weighing at the till is free.",
             "Fiyatlar sahip programından teraziye gider. Otomatik gönderimi açın: fiyatı değiştirirsiniz, terazi en geç 3 dakikada kendiliğinden güncellenir (program açıkken). Kasada tartım ücretsizdir.",
             "Narxlar egasi dasturidan taroziga ketadi. Avtoyuborishni yoqing — narx o'zgarsa, tarozi o'zi yangilanadi, ko'pi bilan 3 daqiqada (dastur ochiq turganda). Kassada tortish bepul."),
         Requirements =
         [
-            T("Весы с печатью этикеток (Штрих, Rongta, TM-30F) в одной сети с компьютером владельца",
-                "Этикетка басма тараза (Штрих, Rongta, TM-30F) ээсинин компьютери менен бир тармакта",
-                "A label-printing scale (Shtrikh, Rongta, TM-30F) on the same network as the owner's computer",
-                "Etiket basan terazi (Shtrikh, Rongta, TM-30F) sahibin bilgisayarıyla aynı ağda",
-                "Yorliq bosadigan tarozi (Shtrix, Rongta, TM-30F) egasi kompyuteri bilan bir tarmoqda"),
-            T("Программа владельца: настройки и отправка цен — только в ней, в кассе их нет",
-                "Ээсинин программасы: жөндөө жана баа жөнөтүү ошол жерде гана, кассада жок",
-                "The owner's program: setup and price sending are only there, not in the till",
-                "Sahip programı: ayarlar ve fiyat gönderimi yalnızca orada, kasada yok",
-                "Egasi dasturi: sozlash va narx yuborish faqat shu yerda, kassada yo'q"),
+            NurMarketKassa.Services.TariffGate.ScalesTextsNameKassa
+                ? T("Весы с печатью этикеток (Штрих, Rongta, TM-30F) в одной сети с компьютером, с которого отправляете",
+                    "Этикетка басма тараза (Штрих, Rongta, TM-30F) жөнөтө турган компьютер менен бир тармакта",
+                    "A label-printing scale (Shtrikh, Rongta, TM-30F) on the same network as the sending computer",
+                    "Etiket basan terazi (Shtrikh, Rongta, TM-30F) gönderim yapan bilgisayarla aynı ağda",
+                    "Yorliq bosadigan tarozi (Shtrix, Rongta, TM-30F) yuboradigan kompyuter bilan bir tarmoqda")
+                : T("Весы с печатью этикеток (Штрих, Rongta, TM-30F) в одной сети с компьютером владельца",
+                    "Этикетка басма тараза (Штрих, Rongta, TM-30F) ээсинин компьютери менен бир тармакта",
+                    "A label-printing scale (Shtrikh, Rongta, TM-30F) on the same network as the owner's computer",
+                    "Etiket basan terazi (Shtrikh, Rongta, TM-30F) sahibin bilgisayarıyla aynı ağda",
+                    "Yorliq bosadigan tarozi (Shtrix, Rongta, TM-30F) egasi kompyuteri bilan bir tarmoqda"),
+            NurMarketKassa.Services.TariffGate.ScalesTextsNameKassa
+                ? T("Настройки и отправка цен — в кассе (Настройки → Весы) или в программе владельца",
+                    "Жөндөө жана баа жөнөтүү — кассада (Жөндөөлөр → Тараза) же ээсинин программасында",
+                    "Setup and price sending are in the till (Settings → Scales) or in the owner's program",
+                    "Ayarlar ve fiyat gönderimi kasada (Ayarlar → Tartılar) veya sahip programında",
+                    "Sozlash va narx yuborish kassada (Sozlamalar → Tarozilar) yoki egasi dasturida")
+                : T("Программа владельца: настройки и отправка цен — только в ней, в кассе их нет",
+                    "Ээсинин программасы: жөндөө жана баа жөнөтүү ошол жерде гана, кассада жок",
+                    "The owner's program: setup and price sending are only there, not in the till",
+                    "Sahip programı: ayarlar ve fiyat gönderimi yalnızca orada, kasada yok",
+                    "Egasi dasturi: sozlash va narx yuborish faqat shu yerda, kassada yo'q"),
             T("Тариф «Стандарт» — входит; на «Старте», «Мини» и «Своё» — отдельное дополнение",
                 "«Стандарт» тарифине кирет; «Старт», «Мини», «Өзүмдүкү» тарифтеринде — өзүнчө кошумча",
                 "The “Standard” plan includes it; on “Start”, “Mini” and “Custom” it is a separate add-on",

@@ -30,6 +30,10 @@ public partial class MainWindow
     private int _midnightAttempts;
     private DateTime _midnightNextAttemptAt = DateTime.MinValue;
 
+    // 2026-12-05: плашка «Смена закрыта автоматически» держится до открытия следующей смены (раньше висела и после того, как смену открывали и закрывали снова).
+    private string? _midnightClosedNotice;
+    private string? _midnightClosedShiftId;
+
     /// <summary>Текст предупреждения для плашки в шапке (ApplyShiftAgeUi подставляет его вместо строки про возраст смены); пусто — предупреждения нет.</summary>
     private string _midnightWarnLine = "";
 
@@ -89,6 +93,8 @@ public partial class MainWindow
         {
             var id = _session.ActiveShiftId;
             var now = MidnightShiftRule.Now();
+            if (_session.IsShiftOpen && !string.Equals(id, _midnightClosedShiftId, StringComparison.OrdinalIgnoreCase))
+                DismissMidnightClosedNotice(); // смену открыли не через кассу (сервер, восстановление)
             if (!_session.IsShiftOpen || string.IsNullOrEmpty(id))
             {
                 if (_midnightShiftId is not null || _midnightWarnLine.Length > 0)
@@ -243,13 +249,16 @@ public partial class MainWindow
                 return;
             }
 
-            await ApplyShiftClosedAsync(EffectiveShiftCashBalance, allowWithoutShiftsRight: true, keepCart: true).ConfigureAwait(true);
-            if (!_session.IsShiftOpen)
+            // 2026-12-05: объявляем сразу после закрытия — раньше время бралось после окна Z (закрыли в 08:14, в тексте было 08:16).
+            var announced = false;
+            await ApplyShiftClosedAsync(EffectiveShiftCashBalance, allowWithoutShiftsRight: true, keepCart: true,
+                onClosed: () => { announced = true; AnnounceMidnightClosed(shiftId); }).ConfigureAwait(true);
+            if (announced || !_session.IsShiftOpen)
             {
-                var text = MidnightShiftTexts.Closed(MidnightShiftRule.Now());
-                PosLogger.Log("Автозакрытие смены: смена закрыта, чек в корзине сохранён.", "SHIFT");
-                _viewModel.Catalog.StatusText = text;
-                _prompts.ShowNotice(text, keep: true); // 2026-12-04: ночью нажать некому — плашка ждёт утра, ничего не останавливая
+                if (!announced)
+                    AnnounceMidnightClosed(shiftId); // смену успел закрыть сервер или другое окно
+                if (_midnightClosedNotice is { } text)
+                    _viewModel.Catalog.StatusText = text; // закрытие по пути пишет своё «Смена закрыта.»
                 ClearMidnightWarning();
             }
             else if (_midnightAttempts >= MidnightMaxAttempts)
@@ -271,5 +280,27 @@ public partial class MainWindow
         {
             Volatile.Write(ref _midnightClosing, 0);
         }
+    }
+
+    private void AnnounceMidnightClosed(string shiftId)
+    {
+        var cartKept = _viewModel.Basket.HasItems;
+        var text = MidnightShiftTexts.Closed(MidnightShiftRule.Now(), cartKept);
+        PosLogger.Log(cartKept ? "Автозакрытие смены: смена закрыта, чек в корзине сохранён." : "Автозакрытие смены: смена закрыта.", "SHIFT");
+        DismissMidnightClosedNotice();
+        _midnightClosedShiftId = shiftId;
+        _midnightClosedNotice = text;
+        _viewModel.Catalog.StatusText = text;
+        _prompts.ShowNotice(text, keep: true); // 2026-12-04: ночью нажать некому — плашка ждёт утра, ничего не останавливая
+    }
+
+    /// <summary>2026-12-05: открыли следующую смену — уведомление об автозакрытии прежней убираем.</summary>
+    private void DismissMidnightClosedNotice()
+    {
+        if (_midnightClosedNotice is not { } text)
+            return;
+        _midnightClosedNotice = null;
+        _midnightClosedShiftId = null;
+        _prompts.DismissNotice(text);
     }
 }

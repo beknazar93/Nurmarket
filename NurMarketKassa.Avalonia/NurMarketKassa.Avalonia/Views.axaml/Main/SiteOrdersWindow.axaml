@@ -190,7 +190,8 @@
                     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="DetailPanel" Margin="20,18" Spacing="4"/>
                     </ScrollViewer>
-                    <TextBlock x:Name="DetailEmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    <!-- 2026-12-04: без HorizontalAlignment="Center" — на 1024×768 и 1366×768 пропадала третья строка подсказки (перенос после замера). -->
+                    <TextBlock x:Name="DetailEmptyText" VerticalAlignment="Center" Margin="16,0"
                                TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" FontSize="14"
                                Foreground="{DynamicResource BrushTextSoft}"/>
                 </Grid>

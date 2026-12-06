@@ -300,6 +300,30 @@ public static class PrinterPortService
         return NetworkPrinterAddress.IsNetworkPort(normalized) ? NetworkPrinterAddress.Canonical(normalized) : normalized;
     }
 
+    /// <summary>2026-12-05: все имена устройств Windows (QueryDosDevice без имени) — чтобы найти LPT с любым номером. Не Windows — пусто.</summary>
+    public static IReadOnlyList<string> ListDosDeviceNames()
+    {
+        if (!OperatingSystem.IsWindows())
+            return [];
+        try
+        {
+            for (var size = 64 * 1024; size <= 1024 * 1024; size *= 4)
+            {
+                var buffer = new char[size];
+                var len = QueryDosDevice(null, buffer, (uint)buffer.Length);
+                if (len != 0)
+                    return new string(buffer, 0, (int)len).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+                if (Marshal.GetLastWin32Error() != 122)
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Device names not listed: {ex.GetType().Name}", "WARNING");
+        }
+        return [];
+    }
+
     /// <summary>Проверяет, существует ли LPT-устройство в системе (QueryDosDevice), не открывая порт.</summary>
     public static bool LptDeviceExists(string? rawPort)
     {
@@ -424,7 +448,7 @@ public static class PrinterPortService
         // copy /b — проверенный способ доставки сырых ESC/POS на параллельный порт.
         if (HardwarePortHelper.LooksLikeLptPort(port))
         {
-            WriteViaCopyCommand(port, payload);
+            WriteLpt(port, payload);
             return;
         }
 
@@ -455,6 +479,43 @@ public static class PrinterPortService
                 copyEx);
         }
     }
+
+    /// <summary>2026-12-05 (жалоба: встроенный принтер моноблока по LPT): сначала прежний copy /b, не прошёл — прямая запись в порт (cmd запрещён
+    /// на части моноблоков, а проверка имени порта могла ошибиться). Принтер не забрал данные (PrinterStalledException) — второй раз не шлём.</summary>
+    private static void WriteLpt(string port, byte[] payload)
+    {
+        Exception copyError;
+        try
+        {
+            WriteViaCopyCommand(port, payload);
+            return;
+        }
+        catch (InvalidOperationException ex)
+        {
+            copyError = ex;
+        }
+
+        try
+        {
+            using var stream = OpenDeviceStream(port);
+            stream.Write(payload, 0, payload.Length);
+            stream.Flush();
+            Thread.Sleep(50);
+            PosLogger.Log($"{port}: copy /b не прошёл ({copyError.Message}); прямая запись в порт OK, bytes={payload.Length}", "PRINTER");
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(LptFailedText(port, copyError.Message, (ex.InnerException ?? ex).Message), copyError);
+        }
+    }
+
+    /// <summary>Понятная ошибка LPT: что проверить на месте и технические причины обоих способов.</summary>
+    public static string LptFailedText(string port, string copyReason, string directReason) => Tr.T(
+        $"Не удалось напечатать на {port}. Проверьте: принтер включён; в «Диспетчере устройств → Порты (COM и LPT)» есть {port}; параллельный порт включён в BIOS; если там принтер виден как COM или USB — выберите его. Причина: {copyReason} Прямая запись: {directReason}",
+        $"{port} портуна басып чыгаруу мүмкүн болгон жок. Текшериңиз: принтер күйүк; «Диспетчер устройств → Порты (COM и LPT)» ичинде {port} бар; BIOS'то параллелдүү порт күйгүзүлгөн; принтер ал жерде COM же USB катары көрүнсө — ошону тандаңыз. Себеби: {copyReason} Түз жазуу: {directReason}",
+        $"Could not print to {port}. Check: the printer is on; {port} is listed in Device Manager → Ports (COM & LPT); the parallel port is enabled in BIOS; if the printer shows there as COM or USB, choose that. Reason: {copyReason} Direct write: {directReason}",
+        $"{port} bağlantı noktasına yazdırılamadı. Kontrol edin: yazıcı açık; Aygıt Yöneticisi → Bağlantı Noktaları (COM ve LPT) altında {port} var; BIOS'ta paralel port etkin; yazıcı orada COM veya USB olarak görünüyorsa onu seçin. Neden: {copyReason} Doğrudan yazma: {directReason}",
+        $"{port} portiga chop etib bo'lmadi. Tekshiring: printer yoqilgan; «Qurilmalar dispetcheri → Portlar (COM va LPT)» ichida {port} bor; BIOS'da parallel port yoqilgan; printer u yerda COM yoki USB bo'lib ko'rinsa — o'shani tanlang. Sabab: {copyReason} To'g'ridan-to'g'ri yozish: {directReason}");
 
     private static Stream OpenDeviceStream(string port)
     {
@@ -649,5 +710,5 @@ public static class PrinterPortService
         IntPtr hTemplateFile);
 
     [DllImport("kernel32.dll", EntryPoint = "QueryDosDeviceW", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern uint QueryDosDevice(string lpDeviceName, [Out] char[] lpTargetPath, uint ucchMax);
+    private static extern uint QueryDosDevice(string? lpDeviceName, [Out] char[] lpTargetPath, uint ucchMax);
 }

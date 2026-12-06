@@ -435,7 +435,9 @@ public static class CompanyModules
             return false;
         if (!force && now - _lastAttemptUtc < MinGap)
             return Current() is not null;
-        if (!await Gate.WaitAsync(0, ct).ConfigureAwait(false))
+        // 2026-12-05: обязательное перечитывание (force: после 409 version_conflict, после пробного периода, по кнопке) ждёт идущий запрос и читает заново — раньше оно
+        // молча возвращало false, и повтор «Включить» уходил со старой версией («изменили в другом месте»). Фоновое (без force) по-прежнему не становится в очередь.
+        if (!await Gate.WaitAsync(force ? Timeout.Infinite : 0, ct).ConfigureAwait(false))
             return false;
         try
         {

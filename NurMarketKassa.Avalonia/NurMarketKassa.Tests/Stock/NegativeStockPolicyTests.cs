@@ -9,6 +9,7 @@ namespace NurMarketKassa.Tests.Stock;
 
 /// <summary>2026-11-21, владелец: «если товара нет на складе, кассир может продавать в минус». Настройка «Продавать товар без остатка (в минус)» (SellWithoutStock, по умолчанию включена):
 /// остаток 0 и сверх остатка, весовой 0 кг, лимит «+» в строке чека, поле allow_negative_stock в теле pos/checkout. Выключено — всё как раньше.</summary>
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class NegativeStockPolicyTests
 {
     private static void With(bool enabled, Action body)

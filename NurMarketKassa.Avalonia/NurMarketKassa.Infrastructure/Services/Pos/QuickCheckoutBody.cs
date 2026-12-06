@@ -7,6 +7,22 @@ using System.Text.Json.Nodes;
 
 namespace NurMarketKassa.Services;
 
+/// <summary>2026-12-05: чем внесена безналичная предоплата долга — payment.prepayment_method (mbank | optima | obank | bakai | transfer). Банк в окне «В долг» кассир
+/// не выбирает, поэтому всегда transfer. Наличная предоплата поле не несёт.</summary>
+public static class PrepaymentMethod
+{
+    public const string Field = "prepayment_method";
+    public const string Bank = "transfer";
+
+    /// <summary>Тело старого пути (pos/sales/{id}/checkout/).</summary>
+    public static void AddTo(IDictionary<string, string> body, string? paymentMethod, string? nonCashReceived)
+    {
+        if (string.Equals(paymentMethod, "debt", StringComparison.OrdinalIgnoreCase)
+            && decimal.TryParse(nonCashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var card) && card > 0.005m)
+            body[Field] = Bank;
+    }
+}
+
 /// <summary>
 /// 2026-09-28, BE-11: тело запроса «продажа одним запросом» (POST api/main/pos/checkout/) из
 /// снимка чека кассы. Формат выяснен у сервера запросами с неполным телом (400 перечисляет поля)
@@ -25,9 +41,9 @@ namespace NurMarketKassa.Services;
 /// Размер/цвет одежды (2026-10-04) — "variant": uuid варианта в позиции; сервер списывает остаток и товара, и размера.
 /// Всё, чего новый адрес не умеет, возвращает null — такой чек идёт старым путём
 /// (sales/start → позиции → скидка → checkout):
-/// поштучная продажа из пачки (sale_package_id сервер здесь не знает), «Доп. услуга» с
-/// отрицательной ценой («Расход» — сервер отвечает «Укажите цену позиции»), строка без товара,
+/// поштучная продажа из пачки (sale_package_id сервер здесь не знает), строка без товара,
 /// которая не «Доп. услуга», товар с не-UUID id (локальные комплекты), нулевое количество.
+/// 2026-12-05 (negative_price): «Доп. услуга» с минусом («Расход», Trade-in) строкой не уходит — её сумма идёт скидкой на чек (<see cref="ExpenseLines"/>).
 /// </summary>
 public static class QuickCheckoutBody
 {
@@ -50,7 +66,8 @@ public static class QuickCheckoutBody
         bool printReceipt,
         out string? unsupportedReason,
         string? objectId = null,
-        bool overrideCreditLimit = false)
+        bool overrideCreditLimit = false,
+        bool keepExpenseLines = false)
     {
         unsupportedReason = null;
         if (string.IsNullOrWhiteSpace(paymentMethod))
@@ -78,9 +95,22 @@ public static class QuickCheckoutBody
             // штрихкодам — в чеке кассы это разные строки, см. ReceiptSnapshotCartEditor.AddProduct)
             // уходят одной позицией: так сервер получает ровно то же, что и до разделения строк.
             var byProductAndPrice = new Dictionary<string, JsonObject>(StringComparer.OrdinalIgnoreCase);
+            // 2026-12-05 (строгий режим сервера, negative_price): строки с минусом уходят скидкой на чек. Досылка очереди (keepExpenseLines, "offline": true) оставляет строку
+            // как есть — сервер сам делает из неё скидку, — но только если своей скидки на чек нет: иначе минус и скидка шли бы вместе.
+            var expense = ExpenseLines.Has(root);
+            var keepNegative = expense && keepExpenseLines && CartTotalsCalculator.Calculate(root).OrderDiscount < 0.005;
+            var expenseAsDiscount = expense && !keepNegative;
+            if (expenseAsDiscount && ExpenseLines.IsUnpayable(root))
+            {
+                unsupportedReason = "«Расход» не меньше суммы товаров (итог чека не больше нуля)";
+                return null;
+            }
+
             foreach (var it in CartDisplayHelper.EnumerateItems(root))
             {
-                var line = TryBuildLine(it, out unsupportedReason);
+                if (expenseAsDiscount && ExpenseLines.IsExpense(it))
+                    continue;
+                var line = TryBuildLine(it, out unsupportedReason, keepNegative);
                 if (line == null)
                     return null;
                 if (line["product"] is JsonValue productValue && productValue.TryGetValue<string>(out var product)
@@ -151,6 +181,16 @@ public static class QuickCheckoutBody
                 body[key] = number.ToString("0.00", CultureInfo.InvariantCulture);
             }
 
+            // 2026-12-05: «Расход» / Trade-in и скидка чека — одной суммой order_discount_total, ровно до итога, который видит кассир (процент заменяется суммой).
+            if (expenseAsDiscount)
+            {
+                body.Remove("order_discount_percent");
+                body.Remove("order_discount_total");
+                var replaced = QuantityRules.RoundMoney((decimal)ComputeTotal(body) - (decimal)CartTotalsCalculator.Calculate(root).TotalDue);
+                if (replaced > 0m)
+                    body["order_discount_total"] = replaced.ToString("0.00", CultureInfo.InvariantCulture);
+            }
+
             var method = paymentMethod.Trim();
             var payment = new JsonObject { ["method"] = method };
             var received = Money(cashReceived);
@@ -174,6 +214,9 @@ public static class QuickCheckoutBody
                 var card = Math.Min(prepaid, decimal.TryParse(Money(nonCashReceived), NumberStyles.Any, CultureInfo.InvariantCulture, out var nc) ? nc : 0m);
                 payment["cash_amount"] = (prepaid - card).ToString("0.00", CultureInfo.InvariantCulture);
                 payment["card_amount"] = card.ToString("0.00", CultureInfo.InvariantCulture);
+                // 2026-12-05 (ответ бэкенда): без prepayment_method сервер считает предоплату долга наличной (чек №2198 записан как cash 20 + debt 30) и завышает наличные смены.
+                if (card > 0m)
+                    payment[PrepaymentMethod.Field] = PrepaymentMethod.Bank;
             }
 
             // 2026-11-21 («Базар», модуль currencies; ответ сервера 20.11 В.19): наличные приняты в валюте (USD/RUB/CNY) — payment.payments[] с amount в сомах и currency / amount_currency / rate.
@@ -246,6 +289,9 @@ public static class QuickCheckoutBody
                     o.Remove(name);
                 o.Remove(NegativeStockPolicy.BodyField);
                 o.Remove(ExpectedTotalField); // 2026-11-27: признак pos_quote мог «мигнуть» между попытками — ключ повтора от него не зависит // 2026-11-21: настройку могли переключить между первой попыткой и повтором — ключ повтора от неё не зависит
+                // 2026-12-05: prepayment_method в отпечаток не входит — запись «неясная оплата», сделанная до обновления без этого поля, должна повториться тем же ключом (нал/безнал различают cash_amount/card_amount).
+                if (o["payment"] is JsonObject paid)
+                    paid.Remove(PrepaymentMethod.Field);
                 // 2026-11-13 (сервер sn1311): серийники в отпечаток не входят — флаг electronics_2026_11 мог «мигнуть» между первой попыткой и повтором, ключ повтора от него не зависит.
                 if (o["items"] is JsonArray items)
                     foreach (var item in items)
@@ -278,6 +324,22 @@ public static class QuickCheckoutBody
         return result;
     }
 
+    /// <summary>2026-12-05: повтор ключа, первая отправка которого шла ещё без prepayment_method (запись с диска до обновления): тело повторяется как было — иначе
+    /// сервер ответил бы 409 idempotency_conflict вместо прежней продажи.</summary>
+    public static bool LacksPrepaymentMethod(string? bodyJson)
+    {
+        if (string.IsNullOrWhiteSpace(bodyJson))
+            return false;
+        try
+        {
+            return JsonNode.Parse(bodyJson) is JsonObject o && o["payment"] is JsonObject paid && !paid.ContainsKey(PrepaymentMethod.Field);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>2026-11-06: ставит в тело ровно зафиксированные поля устройства (лишние убирает): повтор оплаты тем же ключом уходит с тем же телом, даже если признак сервера «мигнул».</summary>
     public static void ReplaceDeviceFields(JsonObject body, IReadOnlyDictionary<string, JsonNode?> fields)
     {
@@ -289,7 +351,7 @@ public static class QuickCheckoutBody
         }
     }
 
-    private static JsonObject? TryBuildLine(JsonElement it, out string? unsupportedReason)
+    private static JsonObject? TryBuildLine(JsonElement it, out string? unsupportedReason, bool allowNegativeCustom = false)
     {
         unsupportedReason = null;
         var name = CartDisplayHelper.ItemName(it);
@@ -310,7 +372,7 @@ public static class QuickCheckoutBody
             }
 
             var customPrice = CartDisplayHelper.UnitPrice(it);
-            if (customPrice < 0)
+            if (customPrice < 0 && !allowNegativeCustom) // 2026-12-05: строка с минусом — только в досылке "offline": true
             {
                 unsupportedReason = $"«{name}»: «Доп. услуга» с отрицательной ценой";
                 return null;

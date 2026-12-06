@@ -16,6 +16,9 @@ public interface IUserPrompts
     /// пока не нажмут «ОК» в окне, и само это окно считалось «открытым окном». <paramref name="keep"/> = true — плашка не гаснет, пока её не нажмут.
     /// Реализация по умолчанию (для заглушек) — обычное предупреждение.</summary>
     void ShowNotice(string message, bool keep = false) => ShowToast(message, isWarning: true);
+
+    /// <summary>2026-12-05: убрать плашку <see cref="ShowNotice"/> с этим текстом (повод прошёл). Где плашек нет — ничего.</summary>
+    void DismissNotice(string message) { }
     void ShowError(string message);
 
     /// <summary>Запрашивает пароль кассы (Company.cashier_password) для подтверждения
@@ -28,4 +31,12 @@ public interface IUserPrompts
     /// не сравнение с одним заранее известным паролем. Нужен для личных кодов доступа сотрудников
     /// (EmployeeAccessGate), где верных значений несколько.</summary>
     Task<bool> ConfirmWithCodeAsync(string title, string message, Func<string, bool> validator);
+
+    /// <summary>2026-12-05: то же окно кода при удалении из чека, но касса принимает в нём и скан бейджа администратора или владельца.
+    /// Реализация по умолчанию (заглушки, Android) — только код.</summary>
+    async Task<RemovalConfirmation> ConfirmRemovalWithCodeAsync(string title, string message, Func<string, bool> validator) =>
+        new(await ConfirmWithCodeAsync(title, message, validator).ConfigureAwait(true), null);
 }
+
+/// <summary>2026-12-05: ответ окна подтверждения удаления: разрешено ли и имя старшего, если подтвердили бейджем (иначе null).</summary>
+public readonly record struct RemovalConfirmation(bool Granted, string? BadgeApprover);

@@ -14,6 +14,21 @@ public static class ReceiptLabelsUi
     /// <summary>Печать этикеток работает на этой платформе (в Android-кассе кнопки нет).</summary>
     public static bool Supported => LabelPrinterSelector.PrintingSupported;
 
+    /// <summary>2026-12-04: заголовок окна печати — какая накладная (<paramref name="what"/>) и от кого.</summary>
+    public static string Caption(string what, string? supplier) => string.IsNullOrWhiteSpace(supplier) ? what : what + " · " + supplier.Trim();
+
+    /// <summary>Накладная в приёмке, ещё не проведена (с номером документа поставщика, если введён).</summary>
+    public static string DraftText(string? supplierDocNumber)
+    {
+        var number = supplierDocNumber?.Trim() is { Length: > 0 } n ? " № " + n : "";
+        return T($"Этикетки: приёмка{number} (ещё не проведена)", $"Этикеткалар: кабыл алуу{number} (али өткөрүлгөн эмес)", $"Labels: receiving{number} (not posted yet)",
+            $"Etiketler: mal kabul{number} (henüz kaydedilmedi)", $"Yorliqlar: qabul{number} (hali o'tkazilmagan)");
+    }
+
+    /// <summary>Только что проведённый приход.</summary>
+    public static string PostedText(DateTime at) => T($"Этикетки: приход от {at:dd.MM.yyyy HH:mm}", $"Этикеткалар: {at:dd.MM.yyyy HH:mm} кирүү", $"Labels: delivery of {at:dd.MM.yyyy HH:mm}",
+        $"Etiketler: {at:dd.MM.yyyy HH:mm} girişi", $"Yorliqlar: {at:dd.MM.yyyy HH:mm} kirimi");
+
     public static string ButtonText => T("🏷 Ценники", "🏷 Баа белгилери", "🏷 Price tags", "🏷 Fiyat etiketleri", "🏷 Narx yorliqlari");
 
     public static string ButtonTip => T("Печать ценников и штрихкодов на товары накладной: копий столько, сколько принято (можно изменить в окне печати).",

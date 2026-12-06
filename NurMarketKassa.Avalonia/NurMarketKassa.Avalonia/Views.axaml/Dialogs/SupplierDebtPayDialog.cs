@@ -77,6 +77,7 @@ public sealed class SupplierDebtPayDialog : Window
 
         var note = new TextBlock
         {
+            // 2026-12-06 (живая проверка): расход по оплате долга сервер пишет в «Основную кассу компании» (остаток кассы изменился ровно на сумму оплаты) — подпись прежняя.
             Text = T("Деньги спишутся расходом из основной кассы компании. Платить можно частями — остаток долга останется у поставщика, оплату можно повторить.",
                 "Акча компаниянын негизги кассасынан чыгым катары чыгат. Бөлүп-бөлүп төлөөгө болот — карыздын калганы жеткирүүчүдө калат, төлөөнү кайталаса болот.",
                 "The money is written off as an expense from the company's main till. You can pay in parts — the rest of the debt stays with the supplier and you can pay again.",

@@ -12,7 +12,11 @@ namespace NurMarketKassa.Services;
 public enum BarcodeFilter { All, WithBarcode, WithoutBarcode, WithProblems, Scanned }
 
 /// <summary>Один штрихкод товара для выбора на карточке: основной или дополнительный (alternate_barcodes).</summary>
-public sealed record BarcodeChoice(string Code, bool IsMain, string? VariantName, double Quantity = 0, bool IsSize = false, double? Price = null);
+public sealed record BarcodeChoice(string Code, bool IsMain, string? VariantName, double Quantity = 0, bool IsSize = false, double? Price = null)
+{
+    /// <summary>2026-12-04: внутренний код ценника по ПЛУ (в карточке товара его нет).</summary>
+    public bool IsPlu { get; init; }
+}
 
 /// <summary>Товар, поставленный в печать: сам товар, выбранный штрихкод и число копий.</summary>
 public sealed record BarcodePrintItem(CatalogProductTileVm Product, string? Barcode, int Copies, string? VariantName = null, double VariantQuantity = 0, double? VariantPrice = null)
@@ -71,6 +75,15 @@ public static class BarcodePrintCatalog
             var text = string.Join(", ", new[] { hit.Variant.Size?.Trim(), hit.Variant.Color?.Trim() }.Where(x => !string.IsNullOrWhiteSpace(x)));
             list.Add(new BarcodeChoice(code!, false, text.Length == 0 ? null : text, 0, true, hit.Variant.Price is > 0 ? hit.Variant.Price : null));
         }
+        return list;
+    }
+
+    /// <summary>2026-12-04: то же с «Штрихкодом по ПЛУ» (<paramref name="pluBarcode"/>): у весового товара с ПЛУ первым — код ценника.</summary>
+    public static List<BarcodeChoice> Choices(CatalogProductTileVm p, bool pluBarcode)
+    {
+        var list = Choices(p);
+        if (pluBarcode && PluLabels.ShelfBarcode(p, CatalogCacheService.Products, out _) is { } code)
+            list.Insert(0, new BarcodeChoice(code, false, null) { IsPlu = true });
         return list;
     }
 
@@ -238,7 +251,7 @@ public static class BarcodePrintCatalog
             percent = p.DiscountPercent;
         }
         var cell = p.Part is { Location.Length: > 0 } part ? part.Location : null;
-        return (price, new LabelItemData(string.IsNullOrWhiteSpace(p.Brand) ? null : p.Brand!.Trim(), old, percent, cell));
+        return (price, new LabelItemData(string.IsNullOrWhiteSpace(p.Brand) ? null : p.Brand!.Trim(), old, percent, cell, Plu: PluLabels.PluFor(p)));
     }
 
     /// <summary>Данные одного товара для листа A4. «Скидка (зачеркнуть старую цену)»: если у товара есть скидка (discount_percent

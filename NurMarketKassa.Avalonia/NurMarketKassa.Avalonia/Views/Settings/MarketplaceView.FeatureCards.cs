@@ -328,7 +328,7 @@ public partial class MarketplaceView
         }
 
         // 2026-11-30 (задача I): весы — отдельное дополнение на «Старте», «Мини» и «Своё» (раньше только «Старт»).
-        if (NurMarketKassa.Services.TariffGate.ScalesIncludedInPlan)
+        if (NurMarketKassa.Services.TariffGate.ScalesIncludedInPlan || NurMarketKassa.Services.TariffGate.ScalesAutonomousKassa) // 2026-12-05
             return;
 
         _scalesCard = BuildScalesCard();

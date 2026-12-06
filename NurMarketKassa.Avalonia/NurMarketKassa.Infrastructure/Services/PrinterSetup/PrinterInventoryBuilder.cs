@@ -67,12 +67,12 @@ public static class PrinterInventoryBuilder
                 : PrinterCandidateKind.Other;
             var brand = PrinterUsbCatalog.GuessBrand(TryVid(p.DevicePath), p.Label);
             var role = PrinterUsbCatalog.GuessRole(p.Label);
-            result.Add(new PrinterCandidate(kind, p.Label, p.DevicePath, null, null, null, null, brand, role, PrinterUsbCatalog.LanguageFor(role)));
+            result.Add(new PrinterCandidate(kind, p.Label, p.DevicePath, null, null, null, null, brand, role, PrinterUsbCatalog.LanguageFor(role)) { NotDetected = p.NotDetected });
         }
 
         // Сверху — то, что скорее всего и есть принтер кассы: USB (с очередью или без), затем Xprinter и сеть, COM/LPT — в конце.
         return result
-            .OrderBy(c => c.Kind switch
+            .OrderBy(c => c.NotDetected ? 9 : c.Kind switch // 2026-12-05: «выбрать вручную (не обнаружен)» — в самом низу
             {
                 PrinterCandidateKind.UsbWithoutQueue => 0,
                 PrinterCandidateKind.WindowsQueue when c.Usb is not null => 1,

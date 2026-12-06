@@ -39,6 +39,9 @@ public sealed partial class PosCheckoutService
     /// даже если признак сервера checkout_branch в это время «мигнул»: ключ повтора не зависит от этих полей (см. <see cref="QuickCheckoutBody.Fingerprint(string)"/>).</summary>
     private Dictionary<string, System.Text.Json.Nodes.JsonNode?>? _quickKeyDevice;
 
+    /// <summary>2026-12-05: первая отправка под этим ключом ушла без payment.prepayment_method (запись с диска до обновления) — повтор идёт без него.</summary>
+    private bool _quickKeyWithoutPrepayMethod;
+
     /// <summary>Ключ, на который сервер дважды ответил 500 в этой оплате (см. TryQuickCheckoutAsync).</summary>
     private string? _quickKeyAbandonedOn500;
 
@@ -56,6 +59,7 @@ public sealed partial class PosCheckoutService
         _quickKeyFingerprint = null;
         _quickKeyDevice = null;
         _quickKeyMaybeSent = null;
+        _quickKeyWithoutPrepayMethod = false;
     }
 
     /// <summary>null — быстрый путь не применим или сервер отказал по существу: вызывающий идёт
@@ -140,12 +144,14 @@ public sealed partial class PosCheckoutService
                 _quickKey = restoredKey;
                 _quickKeyMaybeSent = restoredKey;
                 _quickKeyDevice = QuickCheckoutBody.DeviceFields(pendingBody); // поля устройства — как в первой попытке (с диска)
+                _quickKeyWithoutPrepayMethod = QuickCheckoutBody.LacksPrepaymentMethod(pendingBody); // 2026-12-05
                 PosLogger.Log($"PAY quick: повтор неясной оплаты ({pendingQuick.Method}) тем же ключом {restoredKey}.", "PAYMENT");
             }
             else
             {
                 _quickKey = Guid.NewGuid().ToString("N");
                 _quickKeyDevice = QuickCheckoutBody.DeviceFields(body.ToJsonString());
+                _quickKeyWithoutPrepayMethod = false;
             }
             _quickKeyFingerprint = normalized;
         }
@@ -153,6 +159,8 @@ public sealed partial class PosCheckoutService
         // Тело уходит с теми полями устройства, что были при создании ключа (а не с теми, что дал признак в эту секунду).
         if (_quickKeyDevice is not null)
             QuickCheckoutBody.ReplaceDeviceFields(body, _quickKeyDevice);
+        if (_quickKeyWithoutPrepayMethod && body["payment"] is System.Text.Json.Nodes.JsonObject paymentNode)
+            paymentNode.Remove(PrepaymentMethod.Field); // 2026-12-05: тем же телом, что и первая отправка этого ключа
         var fingerprint = body.ToJsonString(); // записывается на диск вместе с ключом; сравнивается всегда через QuickCheckoutBody.Fingerprint
 
         var key = _quickKey;
@@ -653,6 +661,9 @@ public sealed partial class PosCheckoutService
             ClearUnknown();
     }
 
+    /// <summary>2026-12-05: сколько оплата ждёт сверку прерванной оплаты по ключу.</summary>
+    private static readonly TimeSpan InFlightLookupBudget = TimeSpan.FromSeconds(2);
+
     /// <summary>2026-10-29 (В-1): запись «в полёте» осталась с прошлого запуска кассы (или от прерванной оплаты) — сверяем исход по ключу
     /// (api/main/idempotency/{key}/). null — оплату можно продолжать (запись снята либо кассир уже предупреждён, а повтор пойдёт тем же ключом,
     /// поэтому второй продажи не будет). Иначе — отказ с предупреждением кассиру.</summary>
@@ -662,7 +673,10 @@ public sealed partial class PosCheckoutService
         var outcome = IdempotencyOutcome.Unknown;
         if (_salesApi is IPosQuickCheckoutApi lookupApi && !OfflineModeHelper.SellLocally)
         {
-            try { outcome = await lookupApi.PosIdempotencyLookupAsync(record.QuickKey!, ct).ConfigureAwait(false); }
+            // 2026-12-05 (ТЗ «оплата на плохой связи», п. 3): сверка идёт до окна ожидания — кассир ждёт её не дольше 2 с (было 8 с); не успела — исход «неизвестен», как без связи.
+            using var lookupBudget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            lookupBudget.CancelAfter(InFlightLookupBudget);
+            try { outcome = await lookupApi.PosIdempotencyLookupAsync(record.QuickKey!, lookupBudget.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { PosLogger.Log($"PAY: сверка прерванной оплаты по ключу {record.QuickKey} не удалась: {ex.Message}", "WARNING"); }
         }

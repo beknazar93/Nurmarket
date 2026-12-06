@@ -16,6 +16,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using AvKey = Avalonia.Input.Key; // 2026-10-24: System.Windows.Input.Key тоже виден
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.Models.Pos;
@@ -212,6 +213,7 @@ public partial class ProductEditDialog
         }
         // Цена продажи не указана — спрашиваем явно (было: товар молча сохранялся с ценой 0 и пробивался на кассе бесплатно).
         var oldPrice = _existing is null ? 0 : LocalCartService.ParsePrice(_existing.PriceLine);
+        var zeroPriceConfirmed = false; // 2026-12-05 (строгий режим сервера): «Сохранить без цены» — это и есть разрешение allow_zero_price
         if ((saleValue ?? 0) <= 0 && (_existing is null || oldPrice > 0))
         {
             var withoutPrice = await PosConfirmDialog.ShowModalAsync(this,
@@ -225,6 +227,7 @@ public partial class ProductEditDialog
                 Tr.T("Вернуться", "Артка", "Go back", "Geri dön", "Orqaga")).ConfigureAwait(true);
             if (!withoutPrice)
                 return;
+            zeroPriceConfirmed = true;
         }
 
         _isSaving = true;
@@ -365,6 +368,7 @@ public partial class ProductEditDialog
                 Kind = _kind,
                 BundleItems = _kind == "bundle" ? _bundleItems.ToList() : null,
             };
+            request.AllowZeroPrice = zeroPriceConfirmed; // 2026-12-05
             ApplyAutoPartRequest(request); // 2026-11-20 (ТЗ «Автозапчасти», АЗ4/АЗ5): attributes / storage_location / related_input — только сфера «Автозапчасти» и только изменённое
 
             if (OfflineModeHelper.UseLocalOperations)
@@ -378,7 +382,9 @@ public partial class ProductEditDialog
             {
                 // 2026-09-16, по репорту пользователя ("долгое добавление и зависание") — см.
                 // CreateNewProductLocalFirstAsync.
-                await CreateNewProductLocalFirstAsync(request).ConfigureAwait(true);
+                // 2026-12-05 (строгий режим сервера): отказ по штрихкоду / цене — вопрос и повтор с разрешением.
+                if (!(await SaveWithConfirmAsync(request, async () => { await CreateNewProductLocalFirstAsync(request).ConfigureAwait(true); return true; }).ConfigureAwait(true)).Saved)
+                    return;
             }
             else
             {
@@ -440,7 +446,10 @@ public partial class ProductEditDialog
                 // 2026-11-03 (С-06, В-13): запись карточки — ForegroundWriteAsync: запрос НЕ отменяется. Ответа нет 8 с — окно закрывается («Сохранение продолжается»),
                 // итог придёт плашкой, каталог обновится сам по окончании. Раньше «Сохранить» была серой до ~110 с.
                 var updateId = _existing.Id;
-                var write = await ServerAnswerWait.ForegroundWriteAsync("products/update", t => _catalogApi.UpdateProductAsync(updateId, request, t)).ConfigureAwait(true);
+                var (updated, write) = await SaveWithConfirmAsync(request, // 2026-12-05: отказ по штрихкоду / цене — вопрос и повтор с разрешением
+                    () => ServerAnswerWait.ForegroundWriteAsync("products/update", t => _catalogApi.UpdateProductAsync(updateId, request, t))).ConfigureAwait(true);
+                if (!updated)
+                    return;
                 SavedProductId = updateId; // 2026-11-07: склад обновит в каталоге только этот товар (без полной загрузки)
                 ApplyNoFactoryMark(updateId); // 2026-11-21
                 RememberSerialsAfterSave(updateId, request); // 2026-11-13 (сервер sn1311)
@@ -509,6 +518,39 @@ public partial class ProductEditDialog
                 $"Ürün kaydedildi, ancak kategori kaldırılmadı: {why}", $"Mahsulot saqlandi, lekin kategoriya olib tashlanmadi: {why}"), isWarning: true);
     }
 
+    /// <summary>2026-12-05 (строгий режим сервера): сервер не принимает товар без разрешения (barcode_checksum / price_zero / price_below_cost) — спрашиваем и повторяем
+    /// с флагом. Отказ пользователя — окно остаётся с причиной (без цен из ответа сервера). Повторный отказ с уже данным разрешением — не спрашиваем по кругу.</summary>
+    private async Task<(bool Saved, T Result)> SaveWithConfirmAsync<T>(ProductEditRequest request, Func<Task<T>> save)
+    {
+        while (true)
+        {
+            try
+            {
+                return (true, await save().ConfigureAwait(true));
+            }
+            catch (ProductRefusalException refusal) when (!IsAllowed(request, refusal.Code))
+            {
+                PosLogger.Log($"PRODUCT save: сервер ждёт подтверждения ({refusal.Code}) для «{request.Name}».", "WAREHOUSE");
+                if (!await ReceivingDecisionPrompt.ConfirmAllowAsync(this, ProductRefusals.Question(refusal.Code)).ConfigureAwait(true))
+                {
+                    ErrorMessage = refusal.Message;
+                    StatusMessage = "";
+                    return (false, default!);
+                }
+                request.AllowInvalidBarcode |= refusal.Code == ProductRefusals.BarcodeChecksum;
+                request.AllowZeroPrice |= refusal.Code == ProductRefusals.PriceZero;
+                request.AllowBelowCost |= refusal.Code == ProductRefusals.PriceBelowCost;
+            }
+        }
+    }
+
+    private static bool IsAllowed(ProductEditRequest r, string code) => code switch
+    {
+        ProductRefusals.BarcodeChecksum => r.AllowInvalidBarcode,
+        ProductRefusals.PriceZero => r.AllowZeroPrice,
+        _ => r.AllowBelowCost,
+    };
+
     private readonly Dictionary<string, string> _createKeys = new(); // 2026-11-01 (С-03): ключи повтора создания по содержимому карточки
 
     /// <summary>Мгновенное создание нового товара: короткая попытка создать на сервере (несколько
@@ -522,7 +564,8 @@ public partial class ProductEditDialog
     {
         // 2026-11-01 (аудит 10 из 10, С-03): один ключ повтора на создание — и для быстрой попытки, и для фонового повтора.
         // Приёмка С-03: ключ держим на всё время диалога, пока ввод не изменился (повторное «Сохранить» после ошибки/таймаута — тот же ключ).
-        var createSignature = string.Join("|", request.Name, request.Barcode, request.Article, request.Unit, request.Quantity, request.Price, request.PurchasePrice, request.Kind);
+        var createSignature = string.Join("|", request.Name, request.Barcode, request.Article, request.Unit, request.Quantity, request.Price, request.PurchasePrice, request.Kind,
+            request.AllowInvalidBarcode, request.AllowZeroPrice, request.AllowBelowCost); // 2026-12-05: с разрешением тело другое — ключ новый
         if (!_createKeys.TryGetValue(createSignature, out var createKey))
             _createKeys[createSignature] = createKey = Guid.NewGuid().ToString("N");
         request.IdempotencyKey = createKey;

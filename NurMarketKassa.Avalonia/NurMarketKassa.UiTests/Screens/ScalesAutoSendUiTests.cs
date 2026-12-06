@@ -109,9 +109,14 @@ public sealed class ScalesAutoSendUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
         var slug = $"{(lang == AppLanguage.Kyrgyz ? "ky" : "ru")}-{width}x{height}";
-        var window = new ScalesPluWindow();
+        // 2026-12-04 (этап 4): здесь — окно программы владельца (галочка включает сразу). В кассе у той же галочки своё согласие и свой признак — KassaScalesUiTests.
+        var isOwner = typeof(AppMode).GetProperty(nameof(AppMode.IsOwner))!;
+        var savedIsOwner = AppMode.IsOwner;
+        isOwner.SetValue(null, true);
+        ScalesPluWindow? window = null;
         try
         {
+            window = new ScalesPluWindow();
             using var _ = UiShot.Render(window, new UiSize(width, height));
             UiShot.Settle(10);
             Save(window, "window-" + slug);
@@ -139,8 +144,9 @@ public sealed class ScalesAutoSendUiTests : IDisposable
         }
         finally
         {
-            window.Close();
+            window?.Close();
             UiShot.Pump();
+            isOwner.SetValue(null, savedIsOwner);
         }
     }
 

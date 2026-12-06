@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.ViewModels;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Models;
@@ -315,6 +316,19 @@ public sealed class BackgroundReceiptsWindow : Window
             ? T("Исправьте данные: вернуть строки в приёмку.", "Маалыматтарды оңдоңуз: саптарды кабыл алууга кайтарыңыз.",
                 "Fix the data: return the lines to receiving.", "Verileri düzeltin: satırları mal kabule geri alın.", "Ma'lumotlarni tuzating: qatorlarni qabulga qaytaring.")
             : "";
+        // 2026-12-05 (строгий режим сервера): повторная накладная — не «исправьте данные», а вопрос кассиру (кнопка «Провести ещё раз»).
+        var duplicate = !job.ForeignCompany && job.NeedsDuplicateDecision;
+        if (duplicate)
+            rejectedHint = ReceiptDuplicate.Describe(job.State.Duplicate) + " " + T("Приход не проведён: «Провести ещё раз» или верните строки в приёмку.",
+                "Кирүү өткөрүлгөн жок: «Кайра өткөрүү» же саптарды кабыл алууга кайтарыңыз.", "The delivery was not posted: “Post again” or return the lines to receiving.",
+                "Mal kabul işlenmedi: «Yine de işle» veya satırları mal kabule geri alın.", "Kirim o'tkazilmadi: «Yana o'tkazish» yoki qatorlarni qabulga qaytaring.");
+        var refused = !job.ForeignCompany && !duplicate && job.NeedsAllowDecision;
+        if (refused)
+            rejectedHint = T("Сервер ждёт подтверждения: «Сохранить всё равно» или исправьте данные (верните строки в приёмку).",
+                "Сервер ырастоо күтүүдө: «Баары бир сактоо» же маалыматты оңдоңуз (саптарды кабыл алууга кайтарыңыз).",
+                "The server needs confirmation: “Save anyway” or fix the data (return the lines to receiving).",
+                "Sunucu onay bekliyor: «Yine de kaydet» veya verileri düzeltin (satırları mal kabule geri alın).",
+                "Server tasdiq kutmoqda: «Baribir saqlash» yoki ma'lumotni tuzating (qatorlarni qabulga qaytaring).");
         var noticeText = row.NoticeText.Length > 0 ? row.NoticeText : rejectedHint;
         row.Notice.Text = noticeText;
         row.Notice.IsVisible = noticeText.Length > 0;
@@ -331,7 +345,12 @@ public sealed class BackgroundReceiptsWindow : Window
 
         var own = !job.ForeignCompany;
         var needsAttention = job.Status is ReceivingJobStatus.Failed or ReceivingJobStatus.Partial or ReceivingJobStatus.NeedsCheck;
-        row.Retry.IsVisible = own && needsAttention && !job.IsRejectedByServer; // 2026-10-29: «Повторить» — только для сети/5xx
+        row.Retry.IsVisible = own && needsAttention && (!job.IsRejectedByServer || duplicate || refused); // 2026-10-29: «Повторить» — только для сети/5xx; 2026-12-05: и вопросы кассиру
+        row.Retry.Content = duplicate
+            ? T("Провести ещё раз", "Кайра өткөрүү", "Post again", "Yine de işle", "Yana o'tkazish")
+            : refused
+                ? T("Сохранить всё равно", "Баары бир сактоо", "Save anyway", "Yine de kaydet", "Baribir saqlash")
+                : T("Повторить", "Кайра аракет", "Retry", "Tekrar dene", "Qayta urinish");
         row.TakeBack.IsVisible = own && needsAttention
             && job.Lines.Any(l => l.Outcome is ReceivingLineOutcome.Rejected or ReceivingLineOutcome.Pending);
         row.Dismiss.IsVisible = own && job.IsFinal;
@@ -349,11 +368,21 @@ public sealed class BackgroundReceiptsWindow : Window
 
     // ------------------------------------------------------------------ действия
 
-    private void OnRetry(Row row)
+    private async void OnRetry(Row row)
     {
         try
         {
             row.NoticeText = "";
+            if (row.Job.NeedsDecision) // 2026-12-05: повторная накладная / отказ, снимаемый подтверждением — только с ответом кассира
+            {
+                if (!await ReceivingDecisionPrompt.ResolveAsync(this, row.Job).ConfigureAwait(true)
+                    && BackgroundReceivingQueue.Instance.Snapshot().FirstOrDefault(j => j.Id == row.Id) is { NeedsDecision: false })
+                    SetNotice(row, T("Разрешение сохранено. Верните строки в приёмку и проведите их ещё раз.", "Уруксат сакталды. Саптарды кабыл алууга кайтарып, кайра өткөрүңүз.",
+                        "The permission is saved. Return the lines to receiving and post them again.", "İzin kaydedildi. Satırları mal kabule geri alıp tekrar işleyin.",
+                        "Ruxsat saqlandi. Qatorlarni qabulga qaytarib, yana o'tkazing."));
+                Refresh();
+                return;
+            }
             if (!BackgroundReceivingQueue.Instance.Retry(row.Id))
                 SetNotice(row, T("Повторять нечего: приход уже проведён. Верните оставшиеся строки в приёмку или уберите задачу.",
                     "Кайталоого эч нерсе жок: кирүү өткөрүлгөн. Калган саптарды кабыл алууга кайтарыңыз же тапшырманы алып салыңыз.",
@@ -388,6 +417,8 @@ public sealed class BackgroundReceiptsWindow : Window
             }
 
             var job = row.Job;
+            var wasDuplicate = job.NeedsDuplicateDecision;
+            var wasUndecided = job.NeedsDecision && job.PostedCount == 0;
             var lines = BackgroundReceivingQueue.Instance.TakeBackLines(row.Id);
             if (lines.Count == 0)
             {
@@ -410,6 +441,17 @@ public sealed class BackgroundReceiptsWindow : Window
             }
             foreach (var line in lines)
                 vm.ReceivingLines.Insert(0, line);
+            if (wasDuplicate)
+            {
+                // 2026-12-05: номер накладной возвращается вместе со строками — без него сервер повтор уже не заметит.
+                if (string.IsNullOrWhiteSpace(vm.ReceivingSupplierDocNumber))
+                {
+                    vm.ReceivingSupplierDocNumber = job.State.SupplierDocNumber;
+                    vm.ReceivingSupplierDocDate = job.State.SupplierDocDate;
+                }
+            }
+            if (wasUndecided)
+                InvoiceEditorWindow.BackgroundPosting.Finalize(job, declined: true);
 
             try
             {
@@ -462,6 +504,8 @@ public sealed class BackgroundReceiptsWindow : Window
                     return;
             }
             BackgroundReceivingQueue.Instance.Dismiss(row.Id);
+            if (job.NeedsDecision && job.PostedCount == 0)
+                InvoiceEditorWindow.BackgroundPosting.Finalize(job, declined: true); // 2026-12-05: кассир отказался подтверждать
             Refresh();
         }
         catch (Exception ex)

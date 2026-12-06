@@ -26,6 +26,10 @@ internal static class ReplayErrorPolicy
     /// <param name="hasJsonPayload">Тело ответа — JSON-объект/массив (так отвечает NurCRM). HTML, пустое тело, текст — ответ не от NurCRM.</param>
     internal static ReplayVerdict Classify(int? status, bool hasJsonPayload)
     {
+        // 2026-12-05 (строгий режим сервера): 426 «сборка устарела» — не отказ по этому чеку: он ждёт в очереди до обновления программы, а не уходит в «Ошибку отправки».
+        if (status == 426)
+            return ReplayVerdict.RetryNotifyOwner;
+
         // Нет ответа, 5xx, таймаут шлюза, «слишком много запросов», «ключ ещё выполняется» (409/423/425) и 401 (сессия — не вина чека).
         if (status is null or >= 500 or 401 or 408 or 409 or 423 or 425 or 429)
             return ReplayVerdict.Retry;
@@ -52,6 +56,11 @@ internal static class ReplayErrorPolicy
     /// <summary>Лимит времени на пересборку серверной корзины одного чека при досылке старым путём: большой чек (сотни позиций, по
     /// запросу на позицию) не держит очередь дольше этого срока — уходит в конец и пробуется на следующем проходе.</summary>
     internal static readonly TimeSpan ReplayRebuildBudget = TimeSpan.FromSeconds(60);
+
+    /// <summary>2026-12-05 (ТЗ «оплата на плохой связи», п. 1): кассир теперь ждёт подготовку большого чека не дольше 6 с — досылка обязана успевать то, что раньше успевала
+    /// оплата (25 с + 0,35 с на позицию, не больше 3 мин); обычные чеки — прежние 60 с.</summary>
+    internal static TimeSpan RebuildBudget(int lines) =>
+        TimeSpan.FromSeconds(Math.Max(ReplayRebuildBudget.TotalSeconds, Math.Min(180, 25 + 0.35 * lines)));
 
     /// <summary>Не повторять сразу после запуска кассы: при старте не гоняем долгие повторы одним проходом.</summary>
     internal static readonly TimeSpan AutoRetryStartupGrace = TimeSpan.FromMinutes(2);

@@ -561,6 +561,11 @@ public static class DocumentNumbering
     /// <summary>Прежний короткий код прихода (первые 8 знаков id) — пока постоянный номер неизвестен.</summary>
     public static string ShortCode(string? id) => string.IsNullOrEmpty(id) ? "" : (id.Length >= 8 ? id[..8] : id).ToUpperInvariant();
 
+    /// <summary>2026-12-05: что показать вместо номера. Пока постоянный номер неизвестен, <paramref name="number"/> — обрезок служебного кода документа:
+    /// на экране и в печати вместо него «без номера». Поиск, имена файлов и комментарии на сервер — по-прежнему с кодом.</summary>
+    public static string Shown(string number, string? id) =>
+        StaffNames.IsServiceId(id) && string.Equals(number, ShortCode(id), StringComparison.OrdinalIgnoreCase) ? ReadableNames.NoNumber() : number;
+
     public static string SearchKey(DocSeries series, string? id) => Store.SearchKey(series, id);
 
     public static bool MatchesQuery(DocSeries series, string? id, string? query) => Store.MatchesQuery(series, id, query);

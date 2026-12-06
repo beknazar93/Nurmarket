@@ -144,6 +144,11 @@
                         <TextBlock Classes="field-label" Text="{DynamicResource common.printer}"/>
                         <ComboBox x:Name="PrinterCombo" HorizontalAlignment="Stretch"/>
                     </StackPanel>
+                    <!-- 2026-12-04: ПЛУ весовых товаров; видны, когда в каталоге есть весовые с ПЛУ. Тексты — в коде. -->
+                    <StackPanel x:Name="PluPanel" Spacing="2" IsVisible="False">
+                        <CheckBox x:Name="PluCheck" Click="Plu_Changed"/>
+                        <CheckBox x:Name="PluBarcodeCheck" Click="Plu_Changed"/>
+                    </StackPanel>
                     <TextBlock x:Name="StatusText" FontSize="12.5"
                                Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                 </StackPanel>

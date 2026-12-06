@@ -37,6 +37,13 @@ public sealed class ReceiptEditorWindow : Window
     private readonly ComboBox _qrAlign = new() { Classes = { "TouchComboBox" }, Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBox _qrCaption = new() { Classes = { "ModernTextBox" }, Height = 44, MaxLength = 40 };
 
+    // 2026-12-04 (компактный чек по примеру владельца): вид чека продажи — черновик до «Сохранить»; компактный в предпросмотре рисуется картинкой, как печатается.
+    private bool _compact;
+    private readonly ComboBox _receiptStyle = new() { Name = "ReceiptStyleCombo", Classes = { "TouchComboBox" }, Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
+
+    /// <summary>Какой вид чека записан при «Сохранить».</summary>
+    public bool SavedCompact { get; private set; }
+
     /// <summary>Тесты: подмена вопроса «Сбросить отступы и QR?» (настоящее окно не открываем). Возвращает true — подтвердили.</summary>
     public static Func<string, Task<bool>>? ConfirmOverride { get; set; }
 
@@ -55,10 +62,11 @@ public sealed class ReceiptEditorWindow : Window
     private static string L(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
     /// <param name="look">Стартовые значения (страница «Печать» передаёт ещё не сохранённые правки карточки); null — из настроек.</param>
-    public ReceiptEditorWindow(ReceiptTapeLook? look = null)
+    public ReceiptEditorWindow(ReceiptTapeLook? look = null, bool? compact = null)
     {
         _look = look ?? ReceiptTapeLook.From(UserPreferences.Instance);
         SavedLook = _look;
+        _compact = SavedCompact = compact ?? UserPreferences.Instance.ReceiptCompact;
         _template = ReceiptTemplateEngine.Load();
         _paperMm = ReceiptPaperProfile.NormalizePaperWidthMm(UserPreferences.Instance.ReceiptPaperWidthMm);
 
@@ -76,12 +84,20 @@ public sealed class ReceiptEditorWindow : Window
         _paper80.IsChecked = _paperMm == ReceiptPaperProfile.Paper80mm;
         _paper58.IsCheckedChanged += (_, _) => { if (_paper58.IsChecked == true) { _paperMm = ReceiptPaperProfile.Paper58mm; RefreshPreview(); } };
         _paper80.IsCheckedChanged += (_, _) => { if (_paper80.IsChecked == true) { _paperMm = ReceiptPaperProfile.Paper80mm; RefreshPreview(); } };
-        var paperRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        var paperRow = new WrapPanel { Orientation = Orientation.Horizontal };
+        _paper58.Margin = new Thickness(12, 0, 0, 0);
+        _paper80.Margin = new Thickness(12, 0, 0, 0);
         paperRow.Children.Add(new TextBlock { Text = L("Предпросмотр для ленты:", "Алдын ала көрүү — лента:", "Preview for paper:", "Önizleme — kağıt:", "Oldindan ko‘rish — lenta:"), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 });
         paperRow.Children.Add(_paper58);
         paperRow.Children.Add(_paper80);
 
+        _receiptStyle.Items.Add(new ComboBoxItem { Content = L("Обычный", "Кадимки", "Standard", "Standart", "Oddiy") });
+        _receiptStyle.Items.Add(new ComboBoxItem { Content = L("Компактный", "Ыкчам", "Compact", "Kompakt", "Ixcham") });
+        _receiptStyle.SelectedIndex = _compact ? 1 : 0;
+        _receiptStyle.SelectionChanged += (_, _) => { if (_receiptStyle.SelectedIndex < 0) return; _compact = _receiptStyle.SelectedIndex == 1; RefreshPreview(); };
+
         var left = new StackPanel { Spacing = 10 };
+        left.Children.Add(Card(L("Вид чека продажи", "Сатуу чегинин көрүнүшү", "Sales receipt layout", "Satış fişi görünümü", "Savdo cheki ko‘rinishi"), ReceiptTapeSettingsCard.StyleHint, _receiptStyle));
         left.Children.Add(Card(L("Блоки чека", "Чектин блоктору", "Receipt blocks", "Fiş blokları", "Chek bloklari"),
             L("Галочка — печатать блок. Стрелки — переставить. Нажмите на блок, чтобы настроить его вид.",
               "Белги — блокту басуу. Жебелер — жылдыруу. Көрүнүшүн жөндөө үчүн блокту басыңыз.",
@@ -112,7 +128,7 @@ public sealed class ReceiptEditorWindow : Window
                 "Printer paper width is set in “Print → Receipt printer”; here it is preview only.",
                 "Yazıcı kağıt genişliği «Yazdırma → Fiş yazıcısı» bölümünde seçilir; burada yalnızca önizleme.",
                 "Printer lentasi kengligi «Chop etish → Chek printeri» da tanlanadi; bu yerda — faqat oldindan ko‘rish."),
-            FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 400, // правая колонка — с горизонтальной прокруткой, без предела ширины текст не переносился бы
+            FontSize = 12, TextWrapping = TextWrapping.Wrap,
         });
         right.Children.Add(new TextBlock
         {
@@ -123,8 +139,9 @@ public sealed class ReceiptEditorWindow : Window
                 "Printer shunday chop etadi (namuna; nom, manzil, STIR va kassir — sizniki)."),
             FontSize = 12, TextWrapping = TextWrapping.Wrap,
         });
-        right.Children.Add(_paperHost);
-        var rightScroll = new ScrollViewer { Content = right, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Padding = new Thickness(8, 0, 0, 0) };
+        // 2026-12-04 (живая проверка: пояснения справа обрезались): по горизонтали прокручивается только бумага — тексты колонки переносятся по её ширине.
+        right.Children.Add(new ScrollViewer { Name = "ReceiptPaperScroll", Content = _paperHost, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        var rightScroll = new ScrollViewer { Content = right, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = new Thickness(8, 0, 0, 0) };
 
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), MinHeight = 320, MaxHeight = 560 };
         Grid.SetColumn(leftScroll, 0);
@@ -345,13 +362,15 @@ public sealed class ReceiptEditorWindow : Window
         // Пустое/нечисловое значение не меняет прежнее (Pick), значения всегда 0–30 мм.
         _top.ValueChanged += (_, _) => { if (_loading) return; _look = _look with { TopMm = ReceiptMargins.Pick(_top.Value, _look.TopMm) }; RefreshPreview(); };
         _bottom.ValueChanged += (_, _) => { if (_loading) return; _look = _look with { BottomMm = ReceiptMargins.Pick(_bottom.Value, _look.BottomMm) }; RefreshPreview(); };
-        _qrSize.SelectionChanged += (_, _) => { if (_loading || _qrSize.SelectedIndex < 0) return; _look = _look with { QrSize = _qrSize.SelectedIndex }; };
-        _qrAlign.SelectionChanged += (_, _) => { if (_loading || _qrAlign.SelectedIndex < 0) return; _look = _look with { QrAlign = _qrAlign.SelectedIndex }; };
+        _qrSize.SelectionChanged += (_, _) => { if (_loading || _qrSize.SelectedIndex < 0) return; _look = _look with { QrSize = _qrSize.SelectedIndex }; if (_compact) RefreshPreview(); };
+        _qrAlign.SelectionChanged += (_, _) => { if (_loading || _qrAlign.SelectedIndex < 0) return; _look = _look with { QrAlign = _qrAlign.SelectedIndex }; if (_compact) RefreshPreview(); };
         _qrCaption.TextChanged += (_, _) =>
         {
             if (_loading) return;
             var t = (_qrCaption.Text ?? "").Trim();
             _look = _look with { QrCaption = string.Equals(t, ReceiptQrSizes.Caption(null), StringComparison.Ordinal) ? null : t };
+            if (_compact)
+                RefreshPreview();
         };
 
         var reset = SectionCards.Secondary(L("Сбросить отступы и QR", "Отступтарды жана QR'ди кайтаруу", "Reset margins and QR", "Boşlukları ve QR'ı sıfırla", "Chetlar va QR ni qaytarish"));
@@ -415,6 +434,11 @@ public sealed class ReceiptEditorWindow : Window
         RenderedReceipt receipt;
         try
         {
+            if (_compact)
+            {
+                ShowCompactPreview();
+                return;
+            }
             receipt = ReceiptSample.Render(_template, _paperMm);
         }
         catch (Exception ex)
@@ -452,6 +476,27 @@ public sealed class ReceiptEditorWindow : Window
         _paper.Children.Add(new Border { Name = "ReceiptCutLine", Height = 1, Background = Brushes.Gray, Opacity = 0.6 }); // линия отреза
     }
 
+    /// <summary>2026-12-04: компактный чек — картинка, нарисованная тем же растром, что идёт на принтер (QR слева, реквизиты справа).</summary>
+    private void ShowCompactPreview()
+    {
+        const double scale = 0.6; // точка принтера → пиксель предпросмотра
+        var dots = ReceiptPaperProfile.GetRasterWidthPixels(_paperMm);
+        var text = ReceiptSample.BuildText(_template, _paperMm, compact: true);
+        using var picture = CompactReceiptRaster.RenderReceipt(text, dots, ReceiptPaperProfile.GetCharWidth(_paperMm),
+            qrUrl: UserPreferences.Instance.PrintReceiptLinkQr ? ReceiptQrSizes.TestUrl : null, look: _look);
+        using var png = new MemoryStream(CompactReceiptRaster.ToPng(picture));
+        var image = new Image { Name = "ReceiptCompactImage", Source = new Avalonia.Media.Imaging.Bitmap(png), Width = dots * scale, Height = picture.Height * scale, Stretch = Stretch.Fill };
+        RenderOptions.SetBitmapInterpolationMode(image, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
+
+        const double pxPerMm = scale * 8; // 8 точек на миллиметр ленты
+        _paper.Children.Clear();
+        _paperHost.Width = dots * scale + 20;
+        _paper.Children.Add(new Border { Name = "ReceiptTopGap", Height = _look.TopMm * pxPerMm });
+        _paper.Children.Add(image);
+        _paper.Children.Add(new Border { Name = "ReceiptBottomGap", Height = _look.BottomMm * pxPerMm });
+        _paper.Children.Add(new Border { Name = "ReceiptCutLine", Height = 1, Background = Brushes.Gray, Opacity = 0.6 });
+    }
+
     private void SetStatus(string text, bool error)
     {
         _status.Text = text;
@@ -468,7 +513,9 @@ public sealed class ReceiptEditorWindow : Window
         {
             _look.ApplyTo(prefs);
             TestPrintLookProbe?.Invoke(ReceiptTapeLook.From(prefs));
-            var text = ReceiptSample.BuildText(_template, UserPreferences.Instance.ReceiptPaperWidthMm);
+            var text = ReceiptSample.BuildText(_template, UserPreferences.Instance.ReceiptPaperWidthMm, _compact);
+            if (_compact)
+                text = ReceiptShareLink.Attach(text, ReceiptQrSizes.TestUrl); // 2026-12-04: на пробном компактном чеке виден и блок с QR
             string? error;
             if (TestPrintOverride is { } hook)
                 error = await hook(text);
@@ -499,18 +546,22 @@ public sealed class ReceiptEditorWindow : Window
     {
         var prefs = UserPreferences.Instance;
         var keep = (prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm, prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption);
+        var keepCompact = prefs.ReceiptCompact;
         try
         {
+            prefs.ReceiptCompact = _compact; // 2026-12-04: вид чека — вместе с отступами и QR
             // 2026-12-02: отступы и QR пишутся в те же настройки, что и карточка на странице «Печать»; шаблон сохраняет их на диск вместе с собой (SaveToDisk).
             _look.ApplyTo(prefs);
             ReceiptTemplateEngine.Save(_template);
             SavedLook = ReceiptTapeLook.From(prefs);
+            SavedCompact = _compact;
             Saved = true;
             Close();
         }
         catch (Exception ex)
         {
             (prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm, prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption) = keep;
+            prefs.ReceiptCompact = keepCompact;
             SetStatus(ex.Message, true);
         }
     }
@@ -518,5 +569,6 @@ public sealed class ReceiptEditorWindow : Window
     // Для тестов: текущий черновик и выбранный блок.
     public ReceiptTemplate DraftForTests => _template;
     public ReceiptTapeLook LookForTests => _look;
+    public bool CompactForTests { get => _compact; set => _receiptStyle.SelectedIndex = value ? 1 : 0; }
     public void SelectForTests(string id) { _selected = id; Rebuild(); }
 }

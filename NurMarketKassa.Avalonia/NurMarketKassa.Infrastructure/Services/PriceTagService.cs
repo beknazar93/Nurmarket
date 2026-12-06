@@ -46,7 +46,9 @@ public sealed record PriceTagData(
     string? StoreName = null,
     // 2026-11-12 (ХМ7): строка «цена за упаковку» и подпись упаковки — только у вида HardwareUnitPack; у остальных null (ценники как раньше).
     string? PackPriceText = null,
-    string? PackLabel = null);
+    string? PackLabel = null,
+    // 2026-12-04: PLU весового товара — крупная полоса «ПЛУ N» внизу ценника; null — ценник как раньше.
+    int? Plu = null);
 
 public sealed record PriceTagPrintRequest(
     PriceTagKind Kind,
@@ -98,6 +100,18 @@ public static partial class PriceTagService
         if (dpi != BarcodeLabelService.Dpi)
             g.ScaleTransform(dpi / (float)BarcodeLabelService.Dpi, dpi / (float)BarcodeLabelService.Dpi);
 
+        // 2026-12-04: есть ПЛУ — вид рисуется в уменьшенной высоте, внизу крупная полоса «ПЛУ N» (ничего не накладывается).
+        var fullHeightMm = heightMm;
+        if (data.Plu is > 0)
+        {
+            heightMm -= PluLabels.BandHeightMm(fullHeightMm);
+            if (kind == PriceTagKind.PromotionalColored)
+            {
+                using var back = new SolidBrush(AccentColor);
+                g.FillRectangle(back, 0, 0, BarcodeLabelService.MmToPx(widthMm), BarcodeLabelService.MmToPx(fullHeightMm));
+            }
+        }
+
         switch (kind)
         {
             case PriceTagKind.Simple: DrawSimple(g, data, widthMm, heightMm); break;
@@ -107,6 +121,14 @@ public static partial class PriceTagService
             case PriceTagKind.Detailed: DrawDetailed(g, data, widthMm, heightMm); break;
             case PriceTagKind.WithQr: DrawWithQr(g, data, widthMm, heightMm); break;
             case PriceTagKind.HardwareUnitPack: DrawHardware(g, data, widthMm, heightMm); break;
+        }
+
+        if (data.Plu is > 0 and var plu)
+        {
+            var top = BarcodeLabelService.MmToPx(heightMm);
+            var band = new RectangleF(BarcodeLabelService.MmToPx(widthMm) * 0.05f, top, BarcodeLabelService.MmToPx(widthMm) * 0.9f,
+                BarcodeLabelService.MmToPx(fullHeightMm) - top);
+            DrawText(g, band, PluLabels.Caption(plu), "Arial", FontStyle.Bold, kind == PriceTagKind.PromotionalColored ? Color.White : Color.Black);
         }
 
         return bmp;
@@ -546,12 +568,23 @@ public static partial class PriceTagService
         {
             var request = new LabelPrintRequest(
                 item.Data.ProductName, item.Data.Barcode ?? "", item.Data.PriceText, item.Copies,
-                printerName, template, item.Data.Sku, item.Data.Unit, item.Data.StoreName);
+                printerName, TemplateFor(template, item.Data), item.Data.Sku, item.Data.Unit, item.Data.StoreName);
             var result = BarcodeLabelService.Print(request);
             if (result != LabelPrintResult.Success)
                 return result; // печать уже частично прошла — сообщаем причину остановки вызывающему коду
         }
         return LabelPrintResult.Success;
+    }
+
+    /// <summary>2026-12-04: свой шаблон ценника для товара с ПЛУ — крупная полоса «ПЛУ» (или свой элемент «ПЛУ» шаблона); без ПЛУ шаблон тот же.</summary>
+    internal static LabelTemplate TemplateFor(LabelTemplate template, PriceTagData data)
+    {
+        if (data.Plu is not > 0)
+            return template;
+        var copy = template.Clone();
+        copy.PluBand = true;
+        copy.Item = (copy.Item ?? new LabelItemData()) with { Plu = data.Plu };
+        return copy;
     }
 
     /// <summary>Копия <see cref="PrintBatchA4"/> — та же сетка/поля/зазоры/спулерная печать,
@@ -569,7 +602,7 @@ public static partial class PriceTagService
             {
                 var data = item.Data;
                 for (var i = 0; i < Math.Clamp(item.Copies, 1, 99); i++)
-                    scenes.Add(() => BarcodeLabelService.BuildLabelScene(data.ProductName, data.Barcode ?? "", data.PriceText, template, data.Sku, data.Unit, data.StoreName));
+                    scenes.Add(() => BarcodeLabelService.BuildLabelScene(data.ProductName, data.Barcode ?? "", data.PriceText, TemplateFor(template, data), data.Sku, data.Unit, data.StoreName));
             }
             return PrintTagsViaCups(scenes, template.WidthMm, template.HeightMm, printerName);
         }
@@ -605,7 +638,7 @@ public static partial class PriceTagService
             var data = item.Data;
             for (var i = 0; i < copies; i++)
                 tags.Add(dpi => BarcodeLabelService.GenerateLabelBitmap(
-                    data.ProductName, data.Barcode ?? "", data.PriceText, template,
+                    data.ProductName, data.Barcode ?? "", data.PriceText, TemplateFor(template, data),
                     data.Sku, data.Unit, data.StoreName, dpi));
         }
         return tags.Count == 0 ? null : CreateA4GridDocument(tags, template.WidthMm, template.HeightMm, printerName);

@@ -366,7 +366,7 @@ public partial class BarcodePrintView
         {
             _p = p;
             ApplyLevel();
-            var choices = BarcodePrintCatalog.Choices(p);
+            var choices = _v.ChoicesOf(p);
             var st = _v.GetSel(p.Id);
             if (st.BarcodeIndex >= choices.Count)
                 st.BarcodeIndex = 0;
@@ -390,6 +390,7 @@ public partial class BarcodePrintView
                     combo.Items.Clear();
                     foreach (var c in choices)
                         combo.Items.Add(c.Code + "  " + (c.IsMain ? T("(основной)", "(негизги)", "(main)", "(ana)", "(asosiy)")
+                            : c.IsPlu ? PluNote(p)
                             : c.IsSize ? T("(размер)", "(өлчөм)", "(size)", "(beden)", "(o'lcham)") + " " + c.VariantName
                             : c.Quantity > 1 ? T($"(упаковка ×{MoneyText.Qty(c.Quantity)})", $"(таңгак ×{MoneyText.Qty(c.Quantity)})", $"(pack ×{MoneyText.Qty(c.Quantity)})", $"(paket ×{MoneyText.Qty(c.Quantity)})", $"(qadoq ×{MoneyText.Qty(c.Quantity)})") + (c.VariantName != null ? " " + c.VariantName : "")
                             : T("(доп.)", "(кошумча)", "(extra)", "(ek)", "(qo'sh.)") + (c.VariantName != null ? " " + c.VariantName : "")));
@@ -425,7 +426,7 @@ public partial class BarcodePrintView
             if (_p is not { } p)
                 return;
             var st = _v.GetSel(p.Id);
-            var choices = BarcodePrintCatalog.Choices(p);
+            var choices = _v.ChoicesOf(p);
             _syncing = true;
             try
             {
@@ -464,7 +465,7 @@ public partial class BarcodePrintView
                     return;
                 var st = _v.GetSel(_p.Id);
                 st.BarcodeIndex = combo.SelectedIndex;
-                UpdateWarn(_p, BarcodePrintCatalog.Choices(_p), st);
+                UpdateWarn(_p, _v.ChoicesOf(_p), st);
                 if (st.Selected)
                     _v.SchedulePreview();
             };

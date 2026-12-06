@@ -220,7 +220,11 @@ public sealed class MidnightShiftRuleTests
                 warn.Should().Contain("23:59").And.Contain("1:35", $"{lang}: время закрытия и отсчёт");
                 var overdue = MidnightShiftTexts.Warning(TimeSpan.FromSeconds(95), overdue: true);
                 overdue.Should().Contain("1:35");
-                MidnightShiftTexts.Closed(new DateTime(2026, 11, 28, 23, 59, 3)).Should().Contain("23:59");
+                var closed = MidnightShiftTexts.Closed(new DateTime(2026, 11, 28, 23, 59, 3));
+                var closedEmpty = MidnightShiftTexts.Closed(new DateTime(2026, 11, 28, 23, 59, 3), cartKept: false);
+                closed.Should().Contain("23:59");
+                closedEmpty.Should().Contain("23:59").And.NotBe(closed, $"{lang}: 2026-12-05 — при пустой корзине про чек не пишем");
+                closedEmpty.Length.Should().BeLessThan(closed.Length);
                 foreach (var text in new[] { warn, overdue, MidnightShiftTexts.Failed(), MidnightShiftTexts.SettingTitle(), MidnightShiftTexts.SettingToggle(), MidnightShiftTexts.SettingHint() })
                     text.Should().NotBeNullOrWhiteSpace();
                 seen.Add(warn);

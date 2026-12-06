@@ -96,7 +96,8 @@ public static class ShiftReportData
                     Num(r, "discount_total"),
                     Num(r, "debt_amount"),
                     Str(r, "user_display"),
-                    Array.Empty<SaleLine>());
+                    Array.Empty<SaleLine>(),
+                    Str(r, "number")); // 2026-12-05 (карточка смены): постоянный номер чека (BE-08) — в списках вместо куска кода
             })
             .OrderBy(s => s.CreatedAt)
             .ToList();
@@ -151,6 +152,34 @@ public static class ShiftReportData
                 return s with { Lines = lines };
             })
             .ToList();
+    }
+
+    /// <summary>2026-12-05: сколько внесено при самой продаже по чекам «в долг» (cash_received деталей чека; погашения долга его не меняют) — в списке продаж
+    /// этого поля нет. Чек, который прочитать не удалось, в словарь не попадает.</summary>
+    public static async Task<Dictionary<string, double>> LoadPaidAtSaleAsync(IReadOnlyList<ShiftSale> sales, CancellationToken ct = default)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var gate = new SemaphoreSlim(Parallelism);
+        await Task.WhenAll(sales.Select(s => s.Id).Where(id => !string.IsNullOrEmpty(id)).Distinct(StringComparer.OrdinalIgnoreCase).Select(async id =>
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                var detail = await SaleDetailCache.GetAsync(id, ct).ConfigureAwait(false);
+                if (detail.ValueKind == JsonValueKind.Object && detail.TryGetProperty("cash_received", out var v) && JsonNumericReader.TryToDouble(v, out var paid))
+                    lock (result)
+                        result[id] = paid;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PosLogger.Log($"Карточка смены: чек в долг {id} не прочитан: {ex.Message}", "DEBUG");
+            }
+            finally
+            {
+                gate.Release();
+            }
+        })).ConfigureAwait(false);
+        return result;
     }
 
     /// <summary>2026-09-28: «Товары за смену» с сервера — позиции продаж смены, входящих в выручку

@@ -117,6 +117,11 @@ internal static class ReceiptTextFormatter
             }
 
             previousBlank = false;
+            if (clean.Contains(CompactReceipt.RequisiteMark))
+            {
+                output.Add(clean); // 2026-12-04: строка реквизитов компактного чека — переносится при печати блока
+                continue;
+            }
             var prefix = ReceiptLineStyle.Prefix(bold, size);
             var limit = size >= 3 ? Math.Max(8, width / 2) : width;
             if (clean.Length <= limit)

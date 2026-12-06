@@ -105,6 +105,22 @@ public sealed class JobLine
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? ProducedAt { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ShelfLifeDays { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LotNo { get; set; }
+    /// <summary>2026-12-05 (строгий режим сервера): разрешения пользователя (allow_*) и код отказа сервера по строке — переживают перезапуск вместе с задачей.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AllowInvalidBarcode { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AllowZeroPrice { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AllowBelowCost { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? RefusalCode { get; set; }
+
+    /// <summary>2026-12-05: сервер отклонил строку из-за правила, которое снимается подтверждением, а подтверждения ещё нет.</summary>
+    [JsonIgnore]
+    public bool NeedsAllow => Outcome == ReceivingLineOutcome.Rejected && RefusalCode switch
+    {
+        ProductRefusals.BarcodeChecksum => !AllowInvalidBarcode,
+        ProductRefusals.PriceZero => !AllowZeroPrice,
+        ProductRefusals.PriceBelowCost => !AllowBelowCost,
+        _ => false,
+    };
+
     public string Outcome { get; set; } = ReceivingLineOutcome.Pending;
     public bool StockApplied { get; set; }
     public string? Error { get; set; }
@@ -151,6 +167,10 @@ public sealed class JobLine
         ProducedAt = l.ProducedAt,
         ShelfLifeDays = l.ShelfLifeDays,
         LotNo = l.LotNo.Length > 0 ? l.LotNo : null,
+        AllowInvalidBarcode = l.AllowInvalidBarcode, // 2026-12-05
+        AllowZeroPrice = l.AllowZeroPrice,
+        AllowBelowCost = l.AllowBelowCost,
+        RefusalCode = l.RefusalCode,
     };
 
     public ReceivingLineVm ToVm()
@@ -194,6 +214,10 @@ public sealed class JobLine
         vm.ProducedAt = ProducedAt;
         vm.ShelfLifeDays = ShelfLifeDays;
         vm.LotNo = LotNo ?? "";
+        vm.AllowInvalidBarcode = AllowInvalidBarcode; // 2026-12-05: после цен и штрихкода — их присвоение снимает разрешения
+        vm.AllowZeroPrice = AllowZeroPrice;
+        vm.AllowBelowCost = AllowBelowCost;
+        vm.RefusalCode = RefusalCode;
         return vm;
     }
 }
@@ -271,6 +295,21 @@ public sealed class ReceivingJob
         Status is ReceivingJobStatus.Failed or ReceivingJobStatus.Partial
         && Lines.Any(l => l.Outcome == ReceivingLineOutcome.Rejected)
         && !Lines.Any(l => l.Outcome is ReceivingLineOutcome.Pending or ReceivingLineOutcome.Unknown or ReceivingLineOutcome.Check);
+
+    /// <summary>2026-12-05 (строгий режим сервера): приход отклонён как повторная накладная и ждёт ответа кассира «провести ещё раз?».</summary>
+    [JsonIgnore]
+    public bool NeedsDuplicateDecision =>
+        Status is ReceivingJobStatus.Failed or ReceivingJobStatus.Partial
+        && State.Duplicate is not null && !State.AllowDuplicate && State.ReceiptOutcome == ReceivingReceiptOutcome.Rejected
+        && Lines.Any(l => l.Outcome == ReceivingLineOutcome.Rejected);
+
+    /// <summary>2026-12-05: есть строки, которые сервер примет только с разрешения пользователя (штрихкод, цена 0, ниже закупки).</summary>
+    [JsonIgnore]
+    public bool NeedsAllowDecision => Status is ReceivingJobStatus.Failed or ReceivingJobStatus.Partial && Lines.Any(l => l.NeedsAllow);
+
+    /// <summary>2026-12-05: задача ждёт ответа пользователя («такая накладная уже есть» или «сохранить всё равно»).</summary>
+    [JsonIgnore]
+    public bool NeedsDecision => NeedsDuplicateDecision || NeedsAllowDecision;
 
     /// <summary>Состояние повторов (<see cref="ReceivingPostState"/>) одной строкой JSON — для файла очереди.</summary>
     public string? StateData

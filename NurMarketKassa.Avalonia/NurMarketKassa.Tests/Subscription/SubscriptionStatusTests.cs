@@ -6,6 +6,7 @@ namespace NurMarketKassa.Tests.Subscription;
 /// <summary>Проверяет офлайн-безопасный расчёт статуса подписки компании
 /// (CompanyInfoService.GetCachedSubscriptionStatus) — используется и при входе, и фоновым
 /// монитором в MainWindow, чтобы отсчёт дней до истечения работал без связи с сервером.</summary>
+[Collection("UserPreferences")] // 2026-12-05: меняет общее состояние (настройки, язык, статические подмены) — не параллельно
 public sealed class SubscriptionStatusTests
 {
     [Fact]

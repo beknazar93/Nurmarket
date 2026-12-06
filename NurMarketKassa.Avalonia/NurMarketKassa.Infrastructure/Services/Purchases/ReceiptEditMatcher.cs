@@ -96,7 +96,7 @@ public static class ReceiptEditMatcher
             if (docNumber.Length > 0 && ReceiptEditService.EditVersionFromComment(comment, docNumber) > 0)
                 continue;
             ambiguous = new PostedLookup(PostedKind.Ambiguous, c.Id.Length > 0 ? c.Id : null, c.At,
-                $"{c.Id} ({c.At:dd.MM.yyyy HH:mm})");
+                NurMarketKassa.Services.ReadableNames.NoNumber(c.At)); // 2026-12-05: дата вместо служебного кода документа
         }
         return ambiguous;
     }

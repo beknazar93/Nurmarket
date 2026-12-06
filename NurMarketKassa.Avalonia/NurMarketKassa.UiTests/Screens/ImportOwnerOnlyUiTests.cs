@@ -23,6 +23,8 @@ namespace NurMarketKassa.UiTests.Screens;
 /// Касса (AppMode.IsOwner = false): нигде нет «Переноса данных», «Массовой загрузки», «Загрузить из файла», «Загрузить накладную» — ни в меню ☰ и его поиске (Ctrl+K),
 /// ни в «Настройках → Операции», ни в «Складе» (кнопка в строке товаров, пустое состояние, «Массовое добавление», приёмка), ни в обучении и мастере первого запуска;
 /// окна импорта не открываются никакой ссылкой (Open/ShowAsync молча возвращают управление); вместо кнопки — пояснение «Импорт — в программе владельца».
+/// 2026-12-04 (решение владельца, этап 2): это правило осталось для «Стандарта» (даже у владельца), кассира на любом тарифе и автономного режима; вошедшему
+/// владельцу или администратору на «Старте», «Мини» и «Своё» импорт в кассе открыт (вход — «Доп. функции»).
 /// Программа владельца (AppMode.IsOwner = true): всё на месте — карточка в Настройках → Операции, кнопки в «Складе», пункт «Перенос данных» в меню, мастер открывается.
 /// Снимки: %TEMP%\nurmarket-tests\ui-actual\import-*.png (1024×600 и 1366×768, ru/ky/uz) — смотреть глазами.</summary>
 [Collection("UiScenarios")]
@@ -31,6 +33,19 @@ public sealed class ImportOwnerOnlyUiTests : IDisposable
     private static readonly PropertyInfo IsOwnerProp = typeof(AppMode).GetProperty(nameof(AppMode.IsOwner))!;
     private readonly bool _savedIsOwner = AppMode.IsOwner;
     private readonly bool _savedOwnerSections = AppMode.OwnerSectionsInKassa;
+    private static readonly PropertyInfo LastCompany = typeof(CompanyInfoService).GetProperty("LastCompany", BindingFlags.Public | BindingFlags.Static)!;
+    private readonly NurMarketKassa.Models.CompanyDto? _savedCompany = CompanyInfoService.LastCompany;
+    private readonly string? _savedPlan = UserPreferences.Instance.LastKnownPlanName;
+    private readonly Func<System.Text.Json.JsonElement>? _savedUser = EmployeeAccessGate.CurrentUserProvider;
+
+    /// <summary>Тариф и роль вошедшего — явно (профиль по умолчанию в стенде — owner).</summary>
+    private static void PlanAndRole(string plan, string role)
+    {
+        UserPreferences.Instance.LastKnownPlanName = plan;
+        LastCompany.SetValue(null, new NurMarketKassa.Models.CompanyDto { Id = "fake-company-1", SubscriptionPlanName = plan, Features = new List<string>() });
+        var payload = System.Text.Json.JsonDocument.Parse("{\"role\":\"" + role + "\",\"email\":\"u@test.kg\"}").RootElement.Clone();
+        EmployeeAccessGate.CurrentUserProvider = () => payload;
+    }
 
     /// <summary>Подписи входов импорта на всех пяти языках: в кассе ни одной из них быть не должно.</summary>
     private static readonly string[] Banned =
@@ -53,6 +68,43 @@ public sealed class ImportOwnerOnlyUiTests : IDisposable
         IsOwnerProp.SetValue(null, _savedIsOwner);
         AppMode.OwnerSectionsInKassa = _savedOwnerSections;
         BulkImportWizardWindow.CanOpenTransferOverride = null;
+        EmployeeAccessGate.CurrentUserProvider = _savedUser;
+        UserPreferences.Instance.LastKnownPlanName = _savedPlan;
+        LastCompany.SetValue(null, _savedCompany);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Старт", "owner", true)]
+    [InlineData("Мини", "admin", true)]
+    [InlineData("Своё", "owner", true)]
+    [InlineData("Старт", "cashier", false)]
+    [InlineData("Мини", "cashier", false)]
+    [InlineData("Стандарт", "owner", false)]
+    [InlineData("Стандарт", "cashier", false)]
+    public async Task Kassa_ImportFollowsPlanAndRole(string plan, string role, bool allowed)
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        IsOwnerProp.SetValue(null, false);
+        AppMode.OwnerSectionsInKassa = false;
+        PlanAndRole(plan, role);
+        BulkImportWizardWindow.CanOpenTransferOverride = () => true;
+        ImportAccess.Allowed.Should().Be(allowed);
+        BulkImportWizardWindow.CanOpenTransfer().Should().Be(allowed);
+        InvoiceImportFlow.CanImport().Should().Be(allowed);
+        var warehouse = TestHost.Services.GetRequiredService<WarehouseWindow>();
+        try
+        {
+            using (UiShot.Render(warehouse, new UiSize(1024, 768))) { }
+            UiShot.Settle(6);
+            (warehouse.FindControl<Button>("BulkImportButton")!.Parent is not null).Should().Be(allowed);
+            (warehouse.FindControl<Button>("ReceivingInvoiceImportButton")!.Parent is not null).Should().Be(allowed);
+        }
+        finally
+        {
+            warehouse.Close();
+            UiShot.Pump();
+        }
     }
 
     public static IEnumerable<object[]> SizesAndThreeLanguages() =>
@@ -108,6 +160,7 @@ public sealed class ImportOwnerOnlyUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         IsOwnerProp.SetValue(null, false);
+        PlanAndRole("Стандарт", "owner"); // 2026-12-04: на «Стандарте» импорта в кассе нет даже у владельца
         BulkImportWizardWindow.CanOpenTransferOverride = () => true; // даже если «право» подменили — в кассе импорта нет
         ImportAccess.Allowed.Should().BeFalse();
         BulkImportWizardWindow.CanOpenTransfer().Should().BeFalse();
@@ -134,6 +187,7 @@ public sealed class ImportOwnerOnlyUiTests : IDisposable
         UiShot.Setup(UiTheme.Light, language);
         await LoginAsync();
         IsOwnerProp.SetValue(null, false);
+        PlanAndRole("Стандарт", "owner"); // 2026-12-04: на «Стандарте» импорта в кассе нет даже у владельца
         AppMode.OwnerSectionsInKassa = true; // склад в кассе виден (автономный режим / «Старт»): именно там раньше была кнопка
 
         var settings = TestHost.Services.GetRequiredService<PosSettingsWindow>();
@@ -222,6 +276,7 @@ public sealed class ImportOwnerOnlyUiTests : IDisposable
         UiShot.Setup(UiTheme.Light, language);
         await LoginAsync();
         IsOwnerProp.SetValue(null, false);
+        PlanAndRole("Стандарт", "owner"); // 2026-12-04: на «Стандарте» импорта в кассе нет даже у владельца
         AppMode.OwnerSectionsInKassa = false;
         var savedLayout = UserPreferences.Instance.MainLayoutMode;
         UserPreferences.Instance.MainLayoutMode = KassaLayouts.Standard;
@@ -265,6 +320,7 @@ public sealed class ImportOwnerOnlyUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         IsOwnerProp.SetValue(null, false);
+        PlanAndRole("Стандарт", "owner"); // 2026-12-04: на «Стандарте» импорта в кассе нет даже у владельца
         CoachTour.DefaultSteps().SelectMany(s => s.Actions ?? []).Select(a => a.Key).Should().NotContain("import", "в обучении нет кнопки переноса товаров");
 
         var wizard = new FirstRunWizardWindow(new FirstRunWizardWindow.Actions { AddProducts = () => Task.FromResult<string?>(null) });

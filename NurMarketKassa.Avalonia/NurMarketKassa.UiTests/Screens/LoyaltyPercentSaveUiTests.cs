@@ -62,7 +62,7 @@ public sealed class LoyaltyPercentSaveUiTests : IDisposable
         box.Text = "7,5";
         Leave();
         prefs.LoyaltyEarnPercent.Should().Be(7.5);
-        box.Text.Should().Be("7.5");
+        box.Text.Should().Be("7,5"); // 2026-12-05: числа на экране — с запятой (MoneyText)
         view.LoyaltyEarnPercentStatus.IsVisible.Should().BeTrue();
 
         foreach (var bad in new[] { "abc", "150", "-1", "" })
@@ -70,7 +70,7 @@ public sealed class LoyaltyPercentSaveUiTests : IDisposable
             box.Text = bad;
             Leave();
             prefs.LoyaltyEarnPercent.Should().Be(7.5, "«{0}» не сохраняется и не обнуляет", bad);
-            box.Text.Should().Be("7.5");
+            box.Text.Should().Be("7,5"); // 2026-12-05: числа на экране — с запятой (MoneyText)
             view.LoyaltyEarnPercentStatus.Text.Should().Contain("не сохранён");
         }
 

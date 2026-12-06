@@ -71,12 +71,15 @@ public partial class PrintSettingsView : UserControl
         OpenReceiptEditorButton.Click += async (_, _) =>
         {
             // 2026-12-02: редактор открывается с отступами/QR из карточки «Отступы и QR чека» (с ещё не сохранёнными правками); сохранил — карточка показывает то же (одна правда).
-            var window = new ReceiptEditorWindow(TapeCard.Look);
+            var window = new ReceiptEditorWindow(TapeCard.Look, TapeCard.Compact);
             if (TopLevel.GetTopLevel(this) is Window owner)
             {
                 await window.ShowDialog(owner);
                 if (window.Saved)
+                {
                     TapeCard.SetLook(window.SavedLook);
+                    TapeCard.Compact = window.SavedCompact; // 2026-12-04
+                }
             }
             else
                 window.Show();

@@ -26,6 +26,9 @@ public enum LabelExtraKind
     /// <summary>2026-11-26 (отчёт «Конкуренты», п. 3): QR на витрину магазина (market.nurcrm.kg/catalog/{slug}) с подписью «Заказать онлайн».
     /// Адрес берётся у магазина; витрины нет — элемент на этикетке не рисуется. ДОБАВЛЕН В КОНЕЦ: числа прежних видов в сохранённых шаблонах не меняются.</summary>
     ShopQr = 8,
+    /// <summary>2026-12-04 (владелец: «добавь возможность добавить плу весовых товаров в … ценники»): крупный «ПЛУ 12» весового товара; у штучных и без PLU
+    /// не рисуется. ДОБАВЛЕН В КОНЕЦ: числа прежних видов в сохранённых шаблонах не меняются.</summary>
+    Plu = 9,
 }
 
 /// <summary>Свой элемент этикетки: раскладка и оформление (как у встроенных) + вид, текст, файл картинки.</summary>
@@ -49,7 +52,8 @@ public sealed class LabelCustomElement : LabelElementLayout
 }
 
 /// <summary>Данные текущего товара для своих элементов. В шаблон не сохраняются.</summary>
-public sealed record LabelItemData(string? Brand = null, string? OldPriceText = null, double DiscountPercent = 0, string? Cell = null, string? ShopUrl = null);
+public sealed record LabelItemData(string? Brand = null, string? OldPriceText = null, double DiscountPercent = 0, string? Cell = null, string? ShopUrl = null,
+    int? Plu = null); // 2026-12-04: PLU весового товара (PluLabels.PluFor)
 
 /// <summary>Общие правила своих элементов: текст, значения по умолчанию, образец данных для редактора. Рисуют их GDI+ (BarcodeLabelService),
 /// сцена (BuildLabelScene → Avalonia и Skia) — по одним и тем же функциям отсюда, поэтому вид везде одинаков.</summary>
@@ -58,11 +62,11 @@ public static class LabelExtras
     public static readonly LabelExtraKind[] AllKinds =
     {
         LabelExtraKind.FreeText, LabelExtraKind.OldPrice, LabelExtraKind.Discount, LabelExtraKind.Brand,
-        LabelExtraKind.Date, LabelExtraKind.Cell, LabelExtraKind.Line, LabelExtraKind.Logo, LabelExtraKind.ShopQr,
+        LabelExtraKind.Date, LabelExtraKind.Cell, LabelExtraKind.Line, LabelExtraKind.Logo, LabelExtraKind.ShopQr, LabelExtraKind.Plu,
     };
 
     /// <summary>Образец данных товара для предпросмотра, пока товар не выбран.</summary>
-    public static LabelItemData Sample => new("Nur", "350 сом", 18, "A-12", StorefrontLink.SampleUrl);
+    public static LabelItemData Sample => new("Nur", "350 сом", 18, "A-12", StorefrontLink.SampleUrl, 12);
 
     /// <summary>2026-11-26: адрес для QR витрины на этикетке: образец предпросмотра, иначе адрес магазина; null — витрины нет (QR не рисуется).</summary>
     public static string? ShopQrUrl(LabelTemplate t) => t.Item?.ShopUrl ?? StorefrontLink.PrintableUrl();
@@ -130,6 +134,8 @@ public static class LabelExtras
                 return item?.Brand;
             case LabelExtraKind.Cell:
                 return item?.Cell;
+            case LabelExtraKind.Plu:
+                return item?.Plu is > 0 ? PluLabels.Caption(item.Plu.Value) : null; // 2026-12-04
             case LabelExtraKind.Date:
                 try
                 {
@@ -145,7 +151,7 @@ public static class LabelExtras
     }
 
     /// <summary>Жирность по умолчанию: скидка и цена-подобные — жирные.</summary>
-    public static bool IsBold(LabelCustomElement e) => e.Bold ?? (e.Kind == LabelExtraKind.Discount);
+    public static bool IsBold(LabelCustomElement e) => e.Bold ?? (e.Kind is LabelExtraKind.Discount or LabelExtraKind.Plu);
 
     public static bool IsStrike(LabelCustomElement e) => e.Kind == LabelExtraKind.OldPrice;
 
@@ -160,6 +166,7 @@ public static class LabelExtras
             LabelExtraKind.Logo => new LabelCustomElement { WidthMm = Math.Min(10, w), HeightMm = Math.Min(10, Math.Max(t.HeightMm - 2, 3)) },
             LabelExtraKind.ShopQr => new LabelCustomElement { WidthMm = Math.Min(14, w), HeightMm = Math.Min(14, Math.Max(t.HeightMm - 2, 4)) },
             LabelExtraKind.Date or LabelExtraKind.Cell => new LabelCustomElement { WidthMm = Math.Min(16, w), HeightMm = 3.5 },
+            LabelExtraKind.Plu => new LabelCustomElement { WidthMm = Math.Min(26, w), HeightMm = Math.Min(8, Math.Max(t.HeightMm - 2, 4)), FontSizePx = 0 }, // 2026-12-04: крупно, кегль по блоку
             _ => new LabelCustomElement { WidthMm = Math.Min(20, w), HeightMm = 4.5 },
         };
         e.Kind = kind;

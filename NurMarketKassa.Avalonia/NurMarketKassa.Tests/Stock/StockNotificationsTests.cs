@@ -68,7 +68,7 @@ public sealed class StockNotificationsTests : IDisposable
     [Fact]
     public void RunningLow_SameCountOnWarehouseAnalyticsAndBell()
     {
-        var products = new[] { P("low", "Мало", 3), P("many", "Много", 50), P("zero", "Ноль", 0), P("srv", "Доставка", 1, kind: "service") };
+        var products = new[] { P("low", "Мало", 3, min: 5), P("nomin", "Без минимума", 3), P("many", "Много", 50, min: 5), P("zero", "Ноль", 0, min: 5), P("srv", "Доставка", 1, min: 5, kind: "service") };
 
         var bell = StockNotifications.Count(StockNotifications.Stock(products)).Low;
         bell.Should().Be(1);
@@ -77,11 +77,11 @@ public sealed class StockNotificationsTests : IDisposable
     }
 
     [Fact]
-    public void Stock_UsesMinimumQuantity_ElseCommonThreshold_AndSeparatesMinus()
+    public void Stock_UsesMinimumQuantityOnly_AndSeparatesMinus()
     {
         var list = StockNotifications.Stock(
         [
-            P("neg", "Минус", -2), P("zero", "Ноль", 0), P("low", "Мало", 9.5), P("ten", "Десять", 10),
+            P("neg", "Минус", -2), P("zero", "Ноль", 0), P("low", "Мало", 9.5, min: 10), P("nomin", "Без минимума", 1),
             P("min", "С минимумом", 40, min: 50), P("okmin", "Минимум 2", 5, min: 2), P("srv", "Услуга", 0, kind: "service"),
         ]);
 
@@ -96,7 +96,7 @@ public sealed class StockNotificationsTests : IDisposable
     [Fact]
     public void Read_StaysQuiet_UntilItemLeavesAndReturns_AndSurvivesRestart()
     {
-        var low = P("p1", "Сахар", 3);
+        var low = P("p1", "Сахар", 3, min: 5);
         var center = Center();
         center.Refresh([low], null, null, Today).Unread.Should().Be(1);
         center.MarkAllRead().Unread.Should().Be(0);
@@ -137,7 +137,7 @@ public sealed class StockNotificationsTests : IDisposable
     public void OtherCompany_DoesNotSeeReadMarksOrSavedExpiry()
     {
         var center = Center();
-        var low = P("p1", "Сахар", 3);
+        var low = P("p1", "Сахар", 3, min: 5);
         center.Refresh([low], [Row("a", 1)], DateTime.UtcNow, Today);
         center.MarkAllRead().Unread.Should().Be(0);
 
@@ -146,6 +146,19 @@ public sealed class StockNotificationsTests : IDisposable
         other.ExpiryLoaded.Should().BeFalse("сроки прежней компании не показываются");
         other.Notices.Single().Kind.Should().Be(StockNoticeKind.Low);
         other.Unread.Should().Be(1);
+    }
+
+    // 2026-12-05: /ostatki — то же правило; ответ сервера с товаром вне правила (preset не применён) не показывается.
+    [Fact]
+    public void TelegramLowStock_ServerRowsOutsideRule_AreRejected()
+    {
+        static List<System.Text.Json.JsonElement> Rows(string json) => System.Text.Json.JsonDocument.Parse(json).RootElement.EnumerateArray().Select(e => e.Clone()).ToList();
+
+        TelegramBotPollingService.BuildLowStockFromServer(Rows("""[{"name":"Сахар","quantity":"3","minimum_quantity":"5","unit":"кг"}]"""), 1)
+            .Should().Contain("Сахар — 3 кг");
+        TelegramBotPollingService.BuildLowStockFromServer(Rows("""[{"name":"Хлеб","quantity":"0","minimum_quantity":"5"}]"""), 1).Should().BeNull("нулевые — «нет в наличии»");
+        TelegramBotPollingService.BuildLowStockFromServer(Rows("""[{"name":"Соль","quantity":"3","minimum_quantity":null}]"""), 1).Should().BeNull("без минимума");
+        TelegramBotPollingService.BuildLowStockFromServer(Rows("[]"), 0).Should().Contain("Товаров ниже минимального остатка нет");
     }
 
     [Fact]

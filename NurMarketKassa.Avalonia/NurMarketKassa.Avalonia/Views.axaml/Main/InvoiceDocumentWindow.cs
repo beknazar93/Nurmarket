@@ -36,6 +36,8 @@ public sealed partial class InvoiceDocumentWindow : Window
     private readonly SupplierInfo? _supplier;
     private readonly PurchaseReceiptContext? _context;
     private readonly string _docNumber;
+    // 2026-12-05: на экране и в печати вместо обрезка служебного кода — «без номера»; _docNumber (комментарии на сервер, журнал правок, имена файлов) не меняется.
+    private string ShownNumber => DocumentNumbering.Shown(_docNumber, _r.Id);
     private readonly ReceiptPayKind _pay;
     private readonly bool _showMoney;
     private readonly bool _compact;
@@ -85,7 +87,7 @@ public sealed partial class InvoiceDocumentWindow : Window
         var availW = AreaOverride?.W ?? (area is { } a ? a.Width / scale : 1296);
         var availH = AreaOverride?.H ?? (area is { } a2 ? a2.Height / scale : 879);
         _compact = availW < 1250 || availH < 760;
-        Title = T($"Приход {_docNumber}", $"Кирүү {_docNumber}", $"Delivery {_docNumber}", $"Giriş {_docNumber}", $"Kirim {_docNumber}");
+        Title = T($"Приход {ShownNumber}", $"Кирүү {ShownNumber}", $"Delivery {ShownNumber}", $"Giriş {ShownNumber}", $"Kirim {ShownNumber}");
         SectionCards.AsModal(this, _compact ? Math.Max(640, availW) : 1272);
         SizeToContent = SizeToContent.Manual;
         Height = _compact ? Math.Max(480, availH) : Math.Min(864, availH);
@@ -284,7 +286,7 @@ public sealed partial class InvoiceDocumentWindow : Window
     {
         shell ??= _shell;
         var date = _r.CreatedAt?.ToString("dd.MM.yyyy", Ru) ?? "—";
-        var text = T($"Приход {_docNumber} от {date}", $"Кирүү {_docNumber}, {date}", $"Delivery {_docNumber} of {date}", $"Giriş {_docNumber}, {date}", $"Kirim {_docNumber}, {date}");
+        var text = T($"Приход {ShownNumber} от {date}", $"Кирүү {ShownNumber}, {date}", $"Delivery {ShownNumber} of {date}", $"Giriş {ShownNumber}, {date}", $"Kirim {ShownNumber}, {date}");
         if (_edit)
             text += T($" · Правка: версия {_baseVersion} → {_baseVersion + 1}", $" · Оңдоо: версия {_baseVersion} → {_baseVersion + 1}", $" · Edit: version {_baseVersion} → {_baseVersion + 1}",
                 $" · Düzenleme: sürüm {_baseVersion} → {_baseVersion + 1}", $" · Tahrir: versiya {_baseVersion} → {_baseVersion + 1}");
@@ -656,10 +658,10 @@ public sealed partial class InvoiceDocumentWindow : Window
         }
     }
 
-    /// <summary>2026-11-27: позиции для «Ценники и штрихкоды» (после Action = "labels"): товар, штрихкод, копии = принятое количество.</summary>
+    /// <summary>2026-11-27: позиции для печати этикеток накладной: товар, штрихкод, копии = принятое количество.</summary>
     public IReadOnlyList<(string ProductId, string? Barcode, int Copies)>? LabelItems { get; private set; }
 
-    /// <summary>«🏷 Ценники»: окно накладной закрывается с действием «labels» — печать открывает вызывающее окно (поверх модальной накладной вкладку Склада не открыть).</summary>
+    /// <summary>«🏷 Ценники»: 2026-12-04 — печать открывается окном поверх накладной только с её товарами; накладная не закрывается (раньше закрывалась и уводила в склад).</summary>
     private void PrintLabels()
     {
         if (!BarcodePrintAccess.Ensure(this))
@@ -671,8 +673,10 @@ public sealed partial class InvoiceDocumentWindow : Window
             return;
         }
         LabelItems = plan.Items;
-        Action = "labels";
-        Close();
+        var date = _r.CreatedAt is { } at ? " " + T($"от {at:dd.MM.yyyy}", $"{at:dd.MM.yyyy}", $"of {at:dd.MM.yyyy}", $"{at:dd.MM.yyyy}", $"{at:dd.MM.yyyy}") : "";
+        WarehouseWindow.RequestLabels(this, plan.Items, ReceiptLabelsUi.Caption(
+            T($"Этикетки: накладная {ShownNumber}", $"Этикеткалар: накладной {ShownNumber}", $"Labels: delivery {ShownNumber}", $"Etiketler: irsaliye {ShownNumber}", $"Yorliqlar: yuk xati {ShownNumber}") + date,
+            _r.SupplierName));
     }
 
     // ------------------------------------------------------------------ печать, PDF, CSV
@@ -692,14 +696,14 @@ public sealed partial class InvoiceDocumentWindow : Window
         // «ИСПРАВЛЕНО · версия N от … · причина: …» — шапкой примечания у правленной накладной.
         if (ReceiptEditService.CorrectedStamp(_store.Get(_r.Id)) is { } stamp)
             note = stamp + (note is { Length: > 0 } ? "\n" + note : "");
-        return PurchaseDocs.Build(this, "receipt", Party, _docNumber, _r.CreatedAt ?? DateTime.Now, lines, note, DocumentNumbering.Settings.PrintBarcode);
+        return PurchaseDocs.Build(this, "receipt", Party, ShownNumber, _r.CreatedAt ?? DateTime.Now, lines, note, DocumentNumbering.Settings.PrintBarcode);
     }
 
     private string VersionSuffix => _store.IsEdited(_r.Id) ? $"_v{_store.Version(_r.Id)}" : "";
 
     private async Task PrintAsync()
     {
-        var error = await PurchaseDocs.PrintAsync(BuildDoc(DocumentNumbering.Settings.PrintMarkup), "Накладная " + _docNumber + VersionSuffix).ConfigureAwait(true);
+        var error = await PurchaseDocs.PrintAsync(BuildDoc(DocumentNumbering.Settings.PrintMarkup), "Накладная " + ShownNumber + VersionSuffix).ConfigureAwait(true);
         Say(error ?? T("Отправлено на принтер.", "Принтерге жөнөтүлдү.", "Sent to the printer.", "Yazıcıya gönderildi.", "Printerga yuborildi."));
     }
 

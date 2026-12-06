@@ -28,11 +28,21 @@ internal static class ApiErrorParser
             "Ürün özellikleri (parça numarası, OEM, garanti vb.) sunucu tarafından kabul edilmedi: ad en fazla 32 karakterlik Latin harfleri, değer en fazla 64 karakterlik metin veya sayı, en çok 30 özellik. Alanları kontrol edip tekrar kaydedin.",
             "Mahsulot xususiyatlari (katalog raqami, OEM, kafolat va boshqalar) server tomonidan qabul qilinmadi: nomi — lotin harflarida 32 belgigacha, qiymati — 64 belgigacha matn yoki son, 30 tadan oshmasin. Maydonlarni tekshirib, qayta saqlang."),
         "has_sales_after" => Tr.T("После этого прихода уже были продажи — остаток уйдёт в минус, удалить нельзя.", "Бул кирүүдөн кийин сатуулар болгон — калдык минуска кетет, өчүрүүгө болбойт.", "There were sales after this delivery — the stock would go negative, so it cannot be deleted.", "Bu girişten sonra satış yapılmış — stok eksiye düşer, silinemez.", "Bu kirimdan keyin sotuvlar bo'lgan — qoldiq minusga ketadi, o'chirib bo'lmaydi."),
+        // 2026-12-05 (строгий режим сервера): pay-supplier-debt/ без cashbox и shift берёт кассу «переменные расходы»; нет такой кассы — 400, деньги не списаны.
+        "cashbox_unresolvable" => Tr.T("Оплата не проведена: сервер не нашёл кассу, из которой списать деньги (касса «переменные расходы»). Владелец должен создать такую кассу в веб-версии NurCRM, затем повторите.",
+            "Төлөм өткөрүлгөн жок: сервер акча чыгара турган кассаны («өзгөрмөлүү чыгымдар» кассасы) таппады. Ээси NurCRM веб-версиясында ушундай касса түзүшү керек, андан кийин кайталаңыз.",
+            "The payment was not made: the server found no till to take the money from (the \"variable expenses\" till). The owner has to create such a till in the NurCRM web version, then try again.",
+            "Ödeme yapılmadı: sunucu paranın alınacağı kasayı (\"değişken giderler\" kasası) bulamadı. Sahibin NurCRM web sürümünde böyle bir kasa oluşturması gerekir, sonra tekrar deneyin.",
+            "To'lov o'tkazilmadi: server pul yechiladigan kassani (\"o'zgaruvchan xarajatlar\" kassasi) topmadi. Egasi NurCRM veb-versiyasida shunday kassa yaratishi kerak, so'ng qayta urining."),
+        ServerErrorCodes.ClientOutdated => ServerErrorCodes.ClientOutdatedText(), // 2026-12-05
         _ => null,
     };
 
     public static string Parse(HttpResponseMessage response, string? bodyText)
     {
+        // 2026-12-05 (строгий режим сервера): 426 — сборка устарела; кассиру — что делать, а не «HTTP 426» или английский текст сервера.
+        if ((int)response.StatusCode == 426)
+            return ServerErrorCodes.ClientOutdatedText();
         if (string.IsNullOrWhiteSpace(bodyText))
             return $"HTTP {(int)response.StatusCode}";
 

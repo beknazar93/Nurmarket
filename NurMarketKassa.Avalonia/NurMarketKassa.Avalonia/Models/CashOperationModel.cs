@@ -16,6 +16,8 @@ public sealed class CashOperationModel
     public CashOperationKind Kind { get; init; } = CashOperationKind.Other;
     public decimal Amount { get; init; }
     public string Cashier { get; init; } = "";
+    /// <summary>2026-12-05: в <see cref="Cashier"/> лежит служебный номер сотрудника — на экран выводится имя.</summary>
+    public string CashierDisplay => StaffNames.Show(Cashier);
     public string? Reason { get; init; }
     public string? Comment { get; init; }
     public string Note => string.IsNullOrWhiteSpace(Comment) ? Reason ?? "" : Comment;

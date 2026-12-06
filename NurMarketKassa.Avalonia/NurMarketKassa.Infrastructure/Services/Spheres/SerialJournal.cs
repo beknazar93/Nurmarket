@@ -115,6 +115,33 @@ public static class SerialJournal
         }
     }
 
+    /// <summary>2026-12-05: номер чека пришёл после записи серийников (его не было в ответе оплаты) — дописываем.</summary>
+    public static void SetReceiptNo(string saleId, string receiptNo)
+    {
+        if (!ElectronicsProfile.IsActive || string.IsNullOrWhiteSpace(saleId))
+            return;
+        try
+        {
+            lock (Gate)
+            {
+                if (!File.Exists(FilePath) || !ReadAll().Any(r => r.SaleId == saleId && r.ReceiptNo.Length == 0))
+                    return;
+                AtomicFile.Update(FilePath, text =>
+                {
+                    var all = JsonSerializer.Deserialize<List<SerialRecord>>(text ?? "[]") ?? new();
+                    foreach (var r in all.Where(r => r.SaleId == saleId && r.ReceiptNo.Length == 0))
+                        r.ReceiptNo = receiptNo;
+                    return JsonSerializer.Serialize(all);
+                });
+            }
+            Changed?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Номер чека в журнал серийников не дописан: {ex.Message}", "WARNING");
+        }
+    }
+
     /// <summary>2026-12-03: серийники чека очереди записаны под id записи — после отправки чека переносим на номер продажи (<see cref="QueuedSaleRef"/>).</summary>
     public static void Relink(string fromSaleId, string toSaleId)
     {

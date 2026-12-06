@@ -551,7 +551,7 @@ public partial class SimpleKassaView : KassaLayoutBase
         // пока окно было открыто, чек мог пересобраться — берём строку заново по её номеру
         if (basket.Lines.FirstOrDefault(l => l.ItemId == itemId) is not { } current)
             return;
-        current.QuantityInput = dialog.Quantity.ToString("0.###", CultureInfo.InvariantCulture);
+        current.QuantityInput = MoneyText.Weight(dialog.Quantity); // 2026-12-05: общий форматтер, разбор принимает запятую
         if (current.SetQuantityCommand?.CanExecute(current) == true)
             current.SetQuantityCommand.Execute(current);
     }

@@ -332,11 +332,6 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // complete. Keep a recoverable copy for an offline fallback.
         var fallbackCartJson = _cart.GetRawText();
         var fallbackTotal = CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
-        // 2026-09-13: захвачено здесь же, до PrepareCartForCheckoutAsync/материализации, по той
-        // же причине, что и fallbackCartJson выше — нужен настоящий ID продажи, на который
-        // реально был отправлен checkout, а не то, что окажется в _cart ПОСЛЕ возможной
-        // перестройки корзины. См. WasCheckoutAlreadyAppliedAsync ниже.
-        var fallbackCartId = _cart.CartId;
         // 2026-09-29: корзина, на которую старый путь уже ОТПРАВИЛ checkout (без ключа
         // идемпотентности). Если ответ потерялся, запись очереди несёт эту корзину и отметку
         // отправки — досылка сперва спросит сервер о её статусе и второй продажи не создаст.
@@ -387,6 +382,14 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // Каждый ответ сервера в ЭТОЙ оплате (успех или отказ 4xx) отсчитывает окно заново: старый
         // путь переносит чек несколькими запросами, и большой чек при живом сервере не должен уходить
         // в очередь. «В долг» и смешанная в очередь не ставятся — для них ожидание прежнее.
+        // 2026-12-05 (ТЗ «старые ошибки», п. 2): чек на 0 (скидка 100 %) сервер не принимает (400 empty_sale) — отказ до отправки и до очереди, чек остаётся в кассе.
+        // Автономный режим проводит такие чеки только в кассе, там сервера нет — как раньше. Чеку с «Расходом» — свой текст ниже.
+        if (!_autonomous.IsCurrentSessionAutonomous && !ExpenseLines.Has(_cart.Root) && AmountDue(request, fallbackTotal) < 0.005)
+        {
+            PosLogger.Log("PAY: чек на 0,00 не отправляется (сервер отклоняет пустую продажу).", "PAYMENT");
+            return PosCheckoutResult.Failed(ZeroReceiptText());
+        }
+
         var queueable = IsQueueablePayment(request.PaymentMethod);
         // 2026-11-01 (К-08, code-review): срок и признаки — свойства КОНКРЕТНОЙ оплаты (локальная переменная и request.Wait), а не поля сервиса/статика:
         // параллельная оплата не меняет срок и текст окна уже идущей.
@@ -436,6 +439,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         _responseWatch = watch;
         var paymentStartedMs = Environment.TickCount64;
 
+        // 2026-12-05 (ТЗ «оплата на плохой связи», п. 1): серверная корзина старого пути (общая с досылкой очереди, см. ServerCartGate) и признак
+        // «сервер отвечает, но медленно» — чек ушёл в очередь по сроку подготовки, аварию не объявляем.
+        IDisposable? cartLease = null;
+        var serverSlowButAlive = false;
+
         try
         {
             // 2026-09-15, по просьбе пользователя ("при зависании или отказе сервера программа
@@ -484,6 +492,18 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 discountWentIntoSnapshot = !OfflineModeHelper.UseLocalOperations && !_cart.IsLocalOffline;
             }
 
+            // 2026-12-05 (строгий режим сервера, negative_price): «Расход» / Trade-in уходят на сервер скидкой на чек (ExpenseLines). Чек, где минус не меньше суммы товаров,
+            // не отправляется. expenseSnapshot — чек кассира со строками как на экране: он печатается, ложится в очередь и в историю вместо серверной корзины без этих строк.
+            var expense = ExpenseLines.Has(_cart.Root);
+            if (expense && !_autonomous.IsCurrentSessionAutonomous && ExpenseLines.IsUnpayable(_cart.Root))
+            {
+                RestoreCartAfterFailedCheckout(fallbackCartJson);
+                return PosCheckoutResult.Failed(ExpenseLines.UnpayableText());
+            }
+
+            var expenseSnapshot = expense ? _cart.GetRawText() : null;
+            double? expenseDue = expense ? CartTotalsCalculator.Calculate(_cart.Root).TotalDue : null;
+
             // 2026-09-28, BE-11: сначала — продажа одним запросом (PosCheckoutService.Quick.cs):
             // снимок чека уже со скидкой уходит на сервер целиком, без переноса корзины. null —
             // этот чек новый адрес не берёт (или выключатель в настройках), дальше старый путь.
@@ -524,33 +544,64 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             // чек на 144 позиции не успевал за прежние фиксированные 25 с и уходил в офлайн-очередь
             // при живой связи. Даём время по размеру чека: 25 с + 0,35 с на позицию, не больше 3 мин.
             var prepareLines = _cart.HasCart ? CartDisplayHelper.EnumerateItems(_cart.Root).Count() : 0;
-            prepareCts.CancelAfter(TimeSpan.FromSeconds(Math.Min(180, 25 + 0.35 * prepareLines)));
+            // 2026-12-05 (ТЗ «оплата на плохой связи», п. 1): наличные и безнал можно поставить в очередь — подготовку корзины ждём не дольше LegacyPrepareBudget всего,
+            // а не «пока сервер отвечает хоть иногда» (чек на 100 строк держал кассира минуту). «В долг», смешанная и eKassa — прежний срок: в очередь отсюда им нельзя.
+            var hardPrepare = queueable && !IsMixedPayment(request.PaymentMethod)
+                              && !NurMarketKassa.Services.Fiscal.FiscalSettings.ServerFiscalizes && !OfflineModeHelper.SellLocally;
+            prepareCts.CancelAfter(hardPrepare ? LegacyPrepareBudget : TimeSpan.FromSeconds(Math.Min(180, 25 + 0.35 * prepareLines)));
             try
             {
+                if (!OfflineModeHelper.SellLocally)
+                {
+                    // Досылка очереди может в этот миг отправлять свой чек из той же корзины — ждём её; это ожидание кассы, а не молчание сервера.
+                    serverWait.CancelAfter(Timeout.InfiniteTimeSpan);
+                    try
+                    {
+                        cartLease = await ServerCartGate.EnterPaymentAsync(prepareCts.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        serverSlowButAlive = !serverWait.IsCancellationRequested;
+                        throw;
+                    }
+
+                    serverWait.CancelAfter(answerBudget + ApiThrottle.RemainingBlock);
+                }
+
                 // Корзина уже на сервере (например, это повтор после неудачной попытки) —
                 // переносим заново, иначе добавленная в снимок скидка туда не доедет.
                 await PrepareCartForCheckoutAsync(discountWentIntoSnapshot, prepareCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
+                // Срок подготовки вышел, а срок ответа ещё идёт — сервер отвечал, просто медленно.
+                serverSlowButAlive |= hardPrepare && !serverWait.IsCancellationRequested;
                 throw new TaskCanceledException("Подготовка чека заняла слишком долго — сервер отвечает медленно.");
             }
 
             if (!discountWentIntoSnapshot
                 && request.OrderDiscountBody != null
-                && !await ApplyOrderDiscountAsync(request.OrderDiscountBody, net).ConfigureAwait(false))
+                // 2026-12-05: чек с «Расходом», перенесённый на сервер, уже несёт скидку окна внутри общей суммы — второй PATCH заменил бы её и потерял «Расход».
+                && !(expense && !_cart.IsLocalOffline && !OfflineModeHelper.SellLocally)
+                && !await ApplyOrderDiscountAsync(request.OrderDiscountBody, hardPrepare ? prepareCts.Token : net).ConfigureAwait(false))
             {
                 // 2026-09-29: скидка «не прошла», потому что сервер не ответил вовремя, — это не
                 // ошибка скидки, а тот же уход в очередь, что и ниже (ApplyOrderDiscountAsync
                 // глушит исключения и возвращает false).
                 serverWait.Token.ThrowIfCancellationRequested();
+                if (hardPrepare && prepareCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                {
+                    serverSlowButAlive = true; // 2026-12-05: скидка не успела за тот же срок подготовки
+                    throw new TaskCanceledException("Подготовка чека заняла слишком долго — сервер отвечает медленно.");
+                }
+
                 return PosCheckoutResult.Failed(PaymentErrorMessages.DiscountFailure);
             }
 
             // Capture the authoritative receipt only after server refresh and
             // after the final discount selected in the payment dialog.
-            var cartJsonSnapshot = _cart.GetRawText();
-            var total = CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
+            var cartJsonSnapshot = expenseSnapshot ?? _cart.GetRawText();
+            var total = expenseDue ?? CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
 
             // 2026-09-28, денежный баг продажи №1136 (окно оплаты 50,00 — продажа 42,50): итог
             // серверной корзины сверяется с итогом окна оплаты ДО проведения продажи в ОБЕ
@@ -559,11 +610,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             // а кассир уже взял деньги по окну оплаты. Сверяем с полем total самой корзины сервера —
             // это ровно та сумма, на которую он проведёт продажу.
             if (!OfflineModeHelper.SellLocally && !_cart.IsLocalOffline
-                && request.ExpectedTotal is { } expectedTotal)
+                && (request.ExpectedTotal ?? expenseDue) is { } expectedTotal)
             {
                 var serverCartTotal = TryReadDecimal(_cart.Root, "total", out var serverTotalValue)
                     ? (double)serverTotalValue
-                    : total;
+                    : CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
                 if (Math.Abs(serverCartTotal - expectedTotal) > 0.01 + 1e-6)
                 {
                     var diff = Math.Abs(serverCartTotal - expectedTotal);
@@ -571,6 +622,12 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                         $"PAY mismatch: окно оплаты {expectedTotal:0.00}, серверная корзина {serverCartTotal:0.00} " +
                         $"(касса по корзине {total:0.00}) — продажа не проведена. Корзина: {cartJsonSnapshot}",
                         "PAYMENT");
+                    if (expense)
+                    {
+                        RestoreCartAfterFailedCheckout(fallbackCartJson); // 2026-12-05: в кассе остаётся чек со строкой «Расход», а не серверная корзина со скидкой
+                        return PosCheckoutResult.Failed(ExpenseLines.ServerTotalDiffersText(serverCartTotal, expectedTotal));
+                    }
+
                     return PosCheckoutResult.Failed(Tr.T(
                         $"Сумма чека на сервере {serverCartTotal:0.00} сом, а в окне оплаты было {expectedTotal:0.00} сом (разница {diff:0.00}). "
                         + "Продажа НЕ проведена. Чек обновлён по данным сервера (например, акция товара) — проверьте сумму и нажмите «Оплатить» ещё раз.",
@@ -601,6 +658,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                     $"PAY mismatch: наличные {cashGiven:0.00}, итог после переноса {total:0.00}, "
                     + $"не хватает {shortfall:0.00}. Корзина: {cartJsonSnapshot}",
                     "PAYMENT");
+                if (expense)
+                    RestoreCartAfterFailedCheckout(fallbackCartJson); // 2026-12-05
 
                 return PosCheckoutResult.Failed(Tr.T(
                     $"Сумма чека изменилась при переносе на сервер: касса показала {cashGiven:0.00} сом, "
@@ -659,10 +718,10 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             // продажа провелась. Как и при таймауте, сначала спрашиваем сервер о судьбе этой
             // продажи — иначе кассир повторит оплату и получит двойной чек.
             // Текущий ID корзины: после переноса отложенного чека на сервер он уже не тот, что был.
+            // 2026-12-05 (ТЗ «оплата на плохой связи», п. 4): спрашиваем только про корзину, на которую checkout УЖЕ отправлялся: сбой при подготовке ничего провести не мог,
+            // а лишний запрос на молчащем сервере держал кассира ещё до 5 с.
             if (ex.StatusCode is >= 500 and <= 599
-                && await WasCheckoutAlreadyAppliedAsync(_legacyCheckoutPostedCartId
-                                                        ?? (_cart.IsLocalOffline ? fallbackCartId : _cart.CartId ?? fallbackCartId),
-                                                        serverWait.Token).ConfigureAwait(false))
+                && await WasCheckoutAlreadyAppliedAsync(_legacyCheckoutPostedCartId, serverWait.Token).ConfigureAwait(false))
                 return CompleteAlreadyAppliedCheckout(request, fallbackCartJson, fallbackTotal);
 
             // 2026-09-29: сбой сервера (5xx, 408, 429, повреждённый ответ) — не ошибка для кассира:
@@ -706,7 +765,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         catch (HttpRequestException ex)
         {
             PosLogger.Log($"Checkout network error, saving offline: {ex}", "PAYMENT");
-            if (await WasCheckoutAlreadyAppliedAsync(_legacyCheckoutPostedCartId ?? fallbackCartId, serverWait.Token).ConfigureAwait(false))
+            if (await WasCheckoutAlreadyAppliedAsync(_legacyCheckoutPostedCartId, serverWait.Token).ConfigureAwait(false))
                 return CompleteAlreadyAppliedCheckout(request, fallbackCartJson, fallbackTotal);
             // 2026-09-29: общий путь с 5xx — авария объявляется, чек с отметкой отправленной корзины.
             return await SaveOfflineAfterServerFailureAsync(request, fallbackCartJson, fallbackTotal, ex).ConfigureAwait(false);
@@ -740,10 +799,10 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             // Перед тем как считать checkout неудавшимся, спрашиваем у сервера настоящий статус
             // ЭТОЙ ЖЕ продажи по её ID (WasCheckoutAlreadyAppliedAsync) — если он уже не "new",
             // checkout прошёл, и втоое списание/реплей делать нельзя.
-            if (await WasCheckoutAlreadyAppliedAsync(_legacyCheckoutPostedCartId ?? fallbackCartId, serverWait.Token).ConfigureAwait(false))
+            if (await WasCheckoutAlreadyAppliedAsync(_legacyCheckoutPostedCartId, serverWait.Token).ConfigureAwait(false))
                 return CompleteAlreadyAppliedCheckout(request, fallbackCartJson, fallbackTotal);
             // 2026-09-29: общий путь с 5xx — авария объявляется, чек с отметкой отправленной корзины.
-            return await SaveOfflineAfterServerFailureAsync(request, fallbackCartJson, fallbackTotal, ex).ConfigureAwait(false);
+            return await SaveOfflineAfterServerFailureAsync(request, fallbackCartJson, fallbackTotal, ex, serverSlowButAlive).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -753,6 +812,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         }
         finally
         {
+            cartLease?.Dispose(); // 2026-12-05: серверная корзина снова свободна для досылки очереди
             ClearLegacyInFlight(); // 2026-10-30
             request.Wait?.End(); // 2026-11-01 (К-08): оплата кончилась — «сервер отвечает медленно» больше не показывать
             watch.Stop();
@@ -791,6 +851,30 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
 
     /// <summary>2026-10-30 (приёмка 1.17.66, «Важно» 1): сколько всего секунд пауз 429 оплата готова ждать (после — «Сервер занят: повторить / отложить в очередь»).</summary>
     internal static readonly TimeSpan ThrottleTotalCap = TimeSpan.FromSeconds(30);
+
+    /// <summary>2026-12-05 (ТЗ «оплата на плохой связи», п. 1): сколько всего кассир ждёт подготовку серверной корзины на старом пути (наличные, безнал).</summary>
+    internal static readonly TimeSpan LegacyPrepareBudget = TimeSpan.FromSeconds(6);
+
+    /// <summary>2026-12-05: сколько кассир берёт по этому чеку: итог окна оплаты, а если его не передали — итог чека со скидкой окна.</summary>
+    private double AmountDue(PosCheckoutRequest request, double cartTotal)
+    {
+        if (request.ExpectedTotal is { } expected)
+            return expected;
+        if (request.OrderDiscountBody is not { Count: > 0 } discount)
+            return cartTotal;
+        var preview = CartJsonHelper.ParseObjectOrEmpty(_cart.GetRawText());
+        foreach (var (key, value) in discount)
+            preview[key] = value;
+        using var doc = JsonDocument.Parse(preview.ToJsonString());
+        return CartTotalsCalculator.Calculate(doc.RootElement).TotalDue;
+    }
+
+    private static string ZeroReceiptText() => Tr.T(
+        "Итог чека 0 — сервер такую продажу не принимает. Уменьшите скидку (итог должен быть хотя бы 0,01 сом). Чек остался в кассе.",
+        "Чектин жыйынтыгы 0 — сервер мындай сатууну кабыл албайт. Арзандатууну азайтыңыз (жыйынтык кеминде 0,01 сом болушу керек). Чек кассада калды.",
+        "The receipt total is 0 — the server does not accept such a sale. Reduce the discount (the total must be at least 0.01 som). The receipt stays in the till.",
+        "Fiş toplamı 0 — sunucu böyle bir satışı kabul etmiyor. İndirimi azaltın (toplam en az 0,01 som olmalı). Fiş kasada kaldı.",
+        "Chek jami 0 — server bunday sotuvni qabul qilmaydi. Chegirmani kamaytiring (jami kamida 0,01 so'm bo'lishi kerak). Chek kassada qoldi.");
 
     private DateTime _payStartedUtc = DateTime.MinValue;
 
@@ -884,10 +968,12 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         PosCheckoutRequest request,
         string fallbackCartJson,
         double fallbackTotal,
-        Exception failure)
+        Exception failure,
+        bool serverSlowButAlive = false)
     {
         // 2026-10-30 (приёмка 1.17.66, «Важно» 1): если в этой оплате сервер отвечал 429 («занят»), срок вышел из-за паузы, а не из-за молчания — аварию не объявляем.
-        if (!ApiThrottle.IsThrottled(failure) && !ApiThrottle.ThrottledSince(_payStartedUtc))
+        // 2026-12-05: и когда сервер отвечал, но подготовка не уложилась в срок (serverSlowButAlive) — он жив, «Автономно» не включаем.
+        if (!serverSlowButAlive && !ApiThrottle.IsThrottled(failure) && !ApiThrottle.ThrottledSince(_payStartedUtc))
             ServerOutageMonitor.ReportFailure(
                 Tr.T("оплата", "төлөм", "payment", "ödeme", "to'lov"), failure, hard: true);
 
@@ -931,8 +1017,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         var quickKey = _legacyCheckoutPostedCartId == null ? _quickKeyAbandonedOn500 : null;
         return await CompleteOfflineCheckoutAsync(
                 request, fallback.CartJson, fallback.Total,
-                Tr.T("сервер NurCRM не отвечает", "NurCRM сервери жооп бербей жатат", "the NurCRM server is not responding",
-                    "NurCRM sunucusu yanıt vermiyor", "NurCRM serveri javob bermayapti"),
+                serverSlowButAlive
+                    ? Tr.T("сервер NurCRM отвечает медленно", "NurCRM сервери жай жооп берүүдө", "the NurCRM server is responding slowly",
+                        "NurCRM sunucusu yavaş yanıt veriyor", "NurCRM serveri sekin javob bermoqda")
+                    : Tr.T("сервер NurCRM не отвечает", "NurCRM сервери жооп бербей жатат", "the NurCRM server is not responding",
+                        "NurCRM sunucusu yanıt vermiyor", "NurCRM serveri javob bermayapti"),
                 entryId: quickKey,
                 quickAttempted: quickKey != null,
                 submittedCartId: _legacyCheckoutPostedCartId)
@@ -1242,11 +1331,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                     ClearUnknown();
                     return CompleteAlreadyAppliedCheckout(request, cartJson, total,
                         unknown.HadCashPart && string.Equals(unknown.Method, "debt", StringComparison.OrdinalIgnoreCase)
-                            ? Tr.T("Предоплата долга здесь не внесена автоматически — проверьте долг клиента и при необходимости внесите её через «Оплата долга».",
-                                "Карыздын алдын ала төлөмү бул жерде автоматтык түрдө киргизилген жок — кардардын карызын текшерип, керек болсо «Карыз төлөө» аркылуу киргизиңиз.",
-                                "The debt prepayment was not entered automatically — check the client's debt and, if needed, enter it via “Pay debt”.",
-                                "Borç ön ödemesi otomatik girilmedi — müşterinin borcunu kontrol edin, gerekirse «Borç ödeme» ile girin.",
-                                "Qarz oldindan to'lovi avtomatik kiritilmadi — mijoz qarzini tekshiring, kerak bo'lsa «Qarzni to'lash» orqali kiriting.")
+                            ? Tr.T("Касса не отправляла предоплату долга отдельно.",
+                                "Касса карыздын алдын ала төлөмүн өзүнчө жөнөткөн жок.",
+                                "The till did not send the debt prepayment separately.",
+                                "Kasa borç ön ödemesini ayrıca göndermedi.",
+                                "Kassa qarz oldindan to'lovini alohida yubormadi.") + " " + DebtPrepaymentTexts.CheckDebtFirst() // 2026-12-05
                             : null);
                 }
 
@@ -1510,6 +1599,9 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             ConsultantCommissionPercent = request.ConsultantCommissionPercent,
             // 2026-10-27 (аудит кассы, Н-6): клиент окна оплаты едет с чеком в очередь и на сервер при досылке.
             ClientId = request.ClientId,
+            // 2026-12-05 (ТЗ «оплата на плохой связи», «проверить отдельно»): объект прораба и подтверждённое «сверх лимита» — в запись очереди, досылка шлёт их тем же ключом.
+            ClientObjectId = request.ClientObjectId,
+            OverrideCreditLimit = request.OverrideCreditLimit,
             QuickCheckoutAttempted = quickAttempted,
             BackgroundSend = background, // 2026-12-03: оплата моментальная — «Отправляется…», а не «офлайн»
         };
@@ -1705,6 +1797,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 $"Status={ex.StatusCode}, old ids=[{string.Join(", ", checkoutIds)}]",
                 "PAYMENT");
 
+            // 2026-12-05: чек с «Расходом» собирается заново из чека кассира (в серверной корзине этих строк нет), и итог сверяется до проведения.
+            var expense = ExpenseLines.Has(cartJsonSnapshot);
+            if (expense)
+                RestoreCartAfterFailedCheckout(cartJsonSnapshot);
+
             await StagingCartService.MaterializeSnapshotOnServerAsync(
                     _salesApi,
                     _cart,
@@ -1716,6 +1813,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             var recoveredCartId = _cart.CartId;
             if (string.IsNullOrWhiteSpace(recoveredCartId))
                 throw;
+            if (expense && ExpenseLines.ServerTotalDiffers(_cart.Root, total, out var rebuiltTotal))
+                throw new ApiException(ExpenseLines.ServerTotalDiffersText(rebuiltTotal, total), 400);
 
             var recoveredIds = CartDisplayHelper.CollectCheckoutTargetIds(_cart.Root, recoveredCartId);
             PosLogger.Log(
@@ -1774,10 +1873,14 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // тоже упала с той же самой "5.33" оба раза подряд, то есть 1.5с server'у не хватает.
         // Ждать неизвестно сколько секунд, блокируя кассира на экране оплаты — плохой UX; поэтому
         // сама попытка довнесения полностью уходит в фон (кассир получает "оплата прошла" сразу
-        // же), а кассиру просто честно объясняем, что частичная оплата досчитывается сервером.
+        // же).
+        // 2026-12-05: сервер записывает предоплату из checkout сразу — чем кончилась фоновая проверка, кассир теперь видит (DebtPrepaymentTask);
+        // прежнее «если долг не уменьшится, введите оплату вручную» толкало принять деньги второй раз.
+        double debtPartialAmount = 0;
+        Task<DebtPrepaymentOutcome>? debtPrepaymentTask = null;
         var debtPartialAmountRequested =
             string.Equals(request.PaymentMethod, "debt", StringComparison.OrdinalIgnoreCase)
-            && double.TryParse(request.CashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out var debtPartialAmount)
+            && double.TryParse(request.CashReceived, NumberStyles.Any, CultureInfo.InvariantCulture, out debtPartialAmount)
             && debtPartialAmount > 0.005;
         if (debtPartialAmountRequested)
         {
@@ -1787,12 +1890,15 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             // 2026-10-27 (аудит кассы, С-3): запись на диск ДО фоновой попытки — закрыли кассу, не дождавшись довнесения, предоплата
             // досылается при следующем проходе синхронизации (ResumePendingDebtPrepaymentsAsync), а не пропадает.
             PendingDebtPrepaymentStore.Add(saleIdForDebtPayment, cashReceivedForDebtPayment);
-            _ = Task.Run(async () =>
+            var amountForCashier = debtPartialAmount;
+            var receiptDebt = Math.Max(0, total - debtPartialAmount);
+            debtPrepaymentTask = Task.Run(async () =>
             {
                 var applied = await TryApplyInitialDebtPaymentAsync(
                     salesApiForDebtPayment, saleIdForDebtPayment, cashReceivedForDebtPayment, CancellationToken.None).ConfigureAwait(false);
                 if (applied != false)
                     PendingDebtPrepaymentStore.Remove(saleIdForDebtPayment);
+                return DebtPrepaymentTexts.Outcome(applied, amountForCashier, receiptDebt);
             });
         }
 
@@ -1807,8 +1913,9 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // ответе POST pos/checkout/; старый checkout может его не прислать — тогда один короткий
         // GET продажи. Кладём под «receipt_number» — первое поле, которое ищет
         // CartReceiptTextBuilder.TryReceiptNumber (оттуда же предпросмотр чека после оплаты).
-        var saleNumber = TryReadCheckoutSaleNumber(checkoutResponse)
-            ?? await TryFetchSaleNumberAsync(saleId, cancellationToken).ConfigureAwait(false);
+        // 2026-12-05 (ТЗ «оплата на плохой связи», п. 7): номера в ответе нет — кассира не держим (запрос шёл до 3 с): номер спрашиваем в фоне, он попадёт в печатаемый чек.
+        var saleNumber = TryReadCheckoutSaleNumber(checkoutResponse);
+        var lateNumber = saleNumber is null ? TryFetchSaleNumberAsync(saleId, CancellationToken.None) : null;
         if (!string.IsNullOrWhiteSpace(saleId) || saleNumber is not null)
         {
             var enrichedCart = CartJsonHelper.ParseObjectOrEmpty(cartJsonSnapshot);
@@ -1816,6 +1923,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 enrichedCart["sale_id"] = saleId;
             if (saleNumber is { } number)
                 enrichedCart["receipt_number"] = number.ToString(CultureInfo.InvariantCulture);
+            if (checkoutResponse is { } answered && SaleReceiptCardData.ShiftNo(answered) is { Length: > 0 } shiftNo)
+                enrichedCart["shift_no"] = shiftNo; // 2026-12-04: «Смена №» в компактном чеке
             cartJsonSnapshot = enrichedCart.ToJsonString();
         }
         cartJsonSnapshot = WithConsultantForReceipt(cartJsonSnapshot, request);
@@ -1823,6 +1932,12 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         cartJsonSnapshot = ServerSerials.WithServerLines(cartJsonSnapshot, checkoutResponse); // 2026-11-14: serial_numbers и warranty_until из ответа pos/checkout/ — талон и чек печатаются из них
         // 2026-11-12 (ЭЛ2, сфера «Электроника»): продажа прошла — серийники строк в журнал этой кассы (в других сферах — ничего).
         SerialJournal.RecordSale(saleId, saleNumber?.ToString(CultureInfo.InvariantCulture), DateTime.Now, cartJsonSnapshot);
+        if (lateNumber is not null)
+            _ = lateNumber.ContinueWith(t =>
+            {
+                if (t.Result is { } late)
+                    SerialJournal.SetReceiptNo(saleId, late.ToString(CultureInfo.InvariantCulture));
+            }, TaskContinuationOptions.OnlyOnRanToCompletion);
 
         // 2026-10-06: срок долга, названный клиентом, или рассрочка — на сервер (сервер при продаже ставит 1 платёж через 30 дней).
         if (request.DebtSchedule is { } debtPlan
@@ -1907,20 +2022,14 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         ReceiptPrintService.TryOpenCashDrawerAfterSale(DrawerPaymentMethodKey(request), request.CashReceived);
         var printTask = request.PrintReceipt
             ? PrintReceiptInBackground(cartJsonSnapshot, ReceiptPaymentMethodKey(request), request.CashReceived,
-                checkoutResponse: checkoutResponse)
+                checkoutResponse: checkoutResponse, lateNumber: lateNumber)
             : null;
         // 2026-10-04, п. 8: остаток смены после продажи шапка кассы возьмёт из ответа этой же проверки смены
         // (ShiftApiService.OpenShiftsListAfterSaleAsync), а не отдельным вторым запросом.
         _shiftApi.NoteSaleRecorded();
         _ = Task.Run(() => RefreshShiftStateInBackgroundAsync());
 
-        var info = debtPartialAmountRequested
-            ? Tr.T("Продажа оформлена в долг. Частичная оплата досчитывается сервером в фоне — если через пару минут долг клиента не уменьшится, введите оплату вручную через «Оплата долга».",
-                "Сатуу карызга жазылды. Жарым-жартылай төлөмдү сервер фондо эсептейт — эгер бир-эки мүнөттөн кийин клиенттин карызы азайбаса, төлөмдү «Карыз төлөө» аркылуу кол менен киргизиңиз.",
-                "The sale was recorded on credit. The server applies the partial payment in the background — if the client's debt doesn't go down in a couple of minutes, enter the payment manually via “Pay debt”.",
-                "Satış veresiye olarak kaydedildi. Kısmi ödeme sunucu tarafından arka planda işleniyor — birkaç dakika içinde müşterinin borcu azalmazsa ödemeyi «Borç ödeme» üzerinden elle girin.",
-                "Sotuv qarzga rasmiylashtirildi. Qisman to'lovni server fonda hisoblaydi — agar bir-ikki daqiqadan keyin mijozning qarzi kamaymasa, to'lovni «Qarzni to'lash» orqali qo'lda kiriting.")
-            : null;
+        var info = debtPartialAmountRequested ? DebtPrepaymentTexts.Checking(debtPartialAmount) : null; // 2026-12-05
 
         return PosCheckoutResult.Succeeded(
             total,
@@ -1929,7 +2038,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             info,
             request.PrintReceipt,
             receiptPrinted: false,
-            receiptPrintTask: printTask);
+            receiptPrintTask: printTask,
+            debtPrepaymentTask: debtPrepaymentTask);
     }
 
     /// <summary>2026-10-04, п. 9: фоновые печати чеков идут строго по одной и по порядку продаж — два чека
@@ -1943,14 +2053,23 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         string? paymentMethod,
         string? cashReceived,
         string? offlineNote = null,
-        JsonElement? checkoutResponse = null) =>
+        JsonElement? checkoutResponse = null,
+        Task<long?>? lateNumber = null) =>
         Task.Run(async () =>
         {
+            // 2026-12-05: номер продажи, которого не было в ответе оплаты, — ждём здесь, кассир уже свободен.
+            if (lateNumber is not null && await lateNumber.ConfigureAwait(false) is { } number)
+            {
+                var enriched = CartJsonHelper.ParseObjectOrEmpty(cartJson);
+                enriched["receipt_number"] = number.ToString(CultureInfo.InvariantCulture);
+                cartJson = enriched.ToJsonString();
+            }
+
             // 2026-12-03 (оплата не ждёт сервер): сеть печати (eKassa до 60 с, ссылка QR до 1 с) — ДО очереди принтера: раньше она держала очередь, и импульс ящика/следующий чек ждали сервер.
             string? receiptText = null;
             try
             {
-                receiptText = await PrepareReceiptTextAsync(checkoutResponse).ConfigureAwait(false);
+                receiptText = await PrepareReceiptTextAsync(checkoutResponse, ownLines: ExpenseLines.Has(cartJson)).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -2070,11 +2189,12 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 {
                     PendingDebtPrepaymentStore.MarkManualCheck(saleId);
                     var manualText = Tr.T(
-                        $"Предоплата долга {amount:0.00} сом по продаже не внесена автоматически: прошлая попытка осталась без ответа, а исход через время установить нельзя. Проверьте долг клиента и при необходимости внесите оплату через «Оплата долга».",
-                        $"Сатуу боюнча карыздын алдын ала төлөмү {amount:0.00} сом автоматтык түрдө киргизилген жок: мурунку аракеттин жообу келген жок, убакыт өткөндөн кийин натыйжаны аныктоо мүмкүн эмес. Кардардын карызын текшерип, керек болсо «Карыз төлөө» аркылуу киргизиңиз.",
-                        $"The debt prepayment of {amount:0.00} som for the sale was not entered automatically: the earlier attempt got no reply and its outcome cannot be established after this much time. Check the client's debt and, if needed, enter the payment via “Pay debt”.",
-                        $"Satışın {amount:0.00} som borç ön ödemesi otomatik girilmedi: önceki denemeden yanıt gelmedi ve aradan geçen sürede sonucu belirlemek mümkün değil. Müşterinin borcunu kontrol edin, gerekirse «Borç ödeme» ile girin.",
-                        $"Sotuvning {amount:0.00} so'm qarz oldindan to'lovi avtomatik kiritilmadi: oldingi urinishga javob kelmadi, oradan vaqt o'tgach natijani aniqlab bo'lmaydi. Mijoz qarzini tekshiring, kerak bo'lsa «Qarzni to'lash» orqali kiriting.");
+                        $"Предоплата долга {amount:0.00} сом по продаже не внесена автоматически: прошлая попытка осталась без ответа, а исход через время установить нельзя.",
+                        $"Сатуу боюнча карыздын алдын ала төлөмү {amount:0.00} сом автоматтык түрдө киргизилген жок: мурунку аракеттин жообу келген жок, убакыт өткөндөн кийин натыйжаны аныктоо мүмкүн эмес.",
+                        $"The debt prepayment of {amount:0.00} som for the sale was not entered automatically: the earlier attempt got no reply and its outcome cannot be established after this much time.",
+                        $"Satışın {amount:0.00} som borç ön ödemesi otomatik girilmedi: önceki denemeden yanıt gelmedi ve aradan geçen sürede sonucu belirlemek mümkün değil.",
+                        $"Sotuvning {amount:0.00} so'm qarz oldindan to'lovi avtomatik kiritilmadi: oldingi urinishga javob kelmadi, oradan vaqt o'tgach natijani aniqlab bo'lmaydi.")
+                        + " " + DebtPrepaymentTexts.CheckDebtFirst(); // 2026-12-05
                     PosLogger.Log(
                         $"Initial debt payment NOT repeated: sale={saleId}, amount={amount:0.00}, прошлая попытка старше {PendingDebtPrepaymentStore.UnknownAttemptKeyLifetime.TotalHours:0} ч и без ответа — нужна ручная проверка долга клиента.",
                         "WARNING");
@@ -2131,11 +2251,12 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                             $"Initial debt payment NOT repeated: sale={saleId}, amount={amount:0.00}, взнос прошлой попытки изменился ({sameBodyOnly} → {paySignature}) — нужна ручная проверка долга клиента.",
                             "WARNING");
                         CatalogCacheService.RaiseToast(Tr.T(
-                            $"Предоплата долга {amount:0.00} сом не внесена автоматически: прошлая попытка осталась без ответа, взнос уже изменился. Проверьте долг клиента и при необходимости внесите оплату через «Оплата долга».",
-                            $"Карыздын алдын ала төлөмү {amount:0.00} сом автоматтык түрдө киргизилген жок: мурунку аракеттин жообу келген жок, төлөм өзгөргөн. Кардардын карызын текшерип, керек болсо «Карыз төлөө» аркылуу киргизиңиз.",
-                            $"The debt prepayment of {amount:0.00} som was not entered automatically: the earlier attempt got no reply and the instalment has changed since. Check the client's debt and, if needed, enter the payment via “Pay debt”.",
-                            $"{amount:0.00} som borç ön ödemesi otomatik girilmedi: önceki denemeden yanıt gelmedi ve taksit değişti. Müşterinin borcunu kontrol edin, gerekirse «Borç ödeme» ile girin.",
-                            $"{amount:0.00} so'm qarz oldindan to'lovi avtomatik kiritilmadi: oldingi urinishga javob kelmadi, bo'lak o'zgargan. Mijoz qarzini tekshiring, kerak bo'lsa «Qarzni to'lash» orqali kiriting."), true);
+                            $"Предоплата долга {amount:0.00} сом не внесена автоматически: прошлая попытка осталась без ответа, взнос уже изменился.",
+                            $"Карыздын алдын ала төлөмү {amount:0.00} сом автоматтык түрдө киргизилген жок: мурунку аракеттин жообу келген жок, төлөм өзгөргөн.",
+                            $"The debt prepayment of {amount:0.00} som was not entered automatically: the earlier attempt got no reply and the instalment has changed since.",
+                            $"{amount:0.00} som borç ön ödemesi otomatik girilmedi: önceki denemeden yanıt gelmedi ve taksit değişti.",
+                            $"{amount:0.00} so'm qarz oldindan to'lovi avtomatik kiritilmadi: oldingi urinishga javob kelmadi, bo'lak o'zgargan.")
+                            + " " + DebtPrepaymentTexts.CheckDebtFirst(), true); // 2026-12-05
                         return false;
                     }
 
@@ -2158,6 +2279,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                                     : (decimal?)null);
                         else
                             PendingDebtPrepaymentStore.ClearAttempt(saleId); // 2026-10-27 (С-3): отказ по существу — прежний ключ не переносим
+                        if (ServerErrorCodes.IsShiftRequired(ex) && DebtPrepaymentShiftTold.TryAdd(saleId, 0)) // 2026-12-05: что делать — один раз на продажу
+                            CatalogCacheService.RaiseToast(DebtPrepaymentTexts.NeedsShift(amount), true);
                         throw;
                     }
                     PosLogger.Log(
@@ -2204,6 +2327,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         }
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> DebtPrepaymentExpiryTold = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> DebtPrepaymentShiftTold = new(StringComparer.OrdinalIgnoreCase);
     private static int _debtPrepaymentResumeRunning;
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> DebtPrepaymentLastTry = new(StringComparer.OrdinalIgnoreCase);
 
@@ -2215,7 +2340,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             return;
         try
         {
-            PendingDebtPrepaymentStore.DropExpired();
+            // 2026-12-05: снятие предоплаты с очереди — с сообщением кассиру ДО снятия, и ещё одно за сутки до срока.
+            PendingDebtPrepaymentStore.DropExpired(e => CatalogCacheService.RaiseToast(DebtPrepaymentTexts.QueueExpiry(e.CashReceived, e.CreatedUtc, removing: true), true));
+            foreach (var old in PendingDebtPrepaymentStore.LoadAll())
+                if (DateTime.UtcNow - old.CreatedUtc > PendingDebtPrepaymentStore.MaxAge - TimeSpan.FromDays(1) && DebtPrepaymentExpiryTold.TryAdd(old.SaleId, 0))
+                    CatalogCacheService.RaiseToast(DebtPrepaymentTexts.QueueExpiry(old.CashReceived, old.CreatedUtc, removing: false), true);
             foreach (var entry in PendingDebtPrepaymentStore.LoadAll())
             {
                 if (cancellationToken.IsCancellationRequested)
@@ -2457,6 +2586,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // старому пути transfer_received для долга не отправляем — сервер понял бы его как смешанную оплату.
         if (!string.IsNullOrWhiteSpace(nonCashReceived) && !string.Equals(paymentMethod, "debt", StringComparison.OrdinalIgnoreCase))
             body["transfer_received"] = nonCashReceived.Trim();
+        PrepaymentMethod.AddTo(body, paymentMethod, nonCashReceived); // 2026-12-05: предоплата долга безналом (перенесённый на сервер локальный чек)
 
         // 2026-09-28, BE-07: разбивка смешанной оплаты полями, которые NurCRM теперь хранит в
         // продаже (cash_amount/card_amount). Раньше сервер записывал смешанную целиком без разбивки,
@@ -2570,10 +2700,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             : ReceiptPaymentMethodKey(request);
 
     /// <summary>2026-12-03: сетевая часть чека (фискальный текст eKassa, ссылка QR) — вне очереди принтера. Логика прежняя, срок ссылки QR — 1 с (было 5 с): не дождались — чек без QR.</summary>
-    private async Task<string?> PrepareReceiptTextAsync(JsonElement? checkoutResponse)
+    private async Task<string?> PrepareReceiptTextAsync(JsonElement? checkoutResponse, bool ownLines = false)
     {
         {
-            var receiptText = checkoutResponse.HasValue
+            // 2026-12-05: чек с «Расходом» / Trade-in печатается из чека кассира — в тексте сервера вместо строки стоит скидка. Фискальный текст eKassa (ниже) не заменяется.
+            var receiptText = checkoutResponse.HasValue && !ownLines
                 ? CheckoutResponseHelper.TryReceiptTextFromCheckout(checkoutResponse.Value)
                 : null;
             // 2026-11-19 (eKassa): сервер пробивает чек сам — печатаем его фискальный текст; не получился — обычный чек и запись в журнал.
@@ -2585,7 +2716,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                     var answer = await fiscalApi.PosFiscalReceiptAsync(fiscalSaleId).ConfigureAwait(false);
                     var fiscalText = FiscalServerReceipt.ParseReady(answer, out var fiscalStatus);
                     if (fiscalText is not null)
-                        receiptText = FiscalServerReceipt.Marker + fiscalText;
+                        receiptText = EkassaCompactReceipt.Compose(fiscalText, answer); // 2026-12-04: вид «Компактный» и есть ekassa_print — компактный; иначе текст сервера, как был
                     else
                         PosLogger.Log($"eKassa: фискальный чек продажи {fiscalSaleId} не получен (статус {fiscalStatus ?? "—"}) — печатаю обычный чек, сервер отправит повторно.", "WARNING");
                         if (fiscalText is null) FiscalServerReceipt.RaiseNotSent(false);

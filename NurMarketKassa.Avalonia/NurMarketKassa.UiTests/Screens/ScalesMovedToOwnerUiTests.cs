@@ -142,7 +142,7 @@ public sealed class ScalesMovedToOwnerUiTests : IDisposable
         }
     }
 
-    /// <summary>2026-11-12: и в автономном режиме (и на «Старте») все вкладки на месте, как в кассе.</summary>
+    /// <summary>2026-11-12: и в автономном режиме (и на «Старте») все вкладки на месте, как в кассе. 2026-12-05 (решение владельца): в автономном режиме вернулись и весы с этикетками.</summary>
     [AvaloniaFact]
     public async Task Kassa_Autonomous_KeepsFullScalesSection()
     {
@@ -155,12 +155,12 @@ public sealed class ScalesMovedToOwnerUiTests : IDisposable
             window.Show();
             UiShot.Settle(3, 30);
             var view = window.GetVisualDescendants().OfType<ScaleSettingsView>().Single();
-            TabVisible(view, "TabLabelButton").Should().BeFalse("2026-11-29: «Весы с этикетками» — только в программе владельца (и в автономном режиме кассы тоже нет)");
+            TabVisible(view, "TabLabelButton").Should().BeTrue("2026-12-05: у автономной кассы программы владельца нет — «Весы с этикетками» в кассе");
             TabVisible(view, "TabWeighingButton").Should().BeTrue();
             TabVisible(view, "TabDisplayButton").Should().BeTrue();
             TabVisible(view, "TabBarcodeButton").Should().BeTrue();
             view.ShowSection(1);
-            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeFalse();
+            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeTrue();
         }
         finally
         {

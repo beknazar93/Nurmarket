@@ -34,8 +34,9 @@ public sealed class ProductReceiptRow
 
     public double Sum => Math.Round(Quantity * PurchasePrice, 2, MidpointRounding.AwayFromZero);
 
-    /// <summary>Короткий «номер» прихода — первые 8 знаков кода, как в окне «Позиции прихода» и на накладной PDF.</summary>
-    public string Number => string.IsNullOrEmpty(ReceiptId) ? "" : (ReceiptId!.Length >= 8 ? ReceiptId[..8] : ReceiptId).ToUpperInvariant();
+    /// <summary>Номер прихода для показа — тот же, что в окне «Позиции прихода» и на накладной; пока неизвестен — «без номера»
+    /// (2026-12-05: раньше — первые 8 знаков служебного кода; по ним по-прежнему можно искать).</summary>
+    public string Number => string.IsNullOrEmpty(ReceiptId) ? "" : DocumentNumbering.Shown(DocumentNumbering.ReceiptText(ReceiptId), ReceiptId);
 }
 
 /// <summary>Результат загрузки: строки (новые сверху), сколько приходов просмотрено из скольких, офлайн ли, когда получено.</summary>
@@ -301,6 +302,7 @@ public static class ProductReceiptsService
                                && (q.Length == 0
                                    || r.SupplierName.Contains(q, StringComparison.CurrentCultureIgnoreCase)
                                    || r.Number.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                   || DocumentNumbering.ShortCode(r.ReceiptId).Contains(q, StringComparison.OrdinalIgnoreCase)
                                    || r.Employee.Contains(q, StringComparison.CurrentCultureIgnoreCase)))
             .ToList();
     }

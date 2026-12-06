@@ -365,9 +365,11 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         // 2026-11-29 (решение владельца: отправка цен и PLU на весы — только в программе владельца): в кассе плитка ничего не открывает — скрыта; в программе владельца осталась.
         // 2026-11-30 (задача I, решение владельца): на «Старте», «Мини» и «Своё» — подключаемая функция (цена ТОЛЬКО с сервера: вписанных 1500 + 400 сом больше нет, нет серверной цены — «Платно» без суммы);
         // на «Стандарте» — со значком «Входит в ваш тариф». Тем, кто уже пользовался весами, — плашка «станут платными — подключите до дд.мм» (льгота 30 дней, TariffGate.ScalesGraceUntilDate).
-        if (AppMode.IsOwner)
+        // 2026-12-04 (этап 4): и в кассе — на «Старте», «Мини» и «Своё», где весы куплены или идёт льгота (сюда же ведёт «Подключить» из плашки льготы).
+        // 2026-12-04 (решение владельца): не купившим на этих тарифах плитка тоже есть — с замком и ценой с сервера, чтобы купить из кассы.
+        if (TariffGate.ScalesSendingHere || TariffGate.ScalesPlanForKassa)
         {
-            var scalesIncluded = TariffGate.ScalesIncludedInPlan;
+            var scalesIncluded = TariffGate.ScalesIncludedInPlan || TariffGate.ScalesAutonomousKassa; // 2026-12-05: в автономной кассе весы открыты без тарифа и покупки
             ScalesGate.WarmCatalog();
             items.Add(Gated("scales", "⚖", "#2563EB",
                 T("Весы", "Тараза", "Scales", "Tartı", "Tarozi"),
@@ -384,9 +386,13 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
                 [T("Весы Штрих, Rongta или TM-30F (Dahua); для AI-весов — файл", "Штрих, Rongta же TM-30F (Dahua) таразасы; AI-таразалар үчүн — файл", "Shtrikh, Rongta or TM-30F (Dahua) scales; a file for AI scales", "Shtrikh, Rongta veya TM-30F (Dahua) tartısı; AI teraziler için dosya", "Shtrix, Rongta yoki TM-30F (Dahua) tarozisi; AI tarozilar uchun — fayl"),
                  T("Тариф «Старт», «Мини» или «Своё» (на «Стандарте» входит в тариф)", "«Старт», «Мини» же «Өзүмдүкү» тарифи («Стандарт» тарифине кирет)", "“Start”, “Mini” or “Custom” plan (included in “Standard”)", "«Start», «Mini» veya «Özel» tarifesi («Standart»'a dahildir)", "«Start», «Mini» yoki «O'zimniki» tarifi («Standart» tarifiga kiradi)")],
                 scalesIncluded || prefs.ScalesUnlocked, scalesIncluded ? null : ScalesGate.PriceForTile(), openLabel: null,
-                hint: T("Открыто на вкладке Настройки → Весы.", "Жөндөөлөр → Тараза бетинде ачык.", "Available on the Settings → Scales tab.", "Ayarlar → Tartılar sekmesinde açık.", "Sozlamalar → Tarozilar bo'limida ochiq."),
+                hint: TariffGate.ScalesPlanForKassa // 2026-12-04: в кассе вкладка — только владельцу и администратору
+                    ? T("Открыто на вкладке Настройки → Весы → «Весы с этикетками» (владельцу и администратору).", "Жөндөөлөр → Тараза → «Этикеткалуу тараза» бетинде ачык (ээсине жана администраторго).",
+                        "Available on Settings → Scales → “Label scales” (to the owner and the administrator).", "Ayarlar → Tartılar → «Etiketli tartı» sekmesinde açık (sahip ve yönetici için).",
+                        "Sozlamalar → Tarozilar → «Yorliqli tarozi» bo'limida ochiq (egasi va administratorga).")
+                    : T("Открыто на вкладке Настройки → Весы.", "Жөндөөлөр → Тараза бетинде ачык.", "Available on the Settings → Scales tab.", "Ayarlar → Tartılar sekmesinde açık.", "Sozlamalar → Tarozilar bo'limida ochiq."),
                 tags: [TagWarehouse, TagSales],
-                statusText: scalesIncluded ? T("Входит в ваш тариф", "Сиздин тарифке кирет", "Included in your plan", "Tarifinize dahil", "Tarifingizga kiradi") : T("Разблокировано", "Ачылды", "Unlocked", "Kilidi açıldı", "Ochildi"), installedStatus: true,
+                statusText: scalesIncluded && !TariffGate.ScalesAutonomousKassa ? T("Входит в ваш тариф", "Сиздин тарифке кирет", "Included in your plan", "Tarifinize dahil", "Tarifingizga kiradi") : T("Разблокировано", "Ачылды", "Unlocked", "Kilidi açıldı", "Ochildi"), installedStatus: true,
                 note: !scalesIncluded && !prefs.ScalesUnlocked && TariffGate.ScalesGraceUntilDate is { } graceUntil ? ScalesGate.GraceNotice(graceUntil) : "",
                 whatsNew: T("В Маркетплейсе с 21.09.2026", "Маркетплейсте 21.09.2026 тартып", "In the Marketplace since 21.09.2026", "Marketplace'te 21.09.2026'dan beri", "Marketpleysda 21.09.2026 dan beri"),
                 related: ["pricetag", "bulktag"]));

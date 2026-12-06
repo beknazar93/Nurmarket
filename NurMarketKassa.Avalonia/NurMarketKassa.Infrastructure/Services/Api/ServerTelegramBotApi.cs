@@ -227,8 +227,13 @@ public sealed partial class ServerTelegramBotApi
     /// <summary>Ошибка 400 с полями, как в DRF ({"command": ["Такая команда уже есть"]}) — «command: Такая команда уже есть».</summary>
     public static string DescribeFields(Exception ex)
     {
+        if (ServerErrorCodes.IsClientOutdated(ex)) // 2026-12-05
+            return ServerErrorCodes.ClientOutdatedText();
         if (ex is ApiException { Payload: { ValueKind: JsonValueKind.Object } payload })
         {
+            // 2026-12-05 (строгий режим сервера): отказ «нет кассы для списания» — всегда своим текстом (что делать), а не тем, что прислал сервер.
+            if (ServerErrorCodes.Code(payload) == "cashbox_unresolvable" && ApiErrorParser.Friendly("cashbox_unresolvable") is { } noTill)
+                return noTill;
             // 2026-11-02 (аудит №2): сначала понятный detail; служебные code / data («code: negative_stock») на экран не выводим
             foreach (var p in payload.EnumerateObject().OrderBy(x => x.Name == "detail" ? 0 : 1).Where(x => x.Name is not ("code" or "data")))
             {

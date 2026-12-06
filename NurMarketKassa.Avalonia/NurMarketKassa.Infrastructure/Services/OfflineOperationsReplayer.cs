@@ -676,9 +676,11 @@ public static class OfflineOperationsReplayer
 
         // 2026-10-29 (ревью, В-2): смена закрыта / чужая / нужна — операцию в другую смену и с другим телом НЕ переносим: «Требует проверки» с понятной причиной.
         // Тело запроса и ключ не меняются никогда.
-        if (business || verdict == ReplayVerdict.Rejected)
+        // 2026-12-05: 403 по праву can_* — тоже «Требует проверки»: раньше (RetryNotifyOwner) одна такая операция останавливала весь проход. 402 и тариф — по-прежнему ждут.
+        var deniedRight = business ? null : ServerErrorCodes.DeniedRight(ex);
+        if (business || deniedRight != null || verdict == ReplayVerdict.Rejected)
         {
-            MarkReview(op, OfflineRejection.Describe(ex));
+            MarkReview(op, deniedRight != null ? ServerErrorCodes.RightDeniedReviewText(deniedRight, ex.Message) : OfflineRejection.Describe(ex));
             outcome.Review++;
             return;
         }
@@ -697,7 +699,8 @@ public static class OfflineOperationsReplayer
         OfflineOperationsStore.Update(op.Id, o =>
         {
             o.Status = OfflineOperationEntry.PendingSync;
-            o.LastError = verdict == ReplayVerdict.RetryNotifyOwner
+            o.LastError = ServerErrorCodes.IsClientOutdated(ex) ? ServerErrorCodes.ClientOutdatedText() // 2026-12-05
+                : verdict == ReplayVerdict.RetryNotifyOwner
                 ? Tr.T($"Сервер пока не разрешает операцию (код {ex.StatusCode}: тариф, подписка или права). Она уйдёт сама, как только сервер разрешит. Ответ сервера: {ex.Message}",
                     $"Сервер операцияга азырынча уруксат бербей жатат (код {ex.StatusCode}: тариф, жазылуу же укуктар). Сервер уруксат бергенде өзү кетет. Сервердин жообу: {ex.Message}",
                     $"The server does not allow the operation yet (code {ex.StatusCode}: plan, subscription or permissions). It will go by itself once allowed. Server reply: {ex.Message}",
@@ -706,7 +709,7 @@ public static class OfflineOperationsReplayer
                 : $"HTTP {ex.StatusCode}: {ex.Message}";
         });
         if (verdict == ReplayVerdict.RetryNotifyOwner)
-            NotifyOnce(op, ex.Message);
+            NotifyOnce(op, ServerErrorCodes.IsClientOutdated(ex) ? ServerErrorCodes.ClientOutdatedText() : ex.Message);
         PosLogger.Log($"OFFLINE ops: {op.Kind} {op.Id} — временная ошибка {ex.StatusCode}, повтор тем же ключом.", "OFFLINE");
         outcome.Waiting++;
         if (oneOperationConflict)

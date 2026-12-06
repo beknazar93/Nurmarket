@@ -352,13 +352,14 @@ public sealed partial class PrinterSetupWizardWindow : Window
         _list.SelectedItem = _all.FirstOrDefault(c => c.DevicePath == keep)
                              ?? (_all.Count(c => c.Usb is not null) == 1 ? _all.First(c => c.Usb is not null) : null);
         PosLogger.Log($"Мастер принтера: найдено {_all.Count} (USB без очереди {_all.Count(c => c.Kind == PrinterCandidateKind.UsbWithoutQueue)}, очередей {_all.Count(c => c.Kind == PrinterCandidateKind.WindowsQueue)}, Xprinter {_all.Count(c => c.Brand.IsXprinter)}).", "PRINTER");
-        _searchStatus.Text = _all.Count == 0
+        var detected = _all.Count(c => !c.NotDetected); // 2026-12-05: пункты LPT «вручную» найденными не считаются
+        _searchStatus.Text = detected == 0
             ? T("Принтеры не найдены. Проверьте, что принтер включён и кабель USB вставлен, подождите 10 секунд и нажмите «Обновить список». Сетевой принтер — «Искать в сети» или введите его IP.",
                 "Принтерлер табылган жок. Принтер күйүк жана USB кабели сайылганын текшерип, 10 секунд күтүп, «Тизмени жаңылоо» баскычын басыңыз. Тармактык принтер — «Тармактан издөө» же анын IP'син киргизиңиз.",
                 "No printers found. Check that the printer is on and the USB cable is plugged in, wait 10 seconds and press “Refresh list”. For a network printer, press “Search network” or enter its IP.",
                 "Yazıcı bulunamadı. Yazıcının açık ve USB kablosunun takılı olduğunu kontrol edin, 10 saniye bekleyip «Listeyi yenile»ye basın. Ağ yazıcısı için «Ağda ara»ya basın veya IP'sini girin.",
                 "Printerlar topilmadi. Printer yoqilgan va USB kabeli ulanganini tekshiring, 10 soniya kuting va «Ro'yxatni yangilash» tugmasini bosing. Tarmoq printeri — «Tarmoqdan qidirish» yoki uning IP'sini kiriting.")
-            : T($"Найдено: {_all.Count}. Сверху — самые вероятные.", $"Табылды: {_all.Count}. Жогоруда — эң ыктымалдуулары.", $"Found: {_all.Count}. The most likely ones are at the top.", $"Bulunan: {_all.Count}. En olası olanlar üstte.", $"Topildi: {_all.Count}. Eng ehtimolligi yuqorida.");
+            : T($"Найдено: {detected}. Сверху — самые вероятные.", $"Табылды: {detected}. Жогоруда — эң ыктымалдуулары.", $"Found: {detected}. The most likely ones are at the top.", $"Bulunan: {detected}. En olası olanlar üstte.", $"Topildi: {detected}. Eng ehtimolligi yuqorida.");
         UpdateNext();
     }
 

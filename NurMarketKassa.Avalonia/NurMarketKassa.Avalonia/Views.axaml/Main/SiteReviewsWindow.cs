@@ -123,7 +123,7 @@ public sealed class SiteReviewsWindow : Window, IOwnerSection
         _productResults.Children.Clear();
         if (_productId != null)
         {
-            var chosen = UiKit.Chip(this, "✕ " + (_productName ?? _productId), true);
+            var chosen = UiKit.Chip(this, "✕ " + ReadableNames.ProductById(_productId, _productName), true);
             chosen.Margin = new Thickness(0, 0, 8, 6);
             chosen.Click += async (_, _) =>
             {

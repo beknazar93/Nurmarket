@@ -103,8 +103,9 @@ internal static partial class ScaleUi
     /// акцентная кнопка) и «Проверить этикетку». Без слов «порт», «TCP», «.txp»: всё техническое окно держит во вкладке «Для мастера».
     /// Обмен с весами блок не трогает — только вызывает действия окна.</summary>
     /// <summary>2026-11-29 (решение владельца: отправка цен и товаров на весы — только в программе владельца): вступление окна марки. В программе владельца — прежний текст (<paramref name="ownerText"/>),
-    /// в кассе — правда о том, что здесь осталось (проверка связи, формат штрих-кода на весах) и где отправка.</summary>
-    internal static string KassaIntro(string brandTitle, string ownerText) => AppMode.IsOwner ? ownerText : L(
+    /// в кассе — правда о том, что здесь осталось (проверка связи, формат штрих-кода на весах) и где отправка.
+    /// 2026-12-04 (этап 4): где отправка есть и в кассе («Старт», «Мини», «Своё», весы куплены или льгота) — тот же текст, что у владельца.</summary>
+    internal static string KassaIntro(string brandTitle, string ownerText) => TariffGate.ScalesSendingHere ? ownerText : L(
         $"{brandTitle}: в кассе здесь — проверка связи и формат штрих-кода на весах. Отправка цен и товаров на весы — в программе владельца.",
         $"{brandTitle}: кассада бул жерде — байланышты текшерүү жана таразадагы штрих-коддун форматы. Таразага баа жана товар жөнөтүү — ээсинин программасында.",
         $"{brandTitle}: in the till you can check the connection and set the barcode format on the scale. Sending prices and goods to the scale is done in the owner program.",
@@ -141,7 +142,7 @@ internal static partial class ScaleUi
         var check = Card(L("2. Проверьте связь", "2. Байланышты текшериңиз", "2. Check the connection", "2. Bağlantıyı kontrol edin", "2. Aloqani tekshiring"), null, out var checkBody);
         var status = FontFromScale(new TextBlock { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, "NurFontSubtitle");
         var detail = new TextBlock { Classes = { "label" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-        var checkButton = MakeButton(L("Проверить связь", "Байланышты текшерүү", "Check connection", "Bağlantıyı kontrol et", "Aloqani tekshirish"), !AppMode.IsOwner, (_, _) => { }); // 2026-11-29: в кассе «Отправить товары…» нет — единственная акцентная кнопка первого экрана «Проверить связь»
+        var checkButton = MakeButton(L("Проверить связь", "Байланышты текшерүү", "Check connection", "Bağlantıyı kontrol et", "Aloqani tekshirish"), !TariffGate.ScalesSendingHere, (_, _) => { }); // 2026-11-29: в кассе «Отправить товары…» нет — единственная акцентная кнопка первого экрана «Проверить связь»
         checkButton.VerticalAlignment = VerticalAlignment.Top;
         var statusPanel = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         statusPanel.Children.Add(status);
@@ -155,11 +156,11 @@ internal static partial class ScaleUi
 
         // ---- 3. Отправить товары и проверить этикетку
         // 2026-11-29: в кассе отправки товаров на весы нет (только в программе владельца) — шаг называется «Проверьте этикетку».
-        var send = Card(AppMode.IsOwner
+        var send = Card(TariffGate.ScalesSendingHere
             ? L("3. Отправьте товары и проверьте этикетку", "3. Товарларды жөнөтүп, этикетканы текшериңиз", "3. Send the goods and check a label", "3. Ürünleri gönderin ve etiketi kontrol edin", "3. Tovarlarni yuboring va yorliqni tekshiring")
             : L("3. Проверьте этикетку", "3. Этикетканы текшериңиз", "3. Check a label", "3. Etiketi kontrol edin", "3. Yorliqni tekshiring"), null, out var sendBody);
         var sendButton = MakeButton(L("Отправить товары…", "Товарларды жөнөтүү…", "Send goods…", "Ürünleri gönder…", "Tovarlarni yuborish…"), true, (_, _) => { o.Save(); o.SendGoods(); });
-        sendButton.IsVisible = AppMode.IsOwner; // 2026-11-29: отправка цен/PLU на весы — только в программе владельца
+        sendButton.IsVisible = TariffGate.ScalesSendingHere; // 2026-11-29: отправка цен/PLU на весы — в программе владельца; 2026-12-04: и в кассе, где весы подключены
         var labelButton = MakeButton(L("Проверить этикетку", "Этикетканы текшерүү", "Check a label", "Etiketi kontrol et", "Yorliqni tekshirish"), false, (_, _) => o.CheckLabel());
         sendBody.Children.Add(ButtonRow(sendButton, labelButton));
         sendBody.Children.Add(Text(L(

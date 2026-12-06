@@ -651,7 +651,8 @@ public sealed class ExchangeWindow : Window
     /// журнал, «Некорректные чеки» (как у возврата, ReturnSaleDialog.ResolveRefundAsync) и текст для кассира.</summary>
     private string ReportServerOverCredit(decimal server, decimal ours)
     {
-        var number = string.IsNullOrWhiteSpace(_receiptNumber) ? _saleId : _receiptNumber!.Trim().TrimStart('№');
+        // 2026-12-05: без номера — «без номера · дата», не серверный код продажи (он остаётся в строке журнала ниже)
+        var number = NurMarketKassa.Services.StaffNames.Clean(_receiptNumber)?.TrimStart('№') ?? NurMarketKassa.Services.ReadableNames.NoNumber(_saleDate);
         PosLogger.Log($"Обмен по чеку {number} ({_saleId}): сервер засчитал возвращённое на {server:0.00} — больше, чем положено ({ours:0.00}; скидка на весь чек не учтена сервером).", "WARNING");
         try
         {

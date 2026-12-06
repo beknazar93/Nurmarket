@@ -333,6 +333,14 @@ namespace NurMarketKassa.AvaloniaHost.Views
             decimal avg = totalCount > 0 ? net / totalCount : 0m;
 
             TotalSalesText.Text = $"{net:N2} {Som}";
+            // 2026-12-05: выручка сервера с погашенным долгом по чекам — так и подписана (как «Финансы» и «Сводка»).
+            var repaidDebt = _serverSummary?.RepaidDebtInRevenue ?? 0m;
+            // 2026-12-05: без сводки сервера сумма — по чекам кассы, непогашенный долг внутри: подпись говорит об этом, а не «без долга».
+            var openDebtInside = _serverSummary?.Revenue is null && sales.Any(s => PaymentMethodRows.MayBeOpenDebt(s.Status, s.PaymentMethod, s.Id));
+            RevenueLabel.Text = PaymentMethodRows.RevenueLabel(repaidDebt, Tr.T("Выручка (без долга)", "Түшүм (карызсыз)", "Revenue (excl. credit)", "Ciro (veresiyesiz)", "Tushum (qarzsiz)"), openDebtInside);
+            ReceiptsLabel.Text = PaymentMethodRows.ReceiptsLabel(repaidDebt, Tr.T("Чеки (без долга)", "Чектер (карызсыз)", "Receipts (excl. credit)", "Fişler (veresiyesiz)", "Cheklar (qarzsiz)"), openDebtInside);
+            RevenueNoteText.Text = repaidDebt > 0m ? PaymentMethodRows.RepaidDebtNote(repaidDebt) : "";
+            RevenueNoteText.IsVisible = repaidDebt > 0m;
             TotalRefundsText.Text = $"{_serverSummary?.Returns ?? realReturns:N2} {Som}";
             CashText.Text = $"{cashSales:N2} {Som}";
             NonCashText.Text = $"{nonCash:N2} {Som}";

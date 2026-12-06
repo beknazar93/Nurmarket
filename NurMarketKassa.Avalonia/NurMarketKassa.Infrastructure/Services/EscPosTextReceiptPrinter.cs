@@ -88,6 +88,25 @@ public static class EscPosTextReceiptPrinter
 
     public static byte[] BuildFiscalPayload(ReceiptPrinterSettings cfg, string text)
     {
+        // 2026-12-04 (ekassa_print): в тексте может быть компактный вид и запасной receipt_text. Байты компактного строятся целиком ДО отправки в порт;
+        // не построились — вместо них текст сервера. В порт уходит ровно один чек.
+        text ??= "";
+        var copy = EkassaReceiptCopy.TryUnflag(ref text); // 2026-12-04: копия из истории чеков — у компактного пометка уже внутри, серверному тексту добавляется здесь
+        if (EkassaCompactReceipt.TrySplit(text, out var compactText, out var serverText))
+        {
+            try
+            {
+                if (EkassaCompactReceipt.QrFits(compactText, ReceiptLayout.RasterWidthPixels))
+                    return BuildEscPosPayload(cfg, compactText);
+                PosLogger.Log("eKassa: QR компактного чека не помещается на ленту — печатаю текст сервера.", "PRINTER");
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"eKassa: компактный фискальный чек не построен ({ex.GetType().Name}: {ex.Message}) — печатаю текст сервера.", "WARNING");
+            }
+            text = serverText;
+        }
+
         var utf8 = IsUtf8Pos(cfg.TextEncoding);
         var encName = MapToDotNetEncoding(cfg.TextEncoding);
         Encoding encoding;
@@ -102,7 +121,9 @@ public static class EscPosTextReceiptPrinter
         EscPosCommands.WriteDefaultLineSpacing(s);
         EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: 1);
         ReceiptMargins.WriteTop(s); // 2026-12-01: отступ сверху настраивается
-        foreach (var raw in (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+        if (copy)
+            WriteCopyMark(s, encoding);
+        foreach (var raw in text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
         {
             if (raw.StartsWith("QR\t", StringComparison.Ordinal))
             {
@@ -111,8 +132,20 @@ public static class EscPosTextReceiptPrinter
             }
             WriteTextLine(s, encoding, raw);
         }
+        if (copy)
+            WriteCopyMark(s, encoding);
         ReceiptMargins.WriteBottomAndCut(s); // 2026-12-01: отступ снизу настраивается (раньше LF + ESC d 3 ≈ 17 мм пустоты)
         return s.ToArray();
+    }
+
+    /// <summary>2026-12-04: крупная «КОПИЯ» (вдвое шире и выше) по центру; строки фискального чека не меняются.</summary>
+    private static void WriteCopyMark(Stream s, Encoding encoding)
+    {
+        s.Write(new byte[] { 0x1B, 0x45, 0x01 });
+        EscPosCommands.WriteCharacterSize(s, widthMultiplier: 2, heightMultiplier: 2);
+        WriteTextLine(s, encoding, ReceiptLineLayout.Center(EkassaReceiptCopy.Word, ReceiptLayout.CharWidth / 2));
+        EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: 1);
+        s.Write(new byte[] { 0x1B, 0x45, 0x00 });
     }
 
     /// <summary>2026-12-01 (клиент: Xprinter XP-A160H печатал вместо QR текст «1A21C1E0;1P0https://…» — прошивка не знает GS ( k): QR печатается КАРТИНКОЙ,
@@ -163,6 +196,7 @@ public static class EscPosTextReceiptPrinter
         ArgumentNullException.ThrowIfNull(cfg);
         var w = charWidth ?? ReceiptLayout.CharWidth;
         // 2026-11-21 (редактор чека): тот же конвейер, что и у предпросмотра в редакторе, — на бумаге то же, что на экране.
+        var compact = CompactReceipt.IsCompact(text); // 2026-12-04: компактный чек — обычная высота букв и блок «QR + реквизиты»
         var raw = ReceiptPrintPipeline.Prepare(text ?? string.Empty, w);
         if (raw.Length == 0)
             throw new InvalidOperationException("Пустой текст чека.");
@@ -171,7 +205,7 @@ public static class EscPosTextReceiptPrinter
         // принтер Sunmi (виртуальный Bluetooth «InnerPrinter») из кириллицы знает только CP866 — без кыргызских
         // ң ө ү. Зато умеет UTF-8 (документация SUNMI Inbuilt Printer: FS & + FS C 0xFF): весь текст как есть.
         if (IsUtf8Pos(cfg.TextEncoding))
-            return BuildUtf8PosReceipt(raw, qrUrl, shopQrUrl);
+            return BuildUtf8PosReceipt(raw, qrUrl, shopQrUrl, compact);
 
         var encName = MapToDotNetEncoding(cfg.TextEncoding);
         Encoding encoding;
@@ -185,7 +219,7 @@ public static class EscPosTextReceiptPrinter
         }
 
         var table = cfg.EscPosTableByte ?? DefaultEscPosTableByte(encName);
-        return BuildReceiptBytes(encoding, raw, table, cfg.EscRByte, NoEscPct(), qrUrl, shopQrUrl);
+        return BuildReceiptBytes(encoding, raw, table, cfg.EscRByte, NoEscPct(), qrUrl, shopQrUrl, compact);
     }
 
     public static void ValidateSettings(ReceiptPrinterSettings cfg)
@@ -197,14 +231,14 @@ public static class EscPosTextReceiptPrinter
             throw new InvalidOperationException("Количество повторов печати должно быть не меньше 1.");
     }
 
-    private static byte[] BuildReceiptBytes(Encoding encoding, string text, int tableByte, int? escRByte, bool noEscPct, string? qrUrl = null, string? shopQrUrl = null)
+    private static byte[] BuildReceiptBytes(Encoding encoding, string text, int tableByte, int? escRByte, bool noEscPct, string? qrUrl = null, string? shopQrUrl = null, bool compact = false)
     {
         using var ms = new MemoryStream(capacity: Math.Max(512, text.Length * 2));
-        WriteReceipt(ms, encoding, text, tableByte, escRByte, noEscPct, qrUrl, shopQrUrl);
+        WriteReceipt(ms, encoding, text, tableByte, escRByte, noEscPct, qrUrl, shopQrUrl, compact);
         return ms.ToArray();
     }
 
-    private static void WriteReceipt(Stream s, Encoding encoding, string text, int tableByte, int? escRByte, bool noEscPct, string? qrUrl = null, string? shopQrUrl = null)
+    private static void WriteReceipt(Stream s, Encoding encoding, string text, int tableByte, int? escRByte, bool noEscPct, string? qrUrl = null, string? shopQrUrl = null, bool compact = false)
     {
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
 
@@ -212,8 +246,16 @@ public static class EscPosTextReceiptPrinter
         EscPosCommands.WriteCancelKanjiMode(s);
         EscPosCommands.WriteCodePage(s, tableByte, escRByte, noEscPct);
         EscPosCommands.WriteDefaultLineSpacing(s);
-        EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: TextFontHeightMultiplier());
+        EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: compact ? 1 : TextFontHeightMultiplier());
         ReceiptMargins.WriteTop(s); // 2026-12-01: отступ сверху настраивается
+
+        if (compact)
+        {
+            WriteCompactBody(s, encoding, lines, qrUrl);
+            WriteShopQr(s, encoding, shopQrUrl);
+            ReceiptMargins.WriteBottomAndCut(s);
+            return;
+        }
 
         var boldFirst = true;
         var laidOut = ReceiptLineStyle.IsLaidOut(text);
@@ -245,6 +287,88 @@ public static class EscPosTextReceiptPrinter
         WriteLinkQr(s, encoding, qrUrl);
         WriteShopQr(s, encoding, shopQrUrl);
         ReceiptMargins.WriteBottomAndCut(s); // 2026-12-01: отступ снизу настраивается (раньше LF + ESC d 3 ≈ 17 мм пустоты)
+    }
+
+    /// <summary>2026-12-04 (компактный чек): строки обычной высоты с плотным интервалом; строки реквизитов собираются в блок «QR слева, реквизиты справа»
+    /// (растр «ESC *»). После тела — обычные интервал и размер букв.</summary>
+    private static void WriteCompactBody(Stream s, Encoding encoding, string[] lines, string? qrUrl)
+    {
+        EscPosCommands.WriteLineSpacing(s, CompactReceipt.LineDots);
+        var rows = new List<(string Label, string Value)>();
+        string? fiscalQr = null;
+        var inBlock = false;
+        var blockDone = false;
+
+        foreach (var line in lines)
+        {
+            if (CompactReceipt.TryRequisite(line, out var label, out var value))
+            {
+                inBlock = true;
+                if (label == CompactReceipt.QrLabel)
+                    fiscalQr = value;
+                else if (label.Length > 0)
+                    rows.Add((label, value));
+                continue;
+            }
+            if (inBlock)
+            {
+                WriteCompactBlock(s, encoding, rows, fiscalQr, qrUrl);
+                inBlock = false;
+                blockDone = true;
+            }
+            ReceiptLineStyle.Parse(line, out _, out var size);
+            if (size > 1)
+                EscPosCommands.WriteLineSpacing(s, CompactReceipt.LineDots * 2); // крупная строка не должна наезжать на следующую
+            WriteLaidOutLine(s, encoding, line, baseHeight: 1);
+            if (size > 1)
+                EscPosCommands.WriteLineSpacing(s, CompactReceipt.LineDots);
+        }
+        if (inBlock)
+            WriteCompactBlock(s, encoding, rows, fiscalQr, qrUrl);
+        else if (!blockDone)
+            WriteLinkQr(s, encoding, qrUrl);
+        EscPosCommands.WriteDefaultLineSpacing(s);
+        EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: 1);
+    }
+
+    private static void WriteCompactBlock(Stream s, Encoding encoding, List<(string Label, string Value)> rows, string? fiscalQr, string? linkUrl)
+    {
+        var url = fiscalQr ?? (ReceiptShareLink.IsPrintable(linkUrl) ? linkUrl!.Trim() : null);
+        var look = QrLook();
+        var width = ReceiptLayout.CharWidth;
+        if (url != null)
+        {
+            var caption = fiscalQr is null ? ReceiptQrSizes.Caption(UserPreferences.Instance.ReceiptQrCaption) : "";
+            SkiaSharp.SKBitmap? picture = null;
+            try { picture = CompactReceiptRaster.RenderBlock(rows, url, Math.Max(64, ReceiptLayout.RasterWidthPixels), look.module, look.align); }
+            catch (Exception ex) { PosLogger.Log($"Блок «QR + реквизиты» не нарисован — печатаю по отдельности: {ex.Message}", "PRINTER"); }
+            if (picture != null)
+            {
+                using (picture)
+                {
+                    foreach (var line in ReceiptLineLayout.WrapCenter(caption, width))
+                        WriteTextLine(s, encoding, line);
+                    s.Write(new byte[] { 0x1B, 0x61, 0x00 });
+                    EscPosCommands.WriteLineSpacing(s, 24);
+                    GraphicReceiptSkia.WriteEscStarBandsCore(s, picture.Width, picture.Height, (x, y) =>
+                    {
+                        var p = picture.GetPixel(x, y);
+                        return p.Red + p.Green + p.Blue < 384;
+                    });
+                    EscPosCommands.WriteLineSpacing(s, CompactReceipt.LineDots);
+                }
+                return;
+            }
+        }
+
+        foreach (var (label, value) in rows)
+            foreach (var line in CompactReceipt.RequisiteText(label, value, width))
+                WriteTextLine(s, encoding, line);
+        if (url != null)
+        {
+            WriteQr(s, url, look.module, look.align);
+            EscPosCommands.WriteLineSpacing(s, CompactReceipt.LineDots);
+        }
     }
 
     /// <summary>2026-11-26 (отчёт «Конкуренты», п. 3): подпись «Заказать онлайн» и родной QR принтера с адресом витрины магазина, по центру; нет адреса — ничего.</summary>
@@ -323,7 +447,7 @@ public static class EscPosTextReceiptPrinter
     private static bool IsUtf8Pos(string? userEnc) =>
         string.Equals((userEnc ?? "").Trim(), Utf8PosEncoding, StringComparison.OrdinalIgnoreCase);
 
-    private static byte[] BuildUtf8PosReceipt(string text, string? qrUrl = null, string? shopQrUrl = null)
+    private static byte[] BuildUtf8PosReceipt(string text, string? qrUrl = null, string? shopQrUrl = null, bool compact = false)
     {
         using var s = new MemoryStream(capacity: Math.Max(512, text.Length * 3));
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
@@ -331,9 +455,16 @@ public static class EscPosTextReceiptPrinter
         // FS & — многобайтовый режим, FS C 0xFF — кодировка UTF-8.
         s.Write(new byte[] { 0x1C, 0x26, 0x1C, 0x43, 0xFF });
         EscPosCommands.WriteDefaultLineSpacing(s);
-        EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: TextFontHeightMultiplier());
+        EscPosCommands.WriteCharacterSize(s, widthMultiplier: 1, heightMultiplier: compact ? 1 : TextFontHeightMultiplier());
         ReceiptMargins.WriteTop(s); // 2026-12-01: отступ сверху настраивается
         var utf8 = new UTF8Encoding(false);
+        if (compact)
+        {
+            WriteCompactBody(s, utf8, lines, qrUrl);
+            WriteShopQr(s, utf8, shopQrUrl);
+            ReceiptMargins.WriteBottomAndCut(s);
+            return s.ToArray();
+        }
         var boldFirst = true;
         var laidOut = ReceiptLineStyle.IsLaidOut(text);
         foreach (var line in lines)

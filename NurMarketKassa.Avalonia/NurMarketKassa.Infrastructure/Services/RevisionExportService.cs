@@ -225,11 +225,27 @@ public static class RevisionExportService
             : ReportFormat.DateAndTime(from.Value) + " – " + ReportFormat.DateAndTime(to.Value);
     }
 
-    private static string ActsText(RevisionExportMeta meta) =>
-        meta.ActNumbers is { Count: > 0 } acts ? string.Join(", ", acts) : "—";
+    private static string ActsText(RevisionExportMeta meta)
+    {
+        if (meta.ActNumbers is not { Count: > 0 } acts)
+            return "—";
+        var shown = acts.Where(a => !StaffNames.IsServiceId(a)).ToList();
+        // 2026-12-05: у актов сервера номеров нет, только служебные коды — пишем «1, 2 от даты проведения»
+        if (acts.Count - shown.Count is var hidden and > 0)
+        {
+            var order = string.Join(", ", Enumerable.Range(1, hidden));
+            if (meta.FinishedAt is { } at)
+            {
+                var date = ReportFormat.DateAndTime(at);
+                order = L($"{order} от {date}", $"{order}, {date}", $"{order} of {date}", $"{order}, {date}", $"{order}, {date}");
+            }
+            shown.Add(order);
+        }
+        return string.Join(", ", shown);
+    }
 
     private static string ConductedBy(RevisionExportMeta meta) =>
-        !string.IsNullOrWhiteSpace(meta.ConductedBy) ? meta.ConductedBy!.Trim()
+        !string.IsNullOrWhiteSpace(meta.ConductedBy) ? StaffNames.Show(meta.ConductedBy!.Trim())
         : !string.IsNullOrWhiteSpace(PosApp.CurrentUserDisplayName) ? PosApp.CurrentUserDisplayName!.Trim() : "—";
 
     private static bool HasRecorded(IReadOnlyList<Line> lines)

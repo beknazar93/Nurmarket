@@ -5,6 +5,9 @@ namespace NurMarketKassa.Services;
 /// <summary>Одна найденная точка подключения чекового принтера.</summary>
 public sealed record DiscoveredPrinter(string Label, string DevicePath)
 {
+    /// <summary>2026-12-05 (жалоба: касса не видит встроенный принтер моноблока по LPT): пункт для выбора вручную — порт в системе не обнаружен.</summary>
+    public bool NotDetected { get; init; }
+
     // ComboBox без явного ItemTemplate показывает ToString() каждого элемента.
     public override string ToString() => Label;
 
@@ -16,7 +19,7 @@ public sealed record DiscoveredPrinter(string Label, string DevicePath)
 /// <summary>
 /// Ищет доступные варианты подключения чекового принтера: установленные в Windows
 /// принтеры (спулер — так обычно ставятся USB-модели, включая "Generic / Text Only"),
-/// LPT-порты (LPT1-LPT4) и COM-порты (старые последовательные модели).
+/// LPT-порты (с любым номером; LPT1–LPT3 можно выбрать и вручную) и COM-порты (старые последовательные модели).
 /// </summary>
 public static class PrinterDiscoveryService
 {
@@ -34,6 +37,78 @@ public static class PrinterDiscoveryService
     }
 
     private static readonly string[] LptPortsToProbe = ["LPT1", "LPT2", "LPT3", "LPT4"];
+
+    /// <summary>2026-12-05: эти порты всегда есть в списках выбора (с пометкой «не обнаружен») — на случай, если касса порт не увидела.</summary>
+    private static readonly string[] ManualLptPorts = ["LPT1", "LPT2", "LPT3"];
+
+    private static readonly System.Text.RegularExpressions.Regex LptName = new(@"(?<![A-Z0-9])LPT([1-9]\d{0,2})(?!\d)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static string? _lastLptLine;
+    private static long _lastLptLineAt;
+    private static volatile IReadOnlyList<string> _registryOnlyLpt = [];
+
+    /// <summary>Итог поиска LPT: какие порты Windows открывает, какие записаны только в реестре, и строка для журнала.</summary>
+    public sealed record LptScan(IReadOnlyList<string> Detected, IReadOnlyList<string> RegistryOnly, string Report);
+
+    /// <summary>2026-12-05: порты LPT с любым номером — из обычного набора LPT1–LPT4, имён устройств Windows (QueryDosDevice) и реестра
+    /// HKLM\HARDWARE\DEVICEMAP\PARALLEL PORTS. Порт, которого Windows не открывает, в «обнаруженные» не попадает — причина пишется в журнал.</summary>
+    public static LptScan ScanLpt(IEnumerable<string> dosDeviceNames, IEnumerable<string> registryEntries, Func<string, bool> exists)
+    {
+        static IEnumerable<string> Names(IEnumerable<string> lines) =>
+            lines.SelectMany(l => LptName.Matches(l ?? "").Select(m => "LPT" + m.Groups[1].Value));
+
+        var dos = Names(dosDeviceNames).Distinct(StringComparer.Ordinal).OrderBy(x => int.Parse(x[3..])).ToList();
+        var registry = registryEntries.ToList();
+        var fromRegistry = Names(registry).Distinct(StringComparer.Ordinal).ToList();
+        var detected = new List<string>();
+        var dropped = new List<string>();
+        foreach (var port in LptPortsToProbe.Concat(dos).Concat(fromRegistry).Distinct(StringComparer.Ordinal).OrderBy(x => int.Parse(x[3..])))
+        {
+            if (exists(port))
+                detected.Add(port);
+            else
+                dropped.Add(port);
+        }
+
+        static string List(IReadOnlyCollection<string> items) => items.Count == 0 ? "нет" : string.Join(", ", items);
+        var report = $"LPT scan: найдено — {List(detected)}; имена LPT в Windows — {List(dos)}; реестр PARALLEL PORTS — {List(registry)}; "
+                     + $"отброшены (QueryDosDevice их не видит) — {List(dropped)}.";
+        return new LptScan(detected, fromRegistry.Where(dropped.Contains).ToList(), report);
+    }
+
+    private static List<string> ReadParallelPortRegistry()
+    {
+        var result = new List<string>();
+        if (!OperatingSystem.IsWindows())
+            return result;
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\PARALLEL PORTS");
+            if (key is not null)
+                foreach (var name in key.GetValueNames())
+                    result.Add($"{name} = {key.GetValue(name)}");
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"LPT registry read failed: {ex.GetType().Name}", "WARNING");
+        }
+        return result;
+    }
+
+    /// <summary>2026-12-05: пункты «выбрать вручную» — LPT1–LPT3, порты из реестра и уже записанные в настройках LPT, которых нет среди найденных.
+    /// Настройки сами не меняются: это только строки списка.</summary>
+    public static IReadOnlyList<DiscoveredPrinter> ManualLptEntries(IReadOnlyList<DiscoveredPrinter> found, IEnumerable<string?> alsoPorts)
+    {
+        var wanted = ManualLptPorts.Concat(alsoPorts.Where(HardwarePortHelper.LooksLikeLptPort).Select(x => HardwarePortHelper.NormalizeLptPort(x)));
+        return wanted
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(port => !found.Any(f => string.Equals(HardwarePortHelper.NormalizeLptPort(f.DevicePath, ""), port, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(x => int.Parse(x[3..]))
+            .Select(port => new DiscoveredPrinter(Tr.T($"🔌 {port} — выбрать вручную (не обнаружен)", $"🔌 {port} — кол менен тандоо (табылган жок)",
+                $"🔌 {port} — choose manually (not detected)", $"🔌 {port} — elle seç (algılanmadı)", $"🔌 {port} — qo'lda tanlash (aniqlanmadi)"), port) { NotDetected = true })
+            .ToList();
+    }
 
     private static string? _lastWinUsbLine;
     private static long _lastWinUsbLineAt;
@@ -56,6 +131,12 @@ public static class PrinterDiscoveryService
         catch (Exception ex)
         {
             PosLogger.Log($"Network printer list failed: {ex.GetType().Name}", "WARNING");
+        }
+        // 2026-12-05: Windows — LPT можно выбрать вручную в любом списке, даже если порт не обнаружен (в конце списка, с пометкой).
+        if (OperatingSystem.IsWindows())
+        {
+            var prefs = UserPreferences.Instance;
+            result.AddRange(ManualLptEntries(result, _registryOnlyLpt.Concat(new[] { prefs.ReceiptDevicePath, prefs.LabelPrinterDevicePath, prefs.PoleDisplayComPort })));
         }
         return result;
     }
@@ -150,17 +231,23 @@ public static class PrinterDiscoveryService
             PosLogger.Log($"USB raw printer port enumeration failed: {ex.GetType().Name}", "WARNING");
         }
 
-        foreach (var lpt in LptPortsToProbe)
+        try
         {
-            try
+            var scan = ScanLpt(PrinterPortService.ListDosDeviceNames(), ReadParallelPortRegistry(), PrinterPortService.LptDeviceExists);
+            _registryOnlyLpt = scan.RegistryOnly;
+            foreach (var lpt in scan.Detected)
+                result.Add(new DiscoveredPrinter(Tr.T($"🔌 {lpt} (параллельный порт)", $"🔌 {lpt} (параллелдүү порт)", $"🔌 {lpt} (parallel port)", $"🔌 {lpt} (paralel port)", $"🔌 {lpt} (parallel port)"), lpt));
+            // 2026-12-05: диагностика «касса не видит LPT» — та же строка в журнал не чаще раза в минуту.
+            if (!string.Equals(scan.Report, _lastLptLine, StringComparison.Ordinal) || Environment.TickCount64 - _lastLptLineAt > 60_000)
             {
-                if (PrinterPortService.LptDeviceExists(lpt))
-                    result.Add(new DiscoveredPrinter(Tr.T($"🔌 {lpt} (параллельный порт)", $"🔌 {lpt} (параллелдүү порт)", $"🔌 {lpt} (parallel port)", $"🔌 {lpt} (paralel port)", $"🔌 {lpt} (parallel port)"), lpt));
+                _lastLptLine = scan.Report;
+                _lastLptLineAt = Environment.TickCount64;
+                PosLogger.Log(scan.Report, "INFO");
             }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"LPT probe failed for {lpt}: {ex.GetType().Name}", "WARNING");
-            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"LPT scan failed: {ex.GetType().Name}", "WARNING");
         }
 
         try

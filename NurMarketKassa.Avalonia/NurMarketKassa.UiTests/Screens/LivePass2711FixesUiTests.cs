@@ -58,7 +58,13 @@ public sealed class LivePass2711FixesUiTests
             dialog.IsProvisional.Should().BeTrue();
             N(UiDrive.Find<TextBlock>(dialog, "RevenueText").Text).Should().Contain("1 189,75");
             N(UiDrive.Find<TextBlock>(dialog, "DebtText").Text).Should().StartWith("0,00", "долг оплачен — не «65»");
+            // 2026-12-05 (карточка смены вкладками): раскладка ящика переехала на вкладку «Деньги».
+            dialog.ShowTab(ShiftDetailsDialog.TabMoneyKey);
+            UiShot.Settle(2);
+            UiDrive.AllText(dialog).Should().Contain("Расшифровка", "раскладка видна на вкладке «Деньги»");
             UiDrive.AllText(dialog).Should().NotContain("Корректировка", "раскладка ящика складывается без заплатки");
+            dialog.ShowTab(ShiftDetailsDialog.TabOverviewKey);
+            UiShot.Settle(2);
 
             var until = DateTime.UtcNow.AddSeconds(20);
             while (dialog.IsProvisional && DateTime.UtcNow < until)

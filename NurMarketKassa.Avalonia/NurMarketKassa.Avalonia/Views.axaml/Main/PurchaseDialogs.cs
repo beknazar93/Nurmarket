@@ -387,12 +387,13 @@ public sealed class PurchaseDoneDialog : Window
         var serverNumber = outcome.Result.ReceiptNumber is { Length: > 0 } sn ? sn : null;
         var number = serverNumber ?? (reserved is not null ? DocumentNumbering.Store.Format(reserved)
             : outcome.Result.ReceiptId is { Length: >= 8 } id ? DocumentNumbering.ReceiptText(id) : DateTime.Now.ToString("yyMMdd-HHmm", CultureInfo.InvariantCulture));
+        var shownNumber = DocumentNumbering.Shown(number, outcome.Result.ReceiptId); // 2026-12-05: на экране и в печати — без обрезка служебного кода (имя файла — прежнее)
         if (reserved is not null || serverNumber is not null)
         {
             var numberText = new TextBlock
             {
                 FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
-                Text = T("Номер прихода: ", "Кирүүнүн номери: ", "Delivery number: ", "Giriş numarası: ", "Kirim raqami: ") + number
+                Text = T("Номер прихода: ", "Кирүүнүн номери: ", "Delivery number: ", "Giriş numarası: ", "Kirim raqami: ") + shownNumber
                        + (serverNumber is not null ? "" : reserved!.Draft ? T(" (временный — станет постоянным после сверки с сервером)", " (убактылуу — сервер менен тактоодон кийин туруктуу болот)", " (temporary — becomes permanent after syncing with the server)",
                            " (geçici — sunucuyla eşitlenince kalıcı olur)", " (vaqtincha — server bilan solishtirilgach doimiy bo'ladi)")
                            : T(" (предварительный — окончательный номер даёт сервер)", " (алдын ала — акыркы номерди сервер берет)", " (preliminary — the server gives the final number)",
@@ -410,7 +411,7 @@ public sealed class PurchaseDoneDialog : Window
         print.Click += async (_, _) =>
         {
             print.IsEnabled = false;
-            var error = await PurchaseDocs.PrintAsync(PurchaseDocs.Build(this, "receipt", party, number, date, lines, null), "Накладная " + number).ConfigureAwait(true);
+            var error = await PurchaseDocs.PrintAsync(PurchaseDocs.Build(this, "receipt", party, shownNumber, date, lines, null), "Накладная " + shownNumber).ConfigureAwait(true);
             message.Text = error ?? T("Отправлено на принтер.", "Принтерге жөнөтүлдү.", "Sent to the printer.", "Yazıcıya gönderildi.", "Printerga yuborildi.");
             message.IsVisible = true;
             print.IsEnabled = true;
@@ -419,7 +420,7 @@ public sealed class PurchaseDoneDialog : Window
         pdf.Click += async (_, _) =>
         {
             pdf.IsEnabled = false;
-            var (path, error) = await PurchaseDocs.SavePdfAsync(PurchaseDocs.Build(this, "receipt", party, number, date, lines, null),
+            var (path, error) = await PurchaseDocs.SavePdfAsync(PurchaseDocs.Build(this, "receipt", party, shownNumber, date, lines, null),
                 PurchaseDocs.FileName("receipt", supplier.Name, number, date)).ConfigureAwait(true);
             message.Text = path is not null
                 ? T("PDF сохранён: ", "PDF сакталды: ", "PDF saved: ", "PDF kaydedildi: ", "PDF saqlandi: ") + path
@@ -458,7 +459,8 @@ public sealed class PurchaseReceiptDialog : Window
     {
         // 2026-10-30 (нумерация закупок): в заголовке — номер документа (ПР-2026-000123; пока история не сверена — короткий код).
         var docNumber = DocumentNumbering.ReceiptText(r); // 2026-11-06 (Б-3): серверный номер, тот же что в списке и окне документа
-        Title = T($"Приход {docNumber} · Позиции", $"Кирүү {docNumber} · Позициялар", $"Delivery {docNumber} · Items", $"Giriş {docNumber} · Kalemler", $"Kirim {docNumber} · Pozitsiyalar");
+        var shownNumber = DocumentNumbering.Shown(docNumber, r.Id); // 2026-12-05: копирование и имя файла — по-прежнему docNumber
+        Title = T($"Приход {shownNumber} · Позиции", $"Кирүү {shownNumber} · Позициялар", $"Delivery {shownNumber} · Items", $"Giriş {shownNumber} · Kalemler", $"Kirim {shownNumber} · Pozitsiyalar");
         SectionCards.AsModal(this, 760);
         var panel = new StackPanel { Spacing = 8 };
         void Line(string label, string value)
@@ -478,7 +480,7 @@ public sealed class PurchaseReceiptDialog : Window
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("150,*") };
             var a = new TextBlock { Text = T("Номер", "Номер", "Number", "Numara", "Raqam"), FontSize = 13 };
             Use(a, TextBlock.ForegroundProperty, "BrushTextSoft");
-            var b = new TextBlock { Text = docNumber, FontSize = 14, FontWeight = FontWeight.SemiBold, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+            var b = new TextBlock { Text = shownNumber, FontSize = 14, FontWeight = FontWeight.SemiBold, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
             b.Classes.Add("num");
             Use(b, TextBlock.ForegroundProperty, "BrushText");
             ToolTip.SetTip(b, PurchaseNumberUi.CopyHint);
@@ -502,6 +504,7 @@ public sealed class PurchaseReceiptDialog : Window
         Line(T("Дата", "Күнү", "Date", "Tarih", "Sana"), r.CreatedAt?.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) ?? "—");
         var pay = note?.PayKind switch
         {
+            // 2026-12-06 (живая проверка): расход сервер пишет в «Основную кассу компании», хотя касса шлёт cashbox_role=expense_variable — подпись прежняя.
             "cash" => T("оплачено из основной кассы компании", "компаниянын негизги кассасынан төлөндү", "paid from the company main till", "şirket ana kasasından ödendi", "kompaniyaning asosiy kassasidan to'landi"),
             "drawer" => T("оплачено из ящика смены", "сменанын кассасынан төлөндү", "paid from the shift drawer", "vardiya kasasından ödendi", "smena kassasidan to'landi"),
             "partial" => T($"предоплата {MoneyText.Som(note.Paid)}, долг {MoneyText.Som(note.Debt)}", $"алдын ала {MoneyText.Som(note.Paid)}, карыз {MoneyText.Som(note.Debt)}",
@@ -596,7 +599,7 @@ public sealed class PurchaseReceiptDialog : Window
             "Aynı ürün ve fiyatlarla yeni kabul", "Shu mahsulotlar va narxlar bilan yangi qabul"));
         var print = Outline(T("Печать", "Басып чыгаруу", "Print", "Yazdır", "Chop etish"), async () =>
         {
-            var error = await PurchaseDocs.PrintAsync(PurchaseDocs.Build(this, "receipt", party, number, date, LinesFor(DocumentNumbering.Settings.PrintMarkup), NoteFor(DocumentNumbering.Settings.PrintMarkup)), "Накладная " + number).ConfigureAwait(true);
+            var error = await PurchaseDocs.PrintAsync(PurchaseDocs.Build(this, "receipt", party, shownNumber, date, LinesFor(DocumentNumbering.Settings.PrintMarkup), NoteFor(DocumentNumbering.Settings.PrintMarkup)), "Накладная " + shownNumber).ConfigureAwait(true);
             message.Text = error ?? T("Отправлено на принтер.", "Принтерге жөнөтүлдү.", "Sent to the printer.", "Yazıcıya gönderildi.", "Printerga yuborildi.");
             message.IsVisible = true;
         });
@@ -604,7 +607,7 @@ public sealed class PurchaseReceiptDialog : Window
         pdf.IsEnabled = lines.Count > 0;
         pdf.Click += async (_, _) =>
         {
-            var (path, error) = await PurchaseDocs.SavePdfAsync(PurchaseDocs.Build(this, "receipt", party, number, date, LinesFor(DocumentNumbering.Settings.PdfMarkup), NoteFor(DocumentNumbering.Settings.PdfMarkup)),
+            var (path, error) = await PurchaseDocs.SavePdfAsync(PurchaseDocs.Build(this, "receipt", party, shownNumber, date, LinesFor(DocumentNumbering.Settings.PdfMarkup), NoteFor(DocumentNumbering.Settings.PdfMarkup)),
                 PurchaseDocs.FileName("receipt", r.SupplierName, number, date)).ConfigureAwait(true);
             message.Text = path is not null ? T("PDF сохранён: ", "PDF сакталды: ", "PDF saved: ", "PDF kaydedildi: ", "PDF saqlandi: ") + path
                 : T("PDF не сохранён: ", "PDF сакталган жок: ", "PDF not saved: ", "PDF kaydedilemedi: ", "PDF saqlanmadi: ") + error;

@@ -144,7 +144,18 @@ public sealed class ScaleGuideWindow : Window
 
     // 2026-12-01: вводный шаг руководства. Отправка цен на весы и их автоотправка убраны из кассы (29.11) — они только в программе владельца (Настройки → Весы);
     // взвешивание на весах у кассы (кабель COM/USB) остаётся в кассе. Тарифы: «Стандарт» — входит, «Старт» / «Мини» / «Своё» — дополнение (Маркетплейс → «Доп. функции» → «Весы»), 30 дней льготы.
-    private static Step WhereWhat() => new(
+    // 2026-12-04 (этап 4): на «Старте», «Мини» и «Своё», где весы подключены для кассы, первым шагом — что всё про программу владельца делается и здесь (остальные шаги не дублируем).
+    private static Step WhereWhat() => TariffGate.ScalesInKassa ? WhereWhatInKassa() : WhereWhatOwnerOnly();
+
+    private static Step WhereWhatInKassa() => new(
+        L("Где что делается", "Эмне кайда жасалат", "What is done where", "Ne nerede yapılır", "Nima qayerda qilinadi"),
+        L("У вас весы с этикетками подключены и в кассе (Настройки → Весы). Всё, что в шагах ниже сказано про программу владельца, можно делать здесь, в кассе; «компьютер с программой владельца» — это тот компьютер, с которого вы отправляете на весы. Автоотправку для одних весов включайте только в одной программе на одном компьютере.",
+          "Сизде этикеткалуу таразалар кассада да туташкан (Жөндөөлөр → Тараза). Төмөнкү кадамдарда ээсинин программасы жөнүндө айтылгандын баарын ушул жерде, кассада жасаса болот; «ээсинин программасы бар компьютер» — таразага жөнөтүп жаткан компьютериңиз. Бир таразага автожөнөтүүнү бир компьютердеги бир программада гана күйгүзүңүз.",
+          "Your label scales are connected in the till too (Settings → Scales). Everything the steps below say about the owner's program can be done here, in the till; “the computer with the owner's program” is the computer you send to the scale from. Turn auto-send for one scale on in one program on one computer only.",
+          "Etiketli tartılarınız kasada da bağlı (Ayarlar → Tartılar). Aşağıdaki adımlarda sahip programı için söylenen her şey burada, kasada yapılabilir; «sahip programının bilgisayarı», tartıya gönderim yaptığınız bilgisayardır. Bir tartı için otomatik gönderimi yalnızca bir bilgisayardaki tek programda açın.",
+          "Yorliqli tarozilaringiz kassada ham ulangan (Sozlamalar → Tarozilar). Quyidagi qadamlarda egasi dasturi haqida aytilgan hamma narsani shu yerda, kassada qilish mumkin; «egasi dasturi o‘rnatilgan kompyuter» — taroziga yuborayotgan kompyuteringiz. Bitta tarozi uchun avtoyuborishni faqat bitta kompyuterdagi bitta dasturda yoqing."));
+
+    private static Step WhereWhatOwnerOnly() => new(
         L("Где что делается", "Эмне кайда жасалат", "What is done where", "Ne nerede yapılır", "Nima qayerda qilinadi"),
         L("В программе владельца (Настройки → Весы): марка и адрес весов, отправка товаров и цен на весы с этикетками и автоотправка цен — поменяли цену, и весы обновятся сами. На кассе остаётся взвешивание на весах у кассы (кабель COM/USB, окно «Взвесить товар») и чтение этикеток сканером. Отправка цен на весы входит в тариф «Стандарт»; на «Старте», «Мини» и «Своё» подключается отдельно (Маркетплейс → «Доп. функции» → «Весы»), тем, кто уже пользовался, даётся 30 дней доступа. Взвешивание на кассе бесплатно.",
           "Ээсинин программасында (Жөндөөлөр → Таразалар): таразанын маркасы жана дареги, товарларды жана баааларды этикеткалуу таразага жөнөтүү жана баанын автожөнөтүлүшү — баа өзгөрсө, тараза өзү жаңыланат. Кассада кассанын жанындагы таразада тартуу (COM/USB кабели, «Товарды тартуу» терезеси) жана этикеткаларды сканер менен окуу калат. Таразага баа жөнөтүү «Стандарт» тарифине кирет; «Старт», «Мини» жана «Өзүнүкү» тарифтеринде өзүнчө кошулат (Маркетплейс → «Кошумча функциялар» → «Таразалар»), мурун колдонгондорго 30 күн жеткиликтүүлүк берилет. Кассада тартуу акысыз.",

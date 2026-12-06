@@ -39,7 +39,7 @@ public partial class NewOperationDialog : Window
             : !string.IsNullOrWhiteSpace(NurMarketKassa.PosApp.CurrentUserId) ? NurMarketKassa.PosApp.CurrentUserId!
             : !string.IsNullOrWhiteSpace(App.CurrentUserId) ? App.CurrentUserId! : FallbackCashierTitle;
         CashierBox.Items.Clear();
-        CashierBox.Items.Add(cashier);
+        CashierBox.Items.Add(StaffNames.Show(cashier)); // 2026-12-05: служебный номер в списке не показываем
         CashierBox.SelectedIndex = 0;
 
         // 2026-10-22 (статьи изъятия): плитки статей — сразу из кэша; справочник NurCRM (статьи, заведённые владельцем на
