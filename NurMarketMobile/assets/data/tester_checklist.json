@@ -6097,6 +6097,132 @@
           "Egasi dasturida «Til» paketini ulab, «Qayta tekshirish»ni bosing — til darhol yoqiladi."
         ]
       }
+    },
+    {
+      "id": "1.18.28/photo-speed",
+      "version": "1.18.28",
+      "area": "smartcam",
+      "severity": "important",
+      "title": {
+        "ru": "Узнавание товара по виду — быстрее",
+        "ky": "Товарды көрүнүшү боюнча таануу — тезирээк",
+        "en": "Recognising a product by sight is faster",
+        "tr": "Ürünü görünüşünden tanıma daha hızlı",
+        "uz": "Tovarni ko'rinishi bo'yicha aniqlash tezroq"
+      },
+      "changed": {
+        "ru": "Камера открывается без лишнего ожидания, штрихкод на снимке читается одновременно с запросом к ИИ, а в «Поиске по фото» на складе список показывается после первого ответа и затем уточняется.",
+        "ky": "Камера ашыкча күтүүсүз ачылат, сүрөттөгү штрихкод ИИге суроо менен бир убакта окулат, ал эми кампадагы «Сүрөт боюнча издөө» тизмени биринчи жооптон кийин көрсөтүп, анан тактайт.",
+        "en": "The camera opens without extra waiting, a barcode in the shot is read at the same time as the AI request, and “Search by photo” in stock shows the list after the first answer and then refines it.",
+        "tr": "Kamera fazladan beklemeden açılır, fotoğraftaki barkod yapay zekâ isteğiyle aynı anda okunur; depodaki «Fotoğrafla ara» listeyi ilk yanıttan sonra gösterir ve ardından netleştirir.",
+        "uz": "Kamera ortiqcha kutishsiz ochiladi, suratdagi shtrix-kod AI so'rovi bilan bir vaqtda o'qiladi, ombordagi «Rasm bo'yicha qidirish» esa ro'yxatni birinchi javobdan keyin ko'rsatib, so'ng aniqlashtiradi."
+      },
+      "steps": {
+        "ru": [
+          "Продажа: узнайте по виду 3–5 товаров без штрихкода — найден верный товар, заметьте, сколько секунд это занимает на мобильном интернете.",
+          "Склад → «Поиск по фото»: список появляется, пока ещё идёт «Сверяю с обученными товарами…», нажатие на товар работает. Сфотографируйте товар с видимым штрихкодом — находится именно он."
+        ],
+        "ky": [
+          "Сатуу: штрихкоду жок 3–5 товарды көрүнүшү боюнча таанытыңыз — туура товар табылат, мобилдик интернетте канча секунд кетерин белгилеңиз.",
+          "Кампа → «Сүрөт боюнча издөө»: тизме салыштыруу бүтө электе эле чыгат, товарды басуу иштейт. Штрихкоду көрүнгөн товарды тартыңыз — дал ошол табылат."
+        ],
+        "en": [
+          "Sale: recognise 3–5 products without a barcode by sight — the right product is found; note how many seconds it takes on mobile internet.",
+          "Stock → “Search by photo”: the list appears while “Checking against trained products…” is still running, and tapping a product works. Photograph a product with a visible barcode — exactly that product is found."
+        ],
+        "tr": [
+          "Satış: barkodsuz 3–5 ürünü görünüşünden tanıtın — doğru ürün bulunur; mobil internette kaç saniye sürdüğünü not edin.",
+          "Depo → «Fotoğrafla ara»: liste, «Öğretilen ürünlerle karşılaştırılıyor…» sürerken görünür, ürüne dokunmak çalışır. Barkodu görünen bir ürünü çekin — tam o ürün bulunur."
+        ],
+        "uz": [
+          "Sotuv: shtrix-kodsiz 3–5 tovarni ko'rinishi bo'yicha aniqlang — to'g'ri tovar topiladi; mobil internetda necha soniya ketishini yozib oling.",
+          "Ombor → «Rasm bo'yicha qidirish»: ro'yxat «O'rgatilgan mahsulotlar bilan solishtirilmoqda…» davom etayotganda chiqadi, tovarni bosish ishlaydi. Shtrix-kodi ko'rinadigan tovarni suratga oling — aynan o'sha topiladi."
+        ]
+      }
+    },
+    {
+      "id": "1.18.28/phone-request",
+      "version": "1.18.28",
+      "area": "profile",
+      "severity": "important",
+      "title": {
+        "ru": "Плашка «укажите номер телефона»",
+        "ky": "«Телефон номерин көрсөтүңүз» эскертмеси",
+        "en": "“Enter your phone number” notice",
+        "tr": "«Telefon numaranızı girin» uyarısı",
+        "uz": "«Telefon raqamini kiriting» eslatmasi"
+      },
+      "changed": {
+        "ru": "Владельцу и администратору без номера (если сервер прислал такой запрос) на главной показывается плашка: ввести номер и нажать «Сделано» или «Убрать». В Простом режиме она в «Итогах» и «Ещё».",
+        "ky": "Номери жок ээсине жана администраторго (сервер ушундай суроо жиберсе) башкы бетте эскертме чыгат: номерди киргизип «Аткарылды» же «Алып салуу» басылат. Жөнөкөй режимде ал жыйынтыктар жана «Дагы» бөлүмдөрүндө.",
+        "en": "An owner or administrator without a number (when the server sends such a request) sees a notice on the home screen: enter the number and tap “Done”, or tap “Remove”. In Simple mode it is in day totals and “More”.",
+        "tr": "Numarası olmayan sahip ve yönetici (sunucu böyle bir istek gönderdiyse) ana ekranda uyarı görür: numarayı girip «Tamamlandı» ya da «Çıkar»a basar. Basit modda gün toplamları ve «Daha» bölümündedir.",
+        "uz": "Raqami yo'q egasi va administratorga (server shunday so'rov yuborsa) bosh ekranda eslatma chiqadi: raqamni kiritib «Bajarildi» yoki «Olib tashlash» bosiladi. Oddiy rejimda u kun yakunlari va «Yana» bo'limida."
+      },
+      "steps": {
+        "ru": [
+          "Войдите владельцем без номера: на главной есть плашка. Введите 0555… и нажмите «Сделано» — плашка пропадает, номер виден в профиле на сайте.",
+          "Войдите кассиром — плашки нет. На экране продажи и в сканере её тоже нет."
+        ],
+        "ky": [
+          "Номери жок ээси катары кириңиз: башкы бетте эскертме бар. 0555… киргизип «Аткарылды» басыңыз — эскертме жоголот, номер сайттагы профилде көрүнөт.",
+          "Кассир катары кириңиз — эскертме жок. Сатуу экранында жана сканерде да жок."
+        ],
+        "en": [
+          "Sign in as an owner without a number: the notice is on the home screen. Enter 0555… and tap “Done” — the notice disappears and the number is visible in the profile on the website.",
+          "Sign in as a cashier — there is no notice. It is not on the sale screen or in the scanner either."
+        ],
+        "tr": [
+          "Numarası olmayan sahip olarak girin: ana ekranda uyarı vardır. 0555… girip «Tamamlandı»ya basın — uyarı kaybolur, numara sitedeki profilde görünür.",
+          "Kasiyer olarak girin — uyarı yoktur. Satış ekranında ve tarayıcıda da yoktur."
+        ],
+        "uz": [
+          "Raqami yo'q egasi sifatida kiring: bosh ekranda eslatma bor. 0555… kiritib «Bajarildi»ni bosing — eslatma yo'qoladi, raqam saytdagi profilda ko'rinadi.",
+          "Kassir sifatida kiring — eslatma yo'q. Sotuv ekranida va skanerda ham yo'q."
+        ]
+      }
+    },
+    {
+      "id": "1.18.28/staff-phone",
+      "version": "1.18.28",
+      "area": "profile",
+      "severity": "minor",
+      "title": {
+        "ru": "Телефон нового сотрудника обязателен",
+        "ky": "Жаңы кызматкердин телефону милдеттүү",
+        "en": "Phone is required for a new employee",
+        "tr": "Yeni çalışan için telefon zorunlu",
+        "uz": "Yangi xodim uchun telefon majburiy"
+      },
+      "changed": {
+        "ru": "При создании сотрудника без номера телефона сохранить нельзя. Правку старых сотрудников без номера это не блокирует.",
+        "ky": "Телефон номерисиз жаңы кызматкерди сактоого болбойт. Номери жок эски кызматкерлерди оңдоого бул тоскоол болбойт.",
+        "en": "A new employee cannot be saved without a phone number. Editing existing employees without a number is not blocked.",
+        "tr": "Telefon numarası olmadan yeni çalışan kaydedilemez. Numarası olmayan eski çalışanların düzenlenmesi engellenmez.",
+        "uz": "Telefon raqamisiz yangi xodimni saqlab bo'lmaydi. Raqami yo'q eski xodimlarni tahrirlashga bu to'sqinlik qilmaydi."
+      },
+      "steps": {
+        "ru": [
+          "Создайте сотрудника без телефона и нажмите сохранить — у телефона появляется «Заполните поле». С номером — сохраняется.",
+          "Откройте старого сотрудника без номера, измените имя — сохраняется."
+        ],
+        "ky": [
+          "Телефонсуз кызматкер түзүп, сактоону басыңыз — телефондун жанында «Талааны толтуруңуз» чыгат. Номер менен сакталат.",
+          "Номери жок эски кызматкерди ачып, атын өзгөртүңүз — сакталат."
+        ],
+        "en": [
+          "Create an employee without a phone and tap save — “Fill in this field” appears for the phone. With a number it is saved.",
+          "Open an existing employee without a number and change the name — it is saved."
+        ],
+        "tr": [
+          "Telefonsuz çalışan oluşturup kaydete basın — telefonda «Bu alanı doldurun» çıkar. Numarayla kaydedilir.",
+          "Numarası olmayan eski bir çalışanı açıp adını değiştirin — kaydedilir."
+        ],
+        "uz": [
+          "Telefonsiz xodim yaratib, saqlashni bosing — telefon maydonida «Maydonni to'ldiring» chiqadi. Raqam bilan saqlanadi.",
+          "Raqami yo'q eski xodimni ochib, ismini o'zgartiring — saqlanadi."
+        ]
+      }
     }
   ]
 }

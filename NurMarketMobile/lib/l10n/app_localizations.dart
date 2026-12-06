@@ -13455,6 +13455,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Спишется начисленных ≈{n} баллов'**
   String retBonusRevert(String n);
+
+  /// No description provided for @phoneReqDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сделано'**
+  String get phoneReqDone;
+
+  /// No description provided for @phoneReqSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер телефона сохранён.'**
+  String get phoneReqSaved;
+
+  /// No description provided for @phoneReqSaveFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер не сохранён. {reason}'**
+  String phoneReqSaveFailed(String reason);
+
+  /// No description provided for @phoneReqRemoveFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать плашку не удалось. {reason}'**
+  String phoneReqRemoveFailed(String reason);
+
+  /// No description provided for @phoneReqSavedNotRemoved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер сохранён, но плашку убрать не удалось — нажмите «Убрать» позже. {reason}'**
+  String phoneReqSavedNotRemoved(String reason);
 }
 
 class _AppLocalizationsDelegate

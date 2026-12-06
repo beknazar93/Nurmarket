@@ -7892,4 +7892,25 @@ class AppLocalizationsUz extends AppLocalizations {
   String retBonusRevert(String n) {
     return 'Hisoblangan ≈$n ball yechiladi';
   }
+
+  @override
+  String get phoneReqDone => 'Bajarildi';
+
+  @override
+  String get phoneReqSaved => 'Telefon raqami saqlandi.';
+
+  @override
+  String phoneReqSaveFailed(String reason) {
+    return 'Raqam saqlanmadi. $reason';
+  }
+
+  @override
+  String phoneReqRemoveFailed(String reason) {
+    return 'Eslatmani olib tashlab bo\'lmadi. $reason';
+  }
+
+  @override
+  String phoneReqSavedNotRemoved(String reason) {
+    return 'Raqam saqlandi, lekin eslatma olib tashlanmadi — keyinroq «Olib tashlash» tugmasini bosing. $reason';
+  }
 }

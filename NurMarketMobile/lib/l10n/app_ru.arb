@@ -5621,5 +5621,13 @@
   "retBonusBack": "Вернётся клиенту ≈{n} баллов",
   "@retBonusBack": {"placeholders": {"n": {"type": "String"}}},
   "retBonusRevert": "Спишется начисленных ≈{n} баллов",
-  "@retBonusRevert": {"placeholders": {"n": {"type": "String"}}}
+  "@retBonusRevert": {"placeholders": {"n": {"type": "String"}}},
+  "phoneReqDone": "Сделано",
+  "phoneReqSaved": "Номер телефона сохранён.",
+  "phoneReqSaveFailed": "Номер не сохранён. {reason}",
+  "@phoneReqSaveFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "phoneReqRemoveFailed": "Убрать плашку не удалось. {reason}",
+  "@phoneReqRemoveFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "phoneReqSavedNotRemoved": "Номер сохранён, но плашку убрать не удалось — нажмите «Убрать» позже. {reason}",
+  "@phoneReqSavedNotRemoved": {"placeholders": {"reason": {"type": "String"}}}
 }

@@ -7834,4 +7834,25 @@ class AppLocalizationsTr extends AppLocalizations {
   String retBonusRevert(String n) {
     return 'Kazanılan yaklaşık $n puan geri alınacak';
   }
+
+  @override
+  String get phoneReqDone => 'Tamamlandı';
+
+  @override
+  String get phoneReqSaved => 'Telefon numarası kaydedildi.';
+
+  @override
+  String phoneReqSaveFailed(String reason) {
+    return 'Numara kaydedilmedi. $reason';
+  }
+
+  @override
+  String phoneReqRemoveFailed(String reason) {
+    return 'Uyarı kaldırılamadı. $reason';
+  }
+
+  @override
+  String phoneReqSavedNotRemoved(String reason) {
+    return 'Numara kaydedildi ama uyarı kaldırılamadı — daha sonra “Çıkar” düğmesine basın. $reason';
+  }
 }

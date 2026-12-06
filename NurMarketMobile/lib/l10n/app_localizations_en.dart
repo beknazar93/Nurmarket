@@ -7972,4 +7972,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String retBonusRevert(String n) {
     return 'About $n earned points will be taken back';
   }
+
+  @override
+  String get phoneReqDone => 'Done';
+
+  @override
+  String get phoneReqSaved => 'Phone number saved.';
+
+  @override
+  String phoneReqSaveFailed(String reason) {
+    return 'The number was not saved. $reason';
+  }
+
+  @override
+  String phoneReqRemoveFailed(String reason) {
+    return 'Could not remove the notice. $reason';
+  }
+
+  @override
+  String phoneReqSavedNotRemoved(String reason) {
+    return 'The number was saved, but the notice was not removed — tap “Remove” later. $reason';
+  }
 }

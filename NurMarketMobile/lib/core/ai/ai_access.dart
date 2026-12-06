@@ -179,7 +179,13 @@ class AiAccessRepository {
   /// 2026-10-29: последняя загрузка правила дошла до сервера (false — взята копия телефона или правила нет).
   static bool lastLoadFromServer = false;
 
+  /// 2026-12-05 (скорость «по виду»): загрузка правила, которая уже идёт, — одновременные key() не шлют второй запрос.
+  static Future<AiAccessPolicy>? _pending;
+  static String? _pendingFor;
+
   static void resetForTest() {
+    _pending = null;
+    _pendingFor = null;
     lastLoadFromServer = false;
     _cached = null;
     _cachedFor = null;
@@ -189,9 +195,25 @@ class AiAccessRepository {
 
   String get _who => '${api.session?.userId ?? ''}|${api.session?.companyInn ?? ''}|${api.session?.companyName ?? ''}';
 
+  /// 2026-12-05: правило из памяти (пусть и устаревшее) — только чтобы решить, можно ли открывать камеру сразу; сама проверка
+  /// права перед запросом к ИИ — по-прежнему [load].
+  AiAccessPolicy? get remembered => _cachedFor == _who ? _cached : null;
+
   /// Сначала сервер (общий список магазина), без связи — копия на телефоне, нет и её — «не задано».
-  Future<AiAccessPolicy> load({bool force = false}) async {
-    if (!force && _cached != null && _cachedFor == _who && DateTime.now().difference(_cachedAt) < _ttl) return _cached!;
+  Future<AiAccessPolicy> load({bool force = false}) {
+    if (!force && _cached != null && _cachedFor == _who && DateTime.now().difference(_cachedAt) < _ttl) return Future.value(_cached!);
+    final who = _who;
+    final running = _pending;
+    if (!force && running != null && _pendingFor == who) return running;
+    late final Future<AiAccessPolicy> f;
+    f = _fetch().whenComplete(() {
+      if (identical(_pending, f)) _pending = null;
+    });
+    _pendingFor = who;
+    return _pending = f;
+  }
+
+  Future<AiAccessPolicy> _fetch() async {
     AiAccessPolicy p;
     var ttl = const Duration(minutes: 5);
     try {

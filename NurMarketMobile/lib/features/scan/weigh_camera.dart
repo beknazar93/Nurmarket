@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ai/scale_reading.dart';
 import '../../core/ai/vision.dart';
+import '../../core/catalog/catalog_matcher.dart';
 import '../../core/db/database.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
@@ -107,6 +108,9 @@ class _WeighCameraPageState extends ConsumerState<WeighCameraPage> with WidgetsB
     WidgetsBinding.instance.addObserver(this);
     _start();
     _names.ignore();
+    // 2026-12-05 (скорость «по виду»): соединение с Google и индекс сверки с каталогом — пока кассир наводит камеру
+    ref.read(visionProvider).preconnect().ignore();
+    CatalogMatcher.warm(ref.read(databaseProvider)).ignore();
   }
 
   bool _starting = false;

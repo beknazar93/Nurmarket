@@ -2237,5 +2237,10 @@
   "lpStillOff": "«Til» paketi kompaniyada hali ulanmagan",
   "lpNoServer": "Tekshirib bo‘lmadi: server bilan aloqa yo‘q",
   "retBonusBack": "Mijozga ≈{n} ball qaytariladi",
-  "retBonusRevert": "Hisoblangan ≈{n} ball yechiladi"
+  "retBonusRevert": "Hisoblangan ≈{n} ball yechiladi",
+  "phoneReqDone": "Bajarildi",
+  "phoneReqSaved": "Telefon raqami saqlandi.",
+  "phoneReqSaveFailed": "Raqam saqlanmadi. {reason}",
+  "phoneReqRemoveFailed": "Eslatmani olib tashlab bo'lmadi. {reason}",
+  "phoneReqSavedNotRemoved": "Raqam saqlandi, lekin eslatma olib tashlanmadi — keyinroq «Olib tashlash» tugmasini bosing. {reason}"
 }

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpClient;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -155,8 +157,48 @@ class VisionService {
   final ApiClient api;
   final AppDatabase db;
   // 2026-10-22 (советник мобилки): [http] — для тестов на фейках (без сети).
-  VisionService(this.api, this.db, {Dio? http})
-    : _http = http ?? Dio(BaseOptions(connectTimeout: const Duration(seconds: 15), receiveTimeout: const Duration(seconds: 60)));
+  VisionService(this.api, this.db, {Dio? http}) : _ownHttp = http == null, _http = http ?? _newHttp();
+
+  /// 2026-12-05 (скорость «по виду»): свободное соединение с Google живёт 20 с (у Dio по умолчанию 3 с) — соединение, открытое,
+  /// пока кассир наводит камеру ([preconnect]), доживает до снимка, и сверка с эталонами идёт по нему же без нового TLS.
+  static const keepAlive = Duration(seconds: 20);
+
+  static Dio _newHttp() => Dio(BaseOptions(connectTimeout: const Duration(seconds: 15), receiveTimeout: const Duration(seconds: 60)))
+    ..httpClientAdapter = IOHttpClientAdapter(createHttpClient: () => HttpClient()..idleTimeout = keepAlive);
+
+  /// Свой Dio (не подменён тестом) — только тогда есть смысл заранее открывать соединение.
+  final bool _ownHttp;
+  DateTime _preconnectAt = DateTime(2000);
+
+  /// 2026-12-05: открыть соединение с Google заранее (камера открыта, снимка ещё нет): имя, TCP и TLS на мобильной сети — это
+  /// 0,3–1 с на первый запрос. Пустой HEAD без ключа и без данных: лимит запросов не тратится. Ошибки не важны.
+  Future<void> preconnect() async {
+    if (!_ownHttp || DateTime.now().difference(_preconnectAt) < const Duration(seconds: 15)) return;
+    _preconnectAt = DateTime.now();
+    try {
+      await _http.head<dynamic>(
+        'https://generativelanguage.googleapis.com/',
+        options: Options(validateStatus: (_) => true, sendTimeout: const Duration(seconds: 5), receiveTimeout: const Duration(seconds: 5)),
+      );
+    } catch (_) {
+      // нет связи — об этом скажет сам запрос
+    }
+  }
+
+  /// 2026-12-05: пока открывается камера — перечитать (если пора) правило доступа и ключи и открыть соединение. Ничего не
+  /// показывает и не бросает: то же самое проверит сам запрос к ИИ и дождётся этой же загрузки.
+  void prepare() {
+    preconnect().ignore();
+    key().then((_) {}, onError: (_) {});
+  }
+
+  /// 2026-12-05: в памяти уже есть рабочий ключ этого пользователя и право на ИИ — камеру можно открывать сразу, а устаревшее
+  /// (старше 5–10 минут) перечитать, пока кассир наводит ([prepare]). Раньше нажатие «по виду» ждало 1–3 запроса к серверу.
+  bool get readyNow {
+    if (_cachedFor != api.session?.userId || _list.isEmpty || _firstUsable() == null) return false;
+    final policy = AiAccessRepository(api, db).remembered;
+    return policy != null && AiAccess.canUse(api.session, policy);
+  }
 
   static const _models = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash'];
   static const _storage = FlutterSecureStorage();
@@ -171,6 +213,14 @@ class VisionService {
     return 'Ты читаешь накладные поставщиков в Кыргызстане по фото. Отвечай ТОЛЬКО JSON-массивом объектов {"n","q","u","p","b"}: n — название товара как в накладной, без пересказа; q — количество числом (может быть дробным); u — единица (шт, кг, л, м) или пустая строка; p — цена за единицу числом или 0; b — штрихкод или артикул, если для него есть колонка, иначе пустая строка. Одна строка накладной — один объект, в порядке накладной. Итоги, шапку и пояснения не добавляй. Не выдумывай: строку не разобрать — пропусти её.'
         '${group ? ' Если строка — вариант одного и того же товара (вкус, цвет, размер, аромат), добавь g — базовое название товара БЕЗ вкуса, цвета и размера (одинаковое у всех вариантов, например «Асу») и v — вариант (например «клубника»; у обычного варианта v пустая строка); отдельный бренд, если он виден, — m. Для обычных товаров g, v и m не указывай.' : ''}'
         '${cmd.isEmpty ? '' : ' Указание владельца магазина (формат ответа не менять): «${cmd.length > 300 ? cmd.substring(0, 300) : cmd}».'}';
+  }
+
+  /// Системный запрос для товаров на фото. 2026-10-27: короткое name, name_ru — по-русски (каталог магазина в основном
+  /// русский/смешанный), без описаний. 2026-12-05 (скорость «по виду»): в режиме «sale» не просим цену с ценника и единицу
+  /// накладной — в продаже и поиске они не используются, а время ответа растёт с его длиной.
+  static String photoSystemText(String mode) {
+    final sale = mode == 'sale';
+    return 'Ты распознаёшь товары магазина в Кыргызстане по фото. Отвечай ТОЛЬКО JSON-массивом объектов {"name","name_ru","brand","size","barcode","count"${sale ? '' : ',"label_price","unit"'}}. ${sale ? '' : 'unit — единица измерения из накладной (шт, кг, л, м), если указана, иначе пусто. '}name — как написано на упаковке, коротко (вид, вкус), без описаний и рекламных слов; brand — марка как на упаковке; size — объём или вес; name_ru — то же название по-русски, как назвал бы продавец. Не выдумывай: неуверен — пиши, что видно, barcode пустой.';
   }
 
   /// 2026-11-20: сроки чтения накладной: всего и первой попытки (для проверок меняются).
@@ -195,6 +245,7 @@ class VisionService {
 
   /// 2026-10-29: вошёл другой аккаунт — всё запомненное в памяти (ключи, модель, правило ИИ, «не подошло») забывается.
   static void forgetAccount() {
+    _loading = null;
     _workingModel = null;
     _thinkStep.clear();
     _list = const [];
@@ -369,14 +420,29 @@ class VisionService {
   /// Имя «модели» для отметок лимита звонка (Live считает квоту отдельно).
   static const _liveModel = 'live';
 
+  /// 2026-12-05 (скорость «по виду»): чтение ключей, которое уже идёт, — [prepare] и сам снимок не шлют запросы дважды.
+  static Future<void>? _loading;
+  static String? _loadingFor;
+
   /// 2026-10-27: читает список ключей Gemini из облака и телефона и запоминает на 10 минут в [_list].
-  Future<void> _loadList() async {
+  Future<void> _loadList() {
     _checkUser();
     final now = DateTime.now();
     // 2026-10-22 (аудит С-4): запомненный список — 10 минут, потом перечитать (ключ сменили на ПК — телефон подхватит).
-    if (_list.isNotEmpty && now.difference(_cachedAt) < const Duration(minutes: 10)) return;
+    if (_list.isNotEmpty && now.difference(_cachedAt) < const Duration(minutes: 10)) return Future.value();
     // 2026-10-22 (аудит С-3): «ключа нет» помним 5 минут — без повторных ожиданий при каждом открытии камеры.
-    if (_list.isEmpty && now.isBefore(_noKeyUntil)) return;
+    if (_list.isEmpty && now.isBefore(_noKeyUntil)) return Future.value();
+    final running = _loading;
+    if (running != null && _loadingFor == _cachedFor) return running;
+    late final Future<void> f;
+    f = _readList(now).whenComplete(() {
+      if (identical(_loading, f)) _loading = null;
+    });
+    _loadingFor = _cachedFor;
+    return _loading = f;
+  }
+
+  Future<void> _readList(DateTime now) async {
     final bad = await _badKeys();
 
     // 2026-10-22 (советник мобилки): порядок источников.
@@ -736,7 +802,7 @@ class VisionService {
   Future<List<(int, int)>> identify(Uint8List shot, List<(String name, List<Uint8List> pngs)> refs) async {
     final k = await key();
     if (k == null || refs.isEmpty) return const [];
-    shot = await shrinkForAi(shot); // 2026-10-30 (оптимизация, п. 5): ≤ 1280 px вместо 1–3 МБ с камеры
+    shot = await shrinkShot(shot); // 2026-10-30 (оптимизация, п. 5): ≤ 1280 px; 2026-12-05: тяжёлый кадр пересжимается, один раз на снимок
     final parts = <Map<String, dynamic>>[
       {
         'text':
@@ -1059,7 +1125,7 @@ class VisionService {
     if (mime == 'image/jpeg') {
       jpeg = invoice
           ? await shrinkForAi(jpeg, maxSide: invoiceMaxSide, quality: invoiceQuality, recompressAbove: invoiceRecompressAbove)
-          : await shrinkForAi(jpeg, maxSide: 1280);
+          : (mode == 'sale' ? await shrinkShot(jpeg) : await shrinkForAi(jpeg, maxSide: 1280));
     }
     stageCb?.call(RecognizeStage.read);
     if (token?.isCancelled ?? false) throw const VisionException('отменено');
@@ -1081,8 +1147,7 @@ class VisionService {
               // ИИ почти целиком зависит от длины ответа (30 строк со всеми полями — 2–3 тыс. токенов)
               'text': invoice
                   ? invoiceSystemText(group: group, command: command)
-                  : // 2026-10-27: короткое name, name_ru — по-русски (каталог магазина в основном русский/смешанный), без описаний
-                    'Ты распознаёшь товары магазина в Кыргызстане по фото. Отвечай ТОЛЬКО JSON-массивом объектов {"name","name_ru","brand","size","barcode","count","label_price","unit"}. unit — единица измерения из накладной (шт, кг, л, м), если указана, иначе пусто. name — как написано на упаковке, коротко (вид, вкус), без описаний и рекламных слов; brand — марка как на упаковке; size — объём или вес; name_ru — то же название по-русски, как назвал бы продавец. Не выдумывай: неуверен — пиши, что видно, barcode пустой.',
+                  : photoSystemText(mode),
             },
           ],
         },

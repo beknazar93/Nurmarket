@@ -161,6 +161,8 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
 
   // ---------------------------------------------------------------- сохранение
 
+  String? _newPhoneError(AppLocalizations l, String v) => v.trim().isEmpty ? l.empRequired : (isValidStaffPhone(v) ? null : l.empPhoneBad);
+
   Map<String, dynamic> _createBody() {
     final body = <String, dynamic>{
       'email': _email.text.trim(),
@@ -219,6 +221,15 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
     if (_busy) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final l = context.l;
+    // 2026-12-05 (просьба бэкенда): новому сотруднику телефон обязателен. Проверка и здесь: поле могло уехать за экран
+    // (ListView его выгружает), и validate() его тогда не видит.
+    if (_isNew) {
+      final problem = _newPhoneError(l, _phone.text);
+      if (problem != null) {
+        toast(context, '${l.empPhone}: $problem', error: true);
+        return;
+      }
+    }
     final repo = ref.read(staffRepoProvider);
     setState(() => _busy = true);
     try {
@@ -433,7 +444,8 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
                 validator: _isNew ? (v) => (v ?? '').trim().isEmpty ? l.empRequired : (isValidStaffEmail(v!) ? null : l.empEmailBad) : null,
               ),
               if (_isNew || _e!.has('phone_number') || _e!.has('phone'))
-                _field(_phone, l.empPhone, enabled: canPersonal, type: TextInputType.phone, max: 32, key: const Key('staffPhone'), validator: (v) => isValidStaffPhone(v ?? '') ? null : l.empPhoneBad),
+                // 2026-12-05: у нового сотрудника поле обязательное; старых без номера правка не блокирует
+                _field(_phone, l.empPhone, enabled: canPersonal, type: TextInputType.phone, max: 32, key: const Key('staffPhone'), validator: (v) => _isNew ? _newPhoneError(l, v ?? '') : (isValidStaffPhone(v ?? '') ? null : l.empPhoneBad)),
               if (_isNew || _e!.has('track_number')) _field(_track, l.empTrack, enabled: canPersonal, max: 64, key: const Key('staffTrack')),
               if (roleItems.isNotEmpty)
                 Padding(

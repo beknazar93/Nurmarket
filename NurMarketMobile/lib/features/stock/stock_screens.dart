@@ -21,6 +21,7 @@ import '../../core/ui/infographic/infographics.dart' show SplitBar;
 import '../../core/util/ui.dart';
 import '../admin/admin_screens.dart';
 import '../scan/code_lookup.dart';
+import '../scan/live_shot.dart' show CameraGate;
 import '../scan/scan_screen.dart';
 import 'stock_scan_page.dart';
 import 'audit_money.dart';
@@ -45,7 +46,11 @@ class StockScreen extends ConsumerStatefulWidget {
   final Future<String?> Function()? debugScan;
   @visibleForTesting
   final Future<List<SeenMatch>?> Function()? debugPhotoSearch;
-  const StockScreen({super.key, this.filter, this.debugScan, this.debugPhotoSearch});
+
+  /// 2026-12-05: и его уточнение после сверки с эталонами.
+  @visibleForTesting
+  final Future<List<SeenMatch>>? debugPhotoRefine;
+  const StockScreen({super.key, this.filter, this.debugScan, this.debugPhotoSearch, this.debugPhotoRefine});
   @override
   ConsumerState<StockScreen> createState() => _StockScreenState();
 }
@@ -75,6 +80,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
   void initState() {
     super.initState();
     _load();
+    CameraGate.warmUp().ignore(); // 2026-12-05: список камер — заранее, «поиск по фото» открывает камеру без паузы
   }
 
   /// 2026-10-31: «Обновить каталог» — полная пересинхронизация с сервера (прерванная загрузка продолжается с места обрыва).
@@ -369,24 +375,25 @@ class _StockScreenState extends ConsumerState<StockScreen> {
   Future<void> _photoSearch() async {
     final l = context.l;
     final List<SeenMatch>? matches;
+    Future<List<SeenMatch>>? refined; // 2026-12-05: список — сразу после ответа ИИ, сверка с эталонами дописывается в открытое окно
     if (widget.debugPhotoSearch != null) {
       matches = await widget.debugPhotoSearch!();
+      refined = widget.debugPhotoRefine;
     } else {
       if (ref.read(apiProvider).link.value.offline) {
         toast(context, l.stockPhotoOffline, error: true);
         return;
       }
-      matches = await photoAndRecognize(context, ref, 'sale');
+      matches = await photoAndRecognize(context, ref, 'sale', onRefine: (f) => refined = f);
     }
     if (matches == null || !mounted) return;
-    final best = <String, (Product, double)>{};
-    for (final m in matches) {
-      for (final (p, score) in m.candidates) {
-        if (p.isService) continue;
-        if (score > (best[p.id]?.$2 ?? 0)) best[p.id] = (p, score);
-      }
+    var found = _photoFound(matches);
+    if (found.isEmpty && refined != null) {
+      // показывать нечего — дожидаемся сверки с эталонами
+      found = _photoFound(await refined!);
+      refined = null;
+      if (!mounted) return;
     }
-    final found = (best.values.toList()..sort((a, b) => b.$2.compareTo(a.$2))).take(10).map((e) => e.$1).toList();
     if (found.isEmpty) {
       toast(context, l.stockPhotoNone, error: true);
       return;
@@ -395,9 +402,21 @@ class _StockScreenState extends ConsumerState<StockScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (c) => _PhotoResults(found, stockText: _stockText),
+      builder: (c) => _PhotoResults(found, refined: refined?.then(_photoFound), stockText: _stockText),
     );
     if (picked != null && mounted) await _showFound(picked);
+  }
+
+  /// Подходящие товары снимка: без услуг и повторов, лучшие первыми, не больше 10.
+  List<Product> _photoFound(List<SeenMatch> matches) {
+    final best = <String, (Product, double)>{};
+    for (final m in matches) {
+      for (final (p, score) in m.candidates) {
+        if (p.isService) continue;
+        if (score > (best[p.id]?.$2 ?? 0)) best[p.id] = (p, score);
+      }
+    }
+    return (best.values.toList()..sort((a, b) => b.$2.compareTo(a.$2))).take(10).map((e) => e.$1).toList();
   }
 
   @override
@@ -1476,10 +1495,35 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
 /// Кнопка действия склада: значок и подпись в две строки.
 /// 2026-11-26: окно «Похожие товары на складе» после поиска по фото: название, остаток, цена; нажатие выбирает товар.
 /// Закупочной цены здесь нет — только то, что и так видно в списке склада.
-class _PhotoResults extends StatelessWidget {
+class _PhotoResults extends StatefulWidget {
   final List<Product> items;
+
+  /// 2026-12-05: окончательный список после сверки с эталонами; null — [items] уже окончательный.
+  final Future<List<Product>>? refined;
   final String Function(Product p) stockText;
-  const _PhotoResults(this.items, {required this.stockText});
+  const _PhotoResults(this.items, {this.refined, required this.stockText});
+
+  @override
+  State<_PhotoResults> createState() => _PhotoResultsState();
+}
+
+class _PhotoResultsState extends State<_PhotoResults> {
+  late List<Product> items = widget.items;
+  late bool _checking = widget.refined != null;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.refined?.then((list) {
+      if (!mounted) return;
+      setState(() {
+        if (list.isNotEmpty) items = list;
+        _checking = false;
+      });
+    }, onError: (_) {
+      if (mounted) setState(() => _checking = false);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1500,6 +1544,18 @@ class _PhotoResults extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(l.stockPhotoHint, style: TextStyle(fontSize: 12.5, color: pal.textSoft)),
             ),
+            if (_checking)
+              Padding(
+                key: const Key('photoChecking'),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(l.scanChecking, style: TextStyle(color: pal.textSoft, fontSize: 12))),
+                  ],
+                ),
+              ),
             Flexible(
               child: ListView.builder(
                 shrinkWrap: true,
@@ -1525,7 +1581,7 @@ class _PhotoResults extends StatelessWidget {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Text(stockText(p), style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+                                Text(widget.stockText(p), style: TextStyle(fontWeight: FontWeight.w800, color: color)),
                                 Text('${money(p.price)} ${l.som}', style: TextStyle(fontSize: 12, color: pal.textSoft)),
                               ],
                             ),

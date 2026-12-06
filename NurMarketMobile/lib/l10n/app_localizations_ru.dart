@@ -7988,4 +7988,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String retBonusRevert(String n) {
     return 'Спишется начисленных ≈$n баллов';
   }
+
+  @override
+  String get phoneReqDone => 'Сделано';
+
+  @override
+  String get phoneReqSaved => 'Номер телефона сохранён.';
+
+  @override
+  String phoneReqSaveFailed(String reason) {
+    return 'Номер не сохранён. $reason';
+  }
+
+  @override
+  String phoneReqRemoveFailed(String reason) {
+    return 'Убрать плашку не удалось. $reason';
+  }
+
+  @override
+  String phoneReqSavedNotRemoved(String reason) {
+    return 'Номер сохранён, но плашку убрать не удалось — нажмите «Убрать» позже. $reason';
+  }
 }

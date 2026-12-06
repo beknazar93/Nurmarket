@@ -549,6 +549,7 @@ void main() {
       await openForm(t);
       await t.enterText(find.byKey(const Key('staffFirst')), 'Айгерим');
       await t.enterText(find.byKey(const Key('staffEmail')), 'a@shop.kg');
+      await t.enterText(find.byKey(const Key('staffPhone')), '0555123456'); // 2026-12-05: телефон нового сотрудника обязателен
       final save = find.byKey(const Key('staffSave'));
       await t.tap(save);
       await t.pump(const Duration(milliseconds: 50));

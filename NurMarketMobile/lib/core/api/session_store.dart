@@ -10,6 +10,10 @@ class Session {
   final String userId;
   final String userName;
   final String role;
+
+  /// 2026-12-05 (плашка «укажите номер телефона»): роль сервера как есть (owner, admin, …). В [role] лежит подпись для экрана
+  /// (role_display), по ней роль точно не определить. '' — сервер роли не прислал или вход сохранён до обновления.
+  final String roleCode;
   final String companyName;
 
   /// 13.10: реквизиты продавца для чека (ИНН, адрес) — из api/users/company/.
@@ -30,6 +34,7 @@ class Session {
     this.userId = '',
     this.userName = '',
     this.role = '',
+    this.roleCode = '',
     this.companyName = '',
     this.companyInn = '',
     this.companyAddress = '',
@@ -173,12 +178,20 @@ class Session {
     return isOwner || r.contains('owner') || r.contains('admin') || r.contains('владел') || r.contains('админ');
   }
 
+  /// 2026-12-05 (плашка «укажите номер телефона», просьба бэкенда): только role = owner или admin — свои названия должностей
+  /// вроде «Администратор зала» сюда не попадают (в отличие от [isAdmin]).
+  bool get isOwnerOrAdminRole {
+    final r = (roleCode.isNotEmpty ? roleCode : role).toLowerCase();
+    return isOwner || r == 'owner' || r == 'admin';
+  }
+
   Session copyWith({
     String? access,
     String? refresh,
     String? userId,
     String? userName,
     String? role,
+    String? roleCode,
     String? companyName,
     String? companyInn,
     String? companyAddress,
@@ -193,6 +206,7 @@ class Session {
     userId: userId ?? this.userId,
     userName: userName ?? this.userName,
     role: role ?? this.role,
+    roleCode: roleCode ?? this.roleCode,
     companyName: companyName ?? this.companyName,
     companyInn: companyInn ?? this.companyInn,
     companyAddress: companyAddress ?? this.companyAddress,
@@ -209,6 +223,7 @@ class Session {
     'userId': userId,
     'userName': userName,
     'role': role,
+    'roleCode': roleCode,
     'companyName': companyName,
     'companyInn': companyInn,
     'companyAddress': companyAddress,
@@ -225,6 +240,7 @@ class Session {
     userId: j['userId'] as String? ?? '',
     userName: j['userName'] as String? ?? '',
     role: j['role'] as String? ?? '',
+    roleCode: j['roleCode'] as String? ?? '',
     companyName: j['companyName'] as String? ?? '',
     companyInn: j['companyInn'] as String? ?? '',
     companyAddress: j['companyAddress'] as String? ?? '',

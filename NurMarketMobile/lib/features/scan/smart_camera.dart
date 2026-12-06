@@ -58,9 +58,36 @@ Future<Uint8List?> takeProductPhoto(BuildContext context, String mode) {
   return LiveShotPage.open(context, title: l.smartCam, hint: hint, next: l.liveNextList, preset: preset);
 }
 
+/// 2026-12-05 (владелец: «увеличь скорость узнавания товара по виду»): всё, что не зависит от снимка, — пока открывается камера и
+/// кассир наводит: ключ и право на ИИ, соединение с Google, индекс сверки с каталогом (на 15 000 товаров строится заметно),
+/// выученные названия, а в продаже — обученные эталоны. Ничего не ждёт и ничего не показывает.
+void warmRecognition(WidgetRef ref, {bool references = true}) {
+  final vision = ref.read(visionProvider);
+  final db = ref.read(databaseProvider);
+  vision.prepare();
+  unawaited(_warmCatalog(db, vision.api));
+  if (references) unawaited(RefCache.warm(db));
+}
+
+Future<void> _warmCatalog(AppDatabase db, ApiClient api) async {
+  await CatalogMatcher.warm(db);
+  if (api.session == null) return;
+  try {
+    final before = CamAliases.version;
+    await CamAliases.ensure(db, api);
+    // с сервера пришли новые названия — индекс перестраивается сейчас, а не после снимка
+    if (CamAliases.version != before) await CatalogMatcher.warm(db);
+  } catch (_) {}
+}
+
 /// Ключа ИИ нет ни на сервере, ни на телефоне — предлагаем вставить (как поле ключа в настройках кассы).
 Future<bool> ensureAiKey(BuildContext context, WidgetRef ref) async {
   final vision = ref.read(visionProvider);
+  // 2026-12-05: ключ и право уже известны — камера открывается сразу, перечитываются они параллельно ([VisionService.readyNow])
+  if (vision.readyNow) {
+    await showAiNoticeOnce(context, ref);
+    return true;
+  }
   // 2026-10-26 (владелец: ИИ — не больше 2 сотрудникам): без права на ИИ — понятное сообщение «доступен только …», а не «нет ключа»;
   // с правом — один раз короткое пояснение про общий лимит.
   try {
@@ -110,11 +137,20 @@ Future<bool> ensureAiKey(BuildContext context, WidgetRef ref) async {
 
 /// Снимок → распознавание → совпадения в каталоге; ожидание — окно «Узнаю товар…».
 /// [onEscape] — см. [recognizeBytes] (2026-11-20: «Ввести вручную» / «Сфотографировать ближе» в окне ожидания накладной).
-Future<List<SeenMatch>?> photoAndRecognize(BuildContext context, WidgetRef ref, String mode, {void Function(RecognizeEscape escape)? onEscape, InvoiceAiOptions? ai}) async {
+/// [onRefine] — 2026-12-05, см. [recognizeBytes].
+Future<List<SeenMatch>?> photoAndRecognize(
+  BuildContext context,
+  WidgetRef ref,
+  String mode, {
+  void Function(RecognizeEscape escape)? onEscape,
+  InvoiceAiOptions? ai,
+  void Function(Future<List<SeenMatch>> refined)? onRefine,
+}) async {
   if (!await ensureAiKey(context, ref) || !context.mounted) return null;
+  warmRecognition(ref, references: mode == 'sale' || mode == 'shelf'); // 2026-12-05: пока открыта камера
   final jpeg = await takeProductPhoto(context, mode);
   if (jpeg == null || !context.mounted) return null;
-  return recognizeBytes(context, ref, jpeg, mode, onEscape: onEscape, ai: ai);
+  return recognizeBytes(context, ref, jpeg, mode, onEscape: onEscape, ai: ai, onRefine: onRefine);
 }
 
 /// 2026-10-27: штрихкод со снимка (сканер читает файл, камеру не занимает) — до ИИ. Для проверок подменяется.
@@ -167,6 +203,9 @@ Future<List<SeenMatch>?> recognizeBytes(
   int? pages,
   void Function(RecognizeEscape escape)? onEscape,
   InvoiceAiOptions? ai,
+  // 2026-12-05: только 'sale': список отдаётся сразу после первого ответа ИИ, а сверка с эталонами досылается через [onRefine]
+  // (окончательный список). null — как раньше, ждём окончательный.
+  void Function(Future<List<SeenMatch>> refined)? onRefine,
 }) async {
   final l = context.l;
   final vision = ref.read(visionProvider);
@@ -209,7 +248,7 @@ Future<List<SeenMatch>?> recognizeBytes(
     );
     try {
       final end = await Future.any<_WaitEnd>([
-        _recognizeWork(ref, bytes, mode, mime, stage, token, ai).then((m) => _WaitEnd(m, null)),
+        _recognizeWork(ref, bytes, mode, mime, stage, token, ai, onRefine).then((m) => _WaitEnd(m, null)),
         ended.future,
       ]);
       closeWait();
@@ -250,49 +289,150 @@ Future<List<SeenMatch>?> recognizeBytes(
   }
 }
 
-/// Сам разбор снимка (без окна ожидания): штрихкод со снимка → ИИ → сопоставление с каталогом.
-Future<List<SeenMatch>?> _recognizeWork(WidgetRef ref, Uint8List bytes, String mode, String mime, ValueNotifier<RecognizeStage> stage, CancelToken token, InvoiceAiOptions? ai) async {
+/// Сам разбор снимка (без окна ожидания): штрихкод со снимка и ИИ → сопоставление с каталогом.
+/// 2026-12-05 (скорость «по виду»): штрихкод со снимка больше не задерживает ИИ — ему дано [shotCodeHeadStart], дальше оба идут
+/// одновременно; нашёлся товар по коду — запрос к ИИ обрывается. Итог тот же, что был: товар по коду важнее ответа ИИ, и
+/// ошибка ИИ не отменяет товар, найденный по коду.
+Future<List<SeenMatch>?> _recognizeWork(
+  WidgetRef ref,
+  Uint8List bytes,
+  String mode,
+  String mime,
+  ValueNotifier<RecognizeStage> stage,
+  CancelToken token,
+  InvoiceAiOptions? ai,
+  void Function(Future<List<SeenMatch>> refined)? onRefine,
+) async {
+  final isImage = mime.startsWith('image/');
+  // 2026-11-05 (М5-24): штрихкод читается и в продаже — на снимке с видимым кодом товар находится за миллисекунды, без запроса к ИИ
+  final byCode = (mode == 'shelf' || mode == 'sale') && isImage ? _shotCode(ref, bytes) : null;
+  if (byCode != null) {
+    try {
+      final quick = await byCode.timeout(shotCodeHeadStart);
+      if (quick.found != null) return [quick.found!];
+    } on TimeoutException {
+      // код ещё читается (или сервер ищет товар) — ИИ спрашиваем, не дожидаясь
+    }
+  }
+  if (token.isCancelled) return null;
+  // свой «стоп» запроса к ИИ: его обрывает и «Отмена» в окне ожидания, и товар, найденный по коду
+  final aiToken = CancelToken();
+  unawaited(token.whenCancel.then((_) {
+    if (!aiToken.isCancelled) aiToken.cancel();
+  }));
+  final done = Completer<List<SeenMatch>?>();
+  unawaited(byCode?.then((c) {
+    if (c.found == null || done.isCompleted) return;
+    done.complete([c.found!]);
+    aiToken.cancel();
+  }));
+  unawaited(_recognizeAi(ref, bytes, mode, mime, stage, token, aiToken, ai, byCode, early: onRefine != null).then((r) async {
+    final c = await byCode;
+    if (done.isCompleted) return;
+    if (c?.found != null) {
+      done.complete([c!.found!]);
+      return;
+    }
+    if (r?.refined != null) onRefine?.call(r!.refined!);
+    done.complete(r?.matches);
+  }, onError: (Object e, StackTrace s) async {
+    final c = await byCode;
+    if (done.isCompleted) return;
+    if (c?.found != null) {
+      done.complete([c!.found!]);
+    } else {
+      done.completeError(e, s);
+    }
+  }));
+  return done.future;
+}
+
+/// 2026-12-05: сколько ждать штрихкод со снимка, прежде чем параллельно спросить ИИ (обычно код читается быстрее — тогда запроса
+/// к ИИ нет вовсе, как и раньше).
+@visibleForTesting
+Duration shotCodeHeadStart = const Duration(milliseconds: 600);
+
+/// Штрихкод снимка и товар по нему. Не бросает: не прочитался или не нашёлся — [found] пуст.
+Future<({String? code, SeenMatch? found})> _shotCode(WidgetRef ref, Uint8List bytes) async {
+  final db = ref.read(databaseProvider);
+  final api = ref.read(apiProvider);
+  String? code;
+  try {
+    code = await shotBarcodeReader(bytes).timeout(const Duration(seconds: 3));
+    if (code == null) return (code: null, found: null);
+    final hit = await CodeLookup.find(db, api, code, allowWeightLabel: false);
+    final p = hit.product;
+    if (p == null) return (code: code, found: null);
+    return (code: code, found: SeenMatch(SeenItem(name: p.name, barcode: code, count: hit.qty?.round().clamp(1, 999) ?? 1), [(p, 1.0)]));
+  } catch (_) {
+    return (code: code, found: null);
+  }
+}
+
+/// Разбор ИИ и сверка с каталогом. [aiToken] обрывает запрос к ИИ; [token] — «Отмена» окна. [early] — отдать первый список, не
+/// дожидаясь сверки с эталонами (тогда она в [refined]).
+Future<({List<SeenMatch> matches, Future<List<SeenMatch>>? refined})?> _recognizeAi(
+  WidgetRef ref,
+  Uint8List bytes,
+  String mode,
+  String mime,
+  ValueNotifier<RecognizeStage> stage,
+  CancelToken token,
+  CancelToken aiToken,
+  InvoiceAiOptions? ai,
+  Future<({String? code, SeenMatch? found})>? byCode, {
+  required bool early,
+}) async {
   final vision = ref.read(visionProvider);
   final isImage = mime.startsWith('image/');
-  String? code;
-  // 2026-11-05 (М5-24): штрихкод читается и в продаже — на снимке с видимым кодом товар находится за миллисекунды, без запроса к ИИ
-  if ((mode == 'shelf' || mode == 'sale') && isImage) {
-    try {
-      code = await shotBarcodeReader(bytes).timeout(const Duration(seconds: 3));
-    } catch (_) {
-      code = null;
-    }
-    if (code != null) {
-      final hit = await CodeLookup.find(ref.read(databaseProvider), ref.read(apiProvider), code, allowWeightLabel: false);
-      if (hit.product != null) {
-        final p = hit.product!;
-        return [SeenMatch(SeenItem(name: p.name, barcode: code, count: hit.qty?.round().clamp(1, 999) ?? 1), [(p, 1.0)])];
-      }
-    }
-  }
   // 2026-11-20: этапы и «Отмена» — через поля сервиса (см. [VisionService.onStage]); ставятся непосредственно перед вызовом
-  if (token.isCancelled) return null;
-  vision.onStage = (s) {
-    if (!token.isCancelled) stage.value = s;
-  };
-  vision.cancelToken = token;
+  void prepareService() {
+    vision.onStage = (s) {
+      if (!aiToken.isCancelled) stage.value = s;
+    };
+    vision.cancelToken = aiToken;
+  }
+
+  /// штрихкод снимка не нашёл товара, но на снимке один товар — код достаётся его карточке
+  Future<List<SeenItem>> withCode(List<SeenItem> seen) async {
+    if (!aiToken.isCancelled) stage.value = RecognizeStage.match;
+    final code = (await byCode)?.code;
+    if (code == null || seen.length != 1 || seen.first.barcode.isNotEmpty) return seen;
+    final s0 = seen.first;
+    return [SeenItem(name: s0.name, nameRu: s0.nameRu, brand: s0.brand, size: s0.size, barcode: code, count: s0.count, labelPrice: s0.labelPrice)];
+  }
+
+  // 2026-12-05: «по виду» (поиск на складе) — тот же путь, что в продаже: обученные эталоны сверяются одновременно с ответом ИИ,
+  // а тяжёлая вторая сверка по фото NurCRM при уверенном ответе не делается (раньше она шла здесь всегда и после всего).
+  if (mode == 'sale' && isImage) {
+    final first = Completer<({List<SeenMatch> matches, bool done})>();
+    var latest = const <SeenMatch>[];
+    prepareService();
+    final run = recognizeSaleShot(ref, bytes, (m, done) {
+      latest = m;
+      if (!first.isCompleted && (done || (early && m.any((x) => x.candidates.isNotEmpty)))) first.complete((matches: m, done: done));
+    }, adjust: withCode);
+    vision.cancelToken = token; // распознавание свой «стоп» уже взяло; поле возвращается окну ожидания — оно его и снимает
+    final all = run.then((_) => latest);
+    final r = await Future.any([first.future, all.then((m) => (matches: m, done: true))]);
+    if (token.isCancelled) return null;
+    return (matches: r.matches, refined: r.done ? null : all);
+  }
+
   // 2026-11-20 (владелец: «объединять вкусы в один товар»): накладная — группировка вариантов и «Своя команда ИИ»
   final group = mode == 'invoice' && ai != null && ai.merge;
+  prepareService();
   vision.invoiceGroup = group;
   vision.aiCommand = mode == 'invoice' ? (ai?.command ?? '') : '';
-  var seen = await vision.recognize(bytes, mode: mode, mime: mime);
-  if (token.isCancelled) return null;
+  final reading = vision.recognize(bytes, mode: mode, mime: mime);
+  vision.cancelToken = token;
+  var seen = await reading;
+  if (aiToken.isCancelled) return null;
   if (group) seen = groupInvoiceItems(seen);
-  stage.value = RecognizeStage.match;
-  // штрихкод снимка не нашёл товара, но на снимке один товар — код достаётся его карточке
-  if (code != null && seen.length == 1 && seen.first.barcode.isEmpty) {
-    final s0 = seen.first;
-    seen = [SeenItem(name: s0.name, nameRu: s0.nameRu, brand: s0.brand, size: s0.size, barcode: code, count: s0.count, labelPrice: s0.labelPrice)];
-  }
-  var matches = await vision.match(seen);
+  var matches = await vision.match(await withCode(seen));
   // 14.10, владелец: обученные товары (3 фото + штрихкод) — точное совпадение с эталонами, первыми в списке.
-  if (isImage && (mode == 'sale' || mode == 'shelf')) matches = mergeExact(await exactMatches(ref, bytes, matches), matches);
-  return matches;
+  if (isImage && mode == 'shelf') matches = mergeExact(await exactMatches(ref, bytes, matches), matches);
+  return (matches: matches, refined: null);
 }
 
 /// Секунд, после которых окно ожидания предлагает действия («Повторить» и др.), а не только «Отмена».
@@ -658,10 +798,17 @@ Future<void> teachExistingProduct(BuildContext context, WidgetRef ref, Product p
 /// эталоны с диска и фото из NurCRM по одному → второй запрос к ИИ с тем же кадром, и только потом список. Теперь кадр
 /// 720p; сверка с обученными эталонами (если их до 8) идёт одновременно с распознаванием; список показывается сразу
 /// после первого ответа ИИ, а «✓ точно» по фото NurCRM дописывается следом ([show] с done = false, затем true).
-Future<void> recognizeSaleShot(WidgetRef ref, Uint8List jpeg, void Function(List<SeenMatch> matches, bool done) show) async {
+/// [adjust] — 2026-12-05: поправить увиденное до сверки с каталогом (поиск по фото отдаёт ему штрихкод снимка).
+Future<void> recognizeSaleShot(
+  WidgetRef ref,
+  Uint8List jpeg,
+  void Function(List<SeenMatch> matches, bool done) show, {
+  Future<List<SeenItem>> Function(List<SeenItem> seen)? adjust,
+}) async {
   final vision = ref.read(visionProvider);
   // 2026-10-22 (скорость скана): запрос к ИИ уходит сразу, список обученных читается из базы одновременно с ним
   final seenF = vision.recognize(jpeg, mode: 'sale');
+  seenF.ignore(); // ошибку получим при await ниже, даже если она пришла раньше списка обученных
   final Set<String> trained;
   try {
     trained = await RefCache.trained(ref.read(databaseProvider));
@@ -670,11 +817,15 @@ Future<void> recognizeSaleShot(WidgetRef ref, Uint8List jpeg, void Function(List
     rethrow;
   }
   final early = trained.isNotEmpty && trained.length <= 6 ? exactMatches(ref, jpeg, const [], withUrl: false) : null;
-  final first = await vision.match(await seenF);
-  // обученных больше 8 — берём похожие на увиденное; фото NurCRM — для похожих необученных
+  final seen = await seenF;
+  final first = await vision.match(adjust == null ? seen : await adjust(seen));
+  // обученных больше 6 — берём похожие на увиденное; фото NurCRM — для похожих необученных
   // 2026-11-05 (М5-26): ответ ИИ уже уверенный (≥ autoScore с отрывом autoGap у каждой позиции) — второй, тяжёлый запрос со сверкой не нужен
   final needUrl = !saleConfident(first) && first.any((m) => m.candidates.take(2).any((c) => c.$1.imageUrl != null && !trained.contains(c.$1.id)));
-  final late = early == null || needUrl ? exactMatches(ref, jpeg, first, withTrained: early == null) : null;
+  // 2026-12-05: когда обученных нет (или больше 6), фото NurCRM скачивались и уходили вторым запросом даже при уверенном ответе —
+  // правило М5-26 действовало только при 1–6 обученных. Теперь [withUrl] — по тому же [needUrl].
+  final needTrained = early == null && trained.isNotEmpty;
+  final late = needTrained || needUrl ? exactMatches(ref, jpeg, first, withTrained: needTrained, withUrl: needUrl) : null;
   if (early == null && late == null) {
     show(first, true);
     return;
@@ -692,7 +843,7 @@ Future<void> recognizeSaleShot(WidgetRef ref, Uint8List jpeg, void Function(List
 Future<void> recognizeForSale(BuildContext context, WidgetRef ref) async {
   if (!await ensureAiKey(context, ref) || !context.mounted) return;
   final l = context.l;
-  unawaited(RefCache.warm(ref.read(databaseProvider)));
+  warmRecognition(ref); // 2026-12-05: было — только эталоны
   await LiveShotPage.openLive(
     context,
     title: l.smartCam,

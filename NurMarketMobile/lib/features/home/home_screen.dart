@@ -17,6 +17,7 @@ import '../../core/ui/account_banners.dart';
 import '../../core/util/ui.dart';
 import '../staff/staff_providers.dart' show myTasksProvider;
 import '../staff/tasks_screen.dart' show TasksTodayPlate;
+import 'phone_request.dart';
 
 /// Главная кассира (Т1): смена и мои продажи за смену, четыре плитки, «Заканчиваются N товаров».
 class HomeScreen extends ConsumerStatefulWidget {
@@ -79,7 +80,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isAdmin = s?.showAdmin ?? false;
     final canOrder = s?.canRoute('/admin/purchase') ?? false;
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () {
+        unawaited(ref.read(phoneRequestProvider.notifier).refresh(force: true)); // 2026-12-05: плашка «укажите номер»
+        return _load();
+      },
       child: ListView(
         // 13.10: viewPadding — отступ под строку состояния не «съедается» Scaffold оболочки (часы наезжали на шапку).
         padding: EdgeInsets.fromLTRB(16, MediaQuery.viewPaddingOf(context).top + 12, 16, 16),
@@ -219,6 +223,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
           ),
+          // 2026-12-05 (просьба бэкенда): «укажите номер телефона» — владельцу и администратору, пока не нажмут кнопку
+          const PhoneRequestBanner(margin: EdgeInsets.only(top: 10)),
           // 2026-10-26 (голос-управление, В7): «Задач на сегодня: 2 · просрочено 1» и напоминание — тапом в «Мои задачи».
           TasksTodayPlate(
             onTap: () async {

@@ -2237,5 +2237,10 @@
   "lpStillOff": "The \"Language\" pack is not connected for the company yet",
   "lpNoServer": "Could not check: no connection to the server",
   "retBonusBack": "About {n} points go back to the customer",
-  "retBonusRevert": "About {n} earned points will be taken back"
+  "retBonusRevert": "About {n} earned points will be taken back",
+  "phoneReqDone": "Done",
+  "phoneReqSaved": "Phone number saved.",
+  "phoneReqSaveFailed": "The number was not saved. {reason}",
+  "phoneReqRemoveFailed": "Could not remove the notice. {reason}",
+  "phoneReqSavedNotRemoved": "The number was saved, but the notice was not removed — tap “Remove” later. {reason}"
 }

@@ -8,6 +8,7 @@ import '../../core/api/api_client.dart';
 import '../../core/providers.dart';
 import '../../core/sync/outbox_meta.dart';
 import '../../core/util/ui.dart';
+import '../home/phone_request.dart';
 import '../ops/debt_whatsapp.dart';
 import '../ops/ops_repository.dart';
 
@@ -109,12 +110,17 @@ class _SimpleTotalsScreenState extends ConsumerState<SimpleTotalsScreen> {
       ),
     );
     final list = RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () {
+        unawaited(ref.read(phoneRequestProvider.notifier).refresh(force: true)); // 2026-12-05: плашка «укажите номер»
+        return _load();
+      },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           Text(context.t5('Итоги дня', 'Күндүн жыйынтыгы', 'Kun natijalari', 'Day totals', 'Gün özeti'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
+          // 2026-12-05 (просьба бэкенда): в Простом режиме главной нет — «укажите номер телефона» здесь и в «Ещё», не на продаже
+          const PhoneRequestBanner(margin: EdgeInsets.only(bottom: 10)),
           if (info == null && !shift.loading)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),

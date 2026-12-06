@@ -163,6 +163,7 @@ class SessionController extends Notifier<Session?> {
         // 2026-10-28 (сотрудники): имя в шапке/чеках обновляется, если владелец поменял его на сайте или в карточке сотрудника
         userName: _nameOf(u) ?? cur.userName,
         role: str(u, 'role_display') ?? str(u, 'role') ?? cur.role,
+        roleCode: str(u, 'role') ?? '', // 2026-12-05: плашка «укажите номер телефона» — только role = owner или admin
         isOwner: u['is_owner'] == true || str(u, 'role') == 'owner',
         perms: Session.extractPerms(profile),
       );
@@ -178,7 +179,7 @@ class SessionController extends Notifier<Session?> {
   }
 
   static bool _sameProfile(Session a, Session b) {
-    if (a.userId != b.userId || a.userName != b.userName || a.role != b.role || a.isOwner != b.isOwner) return false;
+    if (a.userId != b.userId || a.userName != b.userName || a.role != b.role || a.roleCode != b.roleCode || a.isOwner != b.isOwner) return false;
     final x = a.perms, y = b.perms;
     if (x == null || y == null) return x == y;
     return x.length == y.length && Set.of(x).containsAll(y);
@@ -221,6 +222,7 @@ class SessionController extends Notifier<Session?> {
         userId: str(u, 'id') ?? '',
         userName: name.isNotEmpty ? name : (str(u, 'full_name') ?? s.email),
         role: str(u, 'role_display') ?? str(u, 'role') ?? '',
+        roleCode: str(u, 'role') ?? '', // 2026-12-05: плашка «укажите номер телефона» — только role = owner или admin
         isOwner: u['is_owner'] == true || str(u, 'role') == 'owner',
         perms: Session.extractPerms(profile),
       );

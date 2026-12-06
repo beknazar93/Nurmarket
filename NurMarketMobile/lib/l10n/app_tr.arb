@@ -2237,5 +2237,10 @@
   "lpStillOff": "«Dil» paketi şirkette henüz bağlı değil",
   "lpNoServer": "Kontrol edilemedi: sunucuyla bağlantı yok",
   "retBonusBack": "Müşteriye yaklaşık {n} puan iade edilecek",
-  "retBonusRevert": "Kazanılan yaklaşık {n} puan geri alınacak"
+  "retBonusRevert": "Kazanılan yaklaşık {n} puan geri alınacak",
+  "phoneReqDone": "Tamamlandı",
+  "phoneReqSaved": "Telefon numarası kaydedildi.",
+  "phoneReqSaveFailed": "Numara kaydedilmedi. {reason}",
+  "phoneReqRemoveFailed": "Uyarı kaldırılamadı. {reason}",
+  "phoneReqSavedNotRemoved": "Numara kaydedildi ama uyarı kaldırılamadı — daha sonra “Çıkar” düğmesine basın. {reason}"
 }

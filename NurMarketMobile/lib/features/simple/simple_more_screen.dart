@@ -10,6 +10,7 @@ import '../../core/mode/plan_limit.dart';
 import '../../core/providers.dart';
 import '../../core/sync/outbox_meta.dart';
 import '../../core/util/ui.dart';
+import '../home/phone_request.dart';
 
 /// 2026-11-20 (Простой режим): вкладка «Ещё» — товары, долги, чеки, неотправленное, настройки; тариф и «обычный режим».
 /// Здесь же обновляется тариф (при открытии, не чаще раза в 6 часов).
@@ -74,6 +75,7 @@ class _SimpleMoreScreenState extends ConsumerState<SimpleMoreScreen> {
       children: [
         Text(context.t5('Ещё', 'Дагы', 'Yana', 'More', 'Daha'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
+        const PhoneRequestBanner(margin: EdgeInsets.only(bottom: 10)), // 2026-12-05 (просьба бэкенда): «укажите номер телефона»
         row(
           'moreStock',
           Icons.inventory_2_outlined,

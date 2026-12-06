@@ -7861,4 +7861,25 @@ class AppLocalizationsKy extends AppLocalizations {
   String retBonusRevert(String n) {
     return 'Эсептелген ≈$n балл алынат';
   }
+
+  @override
+  String get phoneReqDone => 'Аткарылды';
+
+  @override
+  String get phoneReqSaved => 'Телефон номери сакталды.';
+
+  @override
+  String phoneReqSaveFailed(String reason) {
+    return 'Номер сакталган жок. $reason';
+  }
+
+  @override
+  String phoneReqRemoveFailed(String reason) {
+    return 'Эскертмени алып салуу мүмкүн болгон жок. $reason';
+  }
+
+  @override
+  String phoneReqSavedNotRemoved(String reason) {
+    return 'Номер сакталды, бирок эскертме алынган жок — кийинчерээк «Алып салуу» баскычын басыңыз. $reason';
+  }
 }
