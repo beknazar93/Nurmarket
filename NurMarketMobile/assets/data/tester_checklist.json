@@ -6223,6 +6223,43 @@
           "Raqami yo'q eski xodimni ochib, ismini o'zgartiring — saqlanadi."
         ]
       }
+    },
+    {
+      "id": "1.18.29/update-list",
+      "version": "1.18.29",
+      "area": "other",
+      "severity": "minor",
+      "title": {
+        "ru": "Обновление приложения: весь список выпусков",
+        "ky": "Колдонмону жаңылоо: чыгарылыштардын толук тизмеси",
+        "en": "App update: the whole list of releases",
+        "tr": "Uygulama güncellemesi: tüm sürüm listesi",
+        "uz": "Ilovani yangilash: versiyalarning to'liq ro'yxati"
+      },
+      "changed": {
+        "ru": "Проверка обновления смотрит весь список выпусков, а не только первые 20, — новая версия не теряется.",
+        "ky": "Жаңыртууну текшерүү алгачкы 20 гана эмес, чыгарылыштардын бүт тизмесин карайт — жаңы версия калып калбайт.",
+        "en": "The update check reads the whole list of releases, not just the first 20, so a new version is not missed.",
+        "tr": "Güncelleme denetimi yalnızca ilk 20 sürüme değil tüm listeye bakar; yeni sürüm gözden kaçmaz.",
+        "uz": "Yangilanishni tekshirish faqat birinchi 20 tasini emas, butun ro'yxatni ko'radi — yangi versiya e'tibordan qolmaydi."
+      },
+      "steps": {
+        "ru": [
+          "Нажмите «Проверить обновления» — приложение отвечает, что установлена последняя версия, без ошибки."
+        ],
+        "ky": [
+          "«Жаңыртууларды текшерүү» баскычын басыңыз — колдонмо акыркы версия орнотулганын катасыз билдирет."
+        ],
+        "en": [
+          "Tap “Check for updates” — the app says the latest version is installed, with no error."
+        ],
+        "tr": [
+          "«Güncellemeleri denetle»ye dokunun — uygulama hata vermeden son sürümün kurulu olduğunu söyler."
+        ],
+        "uz": [
+          "«Yangilanishlarni tekshirish» tugmasini bosing — ilova xatosiz oxirgi versiya o'rnatilganini aytadi."
+        ]
+      }
     }
   ]
 }

@@ -40,7 +40,8 @@ class AppRelease {
 /// Чистые правила (разбор тега, сравнение версий, выбор выпуска) — без сети, их проверяют тесты.
 class UpdateRules {
   static const repo = 'beknazar93/Nurmarket-Mobile';
-  static const releasesUrl = 'https://api.github.com/repos/$repo/releases?per_page=20';
+  // 2026-12-07: было per_page=20 — новая тестовая сборка могла оказаться за пределом списка (1.18.28 стояла 18-й из 26); 100 — максимум GitHub.
+  static const releasesUrl = 'https://api.github.com/repos/$repo/releases?per_page=100';
 
   /// Ограничение «Что нового»: длинное описание обрезается.
   static const maxNotes = 1500;
