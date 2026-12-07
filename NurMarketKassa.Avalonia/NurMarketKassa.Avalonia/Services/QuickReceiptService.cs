@@ -4,10 +4,12 @@ using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.AvaloniaHost.Services;
 
+// 2026-12-07: сервер принимает приход одной суммой (kind:"quick") и сам записывает расход и долг — тогда касса их не пишет (Channel="server"). Нет связи или сервер не умеет —
+// прежний путь ниже (Channel="local"). Документы, записанные до этой правки (Channel пуст), на сервер не отправляются.
 // 2026-12-06 (ТЗ «склад лучше UMAG», волна 3): «Быстрая приёмка» — проведение прихода одной суммой. Новых денежных путей нет: долг — тот же SupplierDebtRecorder
 // (сделка-долг, метка receipt:<Id документа>, защита от двойного долга), оплаченная часть — те же шаги, что у приёмки с товарами (PurchasePaymentService.DrawerWithdrawal /
 // CompanyExpenseAsync). Повтор после обрыва не задвоит деньги: Id документа — единый ключ (метка долга, номер изъятия, source_id расхода + поиск готовой операции),
-// выполненные шаги отмечены в документе (DebtDone / PaidDone). Остатки не меняются, на сервер как приход документ не уходит (нужен ответ Умара, п. 5 ТЗ).
+// выполненные шаги отмечены в документе (DebtDone / PaidDone). Остатки не меняются.
 
 /// <summary>Итог проведения. NotSaved — документ не удалось записать в журнал: деньги НЕ проводились (2026-12-06, ревью денег, п. 1).</summary>
 public sealed record QuickReceiptOutcome(QuickReceiptDoc Doc, string Summary, bool Warning, bool NotSaved = false);
@@ -73,6 +75,9 @@ public static class QuickReceiptService
                 doc.DueDate = doc.At.Date.AddDays(doc.DueDays);
             if (doc.Paid > 0.004 && FromDrawerPayKind(doc) == "drawer")
                 doc.ShiftId = PosApp.ActiveShiftId ?? ""; // изъятие при повторе — только в эту смену
+            // 2026-12-07: без связи — прежний путь (ничего не ухудшаем); оплата из ящика без открытой смены — тоже, там понятный отказ и повтор.
+            var noDrawer = doc.Paid > 0.004 && FromDrawerPayKind(doc) == "drawer" && !PurchasePaymentService.DrawerAvailable;
+            doc.Channel = OfflineModeHelper.SellLocally || noDrawer || doc.DebtDone || doc.PaidDone ? "local" : "server";
         }
         // Документ — в журнал ДО денег и с проверкой записи: не записался — деньги не проводим (иначе деньги ушли бы, а документа не было бы).
         if (!PurchasesStore.TrySaveQuickReceipt(doc, out var saveError))
@@ -95,7 +100,12 @@ public static class QuickReceiptService
         var warning = false;
         var problem = false;
 
-        if (doc.Debt > 0.004 && !doc.DebtDone)
+        // 2026-12-07: приход, деньги и долг одним запросом на сервере. false — сервер не умеет, идём прежним путём.
+        if (doc.Channel == "server" && doc.IsPending && await PostOnServerAsync(doc, supplier, lines, firstTime).ConfigureAwait(true))
+        {
+            warning = problem = doc.IsPending || doc.MoneyProblem;
+        }
+        else if (doc.Debt > 0.004 && !doc.DebtDone)
         {
             var debt = await RecordDebtAsync(doc, supplier).ConfigureAwait(true);
             lines.Add(SupplierDebtRecorder.ResultText(debt));
@@ -107,7 +117,7 @@ public static class QuickReceiptService
                 problem = true;
             }
         }
-        if (doc.Paid > 0.004 && !doc.PaidDone)
+        if (doc.Channel != "server" && doc.Paid > 0.004 && !doc.PaidDone)
         {
             var (ok, text) = await PayNowAsync(doc, supplier).ConfigureAwait(true);
             lines.Add(text);
@@ -134,15 +144,115 @@ public static class QuickReceiptService
         return new QuickReceiptOutcome(doc, string.Join("\n", lines), warning);
     }
 
-    private static async Task<SupplierDebtResult> RecordDebtAsync(QuickReceiptDoc doc, PurchaseReceivingService.Supplier supplier)
+    /// <summary>2026-12-07: приход одной суммой на сервере. true — путь сервера (принят, отказ или исход неизвестен: касса сама денег не пишет); false — сервер не умеет, doc.Channel="local".</summary>
+    private static async Task<bool> PostOnServerAsync(QuickReceiptDoc doc, PurchaseReceivingService.Supplier supplier, List<string> lines, bool firstTime)
+    {
+        var fromDrawer = doc.Paid > 0.004 && FromDrawerPayKind(doc) == "drawer";
+        var paymentType = doc.Paid <= 0.004 ? "debt" : doc.Debt <= 0.004 ? "cash" : "prepayment";
+        var api = App.GetRequiredService<NurMarketApiClient>();
+        QuickReceiptServerAnswer? answer = null;
+        var adopted = false;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+            if (OfflineModeHelper.SellLocally)
+                throw new TimeoutException(T("нет связи с сервером", "сервер менен байланыш жок", "no connection to the server", "sunucu bağlantısı yok", "server bilan aloqa yo'q"));
+            // Повтор: прошлый запрос мог пройти без ответа — сначала ищем уже принятый приход этого документа.
+            if (!firstTime)
+            {
+                answer = await QuickReceiptApi.FindAsync(api, supplier.Id, doc.Id, cts.Token).ConfigureAwait(true);
+                adopted = answer is not null;
+            }
+            if (answer is null)
+            {
+                if (fromDrawer && (!PurchasePaymentService.DrawerAvailable || !string.Equals(doc.ShiftId, PosApp.ActiveShiftId ?? "", StringComparison.OrdinalIgnoreCase)))
+                {
+                    lines.Add(T($"Смена сменилась или закрыта — приход и оплата {MoneyText.Som(doc.Paid)} из ящика не записаны. Оформите «Изъятие» и долг вручную.",
+                        $"Смена өзгөрдү же жабылды — кирүү жана кассадан {MoneyText.Som(doc.Paid)} төлөм жазылган жок. «Акча алууну» жана карызды кол менен жасаңыз.",
+                        $"The shift changed or is closed — the delivery and the {MoneyText.Som(doc.Paid)} drawer payment were not recorded. Make the “Cash out” and the debt manually.",
+                        $"Vardiya değişti veya kapandı — giriş ve kasadan {MoneyText.Som(doc.Paid)} ödeme kaydedilmedi. «Para çıkışı»nı ve borcu elle yapın.",
+                        $"Smena almashdi yoki yopilgan — kirim va kassadan {MoneyText.Som(doc.Paid)} to'lov yozilmadi. «Chiqim» va qarzni qo'lda bajaring."));
+                    return true;
+                }
+                answer = await QuickReceiptApi.PostAsync(api, new QuickReceiptServerRequest(supplier.Id, doc.Id, doc.Number, doc.Total, paymentType, doc.Paid, doc.DueDate, doc.At,
+                    doc.SupplierDocNumber, doc.Comment, fromDrawer ? PosApp.PosCashboxId : doc.CashboxId, fromDrawer ? doc.ShiftId : null, fromDrawer), cts.Token).ConfigureAwait(true);
+                if (answer is null)
+                {
+                    doc.Channel = "local";
+                    return false;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Быстрая приёмка {doc.Number}: сервер не принял приход ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+            var unknown = ex is OperationCanceledException || PendingIdempotencyKey.IsOutcomeUnknown(ex);
+            lines.Add(doc.MoneyNote = unknown
+                ? T("Связь с сервером прервалась — неизвестно, принят ли приход. Нажмите «Повторить» в истории закупок: второй расход и долг не создадутся. Вручную не оформляйте.",
+                    "Сервер менен байланыш үзүлдү — кирүү кабыл алынганы белгисиз. Сатып алуулар тарыхында «Кайталоону» басыңыз: экинчи чыгым жана карыз түзүлбөйт. Кол менен жазбаңыз.",
+                    "The connection was lost — it is unknown whether the delivery was accepted. Press “Retry” in the purchase history: no second expense or debt will be created. Do not enter it manually.",
+                    "Sunucu bağlantısı koptu — girişin kabul edilip edilmediği bilinmiyor. Satın alma geçmişinde «Tekrar dene»ye basın: ikinci gider ve borç oluşmaz. Elle girmeyin.",
+                    "Server bilan aloqa uzildi — kirim qabul qilinganmi noma'lum. Xaridlar tarixida «Qayta urinish»ni bosing: ikkinchi xarajat va qarz yaratilmaydi. Qo'lda kiritmang.")
+                : T("Приход не записан, деньги не проведены: ", "Кирүү жазылган жок, акча өткөрүлгөн жок: ", "The delivery was not recorded, no money was posted: ",
+                    "Giriş kaydedilmedi, para işlenmedi: ", "Kirim yozilmadi, pul o'tkazilmadi: ") + ServerOutageMonitor.FriendlyError(ex, showServerText: true));
+            return true;
+        }
+
+        doc.ServerReceiptId = answer.ReceiptId;
+        doc.DealId = answer.DealId;
+        PosLogger.Log($"Быстрая приёмка {doc.Number}: приход {answer.ReceiptId} записан сервером{(adopted ? " (найден после обрыва)" : "")}, расход {answer.CashflowId}, долг {answer.DealId}.", "PAYMENT");
+        var noExpense = false;
+        if (doc.Paid > 0.004)
+        {
+            doc.PaidDone = true;
+            noExpense = !adopted && answer.CashflowId.Length == 0;
+            lines.Add(doc.MoneyNote = noExpense
+                ? T($"Приход записан, но сервер не показал расход {MoneyText.Som(doc.Paid)} — проверьте «Деньги» на сайте NurCRM; повторно не проводите.",
+                    $"Кирүү жазылды, бирок сервер {MoneyText.Som(doc.Paid)} чыгымды көрсөткөн жок — NurCRM сайтында «Акчаны» текшериңиз; кайра өткөрбөңүз.",
+                    $"The delivery is recorded, but the server showed no expense of {MoneyText.Som(doc.Paid)} — check “Money” on the NurCRM website; do not post it again.",
+                    $"Giriş kaydedildi, ancak sunucu {MoneyText.Som(doc.Paid)} gideri göstermedi — NurCRM sitesinde «Para»yı kontrol edin; tekrar işlemeyin.",
+                    $"Kirim yozildi, lekin server {MoneyText.Som(doc.Paid)} xarajatni ko'rsatmadi — NurCRM saytida «Pul»ni tekshiring; qayta o'tkazmang.")
+                : fromDrawer
+                    ? T($"Из ящика смены выдано поставщику: {MoneyText.Som(doc.Paid)}.", $"Сменанын кассасынан жеткирүүчүгө берилди: {MoneyText.Som(doc.Paid)}.",
+                        $"Paid to the supplier from the shift drawer: {MoneyText.Som(doc.Paid)}.", $"Vardiya kasasından tedarikçiye ödendi: {MoneyText.Som(doc.Paid)}.",
+                        $"Smena kassasidan yetkazib beruvchiga berildi: {MoneyText.Som(doc.Paid)}.")
+                    : T($"Оплачено поставщику {MoneyText.Som(doc.Paid)} из кассы «{doc.CashboxName}».", $"Жеткирүүчүгө {MoneyText.Som(doc.Paid)} «{doc.CashboxName}» кассасынан төлөндү.",
+                        $"Paid {MoneyText.Som(doc.Paid)} to the supplier from the “{doc.CashboxName}” till.", $"Tedarikçiye «{doc.CashboxName}» kasasından {MoneyText.Som(doc.Paid)} ödendi.",
+                        $"Yetkazib beruvchiga «{doc.CashboxName}» kassasidan {MoneyText.Som(doc.Paid)} to'landi."));
+        }
+        if (doc.Debt > 0.004)
+        {
+            if (answer.DealId.Length == 0 && !adopted)
+            {
+                // Сервер принял приход, но долг не назвал — прежняя запись долга (она сначала ищет сделку, созданную сервером, второй не создаст).
+                var debt = await RecordDebtAsync(doc, supplier, DateTime.Now).ConfigureAwait(true);
+                lines.Add(SupplierDebtRecorder.ResultText(debt));
+                doc.DebtDone = debt.Recorded;
+                doc.DealId = debt.DealId ?? "";
+            }
+            else
+            {
+                doc.DebtDone = true;
+                lines.Add(SupplierDebtRecorder.ResultText(new SupplierDebtResult(SupplierDebtResultKind.ServerCreated, answer.DealId, doc.Debt, null)));
+            }
+        }
+        doc.MoneyProblem = noExpense || doc.IsPending;
+        SupplierApiService.InvalidateSummaries();
+        if (fromDrawer)
+            PosDataEvents.RaiseSalesChanged(); // остаток ящика на экране — перечитать
+        return true;
+    }
+
+    private static async Task<SupplierDebtResult> RecordDebtAsync(QuickReceiptDoc doc, PurchaseReceivingService.Supplier supplier, DateTime? receiptAt = null)
     {
         try
         {
             var api = App.GetRequiredService<NurMarketApiClient>();
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
             var days = Math.Clamp(doc.DueDays, 1, 3650);
-            return await SupplierDebtRecorder.RecordAsync(api, new SupplierDebtRequest(supplier.Id, supplier.Name, SupplierDebtRecorder.MarkerForReceipt(doc.Id), doc.Id, doc.Debt,
-                doc.At, doc.At.Date.AddDays(days), days, "quick"), cts.Token).ConfigureAwait(true);
+            var receiptId = doc.ServerReceiptId.Length > 0 ? doc.ServerReceiptId : doc.Id; // 2026-12-07: метка по номеру прихода на сервере, если он есть
+            return await SupplierDebtRecorder.RecordAsync(api, new SupplierDebtRequest(supplier.Id, supplier.Name, SupplierDebtRecorder.MarkerForReceipt(receiptId), receiptId, doc.Debt,
+                receiptAt ?? doc.At, doc.At.Date.AddDays(days), days, "quick"), cts.Token).ConfigureAwait(true);
         }
         catch (Exception ex)
         {

@@ -80,6 +80,8 @@ public sealed class ConsignmentWindow : Window
             await Views.Dialogs.PosAlertDialog.ShowAsync(owner, T("Консигнация", "Консигнация", "Consignment", "Konsinyasyon", "Konsignatsiya"), denied, Views.Dialogs.PosAlertKind.Warning).ConfigureAwait(true);
             return;
         }
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.Consignment))
+            return;
         var window = new ConsignmentWindow();
         window.Opened += async (_, _) => await window.LoadAsync().ConfigureAwait(true);
         await window.ShowDialog(owner).ConfigureAwait(true);

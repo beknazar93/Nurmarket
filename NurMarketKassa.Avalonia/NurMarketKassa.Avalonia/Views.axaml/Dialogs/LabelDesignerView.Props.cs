@@ -193,9 +193,12 @@ public sealed partial class LabelDesignerView
         try
         {
             _props.Children.Clear();
+            _fontBoxes.Clear();
+            _selectedSizeBox = null;
             var el = Selected();
             if (el is null)
             {
+                _props.Children.Add(BuildAllFonts());
                 _props.Children.Add(Hint(T("Выберите элемент на этикетке или нажмите «+ Добавить элемент».", "Этикеткадан элементти тандаңыз же «+ Элемент кошуу» басыңыз.",
                     "Pick an element on the label or press “+ Add element”.", "Etiketten bir öğe seçin veya «+ Öğe ekle»ye basın.", "Yorliqdan elementni tanlang yoki «+ Element qo'shish» ni bosing.")));
                 return;
@@ -204,6 +207,7 @@ public sealed partial class LabelDesignerView
             var title = new TextBlock { Text = el.Title, FontSize = 15, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
             Use(title, TextBlock.ForegroundProperty, "BrushText");
             _props.Children.Add(title);
+            _props.Children.Add(BuildAllFonts());
 
             // Показывать / удалить.
             var row = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -242,8 +246,7 @@ public sealed partial class LabelDesignerView
             }
             _props.Children.Add(Cap(T("Выровнять по этикетке", "Этикетка боюнча түздөө", "Align to label", "Etikete göre hizala", "Yorliqqa tekislash"), alignRow));
 
-            var isText = el.Key is not "barcode" && el.Extra?.Kind is not (LabelExtraKind.Line or LabelExtraKind.Logo or LabelExtraKind.ShopQr);
-            if (isText)
+            if (IsText(el))
                 BuildTextProps(el);
             if (el.Key == "barcode")
                 BuildBarcodeProps();
@@ -286,6 +289,112 @@ public sealed partial class LabelDesignerView
     }
 
     private static string Mm => T("мм", "мм", "mm", "mm", "mm");
+
+    // ------------------------------------------------------------------ все шрифты одним списком (2026-12-07)
+
+    private bool _fontsOpen;
+    private readonly Dictionary<string, NumericUpDown> _fontBoxes = new();
+    private NumericUpDown? _selectedSizeBox;
+
+    private static bool IsText(DElement el) => el.Key is not "barcode" && el.Extra?.Kind is not (LabelExtraKind.Line or LabelExtraKind.Logo or LabelExtraKind.ShopQr);
+
+    private static bool DefaultBold(DElement el) => el.Key is "price" or "variant" || el.Extra is { } x && LabelExtras.IsBold(new LabelCustomElement { Kind = x.Kind });
+
+    /// <summary>2026-12-07 (владелец: «добавь редактор размера текстов шрифтов короче полный редактор»): размер, жирность и курсив всех текстов этикетки в одном списке
+    /// (раньше — только у выбранного элемента), а также кегль цифр под штрихкодом и числа «ПЛУ крупно», которых в редакторе не было вовсе.</summary>
+    private Control BuildAllFonts()
+    {
+        var list = new StackPanel { Spacing = 2 };
+        list.Children.Add(Hint(T("Размер в px, 0 — авто.", "Өлчөмү px менен, 0 — авто.", "Size in px, 0 — auto.", "Boyut px, 0 — otomatik.", "O'lcham px, 0 — avto.")));
+        foreach (var el in AllElements().Where(e => e.Layout.Enabled && IsText(e)))
+        {
+            var l = el.Layout;
+            var key = el.Key;
+            var box = SizeBox("AllFontSize_" + key, l.FontSizePx ?? 0, v => l.FontSizePx = v <= 0 ? null : v, () =>
+            {
+                if (key == _selectedKey)
+                    Mirror(_selectedSizeBox, l.FontSizePx ?? 0);
+            });
+            _fontBoxes[key] = box;
+            var bold = Toggle("AllFontBold_" + key, T("Ж", "Ж", "B", "K", "B"), l.Bold ?? DefaultBold(el), v => l.Bold = v);
+            bold.FontWeight = FontWeight.Bold;
+            var italic = Toggle("AllFontItalic_" + key, T("К", "К", "I", "İ", "K"), l.Italic == true, v => l.Italic = v ? true : null);
+            italic.FontStyle = FontStyle.Italic;
+            list.Children.Add(FontRow(el.Title, box, bold, italic));
+        }
+        if (_t.Barcode.Enabled && _t.BarcodeShowDigits && _t.BarcodeFormat != LabelBarcodeFormat.QrCode)
+            list.Children.Add(FontRow(T("Цифры под штрихкодом", "Штрихкоддун астындагы сандар", "Digits under the barcode", "Barkodun altında rakamlar", "Shtrix-kod ostidagi raqamlar"),
+                SizeBox("AllFontSizeDigits", _t.BarcodeDigitsFontPx, v => _t.BarcodeDigitsFontPx = v)));
+        list.Children.Add(FontRow(T("«ПЛУ крупно» (весовые)", "«ПЛУ чоң» (салмактуулар)", "“Large PLU” (weighed)", "«Büyük PLU» (tartılı)", "«Katta PLU» (tortiladigan)"),
+            SizeBox("AllFontSizePluBand", _t.PluBandFontPx, v => _t.PluBandFontPx = v)));
+
+        var expander = new Expander
+        {
+            Name = "AllFontsExpander",
+            Header = new TextBlock { Text = T("Все шрифты: размер, жирный, курсив", "Бардык шрифттер: өлчөм, калың, курсив", "All fonts: size, bold, italic", "Tüm yazılar: boyut, kalın, italik", "Barcha shriftlar: o'lcham, qalin, kursiv"), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold },
+            Content = list, IsExpanded = _fontsOpen, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        expander.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Expander.IsExpandedProperty)
+                _fontsOpen = expander.IsExpanded;
+        };
+        return expander;
+    }
+
+    private NumericUpDown SizeBox(string name, double value, Action<double> set, Action? after = null)
+    {
+        var box = Num(0, 200, 1, 0);
+        box.Name = name;
+        box.MinWidth = 0;
+        box.HorizontalAlignment = HorizontalAlignment.Stretch;
+        box.Value = (decimal)value;
+        box.ValueChanged += (_, _) =>
+        {
+            if (_building || box.Value is null)
+                return;
+            Push();
+            set((double)box.Value.Value);
+            after?.Invoke();
+            Changed();
+        };
+        return box;
+    }
+
+    /// <summary>Тот же размер показан в двух местах (список всех шрифтов и свойства выбранного элемента) — второе поле обновляется без повторной правки шаблона.</summary>
+    private void Mirror(NumericUpDown? box, double value)
+    {
+        if (box is null)
+            return;
+        var was = _building;
+        _building = true;
+        try { box.Value = (decimal)value; }
+        finally { _building = was; }
+    }
+
+    private ToggleButton Toggle(string name, string text, bool on, Action<bool> set)
+    {
+        var b = new ToggleButton { Name = name, Content = text, IsChecked = on, MinHeight = 36, MinWidth = 36, Margin = new Thickness(4, 0, 0, 0), Focusable = false };
+        b.Click += (_, _) => { Push(); set(b.IsChecked == true); Changed(true); };
+        return b;
+    }
+
+    private Control FontRow(string caption, NumericUpDown box, ToggleButton? bold = null, ToggleButton? italic = null)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
+        grid.Children.Add(box);
+        if (bold != null)
+        {
+            Grid.SetColumn(bold, 1);
+            grid.Children.Add(bold);
+        }
+        if (italic != null)
+        {
+            Grid.SetColumn(italic, 2);
+            grid.Children.Add(italic);
+        }
+        return Cap(caption, grid);
+    }
 
     /// <summary>2026-11-27 (владелец: «в ценники добавь возможность добавить рамку»): вид рамки — толщина, скругление, отступ от края, цвет, пунктир.</summary>
     private void BuildFrameProps()
@@ -424,22 +533,24 @@ public sealed partial class LabelDesignerView
         size.MinWidth = 0;
         size.HorizontalAlignment = HorizontalAlignment.Stretch;
         size.Value = (decimal)(l.FontSizePx ?? 0);
+        _selectedSizeBox = size;
         size.ValueChanged += (_, _) =>
         {
             if (_building || size.Value is null)
                 return;
             Push();
             l.FontSizePx = size.Value.Value <= 0 ? null : (double)size.Value.Value;
+            Mirror(_fontBoxes.GetValueOrDefault(el.Key), l.FontSizePx ?? 0);
             Changed();
         };
         _props.Children.Add(Cap(T("Размер, px (0 — авто)", "Өлчөмү, px (0 — авто)", "Size, px (0 — auto)", "Boyut, px (0 — otomatik)", "O'lcham, px (0 — avto)"), size));
 
         var styleRow = new WrapPanel { Orientation = Orientation.Horizontal };
-        var defaultBold = el.Key is "price" or "variant" || el.Extra is { } xx && LabelExtras.IsBold(new LabelCustomElement { Kind = xx.Kind });
+        var defaultBold = DefaultBold(el);
         var bold = new ToggleButton { Content = T("Ж", "Ж", "B", "K", "B"), FontWeight = FontWeight.Bold, MinHeight = 32, MinWidth = 40, IsChecked = l.Bold ?? defaultBold, Margin = new Thickness(0, 0, 4, 4), Focusable = false };
-        bold.Click += (_, _) => { Push(); l.Bold = bold.IsChecked == true; Changed(); };
+        bold.Click += (_, _) => { Push(); l.Bold = bold.IsChecked == true; Changed(true); }; // 2026-12-07: Changed(true) — и в списке «Все шрифты»
         var italic = new ToggleButton { Content = T("К", "К", "I", "İ", "K"), FontStyle = FontStyle.Italic, MinHeight = 32, MinWidth = 40, IsChecked = l.Italic == true, Margin = new Thickness(0, 0, 4, 4), Focusable = false };
-        italic.Click += (_, _) => { Push(); l.Italic = italic.IsChecked == true ? true : null; Changed(); };
+        italic.Click += (_, _) => { Push(); l.Italic = italic.IsChecked == true ? true : null; Changed(true); };
         styleRow.Children.Add(bold);
         styleRow.Children.Add(italic);
         var align = new ComboBox { MinHeight = 32, MinWidth = 110, Margin = new Thickness(0, 0, 4, 4) };

@@ -102,7 +102,10 @@ internal static class MarketplaceModules
     /// <summary>2026-11-28: «PLU весовых товаров в каталоге» — местный бесплатный модуль (по умолчанию выключен), пока сервер его не знает.</summary>
     internal static string PluCatalogTitle => T("PLU весовых товаров в каталоге", "Каталогдо салмактуу товарлардын PLU коду", "PLU of weighed products in the catalog", "Katalogda tartılı ürünlerin PLU kodu", "Katalogda vaznli tovarlarning PLU kodi");
 
-    internal static bool IsLocalFree(string id, Card c) => (id == ModuleIds.CarcassYield || id == ModuleIds.PluCatalog) && !c.ServerMode;
+    /// <summary>2026-12-07: «Сумма кассы наверху» — местный бесплатный модуль (по умолчанию выключен).</summary>
+    internal static string HeaderCashTitle => T("Сумма кассы наверху", "Кассадагы сумма жогоруда", "Cash in the till at the top", "Kasadaki tutar üstte", "Kassadagi summa tepada");
+
+    internal static bool IsLocalFree(string id, Card c) => (id == ModuleIds.CarcassYield || id == ModuleIds.PluCatalog || id == ModuleIds.HeaderCash) && !c.ServerMode;
 
     /// <summary>2026-12-03: условия у того, что входит в «Стандарт».</summary>
     internal static string PlanTerms() => T("Входит в ваш тариф — без ключа и покупки.", "Сиздин тарифке кирет — ачкычсыз жана сатып алуусуз.",
@@ -117,6 +120,9 @@ internal static class MarketplaceModules
         if (IsLocalFree(id, c) && id == ModuleIds.PluCatalog) // 2026-11-28: «PLU весовых товаров в каталоге» — бесплатно, ничего не запоминается на кассе, кроме самого признака «включено»
             return T("Бесплатно: включается и выключается здесь, цену сервер не задаёт. Выключена по умолчанию; настройки каталога она не меняет.", "Бекер: ушул жерден күйгүзүлөт жана өчүрүлөт, баасын сервер коёт эмес. Демейки боюнча өчүк; каталогдун жөндөөлөрүн өзгөртпөйт.",
                 "Free: turn it on and off here, the server sets no price. Off by default; it does not change the catalog settings.", "Ücretsiz: burada açılıp kapatılır, fiyatı sunucu belirlemez. Varsayılan olarak kapalı; katalog ayarlarını değiştirmez.", "Bepul: shu yerda yoqiladi va o'chiriladi, narxni server belgilamaydi. Odatda o'chiq; katalog sozlamalarini o'zgartirmaydi.");
+        if (IsLocalFree(id, c) && id == ModuleIds.HeaderCash) // 2026-12-07
+            return T("Бесплатно: включается и выключается здесь, цену сервер не задаёт. Выключена по умолчанию; действует на этой кассе.", "Бекер: ушул жерден күйгүзүлөт жана өчүрүлөт, баасын сервер коёт эмес. Демейки боюнча өчүк; ушул кассада иштейт.",
+                "Free: turn it on and off here, the server sets no price. Off by default; works on this till.", "Ücretsiz: burada açılıp kapatılır, fiyatı sunucu belirlemez. Varsayılan olarak kapalı; bu kasada çalışır.", "Bepul: shu yerda yoqiladi va o'chiriladi, narxni server belgilamaydi. Odatda o'chiq; shu kassada ishlaydi.");
         if (IsLocalFree(id, c))
             return T("Бесплатно: включается и выключается здесь, цену сервер не задаёт. Выход запоминается на этой кассе.", "Бекер: ушул жерден күйгүзүлөт жана өчүрүлөт, баасын сервер коёт эмес. Чыгым ушул кассада эсте калат.",
                 "Free: turn it on and off here, the server sets no price. The yield is remembered on this till.", "Ücretsiz: burada açılıp kapatılır, fiyatı sunucu belirlemez. Verim bu kasada hatırlanır.", "Bepul: shu yerda yoqiladi va o'chiriladi, narxni server belgilamaydi. Chiqish shu kassada eslab qolinadi.");
@@ -154,11 +160,15 @@ internal static class MarketplaceModules
         // 2026-11-28 («PLU весовых товаров в каталоге», просьба владельца): сервер модуль plu_catalog пока не знает — карточка есть всегда, работает по местному признаку (бесплатно, по умолчанию выключена).
         if (!catalog.Any(i => string.Equals(i.Id, ModuleIds.PluCatalog, StringComparison.OrdinalIgnoreCase)))
             catalog.Add(new ModuleInfo(ModuleIds.PluCatalog, PluCatalogTitle, "sales", []));
+        // 2026-12-07 («Сумма кассы наверху», просьба владельца): карточка есть всегда, местный признак (бесплатно, по умолчанию выключено).
+        if (!catalog.Any(i => string.Equals(i.Id, ModuleIds.HeaderCash, StringComparison.OrdinalIgnoreCase)))
+            catalog.Add(new ModuleInfo(ModuleIds.HeaderCash, HeaderCashTitle, "sales", []));
         // 2026-11-26: «Статус ремонта на витрине» — отдельного модуля на сервере нет, он привязан к «Ремонту» (признак repair_status_public в capabilities): карточка есть всегда — «Включено», «Нужен Ремонт» или «Скоро» (см. RepairStatusSoon).
         if (!catalog.Any(i => string.Equals(i.Id, ModuleIds.RepairStatusSite, StringComparison.OrdinalIgnoreCase)))
             catalog.Add(new ModuleInfo(ModuleIds.RepairStatusSite, RepairStatusTitle, "electronics", ["electronics"]));
         var profileNames = snap?.Profiles.ToDictionary(p => p.Id, p => p.Name, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var info in catalog.Where(i => !ModuleIds.WithOwnCard.Contains(i.Id, StringComparer.OrdinalIgnoreCase)))
+        // 2026-12-07: модули-функции (kind "func") здесь не показываем — у них своя карточка с подтверждением цены (MarketplaceFuncModules): иначе «Включить» подключало бы платный модуль без вопроса.
+        foreach (var info in catalog.Where(i => !ModuleIds.WithOwnCard.Contains(i.Id, StringComparer.OrdinalIgnoreCase) && !FuncModuleIds.IsFunc(i.Id)))
         {
             var soon = RepairStatusSoon(info.Id);
             var linked = IsRepairStatus(info.Id); // 2026-11-26: «Статус ремонта на витрине» привязан к «Ремонту» — своей цены и переключателя нет
@@ -166,6 +176,7 @@ internal static class MarketplaceModules
             var needRepair = linked && RepairStatusNeedsRepair(info.Id);
             var on = linkedOn || (!soon && info.Id == ModuleIds.CarcassYield ? CarcassYieldFeature.IsAvailable
                 : !soon && info.Id == ModuleIds.PluCatalog ? PluCatalogFeature.IsAvailable // 2026-11-28
+                : !soon && info.Id == ModuleIds.HeaderCash ? HeaderCashFeature.IsAvailable // 2026-12-07
                 : CompanyModules.IsOn(info.Id, false));
             var c = For(info.Id, on);
             var where = string.Join(", ", info.DefaultIn.Select(d => profileNames.TryGetValue(d, out var n) ? n : d));

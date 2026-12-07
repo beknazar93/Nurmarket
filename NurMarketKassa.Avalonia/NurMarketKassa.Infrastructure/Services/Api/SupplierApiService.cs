@@ -95,8 +95,12 @@ public sealed record SupplierReceipt(
     string ShiftId = "",
     // 2026-12-06 (ТЗ «склад лучше UMAG», волна 3): остаток к оплате по приходу (поле debt_amount; оплачено — PaidAmount); PaidKnown / DebtKnown — какое из двух полей сервер прислал
     // (раздельно: настоящий 0 в одном поле нельзя подменять расчётом из другого — ревью денег 06.12, п. 5).
-    double DebtAmount = 0, bool PaidKnown = false, bool DebtKnown = false)
+    double DebtAmount = 0, bool PaidKnown = false, bool DebtKnown = false,
+    // 2026-12-07: kind="quick" — приход одной суммой без товаров; consignment — товар на реализации.
+    string Kind = "", bool Consignment = false)
 {
+    public bool IsQuick => string.Equals(Kind, "quick", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Сервер прислал хотя бы одно из полей оплаты.</summary>
     public bool PaymentKnown => PaidKnown || DebtKnown;
 }
@@ -356,7 +360,7 @@ public sealed class SupplierApiService
     /// <summary>2026-11-26 (ответ Умара 26.11, ТЗ Н-11): оплата долга поставщику ЛЮБОЙ частью — POST clients/{supplier_id}/pay-supplier-debt/ (Idempotency-Key обязателен: заголовок и поле в теле),
     /// {amount, method "cash"|"transfer", date, comment, shift? (из ящика смены), cashbox?} → {paid, left, applied[], cashflows[]}. Сервер сам раскладывает сумму от старых взносов к новым
     /// (тонкая обёртка над deals/pay-any/), на каждый взнос — свой расход. Раньше касса платила только взнос за взносом через deals/{d}/pay/ и для части слала amount, который сервер
-    /// для поставщиков не подтверждал (живой захват 15.09: «Максимум: копейки») — владелец видел «только 100 %». Здесь касса и смена не шлются (владелец платит из общей кассы), если их не передали.</summary>
+    /// для поставщиков не подтверждал (живой захват 15.09: «Максимум: копейки») — владелец видел «только 100 %». 2026-12-07: смена не передана — называем кассу компании (<see cref="CompanyCashbox"/>), чтобы сервер не взял ящик открытой смены.</summary>
     /// <remarks>2026-11-26 (ответ Умара 26.11 16:20): необязательные <paramref name="installmentId"/> (сначала гасится этот взнос, остаток суммы — дальше по той же сделке) и
     /// <paramref name="dealId"/> (платить только по этой сделке); ошибки 400 installment_not_found / deal_not_found. Без них — как раньше (от старых взносов к новым). Те же поля у deals/pay-any/.</remarks>
     public async Task<SupplierDebtPayResult> PaySupplierDebtAsync(string supplierId, double amount, string method, string idempotencyKey, string comment, CancellationToken ct = default, string? shiftId = null,
@@ -375,6 +379,8 @@ public sealed class SupplierApiService
         };
         if (!string.IsNullOrWhiteSpace(shiftId))
             body["shift"] = shiftId.Trim();
+        else if (await CompanyCashbox.IdAsync(_api, ct).ConfigureAwait(false) is { } cashbox)
+            body["cashbox"] = cashbox; // 2026-12-07
         if (!string.IsNullOrWhiteSpace(installmentId))
             body["installment_id"] = installmentId.Trim();
         if (!string.IsNullOrWhiteSpace(dealId) && ClientCheckDebtDeals.RejectVirtualDealId(dealId) is null)
@@ -398,6 +404,8 @@ public sealed class SupplierApiService
     {
         try
         {
+            if (await CompanyCashbox.IdAsync(_api, ct).ConfigureAwait(false) is { } cashbox)
+                body["cashbox"] = cashbox; // 2026-12-07
             return await _api.RequestAsync(HttpMethod.Post, $"api/main/clients/{Esc(supplierId)}/deals/{Esc(dealId)}/pay/", body, null, ct, Timeout).ConfigureAwait(false);
         }
         finally
@@ -740,6 +748,31 @@ public sealed class SupplierApiService
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
+    /// <summary>2026-12-07: последний поставщик товаров (товар → поставщик) одним запросом products/last-suppliers/. null — сервер этого не умеет (прежний обход).
+    /// Сервер берёт до 500 id; шлём по 150, чтобы адрес не вышел слишком длинным. Товара без приходов в ответе нет.</summary>
+    public async Task<Dictionary<string, string>?> GetLastSuppliersAsync(IReadOnlyCollection<string> productIds, CancellationToken ct = default)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var chunk in productIds.Where(x => !string.IsNullOrWhiteSpace(x)).Chunk(150))
+            {
+                var d = await GetJsonAsync("api/main/products/last-suppliers/", new Dictionary<string, string> { ["ids"] = string.Join(",", chunk) }, ct).ConfigureAwait(false);
+                if (d.ValueKind != JsonValueKind.Object || !d.TryGetProperty("results", out var rows) || rows.ValueKind != JsonValueKind.Array)
+                    return null;
+                foreach (var x in rows.EnumerateArray())
+                    if (Str(x, "product_id") is { Length: > 0 } product && Str(x, "supplier_id") is { Length: > 0 } supplier)
+                        map[product] = supplier;
+            }
+        }
+        catch (ApiException ex)
+        {
+            PosLogger.Log($"Поставщики: последний поставщик товаров не получен ({ex.StatusCode}).", "WARNING");
+            return null;
+        }
+        return map;
+    }
+
     /// <summary>2026-10-30 (нумерация закупок): страница документов серии для индекса номеров — приходы (receipts) или возвраты (returns), без отбора.</summary>
     public DocPageFetcher PageFetcher(DocSeries series, DocNumberingSettings settings) => async (page, limit, ct) =>
     {
@@ -1033,7 +1066,8 @@ public sealed class SupplierApiService
             Date(Str(x, "supplier_document_date")) ?? Date(Str(x, "document_date")) ?? DocumentNumberingCore.SupplierDocFromText(comment).Date,
             (int)Num(x, "version"), Str(x, "payment_type"), Num(x, "paid_amount"), Num(x, "discount"), Num(x, "discount_percent"), Str(x, "number_display"),
             Str(x, "esf_number") is { Length: > 0 } esf ? DocumentNumberingCore.NormalizeEsf(esf) : DocumentNumberingCore.EsfFromText(comment),
-            Str(x, "shift"), Num(x, "debt_amount"), Has(x, "paid_amount"), Has(x, "debt_amount"));
+            Str(x, "shift"), Num(x, "debt_amount"), Has(x, "paid_amount"), Has(x, "debt_amount"),
+            Str(x, "kind"), Bool(x, "consignment"));
     }
 
     /// <summary>Возврат из ответа сервера (строка списка suppliers/returns/ или карточка suppliers/returns/{id}/). 2026-11-05: публичный — по нему же

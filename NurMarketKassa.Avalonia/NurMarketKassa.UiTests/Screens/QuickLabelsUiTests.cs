@@ -38,7 +38,7 @@ public sealed class QuickLabelsUiTests : IDisposable
     {
         TestHost.Ensure();
         UiFake.Reset();
-        UserPreferences.Instance.QuickLabelsJson = null;
+        UserPreferences.Instance.QuickLabelsJson = "{\"TemplateId\":\"quick\"}"; // 2026-12-07: «Быстрая по галочкам»; рабочий шаблон соседнего теста не должен менять умолчание
     }
 
     public void Dispose()
@@ -532,6 +532,51 @@ public sealed class QuickLabelsUiTests : IDisposable
         {
             window.Close();
             UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Template_ChosenInTheList_IsPrinted_AndPrintWithThis_MakesItTheWorkingOne()
+    {
+        await TestHost.WarmAsync();
+        var printed = new List<LabelPrintRequest>();
+        BarcodePrintView.ThermalPrintOverride = r => { printed.Add(r); return LabelPrintResult.Success; };
+        var savedWork = LabelTemplateStore.Exists ? LabelTemplateStore.Load() : null;
+        var (window, quick) = Open(1366, 768, AppLanguage.Russian);
+        try
+        {
+            quick.AddProduct(CatalogCacheService.Products[0], null, 1);
+            var combo = ByName<ComboBox>(quick, "QuickTemplateCombo");
+            combo.SelectedIndex = combo.Items.Cast<string>().ToList().IndexOf(LabelDesignPresets.ById("tag_qr")!.Name());
+            UiShot.Settle(6, 40);
+            // сохранение — с задержкой (таймер), в тесте записываем сразу
+            typeof(QuickLabelsView).GetMethod("Flush", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(quick, null);
+            QuickLabelSettingsStore.Load().Template.Should().Be("preset:tag_qr");
+            Shown(ByName<CheckBox>(quick, "QuickBarcode")).Should().BeFalse("галочки — только у «Быстрой»");
+            UiDrive.Click(window, quick.PrintButton);
+            UiShot.Settle(10, 60);
+            printed.Should().ContainSingle().Which.Template.BarcodeFormat.Should().Be(LabelBarcodeFormat.QrCode);
+
+            window.Hub.ShowMode(LabelsHubMode.Templates);
+            UiShot.Settle(8, 40);
+            var use = window.Hub.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Печатать этим");
+            UiDrive.Click(window, use);
+            UiShot.Settle(8, 40);
+            window.Hub.Mode.Should().Be(LabelsHubMode.Quick);
+            QuickLabelSettingsStore.Load().Template.Should().Be(QuickLabelSettings.TemplateWork);
+            printed.Clear();
+            UiDrive.Click(window, window.Hub.Quick.PrintButton);
+            UiShot.Settle(10, 60);
+            var work = LabelTemplateStore.Load();
+            var t = printed.Should().ContainSingle().Subject.Template;
+            (t.WidthMm, t.HeightMm).Should().Be((work.WidthMm, work.HeightMm), "печатается рабочий шаблон — тот, что выбран «Печатать этим»");
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+            if (savedWork != null)
+                LabelTemplateStore.Save(savedWork);
         }
     }
 

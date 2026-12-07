@@ -280,6 +280,8 @@ public static class TariffDraft
         TariffTarget? target = null;
         if (itemId.StartsWith("module:", StringComparison.Ordinal))
             target = new TariffTarget(TariffTargetKind.Module, itemId["module:".Length..]);
+        else if (itemId.StartsWith(MarketplaceFuncModules.CardPrefix, StringComparison.Ordinal)) // 2026-12-07: модули-функции собираются в «Своё» как раньше
+            target = new TariffTarget(TariffTargetKind.Module, itemId[MarketplaceFuncModules.CardPrefix.Length..]);
         else if (Array.IndexOf(ModuleIds.WithOwnCard, itemId) >= 0)
             target = new TariffTarget(TariffTargetKind.Module, itemId);
         else if (itemId.StartsWith("pack:", StringComparison.Ordinal))

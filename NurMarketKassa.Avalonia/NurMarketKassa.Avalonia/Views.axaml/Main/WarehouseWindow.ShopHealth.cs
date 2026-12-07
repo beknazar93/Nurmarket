@@ -36,6 +36,9 @@ public partial class WarehouseWindow
     {
         if (_shopHealthButton is not { IsEnabled: true } button)
             return;
+        // 2026-12-07: новые права сотрудника — закрывает только явный запрет.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.StoreCheck))
+            return;
         button.IsEnabled = false;
         try
         {

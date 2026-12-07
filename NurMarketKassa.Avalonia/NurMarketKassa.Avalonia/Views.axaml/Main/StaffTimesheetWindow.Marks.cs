@@ -55,6 +55,8 @@ public partial class StaffTimesheetWindow
         {
             if (_deps.CanEdit is { } forced)
                 return forced;
+            if (NurMarketKassa.Services.FuncRights.IsDenied(NurMarketKassa.Services.FuncRights.EditTimesheet)) // 2026-12-07: явный запрет «Табель: отметки»
+                return false;
             if (NurMarketKassa.Services.AppMode.IsOwner)
                 return true;
             try { return NurMarketKassa.AvaloniaHost.App.GetRequiredService<IPermissionService>().HasPermission(PosPermissions.ViewSettings); }
@@ -568,6 +570,8 @@ public partial class StaffTimesheetWindow
         if (!CanEdit)
         {
             root.Children.Add(new TextBlock { Text = Describe(name, date, mark, shiftH, TimesheetMarksService.Reconcile(mark, shiftH)), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+            if (NurMarketKassa.Services.FuncRights.IsDenied(NurMarketKassa.Services.FuncRights.EditTimesheet)) // 2026-12-07: почему отметить нельзя
+                root.Children.Add(new TextBlock { Text = NurMarketKassa.Services.FuncRights.DeniedMessage(NurMarketKassa.Services.FuncRights.EditTimesheet), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
             flyout.Content = root;
             flyout.ShowAt(anchor);
             return;

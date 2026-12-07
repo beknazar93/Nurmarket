@@ -49,6 +49,24 @@ public sealed class QuickLabelSettings
     public const int MaxJsonBytes = 8 * 1024;
 
     public QuickLabelKind Kind { get; set; } = QuickLabelKind.Tag;
+
+    /// <summary>2026-12-07 (владелец: «где единый редактор? где шаблоны!»): чем печатает кнопка «Печать». <see cref="TemplateWork"/> — рабочий шаблон единого редактора;
+    /// <see cref="TemplateQuick"/> — быстрая раскладка по галочкам (один из шаблонов); «preset:{id}» — готовый шаблон; «mine:{имя}» — из «Моих шаблонов». Поля нет в старых настройках
+    /// (null) — печать как раньше, по галочкам; в файл пишется только после выбора шаблона.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TemplateId { get; set; }
+
+    public const string TemplateWork = "work";
+    public const string TemplateQuick = "quick";
+
+    /// <summary>Выбранный шаблон: всегда непустой (нет в настройках — «quick»).</summary>
+    [JsonIgnore]
+    public string Template => string.IsNullOrWhiteSpace(TemplateId) ? TemplateQuick : TemplateId!;
+
+    /// <summary>Печать по галочкам (общая настройка ценника/этикетки), а не по шаблону редактора.</summary>
+    [JsonIgnore]
+    public bool UsesQuickLayout => Template == TemplateQuick;
+
     public QuickLabelProfile Tag { get; set; } = DefaultTag();
     public QuickLabelProfile Label { get; set; } = DefaultLabel();
 
@@ -61,7 +79,7 @@ public sealed class QuickLabelSettings
     /// <summary>Этикетка: штрихкод и название, без цены и рамки; 40×30 мм.</summary>
     public static QuickLabelProfile DefaultLabel() => new() { Frame = false, Price = false, Barcode = true, Store = false, WidthMm = 40, HeightMm = 30 };
 
-    public static QuickLabelSettings CreateDefault() => new();
+    public static QuickLabelSettings CreateDefault() => new() { TemplateId = LabelTemplateStore.Exists ? TemplateWork : null }; // 2026-12-07: у кого есть шаблон редактора — печатается он; иначе прежний вид
 
     public void Normalize()
     {
@@ -231,6 +249,44 @@ public static class QuickLabelPlan
         Layout(t, size, storeSize);
         return t;
     }
+
+    /// <summary>2026-12-07 (владелец: «где единый редактор? где шаблоны!»): шаблон кнопки «Печать» по выбору <see cref="QuickLabelSettings.Template"/>. «quick» — раскладка по галочкам
+    /// (<see cref="BuildTemplate"/>); «work» — рабочий шаблон единого редактора (<paramref name="work"/>); «preset:{id}» — готовый; «mine:{имя}» — из «Моих шаблонов».
+    /// Шаблон не найден (удалён, переименован) — рабочий. «ПЛУ крупно» остаётся настройкой «Печати» и включает полосу ПЛУ у любого шаблона. Исходные шаблоны не меняются.</summary>
+    public static LabelTemplate BuildTemplateFor(QuickLabelSettings settings, LabelTemplate? work)
+    {
+        if (settings.UsesQuickLayout)
+            return BuildTemplate(settings.Active, work);
+        var t = ResolveTemplate(settings.Template, work, out _);
+        t.Item = null;
+        if (settings.Active.Plu)
+            t.PluBand = true;
+        return t;
+    }
+
+    /// <summary>Шаблон по идентификатору выбора (копия) и его название для подписей; неизвестный идентификатор — рабочий шаблон.</summary>
+    public static LabelTemplate ResolveTemplate(string id, LabelTemplate? work, out string name)
+    {
+        if (id.StartsWith("preset:", StringComparison.Ordinal) && LabelDesignPresets.ById(id["preset:".Length..]) is { } preset)
+        {
+            name = preset.Name();
+            return preset.Build();
+        }
+        if (id.StartsWith("mine:", StringComparison.Ordinal))
+        {
+            var mine = id["mine:".Length..];
+            if (LabelDesignLibrary.Shared.FirstOrDefault(p => string.Equals(p.Name, mine, StringComparison.CurrentCultureIgnoreCase)) is { Template: { } tpl } found)
+            {
+                name = found.Name;
+                return tpl.Clone();
+            }
+        }
+        name = WorkTemplateName;
+        return (work ?? LabelTemplate.CreateDefault()).Clone();
+    }
+
+    /// <summary>Название рабочего шаблона в списке выбора.</summary>
+    public static string WorkTemplateName => Tr.T("Рабочий шаблон (из редактора)", "Иштөөчү шаблон (редактордон)", "Working template (from the editor)", "Çalışan şablon (düzenleyiciden)", "Ishchi shablon (muharrirdan)");
 
     /// <summary>Сверху вниз как на этикетке Xprinter: магазин (мелко), штрихкод с цифрами, название (до двух строк), цена. Выключенное места не занимает; лишнее место
     /// делится между блоками поровну — набор стоит по центру. Рамка отодвигает содержимое от края.</summary>

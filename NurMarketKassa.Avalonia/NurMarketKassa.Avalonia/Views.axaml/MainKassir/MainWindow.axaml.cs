@@ -158,6 +158,7 @@ public partial class MainWindow : Window
         ApplyMarketSphereToCatalog(fromSettings: false);
         MarketSpheres.Changed += OnMarketSphereChanged;
         Tr.LanguageChanged += OnLanguageChangedShiftBalance; // 2026-11-01 (Д-4): «Касса: X сом» пересчитывается при смене языка
+        TariffGate.PacksChanged += OnPacksChangedHeaderCash; // 2026-12-07: «Сумма кассы наверху» включают в Маркетплейсе — без перезапуска
         PosDataEvents.SalesChanged += OnPosDataChangedShiftBalance; // 2026-11-01 (живая проверка 1.17.72): поправка ящика после возврата долгового чека → шапка сразу, без F5
         _viewModel.Catalog.StateChanged += OnViewModelStateChanged;
         _viewModel.Basket.StateChanged += OnViewModelStateChanged;
@@ -3109,6 +3110,7 @@ public partial class MainWindow : Window
         ServerOutageMonitor.QueueFlushed -= OnQueueFlushed;
         MarketSpheres.Changed -= OnMarketSphereChanged;
         Tr.LanguageChanged -= OnLanguageChangedShiftBalance;
+        TariffGate.PacksChanged -= OnPacksChangedHeaderCash; // 2026-12-07
         PosDataEvents.SalesChanged -= OnPosDataChangedShiftBalance;
         Screens.Changed -= OnCashierScreensChanged;
         _barcodeInputService.BarcodeScanned -= OnBarcodeScanned;
@@ -3446,6 +3448,7 @@ public partial class MainWindow : Window
         _phoneMode = phone;
         Classes.Set("portrait", portrait);
         Classes.Set("phone", phone);
+        UpdateHeaderCash(); // 2026-12-07: на вертикальном телефоне сумма кассы не показывается
         PhoneModeBar.IsVisible = phone;
         CatalogGridSplitter.IsVisible = !phone;
 
@@ -4498,6 +4501,8 @@ public partial class MainWindow : Window
         _viewModel.CloseSideMenu();
         try
         {
+            if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.UsePriceCheck)) // 2026-12-07
+                return;
             await new Dialogs.PriceCheckDialog().ShowDialog(this);
         }
         catch (Exception ex)
@@ -4782,6 +4787,7 @@ public partial class MainWindow : Window
         if (_session.IsShiftOpen)
             ServerShiftClosedState.Clear();
         _viewModel.SideMenu.RefreshSessionInfo();
+        UpdateHeaderCash(); // 2026-12-07: «Касса: N сом» наверху, если функция включена
 
         // 2026-10-22 (смена 23 ч): смена закрыта/другая — плашку убрать; открыта и время известно — показать по возрасту.
         ApplyShiftAgeUi();

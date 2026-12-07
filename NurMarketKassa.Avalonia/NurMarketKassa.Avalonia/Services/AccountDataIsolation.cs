@@ -256,6 +256,7 @@ public static class AccountDataIsolation
             NurMarketKassa.Services.Api.ServerCapabilities.Reset(); // 2026-11-01: признаки сервера прежнего аккаунта (receipt_edit и др.) не должны жить в новом
             NurMarketKassa.AvaloniaHost.Services.PhotoSearchMemory.ResetMemory(); // 2026-11-03: память поиска фото прежней компании (файл уже стёрт)
             CompanyModules.Reset(); // 2026-11-21: модули прежней компании не должны жить в новой
+            FuncModules.Reset(); FuncRights.Reset(); // 2026-12-07: модули-функции и новые права прежней компании
             ServerAddons.ResetMemory(); // 2026-10-31: функции, включённые сервером прежней компании, не должны открывать функции новой
             MarketplaceThemesClient.Shared.ResetMemory(); // 2026-11-06: каталог тем с сайта и запись о поставленных — прежней компании (файлы уже унесены)
             ServerThemeRegistry.Shared.ResetMemory();

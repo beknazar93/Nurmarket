@@ -331,6 +331,8 @@ public sealed partial class UserPreferences
                 p.CarcassYieldEnabled = fromFile.CarcassYieldEnabled.Value;
             if (fromFile.PluCatalogEnabled is not null) // 2026-11-28: модуль «PLU весовых товаров в каталоге» из Маркетплейса (нет поля — выключен)
                 p.PluCatalogEnabled = fromFile.PluCatalogEnabled.Value;
+            if (fromFile.HeaderCashEnabled is not null) // 2026-12-07: «Сумма кассы наверху» из Маркетплейса (нет поля — выключено)
+                p.HeaderCashEnabled = fromFile.HeaderCashEnabled.Value;
             if (fromFile.ScalesGraceUntil is not null) // 2026-11-30 (задача I): нет поля в старом файле — льгота ещё не решалась
                 p.ScalesGraceUntil = fromFile.ScalesGraceUntil.Value;
             if (fromFile.ScalesUnlocked is not null)

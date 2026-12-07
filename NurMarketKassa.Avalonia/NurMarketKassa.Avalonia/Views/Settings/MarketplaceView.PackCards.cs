@@ -189,6 +189,8 @@ public partial class MarketplaceView
                                   "Botu ayarla", "Botni sozlash"),
             openAction: () =>
             {
+                if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(TopLevel.GetTopLevel(this) as Window, NurMarketKassa.Services.FuncRights.ManageTgBot)) // 2026-12-07
+                    return System.Threading.Tasks.Task.CompletedTask;
                 var dialog = new NurMarketKassa.AvaloniaHost.Views.TelegramBotSetupWindow();
                 return dialog.ShowDialog(TopLevel.GetTopLevel(this) as Window);
             },

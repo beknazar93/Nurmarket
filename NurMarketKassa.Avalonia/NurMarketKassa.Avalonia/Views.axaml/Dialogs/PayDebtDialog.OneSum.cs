@@ -53,14 +53,26 @@ public partial class PayDebtDialog
         }
     }
 
-    public bool ShowPayAllBlock => HasSelectedClient && DebtSales.Count > 0;
+    public bool ShowPayAllBlock => HasSelectedClient && (DebtSales.Count > 0 || ServerPayTotal > 0);
+
+    /// <summary>2026-12-07 (долг без чека, перенесённый из другой программы): весь остаток клиента по серверу, когда он больше строк окна (или строк нет); 0 — строки сходятся.</summary>
+    public double ServerPayTotal { get; private set; }
+
+    /// <summary>Клиент, чьи долги сейчас загружены полностью (пока идёт загрузка — null: пустой список ещё не значит «чеков нет»).</summary>
+    private string? _debtsLoadedFor;
+
+    /// <summary>«Оплатить долг суммой»: платить по чекам нечего или не всё — остаток есть только на сервере или в долгах без чека.</summary>
+    private bool ByAmountMode => ServerPayTotal > 0 || (DebtSales.Count > 0 && DebtSales.All(r => r.IsNoSale));
+
+    private string ByAmountText => Tr.T("Оплатить долг суммой", "Карызды сумма менен төлөө", "Pay the debt by amount", "Borcu tutarla öde", "Qarzni summa bilan to'lash");
 
     public string PayAllLabel => Tr.T("Погасить одной суммой:", "Бир суммада төлөө:", "Pay off in one amount:", "Tek tutarla öde:", "Bitta summada to'lash:");
 
     /// <summary>2026-10-18, третий круг ревью: во время оплаты — «Оплата…» (привязка, без записи в Content).</summary>
-    public string PayAllButtonLabel => _paying ? Tr.T("Оплата…", "Төлөм…", "Paying…", "Ödeniyor…", "To'lanmoqda…") : Tr.T("Погасить", "Төлөө", "Pay off", "Öde", "To'lash");
+    public string PayAllButtonLabel => _paying ? Tr.T("Оплата…", "Төлөм…", "Paying…", "Ödeniyor…", "To'lanmoqda…")
+        : ByAmountMode ? ByAmountText : Tr.T("Погасить", "Төлөө", "Pay off", "Öde", "To'lash");
 
-    public string PayAllHint => Tr.T(
+    public string PayAllHint => ServerPayTotal > 0 ? ServerPayHint : Tr.T(
         "Сумма гасит долги клиента от старых к новым. Можно внести и часть долга.",
         "Сумма кардардын карыздарын эскилеринен жаңыларына карай жабат. Карыздын бир бөлүгүн да төлөсө болот.",
         "The amount pays off the client's debts from oldest to newest. You can also pay part of the debt.",
@@ -79,17 +91,66 @@ public partial class PayDebtDialog
 
     public string RemainingUnknownHint => OneSum.Text ?? "";
 
+    private string ServerPayHint
+    {
+        get
+        {
+            var total = DebtPaymentFlow.Money(ServerPayTotal);
+            return Tr.T($"Долг клиента на сервере — {total}, по чекам в списке не весь. Введите сумму: сервер сам распределит её от старых долгов к новым.",
+                $"Кардардын сервердеги карызы — {total}, тизмедеги чектерде баары эмес. Сумманы жазыңыз: сервер аны эски карыздардан жаңыларына карай өзү бөлөт.",
+                $"The client's debt on the server is {total}; the receipts in the list do not cover all of it. Enter an amount: the server applies it from the oldest debts to the newest.",
+                $"Müşterinin sunucudaki borcu {total}; listedeki fişler tamamını kapsamıyor. Tutarı girin: sunucu eski borçlardan yeniye doğru kendisi dağıtır.",
+                $"Mijozning serverdagi qarzi — {total}, ro'yxatdagi cheklarda hammasi emas. Summani kiriting: server uni eski qarzlardan yangisiga qarab o'zi taqsimlaydi.");
+        }
+    }
+
+    private void RecalcOneSum()
+    {
+        ServerPayTotal = _selectedClient is { } c && !_debtSummaryStale && string.Equals(_debtsLoadedFor, c.Id, StringComparison.OrdinalIgnoreCase)
+            && DebtSales.All(r => !r.RemainingUnknown) && _debtByClient.TryGetValue(c.Id, out var server)
+                ? DebtPaymentFlow.ServerOnlyTotal(server, DebtSales.Select(r => r.Amount))
+                : 0;
+        // 2026-10-24 (приёмка, ПР-1): «похоже на двойную запись» в «одной суммой» не входит (как у поставщика, П-4).
+        OneSum = ServerPayTotal > 0
+            ? new DebtPaymentFlow.OneSumState(true, ServerPayTotal, null)
+            : DebtPaymentFlow.OneSumRule(DebtSales.Where(r => !r.IsSuspectedDuplicate), owner: false);
+        OnPropertyChanged(nameof(ServerPayTotal));
+        OnPropertyChanged(nameof(ShowPayAllBlock));
+        OnPropertyChanged(nameof(HasRemainingUnknown));
+        OnPropertyChanged(nameof(CanPayAll));
+        OnPropertyChanged(nameof(RemainingUnknownHint));
+        OnPropertyChanged(nameof(PayAllButtonLabel));
+        OnPropertyChanged(nameof(PayAllHint));
+    }
+
+    /// <summary>Сводка сервера пришла после списка долгов (грузится фоном) — пересчитать «суммой»; введённую кассиром сумму не трогаем.</summary>
+    private void OnDebtSummaryArrived()
+    {
+        if (_paying || _selectedClient is not { } c || !string.Equals(_debtsLoadedFor, c.Id, StringComparison.OrdinalIgnoreCase))
+            return;
+        var before = ServerPayTotal;
+        var untouched = PayAllAmountText == _payAllDefault;
+        RecalcOneSum();
+        if (ServerPayTotal == before)
+            return;
+        if (untouched)
+            SetPayAllDefault();
+        if (ServerPayTotal > 0 && _summaryWarning.Length > 0 && WarningMessage == _summaryWarning)
+            WarningMessage = ""; // «проверьте на сайте» больше не нужно — остаток можно принять здесь
+        OnPropertyChanged(nameof(TotalOwedText));
+    }
+
+    private void SetPayAllDefault()
+    {
+        var total = ServerPayTotal > 0 ? ServerPayTotal
+            : DebtSales.Where(s => !s.RemainingUnknown && !s.IsSuspectedDuplicate).Sum(s => s.Amount); // 2026-10-24 (ПР-1): без «двойной записи»
+        PayAllAmountText = total > 0.005 ? DebtSaleRow.InputText(total) : "";
+        _payAllDefault = PayAllAmountText;
+    }
+
     private void InitOneSumPayment()
     {
-        DebtSales.CollectionChanged += (_, _) =>
-        {
-            // 2026-10-24 (приёмка, ПР-1): «похоже на двойную запись» в «одной суммой» не входит (как у поставщика, П-4).
-            OneSum = DebtPaymentFlow.OneSumRule(DebtSales.Where(r => !r.IsSuspectedDuplicate), owner: false);
-            OnPropertyChanged(nameof(ShowPayAllBlock));
-            OnPropertyChanged(nameof(HasRemainingUnknown));
-            OnPropertyChanged(nameof(CanPayAll));
-            OnPropertyChanged(nameof(RemainingUnknownHint));
-        };
+        DebtSales.CollectionChanged += (_, _) => RecalcOneSum();
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(HasSelectedClient))
@@ -99,9 +160,8 @@ public partial class PayDebtDialog
 
     private void OnDebtSalesReloaded()
     {
-        var total = DebtSales.Where(s => !s.RemainingUnknown && !s.IsSuspectedDuplicate).Sum(s => s.Amount); // 2026-10-24 (ПР-1): без «двойной записи»
-        PayAllAmountText = total > 0.005 ? DebtSaleRow.InputText(total) : "";
-        _payAllDefault = PayAllAmountText;
+        RecalcOneSum();
+        SetPayAllDefault();
         OnPropertyChanged(nameof(ShowPayAllBlock));
     }
 
@@ -167,7 +227,9 @@ public partial class PayDebtDialog
         // (было одним нажатием, а после оплаты поле снова = весь остаток: второе нажатие гасило весь долг).
         // 2026-10-24 (приёмка, ПР-1): «похоже на двойную запись» не оплачивается, но остаётся в долге клиента (сервер его считает) — «Останется долг» с ним.
         var suspects = DebtSales.Where(r => r.IsSuspectedDuplicate && !r.RemainingUnknown).ToList();
-        var leftAfter = Math.Max(0, totalOwed - amount) + suspects.Sum(r => r.Amount);
+        var byServer = ServerPayTotal > 0; // 2026-12-07: остаток сервера уже включает все долги, в т.ч. «на проверку»
+        var byAmountOnly = ByAmountMode;
+        var leftAfter = Math.Max(0, totalOwed - amount) + (byServer ? 0 : suspects.Sum(r => r.Amount));
         var methodTitle = mixed ? ShiftEventText.DebtMixed(amount - mixedNonCash, mixedNonCash) : DebtPaymentFlow.MethodTitle(SelectedMethod);
         var amountText = DebtPaymentFlow.Money(amount);
         var leftText = DebtPaymentFlow.Money(leftAfter);
@@ -222,6 +284,16 @@ public partial class PayDebtDialog
             }
             if (await TryPayViaServerAsync(amount, method).ConfigureAwait(true))
                 return;
+            if (byAmountOnly)
+            {
+                // 2026-12-07: долг без чека старым путём (по взносам чека) не гасится — молчать нельзя, кассир принял бы деньги «в никуда».
+                ErrorMessage = Tr.T("Сервер не принимает оплату долга одной суммой — деньги не берите, примите этот долг на сайте NurCRM.",
+                    "Сервер карызды бир суммада кабыл албайт — акчаны албаңыз, бул карызды NurCRM сайтынан кабыл алыңыз.",
+                    "The server does not accept paying a debt by amount — do not take the money, accept this debt on the NurCRM site.",
+                    "Sunucu borcu tek tutarla kabul etmiyor — parayı almayın, bu borcu NurCRM sitesinde alın.",
+                    "Server qarzni bitta summada qabul qilmaydi — pulni olmang, bu qarzni NurCRM saytida qabul qiling.");
+                return;
+            }
             if (RefuseLegacyForNonCash(method))
                 return;
             await PayAllLegacyAsync(client, amount).ConfigureAwait(true);

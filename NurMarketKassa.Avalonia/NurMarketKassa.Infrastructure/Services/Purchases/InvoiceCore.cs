@@ -321,9 +321,9 @@ public static class ReceiptEditPlanner
 
     /// <summary>2026-12-06 (ревью денег, п. 4): способ оплаты прихода для правки и возврата. Консигнацию узнаём и по подписи журнала, и по метке в комментарии на сервере (подпись журнала есть
     /// только на том ПК, где приход оформлен); дальше как раньше: подпись журнала → долг записан → payment_type сервера.</summary>
-    public static ReceiptPayKind PayKindOf(string? noteKind, bool debtRecorded, string? paymentType, string? comment)
+    public static ReceiptPayKind PayKindOf(string? noteKind, bool debtRecorded, string? paymentType, string? comment, bool serverConsignment = false)
     {
-        if (ConsignmentRules.HasMarker(comment))
+        if (serverConsignment || ConsignmentRules.HasMarker(comment)) // 2026-12-07: и по признаку consignment сервера
             return ReceiptPayKind.Consignment;
         var fromNote = ParsePayKind(noteKind);
         return fromNote != ReceiptPayKind.Unknown ? fromNote : debtRecorded ? ReceiptPayKind.Debt : ParsePayKind(paymentType);

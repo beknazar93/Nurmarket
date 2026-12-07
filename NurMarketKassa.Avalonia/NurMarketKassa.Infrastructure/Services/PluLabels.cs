@@ -133,6 +133,8 @@ public static class PluLabels
         var t = template.Clone();
         var inset = t.Frame ? LabelFrameSpec.From(t).KeepOutMm : 0;
         var band = BandHeightMm(t.HeightMm);
+        if (t.PluBandFontPx > 0) // 2026-12-07: свой кегль «ПЛУ» — полоса растёт под него (1 пункт ≈ 0,2 мм высоты строки), но не больше 45 % этикетки
+            band = Math.Min(Math.Max(band, t.PluBandFontPx * 0.2), t.HeightMm * 0.45);
         var scale = Math.Clamp((t.HeightMm - band - inset) / t.HeightMm, 0.4, 1.0);
 
         void Squeeze(LabelElementLayout? e)
@@ -154,7 +156,7 @@ public static class PluLabels
         var side = Math.Max(inset, 1.0);
         t.Extras.Add(new LabelCustomElement
         {
-            Id = "plu-band", Kind = LabelExtraKind.Plu, Enabled = true, Bold = true, FontSizePx = 0,
+            Id = "plu-band", Kind = LabelExtraKind.Plu, Enabled = true, Bold = true, FontSizePx = t.PluBandFontPx,
             XMm = side, YMm = t.HeightMm - band - inset, WidthMm = Math.Max(t.WidthMm - 2 * side, 4), HeightMm = band,
         });
         return t;

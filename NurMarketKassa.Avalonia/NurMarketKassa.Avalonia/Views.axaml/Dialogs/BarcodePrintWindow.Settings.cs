@@ -550,6 +550,8 @@ public partial class BarcodePrintView
         // 2026-10-27 (аудит редакторов, Б-2): редактор этикеток — отдельная покупка, из массовой печати он открывался без проверки.
         if (!PaidFeatureGate.EnsureUnlocked(PaidFeature.LabelEditor, Host))
             return;
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(Host, NurMarketKassa.Services.FuncRights.EditLabelTemplates))
+            return;
         SaveState();
         var sample = BuildItems().FirstOrDefault() ?? (_found.Count > 0 ? new BarcodePrintItem(_found[0], BarcodePrintCatalog.Choices(_found[0]).FirstOrDefault()?.Code, 1) : null);
         var editor = new LabelTemplateEditorDialog(_template, sample?.Product.Title ?? T("Образец товара", "Товардын үлгүсү", "Sample product", "Örnek ürün", "Mahsulot namunasi"),

@@ -41,7 +41,7 @@ public sealed class MarketplaceDemosTests : IDisposable
     private static bool OwnCard(string key) => Array.IndexOf(ModuleIds.WithOwnCard, key) >= 0;
 
     /// <summary>Все коды, которым положена демонстрация: 29 модулей сервера, «Выход мяса» (сервер его пока не отдаёт) и пакеты.</summary>
-    private static IEnumerable<string> AllKeys() => TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids).Concat(Packs); // 2026-11-26: + функции без модуля сервера (у «Телеграм-бота владельца» свои снимки и GIF в Assets)
+    private static IEnumerable<string> AllKeys() => TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids).Concat(Packs); // 2026-11-26: + функции без модуля сервера (у «Телеграм-бота владельца» свои снимки и GIF в Assets)
 
     public static IEnumerable<object[]> Languages() =>
         new[] { AppLanguage.Russian, AppLanguage.Kyrgyz, AppLanguage.English, AppLanguage.Turkish, AppLanguage.Uzbek }.Select(l => new object[] { l });
@@ -110,7 +110,7 @@ public sealed class MarketplaceDemosTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
         var noNumbers = new List<string>();
-        foreach (var id in TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids).Where(i => !OwnCard(i)))
+        foreach (var id in TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids).Where(i => !OwnCard(i)))
         {
             var text = MarketplaceModuleContent.TextOf(id)!;
             if (!text.What.Any(char.IsDigit))
@@ -270,7 +270,7 @@ public sealed class MarketplaceDemosTests : IDisposable
         {
             using (UiShot.Render(window, new UiSize(width, height))) { }
             var store = window.GetVisualDescendants().OfType<MarketplaceStoreView>().First();
-            foreach (var id in TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids))
+            foreach (var id in TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids))
             {
                 store.OpenItem(OwnCard(id) ? id : "module:" + id);
                 UiShot.Settle(4);

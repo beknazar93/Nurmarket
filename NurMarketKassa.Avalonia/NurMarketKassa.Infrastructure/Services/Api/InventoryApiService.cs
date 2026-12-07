@@ -83,8 +83,39 @@ public sealed class InventoryApiService : IInventoryApiService
         var status = s.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString() ?? "" : "";
         var applied = (s.TryGetProperty("is_applied", out var ia) && ia.ValueKind == JsonValueKind.True)
             || (s.TryGetProperty("applied_at", out var at) && at.ValueKind != JsonValueKind.Null && at.ValueKind != JsonValueKind.Undefined)
-            || status.ToLowerInvariant() is "applied" or "done" or "completed" or "closed" or "posted";
+            || status.ToLowerInvariant() is "applied" or "done" or "completed" or "closed" or "posted" or "voided"; // 2026-12-07
         return new InventorySessionInfo(sessionId, status, applied);
+    }
+
+    // 2026-12-07: отмена акта самим сервером. Ключ повтора ставится сам (путь inventory/sessions, MoneyRequestKeys): повтор после обрыва остатки второй раз не вернёт.
+    public async Task<InventoryVoidResult?> VoidSessionAsync(string sessionId, string reason, CancellationToken ct = default)
+    {
+        var escaped = Uri.EscapeDataString(sessionId.Trim());
+        JsonElement s;
+        try
+        {
+            s = await _client.RequestAsync(HttpMethod.Post, $"api/main/inventory/sessions/{escaped}/void/", new { reason }, null, ct).ConfigureAwait(false);
+        }
+        catch (ApiException ex) when (ex.StatusCode is 404 or 405)
+        {
+            return null; // сервер без этого адреса — прежний путь (обратный акт)
+        }
+        finally
+        {
+            InvalidateActsCache();
+        }
+
+        var replayed = false;
+        var reverted = new List<string>();
+        if (s.ValueKind == JsonValueKind.Object)
+        {
+            replayed = s.TryGetProperty("replayed", out var rp) && rp.ValueKind == JsonValueKind.True;
+            if (s.TryGetProperty("reverted", out var rv) && rv.ValueKind == JsonValueKind.Array)
+                foreach (var line in rv.EnumerateArray())
+                    if (line.ValueKind == JsonValueKind.Object && Str(line, "product") is { Length: > 0 } id)
+                        reverted.Add(id);
+        }
+        return new InventoryVoidResult(replayed, reverted);
     }
 
     // 2026-10-27, аудит владельца В-2: акты всех касс (раньше «История списаний» и «Прошлые ревизии» владельца показывали только этот ПК).
@@ -151,7 +182,7 @@ public sealed class InventoryApiService : IInventoryApiService
                         continue;
                     var status = Str(s, "status");
                     var appliedAt = Str(s, "applied_at");
-                    var isApplied = appliedAt.Length > 0 || status.ToLowerInvariant() is "applied" or "done" or "completed" or "closed" or "posted";
+                    var isApplied = appliedAt.Length > 0 || status.ToLowerInvariant() is "applied" or "done" or "completed" or "closed" or "posted" or "voided"; // 2026-12-07: отменить можно только проведённый
                     var whenText = appliedAt.Length > 0 ? appliedAt : Str(s, "created_at");
                     var when = DateTimeOffset.TryParse(whenText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var w) ? w.UtcDateTime : DateTime.MinValue;
                     var by = Str(s, "created_by");
@@ -160,8 +191,14 @@ public sealed class InventoryApiService : IInventoryApiService
                         foreach (var l in ls.EnumerateArray())
                             if (l.ValueKind == JsonValueKind.Object)
                                 lines.Add(new InventoryActLine(Str(l, "product"), Str(l, "product_name"), Num(l, "quantity_before"), Num(l, "quantity_fact"), Num(l, "quantity_delta")));
+                    var voidedBy = Str(s, "voided_by");
                     acts.Add(new InventoryAct(Str(s, "id"), Str(s, "note"), status, isApplied, when, by,
-                        names.TryGetValue(by, out var nm) ? nm : "", lines));
+                        names.TryGetValue(by, out var nm) ? nm : "", lines)
+                    {
+                        // 2026-12-07: отмена на сервере (void) — когда и кто.
+                        VoidedUtc = DateTimeOffset.TryParse(Str(s, "voided_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var vw) ? vw.UtcDateTime : null,
+                        VoidedByName = names.TryGetValue(voidedBy, out var vn) ? vn : "",
+                    });
                 }
             }
 

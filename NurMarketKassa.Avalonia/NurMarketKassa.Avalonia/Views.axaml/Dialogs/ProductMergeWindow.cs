@@ -162,6 +162,8 @@ public sealed class ProductMergeWindow : Window
 
     public static async Task OpenAsync(Window owner, ProductMergeDeps? deps = null)
     {
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.MergeDuplicates))
+            return;
         var w = new ProductMergeWindow(deps);
         await w.ShowDialog(owner).ConfigureAwait(true);
     }

@@ -271,7 +271,17 @@ public sealed class BarcodesListViewUiTests : IDisposable
             printed.Should().HaveCount(1, "кнопка в строке печатает один товар");
             printed[0].ProductName.Should().Be(RowName(row));
             // «＋» у товара без штрихкода (каждый десятый) — создание кода
-            var noCode = Rows(view).First(r => r.GetVisualDescendants().OfType<Button>().Any(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Создать штрих-код"));
+            // 2026-12-07: над списком появились фильтры «Единица продажи / Наличие» — видно меньше строк, «каждая десятая без штрихкода» может быть ниже: прокручиваем до неё.
+            bool CanCreate(Border r) => r.GetVisualDescendants().OfType<Button>().Any(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Создать штрих-код");
+            Rows(view).Count.Should().BeGreaterThanOrEqualTo(5, "фильтры не должны съедать список");
+            var items = ListItems(view);
+            var scroll = items.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault() ?? items.GetVisualDescendants().OfType<ScrollViewer>().First();
+            for (var step = 0; step < 6 && !Rows(view).Any(CanCreate); step++)
+            {
+                scroll.Offset = scroll.Offset.WithY(scroll.Offset.Y + 120);
+                UiShot.Settle(4, 30);
+            }
+            var noCode = Rows(view).First(CanCreate);
             var create = noCode.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Создать штрих-код");
             var index = RowIndex(noCode);
             // 2026-11-23: строка могла быть создана ниже видимой части списка (под нижней панелью) — клик попал бы в чужую кнопку; сначала прокрутка к строке

@@ -4,7 +4,7 @@ using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.Services;
 
-// 2026-12-06 (ТЗ «склад лучше UMAG», волна 5): консигнация — товар от поставщика «на реализацию». Серверного признака консигнации в swagger нет (вопрос Умару, п. 6 ТЗ), поэтому:
+// 2026-12-06 (ТЗ «склад лучше UMAG», волна 5): консигнация — товар от поставщика «на реализацию». 2026-12-07: у прихода появился признак consignment (читаем и его); метка в комментарии остаётся для старых касс и сайта:
 //   • приход помечается в комментарии прихода — «[Консигнация]» (его видно на всех кассах и на сайте), долг при приёмке НЕ записывается (метка, не долг);
 //   • в журнале закупок этого ПК (PurchasesStore.Consignments) для каждого такого прихода лежит ConsignmentDoc: что и по какой цене получено, какие начисления долга
 //     за проданное (метка consign:<приход>-<n>) и какие возвраты непроданного уже сделаны — этим защищается от задвоения при повторе и обрыве.
@@ -33,8 +33,8 @@ public static class ConsignmentRules
     /// <summary>Читаемый номер начисления «КН-&lt;приход&gt;-&lt;n&gt;» (для экрана и журнала).</summary>
     public static string ChargeNumber(string receiptNumber, int n) => "КН-" + receiptNumber + "-" + n.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Приход на реализации: метка в комментарии на сервере или подпись «consignment» в журнале этого ПК.</summary>
-    public static bool IsConsignment(SupplierReceipt r, PurchaseReceiptNote? note) => note?.PayKind == "consignment" || HasMarker(r.Comment);
+    /// <summary>Приход на реализации: признак consignment или метка в комментарии на сервере, или подпись «consignment» в журнале этого ПК.</summary>
+    public static bool IsConsignment(SupplierReceipt r, PurchaseReceiptNote? note) => note?.PayKind == "consignment" || r.Consignment || HasMarker(r.Comment);
 
     public static double R3(double v) => Math.Round(v, 3, MidpointRounding.AwayFromZero);
 
@@ -113,7 +113,7 @@ public static class ConsignmentRules
     {
         var found = receipts.Where(r => r.CreatedAt is { } at && Math.Abs((at - purchaseAt).TotalSeconds) <= 3).OrderBy(r => Math.Abs((r.CreatedAt!.Value - purchaseAt).TotalSeconds)).FirstOrDefault();
         if (found is not null)
-            return HasMarker(found.Comment) || journal.Any(c => string.Equals(c.Id, found.Id, StringComparison.OrdinalIgnoreCase)) ? PurchaseCheck.Consignment : PurchaseCheck.Ordinary;
+            return found.Consignment || HasMarker(found.Comment) || journal.Any(c => string.Equals(c.Id, found.Id, StringComparison.OrdinalIgnoreCase)) ? PurchaseCheck.Consignment : PurchaseCheck.Ordinary;
         if (journal.Any(c => c.ReceivedAt is { } at && Math.Abs((at - purchaseAt).TotalSeconds) <= 3))
             return PurchaseCheck.Consignment;
         var oldest = receipts.Where(r => r.CreatedAt.HasValue).Select(r => r.CreatedAt!.Value).DefaultIfEmpty(DateTime.MaxValue).Min();
@@ -334,6 +334,48 @@ public sealed record ConsignmentStatus(ConsignmentDoc Doc, bool OnServer, bool S
     /// <summary>Всё закрыто: начислять и возвращать нечего (и нет переначисления, которое надо поправить).</summary>
     public bool Settled => SoldKnown && ChargesKnown && !Doc.HasPendingCharge && !Doc.HasPendingReturn && ToChargeQty <= ConsignmentRules.Eps && UnsoldQty <= ConsignmentRules.Eps
                            && OverchargedQty <= ConsignmentRules.Eps && OverchargedMoney <= ConsignmentRules.MoneyEps;
+}
+
+/// <summary>2026-12-07: «продано» из каждого прихода по партиям сервера — вместо распределения «по порядку», где это надёжно. sold_qty партии = всё, что из неё ушло, поэтому вычитаем
+/// возвращённое поставщику и не берём больше чистых продаж (продажи минус возвраты покупателей). null — опереться нельзя (не у каждой строки есть своя партия или количество партии
+/// не сходится со строкой): считается по продажам, как раньше. Уже начисленное по журналу этого ПК не пропадает, пока его покрывают продажи.</summary>
+public static class ConsignmentBatches
+{
+    public static Dictionary<string, double>? Sold(IReadOnlyList<ConsignmentDoc> docs, string productId, IReadOnlyList<StockBatch> batches,
+        IReadOnlyList<ConsignmentSaleEvent> events, IReadOnlyDictionary<string, double> byOrder)
+    {
+        var ordered = docs.OrderBy(d => d.ReceivedAt).ThenBy(d => d.Id, StringComparer.Ordinal).ToList();
+        if (ordered.Count == 0 || ordered[0].ReceivedAt is not { } first)
+            return null;
+        var netLeft = Math.Max(0, events.Where(e => e.At >= first).Sum(e => e.Delta));
+        var result = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var doc in ordered)
+        {
+            var lines = doc.Lines.Where(l => string.Equals(l.ProductId, productId, StringComparison.OrdinalIgnoreCase)).ToList();
+            var gone = 0.0;
+            foreach (var line in lines)
+            {
+                var own = batches.Where(b => line.ReceiptLineId.Length > 0 && string.Equals(b.ReceiptItemId, line.ReceiptLineId, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (own.Count == 0 || own.Any(b => b.SoldQty is null))
+                    return null;
+                var qtyIn = own.Sum(b => b.QtyIn);
+                double toPieces;
+                if (Math.Abs(qtyIn - line.Qty) <= ConsignmentRules.Eps)
+                    toPieces = line.Factor;
+                else if (Math.Abs(qtyIn - line.Qty * line.Factor) <= ConsignmentRules.Eps)
+                    toPieces = 1;
+                else
+                    return null;
+                gone += own.Sum(b => b.SoldQty!.Value) * toPieces;
+            }
+            var returned = lines.Count == 0 ? 0 : Math.Max(lines.Sum(l => l.Returned), doc.ReturnedLocalQty(productId)) * lines[0].Factor;
+            var take = Math.Min(Math.Max(0, gone - returned), netLeft);
+            netLeft -= take;
+            var charged = Math.Min(doc.ChargedQty(productId), byOrder.GetValueOrDefault(doc.Id));
+            result[doc.Id] = ConsignmentRules.R3(Math.Max(take, charged));
+        }
+        return result;
+    }
 }
 
 /// <summary>Расчёт «получено / продано / к начислению / непроданное» по строкам прихода.</summary>

@@ -130,6 +130,8 @@ public sealed class PhoneLinkSettingsView : Border
     {
         if (!PhoneLinkHost.IsListening || !PhoneLinkHost.CanManage())
             return;
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(TopLevel.GetTopLevel(this) as Window, NurMarketKassa.Services.FuncRights.UsePhoneScanner))
+            return;
         var window = new PhoneLinkPairWindow();
         if (TopLevel.GetTopLevel(this) is Window owner)
             await window.ShowDialog(owner).ConfigureAwait(true);

@@ -86,12 +86,24 @@ public partial class OwnerShellWindow
     private string TitleFor(Section section) =>
         _navTitles.TryGetValue(section.Key, out var title) ? title : section.Window.Title ?? section.Key;
 
+    private static readonly Dictionary<string, string> SectionRights = new(StringComparer.Ordinal)
+    {
+        ["timesheet"] = NurMarketKassa.Services.FuncRights.ViewTimesheet,
+        ["aiadvisor"] = NurMarketKassa.Services.FuncRights.UseAi,
+        ["siteeditor"] = NurMarketKassa.Services.FuncRights.ManageSite,
+        ["sitesettings"] = NurMarketKassa.Services.FuncRights.ManageSite,
+        ["sitecollections"] = NurMarketKassa.Services.FuncRights.ManageSite,
+    };
+
     private void OpenSection(string key, Func<Window> create)
     {
         // 2026-12-06 (владелец: «баг с модалкой!!!» — «Кабинет NurCRM» лёг поверх мастера «Массовая загрузка»): раздел — отдельное окно того же владельца, что и мастер, и показ
         // раздела (Show + Activate) поднимал его над незавершённым мастером. Пока мастер открыт, другой раздел не открываем (и не создаём — кабинет это тяжёлая страница):
         // мастер выводится вперёд. Сам мастер закрывается кнопкой «Закрыть»; нажатия мышью по затемнённому окну он и так возвращает вперёд (ModalWindowManager).
         if (BulkImportWizardWindow.ActivateIfOpen())
+            return;
+        // 2026-12-07: новые права сотрудника для разделов (программой владельца может пользоваться сотрудник).
+        if (SectionRights.TryGetValue(key, out var right) && !NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, right))
             return;
         var existing = _sections.FirstOrDefault(s => s.Key == key);
         if (existing is { Stale: true })

@@ -208,6 +208,9 @@ namespace NurMarketKassa.Models
         /// api/users/employees/ (2026-09-21), см. doc-comment у EmployeeAccessFlags.</summary>
         public EmployeeAccessFlags Access { get; set; } = new();
 
+        /// <summary>2026-12-07: поля can_* ответа как пришли (null — берётся из старого права). Нет ключа — сервер такого права не знает.</summary>
+        public IReadOnlyDictionary<string, bool?> CanFlags { get; set; } = new Dictionary<string, bool?>();
+
         // 2026-10-28: поля сотрудника из схемы сервера (EmployeeUpdate/UserList, openapi 26.10). Все необязательные: null — сервер
         // поля не вернул (не придумываем и не затираем при сохранении).
         public string? FirstName { get; set; }

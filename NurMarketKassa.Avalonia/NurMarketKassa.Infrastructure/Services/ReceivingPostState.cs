@@ -61,6 +61,9 @@ public sealed class ReceivingPostState
     /// DocNumber до отправки — только предварительный номер кассы.</summary>
     public string? ServerNumber { get; set; }
 
+    /// <summary>2026-12-07: касса компании, названная в расходе «оплачено сразу» — повтор того же прихода уходит с тем же телом. null — не называли.</summary>
+    public string? ExpenseCashboxId { get; set; }
+
     public Dictionary<string, StockPatchState> StockPatches { get; set; } = new();
     public Dictionary<string, double> CreatedSalePrice { get; set; } = new();
     public Dictionary<string, double> PriceBefore { get; set; } = new();

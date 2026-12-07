@@ -332,7 +332,8 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
     private string TotalOwedTextExact =>
         $"{Tr.T("Итого к оплате", "Жалпы төлөнө турган сумма", "Total due", "Ödenecek toplam", "Jami to'lanadigan summa")}: " +
         // 2026-10-19, К1: сумма — «64 500,00 сом» (MoneyText), как у владельца; сама сумма та же.
-        MoneyText.Som(DebtSales.Where(s => !s.RemainingUnknown).Sum(s => s.Amount))
+        // 2026-12-07: остаток есть только на сервере (долг без чека) — «Итого» по серверу, а не 0,00.
+        MoneyText.Som(ServerPayTotal > 0 ? ServerPayTotal : DebtSales.Where(s => !s.RemainingUnknown).Sum(s => s.Amount))
         // 2026-10-23 (аудит, круг 8, В-3): есть долг без продажи — сколько его в итоге (в кассе и в списке клиентов суммы расходились).
         // 2026-10-24 (приёмка, ПР-1): «(в т. ч. без продажи: Y; на проверку: Z)» — Z (похоже на двойную запись) тоже входит в итог, как на сервере.
         + NoSaleTotalNote(
@@ -548,6 +549,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
             ErrorMessage = "";
             SuccessMessage = "";
             _heldTotalText = DebtSales.Count > 0 ? TotalOwedTextNow : null; // 2026-11-26: на время чтения сервера «Итого» не прыгает в 0,00 (снимается при ответе / в finally)
+            _debtsLoadedFor = null; // 2026-12-07: пока читаем, пустой список не значит «чеков нет»
             DebtSales.Clear();
             DebtHistory.Clear();
             OnPropertyChanged(nameof(TotalOwedText));
@@ -597,6 +599,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
                 else
                     DebtHistory.Add(row);
             }
+            _debtsLoadedFor = clientId; // 2026-12-07
             _paidHistoryLoaded = false; // 2026-12-03: список перечитан — погашенные чеки для «Истории» читаются заново
             if (ShowHistory)
                 _ = LoadPaidDebtHistoryAsync(clientId, gen);
@@ -605,7 +608,8 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
             OnDebtSalesReloaded();
             // 2026-11-06 (Б2-2): сводка сервера (clients/debtors — «по чекам: 40») спорит со списком — говорим честно, а не показываем «Итого 0,00» молча.
             // Сводка устаревает после оплаты в этом окне (_debtSummaryStale) — тогда не сверяем.
-            if (!_debtSummaryStale && _debtByClient.TryGetValue(clientId, out var serverTotal) && !DebtSales.Any(r => r.RemainingUnknown))
+            // 2026-12-07: сервер насчитал больше — вместо «проверьте на сайте» работает «Оплатить долг суммой» (ServerPayTotal).
+            if (ServerPayTotal <= 0 && !_debtSummaryStale && _debtByClient.TryGetValue(clientId, out var serverTotal) && !DebtSales.Any(r => r.RemainingUnknown))
             {
                 var saleTotal = DebtSales.Where(r => !r.IsNoSale).Sum(r => r.Amount);
                 var allTotal = DebtSales.Sum(r => r.Amount);
@@ -783,9 +787,20 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
         try
         {
             var api = App.GetRequiredService<NurMarketApiClient>();
-            var data = await api.RequestAsync(System.Net.Http.HttpMethod.Get, $"api/main/clients/{Uri.EscapeDataString(clientId.Trim())}/deals/", null,
-                new Dictionary<string, string> { ["page_size"] = "500" }, ct).ConfigureAwait(true);
-            foreach (var deal in NurMarketApiClient.UnwrapList(data))
+            // 2026-12-07: все страницы — сервер может отдавать меньше 500 за раз, и старый долг без чека оставался на следующей.
+            var dealsPath = $"api/main/clients/{Uri.EscapeDataString(clientId.Trim())}/deals/";
+            var deals = new List<JsonElement>();
+            for (var page = 1; page <= 20; page++)
+            {
+                var query = new Dictionary<string, string> { ["page_size"] = "500" };
+                if (page > 1)
+                    query["page"] = page.ToString(CultureInfo.InvariantCulture);
+                var data = await api.RequestAsync(System.Net.Http.HttpMethod.Get, dealsPath, null, query, ct).ConfigureAwait(true);
+                deals.AddRange(NurMarketApiClient.UnwrapList(data));
+                if (!(data.ValueKind == JsonValueKind.Object && data.TryGetProperty("next", out var next) && next.ValueKind == JsonValueKind.String))
+                    break;
+            }
+            foreach (var deal in deals)
             {
                 if (deal.ValueKind != JsonValueKind.Object)
                     continue;
@@ -806,7 +821,11 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
                 // самой продажи («Предоплата тест» на 24 933 — двойник чека «Проверка фото»).
                 if (string.Equals(TryGetString(deal, "kind"), "sale", StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (TryGetDouble(deal, "remaining_debt") is not { } remaining || remaining <= 0.005)
+                var left = TryGetDouble(deal, "remaining_debt");
+                // 2026-12-07: в списке нет remaining_debt у сделки-долга — берём из её карточки (сумма сделки не годится: не видны уже внесённые платежи).
+                if (left is null && string.Equals(TryGetString(deal, "kind"), "debt", StringComparison.OrdinalIgnoreCase))
+                    left = TryGetDouble(await api.RequestAsync(System.Net.Http.HttpMethod.Get, dealsPath + Uri.EscapeDataString(id) + "/", null, null, ct).ConfigureAwait(true), "remaining_debt");
+                if (left is not { } remaining || remaining <= 0.005)
                     continue;
                 DateTimeOffset.TryParse(TryGetString(deal, "created_at"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var created);
                 var original = TryGetDouble(deal, "debt_amount") is { } da && da > 0 ? da : TryGetDouble(deal, "amount") ?? remaining;
@@ -850,7 +869,8 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
                     IsNoSale = true,
                     CreatedAt = created,
                     DateDisplay = created == default ? "" : created.LocalDateTime.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
-                    FirstItemName = Tr.T("Долг без продажи", "Сатуусуз карыз", "Debt without a sale", "Satışsız borç", "Sotuvsiz qarz") + (note.Length > 0 ? " — " + note : ""),
+                    // 2026-12-07 (долг клиента из прежней программы без чека): подпись «Долг без чека (перенос)».
+                    FirstItemName = Tr.T("Долг без чека (перенос)", "Чексиз карыз (которуп келинген)", "Debt without a receipt (transferred)", "Fişsiz borç (aktarılan)", "Cheksiz qarz (ko'chirilgan)") + (note.Length > 0 ? " — " + note : ""),
                     Amount = remaining,
                     AmountDisplay = MoneyText.Som(remaining),
                     AmountToPayText = DebtSaleRow.InputText(remaining),
@@ -1355,8 +1375,9 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
         {
             if (App.AppHost?.Services.GetService<ClientDebtsApiService>() is not { } api)
                 return;
+            var paySeq = _paySeq;
             var debtors = await api.GetDebtorsAsync(0.01, ct).ConfigureAwait(true);
-            if (ct.IsCancellationRequested)
+            if (ct.IsCancellationRequested || paySeq != _paySeq) // 2026-12-07: пока читали, прошла оплата — эти суммы уже старые
                 return;
             _debtByClient = debtors.Where(d => d.DebtTotal > 0.005 && !string.IsNullOrWhiteSpace(d.ClientId))
                 .GroupBy(d => d.ClientId, StringComparer.OrdinalIgnoreCase)
@@ -1372,6 +1393,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
             _oldestDebtByClient = oldest;
             _debtSummaryStale = false; // 2026-11-06 (Б2-2): сводка свежая
             ApplyClientFilter();
+            OnDebtSummaryArrived(); // 2026-12-07: «Оплатить долг суммой», когда сервер насчитал больше строк окна
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

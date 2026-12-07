@@ -27,6 +27,9 @@ public interface IConsignmentGateway
     /// <summary>Продажи (+) и возвраты покупателей (−) товара с момента <paramref name="since"/>. null — прочитано не полностью (нельзя считать «продано»).</summary>
     Task<IReadOnlyList<ConsignmentSaleEvent>?> SaleEventsAsync(string productId, DateTime since, CancellationToken ct);
 
+    /// <summary>2026-12-07: партии товара сервера, если по ним можно считать «продано» с момента <paramref name="since"/>; null — партий нет или были списания / недостачи / перемещения.</summary>
+    Task<IReadOnlyList<StockBatch>?> BatchesAsync(string productId, DateTime since, CancellationToken ct) => Task.FromResult<IReadOnlyList<StockBatch>?>(null);
+
     /// <summary>Сделки-долги поставщика (все страницы). Исключение — не прочитано (начислять нельзя).</summary>
     Task<IReadOnlyList<SupplierDeal>> DealsAsync(string supplierId, CancellationToken ct);
 
@@ -116,6 +119,33 @@ public sealed class ConsignmentGateway(NurMarketApiClient api) : IConsignmentGat
                 return null; // операций слишком много — прочитаны не все
         }
         return events;
+    }
+
+    public async Task<IReadOnlyList<StockBatch>?> BatchesAsync(string productId, DateTime since, CancellationToken ct)
+    {
+        if (!ServerStock.BatchesOn)
+            return null;
+        try
+        {
+            var batches = await StockServerApi.BatchesAsync(productId, false, api, ct).ConfigureAwait(false);
+            if (batches.All(b => b.ReceiptItemId.Length == 0 || b.SoldQty is null))
+                return null; // партии без связи со строками прихода (приняты раньше)
+            // «ушло из партии» включает списания, недостачи ревизии и перемещения — отдельно сервер их по партиям не показывает: были такие операции — не опираемся.
+            var source = new ProductHistoryApi(api);
+            foreach (var group in new[] { ProductMovementGroup.WriteOff, ProductMovementGroup.Count, ProductMovementGroup.Transfer })
+            {
+                var page = await source.MovementsAsync(productId, 1, 200, since.Date, group, ct).ConfigureAwait(false);
+                if (page.HasMore(0) || page.Rows.Any(m => m.At.LocalDateTime >= since && ProductHistoryText.GroupOf(m.Type, m.MovementType) == group
+                        && (group == ProductMovementGroup.WriteOff || !(m.Before is { } b && m.After is { } a ? a >= b : m.Quantity >= 0))))
+                    return null;
+            }
+            return batches;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            PosLogger.Log($"Консигнация: партии товара {productId} не прочитаны ({ex.GetType().Name}: {ex.Message}) — считаем по продажам.", "WARNING");
+            return null;
+        }
     }
 
     public async Task<IReadOnlyList<SupplierDeal>> DealsAsync(string supplierId, CancellationToken ct) =>
@@ -287,7 +317,7 @@ public sealed class ConsignmentService
             docs.Add((d, r is not null));
         }
         if (receipts is not null)
-            foreach (var r in receipts.Where(r => r.Id.Length > 0 && ConsignmentRules.HasMarker(r.Comment) && ConsignmentDoc.LinesOf(r).Count > 0
+            foreach (var r in receipts.Where(r => r.Id.Length > 0 && (r.Consignment || ConsignmentRules.HasMarker(r.Comment)) && ConsignmentDoc.LinesOf(r).Count > 0
                                                   && !local.Any(c => string.Equals(c.Id, r.Id, StringComparison.OrdinalIgnoreCase))))
                 docs.Add((ConsignmentDoc.FromReceipt(r), true));
 
@@ -375,6 +405,10 @@ public sealed class ConsignmentService
                 continue;
             }
             var alloc = ConsignmentFifo.Allocate(lots.Select(x => new ConsignmentLot(x.Doc.Id, x.Doc.ReceivedAt!.Value, ConsignmentRules.R3(ConsignmentCalc.Capacities(x.Doc, p).Sum()))).ToList(), events);
+            // 2026-12-07: сервер знает, из какой партии (строки прихода) ушёл товар — берём это вместо распределения «по порядку».
+            if (await _gateway.BatchesAsync(p, lots.Min(x => x.Doc.ReceivedAt!.Value), ct).ConfigureAwait(false) is { } batches
+                && ConsignmentBatches.Sold(lots.Select(x => x.Doc).ToList(), p, batches, events, alloc) is { } byBatches)
+                alloc = byBatches;
             foreach (var x in lots)
             {
                 if (!sold.TryGetValue(x.Doc.Id, out var map))

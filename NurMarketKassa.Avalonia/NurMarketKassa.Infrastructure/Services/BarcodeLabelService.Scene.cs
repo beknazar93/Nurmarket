@@ -54,9 +54,9 @@ public static partial class BarcodeLabelService
                 AddQrScene(items, rect.X, rect.Y, rect.W, rect.H, barcode, template.BarcodeMargin);
             else
             {
-                var digitsHeight = template.BarcodeShowDigits ? Math.Min(rect.H * 0.22f, 16f) : 0f;
+                var (digitsHeight, digitsFont) = DigitsBand(template, rect.H);
                 AddLinearScene(items, rect.X, rect.Y, rect.W, rect.H, MmToPx(template.WidthMm), barcode, template.BarcodeFormat,
-                    template.BarcodeMargin, digitsHeight, Math.Clamp(digitsHeight * 0.72f, 6f, 14f), template.BarcodeModuleDots);
+                    template.BarcodeMargin, digitsHeight, digitsFont, template.BarcodeModuleDots);
             }
         }
 

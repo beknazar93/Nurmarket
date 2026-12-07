@@ -15,6 +15,41 @@ public static class PriceTagTemplateStore
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
+    private static readonly string MarkerPath = Path.Combine(
+        NurMarketKassa.Services.AppPaths.Roaming,
+        NurMarketKassa.Services.AppMode.DataFolderName, "price-tag-template.migrated");
+
+    /// <summary>2026-12-07 (окно «Массовая печать ценников» убрано, владелец: «единый редактор, шаблоны»): прежний «Свой» шаблон ценника, ещё не перенесённый в «Мои шаблоны»
+    /// (<see cref="LabelDesignLibrary.MigrateOldPriceTagTemplate"/>). null — файла нет или уже перенесён. Сам файл не удаляется (ничего не теряется).</summary>
+    public static LabelTemplate? TakeForMigration()
+    {
+        try
+        {
+            if (!File.Exists(FilePath) || File.Exists(MarkerPath))
+                return null;
+            var template = JsonSerializer.Deserialize<LabelTemplate>(File.ReadAllText(FilePath), JsonOptions);
+            return template;
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Price tag template migration read failed: {ex.GetType().Name}", "WARNING");
+            return null;
+        }
+    }
+
+    /// <summary>Отметить, что прежний шаблон ценника перенесён (повторно не переносится, даже если его удалили из «Моих шаблонов»).</summary>
+    public static void MarkMigrated()
+    {
+        try
+        {
+            File.WriteAllText(MarkerPath, "1");
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Price tag template migration marker failed: {ex.GetType().Name}", "WARNING");
+        }
+    }
+
     public static LabelTemplate Load()
     {
         try

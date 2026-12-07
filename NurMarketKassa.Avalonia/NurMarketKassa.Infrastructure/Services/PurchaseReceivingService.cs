@@ -221,6 +221,14 @@ public sealed class PurchaseReceivingService
             }
         }
 
+        // 2026-12-07: расход «оплачено сразу» — с названной кассой компании; выбирается до первой отправки и хранится в задаче (повтор — то же тело).
+        if (CompanyCashbox.Needed(body))
+        {
+            if (st.ReceiptOutcome is ReceivingReceiptOutcome.NotSent or ReceivingReceiptOutcome.Rejected)
+                st.ExpenseCashboxId = await CompanyCashbox.CurrentIdAsync(ct).ConfigureAwait(false);
+            if (st.ExpenseCashboxId is { Length: > 0 } cashbox)
+                body["cashbox"] = cashbox;
+        }
         var sendKey = st.BeginSend();
         body["idempotency_key"] = sendKey;
         if (st.AllowDuplicate)
@@ -415,7 +423,12 @@ public sealed class PurchaseReceivingService
         }
         // 2026-12-04 (В12): комментарий кассира к приходу.
         if (st?.UserComment is { Length: > 0 } note)
+        {
             parts.Add("комментарий: " + note);
+            // 2026-12-07: у прихода на сервере появился признак консигнации; метка в комментарии остаётся (старые кассы и сайт).
+            if (ConsignmentRules.HasMarker(note))
+                body["consignment"] = true;
+        }
         // 2026-11-06: офлайн-приход — сервер сам ставит дату документа (поля «время прихода» в POST suppliers/{id}/receipt/ нет, вопрос Умару), поэтому настоящее время
         // приёма сохраняем в комментарии документа. Пометка считается один раз на ключ — повтор уходит с тем же телом.
         if (st?.GetOrMakeDelayNote(DateTime.Now) is { } delayNote)
@@ -1436,6 +1449,8 @@ public sealed class PurchaseReceivingService
             {
                 body["idempotency_key"] = _pendingReceiptKey.Get(signature);
                 receiptKey = body["idempotency_key"] as string;
+                if (CompanyCashbox.Needed(body) && await CompanyCashbox.CurrentIdAsync(ct).ConfigureAwait(false) is { } cashbox)
+                    body["cashbox"] = cashbox; // 2026-12-07
                 await AddDocumentFieldsAsync(body, receiptKey!, null, ct).ConfigureAwait(false);
                 AppendVariantNotes(body, ready); // 2026-11-20
                 AppendCarcassNotes(body, ready); // 2026-11-26: «Выход мяса при приходе»

@@ -11,6 +11,16 @@ public static class LabelTemplateStore
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
+    /// <summary>2026-12-07: рабочий шаблон редактора уже сохранён на этом компьютере (файл есть). Нужен «Печати»: у кого шаблон есть, печатается он (QuickLabelSettings.CreateDefault).</summary>
+    public static bool Exists
+    {
+        get
+        {
+            try { return File.Exists(FilePath); }
+            catch (IOException) { return false; }
+        }
+    }
+
     public static LabelTemplate Load()
     {
         try

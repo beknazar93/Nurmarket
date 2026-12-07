@@ -103,6 +103,7 @@ public sealed partial class UserPreferences
                 RentalEnabled = RentalEnabled, // 2026-11-20
                 CarcassYieldEnabled = CarcassYieldEnabled, // 2026-11-26: модуль «Выход мяса при приходе»
                 PluCatalogEnabled = PluCatalogEnabled, // 2026-11-28: модуль «PLU весовых товаров в каталоге»
+                HeaderCashEnabled = HeaderCashEnabled, // 2026-12-07: «Сумма кассы наверху»
                 ScalesUnlocked = ScalesUnlocked,
                 ScalesGraceUntil = ScalesGraceUntil, // 2026-11-30 (задача I): льгота «Весов» для тех, кто уже пользовался
                 BulkPriceTagKind = BulkPriceTagKind,
@@ -520,6 +521,7 @@ public sealed partial class UserPreferences
         public bool? RentalEnabled { get; set; } // 2026-11-20
         public bool? CarcassYieldEnabled { get; set; } // 2026-11-26
         public bool? PluCatalogEnabled { get; set; } // 2026-11-28
+        public bool? HeaderCashEnabled { get; set; } // 2026-12-07
         public bool? ScalesUnlocked { get; set; }
         public DateTime? ScalesGraceUntil { get; set; } // 2026-11-30
         public int? BulkPriceTagKind { get; set; }

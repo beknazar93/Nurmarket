@@ -84,6 +84,16 @@ public sealed class StockActReversalTests : IDisposable
         public Task<InventorySessionInfo?> GetSessionAsync(string sessionId, CancellationToken ct = default) =>
             Task.FromResult<InventorySessionInfo?>(new InventorySessionInfo(sessionId, Sessions[sessionId].Applied ? "applied" : "draft", Sessions[sessionId].Applied));
 
+        // 2026-12-07: отмена самим сервером; null — сервер не умеет (остальные проверки идут старым путём).
+        public Func<string, InventoryVoidResult?>? Void;
+        public readonly List<(string Id, string Reason)> Voids = new();
+
+        public Task<InventoryVoidResult?> VoidSessionAsync(string sessionId, string reason, CancellationToken ct = default)
+        {
+            Voids.Add((sessionId, reason));
+            return Task.FromResult(Void?.Invoke(sessionId));
+        }
+
         public Task<IReadOnlyList<InventoryAct>?> ListActsAsync(CancellationToken ct = default)
         {
             var list = Seed.Concat(Sessions.Select(s => new InventoryAct(s.Key, s.Value.Note, s.Value.Applied ? "applied" : "draft", s.Value.Applied, DateTime.UtcNow, "u1", "Админ", Array.Empty<InventoryActLine>())))
@@ -260,6 +270,43 @@ public sealed class StockActReversalTests : IDisposable
         undo.Ok.Should().BeFalse();
         undo.Message.Should().Contain("отмену");
         _inv.Created.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task The_server_void_is_used_and_no_reverse_document_is_created()
+    {
+        var a = Product("a", 7);
+        _inv.Seed.Add(Act("S1", "Списание: Подарок (3)", true, (a, -3)));
+        _inv.Void = _ => new InventoryVoidResult(false, new[] { a });
+
+        var result = await StockActReversal.CancelAsync(new[] { "S1" }, "ошибся", "Админ");
+
+        result.Ok.Should().BeTrue(result.Message);
+        _inv.Voids.Should().Equal(("S1", "ошибся"));
+        _inv.Created.Should().Be(0, "остаток возвращает сервер");
+    }
+
+    [Fact]
+    public async Task An_expired_void_window_is_explained_and_nothing_is_changed()
+    {
+        var a = Product("a", 7);
+        _inv.Seed.Add(Act("S1", "Списание: Подарок (3)", true, (a, -3)));
+        _inv.Void = _ => throw new ApiException("поздно", 400, JsonDocument.Parse("{\"code\":\"void_window_expired\"}").RootElement.Clone());
+
+        var result = await StockActReversal.CancelAsync(new[] { "S1" }, "ошибся", "Админ");
+
+        result.Ok.Should().BeFalse();
+        result.Message.Should().Contain(StockActReversal.WindowExpiredText());
+        _inv.Created.Should().Be(0, "обратным актом 7 суток не обходим");
+        _stocks.Values[a].Should().Be(7);
+    }
+
+    [Fact]
+    public void An_act_voided_by_the_server_is_shown_as_cancelled()
+    {
+        var voided = Act("S1", "Списание: Подарок (3)", true, ("a", -3)) with { VoidedUtc = DateTime.UtcNow, VoidedByName = "Админ" };
+
+        new StockActReversal.CancelIndex(new[] { voided }).StateOf(voided).Should().Be(StockActReversal.ActState.Cancelled);
     }
 
     [Fact]

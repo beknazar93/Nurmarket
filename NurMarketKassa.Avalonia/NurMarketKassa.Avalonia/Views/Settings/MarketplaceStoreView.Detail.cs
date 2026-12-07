@@ -627,7 +627,7 @@ public sealed partial class MarketplaceStoreView
             left.Children.Add(DetailSection(Tr.T("Как это работает", "Бул кандай иштейт", "How it works", "Nasıl çalışır", "Qanday ishlaydi"), new MarketplaceMockDemoPlayer(item.MockDemo, item.IconColor)));
         if (!string.IsNullOrWhiteSpace(item.LongDescription))
             // 2026-11-22: у общих карточек модулей этот раздел — «Что делает» (MarketplaceModuleContent), у остальных прежнее «Описание».
-            left.Children.Add(DetailSection(item.Id.StartsWith("module:", StringComparison.Ordinal) || item.Id.StartsWith("pack:", StringComparison.Ordinal)
+            left.Children.Add(DetailSection(item.Id.StartsWith("module:", StringComparison.Ordinal) || item.Id.StartsWith("pack:", StringComparison.Ordinal) || item.Id.StartsWith("func:", StringComparison.Ordinal) // 2026-12-07
                 ? Tr.T("Что делает", "Эмне кылат", "What it does", "Ne yapar", "Nima qiladi")
                 : Tr.T("Описание", "Сүрөттөмө", "Description", "Açıklama", "Tavsif"), BodyText(item.LongDescription)));
 

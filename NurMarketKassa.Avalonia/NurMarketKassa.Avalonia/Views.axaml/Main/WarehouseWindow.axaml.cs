@@ -696,6 +696,8 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         // 2026-11-01 (контрольный аудит, С2-16): двойной клик не заводит два документа перемещения подряд.
         if (Environment.TickCount64 - _lastCreateTransferTick is >= 0 and < 1500)
             return;
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.TransferStock))
+            return;
         _lastCreateTransferTick = Environment.TickCount64;
         var id = StockTransferService.Instance.CreateTransfer(
             fromPlaceId: null, toPlaceId: null,

@@ -76,7 +76,7 @@ public sealed partial class InvoiceDocumentWindow : Window
         _supplier = supplier;
         _context = context;
         _docNumber = DocumentNumbering.ReceiptText(r); // 2026-11-01: number_display сервера, если есть
-        _pay = ReceiptEditPlanner.PayKindOf(note?.PayKind, debtRecorded, r.PaymentType, r.Comment); // 2026-12-06: консигнацию узнаём и по метке в комментарии (ревью денег, п. 4). 2026-11-26: приход с другого ПК/сайта — способ оплаты из ответа сервера (payment_type), иначе возмещение по умолчанию «без возмещения» и долг не уменьшался
+        _pay = ReceiptEditPlanner.PayKindOf(note?.PayKind, debtRecorded, r.PaymentType, r.Comment, r.Consignment); // 2026-12-06: консигнацию узнаём и по метке в комментарии (ревью денег, п. 4). 2026-11-26: приход с другого ПК/сайта — способ оплаты из ответа сервера (payment_type), иначе возмещение по умолчанию «без возмещения» и долг не уменьшался
         _showMoney = WarehouseWindow.RevisionShowPurchase;
         _baseFingerprint = InvoiceMath.Fingerprint(r);
         _baseVersion = _store.Version(r.Id);

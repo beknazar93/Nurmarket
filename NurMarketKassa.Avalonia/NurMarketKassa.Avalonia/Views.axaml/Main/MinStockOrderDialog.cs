@@ -70,6 +70,8 @@ public sealed class MinStockOrderDialog : Window
     /// <summary>Открыть окно: данные (каталог кассы, поставщики сервера) собираются после показа.</summary>
     public static async Task OpenAsync(Window owner)
     {
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.PurchaseOrders))
+            return;
         var dialog = new MinStockOrderDialog();
         dialog.Opened += async (_, _) => await dialog.LoadAsync().ConfigureAwait(true);
         await dialog.ShowDialog(owner).ConfigureAwait(true);
@@ -108,12 +110,27 @@ public sealed class MinStockOrderDialog : Window
         SetData(groups, suppliers);
     }
 
-    /// <summary>Поставщик товара по спискам товаров поставщиков (suppliers/{id}/products/) — для товаров, у которых в карточке поставщик не указан. Не больше 40
-    /// поставщиков, по 4 запроса сразу, всё не дольше 25 с; не ответил — товар остаётся «Без поставщика».</summary>
-    private static async Task<Dictionary<string, SupplierInfo>> SupplierByProductAsync(SupplierApiService svc, IReadOnlyList<SupplierInfo> suppliers, HashSet<string> wanted)
+    /// <summary>Поставщик товара для тех, у кого он не указан в карточке: 2026-12-07 — по последнему приходу (products/last-suppliers/, один запрос);
+    /// сервер этого не умеет — по спискам товаров поставщиков (suppliers/{id}/products/): не больше 40 поставщиков, по 4 запроса сразу, всё не дольше 25 с;
+    /// не ответил — товар остаётся «Без поставщика».</summary>
+    internal static async Task<Dictionary<string, SupplierInfo>> SupplierByProductAsync(SupplierApiService svc, IReadOnlyList<SupplierInfo> suppliers, HashSet<string> wanted)
     {
         var map = new Dictionary<string, SupplierInfo>(StringComparer.OrdinalIgnoreCase);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        try
+        {
+            if (await svc.GetLastSuppliersAsync(wanted, cts.Token).ConfigureAwait(true) is { } last)
+            {
+                foreach (var (product, supplierId) in last)
+                    if (suppliers.FirstOrDefault(s => string.Equals(s.Id, supplierId, StringComparison.OrdinalIgnoreCase)) is { } found)
+                        map[product] = found;
+                return map;
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Заказ по минимуму: последний поставщик не получен ({ex.GetType().Name}).", "WARNING");
+        }
         using var gate = new SemaphoreSlim(4);
         var tasks = suppliers.Take(40).Select(async supplier =>
         {

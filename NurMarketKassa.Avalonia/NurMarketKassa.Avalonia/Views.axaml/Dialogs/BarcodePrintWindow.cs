@@ -146,6 +146,9 @@ public sealed partial class BarcodePrintView : UserControl
     /// <summary>2026-11-21: задан во вкладке «Ценники и штрихкоды» (LabelsHubView) — «Редактор этикетки…» переключает её на режим «Редактор».</summary>
     public Action? OpenEditorRequested { get; set; }
 
+    /// <summary>2026-12-07: задан во вкладке «Ценники и штрихкоды» — кнопка «Шаблоны ценников…» переключает её на режим «Шаблоны».</summary>
+    public Action? OpenTemplatesRequested { get; set; }
+
     /// <summary>2026-11-21: подставить шаблон из режима «Редактор»/«Шаблоны» (после сохранения) и перерисовать настройки и предпросмотр.</summary>
     internal void ReloadTemplate()
     {
@@ -165,8 +168,8 @@ public sealed partial class BarcodePrintView : UserControl
     /// <summary>2026-11-11: подвал — страницы, ход печати, состояние; для окна кладётся в ModalShell.Hint, во встроенном виде стоит внизу элемента.</summary>
     public Control HintBar { get; }
 
-    /// <summary>2026-11-11: «Виды ценников…» — кнопка подвала.</summary>
-    public Button LegacyButton { get; }
+    /// <summary>2026-11-11: кнопка подвала; с 2026-12-07 «Шаблоны ценников…» (было «Массовая печать ценников…»).</summary>
+    public Button TemplatesButton { get; }
 
     private bool _narrowToolbar;
     private bool _settingsUserOpen;
@@ -194,6 +197,17 @@ public sealed partial class BarcodePrintView : UserControl
     /// <summary>2026-11-11: во вкладке «Штрихкоды» на 1024 точках панель «поиск · фильтры · категория · сканер» оставляла строке поиска ~70 px. Ниже 1100 px ширины элемента
     /// подписи фильтров, «Сканер…» и ширина списка категорий короче — поиск шире 250 px. В окне «Печать штрихкодов и ценников» (1232 px) вид прежний.</summary>
     private Grid _toolbar = null!;
+
+    /// <summary>2026-12-07 (владелец: «добавь сверху как в складе весовые штучные итд» на вкладке «Штрихкоды»): «Единица продажи» и «Наличие» — только во вкладке/разделе
+    /// (embedded); окно «Печать штрихкодов и ценников» остаётся прежним. Правила — <see cref="ProductListFilters"/>, общие со складом; в настройках не запоминаются.</summary>
+    private readonly ProductKindFilterBar _kindFilter = new("Print", compact: true);
+
+    /// <summary>2026-12-07: на низком окне (1024×600, список уже еле виден) ряд фильтров прячется за кнопку «Фильтры» в нижней строке (всплывающее окно); на высоком — ряд под поиском.</summary>
+    private Panel? _kindHost;
+    private Button? _kindButton;
+
+    /// <summary>Фильтры «Единица продажи» и «Наличие» (для проверок).</summary>
+    public ProductKindFilterBar KindFilter => _kindFilter;
     private Control _filterSegmentCtl = null!;
     private Control _viewToggle = null!;
     private Grid? _bottomBar;
@@ -263,6 +277,48 @@ public sealed partial class BarcodePrintView : UserControl
             Grid.SetColumn(_viewToggle, _tightToolbar ? 2 : 4);
             _toolbar.Children.Add(_viewToggle);
         }
+    }
+
+    /// <summary>2026-12-07: фильтры «Единица продажи / Наличие» — рядом с поиском (высокое окно) или в окошке по кнопке «Фильтры» в нижней строке (низкое: 1024×600 отдавало ряду 40 px из ~200 px списка).</summary>
+    private void PlaceKindFilter(bool popup)
+    {
+        if (_bottomBar is null || _kindHost is null)
+            return;
+        if (_kindButton is null)
+        {
+            _kindButton = new Button { MinHeight = 44, Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), FontSize = 13.5, FontWeight = FontWeight.SemiBold, Focusable = false, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Name = "PrintKindFilterButton" };
+            _kindButton.Classes.Add("sec-outline");
+            _kindButton.Flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, Content = new Border { MaxWidth = 560, Padding = new Thickness(4) } };
+            _bottomBar.ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto");
+            Grid.SetColumn(_kindButton, 3);
+            _kindButton.IsVisible = false;
+            _bottomBar.Children.Add(_kindButton);
+            _kindFilter.Changed += UpdateKindButton;
+        }
+        var host = (Border)((Flyout)_kindButton.Flyout!).Content!;
+        if (popup)
+        {
+            if (_kindFilter.Parent == _kindHost)
+            {
+                _kindHost.Children.Remove(_kindFilter);
+                host.Child = _kindFilter;
+            }
+        }
+        else if (host.Child == _kindFilter)
+        {
+            host.Child = null;
+            _kindHost.Children.Add(_kindFilter);
+        }
+        _kindButton.IsVisible = popup;
+        UpdateKindButton();
+    }
+
+    private void UpdateKindButton()
+    {
+        if (_kindButton is null)
+            return;
+        var caption = T("Фильтры", "Чыпкалар", "Filters", "Filtreler", "Filtrlar");
+        _kindButton.Content = _kindFilter.IsActive ? caption + " ●" : caption;
     }
 
     private void ApplyToolbarWidth(bool narrow)
@@ -685,18 +741,29 @@ public sealed partial class BarcodePrintView : UserControl
         hint.Children.Add(_progress);
         hint.Children.Add(_cancelPrintButton);
         hint.Children.Add(_status);
-        var legacy = Ghost(T("Массовая печать ценников…", "Баа белгилерин массалык басып чыгаруу…", "Bulk price tag printing…", "Toplu fiyat etiketi yazdırma…", "Narx yorliqlarini ommaviy chop etish…")); // 2026-11-12 (Д-18): подпись кнопки = название окна, которое она открывает
-        ToolTip.SetTip(legacy, T("Прежнее окно: готовые виды ценников (простой, подробный, с QR)", "Мурунку терезе: даяр баа белгилеринин түрлөрү (жөнөкөй, толук, QR менен)",
-            "The previous window: ready-made price tag styles (simple, detailed, with QR)", "Önceki pencere: hazır fiyat etiketi türleri (basit, ayrıntılı, QR'lı)", "Avvalgi oyna: tayyor narx yorliqlari turlari (oddiy, batafsil, QR bilan)"));
-        legacy.Click += async (_, _) => await BulkPriceTagPrintDialog.OpenLegacy(Host).ConfigureAwait(true);
+        // 2026-12-07 (владелец: «почему массовая печать ценников открывает другое и другой редактор! где единый редактор? где шаблоны!»): окно «Массовая печать ценников»
+        // убрано — его виды (Простой / Со штрихкодом / Акция / Подробный / QR / Хозтовары) стали готовыми шаблонами единого редактора; кнопка ведёт в режим «Шаблоны».
+        var legacy = Ghost(T("Шаблоны ценников…", "Баа белгилеринин шаблондору…", "Price tag templates…", "Fiyat etiketi şablonları…", "Narx yorliqlari shablonlari…"));
+        ToolTip.SetTip(legacy, T("Готовые и свои шаблоны ценников и этикеток: простой, подробный, с QR, с акцией — единый редактор", "Даяр жана өз баа белгилеринин жана этикеткалардын шаблондору: жөнөкөй, толук, QR менен, акция менен — бирдиктүү редактор",
+            "Ready and your own price tag and label templates: simple, detailed, with QR, promo — the single editor", "Hazır ve kendi fiyat etiketi ve etiket şablonlarınız: basit, ayrıntılı, QR'lı, kampanyalı — tek düzenleyici", "Tayyor va o'z narx yorlig'i va yorliq shablonlari: oddiy, batafsil, QR bilan, aksiya bilan — yagona muharrir"));
+        legacy.Click += (_, _) => OpenTemplatesRequested?.Invoke();
+        legacy.IsVisible = embedded; // отдельное окно без вкладки «Шаблоны» — кнопка скрыта
         HintBar = hint;
-        LegacyButton = legacy;
+        TemplatesButton = legacy;
 
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") };
         Grid.SetRow(_settingsCard, 1);
         Grid.SetRow(selBar, 2);
         Grid.SetRow(gridHost, 3);
-        root.Children.Add(toolbar);
+        if (embedded)
+        {
+            _kindFilter.Changed += () => ApplyFilter();
+            _kindFilter.Margin = new Thickness(0, 0, 0, 2);
+            _kindHost = new StackPanel { Children = { toolbar, _kindFilter } };
+            root.Children.Add(_kindHost); // 2026-12-07: фильтры как в складе — под строкой поиска
+        }
+        else
+            root.Children.Add(toolbar);
         root.Children.Add(_settingsCard);
         root.Children.Add(selBar);
         root.Children.Add(gridHost);
@@ -863,6 +930,7 @@ public sealed partial class BarcodePrintView : UserControl
         }
         // 2026-11-22: на низком окне вкладки переключатель — в нижней строке (рядом с «Виды ценников…», её высота уже занята): в панели инструментов на 1024 px он сжимал поиск до 64–104 px.
         PlaceViewToggle(lowWindow && _bottomBar != null);
+        PlaceKindFilter(lowWindow && _bottomBar != null);
         SetViewToggleCompact(lowWindow);
         // 2026-11-20: порог без гистерезиса 1100/1180 — на ширине внутри окна режим зависел от пути (после «масштаб 90→100→90 %» подписи были другими, чем при открытии); режим — функция только ширины
         // 2026-11-20: во вкладке без боковой панели короткие подписи и ниже SideOnWidth — иначе при расширении режим мигал бы Т→Ф (1100) → Т (панель включилась, список 888) → Ф (список 1100): 3 раза за проход, а на 1100–1240 поиск ужимался до ~90 px

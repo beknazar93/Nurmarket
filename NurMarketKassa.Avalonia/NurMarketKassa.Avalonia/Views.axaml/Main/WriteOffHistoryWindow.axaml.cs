@@ -122,8 +122,8 @@ public partial class WriteOffHistoryWindow : Window
         // 2026-12-06 (волна 4): отменённый акт — строка бледная (название и причина ещё и зачёркнуты).
         CancelActButton.Content = Tr.T("Отменить акт", "Актыны жокко чыгаруу", "Cancel document", "Belgeyi iptal et", "Hujjatni bekor qilish");
         CancelActButton.IsVisible = StockActCancelFlow.CanOffer;
-        ToolTip.SetTip(CancelActButton, Tr.T("Отметьте строку акта: создаст обратный акт и вернёт остатки. Только владелец и администратор.", "Актынын сабын белгилеңиз: кайтарым акт түзүп, калдыкты кайтарат. Ээси жана администратор гана.",
-            "Tick a row of the document: creates a reverse document and restores the stock. Owner and administrator only.", "Belgenin satırını işaretleyin: ters belge oluşturur ve stoğu geri verir. Yalnızca sahip ve yönetici.", "Hujjat qatorini belgilang: teskari hujjat yaratib, qoldiqni qaytaradi. Faqat egasi va administrator."));
+        ToolTip.SetTip(CancelActButton, Tr.T("Отметьте строку акта: акт отменится и остатки вернутся. Только владелец и администратор, не позже 7 суток.", "Актынын сабын белгилеңиз: акт жокко чыгарылып, калдык кайтат. Ээси жана администратор гана, 7 суткадан кечиктирбей.",
+            "Tick a row of the document: it is cancelled and the stock is restored. Owner and administrator only, within 7 days.", "Belgenin satırını işaretleyin: belge iptal edilir ve stok geri döner. Yalnızca sahip ve yönetici, 7 gün içinde.", "Hujjat qatorini belgilang: hujjat bekor qilinib, qoldiq qaytadi. Faqat egasi va administrator, 7 sutka ichida.")); // 2026-12-07
         Avalonia.Automation.AutomationProperties.SetName(CancelActButton, Tr.T("Отменить акт", "Актыны жокко чыгаруу", "Cancel document", "Belgeyi iptal et", "Hujjatni bekor qilish"));
         HistoryGrid.LoadingRow += (_, args) => args.Row.Opacity = args.Row.DataContext is HistoryRow { Data.Cancelled: true } ? 0.5 : 1;
     }

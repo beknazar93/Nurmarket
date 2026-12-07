@@ -64,7 +64,7 @@ public static class CompanyStoreRegistry
         "shelf-tag-prices.json", "shelf-tag-prices.json.bak",  // 2026-12-03: с какими ценами напечатаны ценники на полки (товары компании)
         "shtrikhpc-pictures.json",                             // 2026-11-06: что уже записано в папки весов РС-200 (картинки товаров компании)
         "scale-config-backups",                                // 2026-11-06: копии Config.txt весов РС-200 перед записью настроек (ShtrikhPcConfigBackup) — настройки весов этой компании
-        "salary_payouts.json", "startup-costs", "error-reports.json", "price-tag-template.json", "bonus-branch-rule.json",
+        "salary_payouts.json", "startup-costs", "error-reports.json", "price-tag-template.json", "price-tag-template.migrated", "bonus-branch-rule.json",
         "profit-pay", "barcode-print-settings.json", "phone-print-settings.json", "menu-badges-seen.txt",
         "backups",                                            // копии общих настроек компании (settings-migration)
         // 2026-10-29: возврат / оплата долга без связи и кэш клиентов для «в долг» — данные компании; неотправленные операции учтены в UnsentSummary.

@@ -35,9 +35,11 @@ public sealed class EmployeeAccessDialog : Window
     private readonly Border _banner;
     private readonly TextBlock _bannerText;
     private bool _saving;
+    private readonly EmployeeFuncRightsSection? _funcRights; // 2026-12-07: новые права по каталогу сервера (нет каталога — раздела нет)
 
-    public EmployeeAccessDialog(string employeeName, EmployeeAccessFlags current, Func<EmployeeAccessFlags, Task>? saveAsync = null)
+    public EmployeeAccessDialog(string employeeName, EmployeeAccessFlags current, Func<EmployeeAccessFlags, Task>? saveAsync = null, EmployeeFuncRightsSection? funcRights = null)
     {
+        _funcRights = funcRights;
         _initial = current;
         _saveAsync = saveAsync;
         Title = Tr.T($"Доступы: {employeeName}", $"Укуктар: {employeeName}", $"Permissions: {employeeName}", $"Erişimler: {employeeName}", $"Huquqlar: {employeeName}");
@@ -50,6 +52,9 @@ public sealed class EmployeeAccessDialog : Window
         // Доступы — в общей прокрутке тела окна: своя прокрутка чек-листа внутри неё не нужна.
         var accessPanel = (Control)accessView.Content!;
         accessView.Content = null;
+        var body = funcRights is null ? accessPanel : new StackPanel { Spacing = 18, Children = { accessPanel, funcRights.View } };
+        if (funcRights is not null)
+            funcRights.Changed += RefreshDirty;
 
         _btnCancel = SectionCards.Cancel(CancelText);
         _btnCancel.Name = "AccessCancelButton";
@@ -69,7 +74,7 @@ public sealed class EmployeeAccessDialog : Window
             Tr.T("Что сотрудник видит на сайте app.nurcrm.kg и в кассе.", "Кызматкер app.nurcrm.kg сайтында жана кассада эмнени көрөт.",
                 "What the employee can see on app.nurcrm.kg and at the till.", "Personelin app.nurcrm.kg sitesinde ve kasada neleri göreceği.",
                 "Xodim app.nurcrm.kg saytida va kassada nimani ko'radi."),
-            accessPanel, footer);
+            body, footer);
         shell.InitialFocus = _accessBoxes.Cashbox;
         Content = shell;
     }
@@ -78,7 +83,7 @@ public sealed class EmployeeAccessDialog : Window
     private static string SaveText => Tr.T("Сохранить доступы", "Укуктарды сактоо", "Save permissions", "Erişimleri kaydet", "Huquqlarni saqlash");
 
     /// <summary>Есть ли правки относительно того, что пришло с сервера.</summary>
-    public bool HasChanges => EmployeeAccessChecklist.Read(_accessBoxes).ChangedFields(_initial).Count > 0;
+    public bool HasChanges => EmployeeAccessChecklist.Read(_accessBoxes).ChangedFields(_initial).Count > 0 || _funcRights?.Changes.Count > 0;
 
     private void RefreshDirty()
     {
@@ -123,7 +128,7 @@ public sealed class EmployeeAccessDialog : Window
             Close(true);
             return;
         }
-        if (flags.ChangedFields(_initial).Count == 0)
+        if (flags.ChangedFields(_initial).Count == 0 && !(_funcRights?.Changes.Count > 0))
         {
             Close(false); // менять нечего
             return;

@@ -170,11 +170,11 @@ public sealed class QuickReceiptDialog : Window
         Use(_summary, TextBlock.ForegroundProperty, "BrushText");
 
         _inputs.AddRange(new Control[] { _supplier, _total, _date, _docNumber, _paid, _days, _drawer, _cashbox, _comment, _confirm });
-        Content = _shell = SectionCards.Shell(Title, T("Приход одной суммой, без товаров: остаток на складе не меняется. Деньги и долг запишутся как у обычной приёмки — видны на всех кассах и на сайте; сам документ — только на этом компьютере.",
-                "Бир сумма менен кирүү, товарсыз: кампадагы калдык өзгөрбөйт. Акча жана карыз кадимки кабыл алуудагыдай жазылат — бардык кассаларда жана сайтта көрүнөт; документтин өзү — ушул компьютерде гана.",
-                "A delivery as one amount, without goods: the stock does not change. Money and debt are recorded as in a normal receiving — visible on all tills and on the website; the document itself is only on this computer.",
-                "Tek tutarlık giriş, ürünsüz: stok değişmez. Para ve borç normal mal kabul gibi kaydedilir — tüm kasalarda ve sitede görünür; belgenin kendisi yalnızca bu bilgisayarda.",
-                "Bitta summadagi kirim, mahsulotsiz: ombordagi qoldiq o'zgarmaydi. Pul va qarz oddiy qabuldagidek yoziladi — barcha kassalarda va saytda ko'rinadi; hujjatning o'zi faqat shu kompyuterda."),
+        Content = _shell = SectionCards.Shell(Title, T("Приход одной суммой, без товаров: остаток на складе не меняется. Деньги и долг запишутся как у обычной приёмки; приход виден на всех кассах и на сайте. Без связи с сервером документ останется только на этом компьютере.",
+                "Бир сумма менен кирүү, товарсыз: кампадагы калдык өзгөрбөйт. Акча жана карыз кадимки кабыл алуудагыдай жазылат; кирүү бардык кассаларда жана сайтта көрүнөт. Сервер менен байланышсыз документ ушул компьютерде гана калат.",
+                "A delivery as one amount, without goods: the stock does not change. Money and debt are recorded as in a normal receiving; the delivery is visible on all tills and on the website. Without a server connection the document stays on this computer only.",
+                "Tek tutarlık giriş, ürünsüz: stok değişmez. Para ve borç normal mal kabul gibi kaydedilir; giriş tüm kasalarda ve sitede görünür. Sunucu bağlantısı yoksa belge yalnızca bu bilgisayarda kalır.",
+                "Bitta summadagi kirim, mahsulotsiz: ombordagi qoldiq o'zgarmaydi. Pul va qarz oddiy qabuldagidek yoziladi; kirim barcha kassalarda va saytda ko'rinadi. Server bilan aloqasiz hujjat faqat shu kompyuterda qoladi."),
             panel, SectionCards.Buttons(_cancel, _ok), _summary);
         BuildKinds();
         BuildTerm();
@@ -196,6 +196,8 @@ public sealed class QuickReceiptDialog : Window
             await Views.Dialogs.PosAlertDialog.ShowAsync(owner, T("Быстрая приёмка", "Тез кабыл алуу", "Quick receiving", "Hızlı mal kabul", "Tezkor qabul"), denied, Views.Dialogs.PosAlertKind.Warning).ConfigureAwait(true);
             return null;
         }
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.QuickReceipt))
+            return null;
         var dialog = new QuickReceiptDialog();
         dialog.Opened += async (_, _) =>
         {

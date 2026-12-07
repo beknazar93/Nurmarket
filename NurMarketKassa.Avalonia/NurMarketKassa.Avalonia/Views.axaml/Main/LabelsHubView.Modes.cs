@@ -34,7 +34,7 @@ public sealed partial class LabelsHubView
     public LabelDesignerView? Designer => _designer;
 
     /// <summary>«Быстрая печать» (создаётся при первом обращении).</summary>
-    public QuickLabelsView Quick => _quick ??= new QuickLabelsView { OpenEditorRequested = () => ShowMode(LabelsHubMode.Editor) };
+    public QuickLabelsView Quick => _quick ??= new QuickLabelsView { OpenEditorRequested = () => ShowMode(LabelsHubMode.Editor), EditTemplateRequested = EditTemplate };
 
     /// <summary>Режим «Шаблоны» (создаётся при первом показе).</summary>
     public LabelTemplatesView? TemplatesView => _templates;
@@ -102,6 +102,7 @@ public sealed partial class LabelsHubView
         root.Children.Add(bodyScroll);
         Content = root;
         _printHost.OpenEditorRequested = () => ShowMode(LabelsHubMode.Editor);
+        _printHost.OpenTemplatesRequested = () => ShowMode(LabelsHubMode.Templates); // 2026-12-07: «Шаблоны ценников…» вместо «Массовой печати ценников…»
         ApplyMode();
     }
 
@@ -142,26 +143,41 @@ public sealed partial class LabelsHubView
                 _designer?.Reload();
                 break;
             default:
-                _templates ??= new LabelTemplatesView(
-                    (template, name) =>
-                    {
-                        ShowMode(LabelsHubMode.Editor);
-                        _designer?.LoadTemplate(template, T($"Шаблон «{name}» открыт для правки. «Сохранить» сделает его рабочим.", $"«{name}» шаблону оңдоо үчүн ачылды. «Сактоо» аны иштөөчү кылат.",
-                            $"Template “{name}” is open for editing. “Save” makes it the working one.", $"«{name}» şablonu düzenleme için açıldı. «Kaydet» onu çalışan şablon yapar.", $"«{name}» shabloni tahrirlash uchun ochildi. «Saqlash» uni ishchi qiladi."),
-                            name); // 2026-11-28: название — в поле «Шаблон» редактора (раньше там оставалось пустое «Шаблон…»)
-                    },
-                    template =>
-                    {
-                        template.Item = null;
-                        LabelTemplateStore.Save(template);
-                        _printNeedsReload = true;
-                        _designer?.Reload();
-                        ShowMode(LabelsHubMode.Print);
-                    });
+                _templates ??= new LabelTemplatesView(EditTemplate, UseTemplateForPrint);
                 _body.Child = _templates;
                 _templates.Refresh();
                 break;
         }
+    }
+
+    /// <summary>2026-12-07: шаблон — в редактор на правку (из «Шаблонов» — «Править», из «Печати» — «Расширенный редактор» при выбранном готовом/своём шаблоне).</summary>
+    private void EditTemplate(LabelTemplate template, string name)
+    {
+        ShowMode(LabelsHubMode.Editor);
+        _designer?.LoadTemplate(template, T($"Шаблон «{name}» открыт для правки. «Сохранить» сделает его рабочим.", $"«{name}» шаблону оңдоо үчүн ачылды. «Сактоо» аны иштөөчү кылат.",
+            $"Template “{name}” is open for editing. “Save” makes it the working one.", $"«{name}» şablonu düzenleme için açıldı. «Kaydet» onu çalışan şablon yapar.", $"«{name}» shabloni tahrirlash uchun ochildi. «Saqlash» uni ishchi qiladi."),
+            name); // 2026-11-28: название — в поле «Шаблон» редактора (раньше там оставалось пустое «Шаблон…»)
+    }
+
+    /// <summary>2026-12-07 (владелец: «где единый редактор? где шаблоны!»): «Печатать этим» — шаблон становится рабочим, «Печать» переключается на рабочий шаблон и открывается
+    /// (раньше открывалась «Все настройки печати», а кнопка «Печать» печатала своей раскладкой по галочкам).</summary>
+    private void UseTemplateForPrint(LabelTemplate template)
+    {
+        template.Item = null;
+        LabelTemplateStore.Save(template);
+        _printNeedsReload = true;
+        _designer?.Reload();
+        UseWorkTemplateInQuick();
+        ShowMode(LabelsHubMode.Quick);
+    }
+
+    private void UseWorkTemplateInQuick()
+    {
+        _quick?.Flush();
+        var settings = QuickLabelSettingsStore.Load();
+        settings.TemplateId = QuickLabelSettings.TemplateWork;
+        QuickLabelSettingsStore.Save(settings);
+        _quick?.Refresh();
     }
 
     private async System.Threading.Tasks.Task OpenShelfTagsAsync()
@@ -182,8 +198,13 @@ public sealed partial class LabelsHubView
             if (_designer is null)
             {
                 _designer = new LabelDesignerView();
-                _designer.TemplateSaved += () => _printNeedsReload = true;
-                _designer.PrintRequested += () => ShowMode(LabelsHubMode.Print);
+                // 2026-12-07: «Шаблон сохранён: режим «Печать» печатает по нему» — «Печать» переключается на рабочий шаблон (раньше печатала своей раскладкой по галочкам).
+                _designer.TemplateSaved += () =>
+                {
+                    _printNeedsReload = true;
+                    UseWorkTemplateInQuick();
+                };
+                _designer.PrintRequested += () => ShowMode(LabelsHubMode.Quick); // 2026-12-07: «Печать товаров…» — в «Печать» с этим шаблоном
             }
             return _designer;
         }

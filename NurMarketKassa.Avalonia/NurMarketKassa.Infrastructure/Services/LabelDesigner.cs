@@ -185,6 +185,65 @@ public static class LabelDesignPresets
             Lay(t.Price, 2, 23, 36, 6);
             return t;
         }),
+        // 2026-12-07 (владелец: «где единый редактор? где шаблоны!»): прежние виды ценников окна «Массовая печать ценников» (Простой / Со штрихкодом / Акция / Подробный / QR /
+        // Хозтовары) — теперь готовые шаблоны единого редактора (доли размера старого ценника пересчитаны в мм). Окно массовой печати убрано. Отличия от старых видов:
+        // «Акция цветная» (заливка фона) не переносится; в «Подробном» нет строки категории, в «Хозтоварах» нет «цены за упаковку» — этих данных у шаблона редактора нет.
+        new LabelDesignPreset("tag_simple", () => Tr.T("Ценник простой 40×20", "Жөнөкөй баа белгиси 40×20", "Simple price tag 40×20", "Basit fiyat etiketi 40×20", "Oddiy narx yorlig'i 40×20"), () =>
+        {
+            var t = new LabelTemplate { WidthMm = 40, HeightMm = 20, Frame = false };
+            t.Barcode.Enabled = false;
+            Lay(t.ProductName, 2, 1.2, 36, 7.2);
+            Lay(t.Price, 2, 9.2, 36, 9.6);
+            return t;
+        }),
+        new LabelDesignPreset("tag_barcode", () => Tr.T("Ценник со штрихкодом 40×30", "Штрих-кодду баа белгиси 40×30", "Price tag with barcode 40×30", "Barkodlu fiyat etiketi 40×30", "Shtrix-kodli narx yorlig'i 40×30"), () =>
+        {
+            var t = new LabelTemplate { WidthMm = 40, HeightMm = 30 };
+            Lay(t.Barcode, 2, 0.9, 36, 16.5);
+            Lay(t.ProductName, 2, 18, 36, 5.4);
+            Lay(t.Price, 2, 24, 36, 5.4);
+            return t;
+        }),
+        new LabelDesignPreset("tag_promo", () => Tr.T("Ценник «Акция» 50×30", "«Акция» баа белгиси 50×30", "“Promo” price tag 50×30", "«Kampanya» fiyat etiketi 50×30", "«Aksiya» narx yorlig'i 50×30"), () =>
+        {
+            var t = new LabelTemplate { WidthMm = 50, HeightMm = 30 };
+            t.Barcode.Enabled = false;
+            Lay(t.ProductName, 2.5, 1.2, 45, 6);
+            Lay(t.Price, 2.5, 15.6, 45, 12.6);
+            t.Extras.Add(X(LabelExtraKind.OldPrice, 2.5, 8.4, 27.5, 5.4, e => e.Align = 0));
+            t.Extras.Add(X(LabelExtraKind.Discount, 31, 7.8, 16.5, 6.6));
+            return t;
+        }),
+        new LabelDesignPreset("tag_detailed", () => Tr.T("Ценник подробный 60×40", "Толук баа белгиси 60×40", "Detailed price tag 60×40", "Ayrıntılı fiyat etiketi 60×40", "Batafsil narx yorlig'i 60×40"), () =>
+        {
+            var t = new LabelTemplate { WidthMm = 60, HeightMm = 40 };
+            Lay(t.StoreName, 3, 0.4, 54, 4);
+            Lay(t.ProductName, 3, 4.8, 54, 8);
+            t.ProductName.Bold = true;
+            Lay(t.Barcode, 3, 18.4, 54, 12.8);
+            Lay(t.Unit, 3, 32, 21, 7.2);
+            t.Unit.Align = 0;
+            Lay(t.Price, 25.2, 31.2, 31.8, 8);
+            return t;
+        }),
+        new LabelDesignPreset("tag_qr", () => Tr.T("Ценник с QR-кодом 40×30", "QR-коддуу баа белгиси 40×30", "Price tag with QR code 40×30", "QR kodlu fiyat etiketi 40×30", "QR-kodli narx yorlig'i 40×30"), () =>
+        {
+            var t = new LabelTemplate { WidthMm = 40, HeightMm = 30, BarcodeFormat = LabelBarcodeFormat.QrCode, BarcodeShowDigits = false };
+            Lay(t.Barcode, 2, 1.5, 19.2, 18.6);
+            Lay(t.ProductName, 23.2, 2.4, 14.8, 15);
+            t.ProductName.Align = 0;
+            Lay(t.Price, 2, 21, 36, 7.8);
+            return t;
+        }),
+        new LabelDesignPreset("tag_hardware", () => Tr.T("Ценник «Хозтовары» 58×40", "«Чарба буюмдары» баа белгиси 58×40", "“Hardware” price tag 58×40", "«Hırdavat» fiyat etiketi 58×40", "«Xo'jalik tovarlari» narx yorlig'i 58×40"), () =>
+        {
+            var t = new LabelTemplate { WidthMm = 58, HeightMm = 40 };
+            Lay(t.ProductName, 2.9, 1.2, 52.2, 8);
+            t.ProductName.Bold = true;
+            Lay(t.Price, 2.9, 9.6, 52.2, 14);
+            Lay(t.Barcode, 2.9, 29.6, 52.2, 9.6);
+            return t;
+        }),
     };
 
     public static LabelDesignPreset? ById(string id) => All.FirstOrDefault(p => p.Id == id);
@@ -305,6 +364,34 @@ public static class LabelDesignLibrary
         catch (Exception ex)
         {
             PosLogger.Log($"Label designs push failed: {ex.GetType().Name}", "WARNING");
+        }
+    }
+
+    /// <summary>2026-12-07: имя, под которым прежний «Свой» шаблон окна «Массовая печать ценников» попадает в «Мои шаблоны».</summary>
+    public static string OldPriceTagName => Tr.T("Мой ценник (из прежнего окна)", "Менин баа белгим (мурунку терезеден)", "My price tag (from the old window)", "Fiyat etiketim (eski pencereden)", "Mening narx yorlig'im (oldingi oynadan)");
+
+    /// <summary>2026-12-07: один раз переносит price-tag-template.json в «Мои шаблоны» (окна «Массовая печать ценников» больше нет — шаблон должен остаться доступным).
+    /// Файл не удаляется; после переноса ставится отметка, чтобы не переносить повторно. Список полон — не переносится и не отмечается (повтор при следующем запуске).</summary>
+    public static bool MigrateOldPriceTagTemplate()
+    {
+        try
+        {
+            if (PriceTagTemplateStore.TakeForMigration() is not { } old)
+                return false;
+            if (Shared.Count >= MaxCount)
+                return false;
+            var name = OldPriceTagName;
+            if (Shared.Any(p => string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+                name = name[..Math.Min(name.Length, 36)] + " 2";
+            var saved = Upsert(name, old);
+            if (saved is not null)
+                PriceTagTemplateStore.MarkMigrated();
+            return saved is not null;
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Price tag template migration failed: {ex.GetType().Name}", "WARNING");
+            return false;
         }
     }
 

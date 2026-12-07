@@ -12,7 +12,16 @@ public sealed record InventoryActLine(string ProductId, string Name, double Befo
 /// <summary>2026-10-27, аудит владельца В-2: акт (ревизия, списание, приход) любой кассы компании — для «Истории списаний» и «Прошлых ревизий»
 /// программы владельца, которые раньше показывали только этот компьютер. CreatedUtc — время проведения (или создания), UTC.</summary>
 public sealed record InventoryAct(string Id, string Note, string Status, bool IsApplied, DateTime CreatedUtc, string CreatedById,
-    string CreatedByName, IReadOnlyList<InventoryActLine> Lines);
+    string CreatedByName, IReadOnlyList<InventoryActLine> Lines)
+{
+    // 2026-12-07: акт отменён самим сервером (POST inventory/sessions/{id}/void/): статус voided, voided_at, voided_by. IsApplied у него остаётся — он был проведён.
+    public DateTime? VoidedUtc { get; init; }
+    public string VoidedByName { get; init; } = "";
+    public bool IsVoided => VoidedUtc is not null || string.Equals(Status, "voided", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>2026-12-07: ответ отмены акта на сервере. Replayed — акт был отменён раньше, остатки второй раз не менялись; RevertedProductIds — товары, чей остаток вернулся.</summary>
+public sealed record InventoryVoidResult(bool Replayed, IReadOnlyList<string> RevertedProductIds);
 
 /// <summary>
 /// Ревизия/списание оформляются через один и тот же серверный механизм "инвентаризационных
@@ -36,4 +45,9 @@ public interface IInventoryApiService
     /// недоступен / не отдал список (вызывающий оставляет местный журнал); по умолчанию null, чтобы чужие реализации не ломались.</summary>
     Task<IReadOnlyList<InventoryAct>?> ListActsAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<InventoryAct>?>(null);
+
+    /// <summary>2026-12-07: POST /api/main/inventory/sessions/{id}/void/ {reason} — отмена проведённого акта на сервере (остатки возвращаются на разницу акта,
+    /// повтор — replayed). null — сервер этого не умеет (404/405): вызывающий идёт прежним путём (обратный акт).</summary>
+    Task<InventoryVoidResult?> VoidSessionAsync(string sessionId, string reason, CancellationToken ct = default) =>
+        Task.FromResult<InventoryVoidResult?>(null);
 }

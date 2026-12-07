@@ -125,6 +125,13 @@ public static class BarcodePrintCatalog
         return found.Count == 0 && !string.IsNullOrWhiteSpace(query) ? SearchCore(source, query, filter, category, true) : found;
     }
 
+    /// <summary>2026-12-07: то же, плюс фильтры «как в складе» — «Единица продажи» (весовые / штучные / поштучно из упаковки) и «Наличие» (заканчивается / нет в наличии); «all» — без фильтра.</summary>
+    public static List<CatalogProductTileVm> Search(IReadOnlyList<CatalogProductTileVm> source, string? query, BarcodeFilter filter, string? category, string? saleUnit, string? stock)
+    {
+        var found = Search(source, query, filter, category);
+        return ProductListFilters.IsAll(saleUnit) && ProductListFilters.IsAll(stock) ? found : ProductListFilters.Apply(found, saleUnit, stock).ToList();
+    }
+
     private static List<CatalogProductTileVm> SearchCore(IReadOnlyList<CatalogProductTileVm> source, string? query, BarcodeFilter filter, string? category, bool fuzzy)
     {
         var sq = SearchMatch.Prepare(query);

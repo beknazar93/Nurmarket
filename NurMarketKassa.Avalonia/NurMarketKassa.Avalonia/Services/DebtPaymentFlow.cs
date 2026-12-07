@@ -24,6 +24,15 @@ internal static class DebtPaymentFlow
     /// <summary>2026-12-07: «Смешанно» по чеку — наличная часть = сумма минус безналичная (обе до копеек).</summary>
     public static double MixedCashPart(decimal total, double nonCash) => (double)(Cents(total) - Cents((decimal)nonCash));
 
+    /// <summary>2026-12-07 (жалоба из магазина: долг перенесён из другой программы без чека — список пуст, платить было нечем): сервер насчитал долг больше, чем строк в окне, —
+    /// сколько можно принять «суммой» (весь остаток по серверу, POST clients/{id}/pay-debt/ сам раскладывает от старых долгов к новым). 0 — расхождения нет.</summary>
+    public static double ServerOnlyTotal(double serverTotal, IEnumerable<double> listedAmounts)
+    {
+        var listed = listedAmounts.Sum(a => Cents((decimal)a));
+        var server = Cents((decimal)serverTotal);
+        return server - listed >= 0.01m ? (double)server : 0;
+    }
+
     public static string MethodTitle(string method) => method == DebtPaymentSettings.MethodTransfer
         ? T("Безнал (карта, перевод)", "Накталай эмес (карта, которуу)", "Non-cash (card, transfer)", "Nakitsiz (kart, havale)", "Naqd emas (karta, o'tkazma)")
         : T("Наличные", "Накталай", "Cash", "Nakit", "Naqd");

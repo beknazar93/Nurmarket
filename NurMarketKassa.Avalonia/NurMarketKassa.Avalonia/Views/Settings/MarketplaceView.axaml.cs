@@ -64,16 +64,19 @@ public partial class MarketplaceView : UserControl
             ServerAddons.Changed += OnServerAddonsChanged;
             CompanyModules.Changed += OnServerAddonsChanged;
             PublicModules.Changed += OnServerAddonsChanged;
+            FuncModules.Changed += OnServerAddonsChanged; // 2026-12-07
         };
         DetachedFromVisualTree += (_, _) =>
         {
             ServerAddons.Changed -= OnServerAddonsChanged;
             CompanyModules.Changed -= OnServerAddonsChanged;
             PublicModules.Changed -= OnServerAddonsChanged;
+            FuncModules.Changed -= OnServerAddonsChanged;
         };
         _ = ServerAddons.RefreshAsync(force: true);
         _ = CompanyModules.RefreshAsync(force: true);
         PublicModules.RefreshInBackground();
+        FuncModules.RefreshInBackground(force: true); // 2026-12-07: платные модули-функции
         AccessSync.Kick("marketplace"); // 2026-11-11: и доступы/тариф «с сайта» — не ждать фонового такта
         InitWebPurchases(); // 2026-11-06: «Открыть Маркетплейс на сайте», «Обновить покупки», темы с сайта (MarketplaceView.WebPurchases.cs)
     }
@@ -161,6 +164,12 @@ public partial class MarketplaceView : UserControl
                     break;
                 case "module-trial": // 2026-11-21: пробный период модуля (7 дней)
                     _ = StartModuleTrialAsync(id);
+                    break;
+                case "func-on": // 2026-12-07: платный модуль-функция — только после подтверждения цены
+                    _ = ConnectFuncModuleAsync(id);
+                    break;
+                case "func-off":
+                    _ = DisconnectFuncModuleAsync(id);
                     break;
                 case "request":
                     _ = RequestAddonAsync(id);
@@ -297,7 +306,7 @@ public partial class MarketplaceView : UserControl
     }
 
     /// <summary>Сообщение о заявке. Стенд проверок подменяет его (без реального окна); в программе всегда PosAlertDialog.</summary>
-    internal static Action<Window?, string, string, PosAlertKind> AddonRequestAlert = (owner, title, text, kind) => PosAlertDialog.Show(owner, title, text, kind);
+    public static Action<Window?, string, string, PosAlertKind> AddonRequestAlert = (owner, title, text, kind) => PosAlertDialog.Show(owner, title, text, kind);
 
     private static string PhoneTooShortText() =>
         Tr.T("Телефон слишком короткий — введите не меньше 9 цифр.", "Телефон өтө кыска — кеминде 9 сан киргизиңиз.",
@@ -343,6 +352,8 @@ public partial class MarketplaceView : UserControl
                     PosAlertKind.Info);
                 break;
             case "telegram":
+                if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, FuncRights.ManageTgBot)) // 2026-12-07
+                    break;
                 _ = new NurMarketKassa.AvaloniaHost.Views.TelegramBotSetupWindow().ShowDialog(owner);
                 break;
             default:

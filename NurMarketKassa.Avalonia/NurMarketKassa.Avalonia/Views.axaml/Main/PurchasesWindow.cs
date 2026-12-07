@@ -834,6 +834,9 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         var shown = ShownReceipts().ToList();
         var quickDocs = ShownQuickReceipts(); // 2026-12-06 (волна 3): документы «Быстрой приёмки» идут среди приходов по дате
         EnsureQuickRemaining(quickDocs);
+        // 2026-12-07: быстрая приёмка есть и на сервере — показываем одну строку (местную: в ней оплата и номер).
+        var mirrored = quickDocs.Where(q => q.ServerReceiptId.Length > 0).Select(q => q.ServerReceiptId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        shown.RemoveAll(r => mirrored.Contains(r.Id));
         if (shown.Count == 0 && quickDocs.Count == 0)
         {
             _rows.Children.Add(EmptyState(_receipts.Count == 0
@@ -973,8 +976,9 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         Put(g, 1, Two(r.SupplierName.Length > 0 ? r.SupplierName : "—",
             T("принял: ", "кабыл алды: ", "by: ", "kabul: ", "qabul qildi: ") + (r.CreatedBy.Length > 0 ? r.CreatedBy : "—")
             + (r.SupplierDocNumber.Length > 0 ? " · " + PurchaseNumberUi.SupplierDocText(r.SupplierDocNumber, r.SupplierDocDate) : "")
-            + (r.EsfNumber.Length > 0 ? " · " + PurchaseNumberUi.EsfText(r.EsfNumber) : ""), bold: true)); // 2026-11-26: + ЭСФ
-        var items = Cell((r.ItemsCount > 0 ? r.ItemsCount : r.Lines.Count).ToString(CultureInfo.InvariantCulture), "BrushText", 13.5);
+            + (r.EsfNumber.Length > 0 ? " · " + PurchaseNumberUi.EsfText(r.EsfNumber) : "")
+            + (r.IsQuick ? " · " + QuickSubtitle() : ""), bold: true)); // 2026-11-26: + ЭСФ
+        var items = Cell(r.IsQuick ? "—" : (r.ItemsCount > 0 ? r.ItemsCount : r.Lines.Count).ToString(CultureInfo.InvariantCulture), "BrushText", 13.5);
         items.TextAlignment = TextAlignment.Right;
         items.IsVisible = !_narrow;
         Put(g, 2, items);
@@ -1008,13 +1012,13 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         Put(g, 6, PayPill(r));
         var action = RowAction(T("Вернуть", "Кайтаруу", "Return", "İade", "Qaytarish"), T("Вернуть товар поставщику по этому приходу", "Бул кириш боюнча товарды жеткирүүчүгө кайтаруу",
             "Return goods to the supplier from this delivery", "Bu girişten tedarikçiye iade et", "Bu kirim bo'yicha tovarni qaytarish"));
-        action.IsEnabled = !emptyReceipt && r.ReturnedAmount < r.Total - 0.005;
+        action.IsEnabled = !emptyReceipt && !r.IsQuick && r.ReturnedAmount < r.Total - 0.005; // 2026-12-07: у прихода одной суммой возвращать нечего
         if (emptyReceipt)
             ToolTip.SetTip(action, T("В этом приходе нет позиций — возвращать нечего.", "Бул кирүүдө позиция жок — кайтарууга эч нерсе жок.", "This delivery has no items — nothing to return.",
                 "Bu girişte kalem yok — iade edilecek bir şey yok.", "Bu kirimda pozitsiya yo'q — qaytariladigan narsa yo'q."));
         action.Click += async (_, _) => await ReturnAsync(r.SupplierId, r.Id).ConfigureAwait(true);
         Control rowAction = action;
-        if (_canDelete)
+        if (_canDelete && !r.IsQuick) // 2026-12-07: приход одной суммой сервер не даёт ни править, ни удалять
         {
             // 2026-10-31: рядом с «Вернуть» — «Удалить» (аннулирование прихода на сервере, с причиной и подтверждением).
             var del = RowAction(T("Удалить", "Өчүрүү", "Delete", "Sil", "O'chirish"), T("Удалить этот приход", "Бул кирүүнү өчүрүү", "Delete this delivery", "Bu girişi sil", "Bu kirimni o'chirish"));
@@ -1022,7 +1026,8 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             del.Click += async (_, _) => await DeleteReceiptAsync(r, number).ConfigureAwait(true);
             rowAction = new StackPanel { Orientation = Orientation.Horizontal, Children = { action, del } };
         }
-        var shell = RowShell(g, $"{number}, {r.SupplierName}, {r.CreatedAt:dd.MM.yyyy}, {MoneyText.Som(r.Total)}", () => _ = ShowReceiptAsync(r), rowAction);
+        var shell = RowShell(g, $"{number}, {r.SupplierName}, {r.CreatedAt:dd.MM.yyyy}, {MoneyText.Som(r.Total)}",
+            () => _ = r.IsQuick ? Views.Dialogs.PosAlertDialog.ShowAsync(this, number, MoneyText.Som(r.Total) + " — " + QuickReceiptApi.NotEditableText(), Views.Dialogs.PosAlertKind.Info) : ShowReceiptAsync(r), rowAction);
         PurchaseNumberUi.AttachCopyMenu(shell, code);
         return shell;
     }
@@ -1092,7 +1097,9 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             var deals = DealsLoaderForTests is { } hook ? await hook(supplierId).ConfigureAwait(true) : await _svc.GetDealsAsync(supplierId, cts.Token).ConfigureAwait(true);
             var changed = false;
             foreach (var q in docs)
-                if (deals.FirstOrDefault(d => SupplierDebtRecorder.HasMarker(d, SupplierDebtRecorder.MarkerForReceipt(q.Id))) is { } deal)
+                if (deals.FirstOrDefault(d => (q.DealId.Length > 0 && string.Equals(d.Id, q.DealId, StringComparison.OrdinalIgnoreCase)) // 2026-12-07: долг, созданный сервером, метки не несёт
+                        || SupplierDebtRecorder.HasMarker(d, SupplierDebtRecorder.MarkerForReceipt(q.Id))
+                        || (q.ServerReceiptId.Length > 0 && SupplierDebtRecorder.HasMarker(d, SupplierDebtRecorder.MarkerForReceipt(q.ServerReceiptId)))) is { } deal)
                 {
                     _quickRemaining[q.Id] = deal.Remaining;
                     changed = true;
@@ -1121,13 +1128,15 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             T("быстрая приёмка", "тез кабыл алуу", "quick receiving", "hızlı mal kabul", "tezkor qabul"))).ToList();
     }
 
+    private static string QuickSubtitle() => T("одной суммой, без товаров", "бир сумма менен, товарсыз", "one amount, no goods", "tek tutar, ürünsüz", "bitta summa, mahsulotsiz");
+
     /// <summary>Строка «Быстрой приёмки»: номер БП-…, «одной суммой, без товаров», сумма, оплачено / остаток, способ оплаты. Возвращать нечего — кнопки справа нет.</summary>
     private Control QuickRow(QuickReceiptDoc q)
     {
         var g = DataGrid();
         Put(g, 0, Two(q.Number, q.At.ToString("dd.MM.yyyy HH:mm", Ru)));
         Put(g, 1, Two(q.SupplierName.Length > 0 ? q.SupplierName : "—",
-            T("одной суммой, без товаров", "бир сумма менен, товарсыз", "one amount, no goods", "tek tutar, ürünsüz", "bitta summa, mahsulotsiz")
+            QuickSubtitle()
             + (q.SupplierDocNumber.Length > 0 ? " · № " + q.SupplierDocNumber : "") + (q.Comment.Length > 0 ? " · " + q.Comment : ""), bold: true));
         var items = Cell("—", "BrushTextSoft", 13.5);
         items.TextAlignment = TextAlignment.Right;
@@ -1179,7 +1188,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             retryAction = retry;
         }
         var shell = RowShell(g, $"{q.Number}, {q.SupplierName}, {q.At:dd.MM.yyyy}, {MoneyText.Som(q.Total)}", () => { }, retryAction);
-        ToolTip.SetTip(shell, T("Приход одной суммой: остаток на складе не менялся. Деньги и долг записаны, сам документ виден только на этом компьютере.",
+        ToolTip.SetTip(shell, q.ServerReceiptId.Length > 0 ? QuickReceiptApi.NotEditableText() : T("Приход одной суммой: остаток на складе не менялся. Деньги и долг записаны, сам документ виден только на этом компьютере.",
             "Бир сумма менен кирүү: кампадагы калдык өзгөргөн жок. Акча жана карыз жазылган, документтин өзү ушул компьютерде гана көрүнөт.",
             "A delivery as one amount: the stock did not change. Money and debt are recorded; the document itself is visible only on this computer.",
             "Tek tutarlık giriş: stok değişmedi. Para ve borç kaydedildi, belgenin kendisi yalnızca bu bilgisayarda görünür.",

@@ -5,7 +5,9 @@ using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.Services;
 
-/// <summary>2026-12-06 (ТЗ «Склад лучше UMAG», волна 4; решение владельца: отменять проведённые документы могут владелец и администратор, кассир — нет):
+/// <summary>2026-12-07: сервер научился отменять акт сам (POST inventory/sessions/{id}/void/, 7 суток) — это основной путь; обратный акт, описанный ниже, остаётся
+/// только для сервера без этого адреса и чтобы дописать отмену, начатую обратными актами.
+/// 2026-12-06 (ТЗ «Склад лучше UMAG», волна 4; решение владельца: отменять проведённые документы могут владелец и администратор, кассир — нет):
 /// отмена проведённого акта списания или ревизии ОБРАТНЫМ актом. Исходный акт не удаляется и не правится. Для каждой строки исходного акта берётся обратная разница:
 /// новый акт <c>inventory/sessions</c> с фактом «свежий остаток с сервера минус разница исходного акта» (сервер при проведении сам считает разницу с текущим остатком —
 /// продажи, сделанные после акта, не затрагиваются), примечание «Отмена акта &lt;id&gt;: причина». Новых адресов сервера не нужно: те же create/apply/get/list, что у
@@ -58,11 +60,17 @@ public static class StockActReversal
     public sealed class CancelIndex
     {
         private readonly Dictionary<string, List<(Mark Mark, InventoryAct Act)>> _by = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, InventoryAct> _voided = new(StringComparer.OrdinalIgnoreCase); // 2026-12-07: отменённые самим сервером
 
         public CancelIndex(IEnumerable<InventoryAct> acts)
         {
             foreach (var act in acts)
             {
+                if (act.IsVoided)
+                {
+                    _voided[act.Id] = act;
+                    continue; // отменённый обратный акт уже ничего не отменяет
+                }
                 if (!act.IsApplied || ParseReversal(act.Note) is not { } mark)
                     continue;
                 if (!_by.TryGetValue(mark.ActId, out var list))
@@ -73,6 +81,8 @@ public static class StockActReversal
 
         public ActState StateOf(InventoryAct act)
         {
+            if (act.IsVoided)
+                return ActState.Cancelled; // 2026-12-07
             if (ParseReversal(act.Note) is not null)
                 return act.IsApplied ? ActState.Reversal : ActState.NotApplied;
             if (!act.IsApplied)
@@ -89,6 +99,8 @@ public static class StockActReversal
         /// <summary>Когда и кто отменил (последняя проведённая часть); null — не отменялся.</summary>
         public (DateTime WhenUtc, string By)? CancelInfo(string actId)
         {
+            if (_voided.TryGetValue(actId, out var v))
+                return (v.VoidedUtc ?? DateTime.MinValue, v.VoidedByName); // 2026-12-07
             if (!_by.TryGetValue(actId, out var list) || list.Count == 0)
                 return null;
             var last = list.OrderByDescending(x => x.Act.CreatedUtc).First().Act;
@@ -191,13 +203,13 @@ public static class StockActReversal
                     return new Resolved([], index, Tr.T("Это акт отмены — отменять отмену нельзя.", "Бул жокко чыгаруу акты — жокко чыгарууну жокко чыгарууга болбойт.", "This is a cancellation document — a cancellation cannot be cancelled.",
                         "Bu bir iptal belgesi — iptal iptal edilemez.", "Bu bekor qilish hujjati — bekor qilishni bekor qilib bo'lmaydi."));
                 case ActState.NotApplied:
-                    return new Resolved([], index, Tr.T("Акт не проведён — отменять нечего.", "Акт өткөрүлгөн эмес — жокко чыгара турган нерсе жок.", "The document is not posted — nothing to cancel.", "Belge işlenmemiş — iptal edilecek bir şey yok.", "Hujjat o'tkazilmagan — bekor qiladigan narsa yo'q."));
+                    return new Resolved([], index, NotPostedText());
                 case ActState.Cancelled:
-                    return new Resolved([], index, AlreadyText());
+                    continue; // 2026-12-07: ревизия из нескольких актов — после обрыва повтор дописывает остальные, уже отменённые пропускаются
             }
             sources.Add(act);
         }
-        return new Resolved(sources, index, null);
+        return sources.Count == 0 ? new Resolved([], index, AlreadyText()) : new Resolved(sources, index, null);
     }
 
     /// <summary>Итог отмены. Unknown — исход неизвестен (обрыв на «провести»): повторить, касса проверит прошлый документ. Partial — часть частей проведена.</summary>
@@ -218,7 +230,72 @@ public static class StockActReversal
 
     private static string Key(string actId, int part) => actId + "#" + part;
 
-    /// <summary>Отменить акты <paramref name="sourceIds"/> (части одной ревизии — все сразу) обратными актами. Список актов читается с сервера заново: состояние берётся оттуда.</summary>
+    /// <summary>2026-12-07: отмена самим сервером. null — сервер не умеет (идти прежним путём). Повтор после обрыва безопасен: сервер отвечает replayed и остатки не трогает.</summary>
+    private static async Task<Result?> VoidOnServerAsync(IInventoryApiService api, IReadOnlyList<InventoryAct> sources, string reason, string? actor, CancellationToken ct)
+    {
+        var ids = string.Join(",", sources.Select(s => s.Id));
+        var done = 0;
+        var lines = 0;
+        var replayed = 0;
+        foreach (var act in sources)
+        {
+            InventoryVoidResult? answer;
+            try
+            {
+                answer = await api.VoidSessionAsync(act.Id, reason, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"Отмена акта {act.Id} на сервере: {ex.GetType().Name}: {ex.Message}", "WARNING");
+                var code = ServerErrorCodes.Code(ex);
+                if (code == "void_window_expired")
+                    return Progress(Fail(WindowExpiredText()), done, sources.Count);
+                if (code == "inventory_not_applied")
+                    return Progress(Fail(NotPostedText()), done, sources.Count);
+                if (ex is ApiException { StatusCode: 403 })
+                    return Progress(Fail(Denied()), done, sources.Count);
+                if (ex is OperationCanceledException || PendingIdempotencyKey.IsOutcomeUnknown(ex))
+                    return Progress(new Result(false, Tr.T("Связь с сервером прервалась — неизвестно, прошла ли отмена. Нажмите «Отменить акт» ещё раз: сервер не вернёт остатки второй раз.",
+                        "Сервер менен байланыш үзүлдү — жокко чыгаруу өттүбү, белгисиз. «Актыны жокко чыгаруу» баскычын дагы бир жолу басыңыз: сервер калдыкты эки жолу кайтарбайт.",
+                        "The connection was lost — it is unknown whether the cancellation went through. Press “Cancel document” again: the server will not restore stock twice.",
+                        "Sunucu bağlantısı koptu — iptalin geçip geçmediği bilinmiyor. «Belgeyi iptal et»e tekrar basın: sunucu stoğu iki kez geri vermez.",
+                        "Server bilan aloqa uzildi — bekor qilish o'tgani noma'lum. «Hujjatni bekor qilish»ni yana bosing: server qoldiqni ikki marta qaytarmaydi."), lines, Unknown: true), done, sources.Count);
+                return Progress(Fail(Tr.T("Акт не отменён: ", "Акт жокко чыгарылган жок: ", "The document was not cancelled: ", "Belge iptal edilmedi: ", "Hujjat bekor qilinmadi: ") + ServerOutageMonitor.FriendlyError(ex, showServerText: true)), done, sources.Count);
+            }
+
+            if (answer is null)
+                return done == 0 ? null : Progress(Fail(NotFoundText()), done, sources.Count);
+            done++;
+            var changed = answer.RevertedProductIds.Count > 0 ? answer.RevertedProductIds : ReversibleLines(act).Select(l => l.ProductId).ToList();
+            if (answer.Replayed)
+                replayed++;
+            else
+                lines += changed.Count;
+            // Новый остаток знает только сервер (продажи после акта сохраняются) — перечитываем.
+            foreach (var productId in changed)
+                StockSyncService.ScheduleStockReread(productId, TimeSpan.Zero);
+        }
+
+        PosLogger.Log($"Отмена акта {ids}: проведена сервером ({actor}), строк {lines}, уже отменённых {replayed}, причина «{reason}».", "SECURITY");
+        if (replayed == done)
+            return new Result(true, Tr.T("Акт уже был отменён — остатки второй раз не менялись.", "Акт мурда эле жокко чыгарылган — калдыктар экинчи жолу өзгөргөн жок.",
+                "The document was already cancelled — stock was not changed again.", "Belge zaten iptal edilmişti — stok ikinci kez değişmedi.", "Hujjat avval bekor qilingan — qoldiqlar ikkinchi marta o'zgarmadi."));
+        return new Result(true, CancelledText(lines), lines);
+    }
+
+    private static string CancelledText(int lines) => Tr.T($"Акт отменён: возвращено товаров {lines}.", $"Акт жокко чыгарылды: кайтарылган товар {lines}.", $"Document cancelled: {lines} products restored.",
+        $"Belge iptal edildi: {lines} ürün geri verildi.", $"Hujjat bekor qilindi: {lines} mahsulot qaytarildi.");
+
+    /// <summary>2026-12-07: сервер отменяет акт не позже 7 суток после проведения.</summary>
+    public static string WindowExpiredText() => Tr.T("Прошло больше 7 суток после проведения — этот акт сервер уже не отменяет. Исправьте остатки новой ревизией.",
+        "Өткөрүлгөндөн бери 7 суткадан ашты — сервер бул актыны жокко чыгарбайт. Калдыктарды жаңы ревизия менен оңдоңуз.",
+        "More than 7 days have passed since posting — the server no longer cancels this document. Correct the stock with a new stocktake.",
+        "İşlemeden bu yana 7 günden fazla geçti — sunucu bu belgeyi artık iptal etmiyor. Stoğu yeni bir sayımla düzeltin.",
+        "O'tkazilganidan beri 7 sutkadan oshdi — server bu hujjatni endi bekor qilmaydi. Qoldiqni yangi inventarizatsiya bilan to'g'rilang.");
+
+    private static string NotPostedText() => Tr.T("Акт не проведён — отменять нечего.", "Акт өткөрүлгөн эмес — жокко чыгара турган нерсе жок.", "The document is not posted — nothing to cancel.", "Belge işlenmemiş — iptal edilecek bir şey yok.", "Hujjat o'tkazilmagan — bekor qiladigan narsa yo'q.");
+
+    /// <summary>Отменить акты <paramref name="sourceIds"/> (части одной ревизии — все сразу): сервером (void), а если он не умеет — обратными актами. Список актов читается с сервера заново: состояние берётся оттуда.</summary>
     public static async Task<Result> CancelAsync(IReadOnlyList<string> sourceIds, string reason, string? actor, CancellationToken ct = default)
     {
         actor ??= PosApp.CurrentUserDisplayName ?? PosApp.CurrentUserId;
@@ -249,6 +326,11 @@ public static class StockActReversal
                 return Fail(resolveError);
             var sources = resolved.Sources;
             var index = resolved.Index!;
+
+            // 2026-12-07: сначала отмена самим сервером. Начатую обратными актами (часть проведена или ждёт ответа) дописываем так же — иначе остаток вернулся бы дважды.
+            var startedByReverse = sources.Any(a => index.StateOf(a) == ActState.PartlyCancelled || Enumerable.Range(1, PartCount(a)).Any(p => Pending.ContainsKey(Key(a.Id, p))));
+            if (!startedByReverse && await VoidOnServerAsync(api, sources, cleanReason, actor, ct).ConfigureAwait(false) is { } voided)
+                return voided;
 
             // Прошлая попытка без ответа: проведена ли — до чтения остатков, иначе вернём дважды.
             var settled = new HashSet<(string, int)>();
@@ -366,8 +448,7 @@ public static class StockActReversal
 
             InventoryApiService.InvalidateActsCache();
             PosLogger.Log($"Отмена акта {string.Join(",", sources.Select(s => s.Id))}: проведена ({actor}), строк {lines}, причина «{cleanReason}».", "SECURITY");
-            return new Result(true, Tr.T($"Акт отменён: возвращено товаров {lines}.", $"Акт жокко чыгарылды: кайтарылган товар {lines}.", $"Document cancelled: {lines} products restored.",
-                $"Belge iptal edildi: {lines} ürün geri verildi.", $"Hujjat bekor qilindi: {lines} mahsulot qaytarildi."), lines);
+            return new Result(true, CancelledText(lines), lines);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

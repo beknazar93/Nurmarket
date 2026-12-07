@@ -315,7 +315,7 @@ public sealed class BarcodesAuditUiTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Cards_ShowPriceWithComma_AndLabelIndent_AndLegacyButtonName()
+    public async Task Cards_ShowPriceWithComma_AndLabelIndent_AndTemplatesButtonName()
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
@@ -328,7 +328,12 @@ public sealed class BarcodesAuditUiTests : IDisposable
             texts.Should().NotContain("10.00 сом");
             var label = view.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Копий:");
             label.Margin.Left.Should().BeGreaterThanOrEqualTo(8, "у подписи «Копий:» есть отступ слева");
-            view.LegacyButton.Content.Should().Be("Массовая печать ценников…", "подпись кнопки совпадает с названием окна, которое она открывает");
+            // 2026-12-07: окно «Массовая печать ценников» убрано — кнопка стала «Шаблоны ценников…» и открывает режим «Шаблоны» единого редактора.
+            view.TemplatesButton.Content.Should().Be("Шаблоны ценников…", "кнопка ведёт в единые шаблоны, а не в прежнее окно массовой печати");
+            var opened = 0;
+            view.OpenTemplatesRequested = () => opened++;
+            UiDrive.Click(window, view.TemplatesButton);
+            opened.Should().Be(1, "кнопка просит вкладку открыть режим «Шаблоны»");
         }
         finally
         {

@@ -91,6 +91,10 @@ public sealed class ShelfTagPicker : UserControl
     public TextBox SearchBox { get; }
     public ComboBox CategoryBox => _category;
     public CheckBox ChangedOnly => _changedOnly;
+
+    // 2026-12-07 (владелец: «добавь сверху как в складе весовые штучные итд»): «Единица продажи» и «Наличие» — те же, что в «Складе» (ProductListFilters).
+    private readonly ProductKindFilterBar _kind = new("Shelf");
+    public ProductKindFilterBar KindFilter => _kind;
     public Button AddAllButton => _addAll;
     public Button MarkAllButton => _markAll;
 
@@ -145,7 +149,8 @@ public sealed class ShelfTagPicker : UserControl
         _hint.Bind(TextBlock.ForegroundProperty, _hint.GetResourceObservable("BrushTextSoft"));
         _rows = new StackPanel { Spacing = 4 };
         var scroll = new ScrollViewer { Content = _rows, MaxHeight = 220, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        Content = new StackPanel { Spacing = 6, Children = { SearchBox, filters, _hint, scroll, actions } };
+        _kind.Changed += ShowFound;
+        Content = new StackPanel { Spacing = 6, Children = { SearchBox, filters, _kind, _hint, scroll, actions } };
     }
 
     private static Button Action(string name)
@@ -188,13 +193,14 @@ public sealed class ShelfTagPicker : UserControl
         var query = (SearchBox.Text ?? "").Trim();
         var category = _category.SelectedIndex > 0 ? _category.SelectedItem as string : null;
         var changedOnly = _changedOnly.IsChecked == true;
-        _found = query.Length == 0 && category is null && !changedOnly
+        var byKind = _kind.IsActive;
+        _found = query.Length == 0 && category is null && !changedOnly && !byKind
             ? new List<CatalogProductTileVm>()
-            : BarcodePrintCatalog.Search(changedOnly ? _changed : CatalogCacheService.Products.ToList(), query, BarcodeFilter.All, category);
+            : BarcodePrintCatalog.Search(changedOnly ? _changed : CatalogCacheService.Products.ToList(), query, BarcodeFilter.All, category, _kind.SaleUnit, _kind.Stock);
         _rows.Children.Clear();
         foreach (var product in _found.Take(RowLimit))
             _rows.Children.Add(Row(product));
-        _hint.Text = query.Length == 0 && category is null && !changedOnly
+        _hint.Text = query.Length == 0 && category is null && !changedOnly && !byKind
             ? T("Отсканируйте товар, найдите по названию, выберите категорию или отметьте «Изменились цены».", "Товарды сканерлеңиз, аталышы боюнча издеңиз, категория тандаңыз же «Баасы өзгөрдү» белгилеңиз.",
                 "Scan a product, search by name, pick a category or tick “Prices changed”.", "Ürünü okutun, ada göre arayın, kategori seçin veya «Fiyatı değişenler»i işaretleyin.", "Tovarni skanerlang, nomi bo‘yicha qidiring, turkum tanlang yoki «Narxi o‘zgargan»ni belgilang.")
             : _found.Count == 0
@@ -203,7 +209,7 @@ public sealed class ShelfTagPicker : UserControl
                     ? T($"Найдено {_found.Count}, показаны первые {RowLimit}.", $"{_found.Count} табылды, биринчи {RowLimit} көрсөтүлдү.", $"{_found.Count} found, first {RowLimit} shown.", $"{_found.Count} bulundu, ilk {RowLimit} gösteriliyor.", $"{_found.Count} ta topildi, birinchi {RowLimit} tasi ko‘rsatildi.")
                     : "";
         _hint.IsVisible = _hint.Text.Length > 0;
-        _addAll.IsVisible = _found.Count > 0 && (category is not null || changedOnly);
+        _addAll.IsVisible = _found.Count > 0 && (category is not null || changedOnly || byKind);
         _addAll.IsEnabled = _found.Count <= AddAllLimit;
         _addAll.Content = T($"Добавить все ({_found.Count})", $"Баарын кошуу ({_found.Count})", $"Add all ({_found.Count})", $"Tümünü ekle ({_found.Count})", $"Hammasini qo‘shish ({_found.Count})");
         _markAll.IsVisible = changedOnly && _found.Count > 0;

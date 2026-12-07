@@ -234,10 +234,25 @@ public static partial class BarcodeLabelService
             return;
         }
 
-        var codeTextHeight = template.BarcodeShowDigits ? Math.Min(rect.Height * 0.22f, 16f) : 0f;
+        var (codeTextHeight, codeTextFont) = DigitsBand(template, rect.Height);
         var labelRect = new RectangleF(0, 0, MmToPx(template.WidthMm), MmToPx(template.HeightMm));
         DrawLinearBlock(g, rect, labelRect, code, template.BarcodeFormat, template.BarcodeMargin,
-            codeTextHeight, Math.Clamp(codeTextHeight * 0.72f, 6f, 14f), template.BarcodeModuleDots);
+            codeTextHeight, codeTextFont, template.BarcodeModuleDots);
+    }
+
+    /// <summary>2026-12-07 (владелец: «редактор размера текстов… полный редактор»): высота и кегль строки цифр под штрихкодом — общие для GDI+ и сцены.
+    /// BarcodeDigitsFontPx = 0 — как раньше (по высоте блока); свой кегль — строка растёт под него, но не больше половины блока (штрихи остаются).</summary>
+    internal static (float Height, float Font) DigitsBand(LabelTemplate template, float blockHeight)
+    {
+        if (!template.BarcodeShowDigits)
+            return (0f, 0f);
+        if (template.BarcodeDigitsFontPx > 0)
+        {
+            var font = (float)Math.Min(template.BarcodeDigitsFontPx, 200);
+            return (Math.Min(font * 1.6f, blockHeight * 0.5f), font);
+        }
+        var auto = Math.Min(blockHeight * 0.22f, 16f);
+        return (auto, Math.Clamp(auto * 0.72f, 6f, 14f));
     }
 
     // ---------- Штрих-код: выбор символики и точная отрисовка (2026-09-28) ----------

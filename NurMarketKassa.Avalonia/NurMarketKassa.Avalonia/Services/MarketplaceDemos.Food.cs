@@ -189,6 +189,31 @@ public static partial class MarketplaceDemos
                 T("У штучных товаров и товаров без PLU ничего не появляется; выключили — всё как было.", "Даана товарларда жана PLU жок товарларда эч нерсе чыкпайт; өчүрсөңүз — баары мурдагыдай.", "Piece items and items without a PLU show nothing; turn it off and all is as before.", "Adetli ürünlerde ve PLU'su olmayanlarda hiçbir şey görünmez; kapatınca her şey eskisi gibi.", "Donali tovarlarda va PLU siz tovarlarda hech narsa chiqmaydi; o'chirsangiz — hammasi avvalgidek.")),
         ]);
 
+        // ── Сумма кассы наверху (2026-12-07) ──
+        d["header_cash"] = new(() =>
+        [
+            Step(T("1. Нажмите «Включить» — наверху кассы появится сумма", "1. «Күйгүзүү» баскычын басыңыз — кассанын жогору жагында сумма чыгат", "1. Press “Turn on” — the amount appears at the top of the till", "1. «Aç»a basın — tutar kasanın üstünde görünür", "1. «Yoqish» tugmasini bosing — summa kassa tepasida chiqadi"),
+                FoodTill(),
+                Row(T("Наличные в кассе", "Кассадагы накталай", "Cash in the till", "Kasadaki nakit", "Kassadagi naqd pul"), "12 000 " + FoodSom(), MockTone.Good, true)),
+            Step(T("2. Продали за наличные — сумма выросла сама", "2. Накталайга саттыңыз — сумма өзү көбөйдү", "2. A cash sale — the amount grows by itself", "2. Nakit satış — tutar kendiliğinden artar", "2. Naqdga sotdingiz — summa o'zi oshdi"),
+                FoodTill(),
+                Row(T("Продажа наличными", "Накталай сатуу", "Cash sale", "Nakit satış", "Naqd sotuv"), "+500"),
+                Row(T("Наличные в кассе", "Кассадагы накталай", "Cash in the till", "Kasadaki nakit", "Kassadagi naqd pul"), "12 500 " + FoodSom(), MockTone.Good, true)),
+            Step(T("3. Изъяли деньги — сумма уменьшилась", "3. Акча алдыңыз — сумма азайды", "3. You took money out — the amount goes down", "3. Para çıkışı yaptınız — tutar azalır", "3. Pul oldingiz — summa kamaydi"),
+                FoodTill(),
+                Row(T("Изъятие", "Акча алуу", "Cash out", "Para çıkışı", "Chiqim"), "−2 000"),
+                Row(T("Наличные в кассе", "Кассадагы накталай", "Cash in the till", "Kasadaki nakit", "Kassadagi naqd pul"), "10 500 " + FoodSom(), MockTone.Good, true)),
+        ],
+        () =>
+        [
+            Gain("cash-multiple", T("Деньги на виду", "Акча көз алдыда", "The money in view", "Para göz önünde", "Pul ko'z oldida"),
+                T("Не нужно открывать X-отчёт, чтобы узнать, сколько в ящике.", "Тартмада канча экенин билүү үчүн X-отчётту ачуунун кереги жок.", "No need to open the X report to see what is in the drawer.", "Çekmecede ne olduğunu görmek için X raporu açmaya gerek yok.", "Tortmada qancha borligini bilish uchun X-hisobotni ochish shart emas.")),
+            Gain("shield-lock-outline", T("Слепой пересчёт не нарушен", "Сокур эсептөө бузулбайт", "Blind count is kept", "Kör sayım korunur", "Ko'r sanash buzilmaydi"),
+                T("Если включён слепой пересчёт, вместо суммы написано «скрыто».", "Сокур эсептөө күйүк болсо, сумманын ордуна «жашырылган» деп жазылат.", "With blind count on, it says “hidden” instead of the amount.", "Kör sayım açıksa tutar yerine «gizli» yazar.", "Ko'r sanash yoqilgan bo'lsa, summa o'rniga «yashirilgan» yoziladi.")),
+            Gain("eye-outline", T("Только по желанию", "Каалоо боюнча гана", "Only if you want it", "Yalnızca isterseniz", "Faqat xohlasangiz"),
+                T("Пока функцию не включили, экран кассы остаётся прежним.", "Функция күйгүзүлмөйүнчө кассанын экраны мурдагыдай калат.", "Until you turn it on, the till screen stays as it was.", "Siz açmadıkça kasa ekranı eskisi gibi kalır.", "Funksiya yoqilmaguncha kassa ekrani avvalgidek qoladi.")),
+        ]);
+
         // ── Дробное количество ──
         d["fractional_qty"] = new(() =>
         [

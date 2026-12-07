@@ -812,6 +812,69 @@ public sealed class QuickReceiptUiTests : IDisposable
         PurchasesStore.QuickReceipts().Single().PaidDone.Should().BeFalse("в чужую смену изъятие не пишется");
     }
 
+    // 2026-12-07: приход одной суммой на сервере — расход и долг пишет сервер, касса своих запросов денег не шлёт; после обрыва приход находится по метке, второй не отправляется.
+    private static QuickReceiptDoc ServerDoc() => new()
+    {
+        Id = Guid.NewGuid().ToString("D"), SupplierId = Alpha.Id, SupplierName = Alpha.Name, Total = 1000, Paid = 400, Debt = 600, PayKind = "partial", DueDays = 14,
+        CashboxId = "c1", CashboxName = "Касса", At = DateTime.Today,
+    };
+
+    private static async Task<NurMarketKassa.Tests.Infrastructure.FakeNurCrmServer> ServerAsync()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var fake = UiFake.Reset();
+        await ((NurMarketApiClient)TestHost.Services.GetService(typeof(NurMarketApiClient))!).LoginAsync("cashier@test.kg", "12345678");
+        ServerOutageMonitor.ResetForTests();
+        return fake;
+    }
+
+    private static int Count(NurMarketKassa.Tests.Infrastructure.FakeNurCrmServer fake, string method, string path) =>
+        fake.Server.LogEntries.Count(e => e.RequestMessage.Method == method && e.RequestMessage.Path.Contains(path));
+
+    [AvaloniaFact]
+    public async Task Server_AcceptsQuickReceipt_TillWritesNoMoneyItself()
+    {
+        var fake = await ServerAsync();
+        fake.Json("POST", "/api/main/suppliers/*/receipt/", 200, "{\"receipt_id\":\"r-1\",\"cashflow_id\":\"c-1\",\"deal_id\":\"d-1\"}");
+        var doc = ServerDoc();
+
+        var outcome = await QuickReceiptService.PostAsync(doc);
+
+        outcome.Warning.Should().BeFalse(outcome.Summary);
+        doc.Channel.Should().Be("server");
+        doc.ServerReceiptId.Should().Be("r-1");
+        doc.IsPending.Should().BeFalse();
+        Count(fake, "POST", "/receipt/").Should().Be(1);
+        Count(fake, "POST", "/construction/cashflows/").Should().Be(0, "расход записал сервер");
+        Count(fake, "POST", "/deals/").Should().Be(0, "долг записал сервер");
+        PurchasesStore.QuickReceipts().Single().ServerReceiptId.Should().Be("r-1");
+    }
+
+    [AvaloniaFact]
+    public async Task Server_NoAnswer_RetryFindsTheDelivery_AndDoesNotSendItAgain()
+    {
+        var fake = await ServerAsync();
+        fake.Error("POST", "/api/main/suppliers/*/receipt/", 500);
+        var doc = ServerDoc();
+
+        var first = await QuickReceiptService.PostAsync(doc);
+
+        first.Warning.Should().BeTrue();
+        first.Summary.Should().Contain("неизвестно");
+        doc.IsPending.Should().BeTrue();
+
+        fake.Json("GET", "/api/main/suppliers/receipts/", 200,
+            "{\"results\":[{\"id\":\"r-9\",\"supplier_id\":\"" + Alpha.Id + "\",\"comment\":\"" + QuickReceiptApi.Tag(doc.Id) + "\"}]}");
+        var again = await QuickReceiptService.RetryAsync(doc.Id);
+
+        again!.Warning.Should().BeFalse(again.Summary);
+        again.Doc.ServerReceiptId.Should().Be("r-9");
+        again.Doc.IsPending.Should().BeFalse();
+        Count(fake, "POST", "/receipt/").Should().Be(1, "приход уже на сервере");
+        Count(fake, "POST", "/construction/cashflows/").Should().Be(0);
+    }
+
     // п. 3–4: история — по факту шагов; остаток — текущий по сделке или «на момент прихода».
     [AvaloniaFact]
     public async Task History_PendingDoc_ShowsFactNotPlan_AndRetryButton()

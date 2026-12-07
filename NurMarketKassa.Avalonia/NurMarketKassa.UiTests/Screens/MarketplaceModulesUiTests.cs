@@ -176,7 +176,7 @@ public sealed class MarketplaceModulesUiTests : IDisposable
         var items = new LocalMarketplaceCatalogSource(commands.Add).GetItems();
 
         // 2026-11-26: исключение — «Выход мяса при приходе» (carcass_yield): сервер модуль пока не знает, карточка есть всегда и включается местным признаком.
-        items.Any(i => i.Id.StartsWith("module:", StringComparison.Ordinal) && i.Id != "module:" + ModuleIds.CarcassYield && i.Id != "module:" + ModuleIds.PluCatalog && i.Id != "module:" + ModuleIds.RepairStatusSite && !MarketplaceFeatureCards.IsLocalCardId(i.Id)).Should().BeFalse("общие карточки — только при ответе сервера");
+        items.Any(i => i.Id.StartsWith("module:", StringComparison.Ordinal) && i.Id != "module:" + ModuleIds.CarcassYield && i.Id != "module:" + ModuleIds.PluCatalog && i.Id != "module:" + ModuleIds.HeaderCash && i.Id != "module:" + ModuleIds.RepairStatusSite && !MarketplaceFeatureCards.IsLocalCardId(i.Id)).Should().BeFalse("общие карточки — только при ответе сервера");
         var estimate = items.Single(i => i.Id == "estimate");
         estimate.Price.Should().BeNull("цену не придумываем: сервер её не отдал");
         estimate.TileStatusLine.Should().Be("Не включено");

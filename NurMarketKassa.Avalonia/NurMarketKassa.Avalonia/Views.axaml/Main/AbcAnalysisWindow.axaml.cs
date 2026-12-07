@@ -302,6 +302,8 @@ public partial class AbcAnalysisWindow : Window, IOwnerSection
 
     private async Task ExportAsync(bool toWord)
     {
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         if (!TariffGate.CanUseAnalyticsExport)
         {
             ShowError(TariffGate.AnalyticsExportLockedMessage);

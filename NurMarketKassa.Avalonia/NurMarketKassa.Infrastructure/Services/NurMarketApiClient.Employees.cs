@@ -540,6 +540,9 @@ public sealed partial class NurMarketApiClient
                 RoleCode = ReadTopLevelString(item, "role"),
                 PrimaryBranchId = ReadTopLevelStringAny(item, "primary_branch_id", "primary_branch"),
                 BranchIds = ReadStringArray(item, "branch_ids"),
+                // 2026-12-07: все поля can_* как есть (null / true / false) — для раздела новых прав в окне доступов; нет поля — права нет в списке.
+                CanFlags = item.EnumerateObject().Where(p => p.Name.StartsWith("can_", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null)
+                    .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.Last().Value.ValueKind == JsonValueKind.Null ? (bool?)null : g.Last().Value.ValueKind == JsonValueKind.True, StringComparer.Ordinal),
             };
             // 2026-10-28: поля сервера, которых нет в модели, сохраняем (round-trip: новые поля не теряются).
             foreach (var prop in item.EnumerateObject())

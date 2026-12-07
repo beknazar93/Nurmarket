@@ -280,7 +280,7 @@ public sealed class PermissionService : IPermissionService
         return NamedRightMessage(ru, ky, en, tr, uz);
     }
 
-    private static string NamedRightMessage(string ru, string ky, string en, string tr, string uz) => Tr.T(
+    internal static string NamedRightMessage(string ru, string ky, string en, string tr, string uz) => Tr.T(
         $"Нет доступа «{ru}». Попросите владельца включить его на сайте app.nurcrm.kg: Сотрудники → ваш сотрудник → Доступы → «{ru}» (или в программе владельца: Управление → Сотрудники).",
         $"«{ky}» укугу жок. Ээсинен аны app.nurcrm.kg сайтында күйгүзүүнү сураныңыз: Кызматкерлер → сиздин кызматкер → Укуктар → «{ky}» (же ээсинин программасында: Башкаруу → Кызматкерлер).",
         $"No “{en}” permission. Ask the owner to turn it on at app.nurcrm.kg: Employees → your employee → Permissions → “{en}” (or in the owner's program: Management → Employees).",

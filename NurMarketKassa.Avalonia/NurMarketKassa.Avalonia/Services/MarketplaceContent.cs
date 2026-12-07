@@ -64,6 +64,9 @@ internal static partial class MarketplaceContent
                 return MarketplaceGroup.Packs;
         }
 
+        if (MarketplaceFuncModules.GroupOf(item.Id) is { } funcGroup) // 2026-12-07
+            return funcGroup;
+
         return item.Id switch
         {
             "sms" => MarketplaceGroup.Soon,

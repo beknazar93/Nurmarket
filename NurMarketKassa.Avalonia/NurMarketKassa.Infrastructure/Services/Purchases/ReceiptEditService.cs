@@ -91,6 +91,9 @@ public sealed class ApiReceiptEditServer : IReceiptEditServer
     public async Task<(string? Id, DateTime? At)> PostReceiptAsync(string supplierId, IDictionary<string, object?> body, string key, CancellationToken ct)
     {
         body["idempotency_key"] = key;
+        // 2026-12-07: расход доприхода — с названной кассой компании.
+        if (CompanyCashbox.Needed(body) && await CompanyCashbox.CurrentIdAsync(ct).ConfigureAwait(false) is { } cashbox)
+            body["cashbox"] = cashbox;
         var response = await PosApp.CatalogApi.CreateSupplierReceiptAsync(supplierId, body, ct).ConfigureAwait(false);
         return (SupplierApiService.Str(response, "id") is { Length: > 0 } id ? id : null, SupplierApiService.Date(SupplierApiService.Str(response, "created_at")));
     }
@@ -480,6 +483,7 @@ public sealed class ReceiptEditService
         "version_conflict", "negative_stock", "has_returns", "debt_already_paid", "period_closed", "edit_window_expired", "permission_denied", "reason_required",
         "receipt_fully_returned", "idempotency_conflict", "validation_error", "fractional_not_allowed", "variants_not_supported",
         ReceiptDuplicate.Code, // 2026-12-05: такая накладная уже есть — ничего не изменено
+        "quick_receipt_not_editable", // 2026-12-07: приход одной суммой — править нельзя, ничего не изменено
     };
 
     /// <summary>2026-11-01 (приёмка 1.17.72, Н-1): для шага patch СНАЧАЛА разбираем ответ сервера. Определённый отказ — код из списка (409 / 412 / 423 / 403 / 400 / 422) или любая
@@ -508,6 +512,7 @@ public sealed class ReceiptEditService
         "permission_denied" => Tr.T("У вас нет права править накладные закупок (его выдаёт владелец или администратор). ", "Сизде сатып алуу накладнойлорун оңдоо укугу жок (аны ээси же администратор берет). ", "You have no right to edit purchase invoices (the owner or an administrator grants it). ", "Alım faturalarını düzenleme yetkiniz yok (sahip veya yönetici verir). ", "Xarid yuk xatlarini tahrirlash huquqingiz yo'q (uni egasi yoki administrator beradi). ") + ReceivingServerMessages.Describe(ex),
         "debt_already_paid" => Tr.T("Долг по этому приходу уже оплачен: новая сумма меньше оплаченного. ", "Бул кирүү боюнча карыз төлөнүп калган: жаңы сумма төлөнгөндөн аз. ",
             "The debt for this receipt is already paid: the new total is below the paid amount. ", "Bu girişin borcu zaten ödendi: yeni tutar ödenenin altında. ", "Shu kirim bo'yicha qarz allaqachon to'langan: yangi summa to'langandan kam. ") + ReceivingServerMessages.Describe(ex),
+        "quick_receipt_not_editable" => QuickReceiptApi.NotEditableText(), // 2026-12-07
         _ => Tr.T("Сервер отказал: ", "Сервер баш тартты: ", "The server refused: ", "Sunucu reddetti: ", "Server rad etdi: ") + (ReceivingServerMessages.Describe(ex)),
     };
 

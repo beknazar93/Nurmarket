@@ -159,13 +159,13 @@ public partial class BarcodePrintView
 
     private void ApplyFilter(bool keepPage = false)
     {
-        var found = BarcodePrintCatalog.Search(CatalogCacheService.Products, _search.Text, _filter, _category);
+        var found = BarcodePrintCatalog.Search(CatalogCacheService.Products, _search.Text, _filter, _category, _kindFilter.SaleUnit, _kindFilter.Stock);
         if (_filter == BarcodeFilter.Scanned)
             found = found.Where(p => _scannedIds.Contains(p.Id)).ToList(); // 2026-11-19: «Только отсканированные» (в этой сессии окна)
         if (_onlyIds != null)
         {
             // 2026-11-01 (П-4): окно открыто с готовым выбором — пока поиск и фильтры пусты, показываем только эти товары.
-            if (string.IsNullOrWhiteSpace(_search.Text) && _filter == BarcodeFilter.All && _category == null)
+            if (string.IsNullOrWhiteSpace(_search.Text) && _filter == BarcodeFilter.All && _category == null && !_kindFilter.IsActive)
                 found = found.Where(p => _onlyIds.Contains(p.Id)).ToList();
             else
                 _onlyIds = null;

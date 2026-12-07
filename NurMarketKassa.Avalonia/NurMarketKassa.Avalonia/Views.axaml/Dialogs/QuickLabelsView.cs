@@ -75,10 +75,26 @@ public sealed class QuickLabelsView : UserControl
     /// <summary>Кнопка «Расширенный редактор»: во вкладке переключает на режим «Редактор».</summary>
     public Action? OpenEditorRequested { get; set; }
 
+    /// <summary>2026-12-07: «Расширенный редактор» при выбранном готовом шаблоне или шаблоне из «Моих» — открыть в редакторе именно его (копия и название).</summary>
+    public Action<LabelTemplate, string>? EditTemplateRequested { get; set; }
+
     // 2026-12-03 (задача владельца «Ценники на полки»): тот же вид в отдельном окне — всегда «Ценник», вместо поиска и массового добавления свой отбор товаров.
     private readonly bool _shelf;
     private QuickLabelKind _keptKind;
+    private string? _keptTemplate; // 2026-12-07: в «Ценниках на полки» шаблон всегда «по галочкам», выбранный в «Печати» остаётся прежним
+    private readonly ComboBox _templateCombo;
+    private readonly List<string> _templateIds = new();
+    private readonly Control _templateGroup;
+    private readonly TextBlock _templateHint;
+    private readonly Control _kindSegment, _fontCaption, _fontRow, _sizeRow;
     private readonly StackPanel _addPanel;
+
+    // 2026-12-07 (владелец: «добавь сверху как в складе весовые штучные итд»): фильтры «Единица продажи» и «Наличие» над поиском (в «Ценниках на полки» свои — в ShelfTagPicker).
+    private readonly ProductKindFilterBar _kind = new("Quick");
+    private const int AddAllLimit = 1000;
+
+    /// <summary>Фильтры «Единица продажи» и «Наличие» (для проверок).</summary>
+    public ProductKindFilterBar KindFilter => _kind;
 
     /// <summary>Товары, ценники которых отправлены на печать (термопринтер или A4).</summary>
     public event Action<IReadOnlyList<CatalogProductTileVm>>? Printed;
@@ -94,6 +110,8 @@ public sealed class QuickLabelsView : UserControl
         if (_shelf)
         {
             _keptKind = _settings.Kind;
+            _keptTemplate = _settings.TemplateId;
+            _settings.TemplateId = QuickLabelSettings.TemplateQuick; // 2026-12-07
             _settings.Kind = QuickLabelKind.Tag; // выбранный в «Печати» вид не меняется (см. FlushSave)
         }
         HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -127,13 +145,23 @@ public sealed class QuickLabelsView : UserControl
         _labelButton.Click += (_, _) => SetKind(QuickLabelKind.Label);
         _tagButton.Click += (_, _) => SetKind(QuickLabelKind.Tag);
         var kindSegment = UiKit.Segment(new StackPanel { Orientation = Orientation.Horizontal, Children = { _labelButton, _tagButton } });
+        _kindSegment = kindSegment;
+        // 2026-12-07 (владелец: «почему массовая печать открывает другое и другой редактор! где единый редактор? где шаблоны!»): «Печать» печатает выбранный шаблон — рабочий из
+        // единого редактора, готовый, из «Моих шаблонов» или «Быстрый» (раскладка по галочкам — один из шаблонов).
+        _templateCombo = new ComboBox { MinWidth = 240, MaxWidth = 340 };
+        Mark(_templateCombo, "QuickTemplateCombo", T("Шаблон печати", "Басуу шаблону", "Print template", "Yazdırma şablonu", "Chop etish shabloni"));
+        _templateCombo.SelectionChanged += (_, _) => TemplateChosen();
+        var templateCaption = Caption(T("Шаблон", "Шаблон", "Template", "Şablon", "Shablon"));
+        templateCaption.VerticalAlignment = VerticalAlignment.Center;
+        templateCaption.Margin = new Thickness(0, 0, 8, 0);
+        _templateGroup = new StackPanel { Orientation = Orientation.Horizontal, Children = { templateCaption, _templateCombo } };
         _editorButton = Ghost(T("Расширенный редактор", "Өркүндөтүлгөн редактор", "Advanced editor", "Gelişmiş düzenleyici", "Kengaytirilgan muharrir"));
         Mark(_editorButton, "QuickEditorButton", null);
         ToolTip.SetTip(_editorButton, T("Полный редактор этикетки: свои надписи, старая цена, скидка, логотип, шаблоны", "Этикетканын толук редактору: өз жазуулар, эски баа, арзандатуу, логотип, шаблондор",
             "The full label editor: your own captions, old price, discount, logo, templates", "Tam etiket düzenleyici: kendi yazılarınız, eski fiyat, indirim, logo, şablonlar", "Yorliqning to'liq muharriri: o'z yozuvlaringiz, eski narx, chegirma, logotip, shablonlar"));
-        _editorButton.Click += (_, _) => OpenEditorRequested?.Invoke();
+        _editorButton.Click += (_, _) => OpenEditor();
         var header = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-        foreach (var c in new Control[] { _printButton, _a4Button, _printerCombo, _printerRefresh, kindSegment, _editorButton })
+        foreach (var c in new Control[] { _printButton, _a4Button, _printerCombo, _printerRefresh, _templateGroup, kindSegment, _editorButton })
         {
             c.Margin = new Thickness(0, 0, 8, 8);
             c.VerticalAlignment = VerticalAlignment.Center;
@@ -210,7 +238,12 @@ public sealed class QuickLabelsView : UserControl
         sizeRow.Children.Add(sizeNums);
 
         var fontCaption = Caption(T("Размер шрифта названия и цены", "Аталыштын жана баанын шрифт өлчөмү", "Name and price font size", "Ad ve fiyat yazı boyutu", "Nom va narx shrifti o'lchami"));
-        _settingsCard = Card(new StackPanel { Spacing = 6, Children = { _settingsTitle, checks, fontCaption, fontRow, _sizeCaption, sizeRow } });
+        _fontCaption = fontCaption;
+        _fontRow = fontRow;
+        _sizeRow = sizeRow;
+        _templateHint = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, IsVisible = false };
+        Soft(_templateHint, false);
+        _settingsCard = Card(new StackPanel { Spacing = 6, Children = { _settingsTitle, _templateHint, checks, fontCaption, fontRow, _sizeCaption, sizeRow } });
 
         // ---- «Добавление товаров»
         _search = new TextBox
@@ -276,12 +309,14 @@ public sealed class QuickLabelsView : UserControl
         _addPanel = new StackPanel
         {
             Spacing = 6,
-            Children = { Title(T("Добавление товаров", "Товар кошуу", "Add products", "Ürün ekleme", "Mahsulot qo'shish")), _search, _results, bulkCaption, _bulk, bulkRow, listHead, _listEmpty, listScroll },
+            Children = { Title(T("Добавление товаров", "Товар кошуу", "Add products", "Ürün ekleme", "Mahsulot qo'shish")), _kind, _search, _results, bulkCaption, _bulk, bulkRow, listHead, _listEmpty, listScroll },
         };
+        _kind.Changed += () => { _searchTimer.Stop(); ShowResults(); };
         if (shelfPicker is not null)
         {
+            _kind.IsVisible = false; // 2026-12-07: у «Ценников на полки» свои фильтры в отборе товаров
             _search.IsVisible = bulkCaption.IsVisible = _bulk.IsVisible = _bulkAdd.IsVisible = false;
-            kindSegment.IsVisible = _editorButton.IsVisible = false;
+            kindSegment.IsVisible = _editorButton.IsVisible = _templateGroup.IsVisible = false;
             _addPanel.Children.Insert(1, shelfPicker);
             _listEmpty.Text = T("Список пуст. Отметьте товары выше или отсканируйте штрихкод.", "Тизме бош. Жогорудан товарларды тандаңыз же штрих-кодду сканерлеңиз.",
                 "The list is empty. Pick products above or scan a barcode.", "Liste boş. Yukarıdan ürün seçin veya barkod okutun.", "Ro'yxat bo'sh. Yuqoridan mahsulot tanlang yoki shtrix-kodni skanerlang.");
@@ -370,6 +405,8 @@ public sealed class QuickLabelsView : UserControl
         if (_shelf)
         {
             _keptKind = _settings.Kind;
+            _keptTemplate = _settings.TemplateId;
+            _settings.TemplateId = QuickLabelSettings.TemplateQuick;
             _settings.Kind = QuickLabelKind.Tag;
         }
         _basis = LabelTemplateStore.Load();
@@ -430,6 +467,7 @@ public sealed class QuickLabelsView : UserControl
             _pluBarcode.IsChecked = p.PluBarcode;
             _pluBarcode.IsEnabled = p.Barcode;
             UpdatePluUi();
+            SyncTemplateUi();
             SyncFont();
             _widthBox.Value = (decimal)p.WidthMm;
             _heightBox.Value = (decimal)p.HeightMm;
@@ -440,6 +478,89 @@ public sealed class QuickLabelsView : UserControl
         {
             _init = was;
         }
+    }
+
+    // ------------------------------------------------------------------ шаблон печати (2026-12-07)
+
+    private void FillTemplates()
+    {
+        var items = new List<(string Id, string Text)>();
+        void Add(string id, string text) => items.Add((id, text));
+        Add(QuickLabelSettings.TemplateWork, QuickLabelPlan.WorkTemplateName);
+        Add(QuickLabelSettings.TemplateQuick, T("Быстрая: по галочкам", "Тез: белгилер боюнча", "Quick: by ticks", "Hızlı: işaretlere göre", "Tezkor: belgilar bo'yicha"));
+        foreach (var p in LabelDesignPresets.All)
+            Add("preset:" + p.Id, p.Name());
+        foreach (var m in LabelDesignLibrary.Shared)
+            Add("mine:" + m.Name, T("Мой: ", "Менин: ", "Mine: ", "Benim: ", "Mening: ") + m.Name);
+        // 2026-12-07: список не изменился — не трогаем: очистка во время выбора (SelectionChanged) роняла Avalonia (ArgumentOutOfRange).
+        if (items.Select(i => i.Id).SequenceEqual(_templateIds) && items.Select(i => i.Text).SequenceEqual(_templateCombo.Items.OfType<string>()))
+            return;
+        _templateIds.Clear();
+        _templateCombo.Items.Clear();
+        foreach (var (id, text) in items)
+        {
+            _templateIds.Add(id);
+            _templateCombo.Items.Add(text);
+        }
+    }
+
+    /// <summary>Выбранный шаблон — в списке; галочки, размер и шрифт показываются только у «Быстрой» (у остальных их задаёт сам шаблон).</summary>
+    private void SyncTemplateUi(bool refill = true)
+    {
+        if (_shelf)
+            return;
+        var was = _init;
+        _init = true;
+        try
+        {
+            if (refill) // из самого выбора список не перестраиваем
+                FillTemplates();
+            var at = _templateIds.IndexOf(_settings.Template);
+            _templateCombo.SelectedIndex = at >= 0 ? at : 0; // шаблон удалён или переименован — рабочий (так его и печатает QuickLabelPlan)
+            var quick = _settings.UsesQuickLayout;
+            _kindSegment.IsVisible = quick;
+            _frame.IsVisible = _price.IsVisible = _barcode.IsVisible = _store.IsVisible = quick;
+            _fontCaption.IsVisible = _fontRow.IsVisible = _sizeCaption.IsVisible = _sizeRow.IsVisible = quick;
+            _templateHint.IsVisible = !quick;
+            if (!quick)
+            {
+                QuickLabelPlan.ResolveTemplate(_settings.Template, _basis, out var name);
+                _settingsTitle.Text = T("Печать по шаблону", "Шаблон боюнча басуу", "Printing by template", "Şablonla yazdırma", "Shablon bo'yicha chop etish");
+                _templateHint.Text = T($"Размер, шрифты и расположение берутся из шаблона «{name}». Изменить их — «Расширенный редактор».",
+                    $"Өлчөм, шрифттер жана жайгашуу «{name}» шаблонунан алынат. Өзгөртүү үчүн — «Өркүндөтүлгөн редактор».",
+                    $"Size, fonts and layout come from the template “{name}”. To change them, use the “Advanced editor”.",
+                    $"Boyut, yazı tipleri ve yerleşim «{name}» şablonundan alınır. Değiştirmek için «Gelişmiş düzenleyici».",
+                    $"O'lcham, shriftlar va joylashuv «{name}» shablonidan olinadi. O'zgartirish uchun — «Kengaytirilgan muharrir».");
+            }
+        }
+        finally
+        {
+            _init = was;
+        }
+    }
+
+    private void TemplateChosen()
+    {
+        if (_init || _templateCombo.SelectedIndex < 0 || _templateCombo.SelectedIndex >= _templateIds.Count)
+            return;
+        var id = _templateIds[_templateCombo.SelectedIndex];
+        if (id == _settings.Template)
+            return;
+        _settings.TemplateId = id;
+        SyncTemplateUi(refill: false);
+        Changed();
+    }
+
+    /// <summary>«Расширенный редактор»: у готового шаблона и шаблона из «Моих» открывается он сам, иначе — рабочий шаблон редактора.</summary>
+    private void OpenEditor()
+    {
+        if (!_settings.UsesQuickLayout && _settings.Template != QuickLabelSettings.TemplateWork && EditTemplateRequested is { } edit)
+        {
+            var template = QuickLabelPlan.ResolveTemplate(_settings.Template, _basis, out var name);
+            edit(template, name);
+            return;
+        }
+        OpenEditorRequested?.Invoke();
     }
 
     private void SyncFont()
@@ -559,10 +680,14 @@ public sealed class QuickLabelsView : UserControl
             return;
         }
         // 2026-12-03: из «Ценников на полки» сохраняются только настройки самого ценника; вид, выбранный в «Печати», остаётся прежним.
-        _keptKind = QuickLabelSettingsStore.Load().Kind;
+        var stored = QuickLabelSettingsStore.Load();
+        _keptKind = stored.Kind;
+        _keptTemplate = stored.TemplateId; // 2026-12-07: выбранный в «Печати» шаблон тоже не меняется
         _settings.Kind = _keptKind;
+        _settings.TemplateId = _keptTemplate;
         QuickLabelSettingsStore.Save(_settings);
         _settings.Kind = QuickLabelKind.Tag;
+        _settings.TemplateId = QuickLabelSettings.TemplateQuick;
     }
 
     // ------------------------------------------------------------------ добавление товаров
@@ -655,7 +780,7 @@ public sealed class QuickLabelsView : UserControl
             AfterAdded(exact.Product);
             return;
         }
-        var first = BarcodePrintCatalog.Search(CatalogCacheService.Products, text, BarcodeFilter.All, null).FirstOrDefault();
+        var first = BarcodePrintCatalog.Search(CatalogCacheService.Products, text, BarcodeFilter.All, null, _kind.SaleUnit, _kind.Stock).FirstOrDefault();
         if (first is null)
         {
             SetStatus(T($"Не найден: {text}", $"Табылган жок: {text}", $"Not found: {text}", $"Bulunamadı: {text}", $"Topilmadi: {text}"));
@@ -678,12 +803,13 @@ public sealed class QuickLabelsView : UserControl
     {
         _results.Children.Clear();
         var text = (_search.Text ?? "").Trim();
-        if (text.Length == 0)
+        var byKind = _kind.IsActive && !_shelf; // 2026-12-07: выбран фильтр — список виден и без поискового слова
+        if (text.Length == 0 && !byKind)
         {
             _results.IsVisible = false;
             return;
         }
-        var found = BarcodePrintCatalog.Search(CatalogCacheService.Products, text, BarcodeFilter.All, null);
+        var found = BarcodePrintCatalog.Search(CatalogCacheService.Products, text, BarcodeFilter.All, null, _kind.SaleUnit, _kind.Stock);
         foreach (var p in found.Take(6))
         {
             var product = p;
@@ -704,9 +830,37 @@ public sealed class QuickLabelsView : UserControl
         }
         if (found.Count == 0)
         {
-            var none = new TextBlock { Text = T($"Ничего не найдено: {text}", $"Эч нерсе табылган жок: {text}", $"Nothing found: {text}", $"Hiçbir şey bulunamadı: {text}", $"Hech narsa topilmadi: {text}"), FontSize = 13, TextWrapping = TextWrapping.Wrap };
+            var what = text.Length > 0 ? text : T("по выбранному фильтру", "тандалган чыпка боюнча", "for the chosen filter", "seçilen filtre için", "tanlangan filtr bo'yicha");
+            var none = new TextBlock { Text = T($"Ничего не найдено: {what}", $"Эч нерсе табылган жок: {what}", $"Nothing found: {what}", $"Hiçbir şey bulunamadı: {what}", $"Hech narsa topilmadi: {what}"), FontSize = 13, TextWrapping = TextWrapping.Wrap };
             Soft(none, true);
             _results.Children.Add(none);
+        }
+        else if (byKind)
+        {
+            // 2026-12-07: по фильтру найдено много — показаны первые, «Добавить все» кладёт в список весь найденный набор (не больше 1000).
+            var total = found.Count;
+            var note = new TextBlock
+            {
+                FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                Text = total > 6
+                    ? T($"Найдено {total}, показаны первые 6.", $"{total} табылды, биринчи 6 көрсөтүлдү.", $"{total} found, first 6 shown.", $"{total} bulundu, ilk 6 gösteriliyor.", $"{total} ta topildi, birinchi 6 tasi ko'rsatildi.")
+                    : T($"Найдено {total}.", $"{total} табылды.", $"{total} found.", $"{total} bulundu.", $"{total} ta topildi."),
+            };
+            Soft(note, false);
+            _results.Children.Add(note);
+            var addAll = Ghost(T($"Добавить все ({total})", $"Баарын кошуу ({total})", $"Add all ({total})", $"Tümünü ekle ({total})", $"Hammasini qo'shish ({total})"));
+            Mark(addAll, "QuickAddFound", null);
+            addAll.IsEnabled = total <= AddAllLimit;
+            if (total > AddAllLimit)
+                ToolTip.SetTip(addAll, T($"Не больше {AddAllLimit} за раз — уточните поиск или фильтр.", $"Бир жолуда {AddAllLimit}ден көп эмес — издөөнү же чыпканы тактаңыз.", $"No more than {AddAllLimit} at a time — narrow the search or the filter.", $"Bir seferde en fazla {AddAllLimit} — aramayı veya filtreyi daraltın.", $"Bir safarda {AddAllLimit} tadan ko'p emas — qidiruv yoki filtrni aniqlashtiring."));
+            var ids = found.Select(p => (p.Id, (string?)null, 0)).ToList();
+            addAll.Click += (_, _) =>
+            {
+                AddItems(ids);
+                _results.Children.Clear();
+                _results.IsVisible = false;
+            };
+            _results.Children.Add(addAll);
         }
         _results.IsVisible = true;
     }
@@ -785,7 +939,7 @@ public sealed class QuickLabelsView : UserControl
     public List<BarcodePrintItem> BuildPrintItems() => QuickLabelPlan.BuildItems(_list.Items, _settings.Active.ExtraBarcode, _settings.Active.PluBarcode && _settings.Active.Barcode);
 
     /// <summary>Шаблон этикетки по текущим настройкам — тот же, что уходит на принтер.</summary>
-    public LabelTemplate BuildTemplate() => QuickLabelPlan.BuildTemplate(_settings.Active, _basis);
+    public LabelTemplate BuildTemplate() => QuickLabelPlan.BuildTemplateFor(_settings, _basis); // 2026-12-07: по выбранному шаблону (раскладка по галочкам — один из них)
 
     /// <summary>Перерисовать ряд предпросмотра: первые товары списка (или образец). Картинка строится тем же сервисом, что и печать.</summary>
     public void RefreshPreview()

@@ -233,6 +233,8 @@ public partial class LabelPrintDialog : Window, INotifyPropertyChanged
         // 2026-10-27 (аудит редакторов, Б-2): редактор этикеток платный — из этого бесплатного окна он открывался без проверки покупки.
         if (!PaidFeatureGate.EnsureUnlocked(PaidFeature.LabelEditor, this))
             return;
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.EditLabelTemplates))
+            return;
         var editor = new LabelTemplateEditorDialog(_template, ProductName, HasBarcode ? Barcode : "4870145004807", PriceText);
         await editor.ShowDialog(this).ConfigureAwait(true);
         if (editor.Saved)

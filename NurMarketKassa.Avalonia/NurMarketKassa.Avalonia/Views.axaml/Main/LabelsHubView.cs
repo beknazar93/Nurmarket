@@ -31,6 +31,7 @@ public sealed partial class LabelsHubView : UserControl
                 ApplyMode(); // 2026-11-27: печать куплена серийным номером — вместо подсказки «Быстрая печать»
         };
         Content = _printHost;
+        LabelDesignLibrary.MigrateOldPriceTagTemplate(); // 2026-12-07: прежний «Свой» шаблон ценника (окно «Массовая печать» убрано) — в «Мои шаблоны», один раз
         InitModes();
     }
 
@@ -46,6 +47,12 @@ public sealed partial class LabelsHubView : UserControl
     /// <summary>Показать режим. Вызывается при каждом показе вкладки (<see cref="Refresh"/>).</summary>
     public void ShowMode(LabelsHubMode mode)
     {
+        // 2026-12-07: «Редактор» шаблонов этикеток — при явном запрете права остаёмся в прежнем режиме.
+        if (mode == LabelsHubMode.Editor && !NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(TopLevel.GetTopLevel(this) as Window, NurMarketKassa.Services.FuncRights.EditLabelTemplates))
+        {
+            ApplyMode();
+            return;
+        }
         if (Mode == LabelsHubMode.Print && mode != LabelsHubMode.Print)
             _printHost.View?.SaveState(); // правки размера/полей в «Печать» — на диск, чтобы редактор открыл тот же шаблон
         SaveDesignerIfLeaving(mode);

@@ -319,6 +319,9 @@ public partial class PayDebtDialog
 
     public string PayingBannerText => DebtPaymentFlow.PayingText((int)_payingWatch.Elapsed.TotalSeconds);
 
+    private int _paySeq;
+    private bool _paidByServerBalance;
+
     private readonly System.Diagnostics.Stopwatch _payingWatch = new();
     private DispatcherTimer? _payingTimer;
 
@@ -327,6 +330,17 @@ public partial class PayDebtDialog
     {
         var wasPaying = _paying;
         _paying = paying;
+        // 2026-12-07: принимали «суммой» по остатку сервера (долг без чека) — после оплаты читаем сводку заново, иначе остаток снова нечем принять.
+        if (paying)
+        {
+            _paySeq++;
+            _paidByServerBalance = ServerPayTotal > 0;
+        }
+        else if (wasPaying && _paidByServerBalance && !_closedCts.IsCancellationRequested)
+        {
+            _paidByServerBalance = false;
+            Dispatcher.UIThread.Post(() => _ = LoadDebtorsAsync(_closedCts.Token));
+        }
         if (paying)
         {
             _debtSummaryStale = true; // 2026-11-06 (Б2-2): после оплаты сводка сервера, загруженная при открытии окна, устарела

@@ -228,6 +228,15 @@
         <Style Selector=".compact Panel.tile-media, .shortscreen Panel.tile-media">
             <Setter Property="Height" Value="40"/>
         </Style>
+        <!-- 2026-12-07 (владелец: значок «i» и бейдж PLU в каталоге закрывают друг друга): «i» стоит сверху слева и занимает зону 44×44, а значок типа и бейдж «PLU 12» — снизу слева
+             обложки высотой 64 (в тесном окне 40, в сжатых оформлениях 46–52): зоны пересекались, «i» ложился на бейдж. Пока «i» виден на плитке (Подробнее у всех товаров сферы
+             или описание у товара — классы info-all / info-on на обложке), значок типа и бейдж встают правее зоны «i» (левый отступ 46); справа поле 6, длинная подпись обрезается «…». -->
+        <Style Selector="Panel.tile-media > Panel.type-badge-host, Panel.tile-media > ctl|PluBadge">
+            <Setter Property="Margin" Value="6,0,6,4"/>
+        </Style>
+        <Style Selector="Panel.tile-media.info-on > Panel.type-badge-host, Panel.tile-media.info-on > ctl|PluBadge, Panel.tile-media.info-all > Panel.type-badge-host, Panel.tile-media.info-all > ctl|PluBadge">
+            <Setter Property="Margin" Value="46,0,6,4"/>
+        </Style>
         <!-- 2026-11-20 (АЗ6): строка «номер · ячейка» на плитке «Автозапчастей» — в тесном окне (compact / shortscreen) места под неё нет, там остаётся значок состояния. -->
         <Style Selector=".compact Panel.tile-part, .shortscreen Panel.tile-part">
             <Setter Property="IsVisible" Value="False"/>
@@ -778,7 +787,9 @@
                                                      на ней значок типа («Весовой», «Комплект»); ниже слева название (две строки), крупная цена табличными цифрами и остаток.
                                                      Высота плитки и ключи темы прежние; тени и анимаций нет — отрисовка списка не тяжелее прежней. -->
                                                 <Grid RowDefinitions="Auto,*,Auto">
-                                                    <Panel Grid.Row="0" Classes="tile-media">
+                                                    <Panel Grid.Row="0" Classes="tile-media"
+                                                           Classes.info-on="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                           Classes.info-all="{Binding $parent[UserControl].((vm:CatalogPanelViewModel)DataContext).ShowProductDetails}">
                                                         <Border Background="{Binding ., Converter={x:Static conv:TileTintConverter.Instance}}"/>
                                                         <!-- 2026-11-26 (дизайн и удобство, DesignAuditUiTests): буквы были цветом самой подложки (1,2–3:1: «МС» зелёное на зелёном, в тёмной теме почти не видно).
                                                              Теперь — цвет текста темы (DynamicResource, меняется вместе с темой) с прозрачностью 0,78: оттенок даёт подложка, читаемость ≥ 7:1. Так же и буквы в строке списка. -->
@@ -796,7 +807,7 @@
                                                             <Image ctl:CatalogThumb.Path="{Binding ProductImagePath}"
                                                                    Stretch="UniformToFill"/>
                                                         </Border>
-                                                        <Panel Classes="type-badge-host" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,4">
+                                                        <Panel Classes="type-badge-host" HorizontalAlignment="Left" VerticalAlignment="Bottom">
                                                             <Border Padding="6,1"
                                                                     CornerRadius="{DynamicResource NurRadiusSmall}"
                                                                     IsVisible="{Binding ShowTypeBadge}"
@@ -809,6 +820,7 @@
                                                                            Classes.badge-weighted="{Binding IsWeighted}"
                                                                            Classes.badge-bundle="{Binding IsBundle}"
                                                                            Foreground="{DynamicResource BrushBadgePieceFg}"
+                                                                           TextTrimming="CharacterEllipsis"
                                                                            VerticalAlignment="Center"/>
                                                             </Border>
                                                         </Panel>
@@ -823,7 +835,7 @@
                                                         <dlg:PhotoZoomButton HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,46,0"/>
                                                         <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): заметный бейдж «PLU 12» слева внизу обложки — на месте значка «Весовой» (PLU и так говорит, что товар весовой, и две плашки
                                                              рядом не помещались на узкой плитке); лупа и звёздочка — сверху справа, «i» — сверху слева. Без модуля, у штучного товара и у товара без PLU бейдж не виден, значок типа остаётся. -->
-                                                        <ctl:PluBadge HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,4" ReplacesSiblingClass="type-badge-host"/>
+                                                        <ctl:PluBadge HorizontalAlignment="Left" VerticalAlignment="Bottom" ReplacesSiblingClass="type-badge-host"/>
                                                     </Panel>
 
                                                     <!-- 2026-11-20 (АЗ6): каталожный номер и ячейка мелкой строкой внизу области названия (пусто и скрыто вне сферы «Автозапчасти»; в тесном окне — скрыто стилем). -->

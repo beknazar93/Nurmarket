@@ -527,18 +527,24 @@ public partial class EmployeesSettingsView : UserControl
         }
 
         // 2026-11-19 (п. 3 владельца): окно само отправляет доступы и показывает «Сохраняю…» / «Сохранены ✓» / ошибку с «Повторить»; PATCH и побочные действия — прежние.
+        // 2026-12-07: раздел новых прав — только если сервер прислал их у сотрудника и отдал каталог (старый сервер — окно как раньше).
+        var funcRights = EmployeeFuncRightsSection.HasNewRights(match.CanFlags) && await FuncRights.LoadCatalogAsync().ConfigureAwait(true) is { } catalog
+            ? EmployeeFuncRightsSection.Create(catalog, match.CanFlags)
+            : null;
         var dialog = new EmployeeAccessDialog(employee.Name, match.Access, async flags =>
         {
             // 2026-10-28: на сервер уходят только флаги, которые владелец изменил в окне (раньше - все 23: правка
             // с другого устройства затиралась старым значением).
-            var changed = flags.ChangedFields(match.Access);
+            var changed = flags.ChangedFields(match.Access).ToDictionary(kv => kv.Key, kv => (object?)kv.Value);
+            foreach (var kv in funcRights?.Changes ?? new Dictionary<string, object?>()) // 2026-12-07: новые права — тем же PATCH; null = «как раньше»
+                changed[kv.Key] = kv.Value;
             if (changed.Count == 0)
                 return;
-            await authApi.PatchEmployeeAsync(employee.ServerId, changed.ToDictionary(kv => kv.Key, kv => (object?)kv.Value));
+            await authApi.PatchEmployeeAsync(employee.ServerId, changed);
             ConsultantDirectory.Forget();
             // 2026-11-11 (доступы «с сайта»): касса сотрудника в этой сети перечитает его доступы сейчас, а не через свой такт (~90 с).
             SyncCenter.NoteLocalChange("access");
-        });
+        }, funcRights);
         PosDialogHost.Show(dialog, owner);
         if (!dialog.Saved)
             return;

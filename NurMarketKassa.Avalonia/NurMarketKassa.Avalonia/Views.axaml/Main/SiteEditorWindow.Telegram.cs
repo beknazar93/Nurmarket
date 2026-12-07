@@ -246,6 +246,8 @@ public sealed partial class SiteEditorWindow
             setup.Margin = new Thickness(0, 0, 8, 6);
             setup.Click += async (_, _) =>
             {
+                if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ManageTgBot))
+                    return;
                 await new TelegramBotSetupWindow().ShowDialog(this).ConfigureAwait(true);
                 _tgBot = null;
                 box.Children.Clear();

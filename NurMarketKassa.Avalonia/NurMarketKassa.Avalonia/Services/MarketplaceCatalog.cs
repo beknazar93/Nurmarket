@@ -748,6 +748,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         MarketplaceSiteThemes.Append(items, _run); // 2026-10-27: темы сайта (в т.ч. 10 тем одежды) — ТЗ «Сайт», С-3
         MarketplaceServerThemes.Append(items, _run); // 2026-11-06: темы и виды кассы с сервера (покупка на сайте) — только при признаке marketplace_themes
         MarketplaceModules.Append(items, _run, AppVersion); // 2026-11-21: общие карточки «Модуль» для модулей сервера без своей карточки (только при ответе сервера)
+        MarketplaceFuncModules.Append(items, _run, AppVersion); // 2026-12-07: платные модули-функции (GET users/func-modules/) — только при ответе сервера
         MarketplaceFeatureCards.Append(items, _run, AppVersion); // 2026-11-26: функции без модуля сервера (бот-продавец, торг бота, ЭСФ, онлайн-ККМ, рассылки, 1С, QR…) — с описанием и демонстрацией
         MarketplaceContent.Enrich(items); // 2026-10-23: группы и (позже) контент страницы «подробно» — отдельным файлом
         return items;

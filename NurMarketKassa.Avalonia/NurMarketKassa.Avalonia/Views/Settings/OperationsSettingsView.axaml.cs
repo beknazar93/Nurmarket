@@ -470,6 +470,7 @@ public partial class OperationsSettingsView : UserControl
             return;
         prefs.BlindCashCount = enabled;
         prefs.SaveToDisk();
+        App.GetRequiredService<MainWindowHostBridge>().Window?.UpdateHeaderCash(); // 2026-12-07: сумма наверху прячется или возвращается сразу
     }
 
     /// <summary>2026-12-06: «Ревизия вслепую» — общая настройка магазина (как «Слепой пересчёт наличных»); обработчик сравнивает значение перед записью.</summary>
@@ -823,6 +824,8 @@ public partial class OperationsSettingsView : UserControl
     private async void TelegramWizard_Click(object? sender, RoutedEventArgs e)
     {
         var owner = TopLevel.GetTopLevel(this) as Window;
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.ManageTgBot))
+            return;
         var window = new TelegramBotSetupWindow();
 
         if (owner != null)

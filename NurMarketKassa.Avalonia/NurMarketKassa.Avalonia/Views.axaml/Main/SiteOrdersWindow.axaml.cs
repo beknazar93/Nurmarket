@@ -1073,6 +1073,8 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
     {
         if (_busy)
             return;
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ManageOnlineOrders))
+            return;
         _busy = true;
         RenderDetail();
         ShowNotice(null, true);
@@ -1261,6 +1263,8 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
             return;
         }
 
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ManageSite))
+            return;
         new SiteSettingsWindow().Show(this);
     }
 

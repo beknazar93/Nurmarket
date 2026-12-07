@@ -74,6 +74,8 @@ public sealed class DebtReminderWindow : Window
             existing.Activate();
             return;
         }
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.DebtReminders))
+            return;
         var window = new DebtReminderWindow();
         _openWindow = window;
         window.Closed += (_, _) =>

@@ -7,7 +7,7 @@ using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
-/// <summary>2026-12-06 (ТЗ «Склад лучше UMAG», волна 4): подтверждение отмены проведённого акта (списания или ревизии) обратным актом. Показывает, что будет отменено, и просит причину —
+/// <summary>2026-12-06 (ТЗ «Склад лучше UMAG», волна 4): подтверждение отмены проведённого акта (списания или ревизии). Показывает, что будет отменено, и просит причину —
 /// без причины кнопка «Отменить акт» не закрывает окно. Само окно ничего не проводит: причина возвращается в <see cref="Reason"/>, проведение — <see cref="StockActReversal"/>.</summary>
 public sealed class StockActCancelDialog : Window
 {
@@ -62,11 +62,12 @@ public sealed class StockActCancelDialog : Window
         if (lines.Count > ShownLines)
             body.Children.Add(Text(T($"… и ещё {lines.Count - ShownLines}", $"… дагы {lines.Count - ShownLines}", $"… and {lines.Count - ShownLines} more", $"… ve {lines.Count - ShownLines} tane daha", $"… yana {lines.Count - ShownLines} ta"), 12.5, soft: true));
 
-        body.Children.Add(Text(T("Создаётся обратный акт «Отмена акта …»: остатки вернутся к тому, что было до акта, продажи после акта не затрагиваются. Исходный акт не удаляется — он помечается отменённым. Повторно отменить нельзя.",
-            "«Актыны жокко чыгаруу …» кайтарым акты түзүлөт: калдыктар актыга чейинки абалга кайтат, актыдан кийинки сатуулар өзгөрбөйт. Баштапкы акт өчүрүлбөйт — жокко чыгарылды деп белгиленет. Кайра жокко чыгарууга болбойт.",
-            "A reverse document “Cancellation of document …” is created: stock returns to what it was before the document, later sales are not affected. The original document is not deleted — it is marked as cancelled. It cannot be cancelled again.",
-            "«Belge iptali …» ters belgesi oluşturulur: stok belgeden önceki duruma döner, belgeden sonraki satışlar etkilenmez. Asıl belge silinmez — iptal edildi olarak işaretlenir. Tekrar iptal edilemez.",
-            "«Hujjat bekor qilindi …» teskari hujjati yaratiladi: qoldiqlar hujjatdan oldingi holatga qaytadi, hujjatdan keyingi sotuvlarga tegilmaydi. Asl hujjat o'chirilmaydi — bekor qilingan deb belgilanadi. Qayta bekor qilib bo'lmaydi."), 12.5, soft: true));
+        // 2026-12-07: отменяет сам сервер (void) — обратный акт больше не создаётся; срок сервера — 7 суток.
+        body.Children.Add(Text(T("Сервер вернёт остатки на разницу акта, продажи после акта не затрагиваются. Исходный акт не удаляется — он помечается отменённым. Повторно отменить нельзя. Отменить можно не позже 7 суток после проведения.",
+            "Сервер калдыктарды актынын айырмасына кайтарат, актыдан кийинки сатуулар өзгөрбөйт. Баштапкы акт өчүрүлбөйт — жокко чыгарылды деп белгиленет. Кайра жокко чыгарууга болбойт. Өткөрүлгөндөн кийин 7 суткадан кечиктирбей жокко чыгарууга болот.",
+            "The server returns the stock by the document's difference; later sales are not affected. The original document is not deleted — it is marked as cancelled. It cannot be cancelled again. Cancellation is possible within 7 days of posting.",
+            "Sunucu stoğu belgenin farkı kadar geri verir; belgeden sonraki satışlar etkilenmez. Asıl belge silinmez — iptal edildi olarak işaretlenir. Tekrar iptal edilemez. İşlemeden sonraki 7 gün içinde iptal edilebilir.",
+            "Server qoldiqni hujjat farqi miqdorida qaytaradi, hujjatdan keyingi sotuvlarga tegilmaydi. Asl hujjat o'chirilmaydi — bekor qilingan deb belgilanadi. Qayta bekor qilib bo'lmaydi. O'tkazilgandan keyin 7 sutka ichida bekor qilish mumkin."), 12.5, soft: true));
 
         body.Children.Add(Text(T("Причина отмены (обязательно)", "Жокко чыгаруу себеби (милдеттүү)", "Reason for cancelling (required)", "İptal nedeni (zorunlu)", "Bekor qilish sababi (majburiy)"), 13, bold: true));
         _reason = new TextBox

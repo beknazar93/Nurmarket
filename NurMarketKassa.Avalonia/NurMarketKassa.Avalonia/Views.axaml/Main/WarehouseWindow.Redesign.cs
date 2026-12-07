@@ -89,10 +89,10 @@ public partial class WarehouseWindow
         ToolTip.SetTip(StockFilterPanel.Parent as Control ?? StockFilterPanel, StockFilterLabel.Text); // 2026-10-22 (П5): подпись скрыта на низком окне — остаётся подсказкой
         foreach (var (key, text) in new[]
                  {
-                     ("all", T("Все", "Баары", "All", "Tümü", "Hammasi")),
-                     ("low", T("Заканчивается", "Түгөнүп баратат", "Running low", "Tükenmek üzere", "Tugab bormoqda")),
-                     ("out", T("Нет в наличии", "Калдыкта жок", "Out of stock", "Stokta yok", "Mavjud emas")),
-                     ("expiry", T("Срок годности", "Жарактуулук мөөнөтү", "Expiry", "Son kullanma", "Yaroqlilik muddati")),
+                     ("all", ProductListFilters.StockText("all")), // 2026-12-07: подписи общие с печатью (ProductListFilters)
+                     ("low", ProductListFilters.StockText("low")),
+                     ("out", ProductListFilters.StockText("out")),
+                     ("expiry", ProductListFilters.StockText("expiry")),
                  })
         {
             var radio = new RadioButton { GroupName = "WarehouseStockFilter", Classes = { "sec-seg" }, Content = text, IsChecked = key == _viewModel.StockFilter };

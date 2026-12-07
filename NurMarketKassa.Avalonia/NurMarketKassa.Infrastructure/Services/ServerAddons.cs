@@ -390,6 +390,7 @@ public static class ServerAddons
         _ = RefreshAsync();
         CompanyModules.RefreshInBackground(force: true); // 2026-11-21: модули компании (GET users/company/modules/) — сразу после входа
         PublicModules.RefreshInBackground(); // 2026-11-21: цены модулей (GET public/modules/) для Маркетплейса
+        FuncRights.RefreshInBackground(force: true); // 2026-12-07: новые права сотрудника (GET users/permissions/me/)
         NurMarketKassa.Services.Api.ServerCapabilities.WarmUp(); // 2026-11-05: признаки сервера (capabilities) — заранее, чтобы синхронные проверки сразу знали ответ
     }
 

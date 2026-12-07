@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 
@@ -22,7 +23,8 @@ public partial class MarketplaceView
         {
             // 2026-11-26 («Выход мяса при приходе»): сервер этот модуль пока не знает — включается и выключается только местным признаком, без запроса (бесплатно).
             // 2026-11-28: то же для «PLU весовых товаров в каталоге» (plu_catalog): местный признак, без запроса.
-            if (id is ModuleIds.CarcassYield or ModuleIds.PluCatalog && CompanyModules.Snapshot?.Knows(id) != true)
+            // 2026-12-07: и «Сумма кассы наверху» (header_cash).
+            if (id is ModuleIds.CarcassYield or ModuleIds.PluCatalog or ModuleIds.HeaderCash && CompanyModules.Snapshot?.Knows(id) != true)
             {
                 if (enable)
                     SetLocalModuleFlag(id);
@@ -77,7 +79,14 @@ public partial class MarketplaceView
         var owner = TopLevel.GetTopLevel(this) as Window;
         try
         {
+            if (FuncModuleIds.IsFunc(id) && !MayChangeFuncModules()) // 2026-12-07
+            {
+                AddonRequestAlert(owner, FuncModuleTitle(id), CompanyModules.Describe(new ModuleChangeResult(ModuleChangeStatus.Forbidden)) ?? "", PosAlertKind.Info);
+                return;
+            }
             var result = await CompanyModules.StartTrialAsync(id).ConfigureAwait(true);
+            if (FuncModuleIds.IsFunc(id))
+                await FuncModules.RefreshAsync(force: true).ConfigureAwait(true);
             if (result.Status != ModuleChangeStatus.Ok)
                 AddonRequestAlert(owner, Tr.T("Модуль", "Модуль", "Module", "Modül", "Modul"), CompanyModules.Describe(result) ?? "",
                     result.Status is ModuleChangeStatus.TrialUsed or ModuleChangeStatus.AlreadyActive ? PosAlertKind.Info : PosAlertKind.Error);
@@ -94,6 +103,94 @@ public partial class MarketplaceView
         }
     }
 
+    // ── 2026-12-07: платные модули-функции (GET users/func-modules/): подключить / отключить ──
+
+    /// <summary>Окно подтверждения. Стенд проверок подменяет его; в программе — PosConfirmDialog (Enter = «Отмена»).</summary>
+    public static Func<Window?, string, string, string, Task<bool>> ModuleConfirm = (owner, title, text, button) =>
+        PosConfirmDialog.ShowModalAsync(owner, title, text, button, enterCancels: true);
+
+    /// <summary>Модули меняет только владелец или администратор компании (роль из профиля; сервер проверяет это же).</summary>
+    private static bool MayChangeFuncModules()
+    {
+        var user = EmployeeAccessGate.CurrentUserProvider?.Invoke() ?? default;
+        return PermissionService.IsOwnerOrAdmin(user);
+    }
+
+    private static string FuncModuleTitle(string id) => FuncModules.Snapshot?.Item(id)?.Name ?? FuncModuleIds.BuiltInName(id);
+
+    /// <summary>Подключить платный модуль. Занятость ставится до окна подтверждения — повторный клик не подключит второй раз. Состояние карточки берётся только из ответа сервера:
+    /// ошибка — ничего подключённым не отмечается.</summary>
+    public async Task ConnectFuncModuleAsync(string id)
+    {
+        if (_moduleBusy)
+            return;
+        _moduleBusy = true;
+        var owner = TopLevel.GetTopLevel(this) as Window;
+        try
+        {
+            if (FuncModules.Snapshot?.Item(id) is not { } module || !MarketplaceFuncModules.CanConnect(module))
+                return;
+            if (!MayChangeFuncModules())
+            {
+                AddonRequestAlert(owner, module.Name, CompanyModules.Describe(new ModuleChangeResult(ModuleChangeStatus.Forbidden)) ?? "", PosAlertKind.Info);
+                return;
+            }
+            var title = Tr.T("Подключить модуль?", "Модулду туташтырасызбы?", "Connect the module?", "Modül bağlansın mı?", "Modul ulansinmi?");
+            if (!await ModuleConfirm(owner, title, MarketplaceFuncModules.ConfirmText(module), MarketplaceFuncModules.ConnectLabel).ConfigureAwait(true))
+                return;
+            var result = await CompanyModules.EnableAsync(id).ConfigureAwait(true);
+            if (result.Status != ModuleChangeStatus.Ok)
+                AddonRequestAlert(owner, module.Name, CompanyModules.Describe(result) ?? "", PosAlertKind.Error);
+            await FuncModules.RefreshAsync(force: true).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Маркетплейс: модуль «{id}» не подключён: {ex.Message}", "WARNING");
+        }
+        finally
+        {
+            _moduleBusy = false;
+            ScheduleStoreReload();
+        }
+    }
+
+    /// <summary>Отключить модуль, который владелец подключил сам (source "added").</summary>
+    public async Task DisconnectFuncModuleAsync(string id)
+    {
+        if (_moduleBusy)
+            return;
+        _moduleBusy = true;
+        var owner = TopLevel.GetTopLevel(this) as Window;
+        try
+        {
+            if (FuncModules.Snapshot?.Item(id) is not { Enabled: true, Source: "added" } module)
+                return;
+            if (!MayChangeFuncModules())
+            {
+                AddonRequestAlert(owner, module.Name, CompanyModules.Describe(new ModuleChangeResult(ModuleChangeStatus.Forbidden)) ?? "", PosAlertKind.Info);
+                return;
+            }
+            var title = Tr.T("Отключить модуль?", "Модулду өчүрөсүзбү?", "Disconnect the module?", "Modül bağlantısı kesilsin mi?", "Modul uzilsinmi?");
+            var text = Tr.T($"Модуль «{module.Name}» перестанет входить в абонентскую плату.", $"«{module.Name}» модулу абоненттик төлөмгө кирбей калат.",
+                $"The “{module.Name}” module will no longer be part of the subscription fee.", $"«{module.Name}» modülü artık abonelik ücretine dahil olmayacak.", $"«{module.Name}» moduli endi abonent to'loviga kirmaydi.");
+            if (!await ModuleConfirm(owner, title, text, MarketplaceFuncModules.DisconnectLabel).ConfigureAwait(true))
+                return;
+            var result = await CompanyModules.DisableAsync(id).ConfigureAwait(true);
+            if (result.Status != ModuleChangeStatus.Ok)
+                AddonRequestAlert(owner, module.Name, CompanyModules.Describe(result) ?? "", PosAlertKind.Error);
+            await FuncModules.RefreshAsync(force: true).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Маркетплейс: модуль «{id}» не отключён: {ex.Message}", "WARNING");
+        }
+        finally
+        {
+            _moduleBusy = false;
+            ScheduleStoreReload();
+        }
+    }
+
     private static void SetLocalModuleFlag(string id)
     {
         var prefs = UserPreferences.Instance;
@@ -105,6 +202,8 @@ public partial class MarketplaceView
             prefs.CarcassYieldEnabled = true; // 2026-11-26
         else if (id == ModuleIds.PluCatalog)
             prefs.PluCatalogEnabled = true; // 2026-11-28
+        else if (id == ModuleIds.HeaderCash)
+            prefs.HeaderCashEnabled = true; // 2026-12-07
         prefs.SaveToDisk();
     }
 
@@ -117,6 +216,7 @@ public partial class MarketplaceView
             case ModuleIds.Rental: prefs.RentalEnabled = false; break;
             case ModuleIds.CarcassYield: prefs.CarcassYieldEnabled = false; break; // 2026-11-26
             case ModuleIds.PluCatalog: prefs.PluCatalogEnabled = false; break; // 2026-11-28
+            case ModuleIds.HeaderCash: prefs.HeaderCashEnabled = false; break; // 2026-12-07
             case ModuleIds.Repair: prefs.RepairUnlocked = false; break; // ключ (платный) снимается вместе с модулем; включить снова можно здесь же, без ключа
             case ModuleIds.TradeIn: prefs.TradeInUnlocked = false; break;
             default: return;

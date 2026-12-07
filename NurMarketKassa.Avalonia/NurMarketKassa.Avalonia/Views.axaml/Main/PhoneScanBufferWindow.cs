@@ -324,6 +324,7 @@ public sealed class PhoneScanBufferWindow : Window
 
     /// <summary>Открыть накопитель поверх <paramref name="owner"/>.</summary>
     internal static Task OpenAsync(Window? owner, string? moveText = null, Func<IReadOnlyList<PhoneScanItem>, Task<PhoneScanMove>>? transfer = null) =>
+        !NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.UsePhoneScanner) ? Task.CompletedTask : // 2026-12-07
         NurMarketKassa.AvaloniaHost.Views.Dialogs.PosDialogHost.ShowAsync(new PhoneScanBufferWindow(PhoneScanBuffer.Default, moveText, transfer), owner);
 
     /// <summary>Товар по накопленному коду: этот компьютер (и штрихкод упаковки), затем весовая этикетка (вес одного скана), затем сервер.

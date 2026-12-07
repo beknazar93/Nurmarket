@@ -976,7 +976,7 @@ public sealed class SupplierReturnDialog : Window
                 _consignmentReceipts.Clear();
                 var journal = PurchasesStore.Consignments();
                 foreach (var x in Rows(data))
-                    if (SupplierReturnsWindow.Str(x, "id") is { Length: > 0 } rid && (ConsignmentRules.HasMarker(SupplierReturnsWindow.Str(x, "comment")) || journal.Any(c => string.Equals(c.Id, rid, StringComparison.OrdinalIgnoreCase))))
+                    if (SupplierReturnsWindow.Str(x, "id") is { Length: > 0 } rid && (ConsignmentRules.HasMarker(SupplierReturnsWindow.Str(x, "comment")) || x.TryGetProperty("consignment", out var flag) && flag.ValueKind == System.Text.Json.JsonValueKind.True || journal.Any(c => string.Equals(c.Id, rid, StringComparison.OrdinalIgnoreCase))))
                         _consignmentReceipts.Add(rid);
                 _receipt.ItemsSource = _receipts.Select(x => x.Title).ToList();
                 _receipt.PlaceholderText = _receipts.Count == 0

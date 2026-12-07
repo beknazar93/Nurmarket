@@ -653,21 +653,15 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
                 (variantProductId != null && string.Equals(p.Id, variantProductId, StringComparison.OrdinalIgnoreCase)));
         if (partQuery.Length > 0 && !c.HasSort)
             source = source.OrderBy(p => p.PartRank(partQuery)).ThenBy(p => p.Quantity <= 0 ? 1 : 0).ToList();
-        source = c.SaleUnitFilter switch
-        {
-            "weight" => source.Where(p => p.IsWeighted),
-            "piece" => source.Where(p => !p.IsWeighted && !p.HasPieceOption),
-            "piecepackage" => source.Where(p => !p.IsWeighted && p.HasPieceOption),
-            _ => source,
-        };
+        source = ProductListFilters.Apply(source, c.SaleUnitFilter, null); // 2026-12-07: правило «Единицы продажи» общее со складом и печатью (ProductListFilters)
         if (c.Changed is { } changed)
             source = source.Where(p => changed.Contains(p.Id) || changed.Contains("name:" + p.Title));
         // 2026-10-06, редизайн склада: фильтр наличия; «Срок годности» — сначала просроченные, потом ближайшие.
         var expiry = c.Expiry;
         source = c.StockFilter switch
         {
-            "low" => source.Where(p => p.IsRunningLow), // 2026-12-03: то же правило, что у колокольчика
-            "out" => source.Where(p => p.Quantity <= 0),
+            "low" => ProductListFilters.Apply(source, null, "low"), // 2026-12-03: то же правило, что у колокольчика; 2026-12-07: общее с печатью
+            "out" => ProductListFilters.Apply(source, null, "out"),
             "expiry" => source.Where(p => expiry.ContainsKey(p.Id)).OrderBy(p => expiry[p.Id].DaysLeft),
             _ => source,
         };

@@ -895,6 +895,8 @@ public sealed class BranchesWindow : Window, IOwnerSection
 
     private async Task NewTransferAsync(JsonElement? repeatOf)
     {
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.TransferStock))
+            return;
         if (_branches.Count == 0)
         {
             await InfoAsync(T("Сначала создайте филиал на вкладке «Филиалы».", "Адегенде «Филиалдар» өтмөгүндө филиал түзүңүз.", "Create a branch on the \"Branches\" tab first.",

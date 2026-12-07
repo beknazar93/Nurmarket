@@ -21,10 +21,10 @@ public static partial class MarketplaceModuleContent
     };
 
     /// <summary>Значок для строки списка (диалог «Своё», полоса тарифа): у модуля со своей карточкой — её значок, иначе значок из Specs, иначе запасной.</summary>
-    public static string ListIconKey(string id) => OwnCardVisual.TryGetValue(id, out var o) ? o.Icon : IconKeyOf(id);
+    public static string ListIconKey(string id) => OwnCardVisual.TryGetValue(id, out var o) ? o.Icon : FuncModuleIds.IsFunc(id) ? MarketplaceFuncModules.IconKeyOf(id) : IconKeyOf(id); // 2026-12-07: модули-функции
 
     /// <summary>Цвет плитки значка для строки списка (см. <see cref="ListIconKey"/>).</summary>
-    public static string ListColor(string id) => OwnCardVisual.TryGetValue(id, out var o) ? o.Color : ColorOf(id);
+    public static string ListColor(string id) => OwnCardVisual.TryGetValue(id, out var o) ? o.Color : MarketplaceFuncModules.ColorOf(id) ?? ColorOf(id);
 
     /// <summary>Есть своя однострочная фраза «что делает» (а не запасная от сервера).</summary>
     public static bool HasLine(string id) => Lines.ContainsKey(id);
@@ -36,6 +36,8 @@ public static partial class MarketplaceModuleContent
     /// (вызывающий НЕ показывает пустую строку, а тест красный).</summary>
     public static string? LineOf(string id)
     {
+        if (MarketplaceFuncModules.LineOf(id) is { } func) // 2026-12-07: модули-функции в списке «Своё»
+            return func;
         if (Lines.TryGetValue(id, out var make))
             return make();
         var server = PublicModules.Cached?.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase))?.Description;
@@ -55,6 +57,11 @@ public static partial class MarketplaceModuleContent
             "You buy a carcass and enter the yield in %: the stock gets the weight for sale and the cost per kg is recalculated.",
             "Karkas aldınız, verimi % olarak yazarsınız: depoya satış ağırlığı girer, kilogram maliyeti yeniden hesaplanır.",
             "Tushani sotib oldingiz va chiqishni % da yozasiz: omborga sotuv vazni kiradi, kilogramm tannarxi qayta hisoblanadi."),
+        [ModuleIds.HeaderCash] = () => T("Наверху кассы всё время видно, сколько наличных должно быть в ящике: «Касса: 12 500 сом».", // 2026-12-07
+            "Кассанын жогору жагында тартмада канча накталай болушу керек экени дайыма көрүнөт: «Касса: 12 500 сом».",
+            "The top of the till always shows how much cash should be in the drawer: “Till: 12,500 som”.",
+            "Kasanın üstünde çekmecede ne kadar nakit olması gerektiği hep görünür: «Kasa: 12.500 som».",
+            "Kassa tepasida tortmada qancha naqd pul bo'lishi kerakligi doim ko'rinadi: «Kassa: 12 500 so'm»."),
         [ModuleIds.PluCatalog] = () => T("У весового товара в каталоге виден заметный бейдж с PLU — набрали на весах и расфасовали.", // 2026-11-28: «PLU весовых товаров в каталоге»
             "Каталогдо салмактуу товардун PLU белгиси көзгө урунат — таразада терип, ошол жерден таңгактайсыз.",
             "A weighed product shows a clear PLU badge in the catalog — key it in on the scale and pack.",

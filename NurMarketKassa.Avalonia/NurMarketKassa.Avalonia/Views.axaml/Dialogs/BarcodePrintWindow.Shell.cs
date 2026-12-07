@@ -116,7 +116,7 @@ public sealed class BarcodePrintWindow : Window
         var close = new Button { IsCancel = true, MinWidth = 110, Content = T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish") };
         close.Classes.Add("modal-cancel");
         close.Click += (_, _) => Close();
-        var footer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _view.LegacyButton, close } };
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _view.TemplatesButton, close } };
 
         var shell = new ModalShell
         {
@@ -174,6 +174,20 @@ public sealed class BarcodePrintTabHost : UserControl
         }
     }
 
+    private Action? _openTemplatesRequested;
+
+    /// <summary>2026-12-07: что делает кнопка «Шаблоны ценников…» в печати (во вкладке — переключает на режим «Шаблоны»).</summary>
+    public Action? OpenTemplatesRequested
+    {
+        get => _openTemplatesRequested;
+        set
+        {
+            _openTemplatesRequested = value;
+            if (_view != null)
+                _view.OpenTemplatesRequested = value;
+        }
+    }
+
     public BarcodePrintTabHost()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch; // 2026-11-11: ширину задаёт родитель (вкладка/раздел), а не содержимое
@@ -222,6 +236,7 @@ public sealed class BarcodePrintTabHost : UserControl
                     CatalogCacheService.LoadFromDatabase();
                 _view = new BarcodePrintView(false, true); // 2026-11-11: без «запомненного поиска» прошлого раза
                 _view.OpenEditorRequested = _openEditorRequested; // 2026-11-21: «Редактор этикетки…» — режим «Редактор» вкладки
+                _view.OpenTemplatesRequested = _openTemplatesRequested; // 2026-12-07
             }
             if (!ReferenceEquals(Content, _view))
                 Content = _view; // 2026-11-12: без вложенного ScrollViewer/MinWidthHost (давали пустые рамки кнопок и растянутую полосу настроек)

@@ -101,6 +101,13 @@ public sealed class LabelTemplate
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool PluBand { get; set; }
 
+    /// <summary>2026-12-07: свой кегль цифр под штрихкодом и числа «ПЛУ крупно»; 0 — авто (как раньше), в файл не пишется — прежние шаблоны не меняются.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double BarcodeDigitsFontPx { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double PluBandFontPx { get; set; }
+
     /// <summary>2026-11-19: «Рамка» (веб-редактор ценников) — тонкая рамка по контуру этикетки. Поля нет в старом файле — false, вид прежних шаблонов не меняется.</summary>
     public bool Frame { get; set; }
 
@@ -145,6 +152,8 @@ public sealed class LabelTemplate
         PriceHideDecimals = PriceHideDecimals,
         SkuCustomText = SkuCustomText,
         PluBand = PluBand,
+        BarcodeDigitsFontPx = BarcodeDigitsFontPx,
+        PluBandFontPx = PluBandFontPx,
         Frame = Frame,
         FrameThicknessMm = FrameThicknessMm,
         FrameRadiusMm = FrameRadiusMm,

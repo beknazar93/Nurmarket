@@ -158,6 +158,14 @@ public sealed class ExtraFeaturesDialog : Window
             _status.IsVisible = true;
             return;
         }
+        // 2026-12-07: новые права сотрудника (табель, сайт) — явный запрет показываем тут же.
+        var funcRight = item.Key == "timesheet" ? NurMarketKassa.Services.FuncRights.ViewTimesheet : item.Key == "sitesettings" ? NurMarketKassa.Services.FuncRights.ManageSite : null;
+        if (funcRight is not null && NurMarketKassa.Services.FuncRights.IsDenied(funcRight))
+        {
+            _status.Text = NurMarketKassa.Services.FuncRights.DeniedMessage(funcRight);
+            _status.IsVisible = true;
+            return;
+        }
         Close();
         try
         {

@@ -634,4 +634,48 @@ public sealed class LabelDesignerUiTests : IDisposable
             window.Close();
         }
     }
+
+    /// <summary>2026-12-07 (владелец: «добавь редактор размера текстов шрифтов короче полный редактор»): список «Все шрифты» правит любой текст этикетки,
+    /// не выбирая его на холсте, и цифры штрихкода; поле размера у выбранного элемента показывает то же число.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Cases))]
+    public async Task AllFonts_ListEditsEveryText_AndBarcodeDigits(int w, int h, AppLanguage lang)
+    {
+        await TestHost.WarmAsync();
+        var (window, hub) = OpenHub(w, h, lang, LabelsHubMode.Editor);
+        try
+        {
+            var d = hub.Designer!;
+            d.SelectElement("price");
+            UiShot.Settle(6);
+            var expander = d.GetVisualDescendants().OfType<Expander>().Single(e => e.Name == "AllFontsExpander");
+            expander.IsExpanded = true;
+            UiShot.Settle(8);
+            NumericUpDown Box(string name) => d.GetVisualDescendants().OfType<NumericUpDown>().Single(b => b.Name == name);
+
+            Box("AllFontSize_price").Value = 33;
+            Box("AllFontSize_name").Value = 21;
+            Box("AllFontSizeDigits").Value = 14;
+            Box("AllFontSizePluBand").Value = 40;
+            UiShot.Settle(6);
+            var t = d.WorkingTemplate;
+            (t.Price.FontSizePx, t.ProductName.FontSizePx, t.BarcodeDigitsFontPx, t.PluBandFontPx).Should().Be((33d, 21d, 14d, 40d));
+
+            var italic = d.GetVisualDescendants().OfType<ToggleButton>().Single(b => b.Name == "AllFontItalic_name");
+            UiDrive.Click(window, italic);
+            UiShot.Settle(8);
+            d.WorkingTemplate.ProductName.Italic.Should().BeTrue();
+            var again = d.GetVisualDescendants().OfType<Expander>().Single(e => e.Name == "AllFontsExpander");
+            again.IsExpanded.Should().BeTrue("после перестройки свойств список остаётся раскрытым");
+            Box("AllFontSize_price").Value.Should().Be(33);
+            var list = Bounds(again, window);
+            list.Right.Should().BeLessThanOrEqualTo(w + 0.5, "список не уходит за окно");
+            SaveShot(window, $"labeldesigner-allfonts-{w}x{h}-{Lang(lang)}", new UiSize(w, h));
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+    }
 }

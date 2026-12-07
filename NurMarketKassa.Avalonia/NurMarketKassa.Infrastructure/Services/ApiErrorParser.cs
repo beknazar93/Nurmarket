@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.Json;
+using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.Services;
 
@@ -35,8 +36,20 @@ internal static class ApiErrorParser
             "Ödeme yapılmadı: sunucu paranın alınacağı kasayı (\"değişken giderler\" kasası) bulamadı. Sahibin NurCRM web sürümünde böyle bir kasa oluşturması gerekir, sonra tekrar deneyin.",
             "To'lov o'tkazilmadi: server pul yechiladigan kassani (\"o'zgaruvchan xarajatlar\" kassasi) topmadi. Egasi NurCRM veb-versiyasida shunday kassa yaratishi kerak, so'ng qayta urining."),
         ServerErrorCodes.ClientOutdated => ServerErrorCodes.ClientOutdatedText(), // 2026-12-05
-        _ => null,
+        _ => QuickReceiptApi.RefusalText(code?.Trim()), // 2026-12-07: приход одной суммой (в том числе 409 quick_receipt_not_editable)
     };
+
+    /// <summary>2026-12-07: «модуль не подключён» — названием модуля и что делать.</summary>
+    internal static string ModuleOffText(string? module)
+    {
+        var name = string.IsNullOrWhiteSpace(module) ? "" : FuncModuleIds.BuiltInName(module);
+        var q = name.Length == 0 ? "" : $" «{name}»";
+        return Tr.T($"Модуль{q} не подключён. Владелец или администратор может подключить его в Маркетплейсе.",
+            $"{(name.Length == 0 ? "Модуль" : $"«{name}» модулу")} туташтырылган эмес. Ээси же администратор аны Маркетплейсте туташтыра алат.",
+            $"The{q} module is not connected. The owner or an administrator can connect it in the Marketplace.",
+            $"{(name.Length == 0 ? "Modül" : $"«{name}» modülü")} bağlı değil. Sahibi veya yönetici Marketplace'ten bağlayabilir.",
+            $"{(name.Length == 0 ? "Modul" : $"«{name}» moduli")} ulanmagan. Egasi yoki administrator uni Marketpleysda ulashi mumkin.");
+    }
 
     public static string Parse(HttpResponseMessage response, string? bodyText)
     {
@@ -69,6 +82,10 @@ internal static class ApiErrorParser
                 return ServerBarcodeErrors.DuplicateText(duplicate);
             if (ServerErrorCodes.Code(root) == ServerBarcodeErrors.VersionConflict)
                 return ServerBarcodeErrors.VersionConflictText;
+
+            // 2026-12-07: 403 module_off — функция выключена модулем компании (сервер пока нигде его не отдаёт; сообщение готово заранее).
+            if (ServerErrorCodes.Code(root) == "module_off")
+                return ModuleOffText(root.TryGetProperty("module", out var module) && module.ValueKind == JsonValueKind.String ? module.GetString() : null);
 
             // 2026-11-19 (план «удобство 10 из 10», Л-11): коды ошибок сервера — человеческим языком и что делать (5 языков).
             if (root.TryGetProperty("code", out var codeEl) && codeEl.ValueKind == JsonValueKind.String && Friendly(codeEl.GetString()) is { } friendly)

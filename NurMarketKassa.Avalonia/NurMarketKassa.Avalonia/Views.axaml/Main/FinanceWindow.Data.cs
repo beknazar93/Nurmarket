@@ -240,6 +240,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
 
         private async Task ExportAnalyticsAsync(bool toWord)
         {
+            if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+                return;
             if (!TariffGate.CanUseAnalyticsExport)
             {
                 ErrorMessage = TariffGate.AnalyticsExportLockedMessage;

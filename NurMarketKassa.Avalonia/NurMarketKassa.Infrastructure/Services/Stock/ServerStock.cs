@@ -6,7 +6,9 @@ using NurMarketKassa.Services.Api;
 namespace NurMarketKassa.Services;
 
 /// <summary>Партия товара (<c>GET products/{id}/batches/</c>): приход, остаток, себестоимость, срок, номер партии, поставщик.</summary>
-public sealed record StockBatch(string Id, double QtyIn, double QtyLeft, double? UnitCost, DateTime? ExpiresAt, DateTime? ProducedAt, string LotNo, string Supplier, DateTime? ReceivedAt, string Kind)
+public sealed record StockBatch(string Id, double QtyIn, double QtyLeft, double? UnitCost, DateTime? ExpiresAt, DateTime? ProducedAt, string LotNo, string Supplier, DateTime? ReceivedAt, string Kind,
+    // 2026-12-07: из какой строки прихода партия, консигнация и сколько из неё ушло (sold_qty = всё ушедшее: продажи, списания, возвраты поставщику); у старых партий пусто.
+    string ReceiptItemId = "", bool Consignment = false, double? SoldQty = null)
 {
     /// <summary>Просрочена: срок раньше сегодняшнего дня и в партии что-то осталось.</summary>
     public bool IsExpired(DateTime today) => ExpiresAt is { } e && e.Date < today.Date && QtyLeft > 0.0005;
@@ -64,7 +66,10 @@ public static class ServerStock
                 Str(b, "lot_no"),
                 Named(b, "supplier"),
                 Date(b, "received_at") ?? Date(b, "created_at"),
-                Str(b, "kind")));
+                Str(b, "kind"),
+                Str(b, "receipt_item_id"),
+                b.ValueKind == JsonValueKind.Object && b.TryGetProperty("consignment", out var c) && c.ValueKind == JsonValueKind.True,
+                Num(b, "sold_qty")));
         // Сортировка по сроку: ближайший (в том числе просроченный) — первым, без срока — в конце, потом по приходу.
         return list.OrderBy(x => x.ExpiresAt ?? DateTime.MaxValue).ThenBy(x => x.ReceivedAt ?? DateTime.MaxValue).ToList();
     }

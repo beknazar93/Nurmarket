@@ -79,6 +79,8 @@ public partial class StaffTimesheetWindow : Window, IOwnerSectionExcel, IOwnerSe
 
     public static void Open(Window? owner)
     {
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(owner, NurMarketKassa.Services.FuncRights.ViewTimesheet))
+            return;
         // 2026-11-19 (список владельца, п. 7): одно окно на программу.
         NurMarketKassa.AvaloniaHost.Views.Dialogs.WindowSingleton.ShowOnce(owner, () => new StaffTimesheetWindow());
     }
