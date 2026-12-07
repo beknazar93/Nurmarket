@@ -408,7 +408,7 @@ public static class TelegramBotService
             catch (Exception ex)
             {
                 PosLogger.Log($"Telegram send failed: {ex.GetType().Name}: {ex.Message}", "WARNING");
-                return ("Не удалось связаться с Telegram: " + ex.Message, chatId, PartResult.Failed);
+                return ("Не удалось связаться с Telegram: " + ServerOutageMonitor.UserText(ex), chatId, PartResult.Failed);
             }
         }
     }
@@ -656,7 +656,7 @@ public static class TelegramBotService
         catch (Exception ex)
         {
             PosLogger.Log($"Telegram getMe failed: {ex.Message}", "WARNING");
-            return (null, null, "Не удалось связаться с Telegram: " + ex.Message);
+            return (null, null, "Не удалось связаться с Telegram: " + ServerOutageMonitor.UserText(ex));
         }
     }
 

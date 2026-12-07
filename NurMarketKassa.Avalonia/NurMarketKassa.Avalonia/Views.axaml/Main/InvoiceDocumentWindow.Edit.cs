@@ -184,7 +184,8 @@ public sealed partial class InvoiceDocumentWindow
         {
             // 2026-11-02 (С2-23): способ оплаты, совпадающий с текущим (кроме смены суммы «Частично»), не отправляем — повторное «В долг» не создаст второй долг
             var payType = h.PayType is { Length: > 0 } pt && pt == (_r.PaymentType ?? "").Trim().ToLowerInvariant() && !(pt == "partial" && h.Paid is { } pd0 && Math.Abs(pd0 - _r.PaidAmount) > 0.005) ? null : h.PayType;
-            header = new PatchHeader(h.SupplierId, h.DocNumber, h.DocDate, h.Comment, payType, payType is null ? null : h.Paid, h.Discount, h.DiscountPercent);
+            header = new PatchHeader(h.SupplierId, h.DocNumber, h.DocDate, ConsignmentRules.KeepMarker(_r.Comment, h.Comment), payType, // 2026-12-06 (ревью денег, п. 4): метку «[Консигнация]» правка комментария не стирает
+                 payType is null ? null : h.Paid, h.Discount, h.DiscountPercent);
             ReceiptEditAuditField H(string field, string was, string now) => new() { Field = field, Subject = T("Накладная", "Накладной", "Invoice", "Fatura", "Yuk xati"), Before = was, After = now };
             if (h.SupplierId is not null)
                 diffs.Add(H("supplier", _r.SupplierName, h.SupplierName ?? h.SupplierId));
@@ -389,6 +390,19 @@ public sealed partial class InvoiceDocumentWindow
                 return;
             }
             Say("");
+            // 2026-12-06 (ревью денег, п. 4): приход на реализации правится как «в долг» только на словах — сервер по нему долг не вёл. Правка, которая меняет сумму или способ оплаты,
+            // создала бы (или списала бы) долг, которого нет, — закрыта. Цена продажи, номер/дата накладной и комментарий (метка сохраняется) правятся.
+            if (_pay == ReceiptPayKind.Consignment && patch is not null && ConsignmentRules.EditTouchesMoney(patch.TotalBefore, patch.TotalAfter, patch.Header?.PaymentType, patch.Header?.PaidAmount))
+            {
+                _chip = "error";
+                ApplyFilter();
+                Say(T("Приход на реализации: правка меняет сумму или способ оплаты, а долг по такому приходу начисляется за проданное в окне «Консигнация». Уберите изменение количества, закупки и оплаты (цену продажи, номер накладной и комментарий править можно) — или оформите возврат/новый приход.",
+                    "Сатууга алынган кирүү: оңдоо сумманы же төлөм ыкмасын өзгөртөт, ал эми мындай кирүү боюнча карыз «Консигнация» терезесинде сатылганы үчүн эсептелет. Санды, сатып алуу баасын жана төлөмдү өзгөртпөңүз (сатуу баасын, накладной номерин жана комментарийди өзгөртсө болот) — же кайтаруу/жаңы кирүү түзүңүз.",
+                    "Consignment receipt: the edit changes the amount or the payment type, but the debt for such a receipt is charged for what was sold in the “Consignment” window. Remove the quantity, purchase price and payment changes (the sale price, invoice number and comment can be edited) — or make a return or a new receipt.",
+                    "Konsinyasyon girişi: düzenleme tutarı veya ödeme türünü değiştiriyor, oysa böyle bir girişin borcu «Konsinyasyon» penceresinde satılan için tahakkuk eder. Miktar, alış fiyatı ve ödeme değişikliğini kaldırın (satış fiyatı, fatura numarası ve yorum düzenlenebilir) — veya iade ya da yeni giriş yapın.",
+                    "Sotuvga olingan kirim: tahrir summa yoki to'lov turini o'zgartiradi, bunday kirim bo'yicha qarz esa «Konsignatsiya» oynasida sotilgani uchun hisoblanadi. Miqdor, xarid narxi va to'lov o'zgarishini olib tashlang (sotuv narxi, yuk xati raqami va izohni tahrirlash mumkin) — yoki qaytarish yoki yangi kirim rasmiylashtiring."));
+                return;
+            }
 
             var dialog = new InvoiceEditPreviewDialog(plan, PayForEdit, ShownNumber, _r, _supplier?.Name ?? _r.SupplierName, _baseVersion, _revertOf > 0, VerifyOwnerPasswordAsync,
                 priced.Select(p => ReceiptEditAuditLog.FieldText(new ReceiptEditAuditField { Field = "sale_price", Subject = p.Name, Before = p.SaleBefore?.ToString("0.##") ?? "?", After = p.SaleAfter.ToString("0.##") })

@@ -332,7 +332,7 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IO
         catch (Exception ex)
         {
             PosLogger.Log($"Инвестиции: выгрузка не удалась: {ex}", "WARNING");
-            _status.Text = T("Не удалось сохранить файл: ", "Файлды сактоо мүмкүн болгон жок: ", "Could not save the file: ", "Dosya kaydedilemedi: ", "Faylni saqlab bo'lmadi: ") + ex.Message;
+            _status.Text = T("Не удалось сохранить файл: ", "Файлды сактоо мүмкүн болгон жок: ", "Could not save the file: ", "Dosya kaydedilemedi: ", "Faylni saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex);
         }
     }
 

@@ -75,6 +75,9 @@ public partial class WarehouseWindow
     private TextBlock _revCardMoney = null!;
     private Control _revCardCostBox = null!;
     private Control _revCardMoneyBox = null!;
+    private Control _revCardBookBox = null!; // 2026-12-06: слепая ревизия — «Учёт» и «Разница» в карточке скрываются целиком
+    private Control _revCardDiffBox = null!;
+    private TextBlock _revStartHint = null!;
     private TextBlock _revMessage = null!;
     private Button _revFinishButton = null!;
     private Button _revDiscardButton = null!;
@@ -105,6 +108,84 @@ public partial class WarehouseWindow
     /// 2026-10-29 (владелец: «где приходные цены?»): то же видит владелец/администратор магазина и автономный режим в обычной кассе —
     /// как доступ к ключам ИИ в настройках; кассир (роль не owner/admin) закупку по-прежнему не видит. Права «видеть закупку» в проекте нет.</summary>
     internal static bool RevisionShowPurchase => ReceivingMarkupDialog.CanEditSettings(); // 2026-11-05 (Л4-10): --owner сам по себе закупку не открывает
+
+    // ------------------------------------------------------------------ 2026-12-06: слепая ревизия (ТЗ «Склад лучше UMAG», волна 1; решение владельца)
+    // Настройка «Ревизия вслепую» (UserPreferences.RevisionBlind, общая для касс) + роль: кассир не видит учёт, разницу и деньги по расхождению; остатки на вкладке «Склад» скрыты,
+    // пока ревизия не закончена; расхождения открываются только после PIN владельца или бейджа старшего. Чистые правила — RevisionBlindRules.
+
+    /// <summary>Только для стенда проверки: «старший ли пользователь» вместо прав сессии (в стенде нет входа).</summary>
+    internal static Func<bool>? RevisionSeniorOverride { get; set; }
+
+    /// <summary>Только для стенда проверки: вместо окна PIN/бейджа — готовый ответ (принято ли, кто подтвердил).</summary>
+    internal static Func<Task<(bool Ok, string? Name)>>? RevisionAskSeniorOverride { get; set; }
+
+    private static bool RevisionIsSenior() => RevisionSeniorOverride?.Invoke() ?? ActionGuard.IsSenior();
+
+    /// <summary>Считающий слеп: настройка включена и он не старший (не зависит от того, открывали ли расхождения).</summary>
+    private static bool RevisionBlindFor() => UserPreferences.Instance.RevisionBlind && RevisionBlindRules.IsBlindFor(true, RevisionIsSenior()); // настройка выключена — роль не проверяем
+
+    /// <summary>Учёт, разница и деньги по расхождению сейчас скрыты: слепой считающий и старший ещё не подтверждал показ в этой ревизии.</summary>
+    internal bool RevisionBlindNow => RevisionBlindFor() && _rev?.BlindApprovedBy is null;
+
+    /// <summary>Остатки на вкладке «Склад» сейчас скрыты (слепой кассир при открытой ревизии или оставленном черновике).</summary>
+    internal bool RevisionStockHidden { get; private set; }
+
+    private static bool RevisionDraftExists()
+    {
+        try
+        {
+            return RevisionDraftStore.Peek() is not null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Ревизия: черновик не прочитан при проверке скрытия остатков ({ex.Message}).", "WARNING");
+            return false;
+        }
+    }
+
+    /// <summary>Скрыть/показать остатки на «Складе»: класс окна rev-blind (плашки остатка в плитках и таблице, см. WarehouseWindow.axaml) и колонка «Остаток» в таблице.</summary>
+    private void RevisionApplyStockHiding()
+    {
+        var hide = UserPreferences.Instance.RevisionBlind && RevisionBlindRules.HideWarehouseStock(true, RevisionIsSenior(), _rev is not null || RevisionDraftExists());
+        RevisionStockHidden = hide;
+        Classes.Set("rev-blind", hide);
+        foreach (var col in ProductsGrid.Columns.Where(c => c.SortMemberPath == "Quantity"))
+            col.IsVisible = !hide;
+    }
+
+    /// <summary>Выставить экран ревизии под слепой режим (или снять его после подтверждения старшего): колонки, карточка, фильтр, «Факт равен учёту», «Выгрузить», «Пересчёт дня».</summary>
+    private void RevisionApplyBlindUi()
+    {
+        var blind = RevisionBlindNow;
+        RevisionRowView.ShowBook = !blind;
+        _revHeaderHost.Content = RevisionRowView.BuildHeader(false);
+        _revCardBookBox.IsVisible = !blind;
+        _revCardDiffBox.IsVisible = !blind;
+        _revEqualButton.IsVisible = !blind;
+        _revPills[3].IsVisible = !blind;
+        _revExportButton.IsVisible = RevisionBlindRules.MayExportDraft(UserPreferences.Instance.RevisionBlind, RevisionIsSenior(), !blind);
+        if (_cycleButton is not null)
+            _cycleButton.IsVisible = !blind; // подбор «Пересчёта дня» показывает учётные остатки
+        if (blind && _revFilter == RevisionFilter.WithDifference)
+        {
+            _revUiSetup = true;
+            _revFilter = RevisionFilter.All;
+            _revPills[0].IsChecked = true;
+            _revUiSetup = false;
+        }
+
+        RevisionApplyStockHiding();
+    }
+
+    /// <summary>Подтверждение старшего: PIN владельца (проверка на сервере) или бейдж администратора/владельца, если включено «подтверждение бейджем». (принято, кто подтвердил).</summary>
+    private static async Task<(bool Ok, string? Name)> RevisionAskSeniorAsync()
+    {
+        if (RevisionAskSeniorOverride is { } over)
+            return await over().ConfigureAwait(true);
+        string? badge = null;
+        var ok = await ExpiredSaleGuard.AskOwnerPinAsync(name => badge = name).ConfigureAwait(true);
+        return (ok, badge ?? RevT("PIN владельца", "Ээсинин PIN коду", "owner PIN", "sahip PIN'i", "egasining PIN kodi"));
+    }
 
     // ------------------------------------------------------------------ сборка вкладки
 
@@ -160,6 +241,7 @@ public partial class WarehouseWindow
             "Tüm depo, sistem miktarıyla bir liste halinde. Ürünü okutun, gerçekte kaç tane olduğunu yazıp Enter'a basın. Pencereyi istediğiniz zaman kapatabilirsiniz: sayım kaydedilir.",
             "Butun ombor hisob qoldig'i bilan ro'yxat holida. Mahsulotni skanerlang, aslida qanchaligini yozing va Enter bosing. Oynani istalgan vaqt yopishingiz mumkin: hisob saqlanadi."),
             13.5, soft: true, center: true);
+        _revStartHint = hint;
 
         _revDraftText = RevText("", 14, bold: true, center: true);
         _revDraftText.VerticalAlignment = VerticalAlignment.Center;
@@ -405,6 +487,7 @@ public partial class WarehouseWindow
         _revCardBook = RevText("", 20, bold: true);
         _revCardBook.TextWrapping = TextWrapping.NoWrap;
         var bookBox = RevLabeled(RevT("Учёт", "Эсеп", "Book", "Sistem", "Hisob"), _revCardBook, 90);
+        _revCardBookBox = bookBox;
 
         _revFactBox = new TextBox
         {
@@ -430,6 +513,7 @@ public partial class WarehouseWindow
         _revCardDiff = RevText("", 20, bold: true);
         _revCardDiff.TextWrapping = TextWrapping.NoWrap;
         var diffBox = RevLabeled(RevT("Разница", "Айырма", "Difference", "Fark", "Farq"), _revCardDiff, 90);
+        _revCardDiffBox = diffBox;
 
         _revEqualButton = BulkButton(RevT("Сошлось", "Дал келди", "Matches", "Tutuyor", "Mos keldi"), primary: false);
         _revEqualButton.Click += (_, _) => RevisionMarkEqual();
@@ -538,6 +622,22 @@ public partial class WarehouseWindow
 
         _revLockText.IsVisible = false;
         _revStartStatus.Text = "";
+        // 2026-12-06: слепая ревизия — другая подсказка (учёта на экране не будет), «Прошлые ревизии» (учёт и разница прошлых актов) слепому кассиру не показываем.
+        var blind = RevisionBlindFor();
+        _revPastButton.IsVisible = !blind;
+        _revStartHint.Text = blind
+            ? RevT("Слепая ревизия: учётный остаток и расхождения на экране не показываются. Пикните товар — впишите, сколько его на самом деле, и нажмите Enter. Окно можно закрыть в любой момент: подсчёт сохраняется. Расхождения увидит старший (владелец или администратор).",
+                "Сокур ревизия: эсептик калдык жана айырмалар экранда көрсөтүлбөйт. Товарды сканерлеңиз — иш жүзүндө канча экенин жазып, Enter басыңыз. Терезени каалаган убакта жапсаңыз болот: саноо сакталат. Айырмаларды улук (ээси же администратор) көрөт.",
+                "Blind stocktake: the book quantity and differences are not shown. Scan a product, type how many there really are and press Enter. You can close the window at any time: the count is saved. A senior (owner or administrator) will see the differences.",
+                "Kör sayım: sistem miktarı ve farklar gösterilmez. Ürünü okutun, gerçekte kaç tane olduğunu yazıp Enter'a basın. Pencereyi istediğiniz zaman kapatabilirsiniz: sayım kaydedilir. Farkları yetkili (sahip veya yönetici) görür.",
+                "Ko'r inventarizatsiya: hisob qoldig'i va farqlar ekranda ko'rsatilmaydi. Mahsulotni skanerlang, aslida qanchaligini yozing va Enter bosing. Oynani istalgan vaqt yopishingiz mumkin: hisob saqlanadi. Farqlarni katta xodim (egasi yoki administrator) ko'radi.")
+            : RevT(
+                "Весь склад списком с учётным остатком. Пикните товар — впишите, сколько его на самом деле, и нажмите Enter. Окно можно закрыть в любой момент: подсчёт сохраняется.",
+                "Бүт кампа эсептик калдык менен тизме түрүндө. Товарды сканерлеңиз — иш жүзүндө канча экенин жазып, Enter басыңыз. Терезени каалаган убакта жапсаңыз болот: саноо сакталат.",
+                "The whole warehouse as a list with the book quantity. Scan a product, type how many there really are and press Enter. You can close the window at any time: the count is saved.",
+                "Tüm depo, sistem miktarıyla bir liste halinde. Ürünü okutun, gerçekte kaç tane olduğunu yazıp Enter'a basın. Pencereyi istediğiniz zaman kapatabilirsiniz: sayım kaydedilir.",
+                "Butun ombor hisob qoldig'i bilan ro'yxat holida. Mahsulotni skanerlang, aslida qanchaligini yozing va Enter bosing. Oynani istalgan vaqt yopishingiz mumkin: hisob saqlanadi.");
+        RevisionApplyStockHiding();
     }
 
     private void RevisionStartBusy(bool busy, string text = "")
@@ -694,6 +794,7 @@ public partial class WarehouseWindow
     private void RevisionAttach(RevisionSession s)
     {
         _rev = s;
+        RevisionBlindGate.SetSessionOpen(true); // 2026-12-07 (аудит 07.12, дыра №8): остаток скрыт и на плитках главного экрана кассы, пока идёт подсчёт
         CycleCountReset(); // 2026-11-05 (функция 9)
         _revChangedHandler = () => Dispatcher.UIThread.Post(RevisionScheduleTotals);
         s.Changed += _revChangedHandler;
@@ -704,6 +805,7 @@ public partial class WarehouseWindow
         _revHeaderHost.Content = RevisionRowView.BuildHeader(false);
         _revCardCostBox.IsVisible = RevisionRowView.ShowMoney;
         _revCardMoneyBox.IsVisible = RevisionRowView.ShowMoney;
+        RevisionApplyBlindUi(); // 2026-12-06: слепая ревизия — без учёта и разницы (шапку пересобирает)
 
         _revUiSetup = true;
         _revFilter = RevisionFilter.All;
@@ -723,7 +825,8 @@ public partial class WarehouseWindow
         RevisionRefreshTotals();
         _revMessage.Text = "";
         var at = s.StockAt;
-        _revStockLabel.Text = RevT($"Остатки на {(at.Date == DateTime.Today ? at.ToString("HH:mm") : at.ToString("dd.MM HH:mm"))}", $"Калдыктар: {(at.Date == DateTime.Today ? at.ToString("HH:mm") : at.ToString("dd.MM HH:mm"))}",
+        _revStockLabel.Text = RevisionBlindNow ? "" : RevT( // 2026-12-06: «Остатки на 12:30» слепому кассиру не нужны — остатков на экране нет
+$"Остатки на {(at.Date == DateTime.Today ? at.ToString("HH:mm") : at.ToString("dd.MM HH:mm"))}", $"Калдыктар: {(at.Date == DateTime.Today ? at.ToString("HH:mm") : at.ToString("dd.MM HH:mm"))}",
             $"Stock as of {(at.Date == DateTime.Today ? at.ToString("HH:mm") : at.ToString("dd.MM HH:mm"))}", $"Stok: {(at.Date == DateTime.Today ? at.ToString("HH:mm") : at.ToString("dd.MM HH:mm"))}", $"Qoldiq: {(at.Date == DateTime.Today ? at.ToString("HH:mm") : at.ToString("dd.MM HH:mm"))}");
         _revDiscardButton.IsEnabled = !s.IsPostingStarted;
         RevisionShowScreen(true);
@@ -755,6 +858,7 @@ public partial class WarehouseWindow
     {
         var s = _rev;
         _rev = null;
+        RevisionBlindGate.SetSessionOpen(false); // 2026-12-07: подсчёт закрыт (черновик, если остался, держит скрытие сам)
         if (s is not null && _revChangedHandler is not null)
             s.Changed -= _revChangedHandler;
         _revChangedHandler = null;
@@ -764,6 +868,7 @@ public partial class WarehouseWindow
         _revView = new ObservableCollection<RevisionRow>();
         _revList.ItemsSource = _revView;
         RevisionDraftStore.ReleaseLock();
+        RevisionRowView.ShowBook = true; // 2026-12-06: слепой режим — признак действует только пока открыта ревизия
         RevisionShowScreen(false);
         RevisionRefreshStart();
         // 2026-11-11 (Д-7, живая проверка «Склада»: на «Ревизии» частная память владельца до 2,1 ГБ, после «Бросить ревизию» сборщик держал 1,9 ГБ при живых 0,4 ГБ).
@@ -801,6 +906,7 @@ public partial class WarehouseWindow
         if (_revChangedHandler is not null)
             s.Changed -= _revChangedHandler;
         _revChangedHandler = null;
+        RevisionRowView.ShowBook = true; // 2026-12-06: не оставляем слепой режим другим окнам процесса
         RevisionDraftStore.ReleaseLock();
     }
 
@@ -827,10 +933,16 @@ public partial class WarehouseWindow
         var text = RevT(
             $"Посчитано {ReportFormat.Integer(shown.Counted)} из {ReportFormat.Integer(shown.Total)}", $"Саналды {ReportFormat.Integer(shown.Counted)} / {ReportFormat.Integer(shown.Total)}",
             $"Counted {ReportFormat.Integer(shown.Counted)} of {ReportFormat.Integer(shown.Total)}", $"Sayılan {ReportFormat.Integer(shown.Counted)} / {ReportFormat.Integer(shown.Total)}", $"Sanaldi {ReportFormat.Integer(shown.Counted)} / {ReportFormat.Integer(shown.Total)}");
-        text += "  ·  " + RevT($"с расхождением {ReportFormat.Integer(shown.WithDifference)}", $"айырмасы бар {ReportFormat.Integer(shown.WithDifference)}",
-            $"with differences {ReportFormat.Integer(shown.WithDifference)}", $"farklı {ReportFormat.Integer(shown.WithDifference)}", $"farqli {ReportFormat.Integer(shown.WithDifference)}");
+        // 2026-12-06: слепая ревизия — вместо «с расхождением N» и денег по расхождению только «не посчитано K».
+        var blind = RevisionBlindNow;
+        if (blind)
+            text += "  ·  " + RevT($"не посчитано {ReportFormat.Integer(shown.NotCounted)}", $"саналбаган {ReportFormat.Integer(shown.NotCounted)}",
+                $"not counted {ReportFormat.Integer(shown.NotCounted)}", $"sayılmayan {ReportFormat.Integer(shown.NotCounted)}", $"sanalmagan {ReportFormat.Integer(shown.NotCounted)}");
+        else
+            text += "  ·  " + RevT($"с расхождением {ReportFormat.Integer(shown.WithDifference)}", $"айырмасы бар {ReportFormat.Integer(shown.WithDifference)}",
+                $"with differences {ReportFormat.Integer(shown.WithDifference)}", $"farklı {ReportFormat.Integer(shown.WithDifference)}", $"farqli {ReportFormat.Integer(shown.WithDifference)}");
         // 2026-10-29: владельцу/администратору деньги по расхождению — отдельными строками ниже (по закупке и по продаже), кассиру — как раньше, по продаже.
-        var money = RevisionRowView.ShowMoney;
+        var money = RevisionRowView.ShowMoney && !blind;
         _revMoneyPanel.Children.Clear();
         if (money)
         {
@@ -845,7 +957,7 @@ public partial class WarehouseWindow
         }
 
         _revMoneyPanel.IsVisible = _revMoneyPanel.Children.Count > 0;
-        if (t.WithDifference > 0 && !money)
+        if (t.WithDifference > 0 && !money && !blind)
         {
             text += "  ·  " + RevT($"недостача −{ReportFormat.Quantity(t.ShortageQty)} {pcs} (−{ReportFormat.Money(t.ShortageAtSale)} {som})", $"жетишсиздик −{ReportFormat.Quantity(t.ShortageQty)} {pcs} (−{ReportFormat.Money(t.ShortageAtSale)} {som})",
                 $"shortage −{ReportFormat.Quantity(t.ShortageQty)} {pcs} (−{ReportFormat.Money(t.ShortageAtSale)} {som})", $"eksik −{ReportFormat.Quantity(t.ShortageQty)} {pcs} (−{ReportFormat.Money(t.ShortageAtSale)} {som})", $"kamomad −{ReportFormat.Quantity(t.ShortageQty)} {pcs} (−{ReportFormat.Money(t.ShortageAtSale)} {som})");
@@ -860,7 +972,7 @@ public partial class WarehouseWindow
         _revPills[0].Content = RevT("Все", "Баары", "All", "Tümü", "Hammasi") + " " + ReportFormat.Integer(shown.Total);
         _revPills[1].Content = RevT("Посчитанные", "Саналгандар", "Counted", "Sayılanlar", "Sanalganlar") + " " + ReportFormat.Integer(shown.Counted);
         _revPills[2].Content = RevT("Не посчитанные", "Саналбагандар", "Not counted", "Sayılmayanlar", "Sanalmaganlar") + " " + ReportFormat.Integer(shown.NotCounted);
-        _revPills[3].Content = RevT("С расхождением", "Айырмасы бар", "With differences", "Farklı olanlar", "Farqlilar") + " " + ReportFormat.Integer(shown.WithDifference);
+        _revPills[3].Content = blind ? "" : RevT("С расхождением", "Айырмасы бар", "With differences", "Farklı olanlar", "Farqlilar") + " " + ReportFormat.Integer(shown.WithDifference); // 2026-12-06: слепой — число расхождений не раскрываем
         _revFinishButton.IsEnabled = t.Counted > 0 || s.IsPostingStarted;
         _revDiscardButton.IsEnabled = !s.IsPostingStarted;
     }

@@ -28,6 +28,14 @@
     </Window.Resources>
 
     <Window.Styles>
+        <!-- 2026-12-06 (слепая ревизия, ТЗ «Склад лучше UMAG», волна 1; решение владельца): пока у кассира идёт слепая ревизия, остатки на «Складе» скрыты — плашки остатка в плитках
+             и таблице и кнопка-плашка (класс rev-blind ставит RevisionApplyStockHiding; колонку «Остаток» таблицы выключает тот же метод). -->
+        <Style Selector="Window.rev-blind Border.stock">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Window.rev-blind Button.stock-btn">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
         <!-- 2026-10-22 (аудит 1.17.59, П-И, Б10): на низком окне плитки сводки без пояснения (оно в подсказке плитки). -->
         <Style Selector="Window.wh-compact TextBlock.kpi-sub">
             <Setter Property="IsVisible" Value="False"/>
@@ -75,7 +83,7 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Border Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="6"
+                            BorderThickness="1" CornerRadius="{DynamicResource NurRadiusSmall}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
@@ -766,7 +774,7 @@
                 <!-- Правый блок: Кнопки управления окном (Свернуть / Закрыть) -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <!-- 2026-10-26, владелец: «что там в правом углу сканер делает, он не работает — убери его». Подсказка скрыта (элемент оставлен: на него ссылается код окна). -->
-                    <Border x:Name="ScanHintBorder" IsVisible="False" Background="{DynamicResource BrushInputAlt}" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
+                    <Border x:Name="ScanHintBorder" IsVisible="False" Background="{DynamicResource BrushInputAlt}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,4" Margin="0,0,8,0">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" Width="18" TextAlignment="Center" FontSize="12"
                                        Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center"/>
@@ -800,7 +808,7 @@
 
                 <!-- Левый блок: Иконка и заголовок (для перемещения окна) -->
                 <StackPanel x:Name="WindowTitlePanel" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="8" Padding="8">
+                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="8">
                         <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" Width="22" TextAlignment="Center" FontSize="16"
                                    Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
                     </Border>
@@ -816,7 +824,7 @@
 
             <!-- Вкладка 1: Товары -->
             <TabItem x:Name="ProductsTabItem" Header="{DynamicResource warehouse.tabProducts}">
-                <Border x:Name="ProductsTabBorder" Background="{DynamicResource BrushPanel}" CornerRadius="0,14,14,14" Padding="16" BoxShadow="0 4 12 0 #0D000000">
+                <Border x:Name="ProductsTabBorder" Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusTabPanel}" Padding="16" BoxShadow="0 4 12 0 #0D000000">
                     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
                         <!-- 2026-10-06, владелец: «проведи полный редизайн склада». Сводка склада — плитками сверху (была строкой
                              под таблицей): товары, стоимость по закупке и по продаже, «Заканчивается», «Нет в наличии», «Срок
@@ -948,11 +956,11 @@
                                                 <CheckBox Grid.Column="0" Width="44" MinWidth="0" MinHeight="44" Padding="0" Margin="0,0,2,0" VerticalAlignment="Center" Focusable="False"
                                                           DataContextChanged="PrintPick_DataContextChanged" Click="PrintPick_Click"/>
                                                 <Grid Grid.Column="1" Width="36" Height="36" Margin="0,0,10,0">
-                                                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="6">
+                                                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusSmall}">
                                                         <PathIcon Width="16" Height="16" Foreground="{DynamicResource BrushTextMuted}"
                                                                   Data="M12,2L2,7V17L12,22L22,17V7L12,2M12,4.15L19.16,7.75L12,11.35L4.84,7.75L12,4.15M4,9.28L11,12.78V19.7L4,16.2V9.28M13,19.7V12.78L20,9.28V16.2L13,19.7Z"/>
                                                     </Border>
-                                                    <Border CornerRadius="6" ClipToBounds="True" dlg:ProductPhotoZoom.OpenOnClick="True"
+                                                    <Border CornerRadius="{DynamicResource NurRadiusSmall}" ClipToBounds="True" dlg:ProductPhotoZoom.OpenOnClick="True"
                                                             IsVisible="{ReflectionBinding ProductImagePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                                         <Image Source="{ReflectionBinding ProductImagePath, Converter={x:Static conv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"
                                                                Stretch="UniformToFill"/>
@@ -972,7 +980,7 @@
                                                             <TextBlock Text="{ReflectionBinding ExpiryBadgeText}"/>
                                                         </Border>
                                                         <!-- 2026-11-20 (ТЗ «Автозапчасти», АЗ10): состояние детали («ОРИГ», «АНАЛОГ», «Б/У») и ячейка — только в сфере «Автозапчасти» (в других сферах пусто и скрыто). Каталожный номер — колонка «Код» слева. -->
-                                                        <Border IsVisible="{ReflectionBinding HasPartBadge}" Padding="6,1" CornerRadius="6" Background="{DynamicResource BrushPanelSoft}" VerticalAlignment="Center">
+                                                        <Border IsVisible="{ReflectionBinding HasPartBadge}" Padding="6,1" CornerRadius="{DynamicResource NurRadiusSmall}" Background="{DynamicResource BrushPanelSoft}" VerticalAlignment="Center">
                                                             <TextBlock Text="{ReflectionBinding PartBadgeText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
                                                         </Border>
                                                         <TextBlock Text="{ReflectionBinding PartCellText}" IsVisible="{ReflectionBinding HasPartCell}" FontSize="12" FontWeight="SemiBold"
@@ -1082,7 +1090,7 @@
                                                     ToolTip.Tip="{ReflectionBinding Title, Converter={x:Static conv:StockAdjustTipConverter.Instance}}">
                                                 <!-- 2026-11-19 (склад К-8): под плашкой — «Свободно N (в резерве M)», только если сервер отдал резервы (ReservedInfo пусто — строки нет). -->
                                                 <StackPanel Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                    <Border Classes="stock" CornerRadius="6" Padding="10,3"
+                                                    <Border Classes="stock" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="10,3"
                                                             HorizontalAlignment="Center" VerticalAlignment="Center"
                                                             Classes.low="{ReflectionBinding IsLowStock}"
                                                             Classes.out="{ReflectionBinding Quantity, Converter={x:Static views:WarehouseWindow.IsOutOfStock}}"
@@ -1151,18 +1159,18 @@
                                                 CornerRadius="{DynamicResource SettingsCardRadius}">
                                             <StackPanel Spacing="8">
                                                 <Grid Height="96">
-                                                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="8"/>
+                                                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusItem}"/>
                                                     <PathIcon Width="26" Height="26"
                                                               Foreground="{DynamicResource BrushTextSoft}"
                                                               Data="M12,2L2,7V17L12,22L22,17V7L12,2M12,4.15L19.16,7.75L12,11.35L4.84,7.75L12,4.15M4,9.28L11,12.78V19.7L4,16.2V9.28M13,19.7V12.78L20,9.28V16.2L13,19.7Z"/>
-                                                    <Border CornerRadius="8" ClipToBounds="True" dlg:ProductPhotoZoom.OpenOnClick="True"
+                                                    <Border CornerRadius="{DynamicResource NurRadiusItem}" ClipToBounds="True" dlg:ProductPhotoZoom.OpenOnClick="True"
                                                             IsVisible="{ReflectionBinding ProductImagePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                                         <Image Source="{ReflectionBinding ProductImagePath, Converter={x:Static conv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"
                                                                Stretch="UniformToFill"/>
                                                     </Border>
                                                     <!-- 2026-11-22: галочка «В печать» и в плитке (возвращена по просьбе владельца); зона касания 44 px. -->
                                                     <CheckBox Width="44" Height="44" MinWidth="0" MinHeight="44" Padding="0" Margin="2" HorizontalAlignment="Left" VerticalAlignment="Top" Focusable="False"
-                                                              Background="{DynamicResource BrushPanel}" Opacity="0.92" CornerRadius="8"
+                                                              Background="{DynamicResource BrushPanel}" Opacity="0.92" CornerRadius="{DynamicResource NurRadiusItem}"
                                                               DataContextChanged="PrintPick_DataContextChanged" Click="PrintPick_Click"/>
                                                 </Grid>
 
@@ -1180,7 +1188,7 @@
                                                                FontSize="15" FontWeight="Bold"
                                                                VerticalAlignment="Center"
                                                                Foreground="{DynamicResource BrushText}"/>
-                                                    <Border Grid.Column="1" Classes="stock" CornerRadius="6" Padding="8,2"
+                                                    <Border Grid.Column="1" Classes="stock" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="8,2"
                                                             VerticalAlignment="Center"
                                                             Classes.low="{ReflectionBinding IsLowStock}"
                                                             Classes.out="{ReflectionBinding Quantity, Converter={x:Static views:WarehouseWindow.IsOutOfStock}}"
@@ -1275,7 +1283,7 @@
                  принятое сразу уходит на склад. До этого прибавить остаток можно было только
                  через ревизию, вручную пересчитав и вписав новое количество целиком. -->
             <TabItem x:Name="ReceivingTabItem" Header="{DynamicResource warehouse.tabReceiving}">
-                <Border x:Name="ReceivingTabBorder" Background="{DynamicResource BrushPanel}" CornerRadius="0,14,14,14" Padding="16" BoxShadow="0 4 12 0 #0D000000">
+                <Border x:Name="ReceivingTabBorder" Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusTabPanel}" Padding="16" BoxShadow="0 4 12 0 #0D000000">
                     <!-- 2026-10-24, ТЗ «Склад» (Б1): наверху поле скана, ниже поставщик (необязателен, выбирается в любой момент до «Оприходовать»).
                          Подсказка вкладки — в коде (WarehouseWindow.ReceivingScan.cs). -->
                     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
@@ -1336,7 +1344,7 @@
                                 Margin="0,0,0,8" Padding="4"
                                 Background="{DynamicResource BrushPanelSoft}"
                                 BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                CornerRadius="8">
+                                CornerRadius="{DynamicResource NurRadiusItem}">
                             <!-- 2026-10-11, тестировщик (склад.md, 2.2.4): «список зависает, и его никак не убрать» — крестик закрытия. -->
                             <Grid RowDefinitions="Auto,Auto">
                             <Button Grid.Row="0" Content="✕" HorizontalAlignment="Right" Classes="SecondaryButton row-x" Padding="10,2" Margin="0,0,0,2"
@@ -1417,7 +1425,7 @@
                             </WrapPanel>
                             <Border x:Name="ReceivingSupplierPanel" IsVisible="False" Width="400" HorizontalAlignment="Left"
                                     Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}"
-                                    BorderThickness="1" CornerRadius="8" Padding="4">
+                                    BorderThickness="1" CornerRadius="{DynamicResource NurRadiusItem}" Padding="4">
                                 <StackPanel Spacing="4">
                                     <!-- 2026-10-24: поиск по названию и цифрам телефона (как в PurchasesSupplierPicker). -->
                                     <TextBox x:Name="ReceivingSupplierSearch" TextChanged="ReceivingSupplierSearch_TextChanged"/>
@@ -1435,7 +1443,7 @@
                             <!-- 2026-10-11, тестировщик (склад.md, 2.2.1): товары, которые раньше приходовали от выбранного поставщика
                                  (WarehouseWindow.ReceivingScan.cs → ShowSupplierProductsAsync). 2026-10-24, ТЗ «Склад» (Б1): панель с поиском и
                                  списком (виртуализирован) вместо 60 кнопок — 20 позиций из 600 находятся поиском, без прокрутки. -->
-                            <Border x:Name="ReceivingSupplierProductsBox" IsVisible="False" Padding="10,8" CornerRadius="8"
+                            <Border x:Name="ReceivingSupplierProductsBox" IsVisible="False" Padding="10,8" CornerRadius="{DynamicResource NurRadiusItem}"
                                     Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                                 <StackPanel Spacing="6">
                                     <Grid ColumnDefinitions="*,Auto">
@@ -1794,7 +1802,7 @@
                             </Grid>
                         </Border>
                         <!-- 2026-10-25: плашка под кнопкой — «Операция выполняется в фоне — можно продолжать работу» (нейтрально-жёлтая), итог или ошибка (не модальная). -->
-                        <Border Grid.Row="6" x:Name="ReceivingBackgroundNoticeBorder" Margin="0,10,0,0" Padding="12,8" CornerRadius="8"
+                        <Border Grid.Row="6" x:Name="ReceivingBackgroundNoticeBorder" Margin="0,10,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusItem}"
                                 BorderThickness="1" IsVisible="{Binding HasReceivingBackgroundNotice}"
                                 Classes.err="{Binding ReceivingNoticeIsError}">
                             <Border.Styles>
@@ -1817,7 +1825,7 @@
             <!-- 2026-10-24, ТЗ «Склад», пакет Р2: вкладка «Ревизия» собрана кодом (WarehouseWindow.Revision.cs) на движке RevisionSession;
                  старая таблица с правкой ячеек (ошибки ТЗ 1.2) убрана. -->
             <TabItem x:Name="RevisionTabItem" Header="{DynamicResource warehouse.tabRevision}">
-                <Border x:Name="RevisionPanel" Background="{DynamicResource BrushPanel}" CornerRadius="0,14,14,14" Padding="16" BoxShadow="0 4 12 0 #0D000000"/>
+                <Border x:Name="RevisionPanel" Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusTabPanel}" Padding="16" BoxShadow="0 4 12 0 #0D000000"/>
             </TabItem>
 
             <!-- Вкладка 2: Списание -->
@@ -1825,7 +1833,7 @@
                 <!-- 2026-10-19, О9 (аудит, проблема 6): списание было на серой подложке и без скругления, как ни одна другая
                      вкладка; форма — фиксированной ширины 560 (на 1024 история сжималась до щели). Теперь панель как у
                      остальных вкладок, форма — белая карточка 4/10 ширины (не шире 560), история — остальное. -->
-                <Border Background="{DynamicResource BrushPanel}" CornerRadius="0,14,14,14" Padding="16" BoxShadow="0 4 12 0 #0D000000">
+                <Border Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusTabPanel}" Padding="16" BoxShadow="0 4 12 0 #0D000000">
                 <Grid ColumnDefinitions="4*,16,6*">
                 <Border Grid.Column="0">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -1917,7 +1925,7 @@
                                     <Border x:Name="WriteOffReasonListBorder" IsVisible="False"
                                             Background="{DynamicResource BrushPanel}"
                                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                            CornerRadius="8" Padding="4">
+                                            CornerRadius="{DynamicResource NurRadiusItem}" Padding="4">
                                         <StackPanel x:Name="WriteOffReasonListPanel" Spacing="2"/>
                                     </Border>
                                 </StackPanel>
@@ -1997,7 +2005,7 @@
                  списания в одном списке. До этого движение можно было смотреть только по одному
                  товару за раз, открыв его карточку из каталога. -->
             <TabItem x:Name="MovementsTabItem" Header="{DynamicResource warehouse.tabMovements}">
-                <Border Background="{DynamicResource BrushPanel}" CornerRadius="0,14,14,14" Padding="16" BoxShadow="0 4 12 0 #0D000000">
+                <Border Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusTabPanel}" Padding="16" BoxShadow="0 4 12 0 #0D000000">
                     <Grid RowDefinitions="Auto,Auto,*">
                         <!-- 2026-10-19, О9: строка переносится (на 1024 «Excel», «Word» уходили за край); переключатели — сегменты. -->
                         <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
@@ -2102,7 +2110,7 @@
                                     </DataGridTemplateColumn.Header>
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <Border CornerRadius="6" Padding="9,3" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                            <Border CornerRadius="{DynamicResource NurRadiusSmall}" Padding="9,3" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                     Background="{DynamicResource BrushAccentSoft}"
                                                     Classes.transit="{ReflectionBinding IsInTransit}"
                                                     Classes.done="{ReflectionBinding IsDelivered}"
@@ -2178,7 +2186,7 @@
                                     </DataGridTemplateColumn.Header>
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <Border CornerRadius="6" Padding="9,3" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                            <Border CornerRadius="{DynamicResource NurRadiusSmall}" Padding="9,3" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                     Background="{DynamicResource BrushAccentSoft}"
                                                     Classes.writeoff="{ReflectionBinding IsWriteOff}">
                                                 <TextBlock Text="{ReflectionBinding KindText}" FontSize="12" FontWeight="SemiBold"
@@ -2224,7 +2232,7 @@
             </TabItem>
 
             <TabItem x:Name="AnalyticsTabItem" Header="{DynamicResource warehouse.tabAnalytics}" IsVisible="False">
-                <Border Background="{DynamicResource BrushPanel}" CornerRadius="0,14,14,14" Padding="16" BoxShadow="0 4 12 0 #0D000000">
+                <Border Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusTabPanel}" Padding="16" BoxShadow="0 4 12 0 #0D000000">
                     <!-- Содержимое вынесено в Views/Analytics/WarehouseStockAnalyticsView (2026-09-27):
                          тот же блок стоит вкладкой «Склад» в разделе «Аналитика» программы владельца. -->
                     <analytics:WarehouseStockAnalyticsView x:Name="StockAnalyticsView"/>

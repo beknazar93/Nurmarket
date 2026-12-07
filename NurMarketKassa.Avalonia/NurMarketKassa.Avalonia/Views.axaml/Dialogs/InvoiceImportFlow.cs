@@ -113,7 +113,7 @@ public static class InvoiceImportFlow
         catch (Exception ex)
         {
             PosLogger.Log($"INVOICE_IMPORT: загрузка накладной прервана: {ex}", "WARNING");
-            PosDialogs.Error(owner, T("Не удалось загрузить накладную: ", "Накладнойду жүктөө мүмкүн болгон жок: ", "Could not load the invoice: ", "Fatura yüklenemedi: ", "Yuk xatini yuklab bo'lmadi: ") + ex.Message);
+            PosDialogs.Error(owner, T("Не удалось загрузить накладную: ", "Накладнойду жүктөө мүмкүн болгон жок: ", "Could not load the invoice: ", "Fatura yüklenemedi: ", "Yuk xatini yuklab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
         finally
         {

@@ -49,7 +49,9 @@
     <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,*,Auto">
 
         <!-- Заголовок -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+        <!-- 2026-12-06 (владелец: «сверху фильтр и чекбокс спереди, чтобы выделить и экспортировать в Excel или в Word»): «Excel» и «Word» — в шапке; выгружаются
+             отмеченные строки, а если ничего не отмечено — все строки по фильтру. -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,14">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                 <Border Background="{DynamicResource BrushWarningSoft}" CornerRadius="8" Padding="8">
                     <TextBlock Text="📦" FontSize="18" VerticalAlignment="Center"/>
@@ -57,21 +59,39 @@
                 <TextBlock Text="{DynamicResource warehouse.writeOffHistoryTitle}" FontSize="20" FontWeight="Bold"
                            Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
             </StackPanel>
-            <Button IsCancel="True" Grid.Column="1" Content="{DynamicResource common.close}" Classes="SecondaryButton" Click="Close_Click"/>
+            <!-- 2026-12-06 (волна 4): «Отменить акт» — только владельцу и администратору (видимость задаётся в коде). -->
+            <Button x:Name="CancelActButton" Grid.Column="1" Classes="SecondaryButton" MinHeight="44" Margin="8,0,0,0" Click="CancelAct_Click" IsVisible="False"/>
+            <Button x:Name="ExcelButton" Grid.Column="2" Classes="SecondaryButton" MinHeight="44" Margin="8,0,0,0" Click="ExportExcel_Click"/>
+            <Button x:Name="WordButton" Grid.Column="3" Classes="SecondaryButton" MinHeight="44" Margin="8,0,0,0" Click="ExportWord_Click"/>
+            <Button IsCancel="True" Grid.Column="4" Content="{DynamicResource common.close}" Classes="SecondaryButton" MinHeight="44" Margin="8,0,0,0" Click="Close_Click"/>
         </Grid>
 
-        <!-- Поиск -->
-        <StackPanel Grid.Row="1" Spacing="8" Margin="0,0,0,10">
-            <TextBox x:Name="SearchBox"
-                     Watermark="{DynamicResource warehouse.writeOffHistorySearchWatermark}"
-                     TextChanged="SearchBox_TextChanged"/>
+        <!-- Фильтр: поиск, причина, период от–до, быстрые периоды -->
+        <StackPanel Grid.Row="1" Spacing="0" Margin="0,0,0,6">
+            <WrapPanel Orientation="Horizontal">
+                <TextBox x:Name="SearchBox" Width="300" Margin="0,0,10,8"
+                         Watermark="{DynamicResource warehouse.writeOffHistorySearchWatermark}"
+                         TextChanged="SearchBox_TextChanged"/>
+                <ComboBox x:Name="ReasonBox" Width="220" MinHeight="44" Margin="0,0,10,8" VerticalContentAlignment="Center"
+                          SelectionChanged="ReasonBox_SelectionChanged"/>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,10,8">
+                    <TextBlock x:Name="FromLabel" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
+                    <CalendarDatePicker x:Name="DateFromPicker" MinHeight="44" Width="150" SelectedDateFormat="Short" SelectedDateChanged="CustomDate_Changed"/>
+                    <TextBlock x:Name="ToLabel" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushTextSoft}" Margin="6,0,0,0"/>
+                    <CalendarDatePicker x:Name="DateToPicker" MinHeight="44" Width="150" SelectedDateFormat="Short" SelectedDateChanged="CustomDate_Changed"/>
+                </StackPanel>
+            </WrapPanel>
             <!-- 2026-12-04 (1.18.2, задача 2 «итог за период»): сводка и итог внизу считаются за выбранный период; по умолчанию «Всё время», как было. -->
             <WrapPanel x:Name="PeriodPanel"/>
         </StackPanel>
 
         <!-- Сводка -->
-        <TextBlock Grid.Row="2" x:Name="SummaryText"
-                   Foreground="{DynamicResource BrushTextSoft}" FontSize="13" Margin="2,0,0,10"/>
+        <!-- 2026-12-06: «Выбрать все» — над таблицей, рядом со сводкой (в заголовке колонки флажок не помещается и теряет клики); флажки строк — первая колонка. -->
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="2,0,0,10">
+            <CheckBox x:Name="SelectAllBox" Grid.Column="0" VerticalAlignment="Center" Tag="writeoff-select-all"/>
+            <TextBlock Grid.Column="1" x:Name="SummaryText" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0,0,0"
+                       Foreground="{DynamicResource BrushTextSoft}" FontSize="13"/>
+        </Grid>
 
         <!-- Таблица -->
         <Grid Grid.Row="3">
@@ -80,24 +100,53 @@
                       IsReadOnly="True"
                       RowHeight="46">
                 <DataGrid.Columns>
-                    <!-- 2026-10-30 (стресс-тест): заголовки «Количество», «Себестоимость», «Причина списания» обрезались (в заголовке место под стрелку сортировки) — столбцы шире, у «Причины» и «Кассира» минимальная ширина. -->
-                    <!-- 2026-11-19 (список владельца, п. 8): в ky/uz заголовки «Күнү жана убактысы», «Эсептен чыгаруу себеби» обрезались — столбцы с фиксированной
-                         шириной стали «по заголовку и содержимому, не меньше прежней», у «Причины» минимум 240. -->
-                    <DataGridTextColumn Header="{DynamicResource common.dateTime}" Width="Auto" MinWidth="150" Binding="{Binding DateText}"/>
-                    <DataGridTextColumn Header="{DynamicResource common.product}" Width="3*" MinWidth="120" Binding="{Binding ProductName}"/>
-                    <DataGridTextColumn Header="{DynamicResource common.quantity}" Width="Auto" MinWidth="145" Binding="{Binding QuantityText}"/>
-                    <DataGridTextColumn Header="{DynamicResource warehouse.writeOffUnitCost}" Width="Auto" MinWidth="175" Binding="{Binding UnitCostText}"/>
-                    <DataGridTextColumn Header="{DynamicResource warehouse.writeOffLineTotal}" Width="Auto" MinWidth="110" Binding="{Binding TotalText}"/>
-                    <!-- 2026-12-03 (видео клиента): длинный комментарий причины обрезался — перенос в две строки и полный текст во всплывающей подсказке. -->
-                    <DataGridTemplateColumn Header="{DynamicResource warehouse.writeOffReasonLabel}" Width="1.3*" MinWidth="240">
+                    <!-- 2026-12-06: флажок перед строкой; «Выбрать все» — над таблицей. -->
+                    <DataGridTemplateColumn Width="48" MinWidth="48" CanUserResize="False" CanUserSort="False">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Reason}" ToolTip.Tip="{Binding Reason}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          MinWidth="0" MinHeight="0" Margin="8,0,0,0" Tag="writeoff-row-check"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <!-- 2026-10-30 (стресс-тест): заголовки «Количество», «Себестоимость», «Причина списания» обрезались — столбцы шире, у «Причины» и «Кассира» минимальная ширина. -->
+                    <!-- 2026-12-06: с флажком и колонками суммы таблица не влезала в 1024×600 — ширины фиксированные (подписи переносятся по словам), «Товар», «Причина» и «Кассир» делят остаток и переносят текст
+                         в две строки с подсказкой; сумма всех минимумов ~890 px при ширине окна 1024. -->
+                    <!-- 2026-12-06 (живая проверка): «04.12.2026 02:36» обрезалось при 140 — колонка 170; сумма минимумов ~920 px при ширине 1024 (в 984 помещается). -->
+                    <DataGridTextColumn Width="170" MinWidth="170" Binding="{Binding DateText}">
+                        <DataGridTextColumn.Header><TextBlock Text="{DynamicResource common.dateTime}" TextWrapping="Wrap"/></DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+                    <DataGridTemplateColumn Width="2*" MinWidth="110" SortMemberPath="ProductName">
+                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource common.product}" TextWrapping="Wrap"/></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding ProductName}" ToolTip.Tip="{Binding ProductName}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                           TextDecorations="{Binding Decorations}" VerticalAlignment="Center" Margin="12,0" FontSize="12.5"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Width="110" MinWidth="110" Binding="{Binding QuantityText}"/>
+                    <DataGridTextColumn Width="120" MinWidth="120" Binding="{Binding UnitCostText}"/>
+                    <DataGridTextColumn Width="120" MinWidth="120" Binding="{Binding TotalText}"/>
+                    <!-- 2026-12-03 (видео клиента): длинный комментарий причины обрезался — перенос в две строки и полный текст во всплывающей подсказке. -->
+                    <DataGridTemplateColumn Width="1.6*" MinWidth="130">
+                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource warehouse.writeOffReasonLabel}" TextWrapping="Wrap"/></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding ReasonText}" ToolTip.Tip="{Binding ReasonText}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                           TextDecorations="{Binding Decorations}" VerticalAlignment="Center" Margin="12,0" FontSize="12.5"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="1*" MinWidth="110" SortMemberPath="CashierName">
+                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource common.cashier}" TextWrapping="Wrap"/></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding CashierName}" ToolTip.Tip="{Binding CashierName}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center" Margin="12,0" FontSize="12.5"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="{DynamicResource common.cashier}" Width="2*" MinWidth="110" Binding="{Binding CashierName}"/>
                 </DataGrid.Columns>
             </DataGrid>
 

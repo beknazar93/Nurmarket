@@ -350,6 +350,16 @@ public sealed partial class BulkImportWizardWindow : Window
     // 2026-11-01 (контрольный аудит, С2-16): мастер один на программу — двойной клик по кнопке не открывает второе окно с тем же файлом (двойной приход).
     private static BulkImportWizardWindow? _openWizard;
 
+    /// <summary>2026-12-06: открыт ли сейчас мастер на виду (его владелец — не спрятанный раздел). Да — выводит его вперёд и возвращает true: программа владельца
+    /// по этому признаку не открывает другие разделы (кабинет, склад…) поверх незавершённого мастера (OwnerShellWindow.OpenSection).</summary>
+    public static bool ActivateIfOpen()
+    {
+        if (_openWizard is not { IsVisible: true } wizard || wizard.Owner is Window { IsVisible: false })
+            return false;
+        wizard.Activate();
+        return true;
+    }
+
     public static void Open(Window? owner)
     {
         if (!ImportAccess.Allowed) // 2026-11-21: импорт — только в программе владельца; в кассе окно не открывается ни кнопкой, ни ссылкой, ни клавишей
@@ -366,6 +376,13 @@ public sealed partial class BulkImportWizardWindow : Window
             var window = new BulkImportWizardWindow();
             _openWizard = window;
             window.Closed += (_, _) => { if (ReferenceEquals(_openWizard, window)) _openWizard = null; };
+#if !NURANDROID
+            // 2026-12-06 (владелец: «баг с модалкой!!!» — «Кабинет NurCRM» лёг поверх мастера, виден лишь край): мастер открывается через Show(), а не ShowDialog, и в программе
+            // владельца его владелец — оболочка, у которой раздел (отдельное окно поверх правой части оболочки) — такой же «брат». Любой щелчок по разделу или пункт меню
+            // («Управление → Кабинет») поднимал окно раздела над мастером и закрывал его. Регистрируем мастер как модалку (ModalWindowManager.Track): всегда спереди,
+            // остальные окна затемнены и щелчок по ним возвращает мастер вперёд — как у остальных диалогов.
+            NurMarketKassa.AvaloniaHost.Views.Dialogs.ModalWindowManager.Track(window);
+#endif
             if (owner != null)
                 window.Show(owner);
             else

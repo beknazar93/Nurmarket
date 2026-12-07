@@ -422,6 +422,18 @@ public partial class OperationsSettingsView : UserControl
         BlindCashCountCheck.IsChecked = UserPreferences.Instance.BlindCashCount;
         BlindCashCountDesc.Text += " " + SharedForAllTillsNote();
 
+        // 2026-12-06 (ТЗ «Склад лучше UMAG», волна 1): «Ревизия вслепую».
+        RevisionBlindTitle.Text = Tr.T("Ревизия склада", "Кампаны ревизиялоо", "Stocktake", "Stok sayımı", "Ombor inventarizatsiyasi");
+        RevisionBlindCheck.Content = Tr.T("Ревизия вслепую", "Сокур ревизия", "Blind stocktake", "Kör sayım", "Ko'r inventarizatsiya");
+        RevisionBlindDesc.Text = Tr.T(
+            "Кассир при ревизии не видит учётный остаток, разницу и деньги по расхождению, а остатки на вкладке «Склад» скрыты, пока ревизия не закончена. Расхождения открываются только после PIN владельца или бейджа старшего; владелец и администратор видят всё сразу. Так посчитанное нельзя «подогнать» под учёт.",
+            "Кассир ревизияда эсептик калдыкты, айырманы жана айырма боюнча акчаны көрбөйт, ал эми «Кампа» өтмөгүндөгү калдыктар ревизия бүтмөйүнчө жашырылган. Айырмалар ээсинин PIN коду же улуунун бейджинен кийин гана ачылат; ээси жана администратор баарын дароо көрөт. Ошентип, саналганды эсепке «ылайыктап» коюуга болбойт.",
+            "During a stocktake the cashier does not see the book quantity, the difference or the money for the difference, and stock on the “Warehouse” tab is hidden until the stocktake is finished. Differences open only after the owner PIN or a senior's badge; the owner and administrators see everything at once. So the count cannot be “adjusted” to the books.",
+            "Kasiyer sayım sırasında sistem miktarını, farkı ve fark tutarını görmez; «Depo» sekmesindeki stoklar da sayım bitene kadar gizlidir. Farklar yalnızca sahip PIN'inden veya yetkili rozetinden sonra açılır; sahip ve yöneticiler her şeyi hemen görür. Böylece sayılan, sisteme göre «ayarlanamaz».",
+            "Kassir inventarizatsiyada hisob qoldig'ini, farqni va farq bo'yicha pulni ko'rmaydi, «Ombor» yorlig'idagi qoldiqlar esa inventarizatsiya tugaguncha yashirin. Farqlar faqat egasining PIN kodi yoki katta xodim beydjidan keyin ochiladi; egasi va administratorlar hammasini darhol ko'radi. Shunday qilib, sanalganni hisobga «moslab» bo'lmaydi.")
+            + " " + SharedForAllTillsNote();
+        RevisionBlindCheck.IsChecked = UserPreferences.Instance.RevisionBlind;
+
         // 2026-11-28: автозакрытие смены в 23:59 — переключатель виден только в сфере «Продуктовый» (в остальных правило не действует).
         ShiftAutoCloseBox.IsVisible = MarketSpheres.IsGroceryShop;
         ShiftAutoCloseCheck.Content = MidnightShiftTexts.SettingToggle();
@@ -458,6 +470,18 @@ public partial class OperationsSettingsView : UserControl
             return;
         prefs.BlindCashCount = enabled;
         prefs.SaveToDisk();
+    }
+
+    /// <summary>2026-12-06: «Ревизия вслепую» — общая настройка магазина (как «Слепой пересчёт наличных»); обработчик сравнивает значение перед записью.</summary>
+    private void RevisionBlind_Changed(object? sender, RoutedEventArgs e)
+    {
+        var prefs = UserPreferences.Instance;
+        var enabled = RevisionBlindCheck.IsChecked == true;
+        if (prefs.RevisionBlind == enabled)
+            return;
+        prefs.RevisionBlind = enabled;
+        prefs.SaveToDisk();
+        PosLogger.Log($"Настройки: ревизия вслепую — {(enabled ? "включена" : "выключена")}.", "SETTINGS");
     }
 
     // ── Автоотметка сотрудников в табеле (2026-11-08) ────────────────────────────────

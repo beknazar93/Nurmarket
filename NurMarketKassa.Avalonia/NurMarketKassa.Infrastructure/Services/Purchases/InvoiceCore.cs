@@ -253,7 +253,8 @@ public static class InvoiceReconcile
 // ---------------------------------------------------------------------- план правки количества («Б-лайт»)
 
 /// <summary>Как приход был оплачен: от этого зависят возврат (чем компенсируется) и доприход (разрешён только наличными и в долг).</summary>
-public enum ReceiptPayKind { Unknown, Cash, Debt, Partial, Drawer }
+// 2026-12-06 (ревью денег, п. 4): Consignment — приход на реализации: денег и долга по нему сервер не вёл, правка не должна создавать или списывать долг.
+public enum ReceiptPayKind { Unknown, Cash, Debt, Partial, Drawer, Consignment }
 
 /// <summary>Откуда можно вернуть товар поставщику: строка самого прихода или строка более раннего доприхода по нему.</summary>
 public sealed record ReturnSource(string ReceiptId, string LineId, double Remaining, bool IsAddendum);
@@ -314,8 +315,19 @@ public static class ReceiptEditPlanner
         "debt" => ReceiptPayKind.Debt,
         "partial" => ReceiptPayKind.Partial,
         "drawer" => ReceiptPayKind.Drawer,
+        "consignment" => ReceiptPayKind.Consignment,
         _ => ReceiptPayKind.Unknown,
     };
+
+    /// <summary>2026-12-06 (ревью денег, п. 4): способ оплаты прихода для правки и возврата. Консигнацию узнаём и по подписи журнала, и по метке в комментарии на сервере (подпись журнала есть
+    /// только на том ПК, где приход оформлен); дальше как раньше: подпись журнала → долг записан → payment_type сервера.</summary>
+    public static ReceiptPayKind PayKindOf(string? noteKind, bool debtRecorded, string? paymentType, string? comment)
+    {
+        if (ConsignmentRules.HasMarker(comment))
+            return ReceiptPayKind.Consignment;
+        var fromNote = ParsePayKind(noteKind);
+        return fromNote != ReceiptPayKind.Unknown ? fromNote : debtRecorded ? ReceiptPayKind.Debt : ParsePayKind(paymentType);
+    }
 
     /// <summary>Доприход (увеличение количества) — только тем же способом оплаты, который умеет касса без смены: наличные из основной кассы и в долг.</summary>
     public static bool CanAddendum(ReceiptPayKind k) => k is ReceiptPayKind.Cash or ReceiptPayKind.Debt;
@@ -362,7 +374,10 @@ public static class ReceiptEditPlanner
             }
             else if (delta > 0.0005)
             {
-                if (!CanAddendum(pay))
+                if (pay == ReceiptPayKind.Consignment)
+                    error = Tr.T("приход на реализации: количество увеличивается новым приходом, а не правкой (иначе появится долг, которого нет)", "сатууга алынган кирүү: санды жаңы кирүү менен көбөйтүңүз, оңдоо менен эмес (болбосо жок карыз пайда болот)",
+                        "consignment receipt: increase the quantity with a new receipt, not by editing (otherwise a debt that does not exist appears)", "konsinyasyon girişi: miktarı düzenlemeyle değil yeni girişle artırın (aksi halde olmayan bir borç doğar)", "sotuvga olingan kirim: miqdorni tahrir bilan emas, yangi kirim bilan oshiring (aks holda yo'q qarz paydo bo'ladi)");
+                else if (!CanAddendum(pay))
                     error = Tr.T("доприход для этого способа оплаты — после обновления сервера", "бул төлөм ыкмасы үчүн кошумча кирүү — сервер жаңырганда", "supplementary receipt for this payment type — after the server update",
                         "bu ödeme türü için ek giriş — sunucu güncellemesinden sonra", "bu to'lov turi uchun qo'shimcha kirim — server yangilangach");
                 else if (l.Purchase <= 0)

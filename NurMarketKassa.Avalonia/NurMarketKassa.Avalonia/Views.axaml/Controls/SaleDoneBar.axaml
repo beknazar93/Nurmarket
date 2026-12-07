@@ -68,6 +68,7 @@
                     </StackPanel>
                 </Button>
                 <Button x:Name="CloseButton" Grid.Column="3" Classes="modal-close"
+                        AutomationProperties.Name="{DynamicResource common.close}"
                         Focusable="False" IsTabStop="False"
                         Click="CloseButton_Click">
                     <PathIcon Data="{DynamicResource IconClose}" Width="16" Height="16"/>

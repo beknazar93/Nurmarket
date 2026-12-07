@@ -339,7 +339,7 @@ public partial class ScalesPluWindow
             PosLogger.Log($"Весы Штрих РС: отправка не удалась: {ex}", "SCALES");
             foreach (var row in _allRows.Where(r => r.IsSelected))
                 row.SetStatus(NotSentText(), RowState.Error);
-            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ex.Message;
+            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex);
         }
         finally
         {

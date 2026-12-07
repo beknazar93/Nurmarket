@@ -86,6 +86,8 @@ public static class SettingsCloudSync
         // 2026-10-27, аудит владельца Б-1: «контроль удалений» и «слепой пересчёт» — правила магазина, а не привычка кассира:
         // владелец меняет их один раз, и они действуют на всех кассах (раньше жили только в профиле того ПК, где поменяли).
         "AskCartRemovalReason", "CartRemovalReasonThreshold", "BlindCashCount",
+        // 2026-12-06: «слепая ревизия» склада — правило магазина, одинаковое на всех кассах (как «слепой пересчёт»). Тот же приём: null в облако не уходит.
+        "RevisionBlind",
         // 2026-10-30: тумблеры возможностей Нур Советника (AdvisorCapabilities) — правило магазина, одинаковое на всех кассах.
         // null (ничего не менялось) в облако не уходит.
         "AdvisorCapabilitiesJson",
@@ -116,7 +118,7 @@ public static class SettingsCloudSync
     /// владелец их изменил.
     /// 2026-11-11: правила весовых штрихкодов — так же. 2026-11-12 (Л-3, аудит Fable): ТЗ изменено — касса с собственными правилами заполняет ими пустое облако один раз
     /// (иначе первое же правило владельца заменяло бы всё, что у кассы настроено); для этого ключ из набора убран, а условие — в фильтре _lastCompany ниже.</summary>
-    private static readonly HashSet<string> NoAutoFillKeys = new() { "AskCartRemovalReason", "CartRemovalReasonThreshold", "BlindCashCount",
+    private static readonly HashSet<string> NoAutoFillKeys = new() { "AskCartRemovalReason", "CartRemovalReasonThreshold", "BlindCashCount", "RevisionBlind",
         "RemovalBadgeApproval", RemovalBadgeApproval.CloudKey }; // 2026-12-05: обновление само ничего в облако не пишет; уходит только изменённое в программе
 
     private static readonly string[] AllKeys = PersonalKeys.Concat(SecretKeys).Concat(CompanyKeys).ToArray();

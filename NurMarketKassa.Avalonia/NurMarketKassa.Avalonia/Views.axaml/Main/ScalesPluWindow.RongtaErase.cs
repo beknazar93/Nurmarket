@@ -148,7 +148,7 @@ public partial class ScalesPluWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Rongta: стирание ячеек не удалось: {ex}", "SCALES");
-            StatusText.Text = Tr.T("Ошибка стирания: ", "Өчүрүү катасы: ", "Erase error: ", "Silme hatası: ", "O‘chirish xatosi: ") + ex.Message;
+            StatusText.Text = Tr.T("Ошибка стирания: ", "Өчүрүү катасы: ", "Erase error: ", "Silme hatası: ", "O‘chirish xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex);
         }
         finally
         {

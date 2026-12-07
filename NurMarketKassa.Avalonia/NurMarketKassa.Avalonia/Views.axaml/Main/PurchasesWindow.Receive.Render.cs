@@ -74,11 +74,29 @@ public partial class PurchasesWindow
         s.RowMap.Clear();
         if (s.Lines.Count == 0)
         {
-            s.Rows.Children.Add(SectionCards.Empty(this, ReceiveHintText() + " " + T("Или нажмите «Товары поставщика» — найдите нужный товар в списке, а не прокручивайте сотни строк.",
+            // 2026-12-07 (волна B, аудит 06.12 п. 7): вместо сплошного абзаца в пустой таблице — одна строка и кнопка «?» (полный текст по нажатию, он же — подсказка у поля скана).
+            var fullHint = ReceiveHintText() + " " + T("Или нажмите «Товары поставщика» — найдите нужный товар в списке, а не прокручивайте сотни строк.",
                 "Же «Жеткирүүчүнүн товарларын» басыңыз — керектүү товарды тизмеден табыңыз, жүздөгөн саптарды сыдырбаңыз.",
                 "Or press “Supplier's products” — find the product in the list instead of scrolling hundreds of lines.",
                 "Veya «Tedarikçi ürünleri»ne basın — yüzlerce satırı kaydırmak yerine ürünü listeden bulun.",
-                "Yoki «Yetkazib beruvchi mahsulotlari»ni bosing — yuzlab qatorni aylantirmasdan mahsulotni ro'yxatdan toping.")));
+                "Yoki «Yetkazib beruvchi mahsulotlari»ni bosing — yuzlab qatorni aylantirmasdan mahsulotni ro'yxatdan toping.");
+            var emptyLine = SectionCards.Empty(this, T("Сканируйте товары по накладной или нажмите «Товары поставщика».",
+                "Накладной боюнча товарларды сканерлеңиз же «Жеткирүүчүнүн товарларын» басыңыз.",
+                "Scan the items of the delivery note or press “Supplier's products”.",
+                "İrsaliyedeki ürünleri okutun veya «Tedarikçi ürünleri»ne basın.",
+                "Nakladnoy bo'yicha mahsulotlarni skanerlang yoki «Yetkazib beruvchi mahsulotlari»ni bosing."));
+            emptyLine.Margin = new Thickness(0);
+            emptyLine.VerticalAlignment = VerticalAlignment.Center;
+            emptyLine.MaxWidth = 460;
+            var emptyHelp = NurMarketKassa.AvaloniaHost.Views.Controls.HintButton.Create(() => fullHint);
+            emptyHelp.Name = "ReceiveEmptyHelpButton";
+            emptyHelp.Width = emptyHelp.Height = emptyHelp.MinWidth = emptyHelp.MinHeight = 44; // цель касания 44
+            emptyHelp.Margin = new Thickness(10, 0, 0, 0);
+            s.Rows.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 32, 24, 0),
+                Children = { emptyLine, emptyHelp },
+            });
         }
         foreach (var line in s.Lines)
             s.Rows.Children.Add(ReceiveRow(line));
@@ -1013,7 +1031,8 @@ public partial class PurchasesWindow
             jobId = BackgroundReceivingQueue.Instance.Enqueue(new ReceivingJobRequest(ReceivingJobSource.Purchases, lines, supplier, paidNow, employee, pay?.DueDays ?? 30, fields,
                 "purchases", pay is null ? null : PurchaseFinishPayload.From(pay, s.OrderId, shiftId), SupplierDocNumber: supplier is null ? null : s.DocNumber.Text, SupplierDocDate: supplier is null ? null : s.DocDate,
                 EsfNumber: supplier is null ? null : s.Esf.Text, // 2026-11-26 (ТОП-15 п. 4): № ЭСФ уходит с приходом
-                UserComment: supplier is null ? null : s.Comment.Text)); // 2026-12-04 (В12)
+                // 2026-12-06 (консигнация): приход «на реализацию» — метка «[Консигнация]» впереди комментария (по ней приход находят все кассы и сайт).
+                UserComment: supplier is null ? null : pay is { Kind: PurchasePayKind.Consignment } ? ConsignmentRules.WithMarker(s.Comment.Text) : s.Comment.Text)); // 2026-12-04 (В12)
         }
         catch (Exception ex)
         {

@@ -128,7 +128,7 @@ public partial class IrregularReceiptsWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Повторная отправка чеков не удалась: {ex}", "WARNING");
-            ShowMessage(Tr.T("Не удалось вернуть чеки в очередь: ", "Чектерди кезекке кайтаруу мүмкүн болгон жок: ", "Could not return the receipts to the queue: ", "Fişler kuyruğa geri alınamadı: ", "Cheklarni navbatga qaytarib bo'lmadi: ") + ex.Message);
+            ShowMessage(Tr.T("Не удалось вернуть чеки в очередь: ", "Чектерди кезекке кайтаруу мүмкүн болгон жок: ", "Could not return the receipts to the queue: ", "Fişler kuyruğa geri alınamadı: ", "Cheklarni navbatga qaytarib bo'lmadi: ") + ServerOutageMonitor.UserText(ex));
         }
     }
 
@@ -221,6 +221,10 @@ public partial class IrregularReceiptsWindow : Window
             // 2026-10-30 (приёмка): отказ «не хватило остатка» — в группу «Не хватило остатка» (оприходовать и отправить / закрыть).
             var stockFail = isFailed && !late && LooksLikeStockError(sale.LastError);
             var kind = stockFail ? Kind.Stock : isFailed ? Kind.Failed : Kind.Pending;
+            // 2026-12-07 (ревью денег): «исход неизвестен» и отклонённые со следами отправки — продажа на сервере могла быть: есть «Проведён на сервере» (не «Закрыть без отправки», та снимает баллы)
+            var maybePosted = isFailed && !sale.CheckoutCompleted && !sale.IsAutonomous && !late && !stockFail
+                && (OfflinePendingSalesStore.IsOutcomeUnknown(sale) || OfflinePendingSalesStore.HasSendMark(sale));
+            var unknown = isFailed && OfflinePendingSalesStore.IsOutcomeUnknown(sale);
             var lateEnabled = late && SyncService.LateAcceptEnabled;
             rows.Add(new RowVm
             {
@@ -229,7 +233,7 @@ public partial class IrregularReceiptsWindow : Window
                 IsPending = !isFailed,
                 IsError = isFailed && !stockFail,
                 IsInsufficientStock = stockFail,
-                StatusText = late ? LateStatusText(lateState) : KindTitle(kind),
+                StatusText = late ? LateStatusText(lateState) : unknown ? UnknownStatusText() : KindTitle(kind),
                 Note = (lateEnabled && lateState == LateAcceptState.Allowed ? LateHintText(sale) + " " : lateState == LateAcceptState.MaybePosted ? SyncService.MaybePostedText() + " " : "") + (sale.LastError ?? ""),
                 RawNote = sale.LastError ?? "",
                 TotalText = TryComputeTotalText(sale.CartJson),
@@ -239,6 +243,7 @@ public partial class IrregularReceiptsWindow : Window
                 CanSendRow = isFailed && !stockFail && !late && !sale.CheckoutCompleted,
                 CanReplenishRow = stockFail && !sale.CheckoutCompleted,
                 CanCloseRow = isFailed,
+                CanMarkPostedRow = maybePosted,
                 CanLateAcceptRow = lateEnabled && lateState == LateAcceptState.Allowed,
             });
         }
@@ -499,6 +504,40 @@ public partial class IrregularReceiptsWindow : Window
     }
 
     // ── 2026-11-01 (К-06, продолжение): «Провести по PIN владельца» — чек из очереди старше 7 суток (SyncService.LateAccept.cs). ──
+
+    private static string UnknownStatusText() => Tr.T("Исход неизвестен — сверьте с сайтом", "Натыйжасы белгисиз — сайт менен салыштырыңыз", "Outcome unknown — check the website", "Sonuç belirsiz — siteyle karşılaştırın", "Natijasi noma'lum — sayt bilan solishtiring");
+
+    /// <summary>2026-12-07 (ревью денег): «Проведён на сервере» — кассир сверил с «Продажами» на сайте и видит продажу. Чек считается проведённым (наличные уже в остатке сервера, баллы остаются и уходят,
+    /// запись снимается), а не «закрытым без отправки» (то снимает баллы и считает, что продажи нет). Номер продажи кассе неизвестен — возврат по такому чеку ищется на сервере.</summary>
+    private async void MarkPosted_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: RowVm row } || !row.CanMarkPosted || row.QueueId is null)
+            return;
+        try
+        {
+            var reason = Tr.T("Проведён на сервере: кассир сверил с «Продажами» на сайте, повторная отправка не нужна", "Серверде өткөрүлгөн: кассир сайттагы «Сатуулар» менен салыштырды, кайра жөнөтүү керек эмес",
+                "Posted on the server: the cashier checked “Sales” on the website, no resending needed", "Sunucuda işlendi: kasiyer sitedeki «Satışlar» ile karşılaştırdı, yeniden göndermeye gerek yok", "Serverda o'tkazilgan: kassir saytdagi «Sotuvlar» bilan solishtirdi, qayta yuborish shart emas");
+            if (await PosMessageBox.ShowModalAsync(this,
+                    Tr.T($"Отметить чек от {row.DateText} {row.TimeText} на {row.TotalText} как проведённый на сервере?\n\nНажимайте, только если эта продажа уже есть в «Продажах» на сайте. Чек не будет отправлен повторно, баллы по нему сохранятся.\n\nЕсли продажи на сайте нет — закройте окно и нажмите «Отправить» (или проведите чек вручную).",
+                        $"{row.DateText} {row.TimeText} күнүндөгү {row.TotalText} чекти серверде өткөрүлгөн деп белгилейбизби?\n\nБул сатуу сайттагы «Сатууларда» бар болсо гана басыңыз. Чек кайра жөнөтүлбөйт, ал боюнча упайлар сакталат.\n\nСайтта сатуу жок болсо — терезени жаап, «Жөнөтүү» баскычын басыңыз (же чекти кол менен өткөрүңүз).",
+                        $"Mark the receipt from {row.DateText} {row.TimeText} for {row.TotalText} as posted on the server?\n\nPress only if this sale is already in “Sales” on the website. The receipt will not be sent again, its points are kept.\n\nIf the sale is not on the website, close the window and press “Send” (or post the receipt by hand).",
+                        $"{row.DateText} {row.TimeText} tarihli {row.TotalText} tutarındaki fiş sunucuda işlendi olarak işaretlensin mi?\n\nYalnızca bu satış sitedeki «Satışlar»da zaten varsa basın. Fiş tekrar gönderilmez, puanları korunur.\n\nSatış sitede yoksa pencereyi kapatıp «Gönder»e basın (veya fişi elle işleyin).",
+                        $"{row.DateText} {row.TimeText} dagi {row.TotalText} lik chek serverda o'tkazilgan deb belgilansinmi?\n\nFaqat bu sotuv saytdagi «Sotuvlar»da allaqachon bo'lsa bosing. Chek qayta yuborilmaydi, uning ballari saqlanadi.\n\nSotuv saytda bo'lmasa — oynani yopib, «Yuborish»ni bosing (yoki chekni qo'lda o'tkazing)."),
+                    Tr.T("Проведён на сервере", "Серверде өткөрүлгөн", "Posted on the server", "Sunucuda işlendi", "Serverda o'tkazilgan"),
+                    MessageBoxButton.YesNo, MessageBoxImage.Question,
+                    confirmText: Tr.T("Да, проведён", "Ооба, өткөрүлгөн", "Yes, posted", "Evet, işlendi", "Ha, o'tkazilgan"),
+                    cancelText: Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(true) != MessageBoxResult.Yes)
+                return;
+            OfflinePendingSalesStore.MarkPostedOnServer(row.QueueId, null, reason);
+            ErrorText.IsVisible = false;
+            LoadRows();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Отметка «Проведён на сервере» в «Некорректных чеках» не удалась: {ex}", "WARNING");
+            ShowMessage(ServerOutageMonitor.FriendlyError(ex));
+        }
+    }
 
     private static string LateStatusText(LateAcceptState state) => state == LateAcceptState.MaybePosted
         ? Tr.T("Возможно, уже проведён — сверьте в «Чеках»", "Өткөрүлүп калган болушу мүмкүн — «Чектерден» салыштырыңыз", "May already be posted — check “Receipts”", "Zaten işlenmiş olabilir — «Fişler»i kontrol edin", "Allaqachon o'tkazilgan bo'lishi mumkin — «Cheklar»ni tekshiring")
@@ -793,6 +832,9 @@ public partial class IrregularReceiptsWindow : Window
         public bool CanSendRow { get; set; }
         public bool CanReplenishRow { get; set; }
         public bool CanCloseRow { get; set; }
+        public bool CanMarkPostedRow { get; set; }
+        public bool CanMarkPosted => CanMarkPostedRow && !IsClosed;
+        public string MarkPostedText => Tr.T("Проведён на сервере", "Серверде өткөрүлгөн", "Posted on the server", "Sunucuda işlendi", "Serverda o'tkazilgan");
         public bool CanLateAcceptRow { get; set; }
         public bool CanLateAccept => CanLateAcceptRow;
         public string LateAcceptText => Tr.T("Провести по PIN владельца", "Ээсинин PIN коду менен өткөрүү", "Post with the owner PIN", "Sahip PIN'iyle işle", "Egasining PIN i bilan o'tkazish");

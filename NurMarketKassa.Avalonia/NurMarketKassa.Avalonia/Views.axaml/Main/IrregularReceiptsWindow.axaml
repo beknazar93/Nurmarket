@@ -115,6 +115,9 @@
                                             IsVisible="{ReflectionBinding CanLateAccept}" Click="LateAccept_Click" Padding="8,2" Height="30"/>
                                     <Button Content="{ReflectionBinding ReplenishText}" Classes="PrimaryActionButton"
                                             IsVisible="{ReflectionBinding CanReplenish}" Click="ReplenishRow_Click" Padding="8,2" Height="30"/>
+                                    <!-- 2026-12-07 (ревью денег): сверил с «Продажами» — продажа есть: чек проведён, баллы остаются (в отличие от «Закрыть без отправки») -->
+                                    <Button Content="{ReflectionBinding MarkPostedText}" Classes="SecondaryActionButton"
+                                            IsVisible="{ReflectionBinding CanMarkPosted}" Click="MarkPosted_Click" Padding="8,2" Height="30"/>
                                     <Button Content="{ReflectionBinding CloseText}" Classes="SecondaryActionButton"
                                             IsVisible="{ReflectionBinding CanClose}" Click="CloseRow_Click" Padding="8,2" Height="30"/>
                                 </StackPanel>

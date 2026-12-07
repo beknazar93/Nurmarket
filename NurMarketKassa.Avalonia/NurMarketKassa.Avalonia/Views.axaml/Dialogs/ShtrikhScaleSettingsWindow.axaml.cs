@@ -424,7 +424,7 @@ public partial class ShtrikhScaleSettingsWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Настройки весов Штрих-ПРИНТ: {ex}", "SCALES");
-            ShowResult(ex.Message, true);
+            ShowResult(ServerOutageMonitor.DeviceFailureText(ex), true); // 2026-12-07 (аудит 07.12, п. 10)
         }
         finally
         {

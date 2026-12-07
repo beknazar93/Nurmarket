@@ -464,8 +464,73 @@ public static class ServerOutageMonitor
         }
         if (ex is ApiException api && !string.IsNullOrWhiteSpace(api.Message) && api.Message.Length <= 200 && (showServerText || !LooksTechnical(api.Message)))
             return api.Message.Trim();
-        return Tr.T("Не удалось выполнить запрос. Повторите позже.", "Суроону аткаруу мүмкүн болгон жок. Кийинчерээк кайталаңыз.",
-            "The request failed. Try again later.", "İstek gerçekleştirilemedi. Daha sonra tekrar deneyin.", "So'rovni bajarib bo'lmadi. Keyinroq qayta urinib ko'ring.");
+        return RequestFailedText;
+    }
+
+    private static string RequestFailedText => Tr.T("Не удалось выполнить запрос. Повторите позже.", "Суроону аткаруу мүмкүн болгон жок. Кийинчерээк кайталаңыз.",
+        "The request failed. Try again later.", "İstek gerçekleştirilemedi. Daha sonra tekrar deneyin.", "So'rovni bajarib bo'lmadi. Keyinroq qayta urinib ko'ring.");
+
+    /// <summary>2026-12-06 (аудит 06.12, «36 сырых ex.Message»): текст сбоя ПЕЧАТИ для кассира вместо «Не удалось напечатать чек: » + сырой текст исключения (на других языках хвост был
+    /// по-английски/по-русски). Сбой сервера/сети, права и свои сообщения программы — как в <see cref="UserText"/>; неопознанный сбой (драйвер, порт) — совет проверить принтер, а не «запрос не выполнен».
+    /// Сырой текст остаётся в журнале (его пишет вызывающий).</summary>
+    public static string PrintFailureText(Exception? ex)
+    {
+        var text = UserText(ex);
+        return string.Equals(text, RequestFailedText, StringComparison.Ordinal)
+            ? Tr.T("Проверьте принтер: питание, бумагу, крышку и кабель — и повторите печать.", "Принтерди текшериңиз: кубат, кагаз, капкак жана кабель — кийин басып чыгарууну кайталаңыз.",
+                "Check the printer: power, paper, cover and cable — then print again.", "Yazıcıyı kontrol edin: güç, kağıt, kapak ve kablo — sonra yeniden yazdırın.",
+                "Printerni tekshiring: quvvat, qog'oz, qopqoq va kabel — keyin qayta chop eting.")
+            : text;
+    }
+
+    /// <summary>2026-12-06 (аудит 06.12, волна A): текст сбоя ФАЙЛА (сохранить/открыть/выгрузить отчёт, PDF, Excel) вместо «Не удалось сохранить: » + сырой текст исключения.
+    /// Диск, занятый файл и права — причина и что делать; сервер, сеть и свои сообщения — как в <see cref="UserText"/>; неопознанный сбой — совет повторить (подробности в журнале).</summary>
+    public static string FileFailureText(Exception? ex)
+    {
+        if (ex is System.IO.IOException or UnauthorizedAccessException)
+            return Tr.T("Файл занят другой программой, нет доступа или не хватает места на диске. Закройте файл, проверьте место и повторите.",
+                "Файл башка программада ачык, жетки жок же дисктеги орун жетишсиз. Файлды жабыңыз, ордун текшерип, кайра аракет кылыңыз.",
+                "The file is open in another program, access is denied or the disk is full. Close the file, check the free space and try again.",
+                "Dosya başka bir programda açık, erişim yok veya disk dolu. Dosyayı kapatın, boş alanı kontrol edin ve yeniden deneyin.",
+                "Fayl boshqa dasturda ochiq, ruxsat yo'q yoki diskda joy yetarli emas. Faylni yoping, joyni tekshiring va qayta urinib ko'ring.");
+        var text = UserText(ex);
+        return string.Equals(text, RequestFailedText, StringComparison.Ordinal)
+            ? Tr.T("Что-то пошло не так, подробности записаны в журнал. Повторите; если повторяется — сообщите в поддержку.",
+                "Бир нерсе туура эмес болду, кеңири маалымат журналга жазылды. Кайра аракет кылыңыз; кайталанса — колдоого билдириңиз.",
+                "Something went wrong, details are in the log. Try again; if it repeats, tell support.",
+                "Bir şeyler ters gitti, ayrıntılar günlüğe yazıldı. Yeniden deneyin; tekrarlanırsa desteğe bildirin.",
+                "Nimadir xato ketdi, tafsilotlar jurnalga yozildi. Qayta urinib ko'ring; takrorlansa, yordam xizmatiga xabar bering.")
+            : text;
+    }
+
+    /// <summary>2026-12-06 (аудит 06.12, волна A): текст сбоя УСТРОЙСТВА (весы, дисплей покупателя, сканер сети) вместо сырого текста исключения. Обрыв связи, порт, адрес — причина и что проверить;
+    /// ответ сервера и свои сообщения — как в <see cref="UserText"/>. Сетевые ошибки к устройству НЕ называем «сервер NurCRM недоступен».</summary>
+    public static string DeviceFailureText(Exception? ex)
+    {
+        if (ex is not null and not ApiException
+            && (ex is System.IO.IOException or System.Net.Sockets.SocketException or TimeoutException or UnauthorizedAccessException or OperationCanceledException
+                || ex.InnerException is System.IO.IOException or System.Net.Sockets.SocketException or TimeoutException))
+            return Tr.T("Нет связи с устройством. Проверьте питание, кабель или сеть, адрес и порт — и повторите.",
+                "Түзмөк менен байланыш жок. Кубатты, кабелди же тармакты, даректи жана портту текшерип, кайра аракет кылыңыз.",
+                "No connection to the device. Check the power, cable or network, the address and the port, then try again.",
+                "Cihazla bağlantı yok. Gücü, kabloyu veya ağı, adresi ve portu kontrol edip yeniden deneyin.",
+                "Qurilma bilan aloqa yo'q. Quvvatni, kabelni yoki tarmoqni, manzil va portni tekshirib, qayta urinib ko'ring.");
+        var text = UserText(ex);
+        return string.Equals(text, RequestFailedText, StringComparison.Ordinal)
+            ? Tr.T("Устройство не ответило. Проверьте, что оно включено и настроено в Настройках, и повторите.",
+                "Түзмөк жооп берген жок. Анын күйгөнүн жана Жөндөөлөрдө тууралангандыгын текшерип, кайра аракет кылыңыз.",
+                "The device did not respond. Check that it is on and set up in Settings, then try again.",
+                "Cihaz yanıt vermedi. Açık ve Ayarlar'da yapılandırılmış olduğunu kontrol edip yeniden deneyin.",
+                "Qurilma javob bermadi. U yoqilganini va Sozlamalarda sozlanganini tekshirib, qayta urinib ko'ring.")
+            : text;
+    }
+
+    /// <summary>2026-12-06 (аудит 06.12, волна A): текст отказа сервера, уже лежащий в строке (<c>e.Message</c> своего исключения со словами сервера), — как есть, только если он короткий и не похож на технический
+    /// (английский .NET, имя исключения); иначе общая фраза «Не удалось выполнить запрос. Повторите позже.».</summary>
+    public static string ServerDetailText(string? message)
+    {
+        var text = message?.Trim();
+        return string.IsNullOrWhiteSpace(text) || text.Length > 300 || LooksTechnical(text) ? RequestFailedText : text;
     }
 
     /// <summary>2026-11-26 (Д1): причина отказа 403 из поля detail тела ответа (текст сервера по-русски); null — нет поля, слишком длинно или похоже на технический текст.</summary>

@@ -102,6 +102,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
             (BulkImportButton.Parent as Panel)?.Children.Remove(BulkImportButton);
         // 2026-10-24, ТЗ «Склад», пакет Р2: вкладка «Ревизия» — «скан → факт» на движке RevisionSession (WarehouseWindow.Revision.cs).
         InitRevision();
+        RevisionApplyStockHiding(); // 2026-12-06: слепая ревизия — остатки на «Складе» скрыты у кассира, пока идёт ревизия (открыт подсчёт или оставлен черновик)
         InitPhoneBuffer(); // 2026-12-04: «С телефона» в приёмке (WarehouseWindow.PhoneBuffer.cs)
         WarehouseTabs.SelectionChanged += WarehouseTabs_SelectionChanged;
         RefreshPaidFeatureVisibility();

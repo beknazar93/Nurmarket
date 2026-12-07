@@ -27,6 +27,31 @@ public static class QueuedSaleRef
         return (entry is { ClosedWithoutSendAt: null }, null);
     }
 
+    /// <summary>2026-12-06 (аудит 06.12, дыра №1: бонусы отклонённого чека): чек очереди закрыт вручную БЕЗ отправки — продажи на сервере нет и не будет, поэтому начисление баллов по нему
+    /// сервер получать не должен (раньше «ждущая номера» операция после закрытия уходила без чека и баллы начислялись за несуществующую продажу).</summary>
+    public static bool IsDiscarded(string placeholder)
+    {
+        var entryId = EntryIdOf(placeholder);
+        if (OfflineOperationsStore.ServerIdOf(entryId) is not null)
+            return false;
+        return OfflinePendingSalesStore.TryGetById(entryId) is { ClosedWithoutSendAt: not null };
+    }
+
+    /// <summary>2026-12-06: чек очереди закрыт без отправки — локально снимаем начисленные по нему баллы (запасной баланс кассы), серверные операции начисления снимает очередь бонусов
+    /// (<see cref="IsDiscarded"/>). Списанные покупателем баллы не трогаем: скидка бонусами уже выдана.</summary>
+    public static void Discard(string entryId)
+    {
+        if (string.IsNullOrWhiteSpace(entryId))
+            return;
+        var from = Of(entryId);
+        Try("баллы закрытого чека", () =>
+        {
+            if (ClientLoyaltyStore.RemainingForSale(from) > 0)
+                ClientLoyaltyStore.ReverseRemainingForSale(from);
+        });
+        _ = Task.Run(() => ServerLoyalty.FlushQueueAsync());
+    }
+
     /// <summary>Чек очереди принят сервером — переносим всё, записанное под временной ссылкой, на номер продажи.</summary>
     public static void Relink(string entryId, string serverSaleId)
     {

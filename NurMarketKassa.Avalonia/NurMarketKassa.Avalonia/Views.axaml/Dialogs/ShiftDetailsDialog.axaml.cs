@@ -699,11 +699,11 @@ public partial class ShiftDetailsDialog : Window
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 6, 0, 0),
-            Text = Tr.T($"Ещё не на сервере: {sign}{Math.Abs(notOnServer):N2} {Som} (внесения/изъятия, возвраты и оплаты долгов без связи, чеки в очереди). С ними в ящике: {expected + notOnServer:N2} {Som} — столько показывает «Касса» в шапке.",
-                $"Серверде дагы жок: {sign}{Math.Abs(notOnServer):N2} {Som} (байланышсыз киргизүү/алуулар, кайтаруулар жана карыз төлөөлөр, кезектеги чектер). Алар менен кассада: {expected + notOnServer:N2} {Som} — башкы тилкедеги «Касса» ушуну көрсөтөт.",
-                $"Not on the server yet: {sign}{Math.Abs(notOnServer):N2} {Som} (offline deposits/withdrawals, returns and debt payments, queued receipts). With them the drawer should hold {expected + notOnServer:N2} {Som} — this is what “Cash” in the header shows.",
-                $"Henüz sunucuda değil: {sign}{Math.Abs(notOnServer):N2} {Som} (bağlantısız para giriş/çıkışları, iadeler ve borç ödemeleri, kuyruktaki fişler). Bunlarla çekmecede {expected + notOnServer:N2} {Som} olmalı — üstteki «Kasa» bunu gösterir.",
-                $"Hali serverda yo'q: {sign}{Math.Abs(notOnServer):N2} {Som} (aloqasiz kiritish/olishlar, qaytarishlar va qarz to'lovlari, navbatdagi cheklar). Ular bilan qutida {expected + notOnServer:N2} {Som} bo'lishi kerak — tepadagi «Kassa» shuni ko'rsatadi.")
+            Text = Tr.T($"Ещё не на сервере: {sign}{Math.Abs(notOnServer):N2} {Som} (внесения/изъятия, возвраты и оплаты долгов без связи, чеки в очереди и не принятые сервером). С ними в ящике: {expected + notOnServer:N2} {Som} — столько показывает «Касса» в шапке.",
+                $"Серверде дагы жок: {sign}{Math.Abs(notOnServer):N2} {Som} (байланышсыз киргизүү/алуулар, кайтаруулар жана карыз төлөөлөр, кезектеги жана сервер кабыл албаган чектер). Алар менен кассада: {expected + notOnServer:N2} {Som} — башкы тилкедеги «Касса» ушуну көрсөтөт.",
+                $"Not on the server yet: {sign}{Math.Abs(notOnServer):N2} {Som} (offline deposits/withdrawals, returns and debt payments, queued and server-rejected receipts). With them the drawer should hold {expected + notOnServer:N2} {Som} — this is what “Cash” in the header shows.",
+                $"Henüz sunucuda değil: {sign}{Math.Abs(notOnServer):N2} {Som} (bağlantısız para giriş/çıkışları, iadeler ve borç ödemeleri, kuyruktaki ve sunucunun kabul etmediği fişler). Bunlarla çekmecede {expected + notOnServer:N2} {Som} olmalı — üstteki «Kasa» bunu gösterir.",
+                $"Hali serverda yo'q: {sign}{Math.Abs(notOnServer):N2} {Som} (aloqasiz kiritish/olishlar, qaytarishlar va qarz to'lovlari, navbatdagi va server qabul qilmagan cheklar). Ular bilan qutida {expected + notOnServer:N2} {Som} bo'lishi kerak — tepadagi «Kassa» shuni ko'rsatadi.")
         };
         note.Bind(TextBlock.ForegroundProperty, note.GetResourceObservable("BrushTextSoft"));
         DrawerBreakdown.Children.Add(note);

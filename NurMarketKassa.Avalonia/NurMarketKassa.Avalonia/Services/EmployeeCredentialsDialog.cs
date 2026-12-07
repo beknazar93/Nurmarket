@@ -132,7 +132,7 @@ public sealed class EmployeeCredentialsDialog : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"Памятка входа: действие не удалось ({ex.GetType().Name}).", "STAFF");
-            SectionCards.ShowError(_error, Tr.T("Не удалось выполнить: ", "Аткарылган жок: ", "Could not complete: ", "Tamamlanamadı: ", "Bajarib bo'lmadi: ") + ex.Message);
+            SectionCards.ShowError(_error, Tr.T("Не удалось выполнить: ", "Аткарылган жок: ", "Could not complete: ", "Tamamlanamadı: ", "Bajarib bo'lmadi: ") + ServerOutageMonitor.UserText(ex));
         }
         finally
         {

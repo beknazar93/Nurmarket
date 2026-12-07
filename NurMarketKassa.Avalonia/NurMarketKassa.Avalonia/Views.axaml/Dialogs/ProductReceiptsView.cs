@@ -588,6 +588,7 @@ internal sealed class ProductReceiptsView : UserControl
                     "cash" or "drawer" => T("оплачено", "төлөндү", "paid", "ödendi", "to'landi"),
                     "partial" => T("частично в долг", "жарым карызга", "partly on credit", "kısmen veresiye", "qisman qarzga"),
                     "debt" => T("в долг", "карызга", "on credit", "veresiye", "qarzga"),
+                    "consignment" => T("на реализации", "сатууга", "on consignment", "konsinyasyon", "sotuvga"), // 2026-12-06
                     _ => "",
                 };
             return _debtKeys.Contains(SupplierDebtRecorder.MarkerForReceipt(Row.ReceiptId!)) ? T("в долг", "карызга", "on credit", "veresiye", "qarzga") : "";

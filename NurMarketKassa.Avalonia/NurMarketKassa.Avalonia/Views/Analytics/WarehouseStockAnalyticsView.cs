@@ -443,7 +443,7 @@ public sealed class WarehouseStockAnalyticsView : UserControl
         catch (Exception ex)
         {
             PosLogger.Log($"Выгрузка аналитики склада не удалась: {ex}", "WARNING");
-            SetStatus(Tr.T("Не удалось сохранить отчёт", "Отчётту сактоо мүмкүн болгон жок", "Could not save the report", "Rapor kaydedilemedi", "Hisobotni saqlab bo'lmadi") + ": " + ex.Message);
+            SetStatus(Tr.T("Не удалось сохранить отчёт", "Отчётту сактоо мүмкүн болгон жок", "Could not save the report", "Rapor kaydedilemedi", "Hisobotni saqlab bo'lmadi") + ": " + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 

@@ -190,7 +190,7 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
             }
             catch (Exception ex)
             {
-                _keyStatus.Text = "https://aistudio.google.com/app/apikey — " + ex.Message;
+                _keyStatus.Text = "https://aistudio.google.com/app/apikey — " + ServerOutageMonitor.UserText(ex);
             }
         };
         Grid.SetColumn(getKey, 1);

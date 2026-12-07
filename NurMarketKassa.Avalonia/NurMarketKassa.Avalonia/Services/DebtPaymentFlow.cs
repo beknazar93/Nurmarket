@@ -18,6 +18,12 @@ internal static class DebtPaymentFlow
 
     public static string Money(double v) => v.ToString("N2", Ru) + " " + T("сом", "сом", "som", "som", "so'm");
 
+    /// <summary>2026-12-07: сумма до копеек (расчёт — не в окнах: проверка check-money-in-views).</summary>
+    public static decimal Cents(decimal v) => Math.Round(v, 2);
+
+    /// <summary>2026-12-07: «Смешанно» по чеку — наличная часть = сумма минус безналичная (обе до копеек).</summary>
+    public static double MixedCashPart(decimal total, double nonCash) => (double)(Cents(total) - Cents((decimal)nonCash));
+
     public static string MethodTitle(string method) => method == DebtPaymentSettings.MethodTransfer
         ? T("Безнал (карта, перевод)", "Накталай эмес (карта, которуу)", "Non-cash (card, transfer)", "Nakitsiz (kart, havale)", "Naqd emas (karta, o'tkazma)")
         : T("Наличные", "Накталай", "Cash", "Nakit", "Naqd");

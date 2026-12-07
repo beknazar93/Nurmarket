@@ -67,7 +67,7 @@ internal static class RevisionExportUi
         catch (Exception ex)
         {
             PosLogger.Log($"Выгрузка ревизии не удалась: {ex}", "WARNING");
-            setMessage(Tr.T("Не удалось сохранить ревизию: ", "Ревизияны сактоо мүмкүн болгон жок: ", "Could not save the stocktake: ", "Sayım kaydedilemedi: ", "Reviziyani saqlab bo'lmadi: ") + ex.Message);
+            setMessage(Tr.T("Не удалось сохранить ревизию: ", "Ревизияны сактоо мүмкүн болгон жок: ", "Could not save the stocktake: ", "Sayım kaydedilemedi: ", "Reviziyani saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
         finally
         {

@@ -19,6 +19,7 @@
                         Width="38" Height="38"
                         Padding="0"
                         ToolTip.Tip="{DynamicResource csh.toolbar.menu}"
+                        AutomationProperties.Name="{DynamicResource csh.toolbar.menu}"
                         Command="{Binding ToggleSideMenuCommand}">
                     <TextBlock Text="☰" FontSize="18"/>
                 </Button>
@@ -47,6 +48,7 @@
                         Width="38" Height="38"
                         Padding="0"
                         ToolTip.Tip="{DynamicResource csh.toolbar.customerDisplay}"
+                        AutomationProperties.Name="{DynamicResource csh.toolbar.customerDisplay}"
                         Command="{Binding CheckCustomerDisplayCommand}">
                     <TextBlock Classes="mdl2" Text="&#xE7F4;" FontSize="15"/>
                 </Button>
@@ -54,6 +56,7 @@
                         Width="38" Height="38"
                         Padding="0"
                         ToolTip.Tip="{Binding ThemeTooltip}"
+                        AutomationProperties.Name="{Binding ThemeTooltip}"
                         Command="{Binding ToggleThemeCommand}">
                     <TextBlock Classes="mdl2" Text="{Binding ThemeGlyph}" FontSize="15"/>
                 </Button>
@@ -61,6 +64,7 @@
                         Width="38" Height="38"
                         Padding="0"
                         ToolTip.Tip="{DynamicResource csh.toolbar.keyboard}"
+                        AutomationProperties.Name="{DynamicResource csh.toolbar.keyboard}"
                         Focusable="False"
                         Command="{Binding ToggleKeyboardCommand}">
                     <TextBlock Classes="mdl2" Text="&#xE92F;" FontSize="15"/>

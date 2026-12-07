@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using NurMarketKassa.Services;
@@ -29,6 +30,9 @@ public sealed class FirstRunWizardWindow : Window
         public Func<Task<string?>>? SetupScale { get; init; }
         public Func<Task<string?>>? AddProducts { get; init; }
         public Func<int> ProductCount { get; init; } = () => 0;
+        /// <summary>2026-12-06: для списка «Первые 7 шагов» — открыта ли смена и была ли первая настоящая продажа (по умолчанию «нет»).</summary>
+        public Func<bool> ShiftOpened { get; init; } = () => false;
+        public Func<bool> FirstSaleDone { get; init; } = () => false;
     }
 
     public static string WizardTitle => T("Первый запуск", "Биринчи ишке киргизүү", "First start", "İlk başlangıç", "Birinchi ishga tushirish");
@@ -106,6 +110,11 @@ public sealed class FirstRunWizardWindow : Window
         _stepText.Text = T($"Шаг {step} из {Steps}", $"{Steps} кадамдын {step}-кадамы", $"Step {step} of {Steps}", $"Adım {step} / {Steps}", $"{Steps} qadamdan {step}-qadam");
         _body.Content = BuildStep(step);
         _back.IsVisible = step > 1;
+        // 2026-12-06 (аудит 06.12, п. 8): пока действие шага не сделано, главная (жёлтая) кнопка — само действие («Выбрать вид магазина»), «Пропустить» — вторичная.
+        var actionIsPrimary = step switch { 1 => _status[1] is null, 2 => _status[2] is null, 4 => _actions.ProductCount() < 3, _ => false };
+        _next.Classes.Set("nur-primary", !actionIsPrimary);
+        _next.Classes.Set("nur-secondary", actionIsPrimary);
+        _next.IsDefault = !actionIsPrimary;
         _next.Content = step == Steps
             ? T("Начать учебную продажу", "Окуу сатуусун баштоо", "Start a training sale", "Eğitim satışını başlat", "O'quv sotuvini boshlash")
             : _status[step] is null ? T("Пропустить", "Өткөрүп жиберүү", "Skip", "Atla", "O'tkazib yuborish") : T("Далее", "Кийинки", "Next", "İleri", "Keyingi");
@@ -169,8 +178,37 @@ public sealed class FirstRunWizardWindow : Window
                 "Тобокелсиз сатып көрүңүз. Окуу режиминде касса ар бир кадамды айтып турат: товар чекке → «Төлөө» → сатып алуучунун акчасы → даяр. Сатуу эч жерге жазылбайт: сменага да, отчётторго да, калдыктарга да. Режимден чыгуу — жогорудагы сары тилкедеги баскыч менен.",
                 "Try selling with no risk. In training mode the till prompts every step: item to the receipt → “Pay” → the customer's money → done. The sale is not recorded anywhere: not in the shift, reports or stock. Leave the mode with the button on the yellow bar at the top.",
                 "Risksiz satış deneyin. Eğitim modunda kasa her adımı söyler: ürün fişe → «Öde» → müşterinin parası → tamam. Satış hiçbir yere kaydedilmez: vardiyaya, raporlara, stoka. Moddan çıkmak için üstteki sarı şeritteki düğmeyi kullanın.",
-                "Xavfsiz sotib ko'ring. O'quv rejimida kassa har bir qadamni aytib turadi: mahsulot chekka → «To'lash» → xaridorning puli → tayyor. Sotuv hech qayerga yozilmaydi: smenaga ham, hisobotlarga ham, qoldiqlarga ham. Rejimdan chiqish — yuqoridagi sariq chiziqdagi tugma bilan.")),
+                "Xavfsiz sotib ko'ring. O'quv rejimida kassa har bir qadamni aytib turadi: mahsulot chekka → «To'lash» → xaridorning puli → tayyor. Sotuv hech qayerga yozilmaydi: smenaga ham, hisobotlarga ham, qoldiqlarga ham. Rejimdan chiqish — yuqoridagi sariq chiziqdagi tugma bilan."),
+            Checklist()),
     };
+
+    /// <summary>2026-12-06 (аудит 06.12, п. 8): в конце мастера — список «Первые 7 шагов» с галочками. Простой список без новых зависимостей: первые четыре шага берутся из итогов мастера,
+    /// «смена» и «первая продажа» — из <see cref="Actions.ShiftOpened"/> и <see cref="Actions.FirstSaleDone"/>; учебная продажа отмечается, когда кассир нажал кнопку ниже.</summary>
+    private Control Checklist()
+    {
+        var items = new (bool Done, string Text)[]
+        {
+            (_status[1] is not null, T("Выбрать вид магазина", "Дүкөндүн түрүн тандоо", "Choose the store type", "Mağaza türünü seç", "Do'kon turini tanlash")),
+            (_status[2] is not null, T("Подключить принтер чеков", "Чек принтерин туташтыруу", "Connect the receipt printer", "Fiş yazıcısını bağla", "Chek printerini ulash")),
+            (_status[3] is not null, T("Настроить весы (если есть)", "Таразаны жөндөө (болсо)", "Set up scales (if any)", "Teraziyi ayarla (varsa)", "Tarozini sozlash (bo'lsa)")),
+            (_actions.ProductCount() >= 3, T("Добавить три товара", "Үч товар кошуу", "Add three products", "Üç ürün ekle", "Uchta mahsulot qo'shish")),
+            (false, T("Провести учебную продажу", "Окуу сатуусун өткөрүү", "Make a training sale", "Eğitim satışı yap", "O'quv sotuvini o'tkazish")),
+            (_actions.ShiftOpened(), T("Открыть смену", "Сменаны ачуу", "Open a shift", "Vardiyayı aç", "Smenani ochish")),
+            (_actions.FirstSaleDone(), T("Провести первую настоящую продажу", "Алгачкы чыныгы сатууну өткөрүү", "Make the first real sale", "İlk gerçek satışı yap", "Birinchi haqiqiy sotuvni o'tkazish")),
+        };
+        var title = new TextBlock { Name = "WizardChecklistTitle", Text = T("Первые 7 шагов", "Алгачкы 7 кадам", "First 7 steps", "İlk 7 adım", "Birinchi 7 qadam"), FontWeight = FontWeight.SemiBold };
+        title.Bind(TextBlock.FontSizeProperty, title.GetResourceObservable("NurFontBody"));
+        var grid = new UniformGrid { Name = "WizardChecklist", Columns = 2 };
+        for (var i = 0; i < items.Length; i++)
+        {
+            var row = new TextBlock { Name = "WizardCheck" + (i + 1), Text = (items[i].Done ? "☑ " : "☐ ") + items[i].Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 8, 2) };
+            row.Bind(TextBlock.FontSizeProperty, row.GetResourceObservable("NurFontBody"));
+            if (items[i].Done)
+                row.Bind(TextBlock.ForegroundProperty, row.GetResourceObservable("BrushUiStatusOk"));
+            grid.Children.Add(row);
+        }
+        return new StackPanel { Spacing = 4, Children = { title, grid } };
+    }
 
     public static string ProductCountText(int count) => count <= 0
         ? T("В каталоге пока нет товаров.", "Каталогдо азырынча товар жок.", "There are no products in the catalog yet.", "Katalogda henüz ürün yok.", "Katalogda hozircha mahsulot yo'q.")

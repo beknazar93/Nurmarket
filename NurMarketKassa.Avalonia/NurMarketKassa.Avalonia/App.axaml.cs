@@ -176,6 +176,8 @@ public partial class App : Application
             : Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(PosSettingsWindow.HasUnsavedEdits).GetAwaiter().GetResult();
         // 2026-10-18, аудит: личный код сотрудника подходит только вошедшему кассиру (EmployeeAccessGate).
         EmployeeAccessGate.CurrentUserProvider = () => AppHost?.Services.GetService<NurMarketApiClient>()?.UserPayload ?? default;
+        // 2026-12-06 (второе ревью консигнации, п. 3): повтор строки «consign:…» из очереди «долг не записан» идёт через ConsignmentService — права как у «Начислить» (владелец/администратор).
+        SupplierDebtRecorder.ConsignmentRefusal = ConsignmentWindow.MoneyRefusal;
         // 2026-11-09 (жалоба «все права выданы, а „Склад“ закрыт»): после возврата связи — перечитать профиль (права), а не жить на сохранённом входе.
         PermissionRecheck.Attach(() => AppHost?.Services.GetService<IAuthApiService>(), () => AppHost?.Services.GetService<IAutonomousAuthService>());
         // 2026-11-11 (доступы и маркетплейс «с сайта»): раз в ~10 мин фоновая проверка обновляет и компанию (тариф, пакеты), и каталог купленных тем.

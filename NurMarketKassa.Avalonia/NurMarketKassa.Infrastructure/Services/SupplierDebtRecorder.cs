@@ -28,11 +28,15 @@ public enum SupplierDebtResultKind
     Failed,
     /// <summary>Журнал записи долгов повреждён — запись закрыта (ничего не отправлялось).</summary>
     Closed,
+    /// <summary>2026-12-06 (консигнация, ревью денег): сделка с этой меткой уже есть на сервере, но на ДРУГУЮ сумму (чужое начисление) — «уже записан» было бы молчаливым недоначислением; ничего не создано.</summary>
+    Conflict,
+    /// <summary>2026-12-06 (второе ревью, п. 6): после создания сделки на сервере нашлась ещё одна с той же меткой (две кассы начислили одновременно) — долг записан, но задвоен; владельцу — предупреждение, лишнюю сделку удаляют на сайте.</summary>
+    Duplicate,
 }
 
 public sealed record SupplierDebtResult(SupplierDebtResultKind Kind, string? DealId, double Amount, string? Error)
 {
-    public bool Recorded => Kind is SupplierDebtResultKind.Created or SupplierDebtResultKind.ServerCreated or SupplierDebtResultKind.AlreadyRecorded;
+    public bool Recorded => Kind is SupplierDebtResultKind.Created or SupplierDebtResultKind.ServerCreated or SupplierDebtResultKind.AlreadyRecorded or SupplierDebtResultKind.Duplicate;
 }
 
 /// <summary>Строка журнала записи долгов. Status: pending — запись начата или исход запроса неизвестен; done — долг записан
@@ -130,7 +134,8 @@ public static class SupplierDebtRecorder
     /// <summary>Название сделки — как у сайта («Долги {имя}»): так её узнаёт и сайт, и сверка двойных записей.</summary>
     public static string DealTitle(string supplierName) => "Долги " + supplierName.Trim();
 
-    private static readonly Regex AnyMarker = new(@"(?<![\w:-])(receipt|receipt-key|purchase):[\w-]+", RegexOptions.CultureInvariant);
+    // 2026-12-06 (консигнация, волна 5): метка consign:<приход>-<n> — долг за проданное из прихода на реализацию; без неё такая сделка считалась бы «чужой, без метки».
+    private static readonly Regex AnyMarker = new(@"(?<![\w:-])(receipt|receipt-key|purchase|consign):[\w-]+", RegexOptions.CultureInvariant);
 
     private static string DealText(SupplierDeal d) => d.Note + " " + d.Title;
 
@@ -209,7 +214,82 @@ public static class SupplierDebtRecorder
 
     // ------------------------------------------------------------------ запись
 
-    public static async Task<SupplierDebtResult> RecordAsync(NurMarketApiClient api, SupplierDebtRequest req, CancellationToken ct = default)
+    /// <summary>2026-12-06 (второе ревью, п. 3): проверка прав на повтор начисления консигнации (владелец/администратор): null — можно; иначе текст отказа. Задаёт приложение при старте;
+    /// не задана — повтор закрыт (ничего не создаётся мимо проверок).</summary>
+    public static Func<string?>? ConsignmentRefusal { get; set; }
+
+    /// <summary>Записать долг. Строки консигнации («consign:&lt;приход&gt;-n») ПОВТОРЯЮТСЯ через <see cref="ConsignmentService"/> — те же проверки, что у «Начислить» (серверные начисления, сумма
+    /// не больше «к начислению», права, запись в журнал до денег); сам сервис создаёт сделку через <see cref="RecordCoreAsync"/>.</summary>
+    public static Task<SupplierDebtResult> RecordAsync(NurMarketApiClient api, SupplierDebtRequest req, CancellationToken ct = default)
+    {
+        if (req.Source != "consignment")
+            return RecordCoreAsync(api, req, ct);
+        var denied = T("Начислять долг по приходу на реализацию может владелец или администратор — повторите в окне «Консигнация».", "Сатууга кирүү боюнча карызды ээси же администратор эсептейт — «Консигнация» терезесинде кайталаңыз.",
+            "Only the owner or an administrator can charge debt on a consignment delivery — retry in the “Consignment” window.", "Konsinyasyon girişi için borcu yalnızca sahip veya yönetici tahakkuk ettirebilir — «Konsinyasyon» penceresinde tekrarlayın.",
+            "Sotuvga kirim bo'yicha qarzni faqat egasi yoki administrator hisoblaydi — «Konsignatsiya» oynasida qayta urining.");
+        return new ConsignmentService(new ConsignmentGateway(api), () => ConsignmentRefusal is { } f ? f() : denied).RetryQueuedAsync(req, ct);
+    }
+
+    /// <summary>2026-12-06 (второе ревью, п. 4): номера начислений «consign:&lt;приход&gt;-n» в журнале записи долгов (любой статус, эта компания) — следующий номер начисления не должен их повторять,
+    /// даже если purchases.json потерян.</summary>
+    public static IReadOnlyList<int> ConsignNumbers(string receiptId)
+    {
+        if (string.IsNullOrWhiteSpace(receiptId))
+            return Array.Empty<int>();
+        var prefix = "consign:" + receiptId.Trim() + "-";
+        lock (FileSync)
+        {
+            try
+            {
+                var company = CurrentCompany;
+                return (ReadLocked() ?? new()).Where(e => SameCompany(e.CompanyId, company) && e.Key.StartsWith(prefix, StringComparison.Ordinal)
+                        && int.TryParse(e.Key.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                    .Select(e => int.Parse(e.Key.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture)).ToList();
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Долги поставщикам: журнал не прочитан для номеров начислений ({ex.Message}).", "WARNING");
+                return Array.Empty<int>();
+            }
+        }
+    }
+
+    /// <summary>2026-12-06 (второе ревью, п. 2): снять строку «долг не записан» с этой меткой, чтобы её не повторили позже (отмена незаконченного начисления). Снимается только открытая строка;
+    /// «записанная» — AlreadyDone (сделка есть); запрос ушёл меньше 3 минут назад и исход не известен — MaybeInFlight; журнал не записался — Failed. Нет строки — NotFound.</summary>
+    public static async Task<DebtQueueCancel> CancelOpenAsync(string marker, CancellationToken ct = default)
+    {
+        await Gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var fileLock = await AcquireFileLockAsync().ConfigureAwait(false);
+            if (fileLock is null)
+                return DebtQueueCancel.Failed;
+            var (list, readError) = ReadForChange();
+            if (readError is not null || list is null)
+                return DebtQueueCancel.Failed;
+            var company = CurrentCompany;
+            var entry = list.FirstOrDefault(e => e.Key == marker && SameCompany(e.CompanyId, company));
+            if (entry is null)
+                return DebtQueueCancel.NotFound;
+            if (entry.Status == "done")
+                return DebtQueueCancel.AlreadyDone;
+            if (entry.Status == "pending" && entry.LastSentAt is { } sent && DateTime.Now - sent < TimeSpan.FromMinutes(3))
+                return DebtQueueCancel.MaybeInFlight;
+            list.Remove(entry);
+            if (!Save(list))
+                return DebtQueueCancel.Failed;
+            RaiseChanged();
+            PosLogger.Log($"Долг поставщику {entry.SupplierId} ({marker}) на {entry.Amount:0.00}: строка очереди снята (начисление отменено, сделки с такой меткой нет).", "PAYMENT");
+            return DebtQueueCancel.Removed;
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    /// <summary>Создание сделки-долга (без проверок консигнации — их делает вызывающий). Для консигнации после создания перечитывает сделки по метке: вторая такая же — <see cref="SupplierDebtResultKind.Duplicate"/>.</summary>
+    internal static async Task<SupplierDebtResult> RecordCoreAsync(NurMarketApiClient api, SupplierDebtRequest req, CancellationToken ct = default)
     {
         if (!(req.Amount > 0.004) || double.IsInfinity(req.Amount) || string.IsNullOrWhiteSpace(req.SupplierId) || string.IsNullOrWhiteSpace(req.Marker))
             return new SupplierDebtResult(SupplierDebtResultKind.Failed, null, req.Amount, T("нет суммы или поставщика", "сумма же жеткирүүчү жок",
@@ -235,6 +315,12 @@ public static class SupplierDebtRecorder
 
             var company = CurrentCompany;
             var entry = list.FirstOrDefault(e => e.Key == req.Marker && SameCompany(e.CompanyId, company));
+            if (entry is { Status: "done" } && req.Source == "consignment" && Math.Abs(entry.Amount - Math.Round(req.Amount, 2)) >= 0.01)
+            {
+                // 2026-12-06 (консигнация): метка записана на другую сумму — повтор «уже записан» скрыл бы разницу.
+                PosLogger.Log($"Долг поставщику {req.SupplierId} ({req.Marker}): в журнале записан долг {entry.Amount:0.00}, просят {req.Amount:0.00} — конфликт, ничего не создаём.", "ERROR");
+                return new SupplierDebtResult(SupplierDebtResultKind.Conflict, entry.DealId, req.Amount, ConflictText(entry.Amount, req.Amount));
+            }
             if (entry is { Status: "done" })
             {
                 PosLogger.Log($"Долг поставщику {req.SupplierId} ({req.Marker}): уже записан ({entry.Outcome}, сделка {entry.DealId}) — повторно не создаём.", "PAYMENT");
@@ -279,7 +365,7 @@ public static class SupplierDebtRecorder
                 return Fail(list, entry, "failed", ex, "сделки поставщика не прочитаны");
             }
             if (Match(deals, entry, list) is { } found)
-                return Done(list, entry, found.Deal.Id, found.Outcome);
+                return ConflictOf(list, entry, found.Deal) ?? Done(list, entry, found.Deal.Id, found.Outcome);
 
             // 2. Создать сделку-долг тем же телом, что сайт.
             entry.FirstSentAt ??= DateTime.Now;
@@ -306,7 +392,7 @@ public static class SupplierDebtRecorder
                         await Task.Delay(UnknownRecheckDelay, CancellationToken.None).ConfigureAwait(false);
                     var again = await LoadDealsAsync(api, entry.SupplierId, CancellationToken.None).ConfigureAwait(false);
                     if (Match(again, entry, list) is { } late)
-                        return Done(list, entry, late.Deal.Id, late.Outcome == "server" ? "server" : "created", createdKind: true);
+                        return ConflictOf(list, entry, late.Deal) ?? await CheckDuplicateAsync(api, entry, Done(list, entry, late.Deal.Id, late.Outcome == "server" ? "server" : "created", createdKind: true)).ConfigureAwait(false);
                 }
                 catch (Exception recheck)
                 {
@@ -327,7 +413,7 @@ public static class SupplierDebtRecorder
                 {
                     var again = await LoadDealsAsync(api, entry.SupplierId, CancellationToken.None).ConfigureAwait(false);
                     if (Match(again, entry, list) is { } late)
-                        return Done(list, entry, late.Deal.Id, "created", createdKind: true);
+                        return ConflictOf(list, entry, late.Deal) ?? await CheckDuplicateAsync(api, entry, Done(list, entry, late.Deal.Id, "created", createdKind: true)).ConfigureAwait(false);
                 }
                 catch (Exception recheck)
                 {
@@ -337,7 +423,7 @@ public static class SupplierDebtRecorder
             }
             if (response.ValueKind == JsonValueKind.Object && !SupplierApiService.Str(response, "note").Contains(entry.Key, StringComparison.Ordinal))
                 PosLogger.Log($"Долг поставщику {entry.SupplierId}: сервер не сохранил метку {entry.Key} в примечании сделки {dealId} — повтор найдёт её по журналу.", "WARNING");
-            return Done(list, entry, dealId, "created");
+            return await CheckDuplicateAsync(api, entry, Done(list, entry, dealId, "created")).ConfigureAwait(false);
         }
         finally
         {
@@ -345,7 +431,33 @@ public static class SupplierDebtRecorder
         }
     }
 
-    private static string JournalWriteText => T("журнал записи долгов не сохранён на диск — долг не отправлен", "карыз жазуу журналы дискке сакталган жок — карыз жөнөтүлгөн жок",
+    /// <summary>2026-12-06 (второе ревью, п. 6): окно гонки двух ПК между чтением сделок и созданием сделки кодом не закрыть (сервер ключа повтора не даёт) — сужаем: сразу после создания перечитываем
+    /// сделки по метке; нашлась ЕЩЁ одна сделка с той же меткой — результат Duplicate, в журнал программы пишем ERROR, владельцу — предупреждение (лишнюю сделку удалить на сайте). Только консигнация.</summary>
+    private static async Task<SupplierDebtResult> CheckDuplicateAsync(NurMarketApiClient api, SupplierDebtEntry e, SupplierDebtResult result)
+    {
+        if (e.Source != "consignment" || result.Kind != SupplierDebtResultKind.Created || string.IsNullOrEmpty(result.DealId))
+            return result;
+        try
+        {
+            var again = await LoadDealsAsync(api, e.SupplierId, CancellationToken.None).ConfigureAwait(false);
+            var dups = again.Where(d => d.IsDebt && d.Id.Length > 0 && !string.Equals(d.Id, result.DealId, StringComparison.OrdinalIgnoreCase) && HasMarker(d, e.Key)).ToList();
+            if (dups.Count == 0)
+                return result;
+            PosLogger.Log($"Долг поставщику {e.SupplierId} ({e.Key}): на сервере {dups.Count + 1} сделки с одной меткой ({result.DealId}, {string.Join(", ", dups.Select(d => d.Id))}) — две кассы начислили одновременно; нужна ручная чистка на сайте.", "ERROR");
+            return new SupplierDebtResult(SupplierDebtResultKind.Duplicate, result.DealId, result.Amount, T($"ВНИМАНИЕ: на сервере {dups.Count + 1} долга с меткой {e.Key} (две кассы начислили одновременно). Откройте долги поставщика на сайте NurCRM и удалите лишний.",
+                $"ЭСКЕРТҮҮ: серверде {e.Key} белгиси менен {dups.Count + 1} карыз бар (эки касса бир убакта эсептеди). NurCRM сайтында жеткирүүчүнүн карыздарын ачып, ашыкчасын өчүрүңүз.",
+                $"ATTENTION: the server has {dups.Count + 1} debts with the mark {e.Key} (two tills charged at the same time). Open the supplier's debts on the NurCRM website and delete the extra one.",
+                $"DİKKAT: sunucuda {e.Key} işaretli {dups.Count + 1} borç var (iki kasa aynı anda tahakkuk ettirdi). NurCRM sitesinde tedarikçi borçlarını açıp fazlasını silin.",
+                $"DIQQAT: serverda {e.Key} belgisi bilan {dups.Count + 1} qarz bor (ikki kassa bir vaqtda hisoblagan). NurCRM saytida yetkazib beruvchi qarzlarini ochib, ortiqchasini o'chiring."));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Долг поставщику {e.SupplierId} ({e.Key}): сделки после создания не перечитаны для проверки дубля ({ex.Message}).", "WARNING");
+            return result;
+        }
+    }
+
+    private static string JournalWriteText = T("журнал записи долгов не сохранён на диск — долг не отправлен", "карыз жазуу журналы дискке сакталган жок — карыз жөнөтүлгөн жок",
         "the debt log couldn't be saved to disk — the debt wasn't sent", "borç kayıt günlüğü diske kaydedilemedi — borç gönderilmedi",
         "qarz yozish jurnali diskka saqlanmadi — qarz yuborilmadi");
 
@@ -396,6 +508,25 @@ public static class SupplierDebtRecorder
         return null;
     }
 
+    /// <summary>2026-12-06 (консигнация, ревью денег): найденная по метке сделка на другую сумму — не «уже записан», а конфликт. Строку очереди убираем (долга от неё не будет — сделка чужая), ничего не создаём.
+    /// Только для консигнации: у обычных приходов сумма прихода серверная и расхождение копейки не опасно.</summary>
+    private static SupplierDebtResult? ConflictOf(List<SupplierDebtEntry> list, SupplierDebtEntry e, SupplierDeal deal)
+    {
+        if (e.Source != "consignment" || Math.Abs(deal.Amount - e.Amount) < 0.01)
+            return null;
+        list.Remove(e);
+        Save(list);
+        RaiseChanged();
+        PosLogger.Log($"Долг поставщику {e.SupplierId} ({e.Key}): на сервере сделка {deal.Id} с этой меткой на {deal.Amount:0.00}, а просили {e.Amount:0.00} — конфликт, вторая сделка не создаётся.", "ERROR");
+        return new SupplierDebtResult(SupplierDebtResultKind.Conflict, deal.Id, e.Amount, ConflictText(deal.Amount, e.Amount));
+    }
+
+    private static string ConflictText(double onServer, double asked) => T($"на сервере уже есть начисление с такой меткой на {MoneyText.Som(onServer)}, а нужно {MoneyText.Som(asked)} (другая касса начислила своё)",
+        $"серверде мындай белги менен эсептөө {MoneyText.Som(onServer)} болуп бар, ал эми {MoneyText.Som(asked)} керек (башка касса өзүнүкүн эсептеген)",
+        $"the server already has a charge with this mark for {MoneyText.Som(onServer)}, but {MoneyText.Som(asked)} is needed (another till charged its own)",
+        $"sunucuda bu işaretle {MoneyText.Som(onServer)} tutarında tahakkuk var, oysa {MoneyText.Som(asked)} gerekiyor (başka kasa kendisininkini yaptı)",
+        $"serverda shu belgi bilan {MoneyText.Som(onServer)} hisoblash bor, kerak esa {MoneyText.Som(asked)} (boshqa kassa o'zinikini hisoblagan)");
+
     private static SupplierDebtResult Done(List<SupplierDebtEntry> list, SupplierDebtEntry e, string dealId, string outcome, bool createdKind = false)
     {
         e.Status = "done";
@@ -441,7 +572,7 @@ public static class SupplierDebtRecorder
     };
 
     /// <summary>Сделки-долги поставщика (kind=debt; сервер, не знающий фильтра, отдаёт все — берём только debt), все страницы.</summary>
-    private static async Task<List<SupplierDeal>> LoadDealsAsync(NurMarketApiClient api, string supplierId, CancellationToken ct)
+    internal static async Task<List<SupplierDeal>> LoadDealsAsync(NurMarketApiClient api, string supplierId, CancellationToken ct)
     {
         var result = new List<SupplierDeal>();
         for (var page = 1; page <= 20; page++)
@@ -536,6 +667,8 @@ public static class SupplierDebtRecorder
             $"The server recorded the debt itself: {MoneyText.Som(r.Amount)}.", $"Sunucu borcu kendisi kaydetti: {MoneyText.Som(r.Amount)}.", $"Server qarzni o'zi yozdi: {MoneyText.Som(r.Amount)}."),
         SupplierDebtResultKind.AlreadyRecorded => T($"Долг поставщику уже записан: {MoneyText.Som(r.Amount)}.", $"Жеткирүүчүгө карыз мурунтан жазылган: {MoneyText.Som(r.Amount)}.",
             $"The debt to the supplier is already recorded: {MoneyText.Som(r.Amount)}.", $"Tedarikçiye borç zaten kayıtlı: {MoneyText.Som(r.Amount)}.", $"Yetkazib beruvchiga qarz allaqachon yozilgan: {MoneyText.Som(r.Amount)}."),
+        SupplierDebtResultKind.Duplicate => r.Error ?? "",
+        SupplierDebtResultKind.Conflict => T("Долг не записан: " + r.Error + ".", "Карыз жазылган жок: " + r.Error + ".", "The debt was not recorded: " + r.Error + ".", "Borç kaydedilmedi: " + r.Error + ".", "Qarz yozilmadi: " + r.Error + "."),
         SupplierDebtResultKind.Closed => T("Журнал записи долгов повреждён — долг не записан. Обратитесь в поддержку; долг можно записать на сайте NurCRM.",
             "Карыз жазуу журналы бузулган — карыз жазылган жок. Колдоо кызматына кайрылыңыз; карызды NurCRM сайтында жазса болот.",
             "The debt log is damaged — the debt wasn't recorded. Contact support; the debt can be recorded on the NurCRM website.",

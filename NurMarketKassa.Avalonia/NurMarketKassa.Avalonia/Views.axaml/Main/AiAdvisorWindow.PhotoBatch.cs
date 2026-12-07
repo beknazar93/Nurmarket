@@ -171,7 +171,7 @@ public sealed partial class AiAdvisorWindow
             // 2026-10-05, проверка: поиск молча обрывался — причина видна владельцу и в журнале.
             PosLogger.Log($"ИИ-советник: поиск фото прерван ({ex.GetType().Name}: {ex.Message}).", "WARNING");
             if (gen == _photoGen && _photoStatus is not null)
-                _photoStatus.Text = T("Не получилось искать фото: ", "Сүрөт издөө болбой калды: ", "Photo search failed: ", "Fotoğraf aranamadı: ", "Rasm qidirib bo'lmadi: ") + ex.Message;
+                _photoStatus.Text = T("Не получилось искать фото: ", "Сүрөт издөө болбой калды: ", "Photo search failed: ", "Fotoğraf aranamadı: ", "Rasm qidirib bo'lmadi: ") + ServerOutageMonitor.UserText(ex);
         }
         finally
         {

@@ -42,6 +42,36 @@ public sealed class RevisionSession
     /// (выбираются при завершении ревизии); при обрыве и повторе непроведённые части уйдут без причин, если окно закрыли.</summary>
     public Dictionary<string, string> DifferenceReasons { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    // 2026-12-06 (ТЗ «Склад лучше UMAG», волна 1): слепая ревизия. Кто из старших открыл расхождения (PIN владельца или бейдж) и факты на тот момент — по ним видно,
+    // что пересчитано ПОСЛЕ показа (в примечание акта). В черновик не пишется: после перезапуска окна старший подтверждает заново.
+    private Dictionary<string, double?>? _revealSnapshot;
+
+    /// <summary>Кто подтвердил показ расхождений (null — не открывали).</summary>
+    public string? BlindApprovedBy { get; private set; }
+
+    /// <summary>Запомнить подтверждение старшего и факты на момент показа. Повторный вызов ничего не меняет.</summary>
+    public void MarkDifferencesRevealed(string approver)
+    {
+        lock (_gate)
+        {
+            if (_revealSnapshot is not null)
+                return;
+            BlindApprovedBy = string.IsNullOrWhiteSpace(approver) ? "—" : approver.Trim();
+            _revealSnapshot = _rows.Where(r => r.IsCounted).ToDictionary(r => r.ProductId, r => r.Fact, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>Сколько позиций посчитано или исправлено после показа расхождений (факт не такой, как был при показе, или считали впервые уже после показа).</summary>
+    public int RecountedAfterReveal()
+    {
+        lock (_gate)
+        {
+            if (_revealSnapshot is not { } snap)
+                return 0;
+            return _rows.Count(r => r.IsCounted && (!snap.TryGetValue(r.ProductId, out var was) || was != r.Fact));
+        }
+    }
+
     private RevisionSession(RevisionOptions options)
     {
         _sized = new HashSet<string>(options.SizedProductIds ?? [], StringComparer.OrdinalIgnoreCase);
@@ -800,6 +830,9 @@ public sealed class RevisionSession
                     var note = Tr.T($"Ревизия из кассы {StartedAt:dd.MM.yyyy HH:mm} ({i + 1}/{total})", $"Кассадан ревизия {StartedAt:dd.MM.yyyy HH:mm} ({i + 1}/{total})",
                         $"Stocktake from the register {StartedAt:dd.MM.yyyy HH:mm} ({i + 1}/{total})", $"Kasadan sayım {StartedAt:dd.MM.yyyy HH:mm} ({i + 1}/{total})",
                         $"Kassadan inventarizatsiya {StartedAt:dd.MM.yyyy HH:mm} ({i + 1}/{total})");
+                    // 2026-12-06: слепая ревизия — кто открыл расхождения и сколько позиций пересчитано после показа (короткая приписка, входит и в запасное примечание).
+                    if (BlindApprovedBy is not null && RevisionBlindRules.NoteSuffix(BlindApprovedBy, RecountedAfterReveal()) is { Length: > 0 } blindNote)
+                        note += ". " + blindNote;
                     var baseNote = note;
                     // 2026-11-05 (функция 9): причины расхождений этой части — в примечание акта (без причин примечание прежнее).
                     if (DifferenceReasons.Count > 0)

@@ -135,7 +135,7 @@ public static class InvoiceBarcodeBinder
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             PosLogger.Log($"Накладная: штрихкод товару {productId} не записан ({ex.Message}).", "WARNING");
-            return new InvoiceBindResult(false, InvoiceBindPlan.Main, T("Сервер не сохранил штрихкод: ", "Сервер штрихкодду сактаган жок: ", "The server didn't save the barcode: ", "Sunucu barkodu kaydetmedi: ", "Server shtrix-kodni saqlamadi: ") + ex.Message);
+            return new InvoiceBindResult(false, InvoiceBindPlan.Main, T("Сервер не сохранил штрихкод: ", "Сервер штрихкодду сактаган жок: ", "The server didn't save the barcode: ", "Sunucu barkodu kaydetmedi: ", "Server shtrix-kodni saqlamadi: ") + ServerOutageMonitor.UserText(ex));
         }
     }
 
@@ -178,7 +178,7 @@ public static class InvoiceBarcodeBinder
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             PosLogger.Log($"Накладная: доп. штрихкоды товара {productId} не записаны ({ex.Message}).", "WARNING");
-            return new InvoiceBindResult(false, InvoiceBindPlan.Alt, T("Сервер не сохранил штрихкоды: ", "Сервер штрихкоддорду сактаган жок: ", "The server didn't save the barcodes: ", "Sunucu barkodları kaydetmedi: ", "Server shtrix-kodlarni saqlamadi: ") + ex.Message);
+            return new InvoiceBindResult(false, InvoiceBindPlan.Alt, T("Сервер не сохранил штрихкоды: ", "Сервер штрихкоддорду сактаган жок: ", "The server didn't save the barcodes: ", "Sunucu barkodları kaydetmedi: ", "Server shtrix-kodlarni saqlamadi: ") + ServerOutageMonitor.UserText(ex));
         }
     }
 

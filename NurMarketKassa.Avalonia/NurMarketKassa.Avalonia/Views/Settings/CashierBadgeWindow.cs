@@ -523,7 +523,7 @@ internal sealed class CashierBadgeWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            SectionCards.ShowError(_error, Tr.T("Не удалось сохранить картинку: ", "Сүрөттү сактоо мүмкүн болгон жок: ", "Could not save the image: ", "Resim kaydedilemedi: ", "Rasmni saqlab bo'lmadi: ") + ex.Message);
+            SectionCards.ShowError(_error, Tr.T("Не удалось сохранить картинку: ", "Сүрөттү сактоо мүмкүн болгон жок: ", "Could not save the image: ", "Resim kaydedilemedi: ", "Rasmni saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 
@@ -543,7 +543,7 @@ internal sealed class CashierBadgeWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"QR-бейдж: действие не удалось ({ex.GetType().Name}).", "STAFF");
-            SectionCards.ShowError(_error, T5("Не удалось выполнить действие с бейджем: ", "Бейдж менен аракет аткарылган жок: ", "Could not complete the badge action: ", "Rozet işlemi tamamlanamadı: ", "Beydj bilan amalni bajarib bo'lmadi: ") + ex.Message);
+            SectionCards.ShowError(_error, T5("Не удалось выполнить действие с бейджем: ", "Бейдж менен аракет аткарылган жок: ", "Could not complete the badge action: ", "Rozet işlemi tamamlanamadı: ", "Beydj bilan amalni bajarib bo'lmadi: ") + ServerOutageMonitor.UserText(ex));
         }
     }
 

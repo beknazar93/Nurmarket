@@ -577,7 +577,7 @@ public sealed class ExchangeWindow : Window
         catch (ApiException ex)
         {
             // 2026-11-01 (К-05): «возврат больше положенного» — понятный текст (как в окне возврата), ключ забыт (PendingIdempotencyKey), чек перечитается.
-            _error.Text = T("Обмен не проведён: ", "Алмаштыруу жүргүзүлгөн жок: ", "Exchange failed: ", "Değişim yapılamadı: ", "Almashtirish o'tkazilmadi: ") + (ReturnSaleDialog.RefundExceedsText(ex) ?? ex.Message);
+            _error.Text = T("Обмен не проведён: ", "Алмаштыруу жүргүзүлгөн жок: ", "Exchange failed: ", "Değişim yapılamadı: ", "Almashtirish o'tkazilmadi: ") + (ReturnSaleDialog.RefundExceedsText(ex) ?? ServerOutageMonitor.FriendlyError(ex, showServerText: true)); // 2026-12-07 (аудит 07.12, п. 10)
             if (RefundAmountMath.TryParseExceeds(ex, out _))
                 SaleMayHaveChanged = true;
             if (_windowClosed) // 2026-11-03 (Д3-01): окно уже закрыли, пока сервер медлил — отказ показываем сообщением

@@ -444,7 +444,7 @@ public sealed class ReceiptEditorWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Редактор чека: предпросмотр не собран: {ex.Message}", "WARNING");
-            SetStatus(ex.Message, true);
+            SetStatus(ServerOutageMonitor.UserText(ex), true); // 2026-12-07 (аудит 07.12, п. 10): без сырого текста исключения (сырой — в журнале)
             return;
         }
 
@@ -562,7 +562,7 @@ public sealed class ReceiptEditorWindow : Window
         {
             (prefs.ReceiptTopMarginMm, prefs.ReceiptBottomMarginMm, prefs.ReceiptQrSize, prefs.ReceiptQrAlign, prefs.ReceiptQrCaption) = keep;
             prefs.ReceiptCompact = keepCompact;
-            SetStatus(ex.Message, true);
+            SetStatus(ServerOutageMonitor.UserText(ex), true); // 2026-12-07 (аудит 07.12, п. 10): без сырого текста исключения (сырой — в журнале)
         }
     }
 

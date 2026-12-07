@@ -50,4 +50,7 @@ internal sealed class ReplayDeferredException : Exception
     /// <summary>2026-10-29 (аварийный аудит кассы, п. 4): отложений было слишком много — чек переходит в «Требует проверки»
     /// (failed, владелец решает вручную), а не ждёт вечно.</summary>
     public bool NeedsReview { get; init; }
+
+    /// <summary>2026-12-07 (аудит 07.12, дыра №1): исход отправки неизвестен — продажа могла быть проведена (см. <see cref="OfflineSaleEntry.OutcomeUnknown"/>).</summary>
+    public bool OutcomeUnknown { get; init; }
 }

@@ -251,6 +251,144 @@ public sealed class SupplierDebtAndReturnUiTests : IDisposable
         }
     }
 
+    /// <summary>2026-12-06 (ревью денег, п. 4): возврат поставщику по приходу «на реализации»: долга по нему нет — «зачесть в долг» и «деньги в кассу» закрыты, единственный вариант «Только списать со склада».
+    /// При выборе другого (обычного) прихода прежний выбор кассира возвращается.</summary>
+    [AvaloniaFact]
+    public async Task ReturnDialog_ConsignmentReceipt_OnlyWriteOff_NoDebtOffset()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        UiFake.Server.Json("GET", "/api/main/clients/", 200, "{\"results\":[{\"id\":\"sup-1\",\"full_name\":\"Поставщик А\"}]}");
+        UiFake.Server.Json("GET", "/api/main/clients/sup-1/kpis/", 200, "{\"debt\":{\"amount\":\"400.00\",\"count\":1},\"prepayment\":{\"amount\":\"0\",\"count\":0},\"sale\":{\"amount\":\"0\",\"count\":0}}");
+        UiFake.Server.Json("GET", "/api/main/suppliers/receipts/", 200, "{\"results\":[" +
+            "{\"id\":\"rc\",\"supplier_id\":\"sup-1\",\"created_at\":\"2026-12-01T10:00:00Z\",\"total_amount\":1000,\"returned_amount\":0,\"comment\":\"[Консигнация] привезли\"}," +
+            "{\"id\":\"ro\",\"supplier_id\":\"sup-1\",\"created_at\":\"2026-12-02T10:00:00Z\",\"total_amount\":500,\"returned_amount\":0,\"comment\":\"обычный\"}]}");
+        UiFake.Server.Json("GET", "/api/main/suppliers/receipts/rc/", 200, "{\"items\":[{\"id\":\"i1\",\"product_id\":\"p-1\",\"product_name\":\"Подшипник\",\"unit\":\"шт\",\"purchase_price\":100,\"qty\":10,\"returnable_qty\":10}]}");
+        UiFake.Server.Json("GET", "/api/main/suppliers/receipts/ro/", 200, "{\"items\":[{\"id\":\"i2\",\"product_id\":\"p-2\",\"product_name\":\"Гайка\",\"unit\":\"шт\",\"purchase_price\":50,\"qty\":10,\"returnable_qty\":10}]}");
+        await LoginAsync();
+        var owner = Owner(1366, 768);
+        var dialog = new SupplierReturnDialog();
+        try
+        {
+            ModalShell.WorkingAreaForTests = new Size(1366, 768);
+            _ = dialog.ShowDialog<bool>(owner);
+            UiShot.Settle(6);
+            var combos = dialog.GetVisualDescendants().OfType<ComboBox>().Where(c => c.IsEffectivelyVisible).ToList();
+            var supplier = combos[0];
+            WaitFor(() => supplier.ItemCount > 0);
+            supplier.SelectedIndex = 0;
+            ComboBox? Receipt() => dialog.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c != supplier && c.ItemCount == 2);
+            WaitFor(() => Receipt() is not null && dialog.CompensationForTests == "debt_offset", 6000);
+            var receipt = Receipt()!;
+            dialog.CompensationForTests.Should().Be("debt_offset", "обычный выбор: у поставщика есть долг");
+            receipt.SelectedIndex = 0; // приход на реализации
+            WaitFor(() => dialog.CompensationForTests == "none", 6000);
+            UiShot.Settle(4);
+            dialog.CompensationForTests.Should().Be("none", "по консигнации долга нет — возмещения нет");
+            dialog.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && UiDrive.LabelOf(b) is { } t && t.Contains("Зачесть в долг", StringComparison.OrdinalIgnoreCase)).Should().BeEmpty();
+            dialog.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && UiDrive.LabelOf(b) is { } t && t.Contains("Вернуть деньги в кассу", StringComparison.OrdinalIgnoreCase)).Should().BeEmpty();
+            Plain(string.Join(" ", dialog.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text))).Should().Contain("Приход на реализации");
+            dialog.DebtNoteForTests.Should().BeEmpty("подсказка про долг к консигнации не относится");
+            receipt.SelectedIndex = 1; // обычный приход — прежний выбор
+            WaitFor(() => dialog.CompensationForTests == "debt_offset", 6000);
+            dialog.CompensationForTests.Should().Be("debt_offset");
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+            UiShot.Pump();
+        }
+    }
+
+    /// <summary>2026-12-06 (второе ревью консигнации, п. 7): общий «Возврат поставщику» по приходу на реализации ограничен НЕПРОДАННЫМ (продано/начислено поставщик уже получил бы бесплатно);
+    /// не посчитать — вернуть нельзя, причина на экране.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReturnDialog_ConsignmentReceipt_LimitedToUnsold(bool dealsDown)
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        UiFake.Server.Json("GET", "/api/main/clients/", 200, "{\"results\":[{\"id\":\"sup-A\",\"full_name\":\"Поставщик А\"}]}");
+        UiFake.Server.Json("GET", "/api/main/clients/sup-A/kpis/", 200, "{\"debt\":{\"amount\":\"0\",\"count\":0},\"prepayment\":{\"amount\":\"0\",\"count\":0},\"sale\":{\"amount\":\"0\",\"count\":0}}");
+        UiFake.Server.Json("GET", "/api/main/suppliers/receipts/", 200, "{\"results\":[{\"id\":\"A\",\"supplier_id\":\"sup-A\",\"created_at\":\"2026-12-01T10:00:00Z\",\"total_amount\":1000,\"returned_amount\":0,\"comment\":\"[Консигнация] привезли\"}]}");
+        UiFake.Server.Json("GET", "/api/main/suppliers/receipts/A/", 200, "{\"items\":[{\"id\":\"l-A\",\"product_id\":\"p-A\",\"product_name\":\"Подшипник\",\"unit\":\"шт\",\"purchase_price\":100,\"qty\":10,\"returnable_qty\":10}]}");
+        await LoginAsync();
+        var oldService = ConsignmentWindow.ServiceForTests;
+        var gateway = new LimitGateway { DealsDown = dealsDown };
+        ConsignmentWindow.ServiceForTests = () => new ConsignmentService(gateway, () => null);
+        var wasReadOnly = PurchasesStore.ReadOnly;
+        PurchasesStore.ReadOnly = true;
+        PurchasesStore.Load().Consignments.Clear();
+        ConsignmentService.Register("A", "sup-A", "Поставщик А", new DateTime(2026, 12, 1, 10, 0, 0), "ПР-A",
+            [new ConsignmentLine { ProductId = "p-A", Name = "Подшипник", Qty = 10, Price = 100, ReceiptLineId = "l-A" }]).Should().BeNull();
+        var owner = Owner(1366, 768);
+        var dialog = new SupplierReturnDialog();
+        try
+        {
+            ModalShell.WorkingAreaForTests = new Size(1366, 768);
+            _ = dialog.ShowDialog<bool>(owner);
+            UiShot.Settle(6);
+            var supplier = dialog.GetVisualDescendants().OfType<ComboBox>().First(c => c.IsEffectivelyVisible);
+            WaitFor(() => supplier.ItemCount > 0);
+            supplier.SelectedIndex = 0;
+            ComboBox? Receipt() => dialog.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c != supplier && c.ItemCount == 1);
+            WaitFor(() => Receipt() is not null, 6000);
+            Receipt()!.SelectedIndex = 0;
+            WaitFor(() => Plain(string.Join(" ", dialog.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text))).Contains("можно вернуть"), 8000);
+            UiShot.Settle(4);
+            var text = Plain(string.Join(" ", dialog.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)));
+            if (dealsDown)
+            {
+                text.Should().Contain("возврат закрыт").And.Contain("можно вернуть (непроданное): 0");
+                dialog.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible && t.Watermark as string == "0").Should().OnlyContain(t => !t.IsEnabled, "посчитать нельзя — поле количества закрыто");
+            }
+            else
+            {
+                text.Should().Contain("можно вернуть (непроданное): 6", "10 получено − 4 продано; сервер писал бы 10");
+                text.Should().Contain("вернуть можно только непроданное");
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+            UiShot.Pump();
+            ConsignmentWindow.ServiceForTests = oldService;
+            PurchasesStore.ReadOnly = wasReadOnly;
+        }
+    }
+
+    private sealed class LimitGateway : IConsignmentGateway
+    {
+        public bool DealsDown;
+        private static readonly DateTime T0 = new(2026, 12, 1, 10, 0, 0);
+
+        public Task<ConsignmentReceipts> ReceiptsAsync(CancellationToken ct) => Task.FromResult(new ConsignmentReceipts([Build()]));
+
+        private static SupplierReceipt Build() => new("A", "sup-A", "Поставщик А", "кассир", T0, 1, 1000, 0,
+            [new SupplierReceiptLine("l-A", "p-A", "Подшипник", "", 10, 100, 0, "шт")], Comment: ConsignmentRules.Marker, NumberDisplay: "ПР-A");
+
+        public Task<SupplierReceipt?> ReceiptAsync(string id, CancellationToken ct) => Task.FromResult<SupplierReceipt?>(Build());
+
+        public Task<IReadOnlyList<ConsignmentSaleEvent>?> SaleEventsAsync(string productId, DateTime since, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ConsignmentSaleEvent>?>([new ConsignmentSaleEvent(T0.AddDays(1), 4)]);
+
+        public Task<IReadOnlyList<SupplierDeal>> DealsAsync(string supplierId, CancellationToken ct) =>
+            DealsDown ? throw new HttpRequestException("deals down") : Task.FromResult<IReadOnlyList<SupplierDeal>>([]);
+
+        public Task<IReadOnlyDictionary<string, double>?> PendingSalesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<string, double>?>(new Dictionary<string, double>());
+
+        public Task<SupplierReturnPosted> PostReturnAsync(string supplierId, IDictionary<string, object?> body, string idempotencyKey, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<SupplierDebtResult> RecordDebtAsync(SupplierDebtRequest request, CancellationToken ct) => throw new NotSupportedException();
+
+        public IReadOnlyList<int> QueuedChargeNumbers(string receiptId) => [];
+
+        public Task<DebtQueueCancel> CancelQueuedChargeAsync(string marker, CancellationToken ct) => Task.FromResult(DebtQueueCancel.Removed);
+    }
+
     [AvaloniaFact]
     public async Task ReturnDialog_ReturnOverDebt_ExplainsOffsetCannotExceedDebt_AndNoDebtOffsetWarns()
     {

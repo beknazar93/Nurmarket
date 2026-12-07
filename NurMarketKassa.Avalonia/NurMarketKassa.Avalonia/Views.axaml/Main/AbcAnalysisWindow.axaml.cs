@@ -346,7 +346,7 @@ public partial class AbcAnalysisWindow : Window, IOwnerSection
         catch (Exception ex)
         {
             PosLogger.Log($"Выгрузка ABC не удалась: {ex}", "WARNING");
-            ShowError(Tr.T("Не удалось сохранить отчёт", "Отчётту сактоо мүмкүн болгон жок", "Could not save the report", "Rapor kaydedilemedi", "Hisobotni saqlab bo'lmadi") + ": " + ex.Message);
+            ShowError(Tr.T("Не удалось сохранить отчёт", "Отчётту сактоо мүмкүн болгон жок", "Could not save the report", "Rapor kaydedilemedi", "Hisobotni saqlab bo'lmadi") + ": " + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 

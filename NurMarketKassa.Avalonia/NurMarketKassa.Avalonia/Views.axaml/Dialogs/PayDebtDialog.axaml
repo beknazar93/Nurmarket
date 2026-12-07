@@ -267,11 +267,15 @@
                     </Grid>
                 </Border>
 
-                <TextBlock Text="{Binding ErrorMessage}"
-                           Foreground="{DynamicResource BrushDanger}"
-                           FontSize="13"
-                           IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                           TextWrapping="Wrap"/>
+                <!-- 2026-12-06 (аудит 06.12): сбой загрузки клиентов — причина простыми словами и кнопка «Повторить» (раньше тупик без следующего шага). -->
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               Foreground="{DynamicResource BrushDanger}"
+                               FontSize="13" VerticalAlignment="Center"
+                               TextWrapping="Wrap"/>
+                    <Button x:Name="RetryLoadButton" Grid.Column="1" Classes="modal-secondary" MinHeight="44" Margin="10,0,0,0"
+                            IsVisible="{Binding CanRetryLoad}" Content="{Binding RetryLoadLabel}" Click="RetryLoad_Click"/>
+                </Grid>
 
                 <!-- 2026-09-28: после «Оплатить» строка просто исчезала — кассир не видел, прошла ли оплата. -->
                 <TextBlock Text="{Binding SuccessMessage}"

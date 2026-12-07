@@ -67,7 +67,7 @@ public static class RongtaTcpServerService
         catch (Exception ex)
         {
             PosLogger.Log($"Rongta TCP server failed: {ex}", "SCALES");
-            return RongtaTcpServerResult.Failed("Ошибка сервера: " + ex.Message);
+            return RongtaTcpServerResult.Failed("Ошибка сервера: " + ServerOutageMonitor.DeviceFailureText(ex));
         }
         finally
         {

@@ -169,6 +169,7 @@ public sealed partial class UserPreferences
                 ToolsPanelExpanded = ToolsPanelExpanded,
                 DynamicPaymentQrEnabled = DynamicPaymentQrEnabled,
                 BlindCashCount = BlindCashCount,
+                RevisionBlind = RevisionBlind, // 2026-12-06: слепая ревизия склада
                 BlindCountFirstAttempt = BlindCountFirstAttempt,
                 AskCartRemovalReason = AskCartRemovalReason,
                 CartRemovalReasonThreshold = CartRemovalReasonThreshold,
@@ -588,6 +589,7 @@ public sealed partial class UserPreferences
         public bool? ToolsPanelExpanded { get; set; }
         public bool? DynamicPaymentQrEnabled { get; set; }
         public bool? BlindCashCount { get; set; }
+        public bool? RevisionBlind { get; set; }
         public string? BlindCountFirstAttempt { get; set; }
         public bool? AskCartRemovalReason { get; set; }
         public double? CartRemovalReasonThreshold { get; set; }

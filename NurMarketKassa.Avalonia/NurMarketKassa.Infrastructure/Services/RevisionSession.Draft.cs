@@ -134,6 +134,7 @@ public static class RevisionDraftStore
                 AtomicFile.WriteAllTextWithRetry(FilePath, JsonSerializer.Serialize(draft));
                 _lastWritten = draft.Seq;
                 TouchLock();
+                RevisionBlindGate.NoteDraft(true); // 2026-12-07: главный экран кассы скрывает остаток слепому кассиру, пока черновик не проведён
             }
             catch (Exception ex)
             {
@@ -155,6 +156,7 @@ public static class RevisionDraftStore
                 foreach (var side in new[] { FilePath + ".bak", FilePath + ".bad" })
                     if (File.Exists(side))
                         File.Delete(side);
+                RevisionBlindGate.NoteDraft(false); // 2026-12-07: черновика нет — остаток на главном экране снова виден
             }
             catch (Exception ex)
             {

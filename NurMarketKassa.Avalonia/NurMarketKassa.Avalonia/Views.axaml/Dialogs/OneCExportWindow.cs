@@ -353,7 +353,7 @@ public sealed class OneCExportWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Выгрузка в 1С не удалась: {ex}", "WARNING");
-            SetStatus(T("Не удалось выгрузить: ", "Чыгаруу мүмкүн болгон жок: ", "Could not export: ", "Aktarılamadı: ", "Eksport qilib bo'lmadi: ") + ex.Message, error: true);
+            SetStatus(T("Не удалось выгрузить: ", "Чыгаруу мүмкүн болгон жок: ", "Could not export: ", "Aktarılamadı: ", "Eksport qilib bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex), error: true);
         }
         finally
         {

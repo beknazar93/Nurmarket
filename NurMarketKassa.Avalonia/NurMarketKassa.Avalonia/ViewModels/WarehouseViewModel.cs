@@ -215,7 +215,9 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
         if (acts is null || gen != _writeOffMergeGen)
             return;
         // 2026-12-04: разбор серверных документов — общий с полным отчётом списаний (WriteOffAct.ServerLines).
-        var lines = WriteOffAct.ServerLines(acts).ToList();
+        // 2026-12-06 (волна 4): отменённые акты не показываем, но местную запись о них сверяем с ними же — иначе она вернулась бы в список как «лишняя».
+        var allLines = WriteOffAct.ServerLines(acts, includeCancelled: true).ToList();
+        var lines = allLines.Where(l => !l.Cancelled).ToList();
         var fromServer = lines.Select(line => new WriteOffHistoryRowVm
         {
             ProductName = line.Name,
@@ -227,7 +229,7 @@ public sealed class WarehouseViewModel : INotifyPropertyChanged
             SortUtc = line.CreatedUtc,
         }).ToList();
 
-        var local = WriteOffHistory.Where(r => !lines.Any(s => WriteOffAct.IsSameWriteOff(s, r.ProductName, r.Quantity, r.SortUtc))).ToList();
+        var local = WriteOffHistory.Where(r => !allLines.Any(s => WriteOffAct.IsSameWriteOff(s, r.ProductName, r.Quantity, r.SortUtc))).ToList();
         var all = fromServer.Concat(local).OrderByDescending(r => r.SortUtc).Take(500).ToList();
         WriteOffHistory.Clear();
         foreach (var r in all)

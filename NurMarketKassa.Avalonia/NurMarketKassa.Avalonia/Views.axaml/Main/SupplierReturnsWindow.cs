@@ -491,6 +491,11 @@ public sealed class SupplierReturnDialog : Window
     private readonly List<Line> _rows = new();
     private List<(string Id, string Name)> _suppliers = new();
     private List<(string Id, string Title)> _receipts = new();
+    // 2026-12-06 (ревью денег, п. 4): приходы на реализации (метка «[Консигнация]» в комментарии на сервере или запись журнала этого ПК). По такому приходу долга нет — возврат только «без возмещения»:
+    // «зачесть в долг» списал бы чужой долг (долг по консигнации начисляется за проданное в окне «Консигнация»), «деньги в кассу» — вернул бы деньги, которых не платили.
+    private readonly HashSet<string> _consignmentReceipts = new(StringComparer.OrdinalIgnoreCase);
+    private string? _compBeforeConsignment;
+    private bool ConsignmentSelected => _byReceipt && _receipt.SelectedIndex >= 0 && _receipt.SelectedIndex < _receipts.Count && _consignmentReceipts.Contains(_receipts[_receipt.SelectedIndex].Id);
     private List<(string Id, string Name)> _cashboxes = new();
     private bool _byReceipt = true;
     private string _reason = "defect";
@@ -537,7 +542,11 @@ public sealed class SupplierReturnDialog : Window
 
         panel.Children.Add(Label(T("Что возвращаем", "Эмнени кайтарабыз", "What is returned", "Ne iade ediliyor", "Nima qaytariladi")));
         panel.Children.Add(UiKit.Segment(_sourceChips)); // 2026-10-20, этап О9б: «По приходу / Со склада» — сегменты
-        _receipt.SelectionChanged += async (_, _) => await LoadReceiptLinesAsync().ConfigureAwait(true);
+        _receipt.SelectionChanged += async (_, _) =>
+        {
+            BuildChips(); // 2026-12-06: консигнационный приход — только «без возмещения»
+            await LoadReceiptLinesAsync().ConfigureAwait(true);
+        };
         panel.Children.Add(_receipt);
         // 2026-11-20: скан штрихкода — найти строку возврата и прибавить 1 (поле видно, когда строки есть); код только цифры 4–14.
         _scan.Watermark = T("Сканируйте штрихкод товара — строка найдётся, количество +1", "Товардын штрихкодун сканерлеңиз — сап табылат, саны +1", "Scan the product barcode — the line is found, quantity +1",
@@ -692,7 +701,18 @@ public sealed class SupplierReturnDialog : Window
             _reasonChips.Children.Add(chip);
         }
         _compChips.Children.Clear();
-        foreach (var (comp, text, hint) in new[]
+        var consignment = ConsignmentSelected;
+        if (consignment && _compensation != "none")
+        {
+            _compBeforeConsignment ??= _compensation;
+            _compensation = "none";
+        }
+        else if (!consignment && _compBeforeConsignment is not null)
+        {
+            _compensation = _compBeforeConsignment; // ушли с консигнационного прихода — прежний выбор кассира
+            _compBeforeConsignment = null;
+        }
+        foreach (var (comp, text, hint0) in new[]
                  {
                      ("cash", T("Вернуть деньги в кассу", "Акчаны кассага кайтаруу", "Return money to the till", "Parayı kasaya iade et", "Pulni kassaga qaytarish"),
                          T("Остаток уменьшится, в кассу придёт сумма возврата по закупочной цене.", "Калдык азаят, кассага сатып алуу баасы боюнча сумма келет.",
@@ -709,8 +729,17 @@ public sealed class SupplierReturnDialog : Window
                              "Mahsulot pul harakatisiz ombordan chiqadi — yetkazib beruvchi almashtirsa.")),
                  })
         {
+            if (consignment && comp != "none")
+                continue;
+            var hint = consignment
+                ? T("Приход на реализации: долга и денег по нему нет — товар уйдёт со склада без возмещения. Долг за проданное начисляется в окне «Консигнация».", "Сатууга алынган кирүү: ал боюнча карыз да, акча да жок — товар кампадан толуктоосуз чыгат. Сатылганы үчүн карыз «Консигнация» терезесинде эсептелет.",
+                    "Consignment receipt: there is no debt or money against it — the goods leave the stock with no compensation. The debt for what was sold is charged in the “Consignment” window.", "Konsinyasyon girişi: borç ve para yok — ürün telafisiz stoktan çıkar. Satılan için borç «Konsinyasyon» penceresinde tahakkuk eder.",
+                    "Sotuvga olingan kirim: qarz ham, pul ham yo'q — tovar qoplashsiz ombordan chiqadi. Sotilgani uchun qarz «Konsignatsiya» oynasida hisoblanadi.")
+                : hint0;
             var chip = UiKit.Chip(this, text, comp == _compensation);
             chip.MinHeight = 44;
+            if (consignment)
+                chip.IsEnabled = false; // единственный вариант — не выбор, а пояснение
             // 2026-10-20, этап О9б: варианты «что с деньгами» — во всю ширину, текст слева (как строки выбора), выбранный тёмно-синий.
             chip.HorizontalAlignment = HorizontalAlignment.Stretch;
             chip.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -740,7 +769,7 @@ public sealed class SupplierReturnDialog : Window
     /// <summary>2026-11-26: текст под выбором «что с деньгами» — долг перед поставщиком и что с ним будет (правила — SupplierReturnOffset). Долг неизвестен или поставщик не выбран — строка скрыта.</summary>
     private void ApplyDebtNote()
     {
-        if (_supplierDebt is not { } debt || _saved)
+        if (_supplierDebt is not { } debt || _saved || ConsignmentSelected)
         {
             _debtNote.IsVisible = false;
             return;
@@ -818,7 +847,7 @@ public sealed class SupplierReturnDialog : Window
     private void ApplySupplierDebt(double? debt)
     {
         _supplierDebt = debt;
-        if (debt is not null && !_compPicked)
+        if (debt is not null && !_compPicked && !ConsignmentSelected)
             _compensation = SupplierReturnOffset.DefaultCompensation(debt);
         BuildChips();
     }
@@ -944,6 +973,11 @@ public sealed class SupplierReturnDialog : Window
                             + (returned > 0 ? T($" · уже возвращено {SupplierReturnsWindow.Money(returned)}", $" · кайтарылган {SupplierReturnsWindow.Money(returned)}",
                                 $" · already returned {SupplierReturnsWindow.Money(returned)}", $" · iade edilen {SupplierReturnsWindow.Money(returned)}", $" · qaytarilgan {SupplierReturnsWindow.Money(returned)}") : ""));
                     }).ToList();
+                _consignmentReceipts.Clear();
+                var journal = PurchasesStore.Consignments();
+                foreach (var x in Rows(data))
+                    if (SupplierReturnsWindow.Str(x, "id") is { Length: > 0 } rid && (ConsignmentRules.HasMarker(SupplierReturnsWindow.Str(x, "comment")) || journal.Any(c => string.Equals(c.Id, rid, StringComparison.OrdinalIgnoreCase))))
+                        _consignmentReceipts.Add(rid);
                 _receipt.ItemsSource = _receipts.Select(x => x.Title).ToList();
                 _receipt.PlaceholderText = _receipts.Count == 0
                     ? T("Приходов от этого поставщика нет — выберите «Со склада»", "Бул жеткирүүчүдөн кириш жок — «Кампадан» тандаңыз", "No deliveries from this supplier — choose “From stock”", "Bu tedarikçiden giriş yok — «Stoktan» seçin", "Bu yetkazib beruvchidan kirim yo'q — «Ombordan»ni tanlang")
@@ -983,12 +1017,36 @@ public sealed class SupplierReturnDialog : Window
         {
             var data = await _api.RequestAsync(HttpMethod.Get, $"api/main/suppliers/receipts/{_receipts[_receipt.SelectedIndex].Id}/", null, null, CancellationToken.None, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
             var items = data.TryGetProperty("items", out var i) && i.ValueKind == JsonValueKind.Array ? i : data.TryGetProperty("lines", out var l) ? l : default;
+            // 2026-12-06 (второе ревью консигнации, п. 7): по приходу на реализации поставщику можно вернуть только НЕПРОДАННОЕ (проданное и начисленное долгом поставщик уже получил бы бесплатно).
+            // Не посчитать (сервер, продажи, начисления) — вернуть ничего нельзя, причина на экране.
+            ConsignmentReturnLimit? limit = null;
+            if (ConsignmentSelected)
+            {
+                var receiptId = _receipts[_receipt.SelectedIndex].Id;
+                var service = ConsignmentWindow.ServiceForTests?.Invoke() ?? new ConsignmentService(new ConsignmentGateway(_api), () => null);
+                limit = await service.ReturnLimitAsync(receiptId, CancellationToken.None).ConfigureAwait(true);
+                if (_receipt.SelectedIndex < 0 || _receipt.SelectedIndex >= _receipts.Count || _receipts[_receipt.SelectedIndex].Id != receiptId)
+                    return; // за время расчёта выбрали другой приход
+                var limitNote = limit.Known
+                    ? T("Приход на реализации: вернуть можно только непроданное. " + limit.Problem, "Сатууга кирүү: сатылбаганды гана кайтарууга болот. " + limit.Problem, "Consignment delivery: only the unsold goods can be returned. " + limit.Problem,
+                        "Konsinyasyon girişi: yalnızca satılmayan iade edilebilir. " + limit.Problem, "Sotuvga kirim: faqat sotilmaganini qaytarish mumkin. " + limit.Problem).Trim()
+                    : T("Приход на реализации: непроданное не посчитано, возврат закрыт. ", "Сатууга кирүү: сатылбаганы эсептелген жок, кайтаруу жабык. ", "Consignment delivery: the unsold amount is not counted, the return is closed. ",
+                        "Konsinyasyon girişi: satılmayan hesaplanmadı, iade kapalı. ", "Sotuvga kirim: sotilmagani hisoblanmadi, qaytarish yopiq. ") + limit.Problem;
+                _lines.Children.Add(Hint(limitNote));
+            }
             if (items.ValueKind == JsonValueKind.Array)
                 foreach (var it in items.EnumerateArray())
-                    AddLine(SupplierReturnsWindow.Str(it, "product_id") is { Length: > 0 } pid ? pid : SupplierReturnsWindow.Str(it, "product"), SupplierReturnsWindow.Str(it, "product_name"),
-                        SupplierReturnsWindow.Str(it, "unit"), SupplierReturnsWindow.Num(it, "purchase_price"),
-                        it.TryGetProperty("returnable_qty", out _) ? SupplierReturnsWindow.Num(it, "returnable_qty") : SupplierReturnsWindow.Num(it, "qty"),
-                        SupplierReturnsWindow.Str(it, "id"), T("можно вернуть", "кайтарса болот", "returnable", "iade edilebilir", "qaytarish mumkin"));
+                {
+                    var lineId = SupplierReturnsWindow.Str(it, "id");
+                    var lineProduct = SupplierReturnsWindow.Str(it, "product_id") is { Length: > 0 } pid ? pid : SupplierReturnsWindow.Str(it, "product");
+                    var max = it.TryGetProperty("returnable_qty", out _) ? SupplierReturnsWindow.Num(it, "returnable_qty") : SupplierReturnsWindow.Num(it, "qty");
+                    if (limit is not null)
+                        max = limit.Known ? Math.Min(max, limit.UnsoldByLine.GetValueOrDefault(lineId.Length > 0 ? lineId : "p:" + lineProduct, 0)) : 0;
+                    AddLine(lineProduct, SupplierReturnsWindow.Str(it, "product_name"),
+                        SupplierReturnsWindow.Str(it, "unit"), SupplierReturnsWindow.Num(it, "purchase_price"), max,
+                        lineId, limit is null ? T("можно вернуть", "кайтарса болот", "returnable", "iade edilebilir", "qaytarish mumkin")
+                            : T("можно вернуть (непроданное)", "кайтарса болот (сатылбаганы)", "returnable (unsold)", "iade edilebilir (satılmayan)", "qaytarish mumkin (sotilmagani)"));
+                }
             if (_rows.Count == 0)
                 _lines.Children.Add(Hint(T("В приходе нет товаров.", "Кириште товар жок.", "The delivery has no products.", "Girişte ürün yok.", "Kirimda mahsulot yo'q.")));
         }
@@ -1130,7 +1188,7 @@ public sealed class SupplierReturnDialog : Window
         {
             ["reason"] = _reason,
             ["comment"] = (_comment.Text ?? "").Trim(),
-            ["compensation"] = _compensation,
+            ["compensation"] = ConsignmentSelected ? "none" : _compensation, // 2026-12-06 (ревью денег, п. 4)
             ["items"] = items,
         };
         if (_byReceipt && _receipt.SelectedIndex >= 0 && _receipt.SelectedIndex < _receipts.Count)

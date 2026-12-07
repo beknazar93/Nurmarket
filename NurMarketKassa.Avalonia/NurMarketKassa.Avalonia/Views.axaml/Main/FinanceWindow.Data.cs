@@ -299,7 +299,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 PosLogger.Log($"Выгрузка аналитики не удалась: {ex}", "WARNING");
-                ErrorMessage = Tr.T("Не удалось сохранить отчёт: ", "Отчётту сактоо мүмкүн болгон жок: ", "Could not save the report: ", "Rapor kaydedilemedi: ", "Hisobotni saqlab bo'lmadi: ") + ex.Message;
+                ErrorMessage = Tr.T("Не удалось сохранить отчёт: ", "Отчётту сактоо мүмкүн болгон жок: ", "Could not save the report: ", "Rapor kaydedilemedi: ", "Hisobotni saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex);
             }
         }
 

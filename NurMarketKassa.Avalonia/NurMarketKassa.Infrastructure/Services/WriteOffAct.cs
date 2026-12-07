@@ -29,16 +29,25 @@ public static class WriteOffAct
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     /// <summary>Строка проведённого списания из серверного документа (любой кассы компании).</summary>
-    public sealed record ServerLine(string ProductId, string Name, double Quantity, string Reason, string Cashier, DateTime CreatedUtc);
+    /// <summary>2026-12-06 (волна 4, отмена актов): ActId — номер акта на сервере; Cancelled — акт отменён обратным актом (CancelledUtc/CancelledBy — когда и кто).</summary>
+    public sealed record ServerLine(string ProductId, string Name, double Quantity, string Reason, string Cashier, DateTime CreatedUtc,
+        string ActId = "", bool Cancelled = false, DateTime? CancelledUtc = null, string CancelledBy = "");
 
     /// <summary>Списания из серверных документов ревизии: проведённые, с пометкой «Списание…», строки с убылью; причина — текст после двоеточия без хвоста
     /// с количеством. Общее для вкладки «Списание» и полного отчёта у владельца.</summary>
-    public static IEnumerable<ServerLine> ServerLines(IEnumerable<InventoryAct> acts)
+    public static IEnumerable<ServerLine> ServerLines(IEnumerable<InventoryAct> acts, bool includeCancelled = false)
     {
-        foreach (var act in acts)
+        var list = acts as IReadOnlyList<InventoryAct> ?? acts.ToList();
+        var index = new StockActReversal.CancelIndex(list);
+        foreach (var act in list)
         {
             if (!act.IsApplied || !act.Note.TrimStart().StartsWith("Списание", StringComparison.OrdinalIgnoreCase))
                 continue;
+            // 2026-12-06 (волна 4): отменённый акт (есть проведённый «Отмена акта <id>») отчёты не считают; обратный акт со «Списание» не начинается и сюда не попадает.
+            var cancelled = index.StateOf(act) == StockActReversal.ActState.Cancelled;
+            if (cancelled && !includeCancelled)
+                continue;
+            var info = cancelled ? index.CancelInfo(act.Id) : null;
             var reason = act.Note;
             var colon = reason.IndexOf(':');
             if (colon >= 0)
@@ -46,7 +55,7 @@ public static class WriteOffAct
             reason = System.Text.RegularExpressions.Regex.Replace(reason, @"\s*\([\d.,\s]+\)\s*$", "");
             foreach (var line in act.Lines)
                 if (line.Delta < 0)
-                    yield return new ServerLine(line.ProductId, line.Name, -line.Delta, reason, act.CreatedByName, act.CreatedUtc);
+                    yield return new ServerLine(line.ProductId, line.Name, -line.Delta, reason, act.CreatedByName, act.CreatedUtc, act.Id, cancelled, info?.WhenUtc, info?.By ?? "");
         }
     }
 

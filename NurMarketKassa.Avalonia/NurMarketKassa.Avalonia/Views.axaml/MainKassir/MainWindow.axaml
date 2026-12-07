@@ -429,6 +429,7 @@
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"
                             ToolTip.Tip="{DynamicResource mainWindow.menuTooltip}"
+                        AutomationProperties.Name="{DynamicResource mainWindow.menuTooltip}"
                             Command="{Binding Toolbar.ToggleSideMenuCommand}">
                         <PathIcon Data="{StaticResource IconMenu}" Width="20" Height="20"/>
                     </Button>

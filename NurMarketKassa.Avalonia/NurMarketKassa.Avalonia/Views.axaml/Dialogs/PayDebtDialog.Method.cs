@@ -397,7 +397,9 @@ public partial class PayDebtDialog
 
     /// <summary>Общая обёртка оплаты: одна операция за раз, замок, SetPaying, код сотрудника (ДО очереди Runner), проверка
     /// способа, «долг уже погашен», ошибки, finally. pay получает выбранный способ.</summary>
-    private async Task RunPaymentAsync(Func<string, Task> pay, string what)
+    /// <remarks>2026-12-07: <paramref name="chosenMethod"/> — способ, выбранный кассиром в вопросе у строки («Оплатить»): "cash" / "transfer" / "mixed".
+    /// Он, а не переключатель вверху окна, доходит до pay(method); если пока спрашивали код он стал недоступен в настройках — «способ изменился».</remarks>
+    private async Task RunPaymentAsync(Func<string, Task> pay, string what, string? chosenMethod = null)
     {
         if (_paying || _selectedClient is not { } client)
             return;
@@ -407,7 +409,7 @@ public partial class PayDebtDialog
                 : DebtPaymentRunner.IsInFlight(client.Id) ? DebtPaymentRunner.BusyText : DebtPaymentRunner.LockedText;
             return;
         }
-        var shownMethod = SelectedMethod;
+        var shownMethod = chosenMethod ?? SelectedMethod;
         SetPaying(true);
         try
         {
@@ -418,7 +420,9 @@ public partial class PayDebtDialog
                 return;
             }
             // Пока спрашивали код, пришли новые настройки «Оплата долга» и способ на экране стал другим — не проводим молча.
-            var method = SelectedMethod;
+            var method = chosenMethod is null ? SelectedMethod
+                : chosenMethod == DebtMethodChoice.Mixed ? (MixedMethodAllowed ? chosenMethod : "")
+                : DebtPaymentSettings.MethodsHere().Contains(chosenMethod) ? chosenMethod : "";
             if (method != shownMethod)
             {
                 RefreshMethodChoice();
@@ -441,7 +445,7 @@ public partial class PayDebtDialog
         catch (Exception ex)
         {
             // 2026-10-18, десятый круг (п.9): Runner исключений не бросает — сюда приходят только ошибки старого пути.
-            ErrorMessage = Tr.T("Не удалось оплатить долг: ", "Карызды төлөө мүмкүн болгон жок: ", "Could not pay the debt: ", "Borç ödenemedi: ", "Qarzni to'lab bo'lmadi: ") + ex.Message;
+            ErrorMessage = Tr.T("Не удалось оплатить долг: ", "Карызды төлөө мүмкүн болгон жок: ", "Could not pay the debt: ", "Borç ödenemedi: ", "Qarzni to'lab bo'lmadi: ") + ServerOutageMonitor.UserText(ex);
             PosLogger.Log($"Pay-debt failed ({what}): {ex}", "PAYMENT");
         }
         finally
@@ -700,7 +704,8 @@ public partial class PayDebtDialog
     /// <summary>Безнал по старому пути (сервер без pay-debt) провести нельзя — тот гасит взносы только наличными в кассу.</summary>
     /// <summary>2026-11-26: смешанная оплата — наличная часть, затем безналичная (два взноса сервера, у каждого свой ключ и запись в смену). Вторая часть не уходит, если первая
     /// не принята; если не принята вторая — кассиру прямо сказано, что наличная часть уже принята (её не нужно брать повторно).</summary>
-    private async Task PayMixedAsync(double cash, double nonCash)
+    /// <remarks>2026-12-07: <paramref name="row"/> — смешанная оплата одного чека («Оплатить» у строки): обе части идут на pos/sales/{id}/pay-debt/ с тем же mixId; сервер без этого адреса — отказ, ничего не оплачено.</remarks>
+    private async Task PayMixedAsync(double cash, double nonCash, DebtSaleRow? row = null)
     {
         if (!MixedMethodAllowed)
         {
@@ -711,7 +716,9 @@ public partial class PayDebtDialog
         _lastPaySucceeded = false;
         // 2026-11-26 (живая проверка): общий идентификатор обеих частей — только по нему список смены сливает их в «Смешанно» (две отдельные оплаты подряд не сливаются).
         var mixId = Guid.NewGuid().ToString("N");
-        var sentFirst = !_serverPayDebtMissing && await PayViaServerAsync(null, cash, DebtPaymentSettings.MethodCash, mixId).ConfigureAwait(true);
+        var sentFirst = row is null
+            ? !_serverPayDebtMissing && await PayViaServerAsync(null, cash, DebtPaymentSettings.MethodCash, mixId).ConfigureAwait(true)
+            : !_serverSalePayMissing && !string.IsNullOrWhiteSpace(row.Id) && await PayViaServerAsync(row, cash, DebtPaymentSettings.MethodCash, mixId).ConfigureAwait(true);
         if (!sentFirst)
         {
             ErrorMessage = Tr.T("Сервер пока не принимает смешанную оплату долга. Примите одним способом.",
@@ -724,7 +731,7 @@ public partial class PayDebtDialog
         if (!_lastPaySucceeded)
             return; // ошибка первой части уже на экране, безнал не отправляем
         _lastPaySucceeded = false;
-        await PayViaServerAsync(null, nonCash, DebtPaymentSettings.MethodTransfer, mixId).ConfigureAwait(true);
+        await PayViaServerAsync(row, nonCash, DebtPaymentSettings.MethodTransfer, mixId).ConfigureAwait(true);
         if (_lastPaySucceeded)
         {
             MixedNonCashText = "";

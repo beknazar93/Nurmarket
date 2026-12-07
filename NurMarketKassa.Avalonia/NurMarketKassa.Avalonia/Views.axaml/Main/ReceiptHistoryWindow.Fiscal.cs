@@ -131,7 +131,7 @@ public partial class ReceiptHistoryWindow
         catch (Exception ex)
         {
             PosLogger.Log($"История чеков: копия фискального чека не напечатана: {ex}", "PRINTER");
-            ShowAction(Tr.T("Не удалось напечатать чек: ", "Чекти басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt: ", "Fiş yazdırılamadı: ", "Chekni chop etib bo'lmadi: ") + ex.Message, ok: false);
+            ShowAction(Tr.T("Не удалось напечатать чек: ", "Чекти басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt: ", "Fiş yazdırılamadı: ", "Chekni chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex), ok: false);
         }
         finally
         {

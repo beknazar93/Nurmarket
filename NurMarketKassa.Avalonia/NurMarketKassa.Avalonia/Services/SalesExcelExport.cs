@@ -84,7 +84,7 @@ internal static class SalesExcelExport
         catch (Exception ex)
         {
             PosLogger.Log($"Выгрузка продаж в Excel не удалась: {ex}", "WARNING");
-            setMessage(Tr.T("Не удалось сохранить отчёт: ", "Отчётту сактоо мүмкүн болгон жок: ", "Could not save the report: ", "Rapor kaydedilemedi: ", "Hisobotni saqlab bo'lmadi: ") + ex.Message);
+            setMessage(Tr.T("Не удалось сохранить отчёт: ", "Отчётту сактоо мүмкүн болгон жок: ", "Could not save the report: ", "Rapor kaydedilemedi: ", "Hisobotni saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
         finally
         {

@@ -142,7 +142,7 @@ public sealed class ProductMergeJournalWindow : Window
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 PosLogger.Log($"Откат слияния {e.Id}: {ex.GetType().Name}: {ex.Message}", "ERROR");
-                _status.Text = T("Откат прерван: " + ex.Message, "Кайтаруу токтотулду: " + ex.Message, "Rollback interrupted: " + ex.Message, "Geri alma kesildi: " + ex.Message, "Qaytarish to'xtatildi: " + ex.Message);
+                _status.Text = T("Откат прерван: " + ServerOutageMonitor.UserText(ex), "Кайтаруу токтотулду: " + ServerOutageMonitor.UserText(ex), "Rollback interrupted: " + ServerOutageMonitor.UserText(ex), "Geri alma kesildi: " + ServerOutageMonitor.UserText(ex), "Qaytarish to'xtatildi: " + ServerOutageMonitor.UserText(ex));
             }
         }).ConfigureAwait(true);
         if (result is not null)

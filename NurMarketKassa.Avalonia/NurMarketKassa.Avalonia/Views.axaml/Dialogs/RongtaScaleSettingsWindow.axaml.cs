@@ -216,7 +216,7 @@ public partial class RongtaScaleSettingsWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Rongta: проверка связи: {ex}", "SCALES");
-            ShowResult(ex.Message, true);
+            ShowResult(ServerOutageMonitor.DeviceFailureText(ex), true); // 2026-12-07 (аудит 07.12, п. 10): сырой текст — в журнале выше
         }
         finally
         {

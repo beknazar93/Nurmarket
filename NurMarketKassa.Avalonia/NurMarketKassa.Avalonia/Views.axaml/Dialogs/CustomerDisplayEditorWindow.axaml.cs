@@ -568,7 +568,7 @@ public partial class CustomerDisplayEditorWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Редактор экрана покупателя: просмотр на мониторе не открылся: {ex.Message}", "CUSTOMER_DISPLAY");
-            SetStatus(ex.Message);
+            SetStatus(ServerOutageMonitor.DeviceFailureText(ex)); // 2026-12-07 (аудит 07.12, п. 10)
         }
     }
 

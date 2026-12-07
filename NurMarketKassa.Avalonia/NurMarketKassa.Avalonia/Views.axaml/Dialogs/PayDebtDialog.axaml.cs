@@ -357,6 +357,24 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
         private set { _errorMessage = value; OnPropertyChanged(); }
     }
 
+    private bool _canRetryLoad;
+
+    /// <summary>2026-12-06 (аудит 06.12): список клиентов не загрузился — рядом с причиной показывается «Повторить».</summary>
+    public bool CanRetryLoad
+    {
+        get => _canRetryLoad;
+        private set { _canRetryLoad = value; OnPropertyChanged(); }
+    }
+
+    public string RetryLoadLabel => Tr.T("Повторить", "Кайталоо", "Retry", "Tekrarla", "Takrorlash");
+
+    private void RetryLoad_Click(object? sender, RoutedEventArgs e)
+    {
+        CanRetryLoad = false;
+        ErrorMessage = "";
+        _ = EnsureClientsLoadedAsync();
+    }
+
     private string _successMessage = "";
 
     /// <summary>«Оплачено N сом» после успешной оплаты; сбрасывается при следующем действии.</summary>
@@ -410,6 +428,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
     {
         if (_clientsLoaded)
             return;
+        CanRetryLoad = false;
 
         if (OfflineModeHelper.IsServerOutage)
         {
@@ -432,7 +451,10 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
         catch (ServerNotAnsweringException ex)
         {
             if (ex.Throttled)
+            {
                 ErrorMessage = ServerDownMessage(ex);
+                CanRetryLoad = true; // 2026-12-06
+            }
             else
                 SwitchToOfflineDebtPayment();
         }
@@ -443,6 +465,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
         catch (Exception ex)
         {
             ErrorMessage = Tr.T("Не удалось загрузить клиентов: ", "Клиенттерди жүктөө мүмкүн болгон жок: ", "Could not load clients: ", "Müşteriler yüklenemedi: ", "Mijozlarni yuklab bo'lmadi: ") + NurMarketKassa.Services.ServerOutageMonitor.UserText(ex);
+            CanRetryLoad = true; // 2026-12-06: причина выше, следующий шаг — «Повторить»
             PosLogger.Log($"PayDebt clients load failed: {ex}", "WARNING");
         }
     }
@@ -1045,16 +1068,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
             ErrorMessage = DebtPaymentFlow.NoSaleByReceiptText;
             return;
         }
-        // 2026-11-26: «Смешанно» — только кнопкой «Погасить» (поле «Из них безналом»); у строки чека — один способ.
-        if (IsMixedMethod)
-        {
-            ErrorMessage = Tr.T("Смешанную оплату принимайте кнопкой «Погасить» (поле «Из них безналом»). По чеку — наличными или безналом.",
-                "Аралаш төлөмдү «Төлөө» баскычы менен кабыл алыңыз («Анын ичинен накталай эмес» талаасы). Чек боюнча — накталай же накталай эмес.",
-                "Take mixed payments with the “Pay off” button (the “Of which non-cash” field). By receipt — cash or non-cash.",
-                "Karışık ödemeyi «Öde» düğmesiyle alın («Bunun nakitsiz kısmı» alanı). Fiş için — nakit veya nakitsiz.",
-                "Aralash to'lovni «To'lash» tugmasi bilan qabul qiling («Shundan naqd emas» maydoni). Chek bo'yicha — naqd yoki naqd emas.");
-            return;
-        }
+        // 2026-12-07 (владелец): отказ «Смешанно — только кнопкой «Погасить»» (26.11) снят — способ у строки спрашивается в вопросе ниже (Наличные / Безнал / Смешанно).
 
         // 2026-10-18, третий круг ревью: разбор суммы — как у владельца (CashAmountInput: запятая/точка, пробелы).
         if (!CashAmountInput.TryParse(row.AmountToPayText, out var amountDec) || amountDec <= 0m)
@@ -1081,33 +1095,40 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
             return;
         var rowLeftText = DebtPaymentFlow.Money(Math.Max(0, row.Amount - amount));
         var rowAmountText = DebtPaymentFlow.Money(amount);
-        var rowMethod = DebtPaymentFlow.MethodTitle(SelectedMethod);
-        var rowConfirm = Tr.T($"Принять от «{rowClient.Name}» {rowAmountText} по чеку {row.Label} ({rowMethod})?\nОстанется по чеку: {rowLeftText}",
-            $"«{rowClient.Name}» кардардан {row.Label} чек боюнча {rowAmountText} кабыл алынсынбы ({rowMethod})?\nЧек боюнча калды: {rowLeftText}",
-            $"Accept {rowAmountText} from “{rowClient.Name}” for receipt {row.Label} ({rowMethod})?\nLeft on the receipt: {rowLeftText}",
-            $"«{rowClient.Name}» müşterisinden {row.Label} fişi için {rowAmountText} alınsın mı ({rowMethod})?\nFişte kalan: {rowLeftText}",
-            $"«{rowClient.Name}» mijozdan {row.Label} chek uchun {rowAmountText} qabul qilinsinmi ({rowMethod})?\nChekda qolgan: {rowLeftText}");
+        // 2026-12-07 (владелец): способ спрашиваем здесь же — Наличные / Безнал / Смешанно (по умолчанию — выбранный вверху окна), а не берём молча из переключателя.
+        var rowConfirm = Tr.T($"Принять от «{rowClient.Name}» {rowAmountText} по чеку {row.Label}?\nОстанется по чеку: {rowLeftText}",
+            $"«{rowClient.Name}» кардардан {row.Label} чек боюнча {rowAmountText} кабыл алынсынбы?\nЧек боюнча калды: {rowLeftText}",
+            $"Accept {rowAmountText} from “{rowClient.Name}” for receipt {row.Label}?\nLeft on the receipt: {rowLeftText}",
+            $"«{rowClient.Name}» müşterisinden {row.Label} fişi için {rowAmountText} alınsın mı?\nFişte kalan: {rowLeftText}",
+            $"«{rowClient.Name}» mijozdan {row.Label} chek uchun {rowAmountText} qabul qilinsinmi?\nChekda qolgan: {rowLeftText}");
         if (DuplicatePaymentWarning(rowClient, amount) is { Length: > 0 } rowSameAgain)
             rowConfirm += "\n\n" + rowSameAgain; // 2026-11-26: такая же оплата только что принята — возможно, повторное нажатие
-        bool rowConfirmed;
+        // «Смешанно» по чеку — два взноса на pos/sales/{id}/pay-debt/; сервер без этого адреса его не принимает — тогда кнопка скрыта.
+        var rowAllowMixed = MixedMethodAllowed && !_serverSalePayMissing && !string.IsNullOrWhiteSpace(row.Id);
+        DebtMethodChoice? rowChoice;
         _confirmingPayAll = true;
         try
         {
-            rowConfirmed = await PosDialogs.ConfirmYesNoModalAsync(this, rowConfirm,
-                Tr.T("Оплата долга", "Карызды төлөө", "Debt payment", "Borç ödemesi", "Qarzni to'lash"),
-                confirmText: Tr.T($"Принять {rowAmountText}", $"{rowAmountText} кабыл алуу", $"Accept {rowAmountText}",
-                    $"{rowAmountText} al", $"{rowAmountText} qabul qilish")).ConfigureAwait(true);
+            rowChoice = await PayDebtMethodDialog.AskAsync(this, rowConfirm, DebtPaymentFlow.Cents(amountDec),
+                IsMixedMethod && rowAllowMixed ? DebtMethodChoice.Mixed : SelectedMethod,
+                CashMethodAllowed, TransferMethodAllowed, rowAllowMixed, ShowMethodOffHint ? MethodOffHint : null).ConfigureAwait(true);
         }
         finally
         {
             _confirmingPayAll = false;
         }
-        if (!rowConfirmed || _paying || !ReferenceEquals(_selectedClient, rowClient))
+        if (rowChoice is null || _paying || !ReferenceEquals(_selectedClient, rowClient))
             return;
 
         // 2026-10-18, пятый круг (п.10): защита, замок, код, способ, ошибки — общая обёртка RunPaymentAsync.
         await RunPaymentAsync(async method =>
         {
+            if (rowChoice.IsMixed)
+            {
+                // 2026-12-07: смешанно по чеку — наличная часть, затем безналичная (как у «Погасить», но по строке); общий mixId, первая часть не принята — вторая не уходит.
+                await PayMixedAsync(DebtPaymentFlow.MixedCashPart(amountDec, rowChoice.NonCash), rowChoice.NonCash, row).ConfigureAwait(true);
+                return;
+            }
             // 2026-10-18, десятый круг (п.3): «Оплатить» у строки — ВСЕГДА оплата этого чека (pos/sales/{id}/pay-debt/, запись с
             // SaleId), даже если строка одна. Раньше (2026-09-28) при одном долге шли «одной суммой» — тогда ещё не было адреса
             // по чеку (BE-12). «Одной суммой» осталось только запасным: сервер без адреса по чеку и строка одна (как 1.17.58);
@@ -1141,7 +1162,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
                 double? left = !reloaded ? null : fresh is null ? 0 : fresh.RemainingUnknown ? null : fresh.Amount;
                 SuccessMessage = DebtPaymentRunner.SuccessText(paid, left, bySale: true, owner: false);
             }
-        }, $"sale {row.Id}").ConfigureAwait(true);
+        }, $"sale {row.Id}", rowChoice.Method).ConfigureAwait(true);
     }
 
     /// <summary>Старый путь оплаты одной строки долга — по взносам сделки (сервер без pay-debt). null — оплата не начиналась,

@@ -761,7 +761,7 @@ public static class ProductActionPlan
         {
             PosLogger.Log($"Действие с товаром: «{s.Product.Title}» не создан ({ex.Message}).", "WARNING");
             return new ProductActions.Result(false, T($"«{s.Product.Title}» не создан: ", $"«{s.Product.Title}» түзүлгөн жок: ", $"“{s.Product.Title}” not created: ",
-                $"«{s.Product.Title}» oluşturulmadı: ", $"«{s.Product.Title}» yaratilmadi: ") + ex.Message);
+                $"«{s.Product.Title}» oluşturulmadı: ", $"«{s.Product.Title}» yaratilmadi: ") + ServerOutageMonitor.UserText(ex));
         }
     }
 

@@ -200,6 +200,6 @@ internal static class OneCExportLoader
     {
         PosLogger.Log($"Выгрузка в 1С: «{what}» не загружено: {ex.Message}", "WARNING");
         return what + ": " + L("не удалось загрузить — раздел пропущен (", "жүктөө мүмкүн болгон жок — бөлүм өткөрүлдү (", "could not be loaded — section skipped (",
-            "yüklenemedi — bölüm atlandı (", "yuklab bo'lmadi — bo'lim o'tkazib yuborildi (") + ex.Message + ")";
+            "yüklenemedi — bölüm atlandı (", "yuklab bo'lmadi — bo'lim o'tkazib yuborildi (") + ServerOutageMonitor.FileFailureText(ex) + ")";
     }
 }

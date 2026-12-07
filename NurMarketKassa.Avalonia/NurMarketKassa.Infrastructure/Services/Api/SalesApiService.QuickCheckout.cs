@@ -52,7 +52,7 @@ public interface IPosQuickCheckoutApi
 
 /// <summary>2026-11-02 (К2-09): ответ <c>GET api/main/idempotency/{key}/</c> на стенде NBS: <c>{found: true, state: "done", endpoint: "POST /main/pos/sales/{id}/return/", status_code: 200, code: null}</c>;
 /// неизвестный ключ — 404 <c>{found: false, code: "idempotency_key_not_found"}</c>. Другие значения <c>state</c> (операция ещё идёт) и коды ошибок на стенде не воспроизводились.</summary>
-public sealed record IdempotencyRecord(bool Found, string? State, int? StatusCode, string? Code, string? Endpoint)
+public sealed record IdempotencyRecord(bool Found, string? State, int? StatusCode, string? Code, string? Endpoint, string? SaleId = null)
 {
     /// <summary>Операция завершена и сохранённый ответ — успех (2xx). Только при этом возврат считается проведённым.</summary>
     public bool IsSuccess => Found && string.Equals(State, "done", StringComparison.OrdinalIgnoreCase) && StatusCode is >= 200 and < 300;
@@ -130,7 +130,35 @@ public sealed partial class SalesApiService : IPosQuickCheckoutApi
             return null;
         string? Str(string name) => response.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : null;
         int? status = int.TryParse(Str("status_code") ?? Str("response_status"), out var code) ? code : null;
-        return new IdempotencyRecord(found.ValueKind == JsonValueKind.True, Str("state"), status, Str("code"), Str("endpoint"));
+        return new IdempotencyRecord(found.ValueKind == JsonValueKind.True, Str("state"), status, Str("code"), Str("endpoint"), ReadSaleId(response));
+    }
+
+    /// <summary>2026-12-07 (ревью денег): номер продажи из записи ключа, если сервер его отдаёт (поля sale_id / object_id / resource_id или id внутри response / result / sale). На стенде NBS формат
+    /// не подтверждён: нет поля — null, и чек закрывается без номера (возврат по нему — через поиск чека на сервере).</summary>
+    internal static string? ReadSaleId(JsonElement response)
+    {
+        static string? Id(JsonElement e, params string[] names)
+        {
+            if (e.ValueKind != JsonValueKind.Object)
+                return null;
+            foreach (var name in names)
+                if (e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number && v.ToString() is { Length: > 0 } s)
+                    return s;
+            return null;
+        }
+
+        if (Id(response, "sale_id", "object_id", "resource_id") is { } direct)
+            return direct;
+        foreach (var holder in new[] { "response", "result", "sale", "response_body" })
+        {
+            if (!response.TryGetProperty(holder, out var inner) || inner.ValueKind != JsonValueKind.Object)
+                continue;
+            if (Id(inner, "sale_id", "id") is { } nested)
+                return nested;
+            if (inner.TryGetProperty("sale", out var sale) && Id(sale, "id") is { } deeper)
+                return deeper;
+        }
+        return null;
     }
 
     public async Task<IdempotencyOutcome> PosIdempotencyLookupAsync(string idempotencyKey, CancellationToken ct = default)

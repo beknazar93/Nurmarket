@@ -284,7 +284,7 @@ public static class ProductActions
                     $"“{product.Title}”: the connection to the server was lost — it is unknown whether the stock change went through. Press again: the till will first check the previous change and will not add the stock twice.",
                     $"«{product.Title}»: sunucu bağlantısı koptu — stok değişikliğinin yapılıp yapılmadığı bilinmiyor. Tekrar basın: kasa önce önceki değişikliği kontrol eder ve stoğu iki kez eklemez.",
                     $"«{product.Title}»: server bilan aloqa uzildi — qoldiq o'zgarishi o'tgani noma'lum. Yana bosing: kassa avval oldingi o'zgarishni tekshiradi va qoldiqni ikki marta qo'shmaydi."));
-            return new Result(false, T("Не удалось изменить остаток: ", "Калдыкты өзгөртүү мүмкүн болгон жок: ", "Couldn't change the stock: ", "Stok değiştirilemedi: ", "Qoldiqni o'zgartirib bo'lmadi: ") + ex.Message);
+            return new Result(false, T("Не удалось изменить остаток: ", "Калдыкты өзгөртүү мүмкүн болгон жок: ", "Couldn't change the stock: ", "Stok değiştirilemedi: ", "Qoldiqni o'zgartirib bo'lmadi: ") + ServerOutageMonitor.UserText(ex));
         }
 
         StockSyncService.ApplyQuantityToTileOnUi(product, target, product.MustWeigh);
@@ -327,7 +327,7 @@ public static class ProductActions
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             PosLogger.Log($"Действие с товаром: «{product.Title}» — {what} не сохранено ({ex.Message}).", "WARNING");
-            return new Result(false, T("Сервер не сохранил: ", "Сервер сактаган жок: ", "The server didn't save it: ", "Sunucu kaydetmedi: ", "Server saqlamadi: ") + ex.Message, Duplicate: ServerBarcodeErrors.TryDuplicate(ex));
+            return new Result(false, T("Сервер не сохранил: ", "Сервер сактаган жок: ", "The server didn't save it: ", "Sunucu kaydetmedi: ", "Server saqlamadi: ") + ServerOutageMonitor.UserText(ex), Duplicate: ServerBarcodeErrors.TryDuplicate(ex));
         }
         RequestCatalogRefresh?.Invoke();
         // 2026-10-27 (цена склад-касса): RequestCatalogRefresh идёт через проверку «версии» каталога, а она не замечает смену цены —

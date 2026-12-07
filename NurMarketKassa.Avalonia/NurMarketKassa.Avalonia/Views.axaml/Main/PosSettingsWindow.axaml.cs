@@ -1728,7 +1728,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                         "Бонус пайызы ушул кассада сакталды, бирок сервердеги дүкөн жөндөөсүндө эмес: ",
                         "The bonus percentage was saved on this till but not in the shop settings on the server: ",
                         "Bonus yüzdesi bu kasada kaydedildi ama sunucudaki mağaza ayarlarında değil: ",
-                        "Bonus foizi shu kassada saqlandi, lekin serverdagi do'kon sozlamasida emas: ") + ex.Message;
+                        "Bonus foizi shu kassada saqlandi, lekin serverdagi do'kon sozlamasida emas: ") + ServerOutageMonitor.UserText(ex);
                 ShowLoyaltyStatus(text);
                 // 2026-12-04: сохранение теперь и при уходе с поля/закрытии окна — окно сообщения только пока настройки на экране.
                 if (IsVisible)
@@ -2136,7 +2136,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 _scaleView.SaveStatusText.Text = Tr.T("Настройки не сохранены.", "Жөндөөлөр сакталган жок.", "Settings not saved.", "Ayarlar kaydedilmedi.", "Sozlamalar saqlanmadi.");
-                PosMessageBox.Show(ex.Message, Tr.T("Настройки весов", "Тараза жөндөөлөрү", "Scale settings", "Tartı ayarları", "Tarozi sozlamalari"), MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                PosMessageBox.Show(ServerOutageMonitor.UserText(ex), Tr.T("Настройки весов", "Тараза жөндөөлөрү", "Scale settings", "Tartı ayarları", "Tarozi sozlamalari"), MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 return false;
             }
 
@@ -2257,7 +2257,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 _printView.SaveStatusText.Text = Tr.T("Настройки не сохранены.", "Жөндөөлөр сакталган жок.", "Settings not saved.", "Ayarlar kaydedilmedi.", "Sozlamalar saqlanmadi.");
-                PosMessageBox.Show(ex.Message, Tr.T("Настройки печати", "Басып чыгаруу жөндөөлөрү", "Print settings", "Yazdırma ayarları", "Chop etish sozlamalari"), MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                PosMessageBox.Show(ServerOutageMonitor.UserText(ex), Tr.T("Настройки печати", "Басып чыгаруу жөндөөлөрү", "Print settings", "Yazdırma ayarları", "Chop etish sozlamalari"), MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 return false;
             }
 
@@ -2706,7 +2706,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
             catch (Exception ex)
             {
-                ShowScaleAlert(Tr.T("Ошибка весов: ", "Тараза катасы: ", "Scale error: ", "Tartı hatası: ", "Tarozi xatosi: ") + ex.Message, true);
+                ShowScaleAlert(Tr.T("Ошибка весов: ", "Тараза катасы: ", "Scale error: ", "Tartı hatası: ", "Tarozi xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex), true);
             }
             finally
             {
@@ -2827,7 +2827,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 PosLogger.Log($"Дисплей цены: поиск не удался: {ex}", "POLE_DISPLAY");
-                ShowPoleDisplayAlert(Tr.T("Поиск не удался: ", "Издөө ишке ашкан жок: ", "Search failed: ", "Arama başarısız: ", "Qidiruv amalga oshmadi: ") + ex.Message, true);
+                ShowPoleDisplayAlert(Tr.T("Поиск не удался: ", "Издөө ишке ашкан жок: ", "Search failed: ", "Arama başarısız: ", "Qidiruv amalga oshmadi: ") + ServerOutageMonitor.DeviceFailureText(ex), true);
             }
             finally
             {

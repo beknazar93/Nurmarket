@@ -106,11 +106,12 @@ public sealed partial class SyncService
                     PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — по ключу продажа на сервере уже проведена (первая отправка прошла) — чек закрыт без повторной отправки.", "OFFLINE");
                     OfflinePendingSalesStore.Update(entry.Id, e => e.CheckoutCompleted = true);
                     await ResyncStockAfterReplayAsync(entry, ct).ConfigureAwait(false);
-                    return (true, null);
+                    return (true, record.SaleId); // 2026-12-07: номер продажи — если сервер отдал его в записи ключа (иначе чек закрывается без номера)
                 }
 
                 OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
-                throw new ReplayDeferredException(CheckoutIdempotency.ConflictReviewText()) { NeedsReview = true };
+                // 2026-12-07: ключ занят, а исход по нему не узнали (или он не успех) — продажа могла быть проведена первой отправкой: «исход неизвестен», не «отклонён»
+                throw new ReplayDeferredException(CheckoutIdempotency.ConflictReviewText()) { NeedsReview = true, OutcomeUnknown = record is not { IsFailure: true } };
             }
             // 2026-10-04: 409/423/425 — «запрос с этим ключом ещё выполняется» (первая отправка ещё
             // обрабатывается сервером): это не отказ по существу, старым путём идти нельзя — он создал
@@ -322,4 +323,70 @@ public sealed partial class SyncService
             body["cashbox"] = entry.CashboxId!.Trim();
         return body;
     }
+
+    /// <summary>2026-12-07 (аудит 07.12, дыра №1; ревью денег): чек с неизвестным исходом («возможно проведён», см. <see cref="OfflineSaleEntry.OutcomeUnknown"/>) сверяется с сервером по ключу повтора (GET idempotency/{key}, ключ = id записи).
+    /// Продажа есть — чек закрывается как после обычной отправки (номер продажи — если сервер отдал его; баллы, журнал соседних касс, оповещение фоновой отправки; повторной отправки и двойного счёта наличных нет).
+    /// Сохранён отказ сервера — исход известен: «отклонён». Ключа нет («found: false») — НЕ окончательный ответ: после 409 idempotency_conflict ключ мог не сохраниться (сервер хранит ключи ограниченно или по пользователю),
+    /// поэтому чек остаётся «исход неизвестен» с честным текстом, решает человек. Нет ответа — то же. Только чеки быстрого пути: у старого (корзина) и пакетного путей ключ другой, их по этому ключу не сверить.</summary>
+    internal async Task ReconcileOutcomeUnknownAsync(CancellationToken ct)
+    {
+        if (_sales is not IPosQuickCheckoutApi quickApi)
+            return;
+        var now = DateTimeOffset.Now;
+        var asked = 0;
+        foreach (var entry in OfflineDatabase.LoadByStatus([OfflineSaleEntry.Failed]).Where(OfflinePendingSalesStore.IsOutcomeUnknown).ToList())
+        {
+            if (!entry.QuickCheckoutAttempted || entry.CheckoutSubmittedAt is not null || !string.IsNullOrWhiteSpace(entry.SyncCartId) || entry.BatchCheckoutAttempted)
+                continue;
+            // «ключа нет» уже слышали недавно — не спрашиваем каждый проход (и не даём таким чекам занять все 5 мест)
+            if (entry.OutcomeCheckedAt is { } checkedAt && now - checkedAt < OutcomeRecheckEvery)
+                continue;
+            if (++asked > 5)
+                break;
+            IdempotencyRecord? record;
+            try { record = await quickApi.PosIdempotencyRecordAsync(entry.Id, ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { PosLogger.Log($"OFFLINE reconcile: чек {entry.Id} — исход по ключу не узнали: {ex.Message}", "WARNING"); continue; }
+
+            if (record is { IsSuccess: true } && (record.Endpoint is null || record.Endpoint.Contains("checkout", StringComparison.OrdinalIgnoreCase)))
+            {
+                PosLogger.Log($"OFFLINE reconcile: чек {entry.Id} — по ключу продажа на сервере уже проведена (продажа {record.SaleId ?? "без номера"}), чек закрыт без повторной отправки.", "OFFLINE");
+                OfflinePendingSalesStore.Update(entry.Id, e => { e.CheckoutCompleted = true; e.OutcomeUnknown = false; e.ReviewNeeded = false; });
+                await ResyncStockAfterReplayAsync(entry, ct).ConfigureAwait(false);
+                OfflinePendingSalesStore.MarkSynced(entry.Id, record.SaleId);
+                OfflinePendingSalesStore.RemoveSynced(entry.Id);
+                Interlocked.Increment(ref _replayedCount);
+                if (entry.BackgroundSend)
+                    BackgroundCheckoutNotice.RaiseSent(entry.Id, record.SaleId);
+                Lan.LanJournal.PublishUploaded(entry.Id, record.SaleId);
+            }
+            else if (record is { IsFailure: true })
+            {
+                PosLogger.Log($"OFFLINE reconcile: чек {entry.Id} — по ключу сохранён отказ сервера — исход известен, чек отклонён.", "OFFLINE");
+                OfflinePendingSalesStore.Update(entry.Id, e => e.OutcomeUnknown = false);
+            }
+            else if (record is { Found: false })
+            {
+                PosLogger.Log($"OFFLINE reconcile: чек {entry.Id} — по ключу продажи не нашли, но ключ ранее давал конфликт: исход остаётся неизвестным, решает человек.", "OFFLINE");
+                OfflinePendingSalesStore.Update(entry.Id, e =>
+                {
+                    e.OutcomeCheckedAt = DateTimeOffset.Now;
+                    if (e.LastError?.Contains(NotFoundNoteMarker, StringComparison.Ordinal) != true)
+                        e.LastError = NotFoundNote() + " " + e.LastError;
+                });
+            }
+        }
+    }
+
+    private static readonly TimeSpan OutcomeRecheckEvery = TimeSpan.FromMinutes(10);
+
+    private const string NotFoundNoteMarker = "[key not found]";
+
+    private static string NotFoundNote() => Tr.T(
+        "[key not found] Сервер по ключу чека продажу не нашёл, но ключ уже занимал другой запрос — окончательно сказать, что продажи нет, нельзя. Проверьте «Продажи» на сайте: есть продажа — «Проведён на сервере», нет — «Отправить».",
+        "[key not found] Сервер чектин ачкычы боюнча сатууну таппады, бирок ачкычты башка өтүнүч ээлеп турган — сатуу жок деп так айтууга болбойт. Сайттагы «Сатууларды» текшериңиз: сатуу бар болсо — «Серверде өткөрүлгөн», жок болсо — «Жөнөтүү».",
+        "[key not found] The server found no sale under the receipt key, but the key was already taken by another request — it cannot be said for certain that there is no sale. Check “Sales” on the website: if the sale is there — “Posted on the server”, if not — “Send”.",
+        "[key not found] Sunucu fiş anahtarıyla satış bulamadı ama anahtar başka bir istek tarafından alınmıştı — satış olmadığı kesin söylenemez. Sitedeki «Satışlar»ı kontrol edin: satış varsa «Sunucuda işlendi», yoksa «Gönder».",
+        "[key not found] Server chek kaliti bo'yicha sotuvni topmadi, lekin kalitni boshqa so'rov band qilgan edi — sotuv yo'q deb aniq aytib bo'lmaydi. Saytdagi «Sotuvlar»ni tekshiring: sotuv bor bo'lsa — «Serverda o'tkazilgan», yo'q bo'lsa — «Yuborish».");
+
 }

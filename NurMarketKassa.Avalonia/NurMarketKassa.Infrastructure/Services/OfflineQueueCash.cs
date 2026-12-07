@@ -24,7 +24,9 @@ public sealed record OfflineQueueCashSnapshot(string? ShiftId, IReadOnlyDictiona
 /// </summary>
 public static class OfflineQueueCash
 {
-    private static readonly string[] QueueStatuses = [OfflineSaleEntry.PendingSync, OfflineSaleEntry.Syncing];
+    // 2026-12-06 (аудит 06.12, дыра №1): и чеки, которые сервер не принял («Ошибка отправки» / «Требует проверки»): деньги покупателем отданы и лежат в ящике,
+    // а в остаток сервера такой чек не попадёт, пока его не повторят или не закроют вручную.
+    private static readonly string[] QueueStatuses = [OfflineSaleEntry.PendingSync, OfflineSaleEntry.Syncing, OfflineSaleEntry.Failed];
 
     /// <summary>Наличные чеков очереди смены <paramref name="shiftId"/>, ещё не отправленных на сервер.
     /// Автономные продажи (их некуда отправлять) тоже здесь — остаток кассы автономного режима растёт
@@ -40,6 +42,14 @@ public static class OfflineQueueCash
             foreach (var entry in OfflineDatabase.LoadByStatus(QueueStatuses))
             {
                 if (!string.Equals(entry.ShiftId, shiftId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                // 2026-12-06: «Ошибка отправки» — только если сервер чек не проводил (проведённый уже в остатке сервера); закрытые вручную имеют статус Synced и сюда не попадают
+                if (string.Equals(entry.Status, OfflineSaleEntry.Failed, StringComparison.OrdinalIgnoreCase)
+                    && (entry.CheckoutCompleted || entry.IsAutonomous || entry.ClosedWithoutSendAt is not null))
+                    continue;
+                // 2026-12-07 (аудит 07.12, дыра №1): «исход неизвестен» (отправка начиналась, ответа нет) — сервер мог УЖЕ провести этот чек, и тогда его наличные в остатке сервера есть:
+                // прибавить их второй раз нельзя («Касса:» и «должно быть в ящике» завышались). Они названы отдельно в закрытии смены (RejectedReceiptsSummary), решает сверка по ключу или человек.
+                if (OfflinePendingSalesStore.IsOutcomeUnknown(entry))
                     continue;
 
                 decimal cash;

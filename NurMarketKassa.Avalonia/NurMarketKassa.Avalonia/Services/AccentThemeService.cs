@@ -302,10 +302,11 @@ public static class AccentThemeService
                 PanelSoft = "#DCE5F2", Input = "#FFFFFF", InputAlt = "#EEF3FA",
                 Border = "#C3D0E4", BorderStrong = "#8FA4C4",
                 Text = "#0B1B33", TextMuted = "#27405F", TextSoft = "#4C6685",
-                Accent = "#2563EB", AccentStrong = "#1D4ED8", AccentSoft = "#DBE7FE", AccentForeground = "#FFFFFF",
+                // 2026-12-06 (аудит 06.12, п. 9): главная кнопка («Оплатить») и выбранное — фирменный жёлтый, как в остальных видах (раньше в «Сенсорной» был синий, и кнопка меняла цвет вместе с темой).
+                Accent = "#FFB208", AccentStrong = "#E69F00", AccentSoft = "#FFF1DB", AccentForeground = "#191919",
                 TileBg = "#FFFFFF", TileBorder = "#CBD8EC", Price = "#1D4ED8", Meta = "#576478", Stock = "#27405F",
-                TabBg = "#DCE5F2", TabBgHover = "#C3D0E4", TabBgSelected = "#2563EB", TabBorderSelected = "#1D4ED8",
-                Focus = "#2563EB", Money = "#0B1B33", SurfaceSubtle = "#F3F7FC",
+                TabBg = "#DCE5F2", TabBgHover = "#C3D0E4", TabBgSelected = "#FFB208", TabBorderSelected = "#E69F00",
+                Focus = "#191919", Money = "#0B1B33", SurfaceSubtle = "#F3F7FC",
             },
             BaseDark with
             {
@@ -313,10 +314,10 @@ public static class AccentThemeService
                 PanelSoft = "#1F2C42", Input = "#131C2B", InputAlt = "#182336",
                 Border = "#28374F", BorderStrong = "#3D5271",
                 Text = "#EAF1FB", TextMuted = "#C3D3E8", TextSoft = "#8DA3C0",
-                Accent = "#3B82F6", AccentStrong = "#60A5FA", AccentSoft = "#16233A", AccentForeground = "#04101F",
+                Accent = "#FFB208", AccentStrong = "#FFC84D", AccentSoft = "#3A2D10", AccentForeground = "#191919", // 2026-12-06: фирменный жёлтый (см. выше)
                 TileBg = "#182336", TileBorder = "#28374F", Price = "#93C5FD", Meta = "#8DA3C0", Stock = "#C3D3E8",
-                TabBg = "#182336", TabBgHover = "#1F2C42", TabBgSelected = "#3B82F6", TabBorderSelected = "#2563EB",
-                Focus = "#3B82F6", Money = "#EAF1FB", SurfaceSubtle = "#131C2B",
+                TabBg = "#182336", TabBgHover = "#1F2C42", TabBgSelected = "#FFB208", TabBorderSelected = "#FFC84D",
+                Focus = "#FFB208", Money = "#EAF1FB", SurfaceSubtle = "#131C2B",
             },
             ButtonRadius: 14, CardRadius: 18, FontSize: 16,
             TileWidth: 248, TileHeight: 268, TilePhotoHeight: 96,

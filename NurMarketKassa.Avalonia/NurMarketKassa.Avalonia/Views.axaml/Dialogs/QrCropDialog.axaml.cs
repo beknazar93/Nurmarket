@@ -51,7 +51,7 @@ public partial class QrCropDialog : Window
         }
         catch (Exception ex)
         {
-            ShowError(Tr.T("Не удалось открыть изображение: ", "Сүрөттү ачуу мүмкүн болгон жок: ", "Could not open the image: ", "Görsel açılamadı: ", "Rasmni ochib bo'lmadi: ") + ex.Message);
+            ShowError(Tr.T("Не удалось открыть изображение: ", "Сүрөттү ачуу мүмкүн болгон жок: ", "Could not open the image: ", "Görsel açılamadı: ", "Rasmni ochib bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 
@@ -160,7 +160,7 @@ public partial class QrCropDialog : Window
         }
         catch (Exception ex)
         {
-            ShowError(Tr.T("Не удалось сохранить QR-код: ", "QR-кодду сактоо мүмкүн болгон жок: ", "Could not save the QR code: ", "QR kodu kaydedilemedi: ", "QR-kodni saqlab bo'lmadi: ") + ex.Message);
+            ShowError(Tr.T("Не удалось сохранить QR-код: ", "QR-кодду сактоо мүмкүн болгон жок: ", "Could not save the QR code: ", "QR kodu kaydedilemedi: ", "QR-kodni saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 

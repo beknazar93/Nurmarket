@@ -320,7 +320,7 @@ public sealed class ProductMergeWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"Слияние товаров: поиск групп не удался ({ex.Message}).", "WARNING");
-            _status.Text = T("Не удалось просмотреть каталог: " + ex.Message, "Каталогду карап чыгуу мүмкүн болгон жок: " + ex.Message, "Could not scan the catalog: " + ex.Message, "Katalog taranamadı: " + ex.Message, "Katalogni ko'rib bo'lmadi: " + ex.Message);
+            _status.Text = T("Не удалось просмотреть каталог: " + ServerOutageMonitor.UserText(ex), "Каталогду карап чыгуу мүмкүн болгон жок: " + ServerOutageMonitor.UserText(ex), "Could not scan the catalog: " + ServerOutageMonitor.UserText(ex), "Katalog taranamadı: " + ServerOutageMonitor.UserText(ex), "Katalogni ko'rib bo'lmadi: " + ServerOutageMonitor.UserText(ex));
         }
         finally
         {
@@ -758,7 +758,7 @@ public sealed class ProductMergeWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _status.Text = T("Не удалось запомнить отказ: " + ex.Message, "Баш тартууну эстеп калуу мүмкүн болгон жок: " + ex.Message, "Could not remember the choice: " + ex.Message, "Seçim kaydedilemedi: " + ex.Message, "Tanlovni eslab qolib bo'lmadi: " + ex.Message);
+            _status.Text = T("Не удалось запомнить отказ: " + ServerOutageMonitor.UserText(ex), "Баш тартууну эстеп калуу мүмкүн болгон жок: " + ServerOutageMonitor.UserText(ex), "Could not remember the choice: " + ServerOutageMonitor.UserText(ex), "Seçim kaydedilemedi: " + ServerOutageMonitor.UserText(ex), "Tanlovni eslab qolib bo'lmadi: " + ServerOutageMonitor.UserText(ex));
         }
         RenderList();
         RenderDetail();
@@ -872,7 +872,7 @@ public sealed class ProductMergeWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"Слияние товаров: план не сохранён ({ex.Message}).", "WARNING");
-            _status.Text = T("Не удалось сохранить план: " + ex.Message, "Планды сактоо мүмкүн болгон жок: " + ex.Message, "Could not save the plan: " + ex.Message, "Plan kaydedilemedi: " + ex.Message, "Rejani saqlab bo'lmadi: " + ex.Message);
+            _status.Text = T("Не удалось сохранить план: " + ServerOutageMonitor.UserText(ex), "Планды сактоо мүмкүн болгон жок: " + ServerOutageMonitor.UserText(ex), "Could not save the plan: " + ServerOutageMonitor.UserText(ex), "Plan kaydedilemedi: " + ServerOutageMonitor.UserText(ex), "Rejani saqlab bo'lmadi: " + ServerOutageMonitor.UserText(ex));
         }
     }
 

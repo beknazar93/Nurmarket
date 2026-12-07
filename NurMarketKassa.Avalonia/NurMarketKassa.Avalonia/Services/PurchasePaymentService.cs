@@ -24,6 +24,9 @@ public enum PurchasePayKind
     Partial,
     /// <summary>В долг поставщику: приход payment_type=debt, сделка-долг на всю сумму со сроком.</summary>
     Debt,
+    /// <summary>2026-12-06 (ТЗ «склад лучше UMAG», волна 5): товар на реализации (консигнация). Приход payment_type=debt, но сделка-долг НЕ создаётся и денег нет —
+    /// в комментарии прихода метка «[Консигнация]», запись в журнале закупок этого ПК (ConsignmentDoc). Долг за проданное начисляется позже (окно «Консигнация»).</summary>
+    Consignment,
 }
 
 public sealed record PurchasePayment(PurchasePayKind Kind, double PaidNow, int DueDays, bool PartialFromDrawer, string? CashboxId, string? CashboxName);
@@ -74,7 +77,7 @@ internal static class PurchasePaymentService
         var note = new PurchaseReceiptNote
         {
             ReceiptId = result.ReceiptId ?? "", SupplierId = supplier.Id, SupplierName = supplier.Name, Total = total, OrderId = orderId,
-            PayKind = pay.Kind switch { PurchasePayKind.Cash => "cash", PurchasePayKind.Drawer => "drawer", PurchasePayKind.Partial => "partial", _ => "debt" },
+            PayKind = pay.Kind switch { PurchasePayKind.Cash => "cash", PurchasePayKind.Drawer => "drawer", PurchasePayKind.Partial => "partial", PurchasePayKind.Consignment => "consignment", _ => "debt" },
             CreatedAt = bg?.ReceivedAt ?? result.ReceiptAt ?? DateTime.Now,
         };
 
@@ -92,6 +95,34 @@ internal static class PurchasePaymentService
                     note.MoneyProblem = !debt.Recorded;
                     if (!debt.Recorded)
                         bg?.Problems.Add(SupplierDebtRecorder.ResultText(debt));
+                }
+                break;
+            }
+            case PurchasePayKind.Consignment:
+            {
+                // 2026-12-06 (консигнация): денег и долга при приёмке нет — только запись в журнал консигнации (метка, не долг). Повтор финишера запись не затирает
+                // (Register находит приход по номеру). Не записалось — приход всё равно виден по метке «[Консигнация]» в комментарии на сервере: только предупреждение.
+                note.Paid = 0;
+                note.Debt = 0;
+                var lines = result.PostedLines.Where(l => !string.IsNullOrWhiteSpace(l.ProductId))
+                    .Select(l => new ConsignmentLine { ProductId = l.ProductId!, Name = l.ProductName, Unit = l.Unit ?? "", Qty = l.Quantity, Price = l.PurchasePrice }).ToList();
+                var problem = ConsignmentService.Register(result.ReceiptId ?? "", supplier.Id, supplier.Name, bg?.ReceivedAt ?? result.ReceiptAt ?? DateTime.Now,
+                    result.ReceiptNumber ?? "", lines);
+                summary += "\n" + T("Приход на реализации: долг не записан. Начислить долг за проданное можно в «Закупки → Консигнация».",
+                    "Сатууга алынган кирүү: карыз жазылган жок. Сатылганы үчүн карызды «Сатып алуулар → Консигнация» бөлүмүндө эсептесе болот.",
+                    "Goods on consignment: no debt was recorded. You can charge the debt for what was sold in “Purchases → Consignment”.",
+                    "Konsinyasyon girişi: borç kaydedilmedi. Satılan için borcu «Satın alma → Konsinyasyon»da tahakkuk ettirebilirsiniz.",
+                    "Sotuvga olingan kirim: qarz yozilmadi. Sotilgani uchun qarzni «Xaridlar → Konsignatsiya»da hisoblash mumkin.");
+                if (problem is not null)
+                {
+                    var text = T($"Запись о приходе на реализации не сохранена на этом компьютере ({problem}). Приход помечен «{ConsignmentRules.Marker}» на сервере — окно «Консигнация» найдёт его там.",
+                        $"Сатууга алынган кирүү жөнүндө жазуу бул компьютерде сакталган жок ({problem}). Кирүү серверде «{ConsignmentRules.Marker}» деп белгиленген — «Консигнация» терезеси аны ошол жактан табат.",
+                        $"The consignment record was not saved on this computer ({problem}). The delivery is marked “{ConsignmentRules.Marker}” on the server — the Consignment window will find it there.",
+                        $"Konsinyasyon kaydı bu bilgisayara kaydedilmedi ({problem}). Giriş sunucuda «{ConsignmentRules.Marker}» olarak işaretli — Konsinyasyon penceresi onu oradan bulur.",
+                        $"Konsignatsiya yozuvi bu kompyuterda saqlanmadi ({problem}). Kirim serverda «{ConsignmentRules.Marker}» deb belgilangan — Konsignatsiya oynasi uni o'sha yerdan topadi.");
+                    summary += "\n" + text;
+                    warning = true;
+                    bg?.Problems.Add(text);
                 }
                 break;
             }
@@ -226,7 +257,8 @@ internal static class PurchasePaymentService
 
     /// <summary>Оплаченная часть — из ящика смены: обычное «Изъятие» смены (тот же путь, что кнопка «Изъятие»: смена, Z-отчёт, сервер
     /// shift_drawer_outflow), номер операции = номер прихода — повторная отправка не задвоит.</summary>
-    private static (bool Ok, string Text) DrawerWithdrawal(PurchaseReceivingService.Supplier supplier, string? receiptId, double paid, PurchaseFinishContext? bg = null)
+    // 2026-12-06: internal (было private) — те же шаги денег зовёт «Быстрая приёмка» (QuickReceiptService), без копии кода.
+    internal static (bool Ok, string Text) DrawerWithdrawal(PurchaseReceivingService.Supplier supplier, string? receiptId, double paid, PurchaseFinishContext? bg = null)
     {
         try
         {
@@ -288,7 +320,7 @@ internal static class PurchasePaymentService
 
     /// <summary>Оплаченная часть — расход из кассы компании (программа владельца): POST construction/cashflows/ с source_id = номер прихода.
     /// Перед отправкой и после обрыва — поиск расхода с этим source_id (GET), второй не создаётся.</summary>
-    private static async Task<(bool Ok, string Text)> CompanyExpenseAsync(PurchaseReceivingService.Supplier supplier, string? receiptId, double paid,
+    internal static async Task<(bool Ok, string Text)> CompanyExpenseAsync(PurchaseReceivingService.Supplier supplier, string? receiptId, double paid,
         string? cashboxId, string? cashboxName)
     {
         string Failed(string why) => T($"Оплата {MoneyText.Som(paid)} поставщику не записана в кассу ({why}) — запишите расход на сайте NurCRM вручную.",

@@ -96,7 +96,7 @@ public partial class ReceiptHistoryWindow
         catch (Exception ex)
         {
             PosLogger.Log($"История чеков: гарантийный талон не напечатан: {ex}", "PRINTER");
-            ShowAction(Tr.T("Не удалось напечатать талон: ", "Талонду басып чыгаруу мүмкүн болгон жок: ", "Could not print the warranty card: ", "Garanti belgesi yazdırılamadı: ", "Talonni chop etib bo'lmadi: ") + ex.Message, ok: false);
+            ShowAction(Tr.T("Не удалось напечатать талон: ", "Талонду басып чыгаруу мүмкүн болгон жок: ", "Could not print the warranty card: ", "Garanti belgesi yazdırılamadı: ", "Talonni chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex), ok: false);
         }
     }
 

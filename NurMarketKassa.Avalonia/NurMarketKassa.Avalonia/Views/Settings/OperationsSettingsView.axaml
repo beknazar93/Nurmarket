@@ -125,6 +125,15 @@
           </StackPanel>
         </Border>
 
+        <!-- 2026-12-06 (ТЗ «Склад лучше UMAG», волна 1): «Ревизия вслепую» (UserPreferences.RevisionBlind, WarehouseWindow.Revision*.cs, RevisionBlindRules). Тексты — в коде (RefreshShiftCloseUi). -->
+        <Border Classes="SettingsCard" Padding="16">
+          <StackPanel Spacing="8">
+            <TextBlock x:Name="RevisionBlindTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
+            <CheckBox x:Name="RevisionBlindCheck" Classes="ToggleSwitch" IsCheckedChanged="RevisionBlind_Changed"/>
+            <TextBlock x:Name="RevisionBlindDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+          </StackPanel>
+        </Border>
+
         <!-- 2026-11-08 (запрос владельца): автоотметка сотрудника в табеле (UserPreferences.StaffAutoMarkMode, StaffAutoMark). Тексты — в коде (RefreshAutoMarkUi). -->
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">

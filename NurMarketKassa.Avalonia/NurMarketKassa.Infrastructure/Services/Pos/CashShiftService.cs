@@ -338,11 +338,11 @@ public sealed class CashShiftService : ICashShiftService
             return CashShiftOperationResult.Success(
                 openingCash,
                 isOffline: true,
-                infoMessage: Tr.T($"Смена открыта без связи ({ex.Message}). Она будет передана на сервер, как только появится связь; повторно открывать не нужно.",
-                    $"Смена байланышсыз ачылды ({ex.Message}). Байланыш пайда болгондо серверге өткөрүлөт; кайра ачуунун кереги жок.",
-                    $"Shift opened without a connection ({ex.Message}). It will be handed to the server as soon as there is a connection; no need to open it again.",
-                    $"Vardiya bağlantısız açıldı ({ex.Message}). Bağlantı gelir gelmez sunucuya aktarılacak; tekrar açmanıza gerek yok.",
-                    $"Smena aloqasiz ochildi ({ex.Message}). Aloqa paydo bo'lishi bilan serverga o'tkaziladi; qayta ochish shart emas."));
+                infoMessage: Tr.T($"Смена открыта без связи ({ServerOutageMonitor.UnavailableText}). Она будет передана на сервер, как только появится связь; повторно открывать не нужно.",
+                    $"Смена байланышсыз ачылды ({ServerOutageMonitor.UnavailableText}). Байланыш пайда болгондо серверге өткөрүлөт; кайра ачуунун кереги жок.",
+                    $"Shift opened without a connection ({ServerOutageMonitor.UnavailableText}). It will be handed to the server as soon as there is a connection; no need to open it again.",
+                    $"Vardiya bağlantısız açıldı ({ServerOutageMonitor.UnavailableText}). Bağlantı gelir gelmez sunucuya aktarılacak; tekrar açmanıza gerek yok.",
+                    $"Smena aloqasiz ochildi ({ServerOutageMonitor.UnavailableText}). Aloqa paydo bo'lishi bilan serverga o'tkaziladi; qayta ochish shart emas."));
         }
         catch (Exception ex) when (ServerOutageMonitor.IsServerFailure(ex) && !cancellationToken.IsCancellationRequested)
         {
@@ -380,7 +380,7 @@ public sealed class CashShiftService : ICashShiftService
         catch (Exception ex)
         {
             return CashShiftOperationResult.Failed(Tr.T("Ошибка открытия смены: ", "Сменаны ачууда ката кетти: ",
-                "Error opening the shift: ", "Vardiya açılırken hata oluştu: ", "Smenani ochishda xato: ") + ex.Message);
+                "Error opening the shift: ", "Vardiya açılırken hata oluştu: ", "Smenani ochishda xato: ") + ServerOutageMonitor.UserText(ex));
         }
         finally
         {
@@ -707,9 +707,9 @@ public sealed class CashShiftService : ICashShiftService
             return CashShiftOperationResult.Success(
                 closingCash,
                 isOffline: true,
-                infoMessage: Tr.T($"Смена закрыта офлайн ({ex.Message}).", $"Смена офлайн режимде жабылды ({ex.Message}).",
-                    $"Shift closed offline ({ex.Message}).", $"Vardiya çevrimdışı kapatıldı ({ex.Message}).",
-                    $"Smena oflayn rejimda yopildi ({ex.Message})."));
+                infoMessage: Tr.T($"Смена закрыта офлайн ({ServerOutageMonitor.UnavailableText}).", $"Смена офлайн режимде жабылды ({ServerOutageMonitor.UnavailableText}).",
+                    $"Shift closed offline ({ServerOutageMonitor.UnavailableText}).", $"Vardiya çevrimdışı kapatıldı ({ServerOutageMonitor.UnavailableText}).",
+                    $"Smena oflayn rejimda yopildi ({ServerOutageMonitor.UnavailableText})." /* 2026-12-07: убрана лишняя «)» */));
         }
         catch (Exception ex) when (ex.Message.Contains("уже закрыта", StringComparison.OrdinalIgnoreCase))
         {
@@ -944,7 +944,7 @@ public sealed class CashShiftService : ICashShiftService
     {
         if (!LooksLikeDecimalPlacesError(ex.Message))
             return Tr.T("Ошибка закрытия смены: ", "Сменаны жабууда ката кетти: ",
-                "Error closing the shift: ", "Vardiya kapatılırken hata oluştu: ", "Smenani yopishda xato: ") + ex.Message;
+                "Error closing the shift: ", "Vardiya kapatılırken hata oluştu: ", "Smenani yopishda xato: ") + ServerOutageMonitor.UserText(ex);
 
         return Tr.T("Смену не удаётся закрыть из-за ошибки на стороне сервера NurCRM: он хранит сумму "
                 + "смены с лишними знаками после запятой и сам же её не принимает при закрытии. "

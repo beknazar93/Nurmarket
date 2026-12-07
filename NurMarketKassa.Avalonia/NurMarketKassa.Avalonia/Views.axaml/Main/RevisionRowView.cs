@@ -28,6 +28,10 @@ internal sealed class RevisionRowView : Border
     /// (<see cref="WarehouseWindow.RevisionShowPurchase"/>: владелец, администратор, автономный режим) до сборки списка и окна итога.</summary>
     public static bool ShowMoney { get; set; }
 
+    /// <summary>2026-12-06 (слепая ревизия, ТЗ «Склад лучше UMAG», волна 1): показывать «Учёт» и «Разницу» (и красить факт по знаку разницы). Выключает окно склада у слепого кассира до
+    /// подтверждения старшего; по умолчанию показываем, чтобы прочие окна (итог, прошлые акты) не менялись.</summary>
+    public static bool ShowBook { get; set; } = true;
+
     private readonly TextBlock _name = new();
     private readonly TextBlock _barcode = new();
     private readonly TextBlock _book = new();
@@ -38,6 +42,7 @@ internal sealed class RevisionRowView : Border
     private readonly TextBlock? _send;
     private readonly IReadOnlyDictionary<string, double>? _sendMap;
     private readonly RevisionRow _row;
+    private bool _showBook = true;
 
     public RevisionRow Row => _row;
 
@@ -69,9 +74,12 @@ internal sealed class RevisionRowView : Border
         Grid.SetColumn(_fact, 3);
         Grid.SetColumn(_diff, 4);
         grid.Children.Add(_barcode);
-        grid.Children.Add(_book);
+        _showBook = ShowBook; // 2026-12-06: слепой режим — колонок «Учёт» и «Разница» в строке нет совсем (не просто скрыты)
+        if (_showBook)
+            grid.Children.Add(_book);
         grid.Children.Add(_fact);
-        grid.Children.Add(_diff);
+        if (_showBook)
+            grid.Children.Add(_diff);
         if (money)
         {
             _cost = new TextBlock();
@@ -184,9 +192,11 @@ internal sealed class RevisionRowView : Border
 
         Add(Tr.T("Название", "Аталышы", "Name", "Ad", "Nomi"), 0, 0, TextAlignment.Left);
         Add(Tr.T("Штрихкод", "Штрихкод", "Barcode", "Barkod", "Shtrix-kod"), 1, BarcodeWidth, TextAlignment.Left);
-        Add(Tr.T("Учёт", "Эсеп", "Book", "Sistem", "Hisob"), 2, NumberWidth, TextAlignment.Right);
+        if (ShowBook) // 2026-12-06: слепая ревизия — без колонок «Учёт» и «Разница»
+            Add(Tr.T("Учёт", "Эсеп", "Book", "Sistem", "Hisob"), 2, NumberWidth, TextAlignment.Right);
         Add(Tr.T("Факт", "Факт", "Counted", "Sayılan", "Haqiqiy"), 3, NumberWidth, TextAlignment.Right);
-        Add(Tr.T("Разница", "Айырма", "Diff.", "Fark", "Farq"), 4, NumberWidth, TextAlignment.Right);
+        if (ShowBook)
+            Add(Tr.T("Разница", "Айырма", "Diff.", "Fark", "Farq"), 4, NumberWidth, TextAlignment.Right);
         if (money)
         {
             Add(Tr.T("Закупка", "Сатып алуу", "Cost", "Alış", "Xarid"), 5, CostWidth, TextAlignment.Right);
@@ -211,24 +221,35 @@ internal sealed class RevisionRowView : Border
             ? r.Name + "  ·  " + Tr.T("по размерам", "өлчөмдөр боюнча", "by sizes", "bedenlere göre", "o'lchamlar bo'yicha")
             : r.Name;
         _barcode.Text = r.Barcode;
-        _book.Text = Qty(r.IsCounted ? r.ExpectedAtCount : r.Expected);
         _fact.Text = r.Fact is { } f ? Qty(f) : "—";
-        if (r.IsCounted)
+        if (!_showBook)
         {
-            var d = r.Difference;
-            _diff.Text = d > 0.0005 ? "+" + Qty(d) : Math.Abs(d) <= 0.0005 ? "0" : Qty(d);
-            var color = d < -0.0005 ? Res("BrushDanger") : d > 0.0005 ? Res("BrushSuccess") : Res("BrushText");
-            _diff.Foreground = color;
-            _fact.Foreground = color;
-            var bold = r.HasDifference ? FontWeight.Bold : FontWeight.SemiBold;
-            _diff.FontWeight = bold;
-            _fact.FontWeight = bold;
+            // 2026-12-06: слепая ревизия — ни учёта, ни разницы, и факт не красится «в минус/в плюс» (по цвету было бы видно знак расхождения).
+            _book.Text = "";
+            _diff.Text = "";
+            _fact.Foreground = r.IsCounted ? Res("BrushText") : Res("BrushTextSoft");
+            _fact.FontWeight = r.IsCounted ? FontWeight.SemiBold : FontWeight.Normal;
         }
         else
         {
-            _diff.Text = "";
-            _fact.Foreground = Res("BrushTextSoft");
-            _fact.FontWeight = FontWeight.Normal;
+            _book.Text = Qty(r.IsCounted ? r.ExpectedAtCount : r.Expected);
+            if (r.IsCounted)
+            {
+                var d = r.Difference;
+                _diff.Text = d > 0.0005 ? "+" + Qty(d) : Math.Abs(d) <= 0.0005 ? "0" : Qty(d);
+                var color = d < -0.0005 ? Res("BrushDanger") : d > 0.0005 ? Res("BrushSuccess") : Res("BrushText");
+                _diff.Foreground = color;
+                _fact.Foreground = color;
+                var bold = r.HasDifference ? FontWeight.Bold : FontWeight.SemiBold;
+                _diff.FontWeight = bold;
+                _fact.FontWeight = bold;
+            }
+            else
+            {
+                _diff.Text = "";
+                _fact.Foreground = Res("BrushTextSoft");
+                _fact.FontWeight = FontWeight.Normal;
+            }
         }
 
         if (_cost is not null && _money is not null)

@@ -463,6 +463,8 @@ public sealed partial class UserPreferences
                 p.DynamicPaymentQrEnabled = fromFile.DynamicPaymentQrEnabled.Value;
             if (fromFile.BlindCashCount is not null)
                 p.BlindCashCount = fromFile.BlindCashCount.Value;
+            if (fromFile.RevisionBlind is not null) // 2026-12-06: слепая ревизия склада
+                p.RevisionBlind = fromFile.RevisionBlind.Value;
             if (!string.IsNullOrWhiteSpace(fromFile.BlindCountFirstAttempt))
                 p.BlindCountFirstAttempt = fromFile.BlindCountFirstAttempt;
             if (fromFile.AskCartRemovalReason is not null)

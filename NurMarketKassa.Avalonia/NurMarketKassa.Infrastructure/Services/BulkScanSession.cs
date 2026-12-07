@@ -1005,8 +1005,9 @@ public sealed class BulkScanSession : INotifyPropertyChanged, IDisposable
             {
                 // Подающий не принял пачку (закрыт файл / не записался диск) — строки остаются в списке как были.
                 PosLogger.Log($"Массовое добавление: пачка не принята: {ex.Message}", "WARNING");
-                Errors.Add(ex.Message);
-                SummaryText = ex.Message;
+                var friendly = ServerOutageMonitor.FileFailureText(ex); // 2026-12-07 (аудит 07.12, п. 10): без сырого текста исключения
+                Errors.Add(friendly);
+                SummaryText = friendly;
                 return null;
             }
 

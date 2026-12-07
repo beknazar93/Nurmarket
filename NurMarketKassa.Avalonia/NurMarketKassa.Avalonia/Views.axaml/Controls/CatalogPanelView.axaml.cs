@@ -33,6 +33,14 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         CatalogKeyboardNavigation.Attach(CardsListBox, () => DataContext as CatalogPanelViewModel);
         CatalogKeyboardNavigation.Attach(TableListBox, () => DataContext as CatalogPanelViewModel);
         TableGrid.SizeChanged += (_, _) => UpdateTableDensity();
+        CatalogTabsScroll.ScrollChanged += (_, _) =>
+        {
+            // 2026-12-06 (аудит 06.12, п. 10): «›» — пока вкладки можно прокрутить вправо.
+            // 2026-12-07 (волна B): под «›» отводится своя полоса справа (поле 30), иначе значок лежал поверх названия последней видимой вкладки («Поштучно»).
+            var more = CatalogTabsScroll.Extent.Width - CatalogTabsScroll.Offset.X - CatalogTabsScroll.Viewport.Width > 1;
+            CatalogTabsMore.IsVisible = more;
+            CatalogTabsScroll.Margin = more ? new Thickness(0, 0, 30, 0) : default;
+        };
         // 2026-10-04, редизайн под любые Android-устройства: плитки — по ширине ряда (см. FitTilesToRow).
         // 2026-10-19, К1 (аудит 19.10, проблема 3: на 1366 три столбца и пустая полоса ~150 px справа): и в Windows/Linux
         // плитки растягиваются на всю ширину ряда (FitTilesToRowDesktop) — 4 столбца на 1366, на 1024 — сколько влезает
@@ -72,6 +80,7 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         {
             _singleInput = true;
             ApplySingleInputTexts();
+            ProductSearchBox.SizeChanged += (_, _) => FitSearchWatermark(); // 2026-12-06 (аудит 06.12, п. 10)
             ProductSearchBox.PointerEntered += (_, e) => ApplySearchHint(e.Pointer.Type is PointerType.Touch or PointerType.Pen); // 2026-12-03
             ProductSearchBox.KeyDown += ProductSearchBox_KeyDown;
             ProductSearchBox.AddHandler(KeyDownEvent, ProductSearchBox_TrackReplacedQuery, RoutingStrategies.Tunnel); // 2026-12-03: «Запомнить последний поиск»
@@ -151,7 +160,27 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         if (!_singleInput)
             return;
         ProductSearchBox.Watermark = KassaMainViewRules.SearchWatermark(true);
+        FitSearchWatermark();
         ApplySearchHint(byFinger: false);
+    }
+
+    /// <summary>2026-12-06 (аудит 06.12, п. 10): в узком каталоге (470 px, рядом «Вид» и «Фильтр») надпись «Скан, код или название» обрезалась («Скан, код или назван») — если полная не влезает, ставим короткую.</summary>
+    private void FitSearchWatermark()
+    {
+        if (!_singleInput)
+            return;
+        var full = KassaMainViewRules.SearchWatermark(true);
+        var room = ProductSearchBox.Bounds.Width - ProductSearchBox.Padding.Left - ProductSearchBox.Padding.Right;
+        var text = full;
+        if (room > 0)
+        {
+            var measured = new Avalonia.Media.FormattedText(full, System.Globalization.CultureInfo.CurrentUICulture, Avalonia.Media.FlowDirection.LeftToRight,
+                new Avalonia.Media.Typeface(ProductSearchBox.FontFamily), ProductSearchBox.FontSize, null);
+            if (measured.Width > room)
+                text = KassaMainViewRules.SearchWatermarkShort();
+        }
+        if (ProductSearchBox.Watermark != text)
+            ProductSearchBox.Watermark = text;
     }
 
     /// <summary>2026-12-03 (фото клиента, сенсорный моноблок 4:3): подсказка поля поиска «висела» после касания и закрывала первый ряд плиток. На сенсорном экране её нет
@@ -315,9 +344,24 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
     // 2026-11-05 (Д4-36): окно кассы — по его классам "compact"/"shortscreen" плитки каталога становятся плотнее (см. FitTilesToRowDesktop).
     private Window? _hostWindow;
 
+    // 2026-12-07 (аудит 07.12, дыра №8): слепая ревизия — остаток скрыт и на плитках/в списке главного экрана (класс rev-blind на каталоге, см. CatalogPanelView.axaml: «rev-stock»).
+    private Action? _blindHandler;
+
+    private void ApplyRevisionBlind()
+    {
+        var hide = UserPreferences.Instance.RevisionBlind && RevisionBlindGate.HideStockOnMainScreen(true, ActionGuard.IsSenior()); // роль проверяем только при включённой настройке
+        Classes.Set("rev-blind", hide);
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (_blindHandler is null)
+        {
+            _blindHandler = () => Dispatcher.UIThread.Post(ApplyRevisionBlind);
+            RevisionBlindGate.Changed += _blindHandler;
+        }
+        ApplyRevisionBlind();
         if (OperatingSystem.IsAndroid())
             return;
         if (_hostWindow is not null)
@@ -330,6 +374,9 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_blindHandler is not null)
+            RevisionBlindGate.Changed -= _blindHandler;
+        _blindHandler = null;
         if (_hostWindow is not null)
             _hostWindow.Classes.CollectionChanged -= OnHostClassesChanged;
         _hostWindow = null;

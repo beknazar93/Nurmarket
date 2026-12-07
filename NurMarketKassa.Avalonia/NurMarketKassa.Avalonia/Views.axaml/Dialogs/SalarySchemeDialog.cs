@@ -330,7 +330,7 @@ public sealed class SalarySchemeDialog : Window
         catch (Exception ex)
         {
             ShowError(Tr.T("Не удалось сохранить схему", "Схеманы сактоо мүмкүн болгон жок", "Could not save the scheme",
-                "Şema kaydedilemedi", "Sxemani saqlab bo'lmadi") + ": " + ex.Message);
+                "Şema kaydedilemedi", "Sxemani saqlab bo'lmadi") + ": " + ServerOutageMonitor.UserText(ex));
             _saveButton.IsEnabled = true;
         }
     }

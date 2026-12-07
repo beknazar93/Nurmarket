@@ -617,7 +617,7 @@ public sealed class ProductBulkWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"Склад: выгрузка товаров в Excel не удалась: {ex}", "WARNING");
-            SectionCards.ShowError(_error, T("Файл не сохранён: ", "Файл сакталган жок: ", "The file was not saved: ", "Dosya kaydedilemedi: ", "Fayl saqlanmadi: ") + ex.Message);
+            SectionCards.ShowError(_error, T("Файл не сохранён: ", "Файл сакталган жок: ", "The file was not saved: ", "Dosya kaydedilemedi: ", "Fayl saqlanmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
         finally
         {

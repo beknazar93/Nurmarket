@@ -57,7 +57,7 @@ public partial class ScaleConnectionDialog : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Проверка связи с весами из диалога: {ex}", "SCALES");
-            ShowStatus(ex.Message);
+            ShowStatus(ServerOutageMonitor.DeviceFailureText(ex)); // 2026-12-07 (аудит 07.12, п. 10)
         }
         finally
         {

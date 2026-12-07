@@ -407,6 +407,9 @@ internal sealed class PurchasesRegistryView : UserControl
     /// <summary>Оплата прихода — как значок «Оплата» истории: подпись «Закупок» этого ПК → долг по журналу → «—» (способ оплаты сервер не отдаёт).</summary>
     private static (string Text, string Kind) PayOf(SupplierReceipt r, IReadOnlyDictionary<string, PurchaseReceiptNote> notes, IReadOnlySet<string> debts)
     {
+        // 2026-12-06 (консигнация): метка в комментарии на сервере или подпись этого ПК — «На реализации» (долга при приёмке нет).
+        if (ConsignmentRules.IsConsignment(r, notes.GetValueOrDefault(r.Id)))
+            return (T("На реализации", "Сатууга", "On consignment", "Konsinyasyon", "Sotuvga"), "consignment");
         if (notes.TryGetValue(r.Id, out var n))
         {
             var (text, kind) = n.PayKind switch
@@ -1267,7 +1270,7 @@ internal sealed class PurchasesRegistryView : UserControl
         catch (Exception ex)
         {
             PosLogger.Log($"Реестр закупок: выгрузка не удалась ({ex}).", "WARNING");
-            _note = T("Не удалось сохранить реестр: ", "Реестрди сактоо мүмкүн болгон жок: ", "Could not save the registry: ", "Kayıt kaydedilemedi: ", "Reestrni saqlab bo'lmadi: ") + ex.Message;
+            _note = T("Не удалось сохранить реестр: ", "Реестрди сактоо мүмкүн болгон жок: ", "Could not save the registry: ", "Kayıt kaydedilemedi: ", "Reestrni saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex);
         }
         UpdateInfo();
     }

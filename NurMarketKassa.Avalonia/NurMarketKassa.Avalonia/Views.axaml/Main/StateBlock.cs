@@ -202,13 +202,25 @@ public static class StateBlock
 
     private static Border Shell(StateKind kind, Control content, string automationName)
     {
+        var scroll = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         var shell = new Border
         {
             // 2026-11-19 («как будет в маленьких экранах?»): на низком окне (1024×600, 800×600) карточка списка ниже блока — «Повторить» и «Подробнее» уходили за край; теперь блок прокручивается по высоте
-            Child = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto },
+            Child = scroll,
             Tag = kind, Margin = new Thickness(24, 36), MaxWidth = 520, Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
+        // 2026-12-07 (волна B, аудит 06.12 п. 3): на 1024×640 в «Финансах» блок «Сервер недоступен» не влезал по высоте при отступе 36 сверху и снизу — появлялась полоса прокрутки, и её тонкая вертикальная линия
+        // шла через текст и «Повторить». Отступ сверху/снизу сжимается до 12 только тогда, когда блок иначе не помещается (где места хватает — вид прежний, эталоны не меняются).
+        void FitMargin(object? sender, EventArgs e)
+        {
+            if (shell.Margin.Top <= 12 || scroll.Viewport.Height <= 0)
+                return;
+            if (scroll.Extent.Height > scroll.Viewport.Height + 0.5)
+                shell.Margin = new Thickness(24, 12);
+        }
+        shell.LayoutUpdated += FitMargin;
+        shell.DetachedFromVisualTree += (_, _) => shell.LayoutUpdated -= FitMargin;
         shell.Classes.Add("state-block");
         Avalonia.Automation.AutomationProperties.SetName(shell, automationName);
         return shell;

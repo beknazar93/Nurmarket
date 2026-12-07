@@ -337,6 +337,14 @@ public partial class OwnerShellWindow
 
     private static readonly string[] RailDensities = { "normal", "dense", "tight", "icons", "micro" };
 
+    /// <summary>2026-12-07 (волна B, аудит 06.12 п. 6): в сенсорной теме подписи под значками не пропадают — последняя ступень «microLabels» (без логотипа, подписи остаются);
+    /// если и так не помещается — группы прокручиваются (запасной вариант), а не теряют подписи.</summary>
+    private static readonly string[] RailDensitiesTouch = { "normal", "dense", "tight", "microLabels" };
+
+    /// <summary>Сенсорная тема: высота элемента темы ≥ 48 («Сенсорная» и свои темы на её основе) — как ReceiveTouchMin в «Приёме товара»; признак берётся из ресурсов, а не из настроек, чтобы совпадать с тем, что видит кассир.</summary>
+    private bool TouchThemeSelected =>
+        this.TryFindResource("AppControlHeight", ActualThemeVariant, out var h) && h is double height && height >= 48;
+
     private void ApplyRailDensityCore()
     {
         if (_phoneLayout)
@@ -354,8 +362,9 @@ public partial class OwnerShellWindow
             return;
         }
 
-        var chosen = RailDensities[^1];
-        foreach (var density in RailDensities)
+        var ladder = TouchThemeSelected ? RailDensitiesTouch : RailDensities;
+        var chosen = ladder[^1];
+        foreach (var density in ladder)
         {
             SetRailDensity(density);
             // 2026-11-12 (аудит Д-16): без сброса кэш измерения мог вернуть высоту, посчитанную при ПРЕЖНЕЙ ступени, — после сворачивания выбиралась лишняя «только значки» (логотип 36→88, список 572→435).
@@ -381,12 +390,13 @@ public partial class OwnerShellWindow
         _railDensity = density;
         var normal = density == "normal";
         var icons = density is "icons" or "micro";
+        var micro = density is "micro" or "microLabels"; // 2026-12-07: «microLabels» — как «micro», но с подписями (сенсорная тема)
         NavRail.Classes.Set("dense", !normal);
         NavRail.Classes.Set("tight", density == "tight");
         NavRail.Classes.Set("iconsOnly", icons);
         RailPanel.Spacing = normal ? 4 : density == "dense" ? 3 : 1;
         LogoImage.Width = LogoImage.Height = normal ? 44 : 36;
-        LogoImage.IsVisible = density != "micro";
+        LogoImage.IsVisible = !micro;
         LogoGrid.Margin = normal ? new Thickness(0, 16, 0, 10) : new Thickness(0, 10, 0, 6);
         RailBottom.Margin = normal ? new Thickness(0, 6, 0, 14) : new Thickness(0, 4, 0, 8);
         AvatarBadge.Width = AvatarBadge.Height = normal ? 40 : 32;
@@ -395,7 +405,7 @@ public partial class OwnerShellWindow
         // 2026-11-01, регрессия Р-8 (окно 1024×600): профиль («КБ») пропадал. Теперь он не скрывается ни на одной ступени — самая
         // плотная ступень убирает только логотип и сжимает отступы; если и так мало места, прокручиваются группы.
         AvatarBadge.IsVisible = true;
-        if (density == "micro")
+        if (micro)
         {
             LogoGrid.Margin = new Thickness(0, 4, 0, 4);
             RailBottom.Margin = new Thickness(0, 2, 0, 4);

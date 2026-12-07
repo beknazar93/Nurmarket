@@ -549,7 +549,7 @@ public sealed class PhoneSalePrintWatcher
         }
         catch (Exception ex)
         {
-            error = Tr.T("Не удалось напечатать чек: ", "Чекти басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt: ", "Fiş yazdırılamadı: ", "Chekni chop etib bo'lmadi: ") + ex.Message;
+            error = Tr.T("Не удалось напечатать чек: ", "Чекти басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt: ", "Fiş yazdırılamadı: ", "Chekni chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex);
             PosLogger.Log($"Чеки с телефона: печать продажи {entry.SaleId} не удалась: {ex}", "PRINTER");
         }
 
@@ -593,7 +593,7 @@ public sealed class PhoneSalePrintWatcher
             // Печати не было — возвращаем прежний статус, чек остаётся в списке.
             _journal.Finish(saleId, before.Status, before.Error, before.MaybePrinted);
             RaiseChanged();
-            return Tr.T("Не удалось получить чек с сервера: ", "Чекти серверден алуу мүмкүн болгон жок: ", "Could not get the receipt from the server: ", "Fiş sunucudan alınamadı: ", "Chekni serverdan olib bo'lmadi: ") + ex.Message;
+            return Tr.T("Не удалось получить чек с сервера: ", "Чекти серверден алуу мүмкүн болгон жок: ", "Could not get the receipt from the server: ", "Fiş sunucudan alınamadı: ", "Chekni serverdan olib bo'lmadi: ") + ServerOutageMonitor.UserText(ex);
         }
 
         var ok = await PrintAndFinishAsync(before, detail, before.MaybePrinted).ConfigureAwait(false);

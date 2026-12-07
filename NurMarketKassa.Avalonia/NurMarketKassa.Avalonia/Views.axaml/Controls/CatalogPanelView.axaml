@@ -11,6 +11,10 @@
              x:CompileBindings="True">
 
     <UserControl.Styles>
+        <!-- 2026-12-07 (аудит 07.12, дыра №8): слепая ревизия — остаток на плитке/в строке/в шапке списка прозрачный (место остаётся, раскладка не прыгает); класс rev-blind ставит CatalogPanelView.ApplyRevisionBlind (селектор по точному типу: «UserControl» не совпал бы с наследником). -->
+        <Style Selector="ctl|CatalogPanelView.rev-blind TextBlock.rev-stock">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
         <!-- Цвет остатка и плашки типа зависит от товара, но берётся из темы: один и тот же
              hex на обе темы не работает — что читаемо на белом, то сливается с тёмным. -->
         <!-- 2026-10-19, К1 (аудит 19.10, правило 4): остаток на плитке — норма нейтральная, «мало» (меньше 10) —
@@ -416,6 +420,7 @@
                  строку: в узком каталоге (1024×768, кыргызские названия длиннее) перенос съедал
                  44 точки высоты у списка товаров. -->
             <ScrollViewer Grid.Row="0"
+                          x:Name="CatalogTabsScroll"
                           Classes="catalog-tabs-scroll"
                           HorizontalScrollBarVisibility="Auto"
                           VerticalScrollBarVisibility="Disabled">
@@ -436,6 +441,13 @@
                 <TabItem Header="{DynamicResource csh.catalog.tabServices}"/>
             </TabControl>
             </ScrollViewer>
+            <!-- 2026-12-06 (аудит 06.12, п. 10): вкладки не влезают (узкий каталог, ky/uz) — у правого края «›», пока их можно прокрутить; раньше последняя вкладка просто обрезалась краем. -->
+            <Border x:Name="CatalogTabsMore" Grid.Row="0" IsVisible="False" IsHitTestVisible="False"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Width="28" Height="28" CornerRadius="14" Margin="0,0,2,8"
+                    Background="{DynamicResource BrushPanelElevated}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
+                <TextBlock Text="›" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{DynamicResource BrushTextSoft}"/>
+            </Border>
 
             <Grid Grid.Row="1"
                   Classes="catalog-search-row"
@@ -474,7 +486,8 @@
                                 Focusable="False"
                                 Width="36" Height="42" Padding="0"
                                 Background="Transparent" BorderThickness="0"
-                                ToolTip.Tip="{DynamicResource csh.catalog.clearSearch}">
+                                ToolTip.Tip="{DynamicResource csh.catalog.clearSearch}"
+                                AutomationProperties.Name="{DynamicResource csh.catalog.clearSearch}">
                             <TextBlock Classes="mdl2" Text="&#xE711;" FontSize="14"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
@@ -485,7 +498,8 @@
                                 Focusable="False"
                                 Width="44" Height="42" Padding="0"
                                 Background="Transparent" BorderThickness="0"
-                                ToolTip.Tip="{DynamicResource csh.cart.cameraScan}">
+                                ToolTip.Tip="{DynamicResource csh.cart.cameraScan}"
+                                AutomationProperties.Name="{DynamicResource csh.cart.cameraScan}">
                             <TextBlock Classes="mdl2" Text="&#xE722;" FontSize="20"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
@@ -496,7 +510,8 @@
                         Width="44" Height="44"
                         Padding="0"
                         Margin="8,0,0,0"
-                        ToolTip.Tip="{DynamicResource csh.catalog.viewTooltip}">
+                        ToolTip.Tip="{DynamicResource csh.catalog.viewTooltip}"
+                        AutomationProperties.Name="{DynamicResource csh.catalog.viewTooltip}">
                     <PathIcon Data="{StaticResource IconViewGrid}" Width="16" Height="16"/>
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedLeft">
@@ -851,7 +866,7 @@
                                                         </Viewbox>
 
                                                         <!-- 2026-11-21: у услуг строка остатка прозрачная, а не скрытая — место остаётся, и цена на плитке услуги стоит на той же высоте, что у товаров. -->
-                                                        <TextBlock Text="{Binding StockInfo}"
+                                                        <TextBlock Classes="rev-stock" Text="{Binding StockInfo}"
                                                                    Classes.tile-stock-none="{Binding IsService}"
                                                                    MinHeight="16"
                                                                    FontSize="{DynamicResource CatalogTileStockSize}"
@@ -942,7 +957,7 @@
                                     <TextBlock Grid.Column="2" Classes="tbl-barcode-head" Width="130" Margin="4,0,12,0"
                                                Text="{DynamicResource csh.catalog.colBarcode}" FontSize="12" FontWeight="Bold"
                                                Foreground="{DynamicResource BrushTextSoft}" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="3" Classes="tbl-stock-head" Width="112" Margin="4,0,12,0"
+                                    <TextBlock Grid.Column="3" Classes="tbl-stock-head rev-stock" Width="112" Margin="4,0,12,0"
                                                Text="{DynamicResource csh.catalog.colStock}" FontSize="12" FontWeight="Bold"
                                                Foreground="{DynamicResource BrushTextSoft}" TextTrimming="CharacterEllipsis"/>
                                     <!-- ширина колонки цены — как у строк (сумма + «сом»), чтобы «Штрихкод» и «Остаток» стояли над своими значениями -->
@@ -1043,7 +1058,7 @@
                                                         <!-- 2026-11-21 (владелец: «наименование и цена не на одном уровне»): остаток и цена — по центру строки, как название (раньше цена липла к верху строки).
                                                              2026-11-26 (Д7, «Проверка сфер»): выравнивание — только в стилях (tbl-stock / tbl-price: по центру; в узком списке — цена сверху, остаток снизу). Локальный
                                                              VerticalAlignment="Center" перебивал стиль «узкого» вида, и на 1024×600 мелкий остаток печатался поверх цены. -->
-                                                        <TextBlock Classes="tbl-stock" Text="{Binding StockInfo}" FontSize="13"
+                                                        <TextBlock Classes="tbl-stock rev-stock" Text="{Binding StockInfo}" FontSize="13"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    IsVisible="{Binding !IsService}"
                                                                    Classes.stock-low="{Binding IsLowStock}"

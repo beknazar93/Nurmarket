@@ -208,7 +208,7 @@ public sealed class SupplierCardView : UserControl
                 var (lines, total, count, available) = await _svc.GetPurchasesAsync(id, cts.Token).ConfigureAwait(true);
                 (_purchases, _purchasesTotal, _purchasesCount, _purchasesAvailable) = (lines, total, count, available);
             }),
-            Part("receipts", async () => _receipts = (await _svc.GetReceiptsAsync(id, 200, cts.Token).ConfigureAwait(true)).Receipts),
+            Part("receipts", async () => _receipts = (await _svc.GetReceiptsAsync(id, ReceiptsLimit, cts.Token).ConfigureAwait(true)).Receipts),
             Part("products", async () => _products = await _svc.GetProductsAsync(id, cts.Token).ConfigureAwait(true)),
             Part("returns", async () => _returns = await _svc.GetReturnsAsync(id, cts.Token, await _svc.ReturnEditFeatureAsync(cts.Token).ConfigureAwait(true)).ConfigureAwait(true))).ConfigureAwait(true); // 2026-11-11: при признаке — и аннулированные
         _loading = false;
@@ -243,9 +243,19 @@ public sealed class SupplierCardView : UserControl
                 return new();
             var skip = new HashSet<string>(SupplierDebtRecorder.DoneKeys(), StringComparer.Ordinal);
             skip.UnionWith(_queue.Open.Select(e => e.Key));
-            return SupplierApiService.DebtPurchasesWithoutDeal(Groups, _deals, MarkerOf).Where(g => !skip.Contains(MarkerOf(g))).ToList();
+            // 2026-12-06 (консигнация): приход на реализации сервер считает «в долг», но долга при приёмке нет и быть не должно — «Записать долг» на всю сумму не предлагаем (второй долг за то же).
+            // 2026-12-06 (ревью денег, п. 7): приход определяется надёжнее, чем «нашёлся в первых 200 приходах»: см. CheckOf (консигнация — исключаем, «не определили» — остаётся с предупреждением без кнопки).
+            return SupplierApiService.DebtPurchasesWithoutDeal(Groups, _deals, MarkerOf)
+                .Where(g => !skip.Contains(MarkerOf(g)) && CheckOf(g) != ConsignmentRules.PurchaseCheck.Consignment).ToList();
         }
     }
+
+    private const int ReceiptsLimit = 200;
+
+    /// <summary>2026-12-06 (ревью денег, п. 7): что это за закупка — обычный приход, приход на реализации или «не определили» (приходы не загрузились либо старше загруженных 200).
+    /// «Записать долг» на всю сумму предлагается только для обычного; для «не определили» — предупреждение без кнопки (долг за консигнацию начисляется только за проданное).</summary>
+    internal ConsignmentRules.PurchaseCheck CheckOf(SupplierPurchaseGroup g) =>
+        _errors.ContainsKey("receipts") ? ConsignmentRules.PurchaseCheck.Unknown : ConsignmentRules.Classify(g.At, _receipts, PurchasesStore.Consignments(), ReceiptsLimit);
 
     /// <summary>Метка закупки для записи долга: id прихода (тот же, что у кассы при приёмке), без прихода — время закупки.</summary>
     private string MarkerOf(SupplierPurchaseGroup g) =>
@@ -283,11 +293,12 @@ public sealed class SupplierCardView : UserControl
     /// <summary>Закупка «в долг» без записи долга — жёлтая плашка с «Записать долг» (владелец/админ): подтверждение со сроком, та же защита.</summary>
     private Control UnrecordedBox(SupplierPurchaseGroup g, string? text = null)
     {
+        var unknown = CheckOf(g) == ConsignmentRules.PurchaseCheck.Unknown;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var t = new TextBlock { Text = "⚠ " + (text ?? UnrecordedText(g)), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var t = new TextBlock { Text = "⚠ " + (unknown ? UnknownText(g) : text ?? UnrecordedText(g)), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Use(t, TextBlock.ForegroundProperty, "BrushText");
         grid.Children.Add(t);
-        if (SupplierDebtUi.CanRecordDebts)
+        if (SupplierDebtUi.CanRecordDebts && !unknown)
         {
             var button = SmallOutline(T("Записать долг", "Карызды жазуу", "Record debt", "Borcu kaydet", "Qarzni yozish"));
             Avalonia.Automation.AutomationProperties.SetName(button, T($"Записать долг за закупку {g.At:dd.MM.yyyy HH:mm}", $"{g.At:dd.MM.yyyy HH:mm} сатып алуу үчүн карызды жазуу",
@@ -307,6 +318,8 @@ public sealed class SupplierCardView : UserControl
     {
         if (TopLevel.GetTopLevel(this) is not Window owner)
             return;
+        if (CheckOf(g) != ConsignmentRules.PurchaseCheck.Ordinary)
+            return; // 2026-12-06 (ревью денег, п. 7): приход не определён или на реализации — долг на всю сумму не пишем
         var amount = Math.Round(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount), 2);
         var receipt = ReceiptFor(g);
         var request = new SupplierDebtRequest(_info.Id, _info.Name, MarkerOf(g), receipt?.Id ?? "", amount, g.At, DateTime.Today.AddDays(30), 30, "manual");
@@ -828,6 +841,13 @@ public sealed class SupplierCardView : UserControl
         _body.Children.Add(SectionCards.Group(this, reqBox));
         PartError("kpis");
     }
+
+    private string UnknownText(SupplierPurchaseGroup g) =>
+        T($"Закупка {g.At:dd.MM.yyyy HH:mm} на {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))} помечена «в долг», но приход не удалось определить (список приходов не загрузился или закупка старше загруженных) — это может быть товар на реализации. Долг на всю сумму не предлагаем: проверьте приход в «Закупках» и долг на сайте NurCRM.",
+            $"{g.At:dd.MM.yyyy HH:mm} сатып алуусу, {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))}, «карызга» деп белгиленген, бирок кирүүнү аныктоого болгон жок (кириштер тизмеси жүктөлгөн жок же сатып алуу жүктөлгөндөн эски) — бул сатууга алынган товар болушу мүмкүн. Бардык сумма боюнча карыз сунушталбайт: кирүүнү «Сатып алууларда» жана карызды NurCRM сайтында текшериңиз.",
+            $"The purchase of {g.At:dd.MM.yyyy HH:mm} for {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))} is marked “on credit”, but its receipt could not be identified (the receipts list did not load or the purchase is older than the loaded ones) — it may be goods on consignment. A debt for the full amount is not offered: check the receipt in “Purchases” and the debt on the NurCRM website.",
+            $"{g.At:dd.MM.yyyy HH:mm} tarihli {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))} tutarındaki alım «veresiye» işaretli, ancak giriş belirlenemedi (giriş listesi yüklenmedi veya alım yüklenenlerden eski) — konsinyasyon ürünü olabilir. Tüm tutar için borç önerilmez: girişi «Alımlar»da, borcu NurCRM sitesinde kontrol edin.",
+            $"{g.At:dd.MM.yyyy HH:mm} dagi {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))} lik xarid «qarzga» deb belgilangan, lekin kirimni aniqlab bo'lmadi (kirimlar ro'yxati yuklanmadi yoki xarid yuklanganlardan eski) — bu sotuvga olingan tovar bo'lishi mumkin. To'liq summa bo'yicha qarz taklif qilinmaydi: kirimni «Xaridlar»da, qarzni NurCRM saytida tekshiring.");
 
     private string UnrecordedText(SupplierPurchaseGroup g) =>
         T($"Закупка в долг без записи долга: {g.At:dd.MM.yyyy HH:mm} на {MoneyText.Som(g.Lines.Where(l => l.PaymentType == "debt").Sum(l => l.Amount))}. Долг не виден в «Долгах» и на сайте NurCRM.",

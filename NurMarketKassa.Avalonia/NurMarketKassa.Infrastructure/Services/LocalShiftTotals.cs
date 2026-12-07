@@ -23,7 +23,11 @@ public static class LocalShiftTotals
         IReadOnlyList<SaleLedgerEntry> ledger = [];
         try
         {
-            queue = OfflineDatabase.LoadByStatus([OfflineSaleEntry.PendingSync, OfflineSaleEntry.Syncing]);
+            // 2026-12-06 (аудит 06.12, дыра №1): и чеки, которые сервер не принял («Ошибка отправки» / «Требует проверки») — деньги по ним взяты, а в журнале оплат их нет
+            queue = OfflineDatabase.LoadByStatus([OfflineSaleEntry.PendingSync, OfflineSaleEntry.Syncing, OfflineSaleEntry.Failed])
+                .Where(e => !string.Equals(e.Status, OfflineSaleEntry.Failed, StringComparison.OrdinalIgnoreCase)
+                            || OfflinePendingSalesStore.IsRejectedNotAccepted(e) || OfflinePendingSalesStore.IsOutcomeUnknown(e)) // 2026-12-07: итоги без связи — все чеки, по которым деньги взяты
+                .ToList();
         }
         catch (Exception ex)
         {

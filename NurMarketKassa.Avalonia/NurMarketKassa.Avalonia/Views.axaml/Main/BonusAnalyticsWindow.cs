@@ -614,7 +614,7 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
         catch (Exception ex)
         {
             PosLogger.Log($"Выгрузка аналитики бонусов не удалась: {ex}", "WARNING");
-            _status.Text = Tr.T("Не удалось сохранить отчёт: ", "Отчётту сактоо мүмкүн болгон жок: ", "Could not save the report: ", "Rapor kaydedilemedi: ", "Hisobotni saqlab bo'lmadi: ") + ex.Message;
+            _status.Text = Tr.T("Не удалось сохранить отчёт: ", "Отчётту сактоо мүмкүн болгон жок: ", "Could not save the report: ", "Rapor kaydedilemedi: ", "Hisobotni saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex);
         }
     }
 

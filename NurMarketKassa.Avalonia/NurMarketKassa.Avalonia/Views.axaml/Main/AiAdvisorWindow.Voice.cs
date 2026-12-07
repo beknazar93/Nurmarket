@@ -219,7 +219,7 @@ public sealed partial class AiAdvisorWindow
         }
         catch (Exception ex)
         {
-            EndLive(T("Разговор не начался: ", "Маек башталган жок: ", "The conversation didn't start: ", "Sohbet başlamadı: ", "Suhbat boshlanmadi: ") + ex.Message);
+            EndLive(T("Разговор не начался: ", "Маек башталган жок: ", "The conversation didn't start: ", "Sohbet başlamadı: ", "Suhbat boshlanmadi: ") + ServerOutageMonitor.UserText(ex));
         }
     }
 
@@ -472,7 +472,7 @@ public sealed partial class AiAdvisorWindow
             {
                 recorder.Dispose();
                 PosLogger.Log($"ИИ-советник: микрофон не включился ({ex.Message}).", "WARNING");
-                AddBubble(T("Микрофон не включился: ", "Микрофон күйгөн жок: ", "The microphone did not start: ", "Mikrofon açılmadı: ", "Mikrofon yoqilmadi: ") + ex.Message, fromOwner: false);
+                AddBubble(T("Микрофон не включился: ", "Микрофон күйгөн жок: ", "The microphone did not start: ", "Mikrofon açılmadı: ", "Mikrofon yoqilmadi: ") + ServerOutageMonitor.UserText(ex), fromOwner: false);
                 return;
             }
             _recorder = recorder;
@@ -668,7 +668,7 @@ public sealed partial class AiAdvisorWindow
             }
             catch (Exception ex)
             {
-                status.Text = getUrl + " — " + ex.Message;
+                status.Text = getUrl + " — " + ServerOutageMonitor.UserText(ex);
             }
         };
         Grid.SetColumn(get, 1);

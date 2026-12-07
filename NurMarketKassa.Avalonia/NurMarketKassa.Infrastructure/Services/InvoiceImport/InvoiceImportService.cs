@@ -104,8 +104,8 @@ public static class InvoiceImportService
         catch (Exception ex)
         {
             PosLogger.Log($"INVOICE_IMPORT: файл {name} не прочитан: {ex.GetType().Name}: {ex.Message}", "WARNING");
-            return Fail(Tr.T("Не удалось открыть файл: " + ex.Message, "Файлды ачуу мүмкүн болгон жок: " + ex.Message, "Could not open the file: " + ex.Message,
-                "Dosya açılamadı: " + ex.Message, "Faylni ochib bo'lmadi: " + ex.Message), name);
+            return Fail(Tr.T("Не удалось открыть файл: " + ServerOutageMonitor.FileFailureText(ex), "Файлды ачуу мүмкүн болгон жок: " + ServerOutageMonitor.FileFailureText(ex), "Could not open the file: " + ServerOutageMonitor.FileFailureText(ex),
+                "Dosya açılamadı: " + ServerOutageMonitor.FileFailureText(ex), "Faylni ochib bo'lmadi: " + ServerOutageMonitor.FileFailureText(ex)), name);
         }
     }
 

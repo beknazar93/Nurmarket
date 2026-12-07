@@ -59,7 +59,7 @@ internal static class CommerceMlReader
         }
         catch (Exception ex)
         {
-            return ProductFileReadResult.Fail(Tr.T("Файл 1С (XML) не прочитан: " + ex.Message, "1С (XML) файлы окулган жок: " + ex.Message, "The 1C (XML) file could not be read: " + ex.Message, "1C (XML) dosyası okunamadı: " + ex.Message, "1C (XML) fayli o'qilmadi: " + ex.Message));
+            return ProductFileReadResult.Fail(Tr.T("Файл 1С (XML) не прочитан: " + ServerOutageMonitor.FileFailureText(ex), "1С (XML) файлы окулган жок: " + ServerOutageMonitor.FileFailureText(ex), "The 1C (XML) file could not be read: " + ServerOutageMonitor.FileFailureText(ex), "1C (XML) dosyası okunamadı: " + ServerOutageMonitor.FileFailureText(ex), "1C (XML) fayli o'qilmadi: " + ServerOutageMonitor.FileFailureText(ex)));
         }
     }
 }

@@ -205,7 +205,7 @@ public static class EmployeeMemoSkia
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"Памятка входа: печать не удалась ({ex.GetType().Name}).", "PRINTER");
-            return Tr.T("Не удалось напечатать: ", "Басып чыгаруу мүмкүн болгон жок: ", "Could not print: ", "Yazdırılamadı: ", "Chop etib bo'lmadi: ") + ex.Message;
+            return Tr.T("Не удалось напечатать: ", "Басып чыгаруу мүмкүн болгон жок: ", "Could not print: ", "Yazdırılamadı: ", "Chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex);
         }
     }
 }

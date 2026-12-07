@@ -99,8 +99,8 @@ public sealed class ProductMergeRunner(IProductMergeServer server, string who, s
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            return new MergeRunResult(false, "failed", T("Не удалось прочитать карточки с сервера. Ничего не изменено: " + ex.Message, "Карточкаларды серверден окуу мүмкүн болгон жок. Эч нерсе өзгөргөн жок: " + ex.Message,
-                "Could not read the cards from the server. Nothing changed: " + ex.Message, "Kartlar sunucudan okunamadı. Hiçbir şey değişmedi: " + ex.Message, "Kartalarni serverdan o'qib bo'lmadi. Hech narsa o'zgarmadi: " + ex.Message), null);
+            return new MergeRunResult(false, "failed", T("Не удалось прочитать карточки с сервера. Ничего не изменено: " + ServerOutageMonitor.UserText(ex), "Карточкаларды серверден окуу мүмкүн болгон жок. Эч нерсе өзгөргөн жок: " + ServerOutageMonitor.UserText(ex),
+                "Could not read the cards from the server. Nothing changed: " + ServerOutageMonitor.UserText(ex), "Kartlar sunucudan okunamadı. Hiçbir şey değişmedi: " + ServerOutageMonitor.UserText(ex), "Kartalarni serverdan o'qib bo'lmadi. Hech narsa o'zgarmadi: " + ServerOutageMonitor.UserText(ex)), null);
         }
         if (mainCard is null)
             return new MergeRunResult(false, "failed", T("Главный товар не найден на сервере. Ничего не изменено.", "Башкы товар серверден табылган жок. Эч нерсе өзгөргөн жок.", "The main product was not found on the server. Nothing changed.",
@@ -127,8 +127,8 @@ public sealed class ProductMergeRunner(IProductMergeServer server, string who, s
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             PosLogger.Log($"Слияние товаров: бэкап не записан ({ex.Message}) — слияние не начато.", "ERROR");
-            return new MergeRunResult(false, "failed", T("Не удалось сохранить бэкап исходных карточек — слияние не начато, ничего не изменено. " + ex.Message, "Баштапкы карточкалардын резервин сактоо мүмкүн болгон жок — бириктирүү башталган жок. " + ex.Message,
-                "Could not save the backup of the original cards — the merge did not start, nothing changed. " + ex.Message, "Orijinal kartların yedeği kaydedilemedi — birleştirme başlamadı, hiçbir şey değişmedi. " + ex.Message, "Asl kartalar zaxirasini saqlab bo'lmadi — birlashtirish boshlanmadi, hech narsa o'zgarmadi. " + ex.Message), null);
+            return new MergeRunResult(false, "failed", T("Не удалось сохранить бэкап исходных карточек — слияние не начато, ничего не изменено. " + ServerOutageMonitor.FileFailureText(ex), "Баштапкы карточкалардын резервин сактоо мүмкүн болгон жок — бириктирүү башталган жок. " + ServerOutageMonitor.FileFailureText(ex),
+                "Could not save the backup of the original cards — the merge did not start, nothing changed. " + ServerOutageMonitor.FileFailureText(ex), "Orijinal kartların yedeği kaydedilemedi — birleştirme başlamadı, hiçbir şey değişmedi. " + ServerOutageMonitor.FileFailureText(ex), "Asl kartalar zaxirasini saqlab bo'lmadi — birlashtirish boshlanmadi, hech narsa o'zgarmadi. " + ServerOutageMonitor.FileFailureText(ex)), null);
         }
 
         var entry = new MergeJournalEntry
@@ -317,8 +317,8 @@ public sealed class ProductMergeRunner(IProductMergeServer server, string who, s
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             PosLogger.Log($"Слияние товаров: проверка на сервере не удалась ({ex.Message}).", "WARNING");
-            return new MergeCheck(MergeCheckKind.Error, [], T("Не удалось проверить слияние на сервере: " + ex.Message + " Ничего не изменено.", "Бириктирүүнү серверде текшерүү мүмкүн болгон жок: " + ex.Message + " Эч нерсе өзгөргөн жок.",
-                "Could not check the merge on the server: " + ex.Message + " Nothing changed.", "Birleştirme sunucuda kontrol edilemedi: " + ex.Message + " Hiçbir şey değişmedi.", "Birlashtirishni serverda tekshirib bo'lmadi: " + ex.Message + " Hech narsa o'zgarmadi."));
+            return new MergeCheck(MergeCheckKind.Error, [], T("Не удалось проверить слияние на сервере: " + ServerOutageMonitor.UserText(ex) + " Ничего не изменено.", "Бириктирүүнү серверде текшерүү мүмкүн болгон жок: " + ServerOutageMonitor.UserText(ex) + " Эч нерсе өзгөргөн жок.",
+                "Could not check the merge on the server: " + ServerOutageMonitor.UserText(ex) + " Nothing changed.", "Birleştirme sunucuda kontrol edilemedi: " + ServerOutageMonitor.UserText(ex) + " Hiçbir şey değişmedi.", "Birlashtirishni serverda tekshirib bo'lmadi: " + ServerOutageMonitor.UserText(ex) + " Hech narsa o'zgarmadi."));
         }
     }
 
@@ -615,8 +615,8 @@ public sealed class ProductMergeRunner(IProductMergeServer server, string who, s
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             PosLogger.Log($"Откат слияния {entry.Id} (сервер): {ex.Message}", "WARNING");
-            return new MergeRunResult(false, entry.Status, T("Связь оборвалась на откате — проверьте товары в NurCRM и нажмите «Откатить» ещё раз (повтор безопасен). " + ex.Message, "Кайтарууда байланыш үзүлдү — NurCRM'де товарларды текшерип, «Кайтаруу» баскычын дагы басыңыз (кайталоо коопсуз). " + ex.Message,
-                "The connection dropped during the rollback — check the products in NurCRM and press “Roll back” again (repeating is safe). " + ex.Message, "Geri alma sırasında bağlantı koptu — NurCRM'de ürünleri kontrol edip «Geri al» düğmesine tekrar basın (tekrar güvenli). " + ex.Message, "Qaytarishda aloqa uzildi — NurCRM'da mahsulotlarni tekshirib, «Qaytarish» ni yana bosing (takrorlash xavfsiz). " + ex.Message), entry);
+            return new MergeRunResult(false, entry.Status, T("Связь оборвалась на откате — проверьте товары в NurCRM и нажмите «Откатить» ещё раз (повтор безопасен). " + ServerOutageMonitor.UserText(ex), "Кайтарууда байланыш үзүлдү — NurCRM'де товарларды текшерип, «Кайтаруу» баскычын дагы басыңыз (кайталоо коопсуз). " + ServerOutageMonitor.UserText(ex),
+                "The connection dropped during the rollback — check the products in NurCRM and press “Roll back” again (repeating is safe). " + ServerOutageMonitor.UserText(ex), "Geri alma sırasında bağlantı koptu — NurCRM'de ürünleri kontrol edip «Geri al» düğmesine tekrar basın (tekrar güvenli). " + ServerOutageMonitor.UserText(ex), "Qaytarishda aloqa uzildi — NurCRM'da mahsulotlarni tekshirib, «Qaytarish» ni yana bosing (takrorlash xavfsiz). " + ServerOutageMonitor.UserText(ex)), entry);
         }
         if (r.Kind != ServerMergeKind.Ok)
         {

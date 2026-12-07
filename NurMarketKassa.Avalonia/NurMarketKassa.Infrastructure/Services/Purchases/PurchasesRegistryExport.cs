@@ -420,7 +420,7 @@ public static class PurchasesRegistryExport
         catch (Exception ex)
         {
             PosLogger.Log($"Реестр закупок: печать не удалась ({ex.Message}).", "WARNING");
-            return L("Не удалось напечатать: ", "Басып чыгаруу мүмкүн болгон жок: ", "Could not print: ", "Yazdırılamadı: ", "Chop etib bo'lmadi: ") + ex.Message;
+            return L("Не удалось напечатать: ", "Басып чыгаруу мүмкүн болгон жок: ", "Could not print: ", "Yazdırılamadı: ", "Chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex);
         }
         finally
         {

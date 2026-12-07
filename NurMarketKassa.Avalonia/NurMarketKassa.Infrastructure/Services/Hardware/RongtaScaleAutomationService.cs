@@ -81,7 +81,7 @@ public static class RongtaScaleAutomationService
         catch (Exception ex)
         {
             PosLogger.Log($"Rongta: failed to write working .txp: {ex.Message}", "SCALES");
-            return RongtaSendResult.Failed("Не удалось сохранить файл PLU: " + ex.Message);
+            return RongtaSendResult.Failed("Не удалось сохранить файл PLU: " + ServerOutageMonitor.FileFailureText(ex));
         }
 
         return await TriggerDownloadPluAsync(rls1000ExePath, ct).ConfigureAwait(false);
@@ -183,7 +183,7 @@ public static class RongtaScaleAutomationService
         }
         catch (Exception ex)
         {
-            error = "Не удалось запустить RLS1000: " + ex.Message;
+            error = "Не удалось запустить RLS1000: " + ServerOutageMonitor.UserText(ex);
             return false;
         }
     }

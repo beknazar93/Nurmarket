@@ -201,7 +201,7 @@ public sealed class EmployeeDetailDialog : Window
             catch (Exception ex)
             {
                 shell.EndBusy();
-                _errorText.Text = ex.Message;
+                _errorText.Text = ServerOutageMonitor.UserText(ex); // 2026-12-07 (аудит 07.12, п. 10): без сырого текста исключения
                 _errorText.IsVisible = true;
                 _errorText.BringIntoView();
             }

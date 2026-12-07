@@ -430,6 +430,13 @@ public static class ServerLoyalty
                     var (wait, saleId) = QueuedSaleRef.Resolve(next.SaleId!);
                     if (wait)
                         continue;
+                    // 2026-12-06 (аудит 06.12, бонусы отклонённого чека): чек закрыт вручную без отправки — продажи на сервере нет, начисление за неё не отправляем (снимаем с очереди)
+                    if (saleId is null && next.Delta > 0 && QueuedSaleRef.IsDiscarded(next.SaleId!))
+                    {
+                        PosLogger.Log($"Бонусы: начисление {next.Delta:+0.##;-0.##} по чеку, закрытому без отправки на сервер, снято с очереди (продажи на сервере нет).", "INFO");
+                        RemoveSent(next);
+                        continue;
+                    }
                     next = next with { SaleId = saleId, Key = OpKey(next) };
                 }
                 var result = await TrySendAsync(next).ConfigureAwait(false);

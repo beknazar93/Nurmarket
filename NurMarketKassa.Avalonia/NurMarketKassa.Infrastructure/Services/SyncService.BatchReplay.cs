@@ -157,7 +157,7 @@ public sealed partial class SyncService
                     // а по одному такой чек слать нельзя (ключи пакета и одиночной продажи сервер может хранить раздельно). «Требует проверки» с понятным текстом, владельцу — оповещение.
                     PosLogger.Log($"OFFLINE replay batch: чек {entry.Id} — 409 idempotency_conflict (ключ уже занят запросом с другим телом): {Detail(result)}. Повторно не шлём, на проверку.", "WARNING");
                     OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
-                    OfflinePendingSalesStore.MarkFailed(entry.Id, CheckoutIdempotency.ConflictReviewText(), retryable: false);
+                    OfflinePendingSalesStore.MarkFailed(entry.Id, CheckoutIdempotency.ConflictReviewText(), retryable: false, outcomeUnknown: true); // 2026-12-07: исход неизвестен
                     NotifyOwnerAboutRejected(entry, CheckoutIdempotency.ConflictReviewText());
                 }
                 else if (status == 409 && result.GetRawText().Contains("total_mismatch", StringComparison.OrdinalIgnoreCase))

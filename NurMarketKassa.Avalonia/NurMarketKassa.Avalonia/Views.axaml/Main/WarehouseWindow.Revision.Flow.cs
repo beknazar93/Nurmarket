@@ -101,7 +101,7 @@ public partial class WarehouseWindow
         _revCardName.Text = r.Name;
         _revCardMeta.Text = string.Join("  ·  ", new[] { r.Barcode, r.Article, r.Category }.Where(x => !string.IsNullOrWhiteSpace(x)));
         var book = r.IsCounted ? r.ExpectedAtCount : r.Expected;
-        _revCardBook.Text = ReportFormat.Quantity(book) + " " + pcs;
+        _revCardBook.Text = RevisionBlindNow ? "" : ReportFormat.Quantity(book) + " " + pcs; // 2026-12-06: слепая ревизия — учёта в карточке нет
         _revFactBox.IsEnabled = !r.IsReadOnly && !(_rev?.IsLocked ?? true);
         _revFactBox.Text = r.Fact is { } f ? RevisionNumberText(f) : "";
         _revFactInitial = _revFactBox.Text ?? "";
@@ -116,7 +116,7 @@ public partial class WarehouseWindow
                 note = RevT($"Уже посчитано: {ReportFormat.Quantity(r.Fact ?? 0)} ({r.CountedAt:HH:mm})", $"Мурун саналган: {ReportFormat.Quantity(r.Fact ?? 0)} ({r.CountedAt:HH:mm})",
                     $"Already counted: {ReportFormat.Quantity(r.Fact ?? 0)} ({r.CountedAt:HH:mm})", $"Zaten sayıldı: {ReportFormat.Quantity(r.Fact ?? 0)} ({r.CountedAt:HH:mm})", $"Allaqachon sanalgan: {ReportFormat.Quantity(r.Fact ?? 0)} ({r.CountedAt:HH:mm})");
             else
-                note = CycleCountStore.HistoryText(r.ProductId); // 2026-11-05 (функция 9): «Считали: 12.10.2026 (−2, порча)»
+                note = RevisionBlindNow ? "" : CycleCountStore.HistoryText(r.ProductId); // 2026-11-05 (функция 9): «Считали: 12.10.2026 (−2, порча)»; 2026-12-06: слепому — без прошлых расхождений
         }
 
         _revCardNote.Text = note;
@@ -129,6 +129,16 @@ public partial class WarehouseWindow
         var r = _revCurrent;
         if (r is null)
             return;
+        if (RevisionBlindNow)
+        {
+            // 2026-12-06: слепая ревизия — ни разницы, ни закупки, ни суммы разницы в карточке (поля скрыты, текст пустой).
+            _revCardDiff.Text = "";
+            _revCardCost.Text = "";
+            _revCardMoney.Text = "";
+            ToolTip.SetTip(_revCardMoney, null);
+            return;
+        }
+
         double? fact = r.Fact;
         var text = _revFactBox.Text?.Trim() ?? "";
         if (text.Length > 0 && text != _revFactInitial.Trim() && RevisionSession.TryParseEntry(text, out var v, out var add))
@@ -281,6 +291,17 @@ public partial class WarehouseWindow
         if (ReferenceEquals(row, _revCurrent))
             RevisionUpdateCard(null);
         var d = row.Difference;
+        if (RevisionBlindNow)
+        {
+            // 2026-12-06: слепая ревизия — подтверждаем ввод без разницы и без цвета «в минус / в плюс».
+            RevisionSayCore(RevT($"✓ {row.Name}: факт {ReportFormat.Quantity(row.Fact ?? 0)}", $"✓ {row.Name}: факт {ReportFormat.Quantity(row.Fact ?? 0)}",
+                $"✓ {row.Name}: counted {ReportFormat.Quantity(row.Fact ?? 0)}", $"✓ {row.Name}: sayım {ReportFormat.Quantity(row.Fact ?? 0)}", $"✓ {row.Name}: haqiqiy {ReportFormat.Quantity(row.Fact ?? 0)}"), "BrushText");
+            RevisionScheduleTotals();
+            if (focusScan)
+                RevisionFocusScan();
+            return;
+        }
+
         RevisionSayCore(RevT($"✓ {row.Name}: факт {ReportFormat.Quantity(row.Fact ?? 0)}, разница {(d > 0 ? "+" : "")}{ReportFormat.Quantity(d)}",
             $"✓ {row.Name}: факт {ReportFormat.Quantity(row.Fact ?? 0)}, айырма {(d > 0 ? "+" : "")}{ReportFormat.Quantity(d)}",
             $"✓ {row.Name}: counted {ReportFormat.Quantity(row.Fact ?? 0)}, difference {(d > 0 ? "+" : "")}{ReportFormat.Quantity(d)}",
@@ -296,7 +317,7 @@ public partial class WarehouseWindow
     {
         var s = _rev;
         var row = _revCurrent;
-        if (s is null || row is null || row.IsReadOnly)
+        if (s is null || row is null || row.IsReadOnly || RevisionBlindNow) // 2026-12-06: слепой — «Факт равен учёту» подсказал бы учёт
             return;
         if (s.SetFact(row, row.Expected))
             RevisionAfterCommit(row, focusScan: true);
@@ -565,6 +586,26 @@ public partial class WarehouseWindow
             return;
         }
 
+        // 2026-12-06 (слепая ревизия): кассиру — только «посчитано / не посчитано» и «Передать на проверку»; расхождения и «Применить» — после PIN владельца или бейджа старшего.
+        if (RevisionBlindNow)
+        {
+            var blindDialog = new RevisionBlindFinishDialog(s.GetTotals());
+            await PosDialogHost.ShowAsync(blindDialog, this).ConfigureAwait(true);
+            switch (blindDialog.Choice)
+            {
+                case RevisionBlindChoice.Handoff:
+                    RevisionHandOff(s);
+                    return;
+                case RevisionBlindChoice.Reveal:
+                    if (!await RevisionRevealAsync(s).ConfigureAwait(true))
+                        return;
+                    break; // дальше — обычное завершение (учёт и разница теперь видны)
+                default:
+                    RevisionFocusScan();
+                    return;
+            }
+        }
+
         // 2026-11-05 (функция 9): причины расхождений (в примечание акта) и PIN владельца при крупной недостаче — до окна итога.
         if (!s.IsPostingStarted && !await CycleCountBeforeFinishAsync(s).ConfigureAwait(true))
             return;
@@ -585,6 +626,47 @@ public partial class WarehouseWindow
         RevisionRefreshTotals();
         RevisionUpdateCard(null);
         RevisionFocusScan();
+    }
+
+    /// <summary>2026-12-06: «Передать на проверку» — подсчёт сохраняется в черновик, рабочий экран закрывается; расхождения откроет старший (владелец или администратор), продолжив ревизию.
+    /// Остатки на «Складе» у слепого кассира остаются скрытыми, пока черновик не проведён или не брошен.</summary>
+    private void RevisionHandOff(RevisionSession s)
+    {
+        try
+        {
+            RevisionCommitPending();
+            s.SaveDraftNow();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Ревизия: подсчёт не сохранён при передаче на проверку ({ex.Message}).", "WARNING");
+        }
+
+        PosLogger.Log($"Склад: слепая ревизия передана на проверку старшему: посчитано {s.CountedCount} из {s.Rows.Count}.", "SECURITY");
+        RevisionDetach();
+        SuccessToast.Show(RevT("Подсчёт сохранён и передан на проверку. Расхождения увидит владелец или администратор.", "Саноо сакталды жана текшерүүгө берилди. Айырмаларды ээси же администратор көрөт.",
+            "The count is saved and handed over for review. The owner or an administrator will see the differences.", "Sayım kaydedildi ve kontrole verildi. Farkları sahip veya yönetici görecek.", "Hisob saqlandi va tekshiruvga topshirildi. Farqlarni egasi yoki administrator ko'radi."));
+    }
+
+    /// <summary>2026-12-06: открыть расхождения слепой ревизии после PIN владельца или бейджа старшего. true — подтверждено, экран перестроен (учёт, разница, деньги видны).</summary>
+    private async Task<bool> RevisionRevealAsync(RevisionSession s)
+    {
+        var (ok, name) = await RevisionAskSeniorAsync().ConfigureAwait(true);
+        if (!ok || _rev != s)
+        {
+            RevisionWarn(RevT("PIN или бейдж старшего не приняты — расхождения не показаны.", "Улуунун PIN коду же бейджи кабыл алынган жок — айырмалар көрсөтүлгөн жок.",
+                "The senior's PIN or badge was not accepted — differences are not shown.", "Yetkilinin PIN'i veya rozeti kabul edilmedi — farklar gösterilmedi.", "Katta xodimning PIN kodi yoki beydji qabul qilinmadi — farqlar ko'rsatilmadi."));
+            PosLogger.Log("Склад: слепая ревизия — подтверждение старшего не принято, расхождения не показаны.", "SECURITY");
+            return false;
+        }
+
+        s.MarkDifferencesRevealed(name ?? "—");
+        PosLogger.Log($"Склад: слепая ревизия — расхождения показаны, подтвердил: {name}.", "SECURITY");
+        RevisionApplyBlindUi();
+        RevisionRebuildView(true);
+        RevisionUpdateCard(null);
+        RevisionRefreshTotals();
+        return true;
     }
 
     /// <summary>Свежий каталог для «Применить» (поправка на продажи, ТЗ 2.3). Сбой обновления останавливает «Применить»: со старым учётом поправка была бы неверной.</summary>
@@ -648,7 +730,7 @@ public partial class WarehouseWindow
     internal void RevisionShowExportMenu(Window owner, Control anchor, IReadOnlyDictionary<string, double>? recorded, bool isDraft, Action<string?> say, Action ok)
     {
         var s = _rev;
-        if (s is null)
+        if (s is null || RevisionBlindNow) // 2026-12-06: слепой — выгрузка черновика отдала бы учёт и разницу
             return;
         RevisionCommitPending();
         var menu = new ContextMenu();
@@ -677,6 +759,9 @@ public partial class WarehouseWindow
         List<RevisionActSummary> acts;
         // 2026-10-27, аудит владельца В-2: у владельца к местным ревизиям добавляются ревизии с других касс и ПК (акты сервера).
         List<(string Key, DateTime WhenUtc, string By, List<InventoryAct> Parts)> remote = new();
+        // 2026-12-06 (волна 4, отмена актов): акты сервера — чтобы пометить отменённые ревизии; без них (кассир, нет связи) пометок нет, а повторную отмену остановит сервер-проверка.
+        IReadOnlyList<InventoryAct>? allActs = null;
+        StockActReversal.CancelIndex? cancelIndex = null;
         try
         {
             acts = await Task.Run(RevisionActStore.List).ConfigureAwait(true);
@@ -694,6 +779,8 @@ public partial class WarehouseWindow
                     PosLogger.Log($"Прошлые ревизии: акты сервера не получены ({ServerOutageMonitor.Describe(ex)}) — только местные.", "WARNING");
                 }
 
+                allActs = all;
+                cancelIndex = all is null ? null : new StockActReversal.CancelIndex(all);
                 // Части одной ревизии («… (1/3)», «… (2/3)») — один пункт списка.
                 foreach (var g in (all ?? Array.Empty<InventoryAct>())
                              .Where(a => a.IsApplied && a.Note.TrimStart().StartsWith("Ревизия", StringComparison.OrdinalIgnoreCase) && !known.Contains(a.Id))
@@ -715,9 +802,12 @@ public partial class WarehouseWindow
 
         foreach (var act in acts)
         {
-            var item = new MenuItem { Header = $"{act.FinishedAt:dd.MM.yyyy HH:mm}  ·  " + RevT($"посчитано {act.Counted} из {act.Total}", $"саналды {act.Counted} / {act.Total}", $"counted {act.Counted} of {act.Total}", $"sayılan {act.Counted} / {act.Total}", $"sanaldi {act.Counted} / {act.Total}") };
+            var localIds = act.SessionIds ?? Array.Empty<string>();
+            var localCancelled = IsRevisionCancelled(localIds, allActs, cancelIndex);
+            var item = new MenuItem { Header = $"{act.FinishedAt:dd.MM.yyyy HH:mm}  ·  " + RevT($"посчитано {act.Counted} из {act.Total}", $"саналды {act.Counted} / {act.Total}", $"counted {act.Counted} of {act.Total}", $"sayılan {act.Counted} / {act.Total}", $"sanaldi {act.Counted} / {act.Total}") + (localCancelled ? RevisionCancelledMark : "") };
             var file = act.FileName;
             RevisionFillFormatItems(item.Items, (format, scope) => _ = RevisionExportActAsync(file, format, scope));
+            AddRevisionCancelItem(item, localIds, localCancelled);
             menu.Items.Add(item);
         }
 
@@ -731,11 +821,34 @@ public partial class WarehouseWindow
                 Header = $"{r.WhenUtc.ToLocalTime():dd.MM.yyyy HH:mm}  ·  " + RevT($"на другой кассе: изменено {lineCount}", $"башка кассада: өзгөргөн {lineCount}", $"on another till: {lineCount} changed",
                     $"başka kasada: {lineCount} değişti", $"boshqa kassada: {lineCount} ta o'zgardi") + by,
             };
+            var remoteIds = parts.Select(a => a.Id).ToList();
+            var remoteCancelled = IsRevisionCancelled(remoteIds, allActs, cancelIndex);
+            if (remoteCancelled)
+                item.Header += RevisionCancelledMark;
             RevisionFillFormatItems(item.Items, (format, scope) => _ = RevisionExportRemoteAsync(parts, r.WhenUtc, format, scope));
+            AddRevisionCancelItem(item, remoteIds, remoteCancelled);
             menu.Items.Add(item);
         }
 
         menu.Open(_revPastButton);
+    }
+
+    private static string RevisionCancelledMark => RevT(" · отменена", " · жокко чыгарылды", " · cancelled", " · iptal edildi", " · bekor qilingan");
+
+    /// <summary>2026-12-06 (волна 4): ревизия отменена, если все её акты отменены обратными (по списку актов сервера; нет списка — неизвестно, считаем не отменённой).</summary>
+    private static bool IsRevisionCancelled(IReadOnlyList<string> ids, IReadOnlyList<InventoryAct>? all, StockActReversal.CancelIndex? index) =>
+        index is not null && all is not null && ids.Count > 0
+        && ids.All(id => all.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase)) is { } a && index.StateOf(a) == StockActReversal.ActState.Cancelled);
+
+    /// <summary>2026-12-06 (волна 4; владелец и администратор): пункт «Отменить ревизию…» в меню прошлой ревизии — обратные акты по всем её частям, причина обязательна.</summary>
+    private void AddRevisionCancelItem(MenuItem item, IReadOnlyList<string> sessionIds, bool alreadyCancelled)
+    {
+        if (alreadyCancelled || sessionIds.Count == 0 || !NurMarketKassa.AvaloniaHost.Views.Dialogs.StockActCancelFlow.CanOffer)
+            return;
+        item.Items.Add(new Separator());
+        var cancel = new MenuItem { Header = RevT("Отменить ревизию…", "Ревизияны жокко чыгаруу…", "Cancel the stocktake…", "Sayımı iptal et…", "Inventarizatsiyani bekor qilish…") };
+        cancel.Click += async (_, _) => await NurMarketKassa.AvaloniaHost.Views.Dialogs.StockActCancelFlow.RunAsync(this, sessionIds).ConfigureAwait(true);
+        item.Items.Add(cancel);
     }
 
     /// <summary>2026-10-27, В-2: выгрузка ревизии, проведённой на другой кассе, по актам сервера (было / стало; цены и штрихкод — из каталога, если товар найден).</summary>

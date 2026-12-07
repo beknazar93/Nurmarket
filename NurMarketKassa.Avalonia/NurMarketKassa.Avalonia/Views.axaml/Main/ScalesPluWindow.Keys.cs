@@ -78,7 +78,7 @@ public partial class ScalesPluWindow
                     catch (Exception ex)
                     {
                         PosLogger.Log($"Кнопки весов: PLU на сайте у «{holderCached.Title}» не изменён: {ex.Message}", "SCALES");
-                        return Tr.T("Не удалось освободить PLU на сайте: ", "Сайтта PLU бошотулган жок: ", "Could not free the PLU on the website: ", "Sitede PLU boşaltılamadı: ", "Saytda PLU bo‘shatilmadi: ") + ex.Message;
+                        return Tr.T("Не удалось освободить PLU на сайте: ", "Сайтта PLU бошотулган жок: ", "Could not free the PLU on the website: ", "Sitede PLU boşaltılamadı: ", "Saytda PLU bo‘shatilmadi: ") + ServerOutageMonitor.UserText(ex);
                     }
                 }
                 if (profile.PluNumbers.ContainsKey(holderId) || holderRow is not null)
@@ -104,7 +104,7 @@ public partial class ScalesPluWindow
             catch (Exception ex)
             {
                 PosLogger.Log($"Кнопки весов: PLU на сайте у «{row.Name}» не изменён: {ex.Message}", "SCALES");
-                note += Tr.T(" На сайте PLU не изменён: ", " Сайтта PLU өзгөргөн жок: ", " The website PLU was not changed: ", " Sitede PLU değişmedi: ", " Saytda PLU o‘zgarmadi: ") + ex.Message;
+                note += Tr.T(" На сайте PLU не изменён: ", " Сайтта PLU өзгөргөн жок: ", " The website PLU was not changed: ", " Sitede PLU değişmedi: ", " Saytda PLU o‘zgarmadi: ") + ServerOutageMonitor.UserText(ex);
             }
         }
         LabelScaleStore.Save();

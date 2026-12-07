@@ -384,7 +384,7 @@ public sealed partial class ClientDocEditorWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Документ клиента: PDF не сохранён ({ex}).", "WARNING");
-            ShowMessage(T("PDF не сохранён: ", "PDF сакталган жок: ", "PDF not saved: ", "PDF kaydedilemedi: ", "PDF saqlanmadi: ") + ex.Message);
+            ShowMessage(T("PDF не сохранён: ", "PDF сакталган жок: ", "PDF not saved: ", "PDF kaydedilemedi: ", "PDF saqlanmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 
@@ -410,7 +410,7 @@ public sealed partial class ClientDocEditorWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Документ клиента: Word не сохранён ({ex}).", "WARNING");
-            ShowMessage(T("Word не сохранён: ", "Word сакталган жок: ", "Word not saved: ", "Word kaydedilemedi: ", "Word saqlanmadi: ") + ex.Message);
+            ShowMessage(T("Word не сохранён: ", "Word сакталган жок: ", "Word not saved: ", "Word kaydedilemedi: ", "Word saqlanmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 
@@ -430,7 +430,7 @@ public sealed partial class ClientDocEditorWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Документ клиента: PDF для отправки не сохранён ({ex}).", "WARNING");
-            ShowMessage(T("PDF не сохранён: ", "PDF сакталган жок: ", "PDF not saved: ", "PDF kaydedilemedi: ", "PDF saqlanmadi: ") + ex.Message);
+            ShowMessage(T("PDF не сохранён: ", "PDF сакталган жок: ", "PDF not saved: ", "PDF kaydedilemedi: ", "PDF saqlanmadi: ") + ServerOutageMonitor.FileFailureText(ex));
             return null;
         }
     }
@@ -769,7 +769,7 @@ public sealed partial class ClientDocEditorWindow
         }
         catch (Exception ex)
         {
-            ShowMessage(T("Логотип не выбран: ", "Логотип тандалган жок: ", "Logo not set: ", "Logo ayarlanamadı: ", "Logotip tanlanmadi: ") + ex.Message);
+            ShowMessage(T("Логотип не выбран: ", "Логотип тандалган жок: ", "Logo not set: ", "Logo ayarlanamadı: ", "Logotip tanlanmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 

@@ -4173,11 +4173,17 @@ public partial class MainWindow : Window
     /// (2) чеки этой смены из офлайн-очереди. Иначе сервер закрывает смену без них: Z занижен, чеки уходят в СЛЕДУЮЩУЮ смену
     /// (SyncService переносит их при отказе «смена закрыта»), а недоставленное изъятие вылезает недостачей на сайте.
     /// false — кассир отказался закрывать, пока не ушло (смена остаётся открытой).</summary>
-    private async Task<bool> FlushBeforeShiftCloseAsync(string? shiftId)
+    /// <param name="unattended">2026-12-06: автозакрытие 23:59 — вопрос «Закрыть всё равно?» не задаётся (ночью некому нажать, смена висела бы открытой): неушедшее остаётся в очереди,
+    /// кассиру — плашка до утра.</param>
+    private async Task<bool> FlushBeforeShiftCloseAsync(string? shiftId, bool unattended = false)
     {
         if (string.IsNullOrWhiteSpace(shiftId) || shiftId.StartsWith("offline-", StringComparison.OrdinalIgnoreCase)
             || ServerOutageMonitor.IsOutage || App.GetRequiredService<IAutonomousAuthService>().IsCurrentSessionAutonomous)
-            return true; // нет сервера / офлайн-смена: хвосты и очередь уйдут сами, закрытие встанет в очередь за ними
+        {
+            // нет сервера / офлайн-смена: хвосты и очередь уйдут сами, закрытие встанет в очередь за ними. 2026-12-06: отклонённые сервером чеки — известны и без связи, о них говорим
+            var rejectedOffline = RejectedReceiptsSummary.ForShift(shiftId);
+            return !rejectedOffline.Any || await ConfirmCloseWithUnsentAsync(RejectedReceiptsSummary.Phrase(rejectedOffline), unattended).ConfigureAwait(true);
+        }
 
         // 2026-11-03 (С-10, аудит «зависание при медленном сервере»; ревью С-3): на досылку внесений и очереди чеков — 8 с С ПОСЛЕДНЕГО ОТВЕТА сервера (каждый ответ сдвигает срок),
         // общий потолок 30 с. Было: 8 с на всё сразу — на медленном, но живом сервере (3–4 с на запрос) уходили 1–2 операции и вопрос «Закрыть всё равно?» появлялся зря.
@@ -4220,7 +4226,9 @@ public partial class MainWindow : Window
             queued = QueuedSalesOfShift(shiftId);
         }
 
-        if (tailOps.Count == 0 && queued == 0)
+        // 2026-12-06 (аудит 06.12, дыра №1): чеки, которые сервер уже ОТКЛОНИЛ (деньги взяты) — в очереди их нет, раньше смена закрывалась молча
+        var rejected = RejectedReceiptsSummary.ForShift(shiftId);
+        if (tailOps.Count == 0 && queued == 0 && !rejected.Any)
             return true;
 
         var parts = new List<string>();
@@ -4231,7 +4239,11 @@ public partial class MainWindow : Window
         if (queued > 0)
             parts.Add(Tr.T($"чеков этой смены не отправлено: {queued}", $"ушул сменанын жөнөтүлбөгөн чектери: {queued}",
                 $"receipts of this shift not sent: {queued}", $"bu vardiyanın gönderilmemiş fişleri: {queued}", $"shu smenaning yuborilmagan cheklari: {queued}"));
+        if (rejected.Any)
+            parts.Add(RejectedReceiptsSummary.Phrase(rejected));
         var what = string.Join("; ", parts);
+        if (unattended || (tailOps.Count == 0 && queued == 0))
+            return await ConfirmCloseWithUnsentAsync(what, unattended).ConfigureAwait(true);
         return await _prompts.ConfirmAsync(
             Tr.T($"Пока не всё ушло на сервер — {what}. Если закрыть смену сейчас, отчёт сервера (Z) будет без них, а чеки попадут в следующую смену. Закрыть всё равно?",
                 $"Азырынча баары серверге жөнөтүлгөн жок — {what}. Сменаны азыр жапсаңыз, сервердин отчёту (Z) аларсыз болот, чектер кийинки сменага түшөт. Баары бир жабасызбы?",
@@ -4246,6 +4258,31 @@ public partial class MainWindow : Window
         {
             flushWatch.Stop();
         }
+    }
+
+    /// <summary>2026-12-06: предупреждение при закрытии смены об отклонённых сервером чеках и, при автозакрытии (unattended), — общая запись «закрываю с пометкой» без вопроса:
+    /// плашка до утра, сами чеки/операции остаются в очереди и в «Некорректных чеках» (с причиной сервера и кнопками «Повторить отправку» / «Закрыть без отправки»).</summary>
+    private async Task<bool> ConfirmCloseWithUnsentAsync(string what, bool unattended)
+    {
+        if (unattended)
+        {
+            PosLogger.Log($"Автозакрытие смены: {what} — закрываю с пометкой без вопроса, всё остаётся в очереди/«Некорректных чеках».", "SHIFT");
+            _prompts.ShowNotice(Tr.T($"Смена закрыта автоматически, но не всё ушло на сервер — {what}. Это осталось в очереди и в «Некорректных чеках»: проверьте утром.",
+                $"Смена автоматтык жабылды, бирок баары серверге жөнөтүлгөн жок — {what}. Бул кезекте жана «Туура эмес чектерде» калды: эртең менен текшериңиз.",
+                $"The shift was closed automatically, but not everything reached the server — {what}. It stays in the queue and in “Irregular receipts”: check in the morning.",
+                $"Vardiya otomatik kapatıldı ama her şey sunucuya ulaşmadı — {what}. Bunlar kuyrukta ve «Hatalı fişler»de kaldı: sabah kontrol edin.",
+                $"Smena avtomatik yopildi, lekin hammasi serverga yetib bormadi — {what}. Bular navbatda va «Noto'g'ri cheklar»da qoldi: ertalab tekshiring."), keep: true);
+            return true;
+        }
+        return await _prompts.ConfirmAsync(
+            Tr.T($"Внимание — {what}. Откройте меню ☰ → «Некорректные чеки»: «Повторить отправку» или «Закрыть без отправки». Закрыть смену всё равно?",
+                $"Көңүл буруңуз — {what}. ☰ менюсу → «Туура эмес чектер»: «Жөнөтүүнү кайталоо» же «Жөнөтпөй жабуу». Баары бир жабасызбы?",
+                $"Attention — {what}. Open menu ☰ → “Irregular receipts”: “Retry sending” or “Close without sending”. Close the shift anyway?",
+                $"Dikkat — {what}. Menü ☰ → «Hatalı fişler»: «Göndermeyi tekrarla» veya «Göndermeden kapat». Vardiya yine de kapatılsın mı?",
+                $"Diqqat — {what}. ☰ menyu → «Noto'g'ri cheklar»: «Yuborishni takrorlash» yoki «Yubormasdan yopish». Smena baribir yopilsinmi?"),
+            Tr.T("Закрыть смену", "Сменаны жабуу", "Close shift", "Vardiyayı kapat", "Smenani yopish"),
+            Tr.T("Подождать", "Күтүү", "Wait", "Bekle", "Kutish"),
+            danger: true).ConfigureAwait(true);
     }
 
     private static int QueuedSalesOfShift(string shiftId) =>
@@ -4270,7 +4307,8 @@ public partial class MainWindow : Window
             if (QueuedSalesOfShift(shiftIdBeforeClose) > 0 || pendingIn != 0m || pendingOut != 0m)
                 reportBeforeClose = null;
         }
-        if (!await FlushBeforeShiftCloseAsync(shiftIdBeforeClose).ConfigureAwait(true))
+        // 2026-12-06: keepCart = автозакрытие в 23:59 — ночью нажать «Закрыть всё равно?» некому, поэтому оно не спрашивает, а закрывает с пометкой (см. FlushBeforeShiftCloseAsync).
+        if (!await FlushBeforeShiftCloseAsync(shiftIdBeforeClose, unattended: keepCart).ConfigureAwait(true))
             return;
         if (!_session.IsShiftOpen || !string.Equals(_session.ActiveShiftId, shiftIdBeforeClose, StringComparison.OrdinalIgnoreCase))
             return; // пока ждали, смену закрыл сервер/другое окно
@@ -4284,7 +4322,10 @@ public partial class MainWindow : Window
             var details = string.IsNullOrWhiteSpace(result.UnsentCashOpsDetails) ? "" : "\n\n" + result.UnsentCashOpsDetails;
             var sum = result.UnsentCashOpsSum.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
             var n = result.UnsentCashOpsCount;
-            var accepted = await _prompts.ConfirmAsync(
+            // 2026-12-06: автозакрытие (keepCart) не ждёт «Закрыть с пометкой?» — ночью нажать некому, смена висела бы открытой; операции остаются в очереди с пометкой.
+            if (keepCart)
+                PosLogger.Log($"Автозакрытие смены: внесения/изъятия не ушли на сервер ({n}, на сумму {sum}) — закрываю с пометкой без вопроса, операции остаются в очереди.", "SHIFT");
+            var accepted = keepCart || await _prompts.ConfirmAsync(
                 Tr.T($"Не все внесения и изъятия отправлены на сервер ({n}, на сумму {sum}). Закрыть смену с пометкой? Расхождение попадёт в журнал смены и отчёт владельцу.{details}",
                     $"Бардык киргизүүлөр жана алуулар серверге жөнөтүлгөн жок ({n}, суммасы {sum}). Сменаны белги менен жабабызбы? Айырма смена журналына жана ээсинин отчётуна түшөт.{details}",
                     $"Not all deposits and withdrawals have been sent to the server ({n}, total {sum}). Close the shift with a note? The discrepancy goes to the shift log and the owner's report.{details}",
@@ -4315,7 +4356,9 @@ public partial class MainWindow : Window
         // гасла через несколько секунд, а там числа и что делать дальше); обычное «смена закрыта» — плашка.
         if (!string.IsNullOrWhiteSpace(result.InfoMessage))
         {
-            if (result.IsOffline || result.InfoIsWarning)
+            if (keepCart && (result.IsOffline || result.InfoIsWarning))
+                _prompts.ShowNotice(result.InfoMessage, keep: true); // 2026-12-06: автозакрытие — окно «Внимание» остановило бы показ Z и сводку; плашка ждёт утра
+            else if (result.IsOffline || result.InfoIsWarning)
                 _prompts.ShowWarning(result.InfoMessage);
             else
                 _prompts.ShowToast(result.InfoMessage);
@@ -4327,11 +4370,25 @@ public partial class MainWindow : Window
         // 2026-11-08: автоотметка ухода в табеле — дописывает часы в отметку, поставленную автоматически (если включено в настройках).
         StaffAutoMark.OnShiftClosed();
         if (closedWithNote)
-            _prompts.ShowWarning(Tr.T("Смена закрыта с пометкой: неотправленные внесения/изъятия записаны в журнал, владельцу сообщено.",
+        {
+            var noteText = Tr.T("Смена закрыта с пометкой: неотправленные внесения/изъятия записаны в журнал, владельцу сообщено.",
                 "Смена белги менен жабылды: жөнөтүлбөгөн киргизүүлөр/алуулар журналга жазылды, ээсине билдирилди.",
                 "Shift closed with a note: unsent deposits/withdrawals are logged, the owner is notified.",
                 "Vardiya notla kapatıldı: gönderilmeyen para giriş/çıkışları günlüğe yazıldı, sahibine bildirildi.",
-                "Smena izoh bilan yopildi: yuborilmagan kiritish/olishlar jurnalga yozildi, egasiga xabar berildi."));
+                "Smena izoh bilan yopildi: yuborilmagan kiritish/olishlar jurnalga yozildi, egasiga xabar berildi.");
+            if (keepCart)
+            {
+                // 2026-12-06: автозакрытие — без окна (ночью его некому закрыть); плашка ждёт кассира до утра, операции остались в очереди и уйдут сами
+                var tail = Tr.T(" Неушедшее осталось в очереди и отправится само — проверьте «Некорректные чеки».",
+                    " Жөнөтүлбөгөнү кезекте калды, өзү жөнөтүлөт — «Туура эмес чектер» бөлүмүн текшериңиз.",
+                    " What was not sent stays in the queue and will go out by itself — check “Irregular receipts”.",
+                    " Gönderilmeyenler kuyrukta kaldı ve kendiliğinden gidecek — «Hatalı fişler» bölümüne bakın.",
+                    " Yuborilmaganlar navbatda qoldi va o'zi yuboriladi — «Noto'g'ri cheklar» bo'limini tekshiring.");
+                _prompts.ShowNotice(noteText + tail, keep: true);
+            }
+            else
+                _prompts.ShowWarning(noteText);
+        }
 
         if (!keepCart)
             _viewModel.Basket.ClearAfterShiftClose(shiftIdBeforeClose); // 2026-10-17, этап 4: смена — для журнала удалений

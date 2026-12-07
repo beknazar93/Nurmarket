@@ -93,7 +93,7 @@ public sealed class LptReceiptPrinterService : IReceiptPrinterService
         {
             PosLogger.Log($"Печать LPT: {ex.Message}\n{ex.StackTrace}", "PRINTER");
             // 2026-10-27 (С-14): причина — кассиру словами принтера (нет бумаги, крышка, порт занят), а не общее «не ответил».
-            LastFailureReason = Tr.T("Принтер вернул ошибку: ", "Принтер ката кайтарды: ", "The printer returned an error: ", "Yazıcı hata verdi: ", "Printer xato qaytardi: ") + ex.Message;
+            LastFailureReason = Tr.T("Принтер вернул ошибку: ", "Принтер ката кайтарды: ", "The printer returned an error: ", "Yazıcı hata verdi: ", "Printer xato qaytardi: ") + ServerOutageMonitor.PrintFailureText(ex);
             return false;
         }
     }

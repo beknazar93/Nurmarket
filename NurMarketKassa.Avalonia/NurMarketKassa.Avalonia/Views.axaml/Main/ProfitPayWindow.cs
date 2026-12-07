@@ -456,7 +456,7 @@ public sealed class ProfitPayWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Зарплата от прибыли: выгрузка не удалась: {ex}", "WARNING");
-            ShowError(T("Не удалось сохранить ведомость", "Ведомостту сактоо мүмкүн болгон жок", "Could not save the statement", "Bordro kaydedilemedi", "Qaydnomani saqlab bo'lmadi") + ": " + ex.Message);
+            ShowError(T("Не удалось сохранить ведомость", "Ведомостту сактоо мүмкүн болгон жок", "Could not save the statement", "Bordro kaydedilemedi", "Qaydnomani saqlab bo'lmadi") + ": " + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 }

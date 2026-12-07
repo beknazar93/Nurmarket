@@ -71,7 +71,7 @@ public sealed class ShopHealthWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"Проверка магазина не выполнена: {ex}", "WARNING");
-            _summary.Text = T("Проверка не выполнена: ", "Текшерүү аткарылган жок: ", "The check failed: ", "Kontrol başarısız: ", "Tekshirish bajarilmadi: ") + ex.Message;
+            _summary.Text = T("Проверка не выполнена: ", "Текшерүү аткарылган жок: ", "The check failed: ", "Kontrol başarısız: ", "Tekshirish bajarilmadi: ") + ServerOutageMonitor.UserText(ex);
         }
         finally
         {

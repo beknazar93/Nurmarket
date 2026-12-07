@@ -50,7 +50,7 @@ public static class ClientDocPrint
             catch (Exception ex)
             {
                 PosLogger.Log($"Документ клиента: печать через CUPS не удалась ({ex.Message}).", "WARNING");
-                return Tr.T("Не удалось напечатать: ", "Басып чыгаруу мүмкүн болгон жок: ", "Could not print: ", "Yazdırılamadı: ", "Chop etib bo'lmadi: ") + ex.Message;
+                return Tr.T("Не удалось напечатать: ", "Басып чыгаруу мүмкүн болгон жок: ", "Could not print: ", "Yazdırılamadı: ", "Chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex);
             }
         }
         var images = new List<Image>();
@@ -88,7 +88,7 @@ public static class ClientDocPrint
         catch (Exception ex)
         {
             PosLogger.Log($"Документ клиента: печать не удалась ({ex.Message}).", "WARNING");
-            return Tr.T("Не удалось напечатать: ", "Басып чыгаруу мүмкүн болгон жок: ", "Could not print: ", "Yazdırılamadı: ", "Chop etib bo'lmadi: ") + ex.Message;
+            return Tr.T("Не удалось напечатать: ", "Басып чыгаруу мүмкүн болгон жок: ", "Could not print: ", "Yazdırılamadı: ", "Chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex);
         }
         finally
         {

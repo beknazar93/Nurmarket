@@ -397,7 +397,7 @@ public sealed class RemoteSupportHost : IAsyncDisposable
             endReason = Current == State.Connecting && ex is WebSocketException or System.Net.Http.HttpRequestException or System.Net.Sockets.SocketException or IOException
                 ? UnreachableText()
                 : Tr.T("Нет связи с сервером поддержки: ", "Колдоо сервери менен байланыш жок: ", "No connection to the support server: ",
-                    "Destek sunucusuna bağlantı yok: ", "Qo'llab-quvvatlash serveri bilan aloqa yo'q: ") + ex.Message;
+                    "Destek sunucusuna bağlantı yok: ", "Qo'llab-quvvatlash serveri bilan aloqa yo'q: ") + ServerOutageMonitor.ServerDetailText(ex.Message);
         }
         finally
         {

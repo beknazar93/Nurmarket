@@ -158,6 +158,9 @@ public sealed partial class SyncService : IDisposable
             OfflinePendingSalesStore.MarkFailed(entry.Id, "Синхронизация была прервана перезапуском кассы.", retryable: true);
         }
 
+        try { OfflinePendingSalesStore.MigrateOutcomeUnknown(); } // 2026-12-07 (ревью денег): старые записи с idempotency_conflict — «исход неизвестен», а не «отклонён»
+        catch (Exception ex) { PosLogger.Log($"OFFLINE: миграция отметки «исход неизвестен» не удалась: {ex.Message}", "WARNING"); }
+
         QueuedSaleRef.Reconcile(); // 2026-12-03: чек отправлен, а привязки к номеру продажи не успели перенестись (программу закрыли)
 
         // 2026-09-29: сервер ожил после аварии — очередь досылается сразу, а не через 45 с.
@@ -419,7 +422,7 @@ public sealed partial class SyncService : IDisposable
             }
             catch (Exception ex)
             {
-                StatusText = Tr.T("Синхронизация: ", "Шайкештирүү: ", "Sync: ", "Senkronizasyon: ", "Sinxronlash: ") + ex.Message;
+                StatusText = Tr.T("Синхронизация: ", "Шайкештирүү: ", "Sync: ", "Senkronizasyon: ", "Sinxronlash: ") + ServerOutageMonitor.UserText(ex);
                 RaiseStateChanged();
                 try
                 {
@@ -454,6 +457,14 @@ public sealed partial class SyncService : IDisposable
             IsSyncInProgress = true;
             UpdateStatusText();
             RaiseStateChanged();
+
+            // 2026-12-07 (аудит 07.12, дыра №1): чеки «исход неизвестен» сверяются с сервером по ключу повтора (проведён — закрыт без повтора; ключа нет — отклонён).
+            if (IsOnline)
+            {
+                try { await ReconcileOutcomeUnknownAsync(ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { PosLogger.Log($"OFFLINE: сверка чеков с неизвестным исходом не отработала: {ex.Message}", "WARNING"); }
+            }
 
             // 2026-10-29: «Ошибка отправки» больше не тупик — до трёх автоповторов с паузами (см. OfflinePendingSalesStore.AutoRequeueFailed).
             // 2026-10-29 (приёмка 1.17.65, Б-1): первые 2 минуты после запуска автоповтор не включаем — старт не должен сразу садиться на долгий повтор.
@@ -599,7 +610,7 @@ public sealed partial class SyncService : IDisposable
                 // 2026-10-04: checkout этой корзины отправлен недавно — сервер мог его ещё не довести.
                 // Чек ждёт в очереди, следующие досылаются (SyncService.LegacySettle.cs).
                 // 2026-10-29 (аварийный аудит кассы, п. 4): слишком много отложений — «Требует проверки» (failed), очередь идёт дальше.
-                OfflinePendingSalesStore.MarkFailed(entry.Id, ex.Message, retryable: !ex.NeedsReview);
+                OfflinePendingSalesStore.MarkFailed(entry.Id, ex.Message, retryable: !ex.NeedsReview, outcomeUnknown: ex.OutcomeUnknown);
                 PosLogger.Log($"OFFLINE replay: чек {entry.Id} {(ex.NeedsReview ? "требует проверки" : "отложен")} — {ex.Message}",
                     ex.NeedsReview ? "WARNING" : "OFFLINE");
                 if (ex.NeedsReview)
@@ -955,6 +966,7 @@ public sealed partial class SyncService : IDisposable
                     : "Не удалось проверить, прошла ли оплата — повтор отложен.")
                 {
                     NeedsReview = deferrals >= MaxUnknownStateDeferrals,
+                    OutcomeUnknown = deferrals >= MaxUnknownStateDeferrals, // 2026-12-07: сервер не сказал, прошла ли оплата — не «отклонён», а «исход неизвестен»
                 };
             }
 

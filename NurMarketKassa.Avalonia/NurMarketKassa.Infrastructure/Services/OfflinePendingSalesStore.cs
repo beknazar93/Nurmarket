@@ -105,6 +105,45 @@ public static class OfflinePendingSalesStore
             .ToList();
     }
 
+    /// <summary>2026-12-06 (аудит 06.12, дыра №1): чек, который сервер НЕ принял (статус «Ошибка отправки» / «Требует проверки»), но деньги покупателем уже отданы и лежат в ящике.
+    /// Такие чеки раньше выпадали из «должно быть в ящике», из итогов смены без связи и из предупреждения при закрытии смены. Проведённые на сервере (CheckoutCompleted),
+    /// автономные и закрытые вручную без отправки (у них статус Synced) сюда не входят.</summary>
+    /// <summary>2026-12-07 (аудит 07.12, дыра №1): состояние «отклонён сервером» (точно НЕ проведён) отделено от «исход неизвестен» (<see cref="IsOutcomeUnknown"/>) — второй мог быть проведён.</summary>
+    public static bool IsRejectedNotAccepted(OfflineSaleEntry entry) =>
+        IsFailedUnsettled(entry) && !IsOutcomeUnknown(entry);
+
+    private static bool IsFailedUnsettled(OfflineSaleEntry entry) =>
+        string.Equals(entry.Status, OfflineSaleEntry.Failed, StringComparison.OrdinalIgnoreCase)
+        && !entry.IsAutonomous && !entry.CheckoutCompleted && entry.ClosedWithoutSendAt is null;
+
+    /// <summary>2026-12-07 (аудит 07.12, дыра №1; ревью денег): «Требует проверки», и исход отправки по-настоящему не определён — сервер мог провести продажу, а ответ не получен (обрыв/таймаут, 409 idempotency_conflict,
+    /// сервер так и не подтвердил оплату корзины). Только по ЯВНОЙ отметке <see cref="OfflineSaleEntry.OutcomeUnknown"/>: следы отправки старого пути (<see cref="HasSendMark"/>) сами по себе ничего не значат —
+    /// их оставляет и ясный отказ сервера (400 «корзина не оплачена», 409 total_mismatch), такой чек «отклонён». Неизвестный чек: наличные не прибавляются к остатку смены (иначе дважды),
+    /// закрытие смены не утверждает «в Z не будет», а говорит «возможно проведён — проверьте на сайте».</summary>
+    public static bool IsOutcomeUnknown(OfflineSaleEntry entry) =>
+        IsFailedUnsettled(entry) && entry.OutcomeUnknown;
+
+    /// <summary>2026-12-07 (ревью денег): у записи остались следы отправки (старый путь: корзина/checkout, пакет). Для «отклонённого» чека это лишь повод не обещать «в Z не будет»: отказ сервера мог быть
+    /// не по всей цепочке, поэтому в закрытии смены такой чек назван нейтрально — «проверьте на сайте».</summary>
+    public static bool HasSendMark(OfflineSaleEntry entry) =>
+        entry.CheckoutSubmittedAt is not null || !string.IsNullOrWhiteSpace(entry.SyncCartId) || entry.BatchCheckoutAttempted;
+
+    /// <summary>2026-12-06: отклонённые сервером чеки смены <paramref name="shiftId"/> (см. <see cref="IsRejectedNotAccepted"/>).</summary>
+    public static IReadOnlyList<OfflineSaleEntry> LoadRejectedForShift(string? shiftId) => LoadFailedForShift(shiftId, IsRejectedNotAccepted);
+
+    /// <summary>2026-12-07: чеки смены <paramref name="shiftId"/> с неизвестным исходом (см. <see cref="IsOutcomeUnknown"/>).</summary>
+    public static IReadOnlyList<OfflineSaleEntry> LoadOutcomeUnknownForShift(string? shiftId) => LoadFailedForShift(shiftId, IsOutcomeUnknown);
+
+    private static IReadOnlyList<OfflineSaleEntry> LoadFailedForShift(string? shiftId, Func<OfflineSaleEntry, bool> predicate)
+    {
+        if (string.IsNullOrWhiteSpace(shiftId))
+            return [];
+        return OfflineDatabase.LoadByStatus([OfflineSaleEntry.Failed])
+            .Where(e => predicate(e) && string.Equals(e.ShiftId, shiftId, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(e => e.CreatedAt)
+            .ToList();
+    }
+
     public static IReadOnlyList<OfflineSaleEntry> LoadPendingForSync() =>
         OfflineDatabase.LoadByStatus(PendingStatuses)
             .Where(IsPendingLike)
@@ -241,6 +280,7 @@ public static class OfflinePendingSalesStore
                 e.Status = OfflineSaleEntry.PendingSync;
                 e.LastError = null;
                 e.ReviewNeeded = false;
+                e.OutcomeUnknown = false; // 2026-12-07: повтор тем же ключом сам выяснит исход
                 // 2026-10-29 (аварийный аудит кассы, п. 4 и 8): новый круг — счётчик отложений и признак оповещения владельца заново.
                 e.ReplayDeferrals = 0;
                 e.OwnerNotified = false;
@@ -271,6 +311,7 @@ public static class OfflinePendingSalesStore
             e.OwnerNotified = false;
             e.AutoRetries = 0;
             e.ReviewNeeded = false;
+            e.OutcomeUnknown = false; // 2026-12-07: повтор тем же ключом сам выяснит исход
         });
         PosLogger.Log($"OFFLINE: чек {id} возвращён в очередь кнопкой «Повторить отправку».", "OFFLINE");
         return true;
@@ -321,6 +362,7 @@ public static class OfflinePendingSalesStore
             {
                 e.Status = OfflineSaleEntry.PendingSync;
                 e.AutoRetries++;
+                e.OutcomeUnknown = false; // 2026-12-07: повтор тем же ключом сам выяснит исход
             });
             count++;
         }
@@ -357,11 +399,13 @@ public static class OfflinePendingSalesStore
     public static bool IsStaleForAutoRetry(OfflineSaleEntry entry, DateTimeOffset? now = null) =>
         !ReplayErrorPolicy.IsFreshForAutoRetry(entry.CreatedAt, entry.CheckoutSubmittedAt, now ?? DateTimeOffset.Now, IsShiftClosed(entry));
 
-    public static void MarkFailed(string id, string error, bool retryable)
+    public static void MarkFailed(string id, string error, bool retryable, bool outcomeUnknown = false)
     {
         Update(id, entry =>
         {
             entry.Status = retryable ? OfflineSaleEntry.PendingSync : OfflineSaleEntry.Failed;
+            // 2026-12-07 (аудит 07.12, дыра №1; ревью денег): отметка ставится только при реально неопределённом исходе, а ясный отказ сервера её снимает — «отклонён», а не «возможно проведён»
+            entry.OutcomeUnknown = outcomeUnknown && !retryable;
             // 2026-10-29: «в долг» без связи, отклонённый сервером, — «Требует проверки» (не «Ошибка отправки»): автоповтора нет, решает человек.
             // 2026-12-03: и чек фоновой отправки (покупатель уже ушёл) — отказ сервера по существу = «Требует проверки» с действиями, а не тихая «Ошибка отправки».
             if (!retryable && (entry.OfflineDebt || entry.BackgroundSend))
@@ -387,7 +431,51 @@ public static class OfflinePendingSalesStore
         });
         PosLogger.Log($"OFFLINE: чек {id} закрыт без отправки на сервер; причина: {reason}; последняя ошибка: {entry.LastError}", "OFFLINE");
         StockSyncService.ScheduleStockRereadForCart(entry.CartJson, TimeSpan.Zero); // 2026-11-01 (приёмка С-5): решение по чеку принято — остаток его товаров перечитывается с сервера
+        QueuedSaleRef.Discard(id); // 2026-12-06: баллы по закрытому без отправки чеку не начисляются (аудит 06.12)
         return true;
+    }
+
+    /// <summary>2026-12-07 (ревью денег): кассир сверил чек «Требует проверки» с продажами на сайте и видит, что продажа ЕСТЬ. В отличие от <see cref="CloseWithoutSending"/> это не «продажи не будет»:
+    /// чек считается проведённым на сервере — наличные уже в остатке сервера и больше не прибавляются, баллы остаются и уходят на сервер как после обычной отправки (без Discard), запись как у принятого чека
+    /// снимается с очереди. <paramref name="saleId"/> — номер продажи, если известен (по нему чек попадает в журнал возвратов и привязки переносятся на номер); без номера баллы и привязки закрываются как «сервер номер
+    /// не вернул» (то же, что при сверке по ключу без номера). false — чека нет, он автономный или не в «Требует проверки».</summary>
+    public static bool MarkPostedOnServer(string id, string? saleId, string reason)
+    {
+        var entry = TryGetById(id);
+        if (entry == null || entry.IsAutonomous || !string.Equals(entry.Status, OfflineSaleEntry.Failed, StringComparison.OrdinalIgnoreCase))
+            return false;
+        Update(id, e =>
+        {
+            e.CheckoutCompleted = true;
+            e.OutcomeUnknown = false;
+            e.ReviewNeeded = false;
+            e.ClosedReason = reason;
+        });
+        PosLogger.Log($"OFFLINE: чек {id} отмечен вручную как проведённый на сервере (продажа {(string.IsNullOrWhiteSpace(saleId) ? "без номера" : saleId)}); причина: {reason}; последняя ошибка: {entry.LastError}", "OFFLINE");
+        StockSyncService.ScheduleStockRereadForCart(entry.CartJson, TimeSpan.Zero);
+        MarkSynced(id, saleId);
+        RemoveSynced(id);
+        Lan.LanJournal.PublishUploaded(id, saleId);
+        return true;
+    }
+
+    /// <summary>2026-12-07 (ревью денег): записи «Требует проверки» из прежних версий не имеют отметки <see cref="OfflineSaleEntry.OutcomeUnknown"/>. Отказ «idempotency_conflict» (ключ уже занят запросом с другим
+    /// составом — первая отправка могла пройти) раньше считался «отклонён»: наличные добавлялись к ящику, а закрытие смены обещало «в Z не будет». Один раз при запуске ставим таким записям «исход неизвестен»;
+    /// остальные «Ошибки отправки» остаются «отклонён» (консервативно). Возвращает, сколько записей помечено.</summary>
+    public static int MigrateOutcomeUnknown()
+    {
+        var marked = 0;
+        foreach (var entry in OfflineDatabase.LoadByStatus([OfflineSaleEntry.Failed]).ToList())
+        {
+            if (!IsFailedUnsettled(entry) || entry.OutcomeUnknown
+                || entry.LastError?.Contains("idempotency_conflict", StringComparison.OrdinalIgnoreCase) != true)
+                continue;
+            Update(entry.Id, e => e.OutcomeUnknown = true);
+            marked++;
+        }
+        if (marked > 0)
+            PosLogger.Log($"OFFLINE: {marked} чек(ов) с отказом idempotency_conflict помечены «исход неизвестен» (запись создана до этой отметки).", "OFFLINE");
+        return marked;
     }
 
     /// <summary>2026-11-21 (просьба владельца «Очистить неотправленные чеки»): закрыть НЕОТПРАВЛЕННЫЙ чек без отправки — и ждущий, и «Ошибку отправки». Как <see cref="CloseWithoutSending"/>:
@@ -415,6 +503,7 @@ public static class OfflinePendingSalesStore
         }
         PosLogger.Log($"OFFLINE: чек {id} очищен из неотправленных без отправки; причина: {reason}; последняя ошибка: {entry.LastError}", "OFFLINE");
         StockSyncService.ScheduleStockRereadForCart(entry.CartJson, TimeSpan.Zero); // как в CloseWithoutSending: остаток товаров чека перечитывается с сервера
+        QueuedSaleRef.Discard(id); // 2026-12-06: баллы по закрытому без отправки чеку не начисляются (аудит 06.12)
         return true;
     }
 

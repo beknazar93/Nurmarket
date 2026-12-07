@@ -92,7 +92,14 @@ public sealed record SupplierReceipt(
     // 2026-11-26 (ТОП-15 п. 4): номер ЭСФ поставщика — поле esf_number (когда сервер начнёт его отдавать, ТЗ Умару) или пометка «ЭСФ №: …» в комментарии прихода.
     string EsfNumber = "",
     // 2026-12-05 (карточка смены, вкладка «Закупы»): смена прихода (поле shift в схеме сервера). Пусто — сервер не указал.
-    string ShiftId = "");
+    string ShiftId = "",
+    // 2026-12-06 (ТЗ «склад лучше UMAG», волна 3): остаток к оплате по приходу (поле debt_amount; оплачено — PaidAmount); PaidKnown / DebtKnown — какое из двух полей сервер прислал
+    // (раздельно: настоящий 0 в одном поле нельзя подменять расчётом из другого — ревью денег 06.12, п. 5).
+    double DebtAmount = 0, bool PaidKnown = false, bool DebtKnown = false)
+{
+    /// <summary>Сервер прислал хотя бы одно из полей оплаты.</summary>
+    public bool PaymentKnown => PaidKnown || DebtKnown;
+}
 
 /// <summary>2026-11-06 (аудит №5, Л5-13): приход изменён на другом устройстве между показом и удалением (412). <see cref="Current"/> — перечитанный приход (null, если перечитать не вышло);
 /// повторять удаление можно только после повторного подтверждения пользователя: <c>DeleteReceiptAsync(..., knownVersion: CurrentVersion)</c> с новым ключом.</summary>
@@ -1026,7 +1033,7 @@ public sealed class SupplierApiService
             Date(Str(x, "supplier_document_date")) ?? Date(Str(x, "document_date")) ?? DocumentNumberingCore.SupplierDocFromText(comment).Date,
             (int)Num(x, "version"), Str(x, "payment_type"), Num(x, "paid_amount"), Num(x, "discount"), Num(x, "discount_percent"), Str(x, "number_display"),
             Str(x, "esf_number") is { Length: > 0 } esf ? DocumentNumberingCore.NormalizeEsf(esf) : DocumentNumberingCore.EsfFromText(comment),
-            Str(x, "shift"));
+            Str(x, "shift"), Num(x, "debt_amount"), Has(x, "paid_amount"), Has(x, "debt_amount"));
     }
 
     /// <summary>Возврат из ответа сервера (строка списка suppliers/returns/ или карточка suppliers/returns/{id}/). 2026-11-05: публичный — по нему же

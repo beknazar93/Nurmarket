@@ -110,7 +110,7 @@ public sealed partial class PrinterSetupWizardWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Мастер принтера: пробная печать не ушла на «{path}»: {ex.Message}", "PRINTER");
-            _testStatus.Text = T("Не удалось отправить: ", "Жөнөтүү мүмкүн болгон жок: ", "Could not send: ", "Gönderilemedi: ", "Yuborib bo'lmadi: ") + ex.Message
+            _testStatus.Text = T("Не удалось отправить: ", "Жөнөтүү мүмкүн болгон жок: ", "Could not send: ", "Gönderilemedi: ", "Yuborib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex)
                 + "\n" + T("Проверьте питание и кабель; кнопка «Принтер не печатает?» в настройках печати покажет причину.", "Кубатты жана кабелди текшериңиз; басып чыгаруу жөндөөлөрүндөгү «Принтер баспай жатабы?» баскычы себебин көрсөтөт.",
                     "Check power and cable; the “Printer not printing?” button in print settings will show the reason.", "Gücü ve kabloyu kontrol edin; yazdırma ayarlarındaki «Yazıcı yazdırmıyor mu?» düğmesi nedenini gösterir.", "Quvvat va kabelni tekshiring; chop etish sozlamalaridagi «Printer chop etmayaptimi?» tugmasi sababini ko'rsatadi.");
         }
@@ -215,7 +215,7 @@ public sealed partial class PrinterSetupWizardWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Мастер принтера: сохранение не удалось ({ex.GetType().Name}: {ex.Message}).", "ERROR");
-            _testStatus.Text = T("Не удалось сохранить настройки: ", "Жөндөөлөрдү сактоо мүмкүн болгон жок: ", "Could not save the settings: ", "Ayarlar kaydedilemedi: ", "Sozlamalarni saqlab bo'lmadi: ") + ex.Message;
+            _testStatus.Text = T("Не удалось сохранить настройки: ", "Жөндөөлөрдү сактоо мүмкүн болгон жок: ", "Could not save the settings: ", "Ayarlar kaydedilemedi: ", "Sozlamalarni saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex);
             return;
         }
         PosLogger.Log($"[UI] Мастер принтера: сохранено ({RoleLog(EffectiveRole)}, «{path}»).", "PRINTER");

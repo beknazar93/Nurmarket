@@ -283,7 +283,7 @@ public partial class ScalesPluWindow
         catch (Exception ex)
         {
             PosLogger.Log($"CAS: выгрузка не удалась: {ex}", "SCALES");
-            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ex.Message;
+            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex);
         }
         finally
         {

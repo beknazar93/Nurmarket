@@ -539,6 +539,58 @@ public sealed class FirstHourUiTests : IDisposable
         }
     }
 
+    /// <summary>2026-12-06 (аудит 06.12, п. 8): пока действие шага не сделано, главная кнопка — «Выбрать вид магазина», «Пропустить» — вторичная; в конце — список «Первые 7 шагов» с галочками.</summary>
+    [AvaloniaFact]
+    public void FirstRunWizard_MainButtonIsTheAction_AndSevenStepsChecklistAtTheEnd()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var chosen = false;
+        var products = 0;
+        var owner = new Window { Width = 1024, Height = 700 };
+        owner.Show();
+        var wizard = new FirstRunWizardWindow(new FirstRunWizardWindow.Actions
+        {
+            SphereText = () => "Продукты",
+            ChooseSphere = () => { chosen = true; return Task.FromResult<string?>("Вид магазина: Продукты"); },
+            ProductCount = () => products,
+            ShiftOpened = () => true,
+        });
+        _ = wizard.ShowDialog<bool>(owner);
+        UiShot.Settle(4);
+        try
+        {
+            var sphere = UiDrive.Find<Button>(wizard, "WizardSphere");
+            var next = UiDrive.Find<Button>(wizard, "WizardNext");
+            sphere.Classes.Should().Contain("nur-primary", "главная кнопка шага 1 — «Выбрать вид магазина»");
+            next.Classes.Should().Contain("nur-secondary").And.NotContain("nur-primary", "«Пропустить» — вторичная");
+            next.IsDefault.Should().BeFalse("Enter не должен пропускать настройку");
+
+            UiDrive.Click(wizard, sphere);
+            UiShot.Settle(3);
+            chosen.Should().BeTrue();
+            UiDrive.Find<Button>(wizard, "WizardNext").Classes.Should().Contain("nur-primary", "действие сделано — главная «Далее»");
+
+            for (var i = 0; i < 4; i++)
+                UiDrive.Click(wizard, UiDrive.Find<Button>(wizard, "WizardNext"));
+            UiShot.Settle(3);
+            wizard.Step.Should().Be(5);
+            UiDrive.AllText(wizard).Should().Contain("Первые 7 шагов");
+            UiDrive.Find<TextBlock>(wizard, "WizardCheck1").Text.Should().StartWith("☑", "вид магазина выбран");
+            UiDrive.Find<TextBlock>(wizard, "WizardCheck2").Text.Should().StartWith("☐", "принтер не подключали");
+            UiDrive.Find<TextBlock>(wizard, "WizardCheck4").Text.Should().StartWith("☐", "товаров меньше трёх");
+            UiDrive.Find<TextBlock>(wizard, "WizardCheck6").Text.Should().StartWith("☑", "смена открыта");
+            UiDrive.Find<TextBlock>(wizard, "WizardCheck7").Text.Should().StartWith("☐", "первой настоящей продажи ещё не было");
+            TextClipChecker.Find(wizard, "n1n2", "x").Should().BeEmpty();
+        }
+        finally
+        {
+            if (wizard.IsVisible)
+                wizard.Close();
+            owner.Close();
+            UiShot.Pump();
+        }
+    }
+
     [AvaloniaFact]
     public void FirstRunWizard_OfferedOnlyToNewEmptyShop_Once()
     {

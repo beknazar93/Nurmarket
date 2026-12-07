@@ -304,7 +304,7 @@ internal sealed class OfflineOperationsWindow : Window
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            ShowError(ex.Message);
+            ShowError(ServerOutageMonitor.UserText(ex)); // 2026-12-07 (аудит 07.12, п. 10)
             return;
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException)
@@ -474,7 +474,7 @@ internal sealed class OfflineOperationsWindow : Window
         }
         catch (ArgumentException ex)
         {
-            ShowError(ex.Message);
+            ShowError(ServerOutageMonitor.UserText(ex)); // 2026-12-07 (аудит 07.12, п. 10)
             return;
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException)

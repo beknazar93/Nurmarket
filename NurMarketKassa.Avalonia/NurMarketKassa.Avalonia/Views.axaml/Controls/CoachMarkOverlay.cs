@@ -112,7 +112,8 @@ public sealed class CoachMarkOverlay : Canvas
             foreach (var action in step.Actions)
             {
                 var key = action.Key;
-                actions.Children.Add(MakeButton("CoachAction_" + key, action.Label(), "nur-secondary", () => ActionRequested?.Invoke(key)));
+                // 2026-12-06 (аудит 06.12, п. 8): пока действие шага не сделано, главная (жёлтая) кнопка — само действие («Выбрать вид магазина»), а не «Далее»/«Пропустить».
+                actions.Children.Add(MakeButton("CoachAction_" + key, action.Label(), _note is null ? "nur-primary" : "nur-secondary", () => ActionRequested?.Invoke(key)));
             }
             panel.Children.Add(actions);
         }
@@ -136,7 +137,8 @@ public sealed class CoachMarkOverlay : Canvas
         if (_engine.Index > 0)
             footer.Children.Add(MakeButton("CoachBack", CoachTour.BackText, "nur-secondary", _engine.Back));
         if (manual)
-            footer.Children.Add(MakeButton("CoachNext", _engine.Index == _engine.Count - 1 ? CoachTour.FinishText : CoachTour.NextText, "nur-primary", _engine.Next));
+            footer.Children.Add(MakeButton("CoachNext", _engine.Index == _engine.Count - 1 ? CoachTour.FinishText : CoachTour.NextText,
+                step.Actions is { Count: > 0 } && _note is null ? "nur-secondary" : "nur-primary", _engine.Next)); // 2026-12-06: действие шага ещё не сделано — «Далее» вторичная
         else
             footer.Children.Add(MakeButton("CoachSkip", CoachTour.SkipStepText, "nur-secondary", _engine.Next));
         panel.Children.Add(footer);

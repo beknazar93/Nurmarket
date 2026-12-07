@@ -221,7 +221,7 @@ public partial class OwnerShellWindow : Window, IMainShell
             if (ProductActionPlan.ShowChangedProducts?.Target == this) ProductActionPlan.ShowChangedProducts = null;
         };
         // 2026-10-23 (аудит, круг 8, В-6): туннельный обработчик, handledEventsToo — видит и клавиши, которые поле уже обработало.
-        AddHandler(KeyDownEvent, (_, _) => _lastKeyInputUtc = DateTime.UtcNow, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, _) => { _lastKeyInputUtc = DateTime.UtcNow; OwnerMemoryTrim.NoteKeyInput(); }, RoutingStrategies.Tunnel, handledEventsToo: true); // 2026-12-06: ввод виден и ревизии склада (OwnerMemoryTrim)
         _timer = new DispatcherTimer { Interval = RefreshInterval };
         _timer.Tick += async (_, _) => await RefreshWhenShownAsync(byTimer: true).ConfigureAwait(true);
         // 2026-10-04, п. 7: окно снова активно, а «Сводка» давно не обновлялась (пока окно было свёрнуто

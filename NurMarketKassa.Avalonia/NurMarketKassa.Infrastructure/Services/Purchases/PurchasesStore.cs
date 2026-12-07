@@ -87,6 +87,10 @@ public sealed class PurchasesData
 {
     public List<PurchaseOrder> Orders { get; set; } = new();
     public List<PurchaseReceiptNote> Receipts { get; set; } = new();
+    /// <summary>2026-12-06 (ТЗ «склад лучше UMAG», волна 3): документы «Быстрой приёмки» (приход одной суммой, без строк) — только на этом ПК; деньги и долг по ним видны везде.</summary>
+    public List<QuickReceiptDoc> QuickReceipts { get; set; } = new();
+    /// <summary>2026-12-06 (ТЗ «склад лучше UMAG», волна 5): приходы «на реализацию» (консигнация) — начисления долга за проданное и возвраты непроданного; только на этом ПК, приход и долг — на сервере.</summary>
+    public List<ConsignmentDoc> Consignments { get; set; } = new();
     /// <summary>Настройки «Рекомендуемого заказа» (период анализа, запас до закупки, страховой запас) — общие для ПК.</summary>
     // 2026-10-24 (аудит, круг 8, С-10): у нового пользователя период 30 дней (как «Пополнение»); сохранённые настройки не меняются.
     public int PeriodDays { get; set; } = 30;
@@ -138,7 +142,173 @@ public static class PurchasesStore
             .GroupBy(r => r.ReceiptId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.CreatedAt).First(), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>2026-12-06: документы быстрой приёмки этой компании, новые сверху.</summary>
+    public static List<QuickReceiptDoc> QuickReceipts() => Load().QuickReceipts.Where(q => Mine(q.CompanyId)).OrderByDescending(q => q.At).ThenByDescending(q => q.CreatedAt).ToList();
+
+    /// <summary>2026-12-06 (волна 5): приходы на реализации этой компании, новые сверху.</summary>
+    public static List<ConsignmentDoc> Consignments() => Load().Consignments.Where(c => Mine(c.CompanyId)).OrderByDescending(c => c.ReceivedAt ?? c.CreatedAt).ToList();
+
     // ------------------------------------------------------------------ запись
+
+    /// <summary>2026-12-06 (волна 5): записать приход на реализации (тот же Id — обновляется, а не дублируется) и ПРОВЕРИТЬ запись: деньги по начислению и возврату проводятся только после true.
+    /// Журнал читается строго (как у быстрой приёмки): не прочитался — не перезаписываем, false; после записи файл читается заново, документ должен лежать с теми же шагами денег.</summary>
+    /// <summary>2026-12-06 (ревью денег, п. 5): запись идёт под межпроцессным замком (касса и программа владельца на одном ПК пишут один файл) и СЛИВАЕТСЯ с тем, что уже лежит в журнале по этому Id:
+    /// чужое начисление или возврат (другая программа дописала после того, как этот документ был прочитан) не теряется, а то же начисление/возврат с другой суммой или ключом — конфликт, false
+    /// (деньги не проводятся). <paramref name="dropReturnKey"/> / <paramref name="dropChargeN"/> — операция, которую вызывающий убрал намеренно (отказ сервера): из журнала она тоже уходит.</summary>
+    /// <param name="adoptChargeNs">2026-12-06 (второе ревью, п. 1): номера начислений, которые «Сверить с сервером» принимает с суммой сервера — для них расхождение суммы с журналом не конфликт, берётся наша (сверенная) запись.</param>
+    public static bool TrySaveConsignment(ConsignmentDoc doc, out string error, string? dropReturnKey = null, int? dropChargeN = null, IReadOnlyCollection<int>? adoptChargeNs = null)
+    {
+        error = "";
+        bool ok;
+        // 2026-12-06 (второе ревью, п. 9): ожидание замка между программами (до 10 с) — ДО lock(Sync): чтения журнала из окон (Load) не висят, пока другая программа пишет.
+        using (var gate = AcquireGate(out error))
+        {
+            if (gate is null)
+            {
+                PosLogger.Log($"Закупки: консигнация {doc.Number} не записана — {error}.", "ERROR");
+                return false;
+            }
+            ok = SaveConsignmentLocked(doc, out error, dropReturnKey, dropChargeN, adoptChargeNs);
+        }
+        if (ok)
+            RaiseChanged();
+        return ok;
+    }
+
+    private static void RaiseChanged()
+    {
+        try
+        {
+            Changed?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Закупки: обработчик изменения журнала упал ({ex.Message}).", "WARNING");
+        }
+    }
+
+    private static bool SaveConsignmentLocked(ConsignmentDoc doc, out string error, string? dropReturnKey, int? dropChargeN, IReadOnlyCollection<int>? adoptChargeNs)
+    {
+        error = "";
+        lock (Sync)
+        {
+            if (!TryReadStrict(out var data, out error))
+            {
+                PosLogger.Log($"Закупки: консигнация {doc.Number} не записана — журнал не прочитан ({error}); журнал не тронут.", "ERROR");
+                return false;
+            }
+            doc.CompanyId = CurrentCompany;
+            if (doc.CreatedAt == default)
+                doc.CreatedAt = DateTime.Now;
+            bool Same(ConsignmentDoc c) => string.Equals(c.Id, doc.Id, StringComparison.OrdinalIgnoreCase) && (c.CompanyId.Length == 0 || doc.CompanyId.Length == 0 || string.Equals(c.CompanyId, doc.CompanyId, StringComparison.OrdinalIgnoreCase));
+            if (data.Consignments.FirstOrDefault(Same) is { } existing && !MergeConsignment(existing, doc, dropReturnKey, dropChargeN, adoptChargeNs, out error))
+            {
+                PosLogger.Log($"Закупки: консигнация {doc.Number} не записана — {error}; журнал не тронут.", "ERROR");
+                return false;
+            }
+            data.Consignments.RemoveAll(Same);
+            data.Consignments.Add(doc);
+            try
+            {
+                WriteStrict(data);
+                if (!ReadOnly)
+                {
+                    if (!TryReadStrict(out var check, out error))
+                        return false;
+                    var saved = check.Consignments.FirstOrDefault(c => string.Equals(c.Id, doc.Id, StringComparison.OrdinalIgnoreCase));
+                    if (saved is null || saved.Signature() != doc.Signature())
+                    {
+                        error = "документ не найден в журнале после записи";
+                        PosLogger.Log($"Закупки: консигнация {doc.Number} — проверка после записи не прошла.", "ERROR");
+                        return false;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                PosLogger.Log($"Закупки: консигнация {doc.Number} не записана ({ex.Message}).", "ERROR");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>2026-12-06 (волна 3): записать документ быстрой приёмки (новый — с номером БП-ГГГГ-NNNNNN; тот же Id — обновляется, а не дублируется).
+    /// Ошибку записи не показывает (пишет в журнал программы) — для проведения денег есть <see cref="TrySaveQuickReceipt"/>.</summary>
+    public static QuickReceiptDoc SaveQuickReceipt(QuickReceiptDoc doc)
+    {
+        TrySaveQuickReceipt(doc, out _);
+        return doc;
+    }
+
+    /// <summary>2026-12-06 (ревью денег, п. 1): записать документ быстрой приёмки и ПРОВЕРИТЬ запись — деньги проводятся только после true. Журнал сначала читается строго:
+    /// не прочитался (файл занят, нет доступа) — журнал НЕ перезаписывается (иначе пропали бы заказы, подписи приходов, а номер БП снова стал бы 000001), возвращается false;
+    /// после записи файл читается заново, и документ в нём должен быть с теми же отметками шагов. <paramref name="error"/> — причина для журнала программы (экрану нужен
+    /// понятный текст — его даёт вызывающий).</summary>
+    public static bool TrySaveQuickReceipt(QuickReceiptDoc doc, out string error)
+    {
+        error = "";
+        bool ok;
+        using (var gate = AcquireGate(out error)) // 2026-12-06 (второе ревью, п. 9): замок до lock(Sync)
+        {
+            if (gate is null)
+            {
+                PosLogger.Log($"Закупки: документ {doc.Number} не записан — {error}.", "ERROR");
+                return false;
+            }
+            ok = SaveQuickReceiptLocked(doc, out error);
+        }
+        if (ok)
+            RaiseChanged();
+        return ok;
+    }
+
+    private static bool SaveQuickReceiptLocked(QuickReceiptDoc doc, out string error)
+    {
+        error = "";
+        lock (Sync)
+        {
+            if (!TryReadStrict(out var data, out error))
+            {
+                PosLogger.Log($"Закупки: документ {doc.Number} не записан — журнал не прочитан ({error}); журнал не тронут.", "ERROR");
+                return false;
+            }
+            doc.CompanyId = CurrentCompany;
+            if (doc.CreatedAt == default)
+                doc.CreatedAt = DateTime.Now;
+            if (data.QuickReceipts.FirstOrDefault(q => q.Id == doc.Id) is { } old && doc.Number.Length == 0)
+                doc.Number = old.Number;
+            if (doc.Number.Length == 0)
+                doc.Number = QuickReceiptPlan.NumberText(doc.At.Year, QuickReceiptPlan.NextSeq(data.QuickReceipts.Select(q => q.Number), doc.At.Year));
+            data.QuickReceipts.RemoveAll(q => q.Id == doc.Id);
+            data.QuickReceipts.Add(doc);
+            try
+            {
+                WriteStrict(data);
+                if (!ReadOnly)
+                {
+                    // Проверка перечитыванием: документ на диске, с теми же шагами денег.
+                    if (!TryReadStrict(out var check, out error))
+                        return false;
+                    var saved = check.QuickReceipts.FirstOrDefault(q => q.Id == doc.Id);
+                    if (saved is null || saved.DebtDone != doc.DebtDone || saved.PaidDone != doc.PaidDone || Math.Abs(saved.Total - doc.Total) > 0.004)
+                    {
+                        error = "документ не найден в журнале после записи";
+                        PosLogger.Log($"Закупки: документ {doc.Number} — проверка после записи не прошла.", "ERROR");
+                        return false;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                PosLogger.Log($"Закупки: документ {doc.Number} не записан ({ex.Message}).", "ERROR");
+                return false;
+            }
+        }
+        return true;
+    }
 
     /// <summary>Сохранить заказ (новый — с номером З-ГГММДД-N и id).</summary>
     public static PurchaseOrder SaveOrder(PurchaseOrder order)
@@ -209,19 +379,163 @@ public static class PurchasesStore
 
     private static void Change(Action<PurchasesData> change)
     {
-        lock (Sync)
+        using (var gate = AcquireGate(out var gateError)) // 2026-12-06 (второе ревью, п. 9): замок до lock(Sync)
         {
-            var data = Read();
-            change(data);
-            Write(data);
+            if (gate is null)
+            {
+                PosLogger.Log($"Закупки: изменение не записано — {gateError}.", "ERROR");
+                return;
+            }
+            lock (Sync)
+            {
+                var data = ReadCore(out var readFailed);
+                if (readFailed)
+                {
+                    // 2026-12-06 (ревью денег, п. 1): журнал не прочитался (файл занят) — не перезаписываем его пустым поверх заказов и подписей.
+                    PosLogger.Log("Закупки: изменение не записано — журнал не прочитался, файл не тронут.", "ERROR");
+                    return;
+                }
+                change(data);
+                Write(data);
+            }
         }
+        RaiseChanged();
+    }
+
+    /// <summary>Слияние документа консигнации с тем, что уже лежит в журнале. Начисления и возвраты сливаются по номеру: чужие (которых нет в <paramref name="doc"/>) добавляются,
+    /// «законченное» из журнала переносится в наш документ. Тот же номер с другой суммой (начисление) или другим ключом (возврат) — конфликт: две программы создали разные операции под одним номером.</summary>
+    private static bool MergeConsignment(ConsignmentDoc existing, ConsignmentDoc doc, string? dropReturnKey, int? dropChargeN, IReadOnlyCollection<int>? adoptChargeNs, out string error)
+    {
+        error = "";
+        foreach (var ec in existing.Charges.ToList())
+        {
+            if (dropChargeN is { } dropN && ec.N == dropN)
+                continue;
+            var mine = doc.Charges.FirstOrDefault(c => c.N == ec.N);
+            if (mine is null)
+            {
+                doc.Charges.Add(ec);
+                continue;
+            }
+            if (adoptChargeNs is not null && adoptChargeNs.Contains(ec.N))
+                continue; // сверка с сервером: берётся наша запись с суммой сервера
+            if (Math.Abs(mine.Amount - ec.Amount) >= 0.01 || (mine.Marker.Length > 0 && ec.Marker.Length > 0 && !string.Equals(mine.Marker, ec.Marker, StringComparison.Ordinal)))
+            {
+                error = $"начисление {ec.N} уже есть в журнале на другую сумму ({ec.Amount:0.00} вместо {mine.Amount:0.00}) — его создала другая программа";
+                return false;
+            }
+            if (ec.Done && !mine.Done)
+            {
+                mine.Done = true;
+                mine.DealId = ec.DealId;
+                mine.Error = "";
+            }
+        }
+        foreach (var er in existing.Returns.ToList())
+        {
+            if (dropReturnKey is { } dropKey && string.Equals(er.Key, dropKey, StringComparison.Ordinal))
+                continue;
+            var mine = doc.Returns.FirstOrDefault(r => r.N == er.N);
+            if (mine is null)
+            {
+                doc.Returns.Add(er);
+                continue;
+            }
+            if (!string.Equals(mine.Key, er.Key, StringComparison.Ordinal))
+            {
+                error = $"возврат {er.N} уже есть в журнале с другим ключом — его создала другая программа";
+                return false;
+            }
+            if (er.Done && !mine.Done)
+            {
+                mine.Done = true;
+                mine.ReturnId = er.ReturnId;
+                mine.Error = "";
+            }
+        }
+        doc.Charges = doc.Charges.OrderBy(c => c.N).ToList();
+        doc.Returns = doc.Returns.OrderBy(r => r.N).ToList();
+        return true;
+    }
+
+    // 2026-12-06 (ревью денег, п. 5): межпроцессный замок журнала — именованный Mutex (касса и программа владельца на одном ПК пишут один purchases.json; lock внутри процесса их не разделял,
+    // и побеждала последняя запись). Не получили за GateWait — запись не делается (деньги не проводятся), а не идёт «без замка».
+    private sealed class FileGate(Mutex? mutex) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (mutex is null)
+                return;
+            try { mutex.ReleaseMutex(); } catch (Exception) { /* не владеем — ничего не делаем */ }
+            mutex.Dispose();
+        }
+    }
+
+    /// <summary>Сколько ждать замок журнала (стенд проверки ставит меньше).</summary>
+    public static TimeSpan GateWait { get; set; } = TimeSpan.FromSeconds(10);
+
+    private static bool _gateFallbackLogged;
+
+    private static string GateName => AtomicFile.CrossProcessGateName(FilePath) + "-purchases";
+
+    private static FileGate? AcquireGate(out string error)
+    {
+        error = "";
+        if (ReadOnly)
+            return new FileGate(null);
+        Mutex? mutex = null;
         try
         {
-            Changed?.Invoke();
+            mutex = new Mutex(false, GateName);
+            try
+            {
+                if (mutex.WaitOne(GateWait))
+                    return new FileGate(mutex);
+            }
+            catch (AbandonedMutexException)
+            {
+                return new FileGate(mutex); // прошлый владелец упал — замок теперь наш
+            }
+            mutex.Dispose();
+            error = "журнал закупок занят другой программой (замок не освободился)";
+            return null;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            PosLogger.Log($"Закупки: обработчик изменения журнала упал ({ex.Message}).", "WARNING");
+            // Именованные замки недоступны (ограничения системы) — остаётся замок внутри процесса.
+            try { mutex?.Dispose(); } catch (Exception) { /* уже освобождён */ }
+            // 2026-12-06 (второе ревью, п. 9): откат без межпроцессного замка не тихий — касса и программа владельца на этом ПК могут перезаписать друг друга; пишем в журнал (один раз за запуск).
+            if (!_gateFallbackLogged)
+            {
+                _gateFallbackLogged = true;
+                PosLogger.Log($"Закупки: межпроцессный замок журнала недоступен ({ex.GetType().Name}: {ex.Message}) — запись идёт только с замком внутри программы; касса и программа владельца одновременно могут перезаписать друг друга.", "WARNING");
+            }
+            return new FileGate(null);
+        }
+    }
+
+    /// <summary>Только для проверок: удерживать замок журнала с другого потока, пока не вызван Dispose.</summary>
+    public static IDisposable HoldGateForTests()
+    {
+        var held = new ManualResetEventSlim(false);
+        var release = new ManualResetEventSlim(false);
+        var thread = new Thread(() =>
+        {
+            using var gate = AcquireGate(out _);
+            held.Set();
+            release.Wait();
+        }) { IsBackground = true };
+        thread.Start();
+        held.Wait();
+        return new HeldGate(release, thread);
+    }
+
+    private sealed class HeldGate(ManualResetEventSlim release, Thread thread) : IDisposable
+    {
+        public void Dispose()
+        {
+            release.Set();
+            thread.Join();
         }
     }
 
@@ -229,8 +543,41 @@ public static class PurchasesStore
 
     private static PurchasesData? _memory;
 
-    private static PurchasesData Read()
+    /// <summary>2026-12-06 (ревью денег, п. 1): чтение без «молчаливого пустого журнала». Нет файла — это честно пустой журнал (true); файл есть, но не прочитался или
+    /// повреждён — false (файл не трогаем и не переименовываем: исправит обычное чтение при открытии «Закупок», потом можно повторить).</summary>
+    private static bool TryReadStrict(out PurchasesData data, out string error)
     {
+        error = "";
+        if (ReadOnly)
+        {
+            data = _memory ??= new PurchasesData();
+            return true;
+        }
+        data = new PurchasesData();
+        try
+        {
+            if (!File.Exists(FilePath))
+                return true;
+            string text;
+            using (var fs = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(fs))
+                text = reader.ReadToEnd();
+            data = JsonSerializer.Deserialize<PurchasesData>(text) ?? new PurchasesData();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            data = new PurchasesData();
+            return false;
+        }
+    }
+
+    private static PurchasesData Read() => ReadCore(out _);
+
+    private static PurchasesData ReadCore(out bool readFailed)
+    {
+        readFailed = false;
         if (ReadOnly)
             return _memory ??= new PurchasesData();
         try
@@ -254,20 +601,49 @@ public static class PurchasesStore
             {
                 // не переименовать — просто начнём заново поверх
             }
-            PosLogger.Log($"Закупки: журнал повреждён ({ex.Message}) — сохранён как {bad}, начат новый (денег в нём нет).", "WARNING");
+            // 2026-12-06 (ревью денег, п. 5): в журнале теперь есть начисления и возвраты консигнации — сначала пробуем целую копию прошлой записи (.bak), и только потом «начат новый».
+            try
+            {
+                if (File.Exists(FilePath + ".bak") && JsonSerializer.Deserialize<PurchasesData>(File.ReadAllText(FilePath + ".bak")) is { } restored)
+                {
+                    PosLogger.Log($"Закупки: журнал повреждён ({ex.Message}) — сохранён как {bad}, данные восстановлены из копии .bak.", "WARNING");
+                    try { File.Copy(FilePath + ".bak", FilePath, overwrite: true); } catch (Exception) { /* копия останется в памяти до следующей записи */ }
+                    return restored;
+                }
+            }
+            catch (Exception)
+            {
+                // копия тоже не читается — как раньше
+            }
+            PosLogger.Log($"Закупки: журнал повреждён ({ex.Message}) — сохранён как {bad}, начат новый (заказы и подписи приходов пропали; начисления консигнации восстановит чтение с сервера).", "WARNING");
             return new PurchasesData();
         }
         catch (Exception ex)
         {
             PosLogger.Log($"Закупки: журнал не прочитан ({ex.Message}).", "WARNING");
+            readFailed = true;
             return new PurchasesData();
         }
     }
 
     private static void Write(PurchasesData data)
     {
+        try
+        {
+            WriteStrict(data);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Закупки: журнал не записан ({ex.Message}).", "WARNING");
+        }
+    }
+
+    /// <summary>Запись с пробросом ошибки (2026-12-06: нужна проведению денег — «записано» должно быть правдой).</summary>
+    private static void WriteStrict(PurchasesData data)
+    {
         // Подписи приходов — последние KeepReceipts; закрытые заказы — последние KeepClosedOrders; открытые — все.
         data.Receipts = data.Receipts.OrderByDescending(r => r.CreatedAt).Take(KeepReceipts).OrderBy(r => r.CreatedAt).ToList();
+        data.QuickReceipts = data.QuickReceipts.OrderByDescending(q => q.CreatedAt).Take(KeepReceipts).OrderBy(q => q.CreatedAt).ToList();
         data.Orders = data.Orders.Where(o => o.IsOpen)
             .Concat(data.Orders.Where(o => !o.IsOpen).OrderByDescending(o => o.UpdatedAt).Take(KeepClosedOrders))
             .OrderBy(o => o.CreatedAt).ToList();
@@ -276,14 +652,7 @@ public static class PurchasesStore
             _memory = data;
             return;
         }
-        try
-        {
-            Directory.CreateDirectory(DataDir);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(data)); // 2026-11-01 (Н2-01/Н-07): сброс на диск + копия .bak
-        }
-        catch (Exception ex)
-        {
-            PosLogger.Log($"Закупки: журнал не записан ({ex.Message}).", "WARNING");
-        }
+        Directory.CreateDirectory(DataDir);
+        AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(data)); // 2026-11-01 (Н2-01/Н-07): сброс на диск + копия .bak
     }
 }

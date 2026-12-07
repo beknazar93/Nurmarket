@@ -115,7 +115,7 @@ internal static class SupplierReturnDocUi
         catch (Exception ex)
         {
             PosLogger.Log($"Накладная возврата поставщику: данные не собраны ({ex}).", "WARNING");
-            say(T("Накладная не подготовлена: ", "Накладной даярдалган жок: ", "The waybill was not prepared: ", "İrsaliye hazırlanamadı: ", "Yuk xati tayyorlanmadi: ") + ex.Message);
+            say(T("Накладная не подготовлена: ", "Накладной даярдалган жок: ", "The waybill was not prepared: ", "İrsaliye hazırlanamadı: ", "Yuk xati tayyorlanmadi: ") + ServerOutageMonitor.UserText(ex));
             return;
         }
 

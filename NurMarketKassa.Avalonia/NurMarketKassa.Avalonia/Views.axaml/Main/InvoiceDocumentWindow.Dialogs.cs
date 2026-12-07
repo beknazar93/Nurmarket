@@ -158,7 +158,13 @@ internal sealed class InvoiceEditPreviewDialog : Window
             };
             _comp.SelectedIndex = Array.IndexOf(_compKeys, ReceiptEditPlanner.DefaultCompensation(pay));
             panel.Children.Add(_comp);
-            if (pay == ReceiptPayKind.Unknown)
+            if (pay == ReceiptPayKind.Consignment)
+            {
+                // 2026-12-06 (ревью денег, п. 4): по консигнации долга нет — зачесть в долг или вернуть деньги нельзя, только склад.
+                _comp.IsEnabled = false;
+                panel.Children.Add(Line(T("Приход на реализации: долга и денег по нему нет — возврат только со склада, без возмещения.", "Сатууга алынган кирүү: ал боюнча карыз да, акча да жок — кайтаруу кампадан гана, толуктоосуз.", "Consignment receipt: there is no debt or money against it — the return is stock only, no compensation.", "Konsinyasyon girişi: borç ve para yok — iade yalnızca stoktan, telafisiz.", "Sotuvga olingan kirim: qarz ham, pul ham yo'q — qaytarish faqat ombordan, qoplashsiz."), "BrushWarning", 12.5));
+            }
+            else if (pay == ReceiptPayKind.Unknown)
                 panel.Children.Add(Line(T("Способ оплаты прихода неизвестен (сервер его не хранит) — выберите возмещение сами.", "Кирүүнүн төлөм ыкмасы белгисиз (сервер сактабайт) — толуктоону өзүңүз тандаңыз.", "The payment type is unknown (the server does not store it) — choose the compensation yourself.", "Girişin ödeme türü bilinmiyor (sunucu saklamaz) — telafiyi kendiniz seçin.", "Kirim to'lov turi noma'lum (server saqlamaydi) — qoplashni o'zingiz tanlang."), "BrushWarning", 12.5));
         }
 
@@ -204,6 +210,7 @@ internal sealed class InvoiceEditPreviewDialog : Window
             return T("Деньги и долг не меняются.", "Акча жана карыз өзгөрбөйт.", "Money and debt do not change.", "Para ve borç değişmez.", "Pul va qarz o'zgarmaydi.");
         return pay switch
         {
+            ReceiptPayKind.Consignment => T("Приход на реализации: долг и деньги не меняются (долг начисляется за проданное в окне «Консигнация»).", "Сатууга алынган кирүү: карыз жана акча өзгөрбөйт (карыз «Консигнация» терезесинде сатылганы үчүн эсептелет).", "Consignment receipt: debt and money do not change (the debt is charged for what was sold in the “Consignment” window).", "Konsinyasyon girişi: borç ve para değişmez (borç «Konsinyasyon» penceresinde satılan için tahakkuk eder).", "Sotuvga olingan kirim: qarz va pul o'zgarmaydi (qarz «Konsignatsiya» oynasida sotilgani uchun hisoblanadi)."),
             ReceiptPayKind.Debt or ReceiptPayKind.Partial => diff < 0
                 ? T($"Долг поставщику уменьшится на {abs}.", $"Жеткирүүчүгө карыз {abs} азаят.", $"The debt to the supplier decreases by {abs}.", $"Tedarikçi borcu {abs} azalır.", $"Yetkazib beruvchiga qarz {abs} kamayadi.")
                 : T($"Долг поставщику вырастет на {abs} (новая сделка-долг по доприходу).", $"Жеткирүүчүгө карыз {abs} өсөт (кошумча кирүү боюнча жаңы карыз).", $"The debt to the supplier grows by {abs} (a new debt deal for the addition).", $"Tedarikçi borcu {abs} artar (ek giriş için yeni borç).", $"Yetkazib beruvchiga qarz {abs} ga oshadi (qo'shimcha kirim bo'yicha yangi qarz)."),

@@ -7,6 +7,9 @@ public sealed record SectionTable(string Title, string? Period, IReadOnlyList<Xl
 {
     /// <summary>2026-12-04: подпись перед строкой «период», если там не период (см. <see cref="ReportMeta.PeriodLabel"/>); null — «Период».</summary>
     public string? PeriodLabel { get; init; }
+
+    /// <summary>2026-12-06: пояснение отдельной строкой под шапкой Excel (например, выбранные фильтры); null — без строки.</summary>
+    public string? Note { get; init; }
 }
 
 public static class SectionTableExport
@@ -26,7 +29,7 @@ public static class SectionTableExport
         var meta = ReportMeta.Create(table.Title, shopName, table.Period) with { PeriodLabel = table.PeriodLabel };
         using var book = new ExcelWorkbookBuilder(path, meta);
         var name = table.Title.Length > 28 ? table.Title[..28] : table.Title;
-        var sheet = book.AddSheet(name, table.Title);
+        var sheet = book.AddSheet(name, table.Title, table.Note);
         sheet.AddTable(table.Columns, table.Rows, main: true, totals: table.Columns.Any(c => c.Total == XlTotal.Sum));
         book.Save();
     }

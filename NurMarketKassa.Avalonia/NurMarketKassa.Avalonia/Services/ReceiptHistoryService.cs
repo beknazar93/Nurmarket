@@ -811,7 +811,7 @@ public static class ReceiptHistoryService
         catch (Exception ex)
         {
             PosLogger.Log($"История чеков: повторная печать не удалась: {ex}", "PRINTER");
-            return Tr.T("Не удалось напечатать чек: ", "Чекти басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt: ", "Fiş yazdırılamadı: ", "Chekni chop etib bo'lmadi: ") + ex.Message;
+            return Tr.T("Не удалось напечатать чек: ", "Чекти басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt: ", "Fiş yazdırılamadı: ", "Chekni chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex);
         }
     }
 
@@ -956,7 +956,7 @@ public static class ReceiptHistoryService
         catch (Exception ex)
         {
             PosLogger.Log($"Копия чека с плашки не напечатана: {ex}", "PRINTER");
-            return (false, Tr.T("Не удалось напечатать копию чека: ", "Чектин көчүрмөсүн басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt copy: ", "Fiş kopyası yazdırılamadı: ", "Chek nusxasini chop etib bo'lmadi: ") + ex.Message);
+            return (false, Tr.T("Не удалось напечатать копию чека: ", "Чектин көчүрмөсүн басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt copy: ", "Fiş kopyası yazdırılamadı: ", "Chek nusxasini chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex));
         }
         finally
         {

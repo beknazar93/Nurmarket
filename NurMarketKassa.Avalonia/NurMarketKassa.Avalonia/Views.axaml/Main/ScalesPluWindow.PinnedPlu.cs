@@ -379,7 +379,7 @@ public partial class ScalesPluWindow
             catch (Exception ex)
             {
                 PosLogger.Log($"Весы: PLU на сайте «{row.Name}» не изменён: {ex.Message}", "SCALES");
-                StatusText.Text += Tr.T(" На сайте PLU не изменён: ", " Сайтта PLU өзгөргөн жок: ", " The website PLU was not changed: ", " Sitedeki PLU değişmedi: ", " Saytda PLU o‘zgarmadi: ") + ex.Message;
+                StatusText.Text += Tr.T(" На сайте PLU не изменён: ", " Сайтта PLU өзгөргөн жок: ", " The website PLU was not changed: ", " Sitedeki PLU değişmedi: ", " Saytda PLU o‘zgarmadi: ") + ServerOutageMonitor.UserText(ex);
             }
             RefreshPluNumbers();
         }
@@ -802,7 +802,7 @@ public partial class ScalesPluWindow
             {
                 failed++;
                 PosLogger.Log($"Весы: клавиша {key} не переведена на {target.Value}: {ex.Message}", "SCALES");
-                row?.AppendStatus(" · ✗ " + Tr.T($"клавиша {key}: ", $"{key}-баскыч: ", $"key {key}: ", $"{key}. tuş: ", $"{key}-tugma: ") + ex.Message, RowState.Error);
+                row?.AppendStatus(" · ✗ " + Tr.T($"клавиша {key}: ", $"{key}-баскыч: ", $"key {key}: ", $"{key}. tuş: ", $"{key}-tugma: ") + ServerOutageMonitor.DeviceFailureText(ex), RowState.Error);
             }
         }
         return (moved, failed);
@@ -844,7 +844,7 @@ public partial class ScalesPluWindow
             {
                 PosLogger.Log($"Весы: старая ячейка {move.From} не очищена: {ex.Message}", "SCALES");
                 row?.AppendStatus(" · ✗ " + Tr.T($"ячейка {move.From} не очищена: ", $"{move.From}-уяча тазаланган жок: ", $"slot {move.From} not cleared: ",
-                    $"{move.From} hücresi temizlenmedi: ", $"{move.From}-katak tozalanmadi: ") + ex.Message, RowState.Warning);
+                    $"{move.From} hücresi temizlenmedi: ", $"{move.From}-katak tozalanmadi: ") + ServerOutageMonitor.DeviceFailureText(ex), RowState.Warning);
             }
         }
         return cleared;

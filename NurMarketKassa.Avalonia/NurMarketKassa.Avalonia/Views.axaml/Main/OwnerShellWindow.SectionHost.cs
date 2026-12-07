@@ -88,6 +88,11 @@ public partial class OwnerShellWindow
 
     private void OpenSection(string key, Func<Window> create)
     {
+        // 2026-12-06 (владелец: «баг с модалкой!!!» — «Кабинет NurCRM» лёг поверх мастера «Массовая загрузка»): раздел — отдельное окно того же владельца, что и мастер, и показ
+        // раздела (Show + Activate) поднимал его над незавершённым мастером. Пока мастер открыт, другой раздел не открываем (и не создаём — кабинет это тяжёлая страница):
+        // мастер выводится вперёд. Сам мастер закрывается кнопкой «Закрыть»; нажатия мышью по затемнённому окну он и так возвращает вперёд (ModalWindowManager).
+        if (BulkImportWizardWindow.ActivateIfOpen())
+            return;
         var existing = _sections.FirstOrDefault(s => s.Key == key);
         if (existing is { Stale: true })
         {

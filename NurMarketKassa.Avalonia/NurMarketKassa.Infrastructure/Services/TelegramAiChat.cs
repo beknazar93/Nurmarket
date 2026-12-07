@@ -1457,7 +1457,7 @@ public static class TelegramAiChat
             }
             catch (HttpRequestException ex)
             {
-                return (null, "нет связи с Google: " + ex.Message, none);
+                return (null, "нет связи с Google: " + ServerOutageMonitor.UserText(ex), none);
             }
         }
 

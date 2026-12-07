@@ -156,7 +156,8 @@ public sealed class ScreenFixesTests
             UiShot.Settle();
             var scan = window.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Watermark is { } w && w.Contains("рихкод", StringComparison.OrdinalIgnoreCase));
             scan.Bounds.Width.Should().BeGreaterThanOrEqualTo(250, $"поле скана читаемо при ширине окна {width}");
-            var clear = UiDrive.ButtonByText(window, "Очистить список товаров");
+            // 2026-12-07 (волна B, аудит 06.12 п. 7): на низком окне (1024×640) «Обнулить» и «Очистить» свёрнуты в «⋯» — проверяем её (само меню — в WaveB1207UiTests)
+            var clear = height < 700 ? UiDrive.Find<Button>(window, "ReceiveMoreToolsButton") : UiDrive.ButtonByText(window, "Очистить список товаров");
             var right = clear.TranslatePoint(new Point(clear.Bounds.Width, 0), window)!.Value.X;
             right.Should().BeLessThanOrEqualTo(window.Bounds.Width, "«Очистить» целиком в окне");
             clear.Bounds.Width.Should().BeGreaterThan(40);

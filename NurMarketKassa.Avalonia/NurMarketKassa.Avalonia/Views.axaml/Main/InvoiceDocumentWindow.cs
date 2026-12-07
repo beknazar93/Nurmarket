@@ -76,7 +76,7 @@ public sealed partial class InvoiceDocumentWindow : Window
         _supplier = supplier;
         _context = context;
         _docNumber = DocumentNumbering.ReceiptText(r); // 2026-11-01: number_display сервера, если есть
-        _pay = ReceiptEditPlanner.ParsePayKind(note?.PayKind) is var pk && pk != ReceiptPayKind.Unknown ? pk : debtRecorded ? ReceiptPayKind.Debt : ReceiptEditPlanner.ParsePayKind(r.PaymentType); // 2026-11-26: приход с другого ПК/сайта — способ оплаты из ответа сервера (payment_type), иначе возмещение по умолчанию «без возмещения» и долг не уменьшался
+        _pay = ReceiptEditPlanner.PayKindOf(note?.PayKind, debtRecorded, r.PaymentType, r.Comment); // 2026-12-06: консигнацию узнаём и по метке в комментарии (ревью денег, п. 4). 2026-11-26: приход с другого ПК/сайта — способ оплаты из ответа сервера (payment_type), иначе возмещение по умолчанию «без возмещения» и долг не уменьшался
         _showMoney = WarehouseWindow.RevisionShowPurchase;
         _baseFingerprint = InvoiceMath.Fingerprint(r);
         _baseVersion = _store.Version(r.Id);
@@ -336,13 +336,14 @@ public sealed partial class InvoiceDocumentWindow : Window
 
     private string PayText()
     {
-        var pay = _note?.PayKind switch
+        var pay = _pay == ReceiptPayKind.Consignment ? "consignment" : _note?.PayKind switch
         {
             "cash" => T("оплачено из основной кассы", "негизги кассадан төлөндү", "paid from the main till", "ana kasadan ödendi", "asosiy kassadan to'landi"),
             "drawer" => T("оплачено из ящика смены", "сменанын кассасынан төлөндү", "paid from the shift drawer", "vardiya kasasından ödendi", "smena kassasidan to'landi"),
             "partial" => T($"предоплата {MoneyText.Som(_note.Paid)}, долг {MoneyText.Som(_note.Debt)}", $"алдын ала {MoneyText.Som(_note.Paid)}, карыз {MoneyText.Som(_note.Debt)}",
                 $"prepaid {MoneyText.Som(_note.Paid)}, debt {MoneyText.Som(_note.Debt)}", $"ön ödeme {MoneyText.Som(_note.Paid)}, borç {MoneyText.Som(_note.Debt)}", $"oldindan {MoneyText.Som(_note.Paid)}, qarz {MoneyText.Som(_note.Debt)}"),
             "debt" => T("в долг поставщику", "жеткирүүчүгө карызга", "on credit", "veresiye", "qarzga"),
+            "consignment" => T("на реализации — долг начисляется за проданное", "сатууга — карыз сатылганы үчүн эсептелет", "on consignment — debt is charged for what is sold", "konsinyasyon — borç satılan için tahakkuk eder", "sotuvga — qarz sotilgani uchun hisoblanadi"), // 2026-12-06
             _ => _debtRecorded ? T("в долг поставщику", "жеткирүүчүгө карызга", "on credit", "veresiye", "qarzga")
                 : T("неизвестно (сервер не хранит)", "белгисиз (сервер сактабайт)", "unknown (the server doesn't store it)", "bilinmiyor (sunucu saklamaz)", "noma'lum (server saqlamaydi)"),
         };
@@ -730,7 +731,7 @@ public sealed partial class InvoiceDocumentWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Накладная: CSV не сохранён ({ex.Message}).", "WARNING");
-            Say(T("Файл не сохранён: ", "Файл сакталган жок: ", "File not saved: ", "Dosya kaydedilemedi: ", "Fayl saqlanmadi: ") + ex.Message);
+            Say(T("Файл не сохранён: ", "Файл сакталган жок: ", "File not saved: ", "Dosya kaydedilemedi: ", "Fayl saqlanmadi: ") + ServerOutageMonitor.FileFailureText(ex));
         }
     }
 

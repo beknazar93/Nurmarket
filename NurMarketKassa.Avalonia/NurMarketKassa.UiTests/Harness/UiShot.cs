@@ -165,8 +165,10 @@ public static class UiShot
         Settle(3, 30);
     }
 
-    /// <summary>Показывает окно (если задан размер — фиксирует его) и возвращает кадр.</summary>
-    public static SKBitmap Render(Window window, UiSize? size = null)
+    /// <summary>Показывает окно (если задан размер — фиксирует его) и возвращает кадр.
+    /// <paramref name="exactSize"/> (2026-12-07, волна B, аудит 06.12 п. 4): окно с WindowState="Maximized" (главное окно кассы; его OnLoaded снова разворачивает окно на весь экран Headless 1920×1280)
+    /// возвращается в обычное состояние и в заявленный размер — раньше снимки main-kassa-1366x768 и -1024x640 оба были 960×640 (кадр 1920×1280, вдвое меньше). Для остальных тестов — как было.</summary>
+    public static SKBitmap Render(Window window, UiSize? size = null, bool exactSize = false)
     {
         if (size is { } s)
         {
@@ -177,10 +179,24 @@ public static class UiShot
         if (!window.IsVisible)
             window.Show();
         Settle();
+        void HoldSize()
+        {
+            if (!exactSize || size is not { } want)
+                return;
+            if (window.WindowState != WindowState.Normal)
+                window.WindowState = WindowState.Normal;
+            window.Width = want.Width;
+            window.Height = want.Height;
+            Settle(2, 30);
+        }
+        HoldSize();
         // 2026-11-21 (снимок main-kassa: в кадр иногда попадала строка «Синхронизация каталога с сервером…», 0,66 % при допуске 0,4 %): окно кассы при показе само запускает вход в смену и загрузку
         // каталога, а строка состояния в это время показывает ход загрузки. Кадр снимаем, когда запуск этого окна и все загрузки каталога закончились (не по таймеру) — состояние одно и то же. Допуск не менялся.
         if (window is NurMarketKassa.AvaloniaHost.Views.MainKassir.MainWindow && StartupWaited.TryAdd(window, new object())) // один раз на окно
+        {
             WaitMainWindowStartup();
+            HoldSize(); // запуск окна кассы мог снова развернуть его
+        }
         // 2026-11-21 (прогон 1.17.91): headless иногда не успевает отдать кадр сразу после Show при нагрузке (случайно в разных тестах: «Кадр не получен») — ждём кадр до ~2 с, а не падаем на первом null.
         var captured = window.CaptureRenderedFrame();
         for (var attempt = 0; attempt < 10 && captured is null; attempt++)
@@ -198,7 +214,10 @@ public static class UiShot
     /// <summary>Снимок окна и сравнение с эталоном <paramref name="name"/>; возвращает текст расхождения или null.</summary>
     public static string? Shoot(Window window, string name, UiSize? size = null)
     {
-        using var bmp = Render(window, size);
+        using var bmp = Render(window, size, exactSize: true);
+        // 2026-12-07: кадр не больше заявленного размера окна (окно с MinWidth — например «Склад» 1040 — может быть чуть шире); иначе эталон «1366x768» снят в другом размере (а так было с main-kassa).
+        if (size is { } want && (bmp.Width > want.Width * 1.1 || bmp.Height > want.Height * 1.1))
+            return $"кадр {bmp.Width}x{bmp.Height} больше заявленного размера {want}: окно не удержало размер (WindowState?)";
         return Snapshots.PngSnapshot.Compare(name, bmp);
     }
 

@@ -230,7 +230,7 @@ public partial class ScaleNetworkScanWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Поиск весов в сети: {ex}", "SCALES");
-            ShowResult(L("Ошибка поиска: ", "Издөө катасы: ", "Search error: ", "Arama hatası: ", "Qidiruv xatosi: ") + ex.Message, true);
+            ShowResult(L("Ошибка поиска: ", "Издөө катасы: ", "Search error: ", "Arama hatası: ", "Qidiruv xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex), true);
         }
         finally
         {

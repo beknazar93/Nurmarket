@@ -261,7 +261,7 @@ public sealed class AvaloniaPosCheckoutUiFlow : IPosCheckoutUiFlow
             await PosAlertDialog.ShowAsync(
                 owner,
                 "Печать чека",
-                "Не удалось напечатать чек: " + ex.Message,
+                "Не удалось напечатать чек: " + ServerOutageMonitor.PrintFailureText(ex),
                 PosAlertKind.Error).ConfigureAwait(true);
         }
     }

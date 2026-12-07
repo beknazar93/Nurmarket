@@ -500,7 +500,7 @@ public partial class ScalesPluWindow : Window
             catch (Exception ex)
             {
                 PosLogger.Log($"Клавиша {key} (ПЛУ {keyMap[i].Plu}) не записана: {ex.Message}", "SCALES");
-                row.AppendStatus(" · ✗ " + Tr.T("клавиша ", "баскыч ", "key ", "tuş ", "tugma ") + key + ": " + ex.Message, RowState.Error);
+                row.AppendStatus(" · ✗ " + Tr.T("клавиша ", "баскыч ", "key ", "tuş ", "tugma ") + key + ": " + ServerOutageMonitor.DeviceFailureText(ex), RowState.Error);
                 failed++;
             }
         }
@@ -533,7 +533,7 @@ public partial class ScalesPluWindow : Window
         }
         catch (System.Exception ex)
         {
-            StatusText.Text = ex.Message;
+            StatusText.Text = ServerOutageMonitor.DeviceFailureText(ex); // 2026-12-07 (аудит 07.12, п. 10)
             return null;
         }
     }
@@ -1087,7 +1087,7 @@ public partial class ScalesPluWindow : Window
             PosLogger.Log($"SendProductsToScaleAsync failed: {ex}", "SCALES");
             foreach (var row in selectedRows)
                 row.SetStatus(NotSentText(), RowState.Error);
-            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ex.Message;
+            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex);
         }
         finally
         {
@@ -1295,7 +1295,7 @@ public partial class ScalesPluWindow : Window
             PosLogger.Log($"Прямая выгрузка на весы не удалась: {ex}", "SCALES");
             foreach (var row in _allRows.Where(r => r.IsSelected))
                 row.SetStatus(NotSentText(), RowState.Error);
-            StatusText.Text = ex.Message;
+            StatusText.Text = ServerOutageMonitor.DeviceFailureText(ex); // 2026-12-07 (аудит 07.12, п. 10)
         }
         finally
         {
@@ -1726,7 +1726,7 @@ public partial class ScalesPluWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"{brandLog}: выгрузка не удалась: {ex}", "SCALES");
-            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ex.Message;
+            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex);
         }
         finally
         {
@@ -1835,7 +1835,7 @@ public partial class ScalesPluWindow : Window
         catch (System.Exception ex)
         {
             PosLogger.Log($"Rongta send failed: {ex}", "SCALES");
-            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ex.Message;
+            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex);
         }
         finally
         {
@@ -1955,7 +1955,7 @@ public partial class ScalesPluWindow : Window
         catch (System.Exception ex)
         {
             PosLogger.Log($"Rongta own-server send failed: {ex}", "SCALES");
-            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ex.Message;
+            StatusText.Text = Tr.T("Ошибка отправки: ", "Жиберүү катасы: ", "Send error: ", "Gönderme hatası: ", "Yuborish xatosi: ") + ServerOutageMonitor.DeviceFailureText(ex);
         }
         finally
         {

@@ -124,7 +124,7 @@ public static class SupportLogService
         catch (Exception ex)
         {
             PosLogger.Log($"Бот поддержки: журнал не упакован: {ex.Message}", "WARNING");
-            return "Не удалось собрать журнал: " + ex.Message;
+            return "Не удалось собрать журнал: " + ServerOutageMonitor.FileFailureText(ex);
         }
 
         return await PostZipAsync(config, zip, BuildCaption(note), "nurmarket-log", ct).ConfigureAwait(false);

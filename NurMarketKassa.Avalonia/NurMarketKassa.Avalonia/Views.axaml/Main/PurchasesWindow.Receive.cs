@@ -171,14 +171,22 @@ public sealed partial class PurchasesWindow
         };
         s.Title = title;
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) };
+        // 2026-12-07 (волна B, аудит 06.12 п. 7): +1 колонка — «Комментарий, ЭСФ ▾» (на низком окне эти два поля свёрнуты, см. ApplyHeaderFields ниже).
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) };
         head.Children.Add(back);
         Grid.SetColumn(title, 1);
         head.Children.Add(title);
+        var moreFields = UiKit.Ghost(this, "");
+        moreFields.Name = "ReceiveMoreFieldsButton";
+        moreFields.Height = 44;
+        moreFields.Margin = new Thickness(0, 0, 8, 0);
+        moreFields.IsVisible = false;
+        Grid.SetColumn(moreFields, 2);
+        head.Children.Add(moreFields);
         s.Held = ReceiveBuildHeldButton(s); // 2026-12-04 (В9): «Черновики ▾» — скрыта, пока откладывать нечего и отложенных нет
-        Grid.SetColumn(s.Held, 2);
+        Grid.SetColumn(s.Held, 3);
         head.Children.Add(s.Held);
-        Grid.SetColumn(s.Steps, 3);
+        Grid.SetColumn(s.Steps, 4);
         s.Steps.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(s.Steps);
         page.Children.Add(head);
@@ -266,6 +274,31 @@ public sealed partial class PurchasesWindow
         Grid.SetRow(s.Comment, 1);
         Grid.SetColumn(s.Comment, 1);
         supplierRow.Children.Add(s.Comment);
+        // 2026-12-07 (волна B, аудит 06.12 п. 7, 1024×640): шапка «4 поля» — на низком окне вторая строка (комментарий и № ЭСФ — редкие поля) свёрнута за «Комментарий, ЭСФ ▾».
+        // Раскрыта, если в полях уже есть текст (черновик, ввод) или фокус в них или кассир нажал кнопку; на высоком окне — как раньше, кнопки нет.
+        var compactHead = false;
+        var fieldsOpen = false;
+        void ApplyHeaderFields()
+        {
+            var inUse = !string.IsNullOrEmpty(s.Comment.Text) || !string.IsNullOrEmpty(s.Esf.Text) || s.Comment.IsFocused || s.Esf.IsFocused;
+            var show = !compactHead || fieldsOpen || inUse;
+            commentLabel.IsVisible = s.Comment.IsVisible = esfLabel.IsVisible = s.Esf.IsVisible = show;
+            moreFields.IsVisible = compactHead && !inUse;
+            moreFields.Content = (T("Комментарий, ЭСФ", "Комментарий, ЭСФ", "Comment, ESF", "Yorum, ESF", "Izoh, ESF")) + (fieldsOpen ? " ▴" : " ▾");
+        }
+        moreFields.Click += (_, _) =>
+        {
+            fieldsOpen = !fieldsOpen;
+            ApplyHeaderFields();
+            if (fieldsOpen)
+                s.Comment.Focus();
+        };
+        Avalonia.Automation.AutomationProperties.SetName(moreFields, T("Комментарий и номер ЭСФ", "Комментарий жана ЭСФ номери", "Comment and ESF number", "Yorum ve ESF numarası", "Izoh va ESF raqami"));
+        s.Comment.TextChanged += (_, _) => ApplyHeaderFields();
+        s.Esf.TextChanged += (_, _) => ApplyHeaderFields();
+        s.Comment.LostFocus += (_, _) => ApplyHeaderFields();
+        s.Esf.LostFocus += (_, _) => ApplyHeaderFields();
+        ApplyHeaderFields();
         Grid.SetRow(supplierRow, 1);
         page.Children.Add(supplierRow);
         s.Tiles.Margin = new Thickness(0, 0, 0, 10);
@@ -405,6 +438,23 @@ public sealed partial class PurchasesWindow
         };
         Grid.SetColumn(clear, 4);
         tools.Children.Add(clear);
+        // 2026-12-07 (волна B, аудит 06.12 п. 7): на низком окне (1024×640) редкие «Обнулить кол-во» и «Очистить» — в одну кнопку «⋯ Ещё» (то же действие, те же имена); на высоком — как раньше, кнопки на месте.
+        var more = UiKit.Ghost(this, "⋯");
+        more.Name = "ReceiveMoreToolsButton";
+        more.Height = 44;
+        more.MinWidth = 44;
+        more.Margin = new Thickness(8, 0, 0, 0);
+        more.IsVisible = false;
+        var moreName = T("Ещё: обнулить количества, очистить список", "Дагы: сандарды нөлдөө, тизмени тазалоо", "More: zero quantities, clear the list", "Daha: miktarları sıfırla, listeyi temizle", "Yana: miqdorlarni nollash, ro'yxatni tozalash");
+        Avalonia.Automation.AutomationProperties.SetName(more, moreName);
+        ToolTip.SetTip(more, moreName);
+        var moreZero = new MenuItem { Header = T("Обнулить кол-во", "Санын нөлдөө", "Zero quantities", "Miktarları sıfırla", "Miqdorni nollash") };
+        moreZero.Click += (_, _) => zero.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var moreClear = new MenuItem { Header = T("Очистить список товаров", "Товарлар тизмесин тазалоо", "Clear the product list", "Ürün listesini temizle", "Mahsulotlar ro'yxatini tozalash") };
+        moreClear.Click += (_, _) => clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        more.Flyout = new MenuFlyout { Items = { moreZero, moreClear } };
+        Grid.SetColumn(more, 3);
+        tools.Children.Add(more);
         // 2026-11-11: раскладка верхней панели «Приёма» — по ИЗМЕРЕННЫМ ширинам (надписи ky/uz длиннее ru), с запасом на гистерезис (на пороге ничего не мигает):
         // • один ряд — пока поле скана остаётся ≥ 260 при кнопке «Приём: … ▾» (иначе второй ряд — как и раньше на окне уже 1320);
         // • сегменты вместо кнопки — если помещаются в свой ряд (второй ряд свободен целиком, в одном — с учётом поля скана ≥ 260); не помещаются — кнопка, панель НЕ растёт.
@@ -414,7 +464,7 @@ public sealed partial class PurchasesWindow
         {
             const double padding = 24, scanMin = 260, hysteresis = 60;
             var core = s.FastNext.DesiredSize.Width + markupLabel.DesiredSize.Width + markupBox.DesiredSize.Width + applyAll.DesiredSize.Width;
-            var others = supplierGoods.DesiredSize.Width + zero.DesiredSize.Width + clear.DesiredSize.Width;
+            var others = supplierGoods.DesiredSize.Width + zero.DesiredSize.Width + clear.DesiredSize.Width + more.DesiredSize.Width; // 2026-12-07: + «⋯» (низкое окно)
             var measured = core > 0 && others > 0;
             packBar.NoteWideMeasured();
             var compactWidth = (packBar.Compact.DesiredSize.Width > 1 ? packBar.Compact.DesiredSize.Width : 210) + 12;
@@ -553,6 +603,16 @@ public sealed partial class PurchasesWindow
             // Низкий экран (касса 1024×600): плитки прячутся — те же цифры в строке итога внизу.
             // 2026-12-04: порог 640 вместо 600 — на 1024×640 строка в режиме упаковок не помещалась в таблицу целиком, ссылка способа приёмки уезжала под нижний ряд.
             s.Tiles.IsVisible = e.NewSize.Height >= 640;
+            // 2026-12-07 (волна B, аудит 06.12 п. 7): тот же порог — «низкое окно»: редкие поля шапки и кнопки панели свёрнуты (ApplyHeaderFields, кнопка «⋯»).
+            var compact = e.NewSize.Height < 640;
+            if (compact != compactHead)
+            {
+                compactHead = compact;
+                ApplyHeaderFields();
+                zero.IsVisible = clear.IsVisible = !compact;
+                more.IsVisible = compact;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => ApplyToolsLayout(page.Bounds.Width), Avalonia.Threading.DispatcherPriority.Background); // ширины кнопок сменились — панель считается заново
+            }
             // 2026-10-24: панель «Товары поставщика» — выше на большом окне, ниже на 1024×600 (таблице остаётся место).
             s.GoodsList.Height = e.NewSize.Height >= 700 ? 220 : e.NewSize.Height >= 520 ? 150 : 110;
             if (narrow == s.Narrow && s.Head.ColumnDefinitions.Count > 0)

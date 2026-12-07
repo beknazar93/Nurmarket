@@ -423,7 +423,7 @@ public static class ReturnEditErrors
             "Server hujjat versiyasini olmadi. Ro'yxatni yangilab, hujjatni qayta oching — hech narsa o'zgarmadi."),
         ReturnEditFailure.Validation => Tr.T("Сервер не принял данные — проверьте количество, цену и причину. ", "Сервер маалыматты кабыл алган жок — санын, баасын жана себебин текшериңиз. ",
             "The server did not accept the data — check the quantity, price and reason. ", "Sunucu verileri kabul etmedi — miktarı, fiyatı ve nedeni kontrol edin. ",
-            "Server ma'lumotlarni qabul qilmadi — miqdor, narx va sababni tekshiring. ") + e.Message,
+            "Server ma'lumotlarni qabul qilmadi — miqdor, narx va sababni tekshiring. ") + ServerOutageMonitor.ServerDetailText(e.Message),
         ReturnEditFailure.IdempotencyKeyRequired => Tr.T("Сервер требует ключ повтора запроса — обновите кассу до последней версии. Ничего не изменено.",
             "Сервер сурамды кайталоо ачкычын талап кылат — кассаны акыркы версияга жаңыртыңыз. Эч нерсе өзгөргөн жок.",
             "The server requires a request retry key — update the till to the latest version. Nothing was changed.",
@@ -439,8 +439,8 @@ public static class ReturnEditErrors
             "Server bu hujjat uchun qo'shilgan qatorlarni qabul qilmadi — qo'shilgan mahsulotlarni olib tashlang yoki alohida qaytarish rasmiylashtiring."),
         ReturnEditFailure.FieldNotEditable => Tr.T("Сервер не даёт менять это поле в возврате (например, дату). Ничего не сохранено. ", "Сервер кайтарууда бул талааны (мисалы, датаны) өзгөртүүгө жол бербейт. Эч нерсе сакталган жок. ",
             "The server does not allow changing this field of the return (for example the date). Nothing was saved. ", "Sunucu iadede bu alanın (örneğin tarihin) değiştirilmesine izin vermiyor. Hiçbir şey kaydedilmedi. ",
-            "Server qaytarishda bu maydonni (masalan, sanani) o'zgartirishga ruxsat bermaydi. Hech narsa saqlanmadi. ") + e.Message,
-        _ =>Tr.T("Сервер отказал: ", "Сервер четке какты: ", "The server refused: ", "Sunucu reddetti: ", "Server rad etdi: ") + e.Message,
+            "Server qaytarishda bu maydonni (masalan, sanani) o'zgartirishga ruxsat bermaydi. Hech narsa saqlanmadi. ") + ServerOutageMonitor.ServerDetailText(e.Message),
+        _ =>Tr.T("Сервер отказал: ", "Сервер четке какты: ", "The server refused: ", "Sunucu reddetti: ", "Server rad etdi: ") + ServerOutageMonitor.ServerDetailText(e.Message),
     };
 
     public static string VersionConflictText() => Tr.T("Документ изменён другим сотрудником. Обновите список и откройте документ заново — ничего не сохранено.",

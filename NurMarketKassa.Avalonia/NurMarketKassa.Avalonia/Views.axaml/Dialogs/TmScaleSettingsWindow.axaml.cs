@@ -235,7 +235,7 @@ public partial class TmScaleSettingsWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"TM-30F (Dahua): проверка связи: {ex}", "SCALES");
-            ShowResult(ex.Message, true);
+            ShowResult(ServerOutageMonitor.DeviceFailureText(ex), true); // 2026-12-07 (аудит 07.12, п. 10)
         }
         finally
         {

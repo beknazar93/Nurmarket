@@ -82,6 +82,9 @@ internal static class KassaMainViewRules
         ? Tr.T("Скан, код или название", "Скан, код же аты", "Scan, code or name", "Tara, kod veya ad", "Skan, kod yoki nom")
         : "";
 
+    /// <summary>2026-12-06 (аудит 06.12, п. 10): короткая надпись для узкого каталога, где полная не влезает в поле.</summary>
+    public static string SearchWatermarkShort() => Tr.T("Скан или название", "Скан же аты", "Scan or name", "Tara veya ad", "Skan yoki nom");
+
     /// <summary>2026-11-13 (Н-2): подсказка единственного поля ввода — что в него можно вводить.</summary>
     public static string SearchTooltip() => Tr.T(
         "Сканируйте товар или введите код / название и нажмите Enter. Количество: «3*код» или «3*» и скан. Ctrl+F — курсор в это поле.",

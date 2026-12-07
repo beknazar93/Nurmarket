@@ -150,6 +150,8 @@ public sealed class PurchasePaymentDialog : Window
                      (PurchasePayKind.Cash, T("Наличные — полная оплата", "Накталай — толук төлөм", "Cash — paid in full", "Nakit — tam ödeme", "Naqd — to'liq to'lov")),
                      (PurchasePayKind.Partial, T("Предоплата — часть сейчас, остальное в долг", "Алдын ала төлөм — бир бөлүгү азыр, калганы карызга", "Prepayment — part now, the rest on credit", "Ön ödeme — bir kısmı şimdi, kalanı veresiye", "Oldindan to'lov — bir qismi hozir, qolgani qarzga")),
                      (PurchasePayKind.Debt, T("В долг поставщику", "Жеткирүүчүгө карызга", "On credit from the supplier", "Tedarikçiye veresiye", "Yetkazib beruvchiga qarzga")),
+                     // 2026-12-06 (консигнация, волна 5): пятый способ — товар на реализацию: ни денег, ни долга сейчас.
+                     (PurchasePayKind.Consignment, T("На реализацию (консигнация) — платим за проданное", "Сатууга (консигнация) — сатылганы үчүн төлөйбүз", "On consignment — we pay for what is sold", "Konsinyasyon — satılan için öderiz", "Sotuvga (konsignatsiya) — sotilgani uchun to'laymiz")),
                  })
         {
             var chip = UiKit.Chip(this, text, kind == _kind || (kind == PurchasePayKind.Cash && _kind == PurchasePayKind.Drawer));
@@ -202,6 +204,11 @@ public sealed class PurchasePaymentDialog : Window
         _cashHint.IsVisible = true;
         _cashHint.Text = _kind switch
         {
+            PurchasePayKind.Consignment => T("Деньги не списываются и долг не записывается: приход помечается «Консигнация». Что продано — видно в «Консигнации»; там же можно начислить долг за проданное или вернуть непроданное поставщику.",
+                "Акча чыкпайт жана карыз жазылбайт: кирүү «Консигнация» деп белгиленет. Эмне сатылганы «Консигнацияда» көрүнөт; ошол жерден сатылганы үчүн карыз эсептесе же сатылбаганын жеткирүүчүгө кайтарса болот.",
+                "No money is taken and no debt is recorded: the delivery is marked “Consignment”. What was sold shows in “Consignment”; there you can charge the debt for what was sold or return the unsold goods to the supplier.",
+                "Para düşülmez ve borç kaydedilmez: giriş «Konsinyasyon» olarak işaretlenir. Satılanlar «Konsinyasyon»da görünür; orada satılan için borç tahakkuk ettirilebilir veya satılmayan tedarikçiye iade edilebilir.",
+                "Pul chiqarilmaydi va qarz yozilmaydi: kirim «Konsignatsiya» deb belgilanadi. Nima sotilgani «Konsignatsiya»da ko'rinadi; o'sha yerda sotilgani uchun qarz hisoblash yoki sotilmaganini yetkazib beruvchiga qaytarish mumkin."),
             PurchasePayKind.Debt => T("Деньги сейчас не списываются. Долг поставщику запишется в NurCRM (как на сайте) — он виден в «Поставщиках», оплатить можно там же.",
                 "Акча азыр чыкпайт. Жеткирүүчүгө карыз NurCRM'ге жазылат (сайттагыдай) — «Жеткирүүчүлөрдө» көрүнөт, ошол жерден төлөсө болот.",
                 "No money is taken now. The debt to the supplier is recorded in NurCRM (as on the website) — it shows in “Suppliers” and can be paid there.",
@@ -231,12 +238,15 @@ public sealed class PurchasePaymentDialog : Window
         };
         var paid = _kind switch
         {
-            PurchasePayKind.Debt => 0,
+            PurchasePayKind.Debt or PurchasePayKind.Consignment => 0,
             PurchasePayKind.Partial => Math.Clamp(PaidValue ?? 0, 0, _total),
             _ => _total,
         };
         var debt = Math.Round(_total - paid, 2);
-        _summary.Text = _kind == PurchasePayKind.Debt
+        _summary.Text = _kind == PurchasePayKind.Consignment
+            ? T($"На реализации: {MoneyText.Som(_total)} — долг и деньги сейчас не записываются", $"Сатууга: {MoneyText.Som(_total)} — карыз жана акча азыр жазылбайт", $"On consignment: {MoneyText.Som(_total)} — no debt or money is recorded now",
+                $"Konsinyasyon: {MoneyText.Som(_total)} — şimdi borç ve para kaydedilmez", $"Sotuvga: {MoneyText.Som(_total)} — hozir qarz va pul yozilmaydi")
+            : _kind == PurchasePayKind.Debt
             ? T($"Долг поставщику: {MoneyText.Som(_total)}", $"Жеткирүүчүгө карыз: {MoneyText.Som(_total)}", $"Debt to supplier: {MoneyText.Som(_total)}", $"Tedarikçi borcu: {MoneyText.Som(_total)}", $"Qarz: {MoneyText.Som(_total)}")
             : T($"К списанию из кассы: {MoneyText.Som(paid)}", $"Кассадан чыгат: {MoneyText.Som(paid)}", $"Taken from the till: {MoneyText.Som(paid)}", $"Kasadan düşülecek: {MoneyText.Som(paid)}", $"Kassadan chiqadi: {MoneyText.Som(paid)}")
               + (debt > 0.004 ? T($" · остаток в долг: {MoneyText.Som(debt)}", $" · калганы карызга: {MoneyText.Som(debt)}", $" · rest on credit: {MoneyText.Som(debt)}", $" · kalan veresiye: {MoneyText.Som(debt)}", $" · qolgani qarzga: {MoneyText.Som(debt)}") : "");
@@ -510,6 +520,7 @@ public sealed class PurchaseReceiptDialog : Window
             "partial" => T($"предоплата {MoneyText.Som(note.Paid)}, долг {MoneyText.Som(note.Debt)}", $"алдын ала {MoneyText.Som(note.Paid)}, карыз {MoneyText.Som(note.Debt)}",
                 $"prepaid {MoneyText.Som(note.Paid)}, debt {MoneyText.Som(note.Debt)}", $"ön ödeme {MoneyText.Som(note.Paid)}, borç {MoneyText.Som(note.Debt)}", $"oldindan {MoneyText.Som(note.Paid)}, qarz {MoneyText.Som(note.Debt)}"),
             "debt" => T("в долг поставщику", "жеткирүүчүгө карызга", "on credit", "veresiye", "qarzga"),
+            "consignment" => T("на реализации — долг начисляется за проданное", "сатууга — карыз сатылганы үчүн эсептелет", "on consignment — debt is charged for what is sold", "konsinyasyon — borç satılan için tahakkuk eder", "sotuvga — qarz sotilgani uchun hisoblanadi"),
             _ => debtRecorded ? T("в долг поставщику", "жеткирүүчүгө карызга", "on credit", "veresiye", "qarzga")
                 : T("не известно (сервер способ оплаты не хранит)", "белгисиз (сервер төлөм ыкмасын сактабайт)", "unknown (the server doesn't store it)", "bilinmiyor (sunucu saklamaz)", "noma'lum (server saqlamaydi)"),
         };

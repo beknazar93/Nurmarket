@@ -55,6 +55,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
     private readonly Button _more;
     private readonly Grid _filters;
     private bool _narrow;
+    private bool _hintRoom = true; // 2026-12-07: хватает ли в верхней строке места под подсказку (см. top.LayoutUpdated)
     private bool _embedded;
     private int _gen;
 
@@ -105,7 +106,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
 
         // Наверху: «Рекомендуемый заказ», «Возврат поставщику» — обводкой, «＋ Приём товара» — единственная жёлтая кнопка экрана.
         // 2026-11-05 (приёмка волн 0–3, В-1): колонка 1 — «Подсказки цены (N)» после фонового прихода (видна, только когда подсказки есть).
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) }; // 2026-12-06: колонка 3 — «Ниже минимума», колонка 5 — «Быстрая приёмка», колонка 6 — «Консигнация»
         _hintsButton = UiKit.Ghost(this, "");
         _hintsButton.IsVisible = false;
         _hintsButton.Margin = new Thickness(0, 0, 8, 0);
@@ -118,19 +119,65 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         recommend.Click += (_, _) => OpenRecommend(null);
         Grid.SetColumn(recommend, 2);
         top.Children.Add(recommend);
+        // 2026-12-06 (ТЗ «склад лучше UMAG», волна 2): заказ по минимальному остатку — окно «Ниже минимума — заказать» (MinStockOrderDialog), заказы идут в «Заказы поставщикам».
+        var minOrder = UiKit.Ghost(this, T("Ниже минимума", "Минимумдан төмөн", "Below minimum", "Minimum altı", "Minimumdan past"));
+        Avalonia.Automation.AutomationProperties.SetName(minOrder, T("Ниже минимума — заказать поставщикам", "Минимумдан төмөн — жеткирүүчүлөргө буйрутма берүү", "Below minimum — order from suppliers", "Minimum altı — tedarikçilere sipariş ver", "Minimumdan past — yetkazib beruvchilarga buyurtma berish"));
+        ToolTip.SetTip(minOrder, T("Товары, у которых остаток ниже «Минимального остатка» карточки, по поставщикам — и заказы одной кнопкой",
+            "Калдыгы карточкадагы «Минималдуу калдыктан» төмөн товарлар жеткирүүчүлөр боюнча — жана буйрутмалар бир баскыч менен",
+            "Products whose stock is below the card's “Minimum stock”, by supplier — and orders in one click",
+            "Stoğu kartın «Asgari stok»unun altında olan ürünler, tedarikçilere göre — ve tek tuşla siparişler",
+            "Qoldig'i kartadagi «Minimal qoldiq»dan past mahsulotlar, yetkazib beruvchilar bo'yicha — va bir tugma bilan buyurtmalar"));
+        minOrder.Margin = new Thickness(8, 0, 0, 0);
+        minOrder.Click += async (_, _) => await MinStockOrderDialog.OpenAsync(this).ConfigureAwait(true);
+        Grid.SetColumn(minOrder, 3);
+        top.Children.Add(minOrder);
         var giveBack = UiKit.Ghost(this, T("Возврат поставщику", "Жеткирүүчүгө кайтаруу", "Return to supplier", "Tedarikçiye iade", "Yetkazib beruvchiga qaytarish"));
         Avalonia.Automation.AutomationProperties.SetName(giveBack, giveBack.Content as string);
         giveBack.Margin = new Thickness(8, 0, 0, 0);
         giveBack.Click += async (_, _) => await ReturnAsync(null, null).ConfigureAwait(true);
-        Grid.SetColumn(giveBack, 3);
+        Grid.SetColumn(giveBack, 4);
         top.Children.Add(giveBack);
+        // 2026-12-06 (ТЗ «склад лучше UMAG», волна 3): «Быстрая приёмка» — приход одной суммой без товаров (QuickReceiptDialog); документ появится строкой в истории.
+        var quick = UiKit.Ghost(this, T("＋ Быстрая приёмка", "＋ Тез кабыл алуу", "＋ Quick receiving", "＋ Hızlı mal kabul", "＋ Tezkor qabul"));
+        Avalonia.Automation.AutomationProperties.SetName(quick, T("Быстрая приёмка — приход одной суммой", "Тез кабыл алуу — бир сумма менен кирүү", "Quick receiving — a delivery as one amount", "Hızlı mal kabul — tek tutarlık giriş", "Tezkor qabul — bitta summadagi kirim"));
+        ToolTip.SetTip(quick, T("Приход одной суммой, без товаров: остаток не меняется, деньги и долг поставщику записываются", "Бир сумма менен кирүү, товарсыз: калдык өзгөрбөйт, акча жана жеткирүүчүгө карыз жазылат",
+            "A delivery as one amount, without goods: the stock does not change, money and the supplier debt are recorded", "Tek tutarlık giriş, ürünsüz: stok değişmez, para ve tedarikçi borcu kaydedilir",
+            "Bitta summadagi kirim, mahsulotsiz: qoldiq o'zgarmaydi, pul va yetkazib beruvchi qarzi yoziladi"));
+        quick.Margin = new Thickness(8, 0, 0, 0);
+        quick.Click += async (_, _) => await QuickReceiptDialog.OpenAsync(this).ConfigureAwait(true);
+        Grid.SetColumn(quick, 5);
+        top.Children.Add(quick);
+        // 2026-12-06 (ТЗ «склад лучше UMAG», волна 5): «Консигнация» — товар на реализации: проданное, долг за проданное, возврат непроданного (ConsignmentWindow).
+        var consignment = UiKit.Ghost(this, T("Консигнация", "Консигнация", "Consignment", "Konsinyasyon", "Konsignatsiya"));
+        Avalonia.Automation.AutomationProperties.SetName(consignment, T("Консигнация — товар на реализации", "Консигнация — сатууга алынган товар", "Consignment — goods on sale", "Konsinyasyon — satışa alınan ürünler", "Konsignatsiya — sotuvga olingan tovar"));
+        ToolTip.SetTip(consignment, T("Товар от поставщика на реализации: что продано, долг за проданное, возврат непроданного", "Жеткирүүчүдөн сатууга алынган товар: эмне сатылды, сатылганы үчүн карыз, сатылбаганын кайтаруу",
+            "Goods from a supplier on consignment: what was sold, the debt for it, returning the unsold", "Tedarikçiden konsinyasyon ürün: neyin satıldığı, satılan için borç, satılmayanın iadesi",
+            "Yetkazib beruvchidan sotuvga olingan tovar: nima sotildi, sotilgani uchun qarz, sotilmaganini qaytarish"));
+        consignment.Margin = new Thickness(8, 0, 0, 0);
+        consignment.Click += async (_, _) => await ConsignmentWindow.OpenAsync(this).ConfigureAwait(true);
+        Grid.SetColumn(consignment, 6);
+        top.Children.Add(consignment);
         var receive = UiKit.Primary(this, T("＋ Приём товара", "＋ Товар кабыл алуу", "＋ Receive goods", "＋ Mal kabul", "＋ Tovar qabul qilish"));
         Avalonia.Automation.AutomationProperties.SetName(receive, T("Приём товара от поставщика", "Жеткирүүчүдөн товар кабыл алуу", "Receive goods from a supplier", "Tedarikçiden mal kabul", "Yetkazib beruvchidan tovar qabul qilish"));
         receive.Margin = new Thickness(8, 0, 0, 0);
         receive.Click += (_, _) => OpenReceive(null);
-        Grid.SetColumn(receive, 4);
+        Grid.SetColumn(receive, 7);
         top.Children.Add(receive);
         top.Classes.Add("no-reflow");
+        // 2026-12-07 (волна B, прогон 1280×1024): с кнопками «Ниже минимума», «Быстрая приёмка», «Консигнация» на ширине ~1150 колонке подсказки оставалось 26 точек —
+        // текст переносился по букве, верхняя строка вырастала до ~800 точек и фильтры реестра уходили за экран. Подсказка показывается, только если для неё есть место (≥ 320).
+        top.LayoutUpdated += (_, _) =>
+        {
+            var others = 0.0;
+            foreach (var c in top.Children)
+                if (!ReferenceEquals(c, _hint) && c.IsVisible)
+                    others += c.DesiredSize.Width;
+            var room = top.Bounds.Width <= 0 || top.Bounds.Width - others >= 320;
+            if (room == _hintRoom)
+                return;
+            _hintRoom = room;
+            _hint.IsVisible = (!_narrow && _hintRoom) || (_compact && !_embedded);
+        };
 
         var tabsBox = UiKit.Segment(_tabs);
         tabsBox.HorizontalAlignment = HorizontalAlignment.Left;
@@ -213,7 +260,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             // Низкий экран (касса 1024×600): плитки — одной строкой, название окна — слева от кнопок вместо подсказки.
             var titleInBar = compact && !_embedded;
             _title.IsVisible = !_embedded && !compact;
-            _hint.IsVisible = !narrow || titleInBar;
+            _hint.IsVisible = (!narrow && _hintRoom) || titleInBar; // 2026-12-07: + проверка места (см. top.LayoutUpdated)
             _hint.Text = titleInBar ? TitleText : _hintText;
             _hint.FontSize = titleInBar ? 20 : 12.5;
             _hint.FontWeight = titleInBar ? FontWeight.Bold : FontWeight.Normal;
@@ -695,7 +742,8 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
     {
         "orders" => _narrow ? "1.1*,1.8*,0,1.1*,1.4*,Auto" : "1.1*,2*,0.7*,1.1*,1.4*,Auto",
         "returns" => _narrow ? "1*,1.8*,0,1.1*,1.8*,0" : "1*,2*,0.7*,1.1*,1.8*,Auto",
-        _ => _narrow ? "1*,1.9*,0,1.1*,1.6*,Auto" : "1*,2.2*,0.7*,1.1*,1.6*,Auto",
+        // 2026-12-06 (ТЗ «склад лучше UMAG», волна 3): история — колонки «Оплачено» и «Остаток» между суммой и значком оплаты (на узком экране «Оплачено» прячется).
+        _ => _narrow ? "1*,1.7*,0,1.1*,0,0.9*,1.4*,Auto" : "1*,2*,0.6*,1.1*,1*,0.9*,1.5*,Auto",
     };
 
     private void ApplyHead()
@@ -709,15 +757,16 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             "returns" => new[] { T("№ / Дата", "№ / Күнү", "№ / Date", "№ / Tarih", "№ / Sana"), T("Поставщик", "Жеткирүүчү", "Supplier", "Tedarikçi", "Yetkazib beruvchi"),
                 T("Позиций", "Позиция", "Items", "Kalem", "Pozitsiya"), T("Сумма", "Сумма", "Amount", "Tutar", "Summa"), T("Деньги и причина", "Акча жана себеп", "Money & reason", "Para ve neden", "Pul va sabab"), "" },
             _ => new[] { T("№ / Дата", "№ / Күнү", "№ / Date", "№ / Tarih", "№ / Sana"), T("Поставщик", "Жеткирүүчү", "Supplier", "Tedarikçi", "Yetkazib beruvchi"),
-                T("Позиций", "Позиция", "Items", "Kalem", "Pozitsiya"), T("Сумма", "Сумма", "Amount", "Tutar", "Summa"), T("Оплата", "Төлөм", "Payment", "Ödeme", "To'lov"), "" },
+                T("Позиций", "Позиция", "Items", "Kalem", "Pozitsiya"), T("Сумма", "Сумма", "Amount", "Tutar", "Summa"), T("Оплачено", "Төлөндү", "Paid", "Ödenen", "To'langan"),
+                T("Остаток", "Калдык", "Balance", "Kalan", "Qoldiq"), T("Оплата", "Төлөм", "Payment", "Ödeme", "To'lov"), "" },
         };
         for (var i = 0; i < heads.Length; i++)
         {
             var t = new TextBlock
             {
                 Text = heads[i], FontSize = 12, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 12, 0), TextAlignment = i is 2 or 3 ? TextAlignment.Right : TextAlignment.Left,
-                IsVisible = !(_narrow && i == 2),
+                Margin = new Thickness(0, 0, 12, 0), TextAlignment = i is 2 or 3 || (_tab == "history" && i is 4 or 5) ? TextAlignment.Right : TextAlignment.Left,
+                IsVisible = !(_narrow && (i == 2 || (_tab == "history" && i == 4))),
             };
             Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
             Grid.SetColumn(t, i);
@@ -783,7 +832,9 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         if (!_loaded || (_receipts.Count == 0 && _status.IsVisible))
             return;
         var shown = ShownReceipts().ToList();
-        if (shown.Count == 0)
+        var quickDocs = ShownQuickReceipts(); // 2026-12-06 (волна 3): документы «Быстрой приёмки» идут среди приходов по дате
+        EnsureQuickRemaining(quickDocs);
+        if (shown.Count == 0 && quickDocs.Count == 0)
         {
             _rows.Children.Add(EmptyState(_receipts.Count == 0
                 ? T("Закупок за этот период нет. Нажмите «＋ Приём товара»: выберите поставщика, отсканируйте товары, укажите количество и цену закупки — остаток на складе прибавится.",
@@ -799,8 +850,15 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             _more.IsVisible = _hasNext;
             return;
         }
+        var nextQuick = 0;
         foreach (var r in shown)
+        {
+            while (nextQuick < quickDocs.Count && r.CreatedAt is { } at && quickDocs[nextQuick].At >= at)
+                _rows.Children.Add(QuickRow(quickDocs[nextQuick++]));
             _rows.Children.Add(ReceiptRow(r));
+        }
+        while (nextQuick < quickDocs.Count)
+            _rows.Children.Add(QuickRow(quickDocs[nextQuick++]));
         _more.IsVisible = _hasNext;
     }
 
@@ -942,7 +1000,12 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             sum.Children.Add(back);
         }
         Put(g, 3, sum);
-        Put(g, 4, PayPill(r));
+        // 2026-12-06 (волна 3): «Оплачено» и «Остаток» — из paid_amount / debt_amount сервера, а если их нет — из подписи «Закупок» этого ПК и журнала долгов.
+        // 2026-12-06 (консигнация): приход на реализации — сервер видит его как «в долг» (payment_type=debt), но долга при приёмке нет — «Остаток» не показываем (долг начисляется за проданное, окно «Консигнация»).
+        var pay = ConsignmentRules.IsConsignment(r, _notes.GetValueOrDefault(r.Id)) ? new ReceiptPaymentColumns(null, null, "consignment")
+            : ReceiptPaymentColumns.Resolve(r, _notes.GetValueOrDefault(r.Id), _debtAmounts.TryGetValue(SupplierDebtRecorder.MarkerForReceipt(r.Id), out var recordedDebt) ? recordedDebt : null);
+        AddPayCells(g, pay.Paid, pay.Rest, pay.AtReceiptTime);
+        Put(g, 6, PayPill(r));
         var action = RowAction(T("Вернуть", "Кайтаруу", "Return", "İade", "Qaytarish"), T("Вернуть товар поставщику по этому приходу", "Бул кириш боюнча товарды жеткирүүчүгө кайтаруу",
             "Return goods to the supplier from this delivery", "Bu girişten tedarikçiye iade et", "Bu kirim bo'yicha tovarni qaytarish"));
         action.IsEnabled = !emptyReceipt && r.ReturnedAmount < r.Total - 0.005;
@@ -964,6 +1027,167 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         return shell;
     }
 
+    /// <summary>Ячейки «Оплачено» (колонка 4, на узком экране скрыта) и «Остаток» (колонка 5); неизвестно — «—», остаток больше нуля — предупреждающим цветом.</summary>
+    private void AddPayCells(Grid g, double? paid, double? rest, bool restAtReceipt = false)
+    {
+        var paidCell = Cell(paid is { } p ? MoneyText.Som(p) : "—", paid is null ? "BrushTextSoft" : "BrushText", 13.5);
+        paidCell.TextAlignment = TextAlignment.Right;
+        paidCell.IsVisible = !_narrow;
+        Put(g, 4, paidCell);
+        // 2026-12-06 (ревью денег, п. 4): остаток из подписи/журнала — долг «на момент прихода» (погашения и возвраты не учтены): звёздочка и подсказка.
+        var restCell = Cell(rest is { } r ? MoneyText.Som(r) + (restAtReceipt && r > 0.005 ? "*" : "") : "—", rest is null ? "BrushTextSoft" : rest > 0.005 ? "BrushWarning" : "BrushText", 13.5, rest > 0.005 ? FontWeight.SemiBold : null);
+        restCell.TextAlignment = TextAlignment.Right;
+        if (restAtReceipt && rest > 0.005)
+            ToolTip.SetTip(restCell, T("* Долг на момент прихода: погашения и возвраты поставщику здесь не учтены — текущий остаток смотрите в «Поставщиках».",
+                "* Кирүү учурундагы карыз: төлөмдөр жана жеткирүүчүгө кайтаруулар эсепке алынган эмес — азыркы калдыкты «Жеткирүүчүлөрдөн» караңыз.",
+                "* Debt at the time of delivery: repayments and returns to the supplier are not counted — see the current balance in “Suppliers”.",
+                "* Giriş anındaki borç: ödemeler ve tedarikçiye iadeler hesaba katılmadı — güncel bakiyeyi «Tedarikçiler»de görün.",
+                "* Kirim paytidagi qarz: to'lovlar va yetkazib beruvchiga qaytarishlar hisobga olinmagan — joriy qoldiqni «Yetkazib beruvchilar»da ko'ring."));
+        Put(g, 5, restCell);
+    }
+
+    /// <summary>Повтор незавершённых шагов документа «Быстрой приёмки» из истории (долг / изъятие / расход) — тот же Id, выполненные шаги не повторяются.</summary>
+    private async Task RetryQuickAsync(QuickReceiptDoc q)
+    {
+        QuickReceiptOutcome? outcome;
+        try
+        {
+            outcome = await QuickReceiptService.RetryAsync(q.Id).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Быстрая приёмка {q.Number}: повтор из истории упал ({ex.GetType().Name}: {ex.Message}).", "ERROR");
+            outcome = new QuickReceiptOutcome(q, ServerOutageMonitor.UserText(ex), true);
+        }
+        Render();
+        if (outcome is { Summary.Length: > 0 })
+            await Views.Dialogs.PosAlertDialog.ShowAsync(this, q.Number, outcome.Summary, outcome.Warning ? Views.Dialogs.PosAlertKind.Warning : Views.Dialogs.PosAlertKind.Success).ConfigureAwait(true);
+    }
+
+    // 2026-12-06 (ревью денег, п. 4): текущий остаток долга документа — из сделок поставщика (clients/{id}/deals/, метка receipt:<Id>), с учётом погашений; спрашиваем лениво,
+    // по поставщику раз в 3 минуты. Не получили — в списке остаток «на момент прихода».
+    private readonly Dictionary<string, double> _quickRemaining = new();
+    private readonly Dictionary<string, DateTime> _dealsAsked = new();
+
+    /// <summary>Только для проверок: сделки поставщика без запроса к серверу.</summary>
+    public static Func<string, Task<IReadOnlyList<SupplierDeal>>>? DealsLoaderForTests { get; set; }
+
+    private void EnsureQuickRemaining(IReadOnlyList<QuickReceiptDoc> docs)
+    {
+        var suppliers = docs.Where(q => q.DebtDone && q.Debt > 0.004 && q.SupplierId.Length > 0 && !_quickRemaining.ContainsKey(q.Id)).Select(q => q.SupplierId).Distinct()
+            .Where(id => !_dealsAsked.TryGetValue(id, out var at) || DateTime.UtcNow - at > TimeSpan.FromMinutes(3)).Take(6).ToList();
+        foreach (var id in suppliers)
+        {
+            _dealsAsked[id] = DateTime.UtcNow;
+            _ = LoadQuickRemainingAsync(id, docs.Where(q => q.SupplierId == id && q.DebtDone && q.Debt > 0.004).ToList());
+        }
+    }
+
+    private async Task LoadQuickRemainingAsync(string supplierId, List<QuickReceiptDoc> docs)
+    {
+        await Task.Yield(); // не перерисовывать список изнутри его же отрисовки (EnsureQuickRemaining зовётся из Render)
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var deals = DealsLoaderForTests is { } hook ? await hook(supplierId).ConfigureAwait(true) : await _svc.GetDealsAsync(supplierId, cts.Token).ConfigureAwait(true);
+            var changed = false;
+            foreach (var q in docs)
+                if (deals.FirstOrDefault(d => SupplierDebtRecorder.HasMarker(d, SupplierDebtRecorder.MarkerForReceipt(q.Id))) is { } deal)
+                {
+                    _quickRemaining[q.Id] = deal.Remaining;
+                    changed = true;
+                }
+            if (changed)
+                Render();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Закупки: текущий остаток долга быстрой приёмки не получен ({ex.Message}) — показан остаток на момент прихода.", "WARNING");
+        }
+    }
+
+    /// <summary>2026-12-06 (волна 3): документы «Быстрой приёмки» этой компании под фильтры списка (поставщик, период, поиск). Пока список листают постранично, документы старше
+    /// самого старого загруженного прихода не показываются — иначе они стояли бы не на своём месте.</summary>
+    private List<QuickReceiptDoc> ShownQuickReceipts()
+    {
+        if (_tab != "history")
+            return new List<QuickReceiptDoc>();
+        var supplier = _filterSupplier.Selected?.Id;
+        var (from, to) = PeriodBounds();
+        var oldest = _receipts.Where(r => r.CreatedAt is not null).Select(r => r.CreatedAt!.Value).DefaultIfEmpty(DateTime.MaxValue).Min();
+        var byFilters = PurchasesStore.QuickReceipts().Where(q => (supplier is null || q.SupplierId == supplier)
+            && (from is null || q.At.Date >= from.Value.Date) && (to is null || q.At.Date <= to.Value.Date) && (!_hasNext || q.At >= oldest)).ToList();
+        return SearchMatch.Filter(byFilters, Query, q => SearchMatch.Key(q.SupplierName, q.Number, q.SupplierDocNumber, q.Comment, q.Cashier,
+            T("быстрая приёмка", "тез кабыл алуу", "quick receiving", "hızlı mal kabul", "tezkor qabul"))).ToList();
+    }
+
+    /// <summary>Строка «Быстрой приёмки»: номер БП-…, «одной суммой, без товаров», сумма, оплачено / остаток, способ оплаты. Возвращать нечего — кнопки справа нет.</summary>
+    private Control QuickRow(QuickReceiptDoc q)
+    {
+        var g = DataGrid();
+        Put(g, 0, Two(q.Number, q.At.ToString("dd.MM.yyyy HH:mm", Ru)));
+        Put(g, 1, Two(q.SupplierName.Length > 0 ? q.SupplierName : "—",
+            T("одной суммой, без товаров", "бир сумма менен, товарсыз", "one amount, no goods", "tek tutar, ürünsüz", "bitta summa, mahsulotsiz")
+            + (q.SupplierDocNumber.Length > 0 ? " · № " + q.SupplierDocNumber : "") + (q.Comment.Length > 0 ? " · " + q.Comment : ""), bold: true));
+        var items = Cell("—", "BrushTextSoft", 13.5);
+        items.TextAlignment = TextAlignment.Right;
+        items.IsVisible = !_narrow;
+        Put(g, 2, items);
+        var total = Cell(MoneyText.Som(q.Total), "BrushText", 14, FontWeight.SemiBold);
+        total.TextAlignment = TextAlignment.Right;
+        Put(g, 3, total);
+        // 2026-12-06 (ревью денег, пп. 3–4): «Оплачено» и «Остаток» — по факту шагов (DebtDone / PaidDone), а не по плану; остаток долга — текущий по сделке поставщика, пока он не получен — «на момент прихода».
+        var currentDebt = _quickRemaining.TryGetValue(q.Id, out var remaining) ? remaining : (double?)null;
+        AddPayCells(g, q.FactPaid, q.Rest(currentDebt), q.DebtDone && q.Debt > 0.004 && currentDebt is null);
+        var (text, bg, fg) = q.PayKind switch
+        {
+            "cash" => (T("Оплачено", "Төлөндү", "Paid", "Ödendi", "To'landi"), "BrushSuccessSoft", "BrushSuccess"),
+            "drawer" => (T("Оплачено из ящика", "Кассадан төлөндү", "Paid from drawer", "Kasadan ödendi", "Kassadan to'landi"), "BrushSuccessSoft", "BrushSuccess"),
+            "partial" => (T("Частично", "Жарым-жартылай", "Partly paid", "Kısmen", "Qisman"), "BrushWarningSoft", "BrushText"),
+            _ => (T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"), "BrushWarningSoft", "BrushText"),
+        };
+        if (q.MoneyProblem || q.IsPending)
+            (text, bg, fg) = ("⚠ " + text, "BrushDangerSoft", "BrushDangerOnSoft");
+        var box = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        var pill = SectionCards.Pill(this, text, bg, fg);
+        pill.HorizontalAlignment = HorizontalAlignment.Left;
+        box.Children.Add(pill);
+        if (q.IsPending)
+        {
+            // Что именно не записано — видно в строке; кнопка «Повторить» справа доводит документ до конца с тем же Id.
+            var what = (q.Debt > 0.004 && !q.DebtDone ? T("долг ", "карыз ", "debt ", "borç ", "qarz ") + MoneyText.Som(q.Debt) : "")
+                + (q.Debt > 0.004 && !q.DebtDone && q.Paid > 0.004 && !q.PaidDone ? ", " : "")
+                + (q.Paid > 0.004 && !q.PaidDone ? T("оплата ", "төлөм ", "payment ", "ödeme ", "to'lov ") + MoneyText.Som(q.Paid) : "");
+            var miss = Cell(T("не записано: ", "жазылган жок: ", "not recorded: ", "kaydedilmedi: ", "yozilmagan: ") + what, "BrushDanger", 12);
+            miss.Margin = default;
+            box.Children.Add(miss);
+        }
+        else if (q.Debt > 0.005 && q.DueDate is { } due)
+        {
+            var s = Cell(T("долг ", "карыз ", "debt ", "borç ", "qarz ") + MoneyText.Som(q.Debt) + T($" до {due:dd.MM}", $" {due:dd.MM} чейин", $" by {due:dd.MM}", $" {due:dd.MM}'e kadar", $" {due:dd.MM} gacha"), "BrushTextSoft", 12);
+            s.Margin = default;
+            box.Children.Add(s);
+        }
+        Put(g, 6, box);
+        // 2026-12-06 (ревью денег, п. 2): незавершённый документ можно довести до конца из истории (тот же Id: второй долг и второй расход не создаются).
+        Control? retryAction = null;
+        if (q.IsPending)
+        {
+            var retry = RowAction(T("Повторить", "Кайталоо", "Retry", "Tekrar dene", "Qayta urinish"), T("Повторить незавершённые шаги этого документа", "Бул документтин аякталбаган кадамдарын кайталоо",
+                "Retry the unfinished steps of this document", "Bu belgenin tamamlanmamış adımlarını tekrarla", "Bu hujjatning tugallanmagan qadamlarini qayta bajarish"));
+            retry.Click += async (_, _) => await RetryQuickAsync(q).ConfigureAwait(true);
+            retryAction = retry;
+        }
+        var shell = RowShell(g, $"{q.Number}, {q.SupplierName}, {q.At:dd.MM.yyyy}, {MoneyText.Som(q.Total)}", () => { }, retryAction);
+        ToolTip.SetTip(shell, T("Приход одной суммой: остаток на складе не менялся. Деньги и долг записаны, сам документ виден только на этом компьютере.",
+            "Бир сумма менен кирүү: кампадагы калдык өзгөргөн жок. Акча жана карыз жазылган, документтин өзү ушул компьютерде гана көрүнөт.",
+            "A delivery as one amount: the stock did not change. Money and debt are recorded; the document itself is visible only on this computer.",
+            "Tek tutarlık giriş: stok değişmedi. Para ve borç kaydedildi, belgenin kendisi yalnızca bu bilgisayarda görünür.",
+            "Bitta summadagi kirim: ombordagi qoldiq o'zgarmadi. Pul va qarz yozilgan, hujjatning o'zi faqat shu kompyuterda ko'rinadi."));
+        PurchaseNumberUi.AttachCopyMenu(shell, q.Number);
+        return shell;
+    }
+
     /// <summary>Оплата прихода: подпись «Закупок» этого ПК → долг, записанный журналом по приходу → «—» (сервер способ оплаты не отдаёт).</summary>
     private Control PayPill(SupplierReceipt r)
     {
@@ -971,7 +1195,18 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
         string bg;
         string fg;
         string? sub = null;
-        if (_notes.TryGetValue(r.Id, out var n))
+        if (ConsignmentRules.IsConsignment(r, _notes.GetValueOrDefault(r.Id)))
+        {
+            // 2026-12-06 (консигнация): метка в комментарии на сервере или подпись этого ПК — «На реализации», долга при приёмке нет.
+            (text, bg, fg) = (T("На реализации", "Сатууга", "On consignment", "Konsinyasyon", "Sotuvga"), "BrushPanelSoft", "BrushText");
+            if (_notes.TryGetValue(r.Id, out var cn) && cn.MoneyProblem)
+            {
+                text = "⚠ " + text;
+                bg = "BrushDangerSoft";
+                fg = "BrushDangerOnSoft";
+            }
+        }
+        else if (_notes.TryGetValue(r.Id, out var n))
         {
             (text, bg, fg) = n.PayKind switch
             {
@@ -1346,7 +1581,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
             PosLogger.Log($"Закупки: приход {number} ({r.Id}) не удалён: {ex.Message}", "WARNING");
             await PosMessageBox.ShowModalAsync(this,
                 // 2026-11-05 (сервер ceba67c): 409 negative_stock / has_returns / debt_already_paid — понятные тексты на языке кассы, остальное — слова сервера.
-                T("Приход не удалён: ", "Кирүү өчүрүлгөн жок: ", "The delivery was not deleted: ", "Giriş silinmedi: ", "Kirim o'chirilmadi: ") + (ServerErrorCodes.Friendly(ex) ?? ex.Message),
+                T("Приход не удалён: ", "Кирүү өчүрүлгөн жок: ", "The delivery was not deleted: ", "Giriş silinmedi: ", "Kirim o'chirilmadi: ") + (ServerErrorCodes.Friendly(ex) ?? ServerOutageMonitor.FriendlyError(ex, showServerText: true)), // 2026-12-07 (аудит 07.12, п. 10)
                 T("Удаление прихода", "Кирүүнү өчүрүү", "Delete delivery", "Girişi sil", "Kirimni o'chirish"), MessageBoxButton.OK, MessageBoxImage.Warning).ConfigureAwait(true);
             return;
         }

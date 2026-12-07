@@ -25,6 +25,13 @@ public static class OwnerMemoryTrim
 
     private static long _lastTrimTicks;
 
+    // 2026-12-06 (аудит 06.12, п. «блокирующая сборка»): последняя клавиша владельца во ВСЕХ окнах программы (ставит оболочка владельца). Раньше ревизия склада звала сборку с
+    // «DateTime.MinValue» — без проверки, что человек печатает, — и пауза сборки могла прийтись на ввод.
+    private static long _lastKeyTicks;
+
+    /// <summary>Отметить нажатие клавиши (из любого потока).</summary>
+    public static void NoteKeyInput() => Interlocked.Exchange(ref _lastKeyTicks, DateTime.UtcNow.Ticks);
+
     /// <summary>2026-11-06 (В16): что сделать перед сборкой (сброс кэша миниатюр). Ставит приложение.</summary>
     public static Action? BeforeTrim { get; set; }
 
@@ -45,8 +52,14 @@ public static class OwnerMemoryTrim
         // остальное соберёт сборка ниже или обычная. Файл компилируется и в тестах без Avalonia, поэтому через делегат.
         try { BeforeTrim?.Invoke(); }
         catch (Exception) { /* кэш картинок — только ускорение */ }
+        // 2026-12-06: уплотняющая сборка блокирует все потоки — в кассе её не делаем вовсе (только программа владельца, там раздел закрывается осознанно), и только когда ввода не было.
+        if (!AppMode.IsOwner)
+            return false;
         var now = DateTime.UtcNow;
         var last = new DateTime(Interlocked.Read(ref _lastTrimTicks), DateTimeKind.Utc);
+        var sharedKey = new DateTime(Interlocked.Read(ref _lastKeyTicks), DateTimeKind.Utc);
+        if (sharedKey > lastKeyUtc)
+            lastKeyUtc = sharedKey;
         var before = GC.GetTotalMemory(false);
         if (!ShouldTrim(now, last, lastKeyUtc, before))
             return false;

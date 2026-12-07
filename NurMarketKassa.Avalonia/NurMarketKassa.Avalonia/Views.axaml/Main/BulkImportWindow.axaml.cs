@@ -58,6 +58,12 @@ public partial class BulkImportWindow : Window
         if (NurMarketKassa.AvaloniaHost.Views.Dialogs.WindowSingleton.TryActivate(key))
             return;
         var window = new BulkImportWindow();
+#if !NURANDROID
+        // 2026-12-06: мастер «Массовая загрузка» теперь модалка (ModalWindowManager) — окно, открытое из него через Show(мастер), без регистрации стало бы «фоном» под затемнением,
+        // а мастер возвращался бы вперёд при каждом его щелчке. Окно из модального мастера регистрируем так же: оно сверху, по закрытии мастер снова спереди.
+        if (owner is not null && NurMarketKassa.AvaloniaHost.Views.Dialogs.ModalWindowManager.IsOpenModal(owner))
+            NurMarketKassa.AvaloniaHost.Views.Dialogs.ModalWindowManager.Track(window);
+#endif
         if (owner != null)
             window.Show(owner);
         else

@@ -1283,7 +1283,7 @@ public partial class ReceiptHistoryWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"История чеков: печать копии не удалась: {ex}", "PRINTER");
-            ShowAction(Tr.T("Не удалось напечатать чек: ", "Чекти басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt: ", "Fiş yazdırılamadı: ", "Chekni chop etib bo'lmadi: ") + ex.Message, ok: false);
+            ShowAction(Tr.T("Не удалось напечатать чек: ", "Чекти басып чыгаруу мүмкүн болгон жок: ", "Could not print the receipt: ", "Fiş yazdırılamadı: ", "Chekni chop etib bo'lmadi: ") + ServerOutageMonitor.PrintFailureText(ex), ok: false);
         }
         finally
         {
@@ -1311,7 +1311,7 @@ public partial class ReceiptHistoryWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"История чеков: документ не открыт: {ex}", "PRINTER");
-            ShowAction(Tr.T("Документ не открылся: ", "Документ ачылган жок: ", "The document did not open: ", "Belge açılmadı: ", "Hujjat ochilmadi: ") + ex.Message, ok: false);
+            ShowAction(Tr.T("Документ не открылся: ", "Документ ачылган жок: ", "The document did not open: ", "Belge açılmadı: ", "Hujjat ochilmadi: ") + ServerOutageMonitor.UserText(ex), ok: false);
         }
     }
 

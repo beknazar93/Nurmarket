@@ -764,6 +764,28 @@
         <Style Selector="CheckBox.Switch:disabled">
             <Setter Property="Opacity" Value="0.5"/>
         </Style>
+
+        <!-- 2026-12-06 (аудит 06.12, п. 9): окно оплаты в сенсорном режиме (TouchFit → touch-mode) было таким же, как обычное. Быстрые суммы, «+50 … +1000» и плитки способов (F1–F4) —
+             крупнее: высота не ниже 52, кегль 16 (плитки 14, значок 26). Стили стоят после .compact/.tiny, чтобы палец не терял размер в плотном виде. Только MinHeight: «side» у цифрового блока остаётся тянущимся. -->
+        <Style Selector="Window.touch-mode Button.pay-quick">
+            <Setter Property="MinHeight" Value="52"/>
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
+        <Style Selector="Window.touch-mode Button.pay-add">
+            <Setter Property="MinHeight" Value="52"/>
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
+        <Style Selector="Window.touch-mode Button.pay-add.clear">
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style Selector="Window.touch-mode RadioButton.PayTypeOption">
+            <Setter Property="MinHeight" Value="64"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style Selector="Window.touch-mode RadioButton.PayTypeOption Path.pay-icon-glyph">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+        </Style>
     </Window.Styles>
 
     <!-- Окно: тонкая граница вокруг (отделяет окно от главного окна и чека). -->

@@ -29,6 +29,10 @@
       <CornerRadius x:Key="NurRadiusSmall">6</CornerRadius>
       <CornerRadius x:Key="NurRadiusControl">10</CornerRadius>
       <CornerRadius x:Key="NurRadiusCard">12</CornerRadius>
+      <!-- 2026-12-07 (волна B, аудит 06.12 п. 11): ещё два ФИКСИРОВАННЫХ радиуса (темой не меняются — вид экранов тот же): NurRadiusItem — строка списка, подложка, плашка в карточке (8); NurRadiusTabPanel — панель вкладки «Склада» со срезанным левым верхним углом.
+           Новые зашитые CornerRadius="число" в .axaml не добавлять — тест ThemeTokensRatchetTests. -->
+      <CornerRadius x:Key="NurRadiusItem">8</CornerRadius>
+      <CornerRadius x:Key="NurRadiusTabPanel">0,14,14,14</CornerRadius>
       <!-- Высоты: плотный ряд (чип, кнопка в строке таблицы) — кнопка/поле/сегмент (обычная и сенсорная цель ≥ 44) — главное действие экрана. -->
       <x:Double x:Key="NurHeightCompact">36</x:Double>
       <x:Double x:Key="NurHeightControl">44</x:Double>

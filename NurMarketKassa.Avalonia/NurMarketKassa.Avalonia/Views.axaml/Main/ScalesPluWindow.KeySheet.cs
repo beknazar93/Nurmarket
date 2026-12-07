@@ -230,7 +230,7 @@ public partial class ScalesPluWindow
         catch (System.Exception ex)
         {
             PosLogger.Log($"Лист кнопок весов: Word не сохранён: {ex}", "SCALES");
-            StatusText.Text = Tr.T("Не удалось сохранить: ", "Сактоо болбоду: ", "Could not save: ", "Kaydedilemedi: ", "Saqlab bo‘lmadi: ") + ex.Message;
+            StatusText.Text = Tr.T("Не удалось сохранить: ", "Сактоо болбоду: ", "Could not save: ", "Kaydedilemedi: ", "Saqlab bo‘lmadi: ") + ServerOutageMonitor.FileFailureText(ex);
         }
     }
 }

@@ -1325,7 +1325,8 @@
                                 <TextBlock x:Name="NewMenuTitle" FontSize="12.5" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                             <Button Grid.Column="2" x:Name="NewMenuCloseButton" Classes="km-hero km-close"
-                                    Margin="0,-4,0,0" Command="{Binding CloseMenuCommand}">
+                                    Margin="0,-4,0,0" Command="{Binding CloseMenuCommand}"
+                                    AutomationProperties.Name="{DynamicResource common.close}">
                                 <Panel>
                                     <Border Classes="km-hl hero-fill"/>
                                     <Path x:Name="NewCloseGlyph" Data="M6,6 L18,18 M18,6 L6,18" Width="14" Height="14" Stretch="Uniform"
@@ -1406,6 +1407,7 @@
                     </Border>
                     <Button x:Name="SearchClearButton" Classes="km-row" IsVisible="False" Width="44" MinHeight="44" Height="44"
                             Padding="0" Margin="0,0,2,0" HorizontalAlignment="Right" HorizontalContentAlignment="Center"
+                            AutomationProperties.Name="{DynamicResource csh.catalog.clearSearch}"
                             Click="SearchClear_Click">
                         <Path Classes="km-ic" Width="12" Height="12" StrokeThickness="2" Data="M6,6 L18,18 M18,6 L6,18"/>
                     </Button>
