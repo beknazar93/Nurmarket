@@ -148,7 +148,18 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private void RefreshOwnerScalesTab()
         {
             if (!NurMarketKassa.Services.AppMode.IsOwner)
+            {
+                // 2026-12-11: в кассе — купили весы при открытых Настройках → вкладка появляется; отключили → прячется.
+                var kassaShow = !HideUnboughtScalesTab();
+                if (NavScales.IsVisible != kassaShow)
+                {
+                    NavScales.IsVisible = kassaShow;
+                    if (!kassaShow && NavScales.Classes.Contains("nav-active"))
+                        NavigateTo(1);
+                    Dispatcher.UIThread.Post(UpdateNavColumns, DispatcherPriority.Loaded);
+                }
                 return;
+            }
             // 2026-11-30 (задача I): страница видна и на «Старте», «Мини» и «Своё» без дополнения — на ней бесплатная вкладка «Штрих-код: вес / сумма», а в «Весах с этикетками» — плашка «Подключить».
             var show = !SectionVisibility.IsHidden("scales");
             if (NavScales.IsVisible == show)
@@ -157,6 +168,23 @@ namespace NurMarketKassa.AvaloniaHost.Views
             if (!show && NavScales.Classes.Contains("nav-active"))
                 NavigateTo(2);
             Dispatcher.UIThread.Post(UpdateNavColumns, DispatcherPriority.Loaded);
+        }
+
+        /// <summary>2026-12-11: вкладка «Весы» в кассе скрыта, если тариф платный («Старт», «Мини», «Своё»), схема «Старта» включена, весы не куплены и на этом ПК весы не настроены.</summary>
+        internal static bool HideUnboughtScalesTab()
+        {
+            if (NurMarketKassa.Services.AppMode.IsOwner || !NurMarketKassa.Services.PaidTools.StartSchemeEnabled || !TariffGate.PaidOnlyIfBought || TariffGate.CanUseScales)
+                return false;
+            try
+            {
+                if (UserPreferences.Instance.ScaleEnabled || LabelScaleStore.InUse())
+                    return false;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return false;
+            }
+            return true;
         }
 
         /// <summary>Радиокнопка ↔ язык, в обе стороны — единственное место, которое надо
@@ -267,6 +295,13 @@ namespace NurMarketKassa.AvaloniaHost.Views
             // 2026-10-05, владелец: «убери кастомизацию из настроек» — вкладка (обои, «стекло», размытие) скрыта;
             // код вкладки оставлен, вернуть — убрать эту строку.
             NavCustomization.IsVisible = false;
+            // 2026-12-11 (решение владельца: на «Старте» не купленное в Настройках не показывается): «Монитор» (экран покупателя) — модуль «Касса Плюс», тот же, что у «Проверки цены».
+            if (NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.PriceCheck))
+                NavMonitor.IsVisible = false;
+            // 2026-12-11 (владелец по снимку: «если весы не куплены — что тут делает „Весы / штрих-код“?»): на «Старте», «Мини» и «Своё» без весов вкладки «Весы» в кассе нет.
+            // Уже настроенные весы (COM-весы на кассе или этикеточные) не прячем — правило «настроенное продолжает работать».
+            if (HideUnboughtScalesTab())
+                NavScales.IsVisible = false;
             // 2026-10-20, аудит программы владельца (п. 11): у программы владельца своя папка настроек (%APPDATA%\NurMarketOwner),
             // касса берёт свои — весы, принтер чеков и экран покупателя здесь кассу не меняют. Вкладки железа скрыты,
             // сверху подпись, окно — «Настройки»; первая вкладка — «Экран» (язык, масштаб, вид меню, «Оплата долга»).
@@ -286,7 +321,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 NavigateTo(2);
             }
             else
-                NavigateTo(0);
+                NavigateTo(NavScales.IsVisible ? 0 : 1); // 2026-12-11: «Весы» скрыты (не куплены на «Старте») — открываем «Печать»
             // 2026-09-29, владелец: «настройки таб меню сделай» — вкладки сверху; ряд пересчитывается
             // при смене ширины окна (масштаб, 800×600, раздел владельца) и языка (подписи другой длины).
             NavBar.SizeChanged += (_, e) =>
@@ -1513,11 +1548,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 StatusText.Text = Tr.T(
-                    $"❌ Не удалось открыть ящик: {ex.Message}",
-                    $"❌ Акча кутусун ачуу мүмкүн болгон жок: {ex.Message}",
-                    $"❌ Couldn't open the cash drawer: {ex.Message}",
-                    $"❌ Para çekmecesi açılamadı: {ex.Message}",
-                    $"❌ Pul qutisini ochib bo'lmadi: {ex.Message}");
+                    $"❌ Не удалось открыть ящик: {ServerOutageMonitor.DeviceFailureText(ex)}",
+                    $"❌ Акча кутусун ачуу мүмкүн болгон жок: {ServerOutageMonitor.DeviceFailureText(ex)}",
+                    $"❌ Couldn't open the cash drawer: {ServerOutageMonitor.DeviceFailureText(ex)}",
+                    $"❌ Para çekmecesi açılamadı: {ServerOutageMonitor.DeviceFailureText(ex)}",
+                    $"❌ Pul qutisini ochib bo'lmadi: {ServerOutageMonitor.DeviceFailureText(ex)}");
             }
         }
 
@@ -1554,11 +1589,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 StatusText.Text = Tr.T(
-                    $"❌ Ошибка печати в порт: {ex.Message}",
-                    $"❌ Портко басып чыгаруу катасы: {ex.Message}",
-                    $"❌ Error printing to the port: {ex.Message}",
-                    $"❌ Porta yazdırma hatası: {ex.Message}",
-                    $"❌ Portga chop etishda xato: {ex.Message}");
+                    $"❌ Ошибка печати в порт: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Портко басып чыгаруу катасы: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Error printing to the port: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Porta yazdırma hatası: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Portga chop etishda xato: {ServerOutageMonitor.PrintFailureText(ex)}");
                 ShowPrintError(ex, devicePath);
                 PosLogger.Log($"Пробная печать QR: {ex}", "PRINTER");
             }
@@ -1648,11 +1683,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 StatusText.Text = Tr.T(
-                    $"❌ Ошибка печати в порт: {ex.Message}",
-                    $"❌ Портко басып чыгаруу катасы: {ex.Message}",
-                    $"❌ Error printing to the port: {ex.Message}",
-                    $"❌ Porta yazdırma hatası: {ex.Message}",
-                    $"❌ Portga chop etishda xato: {ex.Message}");
+                    $"❌ Ошибка печати в порт: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Портко басып чыгаруу катасы: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Error printing to the port: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Porta yazdırma hatası: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Portga chop etishda xato: {ServerOutageMonitor.PrintFailureText(ex)}");
                 ShowPrintError(ex, devicePath);
                 PosLogger.Log($"Физическая печать: {ex}", "PRINTER");
                 RefreshPrinterPortStatus();
@@ -1890,7 +1925,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 PosLogger.Log($"Update download/apply failed: {ex}", "WARNING");
-                UpdateStatusText.Text = Tr.T($"Не удалось обновить: {ex.Message}", $"Жаңыртуу мүмкүн болгон жок: {ex.Message}", $"Could not update: {ex.Message}", $"Güncellenemedi: {ex.Message}", $"Yangilab bo'lmadi: {ex.Message}");
+                UpdateStatusText.Text = Tr.T($"Не удалось обновить: {ServerOutageMonitor.UserText(ex)}", $"Жаңыртуу мүмкүн болгон жок: {ServerOutageMonitor.UserText(ex)}", $"Could not update: {ServerOutageMonitor.UserText(ex)}", $"Güncellenemedi: {ServerOutageMonitor.UserText(ex)}", $"Yangilab bo'lmadi: {ServerOutageMonitor.UserText(ex)}");
                 UpdateProgressBar.IsVisible = false;
                 CheckUpdateButton.IsEnabled = true;
                 UpdateNowButton.IsEnabled = true;
@@ -1942,11 +1977,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
             {
                 PosLogger.Log($"Version list load failed: {ex}", "WARNING");
                 UpdateStatusText.Text = Tr.T(
-                    $"Не удалось получить список версий: {ex.Message}",
-                    $"Версиялардын тизмесин алуу мүмкүн болгон жок: {ex.Message}",
-                    $"Couldn't get the list of versions: {ex.Message}",
-                    $"Sürüm listesi alınamadı: {ex.Message}",
-                    $"Versiyalar ro'yxatini olib bo'lmadi: {ex.Message}");
+                    $"Не удалось получить список версий: {ServerOutageMonitor.UserText(ex)}",
+                    $"Версиялардын тизмесин алуу мүмкүн болгон жок: {ServerOutageMonitor.UserText(ex)}",
+                    $"Couldn't get the list of versions: {ServerOutageMonitor.UserText(ex)}",
+                    $"Sürüm listesi alınamadı: {ServerOutageMonitor.UserText(ex)}",
+                    $"Versiyalar ro'yxatini olib bo'lmadi: {ServerOutageMonitor.UserText(ex)}");
             }
             finally
             {
@@ -2453,7 +2488,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             }
             catch (Exception ex)
             {
-                StatusText.Text = Tr.T($"❌ Ошибка: {ex.Message}", $"❌ Ката: {ex.Message}", $"❌ Error: {ex.Message}", $"❌ Hata: {ex.Message}", $"❌ Xato: {ex.Message}");
+                StatusText.Text = Tr.T($"❌ Ошибка: {ServerOutageMonitor.UserText(ex)}", $"❌ Ката: {ServerOutageMonitor.UserText(ex)}", $"❌ Error: {ServerOutageMonitor.UserText(ex)}", $"❌ Hata: {ServerOutageMonitor.UserText(ex)}", $"❌ Xato: {ServerOutageMonitor.UserText(ex)}");
             }
         }
 
@@ -2489,11 +2524,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
             catch (Exception ex)
             {
                 StatusText.Text = Tr.T(
-                    $"❌ Ошибка текстовой печати: {ex.Message}",
-                    $"❌ Тексттик басып чыгаруу катасы: {ex.Message}",
-                    $"❌ Text printing error: {ex.Message}",
-                    $"❌ Metin yazdırma hatası: {ex.Message}",
-                    $"❌ Matnli chop etishda xato: {ex.Message}");
+                    $"❌ Ошибка текстовой печати: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Тексттик басып чыгаруу катасы: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Text printing error: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Metin yazdırma hatası: {ServerOutageMonitor.PrintFailureText(ex)}",
+                    $"❌ Matnli chop etishda xato: {ServerOutageMonitor.PrintFailureText(ex)}");
             }
         }
 

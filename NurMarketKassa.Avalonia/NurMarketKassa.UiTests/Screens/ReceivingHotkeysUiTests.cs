@@ -167,9 +167,11 @@ public sealed class ReceivingHotkeysUiTests
             string Infos() => string.Join(" | ", window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text is { } x && x.StartsWith(lang == AppLanguage.Kyrgyz ? "Суммасы" : "Сумма ", StringComparison.Ordinal)).Select(t => t.Text));
             var profitWord = lang == AppLanguage.Kyrgyz ? "Пайда" : "Прибыль";
             Infos().Should().NotContain(profitWord, $"прибыль свёрнута по умолчанию ({tag})");
+            RcvCards.OpenParams(window); // 2026-12-11: «Подробнее ▸» — в панели «Параметры»; подробности видны в раскрытых строках
             var details = UiDrive.ButtonByText(window, "Подробнее ▸", "Толугураак ▸");
             UiDrive.Click(window, details);
             UiShot.Settle(10);
+            RcvCards.ExpandAll(window);
             Infos().Should().Contain(profitWord, $"раскрыли ({tag})");
             ReceivingViewPrefs.Details.Should().BeTrue("выбор запомнен");
             UiDrive.Click(window, UiDrive.ButtonByText(window, "Скрыть подробности ◂", "Толугун жашыруу ◂"));

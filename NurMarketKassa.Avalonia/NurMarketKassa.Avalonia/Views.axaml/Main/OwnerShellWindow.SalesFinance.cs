@@ -50,7 +50,7 @@ public partial class OwnerShellWindow
     /// <summary>Открыть раздел; tab — checks, returns, history, shifts, abc (null — какая была).</summary>
     private void OpenSalesFinance(string? tab = null)
     {
-        if (!TariffGate.CanUseSalesAnalytics)
+        if (!TariffGate.CanOpenSalesFinance) // 2026-12-11: «Продажи и финансы» бесплатны на любом тарифе
             return;
         var parts = SalesFinanceParts();
         if (!parts.Sales && !parts.Finance)

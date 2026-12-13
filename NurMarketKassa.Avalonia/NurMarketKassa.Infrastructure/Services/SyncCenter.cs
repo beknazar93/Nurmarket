@@ -161,7 +161,31 @@ public static class SyncCenter
             return FeedDeepIdleInterval;
         if (idle >= IdleAfter)
             return FeedIdleInterval;
-        return OpenCheck ? FeedActiveInterval : LowPerfStretch(normal); // 2026-12-02: при открытом чеке «лёгкий интерфейс» опрос не замедляет (остатки/цены нужны вовремя)
+        return OpenCheck ? OpenCheckFeedInterval(DeviceTotalRamBytes, LowPerfMode()) : LowPerfStretch(normal); // 2026-12-02: при открытом чеке «лёгкий интерфейс» опрос не замедляет (остатки/цены нужны вовремя)
+    }
+
+    /// <summary>2026-12-11 (аудит Android 11.12, п. 5.4): объём ОЗУ аппарата, байт (ставит Android при запуске; 0 — не известен, Windows/Linux).</summary>
+    public static long DeviceTotalRamBytes { get; set; }
+
+    /// <summary>2026-12-11 (аудит Android 11.12, п. 5.4): опрос ленты при открытом чеке. На слабом Android (Sunmi T2 Mini, A53, 1–2 ГБ) каждый опрос —
+    /// HTTPS через Java и сборка мусора в обеих средах: раз в 3 с — заметные рывки как раз во время продажи. Меньше 3 ГБ ОЗУ — 10 с,
+    /// не больше ~2,3 ГБ при «Слабом устройстве» — 15 с. Подсказка соседа (FeedKick/BoostFeed) по-прежнему будит сразу; остальные аппараты — 3 с, как было.</summary>
+    internal static TimeSpan OpenCheckFeedInterval(long totalRamBytes, bool lowPerformance)
+    {
+        const long gb = 1024L * 1024 * 1024;
+        if (totalRamBytes <= 0 || totalRamBytes >= 3 * gb)
+            return FeedActiveInterval;
+        if (lowPerformance && totalRamBytes <= 2300L * 1024 * 1024)
+            return Max(FeedActiveInterval, TimeSpan.FromSeconds(15));
+        return Max(FeedActiveInterval, TimeSpan.FromSeconds(10));
+    }
+
+    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
+
+    private static bool LowPerfMode()
+    {
+        try { return UserPreferences.Instance.LowPerformanceMode; }
+        catch { return false; } // настройки ещё не загружены
     }
 
     /// <summary>2026-11-21 (режим слабого устройства — на лету): обычные такты опроса вдвое реже (подсказка соседа и «действие кассира» по-прежнему будят сразу).

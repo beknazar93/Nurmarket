@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Models;
@@ -194,76 +195,74 @@ public partial class AccountView : UserControl
     private void RenderPlanCompare(string? planName)
     {
         var isStart = string.Equals(planName?.Trim(), TariffGate.StartPlanName, StringComparison.OrdinalIgnoreCase);
-        PlanCompareCard.IsVisible = isStart;
+        // 2026-12-11 (владелец про «Своё»: «абонплата 500 начинается, остальное собирается вручную, после сборки образуется абонплата»): на «Своё» карточка тоже есть — основа + подключённые функции + итог, столбец «Своё» в таблице.
+        var isCustom = !isStart && (TariffGate.PlanCodeByName(planName) == TariffGate.PlanCodeCustom || TariffGate.CurrentPlanCode == TariffGate.PlanCodeCustom);
+        PlanCompareCard.IsVisible = isStart || isCustom;
         PlanCompareHost.Children.Clear();
-        if (!isStart)
+        if (!isStart && !isCustom)
             return;
 
         var text = ThemeBrush("BrushText", Brushes.Black);
         var soft = ThemeBrush("BrushTextSoft", Brushes.Gray);
         var ok = ThemeBrush("BrushSuccess", Brushes.Green);
-        PlanCompareHost.Children.Add(new TextBlock
+        if (isCustom)
         {
-            Text = Tr.T("Тариф «Стандарт» — всё для управления магазином", "«Стандарт» тарифи — дүкөндү башкаруу үчүн баары",
-                "The “Standard” plan — everything to run the shop", "«Standart» tarifesi — mağazayı yönetmek için her şey", "«Standart» tarifi — do'konni boshqarish uchun hammasi"),
-            FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = text, TextWrapping = TextWrapping.Wrap,
-        });
-        PlanCompareHost.Children.Add(new TextBlock
+            var basePrice = CustomPlanBuild.BasePrice(TariffApi.CachedCatalog);
+            var connectedItems = PlanMatrix.ConnectedModuleItems();
+            PlanCompareHost.Children.Add(new ThemedText("NurFontSubtitle") {
+                Text = Tr.T("Тариф «Своё» — основа и функции по вашему выбору", "«Өзүмдүкү» тарифи — негиз жана өзүңүз тандаган функциялар",
+                    "The “Custom” plan — a base plus the features you choose", "«Özel» tarife — temel ve seçtiğiniz özellikler", "«O'zimniki» tarifi — asos va o'zingiz tanlagan funksiyalar"),
+                FontWeight = FontWeight.SemiBold, Foreground = text, TextWrapping = TextWrapping.Wrap,
+            });
+            PlanCompareHost.Children.Add(new ThemedText("NurFontCaption") { Text = CustomPlanBuild.BaseTitle(basePrice), FontWeight = FontWeight.SemiBold, Foreground = text, TextWrapping = TextWrapping.Wrap });
+            PlanCompareHost.Children.Add(new ThemedText("NurFontCaption") { Text = CustomPlanBuild.BaseContents, Foreground = soft, TextWrapping = TextWrapping.Wrap });
+            PlanCompareHost.Children.Add(new ThemedText("NurFontCaption") {
+                Text = Tr.T("Ваша абонплата: ", "Абонплатаңыз: ", "Your subscription fee: ", "Abonelik ücretiniz: ", "Abonent to'lovingiz: ") + CustomPlanBuild.TotalLine(CustomPlanBuild.Calc(basePrice, connectedItems), connectedItems.Count),
+                FontWeight = FontWeight.SemiBold, Foreground = text, TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        else
         {
-            Text = Tr.T("Сейчас у вас «Старт»: касса — продажи, чеки, возвраты, склад, печать. «Стандарт» добавляет клиентов, аналитику, финансы, "
-                        + "зарплату, ИИ-советника и Telegram-бота — чтобы видеть, где магазин зарабатывает и где теряет.",
-                "Азыр сизде «Старт»: касса — сатуу, чектер, кайтаруу, кампа, басып чыгаруу. «Стандарт» кардарларды, аналитиканы, каржыны, "
-                + "эмгек акыны, ИИ-кеңешчини жана Telegram-ботту кошот — дүкөн кайда тапканын жана кайда жоготконун көрүү үчүн.",
-                "You are on “Start”: the till — sales, receipts, returns, warehouse, printing. “Standard” adds customers, analytics, finance, "
-                + "salaries, the AI advisor and the Telegram bot — to see where the shop earns and where it loses.",
-                "Şu an «Start» tarifesindesiniz: kasa — satış, fişler, iadeler, depo, yazdırma. «Standart» müşterileri, analizleri, finansı, "
-                + "maaşları, yapay zekâ danışmanını ve Telegram botunu ekler — mağazanın nerede kazandığını ve nerede kaybettiğini görmek için.",
-                "Hozir sizda «Start»: kassa — sotuv, cheklar, qaytarish, ombor, chop etish. «Standart» mijozlar, analitika, moliya, "
-                + "ish haqi, SI maslahatchi va Telegram-botni qo'shadi — do'kon qayerda topayotganini va qayerda yo'qotayotganini ko'rish uchun."),
-            FontSize = 13, Foreground = soft, TextWrapping = TextWrapping.Wrap,
-        });
+            PlanCompareHost.Children.Add(new ThemedText("NurFontSubtitle") {
+                Text = Tr.T("Тариф «Стандарт» — всё для управления магазином", "«Стандарт» тарифи — дүкөндү башкаруу үчүн баары",
+                    "The “Standard” plan — everything to run the shop", "«Standart» tarifesi — mağazayı yönetmek için her şey", "«Standart» tarifi — do'konni boshqarish uchun hammasi"),
+                FontWeight = FontWeight.SemiBold, Foreground = text, TextWrapping = TextWrapping.Wrap,
+            });
+            PlanCompareHost.Children.Add(new ThemedText("NurFontCaption") {
+                // 2026-12-11 (решения владельца 11.12): «Старт» = только база; всё остальное — платные модули Маркетплейса.
+                // 2026-12-13 (аудит 12.12): прежний перечень базы устарел (не было X-отчёта, внесения/изъятия, «Расхода», «Списания», весов) — полный список теперь на экране «Ваш тариф «Старт»» (тот же источник, что таблица ниже).
+                Text = Tr.T("Сейчас у вас «Старт»: бесплатна база, остальное подключается платными модулями в Маркетплейсе; «Стандарт» включает всё сразу. Что именно входит и что можно подключить — на отдельном экране.",
+                    "Азыр сизде «Старт»: база акысыз, калганы Маркетплейстеги акылуу модулдар менен туташтырылат; «Стандарт» баарын дароо камтыйт. Эмне кирерин жана эмнени туташтырса болорун өзүнчө экрандан караңыз.",
+                    "You are on “Start”: the base is free, the rest is connected as paid modules in the Marketplace; “Standard” includes all of it at once. What exactly is included and what you can connect is on a separate screen.",
+                    "Şu an «Start» tarifesindesiniz: temel ücretsizdir, gerisi Marketplace'te ücretli modüllerle bağlanır; «Standart» hepsini birden içerir. Nelerin dahil olduğu ve nelerin bağlanabileceği ayrı bir ekranda.",
+                    "Hozir sizda «Start»: baza bepul, qolgani Marketpleysdagi pullik modullar bilan ulanadi; «Standart» hammasini birdan o'z ichiga oladi. Nima kirishi va nimani ulash mumkinligi alohida ekranda."),
+                Foreground = soft, TextWrapping = TextWrapping.Wrap,
+            });
+            var planButton = new Button
+            {
+                Name = "StartPlanButton",
+                Content = Tr.T("Что входит в «Старт» и что подключить", "«Старт» ичине эмне кирет жана эмнени туташтыруу", "What “Start” includes and what to connect", "«Start» neleri içerir ve neler bağlanır", "«Start» nimani o'z ichiga oladi va nimani ulash"),
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            planButton.Classes.Add("btn-secondary");
+            planButton.Click += async (_, _) => await NurMarketKassa.AvaloniaHost.Views.Dialogs.StartPlanWindow.ShowAndActAsync(TopLevel.GetTopLevel(this) as Window);
+            PlanCompareHost.Children.Add(planButton);
+        }
 
-        var paid = Tr.T($"+{TariffGate.PackMonthlyFee} сом/мес", $"+{TariffGate.PackMonthlyFee} сом/ай", $"+{TariffGate.PackMonthlyFee} som/mo",
-            $"+{TariffGate.PackMonthlyFee} som/ay", $"+{TariffGate.PackMonthlyFee} so'm/oy");
-        var rows = new (string Feature, string Start, string Standard)[]
-        {
-            (Tr.T("Продажи, чеки, возвраты, печать", "Сатуу, чектер, кайтаруу, басып чыгаруу", "Sales, receipts, returns, printing", "Satış, fişler, iadeler, yazdırma", "Sotuv, cheklar, qaytarish, chop etish"), "✓", "✓"),
-            (Tr.T("Склад, товары, калькуляция", "Кампа, товарлар, калькуляция", "Warehouse, products, pricing", "Depo, ürünler, hesaplama", "Ombor, mahsulotlar, kalkulyatsiya"), "✓", "✓"),
-            (Tr.T("Весы на кассе, дисплей покупателя", "Кассадагы тараза, сатып алуучунун дисплейи", "Scales at the till, customer display", "Kasadaki terazi, müşteri ekranı", "Kassadagi tarozi, xaridor displeyi"), "✓", "✓"),
-            // 2026-12-03: простой долг — на любом тарифе; в платной строке — отложенные чеки и расширенный долг
-            (Tr.T("Продажа в долг, оплата долга, список должников", "Карызга сатуу, карыз төлөө, карыздарлар тизмеси", "Sales on credit, debt payments, debtor list",
-                "Veresiye satış, borç ödemesi, borçlu listesi", "Qarzga sotuv, qarz to'lovi, qarzdorlar ro'yxati"), "✓", "✓"),
-            (Tr.T("Отложенные чеки, напоминания о долгах", "Кийинкиге калтырылган чектер, карыз эскертүүлөрү", "Parked receipts, debt reminders",
-                "Bekletilen fişler, borç hatırlatmaları", "Kechiktirilgan cheklar, qarz eslatmalari"), paid, "✓"), // 2026-12-03: рассрочка зависит от сферы магазина, а не от тарифа
-            (Tr.T("Клиенты, воронка продаж, WhatsApp", "Кардарлар, сатуу воронкасы, WhatsApp", "Customers, sales funnel, WhatsApp", "Müşteriler, satış hunisi, WhatsApp", "Mijozlar, savdo voronkasi, WhatsApp"), paid, "✓"),
-            (Tr.T("Продажи, финансы, аналитика, ABC, прибыль, продажи в убыток, план продаж", "Сатуулар, каржы, аналитика, ABC, пайда, зыян менен сатуулар, сатуу планы",
-                "Sales, finance, analytics, ABC, profit, sales at a loss, sales plan", "Satışlar, finans, analiz, ABC, kâr, zararına satışlar, satış planı",
-                "Sotuvlar, moliya, analitika, ABC, foyda, zarariga sotuvlar, sotuv rejasi"), paid, "✓"),
-            (Tr.T("Пополнение и сроки годности", "Толуктоо жана жарактуулук мөөнөттөрү", "Restock and expiry dates", "Stok yenileme ve son kullanma tarihleri", "To'ldirish va yaroqlilik muddatlari"), paid, "✓"),
-            (Tr.T("Зарплата сотрудников", "Кызматкерлердин эмгек акысы", "Staff salaries", "Personel maaşları", "Xodimlar ish haqi"), paid, "✓"),
-            (Tr.T("ИИ-советник и ИИ в боте", "ИИ-кеңешчи жана боттогу ИИ", "AI advisor and AI in the bot",
-                "Yapay zekâ danışmanı ve bottaki yapay zekâ", "SI maslahatchi va botdagi SI"), paid, "✓"),
-            (Tr.T("Telegram-бот владельца", "Ээсинин Telegram-боту", "Owner's Telegram bot", "İşletme sahibinin Telegram botu", "Egasining Telegram-boti"), paid, "✓"),
-            (Tr.T("Расширенные итоги смены, выгрузка в Excel и Word", "Сменанын кеңейтилген жыйынтыктары, Excel жана Word'ко чыгаруу",
-                "Extended shift totals, export to Excel and Word", "Genişletilmiş vardiya sonuçları, Excel ve Word'e aktarma", "Smenaning kengaytirilgan yakunlari, Excel va Word'ga eksport"), paid, "✓"),
-            (Tr.T("Отправка товаров на весы по сети", "Товарларды таразага тармак аркылуу жөнөтүү", "Sending products to scales over the network",
-                "Ürünleri tartılara ağ üzerinden gönderme", "Mahsulotlarni taroziga tarmoq orqali yuborish"), paid, "✓"),
-            (Tr.T("NurCRM в программе, база знаний, тех. поддержка", "Программадагы NurCRM, билим базасы, тех колдоо", "NurCRM in the app, knowledge base, support",
-                "Programda NurCRM, bilgi bankası, destek", "Dasturdagi NurCRM, bilimlar bazasi, texnik yordam"), paid, "✓"),
-            (Tr.T("Сотрудники", "Кызматкерлер", "Employees", "Personel", "Xodimlar"),
-                Tr.T("до 3", "3кө чейин", "up to 3", "en fazla 3", "3 tagacha"), Tr.T("больше", "көбүрөөк", "more", "daha fazla", "ko'proq")),
-        };
+        // 2026-12-11: таблица строится из PlanMatrix — того же источника, что замки (PaidTools + база); цены только с сервера («+N сом/мес» или «Платно — цена уточняется»).
+        // На «Своё» добавлен столбец «Своё» = база + «по выбору» (PlanMatrix.CustomCell).
+        var rows = PlanMatrix.Rows();
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Avalonia.Thickness(0, 4, 0, 0) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(isCustom ? "*,Auto,Auto,Auto" : "*,Auto,Auto"), Margin = new Avalonia.Thickness(0, 4, 0, 0) };
         void Cell(string value, int row, int col, bool head = false, IBrush? brush = null)
         {
-            var cell = new TextBlock
-            {
-                Text = value, FontSize = 13, TextWrapping = TextWrapping.Wrap,
+            var cell = new ThemedText("NurFontCaption") {
+                Text = value, TextWrapping = TextWrapping.Wrap,
                 FontWeight = head ? FontWeight.SemiBold : FontWeight.Normal,
                 Foreground = brush ?? (head ? text : soft),
                 HorizontalAlignment = col == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center,
                 MinWidth = col == 0 ? 0 : 110,
+                MaxWidth = col == 0 ? double.PositiveInfinity : 190, // 2026-12-11: длинные подписи («Платно — цена уточняется», сотрудники) переносятся
                 TextAlignment = col == 0 ? TextAlignment.Left : TextAlignment.Center,
                 Margin = new Avalonia.Thickness(col == 0 ? 0 : 8, 3, 0, 3),
             };
@@ -276,29 +275,56 @@ public partial class AccountView : UserControl
         Cell(Tr.T("Возможность", "Мүмкүнчүлүк", "Feature", "Özellik", "Imkoniyat"), 0, 0, head: true);
         Cell(Tr.T("Старт", "Старт", "Start", "Start", "Start"), 0, 1, head: true);
         Cell(Tr.T("Стандарт", "Стандарт", "Standard", "Standart", "Standart"), 0, 2, head: true);
-        for (var i = 0; i < rows.Length; i++)
+        if (isCustom)
+            Cell(Tr.T("Своё", "Өзүмдүкү", "Custom", "Özel", "O'zimniki"), 0, 3, head: true);
+        for (var i = 0; i < rows.Count; i++)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var standard = PlanMatrix.StandardCell(rows[i]);
             Cell(rows[i].Feature, i + 1, 0, brush: text);
-            Cell(rows[i].Start, i + 1, 1);
-            Cell(rows[i].Standard, i + 1, 2, brush: rows[i].Standard == "✓" ? ok : text);
+            Cell(PlanMatrix.StartCell(rows[i]), i + 1, 1, brush: rows[i].Kind == PlanMatrix.Kind.Base ? ok : null);
+            Cell(standard, i + 1, 2, brush: standard == "✓" ? ok : text);
+            if (isCustom)
+            {
+                var custom = PlanMatrix.CustomCell(rows[i]);
+                Cell(custom, i + 1, 3, brush: custom.StartsWith('✓') ? ok : null);
+            }
         }
         PlanCompareHost.Children.Add(grid);
 
-        PlanCompareHost.Children.Add(new TextBlock
-        {
-            Text = Tr.T($"На «Старте» любую функцию «Стандарта» можно подключить отдельно в Маркетплейс → Доп. функции: активация {TariffGate.PackActivationFee} сом "
-                        + $"и абонплата {TariffGate.PackMonthlyFee} сом в месяц за каждую. Перейти на «Стандарт» целиком можно через NurCRM.",
-                $"«Старт» тарифинде «Стандарттын» каалаган функциясын Маркетплейс → Кошумча функциялар бөлүмүндө өзүнчө туташтырса болот: активдештирүү {TariffGate.PackActivationFee} сом "
-                + $"жана ар бири үчүн айына {TariffGate.PackMonthlyFee} сом абонтөлөм. «Стандартка» толугу менен NurCRM аркылуу өтсө болот.",
-                $"On “Start”, any “Standard” feature can be connected separately in Marketplace → Extras: activation {TariffGate.PackActivationFee} som "
-                + $"and {TariffGate.PackMonthlyFee} som a month for each. You can switch to “Standard” entirely through NurCRM.",
-                $"«Start» tarifesinde herhangi bir «Standart» özelliği Marketplace → Ek özellikler bölümünden ayrıca bağlanabilir: etkinleştirme {TariffGate.PackActivationFee} som "
-                + $"ve her biri için ayda {TariffGate.PackMonthlyFee} som. «Standart»a tamamen NurCRM üzerinden geçebilirsiniz.",
-                $"«Start» tarifida «Standart»ning istalgan funksiyasini Marketpleys → Qo'shimcha funksiyalar bo'limida alohida ulash mumkin: faollashtirish {TariffGate.PackActivationFee} so'm "
-                + $"va har biri uchun oyiga {TariffGate.PackMonthlyFee} so'm. «Standart»ga to'liq NurCRM orqali o'tish mumkin."),
-            FontSize = 12, Foreground = soft, TextWrapping = TextWrapping.Wrap,
+        PlanCompareHost.Children.Add(new ThemedText("NurFontCaption") {
+            // 2026-12-11: без «Доп. функций» — пункт убран, функции подключаются плитками Маркетплейса.
+            // 2026-12-11: на «Своё» — «основа + выбранные функции = абонплата», подключение после оплаты (делает сервер).
+            Text = isCustom
+                ? Tr.T("Функции подключаются в Маркетплейсе (включаются после оплаты), цена в месяц добавляется к основе — вместе это ваша абонплата «Своё». Что нужно собрать сразу — «Собрать тариф «Своё»» в Маркетплейсе.",
+                    "Функциялар Маркетплейстен туташтырылат (төлөмдөн кийин күйөт), айлык баасы негизге кошулат — бардыгы сиздин «Өзүмдүкү» абонплатаңыз. Бардыгын бирден чогултуу — Маркетплейстеги «Өзүмдүкү тарифин түзүү».",
+                    "Features are connected in the Marketplace (switched on after payment); the monthly price is added to the base — together that is your “Custom” subscription fee. To build everything at once, use “Build the Custom plan” in the Marketplace.",
+                    "Özellikler Marketplace'ten bağlanır (ödemeden sonra açılır), aylık fiyat temele eklenir — birlikte «Özel» abonelik ücretiniz olur. Hepsini bir seferde oluşturmak için Marketplace'teki «Özel tarifeyi oluştur» düğmesini kullanın.",
+                    "Funksiyalar Marketpleysda ulanadi (to'lovdan keyin yoqiladi), oylik narx asosga qo'shiladi — birgalikda bu sizning «O'zimniki» abonent to'lovingiz. Hammasini birdan yig'ish uchun Marketpleysdagi «O'zimniki tarifini yig'ish» tugmasidan foydalaning.")
+                : Tr.T("Функция подключается в Маркетплейсе, цена в месяц добавляется к абонплате. "
+                        + "Перейти на «Стандарт» целиком можно через NurCRM.",
+                "Функция Маркетплейстен туташтырылат, айлык баасы абонплатага кошулат. "
+                + "«Стандартка» толугу менен NurCRM аркылуу өтсө болот.",
+                "A feature is connected in the Marketplace; its monthly price is added to the subscription fee. "
+                + "You can switch to “Standard” entirely through NurCRM.",
+                "Özellik Marketplace'ten bağlanır, aylık fiyatı abonelik ücretine eklenir. "
+                + "«Standart»a tamamen NurCRM üzerinden geçebilirsiniz.",
+                "Funksiya Marketpleysda ulanadi, oylik narxi abonent to'loviga qo'shiladi. "
+                + "«Standart»ga to'liq NurCRM orqali o'tish mumkin."),
+            Foreground = soft, TextWrapping = TextWrapping.Wrap,
         });
+
+        // 2026-12-11 (решение владельца): льгота «по старым условиям» на «Старте» не действует — клиенту прямо говорим, что у него закрылось.
+        // 2026-12-11 (вечер): только на «Старте» — на «Мини» и «Своё» льгота сохраняется.
+        if (StartPlanPolicy.StrictStart && PlanMatrix.LegacyClosedModules() is { Length: > 0 } closed)
+            PlanCompareHost.Children.Add(new ThemedText("NurFontCaption") {
+                Text = Tr.T($"Льгота «по старым условиям» на «Старте» не действует. Платными стали: {closed}. Подключите нужное в Маркетплейсе — цена в месяц добавится к абонплате.",
+                    $"«Эски шарттар боюнча» жеңилдиги «Стартта» иштебейт. Акылуу болду: {closed}. Керектүүсүн Маркетплейстен туташтырыңыз — айлык баасы абонплатага кошулат.",
+                    $"The “old terms” benefit does not apply on “Start”. These became paid: {closed}. Connect what you need in the Marketplace — the monthly price is added to the subscription fee.",
+                    $"«Eski koşullar» avantajı «Start»ta geçerli değil. Ücretli oldu: {closed}. İhtiyacınız olanı Marketplace'ten bağlayın — aylık fiyat abonelik ücretine eklenir.",
+                    $"«Eski shartlar» imtiyozi «Start»da amal qilmaydi. Pullik bo'ldi: {closed}. Kerakligini Marketpleysdan ulang — oylik narx abonent to'loviga qo'shiladi."),
+                Foreground = ThemeBrush("BrushWarning", Brushes.DarkOrange), TextWrapping = TextWrapping.Wrap,
+            });
     }
 
     private void RenderExpiry(string? startDateRaw, string? endDateRaw)
@@ -348,32 +374,34 @@ public partial class AccountView : UserControl
         ExpiryStatusText.Bind(TextBlock.ForegroundProperty, ExpiryStatusText.GetResourceObservable(fgKey));
     }
 
+    /// <summary>2026-12-11 (решение владельца): «Подключённые доп. услуги» — реально подключённые модули (включены, цена в месяц с сервера, срок «до …») и старые дополнения, пока они активны;
+    /// на «Стандарте» входящие в тариф модули помечены «входит в тариф». Нет ничего — «Ничего не подключено» и ссылка в Маркетплейс. Прежний список «Документы / WhatsApp / Instagram / Telegram / Витрина» (can_view_*) убран:
+    /// это права каналов, а не подключённые услуги.</summary>
     private void RenderServices(CompanyDto company)
     {
         ServicesList.Items.Clear();
-        var services = new (string LabelRu, string LabelKy, bool Enabled)[]
+        var connected = PlanMatrix.ConnectedServices();
+        if (connected.Count == 0)
         {
-            (Tr.T("Документы", "Документтер", "Documents", "Belgeler", "Hujjatlar"), "", company.CanViewDocuments),
-            ("WhatsApp", "", company.CanViewWhatsapp),
-            ("Instagram", "", company.CanViewInstagram),
-            ("Telegram", "", company.CanViewTelegram),
-            (Tr.T("Витрина (showcase)", "Витрина", "Showcase", "Vitrin (showcase)", "Vitrina (showcase)"), "", company.CanViewShowcase),
-        };
+            ServicesList.Items.Add(new ThemedText("NurFontCaption") { Text = PlanMatrix.NothingConnected, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center });
+            var link = new Button
+            {
+                Content = Tr.T("Открыть Маркетплейс", "Маркетплейсти ачуу", "Open the Marketplace", "Marketplace'i aç", "Marketpleysni ochish"),
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            link.Classes.Add("btn-secondary");
+            link.Click += (_, _) => PaidToolGate.ConnectInMarketplace("");
+            ServicesList.Items.Add(link);
+            return;
+        }
 
-        foreach (var (label, _, enabled) in services)
+        foreach (var service in connected)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            row.Children.Add(new TextBlock
-            {
-                Text = enabled ? "✅" : "⬜",
-                FontSize = 14,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = label,
-                FontSize = 13,
-                Opacity = enabled ? 1.0 : 0.55,
+            row.Children.Add(new ThemedText("NurFontBody") { Text = "✅", VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new ThemedText("NurFontCaption") {
+                Text = service.Detail.Length > 0 ? service.Name + " — " + service.Detail : service.Name,
+                TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
             });
             ServicesList.Items.Add(row);

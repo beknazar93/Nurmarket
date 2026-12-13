@@ -83,8 +83,13 @@ public sealed class LightInterfaceAndTouchUiTests : IDisposable
             var syncInterval = typeof(SyncService).GetProperty("CurrentSyncInterval", BindingFlags.NonPublic | BindingFlags.Static)!;
             ((TimeSpan)syncInterval.GetValue(null)!).Should().Be((TimeSpan)typeof(SyncService).GetProperty("SyncInterval", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!,
                 "очередь офлайн-продаж «лёгкий интерфейс» не замедляет");
+            // 2026-12-11: SyncCenter (аудит Android 11.12, п. 5.4) теперь берёт интервал открытого чека из OpenCheckFeedInterval(ОЗУ, лёгкий режим) — проверяем поведение,
+            // а не строку исходника: на ПК (ОЗУ неизвестно или ≥ 3 ГБ) «лёгкий интерфейс» опрос при открытом чеке не растягивает; реже — только слабый Android (< 3 ГБ).
             var src = File.ReadAllText(Path.Combine(Repo(), "NurMarketKassa.Infrastructure", "Services", "SyncCenter.cs"));
-            src.Should().Contain("OpenCheck ? FeedActiveInterval : LowPerfStretch(normal)", "при открытом чеке опрос не растягивается");
+            src.Should().Contain("OpenCheck ? OpenCheckFeedInterval(", "при открытом чеке интервал ленты выбирает OpenCheckFeedInterval");
+            const long gb = 1024L * 1024 * 1024;
+            SyncCenter.OpenCheckFeedInterval(0, lowPerformance: true).Should().Be(SyncCenter.FeedActiveInterval, "ПК (ОЗУ не известно): при открытом чеке опрос не растягивается");
+            SyncCenter.OpenCheckFeedInterval(8 * gb, lowPerformance: true).Should().Be(SyncCenter.FeedActiveInterval, "8 ГБ: при открытом чеке опрос не растягивается");
         }
         finally
         {

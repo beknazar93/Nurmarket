@@ -150,7 +150,8 @@
 
         <!-- Верхняя строка: чеки, код товара, выход из режима. -->
         <Border x:Name="TopCard" Classes="lx-card" Padding="8">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+            <!-- 2026-12-13: колонка 3 — кнопка камеры-сканера (CameraScanButton, её создаёт код вида; без камеры скрыта и места не занимает). -->
+            <Grid x:Name="TopGrid" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding Basket.ReceiptTabs}">
                         <ItemsControl.ItemsPanel>
@@ -182,7 +183,7 @@
                         </TextBox>
                     </Grid>
                 </Border>
-                <Button x:Name="ExitButton" Grid.Column="3" Classes="sk-key" Margin="10,0,0,0" MinHeight="44" Height="44" Padding="14,0"
+                <Button x:Name="ExitButton" Grid.Column="4" Classes="sk-key" Margin="10,0,0,0" MinHeight="44" Height="44" Padding="14,0"
                         VerticalAlignment="Center" Click="Exit_Click">
                     <TextBlock x:Name="ExitText" FontSize="13" FontWeight="Bold"/>
                 </Button>

@@ -252,17 +252,18 @@ public sealed class BarcodePrintTabHost : UserControl
         }
         else
         {
-            var fee = TariffGate.PackActivationFee;
+            // 2026-12-10 (решение владельца: «только серверные цены»): вшитые 1500 сом убраны — цена из каталога сервера, иначе «Цена — у менеджера».
+            var fee = TariffGate.PackPriceText("bulktag") is { Length: > 0 } serverPrice ? serverPrice : TariffGate.PriceAskManager;
             _gateDescription.Text = T("Отметьте товары, настройте размер этикетки и напечатайте штрихкоды и ценники сразу для всех — на термопринтер или на лист A4.",
                 "Товарларды белгилеп, этикетканын өлчөмүн тууралап, штрих-коддорду жана баа белгилерин бирдей баарына термопринтерге же A4 барагына басыңыз.",
                 "Tick the products, set the label size and print barcodes and price tags for all of them at once — on a thermal printer or an A4 sheet.",
                 "Ürünleri işaretleyin, etiket boyutunu ayarlayın ve barkod ile fiyat etiketlerini hepsi için tek seferde termal yazıcıya veya A4 sayfaya yazdırın.",
                 "Mahsulotlarni belgilang, yorliq o'lchamini sozlang va shtrix-kod hamda narx yorliqlarini barchasi uchun birdaniga termoprinterda yoki A4 varaqqa chop eting.");
-            _gateInfo.Text = T($"Платная функция — подключение {fee} сом. Купить: «Маркетплейс → Доп. функции» или у поддержки NurCRM; полученный серийный номер введите кнопкой ниже.",
-                $"Акылуу функция — туташтыруу {fee} сом. Сатып алуу: «Маркетплейс → Кошумча функциялар» же NurCRM колдоо кызматы; алынган сериялык номерди төмөнкү баскыч менен киргизиңиз.",
-                $"Paid feature — activation {fee} som. Buy it in «Marketplace → Extras» or from NurCRM support, then enter the serial number with the button below.",
-                $"Ücretli özellik — etkinleştirme {fee} som. «Pazar yeri → Ek özellikler» bölümünden veya NurCRM destekten satın alın; aldığınız seri numarasını aşağıdaki düğmeyle girin.",
-                $"Pullik funksiya — ulash {fee} so'm. Sotib olish: «Marketpleys → Qo'shimcha funksiyalar» yoki NurCRM qo'llab-quvvatlash xizmati; olingan seriya raqamini quyidagi tugma bilan kiriting.");
+            _gateInfo.Text = T($"Платная функция — {fee}. Купить: «Маркетплейс» или у поддержки NurCRM; полученный серийный номер введите кнопкой ниже.",
+                $"Акылуу функция — {fee}. Сатып алуу: «Маркетплейс» же NurCRM колдоо кызматы; алынган сериялык номерди төмөнкү баскыч менен киргизиңиз.",
+                $"Paid feature — {fee}. Buy it in «Marketplace» or from NurCRM support, then enter the serial number with the button below.",
+                $"Ücretli özellik — {fee}. «Pazar yeri» bölümünden veya NurCRM destekten satın alın; aldığınız seri numarasını aşağıdaki düğmeyle girin.",
+                $"Pullik funksiya — {fee}. Sotib olish: «Marketpleys» yoki NurCRM qo'llab-quvvatlash xizmati; olingan seriya raqamini quyidagi tugma bilan kiriting.");
             _gateButton.Content = T("Ввести серийный номер", "Сериялык номерди киргизүү", "Enter serial number", "Seri numarası gir", "Seriya raqamini kiritish");
             _gateButton.IsVisible = true;
         }

@@ -782,10 +782,37 @@
             <Setter Property="MinHeight" Value="64"/>
             <Setter Property="FontSize" Value="14"/>
         </Style>
+        <!-- 2026-12-11 (повторный аудит, снимок «checkout-touchmode»): в самом плотном виде (tiny — моноблок 1024×600) плитки способов в узком окне; кегль 14 рвал «Безналичные» посреди слова — здесь прежние 12. -->
+        <Style Selector="Window.touch-mode.tiny RadioButton.PayTypeOption">
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
         <Style Selector="Window.touch-mode RadioButton.PayTypeOption Path.pay-icon-glyph">
             <Setter Property="Width" Value="26"/>
             <Setter Property="Height" Value="26"/>
         </Style>
+        <!-- 2026-12-10 (аудит 10.12, «окно оплаты на сенсоре прежнего размера»): подвал — «Отмена» и «Оплатить» не ниже 60, «Оплатить» кеглем 18; подсказка «Enter» на сенсоре не нужна и
+             съедала ширину (сумма «Оплатить 128 450,00 сом» переносилась на две строки) — прячем; «Получено» — выше и крупнее. Окно растёт по высоте, тело при нехватке места прокручивается. -->
+        <Style Selector="Window.touch-mode Button.foot-pay, Window.touch-mode Button.foot-cancel">
+            <Setter Property="MinHeight" Value="60"/>
+        </Style>
+        <Style Selector="Window.touch-mode Button.foot-pay">
+            <Setter Property="FontSize" Value="18"/>
+        </Style>
+        <!-- 2026-12-11 (решение владельца): в сенсорном режиме подсказки клавиш F1–F7 на плитках, у клиента/бонусов и «Esc» у «Отмены» не нужны (как «Enter»); обычные темы и мышь — как были. -->
+        <Style Selector="Window.touch-mode Border.key-hint">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Window.touch-mode Button.foot-pay Border.key-badge">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Window.touch-mode TextBox.pay-cash">
+            <Setter Property="Height" Value="64"/>
+            <Setter Property="FontSize" Value="32"/>
+        </Style>
+        <Style Selector="Window.touch-mode TextBlock.result-amount">
+            <Setter Property="FontSize" Value="34"/>
+        </Style>
+
     </Window.Styles>
 
     <!-- Окно: тонкая граница вокруг (отделяет окно от главного окна и чека). -->
@@ -1708,7 +1735,7 @@
                             Command="{Binding PayCommand}"
                             IsEnabled="{Binding CanPay}"
                             AutomationProperties.Name="{Binding PayButtonText}"
-                            Padding="14,4"
+                            Padding="10,4"
                             HorizontalAlignment="Stretch"
                             FontSize="16">
                         <DockPanel>

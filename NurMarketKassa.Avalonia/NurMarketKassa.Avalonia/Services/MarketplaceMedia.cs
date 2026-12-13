@@ -53,7 +53,8 @@ public static class MarketplaceMedia
 {
     private const string Root = "avares://NurMarketKassa.Avalonia/Assets/marketplace/";
     private static readonly string[] SlideExtensions = [".webp", ".png"];
-    private static readonly string[] DemoExtensions = [".gif"];
+    // 2026-12-12 (решение владельца — облегчить APK): анимации пережаты в анимированный WebP без потерь (в 3 раза легче GIF); .gif — запасной.
+    private static readonly string[] DemoExtensions = [".webp", ".gif"];
 
     /// <summary>Откуда читать файлы (замена — для будущего сетевого источника).</summary>
     public static IMarketplaceMediaSource Source { get; set; } = new LocalMarketplaceMediaSource();
@@ -71,12 +72,13 @@ public static class MarketplaceMedia
         item.Demo is { } demo ? Resolve(item, demo.FileStem, DemoExtensions) : null;
 
     /// <summary>Загрузить картинку по URI, найденному ResolveSlide; null — не открылась.</summary>
-    public static Bitmap? LoadBitmap(string uri)
+    // 2026-12-13 (аудит 13.12, С-7): decodeWidth > 0 — сразу уменьшенная картинка (баннер показывает её в 340 px, а файл 1280×720); 0 — как раньше, целиком.
+    public static Bitmap? LoadBitmap(string uri, int decodeWidth = 0)
     {
         try
         {
             using var stream = Source.Open(uri);
-            return stream is null ? null : new Bitmap(stream);
+            return stream is null ? null : decodeWidth > 0 ? Bitmap.DecodeToWidth(stream, decodeWidth) : new Bitmap(stream);
         }
         catch (Exception ex)
         {

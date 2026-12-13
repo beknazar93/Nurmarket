@@ -110,6 +110,13 @@ public interface IOnlineOfflineAuthenticationService
         bool replaceDevice = false); // 2026-11-13: повтор входа после «Войти и отключить другую» (replace_device в теле входа)
 
     Task<AuthenticationResult> AutoLoginAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>2026-12-10 (Android, Sunmi T2 Mini «без тормозов»): быстрый автовход — при сохранённой сессии, которой можно доверять по сроку (токен доступа жив
+    /// или есть живой refresh, не больше 60 часов без связи), возвращает её СРАЗУ, не дожидаясь ответа сервера (раньше до 3 с таймаута на заставке), а проверку сервером
+    /// (обновление токена, профиль, права) ведёт в фоне; отказ сервера — обычный путь «Сессия истекла. Войдите снова», нет ответа — авария сервера как раньше.
+    /// По умолчанию (нет сохранённой сессии, заглушки тестов) — обычный <see cref="AutoLoginAsync"/>.</summary>
+    Task<AuthenticationResult> AutoLoginFastAsync(CancellationToken cancellationToken = default) => AutoLoginAsync(cancellationToken);
+
     Task LogoutAsync(CancellationToken cancellationToken = default);
 
     /// <summary>2026-10-04: вход автономно по сохранённой сессии этого логина, когда сервер не

@@ -819,7 +819,7 @@ public sealed class ProductMergeWindow : Window
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     PosLogger.Log($"Слияние товаров: группа «{plan.Main!.Title}» прервана ({ex.GetType().Name}: {ex.Message}).", "ERROR");
-                    lines.Add($"«{plan.Main!.Title}»: {ex.Message}");
+                    lines.Add($"«{plan.Main!.Title}»: {ServerOutageMonitor.UserText(ex)}");
                     break;
                 }
                 if (result.Entry is { } entry)

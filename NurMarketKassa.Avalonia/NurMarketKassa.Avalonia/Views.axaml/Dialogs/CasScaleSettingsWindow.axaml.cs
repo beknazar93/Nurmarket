@@ -51,6 +51,9 @@ public partial class CasScaleSettingsWindow : Window
     };
 
     // Загрузка товаров.
+    private NumericUpDown _department = null!; // 2026-12-12: «Отдел на весах»
+    private Button _deptFix = null!; // 2026-12-12: «Поставить N» после «Проверить связь», если отдел на весах не совпал с настройкой
+    private TextBlock _deptPrefixWarn = null!;
     private ComboBox _priceDecimalsBox = null!;
     private NumericUpDown _barcodeNumber = null!;
     private NumericUpDown _labelNumber = null!;
@@ -138,13 +141,52 @@ public partial class CasScaleSettingsWindow : Window
             SendGoods = () => { SaveAll(); OpenScalesWindow(this, BrandCas); },
             CheckLabel = ShowBarcodeTab,
             ShowResult = ShowResult,
+            Check = CheckWithDepartmentAsync,
         });
+
+        // 2026-12-12: «Проверить связь» читает отдел, выбранный на весах; если он не равен настройке — рядом с итогом кнопка «Поставить N».
+        _deptFix = MakeButton("", false, (_, _) => ApplyScaleDepartment());
+        _deptFix.IsVisible = false;
+        _deptFix.HorizontalAlignment = HorizontalAlignment.Left;
 
         var panel = new StackPanel { Spacing = 12, Margin = new Thickness(0, 10, 8, 10) };
         panel.Children.Add(modelCard);
         panel.Children.Add(_quick.Root);
+        panel.Children.Add(_deptFix);
         _quick.Root.Margin = default;
         return panel;
+    }
+
+    /// <summary>2026-12-12: «Проверить связь» + показ кнопки «Поставить N», если отдел на весах не совпал с «Отдел на весах» в настройке.</summary>
+    private async Task<(bool Ok, string Message)> CheckWithDepartmentAsync()
+    {
+        var result = await CheckConnectionAsync(BrandCas).ConfigureAwait(true);
+        UpdateDepartmentFix();
+        return result;
+    }
+
+    private void UpdateDepartmentFix()
+    {
+        var scaleDepartment = LastCasScaleDepartment;
+        var show = scaleDepartment is int d && d != CurrentDepartment;
+        _deptFix.IsVisible = show;
+        if (scaleDepartment is int n)
+            _deptFix.Content = L($"Поставить {n}", $"{n} коюу", $"Set {n}", $"{n} yap", $"{n} qo‘yish");
+    }
+
+    private int CurrentDepartment => _department is null ? _s.Department : (int)(_department.Value ?? _s.Department);
+
+    /// <summary>2026-12-12: «Поставить N» — вписать в «Отдел на весах» отдел, который сейчас выбран на весах, и сохранить.</summary>
+    private void ApplyScaleDepartment()
+    {
+        if (LastCasScaleDepartment is not int d)
+            return;
+        _department.Value = d;
+        SaveAll();
+        _deptFix.IsVisible = false;
+        var text = L($"Отдел на весах теперь {d} — как выбрано на весах. Отправьте товары заново.", $"Таразадагы бөлүм эми {d} — таразада тандалгандай. Товарларды кайра жөнөтүңүз.", $"Department on the scale is now {d} — as selected on the scale. Send the goods again.", $"Tartıdaki reyon artık {d} — tartıda seçildiği gibi. Ürünleri yeniden gönderin.", $"Tarozidagi bo‘lim endi {d} — tarozida tanlanganidek. Tovarlarni qayta yuboring.");
+        _quick.SetStatus(true, text);
+        ShowResult(text, false);
     }
 
     /// <summary>Модель изменилась: сеть или файл — что показать и что можно нажимать.</summary>
@@ -199,6 +241,16 @@ public partial class CasScaleSettingsWindow : Window
             "Tartı ayarıyla aynı olmalı; sayıyı «Bağlantıyı kontrol et» gösterir (CL5000J'de durum komutuyla okunur). Tartıdaki fiyat en küçük birimde en çok 999999'dur (iki hanede — 9999,99 som): daha pahalı ürün gönderilmez ve adı söylenir.",
             "Tarozi sozlamasiga mos kelishi kerak; sonni «Aloqani tekshirish» ko‘rsatadi (CL5000J da holat buyrug‘i bilan o‘qiladi). Tarozidagi narx eng kichik birlikda 999999 dan oshmaydi (ikki xonada — 9999,99 so‘m): qimmat tovar yuborilmaydi va nomi aytiladi."), "hint"));
 
+        // 2026-12-12: «Отдел на весах» — весы CAS ищут товар в текущем отделе (по умолчанию 1); раньше касса писала в отдел = префикс штрихкода (20) и весы отвечали «данных нет»
+        _department = new NumericUpDown { Minimum = CasScaleSettings.DepartmentMin, Maximum = CasScaleSettings.DepartmentMax, Increment = 1, FormatString = "0", Value = _s.Department, MinWidth = 140 };
+        _department.ValueChanged += (_, _) => { UpdateDepartmentWarning(); if (_deptFix is not null) UpdateDepartmentFix(); };
+        body.Children.Add(Row(L("Отдел на весах", "Таразадагы бөлүм", "Department on the scale", "Tartıdaki reyon", "Tarozidagi bo‘lim"), _department));
+        body.Children.Add(Text(L("Номер отдела, в котором весы ищут товар (обычно 1). Он показывается на весах; «Проверить связь» его читает. Если не совпадёт — весы после отправки напишут «данных нет».",
+            "Тараза товарды издеген бөлүмдүн номери (адатта 1). Ал таразада көрүнөт; «Байланышты текшерүү» аны окуйт. Дал келбесе — жөнөткөндөн кийин тараза «маалымат жок» деп жазат.",
+            "The department number in which the scale looks for the item (usually 1). It is shown on the scale; “Check connection” reads it. If it does not match, the scale says “no data” after sending.",
+            "Tartının ürünü aradığı reyon numarası (genellikle 1). Tartıda görünür; «Bağlantıyı kontrol et» onu okur. Uyuşmazsa tartı gönderimden sonra «veri yok» der.",
+            "Tarozi tovarni qidiradigan bo‘lim raqami (odatda 1). U tarozida ko‘rinadi; «Aloqani tekshirish» uni o‘qiydi. Mos kelmasa, tarozi yuborishdan keyin «ma’lumot yo‘q» deydi."), "hint"));
+
         _barcodeNumber = new NumericUpDown { Minimum = 0, Maximum = 99, Increment = 1, FormatString = "0", Value = _s.BarcodeNumber, MinWidth = 140 };
         body.Children.Add(Row(L("Номер формата штрихкода на весах (0 — как настроено на весах)", "Таразадагы штрих-код форматынын номери (0 — таразада кандай коюлса ошондой)", "Barcode format number on the scale (0 — as set on the scale)", "Tartıdaki barkod biçimi numarası (0 — tartıda ayarlandığı gibi)", "Tarozidagi shtrix-kod formati raqami (0 — tarozida qanday o‘rnatilgan bo‘lsa shunday)"), _barcodeNumber));
         _labelNumber = new NumericUpDown { Minimum = 0, Maximum = 999, Increment = 1, FormatString = "0", Value = _s.LabelNumber, MinWidth = 140 };
@@ -250,11 +302,11 @@ public partial class CasScaleSettingsWindow : Window
     {
         var panel = new StackPanel { Spacing = 12, Margin = new Thickness(0, 10, 8, 10) };
         var card = Card(L("Штрих-код этикетки CAS", "CAS этикеткасынын штрих-коду", "CAS label barcode", "CAS etiket barkodu", "CAS yorlig‘i shtrix-kodi"),
-            L("Формат штрихкода задаётся на самих весах (меню 1260 «Barcode», общий — 1520). D — отдел (у нас это префикс 20–29), I — код товара, W — вес, P — сумма, C — контрольная цифра. Касса читает 13 цифр: префикс 2 + код + значение + контрольная — формат ниже подходит под раскладку компании. Отдел с номером префикса должен быть заведён на весах.",
-              "Штрих-коддун форматы таразанын өзүндө коюлат (1260 «Barcode» менюсу, жалпы — 1520). D — бөлүм (бизде бул 20–29 префикси), I — товар коду, W — салмак, P — сумма, C — текшерүү цифрасы. Касса 13 санды окуйт: 2 префикс + код + маани + текшерүү — төмөнкү формат компаниянын раскладкасына ылайык. Префикс номериндеги бөлүм таразада түзүлгөн болушу керек.",
-              "The barcode format is set on the scale itself (menu 1260 “Barcode”, global — 1520). D — department (here: the prefix 20–29), I — item code, W — weight, P — amount, C — check digit. The till reads 13 digits: 2-digit prefix + code + value + check — the format below fits the company layout. A department with the prefix number must exist on the scale.",
-              "Barkod biçimi tartının kendisinde ayarlanır (menü 1260 «Barcode», genel — 1520). D — reyon (bizde 20–29 öneki), I — ürün kodu, W — ağırlık, P — tutar, C — kontrol hanesi. Kasa 13 hane okur: 2 önek + kod + değer + kontrol — aşağıdaki biçim şirket düzenine uyar. Önek numaralı reyon tartıda tanımlı olmalı.",
-              "Shtrix-kod formati tarozining o‘zida o‘rnatiladi (1260 menyu «Barcode», umumiy — 1520). D — bo‘lim (bizda bu 20–29 prefiksi), I — tovar kodi, W — vazn, P — summa, C — nazorat raqami. Kassa 13 raqamni o‘qiydi: 2 prefiks + kod + qiymat + nazorat — quyidagi format kompaniya tartibiga mos. Prefiks raqamli bo‘lim tarozida yaratilgan bo‘lishi kerak."),
+            L("Формат штрихкода задаётся на самих весах (меню 1260 «Barcode», общий — 1520). D — отдел (номер из «Отдел на весах»), I — код товара, W — вес, P — сумма, C — контрольная цифра. Касса читает 13 цифр: префикс 2 + код + значение + контрольная — формат ниже подходит под раскладку компании.",
+              "Штрих-коддун форматы таразанын өзүндө коюлат (1260 «Barcode» менюсу, жалпы — 1520). D — бөлүм («Таразадагы бөлүм» номери), I — товар коду, W — салмак, P — сумма, C — текшерүү цифрасы. Касса 13 санды окуйт: 2 префикс + код + маани + текшерүү — төмөнкү формат компаниянын раскладкасына ылайык.",
+              "The barcode format is set on the scale itself (menu 1260 “Barcode”, global — 1520). D — department (the number from “Department on the scale”), I — item code, W — weight, P — amount, C — check digit. The till reads 13 digits: 2-digit prefix + code + value + check — the format below fits the company layout.",
+              "Barkod biçimi tartının kendisinde ayarlanır (menü 1260 «Barcode», genel — 1520). D — reyon («Tartıdaki reyon» numarası), I — ürün kodu, W — ağırlık, P — tutar, C — kontrol hanesi. Kasa 13 hane okur: 2 önek + kod + değer + kontrol — aşağıdaki biçim şirket düzenine uyar.",
+              "Shtrix-kod formati tarozining o‘zida o‘rnatiladi (1260 menyu «Barcode», umumiy — 1520). D — bo‘lim («Tarozidagi bo‘lim» raqami), I — tovar kodi, W — vazn, P — summa, C — nazorat raqami. Kassa 13 raqamni o‘qiydi: 2 prefiks + kod + qiymat + nazorat — quyidagi format kompaniya tartibiga mos."),
             out var body);
         var companyHint = Text(CompanyFormatText(), "hint");
         body.Children.Add(companyHint);
@@ -271,7 +323,13 @@ public partial class CasScaleSettingsWindow : Window
 
         _prefix = new NumericUpDown { Minimum = 20, Maximum = 29, Increment = 1, FormatString = "00", Value = _s.BarcodePrefix, MinWidth = 140 };
         _prefix.ValueChanged += (_, _) => UpdateSample();
-        body.Children.Add(Row(L("Префикс (отдел на весах)", "Префикс (таразадагы бөлүм)", "Prefix (department on the scale)", "Önek (tartıdaki reyon)", "Prefiks (tarozidagi bo‘lim)"), _prefix));
+        body.Children.Add(Row(L("Префикс штрихкода", "Штрих-код префикси", "Barcode prefix", "Barkod öneki", "Shtrix-kod prefiksi"), _prefix));
+        // 2026-12-12: префикс — только для штрихкода; если «Отдел на весах» другой, буквы DD в формате напечатают номер отдела, а не префикс
+        _deptPrefixWarn = new TextBlock { Classes = { "label" }, TextWrapping = TextWrapping.Wrap };
+        Themed(this, _deptPrefixWarn, TextBlock.ForegroundProperty, "BrushWarning", Brushes.DarkOrange);
+        _prefix.ValueChanged += (_, _) => UpdateDepartmentWarning();
+        body.Children.Add(_deptPrefixWarn);
+        UpdateDepartmentWarning();
         _sampleCode = new NumericUpDown { Minimum = 1, Maximum = 999999, Increment = 1, FormatString = "0", Value = 12, MinWidth = 140 };
         _sampleCode.ValueChanged += (_, _) => UpdateSample();
         body.Children.Add(Row(L("Код товара для примера", "Мисал үчүн товар коду", "Sample item code", "Örnek ürün kodu", "Namuna tovar kodi"), _sampleCode));
@@ -297,11 +355,28 @@ public partial class CasScaleSettingsWindow : Window
             MakeButton(L("Сохранить", "Сактоо", "Save", "Kaydet", "Saqlash"), false, (_, _) =>
             {
                 SaveAll();
-                ShowResult(L("Сохранено в кассе. Префикс уйдёт на весы номером отдела; формат и отдел задайте на весах (меню 1260, 1520).", "Кассада сакталды. Префикс таразага бөлүм номери катары кетет; формат менен бөлүмдү таразада коюңуз (1260, 1520 менюлары).", "Saved in the till. The prefix goes to the scale as the department number; set the format and the department on the scale (menus 1260, 1520).", "Kasada kaydedildi. Önek tartıya reyon numarası olarak gider; biçimi ve reyonu tartıda ayarlayın (menü 1260, 1520).", "Kassada saqlandi. Prefiks taroziga bo‘lim raqami sifatida ketadi; format va bo‘limni tarozida o‘rnating (1260, 1520 menyu)."), false);
+                ShowResult(L("Сохранено в кассе. Формат штрихкода задайте на весах (меню 1260, 1520).", "Кассада сакталды. Штрих-кодтун форматын таразада коюңуз (1260, 1520 менюлары).", "Saved in the till. Set the barcode format on the scale (menus 1260, 1520).", "Kasada kaydedildi. Barkod biçimini tartıda ayarlayın (menü 1260, 1520).", "Kassada saqlandi. Shtrix-kod formatini tarozida o‘rnating (1260, 1520 menyu)."), false);
             })));
         panel.Children.Add(card);
         UpdateSample();
         return panel;
+    }
+
+    private void UpdateDepartmentWarning()
+    {
+        if (_deptPrefixWarn is null || _prefix is null)
+            return;
+        var dept = CurrentDepartment;
+        var prefix = (int)(_prefix.Value ?? 20);
+        _deptPrefixWarn.IsVisible = dept != prefix;
+        // 2026-12-12: номер отдела и префикс — двумя цифрами через D2 (не денежный формат; проверка NumberFormatRatchet ловила {x:00})
+        var p2 = prefix.ToString("D2", CultureInfo.InvariantCulture);
+        var d2 = dept.ToString("D2", CultureInfo.InvariantCulture);
+        _deptPrefixWarn.Text = L($"⚠ «Отдел на весах» — {dept}, префикс — {p2}. Буквы DD в формате на весах напечатают номер отдела ({d2}), а не префикс: касса такой штрихкод не узнает. Чтобы этикетка начиналась с {p2}, задайте в формате на весах постоянные цифры {p2} вместо DD (если весы это позволяют) или поставьте отдел {prefix}.",
+            $"⚠ «Таразадагы бөлүм» — {dept}, префикс — {p2}. Таразадагы форматтагы DD тамгалары префикстин ордуна бөлүм номерин ({d2}) басат: касса мындай штрих-кодду таныбайт. Этикетка {p2} менен башталышы үчүн таразадагы форматта DD ордуна {p2} туруктуу сандарын коюңуз (тараза уруксат берсе) же бөлүмдү {prefix} кылыңыз.",
+            $"⚠ “Department on the scale” is {dept}, the prefix is {p2}. The letters DD in the scale format will print the department number ({d2}), not the prefix: the till will not recognise such a barcode. For the label to start with {p2}, put the fixed digits {p2} instead of DD in the scale format (if the scale allows) or set the department to {prefix}.",
+            $"⚠ «Tartıdaki reyon» {dept}, önek {p2}. Tartı biçimindeki DD harfleri öneki değil reyon numarasını ({d2}) basar: kasa böyle bir barkodu tanımaz. Etiketin {p2} ile başlaması için tartı biçiminde DD yerine sabit {p2} rakamlarını yazın (tartı izin veriyorsa) veya reyonu {prefix} yapın.",
+            $"⚠ «Tarozidagi bo‘lim» — {dept}, prefiks — {p2}. Tarozi formatidagi DD harflari prefiksni emas, bo‘lim raqamini ({d2}) chop etadi: kassa bunday shtrix-kodni tanimaydi. Yorliq {p2} bilan boshlanishi uchun tarozi formatida DD o‘rniga doimiy {p2} raqamlarini yozing (tarozi ruxsat bersa) yoki bo‘limni {prefix} qiling.");
     }
 
     private string SelectedFormat => _formatBox.SelectedIndex >= 0 && _formatBox.SelectedIndex < Formats.Length ? Formats[_formatBox.SelectedIndex] : Formats[0];
@@ -369,11 +444,11 @@ public partial class CasScaleSettingsWindow : Window
         panel.Children.Add(card);
 
         panel.Children.Add(Card(L("Как включить сеть на весах CAS", "CAS таразасында тармакты кантип күйгүзүү", "How to enable the network on a CAS scale", "CAS tartıda ağ nasıl açılır", "CAS tarozisida tarmoqni qanday yoqish"),
-            L("На весах: меню 1913 (TCP/IP) — IP-адрес из сети кассы (первые три числа как у компьютера), маска, шлюз и порт (по умолчанию 20304). Формат штрихкода: меню 1260 (создать формат) и 1520 (общий формат). Отдел с номером префикса и формат этикетки заводятся на весах или в CL-Works — касса их не пишет.",
-              "Таразада: 1913 меню (TCP/IP) — кассанын тармагындагы IP-дарек (алгачкы үч сан компьютердикиндей), маска, шлюз жана порт (демейки 20304). Штрих-код форматы: 1260 меню (формат түзүү) жана 1520 (жалпы формат). Префикс номериндеги бөлүм менен этикетка форматы таразада же CL-Works'то түзүлөт — касса аларды жазбайт.",
-              "On the scale: menu 1913 (TCP/IP) — an IP address from the till's network (the first three numbers like the computer's), mask, gateway and port (20304 by default). Barcode format: menu 1260 (create a format) and 1520 (global format). The department with the prefix number and the label format are created on the scale or in CL-Works — the till does not write them.",
-              "Tartıda: menü 1913 (TCP/IP) — kasa ağından bir IP adresi (ilk üç sayı bilgisayarınki gibi), maske, ağ geçidi ve port (varsayılan 20304). Barkod biçimi: menü 1260 (biçim oluştur) ve 1520 (genel biçim). Önek numaralı reyon ve etiket biçimi tartıda veya CL-Works'te oluşturulur — kasa onları yazmaz.",
-              "Tarozida: 1913 menyu (TCP/IP) — kassa tarmog‘idan IP manzil (dastlabki uch son kompyuterniki kabi), niqob, shlyuz va port (odatda 20304). Shtrix-kod formati: 1260 menyu (format yaratish) va 1520 (umumiy format). Prefiks raqamli bo‘lim va yorliq formati tarozida yoki CL-Works da yaratiladi — kassa ularni yozmaydi."),
+            L("На весах: меню 1913 (TCP/IP) — IP-адрес из сети кассы (первые три числа как у компьютера), маска, шлюз и порт (по умолчанию 20304). Формат штрихкода: меню 1260 (создать формат) и 1520 (общий формат). Отдел и формат этикетки заводятся на весах или в CL-Works — касса их не пишет.",
+              "Таразада: 1913 меню (TCP/IP) — кассанын тармагындагы IP-дарек (алгачкы үч сан компьютердикиндей), маска, шлюз жана порт (демейки 20304). Штрих-код форматы: 1260 меню (формат түзүү) жана 1520 (жалпы формат). Бөлүм менен этикетка форматы таразада же CL-Works'то түзүлөт — касса аларды жазбайт.",
+              "On the scale: menu 1913 (TCP/IP) — an IP address from the till's network (the first three numbers like the computer's), mask, gateway and port (20304 by default). Barcode format: menu 1260 (create a format) and 1520 (global format). The department and the label format are created on the scale or in CL-Works — the till does not write them.",
+              "Tartıda: menü 1913 (TCP/IP) — kasa ağından bir IP adresi (ilk üç sayı bilgisayarınki gibi), maske, ağ geçidi ve port (varsayılan 20304). Barkod biçimi: menü 1260 (biçim oluştur) ve 1520 (genel biçim). Reyon ve etiket biçimi tartıda veya CL-Works'te oluşturulur — kasa onları yazmaz.",
+              "Tarozida: 1913 menyu (TCP/IP) — kassa tarmog‘idan IP manzil (dastlabki uch son kompyuterniki kabi), niqob, shlyuz va port (odatda 20304). Shtrix-kod formati: 1260 menyu (format yaratish) va 1520 (umumiy format). Bo‘lim va yorliq formati tarozida yoki CL-Works da yaratiladi — kassa ularni yozmaydi."),
             out _));
 
         var netCard = Card(L("Сеть компьютера и весов", "Компьютердин жана таразанын тармагы", "Computer and scale network", "Bilgisayar ve tartı ağı", "Kompyuter va tarozi tarmog‘i"),
@@ -462,6 +537,8 @@ public partial class CasScaleSettingsWindow : Window
         var s = CasScaleSettings.Current;
         if (_prefix is not null)
             s.BarcodePrefix = (int)(_prefix.Value ?? 20);
+        if (_department is not null)
+            s.Department = (int)(_department.Value ?? 1); // 2026-12-12
         if (_priceDecimalsBox is not null)
             s.PricePoint = Math.Clamp(_priceDecimalsBox.SelectedIndex, 0, 3);
         if (_barcodeNumber is not null)

@@ -172,6 +172,13 @@ public sealed class WarehouseReceivingPacksUiTests
     }
 
     /// <summary>«Провести» со строкой «упаковка с поштучной продажей» спрашивает подтверждение («Товар будет вестись упаковками по N шт…»); отказ — ничего не проводится, строка остаётся в таблице.</summary>
+    private static Border ExpandedCard(Window w, ReceivingLineVm line)
+    {
+        var card = RcvCards.Card(w, line);
+        RcvCards.Expand(card); // 2026-12-11: способ приёмки строки — в раскрытой части компактной строки
+        return card;
+    }
+
     [AvaloniaFact]
     public async Task WarehouseReceiving_PackSale_AsksConfirmationBeforePosting_AndDeclineKeepsTheLine()
     {
@@ -233,7 +240,7 @@ public sealed class WarehouseReceivingPacksUiTests
             vm.ReceivingLines.Add(created);
             UiShot.Settle(8);
 
-            Border Link(ReceivingLineVm line) => RcvCards.Card(window, line).GetVisualDescendants().OfType<Border>().First(t => Equals(t.Tag, "rcv-packlink") && t.IsEffectivelyVisible); // 2026-11-21: кнопка способа приёмки в карточке
+            Border Link(ReceivingLineVm line) => ExpandedCard(window, line).GetVisualDescendants().OfType<Border>().First(t => Equals(t.Tag, "rcv-packlink") && t.IsEffectivelyVisible); // 2026-11-21: кнопка способа приёмки в карточке
             MenuItem Item(string start) => window.GetVisualDescendants().OfType<MenuItem>().FirstOrDefault(m => m.IsEffectivelyVisible && m.Header is string h && h.TrimStart().TrimStart((char)0x2713).TrimStart().StartsWith(start, StringComparison.Ordinal)) ?? throw new InvalidOperationException("нет пункта «" + start + "»; пункты: " + string.Join(" | ", window.GetVisualDescendants().OfType<MenuItem>().Select(m => m.Header + "/" + m.IsEffectivelyVisible)) + "; hosts=" + window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.OverlayPopupHost>().Count() + " popups=" + window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().Count() + "; ссылки: " + string.Join(" | ", window.GetVisualDescendants().OfType<TextBlock>().Where(t => (t.Text ?? "").EndsWith("▾")).Select(t => t.Text + "@" + t.Bounds + "/" + t.IsEffectivelyVisible)));
 
             // существующий товар с остатком: поштучная продажа недоступна, а «упаковками → штуки» включается

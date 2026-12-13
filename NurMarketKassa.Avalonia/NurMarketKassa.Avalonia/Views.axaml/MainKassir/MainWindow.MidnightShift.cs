@@ -103,7 +103,7 @@ public partial class MainWindow
             }
             if (!string.Equals(_midnightShiftId, id, StringComparison.OrdinalIgnoreCase))
                 ResetMidnightState(id, now);
-            if (!MidnightShiftRule.IsEnabled(UserPreferences.Instance.ShiftAutoCloseMidnight, MarketSpheres.IsGroceryShop))
+            if (!OperationsGate.MidnightClose(UserPreferences.Instance.ShiftAutoCloseMidnight, MarketSpheres.IsGroceryShop)) // 2026-12-11: автозакрытие 23:59 — раздел «Операции» (платный)
             {
                 ClearMidnightWarning();
                 return;

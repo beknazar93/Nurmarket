@@ -7,15 +7,19 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 /// <summary>2026-11-21 (просьба владельца «предложи автоопределение слабого ПК»): один раз на компьютере, если у него мало оперативной памяти (до 4 ГБ) или
 /// не больше двух ядер, касса спрашивает «Включить режим слабого ПК?». «Включить» — режим включается сразу (см. <see cref="LowPerformanceLive"/>), «Не нужно» —
 /// больше не спрашиваем (<see cref="UserPreferences.WeakPcHintShown"/>); включить можно и позже: Настройки → Экран → Производительность.
-/// Не спрашивает: на Android (там свой режим малой памяти), в программе владельца, в стендах с подменой папки данных (тесты) и если режим уже включён.</summary>
+/// Не спрашивает: в программе владельца, в стендах с подменой папки данных (тесты) и если режим уже включён.</summary>
 public static class WeakPcAdvisor
 {
     /// <summary>Сколько ждать после показа окна, прежде чем спросить: кассир сначала видит свою кассу.</summary>
     private static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(20);
 
     /// <summary>Чистое правило: спрашивать ли (тесты подставляют цифры).</summary>
-    public static bool ShouldAsk(bool alreadyShown, bool lowModeOn, long totalMemoryBytes, int logicalCores) =>
-        !alreadyShown && !lowModeOn && UserPreferences.LooksLikeWeakPc(totalMemoryBytes, logicalCores);
+    // 2026-12-11 (моноблоки «3 в 1»): если окно реально рисуется на процессоре (программная отрисовка: «Авто» ушёл с ANGLE из-за старого драйвера, либо выбран «Программный»),
+    // а памяти до 8 ГБ — касса тоже предлагает «Лёгкий интерфейс» (раньше только при ≤ 4 ГБ или ≤ 2 ядер). Выбор владельца по-прежнему не меняется молча — только вопрос один раз.
+    public static bool ShouldAsk(bool alreadyShown, bool lowModeOn, long totalMemoryBytes, int logicalCores, bool softwareRender = false) =>
+        !alreadyShown && !lowModeOn
+        && (UserPreferences.LooksLikeWeakPc(totalMemoryBytes, logicalCores)
+            || (softwareRender && totalMemoryBytes > 0 && totalMemoryBytes <= 8L * 1024 * 1024 * 1024 + 256L * 1024 * 1024));
 
     /// <summary>Оперативная память (всего, байт) и число логических ядер этого компьютера.</summary>
     public static (long MemoryBytes, int Cores) Probe()
@@ -24,6 +28,9 @@ public static class WeakPcAdvisor
         try
         {
             memory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+            // 2026-12-13 (Sunmi T2 Mini: в журнале «память 250 МБ» при 1,9 ГБ): Mono отдаёт здесь предел своей кучи, а не ОЗУ аппарата — берём ОЗУ от Android (AndroidMemoryTuning).
+            if (OperatingSystem.IsAndroid() && SyncCenter.DeviceTotalRamBytes > 0)
+                memory = SyncCenter.DeviceTotalRamBytes;
         }
         catch
         {
@@ -45,11 +52,13 @@ public static class WeakPcAdvisor
     {
         try
         {
-            if (OperatingSystem.IsAndroid() || AppMode.IsOwner || AppPaths.DataRootOverride is not null)
+            // 2026-12-13 (аудит 13.12, А-8): на Android тоже спрашиваем (раз на устройстве): AndroidLowRam включает режим сам только при первом запуске,
+            // а у тех, кто выключил его или обновился с версии без этого, Sunmi T2 Mini оставался без «Лёгкого интерфейса».
+            if (AppMode.IsOwner || AppPaths.DataRootOverride is not null)
                 return;
             var prefs = UserPreferences.Instance;
             var (memory, cores) = Probe();
-            if (!ShouldAsk(prefs.WeakPcHintShown, prefs.LowPerformanceMode, memory, cores))
+            if (!ShouldAsk(prefs.WeakPcHintShown, prefs.LowPerformanceMode, memory, cores, RenderInfo.IsSoftwareRendering() == true))
                 return;
 
             await Task.Delay(SettleDelay).ConfigureAwait(true);

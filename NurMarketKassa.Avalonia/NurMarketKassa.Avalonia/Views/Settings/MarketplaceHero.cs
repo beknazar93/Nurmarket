@@ -76,6 +76,7 @@ internal sealed class MarketplaceHero : Border
         base.OnDetachedFromVisualTree(e);
         // Таймер стоит и картинки освобождаются, пока баннера не видно (на странице «подробно» он не нужен).
         _timer.Stop();
+        _generation++;
         _slot.Content = null;
         foreach (var bmp in _bitmaps.Values)
             bmp?.Dispose();
@@ -278,10 +279,12 @@ internal sealed class MarketplaceHero : Border
             BoxShadow = BoxShadows.Parse("0 8 24 0 #66000000"),
             Background = Brushes.Transparent,
         };
-        var bmp = GetBitmap(_index, item);
-        if (bmp != null)
+        // 2026-12-13 (аудит 13.12, С-7): картинка 1280×720 больше не декодируется на UI-потоке при открытии Маркетплейса — сначала обложка кодом, картинка подменяет её, когда декодируется в фоне.
+        var uri = item.Slides.Count > 0 ? MarketplaceMedia.ResolveSlide(item, item.Slides[0]) : null;
+        var loading = uri != null && !_bitmaps.ContainsKey(_index);
+        if (uri != null && _bitmaps.TryGetValue(_index, out var cached) && cached != null)
         {
-            frame.Child = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
+            frame.Child = new Image { Source = cached, Stretch = Stretch.UniformToFill };
         }
         else
         {
@@ -307,19 +310,38 @@ internal sealed class MarketplaceHero : Border
             else
                 cover.Children.Add(new TextBlock { Text = item.IconGlyph, FontSize = 64, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
             frame.Child = cover;
+            if (loading)
+                _ = LoadPictureAsync(frame, _index, uri!);
         }
         return frame;
     }
 
-    private Bitmap? GetBitmap(int index, MarketplaceItem item)
+    private int _generation; // растёт, когда баннер уходит с экрана: опоздавшая картинка из фона выбрасывается
+
+    private async System.Threading.Tasks.Task LoadPictureAsync(Border frame, int index, string uri)
     {
-        if (_bitmaps.TryGetValue(index, out var cached))
-            return cached;
-        Bitmap? bmp = null;
-        if (item.Slides.Count > 0 && MarketplaceMedia.ResolveSlide(item, item.Slides[0]) is { } uri)
-            bmp = MarketplaceMedia.LoadBitmap(uri);
+        var generation = _generation;
+        _bitmaps[index] = null; // занято: повторно не грузим; после загрузки заменится
+        Bitmap? bmp;
+        try
+        {
+            bmp = await System.Threading.Tasks.Task.Run(() => MarketplaceMedia.LoadBitmap(uri, 680)).ConfigureAwait(true); // 340 px × 2 для плотных экранов
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Маркетплейс: картинка баннера «{uri}» не загрузилась: {ex.Message}", "WARNING");
+            return;
+        }
+        if (bmp == null)
+            return;
+        if (generation != _generation || !this.IsAttachedToVisualTree())
+        {
+            bmp.Dispose();
+            return;
+        }
         _bitmaps[index] = bmp;
-        return bmp;
+        if (frame.IsAttachedToVisualTree())
+            frame.Child = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
     }
 
     private static Color ParseColor(string hex) => Color.TryParse(hex, out var c) ? c : Color.Parse("#FFB208");

@@ -752,7 +752,6 @@
   <x:String x:Key="marketplace.fontTitle">Shrift</x:String>
   <x:String x:Key="marketplace.fontSize">O'lcham</x:String>
   <x:String x:Key="marketplace.fontColor">Matn rangi</x:String>
-  <x:String x:Key="marketplace.editorPriceLabel">Pullik muharrir — 1500 so'm</x:String>
   <x:String x:Key="marketplace.serialTitle">Mavzuni faollashtirish</x:String>
   <x:String x:Key="marketplace.serialActivate">Faollashtirish</x:String>
   <x:String x:Key="marketplace.installedBadge">O'rnatilgan</x:String>
@@ -804,7 +803,7 @@
   <x:String x:Key="posSettings.screen.langTurkish">Türkçe</x:String>
   <x:String x:Key="posSettings.screen.langUzbek">O'zbekcha</x:String>
   <x:String x:Key="posSettings.screen.langEnglish">English</x:String>
-  <x:String x:Key="posSettings.screen.languagePackHint">Ingliz, turk va o'zbek tillari — pullik "Til paketi": Marketpleys → Qo'shimcha funksiyalar</x:String>
+  <x:String x:Key="posSettings.screen.languagePackHint">Barcha tillar har qanday tarifda bepul</x:String>
   <x:String x:Key="posSettings.screen.uiScale">Masshtab</x:String>
   <x:String x:Key="posSettings.screen.uiScaleDesc">Kassa ekranidagi barcha elementlarning o'lchami — 50% dan 200% gacha. Qayta ishga tushirmasdan darhol qo'llaniladi.</x:String>
   <x:String x:Key="posSettings.screen.tileSize">Mahsulot kartalari o'lchami</x:String>

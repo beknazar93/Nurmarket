@@ -84,13 +84,28 @@ public static class TariffGate
             && CompanyInfoService.LastCompany?.Features is not null
             && ServerAddons.IsLoaded(UserPreferences.Instance.LastDataAccountKey));
 
+    // 2026-12-10 (просьба бэкенда): функция компании открыта, если она в company.features ИЛИ включён соответствующий модуль-функция (FuncModuleAccess). Одно место для всех пакетов и признаков сервера.
     private static bool CompanyHasFeature(string code) =>
-        CompanyInfoService.LastCompany?.Features?.Contains(code, StringComparer.OrdinalIgnoreCase) ?? false;
+        (CompanyInfoService.LastCompany?.Features?.Contains(code, StringComparer.OrdinalIgnoreCase) ?? false)
+        || FuncModuleAccess.OpensFeature(code);
 
     /// <summary>2026-10-05, владелец: «всё, что есть на тарифе «Стандарт», можно подключить и на «Старт», но абонплата за
-    /// каждую услугу добавляется по 400 сом + подключение (активация) 1500 сом». Пакеты функций «Стандарта» — открываются на
-    /// «Старте» серийным ключом в Маркетплейс → Доп. функции (LicenseKeys, slug пакета), список — UserPreferences.UnlockedPacks.</summary>
-    public const int PackActivationFee = 1500, PackMonthlyFee = 400;
+    /// каждую услугу добавляется». Пакеты функций «Стандарта» — открываются на «Старте» серийным ключом в Маркетплейс → Доп. функции
+    /// (LicenseKeys, slug пакета), список — UserPreferences.UnlockedPacks.
+    /// 2026-12-10 (решение владельца 21.11, подтверждено 10.12: «касса показывает только серверные цены»): вшитые 1500 + 400 сом убраны —
+    /// суммы только из каталога сервера (<see cref="ServerPackPrice"/>); цена в доступ и списания не входит, это только подпись.</summary>
+    public static class PackPricing
+    {
+        /// <summary>Код пакета в каталоге сервера (public/tariffs → packs[].code) по slug карточки кассы.</summary>
+        public static string CatalogCode(string slug) => slug switch
+        {
+            "salesanalytics" => "sales_analytics",
+            "export" => "analytics_export",
+            "telegram" => "telegram_bot",
+            "shiftstats" => "shift_analytics",
+            _ => slug,
+        };
+    }
 
     public static class Packs
     {
@@ -114,16 +129,74 @@ public static class TariffGate
 
     public static void RaisePacksChanged() => PacksChanged?.Invoke();
 
-    public static string PackPriceLabel =>
-        Tr.T($"🔒 Подключить — {PackActivationFee} сом + {PackMonthlyFee} сом/мес", $"🔒 Туташтыруу — {PackActivationFee} сом + {PackMonthlyFee} сом/ай",
-             $"🔒 Connect — {PackActivationFee} som + {PackMonthlyFee} som/mo", $"🔒 Bağla — {PackActivationFee} som + {PackMonthlyFee} som/ay",
-             $"🔒 Ulash — {PackActivationFee} so'm + {PackMonthlyFee} so'm/oy");
+    /// <summary>2026-12-10: цена пакета/дополнения ТОЛЬКО из каталога сервера (public/tariffs → packs[]): подключение (Once) и абонплата в месяц (Monthly).
+    /// null — каталога нет или цены в нём нет: сумму не показываем и не выдумываем.</summary>
+    public static (decimal Once, decimal Monthly)? ServerPackPrice(string slug)
+    {
+        // 2026-12-11 (решение 21.11: цены только серверные, одна цена на модуль): «Расширенные итоги смены» = модуль «Аналитика Pro» (analytics_pro). Раньше плитка брала цену старого пакета
+        // shift_analytics из каталога тарифов («1500 + 400»), а окно X-отчёта — цену модуля («+300»). Теперь везде цена модуля; модуля у сервера нет — прежняя цена пакета.
+        if (slug == "shiftstats" && FuncModules.Snapshot?.Item(FuncModuleIds.AnalyticsPro)?.Price is { } modulePrice && modulePrice > 0)
+            return (0, modulePrice);
+        var code = PackPricing.CatalogCode(slug);
+        var pack = Api.TariffApi.CachedCatalog?.Packs.FirstOrDefault(p => string.Equals(p.Code, code, StringComparison.OrdinalIgnoreCase));
+        if (pack is null || (pack.ActivationFee <= 0 && pack.MonthlyFee <= 0))
+            return null;
+        return (pack.ActivationFee, pack.MonthlyFee);
+    }
+
+    /// <summary>Слово «сом» на языке интерфейса; валюта из ответа сервера (public/modules.currency), если это не сом (KGS).</summary>
+    public static string CurrencyWord
+    {
+        get
+        {
+            var cur = PublicModules.Currency;
+            return string.IsNullOrWhiteSpace(cur) || cur.Equals("KGS", StringComparison.OrdinalIgnoreCase) || cur.Equals("сом", StringComparison.OrdinalIgnoreCase)
+                ? Tr.T("сом", "сом", "som", "som", "so'm")
+                : cur;
+        }
+    }
+
+    /// <summary>«1500 сом + 400 сом/мес» / «1500 сом» / «400 сом/мес» — по серверной цене; пусто, если сервер цену не прислал.</summary>
+    public static string PackPriceText(string slug)
+    {
+        if (ServerPackPrice(slug) is not { } p)
+            return "";
+        var cur = CurrencyWord;
+        var month = Tr.T("/мес", "/ай", "/mo", "/ay", "/oy");
+        return p.Once > 0 && p.Monthly > 0 ? $"{p.Once:0.##} {cur} + {p.Monthly:0.##} {cur}{month}"
+            : p.Once > 0 ? $"{p.Once:0.##} {cur}"
+            : $"{p.Monthly:0.##} {cur}{month}";
+    }
+
+    /// <summary>«Цена — у менеджера»: вместо суммы, когда сервер цену не прислал.</summary>
+    public static string PriceAskManager =>
+        Tr.T("Цена — у менеджера", "Баасы — менеджерде", "Price — ask the manager", "Fiyat — yöneticide", "Narx — menejerda");
+
+    /// <summary>Подпись кнопки «Подключить» пакета: с серверной ценой или «цена у менеджера».</summary>
+    public static string PackPriceLabelFor(string slug) =>
+        PackPriceText(slug) is { Length: > 0 } price
+            ? Tr.T("🔒 Подключить — ", "🔒 Туташтыруу — ", "🔒 Connect — ", "🔒 Bağla — ", "🔒 Ulash — ") + price
+            : Tr.T("🔒 Подключить — цена у менеджера", "🔒 Туташтыруу — баасы менеджерде", "🔒 Connect — price: ask the manager", "🔒 Bağla — fiyat yöneticide", "🔒 Ulash — narx menejerda");
+
+    /// <summary>Подпись кнопки «Активировать» (ключ) старой платной функции: с серверной ценой или «цена у менеджера».</summary>
+    public static string ActivateLabelFor(string slug) =>
+        PackPriceText(slug) is { Length: > 0 } price
+            ? Tr.T("🔒 Активировать — ", "🔒 Активдештирүү — ", "🔒 Activate — ", "🔒 Etkinleştir — ", "🔒 Faollashtirish — ") + price
+            : Tr.T("🔒 Активировать — цена у менеджера", "🔒 Активдештирүү — баасы менеджерде", "🔒 Activate — price: ask the manager", "🔒 Etkinleştir — fiyat yöneticide", "🔒 Faollashtirish — narx menejerda");
 
     /// <summary>Раздел «Клиенты» — на сайте скрыт для «Старт» в секторе «Магазин». 2026-10-05: подключается пакетом.</summary>
     public static bool CanViewClients => HasPack(Packs.Clients);
 
     /// <summary>Продажи, финансы, аналитика, ABC, прибыль и деньги, продажи в убыток, план продаж.</summary>
     public static bool CanUseSalesAnalytics => HasPack(Packs.SalesAnalytics);
+
+    // 2026-12-11 (решение владельца): «Продажи и финансы» и «Клиенты» бесплатны на любом тарифе, в том числе «Старт», «Мини», «Своё». Раньше обе открывались пакетами sales_analytics и clients.
+    // Пакет sales_analytics теперь закрывает только остальное (ABC, аналитику, прибыль и деньги, продажи в убыток, план продаж, отчёты); funnel/WhatsApp/рассылка остаются за пакетом clients.
+    /// <summary>Раздел «Продажи и финансы» (чеки, возвраты, история, смены, итоги) — без покупки.</summary>
+    public static bool CanOpenSalesFinance => true;
+
+    /// <summary>Раздел «Клиенты» (список клиентов и их долги) — без покупки.</summary>
+    public static bool CanOpenClients => true;
 
     public static bool CanUseRestock => HasPack(Packs.Restock);
 
@@ -133,6 +206,8 @@ public static class TariffGate
     // Облегчённый долг — на любом тарифе бесплатно: продажа «в долг» (покупатель, предоплата), приём оплаты долга, список должников с чеками.
     // Полный пакет (ключ / функция компании / тариф выше «Старта») — как раньше: отложенные чеки, напоминания, давность долгов, долги в «Клиентах».
     // Рассрочка в пакет не входит — она зависит от сферы магазина (CanSellOnInstallment ниже).
+    // 2026-12-11 (окончательное решение владельца): долг-минимум бесплатен и остаётся: продажа «в долг» в чеке, «Оплата долга», список должников.
+    // Платно — только расширенное (CanUseDebts: отложенные чеки, напоминания, давность, долги в «Клиентах»).
     /// <summary>Облегчённый долг (оплата долга на кассе, список должников) — бесплатен на любом тарифе. Права сотрудника проверяются отдельно.</summary>
     public static bool CanUseDebtBasics => true;
 
@@ -149,11 +224,11 @@ public static class TariffGate
     public static bool CanUseService => HasPack(Packs.Service);
 
     public static string ClientsLockedMessage =>
-        Tr.T("Раздел «Клиенты» входит в тариф «Стандарт». На «Старт» его можно подключить в Маркетплейс → Доп. функции.",
-             "«Кардарлар» бөлүмү «Стандарт» тарифине кирет. «Старт» тарифинде аны Маркетплейс → Кошумча функциялар бөлүмүндө туташтырууга болот.",
-             "The “Customers” section is included in the “Standard” plan. On “Start”, it can be connected in Marketplace → Extras.",
-             "«Müşteriler» bölümü «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace → Ek özellikler bölümünden bağlanabilir.",
-             "«Mijozlar» bo'limi «Standart» tarifiga kiradi. «Start» tarifida uni Marketpleys → Qo'shimcha funksiyalar bo'limida ulash mumkin.");
+        Tr.T("Раздел «Клиенты» входит в тариф «Стандарт». На «Старт» его можно подключить в Маркетплейсе.",
+             "«Кардарлар» бөлүмү «Стандарт» тарифине кирет. «Старт» тарифинде аны Маркетплейсте туташтырууга болот.",
+             "The “Customers” section is included in the “Standard” plan. On “Start”, it can be connected in the Marketplace.",
+             "«Müşteriler» bölümü «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace'ten bağlanabilir.",
+             "«Mijozlar» bo'limi «Standart» tarifiga kiradi. «Start» tarifida uni Marketpleysda ulash mumkin.");
 
     /// <summary>Отправка PLU на сетевые весы (Штрих-М/Rongta, см. ScaleSettingsView "Выгрузка
     /// весовых товаров...") — на тарифе «Старт» платная доп. услуга, как остальные карточки в
@@ -311,10 +386,12 @@ public static class TariffGate
         {
             if (ScalesIncludedInPlan || ScalesAutonomousKassa)
                 return true;
+            if (ScalesOneFreePlan) // 2026-12-12 (решение владельца): на «Старте» одни весы — без покупки (настройка, отправка PLU, продажа по штрихкоду весов); несколько — ScalesMultiOpen
+                return true;
             var prefs = UserPreferences.Instance;
             if (prefs.ScalesUnlocked)
                 return true;
-            if (CompanyInfoService.LastCompany?.Features?.Contains("scales", StringComparer.OrdinalIgnoreCase) ?? false)
+            if (CompanyHasFeature("scales")) // 2026-12-10: и модуль «Этикетки и весы»
                 return true;
             if (!ServerAddons.IsLoaded(prefs.LastDataAccountKey))
                 return true;
@@ -322,6 +399,43 @@ public static class TariffGate
             return ScalesGraceActive;
         }
     }
+
+    // 2026-12-12 (решение владельца: «Весы на тарифе Старт верни, пусть будет, но только 1, а если хотят несколько — это уже платно»): на «Старте» одни весы бесплатны, второе и следующие весы — модуль «Этикетки и весы» (labels_scales).
+    // «Мини» и «Своё» — как было (весы платные целиком), «Стандарт» — входит. Этикетки и ценники (PaidTool.LabelPrinter, редактор) остаются платными и на «Старте».
+    /// <summary>«Старт» (по названию тарифа или коду start): здесь без покупки доступны ровно одни весы.</summary>
+    public static bool ScalesOneFreePlan => StartPlanPolicy.Enabled && (IsStartTariff || CurrentPlanCode == PlanCodeStart);
+
+    /// <summary>Сколько весов с этикетками бесплатно на «Старте» (первые весы списка).</summary>
+    public const int ScalesFreeCountOnStart = 1;
+
+    /// <summary>Можно ли иметь НЕСКОЛЬКО весов: везде, кроме «Старта»; на «Старте» — модуль «Этикетки и весы» (или ключ, или функция компании scales). Список дополнений не получен — не закрываем (как у <see cref="CanUseScales"/>).</summary>
+    public static bool ScalesMultiOpen
+    {
+        get
+        {
+            if (!ScalesOneFreePlan || ScalesAutonomousKassa)
+                return true;
+            var prefs = UserPreferences.Instance;
+            return prefs.ScalesUnlocked || CompanyHasFeature("scales") || !ServerAddons.IsLoaded(prefs.LastDataAccountKey);
+        }
+    }
+
+    /// <summary>Можно ли ДОБАВИТЬ ещё одни весы, если сейчас их <paramref name="currentCount"/>: первые — всегда, следующие на «Старте» — только с модулем. Уже настроенные весы (в том числе несколько, заведённые до этого правила) не отключаются.</summary>
+    // 2026-12-13 (аудит 13.12, С-4): ДОБАВИТЬ вторые весы можно только когда модуль/ключ/функция компании подтверждены; «список дополнений не загружен» (нет связи при первом запуске) здесь считается за «закрыто» —
+    // иначе вторые весы добавлялись бесплатно и дальше оставались как «уже настроенные». Показ и работа уже настроенных весов (ScalesMultiOpen) не меняются.
+    public static bool CanAddScale(int currentCount) => currentCount < ScalesFreeCountOnStart || ScalesMultiConfirmed;
+
+    // 2026-12-13 (аудит 13.12, Н-3): на «Старте» без модуля «Этикетки и весы» товары уходят только на первые N весов списка, где N = max(1, число весов в снимке «до схемы»).
+    // Весы, заведённые во время пробы (после снимка), без модуля больше не получают товары (настройки не стираются; после покупки модуля работают). Снимок не взят или числа в нём нет — не ограничиваем (старое правило, клиента не обижаем).
+    /// <summary>Сколько первых весов списка могут получать товары (ручная и автоотправка) при текущем тарифе; int.MaxValue — без ограничения.</summary>
+    public static int ScalesSendLimit =>
+        ScalesMultiOpen ? int.MaxValue : StartSchemeGrandfather.ScalesCount is { } before ? Math.Max(ScalesFreeCountOnStart, before) : int.MaxValue;
+
+    /// <summary>Весы с этим номером в списке (с нуля) могут получать товары: в пределах <see cref="ScalesSendLimit"/>.</summary>
+    public static bool CanSendToScale(int indexInList) => indexInList < ScalesSendLimit;
+
+    /// <summary>Несколько весов подтверждены: не «Старт» (или автономная касса), либо куплен ключ / модуль / функция компании scales. Без «не загружено — не закрываем».</summary>
+    public static bool ScalesMultiConfirmed => !ScalesOneFreePlan || ScalesAutonomousKassa || UserPreferences.Instance.ScalesUnlocked || CompanyHasFeature("scales");
 
     // 2026-12-04 (решение владельца, этап 4 плана «касса и программа владельца вместе»): на «Старте», «Мини» и «Своё» у кого весы куплены (или идёт льгота), вкладка
     // «Весы с этикетками», отправка цен и автоотправка есть и в кассе. Решение 29.11 «отправку на весы убрать из кассы» отменено только для этих трёх тарифов.
@@ -335,6 +449,8 @@ public static class TariffGate
                 return true;
             if (AppMode.IsOwner || ScalesIncludedInPlan)
                 return false;
+            if (ScalesOneFreePlan) // 2026-12-12: на «Старте» одни весы — и в кассе (настройка владельцем или администратором, отправка PLU)
+                return true;
             if (UserPreferences.Instance.ScalesUnlocked || CompanyHasFeature("scales"))
                 return true;
             EnsureScalesGraceDecided();
@@ -364,11 +480,11 @@ public static class TariffGate
     public static bool ScalesSetupHere => AppMode.IsOwner || ScalesInKassa && (ScalesAutonomousKassa || EmployeeAccessGate.CurrentUserIsOwnerOrAdmin());
 
     public static string ScalesLockedMessage =>
-        Tr.T("Отправка цен на весы входит в тариф «Стандарт». На «Старте», «Мини» и «Своё» она подключается отдельно в Маркетплейс → Доп. функции.",
-             "Таразага баа жөнөтүү «Стандарт» тарифине кирет. «Старт», «Мини» жана «Өзүмдүкү» тарифтеринде ал Маркетплейс → Кошумча функциялар бөлүмүндө өзүнчө туташтырылат.",
-             "Sending prices to scales is included in the “Standard” plan. On “Start”, “Mini” and “Custom” it is connected separately in Marketplace → Extras.",
-             "Tartılara fiyat gönderimi «Standart» tarifesine dahildir. «Start», «Mini» ve «Özel» tarifelerde Marketplace → Ek özellikler bölümünden ayrıca bağlanır.",
-             "Tarozilarga narx yuborish «Standart» tarifiga kiradi. «Start», «Mini» va «O'zimniki» tariflarida u Marketpleys → Qo'shimcha funksiyalar bo'limida alohida ulanadi.");
+        Tr.T("Отправка цен на весы входит в тариф «Стандарт». На «Старте», «Мини» и «Своё» она подключается отдельно в Маркетплейсе.",
+             "Таразага баа жөнөтүү «Стандарт» тарифине кирет. «Старт», «Мини» жана «Өзүмдүкү» тарифтеринде ал Маркетплейсте өзүнчө туташтырылат.",
+             "Sending prices to scales is included in the “Standard” plan. On “Start”, “Mini” and “Custom” it is connected separately in the Marketplace.",
+             "Tartılara fiyat gönderimi «Standart» tarifesine dahildir. «Start», «Mini» ve «Özel» tarifelerde Marketplace'ten ayrıca bağlanır.",
+             "Tarozilarga narx yuborish «Standart» tarifiga kiradi. «Start», «Mini» va «O'zimniki» tariflarida u Marketpleysda alohida ulanadi.");
 
     /// <summary>Телеграм-бот владельца (2026-09-22). Правило, заданное владельцем: НОВЫЕ функции
     /// входят в «Стандарт», а на «Старт» покупаются в Маркетплейсе. Базовая касса — продажи,
@@ -376,8 +492,8 @@ public static class TariffGate
     public static bool CanUseTelegramBot => !PaidOnlyIfBought || UserPreferences.Instance.TelegramBotUnlocked || CompanyHasFeature("telegram_bot"); // 2026-12-04: купленный пакет сервера
 
     public static string TelegramBotLockedMessage =>
-        Tr.T("Телеграм-бот владельца входит в тариф «Стандарт». На «Старт» его можно активировать в Маркетплейс → Доп. функции.",
-             "Ээсинин телеграм-боту «Стандарт» тарифине кирет. «Старт» тарифинде аны Маркетплейс → Кошумча функциялар бөлүмүндө иштетүүгө болот.", "The owner's Telegram bot is included in the “Standard” plan. On “Start”, it can be activated in Marketplace → Extras.", "İşletme sahibinin Telegram botu «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace → Ek özellikler bölümünden etkinleştirilebilir.", "Egasining Telegram-boti «Standart» tarifiga kiradi. «Start» tarifida uni Marketpleys → Qo'shimcha funksiyalar bo'limida faollashtirish mumkin.");
+        Tr.T("Телеграм-бот владельца входит в тариф «Стандарт». На «Старт» его можно активировать в Маркетплейсе.",
+             "Ээсинин телеграм-боту «Стандарт» тарифине кирет. «Старт» тарифинде аны Маркетплейсте иштетүүгө болот.", "The owner's Telegram bot is included in the “Standard” plan. On “Start”, it can be activated in the Marketplace.", "İşletme sahibinin Telegram botu «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace'ten etkinleştirilebilir.", "Egasining Telegram-boti «Standart» tarifiga kiradi. «Start» tarifida uni Marketpleysda faollashtirish mumkin.");
 
     /// <summary>2026-10-05, владелец: «почему на тарифе Старт отображаются ИИ-чаты и телеграм-боты — строго соблюдай
     /// разделение тарифов». ИИ (советник в программе владельца, ИИ в Telegram-боте, голосовой ИИ, поиск в интернете
@@ -385,23 +501,23 @@ public static class TariffGate
     public static bool CanUseAi => HasPack(Packs.Ai);
 
     public static string AiLockedMessage =>
-        Tr.T("ИИ-советник и ИИ в боте входят в тариф «Стандарт». На «Старт» их можно подключить в Маркетплейс → Доп. функции.",
-             "ИИ-кеңешчи жана боттогу ИИ «Стандарт» тарифине кирет. «Старт» тарифинде аларды Маркетплейс → Кошумча функциялар бөлүмүндө туташтырууга болот.",
-             "The AI advisor and the bot's AI are included in the “Standard” plan. On “Start”, they can be connected in Marketplace → Extras.",
-             "Yapay zekâ danışmanı ve bottaki yapay zekâ «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace → Ek özellikler bölümünden bağlanabilir.",
-             "SI maslahatchi va botdagi SI «Standart» tarifiga kiradi. «Start» tarifida ularni Marketpleys → Qo'shimcha funksiyalar bo'limida ulash mumkin.");
+        Tr.T("ИИ-советник и ИИ в боте входят в тариф «Стандарт». На «Старт» их можно подключить в Маркетплейсе.",
+             "ИИ-кеңешчи жана боттогу ИИ «Стандарт» тарифине кирет. «Старт» тарифинде аларды Маркетплейсте туташтырууга болот.",
+             "The AI advisor and the bot's AI are included in the “Standard” plan. On “Start”, they can be connected in the Marketplace.",
+             "Yapay zekâ danışmanı ve bottaki yapay zekâ «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace'ten bağlanabilir.",
+             "SI maslahatchi va botdagi SI «Standart» tarifiga kiradi. «Start» tarifida ularni Marketpleysda ulash mumkin.");
 
     /// <summary>Расширенные итоги смены: возвраты, списания, расход, оплата долгов и скидки.</summary>
     public static bool CanUseShiftAnalytics => !PaidOnlyIfBought || UserPreferences.Instance.ShiftAnalyticsUnlocked || CompanyHasFeature("shift_analytics");
 
     public static string ShiftAnalyticsLockedMessage =>
-        Tr.T("Расширенные итоги смены входят в тариф «Стандарт». На «Старт» их можно активировать в Маркетплейс → Доп. функции.",
-             "Сменанын кеңейтилген жыйынтыктары «Стандарт» тарифине кирет. «Старт» тарифинде аларды Маркетплейс → Кошумча функциялар бөлүмүндө иштетүүгө болот.", "Extended shift totals are included in the “Standard” plan. On “Start”, they can be activated in Marketplace → Extras.", "Genişletilmiş vardiya sonuçları «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace → Ek özellikler bölümünden etkinleştirilebilir.", "Smenaning kengaytirilgan yakunlari «Standart» tarifiga kiradi. «Start» tarifida ularni Marketpleys → Qo'shimcha funksiyalar bo'limida faollashtirish mumkin.");
+        Tr.T("Расширенные итоги смены входят в тариф «Стандарт». На «Старт» их можно активировать в Маркетплейсе.",
+             "Сменанын кеңейтилген жыйынтыктары «Стандарт» тарифине кирет. «Старт» тарифинде аларды Маркетплейсте иштетүүгө болот.", "Extended shift totals are included in the “Standard” plan. On “Start”, they can be activated in the Marketplace.", "Genişletilmiş vardiya sonuçları «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace'ten etkinleştirilebilir.", "Smenaning kengaytirilgan yakunlari «Standart» tarifiga kiradi. «Start» tarifida ularni Marketpleysda faollashtirish mumkin.");
 
     /// <summary>Выгрузка аналитики продаж и склада в Excel и Word с графиками.</summary>
     public static bool CanUseAnalyticsExport => !PaidOnlyIfBought || UserPreferences.Instance.AnalyticsExportUnlocked || CompanyHasFeature("analytics_export");
 
     public static string AnalyticsExportLockedMessage =>
-        Tr.T("Выгрузка аналитики в Excel и Word входит в тариф «Стандарт». На «Старт» её можно активировать в Маркетплейс → Доп. функции.",
-             "Аналитиканы Excel жана Word'ко чыгаруу «Стандарт» тарифине кирет. «Старт» тарифинде аны Маркетплейс → Кошумча функциялар бөлүмүндө иштетүүгө болот.", "Exporting analytics to Excel and Word is included in the “Standard” plan. On “Start”, it can be activated in Marketplace → Extras.", "Analizlerin Excel ve Word'e aktarılması «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace → Ek özellikler bölümünden etkinleştirilebilir.", "Analitikani Excel va Word'ga eksport qilish «Standart» tarifiga kiradi. «Start» tarifida uni Marketpleys → Qo'shimcha funksiyalar bo'limida faollashtirish mumkin.");
+        Tr.T("Выгрузка аналитики в Excel и Word входит в тариф «Стандарт». На «Старт» её можно активировать в Маркетплейсе.",
+             "Аналитиканы Excel жана Word'ко чыгаруу «Стандарт» тарифине кирет. «Старт» тарифинде аны Маркетплейсте иштетүүгө болот.", "Exporting analytics to Excel and Word is included in the “Standard” plan. On “Start”, it can be activated in the Marketplace.", "Analizlerin Excel ve Word'e aktarılması «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace'ten etkinleştirilebilir.", "Analitikani Excel va Word'ga eksport qilish «Standart» tarifiga kiradi. «Start» tarifida uni Marketpleysda faollashtirish mumkin.");
 }

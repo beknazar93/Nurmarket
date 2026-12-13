@@ -134,6 +134,7 @@ public sealed class SupplierReturnEditDialog : Window
                 $"Yuk xatida {n} qator — {PageSize} tadan ko'rsatiladi. Mahsulotni qidiruv bilan toping yoki «Yana ko'rsatish»ni bosing; o'zgartirilgan qatorlar yashirilsa ham saqlanadi.")));
             _find = SectionCards.Field(new TextBox { Watermark = T("Найти или сканировать товар: название, штрихкод, артикул", "Товар издөө же сканерлөө: аталышы, штрих-код, артикул", "Find or scan a product: name, barcode, article", "Ürün ara veya okut: ad, barkod, stok kodu", "Mahsulotni qidirish yoki skanerlash: nomi, shtrixkod, artikul"), MaxLength = 100 });
             Avalonia.Automation.AutomationProperties.SetName(_find, _find.Watermark);
+            _find.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_find, size: 36); // 2026-12-13: камера — в поле скана (код + Enter)
             _find.KeyDown += (_, e) =>
             {
                 if (e.Key != Avalonia.Input.Key.Enter)
@@ -183,6 +184,7 @@ public sealed class SupplierReturnEditDialog : Window
             _add = SectionCards.Field(new TextBox { Watermark = T("Добавить товар: название, штрихкод или артикул — или сканируйте", "Товар кошуу: аталышы, штрих-код же артикул — же сканерлеңиз", "Add a product: name, barcode or article — or scan", "Ürün ekle: ad, barkod veya stok kodu — veya okutun", "Mahsulot qo'shish: nomi, shtrixkod yoki artikul — yoki skanerlang"), MaxLength = 100 });
             _add.Name = "SupplierReturnAddProduct";
             Avalonia.Automation.AutomationProperties.SetName(_add, _add.Watermark);
+            _add.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_add, size: 36); // 2026-12-13
             _add.TextChanged += (_, _) => RenderAddResults();
             _add.KeyDown += (_, e) =>
             {

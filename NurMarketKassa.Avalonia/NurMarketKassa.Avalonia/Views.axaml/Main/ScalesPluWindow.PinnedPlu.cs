@@ -242,7 +242,7 @@ public partial class ScalesPluWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Весы: PLU на сайте не присвоены: {ex}", "SCALES");
-            failed.Add(ex.Message);
+            failed.Add(ServerOutageMonitor.UserText(ex));
         }
         finally
         {
@@ -1034,7 +1034,7 @@ public partial class ScalesPluWindow
         }
         catch (Exception ex)
         {
-            result = CatalogSyncResult.Failed(ex.Message);
+            result = CatalogSyncResult.Failed(ServerOutageMonitor.UserText(ex));
         }
         finally
         {

@@ -32,7 +32,15 @@ public static class ScalesGate
     public static Action OpenMarketplace = ConnectInMarketplace;
 
     /// <summary>Сообщить тарифу, как узнать «весы уже настроены» (льгота), — один раз при старте программы.</summary>
-    public static void Install() => TariffGate.ScalesInUseProbe = LabelScaleStore.InUse;
+    public static void Install()
+    {
+        TariffGate.ScalesInUseProbe = LabelScaleStore.InUse;
+        // 2026-12-13 (аудит 13.12, Н-3): в снимок «до схемы Старт» записывается число уже настроенных весов (один раз) — эти весы без модуля не отнимаем, заведённые позже — закрываем.
+        StartSchemeGrandfather.ScalesCountProbe = LabelScaleStore.CountForSnapshot; // 2026-12-13 (п. 1): максимум из списка этой программы и файлов весов кассы и владельца
+        StartSchemeGrandfather.RecordScalesCount();
+        // 2026-12-11: обучение не говорит о весах, если на «Старте» они не куплены и не настроены (то же правило, что у вкладки «Весы» в Настройках).
+        CoachTour.ScalesAvailable = () => !PosSettingsWindow.HideUnboughtScalesTab();
+    }
 
     /// <summary>Весы доступны сейчас (с проверкой срока временного ключа).</summary>
     public static bool IsOpen
@@ -162,9 +170,79 @@ public static class ScalesGate
     {
         if (TariffGate.ScalesIncludedInPlan || TariffGate.ScalesAutonomousKassa) // 2026-12-05: автономной кассе дополнение не предлагаем
             return null;
+        if (TariffGate.ScalesOneFreePlan) // 2026-12-12: на «Старте» одни весы бесплатны; плашка про «несколько весов», пока модуль не подключён
+        {
+            if (TariffGate.ScalesMultiOpen)
+                return null;
+            var notice = OneFreeNotice(LabelScaleStore.All.Count > TariffGate.ScalesFreeCountOnStart);
+            return LabelScaleStore.All.Count > TariffGate.ScalesSendLimit ? notice + " " + OverLimitText() : notice; // 2026-12-13 (Н-3): весы, заведённые после обновления, товары не получают
+        }
         if (!TariffGate.CanUseScales)
             return LockedTitle() + ". " + Tr.T("Подключите, чтобы отправлять товары на весы.", "Товарларды таразага жөнөтүү үчүн туташтырыңыз.", "Connect it to send products to the scales.", "Ürünleri teraziye göndermek için bağlayın.", "Mahsulotlarni taroziga yuborish uchun ulang.");
         return UserPreferences.Instance.ScalesUnlocked ? null : TariffGate.ScalesGraceUntilDate is { } until ? GraceNotice(until) : null;
+    }
+
+    /// <summary>2026-12-12 (решение владельца): плашка на «Старте» — одни весы бесплатно, несколько — в модуле «Этикетки и весы». <paramref name="hasSeveral"/> — несколько весов уже настроены раньше: они продолжают работать.</summary>
+    public static string OneFreeNotice(bool hasSeveral)
+    {
+        var text = Tr.T("На «Старте» одни весы работают без подключения. Несколько весов — в модуле «Этикетки и весы».",
+            "«Старт» тарифинде бир тараза туташтырбай эле иштейт. Бир нече тараза — «Этикеткалар жана тараза» модулунда.",
+            "On “Start” one scale works without connecting. Several scales are in the “Labels and scales” module.",
+            "«Start» tarifesinde tek tartı bağlamadan çalışır. Birden çok tartı «Etiketler ve tartı» modülündedir.",
+            "«Start» tarifida bitta tarozi ulanmasdan ishlaydi. Bir nechta tarozi — «Yorliqlar va tarozi» modulida.");
+        if (!hasSeveral)
+            return text;
+        return text + " " + Tr.T("Уже настроенные у вас весы продолжают работать.", "Мурда жөндөлгөн таразаларыңыз иштей берет.",
+            "The scales you already set up keep working.", "Önceden kurduğunuz tartılar çalışmaya devam eder.", "Oldin sozlangan tarozilaringiz ishlashda davom etadi.");
+    }
+
+    /// <summary>2026-12-12: можно ли добавить ещё одни весы. Первые — всегда; на «Старте» второе и следующие — окно платной функции «Несколько весов» (цена только с сервера через <see cref="PaidToolGate"/>).</summary>
+    public static bool EnsureCanAddScale(Window? owner)
+    {
+        if (TariffGate.CanAddScale(LabelScaleStore.All.Count))
+            return true;
+        // 2026-12-13 (аудит 13.12, С-4): тариф/список дополнений ещё не загружен (нет связи при первом запуске) — окно «подключите» не показываем (замок «открыт»), но и вторые весы не добавляем: просим дождаться связи.
+        if (PaidTools.IsOpen(PaidTool.MultiScales))
+        {
+            PosMessageBox.Show(owner, Tr.T("Тариф ещё не загружен — проверьте интернет. Вторые весы можно добавить после загрузки тарифа.",
+                "Тариф али жүктөлө элек — интернетти текшериңиз. Экинчи таразаны тариф жүктөлгөндөн кийин кошсо болот.",
+                "The plan has not loaded yet — check the internet. A second scale can be added once the plan has loaded.",
+                "Tarife henüz yüklenmedi — interneti kontrol edin. İkinci tartı, tarife yüklendikten sonra eklenebilir.",
+                "Tarif hali yuklanmadi — internetni tekshiring. Ikkinchi tarozini tarif yuklangandan keyin qo'shish mumkin."),
+                Tr.T("Весы", "Тараза", "Scales", "Tartı", "Tarozi"));
+            return false;
+        }
+        return PaidToolGate.Ensure(PaidTool.MultiScales, owner);
+    }
+
+    /// <summary>2026-12-13 (аудит 13.12, Н-3): можно ли отправлять товары на эти весы. На «Старте» без модуля «Этикетки и весы» — только на первые N весов списка (N — число весов в снимке «до схемы», минимум одни);
+    /// заведённые позже (во время пробы) не получают товары, пока модуль не подключён. Настройки весов не стираются.</summary>
+    public static bool CanSendTo(LabelScaleProfile? profile)
+    {
+        if (profile is null || TariffGate.ScalesSendLimit == int.MaxValue)
+            return true;
+        var all = LabelScaleStore.All;
+        for (var i = 0; i < all.Count; i++)
+            if (ReferenceEquals(all[i], profile) || string.Equals(all[i].Id, profile.Id, StringComparison.Ordinal))
+                return TariffGate.CanSendToScale(i);
+        return true;
+    }
+
+    /// <summary>Плашка/окно: эти весы заведены после обновления на «Старте» — отправка на них в модуле «Этикетки и весы».</summary>
+    public static string OverLimitText() => Tr.T(
+        "На «Старте» без модуля «Этикетки и весы» товары отправляются только на весы, настроенные до обновления. Эти весы заведены позже — подключите модуль, и отправка заработает; настройки сохранены.",
+        "«Старт» тарифинде «Этикеткалар жана тараза» модулусуз товарлар жаңыртуудан мурун жөнделген таразаларга гана жөнөтүлөт. Бул тараза кийин кошулган — модулду туташтырыңыз, жөнөтүү иштейт; жөндөөлөр сакталган.",
+        "On “Start” without the “Labels and scales” module, products are sent only to scales set up before the update. These scales were added later — connect the module and sending will work; the settings are kept.",
+        "«Start» tarifesinde «Etiketler ve tartı» modülü olmadan ürünler yalnızca güncellemeden önce kurulan tartılara gönderilir. Bu tartı sonradan eklendi — modülü bağlayın, gönderim çalışır; ayarlar korunur.",
+        "«Start» tarifida «Yorliqlar va tarozi» modulisiz mahsulotlar faqat yangilanishdan oldin sozlangan tarozilarga yuboriladi. Bu tarozi keyin qo'shilgan — modulni ulang, yuborish ishlaydi; sozlamalar saqlangan.");
+
+    /// <summary>Ручная отправка: можно ли слать на выбранные сейчас весы; нет — одно сообщение, отправка не начинается.</summary>
+    public static bool EnsureCanSendToActive(Window? owner)
+    {
+        if (CanSendTo(LabelScaleStore.Active))
+            return true;
+        PosMessageBox.Show(owner, OverLimitText(), Tr.T("Весы", "Тараза", "Scales", "Tartı", "Tarozi"));
+        return false;
     }
 
     // ------------------------------------------------------------------ действия
@@ -183,11 +261,13 @@ public static class ScalesGate
     {
         try
         {
+            // 2026-12-12: на «Старте» докупается модуль «Этикетки и весы» (плитка модуля), если сервер его прислал; иначе — прежняя плитка «Весы».
+            var tile = TariffGate.ScalesOneFreePlan && PaidTools.HasMarketplaceTile(PaidTool.MultiScales) ? PaidTools.TileOf(PaidTool.MultiScales) : "scales";
             if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
                 && desktop.Windows.OfType<OwnerShellWindow>().FirstOrDefault() is { } shell)
-                shell.OpenMarketplaceItem("scales");
+                shell.OpenMarketplaceItem(tile);
             else
-                MarketplaceWindow.Open(null).ShowItem("scales");
+                MarketplaceWindow.Open(null).ShowItem(tile);
         }
         catch (Exception ex)
         {

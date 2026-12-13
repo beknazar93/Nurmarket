@@ -213,7 +213,11 @@ public sealed partial class MarketplaceStoreView
 
         var meta = new TextBlock
         {
-            Text = string.Join(" · ", new[] { item.Vendor, item.KindLabel, string.IsNullOrEmpty(item.Version) ? "" : Tr.T("версия ", "версия ", "version ", "sürüm ", "versiya ") + item.Version }
+            // 2026-12-11: у модуля сервера «версия 1.18.6» — версия кассы, а не модуля: пишем «Модуль NurCRM» и, если сервер задал min_app_version, «касса от X».
+            Text = item.VersionIsMinimum
+                ? string.Join(" · ", new[] { Tr.T("Модуль NurCRM", "NurCRM модулу", "NurCRM module", "NurCRM modülü", "NurCRM moduli"),
+                    string.IsNullOrEmpty(item.Version) ? "" : Tr.T($"касса от {item.Version}", $"касса {item.Version} жана андан жогору", $"till {item.Version} or newer", $"kasa {item.Version} veya üstü", $"kassa {item.Version} yoki yangisi") }.Where(s => !string.IsNullOrEmpty(s)))
+                : string.Join(" · ", new[] { item.Vendor, item.KindLabel, string.IsNullOrEmpty(item.Version) ? "" : Tr.T("версия ", "версия ", "version ", "sürüm ", "versiya ") + item.Version }
                 .Where(s => !string.IsNullOrEmpty(s))),
             FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
@@ -403,7 +407,8 @@ public sealed partial class MarketplaceStoreView
     {
         if (headline.Length > 0)
         {
-            var price = new TextBlock { Text = headline, FontSize = 18, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+            // 2026-12-13: длинная (больше 40 знаков) подпись («Чтобы установить — смените тариф на «Стандарт»…» у функции, которой на «Старте» нет модулем) переносится — раньше шла одной строкой и сжимала название слева в колонку из одной буквы
+            var price = new TextBlock { Text = headline, FontSize = 18, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = headline.Length > 40 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxWidth = headline.Length > 40 ? 320 : double.PositiveInfinity };
             Fg(price, "BrushText");
             host.Children.Add(price);
             if (period.Length > 0)
@@ -415,7 +420,7 @@ public sealed partial class MarketplaceStoreView
         }
         else if (sub.Length > 0)
         {
-            var line = new TextBlock { Text = sub, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+            var line = new TextBlock { Text = sub, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = sub.Length > 40 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxWidth = sub.Length > 40 ? 320 : double.PositiveInfinity }; // 2026-12-13: длинная переносится
             Fg(line, "BrushTextSoft");
             host.Children.Add(line);
         }
@@ -757,6 +762,9 @@ public sealed partial class MarketplaceStoreView
         {
             var label = item.Price is null || item.Price.Amount is null ? Tr.T("Платно", "Акылуу", "Paid", "Ücretli", "Pullik") : item.Price.Label;
             price.Children.Add(MarketplaceDetailUi.Text(label, 18, "BrushText", FontWeight.Bold));
+            // 2026-12-10 (решение владельца: «только серверные цены»): сервер цену не прислал — суммы нет, говорим куда обратиться.
+            if (item.Price is null || item.Price.Amount is null)
+                price.Children.Add(MarketplaceDetailUi.Text(NurMarketKassa.Services.TariffGate.PriceAskManager, 13.5, "BrushTextMuted"));
         }
         else if (!item.IsComingSoon && item.Price is null && item.Status != MarketplaceStatus.Installed && string.IsNullOrEmpty(item.StatusText))
         {
@@ -790,7 +798,7 @@ public sealed partial class MarketplaceStoreView
             info.Children.Add(row);
         }
         InfoRow(Tr.T("Разработчик", "Иштеп чыгуучу", "Developer", "Geliştirici", "Ishlab chiquvchi"), item.Vendor);
-        InfoRow(Tr.T("Версия", "Версия", "Version", "Sürüm", "Versiya"), item.Version);
+        InfoRow(item.VersionIsMinimum ? Tr.T("Нужна касса", "Керектүү касса", "Till needed", "Gerekli kasa", "Kerakli kassa") : Tr.T("Версия", "Версия", "Version", "Sürüm", "Versiya"), item.Version);
         InfoRow(Tr.T("Вид", "Түрү", "Type", "Tür", "Turi"), item.KindLabel);
         if (info.Children.Count > 0)
             right.Children.Add(DetailCard(Tr.T("Информация", "Маалымат", "Information", "Bilgi", "Ma'lumot"), info));

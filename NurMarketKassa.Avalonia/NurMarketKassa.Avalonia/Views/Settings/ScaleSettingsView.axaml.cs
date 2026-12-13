@@ -30,6 +30,7 @@ public partial class ScaleSettingsView : UserControl
     public ScaleSettingsView()
     {
         InitializeComponent();
+        SunmiCard.ExternalCard = PoleDisplayCard; // 2026-12-12: на Sunmi COM-табло свёрнуто под кнопкой «Внешнее табло по COM/USB»
         // 2026-11-27 (живой проход, H): вкладки переключались только мышью (подписка на Click) — диктор/UI Automation (выбор вкладки) и клавиатура не
         // меняли раздел. Теперь раздел следует за IsChecked, а стрелки ←/→ (и Home/End) на вкладках переходят к соседней видимой вкладке.
         foreach (var tab in SectionTabs)
@@ -507,6 +508,9 @@ public partial class ScaleSettingsView : UserControl
 
     private async void AddScale_Click(object? sender, RoutedEventArgs e)
     {
+        // 2026-12-12 (решение владельца): на «Старте» одни весы бесплатны, второе и следующие — модуль «Этикетки и весы» (окно платной функции «Несколько весов»).
+        if (!NurMarketKassa.AvaloniaHost.Services.ScalesGate.EnsureCanAddScale(TopLevel.GetTopLevel(this) as Window))
+            return;
         var profile = LabelScaleStore.Add();
         BuildScaleList();
         if (TopLevel.GetTopLevel(this) is Window owner)

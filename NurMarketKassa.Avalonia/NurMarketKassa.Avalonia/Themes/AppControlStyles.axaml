@@ -132,6 +132,10 @@
   <Style Selector="Window.touch-mode DataGrid.touch-rows DataGridRow /template/ DataGridCellsPresenter">
     <Setter Property="MinHeight" Value="{DynamicResource NurHeightControl}"/>
   </Style>
+  <!-- 2026-12-11 (сенсорный режим программы владельца): строки таблиц разделов владельца не ниже 44 (в кассе — только таблицы с классом touch-rows). -->
+  <Style Selector="Window.touch-mode.owner-touch DataGrid DataGridRow /template/ DataGridCellsPresenter">
+    <Setter Property="MinHeight" Value="{DynamicResource NurHeightControl}"/>
+  </Style>
   <Style Selector="Window.touch-mode ScrollBar:vertical:pointerover">
     <Setter Property="MinWidth" Value="{DynamicResource ScrollBarTouchHoverSize}"/>
   </Style>

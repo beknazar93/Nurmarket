@@ -142,6 +142,40 @@ public sealed class MarketplaceModulesUiTests : IDisposable
         items.Any(i => i.Id == "module:estimate" || i.Id == "module:repair").Should().BeFalse("у этих четырёх своя карточка");
     }
 
+    // 2026-12-12 (ответ Умара 12.12): items[].payment_required у выключенного модуля — «Оплатить и подключить» и «Оплата перед подключением»; включённые и без признака — как прежде.
+    [AvaloniaFact]
+    public async Task PaymentRequired_module_cards_say_pay_and_connect_and_mark_price()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var marked = Json.Replace("{\"id\":\"estimate\",\"enabled\":false,\"source\":\"off\"}", "{\"id\":\"estimate\",\"enabled\":false,\"source\":\"off\",\"payment_required\":true}")
+            .Replace("{\"id\":\"variants\",\"enabled\":false,\"source\":\"off\"}", "{\"id\":\"variants\",\"enabled\":false,\"source\":\"off\",\"payment_required\":true}")
+            .Replace("{\"id\":\"rental\",\"enabled\":true,\"source\":\"added\"}", "{\"id\":\"rental\",\"enabled\":true,\"source\":\"added\",\"payment_required\":true}");
+        using var doc = JsonDocument.Parse(marked);
+        CompanyModules.SetForTests(CompanyModulesSnapshot.Parse(doc.RootElement), seenProfile: "electronics");
+        var commands = new List<string>();
+        var items = new LocalMarketplaceCatalogSource(commands.Add).GetItems();
+
+        var estimate = items.Single(i => i.Id == "estimate");
+        estimate.Primary!.Label.Should().Be("Оплатить и подключить");
+        estimate.StatusText.Should().Contain("Оплата перед подключением").And.Contain("300 сом/мес", "цена — с сервера");
+        estimate.PriceTerms.Should().Contain("Оплата перед подключением");
+        estimate.Primary.Run();
+        commands.Should().Equal("module-on:estimate");
+
+        var variants = items.Single(i => i.Id == "module:variants");
+        variants.Primary!.Label.Should().Be("Оплатить и подключить");
+        variants.StatusText.Should().Contain("Оплата перед подключением");
+
+        var haggle = items.Single(i => i.Id == "module:haggle");
+        haggle.Primary!.Label.Should().Be("Включить", "у модуля без признака — как раньше");
+        haggle.StatusText.Should().NotContain("Оплата перед подключением");
+
+        var rental = items.Single(i => i.Id == "rental");
+        rental.StatusText.Should().Be("Включено", "включённый модуль не трогаем");
+        rental.Primary!.Label.Should().Be("Открыть прокат");
+    }
+
     [AvaloniaTheory]
     [InlineData(AppLanguage.Russian)]
     [InlineData(AppLanguage.Kyrgyz)]
@@ -175,6 +209,7 @@ public sealed class MarketplaceModulesUiTests : IDisposable
         var commands = new List<string>();
         var items = new LocalMarketplaceCatalogSource(commands.Add).GetItems();
 
+        // 2026-12-13: плитка carcass_yield теперь называется «Мясо: выход и учёт туш» (решение владельца: внутри и выход при приходе, и учёт туш).
         // 2026-11-26: исключение — «Выход мяса при приходе» (carcass_yield): сервер модуль пока не знает, карточка есть всегда и включается местным признаком.
         items.Any(i => i.Id.StartsWith("module:", StringComparison.Ordinal) && i.Id != "module:" + ModuleIds.CarcassYield && i.Id != "module:" + ModuleIds.PluCatalog && i.Id != "module:" + ModuleIds.HeaderCash && i.Id != "module:" + ModuleIds.RepairStatusSite && !MarketplaceFeatureCards.IsLocalCardId(i.Id)).Should().BeFalse("общие карточки — только при ответе сервера");
         var estimate = items.Single(i => i.Id == "estimate");

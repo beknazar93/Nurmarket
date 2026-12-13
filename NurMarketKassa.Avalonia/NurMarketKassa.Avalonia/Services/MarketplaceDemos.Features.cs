@@ -347,5 +347,35 @@ public static partial class MarketplaceDemos
             Gain("chart-bar", T("Отчёт по акциям", "Акциялар боюнча отчёт", "Promotions report", "Kampanya raporu", "Aksiyalar hisoboti"),
                 T("Сколько чеков, штук, скидки и выручки дала каждая акция.", "Ар бир акция канча чек, даана, арзандатуу жана түшкөн акча бергени.", "How many receipts, units, discount and revenue each promotion brought.", "Her kampanyanın getirdiği fiş, adet, indirim ve ciro.", "Har bir aksiya qancha chek, dona, chegirma va tushum bergani.")),
         ]);
+
+        // ── Скидочные купоны (2026-12-10: Builtin; пример — купон на 10 % для именного клиента, 7 применений) ──
+        d[MarketplaceFeatureCards.Coupons] = new(() =>
+        [
+            Step(T("1. В программе владельца выдайте купон", "1. Ээсинин программасында купон бериңиз", "1. Issue a coupon in the owner's program", "1. Sahibin programında kupon verin", "1. Egasining dasturida kupon bering"),
+                T("Скидочные купоны · Выдать", "Арзандатуу купондору · Берүү", "Discount coupons · Issue", "İndirim kuponları · Ver", "Chegirma kuponlari · Berish"),
+                Input(T("Кому", "Кимге", "For whom", "Kime", "Kimga"), T("Именной · Айгуль Т.", "Жеке · Айгуль Т.", "Personal · Aigul T.", "Kişisel · Aigul T.", "Shaxsiy · Aygul T."), true),
+                Input(T("Скидка", "Арзандатуу", "Discount", "İndirim", "Chegirma"), "10 %"),
+                Chips(0, "7", "12", "24", "31", T("Своё…", "Өзүңүз…", "Custom…", "Özel…", "O'zingiz…")),
+                Btn(T("Выдать и напечатать", "Берүү жана басып чыгаруу", "Issue and print", "Ver ve yazdır", "Berish va chop etish"), true)),
+            Step(T("2. Купон печатается на чековую ленту с QR", "2. Купон QR менен чек тилкесине басылат", "2. The coupon is printed on the receipt tape with a QR", "2. Kupon fiş rulosuna QR ile yazdırılır", "2. Kupon chek lentasiga QR bilan chop etiladi"),
+                T("Чековый принтер", "Чек принтери", "Receipt printer", "Fiş yazıcısı", "Chek printeri"),
+                Row(T("СКИДКА 10 %", "АРЗАНДАТУУ 10 %", "DISCOUNT 10 %", "İNDİRİM 10 %", "CHEGIRMA 10 %"), "", MockTone.Good, true),
+                Row(T("Для: Айгуль Т.", "Кимге: Айгуль Т.", "For: Aigul T.", "Kime: Aigul T.", "Kimga: Aygul T."), T("Постоянник", "Туруктуу кардар", "Regular", "Düzenli müşteri", "Doimiy mijoz")),
+                Row(T("Применений: 7 из 7", "Колдонуу: 7 / 7", "Uses left: 7 of 7", "Kalan kullanım: 7 / 7", "Qo'llanish: 7 / 7"), T("до 09.01.2027", "09.01.2027 чейин", "until 09.01.2027", "09.01.2027'ye kadar", "09.01.2027 gacha"))),
+            Step(T("3. В кассе отсканируйте купон в чеке — скидка встанет сама", "3. Кассада купонду чекте сканерлеңиз — арзандатуу өзү коюлат", "3. In the till scan the coupon in the receipt — the discount is set by itself", "3. Kasada kuponu fişte okutun — indirim kendiliğinden konur", "3. Kassada kuponni chekda skanerlang — chegirma o'zi qo'yiladi"),
+                T("Касса · Чек", "Касса · Чек", "Till · Receipt", "Kasa · Fiş", "Kassa · Chek"),
+                Row(T("Чайник Bosch 1,7 л", "Bosch чайниги 1,7 л", "Bosch kettle 1.7 l", "Bosch çaydanlık 1,7 l", "Bosch choynak 1,7 l"), "1 250"),
+                Row(T("Купон …HA", "Купон …HA", "Coupon …HA", "Kupon …HA", "Kupon …HA"), "−125", MockTone.Good, true, T("осталось 6 из 7 после чека", "чектен кийин 6 / 7 калат", "6 of 7 left after the receipt", "fişten sonra 6 / 7 kalır", "chekdan keyin 6 / 7 qoladi")),
+                Total(T("Итого", "Жыйынтыгы", "Total", "Toplam", "Jami"), "1 125", true)),
+        ],
+        () =>
+        [
+            Gain("ticket-confirmation-outline", T("Именной или на предъявителя", "Жеке же алып келгенге", "Personal or to bearer", "Kişisel veya hamiline", "Shaxsiy yoki taqdim etuvchiga"),
+                T("Именной купон работает только у своего клиента; в QR — лишь код, без телефона и имени.", "Жеке купон өз кардарында гана иштейт; QRда — код гана, телефон жана ат жок.", "A personal coupon works only for its own customer; the QR holds just a code, no phone or name.", "Kişisel kupon yalnızca kendi müşterisinde çalışır; QR'da yalnızca kod var, telefon ve ad yok.", "Shaxsiy kupon faqat o'z mijozida ishlaydi; QRda faqat kod, telefon va ism yo'q.")),
+            Gain("star-half-full", T("Статус клиента", "Кардардын статусу", "Customer status", "Müşteri durumu", "Mijoz maqomi"),
+                T("Любитель, постоянник или VIP — по числу чеков за 90 дней; владелец может отметить сам.", "Кээде келүүчү, туруктуу же VIP — 90 күндөгү чектер боюнча; ээси өзү да белгилей алат.", "Casual, regular or VIP — by the number of receipts in 90 days; the owner can also mark it by hand.", "Ara sıra gelen, düzenli veya VIP — 90 gündeki fiş sayısına göre; sahip elle de işaretleyebilir.", "Ba'zan keluvchi, doimiy yoki VIP — 90 kundagi cheklar soniga qarab; egasi qo'lda ham belgilashi mumkin.")),
+            Gain("sync", T("Общий счётчик", "Жалпы эсептегич", "One shared counter", "Ortak sayaç", "Umumiy hisoblagich"),
+                T("Применения считает сервер — счётчик общий для всех касс; полный возврат чека возвращает применение.", "Колдонууларды сервер эсептейт — эсептегич бардык кассалар үчүн жалпы; чек толук кайтарылса колдонуу кайтарылат.", "The server counts the uses — one counter for all tills; a full return gives the use back.", "Kullanımları sunucu sayar — tüm kasalar için tek sayaç; tam iade kullanımı geri verir.", "Qo'llanishlarni server sanaydi — hisoblagich barcha kassalar uchun umumiy; to'liq qaytarish qo'llanishni qaytaradi.")),
+        ]);
     }
 }

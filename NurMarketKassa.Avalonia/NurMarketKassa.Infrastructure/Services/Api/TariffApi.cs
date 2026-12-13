@@ -6,9 +6,10 @@ using System.Text.Json;
 namespace NurMarketKassa.Services.Api;
 
 /// <summary>Тарифный план из GET public/tariffs/. Решать по <see cref="Code"/> (start / standard / custom), не по имени.
-/// 2026-11-21 (ответ Умара 21.11): YearPrice — plans[].year.price (год = 10 месяцев; null — сервер года не отдал).</summary>
+/// 2026-11-21 (ответ Умара 21.11): YearPrice — plans[].year.price (цена года от сервера; null — сервер года не отдал).
+/// 2026-12-10 (ТЗ бэкенда 10.12): YearDiscountPercent / YearGiftMonths — plans[].year.discount_percent / gift_months (год: −20 % и +1 мес. в подарок); прежнее «год = 10 месяцев» убрано.</summary>
 /// TrialDays — trial_days (пробный период при регистрации: «Мини» 14 дней, остальные 10).
-public sealed record TariffPlan(string Code, string Name, decimal? Price, string? BaseCode, decimal? YearPrice = null, int? TrialDays = null);
+public sealed record TariffPlan(string Code, string Name, decimal? Price, string? BaseCode, decimal? YearPrice = null, int? TrialDays = null, decimal? YearDiscountPercent = null, int? YearGiftMonths = null);
 
 /// <summary>Пакет из GET public/tariffs/ (ai, clients, sales_analytics, restock, salary, debts, service, scales, telegram_bot, shift_analytics, analytics_export).
 /// Цены — только с сервера (временные, владелец меняет их в админке). <see cref="IncludedIn"/> — коды планов, куда пакет входит бесплатно.</summary>
@@ -28,7 +29,7 @@ public sealed record TariffQuoteModule(string Id, string Name, decimal Monthly);
 
 public sealed record TariffQuote(decimal Monthly, decimal Once, decimal Base, IReadOnlyList<TariffQuotePack> Packs, bool StandardCheaper, decimal? StandardPrice,
     string? BasePlan = null, string? Sphere = null, IReadOnlyList<TariffQuoteModule>? Included = null, IReadOnlyList<TariffQuoteModule>? Extra = null, decimal? ExtraMonth = null, decimal? TotalMonth = null,
-    string? PlanAfter = null, IReadOnlyList<string>? Removed = null, decimal? StartPrice = null, string? Period = null, decimal? TotalYear = null, decimal? YearDiscount = null, int? YearPaidMonths = null, decimal? TotalOnce = null)
+    string? PlanAfter = null, IReadOnlyList<string>? Removed = null, decimal? StartPrice = null, string? Period = null, decimal? TotalYear = null, decimal? YearDiscount = null, decimal? TotalOnce = null)
 {
     /// <summary>2026-11-21 (ответ Умара 21.11): после снятия пакета со «Стандарта» сервер возвращает plan_after = "custom" — тариф станет «Своё»: «Старт» + оставшиеся пакеты.</summary>
     public bool BecomesCustom => string.Equals(PlanAfter, "custom", StringComparison.OrdinalIgnoreCase);
@@ -49,7 +50,7 @@ public interface ITariffApi
     /// <summary>2026-11-21: расчёт вместе с модулями (modules[], sphere — можно не передавать: сервер берёт текущие модули и профиль компании). По умолчанию — расчёт без модулей (прежние проверки и заглушки).</summary>
     Task<TariffQuote> QuoteAsync(IReadOnlyList<string> packs, IReadOnlyList<string>? modules, string? sphere, CancellationToken ct = default) => QuoteAsync(packs, ct);
 
-    /// <summary>2026-11-21 (ответ Умара 21.11): + remove[] (снять пакеты, входящие в тариф «Стандарт») и period ("month" | "year"; год = 10 месяцев). По умолчанию — прежний расчёт без снятия.</summary>
+    /// <summary>2026-11-21 (ответ Умара 21.11): + remove[] (снять пакеты, входящие в тариф «Стандарт») и period ("month" | "year"; скидку и подарок года считает сервер). По умолчанию — прежний расчёт без снятия.</summary>
     Task<TariffQuote> QuoteAsync(IReadOnlyList<string> packs, IReadOnlyList<string>? modules, string? sphere, IReadOnlyList<string>? remove, string period, CancellationToken ct = default) =>
         QuoteAsync(packs, modules, sphere, ct);
     Task<TariffOrder> SubmitCustomAsync(IReadOnlyList<string> packs, string idempotencyKey, CancellationToken ct = default);
@@ -153,7 +154,7 @@ public sealed class TariffApi : ITariffApi
         return ParseOrder(TryParse(text) ?? default);
     }
 
-    /// <summary>Тело расчёта и заявки: пакеты + (если заданы) модули, сфера и remove[] (снять пакеты тарифа «Стандарт»); период month | year (год = 10 месяцев, 2026-11-21).
+    /// <summary>Тело расчёта и заявки: пакеты + (если заданы) модули, сфера и remove[] (снять пакеты тарифа «Стандарт»); период month | year (скидку года считает сервер, 2026-11-21).
     /// Нет modules / sphere / remove — полей в теле нет, сервер берёт текущие модули и профиль компании.</summary>
     internal static Dictionary<string, object?> QuoteBody(IReadOnlyList<string> packs, IReadOnlyList<string>? modules, string? sphere, IReadOnlyList<string>? remove = null, string period = "month")
     {
@@ -183,7 +184,9 @@ public sealed class TariffApi : ITariffApi
                         continue;
                     plans.Add(new TariffPlan(code, LocalName(item, "name") ?? code, Dec(item, "price"), Str(item, "base"),
                         item.TryGetProperty("year", out var yr) && yr.ValueKind == JsonValueKind.Object ? Dec(yr, "price") : null,
-                        Dec(item, "trial_days") is { } td && td > 0 ? (int)td : null));
+                        Dec(item, "trial_days") is { } td && td > 0 ? (int)td : null,
+                        item.TryGetProperty("year", out var yr2) && yr2.ValueKind == JsonValueKind.Object ? Dec(yr2, "discount_percent") : null,
+                        item.TryGetProperty("year", out var yr3) && yr3.ValueKind == JsonValueKind.Object && Dec(yr3, "gift_months") is { } gm ? (int)gm : null));
                 }
 
             if (root.TryGetProperty("packs", out var k) && k.ValueKind == JsonValueKind.Array)
@@ -221,11 +224,10 @@ public sealed class TariffApi : ITariffApi
         // 2026-11-21 (живая проверка тарифов на ТЕСТ Стандарт): сервер отдаёт base = 1300 (база «Старта») ДАЖЕ на «Стандарте», а цену ТЕКУЩЕГО тарифа — в base_price (3600); итог total_month считается от base_price.
         // Берём base_price, иначе строка «Основа» в окне «Своё» на Стандарте не сходилась с итогом (1 300 + 0 ≠ 3 600).
         // 2026-11-21 (ответ Умара 21.11): base — цена базового плана (на Стандарте 3600; со снятым пакетом база — «Старт» 1300), start_price — цена «Старта» отдельно; plan_after / removed — во что превратится тариф;
-        // total_year / year_discount / year_paid_months — год = 10 месяцев. Старый ответ (base = «Старт» даже на Стандарте) читается из base_price — запасной путь.
+        // total_year / year_discount — итог года и скидка от сервера (2026-12-10: year_paid_months больше не читается). Старый ответ (base = «Старт» даже на Стандарте) читается из base_price — запасной путь.
         return new TariffQuote(Dec(root, "monthly") ?? 0m, Dec(root, "once") ?? 0m, Dec(root, "base") ?? Dec(root, "base_price") ?? 0m, packs, cheaper, Dec(root, "standard_price"),
             Str(root, "base_plan"), Str(root, "sphere"), QuoteModules(root, "included"), QuoteModules(root, "extra"), Dec(root, "extra_month"), Dec(root, "total_month"),
-            Str(root, "plan_after"), StringList(root, "removed"), Dec(root, "start_price"), Str(root, "period"), Dec(root, "total_year"), Dec(root, "year_discount"),
-            root.ValueKind == JsonValueKind.Object && root.TryGetProperty("year_paid_months", out var ypm) && ypm.ValueKind == JsonValueKind.Number && ypm.TryGetInt32(out var ypmN) ? ypmN : null, Dec(root, "total_once"));
+            Str(root, "plan_after"), StringList(root, "removed"), Dec(root, "start_price"), Str(root, "period"), Dec(root, "total_year"), Dec(root, "year_discount"), Dec(root, "total_once"));
     }
 
     private static List<string> StringList(JsonElement root, string name) =>

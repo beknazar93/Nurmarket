@@ -51,6 +51,8 @@ public partial class OperationsSettingsView
         var enabled = RemovalBadgeCheck.IsChecked == true;
         if (prefs.RemovalBadgeApproval == enabled)
             return;
+        if (RefuseNewEnable(RemovalBadgeCheck, enabled)) // 2026-12-12: без покупки «Операций» новый контроль не включается
+            return;
         if (!ActionGuard.EnsureCanChangeProtection())
         {
             RemovalBadgeCheck.IsChecked = prefs.RemovalBadgeApproval;

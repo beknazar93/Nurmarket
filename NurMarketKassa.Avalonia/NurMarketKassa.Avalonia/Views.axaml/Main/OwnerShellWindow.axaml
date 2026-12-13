@@ -1120,11 +1120,12 @@
                     <!-- Показатели. 2026-10-18, этап О1 (макет Owner): название, число без копеек, строка сравнения
                          «▲ 10 % к вчера на это время (3 900)»; цветных плиток-значков нет. Переходов у показателей нет —
                          карточки не нажимаются. -->
+                    <!-- 2026-12-10 (аудит 10.12, дизайн): на узком окне (ky 1024×640, сенсорный вид) «128 450 сом» обрезалось многоточием — значения лежат во Viewbox (только уменьшение): число целиком, шрифт чуть меньше. -->
                     <Grid x:Name="OverviewKpiGrid" ColumnDefinitions="*,16,*,16,*,16,*">
                         <Border Grid.Column="0" Classes="card">
                             <StackPanel>
                                 <TextBlock x:Name="RevenueLabel" Classes="kpiLabel"/>
-                                <TextBlock x:Name="RevenueValue" Classes="kpiValue" Text="—"/>
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="RevenueValue" Classes="kpiValue" Text="—"/></Viewbox>
                                 <TextBlock x:Name="RevenueDelta" Classes="deltaLine" Text="—"/>
                                 <!-- 2026-12-05: погашенный долг внутри выручки (в смене «без долга» его нет); текст — в коде. -->
                                 <TextBlock x:Name="RevenueNote" Classes="deltaLine" IsVisible="False"/>
@@ -1133,21 +1134,21 @@
                         <Border Grid.Column="2" Classes="card">
                             <StackPanel>
                                 <TextBlock x:Name="ChecksLabel" Classes="kpiLabel"/>
-                                <TextBlock x:Name="ChecksValue" Classes="kpiValue" Text="—"/>
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="ChecksValue" Classes="kpiValue" Text="—"/></Viewbox>
                                 <TextBlock x:Name="ChecksDelta" Classes="deltaLine" Text="—"/>
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="4" Classes="card">
                             <StackPanel>
                                 <TextBlock x:Name="AvgLabel" Classes="kpiLabel"/>
-                                <TextBlock x:Name="AvgValue" Classes="kpiValue" Text="—"/>
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="AvgValue" Classes="kpiValue" Text="—"/></Viewbox>
                                 <TextBlock x:Name="AvgDelta" Classes="deltaLine" Text="—"/>
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="6" Classes="card">
                             <StackPanel>
                                 <TextBlock x:Name="ProfitLabel" Classes="kpiLabel"/>
-                                <TextBlock x:Name="ProfitValue" Classes="kpiValue" Text="—"/>
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="ProfitValue" Classes="kpiValue" Text="—"/></Viewbox>
                                 <TextBlock x:Name="ProfitDelta" Classes="deltaLine" Text="—"/>
                             </StackPanel>
                         </Border>

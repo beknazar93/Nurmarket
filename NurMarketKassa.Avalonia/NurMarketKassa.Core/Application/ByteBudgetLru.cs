@@ -6,12 +6,20 @@ namespace NurMarketKassa.Core.Application;
 /// НЕ потокобезопасен: вызывающий берёт свой замок. Самый свежий ключ не вытесняется никогда (одна огромная картинка остаётся, пока её показывают).</summary>
 public sealed class ByteBudgetLru
 {
-    private readonly int _maxCount;
-    private readonly long _maxBytes;
+    private int _maxCount;
+    private long _maxBytes;
     private readonly LinkedList<string> _order = new();
     private readonly Dictionary<string, (LinkedListNode<string> Node, long Bytes)> _nodes = new(StringComparer.Ordinal);
 
     public ByteBudgetLru(int maxCount, long maxBytes)
+    {
+        _maxCount = Math.Max(1, maxCount);
+        _maxBytes = Math.Max(1, maxBytes);
+    }
+
+    /// <summary>2026-12-10: предел можно сузить после создания (Android: по объёму ОЗУ аппарата, см. AssetPathToBitmapConverter.ConfigureThumbBudget). Лишнее вытесняется при следующем Touch/Trim.
+    /// Не потокобезопасен — вызывающий берёт свой замок, как и для остальных методов.</summary>
+    public void Reconfigure(int maxCount, long maxBytes)
     {
         _maxCount = Math.Max(1, maxCount);
         _maxBytes = Math.Max(1, maxBytes);

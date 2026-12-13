@@ -97,6 +97,8 @@ public sealed class ReceivingDraftLine
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public decimal? CarcassYield { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public decimal? CarcassNet { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CarcassNote { get; set; }
+    /// <summary>2026-12-12 («Учёт мяса», ТЗ 12.12): метка «строка — категория туши»; в старых черновиках нет — null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CarcassSplitTag? CarcassSplit { get; set; }
 }
 
 /// <summary>Файл черновика: шапка приёмки и строки.</summary>

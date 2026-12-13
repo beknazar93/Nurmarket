@@ -25,6 +25,10 @@ public static class PhoneLinkCodes
     public const string Busy = "busy";
     /// <summary>2026-10-27, ревью С-1: скан старше допустимого (телефон прислал время скана, прошло больше 30 с) — в чек не добавлен.</summary>
     public const string Stale = "stale";
+    /// <summary>2026-12-13 (мобилка без интернета): товар с таким штрихкодом уже есть на этом компьютере — второй не заводим.</summary>
+    public const string Exists = "exists";
+    /// <summary>2026-12-13: очередь товаров с телефонов переполнена (ждёт отправки слишком много) — телефон повторит позже.</summary>
+    public const string QueueFull = "queue_full";
 }
 
 /// <summary>Разобранный запрос телефона: одна строка JSON {v, op, phone, ts, nonce, body, sig}. <see cref="Body"/> — СТРОКА
@@ -75,7 +79,8 @@ public sealed class PhoneLinkReply
 }
 
 /// <summary>Сведения о кассе для ответа на hello.</summary>
-public sealed record PhoneLinkHostInfo(string Kassa, string Company8, bool ShiftOpen);
+/// <summary>2026-12-13: IsOwner — отвечает программа владельца, а не касса (у неё нет смены: телефон не показывает «Смена закрыта»; в ответ hello добавляется kind=owner).</summary>
+public sealed record PhoneLinkHostInfo(string Kassa, string Company8, bool ShiftOpen, bool IsOwner = false);
 
 /// <summary>2026-10-27, К-П2: формат сообщений, подпись и вспомогательные функции протокола v1.
 /// Подпись: HMAC-SHA256(key, UTF8("1|"+op+"|"+phone+"|"+ts+"|"+nonce+"|"+sha256hex(UTF8(body)))), key — 32 байта из QR.

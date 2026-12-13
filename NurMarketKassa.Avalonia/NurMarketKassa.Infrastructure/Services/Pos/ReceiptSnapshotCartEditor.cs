@@ -466,6 +466,22 @@ public static partial class ReceiptSnapshotCartEditor
         ApplyRoot(cart, root);
     }
 
+    /// <summary>2026-12-10: код скидочного купона в снимке чека на время оплаты (null — убрать). Серверный режим купонов: тело продажи несёт promo_code, а не скидку на чек (QuickCheckoutBody).
+    /// Поле живёт в чеке только между началом оплаты и её концом; пока чек ждёт отправки в очереди, оно лежит в записи очереди.</summary>
+    public static void PatchPromoCode(ICartService cart, string? code)
+    {
+        EnsureCart(cart);
+        var root = ParseRoot(cart);
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            if (!root.Remove("promo_code"))
+                return;
+        }
+        else
+            root["promo_code"] = code.Trim();
+        ApplyRoot(cart, root);
+    }
+
     public static void PatchOrderDiscount(ICartService cart, string? percent, string? total)
     {
         EnsureCart(cart);

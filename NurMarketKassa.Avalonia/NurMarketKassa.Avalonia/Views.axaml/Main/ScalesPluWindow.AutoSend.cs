@@ -44,7 +44,7 @@ public partial class ScalesPluWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Автоотправка на весы: сбой: {ex}", "SCALES");
-            return new ScaleAutoSendResult(false, 0, ex.Message, true);
+            return new ScaleAutoSendResult(false, 0, ServerOutageMonitor.DeviceFailureText(ex), true);
         }
         finally
         {

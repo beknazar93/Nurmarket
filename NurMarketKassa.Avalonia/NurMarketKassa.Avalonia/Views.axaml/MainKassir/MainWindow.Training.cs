@@ -274,6 +274,8 @@ public partial class MainWindow
             StopCoachTour();
             NavigateKnowledgeBase();
         };
+        _coachOverlay.OpenPlanRequested += () => // 2026-12-13: экран «Ваш тариф «Старт»» поверх кассы; обучение остаётся на последнем шаге
+            _ = NurMarketKassa.AvaloniaHost.Views.Dialogs.StartPlanWindow.ShowAndActAsync(this);
         _coachEngine.Changed += OnCoachStepChanged;
         _viewModel.PropertyChanged += OnCoachViewModelChanged;
         _viewModel.Basket.Lines.CollectionChanged += OnCoachBasketChanged;

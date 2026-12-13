@@ -110,6 +110,8 @@ public sealed class BadLinkPaymentTests : IDisposable
                 ["id"] = "local-" + i,
                 ["product_id"] = Guid.NewGuid().ToString(),
                 ["sale_package_id"] = Guid.NewGuid().ToString(),
+                // 2026-12-11: штука из пачки теперь уходит быстрым путём (sale_package) — старый путь держит пачка вместе с размером/цветом.
+                ["server_variant_id"] = Guid.NewGuid().ToString(),
                 ["server_is_weight"] = false,
                 ["product_name"] = name + " " + i,
                 ["quantity"] = 1,

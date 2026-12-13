@@ -16,7 +16,7 @@
     <DefineConstants>$(DefineConstants);NURPORTABLE</DefineConstants>
     <!-- 2026-11-06: В4 А5-20 — метка времени нажатия клавиши для HID-сканера на Linux берётся у закрытого API ввода Avalonia (LinuxRawKeyClock), как в проекте Android. -->
     <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
-    <Version>1.18.6</Version>
+    <Version>1.18.7</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <ApplicationIcon>..\NurMarketKassa.Avalonia\Assets\app-icon.ico</ApplicationIcon>
@@ -40,6 +40,8 @@
     <Compile Include="Portable\**\*.cs" />
     <!-- Заменены своими файлами из Portable\ -->
     <Compile Remove="$(HostDir)Controls\WebView2Host.cs" />
+    <!-- 2026-12-12: камера как сканер в Windows (WebView2 + getUserMedia) — только Windows; на Linux кнопки камеры нет. -->
+    <Compile Remove="$(HostDir)Services\WindowsCamera\**\*.cs" />
   </ItemGroup>
 
   <ItemGroup>

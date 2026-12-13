@@ -1,5 +1,5 @@
 {
- "version": "2026-11-19",
+ "version": "2026-12-11",
  "language": "uz",
  "sections": [
   {
@@ -34,7 +34,7 @@
          "caption": "Kassaning asosiy ekrani: chapda katalog, o'ngda chek"
         },
         {
-         "file": "anim-sale.gif",
+         "file": "anim-sale.webp",
          "caption": "Animatsiya: 4 qadamda sotuv"
         }
        ]
@@ -881,7 +881,7 @@
          "caption": "Ega dasturidagi «Umumiy ko'rinish»"
         },
         {
-         "file": "anim-owner.gif",
+         "file": "anim-owner.webp",
          "caption": "Animatsiya: ega dasturini qanday ochish"
         }
        ]
@@ -994,7 +994,7 @@
          "caption": "Qaytarish: cheklar ro'yxati"
         },
         {
-         "file": "anim-return.gif",
+         "file": "anim-return.webp",
          "caption": "Animatsiya: butun chekni qaytarish"
         }
        ]
@@ -1078,7 +1078,7 @@
       {
        "id": "смена-и-касса-как-закрыть-смену-и-что-показывает-отчёт",
        "title": "Smenani qanday yopish va hisobot nimani ko'rsatadi",
-       "text": "Шаг 1. Yuqori paneldagi «Smenani yopish» tugmasini bosing (agar chekda mahsulotlar qolgan bo'lsa, kassa tasdiqlashni so'raydi).\nШаг 2. «Smenani yopish (Z-hisobot)» oynasi ochiladi: «Boshlang'ich summa», «Jami sotuvlar», «Naqd», «Naqdsiz», «Tizim bo'yicha qoldiq».\nШаг 3. Naqd pulni qayta sanang va summani «Kassadagi haqiqiy qoldiq» maydoniga kiriting — kassa «Farq»ni ko'rsatadi.\nШаг 4. «Smenani yopish» tugmasini bosing.\nШаг 5. «Smenani ko'rish» ochiladi: tushum, sotuvlar, naqd, naqdsiz, qarz, qaytarishlar, hisobdan chiqarishlar, xarajat, qarzlar to'lovi, chegirmalar, «Smena bo'yicha pul qutisi» (kirim va chiqimlar) va sotilgan mahsulotlar.\nШаг 6. Hisobotni chop etish uchun «Chop etish» tugmasini bosing yoki oynani «Yopish» tugmasi bilan yoping.\nВажно: Agar egasi uchun Telegram-bot ulangan bo'lsa, smena xulosasi egaga avtomatik yuboriladi. «Start» tarifida hisobotning kengaytirilgan qatorlari (qaytarishlar, hisobdan chiqarishlar, xarajat, chegirmalar) Marketpleys → «Qo'shimcha funksiyalar» orqali ochiladi.",
+       "text": "Шаг 1. Yuqori paneldagi «Smenani yopish» tugmasini bosing (agar chekda mahsulotlar qolgan bo'lsa, kassa tasdiqlashni so'raydi).\nШаг 2. «Smenani yopish (Z-hisobot)» oynasi ochiladi: «Boshlang'ich summa», «Jami sotuvlar», «Naqd», «Naqdsiz», «Tizim bo'yicha qoldiq».\nШаг 3. Naqd pulni qayta sanang va summani «Kassadagi haqiqiy qoldiq» maydoniga kiriting — kassa «Farq»ni ko'rsatadi.\nШаг 4. «Smenani yopish» tugmasini bosing.\nШаг 5. «Smenani ko'rish» ochiladi: tushum, sotuvlar, naqd, naqdsiz, qarz, qaytarishlar, hisobdan chiqarishlar, xarajat, qarzlar to'lovi, chegirmalar, «Smena bo'yicha pul qutisi» (kirim va chiqimlar) va sotilgan mahsulotlar.\nШаг 6. Hisobotni chop etish uchun «Chop etish» tugmasini bosing yoki oynani «Yopish» tugmasi bilan yoping.\nВажно: Agar egasi uchun Telegram-bot ulangan bo'lsa, smena xulosasi egaga avtomatik yuboriladi. «Start» tarifida hisobotning kengaytirilgan qatorlari (qaytarishlar, hisobdan chiqarishlar, xarajat, chegirmalar) Marketpleysdagi kerakli funksiya kartochkasi orqali ochiladi.",
        "keywords": [
         "smenani yopish",
         "z-hisobot",
@@ -1808,7 +1808,7 @@
       {
        "id": "клиенты-и-долги-как-подключить-бонусную-программу",
        "title": "Bonus dasturini qanday ulash",
-       "text": "Шаг 1. ☰ → «Tizim» → «Marketpleys»ni oching va «Qo'shimcha funksiyalar» varag'iga o'ting.\nШаг 2. «Sodiqlik dasturi» kartasida «Faollashtirish» tugmasini bosing va seriya raqamini kiriting.\nШаг 3. So'ng Sozlamalar → «Operatsiyalar» → «Sodiqlik dasturi»ni oching.\nШаг 4. «Chek summasidan bonus foizi»ni kiriting.\nВажно: 1 bonus = 1 so'm. Bonuslar chegirmalardan keyingi chek summasidan hisoblanadi va faqat shu kassada saqlanadi. Mijoz balansi «Mijozlar» bo'limidagi «Bonuslar» ustunida ko'rinadi.",
+       "text": "Шаг 1. ☰ → «Tizim» → «Marketpleys»ni oching.\nШаг 2. «Sodiqlik dasturi» kartochkasida «Ulash» (yoki «Faollashtirish») tugmasini bosing; kassa seriya raqamini so'rasa — kiriting.\nШаг 3. So'ng Sozlamalar → «Operatsiyalar» → «Sodiqlik dasturi»ni oching.\nШаг 4. «Chek summasidan bonus foizi»ni kiriting.\nВажно: 1 bonus = 1 so'm. Bonuslar chegirmalardan keyingi chek summasidan hisoblanadi va faqat shu kassada saqlanadi. Mijoz balansi «Mijozlar» bo'limidagi «Bonuslar» ustunida ko'rinadi.",
        "keywords": [
         "bonuslar",
         "bonus dasturi",
@@ -1952,7 +1952,7 @@
       {
        "id": "отчёты-и-аналитика-как-выгрузить-отчёт-в-excel-или-word",
        "title": "Hisobotni Excel yoki Word formatida qanday yuklab olish",
-       "text": "Шаг 1. «Moliya», «Sotuvlar» yoki «ABC tahlili»ni oching (☰ → «Ma'lumot va mijozlar»).\nШаг 2. Kerakli davrni tanlang.\nШаг 3. Yuqori qatordagi «Excel» yoki «Word» tugmasini bosing.\nШаг 4. Faylni saqlash uchun papkani tanlang.\nВажно: «Start» tarifida Excel va Word formatida yuklab olish Marketpleys → «Qo'shimcha funksiyalar» orqali faollashtiriladi.",
+       "text": "Шаг 1. «Moliya», «Sotuvlar» yoki «ABC tahlili»ni oching (☰ → «Ma'lumot va mijozlar»).\nШаг 2. Kerakli davrni tanlang.\nШаг 3. Yuqori qatordagi «Excel» yoki «Word» tugmasini bosing.\nШаг 4. Faylni saqlash uchun papkani tanlang.\nВажно: «Start» tarifida Excel va Word formatida yuklab olish Marketpleysdagi kerakli funksiya kartochkasi orqali faollashtiriladi.",
        "keywords": [
         "excel",
         "word",
@@ -1969,7 +1969,7 @@
       {
        "id": "отчёты-и-аналитика-как-подключить-телеграм-бот-отчётов-владе",
        "title": "Egaga hisobot yuboradigan Telegram botni qanday ulash",
-       "text": "Шаг 1. egasi dasturida: «Sozlamalar» → «Operatsiyalar» → «Egasi uchun Telegram-bot» → «Botni ulash (bosqichma-bosqich)»ni oching.\nШаг 2. Sozlash yordamchisining 1-qadami: «BotFather'ni ochish» tugmasini bosing, /newbot buyrug'ini yuboring, botga nom o'ylab toping va tokenni oling.\nШаг 3. Tokenni qo'ying («Buferdan qo'yish») va «Tokenni tekshirish» tugmasini bosing.\nШаг 4. «Mening botimni ochish» tugmasini bosing, Telegram'da «Start»ni bosing, so'ng «Qabul qiluvchini aniqlash» tugmasini bosing.\nШаг 5. «Sinov xabarini yuborish» tugmasini bosing, «Smena yopilganda hisobot yuborish» va «Telegram'dagi buyruqlarga javob berish»ni yoqing, «Tayyor» tugmasini bosing.\nВажно: Buyruqlar: /segodnya, /nedelya, /top, /abc, /sezon, /soveti, /zakaz, /ostatki, /dolgi. Bot faqat kassa yoqilgan paytda javob beradi. «Start» tarifida bot Marketpleys → «Qo'shimcha funksiyalar» orqali faollashtiriladi.",
+       "text": "Шаг 1. egasi dasturida: «Sozlamalar» → «Operatsiyalar» → «Egasi uchun Telegram-bot» → «Botni ulash (bosqichma-bosqich)»ni oching.\nШаг 2. Sozlash yordamchisining 1-qadami: «BotFather'ni ochish» tugmasini bosing, /newbot buyrug'ini yuboring, botga nom o'ylab toping va tokenni oling.\nШаг 3. Tokenni qo'ying («Buferdan qo'yish») va «Tokenni tekshirish» tugmasini bosing.\nШаг 4. «Mening botimni ochish» tugmasini bosing, Telegram'da «Start»ni bosing, so'ng «Qabul qiluvchini aniqlash» tugmasini bosing.\nШаг 5. «Sinov xabarini yuborish» tugmasini bosing, «Smena yopilganda hisobot yuborish» va «Telegram'dagi buyruqlarga javob berish»ni yoqing, «Tayyor» tugmasini bosing.\nВажно: Buyruqlar: /segodnya, /nedelya, /top, /abc, /sezon, /soveti, /zakaz, /ostatki, /dolgi. Bot faqat kassa yoqilgan paytda javob beradi. «Start» tarifida bot Marketpleysdagi kerakli funksiya kartochkasi orqali faollashtiriladi.",
        "keywords": [
         "telegram",
         "bot",
@@ -2066,7 +2066,7 @@
       {
        "id": "сотрудники-как-посмотреть-табель-сотрудников",
        "title": "Xodimlar tabelini qanday ko'rish",
-       "text": "Шаг 1. ☰ → «Ish» → «Xodimlar tabeli» bo'limini oching (ega dasturida — «Tabel»).\nШаг 2. «Belgilar» varag'i: oy kunlari bo'yicha jadval, «Oldingi oy» / «Keyingi oy» o'tkazgichlari. Xodimni belgilash uchun kun katagini bosing: «Kunlik soat», «Izoh (ixtiyoriy)», «Saqlash»; «Belgini olib tashlash» belgini o'chiradi.\nШаг 3. «Bugun hammani keldi deb belgilash» — bitta tugma bilan; «Kechagini nusxalash» — kechagi belgilarni bugunga ko'chiradi.\nШаг 4. «O'zgarishlar jurnali» — belgilardagi oxirgi 150 ta o'zgarish.\nШаг 5. «Smena yakunlari» varag'i: har bir kassir bo'yicha «Smenalar», «Kunlar», «Jami soat», «O'rtacha smena», «Tushum», «Birinchi — oxirgi smena».\nВажно: Belgilarni ega qo'yadi, qolganlar faqat ko'radi. Avtobelgini Sozlamalar → «Operatsiyalar» yoqadi («Kassir smenani ochganda» yoki «Kassaga kirganda»): kassa kelgan vaqti bilan «Keldi» belgisini o'zi qo'yadi, egasining qo'lda qo'ygan belgisi doim ustun. Belgilar shu kompyuterda saqlanadi, maoshga ta'sir qilmaydi. Faqat yopilgan smenalar hisoblanadi. Tabel pullik «Xodimlar hisobi» qo'shimcha xizmatiga kiradi (Marketpleys → «Qo'shimcha funksiyalar»).",
+       "text": "Шаг 1. ☰ → «Ish» → «Xodimlar tabeli» bo'limini oching (ega dasturida — «Tabel»).\nШаг 2. «Belgilar» varag'i: oy kunlari bo'yicha jadval, «Oldingi oy» / «Keyingi oy» o'tkazgichlari. Xodimni belgilash uchun kun katagini bosing: «Kunlik soat», «Izoh (ixtiyoriy)», «Saqlash»; «Belgini olib tashlash» belgini o'chiradi.\nШаг 3. «Bugun hammani keldi deb belgilash» — bitta tugma bilan; «Kechagini nusxalash» — kechagi belgilarni bugunga ko'chiradi.\nШаг 4. «O'zgarishlar jurnali» — belgilardagi oxirgi 150 ta o'zgarish.\nШаг 5. «Smena yakunlari» varag'i: har bir kassir bo'yicha «Smenalar», «Kunlar», «Jami soat», «O'rtacha smena», «Tushum», «Birinchi — oxirgi smena».\nВажно: Belgilarni ega qo'yadi, qolganlar faqat ko'radi. Avtobelgini Sozlamalar → «Operatsiyalar» yoqadi («Kassir smenani ochganda» yoki «Kassaga kirganda»): kassa kelgan vaqti bilan «Keldi» belgisini o'zi qo'yadi, egasining qo'lda qo'ygan belgisi doim ustun. Belgilar shu kompyuterda saqlanadi, maoshga ta'sir qilmaydi. Faqat yopilgan smenalar hisoblanadi. Tabel pullik «Xodimlar hisobi» qo'shimcha xizmatiga kiradi (Marketpleys, kerakli funksiya kartochkasi).",
        "keywords": [
         "tabel",
         "табель",
@@ -2187,7 +2187,7 @@
       {
        "id": "настройки-и-оборудование-как-отправить-весовые-товары-на-вес",
        "title": "Vaznli mahsulotlarni yorliq chop etadigan tarozilarga qanday yuborish",
-       "text": "Шаг 1. «Sozlamalar» → «Tarozilar» (egasi dasturi) bo'limida «Yorliqli tarozi» varag'ini oching.\nШаг 2. Tarozining «Sozlash…» tugmasini (yoki «+ Tarozi qo‘shish») bosing, markani — «Shtrix-PRINT (Shtrix-M)», «Rongta», «TM-30F (Dahua)» yoki «AI tarozi» — tanlang, manzilni kiriting, «Aloqani tekshirish» va «Saqlash»ni bosing.\nШаг 3. Shu tarozining «Tovarlarni yuborish» tugmasini bosing.\nШаг 4. «Tovarlarni taroziga yuborish» oynasida mahsulotlarni belgilang («Barchasini tanlash» / «Tanlovni bekor qilish»), kerak bo'lsa «Boshlang'ich PLU:»ni kiriting.\nШаг 5. «Taroziga yuborish» tugmasini bosing yoki faylni taroziga qo'lda yuklash uchun «CSV saqlash» tugmasini bosing.\nВажно: «Start» tarifida taroziga yuborish — pullik qo'shimcha xizmat (Marketpleys → «Qo'shimcha funksiyalar»). Barcha tarozilar bo'yicha to'liq qo'llanma — «Tarozilar» bo'limida. Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
+       "text": "Шаг 1. «Sozlamalar» → «Tarozilar» (egasi dasturi) bo'limida «Yorliqli tarozi» varag'ini oching.\nШаг 2. Tarozining «Sozlash…» tugmasini (yoki «+ Tarozi qo‘shish») bosing, markani — «Shtrix-PRINT (Shtrix-M)», «Rongta», «TM-30F (Dahua)» yoki «AI tarozi» — tanlang, manzilni kiriting, «Aloqani tekshirish» va «Saqlash»ni bosing.\nШаг 3. Shu tarozining «Tovarlarni yuborish» tugmasini bosing.\nШаг 4. «Tovarlarni taroziga yuborish» oynasida mahsulotlarni belgilang («Barchasini tanlash» / «Tanlovni bekor qilish»), kerak bo'lsa «Boshlang'ich PLU:»ni kiriting.\nШаг 5. «Taroziga yuborish» tugmasini bosing yoki faylni taroziga qo'lda yuklash uchun «CSV saqlash» tugmasini bosing.\nВажно: «Start» tarifida taroziga yuborish — pullik qo'shimcha xizmat (Marketpleys, kerakli funksiya kartochkasi). Barcha tarozilar bo'yicha to'liq qo'llanma — «Tarozilar» bo'limida. Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
        "keywords": [
         "plu",
         "tarozi shtrix",
@@ -2290,7 +2290,7 @@
       {
        "id": "настройки-и-оборудование-как-сменить-язык-интерфейса",
        "title": "Interfeys tilini qanday o'zgartirish",
-       "text": "Шаг 1. ☰ → «Sozlamalar» → «Ekran» bo'limini oching.\nШаг 2. «Kassir ekrani tili» ro'yxatidan «Ruscha», «Qirg'izcha», «Turkcha», «O'zbekcha» yoki «Inglizcha»ni tanlang.\nШаг 3. Til darhol, qayta ishga tushirmasdan o'zgaradi.\nВажно: Rus va qirg'iz tillari bepul; ingliz, turk va o'zbek tillari — pullik «Til paketi» (Marketpleys → «Qo'shimcha funksiyalar»).",
+       "text": "Шаг 1. ☰ → «Sozlamalar» → «Ekran» bo'limini oching.\nШаг 2. «Kassir ekrani tili» ro'yxatidan «Ruscha», «Qirg'izcha», «Turkcha», «O'zbekcha» yoki «Inglizcha»ni tanlang.\nШаг 3. Til darhol, qayta ishga tushirmasdan o'zgaradi.\nВажно: Barcha tillar — rus, qirg'iz, ingliz, turk va o'zbek — har qanday tarifda bepul.",
        "keywords": [
         "til",
         "язык",
@@ -2405,8 +2405,8 @@
       },
       {
        "id": "настройки-и-оборудование-как-активировать-платную-доп-функци",
-       "title": "Pullik qo'shimcha funksiyani qanday faollashtirish",
-       "text": "Шаг 1. ☰ → «Tizim» → «Marketpleys» bo'limini oching va «Qo'shimcha funksiyalar» varag'iga o'ting.\nШаг 2. Kerakli kartani toping (masalan, «Sodiqlik dasturi», «Xodimlar hisobi», «Til paketi», «Egasi uchun Telegram-bot»).\nШаг 3. «Faollashtirish» tugmasini bosing va NMK-XXXX-XXXX-XXXX ko'rinishidagi seriya raqamini kiriting.\nШаг 4. «Faollashtirish» tugmasini bosing — kartada «Faollashtirildi» belgisi paydo bo'ladi.",
+       "title": "Pullik funksiyani qanday ulash",
+       "text": "Шаг 1. ☰ → «Tizim» → «Marketpleys» bo'limini oching.\nШаг 2. Kerakli funksiya kartochkasini toping (masalan, «Sodiqlik dasturi», «Xodimlar hisobi», «Egasi uchun Telegram-bot»).\nШаг 3. «Ulash» tugmasini bosing (ayrim kartochkalarda — «Faollashtirish»). Kassa NMK-XXXX-XXXX-XXXX ko'rinishidagi seriya raqamini so'rasa — kiriting.\nШаг 4. Ulangandan keyin kartochkada «Ulandi» (yoki «Faollashtirildi») belgisi paydo bo'ladi.",
        "keywords": [
         "bozor",
         "marketpleys",
@@ -2499,7 +2499,7 @@
       {
        "id": "весы-с-чего-начать-какие-бывают-весы-и-где-их-настройки",
        "title": "Nimadan boshlash kerak: tarozi turlari va ularning sozlamalari qayerda",
-       "text": "Kassa ikki turdagi tarozi bilan ishlaydi.\n1) Kassadagi tarozi — mahsulotni sotuv paytida tortadi. Kabel orqali COM portga (yoki Windows COM port deb ko'radigan USB adapterga) ulanadi; og'irlik «Mahsulotni tortish» oynasiga keladi.\n2) Yorliq chop etadigan tarozilar — Shtrix-PRINT (Shtrix-M), Rongta, TM-30F (Dahua) va «AI tarozi». Kassa ularga vaznli mahsulotlar ro'yxatini (PLU) yuboradi, tarozi shtrix-kodli yorliq chop etadi, kassa esa bu yorliqni skaner bilan o'qiydi.\nШаг 1. ☰ → «Sozlamalar» → «Tarozilar» bo'limini oching. Yuqorida to'rtta varaq bor.\nШаг 2. «Kassadagi tarozi» — «Tarozi so'rovini yoqish» va COM port sozlamalari.\nШаг 3. «Yorliqli tarozi» — «Do‘kondagi tarozilar» ro'yxati (har bir tarozining o'z nomi, markasi, manzili va kategoriyalari bor), «+ Tarozi qo‘shish» tugmasi, pastroqda esa «Tarozi shtrix-kodda nimani chop etadi».\nШаг 4. «Shtrix-kod: vazn / summa» — kassa yorliqlarni qanday o'qiydi: har bir 20–29 prefiks uchun vazn yoki summa va «Yorliq bo‘yicha sozlash».\nШаг 5. «Narx tablosi» — xaridor uchun narx displeyi (bu tarozi emas).\nШаг 6. «Kassadagi tarozi» va «Narx tablosi» varaqlarida o'zgartirgandan keyin sahifa pastidagi «Saqlash» tugmasini bosing. Yorliqli tarozilar o'z sozlamalari oynasida saqlanadi.\nВажно: tarozilarga narx yuborish «Standart» tarifiga kiradi; «Start», «Mini» va «O'zimniki» tariflarida u alohida ulanadi (Marketpleys → «Qo'shimcha funksiyalar» → «Tarozi»), avval foydalanganlarga 30 kun kirish beriladi. Kassada tortish va «Shtrix-kod: vazn / summa» bo'limi bepul. Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
+       "text": "Kassa ikki turdagi tarozi bilan ishlaydi.\n1) Kassadagi tarozi — mahsulotni sotuv paytida tortadi. Kabel orqali COM portga (yoki Windows COM port deb ko'radigan USB adapterga) ulanadi; og'irlik «Mahsulotni tortish» oynasiga keladi.\n2) Yorliq chop etadigan tarozilar — Shtrix-PRINT (Shtrix-M), Rongta, TM-30F (Dahua) va «AI tarozi». Kassa ularga vaznli mahsulotlar ro'yxatini (PLU) yuboradi, tarozi shtrix-kodli yorliq chop etadi, kassa esa bu yorliqni skaner bilan o'qiydi.\nШаг 1. ☰ → «Sozlamalar» → «Tarozilar» bo'limini oching. Yuqorida to'rtta varaq bor.\nШаг 2. «Kassadagi tarozi» — «Tarozi so'rovini yoqish» va COM port sozlamalari.\nШаг 3. «Yorliqli tarozi» — «Do‘kondagi tarozilar» ro'yxati (har bir tarozining o'z nomi, markasi, manzili va kategoriyalari bor), «+ Tarozi qo‘shish» tugmasi, pastroqda esa «Tarozi shtrix-kodda nimani chop etadi».\nШаг 4. «Shtrix-kod: vazn / summa» — kassa yorliqlarni qanday o'qiydi: har bir 20–29 prefiks uchun vazn yoki summa va «Yorliq bo‘yicha sozlash».\nШаг 5. «Narx tablosi» — xaridor uchun narx displeyi (bu tarozi emas).\nШаг 6. «Kassadagi tarozi» va «Narx tablosi» varaqlarida o'zgartirgandan keyin sahifa pastidagi «Saqlash» tugmasini bosing. Yorliqli tarozilar o'z sozlamalari oynasida saqlanadi.\nВажно: tarozilarga narx yuborish «Standart» tarifiga kiradi; «Start», «Mini» va «O'zimniki» tariflarida u alohida ulanadi (Marketpleys → «Tarozi» kartochkasi), avval foydalanganlarga 30 kun kirish beriladi. Kassada tortish va «Shtrix-kod: vazn / summa» bo'limi bepul. Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
        "keywords": [
         "tarozi",
         "tarozi sozlamalari",
@@ -3007,7 +3007,7 @@
       {
        "id": "весы-как-отправить-товары-на-весы-окно-весы",
        "title": "Mahsulotlarni taroziga qanday yuborish: «Tovarlarni taroziga yuborish» oynasi",
-       "text": "Шаг 1. «Sozlamalar» → «Tarozilar» (egasi dasturi) → «Yorliqli tarozi» varag'ini oching va kerakli tarozining «Tovarlarni yuborish» tugmasini bosing. «Tovarlarni taroziga yuborish» oynasi ochiladi.\nШаг 2. Yuqorida — tarozilar ro'yxati (tarozini almashtiradi), uning ostida marka, manzil, yuborish usuli va oxirgi aloqa tekshiruvi. «Aloqani tekshirish» — hozir tekshirish, «O‘zgartirish…» — shu tarozi sozlamalari oynasi.\nШаг 3. Jadvalda — «Vaznli mahsulot» yoqilgan barcha mahsulotlar: «Mahsulot», «PLU», «Kategoriya», «Birl.», «Narx», «Natija». Shu tarozi kategoriyalaridagi mahsulotlar (yoki o'tgan safar belgilanganlar) belgilangan. «Qidirish: nomi, PLU yoki kod» maydoni va kategoriyalar ro'yxati jadvalni qisqartiradi; «Barchasini tanlash» / «Tanlovni bekor qilish» ko'rinib turgan qatorlarga ta'sir qiladi; yonida «Belgilangan: M dan N» yoziladi.\nШаг 4. «Tovarga doimiy PLU» — har bir tovarning o'z PLU raqami bor, u keyingi yuborishlarda, tovar qo'shishda, qidiruv va saralashda o'zgarmaydi. Yangi tovar «Boshlang'ich PLU:»dan eng kichik bo'sh raqamni oladi (yuborilgunga qadar kursivda ko'rinadi). Raqamni PLU ustunida tuzatish mumkin — yuborishda kassa tovarni ko'chiradi, tarozi tugmalarini yangi raqamga o'tkazadi va eski katakni tozalaydi.\nШаг 5. To'g'ridan-to'g'ri yuborishda (Shtrix-PRINT «To‘g‘ridan-to‘g‘ri tarmoq orqali» va TM-30F) «ShKdagi kod» ustuni va «Yorliq shtrix-kodi…» tugmasi ko'rinadi; Shtrix-PRINT to'g'ridan-to'g'ri bo'lsa — yana «Tugma» ustuni.\nШаг 6. Pastda «Kassa yorliqlarni o‘qiydi: 20 — vazn · 21 — summa…» qatori va «Yorliq bo‘yicha sozlash…» tugmasi — chekdagi summa yorliq bilan mos kelmasa.\nШаг 7. «Taroziga yuborish»ni bosing. «Natija» ustunida har bir qator uchun «✓ yuborildi» (server orqali — «✓ serverga uzatildi») yoki sababi, yakun — pastki qatorda. «CSV saqlash» (TM-30F da — «Faylni saqlash ▾») ro'yxatni faylga saqlaydi.\nВажно: Shtrix-PRINT ga to'g'ridan-to'g'ri yuborishda tarozida dasturlash rejimi ochiq bo'lsa, kassa «Tarozi band» deb javob beradi — tarozini oddiy rejimga o'tkazing. «Start» tarifida taroziga yuborish — pullik qo'shimcha funksiya (Marketpleys → «Qo'shimcha funksiyalar»). Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
+       "text": "Шаг 1. «Sozlamalar» → «Tarozilar» (egasi dasturi) → «Yorliqli tarozi» varag'ini oching va kerakli tarozining «Tovarlarni yuborish» tugmasini bosing. «Tovarlarni taroziga yuborish» oynasi ochiladi.\nШаг 2. Yuqorida — tarozilar ro'yxati (tarozini almashtiradi), uning ostida marka, manzil, yuborish usuli va oxirgi aloqa tekshiruvi. «Aloqani tekshirish» — hozir tekshirish, «O‘zgartirish…» — shu tarozi sozlamalari oynasi.\nШаг 3. Jadvalda — «Vaznli mahsulot» yoqilgan barcha mahsulotlar: «Mahsulot», «PLU», «Kategoriya», «Birl.», «Narx», «Natija». Shu tarozi kategoriyalaridagi mahsulotlar (yoki o'tgan safar belgilanganlar) belgilangan. «Qidirish: nomi, PLU yoki kod» maydoni va kategoriyalar ro'yxati jadvalni qisqartiradi; «Barchasini tanlash» / «Tanlovni bekor qilish» ko'rinib turgan qatorlarga ta'sir qiladi; yonida «Belgilangan: M dan N» yoziladi.\nШаг 4. «Tovarga doimiy PLU» — har bir tovarning o'z PLU raqami bor, u keyingi yuborishlarda, tovar qo'shishda, qidiruv va saralashda o'zgarmaydi. Yangi tovar «Boshlang'ich PLU:»dan eng kichik bo'sh raqamni oladi (yuborilgunga qadar kursivda ko'rinadi). Raqamni PLU ustunida tuzatish mumkin — yuborishda kassa tovarni ko'chiradi, tarozi tugmalarini yangi raqamga o'tkazadi va eski katakni tozalaydi.\nШаг 5. To'g'ridan-to'g'ri yuborishda (Shtrix-PRINT «To‘g‘ridan-to‘g‘ri tarmoq orqali» va TM-30F) «ShKdagi kod» ustuni va «Yorliq shtrix-kodi…» tugmasi ko'rinadi; Shtrix-PRINT to'g'ridan-to'g'ri bo'lsa — yana «Tugma» ustuni.\nШаг 6. Pastda «Kassa yorliqlarni o‘qiydi: 20 — vazn · 21 — summa…» qatori va «Yorliq bo‘yicha sozlash…» tugmasi — chekdagi summa yorliq bilan mos kelmasa.\nШаг 7. «Taroziga yuborish»ni bosing. «Natija» ustunida har bir qator uchun «✓ yuborildi» (server orqali — «✓ serverga uzatildi») yoki sababi, yakun — pastki qatorda. «CSV saqlash» (TM-30F da — «Faylni saqlash ▾») ro'yxatni faylga saqlaydi.\nВажно: Shtrix-PRINT ga to'g'ridan-to'g'ri yuborishda tarozida dasturlash rejimi ochiq bo'lsa, kassa «Tarozi band» deb javob beradi — tarozini oddiy rejimga o'tkazing. «Start» tarifida taroziga yuborish — pullik qo'shimcha funksiya (Marketpleys, kerakli funksiya kartochkasi). Tarozilarga narx yuborish — egasining dasturida (kassada bunday imkoniyat yo'q).",
        "keywords": [
         "taroziga yuborish",
         "taroziga yuklash",
@@ -3449,7 +3449,7 @@
       {
        "id": "частые-вопросы-кассир-не-видит-раздел-меню-почему",
        "title": "Kassir menyu bo'limini ko'rmayapti — nega?",
-       "text": "Шаг 1. «Standart» tarifidan boshlab ombor, sotuvlar, moliya, ish haqi, ABC, mijozlar va ombor to'ldirish kassada emas, «NurCRM Egasi» dasturida (ish stolidagi yorliq) joylashgan.\nШаг 2. Qolgan bo'limlar faqat xodimda huquqlar bo'lsa ko'rinadi — huquqlar NurCRM'da (veb-panelda) har bir xodimga alohida beriladi.\nШаг 3. Ba'zi bo'limlar faqat qo'shimcha funksiya faollashtirilgandan keyin ochiladi (Marketpleys → «Qo'shimcha funksiyalar»).\nШаг 4. Huquqlar o'zgartirilgandan keyin kassaga qayta kiring.",
+       "text": "Шаг 1. «Standart» tarifidan boshlab ombor, sotuvlar, moliya, ish haqi, ABC, mijozlar va ombor to'ldirish kassada emas, «NurCRM Egasi» dasturida (ish stolidagi yorliq) joylashgan.\nШаг 2. Qolgan bo'limlar faqat xodimda huquqlar bo'lsa ko'rinadi — huquqlar NurCRM'da (veb-panelda) har bir xodimga alohida beriladi.\nШаг 3. Ba'zi bo'limlar faqat qo'shimcha funksiya faollashtirilgandan keyin ochiladi (Marketpleys, kerakli funksiya kartochkasi).\nШаг 4. Huquqlar o'zgartirilgandan keyin kassaga qayta kiring.",
        "keywords": [
         "bo'lim yo'q",
         "ruxsat",

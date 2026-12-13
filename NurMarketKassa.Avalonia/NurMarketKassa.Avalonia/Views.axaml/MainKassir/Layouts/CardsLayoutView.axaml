@@ -390,7 +390,7 @@
                 <!-- Второстепенные действия. 2026-10-19, К1: подписи переносятся на 2 строки («Кийинкиге калтыруу»,
                      «Кошумча кызмат» по-кыргызски обрезались «…»). -->
                 <UniformGrid Grid.Row="6" Columns="4" Margin="0,0,0,10">
-                    <Button Classes="lx-btn" Margin="0,0,4,0" Padding="4,0" Command="{Binding Basket.DeferCartCommand}"
+                    <Button Classes="lx-btn" Margin="0,0,4,0" Padding="4,0" Command="{Binding Basket.DeferCartCommand}" IsVisible="{Binding Basket.CanHoldReceipt}"
                             ToolTip.Tip="{DynamicResource csh.cart.deferTooltip}">
                         <StackPanel Spacing="2">
                             <PathIcon Data="{StaticResource IconPauseCircle}" Width="16" Height="16" HorizontalAlignment="Center"/>
@@ -416,8 +416,8 @@
                         </StackPanel>
                         <Button.Flyout>
                             <MenuFlyout Placement="TopEdgeAlignedRight">
-                                <MenuItem Header="{DynamicResource csh.cart.restore}" Command="{Binding Basket.RestoreLastHeldReceiptCommand}"/>
-                                <MenuItem Header="{DynamicResource csh.cart.deferredList}" Command="{Binding Basket.OpenDeferredCartsCommand}"/>
+                                <MenuItem Header="{DynamicResource csh.cart.restore}" Command="{Binding Basket.RestoreLastHeldReceiptCommand}" IsVisible="{Binding Basket.ShowDeferredList}"/>
+                                <MenuItem Header="{DynamicResource csh.cart.deferredList}" Command="{Binding Basket.OpenDeferredCartsCommand}" IsVisible="{Binding Basket.ShowDeferredList}"/>
                                 <MenuItem Header="{DynamicResource csh.cart.payDebt}" Command="{Binding Basket.OpenPayDebtCommand}"/>
                                 <MenuItem Header="{DynamicResource csh.cart.printLastReceipt}" Click="PrintLastReceipt_Click"/>
                                 <MenuItem Header="{DynamicResource csh.cart.writeOff}" Click="WriteOff_Click"/>

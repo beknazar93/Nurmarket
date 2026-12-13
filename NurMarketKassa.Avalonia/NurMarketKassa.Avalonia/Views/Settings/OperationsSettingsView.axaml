@@ -112,7 +112,7 @@
 
         <!-- 2026-10-16, редизайн (этап 1): закрытие смены — «слепой пересчёт» (UserPreferences.BlindCashCount,
              CloseShiftDialog). Тексты — в коде (RefreshShiftCloseUi). -->
-        <Border Classes="SettingsCard" Padding="16">
+        <Border x:Name="ShiftCloseCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
             <TextBlock x:Name="ShiftCloseTitle" Classes="SettingsCardTitle" FontSize="14"/>
             <CheckBox x:Name="BlindCashCountCheck" Classes="ToggleSwitch" IsCheckedChanged="BlindCashCount_Changed"/>
@@ -126,7 +126,7 @@
         </Border>
 
         <!-- 2026-12-06 (ТЗ «Склад лучше UMAG», волна 1): «Ревизия вслепую» (UserPreferences.RevisionBlind, WarehouseWindow.Revision*.cs, RevisionBlindRules). Тексты — в коде (RefreshShiftCloseUi). -->
-        <Border Classes="SettingsCard" Padding="16">
+        <Border x:Name="RevisionBlindCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
             <TextBlock x:Name="RevisionBlindTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
             <CheckBox x:Name="RevisionBlindCheck" Classes="ToggleSwitch" IsCheckedChanged="RevisionBlind_Changed"/>
@@ -135,7 +135,7 @@
         </Border>
 
         <!-- 2026-11-08 (запрос владельца): автоотметка сотрудника в табеле (UserPreferences.StaffAutoMarkMode, StaffAutoMark). Тексты — в коде (RefreshAutoMarkUi). -->
-        <Border Classes="SettingsCard" Padding="16">
+        <Border x:Name="AutoMarkCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
             <TextBlock x:Name="AutoMarkTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
             <ComboBox x:Name="AutoMarkCombo" Classes="TouchComboBox" HorizontalAlignment="Left" MinWidth="280" SelectionChanged="AutoMark_Changed"/>
@@ -146,7 +146,7 @@
         <!-- 2026-10-17, редизайн (этап 4, макет MCancelled): «Контроль удалений» — причина удаления строки от порога
              (UserPreferences.AskCartRemovalReason / CartRemovalReasonThreshold, CartRemovalReasonDialog). Журнал
              «Удалено из чека» пишется всегда. Тексты — в коде (RefreshCartRemovalUi). -->
-        <Border Classes="SettingsCard" Padding="16">
+        <Border x:Name="CartRemovalCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
             <TextBlock x:Name="CartRemovalTitle" Classes="SettingsCardTitle" FontSize="14"/>
             <CheckBox x:Name="AskRemovalReasonCheck" Classes="ToggleSwitch" IsCheckedChanged="AskRemovalReason_Changed"/>

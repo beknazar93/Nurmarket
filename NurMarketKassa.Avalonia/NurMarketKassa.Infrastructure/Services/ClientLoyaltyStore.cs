@@ -63,5 +63,8 @@ public static class ClientLoyaltyStore
             return;
 
         Db.ReverseRemainingClientLoyaltyForSale(saleId);
+        // 2026-12-10: этот метод зовут все места полного возврата чека (онлайн, без связи, после неотвеченного ответа) — применение скидочного купона по чеку тоже возвращается. Частичный возврат сюда не доходит.
+        try { CouponUseJournal.Default.ReleaseForSale(saleId); }
+        catch (Exception ex) { PosLogger.Log($"Купон при полном возврате не возвращён: {ex.Message}", "WARNING"); }
     }
 }

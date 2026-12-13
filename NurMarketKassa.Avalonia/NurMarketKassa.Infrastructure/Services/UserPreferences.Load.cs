@@ -56,6 +56,12 @@ public sealed partial class UserPreferences
         }
     }
 
+    /// <summary>2026-12-13: при последнем чтении настроек файл user-settings.json уже был (касса стояла раньше — обновление); false — новая установка.</summary>
+    public static bool SettingsFileExistedAtLoad { get; private set; }
+
+    /// <summary>2026-12-13 (аудит 13.12, п. 3): файл настроек был, но не прочитан (занят, повреждён, не разобран) — в памяти настройки по умолчанию. Снимок «как было до схемы «Старт»» с них не берётся.</summary>
+    public static bool SettingsReadFailedAtLoad { get; private set; }
+
     public static void LoadFromDiskAndMergeDefaults(AppSettings appDefaults)
     {
         var p = Instance;
@@ -77,6 +83,8 @@ public sealed partial class UserPreferences
         try
         {
             var settingsPath = FindExistingSettingsFile();
+            SettingsFileExistedAtLoad = settingsPath != null && File.Exists(settingsPath); // 2026-12-13: для снимка «как было до схемы «Старт»» (StartSchemeGrandfather) — новая установка или обновление
+            SettingsReadFailedAtLoad = SettingsFileExistedAtLoad; // 2026-12-13: сбрасывается ниже только после успешного чтения и разбора
             if (settingsPath == null || !File.Exists(settingsPath))
             {
                 if (settingsPath == null)
@@ -120,6 +128,7 @@ public sealed partial class UserPreferences
             var fromFile = JsonSerializer.Deserialize<UserPreferencesDto>(json, JsonOpt);
             if (fromFile == null)
                 return;
+            SettingsReadFailedAtLoad = false; // 2026-12-13: файл прочитан и разобран — со значений из него можно брать снимок
 
             // Весы
             if (!string.IsNullOrWhiteSpace(fromFile.ScaleComPort))
@@ -174,6 +183,10 @@ public sealed partial class UserPreferences
                 p.HeldReceiptStaysHeld = fromFile.HeldReceiptStaysHeld.Value; // 2026-12-03: поля нет — выключено
             if (fromFile.RememberLastSearch is not null)
                 p.RememberLastSearch = fromFile.RememberLastSearch.Value; // 2026-12-03: поля нет — выключено
+            if (fromFile.CameraScanButtonMode is >= 0 and <= 2)
+                p.CameraScanButtonMode = fromFile.CameraScanButtonMode.Value; // 2026-12-12: поля нет — «Сам»
+            if (fromFile.CameraScanDeviceId is { } cameraId)
+                p.CameraScanDeviceId = cameraId; // 2026-12-12
             if (fromFile.TransferAutoOther is not null)
                 p.TransferAutoOther = fromFile.TransferAutoOther.Value;
             if (fromFile.LabelGapMm is >= 0 and <= 20)
@@ -335,6 +348,8 @@ public sealed partial class UserPreferences
                 p.HeaderCashEnabled = fromFile.HeaderCashEnabled.Value;
             if (fromFile.ScalesGraceUntil is not null) // 2026-11-30 (задача I): нет поля в старом файле — льгота ещё не решалась
                 p.ScalesGraceUntil = fromFile.ScalesGraceUntil.Value;
+            if (!string.IsNullOrWhiteSpace(fromFile.StartSchemeSnapshotAt)) // 2026-12-13 (Н-1): снимок «до схемы Старт» уже брался
+                p.StartSchemeSnapshotAt = fromFile.StartSchemeSnapshotAt;
             if (fromFile.ScalesUnlocked is not null)
                 p.ScalesUnlocked = fromFile.ScalesUnlocked.Value;
             else if (fromFile.ScaleEnabled == true)
@@ -518,6 +533,11 @@ public sealed partial class UserPreferences
                 p.SphereSettingsJson = fromFile.SphereSettingsJson;
             if (!string.IsNullOrWhiteSpace(fromFile.ClientPriceGroupsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.ClientPriceGroupsJson) <= ClientPriceGroups.MaxJsonBytes)
                 p.ClientPriceGroupsJson = fromFile.ClientPriceGroupsJson;
+            // 2026-12-10: реестр скидочных купонов и пороги статусов клиентов (слишком большое — не берём).
+            if (!string.IsNullOrWhiteSpace(fromFile.CouponsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.CouponsJson) <= CouponRegistry.MaxJsonBytes)
+                p.CouponsJson = fromFile.CouponsJson;
+            if (!string.IsNullOrWhiteSpace(fromFile.ClientVisitStatusJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.ClientVisitStatusJson) <= ClientVisitStatus.MaxJsonBytes)
+                p.ClientVisitStatusJson = fromFile.ClientVisitStatusJson;
             if (!string.IsNullOrWhiteSpace(fromFile.LabelDesignsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.LabelDesignsJson) <= LabelDesignLibrary.MaxJsonBytes)
                 p.LabelDesignsJson = fromFile.LabelDesignsJson;
             if (!string.IsNullOrWhiteSpace(fromFile.QuickLabelsJson) && System.Text.Encoding.UTF8.GetByteCount(fromFile.QuickLabelsJson) <= QuickLabelSettings.MaxJsonBytes)
@@ -752,6 +772,7 @@ public sealed partial class UserPreferences
         catch (Exception ex)
         {
             PosLogger.Log($"User preferences load failed: {ex.GetType().Name}", "WARNING");
+            SettingsReadFailedAtLoad = SettingsFileExistedAtLoad; // 2026-12-13: разбор прервался — настройки неполные, снимок с них не берём
             // 2026-10-30 (стресс-тест «Управление»): файл испорчен (обрезан, не JSON) — копия рядом (.bad): ближайшее сохранение настроек
             // по умолчанию иначе стёрло бы его безвозвратно (у файла тем такая защита уже есть).
             if (ex is JsonException)

@@ -428,7 +428,7 @@
                         </StackPanel>
                     </Button>
                     <Button Grid.Row="2" Grid.Column="2" Classes="lx-btn" MinHeight="48" HorizontalAlignment="Stretch"
-                            Command="{Binding Basket.DeferCartCommand}">
+                            Command="{Binding Basket.DeferCartCommand}" IsVisible="{Binding Basket.CanHoldReceipt}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <PathIcon Data="{StaticResource IconPauseCircle}" Width="16" Height="16"/>
                             <TextBlock Text="{DynamicResource onecLayout.holdButton}" VerticalAlignment="Center"/>
@@ -448,8 +448,8 @@
                         </StackPanel>
                         <Button.Flyout>
                             <MenuFlyout Placement="TopEdgeAlignedRight">
-                                <MenuItem Header="{DynamicResource csh.cart.restore}" Command="{Binding Basket.RestoreLastHeldReceiptCommand}"/>
-                                <MenuItem Header="{DynamicResource csh.cart.deferredList}" Command="{Binding Basket.OpenDeferredCartsCommand}"/>
+                                <MenuItem Header="{DynamicResource csh.cart.restore}" Command="{Binding Basket.RestoreLastHeldReceiptCommand}" IsVisible="{Binding Basket.ShowDeferredList}"/>
+                                <MenuItem Header="{DynamicResource csh.cart.deferredList}" Command="{Binding Basket.OpenDeferredCartsCommand}" IsVisible="{Binding Basket.ShowDeferredList}"/>
                                 <MenuItem Header="{DynamicResource csh.cart.payDebt}" Command="{Binding Basket.OpenPayDebtCommand}"/>
                                 <MenuItem Header="{DynamicResource csh.cart.printLastReceipt}" Click="PrintLastReceipt_Click"/>
                                 <MenuItem Header="{DynamicResource csh.cart.writeOff}" Click="WriteOff_Click"/>

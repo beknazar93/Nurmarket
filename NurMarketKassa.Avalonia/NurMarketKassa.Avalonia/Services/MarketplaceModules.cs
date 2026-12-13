@@ -14,7 +14,8 @@ internal static class MarketplaceModules
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
     /// <summary>Состояние карточки модуля. ServerMode — сервер знает такой модуль (иначе карточка работает по-старому: локальный признак или ключ).</summary>
-    internal sealed record Card(bool ServerMode, bool On, bool Included, decimal? Monthly, int TrialDays = 0, bool OnTrial = false, DateTimeOffset? TrialUntil = null, bool TrialUsed = false)
+    // 2026-12-12 (ответ Умара 12.12): PayFirst — items[].payment_required у выключенного модуля: подключается только после оплаты («Оплатить и подключить», пометка «Оплата перед подключением»).
+    internal sealed record Card(bool ServerMode, bool On, bool Included, decimal? Monthly, int TrialDays = 0, bool OnTrial = false, DateTimeOffset? TrialUntil = null, bool TrialUsed = false, bool PayFirst = false)
     {
         /// <summary>2026-11-21 (ответ Умара 21.11): «Попробовать 7 дней» — у выключенного модуля сервера с trial_days > 0, если проба ещё не использована (сервер ответил бы 409 trial_used).</summary>
         public bool TrialAvailable => ServerMode && !On && !Included && !InPlan && TrialDays > 0 && !TrialUsed;
@@ -23,7 +24,10 @@ internal static class MarketplaceModules
         public bool InPlan => !Included && TariffGate.AllIncludedInPlan;
 
         /// <summary>Цена к показу: у модуля сферы и без ответа сервера цены нет (цену не придумываем).</summary>
-        public MarketplacePrice? Price => Included || InPlan || Monthly is null ? null : new MarketplacePrice(Monthly, MarketplacePricePeriod.PerMonth);
+        public MarketplacePrice? Price => (Included && !SphereIsPaid) || InPlan || Monthly is null ? null : new MarketplacePrice(Monthly, MarketplacePricePeriod.PerMonth);
+
+        /// <summary>2026-12-11 (схема «Старт»): на «Старте» всё небазовое платное — «Входит в вашу сферу» не пишем, вместо этого цена «+N сом/мес» или «Платно — цена уточняется». «Стандарт» и «Своё» не меняются.</summary>
+        public bool SphereIsPaid => Included && StartPlanPolicy.StrictStart;
     }
 
     internal static Card For(string id, bool on)
@@ -31,12 +35,17 @@ internal static class MarketplaceModules
         var snap = CompanyModules.Snapshot;
         var server = snap is not null && snap.Knows(id);
         var onTrial = CompanyModules.IsOnTrial(id, out var until);
-        return new Card(server, on, server && CompanyModules.IncludedInProfile(id), PublicModules.PriceOf(id), PublicModules.TrialDaysOf(id), on && onTrial, until, server && CompanyModules.IsTrialUsed(id));
+        return new Card(server, on, server && CompanyModules.IncludedInProfile(id), PublicModules.PriceOf(id), PublicModules.TrialDaysOf(id), on && onTrial, until, server && CompanyModules.IsTrialUsed(id), !on && server && CompanyModules.IsPaymentRequired(id));
     }
+
+    /// <summary>2026-12-12: надпись главной кнопки выключенного модуля — «Оплатить и подключить» при payment_required, иначе «Включить».</summary>
+    internal static string EnableLabelOf(Card c) => c.PayFirst && !c.On ? MarketplaceFuncModules.PayAndConnectLabel : EnableLabel;
 
     /// <summary>Строка состояния: «Включено» / «Входит в вашу сферу» / «100 сом/мес» / «Не включено».</summary>
     internal static string StatusText(Card c) =>
+        c.PayFirst && !c.On ? (c.Monthly is { } due ? (TariffGate.PaidOnlyIfBought ? MarketplaceStartPlan.PlanPaidLabel(due) : new MarketplacePrice(due, MarketplacePricePeriod.PerMonth).Label) + " · " : "") + MarketplaceFuncModules.PaymentBeforeText : // 2026-12-12: цена с сервера и пометка
         c.InPlan ? TariffGate.IncludedInPlanText : // 2026-12-03
+        c.On && c.SphereIsPaid && !c.OnTrial ? PlanMatrix.PaidLabel(c.Monthly) : // 2026-12-11: «Старт» — цена вместо «Входит в вашу сферу»
         c.On && c.OnTrial
             ? c.TrialUntil is { } until
                 ? T($"Проба до {Day(until)}", $"Сыноо {Day(until)} чейин", $"Trial until {Day(until)}", $"Deneme: {Day(until)} tarihine kadar", $"Sinov {Day(until)} gacha")
@@ -53,7 +62,7 @@ internal static class MarketplaceModules
 
     /// <summary>«Попробовать 7 дней» — второе действие выключенного модуля, у которого сервер даёт пробный период и он ещё не использован.</summary>
     internal static MarketplaceAction TrialAction(string id, int days, Action<string> run) =>
-        new(T($"Попробовать {days} дн.", $"{days} күн сынап көрүү", $"Try for {days} days", $"{days} gün dene", $"{days} kun sinab ko'rish"), () => run("module-trial:" + id));
+        new(T($"Попробовать {days} дн.", $"{days} күн сынап көрүү", $"Try for {days} days", $"{days} gün dene", $"{days} kun sinab ko'rish"), () => run("module-trial:" + id), OwnerOnly: true);
 
     /// <summary>Вторые действия карточки модуля: включён и его можно выключить — «Выключить»; выключен и есть проба — «Попробовать N дней»; иначе null (пусто).</summary>
     internal static MarketplaceAction[]? Secondary(string id, Card c, bool canDisable, Action<string> run) =>
@@ -66,10 +75,11 @@ internal static class MarketplaceModules
 
     /// <summary>«Выключить» — второе действие у включённого модуля (владелец / администратор).</summary>
     internal static MarketplaceAction DisableAction(string id, Action<string> run) =>
-        new(T("Выключить", "Өчүрүү", "Turn off", "Kapat", "O'chirish"), () => run("module-off:" + id));
+        new(T("Выключить", "Өчүрүү", "Turn off", "Kapat", "O'chirish"), () => run("module-off:" + id), OwnerOnly: true);
 
     /// <summary>2026-11-26: «Выход мяса при приходе» — местный бесплатный модуль, пока сервер его не знает (потом станет обычным серверным).</summary>
-    internal static string CarcassYieldTitle => T("Выход мяса при приходе", "Кабыл алууда эттин чыгымы", "Meat yield on receiving", "Girişte et verimi", "Qabulda go'sht chiqishi");
+    // 2026-12-13 (решение владельца): модуль теперь содержит и «учёт туш» (разделка на категории, список «Туши», прибыль по туше) — плитка названа «Мясо: выход и учёт туш».
+    internal static string CarcassYieldTitle => T("Мясо: выход и учёт туш", "Эт: чыгым жана союш эсеби", "Meat: yield and carcass accounting", "Et: verim ve karkas takibi", "Go'sht: chiqish va tusha hisobi");
 
     /// <summary>2026-11-26: название «Статус ремонта на витрине» (пока сервер модуль не присылает; потом название придёт с сервера).</summary>
     internal static string RepairStatusTitle => T("Статус ремонта на витрине", "Оңдоонун абалы витринада", "Repair status on the storefront", "Vitrinde tamir durumu", "Vitrinada ta'mir holati");
@@ -126,6 +136,10 @@ internal static class MarketplaceModules
         if (IsLocalFree(id, c))
             return T("Бесплатно: включается и выключается здесь, цену сервер не задаёт. Выход запоминается на этой кассе.", "Бекер: ушул жерден күйгүзүлөт жана өчүрүлөт, баасын сервер коёт эмес. Чыгым ушул кассада эсте калат.",
                 "Free: turn it on and off here, the server sets no price. The yield is remembered on this till.", "Ücretsiz: burada açılıp kapatılır, fiyatı sunucu belirlemez. Verim bu kasada hatırlanır.", "Bepul: shu yerda yoqiladi va o'chiriladi, narxni server belgilamaydi. Chiqish shu kassada eslab qolinadi.");
+        if (c.PayFirst && c.Monthly is { } due) // 2026-12-12: payment_required — подключение только после оплаты
+            return MarketplaceFuncModules.PayFirstTerms(new MarketplacePrice(due, MarketplacePricePeriod.PerMonth).Label);
+        if (c.ServerMode && c.SphereIsPaid)
+            return MarketplaceStartPlan.PaidTerms(c.Monthly); // 2026-12-11: на «Старте» — платная функция с ценой сервера
         if (c.ServerMode && c.Included)
             return T("Входит в вашу сферу — без доплаты. Модуль можно выключить здесь, а потом включить снова.",
                 "Сиздин чөйрөгө кирет — кошумча төлөмсүз. Модулду ушул жерде өчүрүп, кийин кайра күйгүзсө болот.",
@@ -217,7 +231,7 @@ internal static class MarketplaceModules
                 Requirements = [T("Включает и выключает владелец или администратор компании", "Күйгүзүүнү жана өчүрүүнү компаниянын ээси же администратору жасайт", "Turned on and off by the company owner or an administrator", "Şirket sahibi veya yönetici açıp kapatır", "Kompaniya egasi yoki administrator yoqadi va o'chiradi")],
                 Note = soon ? RepairStatusSoonNote() : linkedOn ? RepairStatusLinkedNote() : needRepair ? RepairStatusNeedsRepairNote() : Terms(info.Id),
                 PriceTerms = soon ? "" : linked ? RepairStatusLinkedNote() : Terms(info.Id),
-                Primary = on || soon ? null : needRepair ? new MarketplaceAction(T("Включить «Ремонт»", "«Оңдоону» күйгүзүү", "Turn on “Repair”", "«Tamir»i aç", "«Ta'mir»ni yoqish"), () => run("module-on:" + ModuleIds.Repair)) : new MarketplaceAction(EnableLabel, () => run("module-on:" + info.Id)),
+                Primary = on || soon ? null : needRepair ? new MarketplaceAction(T("Включить «Ремонт»", "«Оңдоону» күйгүзүү", "Turn on “Repair”", "«Tamir»i aç", "«Ta'mir»ni yoqish"), () => run("module-on:" + ModuleIds.Repair), OwnerOnly: true) : new MarketplaceAction(EnableLabelOf(c), () => run("module-on:" + info.Id), OwnerOnly: true),
                 Secondary = soon || linked ? [] : Secondary(info.Id, c, on, run) ?? [],
                 RelatedIds = info.Id == ModuleIds.RepairStatusSite ? [ModuleIds.Repair] : [],
             });

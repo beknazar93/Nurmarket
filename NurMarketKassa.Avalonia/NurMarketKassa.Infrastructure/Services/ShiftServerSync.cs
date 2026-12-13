@@ -23,17 +23,75 @@ public static class ShiftCloseRetry
 {
     public static bool IsAlreadyClosed(string? message) =>
         !string.IsNullOrWhiteSpace(message)
+        && (SaysShiftClosed(message)
+            || message.Contains("не найден", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>2026-12-10 (жалоба бэкенда: закрытие смены, которую сервер уже закрыл — в полночь или по таймауту 24 ч, — повторялось каждые секунды, 400 ~3000 раз в день): прямые признаки
+    /// «смена уже не открыта» в тексте ответа — «закрыта», «Смена не открыта», «already», «closed», «not open», «no open shift», коды shift_closed / shift_not_open / no_open_shift.
+    /// «Не найден» сюда НЕ входит: «Касса не найдена» не значит, что смена закрыта — такие ответы сверяются со списком открытых смен (См-6).</summary>
+    internal static bool SaysShiftClosed(string? message) =>
+        !string.IsNullOrWhiteSpace(message)
         && (message.Contains("закрыт", StringComparison.OrdinalIgnoreCase)
             || message.Contains("already", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("не найден", StringComparison.OrdinalIgnoreCase));
+            || message.Contains("не открыт", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("closed", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("not open", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("no open", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("shift_not_open", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("no_open_shift", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>2026-12-10: ответ на закрытие смены — отказ 400/404 (смена не принимает закрытие). 429/5xx/сеть сюда не входят — они повторяются с паузой как раньше.</summary>
+    internal static bool IsCloseRefusalOfMissingShift(ApiException ex) =>
+        ex.StatusCode is 400 or 404;
+
+    /// <summary>2026-12-10: в ответе есть прямой признак «смена закрыта» — в тексте или в коде тела (код надёжнее текста на любом языке).</summary>
+    internal static bool HasClosedMarker(ApiException ex)
+    {
+        // 2026-12-10 (ответ Умара, уже в бою): закрытие закрытой смены — 400 code "shift_already_closed"; нет открытой смены — code "shift_closed".
+        // Есть code — решаем только по нему: текст другой ошибки («неверная сумма закрытия») не должен выкинуть закрытие из очереди.
+        if (ServerCode(ex) is { } code)
+            return code is "shift_already_closed" or "shift_closed" or "shift_not_open" or "no_open_shift";
+        if (SaysShiftClosed(ex.Message))
+            return true;
+        try
+        {
+            if (ex.Payload is { ValueKind: JsonValueKind.Object or JsonValueKind.Array } p)
+            {
+                // Только коды (не слова): «закрытия» в тексте проверки суммы не должно считаться «смена закрыта».
+                var raw = p.GetRawText();
+                return raw.Contains("shift_closed", StringComparison.OrdinalIgnoreCase) || raw.Contains("shift_not_open", StringComparison.OrdinalIgnoreCase)
+                       || raw.Contains("no_open_shift", StringComparison.OrdinalIgnoreCase) || raw.Contains("already_closed", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // тело не читается — судим по тексту
+        }
+
+        return false;
+    }
+
+    /// <summary>2026-12-10: поле "code" в теле ответа сервера (или null, если его нет).</summary>
+    internal static string? ServerCode(ApiException ex)
+    {
+        try
+        {
+            return ex.Payload is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String
+                ? c.GetString()?.Trim().ToLowerInvariant()
+                : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>2026-10-27 (ревью, См-6): «не найден» в тексте (например, 400 «Касса не найдена») не значит, что смена закрыта: запись очереди
     /// снималась, а смена на сервере оставалась открытой до автозакрытия без пересчёта кассира. Слова «закрыт»/«already» — прямое «уже закрыта»;
     /// только «не найден» — сверяем по списку открытых смен: смена там есть (или список не получили) — закрытие не принято, Failed.</summary>
-    private static async Task<ShiftCloseOutcome> ClassifyAlreadyClosedAsync(IShiftApiService api, string shiftId, string? message, CancellationToken ct)
+    private static async Task<ShiftCloseOutcome> ClassifyAlreadyClosedAsync(IShiftApiService api, string shiftId, string? message, CancellationToken ct, bool codeSaysClosed = false)
     {
-        if (message is not null
-            && (message.Contains("закрыт", StringComparison.OrdinalIgnoreCase) || message.Contains("already", StringComparison.OrdinalIgnoreCase)))
+        if (codeSaysClosed || SaysShiftClosed(message)) // 2026-12-10: прямой признак «закрыта» (текст или код в теле) — без сверки со списком
             return ShiftCloseOutcome.AlreadyClosed;
 
         try
@@ -74,19 +132,21 @@ public static class ShiftCloseRetry
                 await api.ConstructionShiftCloseAsync(shiftId, closingCash, rounded, ct).ConfigureAwait(false);
                 return (ShiftCloseOutcome.Closed, null);
             }
-            catch (ApiException retry) when (retry.StatusCode is 404 or 400 && IsAlreadyClosed(retry.Message))
+            catch (ApiException retry) when (IsCloseRefusalOfMissingShift(retry)) // 2026-12-10: любой 400/404 без «не принято по суммам» — сверка со списком открытых смен
             {
-                return (await ClassifyAlreadyClosedAsync(api, shiftId, retry.Message, ct).ConfigureAwait(false), retry.Message);
+                return (await ClassifyAlreadyClosedAsync(api, shiftId, ServerCode(retry) is null ? retry.Message : null, ct, HasClosedMarker(retry)).ConfigureAwait(false), retry.Message);
             }
             catch (Exception retry) when (!(retry is OperationCanceledException && ct.IsCancellationRequested))
             {
                 return (ShiftCloseOutcome.Failed, retry.Message);
             }
         }
-        catch (ApiException ex) when (ex.StatusCode is 404 or 400 && IsAlreadyClosed(ex.Message))
+        catch (ApiException ex) when (IsCloseRefusalOfMissingShift(ex))
         {
             // Смену закрыли где-то ещё (например, в веб-панели) — очередь об этом не знает.
-            return (await ClassifyAlreadyClosedAsync(api, shiftId, ex.Message, ct).ConfigureAwait(false), ex.Message);
+            // 2026-12-10: раньше 400/404 с неузнанным текстом возвращал «не принято» и закрытие повторялось бесконечно. Теперь: известный признак «закрыта» (текст/код) — закрыта;
+            // иначе сверяем со списком открытых смен: смены там нет — сервер её уже закрыл; есть (или список не получили) — закрытие не принято, повторим с паузой.
+            return (await ClassifyAlreadyClosedAsync(api, shiftId, ServerCode(ex) is null ? ex.Message : null, ct, HasClosedMarker(ex)).ConfigureAwait(false), ex.Message);
         }
         catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested)) // 2026-10-27: таймаут HttpClient без отмены вызывающего — обычный сбой
         {

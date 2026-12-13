@@ -122,7 +122,8 @@ public static class CashierBadgeCode
     private const string CyrillicKeys = "йцукенгшщзхъфывапролджэячсмитьбюё";
     private const string LatinKeys = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
 
-    private static string ToLatinLayout(string text)
+    // 2026-12-10: internal — тот же разбор раскладки нужен коду скидочного купона (CouponCode).
+    internal static string ToLatinLayout(string text)
     {
         var sb = new StringBuilder(text.Length);
         foreach (var c in text)

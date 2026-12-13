@@ -13,6 +13,8 @@ public static class StaffAutoMark
     {
         get
         {
+            if (!OperationsGate.AutoTimesheet) // 2026-12-11: автоотметка — раздел «Операции» (платный); настройка сохранена, но не действует
+                return ModeOff;
             var m = UserPreferences.Instance.StaffAutoMarkMode?.Trim().ToLowerInvariant();
             return m is ModeShift or ModeLogin ? m : ModeOff;
         }

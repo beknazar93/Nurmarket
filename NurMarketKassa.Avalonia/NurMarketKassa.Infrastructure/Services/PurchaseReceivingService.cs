@@ -1399,6 +1399,21 @@ public sealed class PurchaseReceivingService
                 NoteLineFailure(st, line, ex);
             }
         }
+        // 2026-12-13 (аудит Т-2): строки одной туши проводятся «всё или ничего». Если хоть одна категория туши выпала (товар не создался, дробь у штучного, упаковка не записалась),
+        // остальные категории этой туши в приход не идут — иначе запись туши в журнале собралась бы из части строк, а второй приход потерял бы первый.
+        var droppedCarcasses = lines.Where(l => l.CarcassSplit is not null && l.Quantity > 0 && !ready.Contains(l)).Select(l => l.CarcassSplit!.CarcassId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (droppedCarcasses.Count > 0)
+        {
+            var held = ready.Where(l => l.CarcassSplit is { } tag && droppedCarcasses.Contains(tag.CarcassId)).ToList();
+            foreach (var l in held)
+                ready.Remove(l);
+            if (held.Count > 0)
+                AddErr(Tr.T("Туша не проведена: часть её категорий не прошла (см. ошибки выше), поэтому остальные категории этой туши тоже не отправлены — исправьте строки и проведите тушу целиком.",
+                    "Туша өткөрүлгөн жок: анын айрым категориялары өткөн жок (жогорудагы каталарды караңыз), ошондуктан бул туштун калган категориялары да жөнөтүлгөн жок — саптарды оңдоп, тушаны толугу менен өткөрүңүз.",
+                    "The carcass was not posted: some of its categories failed (see the errors above), so the other categories of this carcass were not sent either — fix the rows and post the carcass as a whole.",
+                    "Karkas işlenmedi: bazı kategorileri geçmedi (yukarıdaki hatalara bakın), bu yüzden karkasın diğer kategorileri de gönderilmedi — satırları düzeltin ve karkası bütün olarak işleyin.",
+                    "Tusha o'tkazilmadi: uning ba'zi kategoriyalari o'tmadi (yuqoridagi xatolarga qarang), shuning uchun shu tushaning qolgan kategoriyalari ham yuborilmadi — qatorlarni tuzating va tushani butunlay o'tkazing."));
+        }
         if (ready.Count == 0)
             return new PostResult(Array.Empty<ReceivingLineVm>(), 0, created, errors);
 
@@ -1550,6 +1565,7 @@ public sealed class PurchaseReceivingService
                 if (receiptKey is { Length: > 0 })
                     DocumentNumbering.Store.Bind(DocSeries.Receipt, receiptKey, receiptId, receiptNumber); // 2026-11-06 (Б-3): закрепляется серверный номер, а не номер кассы
                 ReceiptMarkupLog.Record(receiptId, ready);
+                CarcassJournal.OnReceiptPosted(receiptId, receiptNumber ?? "", receiptAt, supplier.Id, supplier.Name, ready); // 2026-12-12: «Учёт мяса» — строки с меткой туши попадают в журнал туш
             }
 
             // Цена продажи в документ прихода не входит — у сайта она тоже пишется в товар

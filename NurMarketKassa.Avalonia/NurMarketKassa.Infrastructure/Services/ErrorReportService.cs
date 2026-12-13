@@ -145,6 +145,11 @@ public static class ErrorReportService
                         ["version"] = AppVersion,
                         ["os"] = RuntimeInformation.OSDescription,
                         ["device_id"] = LanSyncService.DeviceId,
+                        // 2026-12-10, владелец: письмо о серьёзной ошибке с аккаунтом, тарифом и телефоном клиента (письмо шлёт сервер, телефон берёт из компании).
+                        ["account"] = string.IsNullOrWhiteSpace(UserPreferences.Instance.LastLoginEmail) ? null : UserPreferences.Instance.LastLoginEmail,
+                        ["company_id"] = CompanyInfoService.LastCompany?.Id,
+                        ["company_name"] = CompanyInfoService.LastCompany?.Name,
+                        ["plan"] = CompanyInfoService.LastCompany?.SubscriptionPlanName,
                         ["level"] = r.Level,
                         ["category"] = r.Category,
                         ["fingerprint"] = r.Fingerprint,

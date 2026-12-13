@@ -225,6 +225,13 @@ public sealed class PosCheckoutResult
 
     public static PosCheckoutResult TotalMismatchFailure(string error, JsonElement? payload) =>
         new() { IsSuccess = false, ErrorMessage = error, TotalMismatchRejected = true, TotalMismatchPayload = payload };
+
+    /// <summary>2026-12-10 (аудит 10.12, дыра 1): сервер отказал по скидочному купону чека (погашен, истёк, чужой клиент…) либо серверную проверку купона сейчас провести нельзя — продажа НЕ проведена,
+    /// скидка купона не должна уйти «ручной». Окно кассы снимает купон со скидкой из чека; продать без купона кассир решает сам.</summary>
+    public bool CouponRejected { get; init; }
+
+    public static PosCheckoutResult CouponFailure(string error) =>
+        new() { IsSuccess = false, ErrorMessage = error, CouponRejected = true };
 }
 
 /// <summary>2026-10-27: строка price_mismatch сервера — позиция чека, цена которой отличается от текущей цены товара.</summary>

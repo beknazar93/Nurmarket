@@ -137,6 +137,9 @@ public static class ServerAddons
             // 2026-11-21 (ответ Умара 20.11, В.16): «Ремонт и сервис» и «Trade-in» — модули профиля «Электроника» (из коробки, без ключа); включил владелец — тоже открыто. Платных ключей это не отменяет.
             if (slug is "repair" or "trade_in" && CompanyModules.IsOn(slug, false))
                 return true;
+            // 2026-12-10 (просьба бэкенда): дополнение открыто и тогда, когда включён соответствующий модуль-функция (FuncModuleAccess) — старое правило ниже не отнимается.
+            if (FuncModuleAccess.OpensAddon(slug))
+                return true;
             var snap = Current(account);
             if (snap is null)
                 return false;

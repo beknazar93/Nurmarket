@@ -32,9 +32,10 @@ public partial class WarehouseWindow
         retry.Click += async (_, _) => await _viewModel.LoadReceivingSuppliersAsync(force: true).ConfigureAwait(true);
         // 2026-11-29 (интеграция 1.17.99, WarehouseOwnerLayoutTests 1440×750 ×1,25): «Повторить» — в ряду «Поставщик … ＋ … Накладная», а под рядом только подпись
         // (короткая при сбое): два отдельных ряда (подпись + кнопка 40 px) отнимали у таблицы приёмки на низком окне ~70 точек.
-        retry.Margin = new Thickness(0, 0, 8, 8);
-        retry.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
-        ReceivingSupplierWrap.Children.Add(retry);
+                retry.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        // 2026-12-11: ряд «Поставщик» теперь наверху вместе со сканом (WarehouseWindow.ReceivingParams.cs) — «Повторить» встаёт в тот же ряд, сразу за «＋», а не отдельной строкой над списком.
+        var retryAt = ReceivingToolsWrap.Children.IndexOf(ReceivingNewSupplierButton) + 1;
+        ReceivingToolsWrap.Children.Insert(retryAt > 0 ? retryAt : ReceivingToolsWrap.Children.Count, retry);
         var at = ReceivingSupplierBlock.Children.IndexOf(ReceivingSupplierWrap) + 1;
         ReceivingSupplierBlock.Children.Insert(at, note);
         _suppliersCacheNote = note;

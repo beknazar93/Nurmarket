@@ -38,7 +38,52 @@ internal sealed class PhoneLinkPairWindow : Window
     private bool _paired;
     private bool _suppressIp;
 
-    private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
+    /// <summary>2026-12-13 (товары с телефона без интернета): в программе владельца и в кассе без «Касса Плюс» (телефон-сканер в чек недоступен) окно говорит про компьютер и товары, а не про сканы в чек кассы.</summary>
+    private static bool Neutral => AppMode.IsOwner || !PhoneLinkHost.ScannerAllowed;
+
+    private static readonly Dictionary<string, (string Ru, string Ky, string En, string Tr, string Uz)> NeutralText = new()
+    {
+        ["QR-код кассы для телефона"] = ("QR-код для телефона", "Телефон үчүн QR-код", "QR code for the phone", "Telefon için QR kodu", "Telefon uchun QR kodi"),
+        ["Дождитесь сообщения «Телефон подключён». Дальше сканируйте товары камерой телефона — они сразу попадут в чек этой кассы."] = (
+            "Дождитесь сообщения «Телефон подключён». Дальше, если у телефона пропадёт интернет, он сможет добавлять новые товары через этот компьютер — они уйдут на сервер сами.",
+            "«Телефон туташты» деген билдирүүнү күтүңүз. Андан соң телефондо интернет жоголсо, ал жаңы товарларды ушул компьютер аркылуу кошо алат — алар серверге өзү кетет.",
+            "Wait for “Phone connected”. After that, if the phone loses the internet, it can add new products through this computer — they go to the server by themselves.",
+            "«Telefon bağlandı» mesajını bekleyin. Sonra telefonun interneti kesilirse bu bilgisayar üzerinden yeni ürün ekleyebilir — kendiliğinden sunucuya gider.",
+            "«Telefon ulandi» xabarini kuting. Keyin telefonda internet o'chib qolsa, u yangi tovarlarni shu kompyuter orqali qo'sha oladi — ular serverga o'zi ketadi."),
+        ["Телефон должен быть в той же Wi-Fi сети, что и касса."] = (
+            "Телефон должен быть в той же Wi-Fi сети, что и этот компьютер.", "Телефон ушул компьютер менен бир Wi-Fi тармагында болушу керек.",
+            "The phone must be on the same Wi-Fi network as this computer.", "Telefon bu bilgisayarla aynı Wi-Fi ağında olmalı.", "Telefon shu kompyuter bilan bir xil Wi-Fi tarmog'ida bo'lishi kerak."),
+        ["Если Windows спросит про брандмауэр («Разрешить доступ») — нажмите «Разрешить» для частной сети. Без этого телефон не достучится до кассы. Касса сама правил брандмауэра не создаёт."] = (
+            "Если Windows спросит про брандмауэр («Разрешить доступ») — нажмите «Разрешить» для частной сети. Без этого телефон не достучится до компьютера. Программа сама правил брандмауэра не создаёт.",
+            "Эгер Windows брандмауэр жөнүндө сураса («Мүмкүнчүлүк берүү») — жеке тармак үчүн «Уруксат берүү» баскычын басыңыз. Антпесе телефон компьютерге жете албайт. Программа брандмауэр эрежелерин өзү түзбөйт.",
+            "If Windows asks about the firewall (“Allow access”), press “Allow” for the private network. Without it the phone cannot reach the computer. The program never creates firewall rules itself.",
+            "Windows güvenlik duvarını sorarsa («Erişime izin ver»), özel ağ için «İzin ver» düğmesine basın. Aksi halde telefon bilgisayara ulaşamaz. Program güvenlik duvarı kuralı oluşturmaz.",
+            "Windows brandmauer haqida so'rasa («Ruxsat berish»), xususiy tarmoq uchun «Ruxsat berish» tugmasini bosing. Aks holda telefon kompyuterga yeta olmaydi. Dastur brandmauer qoidalarini o'zi yaratmaydi."),
+        ["Телефон станет беспроводным сканером этой кассы"] = (
+            "Телефон сможет добавлять новые товары через этот компьютер без интернета", "Телефон интернетсиз ушул компьютер аркылуу жаңы товарларды кошо алат",
+            "The phone will be able to add new products through this computer without internet", "Telefon internetsiz bu bilgisayar üzerinden yeni ürün ekleyebilecek", "Telefon internetsiz shu kompyuter orqali yangi tovarlar qo'sha oladi"),
+        ["Не найден адрес кассы в локальной сети. Подключите кассу к Wi-Fi или кабелю и откройте окно заново."] = (
+            "Не найден адрес компьютера в локальной сети. Подключите компьютер к Wi-Fi или кабелю и откройте окно заново.",
+            "Компьютердин жергиликтүү тармактагы дареги табылган жок. Компьютерди Wi-Fi же кабелге туташтырып, терезени кайра ачыңыз.",
+            "The computer's local network address was not found. Connect the computer to Wi-Fi or a cable and reopen the window.",
+            "Bilgisayarın yerel ağ adresi bulunamadı. Bilgisayarı Wi-Fi'ye veya kabloya bağlayıp pencereyi yeniden açın.",
+            "Kompyuterning mahalliy tarmoq manzili topilmadi. Kompyuterni Wi-Fi yoki kabelga ulab, oynani qayta oching."),
+        ["Брандмауэр Windows не пустит телефон: эта сеть отмечена как «Общедоступная», а кассе разрешены только частные сети. Сделайте сеть частной: Параметры Windows → Сеть и Интернет → Wi-Fi (или Ethernet) → свойства сети → «Частная сеть»."] = (
+            "Брандмауэр Windows не пустит телефон: эта сеть отмечена как «Общедоступная», а программе разрешены только частные сети. Сделайте сеть частной: Параметры Windows → Сеть и Интернет → Wi-Fi (или Ethernet) → свойства сети → «Частная сеть».",
+            "Windows брандмауэри телефонду өткөрбөйт: бул тармак «Жалпыга ачык» деп белгиленген, ал эми программага жеке тармактар гана уруксат. Тармакты жеке кылыңыз: Windows параметрлери → Тармак жана Интернет → Wi-Fi (же Ethernet) → тармак касиеттери → «Жеке тармак».",
+            "Windows Firewall will block the phone: this network is marked “Public”, and the program is allowed only on private networks. Make the network private: Windows Settings → Network & Internet → Wi-Fi (or Ethernet) → network properties → “Private network”.",
+            "Windows Güvenlik Duvarı telefonu engelleyecek: bu ağ «Genel» olarak işaretli ve programa yalnızca özel ağlarda izin var. Ağı özel yapın: Windows Ayarları → Ağ ve İnternet → Wi-Fi (veya Ethernet) → ağ özellikleri → «Özel ağ».",
+            "Windows brandmaueri telefonni o'tkazmaydi: bu tarmoq «Umumiy» deb belgilangan, dasturga esa faqat xususiy tarmoqlarda ruxsat bor. Tarmoqni xususiy qiling: Windows sozlamalari → Tarmoq va Internet → Wi-Fi (yoki Ethernet) → tarmoq xususiyatlari → «Xususiy tarmoq»."),
+        ["Брандмауэр Windows не пустит телефон к кассе. Откройте «Брандмауэр Защитника Windows» → «Разрешение взаимодействия с приложением» → отметьте NurCRM (NurMarketKassa) для частной сети."] = (
+            "Брандмауэр Windows не пустит телефон к компьютеру. Откройте «Брандмауэр Защитника Windows» → «Разрешение взаимодействия с приложением» → отметьте NurCRM для частной сети.",
+            "Windows брандмауэри телефонду компьютерге өткөрбөйт. «Windows Defender брандмауэрин» ачып → «Тиркеме менен өз ара аракеттенүүгө уруксат» → жеке тармак үчүн NurCRM белгилеңиз.",
+            "Windows Firewall will block the phone from reaching the computer. Open “Windows Defender Firewall” → “Allow an app through the firewall” → tick NurCRM for private networks.",
+            "Windows Güvenlik Duvarı telefonu bilgisayara ulaştırmayacak. «Windows Defender Güvenlik Duvarı» → «Bir uygulamaya güvenlik duvarından izin ver» → özel ağ için NurCRM işaretleyin.",
+            "Windows brandmaueri telefonni kompyuterga o'tkazmaydi. «Windows Defender brandmaueri» → «Ilovaga brandmauer orqali ruxsat berish» → xususiy tarmoq uchun NurCRM ni belgilang."),
+    };
+
+    private static string T(string ru, string ky, string en, string tr, string uz) =>
+        Neutral && NeutralText.TryGetValue(ru, out var n) ? Tr.T(n.Ru, n.Ky, n.En, n.Tr, n.Uz) : Tr.T(ru, ky, en, tr, uz);
 
     public PhoneLinkPairWindow()
     {
@@ -214,7 +259,10 @@ internal sealed class PhoneLinkPairWindow : Window
         _qr.Data = qr;
         FitQr();
         _qrFrame.IsVisible = qr is not null;
-        _address.Text = qr is null ? "" : T($"Адрес кассы в сети: {ip}:{PhoneLinkHost.Port}", $"Кассанын тармактагы дареги: {ip}:{PhoneLinkHost.Port}",
+        _address.Text = qr is null ? "" : Neutral
+            ? Tr.T($"Адрес компьютера в сети: {ip}:{PhoneLinkHost.Port}", $"Компьютердин тармактагы дареги: {ip}:{PhoneLinkHost.Port}", $"Computer address on the network: {ip}:{PhoneLinkHost.Port}",
+                $"Bilgisayarın ağ adresi: {ip}:{PhoneLinkHost.Port}", $"Kompyuterning tarmoqdagi manzili: {ip}:{PhoneLinkHost.Port}")
+            : T($"Адрес кассы в сети: {ip}:{PhoneLinkHost.Port}", $"Кассанын тармактагы дареги: {ip}:{PhoneLinkHost.Port}",
             $"Till address on the network: {ip}:{PhoneLinkHost.Port}", $"Kasanın ağ adresi: {ip}:{PhoneLinkHost.Port}", $"Kassaning tarmoqdagi manzili: {ip}:{PhoneLinkHost.Port}");
 
         if (!PhoneLinkHost.IsListening)
@@ -289,7 +337,7 @@ internal sealed class PhoneLinkPairWindow : Window
     {
         if (op != "hello" || code == PhoneLinkCodes.Ok)
             return;
-        _knock.Text = code switch
+        _knock.Text = Neutral ? NeutralKnock(address, code) : code switch
         {
             PhoneLinkCodes.UnknownPhone or PhoneLinkCodes.BadSig or PhoneLinkCodes.Revoked => T(
                 $"Телефон {address} достучался до кассы, но код не подошёл (устарел или заменён). Нажмите «Новый код» и отсканируйте его снова.",
@@ -311,6 +359,28 @@ internal sealed class PhoneLinkPairWindow : Window
         };
         _knock.IsVisible = true;
     });
+
+    /// <summary>2026-12-13: то же сообщение «телефон достучался, но не подключился» без слова «касса» (программа владельца, касса без телефона-сканера).</summary>
+    private static string NeutralKnock(string address, string code) => code switch
+    {
+        PhoneLinkCodes.UnknownPhone or PhoneLinkCodes.BadSig or PhoneLinkCodes.Revoked => Tr.T(
+            $"Телефон {address} достучался до компьютера, но код не подошёл (устарел или заменён). Нажмите «Новый код» и отсканируйте его снова.",
+            $"{address} телефону компьютерге жетти, бирок код туура келген жок (эскирген же алмашкан). «Жаңы код» баскычын басып, кайра сканерлеңиз.",
+            $"Phone {address} reached the computer, but the code did not match (expired or replaced). Press “New code” and scan it again.",
+            $"{address} telefonu bilgisayara ulaştı, ancak kod uymadı (süresi doldu veya değişti). «Yeni kod» düğmesine basıp tekrar tarayın.",
+            $"{address} telefoni kompyuterga yetib keldi, lekin kod mos kelmadi (eskirgan yoki almashtirilgan). «Yangi kod» tugmasini bosib, qayta skanerlang."),
+        PhoneLinkCodes.BadTime => Tr.T(
+            $"Телефон {address} достучался до компьютера, но время на телефоне отличается больше чем на 10 минут. Включите на телефоне «Время сети» и попробуйте снова.",
+            $"{address} телефону компьютерге жетти, бирок телефондогу убакыт 10 мүнөттөн ашык айырмаланат. Телефондо «Тармак убактысын» күйгүзүп, кайра аракет кылыңыз.",
+            $"Phone {address} reached the computer, but its clock differs by more than 10 minutes. Turn on “Network time” on the phone and try again.",
+            $"{address} telefonu bilgisayara ulaştı, ancak saati 10 dakikadan fazla farklı. Telefonda «Ağ saati»ni açıp tekrar deneyin.",
+            $"{address} telefoni kompyuterga yetib keldi, lekin undagi vaqt 10 daqiqadan ko'proq farq qiladi. Telefonda «Tarmoq vaqti»ni yoqib, qayta urinib ko'ring."),
+        _ => Tr.T($"Телефон {address} достучался до компьютера, но подключение не удалось ({code}). Нажмите «Новый код» и попробуйте снова.",
+            $"{address} телефону компьютерге жетти, бирок туташуу ишке ашкан жок ({code}). «Жаңы код» баскычын басып, кайра аракет кылыңыз.",
+            $"Phone {address} reached the computer, but connecting failed ({code}). Press “New code” and try again.",
+            $"{address} telefonu bilgisayara ulaştı, ancak bağlantı başarısız oldu ({code}). «Yeni kod» düğmesine basıp tekrar deneyin.",
+            $"{address} telefoni kompyuterga yetib keldi, lekin ulanib bo'lmadi ({code}). «Yangi kod» tugmasini bosib, qayta urinib ko'ring."),
+    };
 
     /// <summary>2026-11-27: пустит ли брандмауэр Windows телефон к кассе в сети выбранного адреса (проверка в фоне, только чтение).</summary>
     private void CheckFirewall()

@@ -121,6 +121,24 @@ public sealed class CompanyModulesTests : IDisposable
         CompanyModulesSnapshot.Parse(arr.RootElement).Should().BeNull();
     }
 
+    // 2026-12-12 (ответ Умара 12.12): items[].payment_required — есть true / false / нет поля (старый сервер) → true / false / false; включённый модуль «оплату» не требует.
+    [Fact]
+    public void Parse_PaymentRequired_TrueFalseAndMissing()
+    {
+        var s = Snap("""{"profile":"stroymag","version":"9","items":[{"id":"repair","enabled":false,"source":"off","payment_required":true},{"id":"trade_in","enabled":false,"source":"off","payment_required":false},{"id":"estimate","enabled":true,"source":"default"},{"id":"rental","enabled":true,"source":"added","payment_required":true}]}""");
+
+        s.Item("repair")!.PaymentRequired.Should().BeTrue();
+        s.Item("trade_in")!.PaymentRequired.Should().BeFalse();
+        s.Item("estimate")!.PaymentRequired.Should().BeFalse("старый сервер поля не шлёт");
+
+        CompanyModules.SetForTests(s);
+        CompanyModules.IsPaymentRequired("repair").Should().BeTrue();
+        CompanyModules.IsPaymentRequired("trade_in").Should().BeFalse();
+        CompanyModules.IsPaymentRequired("estimate").Should().BeFalse();
+        CompanyModules.IsPaymentRequired("rental").Should().BeFalse("уже включённый модуль не трогаем");
+        CompanyModules.IsPaymentRequired("nonsense").Should().BeFalse();
+    }
+
     // ───────────── правило IsOn ─────────────
 
     [Fact]
@@ -492,6 +510,54 @@ public sealed class CompanyModulesTests : IDisposable
 
         result.Status.Should().Be(expected);
         CompanyModules.Describe(result).Should().NotBeNull();
+    }
+
+    // 2026-12-11 (ответ Умара 11.12): 402 payment_required — отдельный статус с суммой, валютой, модулями и текстом сервера; ничего не отмечается включённым.
+    [Fact]
+    public async Task Enable_PaymentRequired402_ParsesAmountCurrencyModulesAndDetail_AndChangesNothing()
+    {
+        _server.Json("GET", "/api/users/company/modules/", 200, StroymagJson);
+        _server.Json("PUT", "/api/users/company/modules/", 402, """{"code":"payment_required","amount":"100.00","currency":"KGS","modules":["stock_pro"],"detail":"Подключение после оплаты"}""");
+        var api = await LoginAsync();
+        Sphere("grocery", "stroymag");
+        await CompanyModules.RefreshAsync(api, force: true);
+
+        var result = await CompanyModules.ChangeAsync(api, "repair", true, default);
+
+        result.Status.Should().Be(ModuleChangeStatus.PaymentRequired);
+        result.Payment.Should().NotBeNull();
+        result.Payment!.Amount.Should().Be(100m);
+        result.Payment.Currency.Should().Be("KGS");
+        result.Payment.Modules.Should().Equal("stock_pro");
+        result.Detail.Should().Be("Подключение после оплаты");
+        CompanyModules.Describe(result).Should().NotBeNullOrWhiteSpace();
+        CompanyModules.Snapshot!.Version.Should().Be("7", "ответ 402 версию не меняет");
+        CompanyModules.IsOn("repair", false).Should().BeFalse("при 402 модуль не включён");
+    }
+
+    [Fact]
+    public async Task Enable_Plain402WithoutPaymentCode_StaysPlanNotAllowed()
+    {
+        _server.Json("PUT", "/api/users/company/modules/", 402, """{"code":"plan_not_allowed","detail":"Not on your plan"}""");
+        var api = await LoginAsync();
+
+        var result = await CompanyModules.ChangeAsync(api, "repair", true, default);
+
+        result.Status.Should().Be(ModuleChangeStatus.PlanNotAllowed);
+        result.Payment.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Trial_PaymentRequired402_IsReportedAsPaymentRequired()
+    {
+        _server.Json("POST", "/api/users/company/features/trial/", 402, """{"code":"payment_required","amount":"150","currency":"KGS","modules":[{"id":"repair"}]}""");
+        var api = await LoginAsync();
+
+        var result = await CompanyModules.StartTrialAsync(api, "repair", default);
+
+        result.Status.Should().Be(ModuleChangeStatus.PaymentRequired);
+        result.Payment!.Amount.Should().Be(150m);
+        result.Payment.Modules.Should().Equal("repair");
     }
 
     [Fact]

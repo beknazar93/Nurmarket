@@ -122,7 +122,7 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
         return await RunOnUiAsync(() =>
         {
             var dialog = new PasswordPromptDialog(title, message, validator);
-            if (NurMarketKassa.Services.UserPreferences.Instance.RemovalBadgeApproval)
+            if (NurMarketKassa.Services.OperationsGate.RemovalBadgeApproval) // 2026-12-11
                 dialog.AllowSeniorBadge(RemovalBadgeFactory());
             var granted = PosDialogHost.Show(dialog, null) == true;
             return new RemovalConfirmation(granted, granted ? dialog.BadgeApprover : null);

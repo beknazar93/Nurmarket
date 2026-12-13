@@ -520,7 +520,7 @@
                     <!-- Внесение и изъятие денег из ящика (2026-09-25). Рядом с остатком кассы, а не
                          в свёрнутом разделе: это действие со сменой, и кассир ищет его возле суммы. -->
                     <Button Classes="sidebar-menu-item"
-                            IsVisible="{Binding IsShiftOpen}"
+                            IsVisible="{Binding ShowCashOps}"
                             Command="{Binding OpenCashOperationCommand}">
                         <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
                             <Path Grid.Column="0"
@@ -574,7 +574,7 @@
                         </Grid>
                     </Button>
                     <!-- 2026-12-03: проверка цены без чека (подпись — в коде, 5 языков). -->
-                    <Button x:Name="OldPriceCheckButton" Classes="sidebar-menu-item" Click="PriceCheck_Click">
+                    <Button x:Name="OldPriceCheckButton" Classes="sidebar-menu-item" IsVisible="{Binding ShowPriceCheck}" Click="PriceCheck_Click">
                         <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
                             <Path Grid.Column="0"
                                   Width="20" Height="20"
@@ -632,7 +632,7 @@
                         </Grid>
                     </Button>
                     <Button Classes="sidebar-menu-item"
-                            IsVisible="{Binding CanViewStaffTimesheet}"
+                            IsVisible="{Binding ShowTimesheet}"
                             Command="{Binding NavigateStaffTimesheetCommand}">
                         <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
                             <Path Grid.Column="0"
@@ -649,11 +649,12 @@
                                        Text="{DynamicResource csh.menu.staffTimesheet}"
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="🔒" IsVisible="{Binding LockedTimesheet}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
                         </Grid>
                     </Button>
                     <!-- 2026-10-20 (живой аудит кассы, К16): X-отчёт открытой смены (текст — в коде, 5 языков). -->
                     <Button Classes="sidebar-menu-item"
-                            IsVisible="{Binding IsShiftOpen}"
+                            IsVisible="{Binding ShowXReport}"
                             Click="XReport_Click">
                         <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
                             <Path Grid.Column="0"
@@ -758,7 +759,7 @@
                         </Grid>
                     </Button>
                     <Button Classes="sidebar-menu-item"
-                            IsVisible="{Binding CanViewRestock}"
+                            IsVisible="{Binding ShowRestock}"
                             Tag="new:restock" Command="{Binding NavigateRestockCommand}">
                         <Grid ColumnDefinitions="24,12,*,Auto" HorizontalAlignment="Stretch">
                             <Path Grid.Column="0"
@@ -775,6 +776,7 @@
                                        Text="{DynamicResource csh.menu.restock}"
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="🔒" IsVisible="{Binding LockedRestock}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
                             <Border Grid.Column="3" Classes="NewBadge">
                                 <TextBlock Text="{DynamicResource csh.menu.newBadge}"/>
                             </Border>
@@ -828,7 +830,7 @@
                         </Grid>
                     </Button>
                     <Button Classes="sidebar-menu-item"
-                            IsVisible="{Binding CanViewSalary}"
+                            IsVisible="{Binding ShowSalary}"
                             Command="{Binding NavigateSalaryCommand}">
                         <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
                             <Path Grid.Column="0"
@@ -845,11 +847,12 @@
                                        Text="{DynamicResource csh.menu.salary}"
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="🔒" IsVisible="{Binding LockedSalary}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
                         </Grid>
                     </Button>
                     <!-- 2026-10-18: пункт «Продажи» убран — часть пункта «Продажи и финансы» выше. -->
                     <Button Classes="sidebar-menu-item"
-                            IsVisible="{Binding CanViewSales}"
+                            IsVisible="{Binding ShowAbc}"
                             Command="{Binding NavigateAbcCommand}">
                         <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
                             <!-- Три столбика разной высоты: узнаваемая картинка ABC и она же
@@ -863,6 +866,7 @@
                                        Text="{DynamicResource csh.menu.abc}"
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="🔒" IsVisible="{Binding LockedAbc}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
                         </Grid>
                     </Button>
                     <Button Classes="sidebar-menu-item"
@@ -1489,7 +1493,7 @@
                         </Panel>
                         <!-- 2026-12-03: проверка цены без чека. -->
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiPriceCheck" Classes="km-tile sales km-act" Click="PriceCheck_Click">
+                            <Button x:Name="MiPriceCheck" Classes="km-tile sales km-act" IsVisible="{Binding ShowPriceCheck}" Click="PriceCheck_Click">
                                 <StackPanel Classes="km-tile-body">
                                     <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="M3,12 L12,3 H21 V12 L12,21 Z M16,7 V8"/></Border>
                                     <TextBlock x:Name="NewPriceCheckText" Classes="km-tile-text"/>
@@ -1512,7 +1516,7 @@
                     <TextBlock x:Name="NewCaptionMoney" Classes="km-caption"/>
                     <WrapPanel Classes="km-grid" Margin="-4,0">
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiCashOperation" Classes="km-tile money km-act" IsVisible="{Binding IsShiftOpen}" Command="{Binding OpenCashOperationCommand}">
+                            <Button x:Name="MiCashOperation" Classes="km-tile money km-act" IsVisible="{Binding ShowCashOps}" Command="{Binding OpenCashOperationCommand}">
                                 <StackPanel Classes="km-tile-body">
                                     <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="{StaticResource CashOperationsIcon}"/></Border>
                                     <TextBlock Classes="km-tile-text" Text="{DynamicResource csh.menu.cashOperation}"/>
@@ -1521,7 +1525,7 @@
                         </Panel>
                         <!-- 2026-10-20 (живой аудит кассы, К16): X-отчёт — цифры открытой смены без её закрытия. -->
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiXReport" Classes="km-tile money km-act" IsVisible="{Binding IsShiftOpen}" Click="XReport_Click">
+                            <Button x:Name="MiXReport" Classes="km-tile money km-act" IsVisible="{Binding ShowXReport}" Click="XReport_Click">
                                 <StackPanel Classes="km-tile-body">
                                     <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="M6,3 H18 V21 H6 Z M9,8 L15,14 M15,8 L9,14 M9,17 H15"/></Border>
                                     <TextBlock x:Name="NewXReportText" Classes="km-tile-text"/>
@@ -1570,11 +1574,14 @@
                             </Button>
                         </Panel>
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiRestock" Classes="km-tile km-act" IsVisible="{Binding CanViewRestock}" Command="{Binding NavigateRestockCommand}">
+                            <Button x:Name="MiRestock" Classes="km-tile km-act" IsVisible="{Binding ShowRestock}" Command="{Binding NavigateRestockCommand}">
+                                <Panel>
                                 <StackPanel Classes="km-tile-body">
                                     <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="{StaticResource RestockIcon}"/></Border>
                                     <TextBlock Classes="km-tile-text" Text="{DynamicResource csh.menu.restock}"/>
                                 </StackPanel>
+                                <TextBlock Text="🔒" IsVisible="{Binding LockedRestock}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0" FontSize="12"/>
+                                </Panel>
                             </Button>
                         </Panel>
                     </WrapPanel>
@@ -1585,11 +1592,14 @@
                     <TextBlock x:Name="NewCaptionWork" Classes="km-caption"/>
                     <WrapPanel Classes="km-grid" Margin="-4,0">
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiTimesheet" Classes="km-tile km-act" IsVisible="{Binding CanViewStaffTimesheet}" Command="{Binding NavigateStaffTimesheetCommand}">
+                            <Button x:Name="MiTimesheet" Classes="km-tile km-act" IsVisible="{Binding ShowTimesheet}" Command="{Binding NavigateStaffTimesheetCommand}">
+                                <Panel>
                                 <StackPanel Classes="km-tile-body">
                                     <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="{StaticResource StaffTimesheetIcon}"/></Border>
                                     <TextBlock Classes="km-tile-text" Text="{DynamicResource csh.menu.staffTimesheet}"/>
                                 </StackPanel>
+                                <TextBlock Text="🔒" IsVisible="{Binding LockedTimesheet}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0" FontSize="12"/>
+                                </Panel>
                             </Button>
                         </Panel>
                         <Panel Classes="km-cell">
@@ -1691,19 +1701,25 @@
                             </Button>
                         </Panel>
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiAbc" Classes="km-tile km-act" IsVisible="{Binding CanViewSales}" Command="{Binding NavigateAbcCommand}">
+                            <Button x:Name="MiAbc" Classes="km-tile km-act" IsVisible="{Binding ShowAbc}" Command="{Binding NavigateAbcCommand}">
+                                <Panel>
                                 <StackPanel Classes="km-tile-body">
                                     <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="M3,20 L7,5 L11,20 M4.5,15 H9.5 M14,5 H17.5 A3.5,3.5 0 0 1 17.5,12 H14 Z M14,12 H18 A4,4 0 0 1 18,20 H14 Z"/></Border>
                                     <TextBlock Classes="km-tile-text" Text="{DynamicResource csh.menu.abc}"/>
                                 </StackPanel>
+                                <TextBlock Text="🔒" IsVisible="{Binding LockedAbc}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0" FontSize="12"/>
+                                </Panel>
                             </Button>
                         </Panel>
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiSalary" Classes="km-tile km-act" IsVisible="{Binding CanViewSalary}" Command="{Binding NavigateSalaryCommand}">
+                            <Button x:Name="MiSalary" Classes="km-tile km-act" IsVisible="{Binding ShowSalary}" Command="{Binding NavigateSalaryCommand}">
+                                <Panel>
                                 <StackPanel Classes="km-tile-body">
                                     <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="{StaticResource SalaryIcon}"/></Border>
                                     <TextBlock Classes="km-tile-text" Text="{DynamicResource csh.menu.salary}"/>
                                 </StackPanel>
+                                <TextBlock Text="🔒" IsVisible="{Binding LockedSalary}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0" FontSize="12"/>
+                                </Panel>
                             </Button>
                         </Panel>
                     </WrapPanel>
@@ -1723,7 +1739,8 @@
                     </Panel>
                     <WrapPanel Classes="km-grid" Margin="-4,0">
                         <Panel Classes="km-cell">
-                            <Button x:Name="MiCustomerDisplay" Classes="km-tile km-act" Click="CustomerDisplay_Click">
+                            <!-- 2026-12-11: экран покупателя — модуль «Касса Плюс» (как «Проверка цены»): не куплено — пункта нет -->
+                            <Button x:Name="MiCustomerDisplay" Classes="km-tile km-act" IsVisible="{Binding ShowCustomerDisplay}" Click="CustomerDisplay_Click">
                                 <StackPanel Classes="km-tile-body">
                                     <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="M3,4 H21 V16 H3 Z M8,20 H16 M12,16 V20"/></Border>
                                     <TextBlock x:Name="NewCustomerDisplayText" Classes="km-tile-text"/>

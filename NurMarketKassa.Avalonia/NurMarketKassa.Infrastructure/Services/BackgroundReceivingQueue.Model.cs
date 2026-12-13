@@ -97,6 +97,7 @@ public sealed class JobLine
     /// <summary>2026-11-20: доп. штрихкоды строки (уходят в создание НОВОГО товара). Нет — в файл не пишется.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<NurMarketKassa.Models.Pos.AlternateBarcodeVariant>? ExtraBarcodes { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CarcassNote { get; set; } // 2026-11-26: «Брутто 300 кг, выход 75 %, отходы 75 кг» — в примечание прихода
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CarcassSplitTag? CarcassSplit { get; set; } // 2026-12-12: «Учёт мяса» — метка категории туши (запись журнала создаётся при проведении прихода из очереди)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public decimal? CarcassTotal { get; set; } // 2026-12-01: точная сумма закупки «К оплате поставщику» (итог строки в очереди = ей, а не 119 999,99)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? VariantNote { get; set; } // 2026-11-20: разбивка по вкусам объединённого товара
     /// <summary>2026-11-27: оптовая цена строки (0 — не задана, в файл не пишется) и «Срок годности и партия» (раньше в задачу не попадали — при проведении через очередь терялись).</summary>
@@ -162,6 +163,7 @@ public sealed class JobLine
         VariantNote = l.VariantNote.Length > 0 ? l.VariantNote : null, // 2026-11-20
         CarcassNote = l.CarcassNote.Length > 0 ? l.CarcassNote : null, // 2026-11-26
         CarcassTotal = l.CarcassExactTotal, // 2026-12-01
+        CarcassSplit = l.CarcassSplit, // 2026-12-12
         WholesalePrice = l.WholesalePrice, // 2026-11-27
         ExpiresAt = l.ExpiresAt,
         ProducedAt = l.ProducedAt,
@@ -209,6 +211,7 @@ public sealed class JobLine
         vm.VariantNote = VariantNote ?? ""; // 2026-11-20
         vm.CarcassNote = CarcassNote ?? ""; // 2026-11-26
         vm.CarcassStoredTotal = CarcassTotal; // 2026-12-01
+        vm.CarcassSplit = CarcassSplit; // 2026-12-12
         vm.WholesalePrice = WholesalePrice; // 2026-11-27
         vm.ExpiresAt = ExpiresAt;
         vm.ProducedAt = ProducedAt;

@@ -144,6 +144,36 @@ public sealed class MarketplaceExtrasTests : IDisposable
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         MarketplaceExtras.For("scales")!.ReplaceOldMedia.Should().BeTrue("старый GIF от 24.10 показывает отправку цен с кассы, которой больше нет");
         Directory.GetFiles(Path.Combine(MarketplaceShots.Root, "scales"), "demo*.gif").Should().BeEmpty();
+        Directory.GetFiles(Path.Combine(MarketplaceShots.Root, "scales"), "demo*.webp").Should().BeEmpty(); // 2026-12-12: анимации теперь WebP
+    }
+
+    /// <summary>2026-12-12 (решение владельца — облегчить APK): анимации Маркетплейса, базы знаний и инструкции весов пережаты из GIF в анимированный WebP
+    /// без потерь (кадры-«дельты»). Проигрыватель (KnowledgeBaseWindow.ReadGifFrames) раскладывает все кадры; снимки кадров для сверки с прежними GIF —
+    /// %TEMP%\nurmarket-tests\ui-actual\anim-webp\.</summary>
+    [AvaloniaFact]
+    public void Animated_webp_assets_decode_to_all_frames()
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var read = typeof(KnowledgeBaseWindow).GetMethod("ReadGifFrames", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "ui-actual", "anim-webp");
+        Directory.CreateDirectory(dir);
+        var expected = new (string File, int Frames)[]
+        {
+            ("kb/anim-sale.webp", 4), ("kb/anim-owner.ky.webp", 7), ("kb/guide-net.webp", 3),
+            ("marketplace/customerdisplay/demo.webp", 9), ("marketplace/labeleditor/demo.ky.webp", 10), ("marketplace/export/demo.webp", 8),
+        };
+        foreach (var (file, count) in expected)
+        {
+            using var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://NurMarketKassa.Avalonia/Assets/" + file));
+            var frames = (List<(Avalonia.Media.Imaging.Bitmap Frame, TimeSpan Delay)>)read.Invoke(null, [stream])!;
+            frames.Should().HaveCount(count, file);
+            frames.Should().OnlyContain(f => f.Delay >= TimeSpan.FromMilliseconds(300), file);
+            for (var i = 0; i < frames.Count; i++)
+                frames[i].Frame.Save(Path.Combine(dir, file.Replace('/', '_') + $"-{i}.png"));
+        }
+        var items = new LocalMarketplaceCatalogSource(_ => { }).GetItems();
+        MarketplaceMedia.ResolveDemo(items.First(i => i.Demo != null && i.MediaFolder == "customerdisplay"))
+            .Should().EndWith("/customerdisplay/demo.webp");
     }
 
     [Fact]

@@ -275,13 +275,13 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
                 return (new PartsOrderEditDialog(new PartsOrder { ClientName = "СТО Асан", Phone = "0700 123 456", Prepayment = 1000m, DueDate = new DateTime(2026, 11, 25), Supplier = "Автозапчасти Азия" }), false);
             case "n-subscription":
                 return (new SubscriptionWindow(new FakeBilling(), true) { Clock = () => new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.FromHours(6)) }, true);
-            case "n-subscription-year": // 2026-11-21: «Месяц / Год» (год = 10 месяцев) в окне «Подписка»
+            case "n-subscription-year": // 2026-12-10: сроки со скидкой (выбран 12 мес.: −20 % и +1 мес. в подарок) в окне «Подписка»
             {
                 var yearWindow = new SubscriptionWindow(new FakeBilling(true), true) { Clock = () => new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.FromHours(6)) };
                 yearWindow.Opened += async (_, _) =>
                 {
                     await yearWindow.LoadAsync();
-                    yearWindow.SetYear(true);
+                    yearWindow.SetMonths(12);
                 };
                 return (yearWindow, true);
             }
@@ -498,11 +498,11 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
             var removed = remove?.ToList() ?? [];
             var year = period == "year";
             if (removed.Count == 0)
-                return Task.FromResult(new TariffQuote(0m, 0m, 3600m, [], false, 3600m, "standard", null, null, null, null, 3600m, "standard", [], 1300m, period, year ? 36000m : null, year ? 7200m : null, year ? 10 : null));
+                return Task.FromResult(new TariffQuote(0m, 0m, 3600m, [], false, 3600m, "standard", null, null, null, null, 3600m, "standard", [], 1300m, period, year ? 36000m : null, year ? 7200m : null));
             var rows = Codes.Except(removed).Select(p => new TariffQuotePack(p, 400m, 1500m, false)).ToList();
             var monthly = rows.Sum(r => r.Monthly);
             return Task.FromResult(new TariffQuote(monthly, rows.Sum(r => r.Once), 1300m, rows, true, 3600m, "start", null, null, null, null, 1300m + monthly, "custom", removed, 1300m, period,
-                year ? (1300m + monthly) * 10m : null, year ? (1300m + monthly) * 2m : null, year ? 10 : null));
+                year ? (1300m + monthly) * 10m : null, year ? (1300m + monthly) * 2m : null));
         }
 
         public Task<TariffOrder> SubmitCustomAsync(IReadOnlyList<string> packs, string idempotencyKey, CancellationToken ct = default) =>
@@ -517,7 +517,7 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
 
         public Task<BillingConfig> GetConfigAsync(CancellationToken ct = default) =>
             Task.FromResult(BillingParser.ParseConfig(JsonDocument.Parse("{\"available\":true,\"mode\":\"test\",\"bank_fee\":\"30.00\",\"months\":[1,3,6,12],\"current_plan\":\"standard\",\"valid_until\":\"2026-12-19\","
-                + (_year ? "\"plans\":[{\"code\":\"start\",\"price_month\":\"1300.00\",\"price_year\":\"13000.00\"},{\"code\":\"standard\",\"price_month\":\"3600.00\",\"price_year\":\"36000.00\"}],\"periods\":[\"month\",\"year\"],\"year_paid_months\":10,"
+                + (_year ? "\"plans\":[{\"code\":\"start\",\"price_month\":\"1300.00\",\"prices\":{\"1\":\"1300.00\",\"3\":\"3705.00\",\"6\":\"7020.00\",\"12\":\"12480.00\"}},{\"code\":\"standard\",\"price_month\":\"3600.00\",\"prices\":{\"1\":\"3600.00\",\"3\":\"10260.00\",\"6\":\"19440.00\",\"12\":\"34560.00\"}}],\"period_discounts\":{\"3\":5,\"6\":10,\"12\":20},\"gift_months\":{\"12\":1},"
                     : "\"plans\":[{\"code\":\"start\",\"price_month\":\"1300.00\"},{\"code\":\"standard\",\"price_month\":\"3600.00\"}],")
                 + "\"qr_ttl_seconds\":1200}").RootElement.Clone()));
 

@@ -3,6 +3,7 @@
      (820, но не больше 85 % рабочей области — ModalShell), окно — по содержимому. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cam="using:NurMarketKassa.AvaloniaHost.Services"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
         xmlns:ctl="using:NurMarketKassa.AvaloniaHost.Views.Controls"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.ProductEditDialog"
@@ -294,10 +295,11 @@
                                                 IsVisible="{Binding !IsQuickAddMode}"/>
                                         <!-- 2026-10-04, Android: камера аппарата как сканер (CameraScan). -->
                                         <Button Grid.Column="2" Classes="SecondaryButton" Margin="6,0,0,0"
-                                                IsVisible="{OnPlatform False, Android=True}"
+                                                IsVisible="{Binding IsVisible, Source={x:Static cam:CameraScanUi.Instance}}"
                                                 Click="CameraScanButton_Click" Focusable="False"
-                                                ToolTip.Tip="{DynamicResource csh.cart.cameraScan}">
-                                            <TextBlock Classes="mdl2" Text="&#xE722;" FontSize="18" VerticalAlignment="Center"/>
+                                                ToolTip.Tip="{DynamicResource csh.cart.cameraScan}"
+                                                AutomationProperties.Name="{DynamicResource csh.cart.cameraScan}">
+                                            <TextBlock Classes="mdl2" FontFamily="Segoe MDL2 Assets, Segoe UI Symbol, sans-serif" Text="&#xE722;" FontSize="18" VerticalAlignment="Center"/> <!-- 2026-12-13: стиль mdl2 в этом окне не подключён — значок камеры был пустым квадратом -->
                                         </Button>
                                     </Grid>
                                 </StackPanel>

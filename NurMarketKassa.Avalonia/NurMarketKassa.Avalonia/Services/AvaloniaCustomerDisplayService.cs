@@ -52,6 +52,8 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
     {
         _state = state;
         _viewModel = viewModel;
+        // 2026-12-10: маленький экран Sunmi T2 mini (LED 128×40) следит за тем же состоянием; без платформенного порта (не Android/Sunmi) ничего не делает.
+        NurMarketKassa.Services.Hardware.SunmiLcdService.Attach(state);
         // 2026-11-11 (живой показ 1.17.85, Д-6): в журнал — каким путём закрыли (раньше одна общая строка «Esc, кнопка или настройки»).
         _viewModel.CloseRequested = () => _ = CloseAsync(true, "Esc или ✕ на самом экране покупателя");
     }
@@ -67,7 +69,7 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
     {
         if (_closedManually)
             return;
-        if (!UserPreferences.Instance.CustomerDisplay.IsEnabled)
+        if (!CustomerDisplayGate.Active)
             return;
 
         Dispatcher.UIThread.Post(() =>
@@ -210,14 +212,14 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
     public CustomerDisplayOpenResult OpenForSession(Window owner, string reason = "")
     {
         // Сеанс начался: если второго монитора пока нет (Windows поднимает его позже запуска кассы), сторож откроет окно, когда он появится.
-        if (UserPreferences.Instance.CustomerDisplay.IsEnabled)
+        if (CustomerDisplayGate.Active)
         {
             _sessionActive = true;
             _closedManually = false;
         }
         var result = OpenOnSecondaryScreen(owner, respectEnabledSetting: true);
         Log($"Открытие ({(reason.Length == 0 ? "сеанс" : reason)}): {(result.IsSuccess ? "успех" : "не открыт")} — {result.Message}");
-        if (UserPreferences.Instance.CustomerDisplay.IsEnabled)
+        if (CustomerDisplayGate.Active)
             StartWatchdog(owner);
         return result;
     }
@@ -230,7 +232,7 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
         bool respectEnabledSetting)
     {
         var preferences = UserPreferences.Instance;
-        if (respectEnabledSetting && !preferences.CustomerDisplay.IsEnabled)
+        if (respectEnabledSetting && !CustomerDisplayGate.Active)
             return new CustomerDisplayOpenResult(false, Tr.T("Экран покупателя отключён в настройках.", "Сатып алуучунун экраны жөндөөлөрдө өчүрүлгөн.", "The customer display is turned off in settings.", "Müşteri ekranı ayarlarda kapalı.", "Xaridor ekrani sozlamalarda o'chirilgan."));
 
         var secondaryScreens = GetScreens(owner).Where(screen => !screen.IsPrimary).ToList();
@@ -655,7 +657,7 @@ public sealed class AvaloniaCustomerDisplayService : ICustomerDisplayService, ID
     {
         try
         {
-            if (!_sessionActive || _closedManually || IsOpen || !UserPreferences.Instance.CustomerDisplay.IsEnabled)
+            if (!_sessionActive || _closedManually || IsOpen || !CustomerDisplayGate.Active)
                 return false;
             if (_owner is null || !_owner.TryGetTarget(out var owner))
                 return false;

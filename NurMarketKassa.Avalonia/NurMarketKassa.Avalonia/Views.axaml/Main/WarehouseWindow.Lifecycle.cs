@@ -359,7 +359,7 @@ public partial class WarehouseWindow
 
     /// <summary>2026-10-04, Android: камера аппарата как сканер — код приходит как скан USB-сканера (OnBarcodeScanned).</summary>
     private async void CameraScanButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        await NurMarketKassa.AvaloniaHost.Services.CameraScan.ScanIntoKassaAsync().ConfigureAwait(true);
+        await NurMarketKassa.AvaloniaHost.Controls.CameraScanButton.ClickAsScanAsync((Avalonia.Controls.Control)sender!).ConfigureAwait(true);
 
     private void OnBarcodeScanned(string barcode)
     {
@@ -432,6 +432,8 @@ public partial class WarehouseWindow
     private void BulkImport_Click(object? sender, RoutedEventArgs e)
     {
         if (!ImportAccess.Allowed) // 2026-11-21: импорт — только в программе владельца
+            return;
+        if (!NurMarketKassa.AvaloniaHost.Services.PaidToolGate.Ensure(NurMarketKassa.Services.PaidTool.WhBulkImport, this)) // 2026-12-11: платный инструмент склада
             return;
         // 2026-11-05 (аудит №3, С2-28): мастер загрузки создаёт и правит сотни товаров — по праву «Склад: редактирование», как остальные правки склада.
         if (!EnsureCanEditProducts())

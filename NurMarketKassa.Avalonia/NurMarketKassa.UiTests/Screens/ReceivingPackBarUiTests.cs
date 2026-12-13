@@ -192,9 +192,10 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(width, height));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(16);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var bar = WarehouseBar(window);
             var host = Get<ContentControl>(bar, "Host");
-            var panel = UiDrive.Find<Border>(window, "ReceivingCtlPanel");
+            var panel = UiDrive.Find<Border>(window, "ReceivingParamsPanel"); // 2026-12-11: верхняя панель = раскрывающаяся «Параметры»
             var wrap = UiDrive.Find<WrapPanel>(window, "ReceivingSupplierWrap"); // 2026-11-12 (Д-4): узкое окно — «Приём» в ряду «Поставщик»
             var toolsWrap = UiDrive.Find<WrapPanel>(window, "ReceivingToolsWrap");
             var grid = UiDrive.Find<ItemsControl>(window, "ReceivingCards"); // 2026-11-21: строки приёмки — карточки
@@ -230,9 +231,9 @@ public sealed class ReceivingPackBarUiTests
             // панель с переключателем не выше, чем без него
             host.IsVisible = false;
             UiShot.Settle(8);
-            (panel.IsVisible ? panel.Bounds.Height : 0).Should().BeApproximately(panelH, 0.5, $"переключатель не увеличил верхнюю панель ({tag})");
+            (panel.IsVisible ? panel.Bounds.Height : 0).Should().BeLessThanOrEqualTo(panelH + 0.5, $"переключатель не увеличил верхнюю панель ({tag})");
             toolsWrap.Bounds.Height.Should().BeApproximately(toolsH, 0.5, $"переключатель не добавил ряд в панель кнопок ({tag})");
-            Y().Should().BeApproximately(gridY, 0.5, $"таблица на месте и без переключателя: он не добавил ряд ({tag})");
+            Y().Should().BeLessThanOrEqualTo(gridY + 0.5, $"таблица не ниже, чем с переключателем: он не добавил ряд ({tag})"); // 2026-12-11: переключатель лежит в панели «Параметры», без него она может стать ниже
             host.IsVisible = true;
             UiShot.Settle(6);
         }
@@ -261,9 +262,10 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(width, height));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(16);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var bar = WarehouseBar(window);
             var host = Get<ContentControl>(bar, "Host");
-            var panel = UiDrive.Find<Border>(window, "ReceivingCtlPanel");
+            var panel = UiDrive.Find<Border>(window, "ReceivingParamsPanel"); // 2026-12-11: верхняя панель = раскрывающаяся «Параметры»
             var wrap = UiDrive.Find<WrapPanel>(window, "ReceivingSupplierWrap");
             Log($"Склад {tag}: вид {(Get<bool>(bar, "IsWide") ? "сегменты" : "кнопка")}, панель {(panel.IsVisible ? "видна" : "в ряду «Поставщик»")}");
             CheckFits(window, host, panel.IsVisible ? panel : wrap, width, tag);
@@ -311,6 +313,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1366, 768));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(14);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var vm = (WarehouseViewModel)window.DataContext!;
             vm.ReceivingLines.Clear();
             var bar = WarehouseBar(window);
@@ -430,6 +433,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1366, 768));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(14);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var vm = (WarehouseViewModel)window.DataContext!;
             vm.ReceivingLines.Clear();
             vm.RepeatScanGuard.Reset();
@@ -484,6 +488,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1900, 1060));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(16);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var bar = WarehouseBar(window);
             Get<bool>(bar, "IsWide").Should().BeTrue("на 1900×1060 помещаются сегменты");
             var segs = Get<ContentControl>(bar, "Host").GetVisualDescendants().OfType<RadioButton>().ToList();
@@ -562,6 +567,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(width, height));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(16);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var bar = WarehouseBar(window);
             var host = Get<ContentControl>(bar, "Host");
             var scan = UiDrive.Find<TextBox>(window, "ReceivingScanBox");
@@ -620,6 +626,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1366, 768));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(14);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var vm = (WarehouseViewModel)window.DataContext!;
             var bar = WarehouseBar(window);
             Call(bar, "Choose", ReceivingPackDefaultMode.Packs);
@@ -664,6 +671,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1366, 768));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(14);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var vm = (WarehouseViewModel)window.DataContext!;
             vm.ReceivingLines.Clear();
             var bar = WarehouseBar(window);
@@ -706,6 +714,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1900, 1060));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(16);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var bar = WarehouseBar(window);
             var scan = UiDrive.Find<TextBox>(window, "ReceivingScanBox");
             scan.Focus();
@@ -768,6 +777,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1900, 1060));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(16);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var vm = (WarehouseViewModel)window.DataContext!;
             vm.ReceivingLines.Clear();
             var bar = WarehouseBar(window);
@@ -846,6 +856,7 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1900, 1060));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(16);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var vm = (WarehouseViewModel)window.DataContext!;
             vm.ReceivingLines.Clear();
             var lines = Enumerable.Range(0, 3).Select(i => new ReceivingLineVm { ProductName = "Чай " + i, Barcode = "46020000010" + i, Source = ReceivingSource.Unknown, Quantity = 1, PurchasePrice = 20, SalePrice = 30 }).ToList();
@@ -918,7 +929,9 @@ public sealed class ReceivingPackBarUiTests
 
             // если колонка «Штрихкод» показана — 13 цифр видны целиком, не обрезаны; на узком виде штрихкод — под названием (подстрока)
             var cells = window.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible && Equals(t.Tag, "barcode") && t.Text is { Length: >= 13 } text && text.StartsWith("4607000000", StringComparison.Ordinal)).ToList();
-            cells.Should().NotBeEmpty($"штрихкоды строк найдены на экране ({tag})");
+            // 2026-12-11: у строки с названием штрихкод — мелкая подпись под названием (поле — только в раскрытой части)
+            var labels = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Bounds.Height > 0 && t.Text is { Length: >= 13 } lt && lt.StartsWith("4607000000", StringComparison.Ordinal)).ToList();
+            (cells.Count + labels.Count).Should().BeGreaterThan(0, $"штрихкоды строк найдены на экране ({tag})");
             cells.All(c => c.Bounds.Width >= 110).Should().BeTrue($"поле штрихкода шире 13 цифр ({tag})");
             var clip = TextClipChecker.Find(window, "receiving-barcode", lang.ToString()).Where(v => v.Key.Contains("46070000000", StringComparison.Ordinal)).ToList();
             clip.Should().BeEmpty($"Д-8: штрихкод не обрезан ({tag})");
@@ -1000,9 +1013,12 @@ public sealed class ReceivingPackBarUiTests
             using var _ = UiShot.Render(window, new UiSize(1024, 600));
             UiDrive.Find<TabControl>(window, "WarehouseTabs").SelectedItem = UiDrive.Find<TabItem>(window, "ReceivingTabItem");
             UiShot.Settle(16);
+            RcvCards.OpenParams(window); // 2026-12-11: способ приёма — в раскрывающейся панели «Параметры ▾»
             var bar = WarehouseBar(window);
             var host = Get<ContentControl>(bar, "Host");
-            Get<bool>(bar, "IsWide").Should().BeFalse("на 1024×600 сегменты не помещаются — меню");
+            Call(bar, "ShowWide", false); // 2026-12-11: в панели «Параметры» сегменты на 1024 помещаются (своя строка) — меню показываем принудительно, как на самом узком окне
+            UiShot.Settle(6);
+            Get<bool>(bar, "IsWide").Should().BeFalse("сегменты не помещаются — меню");
             host.GetVisualDescendants().OfType<RadioButton>().Should().BeEmpty();
             var button = host.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible);
             // 2026-11-19: читаем видимый текст (UiDrive.TextOf берёт имя для экранного диктора — «Упаковка», оно задано намеренно)

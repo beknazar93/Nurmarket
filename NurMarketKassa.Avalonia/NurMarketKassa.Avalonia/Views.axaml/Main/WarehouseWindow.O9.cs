@@ -30,27 +30,8 @@ public partial class WarehouseWindow
         _rcvCompactLayout = compact;
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            static void MoveTo(Control control, Avalonia.Controls.Panel target)
-            {
-                if (control.Parent is Avalonia.Controls.Panel parent && !ReferenceEquals(parent, target))
-                    parent.Children.Remove(control);
-                if (!target.Children.Contains(control))
-                    target.Children.Add(control);
-            }
-            ReceivingCtlPanel.IsVisible = !compact;
-            if (compact)
-            {
-                MoveTo(ReceivingMarkupGroup, ReceivingToolsWrap);
-                MoveTo(ReceivingFastNextCheck, ReceivingToolsWrap);
-            }
-            else
-            {
-                MoveTo(ReceivingMarkupGroup, ReceivingCtlGrid);
-                MoveTo(ReceivingFastNextCheck, ReceivingCtlGrid);
-                Avalonia.Controls.Grid.SetColumn(ReceivingMarkupGroup, 0);
-                Avalonia.Controls.Grid.SetColumn(ReceivingFastNextCheck, 1);
-            }
-            ReceivingMarkupButton.Content = compact ? "⚙" : T("Наценка…", "Кошумча %…", "Markup…", "Kâr oranı…", "Ustama…");
+            // 2026-12-11: «Наценка для всех» и «Сразу к скану» лежат в панели «Параметры ▾» при любой ширине (WarehouseWindow.ReceivingParams.cs) — переезжать между панелями больше не нужно.
+            ReceivingMarkupButton.Content = T("Наценка…", "Кошумча %…", "Markup…", "Kâr oranı…", "Ustama…"); // 2026-12-11: в панели «Параметры» места хватает — значок «⚙» не нужен
             _bulkOpsToggleText?.Invoke(); // 2026-12-04: короткая подпись «Действия» на узком окне
         });
     }

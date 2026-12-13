@@ -32,6 +32,12 @@ public static class PendingProductStatus
     public const string Failed = "failed";
 }
 
+/// <summary>2026-12-13 (мобилка без интернета): откуда пришла задача. Phone — товар с телефона по сети магазина.</summary>
+public sealed record PendingProductOrigin(string Source, string PhoneId, string OpId, string PhoneName)
+{
+    public const string Phone = "phone";
+}
+
 /// <summary>Одна задача очереди (лежит в файле).</summary>
 public sealed class PendingProductJob
 {
@@ -49,6 +55,19 @@ public sealed class PendingProductJob
     public string? RealId { get; set; }
     public bool LocalApplied { get; set; }
     public DateTime? FinishedAt { get; set; }
+
+    /// <summary>2026-12-13 (мобилка без интернета): откуда задача — "phone" (товар прислал телефон по сети магазина, <see cref="PendingProductQueue.EnqueueFromPhone"/>); null — завели в самой программе.</summary>
+    public string? Origin { get; set; }
+
+    /// <summary>2026-12-13: id телефона (из сопряжения) и номер операции телефона (client_op_id) — по ним повтор того же запроса не создаёт второй товар.</summary>
+    public string? PhoneId { get; set; }
+    public string? PhoneOpId { get; set; }
+
+    /// <summary>2026-12-13: имя телефона для надписи «С телефона …» в «Неотправленном».</summary>
+    public string? PhoneName { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool FromPhone => string.Equals(Origin, PendingProductOrigin.Phone, StringComparison.Ordinal);
 
     /// <summary>2026-11-06 (живой прогон 3, P3-54): ответ сервера на создание товара (код товара, фото, is_weight). Только в памяти: на диск не пишется;
     /// после перезапуска его нет — тогда коды дочитывает ProductCodeBackfill.</summary>
@@ -176,6 +195,20 @@ public sealed class PendingProductQueue
         $"Sunucu yeni «{name}» ürününü kabul etmedi: {reason} Yalnızca bu kasada kaldı — verileri düzeltip ürünü yeniden oluşturun.",
         $"Server yangi «{name}» mahsulotini qabul qilmadi: {reason} U faqat shu kassada qoldi — ma'lumotni to'g'rilab, mahsulotni qayta yarating.");
 
+    private static string PhoneQueuedToastText(string name, string phone) => Tr.T(
+        $"С телефона «{phone}» принят товар «{name}»: он записан в этой программе и уйдёт на сервер, как только появится интернет.",
+        $"«{phone}» телефонунан «{name}» товары кабыл алынды: ал ушул программада сакталды жана интернет пайда болору менен серверге кетет.",
+        $"Product “{name}” received from phone “{phone}”: it is saved in this program and will go to the server as soon as the internet is back.",
+        $"«{phone}» telefonundan «{name}» ürünü alındı: bu programda kaydedildi, internet gelir gelmez sunucuya gidecek.",
+        $"«{phone}» telefonidan «{name}» mahsuloti qabul qilindi: u shu dasturda saqlandi va internet paydo bo'lishi bilanoq serverga ketadi.");
+
+    private static string PhoneFailedToastText(string name, string phone, string reason) => Tr.T(
+        $"Сервер не принял товар «{name}» с телефона «{phone}»: {reason} Он ждёт в «Неотправленном» — исправьте данные на сайте и нажмите «Повторить» либо уберите.",
+        $"Сервер «{phone}» телефонунан келген «{name}» товарын кабыл алган жок: {reason} Ал «Жөнөтүлбөгөндөр» ичинде турат — маалыматты сайтта оңдоп «Кайталоо» басыңыз же алып салыңыз.",
+        $"The server did not accept the product “{name}” from phone “{phone}”: {reason} It waits in “Unsent” — fix the data on the website and press “Retry”, or remove it.",
+        $"Sunucu «{phone}» telefonundan gelen «{name}» ürününü kabul etmedi: {reason} «Gönderilmeyenler» içinde bekliyor — verileri sitede düzeltip «Tekrar dene»ye basın veya kaldırın.",
+        $"Server «{phone}» telefonidan kelgan «{name}» mahsulotini qabul qilmadi: {reason} U «Yuborilmaganlar»da kutmoqda — ma'lumotni saytda to'g'rilab «Qayta urinish»ni bosing yoki olib tashlang.");
+
     private static string SaveFailedText => Tr.T(
         "Не удалось записать новый товар в очередь отправки на диск — он сохранён только локально.",
         "Жаңы товарды дисктеги жөнөтүү кезегине жазуу мүмкүн болгон жок — ал локалдык гана сакталды.",
@@ -203,7 +236,7 @@ public sealed class PendingProductQueue
     /// <summary>Поставить создание товара в очередь. Синхронно, без сети: запись на диск и пробуждение воркера. <paramref name="tempLocalId"/> — id, под которым товар уже лежит
     /// в локальной базе. <paramref name="maybeSent"/> = true — первый POST мог дойти до сервера (таймаут): первая повторная попытка не раньше <see cref="MaybeSentDelay"/>.
     /// Бросает InvalidOperationException, если файл не записался (товар остаётся только локально — вызывающий скажет об этом кассиру).</summary>
-    public string Enqueue(ProductEditRequest request, string tempLocalId, bool maybeSent = false)
+    public string Enqueue(ProductEditRequest request, string tempLocalId, bool maybeSent = false, PendingProductOrigin? origin = null)
     {
         EnsureLoaded();
         // Глубокая копия: окно может продолжать менять свой request.
@@ -219,6 +252,10 @@ public sealed class PendingProductQueue
             MaybeSent = maybeSent,
             NextAttemptAt = maybeSent ? DateTime.UtcNow + MaybeSentDelay : null,
             CreatedAt = DateTime.Now,
+            Origin = origin?.Source,
+            PhoneId = origin?.PhoneId,
+            PhoneOpId = origin?.OpId,
+            PhoneName = origin?.PhoneName,
         };
         int unsent;
         lock (_sync)
@@ -237,10 +274,152 @@ public sealed class PendingProductQueue
         PosLogger.Log($"Новые товары в фоне: принят «{copy.Name}» (временный id {tempLocalId})"
                       + (BackgroundReceivingQueue.NoConnectionNow ? " — связи нет, товар на диске и будет создан на сервере, когда она появится." : "."), "WAREHOUSE");
         RaiseChanged();
-        Toast(QueuedToastText(unsent), false);
+        Toast(origin is null ? QueuedToastText(unsent) : PhoneQueuedToastText(copy.Name, origin.PhoneName), false);
         EnsureWorker();
         Wake();
         return tempLocalId;
+    }
+
+    private readonly object _phoneGate = new();
+
+    /// <summary>2026-12-13 (мобилка без интернета, «товары через ПК»): телефон прислал новый товар по сети магазина. Повтор того же запроса (тот же телефон и client_op_id) второй товар не создаёт —
+    /// возвращается уже принятая задача (Created = false). Новый: товар сразу записывается в локальную базу под временным id (<paramref name="saveLocal"/>, его можно продавать), задача — на диск, дальше
+    /// всё как у товара, заведённого здесь без интернета (повторы, «Неотправленное», приход с временным id). Бросает InvalidOperationException, если файл очереди не записался.</summary>
+    public (PendingProductJob Job, bool Created) EnqueueFromPhone(ProductEditRequest request, string phoneId, string opId, string phoneName, Func<ProductEditRequest, string> saveLocal)
+    {
+        EnsureLoaded();
+        lock (_phoneGate)
+        {
+            if (FindPhoneJob(phoneId, opId) is { } already)
+                return (already, false);
+            // 2026-12-13 (аудит П-3): операцию уже убирали из «Неотправленного» (не принял сервер) — второй товар не заводим, говорим «отклонено» (24 ч).
+            if (WasDismissed(phoneId, opId))
+                return (new PendingProductJob
+                {
+                    Status = PendingProductStatus.Failed,
+                    Origin = PendingProductOrigin.Phone,
+                    PhoneId = phoneId,
+                    PhoneOpId = opId,
+                    PhoneName = phoneName,
+                    Request = request,
+                    LastError = DismissedText,
+                }, false);
+            // Один и тот же запрос с телефона — один и тот же ключ повтора: сервер, знающий заголовок, не заведёт второй товар, даже если очередь перечитают заново.
+            request.IdempotencyKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(phoneId + "|" + opId)))[..32].ToLowerInvariant();
+            var tempId = saveLocal(request);
+            try
+            {
+                Enqueue(request, tempId, false, new PendingProductOrigin(PendingProductOrigin.Phone, phoneId, opId, phoneName));
+                return (FindPhoneJob(phoneId, opId) ?? throw new InvalidOperationException(SaveFailedText), true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // 2026-12-13 (аудит П-2): очередь не записалась, а товар уже лежит в каталоге ПК — убираем его, иначе телефон получит «busy», а на повтор — «exists».
+                DeleteTempLocal(tempId);
+                throw;
+            }
+        }
+    }
+
+    /// <summary>Убрать временный товар из каталога этой программы (стенд подменяет через <see cref="DeleteLocalOverride"/>). Ошибки в журнал, наружу не выходят.</summary>
+    private static void DeleteTempLocal(string tempId)
+    {
+        try
+        {
+            if (DeleteLocalOverride is { } del)
+                del(tempId);
+            else
+                LocalProductEditor.DeleteLocally(tempId);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Новые товары в фоне: временный товар {tempId} не удалён ({ex.Message}).", "WARNING");
+        }
+    }
+
+    // ------------------------------------------------------------------ 2026-12-13 (аудит П-3): память об убранных операциях телефона
+
+    /// <summary>Сколько помнить номер операции телефона, которую убрали из «Неотправленного»: повтор того же номера в эти сутки не создаёт новый товар.</summary>
+    public static TimeSpan DismissedKeep { get; set; } = TimeSpan.FromHours(24);
+
+    private static string DismissedPath => Path.Combine(DataDir, "pending-products-dismissed.json");
+
+    private sealed class DismissedOp
+    {
+        public string PhoneId { get; set; } = "";
+        public string OpId { get; set; } = "";
+        public DateTime AtUtc { get; set; }
+    }
+
+    private List<DismissedOp>? _dismissed;
+
+    private static string DismissedText => Tr.T(
+        "Эту операцию уже убрали из «Неотправленного» на компьютере: сервер не принял товар. Исправьте данные и сохраните товар заново.",
+        "Бул операция компьютердеги «Жөнөтүлбөгөндөрдөн» алынып салынган: сервер товарды кабыл алган жок. Маалыматты оңдоп, товарды кайра сактаңыз.",
+        "This operation was already removed from “Unsent” on the computer: the server did not accept the product. Fix the data and save the product again.",
+        "Bu işlem bilgisayarda «Gönderilmeyenler»den zaten kaldırıldı: sunucu ürünü kabul etmedi. Verileri düzeltip ürünü yeniden kaydedin.",
+        "Bu operatsiya kompyuterdagi «Yuborilmaganlar»dan allaqachon olib tashlangan: server tovarni qabul qilmadi. Ma'lumotni to'g'rilab, tovarni qayta saqlang.");
+
+    /// <summary>Читать под <c>lock (_sync)</c>. Просроченные записи отбрасываются.</summary>
+    private List<DismissedOp> LoadDismissedLocked()
+    {
+        if (_dismissed is null)
+        {
+            try
+            {
+                var text = AtomicFile.ReadAllText(DismissedPath);
+                _dismissed = string.IsNullOrWhiteSpace(text) ? new() : JsonSerializer.Deserialize<List<DismissedOp>>(text, Json) ?? new();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"Новые товары в фоне: список убранных операций не прочитан ({ex.GetType().Name}) — начинаем с пустого.", "WARNING");
+                _dismissed = new();
+            }
+        }
+        var edge = DateTime.UtcNow - DismissedKeep;
+        _dismissed.RemoveAll(d => d.AtUtc < edge);
+        return _dismissed;
+    }
+
+    private bool WasDismissed(string phoneId, string opId)
+    {
+        lock (_sync)
+            return LoadDismissedLocked().Any(d => string.Equals(d.PhoneId, phoneId, StringComparison.Ordinal) && string.Equals(d.OpId, opId, StringComparison.Ordinal));
+    }
+
+    /// <summary>Запомнить убранную операцию телефона (под <c>lock (_sync)</c>). Не записалось — только в журнал: память в этом запуске остаётся.</summary>
+    private void RememberDismissedLocked(string phoneId, string opId)
+    {
+        var list = LoadDismissedLocked();
+        list.Add(new DismissedOp { PhoneId = phoneId, OpId = opId, AtUtc = DateTime.UtcNow });
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            AtomicFile.WriteAllTextWithRetry(DismissedPath, JsonSerializer.Serialize(list, Json));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Новые товары в фоне: убранная операция телефона не записана на диск ({ex.Message}).", "WARNING");
+        }
+    }
+
+    /// <summary>Задача от телефона по его номеру операции (копия); null — такой не принимали (или убрали из списка).</summary>
+    public PendingProductJob? FindPhoneJob(string phoneId, string opId)
+    {
+        EnsureLoaded();
+        lock (_sync)
+            return _jobs.FirstOrDefault(j => j.FromPhone && string.Equals(j.PhoneId, phoneId, StringComparison.Ordinal) && string.Equals(j.PhoneOpId, opId, StringComparison.Ordinal))?.Clone();
+    }
+
+    /// <summary>Сколько задач от телефонов ещё ждёт отправки (ограничение размера очереди).</summary>
+    public int PhoneActiveCount
+    {
+        get
+        {
+            EnsureLoaded();
+            lock (_sync)
+                return _jobs.Count(j => j.FromPhone && j.IsActive);
+        }
     }
 
     /// <summary>Копии задач текущей компании (новые сверху).</summary>
@@ -351,6 +530,7 @@ public sealed class PendingProductQueue
     /// <summary>«Убрать из списка» задачу с ошибкой (товар остаётся в этой кассе, на сервер не пойдёт).</summary>
     public bool Dismiss(string tempId)
     {
+        string? dismissedPhoneTemp = null;
         lock (_sync)
         {
             var job = _jobs.FirstOrDefault(j => string.Equals(j.TempId, tempId, StringComparison.OrdinalIgnoreCase));
@@ -358,7 +538,14 @@ public sealed class PendingProductQueue
                 return false;
             _jobs.Remove(job);
             Save();
+            dismissedPhoneTemp = job.FromPhone ? job.TempId : null;
+            // 2026-12-13 (аудит П-3): номер операции телефона помним 24 ч — повтор того же op_id не создаст новый товар.
+            if (job.FromPhone && !string.IsNullOrEmpty(job.PhoneId) && !string.IsNullOrEmpty(job.PhoneOpId))
+                RememberDismissedLocked(job.PhoneId, job.PhoneOpId);
         }
+        // 2026-12-13: товар с телефона, который сервер не принял и его убрали, не должен остаться в каталоге этой программы (его туда никто не вводил) — временный товар удаляем.
+        if (dismissedPhoneTemp is not null)
+            DeleteTempLocal(dismissedPhoneTemp);
         RaiseChanged();
         return true;
     }
@@ -391,6 +578,7 @@ public sealed class PendingProductQueue
         {
             _jobs = new List<PendingProductJob>();
             _loaded = true;
+            _dismissed = null;
         }
         try
         {
@@ -398,6 +586,8 @@ public sealed class PendingProductQueue
                 File.Delete(FilePath);
             if (File.Exists(FilePath + ".bak"))
                 File.Delete(FilePath + ".bak");
+            if (File.Exists(DismissedPath))
+                File.Delete(DismissedPath); // 2026-12-13: память об убранных операциях телефона — тоже данные прежней компании
         }
         catch (Exception ex)
         {
@@ -933,7 +1123,7 @@ public sealed class PendingProductQueue
         if (failReason is not null)
         {
             PosLogger.Log($"Новые товары в фоне: «{job.Request.Name}» (временный id {job.TempId}) отклонён сервером: {ServerOutageMonitor.Describe(ex)}.", "WAREHOUSE");
-            Toast(FailedToastText(job.Request.Name, failReason), true);
+            Toast(job.FromPhone ? PhoneFailedToastText(job.Request.Name, job.PhoneName ?? "", failReason) : FailedToastText(job.Request.Name, failReason), true);
         }
         else
         {

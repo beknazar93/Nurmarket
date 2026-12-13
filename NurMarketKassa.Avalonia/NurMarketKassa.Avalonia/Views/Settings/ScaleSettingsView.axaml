@@ -299,7 +299,7 @@
                             <TextBlock Text="{DynamicResource scaleSetup.list.title}" Classes="SettingsCardTitle"/>
                             <TextBlock Text="{DynamicResource scaleSetup.list.desc}" Classes="SettingsCardBody"/>
                             <StackPanel x:Name="ScaleListHost" Spacing="8"/>
-                            <Button Classes="ScaleGoldButton main" Content="{DynamicResource scaleSetup.list.add}" Click="AddScale_Click"/>
+                            <Button x:Name="AddScaleButton" Classes="ScaleGoldButton main" Content="{DynamicResource scaleSetup.list.add}" Click="AddScale_Click"/>
                         </StackPanel>
                     </Border>
 
@@ -324,7 +324,9 @@
                 <!-- ========== 4. Дисплей цены покупателя ==========
                      Отдельная COM-коробочка с LED/VFD-табло, не второй монитор (см. PoleDisplayService, 2026-09-04). -->
                 <StackPanel x:Name="DisplaySection" Spacing="10">
-                <Border Classes="SettingsCard" Padding="16">
+                <!-- 2026-12-12: на аппарате Sunmi сверху — встроенный экран покупателя (состояние, переключатель, «Тест»); COM-блок ниже свёрнут (SunmiLcdSettingsCard). -->
+                <settings:SunmiLcdSettingsCard x:Name="SunmiCard"/>
+                <Border x:Name="PoleDisplayCard" Classes="SettingsCard" Padding="16">
                     <StackPanel Spacing="14">
 
                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Left" VerticalAlignment="Center">

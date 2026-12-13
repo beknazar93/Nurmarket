@@ -76,7 +76,7 @@ public partial class CloseShiftDialog : Window
     public CloseShiftDialog()
     {
         InitializeComponent();
-        _blindCount = UserPreferences.Instance.BlindCashCount;
+        _blindCount = OperationsGate.BlindCashCount; // 2026-12-11: раздел «Операции» платный — без покупки слепой пересчёт не действует (значение сохранено)
         Opened += OnDialogOpened;
         Closed += (_, _) => _reportCts.Cancel(); // 2026-10-23 (аудит, круг 8, В-7)
         AddHandler(KeyDownEvent, (_, e) => { if (e.Key == Key.Enter) _enterDown = true; }, RoutingStrategies.Tunnel);

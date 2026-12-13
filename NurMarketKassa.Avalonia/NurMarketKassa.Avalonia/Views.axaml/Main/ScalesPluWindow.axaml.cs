@@ -973,6 +973,9 @@ public partial class ScalesPluWindow : Window
             return;
         }
 
+        // 2026-12-13 (аудит 13.12, Н-3): на «Старте» без модуля — только на весы, настроенные до обновления.
+        if (!NurMarketKassa.AvaloniaHost.Services.ScalesGate.EnsureCanSendToActive(this))
+            return;
         // 2026-09-28: результат по строкам — с чистого листа на каждую отправку.
         ClearRowStatuses();
         // Несколько весов: запоминаем для этих весов отмеченные товары и клавиши.
@@ -1777,7 +1780,7 @@ public partial class ScalesPluWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = Tr.T($"Не удалось сохранить файл: {ex.Message}", $"Файлды сактоо мүмкүн болгон жок: {ex.Message}", $"Could not save the file: {ex.Message}", $"Dosya kaydedilemedi: {ex.Message}", $"Faylni saqlab bo'lmadi: {ex.Message}");
+            StatusText.Text = Tr.T($"Не удалось сохранить файл: {ServerOutageMonitor.FileFailureText(ex)}", $"Файлды сактоо мүмкүн болгон жок: {ServerOutageMonitor.FileFailureText(ex)}", $"Could not save the file: {ServerOutageMonitor.FileFailureText(ex)}", $"Dosya kaydedilemedi: {ServerOutageMonitor.FileFailureText(ex)}", $"Faylni saqlab bo'lmadi: {ServerOutageMonitor.FileFailureText(ex)}");
             return;
         }
         StatusText.Text = Tr.T($"Сохранено строк: {records.Count}. В «Русском масштабе»: Настройки товаров → Импорт → Text Files → DIGI_TOP2000, затем «Скачать» на весы.",
@@ -2073,8 +2076,8 @@ public partial class ScalesPluWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = Tr.T($"Не удалось сохранить файл: {ex.Message}",
-                                   $"Файлды сактоо мүмкүн болгон жок: {ex.Message}", $"Could not save the file: {ex.Message}", $"Dosya kaydedilemedi: {ex.Message}", $"Faylni saqlab bo'lmadi: {ex.Message}");
+            StatusText.Text = Tr.T($"Не удалось сохранить файл: {ServerOutageMonitor.FileFailureText(ex)}",
+                                   $"Файлды сактоо мүмкүн болгон жок: {ServerOutageMonitor.FileFailureText(ex)}", $"Could not save the file: {ServerOutageMonitor.FileFailureText(ex)}", $"Dosya kaydedilemedi: {ServerOutageMonitor.FileFailureText(ex)}", $"Faylni saqlab bo'lmadi: {ServerOutageMonitor.FileFailureText(ex)}");
             return;
         }
 

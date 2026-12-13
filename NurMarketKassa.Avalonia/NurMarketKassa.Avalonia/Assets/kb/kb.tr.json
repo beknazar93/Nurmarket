@@ -1,5 +1,5 @@
 {
- "version": "2026-11-19",
+ "version": "2026-12-11",
  "language": "tr",
  "sections": [
   {
@@ -34,7 +34,7 @@
          "caption": "Kasanın ana ekranı: solda katalog, sağda fiş"
         },
         {
-         "file": "anim-sale.gif",
+         "file": "anim-sale.webp",
          "caption": "Animasyon: 4 adımda satış"
         }
        ]
@@ -878,7 +878,7 @@
          "caption": "İşletme sahibi programında özet"
         },
         {
-         "file": "anim-owner.gif",
+         "file": "anim-owner.webp",
          "caption": "Animasyon: sahip programı nasıl açılır"
         }
        ]
@@ -991,7 +991,7 @@
          "caption": "İade: fiş listesi"
         },
         {
-         "file": "anim-return.gif",
+         "file": "anim-return.webp",
          "caption": "Animasyon: tüm fişin iadesi"
         }
        ]
@@ -1074,7 +1074,7 @@
       {
        "id": "смена-и-касса-как-закрыть-смену-и-что-показывает-отчёт",
        "title": "Vardiya nasıl kapatılır ve rapor neyi gösterir",
-       "text": "Шаг 1. Üst panelde «Vardiyayı kapat» düğmesine basın (fişte ürün kaldıysa kasa onay ister).\nШаг 2. «Vardiyayı kapat (Z raporu)» penceresi açılır: «Açılış tutarı», «Toplam satış», «Nakit», «Nakitsiz», «Sistem bakiyesi».\nШаг 3. Kasadaki nakit parayı sayın ve tutarı «Gerçek kasa bakiyesi» alanına girin — kasa «Fark» değerini gösterir.\nШаг 4. «Vardiyayı kapat» düğmesine basın.\nШаг 5. «Vardiyayı görüntüle» penceresi açılır: ciro, satışlar, nakit, nakitsiz ödemeler, borç, iadeler, düşümler, giderler, borç ödemeleri, indirimler, «Vardiya boyunca para çekmecesi» (para girişleri ve çıkışları) ve satılan ürünler.\nШаг 6. Raporu yazdırmak için «Yazdır», çıkmak için «Kapat» düğmesine basın.\nВажно: Mağaza sahibinin Telegram botu bağlıysa vardiya özeti ona otomatik olarak gönderilir. Raporun ayrıntılı satırları (iadeler, düşümler, giderler, indirimler) «Start» planında «Pazaryeri» → «Ek özellikler» bölümünden açılır.",
+       "text": "Шаг 1. Üst panelde «Vardiyayı kapat» düğmesine basın (fişte ürün kaldıysa kasa onay ister).\nШаг 2. «Vardiyayı kapat (Z raporu)» penceresi açılır: «Açılış tutarı», «Toplam satış», «Nakit», «Nakitsiz», «Sistem bakiyesi».\nШаг 3. Kasadaki nakit parayı sayın ve tutarı «Gerçek kasa bakiyesi» alanına girin — kasa «Fark» değerini gösterir.\nШаг 4. «Vardiyayı kapat» düğmesine basın.\nШаг 5. «Vardiyayı görüntüle» penceresi açılır: ciro, satışlar, nakit, nakitsiz ödemeler, borç, iadeler, düşümler, giderler, borç ödemeleri, indirimler, «Vardiya boyunca para çekmecesi» (para girişleri ve çıkışları) ve satılan ürünler.\nШаг 6. Raporu yazdırmak için «Yazdır», çıkmak için «Kapat» düğmesine basın.\nВажно: Mağaza sahibinin Telegram botu bağlıysa vardiya özeti ona otomatik olarak gönderilir. Raporun ayrıntılı satırları (iadeler, düşümler, giderler, indirimler) «Start» planında Pazaryerindeki ilgili özelliğin kartı üzerinden açılır.",
        "keywords": [
         "vardiyayı kapat",
         "z raporu",
@@ -1796,7 +1796,7 @@
       {
        "id": "клиенты-и-долги-как-подключить-бонусную-программу",
        "title": "Puan (sadakat) programı nasıl etkinleştirilir",
-       "text": "Шаг 1. ☰ → «Sistem» → «Pazaryeri» bölümünü açın, «Ek özellikler» sekmesine geçin.\nШаг 2. «Sadakat programı» kartında «Etkinleştir» düğmesine basın ve seri numarasını girin.\nШаг 3. Ardından Ayarlar → «İşlemler» → «Sadakat programı» bölümünü açın.\nШаг 4. «Fiş tutarından kazanılan puan yüzdesi» değerini girin.\nВажно: 1 puan = 1 som. Puanlar indirimlerden sonraki fiş toplamı üzerinden verilir ve yalnızca bu kasada saklanır. Müşterinin puan bakiyesi «Müşteriler» bölümündeki «Puanlar» sütununda görünür.",
+       "text": "Шаг 1. ☰ → «Sistem» → «Pazaryeri» bölümünü açın.\nШаг 2. «Sadakat programı» kartında «Bağla» (veya «Etkinleştir») düğmesine basın; kasa seri numarası isterse girin.\nШаг 3. Ardından Ayarlar → «İşlemler» → «Sadakat programı» bölümünü açın.\nШаг 4. «Fiş tutarından kazanılan puan yüzdesi» değerini girin.\nВажно: 1 puan = 1 som. Puanlar indirimlerden sonraki fiş toplamı üzerinden verilir ve yalnızca bu kasada saklanır. Müşterinin puan bakiyesi «Müşteriler» bölümündeki «Puanlar» sütununda görünür.",
        "keywords": [
         "puan",
         "puan programı",
@@ -1937,7 +1937,7 @@
       {
        "id": "отчёты-и-аналитика-как-выгрузить-отчёт-в-excel-или-word",
        "title": "Rapor Excel veya Word'e nasıl aktarılır",
-       "text": "Шаг 1. «Finans», «Satışlar» veya «ABC analizi» bölümünü açın (☰ → «Bilgi ve müşteriler»).\nШаг 2. İstediğiniz dönemi seçin.\nШаг 3. Üst satırdaki «Excel» veya «Word» düğmesine basın.\nШаг 4. Dosyanın kaydedileceği klasörü seçin.\nВажно: «Start» planında Excel ve Word'e aktarma «Pazaryeri» → «Ek özellikler» bölümünden etkinleştirilir.",
+       "text": "Шаг 1. «Finans», «Satışlar» veya «ABC analizi» bölümünü açın (☰ → «Bilgi ve müşteriler»).\nШаг 2. İstediğiniz dönemi seçin.\nШаг 3. Üst satırdaki «Excel» veya «Word» düğmesine basın.\nШаг 4. Dosyanın kaydedileceği klasörü seçin.\nВажно: «Start» planında Excel ve Word'e aktarma Pazaryerindeki ilgili özelliğin kartı üzerinden etkinleştirilir.",
        "keywords": [
         "excel",
         "word",
@@ -1954,7 +1954,7 @@
       {
        "id": "отчёты-и-аналитика-как-подключить-телеграм-бот-отчётов-владе",
        "title": "Mağaza sahibinin Telegram rapor botu nasıl bağlanır",
-       "text": "Шаг 1. sahip programında: «Ayarlar» → «İşlemler» → «Sahibin Telegram botu» → «Botu bağla (adım adım)» yolunu izleyin.\nШаг 2. Sihirbazın 1. adımı: «BotFather'ı aç» düğmesine basın, /newbot komutunu gönderin, bota bir ad verin ve token'ı alın.\nШаг 3. Token'ı yapıştırın («Panodan yapıştır») ve «Token'ı kontrol et» düğmesine basın.\nШаг 4. «Botumu aç» düğmesine basın, Telegram'da «Başlat» düğmesine, ardından «Alıcıyı belirle» düğmesine basın.\nШаг 5. «Deneme mesajı gönder» düğmesine basın, «Vardiya kapanışında özet gönder» ve «Telegram'daki komutlara yanıt ver» seçeneklerini açın, «Tamam» düğmesine basın.\nВажно: Komutlar: /segodnya, /nedelya, /top, /abc, /sezon, /soveti, /zakaz, /ostatki, /dolgi. Bot yalnızca kasa programı çalışırken yanıt verir. «Start» planında bot «Pazaryeri» → «Ek özellikler» bölümünden etkinleştirilir.",
+       "text": "Шаг 1. sahip programında: «Ayarlar» → «İşlemler» → «Sahibin Telegram botu» → «Botu bağla (adım adım)» yolunu izleyin.\nШаг 2. Sihirbazın 1. adımı: «BotFather'ı aç» düğmesine basın, /newbot komutunu gönderin, bota bir ad verin ve token'ı alın.\nШаг 3. Token'ı yapıştırın («Panodan yapıştır») ve «Token'ı kontrol et» düğmesine basın.\nШаг 4. «Botumu aç» düğmesine basın, Telegram'da «Başlat» düğmesine, ardından «Alıcıyı belirle» düğmesine basın.\nШаг 5. «Deneme mesajı gönder» düğmesine basın, «Vardiya kapanışında özet gönder» ve «Telegram'daki komutlara yanıt ver» seçeneklerini açın, «Tamam» düğmesine basın.\nВажно: Komutlar: /segodnya, /nedelya, /top, /abc, /sezon, /soveti, /zakaz, /ostatki, /dolgi. Bot yalnızca kasa programı çalışırken yanıt verir. «Start» planında bot Pazaryerindeki ilgili özelliğin kartı üzerinden etkinleştirilir.",
        "keywords": [
         "telegram",
         "bot",
@@ -2051,7 +2051,7 @@
       {
        "id": "сотрудники-как-посмотреть-табель-сотрудников",
        "title": "Personel çizelgesi nasıl görüntülenir",
-       "text": "Шаг 1. ☰ → «Çalışma» → «Personel çizelgesi» bölümünü açın (sahip programında — «Çizelge»).\nШаг 2. «İşaretler» sekmesi: ayın günlerine göre tablo, «Önceki ay» / «Sonraki ay» düğmeleri. Personeli işaretlemek için gün hücresine basın: «Günlük saat», «Yorum (isteğe bağlı)», «Kaydet»; «İşareti kaldır» işareti siler.\nШаг 3. «Bugün herkesi geldi işaretle» — tek düğmeyle; «Dünü kopyala» — dünkü işaretleri bugüne taşır.\nШаг 4. «Değişiklik günlüğü» — işaretlerdeki son 150 değişiklik.\nШаг 5. «Vardiya toplamları» sekmesi: her kasiyer için «Vardiya», «Gün», «Toplam saat», «Ortalama vardiya», «Ciro», «İlk — son vardiya».\nВажно: İşaretleri sahip koyar, diğerleri yalnızca görür. Otomatik işareti Ayarlar → «İşlemler» açar («Kasiyer vardiya açınca» veya «Kasaya girişte»): kasa geliş saatiyle «Geldi» işaretini kendisi koyar, sahibin elle işareti her zaman önceliklidir. İşaretler bu bilgisayarda saklanır, maaşı etkilemez. Yalnızca kapatılmış vardiyalar sayılır. Çizelge, ücretli «Personel takibi» ek özelliğine dahildir («Pazaryeri» → «Ek özellikler»).",
+       "text": "Шаг 1. ☰ → «Çalışma» → «Personel çizelgesi» bölümünü açın (sahip programında — «Çizelge»).\nШаг 2. «İşaretler» sekmesi: ayın günlerine göre tablo, «Önceki ay» / «Sonraki ay» düğmeleri. Personeli işaretlemek için gün hücresine basın: «Günlük saat», «Yorum (isteğe bağlı)», «Kaydet»; «İşareti kaldır» işareti siler.\nШаг 3. «Bugün herkesi geldi işaretle» — tek düğmeyle; «Dünü kopyala» — dünkü işaretleri bugüne taşır.\nШаг 4. «Değişiklik günlüğü» — işaretlerdeki son 150 değişiklik.\nШаг 5. «Vardiya toplamları» sekmesi: her kasiyer için «Vardiya», «Gün», «Toplam saat», «Ortalama vardiya», «Ciro», «İlk — son vardiya».\nВажно: İşaretleri sahip koyar, diğerleri yalnızca görür. Otomatik işareti Ayarlar → «İşlemler» açar («Kasiyer vardiya açınca» veya «Kasaya girişte»): kasa geliş saatiyle «Geldi» işaretini kendisi koyar, sahibin elle işareti her zaman önceliklidir. İşaretler bu bilgisayarda saklanır, maaşı etkilemez. Yalnızca kapatılmış vardiyalar sayılır. Çizelge, ücretli «Personel takibi» ek özelliğine dahildir (Pazaryeri, ilgili özelliğin kartı).",
        "keywords": [
         "çizelge",
         "çalışma saatleri",
@@ -2176,7 +2176,7 @@
       {
        "id": "настройки-и-оборудование-как-отправить-весовые-товары-на-вес",
        "title": "Tartılı ürünler etiket basan tartıya nasıl gönderilir",
-       "text": "Шаг 1. «Ayarlar» → «Tartılar» (sahip programı) bölümünde «Etiketli tartı» sekmesini açın.\nШаг 2. Tartının «Ayarla…» düğmesine (veya «+ Tartı ekle») basın, markayı — «Shtrih-PRINT (Shtrih-M)», «Rongta», «TM-30F (Dahua)» veya «AI tartı» — seçin, adresi girin, «Bağlantıyı kontrol et» ve «Kaydet» düğmelerine basın.\nШаг 3. Bu tartının «Ürünleri gönder» düğmesine basın.\nШаг 4. «Ürünleri tartıya gönder» penceresinde ürünleri işaretleyin («Tümünü seç» / «Seçimi kaldır»), gerekirse «Başlangıç PLU:» değerini girin.\nШаг 5. «Tartıya gönder» düğmesine basın ya da dosyayı tartıya elle yüklemek için «CSV kaydet» düğmesine basın.\nВажно: «Start» planında tartıya gönderim ücretli bir ek özelliktir («Pazaryeri» → «Ek özellikler»). Tüm tartılar için tam kılavuz «Tartılar» bölümündedir. Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
+       "text": "Шаг 1. «Ayarlar» → «Tartılar» (sahip programı) bölümünde «Etiketli tartı» sekmesini açın.\nШаг 2. Tartının «Ayarla…» düğmesine (veya «+ Tartı ekle») basın, markayı — «Shtrih-PRINT (Shtrih-M)», «Rongta», «TM-30F (Dahua)» veya «AI tartı» — seçin, adresi girin, «Bağlantıyı kontrol et» ve «Kaydet» düğmelerine basın.\nШаг 3. Bu tartının «Ürünleri gönder» düğmesine basın.\nШаг 4. «Ürünleri tartıya gönder» penceresinde ürünleri işaretleyin («Tümünü seç» / «Seçimi kaldır»), gerekirse «Başlangıç PLU:» değerini girin.\nШаг 5. «Tartıya gönder» düğmesine basın ya da dosyayı tartıya elle yüklemek için «CSV kaydet» düğmesine basın.\nВажно: «Start» planında tartıya gönderim ücretli bir ek özelliktir (Pazaryeri, ilgili özelliğin kartı). Tüm tartılar için tam kılavuz «Tartılar» bölümündedir. Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
        "keywords": [
         "plu",
         "shtrikh terazi",
@@ -2283,7 +2283,7 @@
       {
        "id": "настройки-и-оборудование-как-сменить-язык-интерфейса",
        "title": "Arayüz dili nasıl değiştirilir",
-       "text": "Шаг 1. ☰ → «Ayarlar» → «Ekran» bölümünü açın.\nШаг 2. «Kasiyer ekranı dili» alanında «Rusça», «Kırgızca», «Türkçe», «Özbekçe» veya «İngilizce» seçeneğini seçin.\nШаг 3. Dil, programı yeniden başlatmaya gerek kalmadan hemen değişir.\nВажно: Rusça ve Kırgızca ücretsizdir; İngilizce, Türkçe ve Özbekçe ücretli «Dil paketi» ile açılır («Pazaryeri» → «Ek özellikler»).",
+       "text": "Шаг 1. ☰ → «Ayarlar» → «Ekran» bölümünü açın.\nШаг 2. «Kasiyer ekranı dili» alanında «Rusça», «Kırgızca», «Türkçe», «Özbekçe» veya «İngilizce» seçeneğini seçin.\nШаг 3. Dil, programı yeniden başlatmaya gerek kalmadan hemen değişir.\nВажно: Tüm diller — Rusça, Kırgızca, İngilizce, Türkçe ve Özbekçe — her tarifede ücretsizdir.",
        "keywords": [
         "dil",
         "türkçe",
@@ -2399,8 +2399,8 @@
       },
       {
        "id": "настройки-и-оборудование-как-активировать-платную-доп-функци",
-       "title": "Ücretli ek özellik nasıl etkinleştirilir",
-       "text": "Шаг 1. ☰ → «Sistem» → «Pazaryeri» bölümünü açın ve «Ek özellikler» sekmesine geçin.\nШаг 2. İstediğiniz kartı bulun (örneğin «Sadakat programı», «Personel takibi», «Dil paketi», «Sahibin Telegram botu»).\nШаг 3. «Etkinleştir» düğmesine basın ve NMK-XXXX-XXXX-XXXX biçimindeki seri numarasını girin.\nШаг 4. «Etkinleştir» düğmesine basın — kartta «Etkinleştirildi» işareti görünür.",
+       "title": "Ücretli özellik nasıl bağlanır",
+       "text": "Шаг 1. ☰ → «Sistem» → «Pazaryeri» bölümünü açın.\nШаг 2. İstediğiniz özelliğin kartını bulun (örneğin «Sadakat programı», «Personel takibi», «Sahibin Telegram botu»).\nШаг 3. «Bağla» düğmesine basın (bazı kartlarda — «Etkinleştir»). Kasa NMK-XXXX-XXXX-XXXX biçiminde seri numarası isterse girin.\nШаг 4. Bağlandıktan sonra kartta «Bağlandı» (veya «Etkinleştirildi») işareti görünür.",
        "keywords": [
         "mağaza",
         "pazaryeri",
@@ -2499,7 +2499,7 @@
       {
        "id": "весы-с-чего-начать-какие-бывают-весы-и-где-их-настройки",
        "title": "Nereden başlamalı: tartı türleri ve ayarlarının yeri",
-       "text": "Kasa iki tür tartıyla çalışır.\n1) Kasadaki tartı — ürünü satış sırasında tartar. Kabloyla COM portuna (veya Windows'un COM portu olarak gördüğü USB adaptöre) bağlanır; ağırlık «Ürünü tart» penceresine gelir.\n2) Etiket basan tartılar — Shtrih-PRINT (Shtrikh-M), Rongta, TM-30F (Dahua) ve «AI tartı». Kasa bunlara tartılı ürün listesini (PLU) gönderir, tartı barkodlu etiket basar, kasa da bu etiketi tarayıcıyla okur.\nШаг 1. ☰ → «Ayarlar» → «Tartılar» bölümünü açın. Üstte dört sekme vardır.\nШаг 2. «Kasadaki tartı» — «Tartı sorgulamasını etkinleştir» ve COM portu ayarları.\nШаг 3. «Etiketli tartı» — «Mağazadaki tartılar» listesi (her tartının kendi adı, markası, adresi ve kategorileri vardır), «+ Tartı ekle» düğmesi ve altta «Tartı barkoda ne basar».\nШаг 4. «Barkod: ağırlık / tutar» — kasanın etiketleri nasıl okuduğu: her 20–29 öneki için ağırlık veya tutar ve «Etiketten ayarla».\nШаг 5. «Fiyat ekranı» — müşteri fiyat göstergesi (tartı değildir).\nШаг 6. «Kasadaki tartı» ve «Fiyat ekranı» sekmelerinde değişiklik yaptıktan sonra sayfanın altındaki «Kaydet» düğmesine basın. Etiketli tartılar kendi ayar penceresinde kaydedilir.\nВажно: tartıya fiyat gönderme «Standart» tarifesine dahildir; «Start», «Mini» ve «Özel» tarifelerde ayrıca bağlanır («Pazaryeri» → «Ek özellikler» → «Tartı»), daha önce kullananlara 30 gün erişim verilir. Kasada tartım ve «Barkod: ağırlık / tutar» sekmesi ücretsizdir. Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
+       "text": "Kasa iki tür tartıyla çalışır.\n1) Kasadaki tartı — ürünü satış sırasında tartar. Kabloyla COM portuna (veya Windows'un COM portu olarak gördüğü USB adaptöre) bağlanır; ağırlık «Ürünü tart» penceresine gelir.\n2) Etiket basan tartılar — Shtrih-PRINT (Shtrikh-M), Rongta, TM-30F (Dahua) ve «AI tartı». Kasa bunlara tartılı ürün listesini (PLU) gönderir, tartı barkodlu etiket basar, kasa da bu etiketi tarayıcıyla okur.\nШаг 1. ☰ → «Ayarlar» → «Tartılar» bölümünü açın. Üstte dört sekme vardır.\nШаг 2. «Kasadaki tartı» — «Tartı sorgulamasını etkinleştir» ve COM portu ayarları.\nШаг 3. «Etiketli tartı» — «Mağazadaki tartılar» listesi (her tartının kendi adı, markası, adresi ve kategorileri vardır), «+ Tartı ekle» düğmesi ve altta «Tartı barkoda ne basar».\nШаг 4. «Barkod: ağırlık / tutar» — kasanın etiketleri nasıl okuduğu: her 20–29 öneki için ağırlık veya tutar ve «Etiketten ayarla».\nШаг 5. «Fiyat ekranı» — müşteri fiyat göstergesi (tartı değildir).\nШаг 6. «Kasadaki tartı» ve «Fiyat ekranı» sekmelerinde değişiklik yaptıktan sonra sayfanın altındaki «Kaydet» düğmesine basın. Etiketli tartılar kendi ayar penceresinde kaydedilir.\nВажно: tartıya fiyat gönderme «Standart» tarifesine dahildir; «Start», «Mini» ve «Özel» tarifelerde ayrıca bağlanır («Pazaryeri» → «Tartı» kartı), daha önce kullananlara 30 gün erişim verilir. Kasada tartım ve «Barkod: ağırlık / tutar» sekmesi ücretsizdir. Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
        "keywords": [
         "tartı",
         "terazi",
@@ -3007,7 +3007,7 @@
       {
        "id": "весы-как-отправить-товары-на-весы-окно-весы",
        "title": "Ürünler tartıya nasıl gönderilir: «Ürünleri tartıya gönder» penceresi",
-       "text": "Шаг 1. «Ayarlar» → «Tartılar» (sahip programı) → «Etiketli tartı» sekmesini açın ve istediğiniz tartının «Ürünleri gönder» düğmesine basın. «Ürünleri tartıya gönder» penceresi açılır.\nШаг 2. Üstte tartı listesi (tartıyı değiştirir), altında marka, adres, gönderim yolu ve son bağlantı kontrolü bulunur. «Bağlantıyı kontrol et» — şimdi kontrol et, «Değiştir…» — bu tartının ayar penceresi.\nШаг 3. Tabloda «Tartılı ürün» açık olan tüm ürünler var: «Ürün», «PLU», «Kategori», «Birim», «Fiyat», «Sonuç». Bu tartının kategorilerindeki ürünler (veya geçen sefer işaretlenenler) işaretlidir. «Ara: ad, PLU veya kod» alanı ve kategori listesi tabloyu daraltır; «Tümünü seç» / «Seçimi kaldır» görünen satırlara uygulanır; yanında «İşaretli: N / M» yazar.\nШаг 4. «Ürüne sabit PLU» — her ürünün kendi PLU numarası vardır; sonraki gönderimlerde, ürün eklerken, aramada ve sıralamada değişmez. Yeni ürün «Başlangıç PLU:»dan itibaren en küçük boş numarayı alır (gönderilene kadar italik görünür). Numarayı PLU sütununda düzeltebilirsiniz — gönderimde kasa ürünü taşır, tartı tuşlarını yeni numaraya aktarır ve eski hücreyi temizler.\nШаг 5. Doğrudan gönderimde (Shtrih-PRINT «Doğrudan ağ üzerinden» ve TM-30F) «Barkod kodu» sütunu ve «Etiket barkodu…» düğmesi görünür; Shtrih-PRINT doğrudanda ayrıca «Tuş» sütunu vardır.\nШаг 6. Altta «Kasa etiketleri okur: 20 — ağırlık · 21 — tutar…» satırı ve «Etiketten ayarla…» düğmesi bulunur — fişteki tutar etiketle uyuşmuyorsa.\nШаг 7. «Tartıya gönder» düğmesine basın. «Sonuç» sütununda her satır için «✓ gönderildi» (sunucu üzerinden — «✓ sunucuya iletildi») veya neden, özet ise alttaki satırda görünür. «CSV kaydet» (TM-30F'te — «Dosyayı kaydet ▾») listeyi dosyaya kaydeder.\nВажно: Shtrih-PRINT'e doğrudan gönderimde tartıda programlama modu açıksa kasa «Tartı meşgul» yanıtını verir — tartıda normal moda dönün. «Start» planında tartıya gönderim ücretli bir ek özelliktir («Pazaryeri» → «Ek özellikler»). Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
+       "text": "Шаг 1. «Ayarlar» → «Tartılar» (sahip programı) → «Etiketli tartı» sekmesini açın ve istediğiniz tartının «Ürünleri gönder» düğmesine basın. «Ürünleri tartıya gönder» penceresi açılır.\nШаг 2. Üstte tartı listesi (tartıyı değiştirir), altında marka, adres, gönderim yolu ve son bağlantı kontrolü bulunur. «Bağlantıyı kontrol et» — şimdi kontrol et, «Değiştir…» — bu tartının ayar penceresi.\nШаг 3. Tabloda «Tartılı ürün» açık olan tüm ürünler var: «Ürün», «PLU», «Kategori», «Birim», «Fiyat», «Sonuç». Bu tartının kategorilerindeki ürünler (veya geçen sefer işaretlenenler) işaretlidir. «Ara: ad, PLU veya kod» alanı ve kategori listesi tabloyu daraltır; «Tümünü seç» / «Seçimi kaldır» görünen satırlara uygulanır; yanında «İşaretli: N / M» yazar.\nШаг 4. «Ürüne sabit PLU» — her ürünün kendi PLU numarası vardır; sonraki gönderimlerde, ürün eklerken, aramada ve sıralamada değişmez. Yeni ürün «Başlangıç PLU:»dan itibaren en küçük boş numarayı alır (gönderilene kadar italik görünür). Numarayı PLU sütununda düzeltebilirsiniz — gönderimde kasa ürünü taşır, tartı tuşlarını yeni numaraya aktarır ve eski hücreyi temizler.\nШаг 5. Doğrudan gönderimde (Shtrih-PRINT «Doğrudan ağ üzerinden» ve TM-30F) «Barkod kodu» sütunu ve «Etiket barkodu…» düğmesi görünür; Shtrih-PRINT doğrudanda ayrıca «Tuş» sütunu vardır.\nШаг 6. Altta «Kasa etiketleri okur: 20 — ağırlık · 21 — tutar…» satırı ve «Etiketten ayarla…» düğmesi bulunur — fişteki tutar etiketle uyuşmuyorsa.\nШаг 7. «Tartıya gönder» düğmesine basın. «Sonuç» sütununda her satır için «✓ gönderildi» (sunucu üzerinden — «✓ sunucuya iletildi») veya neden, özet ise alttaki satırda görünür. «CSV kaydet» (TM-30F'te — «Dosyayı kaydet ▾») listeyi dosyaya kaydeder.\nВажно: Shtrih-PRINT'e doğrudan gönderimde tartıda programlama modu açıksa kasa «Tartı meşgul» yanıtını verir — tartıda normal moda dönün. «Start» planında tartıya gönderim ücretli bir ek özelliktir (Pazaryeri, ilgili özelliğin kartı). Tartıya fiyat gönderme sahibin programında yapılır (kasada bu seçenek yok).",
        "keywords": [
         "tartıya gönder",
         "tartıya aktarım",
@@ -3451,7 +3451,7 @@
       {
        "id": "частые-вопросы-кассир-не-видит-раздел-меню-почему",
        "title": "Kasiyer menüdeki bir bölümü görmüyor — neden?",
-       "text": "Шаг 1. «Standart» planından itibaren depo, satışlar, finans, maaş, ABC, müşteriler ve stok yenileme bölümleri kasada değil, «NurCRM İşletme Sahibi» programındadır (masaüstündeki kısayoldan açılır).\nШаг 2. Diğer bölümler yalnızca personelin yetkisi varsa gösterilir — yetkiler NurCRM'de (web panelinde) her personel için ayrı verilir.\nШаг 3. Bazı bölümler yalnızca ek özellik etkinleştirildikten sonra açılır («Pazaryeri» → «Ek özellikler»).\nШаг 4. Yetkiler değiştirildikten sonra kasaya yeniden giriş yapın.",
+       "text": "Шаг 1. «Standart» planından itibaren depo, satışlar, finans, maaş, ABC, müşteriler ve stok yenileme bölümleri kasada değil, «NurCRM İşletme Sahibi» programındadır (masaüstündeki kısayoldan açılır).\nШаг 2. Diğer bölümler yalnızca personelin yetkisi varsa gösterilir — yetkiler NurCRM'de (web panelinde) her personel için ayrı verilir.\nШаг 3. Bazı bölümler yalnızca ek özellik etkinleştirildikten sonra açılır (Pazaryeri, ilgili özelliğin kartı).\nШаг 4. Yetkiler değiştirildikten sonra kasaya yeniden giriş yapın.",
        "keywords": [
         "bölüm yok",
         "menüyü görmüyor",

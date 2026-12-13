@@ -124,6 +124,7 @@ public static class CompanyStoreRegistry
     /// <summary>Журналы компании в %LOCALAPPDATA%\NurMarketKassa (возвраты, списания «в минус», удаления из чека).</summary>
     public static readonly string[] CompanyLocalItems =
     [
+        "coupon-uses.json", "coupon-uses.json.bak", "coupon-applied.json", "coupon-applied.json.bak", "coupon-template.json", "coupon-template.json.bak", "coupon-codes.dat", // 2026-12-10: счётчик применений скидочных купонов, вид купона для печати и зашифрованные коды выданных купонов (этот ПК) — данные компании
         "loss-sales.json", "sale-returns.json", "sale-returns.json.bak", "cart-removals.jsonl",
         "serial-journal.json", "serial-journal.json.bak", "electronics-settings.json", "electronics-settings.json.bak", // 2026-11-13 (сфера «Электроника»): местный журнал серийников и настройки категорий/гарантии — данные компании
         "pending-money-keys.json",                           // 2026-11-06: В2 Л5-14 — ключи повтора денежных POST без ответа (PendingMoneyKeys): ключ прежней компании не должен лечь на операцию новой

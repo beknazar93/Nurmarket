@@ -43,3 +43,5 @@ x-marketplace|цель-мала|Button«Программа лояльности�
 x-marketplace|цель-мала|Button«Складдын аналитикасы»
 x-marketplace|цель-мала|Button«Телеграм-бот владельца»
 x-marketplace|цель-мала|Button«Ээсинин телеграм-боту»
+c-marketplace|цель-мала|Button«NUR CRM»
+x-marketplace|цель-мала|Button«NUR CRM»

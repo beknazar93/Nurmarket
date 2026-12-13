@@ -42,8 +42,15 @@ public static class ServerCapabilities
 
     // 2026-11-05 (сервер ceba67c): имена новых признаков — в одном месте.
     public const string DebtReturnDrawerCash = "debt_return_drawer_cash";
+    /// <summary>2026-12-10 (ответ Умара 10.12, купоны в бою): сервер сам хранит и считает скидочные купоны (promo_code в pos/checkout/, pos/coupons/, promo-codes/). С признаком купоны идут через сервер; локальный реестр и журнал — запасной путь для старого сервера.</summary>
+    public const string Coupons = "coupons";
     public const string CheckoutBranch = "checkout_branch";
     public const string CheckoutLinesMerged = "checkout_lines_merged";
+    /// <summary>2026-12-11 (аудит 11.12, п. 1): pos/checkout/ принимает в строке sale_package (поштучно из пачки). Сервер на 11.12 НЕ выкатил поддержку и признака пока нет —
+    /// попросить у бэкенда признак pos_checkout_sale_package в users/capabilities/ → features. Без него чек с пачкой идёт прежним старым путём (тело без sale_package).</summary>
+    public const string PosCheckoutSalePackage = "pos_checkout_sale_package";
+    /// <summary>2026-12-11: синоним <see cref="PosCheckoutSalePackage"/> на случай другого имени у сервера.</summary>
+    public const string CheckoutSalePackage = "checkout_sale_package";
     public const string CheckoutBelowCostWarning = "checkout_below_cost_warning";
     public const string WeightLineTotalFloor = "weight_line_total_floor";
     /// <summary>2026-11-26 (ответ Умара): весовая строка pos/checkout принимает <c>line_total</c> — точную сумму строки при весе до грамма («По сумме» в окне «Взвесить»).</summary>

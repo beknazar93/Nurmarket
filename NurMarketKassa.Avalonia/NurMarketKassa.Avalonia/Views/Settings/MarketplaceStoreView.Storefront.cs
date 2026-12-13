@@ -271,8 +271,92 @@ public sealed partial class MarketplaceStoreView
             _ => true,
         };
 
+    // ------------------------------------------------------------------ плитки порциями
+
+    // 2026-12-13 (аудит 13.12, С-7): все ≈70 плиток строились сразу — витрина открывалась ≈0,5 с. Теперь плитки первого экрана
+    // (столько плиток, сколько влезает в окно, и столько рядов, сколько видно по высоте) строятся сразу, остальные — порциями по кадрам (Dispatcher, Background), чтобы окно не «замирало».
+    // Высота ряда резервируется (MinHeight), поэтому ничего не прыгает; итоговый вид тот же. Новый RenderList отменяет недостроенное.
+    internal static bool ChunkedTiles = true; // для проверок: false — всё сразу
+    private const double DefaultViewW = 1366, DefaultViewH = 768; // размер окна, пока вид ещё не раскладывался
+    private const int FirstGridTiles = 30;      // плиток сразу в сетке фильтра/поиска
+    private const double ChunkBudgetMs = 6;     // бюджет одной порции, мс (кадр 16 мс)
+
+    private sealed class TileFeed
+    {
+        public required Panel Host;
+        public required IReadOnlyList<MarketplaceItem> Items;
+        public int Next;
+        public bool ShowGroup;
+        public Thickness? TileMargin;
+    }
+
+    private readonly Queue<TileFeed> _feeds = new();
+    private int _feedGen;
+
+    private void FeedTiles(TileFeed f, int max, double budgetMs = double.MaxValue)
+    {
+        var saved = _tileShowsGroup;
+        _tileShowsGroup = f.ShowGroup;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            for (var n = 0; f.Next < f.Items.Count && n < max; n++, f.Next++)
+            {
+                if (n > 0 && sw.Elapsed.TotalMilliseconds > budgetMs)
+                    break;
+                var tile = BuildTile(f.Items[f.Next]);
+                if (f.TileMargin is { } m)
+                    tile.Margin = m;
+                f.Host.Children.Add(tile);
+            }
+        }
+        finally { _tileShowsGroup = saved; }
+    }
+
+    /// <summary>Первые <paramref name="firstCount"/> плиток — сразу, остальные ставятся в очередь на достройку.</summary>
+    private void StartFeed(TileFeed feed, int firstCount)
+    {
+        if (!ChunkedTiles)
+            firstCount = int.MaxValue;
+        FeedTiles(feed, firstCount);
+        if (feed.Next < feed.Items.Count)
+            _feeds.Enqueue(feed);
+    }
+
+    private void ScheduleFeeds()
+    {
+        if (_feeds.Count == 0)
+            return;
+        var gen = _feedGen;
+        void Tick()
+        {
+            if (gen != _feedGen || _feeds.Count == 0)
+                return;
+            var f = _feeds.Peek();
+            FeedTiles(f, int.MaxValue, ChunkBudgetMs);
+            if (f.Next >= f.Items.Count)
+                _feeds.Dequeue();
+            if (_feeds.Count > 0)
+                Dispatcher.UIThread.Post(Tick, DispatcherPriority.Background);
+        }
+        Dispatcher.UIThread.Post(Tick, DispatcherPriority.Background);
+    }
+
+    /// <summary>Достроить все отложенные плитки сразу (для проверок и снимков).</summary>
+    internal void FlushPendingTiles()
+    {
+        _feedGen++; // отложенные порции прежнего хода больше не нужны
+        while (_feeds.Count > 0)
+        {
+            var f = _feeds.Dequeue();
+            FeedTiles(f, int.MaxValue);
+        }
+    }
+
     private void RenderList()
     {
+        _feedGen++;
+        _feeds.Clear();
         if (_items.Count == 0)
         {
             _list.Content = BuildSkeleton();
@@ -291,14 +375,22 @@ public sealed partial class MarketplaceStoreView
             if (featured.Count > 0)
                 rows.Children.Add(new MarketplaceHero(featured, _narrow, OpenFromTile));
 
+            // Первый экран: сколько плиток влезает в ширину окна (+1 для края) и сколько рядов — по высоте (баннер ≈ 250 px, ряд ≈ 300 px).
+            var top = TopLevel.GetTopLevel(this);
+            var viewW = Bounds.Width > 0 ? Bounds.Width : top?.ClientSize.Width is > 0 and var tw ? tw : DefaultViewW;
+            var viewH = Bounds.Height > 0 ? Bounds.Height : top?.ClientSize.Height is > 0 and var th ? th : DefaultViewH;
+            var firstTiles = (int)Math.Ceiling(viewW / (TileWidth + TileGap)) + 1;
+            var firstRows = Math.Max(1, (int)Math.Ceiling((viewH - (featured.Count > 0 ? 250 : 0)) / 300));
+            var rowIndex = 0;
             foreach (var g in Enum.GetValues<MarketplaceGroup>())
             {
                 var list = _items.Where(i => i.Group == g).ToList();
                 if (list.Count > 0)
-                    rows.Children.Add(BuildRow(g, list));
+                    rows.Children.Add(BuildRow(g, list, rowIndex++ < firstRows ? firstTiles : 0));
             }
 
             _list.Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = rows };
+            ScheduleFeeds();
             return;
         }
 
@@ -310,20 +402,20 @@ public sealed partial class MarketplaceStoreView
         }
 
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 16) };
-        _tileShowsGroup = !_narrow && _groupChip == null && _filter is not (MarketplaceFilter.Layouts or MarketplaceFilter.Themes);
-        foreach (var item in matches)
+        StartFeed(new TileFeed
         {
-            var tile = BuildTile(item);
-            tile.Margin = new Thickness(0, 0, TileGap, TileGap);
-            wrap.Children.Add(tile);
-        }
-        _tileShowsGroup = false;
+            Host = wrap,
+            Items = matches,
+            ShowGroup = !_narrow && _groupChip == null && _filter is not (MarketplaceFilter.Layouts or MarketplaceFilter.Themes),
+            TileMargin = new Thickness(0, 0, TileGap, TileGap),
+        }, FirstGridTiles);
         _list.Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = wrap };
+        ScheduleFeeds();
     }
 
     // ------------------------------------------------------------------ ряд
 
-    private Control BuildRow(MarketplaceGroup group, IReadOnlyList<MarketplaceItem> items)
+    private Control BuildRow(MarketplaceGroup group, IReadOnlyList<MarketplaceItem> items, int firstTiles = int.MaxValue)
     {
         var heading = new TextBlock
         {
@@ -335,9 +427,9 @@ public sealed partial class MarketplaceStoreView
         };
         Fg(heading, "BrushText");
 
-        var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = TileGap };
-        foreach (var item in items)
-            strip.Children.Add(BuildTile(item));
+        // 2026-12-13: MinHeight = высота плитки — ряд не меняет высоту, пока плитки достраиваются порциями.
+        var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = TileGap, MinHeight = TileHeight };
+        StartFeed(new TileFeed { Host = strip, Items = items }, firstTiles);
         // Полоса прокрутки скрыта (ТЗ 3.4): ряд листают кнопки ‹ ›, колесо мыши и панорамирование пальцем.
         var scroll = new ScrollViewer
         {

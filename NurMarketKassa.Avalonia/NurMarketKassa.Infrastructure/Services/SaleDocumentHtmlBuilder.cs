@@ -32,7 +32,10 @@ public static class SaleDocumentHtmlBuilder
 
         var sb = new StringBuilder(4000);
         sb.Append("<!doctype html><html><head><meta charset=\"utf-8\"><title>").Append(E(title)).Append(' ').Append(E(number)).Append("</title><style>")
-          .Append("@page{size:A4;margin:15mm}body{font-family:Arial,sans-serif;font-size:12pt;color:#000}")
+          // 2026-12-10, клиент (фото накладной): «можно убрать эти надписи» — дату, заголовок и путь file:///… сверху и снизу листа печатает браузер в поле страницы.
+          // Поля страницы 0 — колонтитулам браузера негде печататься; отступ 15 мм — внутри документа (padding), clone повторяет его на каждом листе длинной накладной.
+          .Append("@page{size:A4;margin:0}body{font-family:Arial,sans-serif;font-size:12pt;color:#000}")
+          .Append("@media print{html,body{margin:0}body{padding:15mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}}")
           .Append("h1{font-size:18pt;margin:0 0 4mm}table{width:100%;border-collapse:collapse;margin-top:4mm}")
           .Append("th,td{border:1px solid #000;padding:2mm 3mm;vertical-align:top}th{background:#eee}.r{text-align:right}.c{text-align:center}")
           .Append(".tot td{border:none;padding:1mm 3mm}.sign{display:flex;justify-content:space-between;margin-top:14mm}")

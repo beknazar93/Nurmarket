@@ -63,7 +63,7 @@ public static class ServerShiftAutoClose
     private static bool ConditionsMet() =>
         ConditionsOverride is { } over
             ? over()
-            : ShouldDisable(EmployeeAccessGate.CurrentUserIsOwnerOrAdmin(), MarketSpheres.IsGroceryShop, UserPreferences.Instance.ShiftAutoCloseMidnight);
+            : OperationsGate.Active && ShouldDisable(EmployeeAccessGate.CurrentUserIsOwnerOrAdmin(), MarketSpheres.IsGroceryShop, UserPreferences.Instance.ShiftAutoCloseMidnight); // 2026-12-11: касса 23:59 не работает без «Операций» — серверное закрытие не отключаем
 
     private static NurMarketApiClient? Api()
     {

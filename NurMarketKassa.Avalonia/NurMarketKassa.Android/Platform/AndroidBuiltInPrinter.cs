@@ -52,7 +52,8 @@ internal static class AndroidBuiltInPrinter
             prefs.ReceiptEscPosTable = isSunmiPrinter ? null : 17; // ESC t 17 — CP866
             prefs.SelectedPrintMode = PrintMode.Text;
             // Ручной терминал — лента 58 мм (384 точки), настольный — 80 мм (576 точек).
-            prefs.ReceiptPaperWidthMm = NurMarketKassa.AvaloniaHost.Services.DeviceForm.IsHandheld
+            // 2026-12-10 (аудит Android, п. 3.1): по модели (Sunmi T1/T2/T2 mini/D2/D3/K2 — 80 мм; V1/V2/P2 — 58 мм), а не только по размеру экрана: см. PosTerminalPolicy.
+            prefs.ReceiptPaperWidthMm = NurMarketKassa.Services.Hardware.PosTerminalPolicy.IsHandheld(maker, model, NurMarketKassa.AvaloniaHost.Services.DeviceForm.IsHandheld)
                 ? ReceiptPaperProfile.Paper58mm
                 : ReceiptPaperProfile.Paper80mm;
             prefs.SaveToDisk();

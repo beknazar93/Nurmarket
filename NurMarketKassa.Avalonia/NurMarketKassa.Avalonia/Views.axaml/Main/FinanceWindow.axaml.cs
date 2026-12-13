@@ -633,11 +633,11 @@ namespace NurMarketKassa.AvaloniaHost.Views
             var text = new TextBlock
             {
                 Text = Tr.T(
-                    "Показатели остатков, самые дорогие остатки и остатки по категориям. Подключить её можно в разделе «Маркетплейс → Доп. функции».",
-                    "Калдыктардын көрсөткүчтөрү, эң кымбат калдыктар жана категориялар боюнча калдыктар. Аны «Маркетплейс → Кошумча функциялар» бөлүмүндө кошсо болот.",
-                    "Stock indicators, the most valuable stock and stock by category. You can enable it under “Marketplace → Extras”.",
-                    "Stok göstergeleri, en değerli stoklar ve kategorilere göre stok. Bu özelliği «Pazar yeri → Ek özellikler» bölümünden etkinleştirebilirsiniz.",
-                    "Qoldiq ko'rsatkichlari, eng qimmat qoldiqlar va kategoriyalar bo'yicha qoldiqlar. Uni «Marketpleys → Qo'shimcha funksiyalar» bo'limida ulash mumkin."),
+                    "Показатели остатков, самые дорогие остатки и остатки по категориям. Подключить её можно в Маркетплейсе.",
+                    "Калдыктардын көрсөткүчтөрү, эң кымбат калдыктар жана категориялар боюнча калдыктар. Аны Маркетплейсте кошсо болот.",
+                    "Stock indicators, the most valuable stock and stock by category. You can enable it in the Marketplace.",
+                    "Stok göstergeleri, en değerli stoklar ve kategorilere göre stok. Bu özelliği Pazaryerinden etkinleştirebilirsiniz.",
+                    "Qoldiq ko'rsatkichlari, eng qimmat qoldiqlar va kategoriyalar bo'yicha qoldiqlar. Uni Marketpleysda ulash mumkin."),
                 FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,

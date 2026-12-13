@@ -92,7 +92,7 @@ public partial class MarketplaceView
             var unlockButton = new Button
             {
                 Classes = { "btn-secondary" },
-                Content = Tr.T("🔒 Активировать — 1500 сом", "🔒 Активдештирүү — 1500 сом", "🔒 Activate — 1500 som", "🔒 Etkinleştir — 1500 som", "🔒 Faollashtirish — 1500 so'm"),
+                Content = TariffGate.ActivateLabelFor("loyalty") /* 2026-12-10: цена только серверная */,
                 Height = 32,
                 Padding = new Thickness(14, 4),
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -245,7 +245,7 @@ public partial class MarketplaceView
             var unlockButton = new Button
             {
                 Classes = { "btn-secondary" },
-                Content = Tr.T("🔒 Активировать — 1500 сом", "🔒 Активдештирүү — 1500 сом", "🔒 Activate — 1500 som", "🔒 Etkinleştir — 1500 som", "🔒 Faollashtirish — 1500 so'm"),
+                Content = TariffGate.ActivateLabelFor("timesheet") /* 2026-12-10: цена только серверная */,
                 Height = 32,
                 Padding = new Thickness(14, 4),
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -306,8 +306,8 @@ public partial class MarketplaceView
             owner,
             Tr.T("Учёт сотрудников активирован", "Кызматкерлерди эсепке алуу иштетилди", "Staff timesheet activated", "Personel takibi etkinleştirildi", "Xodimlar hisobi faollashtirildi"),
             Tr.T(
-                "Табель по кассирам доступен по кнопке «Открыть табель» прямо здесь, в Доп. функциях.",
-                "Кассирлер боюнча табелди ушул жерден — Кошумча функциялардагы «Табелди ачуу» баскычы аркылуу ачса болот.", "The cashier timesheet opens with the “Open timesheet” button right here in Extras.", "Kasiyer çizelgesi burada, Ek özellikler bölümündeki «Çizelgeyi aç» düğmesiyle açılır.", "Kassirlar tabelini shu yerning o'zida, Qo'shimcha funksiyalar bo'limidagi «Tabelni ochish» tugmasi bilan ochish mumkin."),
+                "Табель по кассирам доступен по кнопке «Открыть табель» прямо здесь.",
+                "Кассирлер боюнча табелди ушул жерден «Табелди ачуу» баскычы аркылуу ачса болот.", "The cashier timesheet opens with the “Open timesheet” button right here.", "Kasiyer çizelgesi burada «Çizelgeyi aç» düğmesiyle açılır.", "Kassirlar tabelini shu yerning o'zida «Tabelni ochish» tugmasi bilan ochish mumkin."),
             PosAlertKind.Success);
     }
 
@@ -390,7 +390,7 @@ public partial class MarketplaceView
             var unlockButton = new Button
             {
                 Classes = { "btn-secondary" },
-                Content = TariffGate.PackPriceLabel, // 2026-10-05: функция «Стандарта» на «Старте» — 1500 сом + 400 сом/мес
+                Content = TariffGate.PackPriceLabelFor("scales"), // 2026-12-10: цена — только из каталога сервера (вшитых 1500 + 400 сом больше нет)
                 Height = 32,
                 Padding = new Thickness(14, 4),
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -526,7 +526,7 @@ public partial class MarketplaceView
             var unlockButton = new Button
             {
                 Classes = { "btn-secondary" },
-                Content = Tr.T("🔒 Активировать — 1500 сом", "🔒 Активдештирүү — 1500 сом", "🔒 Activate — 1500 som", "🔒 Etkinleştir — 1500 som", "🔒 Faollashtirish — 1500 so'm"),
+                Content = TariffGate.ActivateLabelFor("analytics") /* 2026-12-10: цена только серверная */,
                 Height = 32,
                 Padding = new Thickness(14, 4),
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -634,7 +634,8 @@ public partial class MarketplaceView
                 return System.Threading.Tasks.Task.CompletedTask;
             },
             unlocked: UserPreferences.Instance.PriceTagEditorUnlocked,
-            onUnlockClick: PriceTagEditorUnlockButton_Click);
+            onUnlockClick: PriceTagEditorUnlockButton_Click,
+            priceLabel: TariffGate.ActivateLabelFor("pricetag"));
         _bulkPriceTagCard = BuildPriceTagFeatureCard(
             title: Tr.T("🏷 Массовая печать ценников", "🏷 Баа белгилерин топтоп басып чыгаруу", "🏷 Bulk price tag printing", "🏷 Toplu fiyat etiketi baskısı", "🏷 Narx yorliqlarini ommaviy chop etish"),
             description: Tr.T(
@@ -643,7 +644,8 @@ public partial class MarketplaceView
             openButtonLabel: Tr.T("🏷 Открыть массовую печать", "🏷 Топтоп басууну ачуу", "🏷 Open bulk printing", "🏷 Toplu baskıyı aç", "🏷 Ommaviy chop etishni ochish"),
             openAction: () => { WarehouseWindow.RequestLabels(TopLevel.GetTopLevel(this) as Window); return System.Threading.Tasks.Task.CompletedTask; }, // 2026-11-21: единая вкладка
             unlocked: UserPreferences.Instance.BulkPriceTagUnlocked,
-            onUnlockClick: BulkPriceTagUnlockButton_Click);
+            onUnlockClick: BulkPriceTagUnlockButton_Click,
+            priceLabel: TariffGate.ActivateLabelFor("bulktag"));
 
         ExtrasWrapPanel.Children.Add(_priceTagEditorCard);
         ExtrasWrapPanel.Children.Add(_bulkPriceTagCard);
@@ -679,7 +681,7 @@ public partial class MarketplaceView
             },
             unlocked: TariffGate.CanUseAnalyticsExport,
             onUnlockClick: AnalyticsExportUnlockButton_Click,
-            priceLabel: TariffGate.PackPriceLabel);
+            priceLabel: TariffGate.PackPriceLabelFor("export"));
 
         ExtrasWrapPanel.Children.Add(_analyticsExportCard);
     }

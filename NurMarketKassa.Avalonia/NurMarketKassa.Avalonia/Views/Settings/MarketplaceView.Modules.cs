@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -32,6 +32,15 @@ public partial class MarketplaceView
                     ClearLocalModuleFlag(id);
                 return;
             }
+            // 2026-12-12 (ответ Умара 12.12): модуль сферы с payment_required подключается после оплаты — сначала подтверждение с суммой с сервера (как у модулей-функций), потом запрос
+            if (enable && CompanyModules.IsPaymentRequired(id))
+            {
+                var name = CompanyModules.Snapshot?.Info(id)?.Name ?? id;
+                if (await PayModuleOnlineAsync(owner, id, name).ConfigureAwait(true))
+                    return; // 2026-12-13: оплата по QR прямо в программе (окно расчёта само показывает сумму и предупреждение сервера); не вышло — прежний путь ниже
+                if (!await ModuleConfirm(owner, MarketplaceFuncModules.PayConfirmTitle, MarketplaceFuncModules.PayConfirmText(name, PublicModules.PriceOf(id)), MarketplaceFuncModules.PayAndConnectLabel).ConfigureAwait(true))
+                    return;
+            }
             var knownBefore = CompanyModules.IsKnown;
             var result = enable ? await CompanyModules.EnableAsync(id).ConfigureAwait(true) : await CompanyModules.DisableAsync(id).ConfigureAwait(true);
             if (result.Status == ModuleChangeStatus.Ok)
@@ -53,9 +62,13 @@ public partial class MarketplaceView
                 else
                     AddonRequestAlert(owner, Tr.T("Модуль", "Модуль", "Module", "Modül", "Modul"), CompanyModules.Describe(id is ModuleIds.Repair or ModuleIds.TradeIn ? result : new ModuleChangeResult(ModuleChangeStatus.Unsupported)) ?? "", PosAlertKind.Info);
             }
+            else if (result.Status == ModuleChangeStatus.PaymentRequired && result.Payment is { HasPay: true } && await PayModuleOnlineAsync(owner, id, CompanyModules.Snapshot?.Info(id)?.Name ?? id).ConfigureAwait(true))
+            {
+                // 2026-12-13: сервер в ответе 402 прислал pay — оплата по QR в программе прошла (или её ведёт окно)
+            }
             else
             {
-                AddonRequestAlert(owner, Tr.T("Модуль", "Модуль", "Module", "Modül", "Modul"), CompanyModules.Describe(result) ?? "", PosAlertKind.Error);
+                ShowModuleFailure(owner, result.Status == ModuleChangeStatus.PaymentRequired ? CompanyModules.Snapshot?.Info(id)?.Name ?? id : Tr.T("Модуль", "Модуль", "Module", "Modül", "Modul"), result, PosAlertKind.Error);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -88,7 +101,7 @@ public partial class MarketplaceView
             if (FuncModuleIds.IsFunc(id))
                 await FuncModules.RefreshAsync(force: true).ConfigureAwait(true);
             if (result.Status != ModuleChangeStatus.Ok)
-                AddonRequestAlert(owner, Tr.T("Модуль", "Модуль", "Module", "Modül", "Modul"), CompanyModules.Describe(result) ?? "",
+                ShowModuleFailure(owner, FuncModuleIds.IsFunc(id) ? FuncModuleTitle(id) : Tr.T("Модуль", "Модуль", "Module", "Modül", "Modul"), result,
                     result.Status is ModuleChangeStatus.TrialUsed or ModuleChangeStatus.AlreadyActive ? PosAlertKind.Info : PosAlertKind.Error);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -118,6 +131,17 @@ public partial class MarketplaceView
 
     private static string FuncModuleTitle(string id) => FuncModules.Snapshot?.Item(id)?.Name ?? FuncModuleIds.BuiltInName(id);
 
+    /// <summary>2026-12-11: итог без успеха. 402 payment_required — окно «Модуль „X“ подключается после оплаты: N сом/мес. Как оплатить: …» (обычное окно с кнопкой «Написать в поддержку», с 12.12); остальное — прежний текст.</summary>
+    private static void ShowModuleFailure(Window? owner, string name, ModuleChangeResult result, PosAlertKind kind, string? about = null)
+    {
+        if (result.Status == ModuleChangeStatus.PaymentRequired)
+            // 2026-12-12: обычное окно с кнопкой поддержки, не окно ошибки.
+            // 2026-12-13 (аудит 12.12, п. 3): тот же вид, что у окна «нужно подключить» (PaidToolLockedWindow): сначала что даёт модуль (описание с сервера), потом цена и как оплатить.
+            PaymentRequiredAlert(owner, name, string.IsNullOrWhiteSpace(about) ? MarketplaceFuncModules.PaymentRequiredText(name, result) : about.Trim() + "\n\n" + MarketplaceFuncModules.PaymentRequiredText(name, result));
+        else
+            AddonRequestAlert(owner, name, CompanyModules.Describe(result) ?? "", kind);
+    }
+
     /// <summary>Подключить платный модуль. Занятость ставится до окна подтверждения — повторный клик не подключит второй раз. Состояние карточки берётся только из ответа сервера:
     /// ошибка — ничего подключённым не отмечается.</summary>
     public async Task ConnectFuncModuleAsync(string id)
@@ -135,12 +159,22 @@ public partial class MarketplaceView
                 AddonRequestAlert(owner, module.Name, CompanyModules.Describe(new ModuleChangeResult(ModuleChangeStatus.Forbidden)) ?? "", PosAlertKind.Info);
                 return;
             }
-            var title = Tr.T("Подключить модуль?", "Модулду туташтырасызбы?", "Connect the module?", "Modül bağlansın mı?", "Modul ulansinmi?");
-            if (!await ModuleConfirm(owner, title, MarketplaceFuncModules.ConfirmText(module), MarketplaceFuncModules.ConnectLabel).ConfigureAwait(true))
+            // 2026-12-13: платный модуль — оплата по QR в программе (расчёт, предупреждение сервера, QR, опрос); недоступно или старый сервер — прежнее подтверждение и оплата через поддержку
+            if (module.PaymentRequired && await PayModuleOnlineAsync(owner, id, module.Name).ConfigureAwait(true))
+                return;
+            var title = module.PaymentRequired
+                ? MarketplaceFuncModules.PayConfirmTitle // 2026-12-11
+                : Tr.T("Подключить модуль?", "Модулду туташтырасызбы?", "Connect the module?", "Modül bağlansın mı?", "Modul ulansinmi?");
+            if (!await ModuleConfirm(owner, title, MarketplaceFuncModules.ConfirmText(module), MarketplaceFuncModules.ConnectLabelOf(module)).ConfigureAwait(true))
                 return;
             var result = await CompanyModules.EnableAsync(id).ConfigureAwait(true);
-            if (result.Status != ModuleChangeStatus.Ok)
-                AddonRequestAlert(owner, module.Name, CompanyModules.Describe(result) ?? "", PosAlertKind.Error);
+            if (result.Status == ModuleChangeStatus.PaymentRequired && result.Payment is { HasPay: true } && await PayModuleOnlineAsync(owner, id, module.Name).ConfigureAwait(true))
+            {
+                // 2026-12-13: 402 с pay — оплата по QR в программе
+            }
+            else if (result.Status != ModuleChangeStatus.Ok)
+                ShowModuleFailure(owner, module.Name, result, PosAlertKind.Error, module.Description);
+            // 2026-12-11: состояние плитки — только из ответа сервера; 402 (оплата) ничего подключённым не отмечает
             await FuncModules.RefreshAsync(force: true).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -172,7 +206,8 @@ public partial class MarketplaceView
             }
             var title = Tr.T("Отключить модуль?", "Модулду өчүрөсүзбү?", "Disconnect the module?", "Modül bağlantısı kesilsin mi?", "Modul uzilsinmi?");
             var text = Tr.T($"Модуль «{module.Name}» перестанет входить в абонентскую плату.", $"«{module.Name}» модулу абоненттик төлөмгө кирбей калат.",
-                $"The “{module.Name}” module will no longer be part of the subscription fee.", $"«{module.Name}» modülü artık abonelik ücretine dahil olmayacak.", $"«{module.Name}» moduli endi abonent to'loviga kirmaydi.");
+                $"The “{module.Name}” module will no longer be part of the subscription fee.", $"«{module.Name}» modülü artık abonelik ücretine dahil olmayacak.", $"«{module.Name}» moduli endi abonent to'loviga kirmaydi.")
+                + MarketplaceFuncModules.DisconnectPaidNote(module); // 2026-12-13: оплаченный модуль — деньги не возвращаются
             if (!await ModuleConfirm(owner, title, text, MarketplaceFuncModules.DisconnectLabel).ConfigureAwait(true))
                 return;
             var result = await CompanyModules.DisableAsync(id).ConfigureAwait(true);

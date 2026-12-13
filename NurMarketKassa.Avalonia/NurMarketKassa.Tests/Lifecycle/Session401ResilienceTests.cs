@@ -38,6 +38,7 @@ public sealed class Session401ResilienceTests : IDisposable
         public int RefreshPosts { get; private set; }
         public int Logins { get; private set; }
         public int CheckoutAccepted { get; private set; }
+        public int CompanyAccepted { get; private set; }
         public ConcurrentBag<string> CheckoutKeys { get; } = new();
 
         public KeyChangedServer()
@@ -75,6 +76,18 @@ public sealed class Session401ResilienceTests : IDisposable
                         ? Status(200, "{\"id\":\"u1\",\"email\":\"owner@test.kg\",\"role\":\"owner\",\"company\":{\"id\":\"c1\",\"name\":\"Тест\"}}")
                         : Status(401, "{\"detail\":\"Given token not valid for any token type\",\"code\":\"token_not_valid\"}");
             }));
+            // 2026-12-11: запрос компании (CompanyInfoService.StartupPrefetch на Android идёт параллельно фоновой проверке входа)
+            Server.Given(Request.Create().WithPath("/api/users/company/").UsingMethod("GET")).RespondWith(Response.Create().WithCallback(req =>
+            {
+                Thread.Sleep(50);
+                lock (_gate)
+                {
+                    if (!Authorized(req))
+                        return Status(401, "{\"detail\":\"Given token not valid for any token type\",\"code\":\"token_not_valid\"}");
+                    CompanyAccepted++;
+                    return Status(200, "{\"id\":\"c1\",\"name\":\"Тест\"}");
+                }
+            }));
             Server.Given(Request.Create().WithPath("/api/main/pos/checkout/").UsingMethod("POST")).RespondWith(Response.Create().WithCallback(req =>
             {
                 lock (_gate)
@@ -91,6 +104,13 @@ public sealed class Session401ResilienceTests : IDisposable
 
         private bool Authorized(IRequestMessage req) =>
             ValidAccess.Length > 0 && req.Headers is not null && req.Headers.TryGetValue("Authorization", out var h) && h.ToString() == "Bearer " + ValidAccess;
+
+        /// <summary>2026-12-11: истёк только access (refresh жив) — как после ночи с закрытой кассой.</summary>
+        public void ExpireAccessOnly()
+        {
+            lock (_gate)
+                ValidAccess = "";
+        }
 
         /// <summary>Ключ подписи сменили: ни один выданный раньше access и refresh больше не действует.</summary>
         public void ChangeSigningKey()
@@ -199,6 +219,127 @@ public sealed class Session401ResilienceTests : IDisposable
         var again = await auth2.LoginAsync("owner@test.kg", "12345678", rememberMe: true);
         again.IsSuccess.Should().BeTrue("повторный вход по паролю работает");
         storage.Saved.Should().NotBeNull();
+    }
+
+    // 2026-12-10 (Android, Sunmi T2 Mini): быстрый автовход — окно кассира открывается по сохранённой сессии сразу, сервер проверяется в фоне.
+    [Fact]
+    public async Task Fast_autologin_returns_the_saved_session_at_once_and_the_live_server_confirms_it_in_the_background()
+    {
+        using var server = new KeyChangedServer();
+        var storage = new MemorySessionStore();
+        var api = NewClient(server);
+        var auth = new OnlineOfflineAuthenticationService(new AuthApiService(api), storage);
+        (await auth.LoginAsync("owner@test.kg", "12345678", rememberMe: true)).IsSuccess.Should().BeTrue();
+
+        var api2 = NewClient(server);
+        var auth2 = new OnlineOfflineAuthenticationService(new AuthApiService(api2), storage);
+        var restored = await auth2.AutoLoginFastAsync();
+
+        restored.IsSuccess.Should().BeTrue();
+        restored.Mode.Should().Be(AuthenticationMode.Online);
+        restored.Session!.Login.Should().Be("owner@test.kg");
+        api2.AccessToken.Should().NotBeNullOrEmpty("токены сохранённой сессии уже в клиенте API — окно может работать сразу");
+        // фон: сервер подтвердил — вход не потерян
+        await Task.Delay(1500);
+        SessionExpiryMonitor.IsExpired.Should().BeFalse();
+        storage.Saved.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Fast_autologin_with_a_dead_session_still_opens_at_once_then_announces_session_lost_in_the_background()
+    {
+        using var server = new KeyChangedServer();
+        var storage = new MemorySessionStore();
+        var api = NewClient(server);
+        var auth = new OnlineOfflineAuthenticationService(new AuthApiService(api), storage);
+        (await auth.LoginAsync("owner@test.kg", "12345678", rememberMe: true)).IsSuccess.Should().BeTrue();
+        server.ChangeSigningKey(); // сервер сменил ключ, пока касса была закрыта
+
+        var api2 = NewClient(server);
+        var auth2 = new OnlineOfflineAuthenticationService(new AuthApiService(api2), storage);
+        var restored = await auth2.AutoLoginFastAsync();
+
+        restored.IsSuccess.Should().BeTrue("окно не ждёт сервер: сессия живая по сроку");
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!SessionExpiryMonitor.IsExpired && DateTime.UtcNow < deadline)
+            await Task.Delay(50);
+        SessionExpiryMonitor.IsExpired.Should().BeTrue("сервер отказал в фоне — обычный путь «Сессия истекла. Войдите снова»");
+        storage.Saved.Should().NotBeNull("сохранённый вход не стирается: очередь продаж уйдёт после входа тем же аккаунтом");
+    }
+
+    /// <summary>2026-12-11: копия сохранённой сессии с истёкшим (по сроку) access — всё прочее как было.</summary>
+    private static UserSession WithExpiredAccess(UserSession saved)
+    {
+        var copy = new UserSession();
+        foreach (var prop in typeof(UserSession).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite))
+            prop.SetValue(copy, prop.GetValue(saved));
+        typeof(UserSession).GetProperty(nameof(UserSession.AccessToken))!.SetValue(copy, RefreshExpiryTests.Jwt(DateTimeOffset.UtcNow.AddMinutes(-30), null, "stale"));
+        typeof(UserSession).GetProperty(nameof(UserSession.ExpiresAt))!.SetValue(copy, DateTimeOffset.UtcNow.AddMinutes(-30));
+        return copy;
+    }
+
+    // 2026-12-11 (аудит Android 11.12, п. 4.2): гонка «запрос компании с истёкшим токеном» и фоновое обновление токена быстрого автовхода
+    // не дают ложного «Сессия истекла»: обновление токена одно, компания получена, вход не потерян.
+    [Fact]
+    public async Task Company_request_with_expired_access_racing_the_background_refresh_does_not_expire_the_session()
+    {
+        using var server = new KeyChangedServer();
+        var storage = new MemorySessionStore();
+        var auth = new OnlineOfflineAuthenticationService(new AuthApiService(NewClient(server)), storage);
+        (await auth.LoginAsync("owner@test.kg", "12345678", rememberMe: true)).IsSuccess.Should().BeTrue();
+        PaymentStartupGate.ResetForTests();
+        server.ExpireAccessOnly();
+        await storage.SaveSessionAsync(WithExpiredAccess(storage.Saved!));
+        var postsBefore = server.RefreshPosts;
+
+        var api2 = NewClient(server);
+        var auth2 = new OnlineOfflineAuthenticationService(new AuthApiService(api2), storage);
+        var restored = await auth2.AutoLoginFastAsync();
+        restored.IsSuccess.Should().BeTrue();
+        // запрос компании — сразу, со старым токеном, пока фон обновляет токен
+        var company = await new AuthApiService(api2).GetCompanyAsync();
+
+        company.Should().NotBeNull();
+        company!.Id.Should().Be("c1");
+        (await PaymentStartupGate.BeforePaymentAsync(online: true)).Should().BeNull("вход подтверждён — оплата не остановлена");
+        SessionExpiryMonitor.IsExpired.Should().BeFalse("ложного «Сессия истекла» нет");
+        (server.RefreshPosts - postsBefore).Should().Be(1, "обновление токена одно на фон и запрос компании");
+        PaymentStartupGate.SessionRejected.Should().BeFalse();
+        PaymentStartupGate.ResetForTests();
+    }
+
+    // 2026-12-11 (аудит Android 11.12, п. 4.1): заблокированный на сервере вход при быстром автовходе — оплата ждёт фоновую проверку и останавливается.
+    [Fact]
+    public async Task Fast_autologin_with_a_dead_session_stops_the_payment_after_the_background_check()
+    {
+        using var server = new KeyChangedServer();
+        var storage = new MemorySessionStore();
+        var auth = new OnlineOfflineAuthenticationService(new AuthApiService(NewClient(server)), storage);
+        (await auth.LoginAsync("owner@test.kg", "12345678", rememberMe: true)).IsSuccess.Should().BeTrue();
+        PaymentStartupGate.ResetForTests();
+        server.ChangeSigningKey();
+
+        var auth2 = new OnlineOfflineAuthenticationService(new AuthApiService(NewClient(server)), storage);
+        (await auth2.AutoLoginFastAsync()).IsSuccess.Should().BeTrue("окно открывается сразу");
+        PaymentStartupGate.SessionValidationPending.Should().BeTrue("проверка входа идёт в фоне");
+
+        var block = await PaymentStartupGate.BeforePaymentAsync(online: true);
+
+        block.Should().NotBeNullOrWhiteSpace("оплата дождалась отказа сервера и не проведена");
+        SessionExpiryMonitor.IsExpired.Should().BeTrue();
+        PaymentStartupGate.ResetForTests();
+    }
+
+    [Fact]
+    public async Task Fast_autologin_without_a_saved_session_is_the_plain_autologin()
+    {
+        using var server = new KeyChangedServer();
+        var auth = new OnlineOfflineAuthenticationService(new AuthApiService(NewClient(server)), new MemorySessionStore());
+
+        var result = await auth.AutoLoginFastAsync();
+
+        result.IsSuccess.Should().BeFalse();
+        result.Failure.Should().Be(AuthenticationFailure.SessionExpired);
     }
 
     [Fact]

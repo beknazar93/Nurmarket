@@ -106,6 +106,24 @@ public static class CompanyInfoService
         }
     }
 
+    /// <summary>2026-12-10 (скорость запуска Android): запрос компании, начатый до создания окна кассира (App.CompleteAuthenticationStartupAsync); окно берёт его результат
+    /// вместо нового запроса (MainWindow.InitializeApplicationAsync). Забирается один раз (TakeStartupPrefetch).</summary>
+    public static Task<SubscriptionStatus?>? StartupPrefetch
+    {
+        get => _startupPrefetch;
+        set { _startupPrefetch = value; _startupPrefetchAt = DateTime.UtcNow; }
+    }
+    private static Task<SubscriptionStatus?>? _startupPrefetch;
+    private static DateTime _startupPrefetchAt;
+
+    /// <summary>Результат запроса, начатого до создания окна; null — не начинался или устарел (окно не открылось, а потом вход другим путём) — тогда обычный запрос.</summary>
+    public static Task<SubscriptionStatus?>? TakeStartupPrefetch()
+    {
+        var t = _startupPrefetch;
+        _startupPrefetch = null;
+        return t is not null && DateTime.UtcNow - _startupPrefetchAt < TimeSpan.FromSeconds(30) ? t : null;
+    }
+
     /// <summary>2026-11-06 (шаг 32, 20.2): сколько запуск кассы ждёт компанию с сервера, когда на этом ПК уже есть данные известной компании (раньше — 8 с).</summary>
     internal static TimeSpan StartupCompanyWait { get; set; } = TimeSpan.FromSeconds(2);
 

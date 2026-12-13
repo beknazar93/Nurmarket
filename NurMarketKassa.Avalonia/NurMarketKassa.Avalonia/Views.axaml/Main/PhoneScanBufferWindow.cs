@@ -57,7 +57,7 @@ public sealed class PhoneScanBufferWindow : Window
             "Yoqing, telefon bilan zalni aylaning, keyin hammasini birdan ko'chiring. Qayta ishga tushirilganda to'plagich o'chadi, to'plangani qoladi."));
         // 2026-12-04 (живая проверка): окно есть и в программе владельца — она переносит накопленное кассой этого компьютера. Телефоны принимает только касса,
         // поэтому тумблера «копить» и предупреждения про выключенный приём здесь нет.
-        var till = PhoneLinkHost.Supported;
+        var till = PhoneLinkHost.ScannerAllowed;
         _collect.IsVisible = till;
         if (!till)
             hint.Text = T("Здесь то, что накопила касса на этом компьютере. Телефоны подключаются и накопитель включается в кассе.",
@@ -282,7 +282,7 @@ public sealed class PhoneScanBufferWindow : Window
 
     /// <summary>Показывать ли вход в накопитель на странице: приём с телефонов открыт, накопитель включён или в нём что-то есть.
     /// 2026-12-04: в программе владельца вход есть, когда касса этого компьютера накопила сканы (приёма с телефонов там нет).</summary>
-    internal static bool EntryVisible() => !OperatingSystem.IsAndroid() && (PhoneLinkHost.IsListening || PhoneScanBuffer.Default.Collecting || PhoneScanBuffer.Default.Total > 0);
+    internal static bool EntryVisible() => !OperatingSystem.IsAndroid() && ((PhoneLinkHost.ScannerAllowed && PhoneLinkHost.IsListening) || PhoneScanBuffer.Default.Collecting || PhoneScanBuffer.Default.Total > 0);
 
     internal static string EntryText()
     {

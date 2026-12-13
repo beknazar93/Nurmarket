@@ -156,8 +156,8 @@ public partial class RemoteSupportWindow : Window, IOwnerSection
         {
             PosLogger.Log($"Поддержка: информацию об устройстве скопировать не удалось: {ex.Message}", "WARNING");
             StatusText.Text = Tr.T(
-                $"Скопировать не удалось: {ex.Message}", $"Көчүрүү мүмкүн болгон жок: {ex.Message}",
-                $"Could not copy: {ex.Message}", $"Kopyalanamadı: {ex.Message}", $"Nusxalab bo'lmadi: {ex.Message}");
+                $"Скопировать не удалось: {ServerOutageMonitor.UserText(ex)}", $"Көчүрүү мүмкүн болгон жок: {ServerOutageMonitor.UserText(ex)}",
+                $"Could not copy: {ServerOutageMonitor.UserText(ex)}", $"Kopyalanamadı: {ServerOutageMonitor.UserText(ex)}", $"Nusxalab bo'lmadi: {ServerOutageMonitor.UserText(ex)}");
         }
     }
 

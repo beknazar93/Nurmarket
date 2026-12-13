@@ -28,7 +28,7 @@ public partial class MainWindow
         var till = Tr.T("Касса: ", "Касса: ", "Till: ", "Kasa: ", "Kassa: ");
         var open = _session.IsShiftOpen;
         // Слепой пересчёт: при открытой смене сумму в ящике кассир не видит, иначе пересчёт не «слепой».
-        if (open && UserPreferences.Instance.BlindCashCount)
+        if (open && OperationsGate.BlindCashCount) // 2026-12-11: см. OperationsGate
             return Tr.T("Касса: скрыто", "Касса: жашырылган", "Till: hidden", "Kasa: gizli", "Kassa: yashirilgan");
         if (EffectiveShiftCashBalance is not { } cash)
             return ""; // остаток ещё неизвестен — не рисуем «0»

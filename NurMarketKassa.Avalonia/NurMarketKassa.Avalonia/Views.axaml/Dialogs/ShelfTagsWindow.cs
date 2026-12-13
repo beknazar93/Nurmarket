@@ -109,6 +109,7 @@ public sealed class ShelfTagPicker : UserControl
             Watermark = T("Название или штрихкод (можно сканером)", "Аталышы же штрих-код (сканер менен да болот)", "Name or barcode (scanner works)", "Ad veya barkod (okuyucu da olur)", "Nom yoki shtrix-kod (skaner ham bo‘ladi)"),
         };
         AutomationProperties.SetName(SearchBox, (string)SearchBox.Watermark!);
+        SearchBox.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(SearchBox, size: 36); // 2026-12-13: камера — в поле поиска/скана (код + Enter)
         SearchBox.TextChanged += (_, _) => { _searchTimer.Stop(); _searchTimer.Start(); };
         SearchBox.KeyDown += (_, e) =>
         {

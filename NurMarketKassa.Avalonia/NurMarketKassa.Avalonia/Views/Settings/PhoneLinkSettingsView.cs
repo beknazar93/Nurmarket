@@ -27,6 +27,9 @@ public sealed class PhoneLinkSettingsView : Border
     private readonly Button _connect;
     private readonly Button _buffer; // 2026-12-04: накопитель сканов — виден, когда приём с телефонов включён
     private bool _suppress;
+    // 2026-12-13 (мобилка без интернета): в программе владельца та же карточка, но про товары: сканов чека там нет.
+    // 2026-12-13 (решение владельца): без «Касса Плюс» (и в программе владельца) карточка только про товары без интернета: сканов в чек и накопителя нет, «Подключить телефон» доступен всем тарифам.
+    private readonly bool _owner = NurMarketKassa.Services.AppMode.IsOwner || !PhoneLinkHost.ScannerAllowed;
 
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
@@ -42,16 +45,34 @@ public sealed class PhoneLinkSettingsView : Border
         var stack = new StackPanel { Spacing = 8 };
         stack.Children.Add(new TextBlock
         {
-            Text = T("Телефон как сканер", "Телефон сканер катары", "Phone as a scanner", "Telefon tarayıcı olarak", "Telefon skaner sifatida"),
+            Text = _owner
+                ? T("Телефон: товары без интернета", "Телефон: интернетсиз товарлар", "Phone: products without internet", "Telefon: internetsiz ürünler", "Telefon: internetsiz tovarlar")
+                : T("Телефон как сканер", "Телефон сканер катары", "Phone as a scanner", "Telefon tarayıcı olarak", "Telefon skaner sifatida"),
             Classes = { "SettingsCardTitle" }, FontSize = 14,
         });
-        stack.Children.Add(Hint(T("Приложение NurCRM на телефоне сканирует штрихкод камерой, и товар сразу попадает в чек этой кассы. Телефон должен быть в той же Wi-Fi сети, что и касса. Включают и подключают телефоны владелец и администратор.",
+        if (_owner)
+            stack.Children.Add(Hint(T("Если у телефона (приложение NurCRM) пропал интернет, а этот компьютер в той же Wi-Fi сети и у него интернет есть, телефон может добавить новые товары через эту программу: они попадут в «Неотправленное» с пометкой «С телефона» и сами уйдут на сервер. Телефон должен быть в той же Wi-Fi сети. Включают и подключают телефоны владелец и администратор.",
+                "Телефондо (NurCRM тиркемеси) интернет жоголсо, ал эми бул компьютер ошол эле Wi-Fi тармагында болуп, интернети иштесе, телефон жаңы товарларды ушул программа аркылуу кошо алат: алар «Жөнөтүлбөгөндөргө» «Телефондон» белгиси менен түшүп, серверге өзү кетет. Телефон ошол эле Wi-Fi тармагында болушу керек. Телефондорду ээси жана администратор күйгүзөт жана туташтырат.",
+                "If the phone (NurCRM app) loses the internet, while this computer is on the same Wi-Fi and has the internet, the phone can add new products through this program: they appear in “Unsent” marked “From phone” and go to the server by themselves. The phone must be on the same Wi-Fi network. The owner and administrators turn it on and connect phones.",
+                "Telefonun (NurCRM uygulaması) interneti kesilirse ama bu bilgisayar aynı Wi-Fi'da ve interneti varsa, telefon bu program üzerinden yeni ürün ekleyebilir: «Gönderilmeyenler»e «Telefondan» işaretiyle düşer ve kendiliğinden sunucuya gider. Telefon aynı Wi-Fi ağında olmalı. Telefonları sahip ve yönetici açar ve bağlar.",
+                "Telefonda (NurCRM ilovasi) internet o'chib qolsa, bu kompyuter esa shu Wi-Fi tarmog'ida bo'lib, interneti ishlasa, telefon yangi tovarlarni shu dastur orqali qo'sha oladi: ular «Yuborilmaganlar»ga «Telefondan» belgisi bilan tushadi va serverga o'zi ketadi. Telefon bir xil Wi-Fi tarmog'ida bo'lishi kerak. Telefonlarni egasi va administrator yoqadi va ulaydi.")));
+        else
+            stack.Children.Add(Hint(T("Приложение NurCRM на телефоне сканирует штрихкод камерой, и товар сразу попадает в чек этой кассы. Телефон должен быть в той же Wi-Fi сети, что и касса. Включают и подключают телефоны владелец и администратор.",
             "Телефондогу NurCRM тиркемеси штрихкодду камера менен сканерлейт, товар түз эле ушул кассанын чегине түшөт. Телефон кассадагы Wi-Fi тармагында болушу керек. Телефондорду ээси жана администратор күйгүзөт жана туташтырат.",
             "The NurCRM app on the phone scans a barcode with the camera and the goods go straight into this till's receipt. The phone must be on the same Wi-Fi network as the till. The owner and administrators turn it on and connect phones.",
             "Telefondaki NurCRM uygulaması barkodu kamerayla tarar ve ürün doğrudan bu kasanın fişine düşer. Telefon kasayla aynı Wi-Fi ağında olmalı. Telefonları sahip ve yönetici açar ve bağlar.",
             "Telefondagi NurCRM ilovasi shtrix-kodni kamera bilan skanerlaydi va tovar bevosita shu kassa chekiga tushadi. Telefon kassa bilan bir xil Wi-Fi tarmog'ida bo'lishi kerak. Telefonlarni egasi va administrator yoqadi va ulaydi.")));
+        // 2026-12-13 (мобилка без интернета): тот же канал принимает новые товары, пока у телефона нет интернета.
+        if (!_owner)
+            stack.Children.Add(Hint(T("Если у телефона пропал интернет, он может добавить новые товары через эту кассу: они попадут в «Неотправленное» с пометкой «С телефона» и сами уйдут на сервер, когда у кассы появится интернет.",
+                "Телефондо интернет жоголсо, ал жаңы товарларды ушул касса аркылуу кошо алат: алар «Жөнөтүлбөгөндөргө» «Телефондон» белгиси менен түшүп, кассада интернет пайда болгондо серверге өзү кетет.",
+                "If the phone loses the internet, it can add new products through this till: they appear in “Unsent” marked “From phone” and go to the server by themselves when the till has the internet.",
+                "Telefonun interneti kesilirse bu kasa üzerinden yeni ürün ekleyebilir: «Gönderilmeyenler»e «Telefondan» işaretiyle düşer, kasanın interneti gelince kendiliğinden sunucuya gider.",
+                "Telefonda internet o'chib qolsa, u yangi tovarlarni shu kassa orqali qo'sha oladi: ular «Yuborilmaganlar»ga «Telefondan» belgisi bilan tushadi va kassada internet paydo bo'lganda serverga o'zi ketadi.")));
 
-        var label = T("Принимать сканы с телефонов", "Телефондордон сканерлөөнү кабыл алуу", "Accept scans from phones", "Telefonlardan taramaları kabul et", "Telefonlardan skanerlashni qabul qilish");
+        var label = _owner
+            ? T("Принимать товары с телефонов", "Телефондордон товарларды кабыл алуу", "Accept products from phones", "Telefonlardan ürün kabul et", "Telefonlardan tovarlarni qabul qilish")
+            : T("Принимать сканы с телефонов", "Телефондордон сканерлөөнү кабыл алуу", "Accept scans from phones", "Telefonlardan taramaları kabul et", "Telefonlardan skanerlashni qabul qilish");
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var text = new TextBlock { Text = label, FontSize = 13, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("BrushText"));
@@ -81,7 +102,13 @@ public sealed class PhoneLinkSettingsView : Border
         _buffer.Click += async (_, _) => await PhoneScanBufferWindow.OpenAsync(TopLevel.GetTopLevel(this) as Window).ConfigureAwait(true);
         stack.Children.Add(_buffer);
 
-        _note.Text = OperatingSystem.IsWindows()
+        _note.Text = OperatingSystem.IsWindows() && _owner
+            ? T("При первом включении Windows может спросить про брандмауэр («Разрешить доступ») — нажмите «Разрешить» для частной сети. Программа сама правил брандмауэра не создаёт.",
+                "Биринчи күйгүзгөндө Windows брандмауэр жөнүндө сурашы мүмкүн («Мүмкүнчүлүк берүү») — жеке тармак үчүн «Уруксат берүү» баскычын басыңыз. Программа брандмауэр эрежелерин өзү түзбөйт.",
+                "On the first start Windows may ask about the firewall (“Allow access”) — press “Allow” for the private network. The program never creates firewall rules itself.",
+                "İlk açılışta Windows güvenlik duvarını sorabilir («Erişime izin ver») — özel ağ için «İzin ver» düğmesine basın. Program güvenlik duvarı kuralı oluşturmaz.",
+                "Birinchi yoqishda Windows brandmauer haqida so'rashi mumkin («Ruxsat berish») — xususiy tarmoq uchun «Ruxsat berish» tugmasini bosing. Dastur brandmauer qoidalarini o'zi yaratmaydi.")
+            : OperatingSystem.IsWindows()
             ? T("При первом включении Windows может спросить про брандмауэр («Разрешить доступ») — нажмите «Разрешить» для частной сети. Касса сама правил брандмауэра не создаёт.",
                 "Биринчи күйгүзгөндө Windows брандмауэр жөнүндө сурашы мүмкүн («Мүмкүнчүлүк берүү») — жеке тармак үчүн «Уруксат берүү» баскычын басыңыз. Касса брандмауэр эрежелерин өзү түзбөйт.",
                 "On the first start Windows may ask about the firewall (“Allow access”) — press “Allow” for the private network. The till never creates firewall rules itself.",
@@ -130,7 +157,7 @@ public sealed class PhoneLinkSettingsView : Border
     {
         if (!PhoneLinkHost.IsListening || !PhoneLinkHost.CanManage())
             return;
-        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(TopLevel.GetTopLevel(this) as Window, NurMarketKassa.Services.FuncRights.UsePhoneScanner))
+        if (!_owner && !NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(TopLevel.GetTopLevel(this) as Window, NurMarketKassa.Services.FuncRights.UsePhoneScanner))
             return;
         var window = new PhoneLinkPairWindow();
         if (TopLevel.GetTopLevel(this) is Window owner)
@@ -159,7 +186,7 @@ public sealed class PhoneLinkSettingsView : Border
         }
         _toggle.IsEnabled = canManage;
         _connect.IsEnabled = canManage && PhoneLinkHost.IsListening;
-        _buffer.IsVisible = enabled;
+        _buffer.IsVisible = enabled && !_owner; // в программе владельца накопителя сканов нет
 
         if (!enabled)
         {
@@ -169,6 +196,15 @@ public sealed class PhoneLinkSettingsView : Border
                 : T("Выключено. Включить может владелец или администратор.", "Өчүк. Ээси же администратор күйгүзө алат.",
                     "Off. The owner or an administrator can turn it on.", "Kapalı. Sahip veya yönetici açabilir.", "O'chiq. Egasi yoki administrator yoqa oladi.");
             Tint(_state, "BrushTextSoft");
+        }
+        else if (PhoneLinkHost.IsListening && _owner)
+        {
+            _state.Text = T($"Включено: программа принимает телефоны (порт {PhoneLinkHost.Port}). Принято товаров с запуска: {PhoneLinkHost.ProductsAccepted}.",
+                $"Күйгүзүлгөн: программа телефондорду кабыл алат (порт {PhoneLinkHost.Port}). Иштетүүдөн бери кабыл алынган товар: {PhoneLinkHost.ProductsAccepted}.",
+                $"On: the program accepts phones (port {PhoneLinkHost.Port}). Products accepted since start: {PhoneLinkHost.ProductsAccepted}.",
+                $"Açık: program telefonları kabul ediyor (port {PhoneLinkHost.Port}). Başlangıçtan beri kabul edilen ürün: {PhoneLinkHost.ProductsAccepted}.",
+                $"Yoqilgan: dastur telefonlarni qabul qiladi (port {PhoneLinkHost.Port}). Ishga tushgandan beri qabul qilingan tovar: {PhoneLinkHost.ProductsAccepted}.");
+            Tint(_state, "BrushSuccess");
         }
         else if (PhoneLinkHost.IsListening)
         {
@@ -182,6 +218,9 @@ public sealed class PhoneLinkSettingsView : Border
         else
         {
             _state.Text = PhoneLinkHost.LastError
+                          ?? (NurMarketKassa.Services.AppMode.IsOwner ? T("Включено, но порт ещё не открыт (войдите в программу владельца).", "Күйгүзүлгөн, бирок порт азыр ачыла элек (ээсинин программасына кириңиз).",
+                              "On, but the port is not open yet (sign in to the owner program).", "Açık, ancak bağlantı noktası henüz açılmadı (sahip programına giriş yapın).",
+                              "Yoqilgan, lekin port hali ochilmagan (egasi dasturiga kiring).") : null)
                           ?? T("Включено, но порт ещё не открыт (откройте главное окно кассы).", "Күйгүзүлгөн, бирок порт азыр ачыла элек (кассанын башкы терезесин ачыңыз).",
                               "On, but the port is not open yet (open the till main window).", "Açık, ancak bağlantı noktası henüz açılmadı (kasa ana penceresini açın).",
                               "Yoqilgan, lekin port hali ochilmagan (kassaning asosiy oynasini oching).");

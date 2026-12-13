@@ -127,7 +127,28 @@ public partial class MainWindow : Window
         _hostBridge.Window = this;
         WireDialogBridge();
 
+        NurMarketKassa.Services.StartupMark.Step("MainWindow: ctor начат");
         InitializeComponent();
+        // 2026-12-11: модуль куплен/отключён при открытой кассе — меню смены («X-отчёт», «Внесение / изъятие») и «Экран покупателя» в меню «⋯» обновляются без перезапуска.
+        Action modulesRefresh = () => Dispatcher.UIThread.Post(() =>
+        {
+            ApplyHeaderMoreItems();
+            if (_session is not null)
+                ApplyShiftPill();
+        });
+        FuncModules.Changed += modulesRefresh;
+        TariffGate.PacksChanged += modulesRefresh;
+        Closed += (_, _) => { FuncModules.Changed -= modulesRefresh; TariffGate.PacksChanged -= modulesRefresh; };
+        ApplyHeaderMoreItems();
+        NurMarketKassa.Services.StartupMark.Step("MainWindow: InitializeComponent готов");
+        // 2026-12-10: боковое меню — не в разметке (см. SideMenuLayer в MainWindow.axaml): Windows и Linux создают его сразу, как раньше; Android — отложенно.
+        if (!OperatingSystem.IsAndroid())
+            EnsureSideMenuView();
+        SideMenuLayer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && SideMenuLayer.IsVisible)
+                EnsureSideMenuView(); // меню открыли раньше, чем оно создалось в простое
+        };
         // 2026-10-23 (аудит Б-9): заголовок системной рамки — цветом темы кассы.
         NurMarketKassa.AvaloniaHost.Services.WindowChrome.Apply(this);
         DataContext = _viewModel;
@@ -267,6 +288,23 @@ public partial class MainWindow : Window
         // первый же кадр кассы будет подогнан под экран, а не в родных 1280×840.
         RefreshUiScale();
         _viewModel.Toolbar.UpdateThemeGlyph(UserPreferences.Instance.DarkTheme);
+        NurMarketKassa.Services.StartupMark.Step("MainWindow: ctor готов");
+    }
+
+    private NurMarketKassa.AvaloniaHost.Views.Main.Controls.SideMenuView? _sideMenuView;
+
+    /// <summary>2026-12-10: создать боковое меню ☰ (один раз). Android вызывает из простоя после показа окна кассира (AndroidIdleWarmup) или при первом открытии ☰.</summary>
+    internal void EnsureSideMenuView()
+    {
+        if (_sideMenuView is not null)
+            return;
+        _sideMenuView = new NurMarketKassa.AvaloniaHost.Views.Main.Controls.SideMenuView
+        {
+            DataContext = _viewModel.SideMenu,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+        };
+        SideMenuLayer.Children.Add(_sideMenuView);
     }
 
     /// <summary>False означает, что подписка NurCRM просрочена — вызывающий код обязан
@@ -309,8 +347,15 @@ public partial class MainWindow : Window
         // 2026-10-17, редизайн (этап 4): журнал «Удалено из чека» — владельцу и администратору (как «Настройки»).
         _viewModel.SideMenu.NavigateCartRemovalsAction ??= () =>
         {
-            if (Authorize(PosPermissions.ViewSettings))
-                _ = PosDialogHost.ShowAsync(new CartRemovalsWindow(), this);
+            if (!Authorize(PosPermissions.ViewSettings))
+                return;
+            // 2026-12-11 (схема «Старта»): журнал — платная плитка Маркетплейса; без покупки — окно с ценой, а не бесплатный обход через меню.
+            if (!PaidTools.CardOpen(MarketplaceToolCards.CartRemovals))
+            {
+                MarketplaceToolCards.Open(MarketplaceToolCards.CartRemovals, this);
+                return;
+            }
+            _ = PosDialogHost.ShowAsync(new CartRemovalsWindow(), this);
         };
         // 2026-12-04 (этап 1 «касса и программа владельца вместе»): «Доп. функции» (MainWindow.Extras.cs).
         _viewModel.SideMenu.NavigateExtrasAction ??= NavigateExtras;
@@ -358,11 +403,18 @@ public partial class MainWindow : Window
             try
             {
                 // 2026-11-03 (С-03): startup — свежую компанию окна входа не грузим второй раз, а при медленном сервере (8 с) открываемся с кэшем подписки.
-                var subscription = await CompanyInfoService.RefreshAsync(App.AuthApi, cancellationToken, startup: true).ConfigureAwait(true);
+                // 2026-12-10: на Android запрос компании уже начат до создания окна (App) — берём его результат; иначе — как раньше.
+                var prefetch = CompanyInfoService.TakeStartupPrefetch();
+                var subscription = prefetch is not null
+                    ? await prefetch.ConfigureAwait(true)
+                    : await CompanyInfoService.RefreshAsync(App.AuthApi, cancellationToken, startup: true).ConfigureAwait(true);
+                NurMarketKassa.Services.StartupMark.Step("InitApp: компания получена");
                 // Единственное место на пути автовхода, где компания уже известна: до сюда
                 // касса ещё ничего не продала, поэтому разделить данные аккаунтов можно здесь.
                 AccountDataIsolation.SwitchTo(CompanyInfoService.LastCompany?.Id);
+                NurMarketKassa.Services.StartupMark.Step("InitApp: изоляция данных аккаунта переключена");
                 await AccountDataIsolation.EnsureAccountDataLoadedAsync(progress, cancellationToken).ConfigureAwait(true); // 2026-10-29: «Загружаем данные аккаунта…» до открытия окна
+                NurMarketKassa.Services.StartupMark.Step("InitApp: данные аккаунта загружены");
                 // Тариф компании (Старт/Стандарт) становится известен только сейчас — без этого
                 // пункт «Клиенты» в боковом меню остаётся видимым до первого его открытия
                 // (2026-09-07, см. комментарий у SideMenuViewModel.CanViewClients).
@@ -383,14 +435,17 @@ public partial class MainWindow : Window
             }
         }
 
+        NurMarketKassa.Services.StartupMark.Step("InitApp: компания и данные аккаунта готовы");
         progress?.Report(Tr.T("Обновление смены...", "Смена жаңыртылууда...", "Updating the shift…", "Vardiya güncelleniyor...", "Smena yangilanmoqda..."));
         // 2026-11-06 (шаг 14): каталог из локальной базы не зависит от смены — его тёплый старт идёт параллельно со сверкой смены (раньше после неё: −0,4…1 с на запуске).
         _viewModel.StartCatalogWarmup();
         await RefreshShiftStateAtStartupAsync(cancellationToken).ConfigureAwait(true);
         StartPhoneSalePrint(); // 2026-10-27, К-П1: печать чеков телефона на этой кассе (по умолчанию выключено)
 
+        NurMarketKassa.Services.StartupMark.Step("InitApp: смена обновлена");
         progress?.Report(Tr.T("Подготовка рабочего места...", "Жумуш орду даярдалууда...", "Preparing the workstation…", "Çalışma alanı hazırlanıyor...", "Ish joyi tayyorlanmoqda..."));
         await _viewModel.InitializeAsync(cancellationToken).ConfigureAwait(true);
+        NurMarketKassa.Services.StartupMark.Step("InitApp: ViewModel.InitializeAsync готов");
 
         // 2026-09-12: НАЙДЕН реальный источник дублирующего текста под жёлтым баннером каталога
         // — эта строка безусловно перетирала аккуратный StatusText, который только что выставил
@@ -410,6 +465,9 @@ public partial class MainWindow : Window
         _appInitialized = true;
         // 2026-11-08: автоотметка «при входе в кассу» (режим включается в настройках; по умолчанию выкл).
         StaffAutoMark.OnLogin();
+        ShowOperationsLockedNoticeIfDue(); // 2026-12-11: раздел «Операции» платный — плашка один раз
+        ShowCustomerDisplayLockedNoticeIfDue(); // 2026-12-11: экран покупателя платный — плашка один раз
+        ShowGraceNoticeIfDue(); // 2026-12-13: действующим клиентам «Старта» функции ещё 30 дней — плашка владельцу/администратору
         return true;
     }
 
@@ -825,6 +883,8 @@ public partial class MainWindow : Window
     /// настраивается/чинится.</summary>
     internal void CheckCustomerDisplay()
     {
+        if (!CustomerDisplayGate.Available)
+            return; // 2026-12-11: не куплен «Касса Плюс»
         var result = _customerDisplay.TestSecondaryScreen(this);
         if (result.IsSuccess)
         {
@@ -1254,6 +1314,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!CustomerDisplayGate.Available)
+            return; // 2026-12-11: не куплен «Касса Плюс» — Ctrl+M ничего не делает
         var result = _customerDisplay.TestSecondaryScreen(this);
         // 2026-10-21 (пакет 6, п. 56): успех — строкой под чеком, без модального окна.
         if (result.IsSuccess)
@@ -2263,6 +2325,8 @@ public partial class MainWindow : Window
     /// UserPreferences.StaffTimesheetUnlocked (см. SideMenuViewModel.CanViewStaffTimesheet).</summary>
     internal void NavigateStaffTimesheet()
     {
+        if (!EnsurePaidMenuTool(PaidTool.MenuTimesheet)) // 2026-12-11: платный пункт — замок и окно «подключите»
+            return;
         _viewModel.CloseSideMenu();
         StaffTimesheetWindow.Open(this);
     }
@@ -2390,6 +2454,8 @@ public partial class MainWindow : Window
 
     internal void NavigateSalary()
     {
+        if (!EnsurePaidMenuTool(PaidTool.MenuSalary))
+            return;
         if (!OwnerSectionAvailable() || !Authorize(PosPermissions.ViewSettings))
             return;
         _viewModel.CloseSideMenu();
@@ -2404,6 +2470,8 @@ public partial class MainWindow : Window
 
     internal void NavigateAbc()
     {
+        if (!EnsurePaidMenuTool(PaidTool.MenuAbc))
+            return;
         if (OwnerSectionAvailable() && Authorize(PosPermissions.ViewAnalytics))
             ShowModuleWindow<AbcAnalysisWindow>();
     }
@@ -2412,7 +2480,7 @@ public partial class MainWindow : Window
     {
         // Тариф «Старт» (2026-09-07): раздел «Клиенты» на сайте для магазина скрыт — см. TariffGate.
         // Пункт меню тоже спрятан (SideMenuViewModel.CanViewClients), это вторая линия защиты.
-        if (!TariffGate.CanViewClients)
+        if (!TariffGate.CanOpenClients) // 2026-12-11: «Клиенты» бесплатны на любом тарифе (решение владельца)
         {
             _prompts.ShowToast(TariffGate.ClientsLockedMessage, isWarning: true);
             return;
@@ -2506,6 +2574,8 @@ public partial class MainWindow : Window
 
     internal void NavigateRestock()
     {
+        if (!EnsurePaidMenuTool(PaidTool.MenuRestock))
+            return;
         if (OwnerSectionAvailable())
             ShowModuleWindow<RestockSuggestionsWindow>();
     }
@@ -2612,6 +2682,7 @@ public partial class MainWindow : Window
         StartOwnerShortcutWatch(); // 2026-12-04: ярлык программы владельца по тарифу (MainWindow.OwnerShortcut.cs)
         PhoneRequestBar.Released += RestoreScannerFocus; // 2026-12-05: «укажите номер телефона» — после кнопок фокус снова у сканера
         PhoneRequestBar.Start();
+        AndroidIdleWarmup.Start(this); // 2026-12-10: боковое меню ☰ на Android создаётся в простое после показа окна (раньше — при запуске)
 
         // Здесь (а не в InitializeApplicationAsync) — окно уже гарантированно видимо и может
         // быть owner'ом диалога, независимо от того, был ли _appInitialized уже true к этому
@@ -2678,7 +2749,7 @@ public partial class MainWindow : Window
         // 2026-10-27 (приёмка 26.10, Д-5): экран покупателя открываем ДО модального окна «Касса обновлена» (оно держит этот метод,
         // пока его не закроют, и экран покупателя после обновления не появлялся); причина и итог — в журнал (CUSTOMER_DISPLAY).
         // Если окно кассы свёрнуто или не показано, повторяем при первой активации (Activated) — см. сторожа в сервисе.
-        if (UserPreferences.Instance.CustomerDisplay.IsEnabled)
+        if (CustomerDisplayGate.Active) // 2026-12-11: не куплен «Касса Плюс» — окно не открывается (значение настройки не трогаем)
         {
             var result = _customerDisplay.OpenForSession(this, "запуск кассы");
             if (result.IsSuccess)
@@ -2749,6 +2820,8 @@ public partial class MainWindow : Window
             AltLayoutHost.Content = _altLayout;
 
         MainContentGrid.IsVisible = !isOneC && !isAlternative;
+        if (isOneC && OneCLayout.Children.Count == 0)
+            OneCLayout.Children.Add(new OneCLayoutView()); // 2026-12-10: вид «1С» создаётся при первом показе (раньше строился в разметке окна при каждом запуске)
         OneCLayout.IsVisible = isOneC;
         AltLayoutHost.IsVisible = isAlternative && _altLayout is not null;
         (_altLayout as SimpleKassaView)?.Rebuild(); // 2026-12-04: набор кнопок могли изменить в настройках
@@ -2843,7 +2916,11 @@ public partial class MainWindow : Window
         var h = Bounds.Height;
         if (h <= 0)
             return;
-        var shortScreen = Classes.Contains("shortscreen") ? h < 660 : h < 640;
+        // 2026-12-10 (аудит Android, п. 6.2): на Android-терминале и альбомном планшете (каталог и чек рядом; Sunmi T2 Mini 1366×768 и FHD — окно ≈ 700 после системных панелей)
+        // чек делится высотой с блоком кнопок — порог 800: плотный чек и на 1280×720 точек видно больше строк. Это ещё и не даёт классу мигать от экранной клавиатуры
+        // (она ниже порога и так, класс остаётся включённым). Телефон и вкладки — как были (640).
+        var limit = DeviceForm.AndroidLayout && !DeviceForm.HandheldUsesTabs(h > Bounds.Width) ? 800.0 : 640.0; // 2026-12-11: AndroidLayout — и в снимках UI-тестов
+        var shortScreen = Classes.Contains("shortscreen") ? h < limit + 20 : h < limit;
         if (Classes.Contains("shortscreen") != shortScreen)
             Classes.Set("shortscreen", shortScreen);
     }
@@ -2935,7 +3012,8 @@ public partial class MainWindow : Window
                 // На слабых устройствах (LowPerformanceMode) BlurEffect рендерится программно
                 // и заметно грузит CPU — картинка обоев остаётся, просто без размытия.
                 if (BackgroundWallpaperImage.Effect is BlurEffect blurEffect)
-                    blurEffect.Radius = prefs.LowPerformanceMode ? 0 : prefs.BackgroundBlurPercent / 100.0 * 24.0;
+                    // 2026-12-11 (слабые моноблоки): окно реально рисуется на ЦП (Программный режим или «Авто» упал в него) — размытие обоев на ЦП самое дорогое; настройка пользователя не меняется, радиус только не применяется.
+                    blurEffect.Radius = prefs.LowPerformanceMode || RenderInfo.IsSoftwareRendering() == true ? 0 : prefs.BackgroundBlurPercent / 100.0 * 24.0;
 
                 var tint = prefs.DarkTheme ? Colors.Black : Colors.White;
                 var alpha = (byte)Math.Clamp(Math.Round(prefs.BackgroundOpacity * 255), 0, 255);
@@ -2954,7 +3032,8 @@ public partial class MainWindow : Window
         // ожидаемый эффект живого стекла, без реального снимка экрана позади диалогов.
         // На LowPerformanceMode отключаем — 4 постоянных BlurEffect (radius 90-100) заметно
         // грузят слабые GPU/CPU, для которых этот режим и включается.
-        GlassAmbientLayer.IsVisible = prefs.LiquidGlassEnabled && !prefs.LowPerformanceMode && string.Equals(
+        // 2026-12-11 (слабые моноблоки): при отрисовке на ЦП эти 4 размытия не включаем и без «Лёгкого интерфейса» (настройка пользователя остаётся как есть).
+        GlassAmbientLayer.IsVisible = prefs.LiquidGlassEnabled && !prefs.LowPerformanceMode && RenderInfo.IsSoftwareRendering() != true && string.Equals(
             prefs.AccentTheme, "glass", System.StringComparison.OrdinalIgnoreCase);
     }
 
@@ -3136,7 +3215,7 @@ public partial class MainWindow : Window
             {
                 if (!OperatingSystem.IsAndroid())
                     PlaceOnPrimaryScreen();
-                if (!UserPreferences.Instance.CustomerDisplay.IsEnabled)
+                if (!CustomerDisplayGate.Active)
                     return;
 
                 _customerDisplay.OpenForSession(this, "смена экранов Windows"); // 2026-10-27: итог пишет сервис
@@ -3275,7 +3354,7 @@ public partial class MainWindow : Window
         // Касса предупреждает за 30, 15 и 5 минут по сроку auto_close_at смены (нет поля — сегодня 23:59 по часам ПК); auto_close_at = null — сервер смену не закроет, молчим.
         // В «Продуктовом» с включённым автозакрытием кассы (23:59, только если было движение; серверное выключается записью ShiftAutoClose) — свой текст за 2 минуты, этих предупреждений нет.
         if (_session.IsShiftOpen && ShiftAgeWarning.Get(id) is { } opened
-            && !MidnightShiftRule.IsEnabled(UserPreferences.Instance.ShiftAutoCloseMidnight, MarketSpheres.IsGroceryShop))
+            && !OperationsGate.MidnightClose(UserPreferences.Instance.ShiftAutoCloseMidnight, MarketSpheres.IsGroceryShop))
         {
             var now = ShiftAgeWarning.Now();
             // Смену, открытую после 23:29, сервер в 23:59 не закрывает — предупреждать не о чем.
@@ -3315,6 +3394,7 @@ public partial class MainWindow : Window
     {
         DateTime? opened = _session.IsShiftOpen ? ShiftAgeWarning.Get(_session.ActiveShiftId) : null;
         ShiftPillText.Text = KassaMainViewRules.ShiftPillLabel(opened);
+        // 2026-12-12 (решение владельца, аудит 12.12): «X-отчёт» и «Внесение / изъятие» в меню смены бесплатны на всех тарифах — пункты всегда есть.
         var tip = KassaMainViewRules.ShiftPillTooltip(opened);
         ToolTip.SetTip(ShiftPillButton, tip);
         Avalonia.Automation.AutomationProperties.SetName(ShiftPillButton, ShiftPillText.Text + ". " + tip);
@@ -3439,7 +3519,8 @@ public partial class MainWindow : Window
         // 2026-10-04, редизайн: вертикально и невысоко — телефон (и планшет 7"): два экрана «Товары» / «Чек».
         // 2026-10-04, владелец: «раздели каталог и корзину для всех мобильных устройств» — на телефоне и планшете
         // (DeviceForm) два экрана в любом положении. Кассовый терминал — рядом или каталог над чеком, как было.
-        var phone = DeviceForm.IsHandheld || (portrait && h < PhoneModeMaxHeight)
+        // 2026-12-10: планшет/терминал в альбомной (экран ≥ 900×540 dp) — каталог и чек рядом (DeviceForm.HandheldUsesTabs); телефон и книжное положение — вкладки.
+        var phone = DeviceForm.HandheldUsesTabs(portrait) || (portrait && h < PhoneModeMaxHeight)
                     // 2026-11-28 (адаптация экранов, ScreenProfile): и узкий горизонтальный экран (≤ 800, 12" 800×600) — каталог и чек рядом не помещаются, вкладки «Товары / Чек».
                     || NurMarketKassa.AvaloniaHost.Services.ScreenProfile.Compute(w, h, 0, 0, 1, false).Arrangement == NurMarketKassa.AvaloniaHost.Services.ScreenArrangement.Tabs;
         if (portrait == _portraitLayout && phone == _phoneMode)
@@ -3696,7 +3777,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>2026-11-06 (шаг 32, 20.3): сколько запуск кассы ждёт сверку смены с сервером, если у этого кассира на ПК уже сохранена открытая смена (дальше окно открывается по ней, а сверка доделывается фоном).</summary>
-    private static readonly TimeSpan StartupShiftWait = TimeSpan.FromSeconds(2);
+    /// 2026-12-11 (аудит Android 11.12, п. 7.2): на Android сверка (0,9–1,9 с сети) не держит открытие окна вовсе — окно открывается по сохранённой смене сразу,
+    /// а оплата дожидается итога сверки (PaymentStartupGate, до 8 с), поэтому деньги по устаревшей смене не уходят.
+    private static readonly TimeSpan StartupShiftWait = OperatingSystem.IsAndroid() ? TimeSpan.Zero : TimeSpan.FromSeconds(2);
 
     /// <summary>2026-11-06 (шаг 32, 20.3): сверка смены на запуске. Сервер ответил быстро — всё как раньше. Медленный сервер (список касс, смены и остаток — до 6 с каждый): если на этом ПК сохранена
     /// открытая смена ЭТОГО кассира (не старше суток, не стоит в очереди закрытия), окно открывается по сохранённому состоянию через <see cref="StartupShiftWait"/>, а ТА ЖЕ сверка (она не прерывается)
@@ -3717,7 +3800,10 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(PosApp.ActiveShiftId))
             OfflinePosStateStore.RestoreToApp();
         var refresh = RefreshShiftStateAsync(cancellationToken);
-        var first = await Task.WhenAny(refresh, Task.Delay(StartupShiftWait, cancellationToken)).ConfigureAwait(true);
+        PaymentStartupGate.TrackShiftRefresh(refresh); // 2026-12-11: оплата ждёт итог этой сверки, если окно открылось раньше неё
+        var first = StartupShiftWait <= TimeSpan.Zero && !refresh.IsCompleted
+            ? (Task)Task.Delay(0, cancellationToken)
+            : await Task.WhenAny(refresh, Task.Delay(StartupShiftWait, cancellationToken)).ConfigureAwait(true);
         if (ReferenceEquals(first, refresh))
         {
             await refresh.ConfigureAwait(true);
@@ -4089,7 +4175,7 @@ public partial class MainWindow : Window
                 $"Shift opened without a connection at {openedText}, opening cash {openingText}. It will be handed to the server once there is a connection.",
                 $"Vardiya {openedText} bağlantısız açıldı, başlangıç tutarı {openingText}. Bağlantı gelince sunucuya aktarılacak.",
                 $"Smena {openedText} da aloqasiz ochildi, boshlang'ich summa {openingText}. Aloqa paydo bo'lganda serverga o'tkaziladi.");
-        if (UserPreferences.Instance.CustomerDisplay.IsEnabled)
+        if (CustomerDisplayGate.Active) // 2026-12-11: не куплен «Касса Плюс» — окно не открывается (значение настройки не трогаем)
         {
             var displayResult = _customerDisplay.OpenForSession(this, "открытие смены");
             if (displayResult.IsSuccess)
@@ -4503,6 +4589,9 @@ public partial class MainWindow : Window
         {
             if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.UsePriceCheck)) // 2026-12-07
                 return;
+            // 2026-12-11 (решение владельца): «Проверка цены» на «Старте» — платная (модуль «Касса Плюс»).
+            if (!NurMarketKassa.AvaloniaHost.Services.PaidToolGate.Ensure(NurMarketKassa.Services.PaidTool.PriceCheck, this))
+                return;
             await new Dialogs.PriceCheckDialog().ShowDialog(this);
         }
         catch (Exception ex)
@@ -4520,6 +4609,7 @@ public partial class MainWindow : Window
     {
         if (_xReportOpening)
             return;
+        // 2026-12-12 (решение владельца, аудит 12.12): обычный X-отчёт бесплатен на всех тарифах; платной остаётся только расширенная аналитика смены внутри окна (TariffGate.CanUseShiftAnalytics).
         _viewModel.CloseSideMenu();
         var shiftId = _session.ActiveShiftId;
         if (!_session.IsShiftOpen || string.IsNullOrWhiteSpace(shiftId))
@@ -4722,6 +4812,16 @@ public partial class MainWindow : Window
         // (ConfigureAwait(false)) — быстрая сверка смены возвращалась сразу, ApplyShiftAgeUi() трогал пилюлю смены не из UI-потока: «Call from invalid thread», оплата не открывалась.
         if (!Dispatcher.UIThread.CheckAccess())
             return await Dispatcher.UIThread.InvokeAsync(EnsureShiftBeforePaymentAsync);
+        // 2026-12-11 (аудит Android 11.12, п. 4.1 и 7.2): проверка входа (быстрый автовход) и сверка смены на запуске теперь идут в фоне, чтобы окно
+        // открывалось быстрее, — оплата их дожидается (вход — до 3,5 с при связи, смена — до 8 с). Сервер отклонил вход — оплату не проводим, чек остаётся.
+        var startupBlock = await PaymentStartupGate.BeforePaymentAsync(
+            !ServerOutageMonitor.IsOutage && !App.GetRequiredService<IAutonomousAuthService>().IsCurrentSessionAutonomous, _windowCts.Token).ConfigureAwait(true);
+        if (startupBlock is not null)
+        {
+            _viewModel.Basket.CartMessage = startupBlock;
+            SessionExpiryMonitor.RemindIfDue(fromAction: true);
+            return false;
+        }
         // 2026-10-22 (аудит новой сборки, П1): смена «открыта», но сервер мог закрыть её сам — быстрая сверка (до 4 с,
         // не чаще раза в 15 с) перед оплатой; чек в корзине при этом не трогаем.
         // 2026-12-03 (оплата не ждёт сервер): ждём сверку не больше 1 с (было 4 с) — дальше оплата идёт, а сверка дорабатывает в фоне (до тех же 4 с) и, если сервер закрыл смену,

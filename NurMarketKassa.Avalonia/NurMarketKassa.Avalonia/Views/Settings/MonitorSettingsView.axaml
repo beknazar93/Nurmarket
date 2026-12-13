@@ -319,6 +319,15 @@
               </StackPanel>
             </StackPanel>
           </Border>
+
+          <!-- 2026-12-10: LED-экран покупателя Sunmi T2 mini (128×40) — только на аппарате Sunmi. -->
+          <Border Classes="SettingsCard" IsVisible="{Binding ShowSunmiLcdOption}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="SettingsCardTitle" Text="{Binding SunmiLcdTitle}"/>
+              <TextBlock Classes="FieldLabel" TextWrapping="Wrap" Text="{Binding SunmiLcdHint}"/>
+              <CheckBox Content="{Binding SunmiLcdTitle}" IsChecked="{Binding SunmiLcdEnabled}"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </ScrollViewer>
 

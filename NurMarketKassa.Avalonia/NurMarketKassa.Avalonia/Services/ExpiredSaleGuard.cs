@@ -132,7 +132,7 @@ public static class ExpiredSaleGuard
             var title = Tr.T("PIN владельца", "Ээсинин PIN коду", "Owner PIN", "Sahip PIN'i", "Egasining PIN kodi");
             Func<string, bool> take = code => { entered = code?.Trim(); return !string.IsNullOrEmpty(entered); };
             bool granted;
-            if (onSeniorBadge is not null && UserPreferences.Instance.RemovalBadgeApproval)
+            if (onSeniorBadge is not null && OperationsGate.RemovalBadgeApproval) // 2026-12-11
             {
                 var answer = await prompts.ConfirmRemovalWithCodeAsync(title, info, take).ConfigureAwait(true);
                 if (answer is { Granted: true, BadgeApprover: { } senior })

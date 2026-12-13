@@ -61,6 +61,7 @@ public sealed class KassaHotkeysWindow : Window
         var other = new List<Row>();
         Add(other, PosHotkeyAction.ApplyDiscount, T("Скидка на чек", "Чекке арзандатуу", "Receipt discount", "Fiş indirimi", "Chekka chegirma"));
         Add(other, PosHotkeyAction.ClearCart, T("Очистить чек", "Чекти тазалоо", "Clear the receipt", "Fişi temizle", "Chekni tozalash"));
+        if (CustomerDisplayGate.Available) // 2026-12-11: не куплен «Касса Плюс» — клавиши нет в шпаргалке
         Add(other, PosHotkeyAction.ToggleCustomerDisplay, T("Экран покупателя", "Сатып алуучунун экраны", "Customer display", "Müşteri ekranı", "Xaridor ekrani"));
         other.Add(new Row("F5", T("Обновить товары и смену (если на F5 нет группы)", "Товарларды жана сменаны жаңыртуу (F5те топ жок болсо)", "Refresh products and shift (if F5 has no group)",
             "Ürünleri ve vardiyayı yenile (F5'te grup yoksa)", "Mahsulotlar va smenani yangilash (F5 da guruh bo'lmasa)")));

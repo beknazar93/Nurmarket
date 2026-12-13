@@ -108,8 +108,8 @@
         <!-- 2026-11-01 (просьба владельца: «2 принтера разной модели одновременно, штрихкоды сразу на выбранный принтер»):
              два явных выбора. Принтер чеков — в блоке «Оборудование» ниже (виден, пока включена печать чека), принтер этикеток —
              здесь, всегда: этикетки печатаются независимо от чеков. Подписи — в коде (5 языков). -->
-        <Border Classes="SettingsCard" Padding="16">
-          <StackPanel Spacing="8">
+        <Border x:Name="LabelPrinterCard" Classes="SettingsCard" Padding="16">
+          <StackPanel x:Name="LabelPrinterStack" Spacing="8">
             <TextBlock x:Name="LabelPrinterTitleText" x:FieldModifier="public" Classes="SettingsCardTitle" FontSize="14"/>
             <TextBlock x:Name="LabelPrinterHintText" x:FieldModifier="public" FontSize="12" TextWrapping="Wrap"
                        Foreground="{DynamicResource BrushTextSoft}"/>

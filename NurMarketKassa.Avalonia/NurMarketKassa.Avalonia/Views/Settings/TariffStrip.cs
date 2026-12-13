@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -21,11 +22,13 @@ namespace NurMarketKassa.AvaloniaHost.Views.Settings;
 public sealed class TariffStrip : Border
 {
     private readonly ITariffApi _api;
-    private readonly TextBlock _plan = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _changes = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _total = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _plan = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _changes = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _total = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _open = new() { MinHeight = 40, Padding = new Thickness(16, 6), VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _reset = new() { MinHeight = 40, Padding = new Thickness(14, 6), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+    // 2026-12-13 (аудит 12.12, «Старт»): на «Старте» под названием тарифа — переход к экрану «что входит и что можно подключить».
+    private readonly Button _startInfo = new() { MinHeight = 40, Padding = new Thickness(0, 2), HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false, Name = "TariffStripStartInfo" };
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private CancellationTokenSource? _cts;
     private int _version;
@@ -53,7 +56,9 @@ public sealed class TariffStrip : Border
         Avalonia.Automation.AutomationProperties.SetName(_open, "tariff-strip-open");
         Avalonia.Automation.AutomationProperties.SetName(_reset, "tariff-strip-reset");
 
-        var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { _plan, _changes, _total } };
+        _startInfo.Classes.Add("nur-ghost");
+        _startInfo.Click += async (_, _) => await StartPlanWindow.ShowAndActAsync(TopLevel.GetTopLevel(this) as Window).ConfigureAwait(true);
+        var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { _plan, _startInfo, _changes, _total } };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { _reset, _open } };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         Grid.SetColumn(buttons, 1);
@@ -93,6 +98,7 @@ public sealed class TariffStrip : Border
     public string TotalText => _total.IsVisible ? _total.Text ?? "" : "";
     public Button OpenButton => _open;
     public Button ResetButton => _reset;
+    public Button StartInfoButton => _startInfo;
     public Task QuoteNowForTest() { _debounce.Stop(); return QuoteAsync(); }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -169,6 +175,8 @@ public sealed class TariffStrip : Border
     private void Refresh()
     {
         _plan.Text = PlanLine();
+        _startInfo.IsVisible = TariffGate.IsStartTariff;
+        _startInfo.Content = Tr.T("Что входит в «Старт» и что подключить", "«Старт» ичине эмне кирет жана эмнени туташтыруу", "What “Start” includes and what to connect", "«Start» neleri içerir ve neler bağlanır", "«Start» nimani o'z ichiga oladi va nimani ulash");
         var any = TariffDraft.HasChanges;
         _changes.IsVisible = any;
         _changes.Text = any ? Tr.T("Что изменится: ", "Эмне өзгөрөт: ", "What changes: ", "Neler değişecek: ", "Nima o'zgaradi: ") + TariffDraft.ChangesText(4) : "";

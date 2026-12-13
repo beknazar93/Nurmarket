@@ -148,6 +148,7 @@ public partial class OwnerShellWindow
         NavSearchText.GotFocus += (_, _) => UpdateNavSearchLook();
         NavSearchText.LostFocus += (_, _) => UpdateNavSearchLook();
         NavSearchText.TextChanged += (_, _) => UpdateNavSearchLook();
+        Classes.CollectionChanged += (_, _) => UpdateNavSearchLook(); // 2026-12-11: сенсорный режим (touch-mode) включается/выключается на ходу — подсказка «Ctrl+K» там не нужна
         AddHandler(KeyDownEvent, NavHotkey_KeyDown, RoutingStrategies.Tunnel);
         UpdateNavSearchLook();
         // 2026-10-06, владелец: «открывать товар на складе голосом» — ИИ (операция open) открывает «Склад» с этим товаром.
@@ -341,7 +342,8 @@ public partial class OwnerShellWindow
         // 2026-10-18, этап О2: рамка в фокусе — BrushFocusRing (жёлтая по белому почти не видна, контраст ~1,4:1).
         NavSearchBox.Bind(Border.BorderBrushProperty, this.GetResourceObservable(focused ? "BrushFocusRing" : "BrushBorder"));
         // Подсказка Ctrl+K — только пока поле пустое и не в фокусе (на телефоне клавиатуры нет).
-        NavSearchKeyHint.IsVisible = !focused && string.IsNullOrEmpty(NavSearchText.Text) && !_phoneLayout;
+        // 2026-12-11 (сенсорный режим владельца): на сенсоре клавиатурная подсказка скрыта.
+        NavSearchKeyHint.IsVisible = !focused && string.IsNullOrEmpty(NavSearchText.Text) && !_phoneLayout && !Classes.Contains(NurMarketKassa.AvaloniaHost.Services.TouchFit.TouchModeClass);
     }
 
     private void NavSearch_KeyDown(object? sender, KeyEventArgs e)

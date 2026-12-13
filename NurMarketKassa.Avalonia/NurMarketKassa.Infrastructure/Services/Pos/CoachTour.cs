@@ -162,6 +162,16 @@ public static class CoachTour
 
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
+    /// <summary>2026-12-11 (владелец: «и в обучении весы есть — убери, если не купили»): весы доступны на этом ПК (куплены / входят в тариф / уже настроены).
+    /// Приложение подменяет при старте; по умолчанию true — как было.</summary>
+    public static Func<bool> ScalesAvailable { get; set; } = () => true;
+
+    private static bool Scales()
+    {
+        try { return ScalesAvailable(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { return true; }
+    }
+
     public static bool IsCompleted(string? kassaLocalFolder = null)
     {
         try
@@ -212,8 +222,16 @@ public static class CoachTour
                 "Burada «Ayarlar», «Vardiya», «Yardım» var. Hepsi üstteki aramayla bulunur. Menüyü kapatın — Esc veya yanına basın.",
                 "Bu yerda «Sozlamalar», «Smena», «Yordam». Hammasini yuqoridagi qidiruvdan topasiz. Menyuni yoping — Esc yoki yoniga bosing."),
             CoachCondition.MenuClosed),
-        new("devices", "", () => T("Принтер и весы — если есть", "Принтер жана тараза — эгер болсо", "Printer and scales — if you have them", "Yazıcı ve terazi — varsa", "Printer va tarozi — agar bo'lsa"),
-            () => T("Подключите принтер чеков и весы — касса сама найдёт их и подскажет. Нет устройств — пропустите, продавать можно и так.",
+        new("devices", "", () => !Scales()
+                ? T("Принтер — если есть", "Принтер — эгер болсо", "Printer — if you have one", "Yazıcı — varsa", "Printer — agar bo'lsa") // 2026-12-11: весы не куплены — о весах не говорим
+                : T("Принтер и весы — если есть", "Принтер жана тараза — эгер болсо", "Printer and scales — if you have them", "Yazıcı ve terazi — varsa", "Printer va tarozi — agar bo'lsa"),
+            () => !Scales()
+                ? T("Подключите принтер чеков — касса сама найдёт его и подскажет. Нет принтера — пропустите, продавать можно и так.",
+                    "Чек принтерин туташтырыңыз — касса аны өзү таап, айтып турат. Принтер жок болсо — өткөрүп жибериңиз, ансыз да сатууга болот.",
+                    "Connect the receipt printer — the till finds it and guides you. No printer — skip, you can sell without it.",
+                    "Fiş yazıcısını bağlayın — kasa onu bulur ve yönlendirir. Yazıcı yoksa atlayın, onsuz da satış yapılır.",
+                    "Chek printerini ulang — kassa uni o'zi topadi va yo'l ko'rsatadi. Printer bo'lmasa — o'tkazib yuboring, usiz ham sotish mumkin.")
+                : T("Подключите принтер чеков и весы — касса сама найдёт их и подскажет. Нет устройств — пропустите, продавать можно и так.",
                 "Чек принтерин жана таразаны туташтырыңыз — касса аларды өзү таап, айтып турат. Аппараттар жок болсо — өткөрүп жибериңиз, ансыз да сатууга болот.",
                 "Connect the receipt printer and scales — the till finds them and guides you. No devices — skip, you can sell without them.",
                 "Fiş yazıcısını ve teraziyi bağlayın — kasa onları bulur ve yönlendirir. Cihaz yoksa atlayın, onlarsız da satış yapılır.",
@@ -279,4 +297,6 @@ public static class CoachTour
     public static string StartWorkText => T("Начать работу", "Иштей баштоо", "Start working", "Çalışmaya başla", "Ishni boshlash");
     public static string AgainText => T("Пройти ещё раз", "Дагы бир жолу өтүү", "Go through again", "Tekrar geç", "Yana o'tish");
     public static string OpenHelpText => T("Открыть Помощь", "Жардамды ачуу", "Open Help", "Yardımı aç", "Yordamni ochish");
+    /// <summary>2026-12-13: только на «Старте» — экран «Ваш тариф «Старт»»: что входит бесплатно и что можно подключить.</summary>
+    public static string OpenPlanText => T("Мой тариф «Старт»", "Менин «Старт» тарифим", "My “Start” plan", "«Start» tarifem", "Mening «Start» tarifim");
 }

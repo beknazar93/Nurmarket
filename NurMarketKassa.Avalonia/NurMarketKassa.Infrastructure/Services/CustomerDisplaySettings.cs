@@ -134,6 +134,9 @@ public sealed class CustomerDisplaySettings
     public bool ShowItemList { get; set; } = true;
     public bool ShowPaymentQr { get; set; } = true;
 
+    /// <summary>2026-12-10: «Маленький экран Sunmi» (LED-экран покупателя T2 mini, 128×40). null — как решит программа (включён на Sunmi T2 mini), true/false — выбор владельца.</summary>
+    public bool? SunmiLcdEnabled { get; set; }
+
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
     public double? WindowWidth { get; set; }

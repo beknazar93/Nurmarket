@@ -36,6 +36,8 @@ public partial class WarehouseWindow
     {
         if (_shopHealthButton is not { IsEnabled: true } button)
             return;
+        if (!PaidToolGate.Ensure(PaidTool.WhShopCheck, this)) // 2026-12-11: платный инструмент склада
+            return;
         // 2026-12-07: новые права сотрудника — закрывает только явный запрет.
         if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.StoreCheck))
             return;

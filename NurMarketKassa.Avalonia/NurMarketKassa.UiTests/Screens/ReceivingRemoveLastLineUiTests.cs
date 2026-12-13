@@ -51,10 +51,14 @@ public sealed class ReceivingRemoveLastLineUiTests
         render.Dispose();
         window.Close();
         UiShot.Pump();
+        ReceivingViewPrefs.ResetForTests(); // 2026-12-13: «Параметры» раскрыты кнопкой «Убрать» и запомнились — не оставляем их открытыми следующим тестам приёмки (на 600 точек высоты они закрывали список)
     }
 
-    private static Button RemoveButton(Window w) =>
-        w.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && UiDrive.LabelOf(b) == "Убрать");
+    private static Button RemoveButton(Window w)
+    {
+        RcvCards.OpenParams(w); // 2026-12-11: «Убрать» — в раскрывающейся панели «Параметры»
+        return w.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && UiDrive.LabelOf(b) == "Убрать");
+    }
 
     private static Button CardX(Window w, ReceivingLineVm line) =>
         RcvCards.Card(w, line).GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, "✕"));

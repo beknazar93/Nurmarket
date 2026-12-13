@@ -301,6 +301,11 @@ public partial class ClientsWindow : Window, INotifyPropertyChanged, IOwnerSecti
                     $"Purchases: {ClientPurchases.Count} · total {totalText} som",
                     $"Alışveriş: {ClientPurchases.Count} · toplam {totalText} som",
                     $"Xaridlar: {ClientPurchases.Count} · jami {totalText} so'm");
+            // 2026-12-10 (скидочные купоны): статус клиента по посещаемости — ручная отметка владельца или расчёт по чекам за период (из тех же загруженных продаж).
+            var visitSettings = ClientVisitStatus.Current;
+            var visitLevel = ClientVisitStatus.Resolve(client.Id, ClientVisitCounter.CountReceipts(sales, DateTimeOffset.UtcNow, visitSettings.Days), visitSettings);
+            if (visitLevel != VisitLevel.None)
+                PurchasesSummary += " · " + Tr.T("Статус: ", "Статус: ", "Status: ", "Durum: ", "Maqom: ") + ClientVisitStatus.Name(visitLevel);
             OnPropertyChanged(nameof(HasClientPurchases));
         }
         catch (Exception ex)

@@ -52,11 +52,11 @@ public static partial class MarketplaceModuleContent
             "Products go to the scale, the scale prints a label — the till reads the weight itself.",
             "Ürünler tartıya gider, terazi etiket basar — kasa ağırlığı kendisi okur.",
             "Tovarlar tarozilarga yuboriladi, tarozi etiketka chop etadi — kassa vaznni o'zi o'qiydi."),
-        [ModuleIds.CarcassYield] = () => T("Купили тушу — вписали выход в %: на склад идёт вес для продажи, себестоимость кг пересчитывается.", // 2026-11-26: «Выход мяса при приходе»
-            "Союшту сатып алдыңыз — чыгымды % менен жазасыз: кампага сатуучу салмак келет, килограммдын өздүк баасы кайра эсептелет.",
-            "You buy a carcass and enter the yield in %: the stock gets the weight for sale and the cost per kg is recalculated.",
-            "Karkas aldınız, verimi % olarak yazarsınız: depoya satış ağırlığı girer, kilogram maliyeti yeniden hesaplanır.",
-            "Tushani sotib oldingiz va chiqishni % da yozasiz: omborga sotuv vazni kiradi, kilogramm tannarxi qayta hisoblanadi."),
+        [ModuleIds.CarcassYield] = () => T("Купили тушу — вписали выход в %, разделили на части (вырезка, рёбра…): остаток и прибыль с каждой туши.", // 2026-11-26: «Выход мяса при приходе»; 2026-12-13: + учёт туш, название «Мясо: выход и учёт туш»
+            "Союшту сатып алдыңыз — чыгымды % менен жаздыңыз, бөлүктөргө бөлдүңүз (филе, кабырга…): калдык жана ар бир союштан пайда.",
+            "You buy a carcass, enter the yield in %, cut it into parts (tenderloin, ribs…): the remainder and profit of each carcass.",
+            "Karkas aldınız, verimi % yazdınız, parçalara ayırdınız (bonfile, kaburga…): kalan ve her karkasın kârı.",
+            "Tusha sotib oldingiz, chiqishni % da yozdingiz, qismlarga bo'ldingiz (bel go'sht, qovurg'a…): qoldiq va har bir tushaning foydasi."),
         [ModuleIds.HeaderCash] = () => T("Наверху кассы всё время видно, сколько наличных должно быть в ящике: «Касса: 12 500 сом».", // 2026-12-07
             "Кассанын жогору жагында тартмада канча накталай болушу керек экени дайыма көрүнөт: «Касса: 12 500 сом».",
             "The top of the till always shows how much cash should be in the drawer: “Till: 12,500 som”.",

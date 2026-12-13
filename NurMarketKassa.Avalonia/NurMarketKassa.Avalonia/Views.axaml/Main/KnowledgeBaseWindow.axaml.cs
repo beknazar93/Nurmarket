@@ -245,7 +245,7 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
                 Control label = new TextBlock { Text = article.Title };
                 if (article.Images.Count > 0)
                 {
-                    var hasVideo = article.Images.Any(i => i.File.EndsWith(".gif", StringComparison.OrdinalIgnoreCase));
+                    var hasVideo = article.Images.Any(i => IsAnimationFile(i.File));
                     var mark = new TextBlock
                     {
                         Text = hasVideo ? "🎬" : "📷",
@@ -417,8 +417,8 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
     }
 
     /// <summary>Кадры анимации GIF (обучающие «гифки»): Avalonia сама GIF не проигрывает, поэтому
-    /// кадры раскладываются через SkiaSharp и сменяются таймером. Кадры в файлах — полные (без
-    /// наложения на предыдущий), так их сохраняет наш сборщик анимаций.</summary>
+    /// кадры раскладываются через SkiaSharp и сменяются таймером. Читает и анимированный WebP (с 12.12.2026 ассеты — WebP);
+    /// кадры могут быть «дельтами» (только изменившаяся часть поверх опорного кадра).</summary>
     internal static List<(Bitmap Frame, TimeSpan Delay)> ReadGifFrames(Stream stream) // 2026-09-30: и для инструкции весов (ScaleGuideWindow)
     {
         var frames = new List<(Bitmap, TimeSpan)>();
@@ -428,19 +428,41 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
         var info = new SkiaSharp.SKImageInfo(codec.Info.Width, codec.Info.Height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul);
         using var buffer = new SkiaSharp.SKBitmap(info);
         var count = Math.Max(1, codec.FrameCount);
-        for (var i = 0; i < count; i++)
+        // 2026-12-12 (анимации пережаты в WebP/GIF с кадрами-«дельтами»): кадр может рисоваться поверх не предыдущего, а более раннего кадра
+        // (RequiredFrame). Такие опорные кадры сохраняются копией и подкладываются в буфер перед расшифровкой.
+        var infos = codec.FrameCount > 0 ? codec.FrameInfo : [];
+        var keep = new HashSet<int>(infos.Select(f => f.RequiredFrame).Where(r => r >= 0));
+        var saved = new Dictionary<int, SkiaSharp.SKBitmap>();
+        try
         {
-            var required = codec.FrameCount > 0 ? codec.FrameInfo[i].RequiredFrame : -1;
-            codec.GetPixels(info, buffer.GetPixels(), new SkiaSharp.SKCodecOptions(i, required));
-            using var image = SkiaSharp.SKImage.FromBitmap(buffer);
-            using var png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-            using var pngStream = png.AsStream();
-            var delay = codec.FrameCount > 0 ? codec.FrameInfo[i].Duration : 0;
-            frames.Add((new Bitmap(pngStream), TimeSpan.FromMilliseconds(Math.Max(delay, 300))));
+            for (var i = 0; i < count; i++)
+            {
+                var required = infos.Length > i ? infos[i].RequiredFrame : -1;
+                if (required >= 0 && required != i - 1 && saved.TryGetValue(required, out var basis))
+                    basis.CopyTo(buffer);
+                codec.GetPixels(info, buffer.GetPixels(), new SkiaSharp.SKCodecOptions(i, required));
+                if (keep.Contains(i))
+                    saved[i] = buffer.Copy();
+                using var image = SkiaSharp.SKImage.FromBitmap(buffer);
+                using var png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                using var pngStream = png.AsStream();
+                var delay = infos.Length > i ? infos[i].Duration : 0;
+                frames.Add((new Bitmap(pngStream), TimeSpan.FromMilliseconds(Math.Max(delay, 300))));
+            }
+        }
+        finally
+        {
+            foreach (var b in saved.Values)
+                b.Dispose();
         }
 
         return frames;
     }
+
+    /// <summary>2026-12-12: анимация базы знаний и инструкции весов — GIF или анимированный WebP (пережатые без потерь, в 3 раза легче GIF).
+    /// Неподвижные снимки базы знаний — .png, поэтому .webp здесь всегда анимация (кадр один — тоже покажется).</summary>
+    internal static bool IsAnimationFile(string file) =>
+        file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".webp", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Снимок окна с подписью. Нажатие — во всю ширину статьи и без ограничения высоты.
     /// GIF проигрывается по кругу, пока статья открыта.</summary>
@@ -452,7 +474,7 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
         try
         {
             using var stream = AssetLoader.Open(new Uri(AssetRoot + file));
-            if (file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+            if (IsAnimationFile(file))
             {
                 frames = ReadGifFrames(stream);
                 if (frames.Count == 0)

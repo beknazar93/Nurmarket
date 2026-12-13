@@ -121,6 +121,10 @@ public sealed class ButtonConsistencyUiTests
                 var pri = b.Classes.Any(c => Primary.Contains(c));
                 if (!sec && !pri)
                     continue;
+                // 2026-12-13: кнопки внутри строк таблицы («Возврат» 34, «›» 40) нарочно компактные — иначе меньше чеков на экране; в сенсорном режиме TouchFit поднимает их до 44.
+                // Раньше таблица здесь была пустой, а строки появлялись, только если их оставил другой тест.
+                if (b.FindAncestorOfType<DataGridRow>() is not null)
+                    continue;
                 // кнопка с двумя классами (выбранный пункт списка в карточке товара) считается главной
                 var label = $"«{(b.Content as string) ?? b.Name ?? b.Content?.GetType().Name}» [{string.Join(' ', b.Classes)}]";
                 if (b.CornerRadius != radius)

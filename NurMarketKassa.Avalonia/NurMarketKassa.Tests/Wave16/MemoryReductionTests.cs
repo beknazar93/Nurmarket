@@ -159,6 +159,26 @@ public sealed class MemoryReductionTests
     }
 
     [Fact]
+    public void ByteBudgetLru_Reconfigure_NarrowsBudget_AndEvictsOnNextTouch()
+    {
+        // 2026-12-10: на аппарате с 1 ГБ предел кэша миниатюр сужается после создания (AndroidMemoryTuning → ConfigureThumbBudget).
+        var lru = new ByteBudgetLru(maxCount: 100, maxBytes: 10_000);
+        lru.Touch("a", 3000);
+        lru.Touch("b", 3000);
+        lru.Touch("c", 3000);
+        lru.Count.Should().Be(3);
+
+        lru.Reconfigure(maxCount: 100, maxBytes: 5000);
+        lru.Touch("c", 3000).Should().BeEmpty("повторное обращение к ключу только освежает его, вытеснение — на следующей новой картинке");
+        lru.Touch("d", 3000).Should().Equal("a", "b", "c");
+        lru.TotalBytes.Should().Be(3000);
+
+        lru.Reconfigure(maxCount: 1, maxBytes: long.MaxValue / 2);
+        lru.Touch("e", 1).Should().Equal("d");
+        lru.Count.Should().Be(1);
+    }
+
+    [Fact]
     public void ThumbBudget_160Thumbs_Of320x1000_StayUnder48Mb()
     {
         // Худший случай: узкое высокое старое фото, расшифрованное в ширину 320 px: 320 × 1000 × 4 ≈ 1,2 МБ. По счётчику (160) это 195 МБ; по байтам — не больше 48 МБ.

@@ -31,12 +31,15 @@ public sealed class FuncModulesAndRightsTests : IDisposable
     private readonly string? _account = UserPreferences.Instance.LastDataAccountKey;
     private readonly AppLanguage _lang = UserPreferences.Instance.Language;
     private readonly Func<JsonElement>? _user = EmployeeAccessGate.CurrentUserProvider;
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nm-funcmod-" + Guid.NewGuid().ToString("N")[..8]); // 2026-12-11: кэш на диске — во временной папке
 
     public FuncModulesAndRightsTests()
     {
         UserPreferences.Instance.Language = AppLanguage.Russian;
         UserPreferences.Instance.LastDataAccountKey = "c:func-modules-test";
         User("""{"id":"u2","role":"cashier"}""");
+        Directory.CreateDirectory(_dir);
+        FuncModules.DirOverride = _dir;
         FuncModules.Reset();
         FuncRights.Reset();
     }
@@ -44,7 +47,9 @@ public sealed class FuncModulesAndRightsTests : IDisposable
     public void Dispose()
     {
         FuncModules.Reset();
+        FuncModules.DirOverride = null;
         FuncRights.Reset();
+        try { Directory.Delete(_dir, true); } catch { }
         EmployeeAccessGate.CurrentUserProvider = _user;
         UserPreferences.Instance.LastDataAccountKey = _account;
         UserPreferences.Instance.Language = _lang;
@@ -93,6 +98,23 @@ public sealed class FuncModulesAndRightsTests : IDisposable
         snap.Item("ai_nur")!.Price.Should().BeNull("цену не придумываем");
     }
 
+    // 2026-12-11 (ответ Умара 11.12): поле payment_required у модуля; нет поля (старый сервер) — false.
+    [Fact]
+    public void FuncModules_Parse_ReadsPaymentRequired()
+    {
+        var snap = FuncModulesSnapshot.Parse(Json("""
+            {"plan":"start","items":[
+              {"id":"stock_pro","monthly":"100.00","free_on_plan":false,"enabled":false,"source":"off","payment_required":true},
+              {"id":"purchasing","monthly":"300.00","free_on_plan":false,"enabled":false,"source":"off","payment_required":false},
+              {"id":"branches","monthly":"300.00","enabled":true,"source":"purchased","until":"2027-01-10"}]}
+            """))!;
+
+        snap.Item("stock_pro")!.PaymentRequired.Should().BeTrue();
+        snap.Item("purchasing")!.PaymentRequired.Should().BeFalse();
+        snap.Item("branches")!.PaymentRequired.Should().BeFalse("поля нет — не требуем оплату");
+        snap.Item("branches")!.Source.Should().Be("purchased");
+    }
+
     [Fact]
     public async Task FuncModules_OldServer_GivesNothing_AndErrorKeepsLastAnswer()
     {
@@ -111,6 +133,43 @@ public sealed class FuncModulesAndRightsTests : IDisposable
 
         UserPreferences.Instance.LastDataAccountKey = "c:other";
         FuncModules.Snapshot.Should().BeNull("другая компания");
+    }
+
+    // 2026-12-11: кэш на диске — без интернета при запуске включённый модуль не пропадает.
+    [Fact]
+    public async Task FuncModules_DiskCache_SurvivesRestartWithoutInternet_AndStaysPerCompany()
+    {
+        var api = await LoginAsync();
+        _server.Json("GET", "/api/users/func-modules/", 200, FuncJson);
+        (await FuncModules.RefreshAsync(api, force: true)).Should().BeTrue();
+
+        FuncModules.Reset(); // «перезапуск»: память пуста, ответа сервера ещё нет
+        var cached = FuncModules.Snapshot;
+        cached.Should().NotBeNull("ответ прочитан с диска");
+        cached!.Items.Should().HaveCount(3);
+        cached.Item("purchasing")!.Enabled.Should().BeTrue();
+        cached.Item("purchasing")!.Until!.Value.Date.Should().Be(new DateTime(2027, 2, 5));
+        cached.Item("stock_pro")!.Price.Should().Be(200m);
+
+        FuncModules.Reset();
+        UserPreferences.Instance.LastDataAccountKey = "c:other";
+        FuncModules.Snapshot.Should().BeNull("кэш — по компании, чужая его не видит");
+    }
+
+    [Fact]
+    public async Task FuncModules_OldServer404_ErasesDiskCache()
+    {
+        var api = await LoginAsync();
+        _server.Json("GET", "/api/users/func-modules/", 200, FuncJson);
+        await FuncModules.RefreshAsync(api, force: true);
+
+        _server.Server.Reset();
+        _server.Error("GET", "/api/users/func-modules/", 404);
+        (await FuncModules.RefreshAsync(api, force: true)).Should().BeFalse();
+        FuncModules.Snapshot.Should().BeNull();
+
+        FuncModules.Reset();
+        FuncModules.Snapshot.Should().BeNull("сервер модулей не знает — старый кэш не воскресает");
     }
 
     // ───────────── новые права ─────────────

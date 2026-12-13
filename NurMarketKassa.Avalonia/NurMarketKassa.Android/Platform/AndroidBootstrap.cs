@@ -16,6 +16,32 @@ internal static class AndroidBootstrap
 
     private static bool _platformInstalled;
 
+    /// <summary>2026-12-11 (п. 6.2 повтора аудита Android 11.12): есть ли среди устройств ввода настоящая клавиатура — не виртуальная, алфавитная, с клавишей Ctrl, не сканер штрихкодов
+    /// (по названию, <see cref="NurMarketKassa.AvaloniaHost.Services.DeviceForm.LooksLikeBarcodeScanner"/>). Не удалось опросить устройства — считаем, что клавиатура есть
+    /// (решение по <c>Configuration.Keyboard</c> уже принято), чтобы не прятать подсказки у настоящей клавиатуры.</summary>
+    private static bool DetectHardwareKeyboard()
+    {
+        try
+        {
+            var ids = Android.Views.InputDevice.GetDeviceIds();
+            if (ids is null)
+                return true;
+            foreach (var id in ids)
+            {
+                var device = Android.Views.InputDevice.GetDevice(id);
+                if (device is null || device.IsVirtual || device.KeyboardType != Android.Views.InputKeyboardType.Alphabetic)
+                    continue;
+                if ((device.Sources & Android.Views.InputSourceType.Keyboard) != Android.Views.InputSourceType.Keyboard)
+                    continue;
+                if (NurMarketKassa.AvaloniaHost.Services.DeviceForm.LooksLikeBarcodeScanner(device.Name))
+                    continue;
+                return true;
+            }
+            return false;
+        }
+        catch { return true; }
+    }
+
     /// <summary>2026-10-04: телефон или планшет (экран до 11") — да; стационарный кассовый терминал (CaravPOS и
     /// т. п., 15") — нет. По физической диагонали; если аппарат сообщает неверную плотность (бывает у дешёвых
     /// терминалов) — по наименьшей стороне экрана в точках.</summary>
@@ -31,9 +57,17 @@ internal static class AndroidBootstrap
             var heightInches = metrics.HeightPixels / (double)metrics.Ydpi;
             var inches = Math.Sqrt(widthInches * widthInches + heightInches * heightInches);
             var smallestDp = Math.Min(metrics.WidthPixels, metrics.HeightPixels) / (double)Math.Max(0.5f, metrics.Density);
-            var handheld = inches is > 3 and < 40 ? inches < 11.0 : smallestDp < 720;
+            var sizeSaysHandheld = inches is > 3 and < 40 ? inches < 11.0 : smallestDp < 720;
+            // 2026-12-10 (аудит Android, п. 3.1): Sunmi T2 Mini (11,6") с неверной плотностью экрана считался планшетом — лента 58 мм вместо 80, малый экран
+            // покупателя не включался. Известная модель (Sunmi T/D/K — настольные, V/P/L/M — ручные; iMin D/Falcon — настольные) решает сама; размер — для остальных.
+            var kind = NurMarketKassa.Services.Hardware.PosTerminalPolicy.Classify(Android.OS.Build.Manufacturer, Android.OS.Build.Model);
+            var handheld = NurMarketKassa.Services.Hardware.PosTerminalPolicy.IsHandheld(Android.OS.Build.Manufacturer, Android.OS.Build.Model, sizeSaysHandheld);
+            // 2026-12-10: размеры экрана в dp — по ним каталог и чек на альбомном планшете встают рядом (DeviceForm.HandheldUsesTabs).
+            var largestDp = Math.Max(metrics.WidthPixels, metrics.HeightPixels) / (double)Math.Max(0.5f, metrics.Density);
+            NurMarketKassa.AvaloniaHost.Services.DeviceForm.ScreenShortDp = smallestDp;
+            NurMarketKassa.AvaloniaHost.Services.DeviceForm.ScreenLongDp = largestDp;
             PosLogger.Log(
-                $"Android: экран {inches:0.0}\" (наименьшая сторона {smallestDp:0} точек) — " +
+                $"Android: {Android.OS.Build.Manufacturer} {Android.OS.Build.Model}, экран {inches:0.0}\" (наименьшая сторона {smallestDp:0} точек), вид по модели: {kind} — " +
                 (handheld ? "телефон/планшет: каталог и чек отдельными экранами." : "кассовый терминал: каталог и чек рядом."),
                 "INFO");
             return handheld;
@@ -70,6 +104,15 @@ internal static class AndroidBootstrap
         // 2026-10-04, владелец: «раздели каталог и корзину для всех мобильных устройств» — телефон/планшет
         // или кассовый терминал (DeviceForm).
         NurMarketKassa.AvaloniaHost.Services.DeviceForm.IsHandheld = DetectHandheld(activity);
+        // 2026-12-11 (аудит Android 11.12, п. 1.2): есть ли физическая клавиатура — без неё подсказки «Ctrl+K» не показываем.
+        // 2026-12-11 (п. 6.2 повтора): USB-сканер — тоже HID-клавиатура, Configuration.Keyboard его не отличает; смотрим на сами устройства ввода (DetectHardwareKeyboard).
+        try
+        {
+            var config = activity.Resources?.Configuration;
+            NurMarketKassa.AvaloniaHost.Services.DeviceForm.HasHardwareKeyboard =
+                config is not null && config.Keyboard != Android.Content.Res.KeyboardType.Nokeys && DetectHardwareKeyboard();
+        }
+        catch { NurMarketKassa.AvaloniaHost.Services.DeviceForm.HasHardwareKeyboard = false; }
         // 2026-10-05, владелец: «при смене страницы каталога жёстко тормозит» — на телефоне видно ~6 плиток,
         // а страница создавала все 50. Телефон/планшет — 12 товаров на страницу (два экрана; замер 05.10 на Redmi 12:
         // 20 плиток — 0,9–1,7 с, почти всё — создание плиток), терминал — как было (50).
@@ -109,6 +152,7 @@ internal static class AndroidBootstrap
         PrinterPortService.PlatformTransport = new AndroidPrinterTransport();
         // 2026-10-04: камера аппарата как сканер штрихкодов (CameraScan, кнопка «камера» в чеке, карточке товара, приёмке).
         AndroidCameraScanner.Install();
+        AndroidGpuInfo.Install(); // 2026-12-13: видеокарта в журнале (строка «Отрисовка»)
         // 2026-10-05: встроенный сканер POS-терминала (рассылки Sunmi, iMin, Urovo, Newland, iData…) — AndroidHardwareScanner.
         AndroidHardwareScanner.Install(Android.App.Application.Context);
         // 2026-10-05: встроенный принтер POS-терминала (Sunmi, iMin…) — выбирается сам, если принтер не настроен.
@@ -127,6 +171,12 @@ internal static class AndroidBootstrap
         {
             try { CurrentActivity?.MoveTaskToBack(true); } catch { /* активность уже закрыта */ }
         };
+        // 2026-12-10: значок «NurCRM Владелец» по тарифу («Старт», «Мини», «Своё» — всё в кассе), как ярлык в Windows (OwnerIconHost).
+        if (!AppMode.IsOwner)
+        {
+            NurMarketKassa.AvaloniaHost.Services.OwnerShortcuts.IconPlatform = new AndroidOwnerIcon(Android.App.Application.Context);
+            NurMarketKassa.Services.OwnerDataProbe.AndroidOwnerRunning = () => AndroidOwnerIcon.OwnerProcessRunning(Android.App.Application.Context);
+        }
 
         // Запасной выключатель вложенного цикла синхронных диалогов (AndroidNestedLoop): если на
         // каком-то аппарате он поведёт себя плохо, достаточно создать пустой файл
@@ -143,6 +193,8 @@ internal static class AndroidBootstrap
             }
         }
         catch { /* нет папки данных — оставляем по умолчанию */ }
+        AndroidMemoryTuning.Apply(Android.App.Application.Context); // 2026-12-10: кэши картинок и Skia — по объёму ОЗУ аппарата
+        AndroidMemoryProbe.StartIfRequested(activity); // 2026-12-10: замер памяти по файлу mem-probe (диагностика, обычно выключена)
         PosLogger.Log($"Android: запуск {(AppMode.IsOwner ? "программы владельца" : "кассы")}, " +
                       $"Android {Android.OS.Build.VERSION.Release} (API {(int)Android.OS.Build.VERSION.SdkInt}), " +
                       $"{Android.OS.Build.Manufacturer} {Android.OS.Build.Model}.", "INFO");
@@ -176,7 +228,11 @@ internal static class AndroidBootstrap
         // 2026-10-04: вид кассы — подогнанный под экран аппарата (ScreenFitHost).
         // 2026-10-29: вокруг — безопасные поля (панели, вырез, жесты) и отступ справа не меньше 20 dp (SafeAreaHost).
         lifetime.MainView = new SafeAreaHost(new ScreenFitHost(host));
+        AndroidSoftKeyboardGuard.Install(); // 2026-12-13: курсор, поставленный программой, не выдвигает экранную клавиатуру (только касание поля)
         AndroidCustomerDisplay.Initialize(activity);
+        // 2026-12-10: LED-экран покупателя Sunmi T2 mini (128×40) — через службу принтера Sunmi; на других аппаратах порт не ставится.
+        if (!AppMode.IsOwner)
+            AndroidSunmiLcd.Initialize(activity);
     }
 
     public static void OnEnteredBackground()

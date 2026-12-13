@@ -106,6 +106,8 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
             SetRoutineStatus(Tr.T($"Товаров: {_allProducts.Count}", $"Товарлар: {_allProducts.Count}", $"Products: {_allProducts.Count}", $"Ürün: {_allProducts.Count}", $"Mahsulotlar: {_allProducts.Count}"));
             OnPropertyChanged(nameof(PageStatusText));
             OnPropertyChanged(nameof(HotkeyGroupFilterLabel));
+            OnPropertyChanged(nameof(GroupByCategoryLabel));
+            OnPropertyChanged(nameof(GroupByCategoryTip));
         });
         Tr.LanguageChanged += _languageChanged;
 
@@ -121,7 +123,8 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         };
         UserPreferences.CatalogNoBarcodeFirstChanged += _noBarcodeFirstChanged;
         // 2026-11-27: переключатель «Разделять каталог по категориям» — порядок и страницы пересобираются сразу, с первой страницы (состав страниц меняется целиком).
-        _groupByCategoryChanged = () => _dispatcher.InvokeAsync(() => { ResetCurrentPage(); ApplyFilter(); });
+        // 2026-12-11: пункт «По категориям» в меню вида каталога — отметка читает ту же настройку, поэтому после смены (из меню, Настроек или облака) обновляем и её.
+        _groupByCategoryChanged = () => _dispatcher.InvokeAsync(() => { OnPropertyChanged(nameof(GroupByCategoryOn)); ResetCurrentPage(); ApplyFilter(); });
         UserPreferences.CatalogGroupByCategoryChanged += _groupByCategoryChanged;
         // 2026-11-21: отметки «Без заводского штрихкода» поменялись (карточка, склад, генератор, облако) — порядок пересобирается.
         NoFactoryBarcodes.Changed += _noBarcodeFirstChanged;
@@ -883,8 +886,8 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         }
         catch (ApiException ex)
         {
-            _prompts?.ShowToast(Tr.T($"Синхронизация избранного: {ex.Message}", $"Тандалмаларды шайкештирүү: {ex.Message}",
-                $"Favorites sync: {ex.Message}", $"Favori senkronizasyonu: {ex.Message}", $"Sevimlilarni sinxronlash: {ex.Message}"), isWarning: true);
+            _prompts?.ShowToast(Tr.T($"Синхронизация избранного: {ServerOutageMonitor.UserText(ex)}", $"Тандалмаларды шайкештирүү: {ServerOutageMonitor.UserText(ex)}",
+                $"Favorites sync: {ServerOutageMonitor.UserText(ex)}", $"Favori senkronizasyonu: {ServerOutageMonitor.UserText(ex)}", $"Sevimlilarni sinxronlash: {ServerOutageMonitor.UserText(ex)}"), isWarning: true);
         }
         catch (HttpRequestException)
         {
@@ -1438,6 +1441,21 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         get => _categoryGroupsVersion;
         private set => SetProperty(ref _categoryGroupsVersion, value);
     }
+
+    /// <summary>2026-12-11 (просьба владельца «в каталоге сделай возможным отключение показа по категориям»): та же настройка, что «Настройки → Экран → Разделять каталог по категориям».
+    /// Отметка пункта «По категориям» в меню вида каталога.</summary>
+    public bool GroupByCategoryOn => UserPreferences.Instance.CatalogGroupByCategory;
+
+    public string GroupByCategoryLabel => Tr.T("По категориям", "Категориялар боюнча", "By category", "Kategoriye göre", "Kategoriyalar bo'yicha");
+
+    public string GroupByCategoryTip => Tr.T("Показывать товары группами по категориям (с заголовками) или одним списком",
+        "Товарларды категориялар боюнча топтоп (аталыштары менен) же бир тизме катары көрсөтүү",
+        "Show products in category groups (with headings) or as one list",
+        "Ürünleri kategori gruplarıyla (başlıklarla) veya tek liste olarak göster",
+        "Mahsulotlarni kategoriyalar bo'yicha guruhlab (sarlavhalar bilan) yoki bitta ro'yxat qilib ko'rsatish");
+
+    /// <summary>2026-12-11: переключатель из меню вида — меняет и сохраняет настройку; каталог пересобирает событие CatalogGroupByCategoryChanged (как в «Настройки → Экран»).</summary>
+    public void ToggleGroupByCategory() => UserPreferences.SetCatalogGroupByCategory(!UserPreferences.Instance.CatalogGroupByCategory);
 
     /// <summary>Начала страниц в текущем отборе (для тестов и отладки).</summary>
     public IReadOnlyList<int> PageStartIndexes => _pageStarts;

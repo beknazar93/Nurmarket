@@ -63,6 +63,8 @@ public sealed partial class UserPreferences
                 AskQtyOnRepeatScan = AskQtyOnRepeatScan,
                 HeldReceiptStaysHeld = HeldReceiptStaysHeld, // 2026-12-03
                 RememberLastSearch = RememberLastSearch, // 2026-12-03
+                CameraScanButtonMode = CameraScanButtonMode, // 2026-12-12
+                CameraScanDeviceId = CameraScanDeviceId, // 2026-12-12
                 LabelGapMm = LabelGapMm,
                 LabelOffsetXMm = LabelOffsetXMm,
                 LabelOffsetYMm = LabelOffsetYMm,
@@ -106,6 +108,7 @@ public sealed partial class UserPreferences
                 HeaderCashEnabled = HeaderCashEnabled, // 2026-12-07: «Сумма кассы наверху»
                 ScalesUnlocked = ScalesUnlocked,
                 ScalesGraceUntil = ScalesGraceUntil, // 2026-11-30 (задача I): льгота «Весов» для тех, кто уже пользовался
+                StartSchemeSnapshotAt = StartSchemeSnapshotAt, // 2026-12-13 (Н-1): снимок «до схемы Старт» уже брался
                 BulkPriceTagKind = BulkPriceTagKind,
                 BulkPriceTagWidthMm = BulkPriceTagWidthMm,
                 BulkPriceTagHeightMm = BulkPriceTagHeightMm,
@@ -198,6 +201,8 @@ public sealed partial class UserPreferences
                 CashierBadgesJson = CashierBadgesJson, // 2026-11-27: QR-бейджи кассиров
                 SphereSettingsJson = SphereSettingsJson, // 2026-11-12: ХМ15
                 ClientPriceGroupsJson = ClientPriceGroupsJson, // 2026-11-12: ХМ15
+                CouponsJson = CouponsJson, // 2026-12-10: реестр скидочных купонов
+                ClientVisitStatusJson = ClientVisitStatusJson, // 2026-12-10: статусы клиентов по посещаемости
                 LabelDesignsJson = LabelDesignsJson, // 2026-11-21: «Мои шаблоны» ценников
                 QuickLabelsJson = QuickLabelsJson, // 2026-11-27: «Быстрая печать» ценников
                 ReceiptTemplateJson = ReceiptTemplateJson, // 2026-11-21: редактор чека
@@ -481,6 +486,8 @@ public sealed partial class UserPreferences
         public bool? AskQtyOnRepeatScan { get; set; }
         public bool? HeldReceiptStaysHeld { get; set; } // 2026-12-03
         public bool? RememberLastSearch { get; set; } // 2026-12-03
+        public int? CameraScanButtonMode { get; set; } // 2026-12-12
+        public string? CameraScanDeviceId { get; set; } // 2026-12-12
         public double? LabelGapMm { get; set; }
         public double? LabelOffsetXMm { get; set; }
         public double? LabelOffsetYMm { get; set; }
@@ -524,6 +531,7 @@ public sealed partial class UserPreferences
         public bool? HeaderCashEnabled { get; set; } // 2026-12-07
         public bool? ScalesUnlocked { get; set; }
         public DateTime? ScalesGraceUntil { get; set; } // 2026-11-30
+        public string? StartSchemeSnapshotAt { get; set; } // 2026-12-13
         public int? BulkPriceTagKind { get; set; }
         public double? BulkPriceTagWidthMm { get; set; }
         public double? BulkPriceTagHeightMm { get; set; }
@@ -617,6 +625,8 @@ public sealed partial class UserPreferences
         public string? CashierBadgesJson { get; set; } // 2026-11-27
         public string? SphereSettingsJson { get; set; }
         public string? ClientPriceGroupsJson { get; set; }
+        public string? CouponsJson { get; set; } // 2026-12-10
+        public string? ClientVisitStatusJson { get; set; } // 2026-12-10
         public string? LabelDesignsJson { get; set; }
         public string? QuickLabelsJson { get; set; } // 2026-11-27
         public string? ReceiptTemplateJson { get; set; } // 2026-11-21

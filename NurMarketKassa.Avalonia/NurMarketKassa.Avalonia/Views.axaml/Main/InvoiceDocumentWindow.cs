@@ -28,7 +28,7 @@ public sealed partial class InvoiceDocumentWindow : Window
     public string? Action { get; private set; }
 
     /// <summary>Только для стенда снимков: размер «экрана» (1296×879 или 1024×600), чтобы проверить оба вида на любом мониторе.</summary>
-    internal static (double W, double H)? AreaOverride { get; set; }
+    public static (double W, double H)? AreaOverride { get; set; } // 2026-12-11: public — тест низа окна на 1024×768 / 1366×768 / 1920×1080 (UiTests не видит internal)
 
     private readonly SupplierReceipt _r;
     private readonly PurchaseReceiptNote? _note;
@@ -92,7 +92,15 @@ public sealed partial class InvoiceDocumentWindow : Window
         SizeToContent = SizeToContent.Manual;
         Height = _compact ? Math.Max(480, availH) : Math.Min(864, availH);
         MinWidth = 640;
-        _footer.MaxWidth = Math.Max(500, Width - 56);
+        // 2026-12-11 (баг владельца: «Изменить» вылезала за правый край): запас был 56, а реально отнимается 80 (поля оболочки 2×16 + подвал 2×24) — и ряд, и окно сжатое
+        // под экран (ширина меньше заданной) срезали правую кнопку. Берём 82 от заданной ширины, затем уточняем по настоящей ширине окна.
+        _footer.MaxWidth = FooterMaxWidth(Width);
+        PropertyChanged += (_, e) =>
+        {
+            // 2026-12-12: по имени - в Android-оболочке окна (NurMarketKassa.Window) нет ClientSizeProperty (CS0103, сборка Android 1.18.7)
+            if (e.Property.Name is "ClientSize" && ClientSize.Width > 0)
+                _footer.MaxWidth = FooterMaxWidth(ClientSize.Width);
+        };
         MinHeight = 480;
 
         BuildRows();
@@ -115,6 +123,9 @@ public sealed partial class InvoiceDocumentWindow : Window
         Closing += OnClosing;
         Closed += (_, _) => _clock?.Stop();
     }
+
+    /// <summary>2026-12-11: предельная ширина ряда кнопок внизу для окна шириной <paramref name="windowWidth"/> (внутри карточки; больше — переносится на второй ряд).</summary>
+    internal static double FooterMaxWidth(double windowWidth) => Math.Max(300, windowWidth - 82);
 
     // ------------------------------------------------------------------ данные
 
@@ -345,7 +356,8 @@ public sealed partial class InvoiceDocumentWindow : Window
             "debt" => T("в долг поставщику", "жеткирүүчүгө карызга", "on credit", "veresiye", "qarzga"),
             "consignment" => T("на реализации — долг начисляется за проданное", "сатууга — карыз сатылганы үчүн эсептелет", "on consignment — debt is charged for what is sold", "konsinyasyon — borç satılan için tahakkuk eder", "sotuvga — qarz sotilgani uchun hisoblanadi"), // 2026-12-06
             _ => _debtRecorded ? T("в долг поставщику", "жеткирүүчүгө карызга", "on credit", "veresiye", "qarzga")
-                : T("неизвестно (сервер не хранит)", "белгисиз (сервер сактабайт)", "unknown (the server doesn't store it)", "bilinmiyor (sunucu saklamaz)", "noma'lum (server saqlamaydi)"),
+                // 2026-12-11: было «неизвестно (сервер не хранит)» — техническая надпись, клиенту непонятна
+                : T("не указана", "көрсөтүлгөн эмес", "not specified", "belirtilmedi", "ko'rsatilmagan"),
         };
         if (_note?.DueDate is { } due && _note.Debt > 0.005)
             pay += T($", до {due:dd.MM.yyyy}", $", {due:dd.MM.yyyy} чейин", $", by {due:dd.MM.yyyy}", $", {due:dd.MM.yyyy} tarihine kadar", $", {due:dd.MM.yyyy} gacha");

@@ -47,6 +47,10 @@ public partial class SimpleKassaView : KassaLayoutBase
     {
         InitializeComponent();
         SearchBox = LayoutBarcodeInput;
+        // 2026-12-13 (владелец: кнопка камеры везде, где есть сканер): в поле кода — код с камеры уходит в чек как скан сканера (как в обычной кассе)
+        var camera = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(null, size: 44) { Name = "CodeCameraButton", Margin = new Thickness(6, 0, 0, 0) };
+        Grid.SetColumn(camera, 3);
+        TopGrid.Children.Add(camera);
         LinesList.SelectionChanged += (_, _) =>
         {
             // чек пересобрали — выделение пропадает само; помним последнюю выбранную строку и возвращаем её (SyncSelection)
@@ -644,6 +648,7 @@ public partial class SimpleKassaView : KassaLayoutBase
                 "Ürün ara: ad, barkod, kod", "Mahsulot qidirish: nomi, shtrix-kod, kod"),
         };
         AutomationProperties.SetName(search, search.Watermark);
+        search.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(null, size: 44) { Name = "SearchCameraButton", Margin = new Thickness(4, 0, 0, 0) }; // 2026-12-13: камера — как скан сканера
         var results = new StackPanel { Spacing = 8 };
         search.TextChanged += (_, _) => FillQuick(results, search.Text);
         PageBody.Children.Add(search);

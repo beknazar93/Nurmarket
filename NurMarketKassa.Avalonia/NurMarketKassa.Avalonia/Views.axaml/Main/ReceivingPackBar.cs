@@ -193,7 +193,7 @@ internal sealed class ReceivingPackBar
             _keysHooked = true;
             top.AddHandler(Avalonia.Input.InputElement.KeyDownEvent, (_, e) =>
             {
-                if (e.Handled || e.Key != Avalonia.Input.Key.F4 || (e.KeyModifiers & ~Avalonia.Input.KeyModifiers.Shift) != Avalonia.Input.KeyModifiers.None || !Host.IsEffectivelyVisible)
+                if (e.Handled || e.Key != Avalonia.Input.Key.F4 || (e.KeyModifiers & ~Avalonia.Input.KeyModifiers.Shift) != Avalonia.Input.KeyModifiers.None || !(ActiveProbe ?? Host).IsEffectivelyVisible)
                     return;
                 e.Handled = true;
                 CycleMode(e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) ? -1 : 1, focusScan: true);
@@ -407,8 +407,15 @@ internal sealed class ReceivingPackBar
         finally
         {
             _syncing = false;
+            Synced?.Invoke(); // 2026-12-11: окно «Приёмка» показывает значок на кнопке «Параметры», пока способ не «В штуках»
         }
     }
+
+    /// <summary>2026-12-11: способ или размер упаковки изменились (оба вида приведены к состоянию).</summary>
+    public event Action? Synced;
+
+    /// <summary>2026-12-11: элемент, по видимости которого работает F4. Панель «Параметры» приёмки может быть скрыта — F4 всё равно должен переключать способ, пока приёмка на экране. По умолчанию — сама панель.</summary>
+    public Control? ActiveProbe { get; set; }
 
     /// <summary>Число в поле размера (0 — пусто или не число).</summary>
     private static double ParsedSize(TextBox box) =>

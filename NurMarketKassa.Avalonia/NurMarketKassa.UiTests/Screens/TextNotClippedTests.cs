@@ -50,6 +50,9 @@ public sealed class TextNotClippedTests
         ["x-timesheet"] = () => new StaffTimesheetWindow(),
         ["x-bulk-import"] = () => new BulkImportWindow(),
         ["x-client-mailing"] = () => ClientMailingFixture.CreateWindow(), // 2026-11-26: «Клиенты → Рассылка» с готовым списком клиентов
+        ["x-coupons"] = () => new NurMarketKassa.AvaloniaHost.Views.CouponsWindow(), // 2026-12-10: «Скидочные купоны» — вкладка «Выдать» (на предъявителя)
+        ["x-coupons-personal"] = () => CouponsUiFixture.CreateIssueWindow(), // 2026-12-10: то же с выбранным именным клиентом, его статусом и отметкой статуса
+        ["x-coupons-issued"] = () => CouponsUiFixture.CreateIssuedWindow(), // 2026-12-10: вкладка «Выданные» — три купона (действует, заблокирован, с минимумом чека)
         ["x-receipt-editor"] = () => new NurMarketKassa.AvaloniaHost.Views.Settings.ReceiptEditorWindow(), // 2026-11-21: «Редактор чека»
     };
 

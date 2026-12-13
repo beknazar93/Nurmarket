@@ -62,6 +62,7 @@ internal sealed class InvoiceAddItemDialog : Window
             $"{docNumber} faturası için ek giriş oluşturulur (aynı tedarikçi «{supplier}», aynı ödeme türü). Faturanın kendisi değişmez: yeni ürün onda «ek girişten» ayrı bir satır olarak görünür, düzenleme geçmişinde ise adınız ve nedenle.",
             $"{docNumber} yuk xatiga qo'shimcha kirim yaratiladi (o'sha yetkazib beruvchi «{supplier}», o'sha to'lov turi). Yuk xatining o'zi o'zgarmaydi: yangi mahsulot unda «qo'shimcha kirimdan» alohida qator bo'lib chiqadi, tahrir tarixida esa — ismingiz va sabab bilan."), "BrushTextSoft", 12.5));
         _search.Watermark = T("Название, штрихкод или артикул", "Аталышы, штрих-код же артикул", "Name, barcode or article", "Ad, barkod veya ürün kodu", "Nomi, shtrix-kod yoki artikul");
+        _search.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_search, size: 36); // 2026-12-13: камера — в поле скана (код + Enter)
         panel.Children.Add(_search);
         _list.ItemTemplate = new FuncDataTemplate<CatalogProductTileVm>((p, _) =>
         {

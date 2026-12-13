@@ -62,9 +62,28 @@ public sealed class MonitorSettingsViewModel : INotifyPropertyChanged
         // 2026-12-04 (А5): подпись «Показать на мониторе / Скрыть» следует за окном покупателя (его закрывают и Esc, и из редактора).
         _service.VisibilityChanged += OnDisplayVisibilityChanged;
         _owner.Closed += (_, _) => _service.VisibilityChanged -= OnDisplayVisibilityChanged;
+        // 2026-12-12: переключатель маленького экрана Sunmi есть и на странице «Табло цены» (там пишется сразу) — копия здесь не должна затереть его при «Сохранить».
+        NurMarketKassa.Services.Hardware.SunmiLcdService.EnabledChanged += OnSunmiLcdEnabledChanged;
+        _owner.Closed += (_, _) => NurMarketKassa.Services.Hardware.SunmiLcdService.EnabledChanged -= OnSunmiLcdEnabledChanged;
     }
 
     public CustomerDisplaySettings Settings { get; }
+
+
+    // 2026-12-10, решение владельца: переключатель «Маленький экран Sunmi» (LED-экран покупателя T2 mini 128×40) — виден только на аппарате Sunmi.
+    public bool ShowSunmiLcdOption => NurMarketKassa.Services.Hardware.SunmiLcdService.IsSunmiDevice;
+    public bool SunmiLcdEnabled
+    {
+        get => Settings.SunmiLcdEnabled ?? NurMarketKassa.Services.Hardware.SunmiLcdService.Port?.DefaultEnabled ?? false;
+        set { Settings.SunmiLcdEnabled = value; OnPropertyChanged(); }
+    }
+    public string SunmiLcdTitle => Tr.T("Маленький экран Sunmi", "Sunmi кичинекей экраны", "Small Sunmi screen", "Sunmi küçük ekran", "Sunmi kichik ekrani");
+    public string SunmiLcdHint => Tr.T(
+        "Строки на экране 128×40 у кассира Sunmi T2 mini: последний товар, итог, сумма к оплате и сдача.",
+        "Sunmi T2 mini кассасындагы 128×40 экранда: акыркы товар, жыйынтык, төлөнүүчү сумма жана кайтарым.",
+        "Two lines on the 128×40 screen of a Sunmi T2 mini: last item, total, amount to pay and change.",
+        "Sunmi T2 mini üzerindeki 128×40 ekranda: son ürün, toplam, ödenecek tutar ve para üstü.",
+        "Sunmi T2 mini 128×40 ekranida: oxirgi mahsulot, jami, to'lov summasi va qaytim.");
     public ObservableCollection<DisplayScreenOption> Screens { get; } = [];
     public ObservableCollection<MonitorColumnOption> TableColumns { get; } = [];
 
@@ -191,6 +210,12 @@ public sealed class MonitorSettingsViewModel : INotifyPropertyChanged
                 : Tr.T($"{Screens.Count} экран(а) доступно.", $"Жеткиликтүү экрандар: {Screens.Count}.", $"Screens available: {Screens.Count}.", $"Kullanılabilir ekran sayısı: {Screens.Count}.", $"Mavjud ekranlar soni: {Screens.Count}.");
     }
 
+    private void OnSunmiLcdEnabledChanged()
+    {
+        Settings.SunmiLcdEnabled = UserPreferences.Instance.CustomerDisplay.SunmiLcdEnabled;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(SunmiLcdEnabled)));
+    }
+
     private void OnDisplayVisibilityChanged() => OnPropertyChanged(nameof(IsDisplayOnMonitor));
 
     /// <summary>2026-12-04 (настройки, этап 1, А5): окно покупателя сейчас на экране — подпись единственной кнопки «Показать на мониторе / Скрыть».</summary>
@@ -224,6 +249,7 @@ public sealed class MonitorSettingsViewModel : INotifyPropertyChanged
     {
         SyncColumns();
         StatusMessage = _service.ApplySettings(Settings);
+        NurMarketKassa.Services.Hardware.SunmiLcdService.Refresh(); // 2026-12-10: переключатель «Маленький экран Sunmi»
     }
 
     public void CloseDisplay()

@@ -1,5 +1,5 @@
 {
- "version": "2026-11-19",
+ "version": "2026-12-11",
  "language": "en",
  "sections": [
   {
@@ -34,7 +34,7 @@
          "caption": "Main POS screen: catalog on the left, receipt on the right"
         },
         {
-         "file": "anim-sale.gif",
+         "file": "anim-sale.webp",
          "caption": "Animation: a sale in 4 steps"
         }
        ]
@@ -897,7 +897,7 @@
          "caption": "Overview in the owner program"
         },
         {
-         "file": "anim-owner.gif",
+         "file": "anim-owner.webp",
          "caption": "Animation: how to open the owner program"
         }
        ]
@@ -1010,7 +1010,7 @@
          "caption": "Return: list of receipts"
         },
         {
-         "file": "anim-return.gif",
+         "file": "anim-return.webp",
          "caption": "Animation: returning a whole receipt"
         }
        ]
@@ -1094,7 +1094,7 @@
       {
        "id": "смена-и-касса-как-закрыть-смену-и-что-показывает-отчёт",
        "title": "How to close a shift and what the report shows",
-       "text": "Шаг 1. In the top bar, press “Close shift” (if there are still products in the receipt, the POS asks you to confirm).\nШаг 2. The “Close shift (Z-report)” window opens: “Opening amount”, “Total sales”, “Cash”, “Cashless”, and “System balance”.\nШаг 3. Count the cash and enter the amount in “Actual cash balance” — the POS shows the “Discrepancy”.\nШаг 4. Press “Close shift”.\nШаг 5. “View shift” opens: revenue, sales, cash, card, debt, returns, write-offs, expenses, debt payments, discounts, “Cash drawer for the shift” (deposits and withdrawals), and the products sold.\nШаг 6. Press “Print” to print the report, or “Close”.\nВажно: If the owner's Telegram bot is connected, the shift summary is sent to the owner automatically. On the “Start” plan, the extended report lines (returns, write-offs, expenses, and discounts) can be unlocked in Marketplace → “Extras”.",
+       "text": "Шаг 1. In the top bar, press “Close shift” (if there are still products in the receipt, the POS asks you to confirm).\nШаг 2. The “Close shift (Z-report)” window opens: “Opening amount”, “Total sales”, “Cash”, “Cashless”, and “System balance”.\nШаг 3. Count the cash and enter the amount in “Actual cash balance” — the POS shows the “Discrepancy”.\nШаг 4. Press “Close shift”.\nШаг 5. “View shift” opens: revenue, sales, cash, card, debt, returns, write-offs, expenses, debt payments, discounts, “Cash drawer for the shift” (deposits and withdrawals), and the products sold.\nШаг 6. Press “Print” to print the report, or “Close”.\nВажно: If the owner's Telegram bot is connected, the shift summary is sent to the owner automatically. On the “Start” plan, the extended report lines (returns, write-offs, expenses, and discounts) can be unlocked in the Marketplace (the tile of the needed feature, “Connect”).",
        "keywords": [
         "close shift",
         "z-report",
@@ -1817,7 +1817,7 @@
       {
        "id": "клиенты-и-долги-как-подключить-бонусную-программу",
        "title": "How to turn on the loyalty (bonus points) program",
-       "text": "Шаг 1. Open ☰ → “System” → “Marketplace”, then the “Extras” tab.\nШаг 2. On the “Loyalty program” card, click “Activate” and enter the serial number.\nШаг 3. Then open Settings → “Operations” → “Loyalty program”.\nШаг 4. Set the “Earn rate, % of receipt total”.\nВажно: 1 point = 1 som. Points are earned on the receipt total after discounts and are stored only on this POS. A client's balance is shown in the “Points” column of the “Clients” section.",
+       "text": "Шаг 1. Open ☰ → “System” → “Marketplace”.\nШаг 2. On the “Loyalty program” tile, click “Connect” (or “Activate”); if the POS asks for a serial number, enter it.\nШаг 3. Then open Settings → “Operations” → “Loyalty program”.\nШаг 4. Set the “Earn rate, % of receipt total”.\nВажно: 1 point = 1 som. Points are earned on the receipt total after discounts and are stored only on this POS. A client's balance is shown in the “Points” column of the “Clients” section.",
        "keywords": [
         "bonuses",
         "bonus program",
@@ -1961,7 +1961,7 @@
       {
        "id": "отчёты-и-аналитика-как-выгрузить-отчёт-в-excel-или-word",
        "title": "How to export a report to Excel or Word",
-       "text": "Шаг 1. Open “Finance”, “Sales”, or “ABC analysis” (☰ → “Info and clients”).\nШаг 2. Choose the period you need.\nШаг 3. Click “Excel” or “Word” in the top row.\nШаг 4. Choose a folder to save the file.\nВажно: On the “Start” plan, export to Excel and Word is unlocked in Marketplace → “Extras”.",
+       "text": "Шаг 1. Open “Finance”, “Sales”, or “ABC analysis” (☰ → “Info and clients”).\nШаг 2. Choose the period you need.\nШаг 3. Click “Excel” or “Word” in the top row.\nШаг 4. Choose a folder to save the file.\nВажно: On the “Start” plan, export to Excel and Word is unlocked in the Marketplace (the tile of the needed feature, “Connect”).",
        "keywords": [
         "excel",
         "word",
@@ -1978,7 +1978,7 @@
       {
        "id": "отчёты-и-аналитика-как-подключить-телеграм-бот-отчётов-владе",
        "title": "How to connect the owner's Telegram report bot",
-       "text": "Шаг 1. Open in the owner program: “Settings” → “Operations” → “Owner's Telegram bot” → “Connect the bot (step by step)”.\nШаг 2. Wizard step 1: click “Open BotFather”, send /newbot, choose a name for the bot, and get the token.\nШаг 3. Paste the token (“Paste from clipboard”) and click “Check token”.\nШаг 4. Click “Open my bot”, tap “Start” in Telegram, then click “Detect recipient”.\nШаг 5. Click “Send test message”, turn on “Send a summary when the shift closes” and “Reply to commands in Telegram”, and then click “Done”.\nВажно: Commands: /segodnya, /nedelya, /top, /abc, /sezon, /soveti, /zakaz, /ostatki, /dolgi. The bot replies only while the POS is running. On the “Start” plan, the bot is unlocked in Marketplace → “Extras”.",
+       "text": "Шаг 1. Open in the owner program: “Settings” → “Operations” → “Owner's Telegram bot” → “Connect the bot (step by step)”.\nШаг 2. Wizard step 1: click “Open BotFather”, send /newbot, choose a name for the bot, and get the token.\nШаг 3. Paste the token (“Paste from clipboard”) and click “Check token”.\nШаг 4. Click “Open my bot”, tap “Start” in Telegram, then click “Detect recipient”.\nШаг 5. Click “Send test message”, turn on “Send a summary when the shift closes” and “Reply to commands in Telegram”, and then click “Done”.\nВажно: Commands: /segodnya, /nedelya, /top, /abc, /sezon, /soveti, /zakaz, /ostatki, /dolgi. The bot replies only while the POS is running. On the “Start” plan, the bot is unlocked in the Marketplace (the tile of the needed feature, “Connect”).",
        "keywords": [
         "telegram",
         "bot",
@@ -2075,7 +2075,7 @@
       {
        "id": "сотрудники-как-посмотреть-табель-сотрудников",
        "title": "How to view the staff timesheet",
-       "text": "Шаг 1. Open ☰ → “Work” → “Staff timesheet” (in the owner's program — “Timesheet”).\nШаг 2. The “Marks” tab: a table by days of the month, with “Previous month” / “Next month” switches. Click a day cell to mark the employee: “Hours per day”, “Comment (optional)”, “Save”; “Remove mark” takes the mark off.\nШаг 3. “Mark everyone present today” — one button; “Copy yesterday” — copy yesterday's marks to today.\nШаг 4. “Change log” — the last 150 changes of marks.\nШаг 5. The “Shift totals” tab: for each cashier “Shifts”, “Days”, “Total hours”, “Average shift”, “Revenue”, “First — last shift”.\nВажно: The owner sets the marks, everyone else only views. Auto-marking is switched on in Settings → “Operations” (“When a cashier opens a shift” or “When signing in to the till”): the till marks “Present” with the arrival time by itself, and the owner's manual mark always wins. Marks are stored on this computer and do not affect salary. Only closed shifts are counted. The timesheet is part of the paid “Staff management” add-on (Marketplace → “Extras”).",
+       "text": "Шаг 1. Open ☰ → “Work” → “Staff timesheet” (in the owner's program — “Timesheet”).\nШаг 2. The “Marks” tab: a table by days of the month, with “Previous month” / “Next month” switches. Click a day cell to mark the employee: “Hours per day”, “Comment (optional)”, “Save”; “Remove mark” takes the mark off.\nШаг 3. “Mark everyone present today” — one button; “Copy yesterday” — copy yesterday's marks to today.\nШаг 4. “Change log” — the last 150 changes of marks.\nШаг 5. The “Shift totals” tab: for each cashier “Shifts”, “Days”, “Total hours”, “Average shift”, “Revenue”, “First — last shift”.\nВажно: The owner sets the marks, everyone else only views. Auto-marking is switched on in Settings → “Operations” (“When a cashier opens a shift” or “When signing in to the till”): the till marks “Present” with the arrival time by itself, and the owner's manual mark always wins. Marks are stored on this computer and do not affect salary. Only closed shifts are counted. The timesheet is part of the paid “Staff management” add-on (Marketplace, the tile of the needed feature).",
        "keywords": [
         "timesheet",
         "working hours",
@@ -2203,7 +2203,7 @@
       {
        "id": "настройки-и-оборудование-как-отправить-весовые-товары-на-вес",
        "title": "How to send weighed products to a label-printing scale",
-       "text": "Шаг 1. Open “Settings” → “Scales” (owner program), the “Label scales” tab.\nШаг 2. Click “Configure…” next to the scale (or “+ Add a scale”), choose the brand — “Shtrih-PRINT (Shtrih-M)”, “Rongta”, “TM-30F (Dahua)” or “AI scales” — enter the address, click “Check connection” and “Save”.\nШаг 3. Click “Send goods” next to this scale.\nШаг 4. In the “Send goods to the scale” window tick the products (“Select all” / “Clear selection”) and, if needed, set the “Starting PLU:”.\nШаг 5. Click “Send to the scale”, or “Save CSV” to load the file into the scale manually.\nВажно: On the “Start” plan sending to scales is a paid add-on (Marketplace → “Extras”). The full guide for all scales is in the “Scales” section. Sending prices to scales is done in the owner program (the till has no such option).",
+       "text": "Шаг 1. Open “Settings” → “Scales” (owner program), the “Label scales” tab.\nШаг 2. Click “Configure…” next to the scale (or “+ Add a scale”), choose the brand — “Shtrih-PRINT (Shtrih-M)”, “Rongta”, “TM-30F (Dahua)” or “AI scales” — enter the address, click “Check connection” and “Save”.\nШаг 3. Click “Send goods” next to this scale.\nШаг 4. In the “Send goods to the scale” window tick the products (“Select all” / “Clear selection”) and, if needed, set the “Starting PLU:”.\nШаг 5. Click “Send to the scale”, or “Save CSV” to load the file into the scale manually.\nВажно: On the “Start” plan sending to scales is a paid add-on (Marketplace, the tile of the needed feature). The full guide for all scales is in the “Scales” section. Sending prices to scales is done in the owner program (the till has no such option).",
        "keywords": [
         "plu",
         "shtrikh scales",
@@ -2307,7 +2307,7 @@
       {
        "id": "настройки-и-оборудование-как-сменить-язык-интерфейса",
        "title": "How to change the interface language",
-       "text": "Шаг 1. Open ☰ → “Settings” → “Screen”.\nШаг 2. In “Cashier screen language”, choose “Russian”, “Kyrgyz”, “Turkish”, “Uzbek”, or “English”.\nШаг 3. The language changes immediately, without a restart.\nВажно: Russian and Kyrgyz are free; English, Turkish, and Uzbek are part of the paid “Language pack” (Marketplace → “Extras”).",
+       "text": "Шаг 1. Open ☰ → “Settings” → “Screen”.\nШаг 2. In “Cashier screen language”, choose “Russian”, “Kyrgyz”, “Turkish”, “Uzbek”, or “English”.\nШаг 3. The language changes immediately, without a restart.\nВажно: All languages — Russian, Kyrgyz, English, Turkish and Uzbek — are free on every plan.",
        "keywords": [
         "language",
         "kyrgyz",
@@ -2425,8 +2425,8 @@
       },
       {
        "id": "настройки-и-оборудование-как-активировать-платную-доп-функци",
-       "title": "How to activate a paid add-on",
-       "text": "Шаг 1. Open ☰ → “System” → “Marketplace”, then the “Extras” tab.\nШаг 2. Find the card you need (for example, “Loyalty program”, “Staff management”, “Language pack”, or “Owner's Telegram bot”).\nШаг 3. Click “Activate” and enter a serial number in the format NMK-XXXX-XXXX-XXXX.\nШаг 4. Click “Activate” — the card shows “Activated”.",
+       "title": "How to connect a paid feature",
+       "text": "Шаг 1. Open ☰ → “System” → “Marketplace”.\nШаг 2. Find the tile of the feature you need (for example, “Loyalty program”, “Staff management”, or “Owner's Telegram bot”).\nШаг 3. Click “Connect” (on some tiles — “Activate”). If the POS asks for a serial number in the format NMK-XXXX-XXXX-XXXX, enter it.\nШаг 4. After connecting, the tile shows “Connected” (or “Activated”).",
        "keywords": [
         "marketplace",
         "serial number",
@@ -2522,7 +2522,7 @@
       {
        "id": "весы-с-чего-начать-какие-бывают-весы-и-где-их-настройки",
        "title": "Where to start: types of scales and where their settings are",
-       "text": "The POS works with two kinds of scales.\n1) A scale at the till weighs goods right during the sale. It is connected by cable to a COM port (or a USB adapter that Windows shows as a COM port); the weight appears in the “Weigh product” window.\n2) Label-printing scales — Shtrih-PRINT (Shtrikh-M), Rongta, TM-30F (Dahua) and “AI scales”. The POS sends them the list of weighed products (PLU), the scale prints a label with a barcode, and the POS reads that label with the scanner.\nШаг 1. Open ☰ → “Settings” → “Scales”. There are four tabs at the top.\nШаг 2. “Scale at the till” — “Enable scale polling” and the COM port settings.\nШаг 3. “Label scales” — the “Scales in the shop” list (each scale has its own name, brand, address and categories), the “+ Add a scale” button and, below, “What the scale prints in the barcode”.\nШаг 4. “Barcode: weight / amount” — how the POS reads labels: weight or amount for each prefix 20–29 and “Set up from a label”.\nШаг 5. “Price display” — the customer price display (not a scale).\nШаг 6. After changes on the “Scale at the till” and “Price display” tabs, click “Save” at the bottom of the page. Label scales are saved in their own settings window.\nВажно: sending prices to scales is included in the “Standard” plan; on “Start”, “Mini” and “Custom” it is connected separately (Marketplace → “Extras” → “Scales”), and those who already used it get 30 days of access. Weighing at the till and the “Barcode: weight / amount” tab are free. Sending prices to scales is done in the owner program (the till has no such option).",
+       "text": "The POS works with two kinds of scales.\n1) A scale at the till weighs goods right during the sale. It is connected by cable to a COM port (or a USB adapter that Windows shows as a COM port); the weight appears in the “Weigh product” window.\n2) Label-printing scales — Shtrih-PRINT (Shtrikh-M), Rongta, TM-30F (Dahua) and “AI scales”. The POS sends them the list of weighed products (PLU), the scale prints a label with a barcode, and the POS reads that label with the scanner.\nШаг 1. Open ☰ → “Settings” → “Scales”. There are four tabs at the top.\nШаг 2. “Scale at the till” — “Enable scale polling” and the COM port settings.\nШаг 3. “Label scales” — the “Scales in the shop” list (each scale has its own name, brand, address and categories), the “+ Add a scale” button and, below, “What the scale prints in the barcode”.\nШаг 4. “Barcode: weight / amount” — how the POS reads labels: weight or amount for each prefix 20–29 and “Set up from a label”.\nШаг 5. “Price display” — the customer price display (not a scale).\nШаг 6. After changes on the “Scale at the till” and “Price display” tabs, click “Save” at the bottom of the page. Label scales are saved in their own settings window.\nВажно: sending prices to scales is included in the “Standard” plan; on “Start”, “Mini” and “Custom” it is connected separately (Marketplace → the “Scales” tile), and those who already used it get 30 days of access. Weighing at the till and the “Barcode: weight / amount” tab are free. Sending prices to scales is done in the owner program (the till has no such option).",
        "keywords": [
         "scales",
         "scale settings",
@@ -3033,7 +3033,7 @@
       {
        "id": "весы-как-отправить-товары-на-весы-окно-весы",
        "title": "How to send products to the scale: the “Send goods to the scale” window",
-       "text": "Шаг 1. Open “Settings” → “Scales” (owner program) → “Label scales” and click “Send goods” next to the scale. The “Send goods to the scale” window opens.\nШаг 2. At the top is the list of scales (it switches the scale), below it the brand, address, sending method and the last connection check. “Check connection” checks now, “Change…” opens this scale's settings window.\nШаг 3. The table lists all products with “Weighed product” on: “Product”, “PLU”, “Category”, “Unit”, “Price”, “Result”. The products of this scale's categories are ticked (or those ticked last time). The “Search: name, PLU or code” field and the category list narrow the table; “Select all” / “Clear selection” apply to visible rows; next to them you see “Ticked: N of M”.\nШаг 4. “Fixed PLU per product” — every product has its own PLU number that does not change on later sends, when products are added, searched or sorted. A new product gets the lowest free number from “Starting PLU:” (shown in italics until it is sent). You can correct the number in the PLU column — on sending, the till moves the product, moves the scale keys to the new number and clears the old slot.\nШаг 5. With direct sending (Shtrih-PRINT “Directly over the network” and TM-30F) the “Barcode code” column and the “Label barcode…” button are shown; for Shtrih-PRINT directly there is also the “Key” column.\nШаг 6. At the bottom there is the line “The till reads labels as: 20 — weight · 21 — amount…” and the “Set up from a label…” button — if the receipt total does not match the label.\nШаг 7. Click “Send to the scale”. The “Result” column shows “✓ sent” for each row (via the server — “✓ passed to the server”) or the reason; the summary is in the line at the bottom. “Save CSV” (for TM-30F — “Save file ▾”) saves the list to a file.\nВажно: When sending directly to Shtrih-PRINT the POS answers “The scale is busy” if programming mode is open on the scale — switch the scale back to normal mode. On the “Start” plan sending to scales is a paid add-on (Marketplace → “Extras”). Sending prices to scales is done in the owner program (the till has no such option).",
+       "text": "Шаг 1. Open “Settings” → “Scales” (owner program) → “Label scales” and click “Send goods” next to the scale. The “Send goods to the scale” window opens.\nШаг 2. At the top is the list of scales (it switches the scale), below it the brand, address, sending method and the last connection check. “Check connection” checks now, “Change…” opens this scale's settings window.\nШаг 3. The table lists all products with “Weighed product” on: “Product”, “PLU”, “Category”, “Unit”, “Price”, “Result”. The products of this scale's categories are ticked (or those ticked last time). The “Search: name, PLU or code” field and the category list narrow the table; “Select all” / “Clear selection” apply to visible rows; next to them you see “Ticked: N of M”.\nШаг 4. “Fixed PLU per product” — every product has its own PLU number that does not change on later sends, when products are added, searched or sorted. A new product gets the lowest free number from “Starting PLU:” (shown in italics until it is sent). You can correct the number in the PLU column — on sending, the till moves the product, moves the scale keys to the new number and clears the old slot.\nШаг 5. With direct sending (Shtrih-PRINT “Directly over the network” and TM-30F) the “Barcode code” column and the “Label barcode…” button are shown; for Shtrih-PRINT directly there is also the “Key” column.\nШаг 6. At the bottom there is the line “The till reads labels as: 20 — weight · 21 — amount…” and the “Set up from a label…” button — if the receipt total does not match the label.\nШаг 7. Click “Send to the scale”. The “Result” column shows “✓ sent” for each row (via the server — “✓ passed to the server”) or the reason; the summary is in the line at the bottom. “Save CSV” (for TM-30F — “Save file ▾”) saves the list to a file.\nВажно: When sending directly to Shtrih-PRINT the POS answers “The scale is busy” if programming mode is open on the scale — switch the scale back to normal mode. On the “Start” plan sending to scales is a paid add-on (Marketplace, the tile of the needed feature). Sending prices to scales is done in the owner program (the till has no such option).",
        "keywords": [
         "send to scale",
         "upload to scales",
@@ -3479,7 +3479,7 @@
       {
        "id": "частые-вопросы-кассир-не-видит-раздел-меню-почему",
        "title": "A cashier can't see a menu section — why?",
-       "text": "Шаг 1. Starting with the “Standard” plan, the warehouse, sales, finance, salary, ABC analysis, clients, and restocking sections are in the “NurCRM Owner” program (shortcut on the desktop), not in the POS.\nШаг 2. Other sections are shown only if the employee has permission to see them — permissions are granted to each employee in NurCRM (the web panel).\nШаг 3. Some sections become available only after an add-on is activated (Marketplace → “Extras”).\nШаг 4. After permissions are changed, sign out of the POS and sign in again.",
+       "text": "Шаг 1. Starting with the “Standard” plan, the warehouse, sales, finance, salary, ABC analysis, clients, and restocking sections are in the “NurCRM Owner” program (shortcut on the desktop), not in the POS.\nШаг 2. Other sections are shown only if the employee has permission to see them — permissions are granted to each employee in NurCRM (the web panel).\nШаг 3. Some sections become available only after an add-on is activated (Marketplace, the tile of the needed feature).\nШаг 4. After permissions are changed, sign out of the POS and sign in again.",
        "keywords": [
         "no section",
         "cannot see menu",

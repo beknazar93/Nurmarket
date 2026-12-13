@@ -14,6 +14,7 @@ public static class ReceivingViewPrefs
     private static bool? _details;
     private static double _packSize;
     private static bool _dayTotals;
+    private static bool _paramsOpen; // 2026-12-11: панель «Параметры» в «Склад → Приёмка» раскрыта (по умолчанию скрыта)
     private static bool _loaded;
 
     /// <summary>Стенд проверки: свой файл вместо %APPDATA%\…\receiving-view.json (до первого обращения).</summary>
@@ -39,6 +40,8 @@ public static class ReceivingViewPrefs
                 _packSize = size;
             if (root.TryGetProperty("day_totals", out var days) && days.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 _dayTotals = days.GetBoolean();
+            if (root.TryGetProperty("params_open", out var po) && po.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                _paramsOpen = po.GetBoolean();
         }
         catch (Exception ex)
         {
@@ -58,6 +61,8 @@ public static class ReceivingViewPrefs
                 map["pack_size"] = _packSize;
             if (_dayTotals)
                 map["day_totals"] = true;
+            if (_paramsOpen)
+                map["params_open"] = true;
             AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(map));
         }
         catch (Exception ex)
@@ -122,6 +127,25 @@ public static class ReceivingViewPrefs
         Save();
     }
 
+    /// <summary>2026-12-11 (владелец: «верхние настройки должны скрываться, а показываться по нажатию»): панель «Параметры ▾» приёмки раскрыта. По умолчанию — скрыта; выбор запоминается на этом ПК.</summary>
+    public static bool ParamsOpen
+    {
+        get
+        {
+            EnsureLoaded();
+            return _paramsOpen;
+        }
+    }
+
+    public static void SetParamsOpen(bool open)
+    {
+        EnsureLoaded();
+        if (_paramsOpen == open)
+            return;
+        _paramsOpen = open;
+        Save();
+    }
+
     /// <summary>Стенд: забыть выбор (как первый запуск).</summary>
     public static void ResetForTests()
     {
@@ -129,6 +153,7 @@ public static class ReceivingViewPrefs
         _details = null;
         _packSize = 0;
         _dayTotals = false;
+        _paramsOpen = false;
     }
 
     /// <summary>Стенд: как после перезапуска кассы — прочитать файл заново.</summary>
@@ -138,5 +163,6 @@ public static class ReceivingViewPrefs
         _details = null;
         _packSize = 0;
         _dayTotals = false;
+        _paramsOpen = false;
     }
 }

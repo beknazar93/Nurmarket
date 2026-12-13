@@ -12,7 +12,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 public partial class WarehouseWindow
 {
     /// <summary>Кнопка «Срок годности и партия» в строке приёмки видна только при признаке сервера (читается при создании строки).</summary>
-    public static bool BatchFieldsOn => ServerStock.ExpiryFieldsOn;
+    public static bool BatchFieldsOn => ServerStock.ExpiryFieldsOn && !PaidTools.IsLocked(PaidTool.WhExpiry); // 2026-12-11: на «Старте» без «Склада Pro» кнопки «Срок годности и партия» в строке нет (скрыта, не с замком)
 
     public static string BatchButtonText => Tr.T("Срок годности и партия", "Жарактуулук мөөнөтү жана партия", "Expiry date and batch", "Son kullanma tarihi ve parti", "Yaroqlilik muddati va partiya");
 

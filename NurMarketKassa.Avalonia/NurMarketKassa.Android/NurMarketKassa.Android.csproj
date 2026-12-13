@@ -33,9 +33,9 @@
     <ApplicationId>kg.nurmarket.kassa</ApplicationId>
     <ApplicationTitle>NurCRM Kassa</ApplicationTitle>
     <!-- versionCode Android — целое, растёт с каждой сборкой для клиентов: 1.17.44 → 11744. -->
-    <ApplicationVersion>11806</ApplicationVersion>
-    <ApplicationDisplayVersion>1.18.6</ApplicationDisplayVersion>
-    <Version>1.18.6</Version>
+    <ApplicationVersion>11807</ApplicationVersion>
+    <ApplicationDisplayVersion>1.18.7</ApplicationDisplayVersion>
+    <Version>1.18.7</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
 
@@ -68,6 +68,34 @@
     <HostExcludes>$(HostDir)obj\**;$(HostDir)bin\**;$(HostDir)publish*\**;$(HostDir)release*\**;$(HostDir)installer-out\**;$(HostDir)VoiceModel\**;$(HostDir)**\*.bak;$(HostDir)**\*.wpfbak;$(HostDir)**\*.shellbak;$(HostDir)**\*.Thin.cs;$(HostDir)**\*.Legacy.cs;$(HostDir)**\_wpf_port_backup\**</HostExcludes>
   </PropertyGroup>
 
+  <!-- 2026-12-10 (владелец: «делай всё, как рекомендуешь»; цель — Sunmi T2 Mini, 8×Cortex-A53 1,4 ГГц, Android 7.1, «без тормозов»): ПРОФИЛЬНЫЙ AOT в Release.
+       Причина тормозов — JIT: весь код (Avalonia, XAML, службы) компилировался при первом вызове (замеры — docs/Отчеты/Android — скорость, замеры 10.12.2026.md:
+       запуск быстрее на 25–35 % на x86, на ARM больше; пропадают «первые» подвисания окон). Цена: APK +40 % (106 → ~149 МБ), сборка выпуска ~10 мин вместо 3.
+       • AOT без обрезки не собирается (XA1030) — нужна обрезка, но только сборок .NET: PublishTrimmed + TrimMode=partial + AndroidLinkMode=SdkOnly (код кассы,
+         DI/MediatR, XAML, JSON, linq2db отражением не обрезаются; проверено живым прогоном APK на планшете-эмуляторе).
+       • System.Private.Windows.Core.dll (приходит с System.Drawing.Common 10) AOT не компилируется (ссылается на System.Reflection.Metadata 10) — исключена целью _NurAotSkipWinCore ниже.
+       Debug остаётся без AOT и обрезки (быстрая сборка). ПК 7,8 ГБ: при OutOfMemory — `dotnet build-server shutdown` и повтор. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <!-- 2026-12-10 (скорость запуска, цель окно кассира ≤ 8 с на эмуляторе / ~15 с на Sunmi T2 Mini): ПОЛНЫЙ AOT вместо профильного. Профильный AOT берёт стандартный профиль Mono, в котором нет кода кассы и Avalonia
+         (разметка окон XAML, службы — всё компилировалось JIT при первом вызове). Замер на планшете-эмуляторе, одна архитектура x64, парные запуски подряд: окно кассира 13,6 → 9,0 с (и 8,8 с во второй паре),
+         процессорное время потока интерфейса до окна 13,2 → 7,5 с; цена: APK +27 МБ на одну архитектуру (134 → 161 МБ), PSS +20–25 МБ, сборка одной архитектуры ~12 мин вместо ~4–6 (три архитектуры — дольше).
+         Подробности — docs/Отчеты/Android — скорость, замеры 10.12.2026.md. Откат — вернуть true. -->
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <AndroidLinkMode>SdkOnly</AndroidLinkMode>
+  </PropertyGroup>
+
+  <!-- 2026-12-10 (память < 300 МБ для аппаратов с 1–2 ГБ, Sunmi T2 Mini): сборки в APK по умолчанию сжаты и при старте целиком распаковываются в анонимную память
+       (замер на планшете-эмуляторе: «.bss» libxamarin-app.so — 138 МБ Pss, не выгружается системой). Без сжатия APK кладёт сборки как есть, Android отображает их в память
+       страницами по мере надобности (чистые файловые страницы, при нехватке памяти система их просто сбрасывает), запуск быстрее (нет распаковки).
+       Замер (Release, JIT, один и тот же код): Pss 507–526 → 372 МБ (smaps) / 525–540 → 424 МБ (dumpsys meminfo); «Запуск кассы → окно кассира» 32 → 24 с.
+       Цена: APK 106 → 194 МБ (скачивание обновления и место на диске). Откат — удалить этот блок. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <AndroidEnableAssemblyCompression>false</AndroidEnableAssemblyCompression>
+  </PropertyGroup>
+
   <!-- Android собирает список файлов APK внутренними сборками по архитектурам (arm, arm64). В них
        XAML-компилятор Avalonia подменял путь к главной сборке на несуществующий (obj\…\android-arm64\
        Avalonia\…), и NurMarketKassa.Avalonia.dll молча не попадала в APK. Разметка уже скомпилирована
@@ -94,6 +122,8 @@
     <Compile Remove="$(HostDir)Program.cs" />
     <!-- Заменены заглушками из NurMarketKassa.Portable\Portable\ (общие для Linux и Android). -->
     <Compile Remove="$(HostDir)Controls\WebView2Host.cs" />
+    <!-- 2026-12-12: камера как сканер в Windows (WebView2 + getUserMedia) — не для Android (там свой AndroidCameraScanner). -->
+    <Compile Remove="$(HostDir)Services\WindowsCamera\**\*.cs" />
     <Compile Include="$(PortableDir)Portable\**\*.cs" Link="Portable\%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Свои файлы Android-проекта: окна-слои (Shell\), платформа (Platform\), вход (MainActivity). -->
     <Compile Include="*.cs;Shell\**\*.cs;Platform\**\*.cs" />
@@ -128,5 +158,20 @@
     <ProjectReference Include="..\NurMarketKassa.Ui.Shared\NurMarketKassa.Ui.Shared.csproj" />
   </ItemGroup>
 
+  <!-- 2026-12-11 (аудит Android 11.12, п. 5.2): параметры сборщика мусора Mono (MONO_GC_PARAMS) — файл AndroidEnvironment.txt (пояснения в нём). -->
+  <ItemGroup>
+    <AndroidEnvironment Include="AndroidEnvironment.txt" />
+  </ItemGroup>
+
   <Import Project="build\NurAxamlRewrite.targets" />
+
+  <!-- 2026-12-10: см. выше — System.Private.Windows.Core не компилируется AOT, остаётся JIT (на Android не вызывается: рисование — Skia). -->
+  <Target Name="_NurAotSkipWinCore" AfterTargets="_AndroidAotInputs">
+    <ItemGroup>
+      <_AndroidAotInputs Remove="@(_AndroidAotInputs)" Condition="'%(Filename)' == 'System.Private.Windows.Core'" />
+      <!-- 2026-12-12 (решение владельца, замер perf\a1212): редкие сборки (Excel/Word — OpenXml, MiniExcel; PDF — QuestPDF; XML) остаются JIT:
+           вызываются только при выгрузке/печати отчётов, а их AOT-код (.so) — ~21 МБ на архитектуру (OpenXml один ~14 МБ). Откат — удалить эту строку. -->
+      <_AndroidAotInputs Remove="@(_AndroidAotInputs)" Condition="'%(Filename)' == 'DocumentFormat.OpenXml' or '%(Filename)' == 'DocumentFormat.OpenXml.Framework' or '%(Filename)' == 'System.Private.Xml' or '%(Filename)' == 'QuestPDF' or '%(Filename)' == 'MiniExcel'" />
+    </ItemGroup>
+  </Target>
 </Project>

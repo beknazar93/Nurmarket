@@ -74,18 +74,27 @@ internal sealed class AndroidApkUpdateService : IAppUpdateService
             string? apk = null;
             long apkSize = 0;
             string? apkSha = null;
+            // 2026-12-11 (аудит Android 11.12, п. 5.1): выпуск может быть разложен по архитектурам (…-arm64-v8a.apk, …-armeabi-v7a.apk) —
+            // берём APK под архитектуру аппарата (Build.SupportedAbis по порядку), иначе универсальный; раньше брался первый .apk.
+            var apkAssets = new List<JsonElement>();
             if (r.TryGetProperty("assets", out var assets))
                 foreach (var a in assets.EnumerateArray())
                     if ((a.GetProperty("name").GetString() ?? "").EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
-                    {
-                        apk = a.GetProperty("browser_download_url").GetString();
-                        if (a.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number)
-                            apkSize = sz.GetInt64();
-                        var digest = a.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String ? dg.GetString() : null;
-                        if (digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-                            apkSha = digest[7..].Trim().ToLowerInvariant();
-                        break;
-                    }
+                        apkAssets.Add(a);
+            var picked = NurMarketKassa.Services.Hardware.AndroidApkPicker.Pick(
+                apkAssets.Select(a => a.GetProperty("name").GetString() ?? "").ToList(), DeviceAbis);
+            if (picked >= 0)
+            {
+                var a = apkAssets[picked];
+                apk = a.GetProperty("browser_download_url").GetString();
+                if (a.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number)
+                    apkSize = sz.GetInt64();
+                var digest = a.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String ? dg.GetString() : null;
+                if (digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                    apkSha = digest[7..].Trim().ToLowerInvariant();
+            }
+            else if (apkAssets.Count > 0)
+                PosLogger.Log($"Обновление Android: в выпуске {tag} нет APK для архитектуры аппарата ({string.Join(", ", DeviceAbis)}) — пропускаю.", "WARNING");
             // 2026-11-05 (А3-12): ссылка на APK — только https с GitHub (api.github.com отдаёт browser_download_url на github.com)
             if (apk is null || !IsTrustedApkUrl(apk))
                 continue;
@@ -93,6 +102,27 @@ internal sealed class AndroidApkUpdateService : IAppUpdateService
                 r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True, apkSize, apkSha));
         }
         return list.OrderByDescending(x => x.Version).ToList();
+    }
+
+    /// <summary>2026-12-11: архитектуры аппарата в порядке предпочтения (T2 Mini на Android 7.1 — armeabi-v7a).</summary>
+    private static IReadOnlyList<string> DeviceAbis
+    {
+        get
+        {
+            try { return Build.SupportedAbis?.ToList() ?? new List<string>(); }
+            catch { return new List<string>(); }
+        }
+    }
+
+    /// <summary>2026-12-11 (аудит Android 11.12, п. 3.3): свободное место в папке загрузок программы; -1 — не удалось узнать.</summary>
+    private static long FreeBytes(Java.IO.File? dir)
+    {
+        try
+        {
+            var path = dir?.AbsolutePath ?? Android.App.Application.Context.FilesDir?.AbsolutePath ?? "/data";
+            return new StatFs(path).AvailableBytes;
+        }
+        catch { return -1; }
     }
 
     private static bool IsTrustedApkUrl(string url) =>
@@ -181,6 +211,22 @@ internal sealed class AndroidApkUpdateService : IAppUpdateService
         catch
         {
             // не удалось — не страшно
+        }
+        // 2026-12-11 (аудит Android 11.12, п. 3.3): APK с полным AOT — 160–200 МБ, установке нужно ещё столько же. Места мало —
+        // говорим прямо до загрузки (раньше загрузка падала с непонятным кодом).
+        var freeDir = ctx.GetExternalFilesDir(Android.OS.Environment.DirectoryDownloads);
+        var free = FreeBytes(freeDir);
+        if (!NurMarketKassa.Services.Hardware.AndroidApkPicker.HasRoom(free, release.Size))
+        {
+            var needMb = NurMarketKassa.Services.Hardware.AndroidApkPicker.RequiredFreeBytes(release.Size) / 1048576;
+            var freeMb = free / 1048576;
+            PosLogger.Log($"Обновление Android: мало места — свободно {freeMb} МБ, нужно {needMb} МБ; загрузка не начата.", "WARNING");
+            throw new InvalidOperationException(Tr.T(
+                $"мало места на аппарате: свободно {freeMb} МБ, для обновления нужно {needMb} МБ — удалите ненужные файлы или приложения и повторите",
+                $"аппаратта орун аз: бош {freeMb} МБ, жаңыртууга {needMb} МБ керек — керексиз файлдарды же тиркемелерди өчүрүп, кайталаңыз",
+                $"not enough storage: {freeMb} MB free, the update needs {needMb} MB — delete unneeded files or apps and try again",
+                $"cihazda yer az: {freeMb} MB boş, güncelleme için {needMb} MB gerekli — gereksiz dosya veya uygulamaları silip tekrar deneyin",
+                $"qurilmada joy kam: {freeMb} MB bo'sh, yangilanish uchun {needMb} MB kerak — keraksiz fayl yoki ilovalarni o'chirib, qayta urining"));
         }
         var request = new DownloadManager.Request(Android.Net.Uri.Parse(release.ApkUrl));
         request.SetTitle("NurCRM " + release.Text);

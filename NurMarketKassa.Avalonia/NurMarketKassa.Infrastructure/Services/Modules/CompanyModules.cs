@@ -33,7 +33,8 @@ public static class ModuleIds
 
 /// <summary>Одна строка items[] ответа: включён ли модуль и откуда (default — из профиля, added — добавил владелец, removed — владелец убрал из профиля, off — не входит и не включён).</summary>
 /// 2026-11-21 (ответ Умара 21.11): source "trial" — пробный период 7 дней, TrialUntil — trial_until (на пробе модуль в capabilities.modules.enabled, но в абонплату не входит).
-public sealed record ModuleItem(string Id, bool Enabled, string Source, DateTimeOffset? TrialUntil = null)
+/// 2026-12-12 (ответ Умара 12.12, «Старт» и «Своё»): PaymentRequired — payment_required у items[]: модуль сферы вне выбранной подключается только после оплаты (PUT ответит 402). Нет поля (старый сервер) — false.
+public sealed record ModuleItem(string Id, bool Enabled, string Source, DateTimeOffset? TrialUntil = null, bool PaymentRequired = false)
 {
     public bool IsTrial => string.Equals(Source, "trial", StringComparison.OrdinalIgnoreCase);
 }
@@ -94,7 +95,8 @@ public sealed class CompanyModulesSnapshot
                     continue;
                 var enabled = el.TryGetProperty("enabled", out var en) && en.ValueKind == JsonValueKind.True;
                 items.Add(new ModuleItem(id, enabled, (Str(el, "source") ?? "").ToLowerInvariant(),
-                    Str(el, "trial_until") is { } tu && DateTimeOffset.TryParse(tu, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var tuDate) ? tuDate : null));
+                    Str(el, "trial_until") is { } tu && DateTimeOffset.TryParse(tu, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var tuDate) ? tuDate : null,
+                    el.TryGetProperty("payment_required", out var pr) && pr.ValueKind == JsonValueKind.True)); // 2026-12-12
             }
 
         var enabledSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -155,10 +157,15 @@ public sealed class CompanyModulesSnapshot
 }
 
 /// <summary>TrialUsed / AlreadyActive — 409 trial_used / already_active у POST users/company/features/trial/ (2026-11-21).</summary>
-public enum ModuleChangeStatus { Ok, Unsupported, NoConnection, Forbidden, UnknownModule, Conflict, Failed, TrialUsed, AlreadyActive, PlanNotAllowed /* 2026-12-03: сервер отказал по тарифу */ }
+public enum ModuleChangeStatus { Ok, Unsupported, NoConnection, Forbidden, UnknownModule, Conflict, Failed, TrialUsed, AlreadyActive, PlanNotAllowed /* 2026-12-03: сервер отказал по тарифу */,
+    PaymentRequired /* 2026-12-11: 402 payment_required — модуль подключается только после оплаты */ }
 
-/// <summary>Итог «Включить» / «Выключить» модуль. Detail — текст сервера, если он есть.</summary>
-public sealed record ModuleChangeResult(ModuleChangeStatus Status, string? Detail = null);
+/// <summary>2026-12-11 (ответ Умара 11.12): тело 402 payment_required — сумма к оплате (amount "100.00"), валюта, модули, о которых речь. Сумма — только с сервера.</summary>
+/// 2026-12-13 (оплата модуля по QR): HasPay — в ответе 402 есть поле pay (сумма, дни, предупреждение): сервер умеет счёт ELQR на модуль, оплату можно вести в программе. Нет поля (старый сервер) — false, оплата через поддержку.
+public sealed record ModulePaymentInfo(decimal? Amount, string? Currency, IReadOnlyList<string> Modules, bool HasPay = false);
+
+/// <summary>Итог «Включить» / «Выключить» модуль. Detail — текст сервера, если он есть. Payment — только при <see cref="ModuleChangeStatus.PaymentRequired"/>.</summary>
+public sealed record ModuleChangeResult(ModuleChangeStatus Status, string? Detail = null, ModulePaymentInfo? Payment = null);
 
 /// <summary>
 /// 2026-11-21 (ответ Умара 20.11, В.16 / В.21 / В.23): реестр модулей компании с сервера — GET/PUT users/company/modules/, DELETE users/company/tariff/modules/{code}/.
@@ -261,6 +268,9 @@ public static class CompanyModules
         return item.Source is "added" or "trial" || profileDefault; // 2026-11-21: проба (trial) — как добавленный владельцем
     }
 
+    /// <summary>2026-12-12: модуль не включён и сервер требует оплаты перед подключением (items[].payment_required). Включённые и модули без признака — false.</summary>
+    public static bool IsPaymentRequired(string id) => Current()?.Snap.Item(id) is { PaymentRequired: true, Enabled: false };
+
     /// <summary>Владелец убрал модуль (source = removed): функция выключена, даже если у кассы остался старый признак или есть данные.</summary>
     public static bool IsRemoved(string id) => Current()?.Snap.Item(id) is { Source: "removed" };
 
@@ -329,6 +339,10 @@ public static class CompanyModules
         }
     }
 
+    // 2026-12-10 (аудит Android, п. 5.4): файл переписывался при каждом ответе сервера (1–2 раза в минуту), хотя содержимое то же — износ eMMC терминала и паузы ввода-вывода.
+    // Помним, что записали в последний раз (путь + аккаунт + etag + профиль + тело ответа); то же самое и файл на месте — не пишем.
+    private static string? _lastSavedKey;
+
     private static void SaveToDisk(Entry entry, JsonElement raw)
     {
         if (!HasAccount(entry.Account))
@@ -338,6 +352,9 @@ public static class CompanyModules
             try
             {
                 var path = FilePath;
+                var key = string.Join("|", path, DiskKey(entry.Account), entry.Etag ?? "", entry.SeenProfile ?? "", raw.GetRawText());
+                if (string.Equals(key, _lastSavedKey, StringComparison.Ordinal) && File.Exists(path))
+                    return;
                 var accounts = new JsonObject();
                 try
                 {
@@ -356,6 +373,7 @@ public static class CompanyModules
                 };
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
                 AtomicFile.WriteAllText(path, new JsonObject { ["accounts"] = accounts }.ToJsonString());
+                _lastSavedKey = key;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or JsonException)
             {
@@ -506,7 +524,7 @@ public static class CompanyModules
         var entry = new Entry { Account = account, Snap = snap, Etag = string.IsNullOrWhiteSpace(etag) ? null : etag, SeenProfile = prev?.SeenProfile };
         var changed = prev is null || prev.Snap.Version != snap.Version || !prev.Snap.Enabled.SetEquals(snap.Enabled)
                       || !string.Equals(CanonProfile(prev.Snap.Profile), CanonProfile(snap.Profile), StringComparison.Ordinal)
-                      || prev.Snap.Items.Count != snap.Items.Count || prev.Snap.Items.Zip(snap.Items).Any(z => z.First.Enabled != z.Second.Enabled || z.First.Source != z.Second.Source);
+                      || prev.Snap.Items.Count != snap.Items.Count || prev.Snap.Items.Zip(snap.Items).Any(z => z.First.Enabled != z.Second.Enabled || z.First.Source != z.Second.Source || z.First.PaymentRequired != z.Second.PaymentRequired); // 2026-12-12: payment_required меняет кнопку плитки
         _cur = entry;
         Volatile.Write(ref _diskTriedFor, account);
         var adopted = ReconcileProfile(entry);
@@ -643,6 +661,8 @@ public static class CompanyModules
                 await RefreshAsync(api, force: true, CancellationToken.None).ConfigureAwait(false);
                 return new ModuleChangeResult(ModuleChangeStatus.AlreadyActive);
             }
+            if (TryPaymentRequired(ex) is { } payment) // 2026-12-11: и на пробе сервер может ответить 402 payment_required
+                return payment;
             if (ex.StatusCode == 403 || raw.Contains("permission_denied", StringComparison.OrdinalIgnoreCase))
                 return new ModuleChangeResult(ModuleChangeStatus.Forbidden);
             if (raw.Contains("module_unknown", StringComparison.OrdinalIgnoreCase))
@@ -658,6 +678,44 @@ public static class CompanyModules
         {
             return new ModuleChangeResult(ModuleChangeStatus.NoConnection);
         }
+    }
+
+    /// <summary>2026-12-11 (ответ Умара 11.12): 402 {"code":"payment_required","amount":"100.00","currency":"KGS","modules":[...],"detail":"..."} — модуль подключается после оплаты.
+    /// null — это не такой отказ (402 без кода остаётся «не по тарифу»). Сумма и валюта — как прислал сервер, ничего не досчитываем.</summary>
+    internal static ModuleChangeResult? TryPaymentRequired(ApiException ex)
+    {
+        var p = ex.Payload is { ValueKind: JsonValueKind.Object } obj ? obj : (JsonElement?)null;
+        var code = p is { } po && po.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+        if (!string.Equals(code?.Trim(), "payment_required", StringComparison.OrdinalIgnoreCase))
+            return null;
+        decimal? amount = null;
+        string? currency = null;
+        var modules = new List<string>();
+        var hasPay = false;
+        if (p is { } body)
+        {
+            // 2026-12-13: pay — объект {amount, days, notice…} (имена полей не фиксируем, читаем только сам факт); null / false / пусто — нет
+            hasPay = body.TryGetProperty("pay", out var payEl) && payEl.ValueKind is JsonValueKind.Object or JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True
+                && !(payEl.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(payEl.GetString()));
+            if (body.TryGetProperty("amount", out var a))
+            {
+                var text = a.ValueKind switch { JsonValueKind.String => a.GetString(), JsonValueKind.Number => a.GetRawText(), _ => null };
+                if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed))
+                    amount = parsed;
+            }
+            if (body.TryGetProperty("currency", out var cur) && cur.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(cur.GetString()))
+                currency = cur.GetString()!.Trim();
+            if (body.TryGetProperty("modules", out var mods) && mods.ValueKind == JsonValueKind.Array)
+                foreach (var m in mods.EnumerateArray())
+                {
+                    var id = m.ValueKind == JsonValueKind.String ? m.GetString()
+                        : m.ValueKind == JsonValueKind.Object ? (m.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString()
+                            : m.TryGetProperty("code", out var cd) && cd.ValueKind == JsonValueKind.String ? cd.GetString() : null) : null;
+                    if (!string.IsNullOrWhiteSpace(id))
+                        modules.Add(id!.Trim());
+                }
+        }
+        return new ModuleChangeResult(ModuleChangeStatus.PaymentRequired, TariffCustomRules.ServerText(ex), new ModulePaymentInfo(amount, currency, modules, hasPay));
     }
 
     private static async Task<ModuleChangeResult> ChangeAsync(string id, bool enable, CancellationToken ct)
@@ -717,6 +775,8 @@ public static class CompanyModules
                     _ = RefreshAsync(api, force: true, CancellationToken.None); // уже выключен — цель достигнута
                     return new ModuleChangeResult(ModuleChangeStatus.Ok);
                 }
+                if (TryPaymentRequired(ex) is { } payment) // 2026-12-11: 402 payment_required — раньше уходил в PlanNotAllowed
+                    return payment;
                 if (ex.StatusCode == 402 || raw.Contains("plan_not_allowed", StringComparison.OrdinalIgnoreCase)) // 2026-12-03
                     return new ModuleChangeResult(ModuleChangeStatus.PlanNotAllowed, TariffCustomRules.ServerText(ex));
                 if (ex.StatusCode == 403 || raw.Contains("permission_denied", StringComparison.OrdinalIgnoreCase))
@@ -749,6 +809,9 @@ public static class CompanyModules
             "The NurCRM server refused: on your plan this feature is not open on the server — write to support.",
             "NurCRM sunucusu izin vermedi: tarifenizde bu özellik sunucuda açık değil — destekle iletişime geçin.",
             "NurCRM serveri ruxsat bermadi: tarifingizda bu funksiya serverda ochiq emas — qo'llab-quvvatlashga yozing."),
+        // 2026-12-11: без названия и суммы (их знает окно Маркетплейса — MarketplaceFuncModules.PaymentRequiredText); для общих мест вывода
+        ModuleChangeStatus.PaymentRequired => Tr.T("Модуль подключается после оплаты. Оплатите и напишите в поддержку — модуль включит NurCRM.", "Модуль төлөмдөн кийин туташтырылат. Төлөп, колдоо кызматына жазыңыз — модулду NurCRM күйгүзөт.",
+            "The module is connected after payment. Pay and write to support — NurCRM will turn the module on.", "Modül ödemeden sonra bağlanır. Ödeyin ve destek ekibine yazın — modülü NurCRM açar.", "Modul to'lovdan keyin ulanadi. To'lang va qo'llab-quvvatlashga yozing — modulni NurCRM yoqadi."),
         ModuleChangeStatus.NoConnection => Tr.T("Нет связи с сервером — повторите, когда появится интернет.", "Сервер менен байланыш жок — интернет пайда болгондо кайра аракет кылыңыз.",
             "No connection to the server — try again when you are online.", "Sunucuyla bağlantı yok — internet geldiğinde tekrar deneyin.", "Server bilan aloqa yo'q — internet paydo bo'lganda qayta urinib ko'ring."),
         ModuleChangeStatus.UnknownModule => Tr.T("Сервер не знает этот модуль — обновите программу или обратитесь в поддержку.", "Сервер бул модулду билбейт — программаны жаңыртыңыз же колдоо кызматына кайрылыңыз.",

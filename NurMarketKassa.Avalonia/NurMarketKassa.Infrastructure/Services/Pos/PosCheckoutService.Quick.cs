@@ -62,6 +62,21 @@ public sealed partial class PosCheckoutService
         _quickKeyWithoutPrepayMethod = false;
     }
 
+    /// <summary>2026-12-10: в снимке чека лежит promo_code серверного купона (его кладёт касса на время оплаты) — чек можно провести только быстрым путём, где сервер сам считает скидку.</summary>
+    private bool HasServerCoupon => _cart.HasCart && QuickCheckoutBody.PromoCodeFrom(_cart.Root) is not null;
+
+    private static string CouponStopPrefix() => Tr.T("Оплата не проведена, купон снят из чека. ", "Төлөм өткөрүлгөн жок, купон чектен алынды. ",
+        "The payment was not made; the coupon was removed from the receipt. ", "Ödeme yapılmadı, kupon fişten kaldırıldı. ", "To'lov o'tkazilmadi, kupon chekdan olib tashlandi. ");
+
+    /// <summary>2026-12-10 (аудит 10.12, дыра 1): быстрый путь чек с серверным купоном не взял (нет связи/смена без сервера/выключатель/итог не сошёлся) — старый путь скидку купона провёл бы как ручную.
+    /// Продажа не проводится: купон снимается из чека, кассир решает, продавать ли без него.</summary>
+    private PosCheckoutResult CouponNeedsServerFailure() =>
+        PosCheckoutResult.CouponFailure(CouponStopPrefix() + Tr.T("Скидочный купон проверяет только сервер, а сейчас оплата с ним невозможна (нет связи или быстрая оплата недоступна). Продайте без купона или повторите, когда связь появится.",
+            "Арзандатуу купонун сервер гана текшерет, азыр аны менен төлөө мүмкүн эмес (байланыш жок же ылдам төлөм жеткиликсиз). Купонсуз сатыңыз же байланыш пайда болгондо кайталаңыз.",
+            "Only the server can verify a discount coupon, and paying with it is not possible right now (no connection or fast payment is unavailable). Sell without the coupon or retry when the connection is back.",
+            "İndirim kuponunu yalnızca sunucu doğrular ve şu anda onunla ödeme mümkün değil (bağlantı yok veya hızlı ödeme kullanılamıyor). Kuponsuz satın veya bağlantı gelince tekrar deneyin.",
+            "Chegirma kuponini faqat server tekshiradi, hozir u bilan to'lash mumkin emas (aloqa yo'q yoki tezkor to'lov mavjud emas). Kuponsiz soting yoki aloqa tiklanganda qayta urining."));
+
     /// <summary>null — быстрый путь не применим или сервер отказал по существу: вызывающий идёт
     /// старым путём. Иначе — окончательный результат оплаты.</summary>
     /// <param name="cancellationToken">Отмена кассиром/окном.</param>
@@ -116,7 +131,25 @@ public sealed partial class PosCheckoutService
         // перенесёт чек в серверную корзину и сверит её итог с окном оплаты ещё до проведения
         // продажи (CheckoutAsync), а при расхождении остановит оплату с понятным кассиру текстом.
         var bodyTotal = QuickCheckoutBody.ComputeTotal(body);
+        // 2026-12-10 (аудит 10.12, дыра 1): с promo_code скидки на чек в теле нет (её считает сервер), и итог тела всегда больше итога окна оплаты — проверка ниже отправляла КАЖДЫЙ чек с серверным
+        // купоном старым путём со скидкой как с ручной. Итог со скидкой купона — итог снимка чека; расхождение с сервером ловит expected_total (409 total_mismatch).
+        // 2026-12-11 (аудит 11.12, блокер 6): без признака pos_quote (нет expected_total) итог с купоном никто не сверял — теперь сверяем итог тела со скидкой купона, посчитанный кассой
+        // (QuickCheckoutBody.TryGetCouponLocalTotal: позиции тела, их скидки и акции + скидка купона), с итогом окна оплаты. Не сошлось — продажа не уходит (ниже).
+        var couponInBody = body.ContainsKey(QuickCheckoutBody.PromoCodeField);
+        if (couponInBody)
+            bodyTotal = QuickCheckoutBody.TryGetCouponLocalTotal(body, out var couponLocalTotal) ? couponLocalTotal : total;
         var expectedTotal = request.ExpectedTotal ?? total;
+        if (couponInBody && Math.Abs(bodyTotal - expectedTotal) > TotalTolerance)
+        {
+            // Старый путь чек с купоном не проводит (PosCheckoutService: HasServerCoupon), поэтому сразу понятный отказ: оплата не проведена, купон снимается, деньги не берём.
+            PosLogger.Log($"PAY quick: итог с купоном {bodyTotal:0.00} ≠ итог окна оплаты {expectedTotal:0.00} (снимок чека {total:0.00}) — продажа с купоном не отправлена.", "WARNING");
+            return PosCheckoutResult.CouponFailure(CouponStopPrefix() + Tr.T(
+                $"Итог чека с купоном ({bodyTotal:0.00} сом) не совпал с итогом окна оплаты ({expectedTotal:0.00} сом). Отсканируйте купон заново и повторите оплату.",
+                $"Купон менен чектин жыйынтыгы ({bodyTotal:0.00} сом) төлөм терезесиндеги жыйынтыкка ({expectedTotal:0.00} сом) дал келген жок. Купонду кайра сканерлеп, төлөмдү кайталаңыз.",
+                $"The receipt total with the coupon ({bodyTotal:0.00} som) does not match the payment window total ({expectedTotal:0.00} som). Scan the coupon again and repeat the payment.",
+                $"Kuponlu fiş toplamı ({bodyTotal:0.00} som) ödeme penceresindeki toplamla ({expectedTotal:0.00} som) uyuşmadı. Kuponu yeniden okutup ödemeyi tekrarlayın.",
+                $"Kuponli chek jami ({bodyTotal:0.00} so'm) to'lov oynasidagi jamiga ({expectedTotal:0.00} so'm) mos kelmadi. Kuponni qayta skanerlab, to'lovni takrorlang."));
+        }
         if (Math.Abs(bodyTotal - expectedTotal) > TotalTolerance)
         {
             PosLogger.Log(
@@ -218,6 +251,7 @@ public sealed partial class PosCheckoutService
         // 2026-11-28 (ответ Умара 28.11): 409 in_progress (+ Retry-After: 1) — сервер ещё выполняет первый запрос с этим ключом. Повторяем тем же ключом через Retry-After, до трёх раз сверх обычных
         // попыток; это не авария сервера и не повод класть чек в очередь сразу (см. CheckoutIdempotency).
         var inProgressGiveUp = false;
+        var couponRefusedOnRetry = false; // 2026-12-11 (аудит 11.12, блокер 2)
         for (var attempt = 1; attempt <= 3 && !done && !deferNow; attempt++)
         {
             // 409 price_changed верим только на самую первую отправку этого ключа: на повтор после обрыва/таймаута продажа с ним уже могла пройти.
@@ -284,6 +318,28 @@ public sealed partial class PosCheckoutService
                 var ownerCanOverride = EmployeeAccessGate.CurrentUserIsOwnerOrAdmin();
                 var text = ServerErrorCodes.HardwareFriendly(ex, ownerCanOverride) ?? PaymentErrorMessages.ForCashier(ex);
                 return ServerErrorCodes.IsCreditLimitExceeded(ex) ? PosCheckoutResult.CreditLimitFailure(text) : PosCheckoutResult.Failed(text);
+            }
+            // 2026-12-11 (аудит 11.12, блокер 2): отказу по купону верим только на самую первую отправку ключа — как отказу по цене (priceRefusalIsFinal).
+            catch (ApiException ex) when (priceRefusalIsFinal && HasServerCoupon && CouponsApi.CouponReason(ex) is not null)
+            {
+                // 2026-12-10 (аудит 10.12, дыра 1): сервер отказал по купону (coupon_used/expired/wrong_client…, в том числе 409 — иначе он считался бы «временным» и чек ушёл бы в очередь со скидкой купона).
+                // Продажа не проведена (проведённая вернулась бы 200-повтором), на старый путь и в очередь не уходим: купон снимается из чека, кассир решает, продавать ли без него.
+                var couponReason = CouponsApi.CouponReason(ex)!;
+                ForgetQuickKey();
+                ClearInFlight(key);
+                PosLogger.Log($"PAY quick: сервер отказал по купону ({ex.StatusCode}, {couponReason}) — продажа не проведена, купон снимается из чека. {DescribeQuickError(ex)}", "WARNING");
+                return PosCheckoutResult.CouponFailure(CouponStopPrefix() + CouponsApi.MessageFor(couponReason));
+            }
+            catch (ApiException ex) when (HasServerCoupon && CouponsApi.CouponReason(ex) is not null)
+            {
+                // 2026-12-11 (аудит 11.12, блокер 2): «купон использован» на ПОВТОРЕ ключа не доказывает «продажи нет»: первая отправка могла пройти (ответ потерялся) и сама погасить купон,
+                // а сервер проверил купон раньше ключа. Раньше касса писала «оплата не проведена, купон снят» — кассир продавал второй раз. Теперь как у остальных 4xx на повторе:
+                // исход неизвестен, тот же ключ — в очередь (досылка получит «replayed» или отдаст чек на проверку) или запись «неясная оплата» для «в долг»/смешанной. Второй продажи нет.
+                transient = ex;
+                maybeProcessed = true;
+                couponRefusedOnRetry = true;
+                PosLogger.Log($"PAY quick: отказ по купону ({ex.StatusCode}, {CouponsApi.CouponReason(ex)}) на повтор уже отправленного ключа — исход неизвестен, только тот же ключ. {DescribeQuickError(ex)}", "WARNING");
+                break;
             }
             catch (ApiException ex) when (ServerErrorCodes.IsSerialError(ex))
             {
@@ -363,6 +419,14 @@ public sealed partial class PosCheckoutService
                 // не создано: при уже проведённом ключе сервер ответил бы 200-повтором.
                 ForgetQuickKey();
                 ClearInFlight(key); // 2026-10-29 (В-1): исход определён — отказ по существу
+                // 2026-12-10 (аудит 10.12, дыра 1): в чеке серверный купон (promo_code), отказ не про купон (отказ про купон разобран выше) — старый путь потерял бы promo_code и провёл бы скидку
+                // как ручную. Продажу не проводим: кассиру — понятный текст, купон остаётся.
+                if (HasServerCoupon)
+                {
+                    PosLogger.Log($"PAY quick: сервер отказал ({ex.StatusCode}) при купоне в чеке — продажа не проведена, на старый путь со скидкой не уходим. {DescribeQuickError(ex)}", "WARNING");
+                    return PosCheckoutResult.Failed(PaymentErrorMessages.ForCashier(ex));
+                }
+
                 PosLogger.Log(
                     $"PAY quick: отказ {ex.StatusCode} за {sw.ElapsedMilliseconds} мс — старый путь. {DescribeQuickError(ex)}",
                     "PAYMENT");
@@ -445,7 +509,7 @@ public sealed partial class PosCheckoutService
             }
 
             // 2026-11-28 (ответ Умара): 409 in_progress / idempotency_conflict — сервер жив и ответил по существу (занят нашим же прошлым запросом / не принял другое тело): аварию не объявляем.
-            if (!throttledOnly && !CheckoutIdempotency.IsIdempotency409(transient)
+            if (!throttledOnly && !CheckoutIdempotency.IsIdempotency409(transient) && !couponRefusedOnRetry // 2026-12-11: отказ по купону — сервер жив, не авария
                 && (transient is not ApiException { StatusCode: >= 400 and < 500 } refused || IsQuickTransientStatus(refused.StatusCode)))
                 ServerOutageMonitor.ReportFailure(Tr.T("оплата", "төлөм", "payment", "ödeme", "to'lov"),
                     budgetExpired
@@ -465,7 +529,13 @@ public sealed partial class PosCheckoutService
                 return SaveUnknownQuickCheckout(request, key, fingerprint);
             // 2026-11-02 (К2-14): «в долг» при отказе соединения (запрос точно не уходил) — сразу офлайн-долг по кэшу клиентов; «смешанная» получит своё понятное «недоступна без связи».
             var notSentDebt = !IsQueueablePayment(request.PaymentMethod) && !maybeProcessed;
-            var reason = deferNow
+            var reason = couponRefusedOnRetry
+                ? Tr.T("Сервер ответил отказом по купону на повторную отправку, но первая отправка этого чека могла пройти. Чек поставлен в очередь тем же ключом: второй продажи не будет, если исход не подтвердится — чек попадёт в «Требует проверки».",
+                    "Сервер кайра жөнөтүүгө купон боюнча баш тартты, бирок бул чектин биринчи жөнөтүлүшү өтүп кетиши мүмкүн. Чек ошол эле ачкыч менен кезекке коюлду: экинчи сатуу болбойт, натыйжа такталбаса — чек «Текшерүү керек» бөлүмүнө түшөт.",
+                    "The server refused the coupon on the repeated submission, but the first submission of this receipt may have gone through. The receipt was queued with the same key: there will be no second sale; if the outcome is not confirmed, the receipt goes to “Needs review”.",
+                    "Sunucu tekrar gönderimde kuponu reddetti, ancak bu fişin ilk gönderimi geçmiş olabilir. Fiş aynı anahtarla kuyruğa alındı: ikinci satış olmayacak; sonuç doğrulanmazsa fiş «Kontrol gerekli» bölümüne düşer.",
+                    "Server takroriy yuborishda kuponni rad etdi, lekin bu chekning birinchi yuborilishi o'tgan bo'lishi mumkin. Chek o'sha kalit bilan navbatga qo'yildi: ikkinchi sotuv bo'lmaydi; natija tasdiqlanmasa, chek «Tekshirish kerak» bo'limiga tushadi.")
+                : deferNow
                 ? Tr.T("Сервер был занят (429) — чек отложен в очередь по выбору кассира.", "Сервер бош эмес болчу (429) — чек кассирдин тандоосу боюнча кезекке коюлду.",
                     "The server was busy (429) — the receipt was deferred to the queue at the cashier's choice.", "Sunucu meşguldü (429) — fiş kasiyerin tercihiyle kuyruğa alındı.",
                     "Server band edi (429) — chek kassir tanloviga ko'ra navbatga qo'yildi.")
@@ -520,6 +590,8 @@ public sealed partial class PosCheckoutService
         // сумму (например, акцию или цену товара поменяли на сайте за минуты до оплаты и касса ещё
         // не подтянула каталог), молчать нельзя: кассир взял деньги по окну оплаты.
         string? mismatchWarning = null;
+        if (couponInBody && serverTotal is null)
+            PosLogger.Log("PAY quick: продажа с купоном проведена, но сервер не прислал total — итог со скидкой купона сверить нельзя (сверено до отправки).", "WARNING"); // 2026-12-11: аудит 11.12, блокер 6
         if (serverTotal is { } serverSum && Math.Abs((double)serverSum - expectedTotal) > TotalTolerance)
         {
             var server = (double)serverSum;
@@ -577,6 +649,12 @@ public sealed partial class PosCheckoutService
             return "автономно/авария — офлайн-путь";
         if (request.DeferToQueue)
             return "кассир отложил чек";
+        if (HasServerCoupon)
+            return "серверный купон: ответ сервера нужен до приёма денег"; // 2026-12-10: отказ купона при фоновой досылке оставил бы оплаченный чек без продажи
+        // 2026-12-11 (аудит 11.12, п. 2): запись фоновой отправки создаётся с QuickCheckoutAttempted ДО запроса — отказ сервера по формату sale_package на первой отправке
+        // ушёл бы в «Требует проверки» вместо старого пути. Пока путь «поштучно из пачки одним запросом» не проверен вживую — такие чеки ждут ответ сервера прежним путём.
+        if (QuickCheckoutBody.HasSalePackageLine(cartJson))
+            return "поштучно из пачки — ответ сервера нужен до приёма денег";
         if (!string.IsNullOrWhiteSpace(request.ClientObjectId) || request.OverrideCreditLimit)
             return "объект прораба / сверх лимита — только онлайн";
         if (string.Equals(_quickKeyMaybeSent, key, StringComparison.Ordinal))

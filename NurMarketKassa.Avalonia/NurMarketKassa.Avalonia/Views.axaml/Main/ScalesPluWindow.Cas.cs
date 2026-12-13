@@ -48,11 +48,11 @@ public partial class ScalesPluWindow
         var (amount, units) = CasBarcodeFormat.SampleAmount((decimal)(row?.Price ?? 100), grams, s.PricePoint); // 2026-11-14: расчёт вынесен из окна
         var sample = CasBarcodeFormat.BuildSample(format, s.BarcodePrefix, code, byWeight ? grams : units);
         var name = row?.Name ?? "";
-        var head = Tr.T($"Штрих-код на этикетке CAS для «{name}» (0,392 кг): {sample ?? "—"} — формат на весах {format}, префикс (отдел) {s.BarcodePrefix:00}. ",
-            $"«{name}» үчүн CAS этикеткасындагы штрих-код (0,392 кг): {sample ?? "—"} — таразадагы формат {format}, префикс (бөлүм) {s.BarcodePrefix:00}. ",
-            $"CAS label barcode for “{name}” (0.392 kg): {sample ?? "—"} — scale format {format}, prefix (department) {s.BarcodePrefix:00}. ",
-            $"“{name}” için CAS etiket barkodu (0,392 kg): {sample ?? "—"} — tartı biçimi {format}, önek (reyon) {s.BarcodePrefix:00}. ",
-            $"«{name}» uchun CAS yorlig‘idagi shtrix-kod (0,392 kg): {sample ?? "—"} — tarozi formati {format}, prefiks (bo‘lim) {s.BarcodePrefix:00}. ");
+        var head = Tr.T($"Штрих-код на этикетке CAS для «{name}» (0,392 кг): {sample ?? "—"} — формат на весах {format}, префикс {s.BarcodePrefix:00}. ",
+            $"«{name}» үчүн CAS этикеткасындагы штрих-код (0,392 кг): {sample ?? "—"} — таразадагы формат {format}, префикс {s.BarcodePrefix:00}. ",
+            $"CAS label barcode for “{name}” (0.392 kg): {sample ?? "—"} — scale format {format}, prefix {s.BarcodePrefix:00}. ",
+            $"“{name}” için CAS etiket barkodu (0,392 kg): {sample ?? "—"} — tartı biçimi {format}, önek {s.BarcodePrefix:00}. ",
+            $"«{name}» uchun CAS yorlig‘idagi shtrix-kod (0,392 kg): {sample ?? "—"} — tarozi formati {format}, prefiks {s.BarcodePrefix:00}. ");
         if (sample is null)
         {
             BarcodeExampleText.Text = head + "⚠ " + Tr.T("код или значение не помещаются в поля формата — весы напечатают этикетку без штрихкода.",
@@ -68,8 +68,22 @@ public partial class ScalesPluWindow
 
     // ------------------------------------------------------------------ сборка карточек
 
+    /// <summary>2026-12-12: одна карточка PLU из настроек CAS. Отдел — «Отдел на весах» (<see cref="CasScaleSettings.Department"/>), а не префикс штрихкода: раньше уходил префикс (20), весы CAS искали товар в своём отделе (1) и писали «данных нет».
+    /// Вынесено отдельно, чтобы это проверял тест.</summary>
+    public static CasPlu MakeCasRecord(CasScaleSettings s, int plu, int itemCode, string name, bool weighed, decimal price) => new()
+    {
+        Department = s.Department,
+        PluNumber = plu,
+        ItemCode = itemCode,
+        Name = name,
+        Weighed = weighed,
+        UnitPriceUnits = CasBarcodeFormat.ToUnits(price, s.PricePoint),
+        BarcodeNumber = s.BarcodeNumber,
+        LabelNumber = s.LabelNumber,
+    };
+
     /// <summary>Собирает карточки PLU: номер — закреплённый за товаром, код в штрихкоде — колонка «Код в ШК» (проверена CheckSendBatch: не чужой товар на кассе, помещается в поле «I» формата),
-    /// отдел — префикс штрихкода из настроек, цена — в наименьших единицах весов (по «Знакам в цене»). Цена выше предела весов — товар не отправляется и называется; прочие ошибки останавливают отправку целиком.</summary>
+    /// отдел — «Отдел на весах» из настроек, цена — в наименьших единицах весов (по «Знакам в цене»). Цена выше предела весов — товар не отправляется и называется; прочие ошибки останавливают отправку целиком.</summary>
     private (List<CasPlu> Records, List<string> Ids, Dictionary<string, ScaleSentPlu> Written, List<string> Problems, string PriceNote) BuildCasRecords(List<string> selectedIds)
     {
         var s = CasScaleSettings.Current;
@@ -90,17 +104,7 @@ public partial class ScalesPluWindow
             if (!byId.TryGetValue(id, out var product) || batchProblems.ContainsKey(id) || !numbers.TryGetValue(id, out var plu))
                 continue;
             var price = (decimal)LocalCartService.ParsePrice(product.PriceLine);
-            var record = new CasPlu
-            {
-                Department = s.BarcodePrefix,
-                PluNumber = plu,
-                ItemCode = (int)Math.Clamp(codes[id], 0, 999_999),
-                Name = product.Title,
-                Weighed = product.IsWeighted,
-                UnitPriceUnits = CasBarcodeFormat.ToUnits(price, s.PricePoint),
-                BarcodeNumber = s.BarcodeNumber,
-                LabelNumber = s.LabelNumber,
-            };
+            var record = MakeCasRecord(s, plu, (int)Math.Clamp(codes[id], 0, 999_999), product.Title, product.IsWeighted, price);
             var problem = CasProtocol.Validate(record);
             if (problem == CasPluProblem.PriceDoesNotFit)
             {
@@ -133,11 +137,18 @@ public partial class ScalesPluWindow
         return (records, ids, written, problems, priceNote);
     }
 
+    /// <summary>2026-12-12: куда записались карточки — весы ищут товар в своём текущем отделе, при несовпадении пишут «данных нет».</summary>
+    private static string CasDepartmentNote(int department) => Tr.T($"Записано в отдел {department} (на весах должен быть выбран этот же отдел).",
+        $"{department}-бөлүмгө жазылды (таразада ушул эле бөлүм тандалган болушу керек).",
+        $"Written to department {department} (the same department must be selected on the scale).",
+        $"{department} numaralı reyona yazıldı (tartıda aynı reyon seçili olmalı).",
+        $"{department}-bo‘limga yozildi (tarozida aynan shu bo‘lim tanlangan bo‘lishi kerak).");
+
     private static string CasProblemText(CasPluProblem problem) => problem switch
     {
         CasPluProblem.BadPluNumber => Tr.T($"номер PLU должен быть от 1 до {CasProtocol.MaxPluNumber}", $"PLU номери 1ден {CasProtocol.MaxPluNumber}гө чейин болушу керек", $"the PLU number must be 1 to {CasProtocol.MaxPluNumber}", $"PLU numarası 1 ile {CasProtocol.MaxPluNumber} arasında olmalı", $"PLU raqami 1 dan {CasProtocol.MaxPluNumber} gacha bo‘lishi kerak"),
         CasPluProblem.BadItemCode => Tr.T("код в штрихкоде — до 6 цифр", "штрих-коддогу код — 6 санга чейин", "the code in the barcode is up to 6 digits", "barkoddaki kod en fazla 6 hane", "shtrix-koddagi kod — 6 raqamgacha"),
-        CasPluProblem.BadDepartment => Tr.T("отдел (префикс штрихкода) — от 1 до 99", "бөлүм (штрих-код префикси) — 1ден 99го чейин", "the department (barcode prefix) must be 1 to 99", "reyon (barkod öneki) 1 ile 99 arasında olmalı", "bo‘lim (shtrix-kod prefiksi) — 1 dan 99 gacha"),
+        CasPluProblem.BadDepartment => Tr.T("«Отдел на весах» — от 1 до 99", "«Таразадагы бөлүм» — 1ден 99го чейин", "the “Department on the scale” must be 1 to 99", "«Tartıdaki reyon» 1 ile 99 arasında olmalı", "«Tarozidagi bo‘lim» — 1 dan 99 gacha"),
         CasPluProblem.BadBarcodeNumber => Tr.T("номер формата штрихкода — от 0 до 99", "штрих-код форматынын номери — 0дөн 99го чейин", "the barcode format number must be 0 to 99", "barkod biçimi numarası 0 ile 99 arasında olmalı", "shtrix-kod formati raqami — 0 dan 99 gacha"),
         _ => problem.ToString(),
     };
@@ -263,7 +274,7 @@ public partial class ScalesPluWindow
                     $"Accepted by the scale: {result.Sent} of {records.Count}. Sending to a live CAS scale has not been verified yet — look at the item on the scale (name, price), print a trial label and scan it at the till. Exchange log: {CasScaleService.ExchangeLogPath}.",
                     $"Tartı kabul etti: {result.Sent} / {records.Count}. Canlı CAS tartıya gönderim henüz doğrulanmadı — ürüne tartıda bakın (ad, fiyat), deneme etiketi basıp kasada okutun. İletişim günlüğü: {CasScaleService.ExchangeLogPath}.",
                     $"Tarozi qabul qildi: {records.Count} dan {result.Sent}. Jonli CAS taroziga yuborish hali tekshirilmagan — tovarni tarozida ko‘ring (nomi, narxi), sinov yorlig‘ini chop etib, kassada skanerlang. Almashuv jurnali: {CasScaleService.ExchangeLogPath}.")
-                    + movedNote + _codeReplaceNote;
+                    + " " + CasDepartmentNote(s.Department) + movedNote + _codeReplaceNote;
             }
             else
             {
@@ -272,7 +283,7 @@ public partial class ScalesPluWindow
                     $"Sending did not finish: {CasErrorText(result.Error, result.ScaleErrorNumber)}. Accepted by the scale: {result.Sent} of {records.Count}",
                     $"Gönderim tamamlanmadı: {CasErrorText(result.Error, result.ScaleErrorNumber)}. Tartının kabul ettiği: {result.Sent} / {records.Count}",
                     $"Yuborish tugamadi: {CasErrorText(result.Error, result.ScaleErrorNumber)}. Tarozi qabul qildi: {records.Count} dan {result.Sent}")
-                    + Tr.T(". Журнал обмена: ", ". Алмашуу журналы: ", ". Exchange log: ", ". İletişim günlüğü: ", ". Almashuv jurnali: ") + CasScaleService.ExchangeLogPath + movedNote;
+                    + Tr.T(". Журнал обмена: ", ". Алмашуу журналы: ", ". Exchange log: ", ". İletişim günlüğü: ", ". Almashuv jurnali: ") + CasScaleService.ExchangeLogPath + " " + CasDepartmentNote(s.Department) + movedNote;
             }
             if (priceNote.Length > 0)
             {
@@ -334,7 +345,7 @@ public partial class ScalesPluWindow
         }
         catch (Exception ex)
         {
-            StatusText.Text = Tr.T($"Не удалось сохранить файл: {ex.Message}", $"Файлды сактоо мүмкүн болгон жок: {ex.Message}", $"Could not save the file: {ex.Message}", $"Dosya kaydedilemedi: {ex.Message}", $"Faylni saqlab bo‘lmadi: {ex.Message}");
+            StatusText.Text = Tr.T($"Не удалось сохранить файл: {ServerOutageMonitor.FileFailureText(ex)}", $"Файлды сактоо мүмкүн болгон жок: {ServerOutageMonitor.FileFailureText(ex)}", $"Could not save the file: {ServerOutageMonitor.FileFailureText(ex)}", $"Dosya kaydedilemedi: {ServerOutageMonitor.FileFailureText(ex)}", $"Faylni saqlab bo‘lmadi: {ServerOutageMonitor.FileFailureText(ex)}");
             return;
         }
         PosLogger.Log($"CAS: файл для CL-Works: {records.Count} товаров, {(s.CsvUtf8 ? "UTF-8" : "Windows-1251")}, разделитель цены «{s.DecimalSeparatorChar}»", "SCALES");

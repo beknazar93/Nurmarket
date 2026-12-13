@@ -107,7 +107,7 @@ public sealed class ScalesGateUiTests : IDisposable
     // ── окно блокировки ───────────────────────────────────────────────────────────
 
     [AvaloniaTheory]
-    [InlineData("start", "Старт")]
+    // 2026-12-12 (решение владельца): «Старт» убран — одни весы там бесплатны (см. StartPlan_* ниже)
     [InlineData("mini", "Мини")]
     [InlineData("custom", "Своё")]
     public async Task LockWindow_ShowsPlan_ThreeButtons_NoPrice_WhenServerHasNone(string code, string planName)
@@ -155,7 +155,7 @@ public sealed class ScalesGateUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         IsOwnerProp.SetValue(null, true);
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини"); // 2026-12-12: на «Старте» одни весы бесплатны — окно «закрыто» проверяем на «Мини»
         AddonsWithoutScales();
         TariffApi.SetCatalogForTests(CatalogWithScales(2500m, 650m)); // серверная цена, не та, что раньше была вписана в код (1500 + 400)
         var host = Host();
@@ -237,7 +237,7 @@ public sealed class ScalesGateUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
         IsOwnerProp.SetValue(null, true);
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини"); // 2026-12-12: см. выше
         AddonsWithoutScales();
         var host = Host();
         UiRobot.Reset(host);
@@ -326,7 +326,7 @@ public sealed class ScalesGateUiTests : IDisposable
         bool IsBlocked() => (bool)blocked.Invoke(null, null)!;
         CatalogCacheService.Products.Should().NotBeEmpty("в каталоге стенда есть товары");
 
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини"); // 2026-12-12: на «Старте» одни весы открыты
         AddonsWithoutScales();
         IsBlocked().Should().BeTrue("дополнение не подключено — автоотправка стоит");
         IsBlocked().Should().BeTrue();
@@ -349,7 +349,7 @@ public sealed class ScalesGateUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         IsOwnerProp.SetValue(null, true);
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини"); // 2026-12-12: на «Старте» плашка другая (см. StartPlan_*)
         AddonsWithoutScales();
         var view = new ScaleSettingsView { OwnerSectionMode = true };
         var window = new Window { Width = 1100, Height = 800, Content = view };
@@ -364,7 +364,7 @@ public sealed class ScalesGateUiTests : IDisposable
             view.FindControl<RadioButton>("TabBarcodeButton")!.IsVisible.Should().BeTrue("«Штрих-код: вес / сумма» бесплатна на любом тарифе");
             var notice = view.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "ScalesNoticeText");
             notice.Should().NotBeNull("плашка о дополнении есть");
-            notice!.Text.Should().Contain("Весы — отдельное дополнение для тарифа «Старт»");
+            notice!.Text.Should().Contain("Весы — отдельное дополнение для тарифа «Мини»");
             view.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "ScalesNoticeConnect").Should().BeTrue("и кнопка «Подключить»");
 
             SetPlan("standard", "Стандарт");
@@ -472,7 +472,7 @@ public sealed class ScalesGateUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         IsOwnerProp.SetValue(null, true);
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини"); // 2026-12-12: на «Старте» льготы нет — одни весы бесплатны
         AddonsWithoutScales();
         TariffGate.TodayOverride = () => new DateTime(2026, 12, 1);
         UserPreferences.Instance.ScalesGraceUntil = new DateTime(2026, 12, 31);
@@ -480,6 +480,174 @@ public sealed class ScalesGateUiTests : IDisposable
         var tile = ScalesTile()!;
         tile.Status.Should().Be(MarketplaceStatus.Paid, "дополнение ещё не куплено — «Подключить» остаётся");
         tile.Note.Should().Contain("Весы станут платными — подключите дополнение до 31.12.2026");
+    }
+
+    // ── 2026-12-12 (решение владельца): «Старт» — одни весы бесплатно, второе и следующие — модуль «Этикетки и весы» ────────
+
+    private static void LabelsScalesModule(bool enabled)
+    {
+        var json = "{\"plan\":\"start\",\"items\":[{\"id\":\"labels_scales\",\"enabled\":" + (enabled ? "true" : "false") + ",\"source\":\"" + (enabled ? "purchased" : "off") + "\",\"free_on_plan\":false,\"monthly\":\"200.00\"}]}";
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        FuncModules.SetForTests(FuncModulesSnapshot.Parse(doc.RootElement.Clone()));
+    }
+
+    [AvaloniaFact]
+    public async Task StartPlan_OneScaleIsFree_AddingTheSecondOpensTheMultiScalesWindow_AndAddsNothing()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        IsOwnerProp.SetValue(null, true);
+        SetPlan("start", "Старт");
+        AddonsWithoutScales();
+        LabelsScalesModule(enabled: false);
+        var before = LabelScaleStore.All.Count;
+        before.Should().BeGreaterThanOrEqualTo(1);
+        var view = new ScaleSettingsView { OwnerSectionMode = true };
+        var window = new Window { Width = 1100, Height = 800, Content = view };
+        window.Show();
+        UiShot.Settle(4, 30);
+        UiRobot.Reset(window);
+        using var guard = UiRobot.Guard();
+        string? title = null, text = null;
+        UiRobot.WhenOpened<PaidToolLockedWindow>(w =>
+        {
+            title = w.Title;
+            text = AllTexts(w);
+            UiDrive.Click(w, w.CloseButton);
+        });
+        try
+        {
+            view.RefreshPluCardVisibility();
+            view.BuildScaleList();
+            UiShot.Settle(2, 20);
+            TariffGate.CanUseScales.Should().BeTrue("одни весы на «Старте» бесплатны");
+            view.FindControl<RadioButton>("TabLabelButton")!.IsVisible.Should().BeTrue();
+            var notice = view.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "ScalesNoticeText");
+            notice.Should().NotBeNull("плашка про одни весы есть");
+            notice!.Text.Should().Contain("одни весы работают без подключения").And.Contain("Этикетки и весы");
+            notice.Text.Should().NotContain("Весы — отдельное дополнение", "старой плашки «весы закрыты» больше нет");
+
+            var add = view.FindControl<Button>("AddScaleButton")!;
+            add.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            UiShot.Settle(3, 20);
+
+            title.Should().Be("«Несколько весов» нужно подключить");
+            text.Should().Contain("Этикетки и весы").And.Contain("+200 сом/мес", "цена — только из ответа сервера");
+            LabelScaleStore.All.Count.Should().Be(before, "второе весы без модуля не добавлены");
+        }
+        finally
+        {
+            UiRobot.CloseAll();
+            window.Close();
+            FuncModules.Reset();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task StartPlan_ScaleAddedAfterUpdate_GetsNoProducts_UntilTheModule_FirstScaleAlwaysDoes()
+    {
+        // 2026-12-13 (аудит 13.12, Н-3): весы, заведённые после снимка «до схемы Старт», без модуля товары не получают; настроенные до обновления — получают
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        IsOwnerProp.SetValue(null, true);
+        SetPlan("start", "Старт");
+        AddonsWithoutScales();
+        LabelsScalesModule(enabled: false);
+        StartSchemeGrandfather.Capture(freshInstall: true); // снимок уже взят хостом тестов; на случай, если нет
+        var before = StartSchemeGrandfather.ScalesCount;
+        StartSchemeGrandfather.SetScalesCountForTests(1);
+        var first = LabelScaleStore.All[0];
+        var added = LabelScaleStore.Add();
+        try
+        {
+            ScalesGate.CanSendTo(first).Should().BeTrue("первые весы — бесплатны / были до обновления");
+            ScalesGate.CanSendTo(added).Should().BeFalse("весы заведены позже, модуля нет");
+            ScalesGate.NoticeText().Should().Contain("заведены позже");
+
+            UserPreferences.Instance.ScalesUnlocked = true; // куплен ключ «Весов»
+            ScalesGate.CanSendTo(added).Should().BeTrue("после покупки отправка работает, настройки не стирались");
+            ScalesGate.NoticeText().Should().BeNull();
+        }
+        finally
+        {
+            LabelScaleStore.Delete(added.Id);
+            StartSchemeGrandfather.SetScalesCountForTests(before);
+            FuncModules.Reset();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CountForSnapshot_TakesTheMaximum_OfKassaAndOwnerScaleFiles()
+    {
+        // 2026-12-13 (аудит 13.12, п. 1): в снимок «до схемы Старт» — максимум весов из label-scales.json кассы и владельца (папка данных — временная)
+        await TestHost.WarmAsync();
+        var kassa = Path.Combine(AppPaths.Roaming, "NurMarketKassa", "label-scales.json");
+        var owner = Path.Combine(AppPaths.Roaming, "NurMarketOwner", "label-scales.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(kassa)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(owner)!);
+        var kassaBefore = File.Exists(kassa) ? File.ReadAllText(kassa) : null;
+        var ownerBefore = File.Exists(owner) ? File.ReadAllText(owner) : null;
+        static string Json(int n) => "{\"activeId\":\"s0\",\"scales\":[" + string.Join(",", Enumerable.Range(0, n).Select(i => $"{{\"id\":\"s{i}\",\"name\":\"Весы {i + 1}\"}}")) + "]}";
+        try
+        {
+            File.WriteAllText(kassa, Json(2));
+            File.WriteAllText(owner, Json(5));
+            LabelScaleStore.ResetMemory();
+            LabelScaleStore.CountForSnapshot().Should().Be(5, "у владельца весов больше, чем в списке кассы");
+
+            File.WriteAllText(kassa, Json(4));
+            File.WriteAllText(owner, Json(1));
+            LabelScaleStore.ResetMemory();
+            LabelScaleStore.CountForSnapshot().Should().Be(4, "у кассы больше");
+
+            File.WriteAllText(owner, "{обрезан");
+            LabelScaleStore.ResetMemory();
+            LabelScaleStore.CountForSnapshot().Should().Be(4, "нечитаемый файл не мешает посчитать остальное");
+        }
+        finally
+        {
+            if (kassaBefore is null) File.Delete(kassa); else File.WriteAllText(kassa, kassaBefore);
+            if (ownerBefore is null) File.Delete(owner); else File.WriteAllText(owner, ownerBefore);
+            LabelScaleStore.ResetMemory();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task StartPlan_WithTheModule_OrOnOtherPlans_AddingScalesIsNotGated()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        IsOwnerProp.SetValue(null, true);
+        var asked = 0;
+        var saved = PaidToolGate.LockedPrompt;
+        PaidToolGate.LockedPrompt = (_, _) => { asked++; return false; };
+        var host = Host();
+        try
+        {
+            SetPlan("start", "Старт");
+            AddonsWithoutScales();
+            LabelsScalesModule(enabled: false);
+            ScalesGate.EnsureCanAddScale(host).Should().BeFalse("«Старт» без модуля: второе весы закрыты");
+            asked.Should().Be(1, "окно «Несколько весов» показано один раз");
+
+            LabelsScalesModule(enabled: true);
+            ScalesGate.EnsureCanAddScale(host).Should().BeTrue("модуль «Этикетки и весы» подключён");
+            SetPlan("standard", "Стандарт");
+            LabelsScalesModule(enabled: false);
+            ScalesGate.EnsureCanAddScale(host).Should().BeTrue("«Стандарт» — весы входят в тариф");
+            SetPlan("mini", "Мини");
+            ScalesGate.EnsureCanAddScale(host).Should().BeTrue("«Мини» — правило «одни весы» только для «Старта»");
+            asked.Should().Be(1, "больше окно не показывалось");
+        }
+        finally
+        {
+            PaidToolGate.LockedPrompt = saved;
+            FuncModules.Reset();
+            UiRobot.CloseAll();
+            host.Close();
+            UiShot.Pump();
+        }
     }
 
     // ── бесплатное не затронуто ───────────────────────────────────────────────────────
@@ -490,7 +658,7 @@ public sealed class ScalesGateUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         IsOwnerProp.SetValue(null, false);
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини"); // 2026-12-12: на «Старте» одни весы теперь бесплатны (решение владельца) — закрытое дополнение проверяем на «Мини»
         AddonsWithoutScales();
         TariffGate.CanUseScales.Should().BeFalse("весы по сети закрыты…");
 

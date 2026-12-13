@@ -43,7 +43,9 @@ public sealed class StandardPlanMarketplaceUiTests : IDisposable
                                       {"id":"variants","name":{"ru":"Размеры и цвета"},"group":"clothing","monthly":"200.00","default_in":["clothing"]}]}
         """;
 
-    private static readonly string[] Opened = ["timesheet", "analytics", "pricetag", "bulktag", "labeleditor", "language"];
+    private static readonly string[] Opened = ["timesheet", "analytics", "pricetag", "bulktag", "labeleditor", "language"]; // ключи доступа (по старым ключам доступ остаётся)
+    /// <summary>2026-12-11 (решение владельца): карточки убраны — их заменяют модули-функции (loyalty → clients_loyalty, timesheet → staff_pay, analytics → analytics_pro, pricetag/bulktag/labeleditor → labels_scales).</summary>
+    private static readonly string[] Retired = ["loyalty", "timesheet", "analytics", "pricetag", "bulktag", "labeleditor"];
     private static readonly string[] Keys = [.. Opened, "loyalty", "repair", "trade_in", "scales", "export", "telegram", "shiftstats"];
 
     private static readonly PropertyInfo LastCompanyProp = typeof(CompanyInfoService).GetProperty(nameof(CompanyInfoService.LastCompany))!;
@@ -149,7 +151,8 @@ public sealed class StandardPlanMarketplaceUiTests : IDisposable
         var commands = new List<string>();
         var items = new LocalMarketplaceCatalogSource(commands.Add).GetItems();
 
-        foreach (var id in Opened.Concat(["export", "telegram", "shiftstats"]))
+        items.Select(i => i.Id).Should().NotIntersectWith(Retired, "старые карточки убраны: их заменяют модули-функции");
+        foreach (var id in new[] { "export", "telegram", "shiftstats" })
         {
             var card = items.Single(i => i.Id == id);
             card.StatusText.Should().Be(InPlan, id);
@@ -159,16 +162,9 @@ public sealed class StandardPlanMarketplaceUiTests : IDisposable
             card.Secondary.Should().BeEmpty($"{id}: ни «Подключить», ни «Купить на сайте»");
             (card.Primary?.Label ?? "").Should().NotBe("Активировать", id);
         }
-        foreach (var id in Opened)
-            items.Single(i => i.Id == id).PriceTerms.Should().Be("Входит в ваш тариф — без ключа и покупки.", id);
-
-        var loyalty = items.Single(i => i.Id == "loyalty");
-        loyalty.StatusText.Should().Be(InPlan);
-        loyalty.Status.Should().Be(MarketplaceStatus.Available, "сама не включается");
-        loyalty.Price.Should().BeNull();
-        loyalty.Primary!.Label.Should().Be("Включить");
-        loyalty.Primary.Run();
-        commands.Should().Equal("plan-on:loyalty");
+        var language = items.Single(i => i.Id == "language");
+        language.Price.Should().BeNull("языки бесплатны на всех тарифах");
+        language.Status.Should().Be(MarketplaceStatus.Installed);
 
         foreach (var id in new[] { "repair", "trade_in", "estimate", "rental", "module:variants" })
         {
@@ -185,7 +181,7 @@ public sealed class StandardPlanMarketplaceUiTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Standard_loyalty_switched_on_can_be_switched_off_and_repair_without_server_needs_no_key()
+    public async Task Standard_repair_without_server_needs_no_key()
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
@@ -194,13 +190,7 @@ public sealed class StandardPlanMarketplaceUiTests : IDisposable
         var commands = new List<string>();
         var items = new LocalMarketplaceCatalogSource(commands.Add).GetItems(); // реестра модулей нет
 
-        var loyalty = items.Single(i => i.Id == "loyalty");
-        loyalty.Status.Should().Be(MarketplaceStatus.Installed);
-        loyalty.StatusText.Should().Be(InPlan);
-        loyalty.Secondary.Should().ContainSingle(a => a.Label == "Выключить");
-        loyalty.Secondary[0].Run();
-        commands.Should().Equal("plan-off:loyalty");
-
+        items.Should().NotContain(i => i.Id == "loyalty", "карточка убрана: баллы — в модуле «Клиенты и лояльность»");
         var repair = items.Single(i => i.Id == "repair");
         repair.Price.Should().BeNull();
         repair.StatusText.Should().Be(InPlan);
@@ -217,15 +207,76 @@ public sealed class StandardPlanMarketplaceUiTests : IDisposable
         UserPreferences.Instance.LoyaltyOnByPlan = true; // признак «Стандарта» на «Старте» не действует
         var items = new LocalMarketplaceCatalogSource(_ => { }).GetItems();
 
-        foreach (var id in Opened.Append("loyalty"))
+        items.Select(i => i.Id).Should().NotIntersectWith(Retired);
+        items.Single(i => i.Id == "language").Price.Should().BeNull("языки бесплатны и на «Старте»");
+        items.Single(i => i.Id == "estimate").Price!.Label.Should().Be("300 сом/мес");
+        items.Single(i => i.Id == "module:variants").Price!.Label.Should().Be("200 сом/мес");
+    }
+
+    private static readonly string[] StartPaidIds =
+        ["export", "telegram", "shiftstats", "pack:ai", "pack:clients", "pack:salesanalytics", "pack:restock", "pack:salary", "pack:debts", "pack:service"];
+
+    /// <summary>2026-12-10 (решение владельца 21.11, подтверждено 10.12: «только серверные цены»): сервер цену не прислал — на «Старте» у платных карточек нет суммы
+    /// (раньше вшитые 1500 сом и 1500 + 400 сом/мес): «Платно» и «Цена — у менеджера»; доступ (статус «Платно», кнопка «Активировать») прежний.</summary>
+    [AvaloniaFact]
+    public async Task Start_tiles_show_no_hardcoded_price_when_server_sent_none()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        SetPlan("start", "Старт");
+        ServerModules();
+        TariffApi.SetCatalogForTests(null);
+        var items = new LocalMarketplaceCatalogSource(_ => { }).GetItems();
+
+        foreach (var id in StartPaidIds)
         {
             var card = items.Single(i => i.Id == id);
             card.Status.Should().Be(MarketplaceStatus.Paid, id);
-            card.StatusText.Should().BeEmpty(id);
-            card.Primary!.Label.Should().Be("Активировать", id);
+            card.Price.Should().NotBeNull(id);
+            card.Price!.Amount.Should().BeNull($"{id}: сумму не выдумываем");
+            card.Price.Label.Should().Be("Платно", id);
+            card.PriceTerms.Should().NotContain("1500", id).And.NotContain("400", id);
         }
-        items.Single(i => i.Id == "estimate").Price!.Label.Should().Be("300 сом/мес");
-        items.Single(i => i.Id == "module:variants").Price!.Label.Should().Be("200 сом/мес");
+        foreach (var id in new[] { "export", "telegram", "shiftstats", "pack:ai", "pack:clients" })
+            items.Single(i => i.Id == id).PriceTerms.Should().Contain("Цена — у менеджера", id);
+    }
+
+    /// <summary>Сервер прислал цены пакетов (public/tariffs → packs[]) — берём их, а не вшитые; валюта — «сом» (KGS).</summary>
+    [AvaloniaFact]
+    public async Task Start_tiles_take_the_price_from_the_server_catalog()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        SetPlan("start", "Старт");
+        ServerModules();
+        TariffApi.SetCatalogForTests(new TariffCatalog([],
+        [
+            new TariffPack("analytics_export", "Выгрузка", null, 2100m, 350m, ["standard"]),
+            new TariffPack("telegram_bot", "Бот", null, 0m, 500m, ["standard"]),
+            new TariffPack("shift_analytics", "Итоги смены", null, 900m, 0m, ["standard"]),
+            new TariffPack("ai", "ИИ", null, 700m, 90m, ["standard"]),
+            new TariffPack("loyalty", "Лояльность", null, 1800m, 0m, ["standard"]),
+        ]));
+        var items = new LocalMarketplaceCatalogSource(_ => { }).GetItems();
+
+        items.Single(i => i.Id == "export").Price!.Label.Should().Be("2100 сом + 350 сом/мес");
+        items.Single(i => i.Id == "export").PriceTerms.Should().StartWith("Подключение 2100 сом + 350 сом/мес.");
+        items.Single(i => i.Id == "telegram").Price!.Label.Should().Be("500 сом/мес");
+        items.Single(i => i.Id == "shiftstats").Price!.Label.Should().Be("900 сом");
+        items.Single(i => i.Id == "pack:ai").Price!.Label.Should().Be("700 сом + 90 сом/мес");
+        items.Select(i => i.Id).Should().NotIntersectWith(Retired);
+        foreach (var id in new[] { "export", "telegram", "shiftstats", "pack:ai" })
+            items.Single(i => i.Id == id).Status.Should().Be(MarketplaceStatus.Paid, $"{id}: цена доступ не открывает");
+    }
+
+    [AvaloniaFact]
+    public async Task Price_currency_comes_from_the_server_and_defaults_to_som()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        new MarketplacePrice(100m, MarketplacePricePeriod.PerMonth).Label.Should().Be("100 сом/мес");
+        new MarketplacePrice(100m, MarketplacePricePeriod.PerMonth, null, "KGS").Label.Should().Be("100 сом/мес");
+        new MarketplacePrice(100m, MarketplacePricePeriod.PerMonth, null, "USD").Label.Should().Be("100 USD/мес");
     }
 
     [AvaloniaFact]
@@ -262,7 +313,7 @@ public sealed class StandardPlanMarketplaceUiTests : IDisposable
             using (UiShot.Render(window, new UiSize(1024, 600))) { }
             Check(window, "standard-store", lang);
             var store = window.GetVisualDescendants().OfType<MarketplaceStoreView>().First();
-            foreach (var id in new[] { "loyalty", "analytics", "estimate" })
+            foreach (var id in new[] { "language", "estimate" }) // 2026-12-11: «loyalty» и «analytics» убраны
             {
                 store.OpenItem(id);
                 UiShot.Settle();

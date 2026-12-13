@@ -9,7 +9,8 @@ public static class LanguagePackGate
     public static bool IsPremium(AppLanguage language) =>
         language is AppLanguage.English or AppLanguage.Turkish or AppLanguage.Uzbek;
 
-    public static bool IsUnlocked => UserPreferences.Instance.LanguagePackUnlocked;
+    // 2026-12-11 (решение владельца): языки (English, Türkçe, O'zbekcha) бесплатны на всех тарифах; прежний ключ/признак LanguagePackUnlocked остаётся в настройках, но замок снят.
+    public static bool IsUnlocked => true;
 
     public static bool IsAvailable(AppLanguage language) => !IsPremium(language) || IsUnlocked;
 

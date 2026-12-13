@@ -752,7 +752,6 @@
   <x:String x:Key="marketplace.fontTitle">Yazı tipi</x:String>
   <x:String x:Key="marketplace.fontSize">Boyut</x:String>
   <x:String x:Key="marketplace.fontColor">Metin rengi</x:String>
-  <x:String x:Key="marketplace.editorPriceLabel">Ücretli editör — 1500 som</x:String>
   <x:String x:Key="marketplace.serialTitle">Tema etkinleştirme</x:String>
   <x:String x:Key="marketplace.serialActivate">Etkinleştir</x:String>
   <x:String x:Key="marketplace.installedBadge">Kurulu</x:String>
@@ -804,7 +803,7 @@
   <x:String x:Key="posSettings.screen.langTurkish">Türkçe</x:String>
   <x:String x:Key="posSettings.screen.langUzbek">O'zbekcha</x:String>
   <x:String x:Key="posSettings.screen.langEnglish">English</x:String>
-  <x:String x:Key="posSettings.screen.languagePackHint">İngilizce, Türkçe ve Özbekçe — ücretli Dil paketi: Pazaryeri → Ek özellikler</x:String>
+  <x:String x:Key="posSettings.screen.languagePackHint">Tüm diller her tarifede ücretsizdir</x:String>
   <x:String x:Key="posSettings.screen.uiScale">Ölçek</x:String>
   <x:String x:Key="posSettings.screen.uiScaleDesc">Kasa ekranındaki tüm öğelerin boyutu — %50 ile %200 arasında. Yeniden başlatmaya gerek kalmadan hemen uygulanır.</x:String>
   <x:String x:Key="posSettings.screen.tileSize">Ürün kartı boyutu</x:String>

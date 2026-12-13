@@ -16,8 +16,10 @@ namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 /// Шапка: тариф и «Подписка до …» (за 7 дней и меньше — предупреждение, просрочена — красным). Выбор срока 1/3/6/12 мес. и тарифа, «Оплатить через ELQR» → счёт (строки сервера как есть,
 /// итог, QR, таймер до expires_at) → опрос статуса раз в 3 с: «Ожидаем оплату…» → «Обрабатывается…» → «Оплачено ✓». Истёк / отменён / ошибка — «Создать новый счёт» (старый не переиспользуется).
 /// Счёт создаётся с Idempotency-Key на попытку: повторное нажатие не плодит счета, повтор после обрыва связи — тот же ключ. «Учебная оплата (тест)» — только если config.mode == "test" и пользователь
-/// владелец/админ; в боевом режиме её нет вообще. Ключ банка — только на сервере; QR-ссылки и картинки в журнал не пишутся. Одно окно на программу (WindowSingleton).</summary>
-public sealed class SubscriptionWindow : Window
+/// владелец/админ; в боевом режиме её нет вообще. Ключ банка — только на сервере; QR-ссылки и картинки в журнал не пишутся. Одно окно на программу (WindowSingleton).
+/// 2026-12-10 (ТЗ бэкенда 10.12: ELQR в бою): «Оплачено» — QR гаснет, зелёный круг с галочкой, «Подписка продлена до …», пауза 2 с и возврат на экран «Подписка» с новой датой (SubscriptionWindow.Paid.cs);
+/// «Истёк» / «Не прошла» — QR бледнеет, поверх «Новый QR» / «Попробовать снова»; «Банк проверяет оплату…» с крутилкой под QR.</summary>
+public sealed partial class SubscriptionWindow : Window
 {
     private enum Page { Loading, NotConnected, Choose, Pay }
 
@@ -39,11 +41,9 @@ public sealed class SubscriptionWindow : Window
     private readonly TextBlock _planLabel = Txt("NurFontCaption", FontWeight.SemiBold, "BrushTextSoft");
     private readonly TextBlock _monthLabel = Txt("NurFontCaption", FontWeight.SemiBold, "BrushTextSoft");
     private readonly TextBlock _feeNote = Txt("NurFontCaption", brush: "BrushTextSoft");
-    // 2026-11-21 (ответ Умара 21.11): «Месяц / Год» — год = 10 месяцев (счёт period "year" на 12 месяцев; цену и скидку даёт сервер).
-    private readonly WrapPanel _periodChips = new();
-    private readonly TextBlock _periodLabel = Txt("NurFontCaption", FontWeight.SemiBold, "BrushTextSoft");
-    private readonly TextBlock _yearNote = Txt("NurFontCaption", brush: "BrushTextSoft");
-    private readonly Dictionary<string, Button> _periodButtons = new();
+    // 2026-12-10 (ТЗ бэкенда 10.12): скидки за срок — 3 мес. −5 %, 6 мес. −10 %, 12 мес. −20 % и +1 мес. в подарок; цену срока даёт сервер (plans[].prices), прежнее «год = 10 месяцев» убрано.
+    private readonly TextBlock _termNote = Txt("NurFontCaption", brush: "BrushTextSoft");
+    private readonly TextBlock _extendNote = Txt("NurFontCaption", FontWeight.SemiBold, "BrushSuccess"); // «Подписка продлится на 13 мес.» в счёте
     private readonly StackPanel _history = new() { Spacing = 4 };
     private readonly Control _historyBox;
 
@@ -52,6 +52,7 @@ public sealed class SubscriptionWindow : Window
     private readonly TextBlock _amountText = Txt("NurFontTitle", FontWeight.Bold);
     private readonly Image _qrImage = new() { Width = 200, Height = 200, Stretch = Stretch.Uniform };
     private readonly Border _qrBox;
+    private readonly Control _payGrid; // 2026-12-10: QR + строки счёта — гаснут при «Оплачено»
     private readonly TextBlock _timerText = Txt("NurFontBody", FontWeight.SemiBold);
     private readonly TextBlock _statusText = Txt("NurFontSubtitle", FontWeight.SemiBold);
     private readonly TextBlock _linkLost = Txt("NurFontCaption", brush: "BrushWarning");
@@ -65,6 +66,7 @@ public sealed class SubscriptionWindow : Window
     private readonly Button _btnBack;
     private readonly Button _btnCancel;
     private readonly Button _btnNew;
+    private readonly Button _btnDone; // 2026-12-10: «Готово» на экране «Оплачено» — закрыть паузу сразу
 
     private readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer _clockTick = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -78,9 +80,10 @@ public sealed class SubscriptionWindow : Window
     private Bitmap? _qrBitmap;
     private DateTimeOffset? _validUntil;
     private int _months = 1;
-    private bool _year; // 2026-11-21: годовая оплата (period "year")
     private string? _planCode;
     private string? _attemptKey;
+    /// <summary>2026-12-10 (аудит 10.12, дыра 9): срок и тариф, для которых выдан ключ попытки. Сменили срок или тариф после обрыва связи — ключ новый, иначе сервер вернул бы счёт на прежний срок.</summary>
+    private string? _attemptKeyFor;
     private bool _creating;
     private bool _polling;
     private bool _linkWasLost;
@@ -105,7 +108,7 @@ public sealed class SubscriptionWindow : Window
     public bool IsNotConnected => _page == Page.NotConnected;
     public bool IsChoosePage => _page == Page.Choose;
     public bool PayEnabled => _btnPay.IsVisible && _btnPay.IsEnabled;
-    public bool HasQr => _qrBox.IsVisible && _qrBitmap is not null;
+    public bool HasQr => _qrBox.IsVisible && _qrBitmap is not null && !_doneActive; // 2026-12-10: после «Оплачено» QR не считается
     public bool TestPayVisible => _testBox.IsVisible;
     public bool OpenBankVisible => _openBank.IsVisible;
     public bool CopyLinkVisible => _copyLink.IsVisible;
@@ -120,11 +123,13 @@ public sealed class SubscriptionWindow : Window
     public Task CancelForTestAsync() => BackAsync(close: true);
     public Task TestPayForTestAsync(string result) => TestPayAsync(result);
     public Task TickForTestAsync() => OnClockTickAsync();
-    public void SetMonths(int months) { _months = months; _year = false; RefreshChips(); }
-    public void SetYear(bool year) { _year = year; RefreshChips(); }
-    public bool IsYear => _year;
-    public bool PeriodChoiceVisible => _periodChips.IsVisible;
-    public string YearNoteText => _yearNote.IsVisible ? _yearNote.Text ?? "" : "";
+    public void SetMonths(int months) { _months = months; RefreshChips(); }
+    public int SelectedMonths => _months;
+    /// <summary>Подпись срока на кнопке (две строки: «3 мес. · −5 %» и цена) — как её видит владелец.</summary>
+    public string TermChipText(int months) => _monthButtons.TryGetValue(months, out var b) ? b.Content?.ToString() ?? "" : "";
+    public string TermNoteText => _termNote.IsVisible ? _termNote.Text ?? "" : "";
+    public string FeeNoteText => _feeNote.Text ?? "";
+    public string ExtendNoteText => _extendNote.IsVisible ? _extendNote.Text ?? "" : "";
     public string PlanChipText(string code) => _planButtons.TryGetValue(code, out var b) ? b.Content?.ToString() ?? "" : "";
     public void SetPlan(string? code) { _planCode = code; RefreshChips(); }
     public IReadOnlyList<int> MonthChoices => _monthButtons.Keys.OrderBy(x => x).ToList();
@@ -192,11 +197,17 @@ public sealed class SubscriptionWindow : Window
             return new SubscriptionWindow(App.GetRequiredService<BillingApi>(), IsOwnerOrAdmin());
         });
 
-    public SubscriptionWindow(IBillingApi api, bool canManage)
+    public SubscriptionWindow(IBillingApi api, bool canManage) : this(api, canManage, null)
+    {
+    }
+
+    /// <summary>2026-12-13: <paramref name="module"/> != null — то же окно ведёт оплату платного модуля Маркетплейса по QR (SubscriptionWindow.Module.cs): расчёт, счёт kind=modules, тот же опрос и «Оплачено».</summary>
+    public SubscriptionWindow(IBillingApi api, bool canManage, ModulePayRequest? module)
     {
         _api = api;
         _canManage = canManage;
-        Title = T("Подписка", "Жазылуу", "Subscription", "Abonelik", "Obuna");
+        _module = module;
+        Title = module is null ? T("Подписка", "Жазылуу", "Subscription", "Abonelik", "Obuna") : ModuleWindowTitle();
         SectionCards.AsModal(this, 672);
 
         _errorBox = SectionCards.ErrorBox(this, _error);
@@ -204,7 +215,6 @@ public sealed class SubscriptionWindow : Window
         _info.Text = T("Загрузка…", "Жүктөлүүдө…", "Loading…", "Yükleniyor…", "Yuklanmoqda…");
         _planLabel.Text = T("Тариф", "Тариф", "Plan", "Tarife", "Tarif");
         _monthLabel.Text = T("Срок подписки", "Жазылуу мөөнөтү", "Subscription term", "Abonelik süresi", "Obuna muddati");
-        _periodLabel.Text = T("Оплата", "Төлөм", "Payment", "Ödeme", "To'lov");
         _qrBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(8), Child = _qrImage, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
 
         _openBank = SectionCards.Secondary(T("Открыть в приложении банка", "Банк тиркемесинде ачуу", "Open in the bank app", "Banka uygulamasında aç", "Bank ilovasida ochish"));
@@ -234,9 +244,13 @@ public sealed class SubscriptionWindow : Window
         _btnCancel.IsVisible = false;
         _btnCancel.IsCancel = false;
         _btnCancel.Click += async (_, _) => await BackAsync(close: true).ConfigureAwait(true);
-        _btnNew = SectionCards.Primary(T("Создать новый счёт", "Жаңы эсеп түзүү", "Create a new invoice", "Yeni fatura oluştur", "Yangi hisob yaratish"));
+        _btnNew = SectionCards.Primary(T("Новый QR", "Жаңы QR", "New QR", "Yeni QR", "Yangi QR")); // 2026-12-10: поверх бледного QR (истёк / не прошла); сразу создаёт новый счёт
         _btnNew.IsVisible = false;
-        _btnNew.Click += (_, _) => { ShowChoose(); };
+        _btnNew.Click += async (_, _) => await NewQrAsync().ConfigureAwait(true);
+        _btnDone = SectionCards.Primary(T("Готово", "Даяр", "Done", "Tamam", "Tayyor"));
+        _btnDone.IsVisible = false;
+        _btnDone.Click += (_, _) => SkipPaid();
+        BuildPaidParts();
 
         // История платежей: список счетов (дата, срок, сумма, статус).
         var historyTitle = Txt("NurFontBody", FontWeight.SemiBold);
@@ -246,27 +260,33 @@ public sealed class SubscriptionWindow : Window
 
         _choosePanel.Children.Add(_planLabel);
         _choosePanel.Children.Add(_planChips);
-        _choosePanel.Children.Add(_periodLabel);
-        _choosePanel.Children.Add(_periodChips);
         _choosePanel.Children.Add(_monthLabel);
         _choosePanel.Children.Add(_monthChips);
-        _choosePanel.Children.Add(_yearNote);
+        _choosePanel.Children.Add(_termNote);
         _choosePanel.Children.Add(_feeNote);
         _choosePanel.Children.Add(_historyBox);
         _choosePanel.IsVisible = false;
+        if (_module is not null)
+            BuildModulePanel(); // 2026-12-13: вместо выбора срока и тарифа — расчёт модуля
 
         // Экран оплаты: слева QR, справа строки счёта, итог, таймер и статус.
         var right = new StackPanel { Spacing = 8 };
         right.Children.Add(_lines);
         right.Children.Add(_amountText);
+        right.Children.Add(_extendNote);
+        _invoiceNotice.IsVisible = false;
+        right.Children.Add(_invoiceNotice);
         right.Children.Add(_timerText);
         right.Children.Add(_statusText);
         right.Children.Add(_linkLost);
-        var qrColumn = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 16, 0), Children = { _qrBox } };
+        _qrHost.Children.Add(_qrBox);
+        _qrHost.Children.Add(_qrOverlay);
+        var qrColumn = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 16, 0), Children = { _qrHost, _processingRow } };
         var payGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         payGrid.Children.Add(qrColumn);
         Grid.SetColumn(right, 1);
         payGrid.Children.Add(right);
+        _payGrid = payGrid;
         var linkRow = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var b in new Control[] { _openBank, _copyLink })
         {
@@ -274,6 +294,7 @@ public sealed class SubscriptionWindow : Window
             linkRow.Children.Add(b);
         }
         _payPanel.Children.Add(payGrid);
+        _payPanel.Children.Add(_donePanel);
         _payPanel.Children.Add(linkRow);
         _payPanel.Children.Add(_copied);
         _payPanel.Children.Add(_testBox);
@@ -285,7 +306,7 @@ public sealed class SubscriptionWindow : Window
 
         Content = SectionCards.Shell(Title, null,
             new StackPanel { Spacing = 12, Children = { headerBox, _info, _errorBox, _choosePanel, _payPanel } },
-            SectionCards.Buttons(_btnClose, _btnCancel, _btnBack, _btnNew, _btnPay));
+            SectionCards.Buttons(_btnClose, _btnCancel, _btnBack, _btnDone, _btnPay));
 
         _poll.Tick += async (_, _) => await PollOnceAsync().ConfigureAwait(true);
         _clockTick.Tick += async (_, _) => await OnClockTickAsync().ConfigureAwait(true);
@@ -321,6 +342,8 @@ public sealed class SubscriptionWindow : Window
             title = company?.SubscriptionPlanName ?? "";
         _planText.Text = string.IsNullOrWhiteSpace(title) ? T("Подписка NurCRM", "NurCRM жазылуусу", "NurCRM subscription", "NurCRM aboneliği", "NurCRM obunasi")
             : T("Тариф: ", "Тариф: ", "Plan: ", "Tarife: ", "Tarif: ") + title;
+        if (_module is not null)
+            _planText.Text = ModuleHeaderText(); // 2026-12-13: в шапке — модуль, который оплачивается; «Подписка до …» остаётся ниже
 
         // 2026-11-21 (ответ Умара 21.11): «Мини» — 14 дней пробного при регистрации (public/tariffs trial_days) — рядом с тарифом.
         _trialNote.IsVisible = false;
@@ -376,8 +399,10 @@ public sealed class SubscriptionWindow : Window
         _info.IsVisible = page is Page.Loading or Page.NotConnected;
         _btnPay.IsVisible = page == Page.Choose && _canManage;
         _btnPay.IsEnabled = !_creating;
-        _btnClose.IsVisible = page != Page.Pay || (_invoice?.Status == BillingStatus.Paid);
+        _btnClose.IsVisible = (page != Page.Pay || (_invoice?.Status == BillingStatus.Paid)) && !_doneActive;
         _btnClose.IsCancel = _btnClose.IsVisible;
+        _btnDone.IsVisible = _doneActive && page == Page.Pay; // 2026-12-10: пока идёт «Оплачено» — «Готово» вместо «Закрыть»
+        _btnDone.IsCancel = _btnDone.IsVisible;
         var payOpen = page == Page.Pay && _invoice is { IsFinal: false };
         _btnCancel.IsVisible = payOpen;
         _btnCancel.IsCancel = payOpen;
@@ -404,6 +429,12 @@ public sealed class SubscriptionWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             LogFailure("Подписка: настройки оплаты не получены", ex);
+            if (_module is not null)
+            {
+                ModuleConfigFailed(ex);
+                RenderHeader();
+                return;
+            }
             if (BillingApi.Classify(ex).Kind == BillingErrorKind.Unavailable)
                 ShowNotConnected();
             else
@@ -420,7 +451,15 @@ public sealed class SubscriptionWindow : Window
         RenderHeader();
         if (!BillingAccess.CanPay(true, _config))
         {
-            ShowNotConnected();
+            if (_module is not null)
+                FinishModule(ModulePayOutcome.Fallback); // оплата не подключена — прежний путь через поддержку
+            else
+                ShowNotConnected();
+            return;
+        }
+        if (_module is not null)
+        {
+            ShowChoose();
             return;
         }
 
@@ -428,10 +467,9 @@ public sealed class SubscriptionWindow : Window
             _planCode = _config.Plans.Any(p => string.Equals(p.Code, cur, StringComparison.OrdinalIgnoreCase)) ? cur : _config.Plans.FirstOrDefault()?.Code;
         else if (_planCode is null)
             _planCode = _config.Plans.FirstOrDefault()?.Code;
-        if (!_config.Months.Contains(_months) || (_config.CanPayYear && _months == 12))
-            _months = _config.Months.Where(m => !_config.CanPayYear || m != 12).DefaultIfEmpty(_config.Months.First()).First();
-        if (!_config.CanPayYear)
-            _year = false;
+        var terms = _config.TermsFor(_planCode);
+        if (!terms.Contains(_months))
+            _months = terms[0]; // 2026-12-10: срок — только из тех, что сервер дал с ценой (без prices — один месяц)
         BuildChips();
         RefreshChips();
         ShowChoose();
@@ -446,6 +484,7 @@ public sealed class SubscriptionWindow : Window
     private void ShowChoose()
     {
         StopTimers();
+        ResetPaidVisuals();
         _invoice = null;
         _qrLink = null;
         SetQr(null);
@@ -460,51 +499,25 @@ public sealed class SubscriptionWindow : Window
                 "The subscription is paid by the company owner or administrator. Here you can only see the date it is valid until.",
                 "Aboneliği şirket sahibi veya yönetici öder. Burada yalnızca aboneliğin geçerlilik tarihi görünür.",
                 "Obunani kompaniya egasi yoki administrator to'laydi. Bu yerda faqat obuna qaysi sanagacha amal qilishi ko'rinadi.");
+            if (_module is not null)
+                _info.Text = ModuleOwnerOnlyText();
             SetPage(Page.NotConnected);
             _info.IsVisible = true;
             return;
         }
 
+        if (_module is not null)
+        {
+            _previewTask = ShowModulePreviewAsync(); // 2026-12-13: расчёт модуля (сумма, строки, «действует до», notice)
+            return;
+        }
         SetPage(Page.Choose);
         _ = LoadHistoryAsync();
     }
 
     private void BuildChips()
     {
-        _monthChips.Children.Clear();
-        _monthButtons.Clear();
-        // 2026-11-21: сервер умеет год (periods содержит "year") — «12 мес.» заменяет переключатель «Месяц / Год»; год = 10 месяцев.
-        var canYear = _config!.CanPayYear;
-        _periodChips.Children.Clear();
-        _periodButtons.Clear();
-        _periodChips.IsVisible = canYear;
-        _periodLabel.IsVisible = canYear;
-        if (canYear)
-            foreach (var (code, label) in new[]
-                     {
-                         ("month", T("По месяцам", "Айлар боюнча", "By months", "Aylık", "Oylar bo'yicha")),
-                         ("year", T("Год — платите за 10 мес.", "Жыл — 10 ай үчүн төлөйсүз", "Year — pay for 10 months", "Yıl — 10 ay için ödersiniz", "Yil — 10 oy uchun to'laysiz")),
-                     })
-            {
-                var c = code;
-                var pb = UiKit.Chip(this, label, (c == "year") == _year);
-                pb.Margin = new Thickness(0, 0, 8, 8);
-                SquareChip(pb);
-                pb.Click += (_, _) => { _year = c == "year"; RefreshChips(); };
-                _periodButtons[c] = pb;
-                _periodChips.Children.Add(pb);
-            }
-
-        foreach (var n in _config.Months.Where(m => !canYear || m != 12))
-        {
-            var count = n;
-            var b = UiKit.Chip(this, T($"{n} мес.", $"{n} ай", $"{n} mo.", $"{n} ay", $"{n} oy"), count == _months);
-            b.Margin = new Thickness(0, 0, 8, 8);
-            SquareChip(b);
-            b.Click += (_, _) => { _months = count; RefreshChips(); };
-            _monthButtons[n] = b;
-            _monthChips.Children.Add(b);
-        }
+        BuildTermChips();
 
         _planChips.Children.Clear();
         _planButtons.Clear();
@@ -524,19 +537,81 @@ public sealed class SubscriptionWindow : Window
                 _planChips.Children.Add(b);
             }
 
-        _feeNote.Text = T($"К оплате — цена тарифа за выбранный срок плюс комиссия банка {M(_config.BankFee)} (её платит клиент, один раз на счёт). Точный итог сервер покажет на следующем шаге; продление — по цене тарифа.",
-            $"Төлөм — тандалган мөөнөткө тарифтин баасы жана банктын комиссиясы {M(_config.BankFee)} (аны кардар төлөйт, бир эсепке бир жолу). Так жыйынтыкты сервер кийинки кадамда көрсөтөт; узартуу — тарифтин баасы боюнча.",
-            $"To pay: the plan price for the chosen term plus the bank fee of {M(_config.BankFee)} (paid by the customer, once per invoice). The server shows the exact total on the next step; renewal is at the plan price.",
-            $"Ödenecek tutar: seçilen süre için tarife fiyatı artı {M(_config.BankFee)} banka komisyonu (müşteri öder, fatura başına bir kez). Kesin toplamı sunucu sonraki adımda gösterir; yenileme tarife fiyatı üzerindendir.",
-            $"To'lov: tanlangan muddat uchun tarif narxi va bank komissiyasi {M(_config.BankFee)} (uni mijoz to'laydi, har bir hisobga bir marta). Aniq jami summani server keyingi bosqichda ko'rsatadi; uzaytirish — tarif narxi bo'yicha.");
     }
 
-    /// <summary>Подпись тарифа: название и цена С СЕРВЕРА (price_month или, при годовой оплате, price_year; год = 10 месяцев).</summary>
+    /// <summary>2026-12-10: кнопки сроков для выбранного тарифа — «3 мес. · −5 %» и цена срока от сервера (plans[].prices, без комиссии банка). Без prices — одна кнопка «1 мес.».</summary>
+    private void BuildTermChips()
+    {
+        _monthChips.Children.Clear();
+        _monthButtons.Clear();
+        foreach (var n in _config!.TermsFor(_planCode))
+        {
+            var count = n;
+            var b = UiKit.Chip(this, TermChipLabel(count), count == _months);
+            b.Margin = new Thickness(0, 0, 8, 8);
+            b.MinWidth = 120;
+            b.SetValue(TextBlock.TextAlignmentProperty, TextAlignment.Center);
+            SquareChip(b);
+            b.Click += (_, _) => { _months = count; RefreshChips(); };
+            _monthButtons[n] = b;
+            _monthChips.Children.Add(b);
+        }
+    }
+
+    private static string MonthsText(int n) => T($"{n} мес.", $"{n} ай", $"{n} mo.", $"{n} ay", $"{n} oy");
+
+    // 2026-12-11: через общий форматтер MoneyText (тест NumberFormatRatchet: новые форматы мимо него запрещены); дробная скидка — с запятой, как остальные числа.
+    private static string PercentText(decimal percent) => "−" + MoneyText.Weight(percent, "0.##") + " %";
+
+    private string TermChipLabel(int months)
+    {
+        var head = MonthsText(months);
+        if (_config!.DiscountPercent(months) is > 0 and var d)
+            head += " · " + PercentText(d);
+        return _config.TermPrice(_planCode, months) is { } price ? head + "\n" + M(price) : head;
+    }
+
+    /// <summary>Плашка скидки срока («−20 % и +1 мес. в подарок») — текст из данных сервера.</summary>
+    private static string DiscountBadge(decimal percent, int gift)
+    {
+        if (percent > 0 && gift > 0)
+            return T($"{PercentText(percent)} и +{gift} мес. в подарок", $"{PercentText(percent)} жана +{gift} ай белек", $"{PercentText(percent)} and +{gift} mo. as a gift", $"{PercentText(percent)} ve +{gift} ay hediye", $"{PercentText(percent)} va +{gift} oy sovg'a");
+        if (percent > 0)
+            return PercentText(percent);
+        return gift > 0 ? T($"+{gift} мес. в подарок", $"+{gift} ай белек", $"+{gift} mo. as a gift", $"+{gift} ay hediye", $"+{gift} oy sovg'a") : "";
+    }
+
+    /// <summary>Строки под сроками: скидка/подарок выбранного срока и «К оплате: цена срока + комиссия банка = итог» (итог по счёту сервер подтвердит на следующем шаге).</summary>
+    private void RefreshTermNotes()
+    {
+        if (_config is not { } cfg)
+            return;
+        var percent = cfg.DiscountPercent(_months);
+        var gift = cfg.GiftFor(_months);
+        var badge = DiscountBadge(percent, gift);
+        _termNote.IsVisible = badge.Length > 0;
+        _termNote.Text = badge.Length == 0 ? "" : gift > 0
+            ? T($"Скидка за срок: {badge}. Подписка продлится на {_months + gift} мес.", $"Мөөнөт үчүн арзандатуу: {badge}. Жазылуу {_months + gift} айга узартылат.", $"Term discount: {badge}. The subscription will be extended by {_months + gift} months.",
+                $"Süre indirimi: {badge}. Abonelik {_months + gift} ay uzatılır.", $"Muddat chegirmasi: {badge}. Obuna {_months + gift} oyga uzaytiriladi.")
+            : T($"Скидка за срок: {badge}.", $"Мөөнөт үчүн арзандатуу: {badge}.", $"Term discount: {badge}.", $"Süre indirimi: {badge}.", $"Muddat chegirmasi: {badge}.");
+        if (cfg.TermPrice(_planCode, _months) is { } price)
+            _feeNote.Text = T($"К оплате: {M(price)} + комиссия банка {M(cfg.BankFee)} (её платит клиент, один раз на счёт) = {M(price + cfg.BankFee)}. Точный итог сервер покажет на следующем шаге.",
+                $"Төлөм: {M(price)} + банктын комиссиясы {M(cfg.BankFee)} (аны кардар төлөйт, бир эсепке бир жолу) = {M(price + cfg.BankFee)}. Так жыйынтыкты сервер кийинки кадамда көрсөтөт.",
+                $"To pay: {M(price)} + bank fee {M(cfg.BankFee)} (paid by the customer, once per invoice) = {M(price + cfg.BankFee)}. The server shows the exact total on the next step.",
+                $"Ödenecek tutar: {M(price)} + banka komisyonu {M(cfg.BankFee)} (müşteri öder, fatura başına bir kez) = {M(price + cfg.BankFee)}. Kesin toplamı sunucu sonraki adımda gösterir.",
+                $"To'lov: {M(price)} + bank komissiyasi {M(cfg.BankFee)} (uni mijoz to'laydi, har bir hisobga bir marta) = {M(price + cfg.BankFee)}. Aniq jami summani server keyingi bosqichda ko'rsatadi.");
+        else
+            _feeNote.Text = T($"К оплате — цена тарифа за выбранный срок плюс комиссия банка {M(cfg.BankFee)}. Точный итог сервер покажет на следующем шаге.",
+                $"Төлөм — тандалган мөөнөткө тарифтин баасы жана банктын комиссиясы {M(cfg.BankFee)}. Так жыйынтыкты сервер кийинки кадамда көрсөтөт.",
+                $"To pay: the plan price for the chosen term plus the bank fee of {M(cfg.BankFee)}. The server shows the exact total on the next step.",
+                $"Ödenecek tutar: seçilen süre için tarife fiyatı artı {M(cfg.BankFee)} banka komisyonu. Kesin toplamı sunucu sonraki adımda gösterir.",
+                $"To'lov: tanlangan muddat uchun tarif narxi va bank komissiyasi {M(cfg.BankFee)}. Aniq jami summani server keyingi bosqichda ko'rsatadi.");
+    }
+
+    /// <summary>Подпись тарифа: название и цена месяца С СЕРВЕРА (price_month).</summary>
     private string PlanChipLabel(BillingPlanOption plan)
     {
         var title = PlanTitle(plan.Code, plan.Name);
-        if (_year && plan.PriceYear is > 0)
-            return title + " · " + M(plan.PriceYear.Value) + " " + T("/ год", "/ жыл", "/ yr", "/ yıl", "/ yil");
         return title + (plan.PriceMonth > 0 ? " · " + M(plan.PriceMonth) + " " + T("/ мес.", "/ ай", "/ mo.", "/ ay", "/ oy") : "");
     }
 
@@ -549,25 +624,29 @@ public sealed class SubscriptionWindow : Window
 
     private void RefreshChips()
     {
-        foreach (var (n, b) in _monthButtons)
-            UiKit.SetActive(b, !_year && n == _months);
-        foreach (var (code, b) in _periodButtons)
-            UiKit.SetActive(b, (code == "year") == _year);
-        _monthLabel.IsVisible = !_year;
-        _monthChips.IsVisible = !_year;
-        _yearNote.IsVisible = _year;
-        if (_year)
-        {
-            var paid = _config?.YearPaidMonths ?? 10;
-            _yearNote.Text = T($"Год = {paid} месяцев: подписка на 12 месяцев по цене {paid}. Цену и скидку считает сервер.", $"Жыл = {paid} ай: 12 айлык жазылуу {paid} айдын баасына. Баасын жана арзандатууну сервер эсептейт.",
-                $"Year = {paid} months: a 12-month subscription at the price of {paid}. The server calculates the price and discount.", $"Yıl = {paid} ay: 12 aylık abonelik {paid} ayın fiyatına. Fiyatı ve indirimi sunucu hesaplar.", $"Yil = {paid} oy: 12 oylik obuna {paid} oy narxida. Narx va chegirmani server hisoblaydi.");
-        }
         if (_config is { } cfg)
+        {
+            var terms = cfg.TermsFor(_planCode);
+            if (!terms.Contains(_months))
+                _months = terms[0];
+            if (!terms.SequenceEqual(_monthButtons.Keys.OrderBy(x => x)))
+                BuildTermChips(); // у другого тарифа другой набор сроков/цен
+            foreach (var (n, b) in _monthButtons)
+                b.Content = TermChipLabel(n);
             foreach (var plan in cfg.Plans)
                 if (_planButtons.TryGetValue(plan.Code, out var pb))
                     pb.Content = PlanChipLabel(plan);
+        }
+        foreach (var (n, b) in _monthButtons)
+        {
+            UiKit.SetActive(b, n == _months);
+            Avalonia.Automation.AutomationProperties.SetName(b, (b.Content?.ToString() ?? "").Replace("\n", ", "));
+        }
+        _monthLabel.IsVisible = _monthButtons.Count > 1; // один месяц — выбирать нечего
+        _monthChips.IsVisible = _monthButtons.Count > 1;
         foreach (var (code, b) in _planButtons)
             UiKit.SetActive(b, string.Equals(code, _planCode, StringComparison.OrdinalIgnoreCase));
+        RefreshTermNotes();
     }
 
     // ── История ───────────────────────────────────────────────────────────────────
@@ -589,7 +668,7 @@ public sealed class SubscriptionWindow : Window
         {
             var list = await _api.ListInvoicesAsync().ConfigureAwait(true);
             _history.Children.Clear();
-            var rows = list.Where(i => i.Months > 0 || i.Amount > 0).OrderByDescending(i => i.CreatedAt ?? DateTimeOffset.MinValue).Take(8).ToList();
+            var rows = list.Where(i => !i.IsModules && (i.Months > 0 || i.Amount > 0)).OrderByDescending(i => i.CreatedAt ?? DateTimeOffset.MinValue).Take(8).ToList();
             if (rows.Count == 0)
             {
                 var none = Txt("NurFontCaption", brush: "BrushTextSoft");
@@ -629,18 +708,26 @@ public sealed class SubscriptionWindow : Window
 
     private async Task CreateInvoiceAsync()
     {
+        if (_module is not null)
+        {
+            await CreateModuleInvoiceAsync().ConfigureAwait(true); // 2026-12-13: счёт на модуль — свой запрос и свой ключ попытки
+            return;
+        }
         if (_creating || _page != Page.Choose || !_canManage)
             return;
         _creating = true;
         _btnPay.IsEnabled = false;
         ShowError(null);
         // Один ключ на попытку: повторное нажатие или повтор после обрыва связи — тот же ключ, счёт не задваивается. Ключ сбрасывается после определённого ответа сервера.
-        _attemptKey ??= Guid.NewGuid().ToString().Replace("-", ""); // 2026-11-19: без дефисов (не числовой формат для храповика)
+        var attemptFor = (_planCode ?? "") + "|" + _months;
+        if (_attemptKey is null || !string.Equals(_attemptKeyFor, attemptFor, StringComparison.Ordinal))
+        {
+            _attemptKey = Guid.NewGuid().ToString().Replace("-", ""); // 2026-11-19: без дефисов (не числовой формат для храповика)
+            _attemptKeyFor = attemptFor;
+        }
         try
         {
-            var invoice = _year
-                ? await _api.CreateInvoiceAsync(12, _planCode, "year", _attemptKey).ConfigureAwait(true) // 2026-11-21: год = 10 месяцев, счёт на 12 мес. со строкой скидки от сервера
-                : await _api.CreateInvoiceAsync(_months, _planCode, _attemptKey).ConfigureAwait(true);
+            var invoice = await _api.CreateInvoiceAsync(_months, _planCode, _attemptKey).ConfigureAwait(true); // 2026-12-10: сумму со скидкой за срок считает сервер
             _attemptKey = null;
             PosLogger.Log($"Подписка: счёт {invoice.InvoiceId} создан ({invoice.Months} мес.).", "INFO");
             ShowInvoice(invoice);
@@ -681,6 +768,7 @@ public sealed class SubscriptionWindow : Window
         _linkLost.Text = "";
         _copied.Text = "";
         ShowError(null);
+        ResetPaidVisuals();
         SetQr(BillingParser.DecodeQr(invoice.QrImageBase64));
 
         _lines.Children.Clear();
@@ -699,6 +787,14 @@ public sealed class SubscriptionWindow : Window
             _lines.Children.Add(grid);
         }
         _amountText.Text = T("К оплате: ", "Төлөөгө: ", "To pay: ", "Ödenecek: ", "To'lov: ") + M(invoice.Amount);
+        // 2026-12-10: сервер продлевает на extend_months (у года 13 = 12 + 1 в подарок) — говорим об этом рядом с суммой; строки скидки («Скидка 20% за 12 мес.») уже в lines.
+        ShowModuleInvoiceExtras(invoice);
+        _extendNote.IsVisible = invoice.ExtendMonths is { } ext && ext > invoice.Months && invoice.Months > 0;
+        _extendNote.Text = _extendNote.IsVisible
+            ? T($"Подписка продлится на {invoice.ExtendMonths} мес. ({invoice.Months} + {invoice.ExtendMonths - invoice.Months} в подарок)", $"Жазылуу {invoice.ExtendMonths} айга узартылат ({invoice.Months} + {invoice.ExtendMonths - invoice.Months} белек)",
+                $"The subscription will be extended by {invoice.ExtendMonths} months ({invoice.Months} + {invoice.ExtendMonths - invoice.Months} as a gift)", $"Abonelik {invoice.ExtendMonths} ay uzatılır ({invoice.Months} + {invoice.ExtendMonths - invoice.Months} hediye)",
+                $"Obuna {invoice.ExtendMonths} oyga uzaytiriladi ({invoice.Months} + {invoice.ExtendMonths - invoice.Months} sovg'a)")
+            : "";
 
         var canOpen = _qrLink is not null && PlatformLauncher.IsLaunchableUrl(_qrLink) && (OperatingSystem.IsAndroid() || OperatingSystem.IsWindows());
         _openBank.IsVisible = canOpen;
@@ -741,6 +837,9 @@ public sealed class SubscriptionWindow : Window
         // В _invoice держим последний ответ (статус, сроки); QR и ссылка банка остаются от создания счёта.
         _invoice = fresh;
         ShowError(null);
+        SetProcessing(fresh.Status == BillingStatus.Processing);
+        if (fresh.Status is not (BillingStatus.Expired or BillingStatus.Cancelled or BillingStatus.Error))
+            ShowQrOverlay(null, null);
         switch (fresh.Status)
         {
             case BillingStatus.Pending:
@@ -756,45 +855,48 @@ public sealed class SubscriptionWindow : Window
                 OnPaid(fresh);
                 break;
             case BillingStatus.Expired:
-                FinishUnpaid(T("Время оплаты вышло", "Төлөө убактысы бүттү", "The payment time has run out", "Ödeme süresi doldu", "To'lov vaqti tugadi"));
+                FinishUnpaid(T("Время оплаты вышло", "Төлөө убактысы бүттү", "The payment time has run out", "Ödeme süresi doldu", "To'lov vaqti tugadi"),
+                    T("Время вышло", "Убакыт бүттү", "Time is up", "Süre doldu", "Vaqt tugadi"), T("Новый QR", "Жаңы QR", "New QR", "Yeni QR", "Yangi QR"));
                 break;
             case BillingStatus.Cancelled:
-                FinishUnpaid(T("Счёт отменён", "Эсеп жокко чыгарылды", "The invoice was cancelled", "Fatura iptal edildi", "Hisob bekor qilindi"));
+                FinishUnpaid(T("Счёт отменён", "Эсеп жокко чыгарылды", "The invoice was cancelled", "Fatura iptal edildi", "Hisob bekor qilindi"), PaymentFailedText(), TryAgainText());
                 break;
             case BillingStatus.Error:
-                FinishUnpaid(T("Оплата не прошла", "Төлөм өткөн жок", "The payment failed", "Ödeme başarısız", "To'lov o'tmadi") + (string.IsNullOrWhiteSpace(fresh.Error) ? "" : ": " + fresh.Error));
+                FinishUnpaid(T("Оплата не прошла", "Төлөм өткөн жок", "The payment failed", "Ödeme başarısız", "To'lov o'tmadi") + (string.IsNullOrWhiteSpace(fresh.Error) ? "" : ": " + fresh.Error), PaymentFailedText(), TryAgainText());
                 break;
         }
         _testBox.IsVisible = BillingAccess.CanTestPay(_config, _canManage) && !fresh.IsFinal;
         SetPage(Page.Pay);
     }
 
-    private void FinishUnpaid(string message)
+    private void FinishUnpaid(string message, string overlayText, string buttonText)
     {
         StopTimers();
-        _statusText.Text = message + ". " + T("Создайте новый счёт — старый использовать нельзя.", "Жаңы эсеп түзүңүз — эскисин колдонууга болбойт.", "Create a new invoice — the old one cannot be reused.",
-            "Yeni bir fatura oluşturun — eski fatura yeniden kullanılamaz.", "Yangi hisob yarating — eskisidan foydalanib bo'lmaydi.");
+        SetProcessing(false);
+        _statusText.Text = message + ". " + T("Нажмите «" + buttonText + "» — старый QR использовать нельзя.", "«" + buttonText + "» баскычын басыңыз — эски QR колдонууга болбойт.", "Press “" + buttonText + "” — the old QR cannot be reused.",
+            "«" + buttonText + "» düğmesine basın — eski QR yeniden kullanılamaz.", "«" + buttonText + "» tugmasini bosing — eski QR dan foydalanib bo'lmaydi.");
         Paint(_statusText, "BrushDanger");
         _timerText.Text = "";
         _linkLost.Text = "";
-        SetQr(null);
         _openBank.IsVisible = false;
         _copyLink.IsVisible = false;
+        ShowQrOverlay(overlayText, buttonText); // 2026-12-10: QR бледнеет (0,3), поверх — сообщение и кнопка нового счёта; старый счёт не используется
     }
 
     private void OnPaid(BillingInvoice paid)
     {
-        StopTimers();
-        var until = paid.ValidUntil ?? _config?.ValidUntil;
+        StopTimers(); // 2026-12-10: опрос и таймер остановлены сразу
+        SetProcessing(false);
+        var until = paid.ValidUntil; // дата — только из ответа счёта; нет её — анимация перечитает billing/config/
         _statusText.Text = T("Оплачено ✓", "Төлөндү ✓", "Paid ✓", "Ödendi ✓", "To'landi ✓")
-            + (until is { } u ? " " + T("Подписка продлена до ", "Жазылуу узартылды: ", "Subscription extended until ", "Abonelik şu tarihe uzatıldı: ", "Obuna quyidagi sanagacha uzaytirildi: ") + BillingAccess.Day(u) : "");
+            + (_module is not null ? " " + ModulePaidText()
+                : until is { } u ? " " + T("Подписка продлена до ", "Жазылуу узартылды: ", "Subscription extended until ", "Abonelik şu tarihe uzatıldı: ", "Obuna quyidagi sanagacha uzaytirildi: ") + BillingAccess.Day(u) : "");
         Paint(_statusText, "BrushSuccess");
         _timerText.Text = "";
         _linkLost.Text = "";
-        SetQr(null);
         _openBank.IsVisible = false;
         _copyLink.IsVisible = false;
-        if (until is { } v)
+        if (until is { } v && _module is null) // 2026-12-13: у счёта модуля valid_until — не срок подписки
         {
             _validUntil = v;
             RenderHeader();
@@ -804,6 +906,7 @@ public sealed class SubscriptionWindow : Window
         _paidHandled = true;
         PosLogger.Log($"Подписка: счёт {paid.InvoiceId} оплачен.", "INFO");
         _ = RefreshCompanyAsync();
+        _paidTask = RunPaidSequenceAsync(until);
     }
 
     private async Task RefreshCompanyAsync()
@@ -812,6 +915,8 @@ public sealed class SubscriptionWindow : Window
         {
             if (AfterPaid is { } custom)
                 await custom().ConfigureAwait(true);
+            else if (_module is not null)
+                await RefreshModulesAsync().ConfigureAwait(true);
             else
                 await CompanyInfoService.RefreshAsync(App.AuthApi).ConfigureAwait(true);
             RenderHeader();
@@ -908,7 +1013,7 @@ public sealed class SubscriptionWindow : Window
     /// <summary>Отмена неоплаченного счёта на сервере. false — счёт уже оплачен/обрабатывается (сервер не дал отменить): окно остаётся, показывает результат.</summary>
     private async Task<bool> CancelOnServerAsync()
     {
-        if (_invoice is not { Status: BillingStatus.Pending } inv || _cancelSent)
+        if (_module is not null || _invoice is not { Status: BillingStatus.Pending } inv || _cancelSent) // 2026-12-13: счёт модуля не отменяем (см. OnClosed)
             return true;
         try
         {
@@ -1026,9 +1131,14 @@ public sealed class SubscriptionWindow : Window
     private void OnClosed()
     {
         _closing = true;
+        if (_module is not null && _paidHandled && ModuleOutcome == ModulePayOutcome.None)
+            ModuleOutcome = ModulePayOutcome.Paid; // 2026-12-13: закрыли окно во время «Оплачено» — оплата всё равно прошла
         StopTimers();
+        CancelPaidSequence();
+        SetProcessing(false); // 2026-12-10: крутилка и таймеры не живут после закрытия окна
         // Закрыли окно с неоплаченным счётом — просим сервер отменить (он сам истечёт через ~20 минут, это только аккуратность).
-        if (_invoice is { Status: BillingStatus.Pending } inv && !_cancelSent)
+        // 2026-12-13: счёт МОДУЛЯ не отменяем — клиент мог уже заплатить в банке, а подтверждение ещё не пришло; при новом открытии покажется этот же счёт
+        if (_module is null && _invoice is { Status: BillingStatus.Pending } inv && !_cancelSent)
         {
             _cancelSent = true;
             var api = _api;

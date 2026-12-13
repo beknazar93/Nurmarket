@@ -59,6 +59,9 @@ public static class EmployeeApiMessages
             return ex.Message;
         if (ConflictText(ex) is { } conflict)
             return conflict;
+        // 2026-12-11 (ответ Умара 11.12): лимит «Старта» (1 администратор и 1 кассир) — создание, смена роли, возврат уволенного.
+        if (StartStaffLimit.IsServerLimit(ex, out _))
+            return StartStaffLimit.ServerLimitText();
 
         var server = (api.Message ?? "").Trim();
         var low = server.ToLowerInvariant();

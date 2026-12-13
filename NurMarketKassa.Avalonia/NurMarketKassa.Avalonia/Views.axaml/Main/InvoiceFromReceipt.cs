@@ -34,7 +34,7 @@ public static class InvoiceFromReceipt
             basket.IsMoreActionsVisible = false;
             if (TopLevel.GetTopLevel(anchor) is not Window owner)
                 return;
-            if (!TariffGate.CanViewClients)
+            if (!TariffGate.CanOpenClients) // 2026-12-11: «Клиенты» бесплатны
             {
                 basket.CartMessage = Tr.T("Документы клиентов недоступны на этом тарифе.", "Кардарлардын документтери бул тарифте жеткиликсиз.", "Client documents are not available on this plan.", "Müşteri belgeleri bu tarifede kullanılamaz.", "Mijoz hujjatlari bu tarifda mavjud emas.");
                 return;

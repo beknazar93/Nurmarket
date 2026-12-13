@@ -470,6 +470,88 @@ public sealed class OnlineOfflineAuthenticationService : IOnlineOfflineAuthentic
         }
     }
 
+    /// <summary>2026-12-10 (Android, Sunmi T2 Mini): быстрый автовход — см. <see cref="IOnlineOfflineAuthenticationService.AutoLoginFastAsync"/>. Сохранённая сессия,
+    /// которой можно доверять по сроку, возвращается сразу (токены уже восстановлены в клиенте API, права — из сохранённого входа, как при входе без связи), а то, что
+    /// раньше делал <see cref="AutoLoginAsync"/> до показа окна кассира (обновление токена, профиль, сохранение), идёт в фоне
+    /// (<see cref="ValidateSavedSessionInBackgroundAsync"/>). Сессия, которой по сроку верить нельзя, и отсутствие сессии — прежний <see cref="AutoLoginAsync"/>.</summary>
+    public async Task<AuthenticationResult> AutoLoginFastAsync(CancellationToken cancellationToken = default)
+    {
+        var saved = await _storage.LoadSessionAsync().ConfigureAwait(false);
+        if (saved is null
+            || !(IsLocallyValid(saved) || IsRefreshLocallyValid(saved))
+            || !IsWithinOfflineGracePeriod(saved))
+            return await AutoLoginAsync(cancellationToken).ConfigureAwait(false);
+
+        _api.RestoreOfflineSession(ToLegacySession(saved));
+        TrackRefreshExpiry(saved);
+        PosLogger.Log("Автовход: вход сразу по сохранённой сессии, сервер проверяется в фоне.", "AUTH");
+        // 2026-12-11 (аудит Android 11.12, п. 4.1): оплата дожидается этой проверки (PaymentStartupGate, до 3,5 с при связи) — заблокированный на сервере
+        // кассир не проведёт чек, пока проверка идёт; отказ сервера останавливает оплату до повторного входа.
+        var validation = Task.Run(() => ValidateSavedSessionInBackgroundAsync(saved, cancellationToken), CancellationToken.None);
+        PaymentStartupGate.TrackSessionValidation(validation);
+        return AuthenticationResult.Success(saved, AuthenticationMode.Online);
+    }
+
+    /// <summary>2026-12-10: проверка сохранённой сессии сервером ПОСЛЕ показа окна (см. <see cref="AutoLoginFastAsync"/>): те же шаги и тот же бюджет ожидания
+    /// (<see cref="AutoLoginServerBudget"/>), что в <see cref="AutoLoginAsync"/>. Токен доступа истёк — обновляем; refresh отклонён — «Сессия истекла. Войдите снова»
+    /// (SessionExpiryMonitor: окно и надпись в шапке, очередь и данные сохраняются). Профиль — через <see cref="PermissionRecheck"/> (права изменились — интерфейс
+    /// обновится сам). Сервер не ответил — авария сервера, как при входе по сохранённой сессии без связи.</summary>
+    private async Task ValidateSavedSessionInBackgroundAsync(UserSession saved, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var serverBudget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            serverBudget.CancelAfter(AutoLoginServerBudget);
+            var serverCt = serverBudget.Token;
+
+            if (!IsLocallyValid(saved) && !await _api.RefreshAccessAsync(serverCt).ConfigureAwait(false))
+            {
+                ExpireSavedSession("автовход: сервер отклонил обновление входа");
+                return;
+            }
+
+            if (!await PermissionRecheck.RefreshProfileAsync(_api, null, Tr.T("автовход", "авто кирүү", "auto sign-in", "otomatik giriş", "avto kirish"),
+                    AutoLoginServerBudget).ConfigureAwait(false))
+            {
+                if (SessionExpiryMonitor.IsExpired)
+                {
+                    PaymentStartupGate.MarkSessionRejected(); // 2026-12-11: отказ по существу — оплата остановится до повторного входа
+                    return;
+                }
+                if (cancellationToken.IsCancellationRequested)
+                    return; // программа закрывается
+                var current = WithCurrentTokens(saved);
+                if (!ReferenceEquals(current, saved))
+                    await SaveSessionGatedAsync(current).ConfigureAwait(false);
+                PosLogger.Log($"Автовход (фон): сервер не ответил за {AutoLoginServerBudget.TotalSeconds:0} с — касса работает по сохранённой сессии автономно.", "OUTAGE");
+                ServerOutageMonitor.ReportFailure(Tr.T("вход в кассу", "кассага кирүү", "signing in to the till", "kasaya giriş", "kassaga kirish"),
+                    new HttpRequestException("автовход: сервер не ответил за отведённое время"), hard: true);
+                return;
+            }
+
+            var validated = CreateSession(saved.Login, default, default, saved);
+            await SaveSessionGatedAsync(validated).ConfigureAwait(false);
+            TrackRefreshExpiry(validated);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return;
+            if (ex is ApiException { StatusCode: 401 })
+                ExpireSavedSession("автовход: сервер отклонил сохранённый вход");
+            else
+                PosLogger.Log($"Автовход (фон): проверка сохранённой сессии не завершена ({ex.GetType().Name}: {ex.Message}).", "AUTH");
+        }
+    }
+
+    /// <summary>2026-12-10: сервер отказал сохранённому входу уже после показа окна — «Сессия истекла. Войдите снова» (как отзыв входа посреди работы):
+    /// профиль и данные остаются, сохранённый вход не удаляется (очередь продаж уйдёт после входа тем же аккаунтом).</summary>
+    private static void ExpireSavedSession(string source)
+    {
+        SessionExpiryMonitor.Report(source);
+        PaymentStartupGate.MarkSessionRejected(); // 2026-12-11 (аудит Android 11.12, п. 4.1): оплата остановится до повторного входа
+    }
+
     /// <summary>2026-10-04: сколько автовход ждёт сервер (обновление токена + профиль) при запуске кассы,
     /// прежде чем войти по сохранённой сессии автономно. Живой сервер отвечает на оба запроса меньше
     /// чем за секунду; ошибся (сервер просто медленный) — касса вернётся в «Онлайн» сама по первой

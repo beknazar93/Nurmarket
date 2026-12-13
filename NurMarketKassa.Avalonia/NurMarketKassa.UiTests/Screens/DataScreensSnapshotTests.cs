@@ -141,13 +141,9 @@ public sealed class DataScreensSnapshotTests : IDisposable
             + "{\"name\":\"Молоко 3,2 % 1 л\",\"sold\":64,\"revenue\":5696.0},{\"name\":\"Масло подсолнечное 1 л\",\"sold\":22,\"revenue\":4620.0},{\"name\":\"Сахар 1 кг\",\"sold\":41,\"revenue\":4018.0}]}}";
     }
 
-    [AvaloniaTheory]
-    [MemberData(nameof(Cases))]
-    public async Task OwnerSummary_WithNumbers_MatchesBaseline(UiTheme theme, AppLanguage lang, string sizeText)
+    /// <summary>Заглушки сервера для «Сводки» владельца: вход, отчёт с цифрами (выручка 128 450), последние чеки.</summary>
+    private static void StubOwnerSummary()
     {
-        await TestHost.WarmAsync();
-        var size = ScreenCatalog.ParseSize(sizeText)!.Value;
-        UiShot.ResetPersistedStateForSnapshots();
         UiFake.Reset();
         UiFake.Server.Server.Reset();
         UiFake.Server.Json("POST", "/api/users/auth/login/", 200,
@@ -162,6 +158,16 @@ public sealed class DataScreensSnapshotTests : IDisposable
             SaleRow("s-5", 2105, "98.00", "Сахар 1 кг", 0, "cash"), SaleRow("s-6", 2106, "1280.00", "Курица охлаждённая", 0, "card"),
         };
         UiFake.Server.Json("GET", "/api/main/pos/sales/", 200, "{\"count\":6,\"next\":null,\"previous\":null,\"results\":[" + string.Join(",", rows) + "]}");
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Cases))]
+    public async Task OwnerSummary_WithNumbers_MatchesBaseline(UiTheme theme, AppLanguage lang, string sizeText)
+    {
+        await TestHost.WarmAsync();
+        var size = ScreenCatalog.ParseSize(sizeText)!.Value;
+        UiShot.ResetPersistedStateForSnapshots();
+        StubOwnerSummary();
         IsOwnerProp.SetValue(null, true);
         await TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("cashier@test.kg", "12345678");
         UiShot.Setup(theme, lang);
@@ -176,6 +182,39 @@ public sealed class DataScreensSnapshotTests : IDisposable
             var name = $"owner-summary-{UiShot.Slug(theme, lang, size)}";
             var problem = UiShot.Shoot(shell, name, size);
             Assert.True(problem is null, $"{name}: {problem}");
+        }
+        finally
+        {
+            shell.Close();
+            UiShot.Pump();
+            UiFake.Reset();
+        }
+    }
+    /// <summary>2026-12-10 (аудит 10.12, дизайн): на ky 1024×640 в сенсорном виде «Түшүм (карызсыз) 128 450…» обрезалось многоточием — число выручки должно показываться целиком (шрифт уменьшается, а не урезается).</summary>
+    [AvaloniaTheory]
+    [InlineData(UiTheme.Touch, AppLanguage.Kyrgyz, "1024x640")]
+    [InlineData(UiTheme.Touch, AppLanguage.Kyrgyz, "1366x768")]
+    [InlineData(UiTheme.Light, AppLanguage.Russian, "1024x640")]
+    public async Task OwnerSummary_KpiNumbers_AreNotTrimmed(UiTheme theme, AppLanguage lang, string sizeText)
+    {
+        await TestHost.WarmAsync();
+        var size = ScreenCatalog.ParseSize(sizeText)!.Value;
+        UiShot.ResetPersistedStateForSnapshots();
+        StubOwnerSummary();
+        IsOwnerProp.SetValue(null, true);
+        await TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("cashier@test.kg", "12345678");
+        UiShot.Setup(theme, lang);
+        var shell = new OwnerShellWindow();
+        try
+        {
+            using (var _ = UiShot.Render(shell, size, exactSize: true)) { }
+            UiRobot.WaitFor(() => UiDrive.AllText(shell).Contains("128", StringComparison.Ordinal) && UiDrive.AllText(shell).Contains("Кока", StringComparison.Ordinal), 15000).Should().BeTrue();
+            UiShot.Settle(10, 40);
+            foreach (var name in new[] { "RevenueValue", "ChecksValue", "AvgValue", "ProfitValue" })
+            {
+                var value = shell.FindControl<TextBlock>(name)!;
+                value.TextLayout.TextLines.Should().NotContain(l => l.HasCollapsed, $"{name} ({theme}/{lang}/{sizeText}) показан целиком, без многоточия");
+            }
         }
         finally
         {

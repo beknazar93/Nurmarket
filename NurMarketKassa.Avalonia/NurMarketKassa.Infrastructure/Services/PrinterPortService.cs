@@ -139,8 +139,68 @@ public static class PrinterPortService
 
     /// <summary>Сколько даётся одной отправке: 8 с плюс время на большой (графический) чек из
     /// расчёта 40 КБ/с — медленнее реальной печати любого термопринтера.</summary>
-    internal static TimeSpan WriteTimeout(int payloadLength) =>
-        TimeSpan.FromMilliseconds(Math.Min(60_000, 8_000 + payloadLength / 40));
+    /// 2026-12-10 (жалоба клиентов: «чек на 100 и более товаров выходит не весь»): лимит считался только по байтам. Текстовый чек
+    /// маленький по байтам (150 позиций ≈ 15 КБ → 8,4 с), а по ленте длинный (≈ 1 м — 10–25 с печати): принтер забирает данные
+    /// со скоростью печати, и WinUSB (тайм-аут канала), copy /b на LPT (снятие процесса), COM и Android обрывали передачу посреди
+    /// чека — хвост пропадал. Теперь лимит — по большему из байтов и длины ленты (строки и полосы картинки, 100 мс на строку),
+    /// предел поднят с 60 с до 5 мин (чек на сотни позиций).
+    internal static TimeSpan WriteTimeout(int payloadLength, int feedLines = 0) =>
+        TimeSpan.FromMilliseconds(Math.Min(MaxWriteTimeoutMs, 8_000 + Math.Max(payloadLength / 40, feedLines * 100L)));
+
+    /// <summary>2026-12-10: лимит отправки по самим байтам ESC/POS — с учётом длины ленты (<see cref="EstimateFeedLines"/>).</summary>
+    internal static TimeSpan WriteTimeout(byte[] payload) =>
+        WriteTimeout(payload.Length, EstimateFeedLines(payload));
+
+    private const long MaxWriteTimeoutMs = 300_000;
+
+    /// <summary>2026-12-10: COM — общий лимит, но не меньше времени передачи на 9600 бод (≈ 1,1 мс на байт).</summary>
+    internal static TimeSpan ComWriteTimeout(byte[] payload) =>
+        TimeSpan.FromMilliseconds(Math.Min(int.MaxValue, Math.Max(WriteTimeout(payload).TotalMilliseconds, 8_000 + payload.Length * 11L / 10)));
+
+    /// <summary>2026-12-10: сколько строк ленты прокрутит принтер — LF и ESC d n; данные картинок (ESC *, GS v 0) и QR (GS ( …)
+    /// пропускаются, чтобы байт 0x0A внутри картинки не считался строкой; GS v 0 считается полосами по 24 точки.</summary>
+    internal static int EstimateFeedLines(byte[] payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        var lines = 0L;
+        var i = 0;
+        while (i < payload.Length)
+        {
+            var b = payload[i];
+            if (b == 0x0A)
+            {
+                lines++;
+                i++;
+            }
+            else if (b == 0x1B && i + 1 < payload.Length && payload[i + 1] == 0x2A && i + 4 < payload.Length)
+            {
+                var m = payload[i + 2];
+                var n = payload[i + 3] + payload[i + 4] * 256;
+                i += 5 + (m is 32 or 33 ? 3 : 1) * n; // LF после полосы посчитается сам
+            }
+            else if (b == 0x1B && i + 2 < payload.Length && payload[i + 1] == 0x64)
+            {
+                lines += payload[i + 2];
+                i += 3;
+            }
+            else if (b == 0x1D && i + 7 < payload.Length && payload[i + 1] == 0x76 && payload[i + 2] == 0x30)
+            {
+                var x = payload[i + 4] + payload[i + 5] * 256;
+                var y = payload[i + 6] + payload[i + 7] * 256;
+                lines += (y + 23) / 24;
+                i += 8 + x * y;
+            }
+            else if (b == 0x1D && i + 4 < payload.Length && payload[i + 1] == 0x28)
+            {
+                i += 5 + payload[i + 3] + payload[i + 4] * 256;
+            }
+            else
+            {
+                i++;
+            }
+        }
+        return (int)Math.Min(lines, int.MaxValue);
+    }
 
     public static void SendRawBytes(string? rawPort, byte[] payload, int retries = 3)
     {
@@ -262,7 +322,10 @@ public static class PrinterPortService
     /// доживает сам, а порт освобождается для следующих чеков.</summary>
     private static void WritePayloadWithTimeout(string port, byte[] payload, bool isKeepAlive)
     {
-        var timeout = WriteTimeout(payload.Length);
+        // 2026-12-10: COM пишет дольше (9600 бод) — общий лимит не меньше лимита самого порта (+1 с, чтобы сработал лимит порта).
+        var timeout = PlatformTransport?.Handles(port) != true && HardwarePortHelper.LooksLikeComPort(port)
+            ? ComWriteTimeout(payload) + TimeSpan.FromSeconds(1)
+            : WriteTimeout(payload);
         var write = Task.Factory.StartNew(
             () => WritePayload(port, payload, isKeepAlive),
             CancellationToken.None,
@@ -356,14 +419,14 @@ public static class PrinterPortService
     {
         if (PlatformTransport is { } platform && platform.Handles(port))
         {
-            platform.Write(port, payload, WriteTimeout(payload.Length));
+            platform.Write(port, payload, WriteTimeout(payload));
             return;
         }
 
         // 2026-11-01: сетевой принтер (LAN/Wi-Fi, TCP 9100) — чеки (ESC/POS) и этикетки (TSPL/ZPL/RAW) одинаково, соединение на одно задание.
         if (NetworkPrinterAddress.IsNetworkPort(port))
         {
-            NetworkPrinterAddress.Write(port, payload, WriteTimeout(payload.Length));
+            NetworkPrinterAddress.Write(port, payload, WriteTimeout(payload));
             return;
         }
 
@@ -375,7 +438,7 @@ public static class PrinterPortService
             // Тайм-аут канала чуть короче общего лимита записи, чтобы сработал именно он: WinUSB
             // тогда сам прерывает передачу и отпускает устройство.
             WinUsbPrinterPort.SendRawBytes(vid, pid, payload,
-                (uint)Math.Max(3_000, WriteTimeout(payload.Length).TotalMilliseconds - 2_000), instTag);
+                (uint)Math.Max(3_000, WriteTimeout(payload).TotalMilliseconds - 2_000), instTag);
             return;
         }
 
@@ -414,7 +477,9 @@ public static class PrinterPortService
         using var serial = new SerialPort(port, 9600, Parity.None, 8, StopBits.One)
         {
             Handshake = Handshake.None,
-            WriteTimeout = 5000,
+            // 2026-12-10 (чек на 100+ позиций выходил не весь): было 5 с на весь чек — на 9600 бод это ≈ 4,8 КБ, длинный чек обрывался.
+            // Теперь — общий лимит по длине ленты, но не меньше времени передачи на 9600 бод (≈ 1,1 мс на байт).
+            WriteTimeout = (int)ComWriteTimeout(payload).TotalMilliseconds,
             ReadTimeout = 500,
             DtrEnable = true,
             RtsEnable = true,
@@ -610,7 +675,7 @@ public static class PrinterPortService
             // Лимит на copy /b: на выключенном/зависшем LPT-принтере copy ждёт бесконечно. Раньше
             // здесь стоял ReadToEnd ДО ожидания выхода — он ждал закрытия потока, то есть того же
             // бесконечного copy, и держал порт занятым до перезапуска кассы.
-            var copyTimeout = (int)Math.Max(3_000, WriteTimeout(payload.Length).TotalMilliseconds - 2_000);
+            var copyTimeout = (int)Math.Max(3_000, WriteTimeout(payload).TotalMilliseconds - 2_000);
             using var proc = Process.Start(new ProcessStartInfo
             {
                 FileName = "cmd.exe",

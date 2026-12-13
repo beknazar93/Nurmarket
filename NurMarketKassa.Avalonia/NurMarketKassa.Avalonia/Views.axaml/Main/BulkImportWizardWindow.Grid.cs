@@ -439,7 +439,7 @@ public partial class BulkImportWizardWindow
         }
         catch (Exception ex)
         {
-            _status.Text = T($"Не удалось сохранить: {ex.Message}", $"Сактоо мүмкүн болгон жок: {ex.Message}", $"Could not save: {ex.Message}", $"Kaydedilemedi: {ex.Message}", $"Saqlab bo'lmadi: {ex.Message}");
+            _status.Text = T($"Не удалось сохранить: {ServerOutageMonitor.FileFailureText(ex)}", $"Сактоо мүмкүн болгон жок: {ServerOutageMonitor.FileFailureText(ex)}", $"Could not save: {ServerOutageMonitor.FileFailureText(ex)}", $"Kaydedilemedi: {ServerOutageMonitor.FileFailureText(ex)}", $"Saqlab bo'lmadi: {ServerOutageMonitor.FileFailureText(ex)}");
         }
     }
 

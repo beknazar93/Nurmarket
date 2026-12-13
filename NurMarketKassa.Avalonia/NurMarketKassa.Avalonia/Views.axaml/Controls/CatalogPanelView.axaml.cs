@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,7 +46,7 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         // 2026-10-19, К1 (аудит 19.10, проблема 3: на 1366 три столбца и пустая полоса ~150 px справа): и в Windows/Linux
         // плитки растягиваются на всю ширину ряда (FitTilesToRowDesktop) — 4 столбца на 1366, на 1024 — сколько влезает
         // без обрезки. Размер темы и «Размер карточек» по-прежнему задают желаемую ширину.
-        if (!OperatingSystem.IsAndroid())
+        if (!DeviceForm.AndroidLayout)
         {
             CardsListBox.SizeChanged += (_, _) => Dispatcher.UIThread.Post(FitTilesToRowDesktop, DispatcherPriority.Background);
             ResourcesChanged += (_, _) => Dispatcher.UIThread.Post(FitTilesToRowDesktop, DispatcherPriority.Background);
@@ -76,7 +77,7 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         // 2026-11-06 (В7, Д4-03): «одна строка ввода» — поле поиска принимает и скан, и ручной ввод кода/названия:
         // Enter, не разобранный окном как скан сканера (оно разбирает быстрый набор раньше и помечает Enter обработанным), добавляет введённое в чек, как «Добавить».
         // 2026-11-13 (Н-2, решение владельца): включено по умолчанию (откат — файл single-input-row.off); подсказка поля — на языке кассы и меняется вместе с ним.
-        if (KassaMainViewRules.SingleInputRowEnabled() && !OperatingSystem.IsAndroid()) // 2026-11-13 (Н-2): на Android нижняя строка остаётся — в ней кнопка камеры-сканера
+        if (KassaMainViewRules.SingleInputRowEnabled() && !DeviceForm.AndroidLayout) // 2026-12-11: AndroidLayout — и в снимках UI-тестов; 2026-11-13 (Н-2): на Android нижняя строка остаётся — в ней кнопка камеры-сканера
         {
             _singleInput = true;
             ApplySingleInputTexts();
@@ -92,9 +93,11 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
             };
             DetachedFromVisualTree += (_, _) => Tr.LanguageChanged -= OnLanguageChangedSingleInput;
         }
-        if (OperatingSystem.IsAndroid())
+        if (DeviceForm.AndroidLayout)
         {
-            CardsListBox.SizeChanged += (_, _) => Dispatcher.UIThread.Post(FitTilesToRow, DispatcherPriority.Background);
+            CardsListBox.SizeChanged += (_, _) => Dispatcher.UIThread.Post(FitTilesAuto, DispatcherPriority.Background);
+            // 2026-12-10 (аудит Android, п. 6.1): размер карточек в настройках и тема — и здесь пересчитывают плитки (на терминале они по правилам Windows).
+            ResourcesChanged += (_, _) => Dispatcher.UIThread.Post(FitTilesAuto, DispatcherPriority.Background);
             // 2026-10-05, проверка 1.17.49 на телефоне: номера страниц налезали на «Вперёд ›» — на узком экране
             // у кнопок «Назад» / «Вперёд» остаются только стрелки.
             bool? narrowPager = null;
@@ -267,8 +270,32 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         vm.SearchText = code;
     }
 
+    /// <summary>2026-12-10 (аудит Android-кассы, п. 6.1): на Android-терминале (Sunmi T2 Mini 1366×768, FHD) и на планшете в альбомном виде, где каталог и чек стоят рядом,
+    /// плитки — по правилам Windows (<see cref="FitTilesToRowDesktop"/>): на 1366 четыре столбца вместо двух, плотные плитки в тесном окне, ряд — слева, а не по центру.
+    /// Телефон и книжный вид (вкладки «Товары / Чек», каталог на всю ширину) — как было (<see cref="FitTilesToRow"/>: от двух плиток в ряд, ряд по центру).</summary>
+    private void FitTilesAuto()
+    {
+        if (!DeviceForm.AndroidLayout)
+        {
+            FitTilesToRowDesktop();
+            return;
+        }
+        var top = TopLevel.GetTopLevel(this);
+        var portrait = top is { Bounds: { Height: > 0 } b } && b.Height > b.Width;
+        var tabs = DeviceForm.HandheldUsesTabs(portrait);
+        if (CardsListBox.GetVisualDescendants().OfType<CatalogGroupedPanel>().FirstOrDefault() is { } panel && panel.CenterRows != tabs)
+            panel.CenterRows = tabs;
+        if (tabs)
+            FitTilesToRow();
+        else
+            FitTilesToRowDesktop();
+    }
+
     /// <summary>Плитка с отступами: Margin="6" у плитки в шаблоне.</summary>
     private const double TileSlotMargin = 12;
+
+    /// <summary>2026-12-11: каталог Android-терминала/планшета (рядом с чеком) не уже этого (dp) — плотные плитки ~150, 3 столбца и больше (<see cref="FitTilesToRowDesktop"/>).</summary>
+    private const double WideCatalogMinWidth = 480;
 
     /// <summary>Уже этого плитка не делается — название и цена перестают помещаться.</summary>
     private const double MinFluidTileWidth = 140;
@@ -330,6 +357,15 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         var slotWidth = dense ? Math.Max(150, preferredWidth * 0.8) : preferredWidth;
         var tileHeight = dense ? Math.Round(Math.Max(140, preferredHeight * 0.72)) : preferredHeight;
         var minWidth = dense ? Math.Max(140, preferredWidth * 0.7) : Math.Max(150, preferredWidth * 0.85);
+        // 2026-12-11 (повтор аудита Android 11.12, п. 1): на Android-терминале/планшете (каталог рядом с чеком) плитка ~150: при ширине каталога от 650 — 4 столбца и больше,
+        // от 480 — не меньше 3 (на 1280×720 было 3 крупных плитки, 4–6 товаров на экране). 2026-12-11 (раунд 4, п. 2): порог — по ширине САМОГО каталога, а не окна
+        // (T2 Mini при 213 dpi — окно ~1025 dp, каталог ~500: раньше правило не срабатывало). Только раскладка Android: Windows (в т. ч. снимки) считается по-старому.
+        if (DeviceForm.AndroidLayout && available >= WideCatalogMinWidth)
+        {
+            slotWidth = 150;
+            minWidth = 150;
+            tileHeight = Math.Round(Math.Clamp(preferredHeight * 0.6, 140, 160));
+        }
         var columns = Math.Max(1, (int)Math.Ceiling(available / (slotWidth + TileSlotMargin)));
         while (columns > 1 && available / columns - TileSlotMargin < minWidth)
             columns--;
@@ -349,7 +385,7 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
 
     private void ApplyRevisionBlind()
     {
-        var hide = UserPreferences.Instance.RevisionBlind && RevisionBlindGate.HideStockOnMainScreen(true, ActionGuard.IsSenior()); // роль проверяем только при включённой настройке
+        var hide = OperationsGate.RevisionBlind && RevisionBlindGate.HideStockOnMainScreen(true, ActionGuard.IsSenior()); // роль проверяем только при включённой настройке
         Classes.Set("rev-blind", hide);
     }
 
@@ -362,8 +398,20 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
             RevisionBlindGate.Changed += _blindHandler;
         }
         ApplyRevisionBlind();
-        if (OperatingSystem.IsAndroid())
+        if (DeviceForm.AndroidLayout)
+        {
+            // 2026-12-10: плотность плиток на терминале зависит от классов окна compact/shortscreen — на Android окно кассы стоит в слое, ищем его по логическому дереву.
+            var window = this.FindLogicalAncestorOfType<Window>();
+            if (!ReferenceEquals(window, _hostWindow))
+            {
+                if (_hostWindow is not null)
+                    _hostWindow.Classes.CollectionChanged -= OnHostClassesChanged;
+                _hostWindow = window;
+                if (_hostWindow is not null)
+                    _hostWindow.Classes.CollectionChanged += OnHostClassesChanged;
+            }
             return;
+        }
         if (_hostWindow is not null)
             _hostWindow.Classes.CollectionChanged -= OnHostClassesChanged;
         _hostWindow = e.Root as Window;
@@ -396,7 +444,7 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
     /// <summary>Источник «логической» ширины окна: содержимое LayoutTransformControl (масштаб интерфейса) — его размер без масштаба; иначе само окно.</summary>
     private void HookWidthSource()
     {
-        if (OperatingSystem.IsAndroid())
+        if (DeviceForm.AndroidLayout)
             return;
         var source = (this.FindAncestorOfType<LayoutTransformControl>()?.Child as Control) ?? _hostWindow;
         if (!ReferenceEquals(source, _widthSource))
@@ -414,7 +462,7 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
 
     private void RecomputeAutoList()
     {
-        var want = !OperatingSystem.IsAndroid()
+        var want = !DeviceForm.AndroidLayout
             && DataContext is CatalogPanelViewModel { IsCardView: true }
             && KassaMainViewRules.UseAutoList(_widthSource?.Bounds.Width ?? 0, _autoList, _userChoseCards);
         _autoList = want;
@@ -496,7 +544,7 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
     }
 
     private void OnHostClassesChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
-        Dispatcher.UIThread.Post(FitTilesToRowDesktop, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(FitTilesAuto, DispatcherPriority.Background);
 
     /// <summary>2026-10-19, К1: правая кнопка мыши или долгое нажатие по плитке — карточка товара (как значок «i»),
     /// только там, где значок показывается (одежда и услуги или у товара есть описание). Товар в чек не добавляется.</summary>
@@ -607,6 +655,9 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
             RecomputeAutoList();
         }
     }
+
+    /// <summary>2026-12-11: «По категориям» в меню вида — переключает ту же настройку, что «Настройки → Экран» (сохраняет и пересобирает каталог по событию).</summary>
+    private void GroupByCategory_Click(object? sender, RoutedEventArgs e) => (DataContext as CatalogPanelViewModel)?.ToggleGroupByCategory();
 
     private void OnDataContextChanged(object? sender, System.EventArgs e)
     {

@@ -54,7 +54,7 @@ public sealed class TariffCustomWindowTests
                 if (period != "year")
                     return q;
                 var month = q.TotalMonth ?? q.Base + q.Monthly;
-                return q with { Period = "year", TotalYear = month * 10m, YearDiscount = month * 2m, YearPaidMonths = 10 };
+                return q with { Period = "year", TotalYear = month * 10m, YearDiscount = month * 2m };
             }
 
             if (removed.Count > 0)

@@ -279,7 +279,7 @@ public partial class PurchasesWindow
         bcCell.Box.VerticalAlignment = VerticalAlignment.Center;
         var metaRow = new WrapPanel { Orientation = Orientation.Horizontal, Children = { bcCell.Box, bcCell.Scan, bcCell.Extras, meta, netButton, genButton } };
         // 2026-11-19 (склад К-5): «Срок годности и партия» — кнопка в строке прихода, только при признаке сервера expiry_batches / stock_batches; без признака строка прежняя.
-        if (ServerStock.ExpiryFieldsOn)
+        if (ServerStock.ExpiryFieldsOn && !PaidTools.IsLocked(PaidTool.WhExpiry)) // 2026-12-11: на «Старте» без «Склада Pro» кнопки «Срок и партия» нет
         {
             var batchLabel = T("Срок и партия", "Мөөнөт жана партия", "Expiry and batch", "SKT ve parti", "Muddat va partiya");
             var batchButton = new Button { Content = batchLabel, MinHeight = ReceiveTouchMin(32), Padding = new Thickness(10, 0), Margin = new Thickness(0, 0, 6, 4), VerticalAlignment = VerticalAlignment.Center, FontSize = 12, MaxWidth = 240, Tag = "rcv-batch", Focusable = true };

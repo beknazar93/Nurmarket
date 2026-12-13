@@ -759,6 +759,13 @@ public static class TelegramBotService
             }
         }
 
+        // 2026-12-11 (повторный аудит, P2): сервер сам закрыл смену, а пересчёт кассира на него не попал — владелец в телефоне должен это увидеть (журнал смены этого ПК).
+        if (ShiftEventsStore.ClosingRecountLostText(shift.Id, shift.ShiftNumber) is { } recountLost)
+        {
+            sb.AppendLine();
+            sb.AppendLine("⚠ " + Escape(recountLost));
+        }
+
         var adjustments = ClientLoyaltyStore.AdjustmentsForShift(shift.Id);
         if (adjustments.Discounts > 0.005 || adjustments.PointsRedeemed > 0.005)
         {

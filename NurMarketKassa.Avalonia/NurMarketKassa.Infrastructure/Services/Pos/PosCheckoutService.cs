@@ -510,6 +510,12 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             var quickResult = await TryQuickCheckoutAsync(request, cancellationToken, net, answerBudget).ConfigureAwait(false);
             if (quickResult != null)
                 return quickResult;
+            // 2026-12-10 (аудит 10.12, дыра 1): серверный купон в чеке, а быстрый путь его не взял (офлайн-смена, нет связи, выключатель, итог не сошёлся) — старый путь провёл бы скидку купона как ручную.
+            if (HasServerCoupon)
+            {
+                PosLogger.Log("PAY: в чеке серверный купон, а быстрый путь недоступен — продажа не проведена (старый путь потерял бы купон).", "WARNING");
+                return CouponNeedsServerFailure();
+            }
             // 2026-12-03: быстрый путь чек не взял — дальше старый путь, где ответы сервера продлевают срок (см. quickPhase выше).
             Interlocked.Exchange(ref quickPhase, 0);
             serverWait.CancelAfter(answerBudget + ApiThrottle.RemainingBlock);
@@ -1915,7 +1921,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // CartReceiptTextBuilder.TryReceiptNumber (оттуда же предпросмотр чека после оплаты).
         // 2026-12-05 (ТЗ «оплата на плохой связи», п. 7): номера в ответе нет — кассира не держим (запрос шёл до 3 с): номер спрашиваем в фоне, он попадёт в печатаемый чек.
         var saleNumber = TryReadCheckoutSaleNumber(checkoutResponse);
-        var lateNumber = saleNumber is null ? TryFetchSaleNumberAsync(saleId, CancellationToken.None) : null;
+        // 2026-12-11 (слабые моноблоки): начало запроса (сборка заголовков, холодный код) тоже уходит в пул потоков — кассира оно не задерживает.
+        var lateNumber = saleNumber is null ? Task.Run(() => TryFetchSaleNumberAsync(saleId, CancellationToken.None)) : null;
         if (!string.IsNullOrWhiteSpace(saleId) || saleNumber is not null)
         {
             var enrichedCart = CartJsonHelper.ParseObjectOrEmpty(cartJsonSnapshot);
@@ -1946,21 +1953,23 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             _ = Task.Run(() => DebtDueDateSync.ApplyAsync(request.ClientId!, saleId!, debtPlan));
 
         var cartSnapshot = _cart.Root.Clone();
-        try
+        // 2026-12-11 (слабые моноблоки «3 в 1»; замер: на J1900-подобном ЦП между «Checkout API OK» и «stock commit published» уходило до 0,9 с, окно «Проводим оплату» всё это время
+        // висело): журнал остатка в MySQL и аудит (SaleFinalizedNotification) — необязательная запись, отключённая по умолчанию; кассира она не ждёт. Остаток на плитках и в базе уже
+        // уменьшен выше синхронно. Ошибка — только в журнал (чек уже проведён, повторно оплачивать не предлагаем).
+        _ = Task.Run(async () =>
         {
-            await PublishSaleFinalizedAsync(saleId, cartSnapshot).ConfigureAwait(false);
-            PosLogger.Log("Checkout stock commit published", "PAYMENT");
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            // Checkout already succeeded on the server. A local projection failure
-            // must never invite the cashier to charge the same sale again.
-            PosLogger.Log($"Checkout stock commit skipped after successful sale: {ex}", "STOCK");
-        }
+            try
+            {
+                await PublishSaleFinalizedAsync(saleId, cartSnapshot).ConfigureAwait(false);
+                PosLogger.Log("Checkout stock commit published", "PAYMENT");
+            }
+            catch (Exception ex)
+            {
+                // Checkout already succeeded on the server. A local projection failure
+                // must never invite the cashier to charge the same sale again.
+                PosLogger.Log($"Checkout stock commit skipped after successful sale: {ex}", "STOCK");
+            }
+        });
 
         // 2026-10-04, отчёт о производительности (п. 8): остаток проданных товаров уже уменьшен сразу
         // (ApplySoldItemsDecrement выше) — сверять его запросом products/{id} по каждому товару чека не нужно:

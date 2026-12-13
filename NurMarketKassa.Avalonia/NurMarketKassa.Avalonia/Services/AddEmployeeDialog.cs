@@ -38,7 +38,8 @@ public sealed class AddEmployeeDialog : Window
     private readonly TextBlock _errorText;
     private readonly EmployeeAccessChecklist.Boxes _accessBoxes;
 
-    public AddEmployeeDialog(IReadOnlyList<RoleInfoDto> roles)
+    /// <summary>2026-12-11: <paramref name="simple"/> — «Старт»/«Мини»/«Своё» без модуля «Сотрудники и доступы»: без чек-листа доступов, права роли стандартные.</summary>
+    public AddEmployeeDialog(IReadOnlyList<RoleInfoDto> roles, bool simple = false)
     {
         Title = Tr.T("Новый сотрудник", "Жаңы кызматкер", "New employee", "Yeni personel", "Yangi xodim");
         // 2026-10-22 (модалки, пакет 4): общая рамка ModalShell (M 672) вместо системной рамки Windows 560×680 — кнопки
@@ -100,7 +101,7 @@ public sealed class AddEmployeeDialog : Window
             Tr.T("Сотрудник будет создан и на сайте app.nurcrm.kg.", "Кызматкер app.nurcrm.kg сайтында да түзүлөт.",
                 "The employee will also be created on app.nurcrm.kg.", "Personel app.nurcrm.kg sitesinde de oluşturulacak.",
                 "Xodim app.nurcrm.kg saytida ham yaratiladi."),
-            new StackPanel { Spacing = 8, Children = { topFields, accessPanel } },
+            simple ? new StackPanel { Spacing = 8, Children = { topFields } } : new StackPanel { Spacing = 8, Children = { topFields, accessPanel } },
             SectionCards.Buttons(btnCancel, btnCreate));
         shell.InitialFocus = _emailBox;
         Content = shell;

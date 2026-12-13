@@ -155,6 +155,9 @@ internal static partial class MarketplaceContent
             return T("Открыто в автономном режиме.", "Автономдук режимде ачык.", "Open in autonomous mode.", "Otonom modda açıktır.", "Avtonom rejimda ochiq.");
         if (TariffGate.ScalesIncludedInPlan)
             return T("Входит в ваш тариф", "Сиздин тарифке кирет", "Included in your plan", "Tarifinize dahildir", "Tarifingizga kiradi");
+        // 2026-12-12 (решение владельца): на «Старте» одни весы — без покупки; несколько весов — модуль «Этикетки и весы» (цену показывает его плитка, с сервера).
+        if (TariffGate.ScalesOneFreePlan)
+            return ScalesGate.OneFreeNotice(false);
         var price = ScalesGate.PriceSentence();
         return T((price.Length > 0 ? price + " " : "") + "Отдельное дополнение. На тарифе «Стандарт» входит в тариф.",
             (price.Length > 0 ? price + " " : "") + "Өзүнчө кошумча. «Стандарт» тарифине кирет.",
@@ -225,6 +228,7 @@ internal static partial class MarketplaceContent
         var priceNote = price.Length > 0 ? " " + price : "";
         i.HowTo =
         [
+            NurMarketKassa.Services.TariffGate.ScalesOneFreePlan ? ScalesGate.OneFreeNotice(false) : // 2026-12-12: на «Старте» одни весы без подключения
             T($"Подключите дополнение на «Старте», «Мини» или «Своё» (на «Стандарте» входит в тариф).{priceNote}", $"«Старт», «Мини» же «Өзүмдүкү» тарифинде кошумчаны туташтырыңыз («Стандартта» тарифке кирет).{priceNote}",
                 $"Connect the add-on on “Start”, “Mini” or “Custom” (included in the “Standard” plan).{priceNote}", $"«Start», «Mini» veya «Özel» tarifesinde eki bağlayın («Standart»'ta tarifeye dahildir).{priceNote}",
                 $"«Start», «Mini» yoki «O'zimniki» tarifida qo'shimchani ulang («Standart»da tarifga kiradi).{priceNote}"),
@@ -575,7 +579,7 @@ internal static partial class MarketplaceContent
         ];
         i.HowTo =
         [
-            SubscribeStep(),
+            SubscribeStep("export"),
             T("„Отчёты“ → „Финансы“ → выберите период.", "„Отчёттор“ → „Каржы“ → мезгилди тандаңыз.", "“Reports” → “Finance” → choose a period.", "«Raporlar» → «Finans» → dönemi seçin.", "«Hisobotlar» → «Moliya» → davrni tanlang."),
             T("Нажмите „Word“ или „Excel“ в верхней строке.", "Жогорку саптагы „Word“ же „Excel“ баскычын басыңыз.", "Press “Word” or “Excel” in the top row.", "Üst satırdaki «Word» veya «Excel»e basın.", "Yuqori qatordagi «Word» yoki «Excel» tugmasini bosing."),
         ];
@@ -584,7 +588,7 @@ internal static partial class MarketplaceContent
             T("Владелец, которому нужен отчёт", "Отчёт керек болгон ээси", "An owner who needs a report", "Rapora ihtiyacı olan sahip", "Hisobot kerak bo'lgan ega"),
             T("Бухгалтерия и сверка чеков", "Бухгалтерия жана чектерди салыштыруу", "Accounting and receipt reconciliation", "Muhasebe ve fiş mutabakatı", "Buxgalteriya va cheklarni solishtirish"),
         ];
-        i.PriceTerms = TariffTerms();
+        i.PriceTerms = TariffTerms("export");
         i.Slides =
         [
             S(1, T("Кнопки „Word“ и „Excel“ в „Отчётах“", "„Отчёттордогу“ „Word“ жана „Excel“ баскычтары", "The “Word” and “Excel” buttons in “Reports”", "«Raporlar»daki «Word» ve «Excel» düğmeleri", "«Hisobotlar»dagi «Word» va «Excel» tugmalari")),
@@ -643,7 +647,7 @@ internal static partial class MarketplaceContent
         ];
         i.HowTo =
         [
-            SubscribeStep(),
+            SubscribeStep("telegram"),
             T("„Настроить бота“ → создайте бота в BotFather (кнопка откроет его) и вставьте токен → „Проверить токен“.",
               "„Ботту жөндөө“ → BotFather'де бот түзүңүз (баскыч аны ачат) жана токенди коюңуз → „Токенди текшерүү“.",
               "“Set up the bot” → create a bot in BotFather (the button opens it) and paste the token → “Check token”.",
@@ -660,7 +664,7 @@ internal static partial class MarketplaceContent
             T("Несколько точек", "Бир нече түйүн", "Several outlets", "Birden çok nokta", "Bir nechta nuqta"),
             T("Контроль недостач", "Жетишпестикти көзөмөлдөө", "Shortage control", "Eksik kontrolü", "Kamomadni nazorat qilish"),
         ];
-        i.PriceTerms = TariffTerms();
+        i.PriceTerms = TariffTerms("telegram");
         i.Slides =
         [
             S(1, T("Настройка за 4 шага", "4 кадамда жөндөө", "Setup in 4 steps", "4 adımda kurulum", "4 qadamda sozlash")),
@@ -712,7 +716,7 @@ internal static partial class MarketplaceContent
         ];
         i.HowTo =
         [
-            SubscribeStep(),
+            SubscribeStep("shiftstats"),
             T("Меню кассы → „Смены“ → выберите смену.", "Касса менюсу → „Смена“ → сменаны тандаңыз.", "Till menu → “Shifts” → choose a shift.", "Kasa menüsü → «Vardiyalar» → vardiyayı seçin.", "Kassa menyusi → «Smenalar» → smenani tanlang."),
         ];
         i.Audience =
@@ -720,7 +724,7 @@ internal static partial class MarketplaceContent
             T("Владелец, который сверяет кассу", "Кассаны салыштырган ээси", "An owner who reconciles the till", "Kasayı mutabık eden sahip", "Kassani solishtiradigan ega"),
             T("Магазины с возвратами и расходом из кассы", "Кайтаруулары жана кассадан чыгымы бар дүкөндөр", "Shops with returns and till expenses", "İadesi ve kasadan gideri olan mağazalar", "Qaytarish va kassadan xarajati bor do'konlar"),
         ];
-        i.PriceTerms = TariffTerms();
+        i.PriceTerms = TariffTerms("shiftstats");
         i.Slides =
         [
             S(1, T("Пять плиток под выручкой смены", "Сменанын түшүмүнүн астында беш плитка", "Five tiles under the shift revenue", "Vardiya cirosunun altında beş kutucuk", "Smena tushumi ostida beshta plitka")),

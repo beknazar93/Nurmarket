@@ -46,6 +46,7 @@ public sealed class PriceCheckDialog : Window
             Watermark = T("Штрихкод или название", "Штрихкод же аталышы", "Barcode or name", "Barkod veya ad", "Shtrix-kod yoki nomi"),
         };
         Avalonia.Automation.AutomationProperties.SetName(_box, _box.Watermark);
+        _box.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(null, size: 36); // 2026-12-13: камера — как скан (диалог слушает сканер)
         _box.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter)

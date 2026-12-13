@@ -1320,7 +1320,7 @@ internal sealed class PurchasesRegistryView : UserControl
         }
         catch (Exception ex)
         {
-            error = ex.Message;
+            error = ServerOutageMonitor.PrintFailureText(ex);
             PosLogger.Log($"Реестр закупок: печать не удалась ({ex}).", "WARNING");
         }
         if (error is not null)

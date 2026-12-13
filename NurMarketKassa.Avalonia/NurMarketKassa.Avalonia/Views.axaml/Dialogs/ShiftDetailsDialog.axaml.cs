@@ -610,6 +610,7 @@ public partial class ShiftDetailsDialog : Window
                     "Burada yalnızca nakit. Tamamen nakit iade edilen fiş hem satışlarda hem iadelerde görünür — «Çekmecede olması gereken» değişmez. Karta ve borca yapılan iadeler burada yok («İadeler» sekmesinde).",
                     "Bu yerda faqat naqd. To'liq naqd qaytarilgan chek sotuvlarda ham, qaytarishlarda ham ko'rinadi — «Qutida bo'lishi kerak» o'zgarmaydi. Kartaga va qarzga hisoblangan qaytarishlar bu yerda yo'q («Qaytarishlar» bo'limida)."));
             AppendNotOnServerRow(shift, drawerExpected);
+            AppendLostRecountRow(shift);
             if (shift.ClosingCash is { } drawerActual)
             {
                 var drawerDiff = drawerActual - drawerExpected;
@@ -708,6 +709,18 @@ public partial class ShiftDetailsDialog : Window
         note.Bind(TextBlock.ForegroundProperty, note.GetResourceObservable("BrushTextSoft"));
         DrawerBreakdown.Children.Add(note);
         DrawerNotOnServerText.Text = note.Text; // 2026-12-05: раскладка теперь на вкладке «Деньги», а это предупреждение — и на «Обзоре»
+        DrawerNotOnServerText.IsVisible = true;
+    }
+
+    /// <summary>2026-12-11 (аудит 11.12, блокер 4): сервер закрыл смену сам, а пересчёт кассира (закрытие без связи) на сервер не попал — строка под раскладкой и на «Обзоре».</summary>
+    private void AppendLostRecountRow(ShiftModel shift)
+    {
+        if (ShiftEventsStore.ClosingRecountLostText(shift.Id) is not { } text)
+            return;
+        var note = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Text = text };
+        note.Bind(TextBlock.ForegroundProperty, note.GetResourceObservable("BrushDanger"));
+        DrawerBreakdown.Children.Add(note);
+        DrawerNotOnServerText.Text = DrawerNotOnServerText.IsVisible && !string.IsNullOrEmpty(DrawerNotOnServerText.Text) ? DrawerNotOnServerText.Text + "\n" + text : text;
         DrawerNotOnServerText.IsVisible = true;
     }
 

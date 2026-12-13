@@ -71,7 +71,7 @@ internal static partial class MarketplaceContent
     private static void Pack(MarketplaceItem i)
     {
         var slug = i.Id["pack:".Length..];
-        i.PriceTerms = PackTerms();
+        i.PriceTerms = PackTerms(slug);
         i.HowTo =
         [
             T("Нажмите «Активировать» и введите серийный ключ.", "«Активдештирүү» баскычын басып, сериялык ачкычты киргизиңиз.",

@@ -73,12 +73,37 @@ public partial class MarketplaceView : UserControl
             PublicModules.Changed -= OnServerAddonsChanged;
             FuncModules.Changed -= OnServerAddonsChanged;
         };
-        _ = ServerAddons.RefreshAsync(force: true);
-        _ = CompanyModules.RefreshAsync(force: true);
+        // 2026-12-13 (аудит 13.12, С-7): четыре обновления на открытии давали 2–4 полные пересборки витрины на UI-потоке (≈0,5 с «зависания»). Пока они идут, события «изменилось»
+        // только запоминаются, а когда все четыре закончились (или прошло 5 с) — витрина пересобирается один раз.
+        _storeReloadHold = true;
+        var openRefreshes = new[]
+        {
+            RefreshQuietly(() => ServerAddons.RefreshAsync(force: true)),
+            RefreshQuietly(() => CompanyModules.RefreshAsync(force: true)),
+            RefreshQuietly(() => FuncModules.RefreshAsync(force: true)), // 2026-12-07: платные модули-функции
+        };
         PublicModules.RefreshInBackground();
-        FuncModules.RefreshInBackground(force: true); // 2026-12-07: платные модули-функции
         AccessSync.Kick("marketplace"); // 2026-11-11: и доступы/тариф «с сайта» — не ждать фонового такта
+        _ = ReleaseStoreReloadAsync(openRefreshes);
         InitWebPurchases(); // 2026-11-06: «Открыть Маркетплейс на сайте», «Обновить покупки», темы с сайта (MarketplaceView.WebPurchases.cs)
+    }
+
+    private static async Task RefreshQuietly(Func<Task> refresh)
+    {
+        try { await refresh().ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { PosLogger.Log($"Маркетплейс: обновление при открытии не удалось: {ex.Message}", "WARNING"); }
+    }
+
+    /// <summary>Ждёт все обновления открытия (не дольше 5 с) и пересобирает витрину один раз, если за это время что-то менялось.</summary>
+    private async Task ReleaseStoreReloadAsync(Task[] refreshes)
+    {
+        await Task.WhenAny(Task.WhenAll(refreshes), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(true);
+        _storeReloadHold = false;
+        if (_storeReloadDirty)
+        {
+            _storeReloadDirty = false;
+            ScheduleStoreReload();
+        }
     }
 
     private void OnServerAddonsChanged() => Dispatcher.UIThread.Post(ScheduleStoreReload);
@@ -89,10 +114,17 @@ public partial class MarketplaceView : UserControl
     private readonly WrapPanel ExtrasWrapPanel = new();
     private readonly Border _inlineHost = new();
     private bool _storeReloadPending;
+    private bool _storeReloadHold;  // 2026-12-13: идут обновления открытия — пересборку откладываем до их конца
+    private bool _storeReloadDirty; // за время удержания что-то менялось
     private Avalonia.Styling.ThemeVariant? _themeBuiltFor;
 
     private void ScheduleStoreReload()
     {
+        if (_storeReloadHold)
+        {
+            _storeReloadDirty = true;
+            return;
+        }
         if (_storeReloadPending)
             return;
         _storeReloadPending = true;
@@ -150,6 +182,9 @@ public partial class MarketplaceView : UserControl
                     break;
                 case "open":
                     OpenFeature(id);
+                    break;
+                case "tariff": // 2026-12-11: «Сменить тариф» у функций, которые на «Старте» есть только в «Стандарте» (SubscriptionWindow — подписка и смена тарифа)
+                    SubscriptionWindow.ShowOrActivate(TopLevel.GetTopLevel(this) as Window);
                     break;
                 case "plan-on": // 2026-12-03: входит в «Стандарт», но включается кнопкой — «Лояльность»
                 case "plan-off":
@@ -307,6 +342,10 @@ public partial class MarketplaceView : UserControl
 
     /// <summary>Сообщение о заявке. Стенд проверок подменяет его (без реального окна); в программе всегда PosAlertDialog.</summary>
     public static Action<Window?, string, string, PosAlertKind> AddonRequestAlert = (owner, title, text, kind) => PosAlertDialog.Show(owner, title, text, kind);
+
+    /// <summary>2026-12-12 (проверка «Старта» 12.12): окно «модуль подключается после оплаты» — обычное (не красное окно ошибки, без «Отложить ошибку»),
+    /// но с кнопкой «Написать в поддержку». Стенд проверок подменяет его.</summary>
+    public static Action<Window?, string, string> PaymentRequiredAlert = (owner, title, text) => PosAlertDialog.Show(owner, title, text, PosAlertKind.Info, support: true);
 
     private static string PhoneTooShortText() =>
         Tr.T("Телефон слишком короткий — введите не меньше 9 цифр.", "Телефон өтө кыска — кеминде 9 сан киргизиңиз.",

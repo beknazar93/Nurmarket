@@ -139,7 +139,23 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(new Uri(source, UriKind.Absolute)) as ResourceDictionary
         ?? throw new InvalidOperationException($"Failed to load theme: {source}");
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        // 2026-12-10 (скорость запуска Android, цель окно кассира ≤ 8 с): хост служб (4,6 с на эмуляторе) собирается в фоне сразу, пока грузится разметка приложения и рисуется заставка,
+        // а не после заставки — раньше он стоял в цепочке запуска целиком. Не получилось — соберётся на потоке интерфейса, как раньше.
+        PrebuildHostEarly();
+        AvaloniaXamlLoader.Load(this);
+        NurMarketKassa.Services.StartupMark.Step("App.Initialize: разметка приложения загружена");
+    }
+
+    /// <summary>2026-12-10: Android — начать сборку хоста служб в фоне (повторный вызов ничего не делает). Вызывается из App.Initialize (после настройки Avalonia; из MainActivity.OnCreate, до неё, программа зависала).</summary>
+    public static void PrebuildHostEarly()
+    {
+        if (OperatingSystem.IsAndroid() && _androidHostTask is null)
+        {
+            _androidHostTask = Task.Run(BuildHost);
+        }
+    }
 
     /// <summary>2026-10-04, Android-касса: заменить время жизни приложения (AndroidBootstrap.InstallLifetime).
     /// Только здесь — до base.RegisterServices: после неё Avalonia запрещает менять ApplicationLifetime
@@ -154,6 +170,20 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // 2026-12-10 (владелец: «на Android касса очень лагает»; замер на эмуляторе-планшете): всё ниже шло внутри Activity.OnCreate одним
+        // куском ~16 с (сборка хоста 4,6 с, службы, заставка) — Android не показывал ни одного кадра («Displayed +32 s», «Skipped 1387 frames»,
+        // ANR при касании). Теперь на Android сначала показывается заставка, хост собирается в фоновом потоке после первых кадров,
+        // остальное — как раньше, на потоке интерфейса (второй вызов этого метода). Windows и Linux не меняются.
+        if (OperatingSystem.IsAndroid() && _androidEarlySplash is null && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime androidDesktop)
+        {
+            _androidEarlySplash = new SplashWindow();
+            androidDesktop.MainWindow = _androidEarlySplash;
+            _androidEarlySplash.Show();
+            NurMarketKassa.Services.StartupMark.Step("заставка создана и показана");
+            _ = ContinueAndroidStartupAsync();
+            return;
+        }
+        NurMarketKassa.Services.StartupMark.Step("OnFramework: основной проход"); // 2026-12-10: замер старта по шагам
         NurMarketKassa.AvaloniaHost.Services.LowPerformanceLive.Attach(); // 2026-11-21: режим слабого устройства — на лету, без перезапуска (и в кассе, и в программе владельца)
         // 2026-10-23: закрытое окно с бегущей полосой загрузки оставалось в памяти (утечка владельца, круг 5) — см. WindowLeakGuard.
         NurMarketKassa.AvaloniaHost.Services.WindowLeakGuard.Install();
@@ -161,9 +191,12 @@ public partial class App : Application
         NurMarketKassa.AvaloniaHost.Services.CashierBadgeInputGuard.EnsureRegistered();
         // 2026-10-27 (приёмка 1.17.63, Д-10): имена для диктора (ячейки таблиц, кнопки прокрутки, поля без имени) — и в кассе, не только в программе владельца.
         NurMarketKassa.AvaloniaHost.Views.AutomationNaming.Install();
-        AppHost =Host.CreateDefaultBuilder()
-            .ConfigureServices(ConfigureServices)
-            .Build();
+#if !NURPORTABLE
+        // 2026-12-12 (владелец: «веб- и встроенная камера как сканер штрихкодов и QR-кодов»): Windows — окно «Сканер камерой» (WebView2 + ZXing), и в кассе, и в программе владельца.
+        NurMarketKassa.AvaloniaHost.Services.WindowsCameraScanner.Install();
+#endif
+        AppHost = _androidPrebuiltHost ?? BuildHost(); // 2026-12-10: на Android хост уже собран в фоне (ContinueAndroidStartupAsync)
+        _androidPrebuiltHost = null;
 
         PosLogger.Configure(AppHost.Services.GetRequiredService<ILoggerFactory>());
         // 2026-10-05: бонусы покупателей — на сервере NurCRM (ServerLoyalty).
@@ -405,9 +438,12 @@ public partial class App : Application
         {
             // Never construct LoginWindow speculatively. The credential-free
             // splash remains the only visual until auto-auth reaches a final state.
-            var splash = new SplashWindow();
-            desktop.MainWindow = splash;
-            splash.Show();
+            // 2026-12-10: на Android заставка уже на экране (показана до сборки хоста) — та же самая, второй раз не показываем.
+            var splash = _androidEarlySplash ?? new SplashWindow();
+            if (!ReferenceEquals(desktop.MainWindow, splash))
+                desktop.MainWindow = splash;
+            if (!splash.IsVisible)
+                splash.Show();
             // 2026-11-11: проверка запуска с нестандартным режимом отрисовки (маркер аварийного отката) — см. RenderModeSettings.
             NurMarketKassa.AvaloniaHost.Services.RenderModeSettings.WatchStartup(desktop);
             // 2026-11-05 (С-03): «Выйти» на затянувшейся заставке — отменяем запуск и закрываем программу (смена и данные не затрагиваются).
@@ -480,6 +516,7 @@ public partial class App : Application
                 try { NurMarketKassa.Services.DatabaseService.EnsureDailyBackup(); }
                 catch { /* страховка не должна мешать запуску кассы */ }
             });
+            NurMarketKassa.Services.FuncModules.WarmCacheInBackground(); // 2026-12-11 (раунд 4): кэш платных модулей читается с диска не на UI-потоке
 
             _ = StartHostAndAuthenticationAsync(desktop, splash);
         }
@@ -488,16 +525,65 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    private static IHost BuildHost() =>
+        Host.CreateDefaultBuilder()
+            .ConfigureServices(ConfigureServices)
+            .Build();
+
+    // 2026-12-10: Android — заставка, показанная до сборки хоста, и хост, собранный в фоне (см. начало OnFrameworkInitializationCompleted).
+    private static SplashWindow? _androidEarlySplash;
+    private static IHost? _androidPrebuiltHost;
+    private static Task<IHost>? _androidHostTask;
+
+    private async Task ContinueAndroidStartupAsync()
+    {
+        try
+        {
+            NurMarketKassa.Services.StartupMark.Step("заставка показана, жду кадры");
+            var viaFrames = await WaitForSplashFramesAsync().ConfigureAwait(true);
+            NurMarketKassa.Services.StartupMark.Step(viaFrames ? "кадры заставки прошли" : "кадры заставки не пришли за срок");
+            // Сборка контейнера служб только регистрирует типы (окна и службы создаются позже) — потоку интерфейса она не нужна. Обычно уже готова (Initialize).
+            _androidPrebuiltHost = await (_androidHostTask ?? Task.Run(BuildHost)).ConfigureAwait(false);
+            NurMarketKassa.Services.StartupMark.Step("хост собран");
+        }
+        catch (Exception ex)
+        {
+            _androidPrebuiltHost = null; // соберётся как раньше, на потоке интерфейса
+            PosLogger.Log($"Android: фоновая сборка хоста не удалась, собираю на потоке интерфейса: {ex.GetType().Name}: {ex.Message}", "WARNING");
+        }
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(OnFrameworkInitializationCompleted);
+    }
+
+    /// <summary>2026-12-10: дать Android нарисовать заставку (два кадра), прежде чем занимать поток интерфейса; не дольше 2 с.</summary>
+    private static Task<bool> WaitForSplashFramesAsync()
+    {
+        // 2026-12-10: срок 2 с → 0,7 с; результат — пришли ли кадры (true) или вышел срок (false): в замере запуска видно, чего ждали.
+        var done = new TaskCompletionSource<bool>();
+        // 2026-12-12 (замер до окна входа): срок 0,7 → 0,4 с. Кадры на эмуляторе за срок не приходят ни разу, таймер всё равно срабатывает позже срока (поток занят первым кадром заставки, 1,0 с вместо 0,7) —
+        // лишние 0,3 с стояли в цепочке запуска впустую; хост к этому моменту уже собран в фоне.
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => done.TrySetResult(false), TimeSpan.FromMilliseconds(400));
+        var top = _androidEarlySplash is null ? null : Avalonia.Controls.TopLevel.GetTopLevel(_androidEarlySplash); // настоящий TopLevel Avalonia (на Android есть свой Shell/TopLevel)
+        if (top is null)
+            Avalonia.Threading.DispatcherTimer.RunOnce(() => done.TrySetResult(false), TimeSpan.FromMilliseconds(300));
+        else
+            top.RequestAnimationFrame(_ => top.RequestAnimationFrame(_ => done.TrySetResult(true)));
+        return done.Task;
+    }
+
     private static async Task StartHostAndAuthenticationAsync(
         IClassicDesktopStyleApplicationLifetime desktop,
         SplashWindow splash)
     {
         try
         {
+            NurMarketKassa.Services.StartupMark.Step("перед AppHost.StartAsync");
             await AppHost!.StartAsync().ConfigureAwait(true);
+            NurMarketKassa.Services.StartupMark.Step("AppHost.StartAsync готов");
             UiDispatcherHolder.Current = AppHost.Services.GetRequiredService<IDispatcher>();
             AvaloniaHostServiceRegistration.InitializeAuthInfrastructure(AppHost.Services);
+            NurMarketKassa.Services.StartupMark.Step("InitializeAuthInfrastructure готов");
             AvaloniaHostServiceRegistration.InitializePosInfrastructure(AppHost.Services);
+            NurMarketKassa.Services.StartupMark.Step("InitializePosInfrastructure готов");
 
             var settings = AppHost.Services.GetRequiredService<AppSettings>();
             var session = AppHost.Services.GetRequiredService<IAppSession>();
@@ -549,6 +635,7 @@ public partial class App : Application
             LocalizationManager.Apply(LanguagePackGate.EnforceOnStartup());
             // 2026-09-07: если 15-минутный мастер-доступ истёк, пока касса была закрыта —
             // сбрасываем сразу при старте, а не ждём таймера (который тоже переставится ниже).
+            NurMarketKassa.Services.StartupMark.Step("тема и язык применены");
             LicenseKeys.ExpireIfDue();
 
             // Пока CrashReportService.UploadEndpoint не задан (появится в будущем обновлении) —
@@ -689,8 +776,13 @@ public partial class App : Application
 
             var authentication = AppHost!.Services
                 .GetRequiredService<IOnlineOfflineAuthenticationService>();
-            var result = await authentication.AutoLoginAsync(ShutdownCts.Token);
+            // 2026-12-10 (Android, Sunmi T2 Mini «без тормозов»): на Android сохранённая сессия открывает окно кассира сразу, а проверка сервером идёт в фоне
+            // (раньше окно ждало ответа сервера до 3 с таймаута; «Сессия истекла» — обычным путём SessionExpiryMonitor). Windows и Linux — как раньше.
+            var result = OperatingSystem.IsAndroid()
+                ? await authentication.AutoLoginFastAsync(ShutdownCts.Token)
+                : await authentication.AutoLoginAsync(ShutdownCts.Token);
 
+            NurMarketKassa.Services.StartupMark.Step("автовход выполнен");
             if (!result.IsSuccess || result.Session is null)
             {
                 // 2026-11-06 (В-7): сохранённый вход отброшен из-за срока — на экране входа объясняем, почему просят пароль (раньше молча).
@@ -749,9 +841,16 @@ public partial class App : Application
             AppHost.Services.GetRequiredService<SyncService>().Start();
             NurMarketKassa.Services.Lan.LanSyncService.Instance.Start();
 
+            // 2026-12-10 (скорость запуска Android): запрос компании (подписка, тариф) уходит на сервер ДО создания окна кассира — окно строится ~2 с, ответ приходит за это время;
+            // окно потом берёт готовый результат (CompanyInfoService.StartupPrefetch), а не начинает запрос после своего создания. Только Android; Windows и Linux — как раньше.
+            if (OperatingSystem.IsAndroid() && !NurMarketKassa.Services.AppMode.IsOwner && !AppHost!.Services.GetRequiredService<IAutonomousAuthService>().IsCurrentSessionAutonomous)
+                CompanyInfoService.StartupPrefetch = CompanyInfoService.RefreshAsync(AuthApi, ShutdownCts.Token, startup: true);
+            NurMarketKassa.Services.StartupMark.Step("перед созданием окна кассира");
             var mainWindow = ResolveMainShell();
+            NurMarketKassa.Services.StartupMark.Step("окно кассира создано");
             var shell = (IMainShell)mainWindow;
             var canOpen = await shell.InitializeApplicationAsync(null, ShutdownCts.Token);
+            NurMarketKassa.Services.StartupMark.Step("InitializeApplicationAsync готов");
             if (!canOpen)
             {
                 // 2026-11-30 (задача H): подписка истекла — не закрываем программу (раньше окно-«ошибка» и Shutdown, и так при каждом запуске: сохранённый вход
@@ -772,6 +871,7 @@ public partial class App : Application
             desktop.MainWindow = mainWindow;
             shell.PlaceOnPrimaryScreen();
             mainWindow.Show();
+            NurMarketKassa.Services.StartupMark.Step("mainWindow.Show вернулся");
             NurMarketKassa.Services.StartupMark.FirstWindowShown("автовход"); // 2026-11-05: замер старта (аудит скорости, 20.1)
             splash.Close();
         }
@@ -873,10 +973,12 @@ public partial class App : Application
         SplashWindow splash)
     {
         // This is the only place in startup where LoginWindow is resolved.
+        NurMarketKassa.Services.StartupMark.Step("перед созданием окна входа"); // 2026-12-12: замер старта до окна входа (Android, оптимизация памяти/скорости)
         var loginWindow = AppHost!.Services.GetRequiredService<LoginWindow>();
         desktop.MainWindow = loginWindow;
         loginWindow.Show();
         splash.Close();
+        NurMarketKassa.Services.StartupMark.Step("окно входа показано");
     }
 
     private static void ConfigureServices(IServiceCollection services)

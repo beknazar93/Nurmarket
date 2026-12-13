@@ -83,6 +83,8 @@ public sealed class ReceivingSourceBadgeUiTests
                 cards[i].TranslatePoint(default, window)!.Value.Y.Should().BeGreaterThanOrEqualTo(cards[i - 1].TranslatePoint(default, window)!.Value.Y + cards[i - 1].Bounds.Height - 0.5, $"карточки не наезжают ({tag})");
             foreach (var card in cards)
             {
+                if (card.GetVisualRoot() is null)
+                    continue; // 2026-12-11: раскрытая строка сдвинула список — ниже лежащая строка ушла из видимой части и снята виртуализацией
                 var line = ((BulkScanRow)card.DataContext!).Line;
                 var info = $"{line.Source} ({tag})";
                 var badge = card.GetVisualDescendants().OfType<ReceivingSourceBadge>().Single(x => x.IsEffectivelyVisible);
@@ -103,6 +105,7 @@ public sealed class ReceivingSourceBadgeUiTests
                 if (line.ProductName.Length > 0)
                     nameBox.Text.Should().Be(line.ProductName, info);
                 nameBox.Bounds.Width.Should().BeGreaterThanOrEqualTo(60, $"название читается ({info})");
+                RcvCards.Expand(card); // 2026-12-11: «База · остаток · цена» — в раскрытой части строки
                 // подпись источника под штрихкодом совпадает с названием источника
                 card.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && (t.Text ?? "").StartsWith(line.SourceText, StringComparison.Ordinal)).Should().BeTrue($"подпись источника «{line.SourceText}» ({info})");
                 // штрихкод виден: подпись у товара склада и общей базы, поле у нового товара

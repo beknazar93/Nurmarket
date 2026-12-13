@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Main.Controls;
 
@@ -9,10 +10,42 @@ public partial class UpsellBannerView : UserControl
     public UpsellBannerView()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => ApplyNarrow(e.NewSize.Width < NarrowWidth);
+        SizeChanged += (_, e) => { if (!HideOnPhone()) ApplyNarrow(e.NewSize.Width < NarrowWidth); };
         DataContextChanged += (_, _) => HookPrice();
         AttachedToVisualTree += (_, _) => { Tr.LanguageChanged -= OnLanguageChanged; Tr.LanguageChanged += OnLanguageChanged; UpdateAcceptText(); };
         DetachedFromVisualTree += (_, _) => { UnhookPrice(); Tr.LanguageChanged -= OnLanguageChanged; };
+    }
+
+    // 2026-12-10, владелец (снимок с телефона): «в андройд убери доп продажи снизу в мобилках, он мешает» — на телефоне подсказка занимает место чека над «Итого».
+    // На Android с меньшей стороной окна < 600 (телефон, в любой ориентации) подсказку не показываем; планшет и компьютер — как раньше (по настройке «Экран»).
+    private const double PhoneSmallestSide = 600;
+    private bool _hiddenOnPhone;
+
+    /// <summary>Подсказка впервые получила размер — проверяем аппарат: телефон — прячем (местное значение заменяет привязку HasUpsell до пересоздания окна).
+    /// 2026-12-11 (аудит Android 11.12, п. 1.3): по размеру АППАРАТА (DeviceForm.ScreenShortDp), а не окна — открытая экранная клавиатура или разделённый экран
+    /// на планшете больше не прячут подсказку навсегда. Размер аппарата неизвестен — по окну, как раньше.</summary>
+    private bool HideOnPhone()
+    {
+        if (_hiddenOnPhone)
+            return true;
+        if (!System.OperatingSystem.IsAndroid())
+            return false;
+        if (NurMarketKassa.AvaloniaHost.Services.DeviceForm.ScreenShortDp > 0)
+        {
+            if (!NurMarketKassa.AvaloniaHost.Services.DeviceForm.IsPhoneScreen(NurMarketKassa.AvaloniaHost.Services.DeviceForm.ScreenShortDp))
+                return false;
+        }
+        else
+        {
+            if (this.GetVisualRoot() is not Avalonia.Visual root)
+                return false;
+            var b = root.Bounds;
+            if (b.Width <= 0 || b.Height <= 0 || System.Math.Min(b.Width, b.Height) >= PhoneSmallestSide)
+                return false;
+        }
+        _hiddenOnPhone = true;
+        IsVisible = false;
+        return true;
     }
 
     private void OnLanguageChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateAcceptText);

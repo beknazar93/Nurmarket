@@ -28,6 +28,11 @@ public static class TouchFit
     /// <summary>2026-11-28: класс окна в сенсорном режиме (стили полос прокрутки).</summary>
     public const string TouchModeClass = "touch-mode";
 
+    /// <summary>2026-12-11: дополнительный класс окон программы владельца в сенсорном режиме (стили, которые кассе не нужны: строки таблиц и т. п.).</summary>
+    public const string OwnerTouchClass = "owner-touch";
+
+    private static bool IsOwnerWindow(Window window) => AppMode.IsOwner || window.GetType().Name == "OwnerShellWindow";
+
     /// <summary>Ниже этого размера элемент — значок-метка, а не цель нажатия.</summary>
     private const double TinyBelow = 24;
 
@@ -46,6 +51,7 @@ public static class TouchFit
     {
         _touchSeen = false;
         ForcedForTests = null;
+        OwnerForcedForTests = null;
         ScreenProfile.ResetForTests();
         _suspended = true; // подписки Register() остаются на весь процесс тестов — после теста режим выключается, чтобы не менять чужие снимки окон
     }
@@ -55,6 +61,9 @@ public static class TouchFit
     /// <summary>Только для тестов: окна без главного окна кассы (диалог в Headless) — режим включён/выключен принудительно. В программе всегда null.</summary>
     public static bool? ForcedForTests { get; set; }
 
+    /// <summary>2026-12-11: то же для окон программы владельца (оболочка и разделы). В программе всегда null.</summary>
+    public static bool? OwnerForcedForTests { get; set; }
+
     /// <summary>Чистая логика: окно такого размера — малый экран. 2026-11-28: по профилю экрана (ScreenProfile) — кроме 1100×800 и меньше ещё узкие (≤ 800)
     /// и книжные окна не шире 1100 (планшет 800×1280, монитор 768×1024 повёрнутый).</summary>
     public static bool IsSmall(double width, double height) =>
@@ -63,8 +72,12 @@ public static class TouchFit
     /// <summary>Режим включён для этого окна: оно (или главное окно кассы, если это диалог) малое, либо замечено касание. Программа владельца — не здесь.</summary>
     public static bool IsActive(Window? window)
     {
-        if (window is null || AppMode.IsOwner)
+        if (window is null)
             return false;
+        // 2026-12-11 (решение владельца): программа владельца — свой путь. Малое окно режим не включает (на 1024×640 обычного монитора вид прежний), только палец: выбор «Сенсорный режим → Включён»,
+        // сенсорный экран, замеченное касание. Остальное (окна кассы) — ниже, как было.
+        if (AppMode.IsOwner || window.GetType().Name == "OwnerShellWindow")
+            return IsActiveForOwner(window);
         if (_suspended)
             return false;
         if (ForcedForTests is { } forced)
@@ -82,6 +95,22 @@ public static class TouchFit
         if (main is null)
             return false;
         return IsSmall(main.Bounds.Width, main.Bounds.Height);
+    }
+
+    /// <summary>2026-12-11: режим «палец» для окон программы владельца (оболочка и её окна). Размер окна не учитывается — обычный монитор остаётся как был.</summary>
+    private static bool IsActiveForOwner(Window window)
+    {
+        // Тесты: свой переключатель (общий ForcedForTests касс-тестов сюда не попадает — иначе оболочка владельца в эталонах кассы вдруг становилась «сенсорной»).
+        if (OwnerForcedForTests is { } ownerForced)
+            return ownerForced;
+        if (!AppMode.IsOwner || _suspended) // оболочка владельца внутри процесса кассы (тесты) — обычный вид
+            return false;
+        var name = window.GetType().Name;
+        if (name is "OwnKeyboardWindow" || name.Contains("CustomerDisplay", StringComparison.Ordinal) || OperatingSystem.IsAndroid())
+            return false;
+        if (ScreenProfile.TouchOverride is { } manual)
+            return manual;
+        return _touchSeen || ScreenProfile.HasTouchScreen;
     }
 
     private static Window? MainWindowOf(Window window)
@@ -129,6 +158,7 @@ public static class TouchFit
             {
                 var active = IsActive(w);
                 w.Classes.Set(TouchModeClass, active);
+                w.Classes.Set(OwnerTouchClass, active && IsOwnerWindow(w));
                 if (active)
                     Walk(w);
             };
@@ -163,6 +193,7 @@ public static class TouchFit
     public static void Release(Window window)
     {
         window.Classes.Set(TouchModeClass, false);
+        window.Classes.Set(OwnerTouchClass, false);
         foreach (var v in window.GetVisualDescendants())
         {
             if (v is Control c && IsCandidate(c) && Done.TryGetValue(c, out var o) && o is Original original)
@@ -189,6 +220,7 @@ public static class TouchFit
     /// <summary>Обойти все элементы окна (при включении режима и после изменения размера окна).</summary>
     public static void Walk(Window window)
     {
+        window.Classes.Set(OwnerTouchClass, IsOwnerWindow(window));
         window.Classes.Set(TouchModeClass, true); // 2026-11-28: стили «пальца» (полосы прокрутки шире и не прячутся) — AppControlStyles «Window.touch-mode»
         foreach (var v in window.GetVisualDescendants())
         {

@@ -1,5 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -17,6 +19,8 @@ public partial class BasketPanelView : UserControl
     public BasketPanelView()
     {
         InitializeComponent();
+        _fullLineTemplate = CartLinesList.ItemTemplate;
+        ApplyLineTemplate(); // 2026-12-12: «Слабое устройство» — облегчённая строка чека
         DataContextChanged += (_, _) =>
         {
             HookLines();
@@ -41,8 +45,22 @@ public partial class BasketPanelView : UserControl
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         // 2026-11-06 (В7, Д4-03): признак «одна строка Скан или поиск» (файл single-input-row.on в %LOCALAPPDATA%\NurMarketKassa) — нижняя строка ввода чека скрыта,
         // код и название вводятся в поиск каталога (там Enter добавляет в чек, см. CatalogPanelView). Без файла — строка на месте, как раньше.
-        if (KassaMainViewRules.SingleInputRowEnabled() && !OperatingSystem.IsAndroid()) // 2026-11-13 (Н-2): на Android нижняя строка остаётся — в ней кнопка камеры-сканера
+        if (KassaMainViewRules.SingleInputRowEnabled() && !DeviceForm.AndroidLayout) // 2026-12-11: AndroidLayout — и в снимках UI-тестов; 2026-11-13 (Н-2): на Android нижняя строка остаётся — в ней кнопка камеры-сканера
             CartEntryRow.IsVisible = false;
+        // 2026-12-10 (аудит Android, п. 2.3): на терминале 1366×768 / FHD «Быстрые товары» в пустом чеке уходили под строку ввода — большой значок и подсказка «Отсканируйте товар»
+        // съедали место. Пока места мало, остаются заголовок и быстрые товары (значок и подсказка скрываются; запас на границе — чтобы не мигало).
+        // 2026-12-11 (повтор аудита Android 11.12, п. 2): на Android-терминале при ширине чека ≥ 480 строки — в одну линию (стили «.shortscreen ListBox.cart-list.oneline …» в BasketPanelView.axaml).
+        if (DeviceForm.AndroidLayout)
+            CartLinesList.SizeChanged += (_, e) => CartLinesList.Classes.Set("oneline", e.NewSize.Width >= 480);
+        if (DeviceForm.AndroidLayout)
+            EmptyCartScroll.SizeChanged += (_, e) =>
+            {
+                var tight = EmptyCartIcon.IsVisible ? e.NewSize.Height < 400 : e.NewSize.Height < 470;
+                if (tight == !EmptyCartIcon.IsVisible)
+                    return;
+                EmptyCartIcon.IsVisible = !tight;
+                EmptyCartHint.IsVisible = !tight;
+            };
     }
 
     private void OnLanguageChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -61,6 +79,9 @@ public partial class BasketPanelView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _attached = true;
+        UserPreferences.LowPerformanceModeChanged -= OnLowPerformanceModeChanged;
+        UserPreferences.LowPerformanceModeChanged += OnLowPerformanceModeChanged;
+        ApplyLineTemplate(); // режим мог смениться, пока вид не был на экране
         LayoutUpdated -= OnLayoutUpdatedCheck;
         LayoutUpdated += OnLayoutUpdatedCheck;
         if (_hostWindow is not null)
@@ -75,6 +96,8 @@ public partial class BasketPanelView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
+        UserPreferences.LowPerformanceModeChanged -= OnLowPerformanceModeChanged;
+        HideLineMenu();
         LayoutUpdated -= OnLayoutUpdatedCheck;
         if (_hostWindow is not null)
             _hostWindow.Activated -= OnHostActivated;
@@ -103,6 +126,17 @@ public partial class BasketPanelView : UserControl
             _vm.PropertyChanged += OnBasketPropertyChanged;
         UpdateUiReady();
         UpdateUndoCountdown();
+        UpdateDeferColumn();
+    }
+
+    /// <summary>2026-12-11 (схема «Старта»): когда «Отложить» скрыта (не куплены «Долги Pro»), её столбец и отступ схлопываются — остальные три кнопки делят ряд, без пустой ячейки.</summary>
+    private void UpdateDeferColumn()
+    {
+        if (MainActionsRow is not { ColumnDefinitions.Count: >= 2 } row)
+            return;
+        var show = _vm?.CanHoldReceipt ?? true;
+        row.ColumnDefinitions[0].Width = show ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        row.ColumnDefinitions[1].Width = new GridLength(show ? 8 : 0);
     }
 
     /// <summary>Вид «готов» только пока он на экране (виден и в дереве окна): модель чека общая для всех раскладок, и в других раскладках плашки «Вернуть» и подсветки нет —
@@ -125,6 +159,9 @@ public partial class BasketPanelView : UserControl
                 break;
             case nameof(BasketPanelViewModel.AddFlashVersion):
                 Dispatcher.UIThread.Post(FlashAddedLine);
+                break;
+            case nameof(BasketPanelViewModel.CanHoldReceipt):
+                Dispatcher.UIThread.Post(UpdateDeferColumn);
                 break;
         }
     }
@@ -228,7 +265,7 @@ public partial class BasketPanelView : UserControl
             // подсказка клавиши не должна мешать продаже — без значка
         }
         PayKeyBadgeText.Text = text;
-        PayKeyBadge.IsVisible = text.Length > 0 && !OperatingSystem.IsAndroid();
+        PayKeyBadge.IsVisible = text.Length > 0 && !DeviceForm.AndroidLayout;
     }
 
     private void ApplyShortLabels()
@@ -258,6 +295,7 @@ public partial class BasketPanelView : UserControl
 
     private void OnLinesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+        SyncLineMenu();
         if (e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add || e.NewStartingIndex != 0)
             return;
         // 2026-11-29: пробит новый товар — выделение старой строки снимаем: клавиша «−» относится к новому товару, как раньше, а не к строке, на которую нажали давно.
@@ -279,9 +317,177 @@ public partial class BasketPanelView : UserControl
     // after typing a quantity — commit on blur too, not just on the Enter key binding.
     private void QuantityInput_LostFocus(object? sender, RoutedEventArgs e)
     {
+        // 2026-12-13 (аудит 13.12, А-7): строку меню пересобрала фоновая правка чека — старое поле исчезает и «теряет фокус». Это не уход кассира: недонабранное число не применяем,
+        // меню откроется заново на новой строке (ReopenLineMenu), набранный текст лежит в самой строке (BasketPanelViewModel.CarryTypedQuantity).
+        if (sender is TextBox { DataContext: CartLineItemVm stale } staleBox && IsMenuLineReplaced(stale))
+        {
+            NoteMenuLineReplaced(stale.ItemId, staleBox, hadFocus: true);
+            return;
+        }
         if (sender is TextBox { DataContext: CartLineItemVm line } && line.SetQuantityCommand?.CanExecute(line) == true)
             line.SetQuantityCommand.Execute(line);
     }
+
+    // ── 2026-12-12 (Sunmi T2 Mini, «Слабое устройство»): облегчённая строка чека ──
+    // Обычный шаблон строки (~70 элементов) остаётся в списке для обычного режима; в режиме UserPreferences.LowPerformanceMode список берёт LiteCartLine (BasketPanelView.axaml)
+    // и меняет шаблон на лету вместе с режимом. Редкие действия и количество — в меню по нажатию на строку (CartLineMenu), удаление — той же кнопкой с тем же двойным нажатием.
+
+    private Avalonia.Controls.Templates.IDataTemplate? _fullLineTemplate;
+    private bool _liteLines;
+    private Flyout? _lineMenu;
+    private ContentControl? _lineMenuHost;
+
+    /// <summary>Сейчас в списке чека облегчённая строка (тесты, диагностика).</summary>
+    public bool UsesLiteLines => _liteLines;
+
+    /// <summary>Содержимое открытого меню строки (null — меню закрыто); для тестов.</summary>
+    public ContentControl? LineMenuContent => _lineMenuHost;
+
+    private void OnLowPerformanceModeChanged() => Dispatcher.UIThread.Post(ApplyLineTemplate);
+
+    private void ApplyLineTemplate()
+    {
+        var lite = UserPreferences.Instance.LowPerformanceMode;
+        if (lite == _liteLines && CartLinesList.ItemTemplate is not null)
+            return;
+        HideLineMenu();
+        if (lite && Resources.TryGetResource("LiteCartLine", null, out var template) && template is Avalonia.Controls.Templates.IDataTemplate liteTemplate)
+        {
+            CartLinesList.ItemTemplate = liteTemplate;
+            _liteLines = true;
+        }
+        else
+        {
+            CartLinesList.ItemTemplate = _fullLineTemplate;
+            _liteLines = false;
+        }
+    }
+
+    private void LiteLine_Tapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is not Border { DataContext: CartLineItemVm line } row)
+            return;
+        // Нажатие на кнопку внутри строки (корзина) — своё действие, меню не открываем.
+        if (e.Source is Visual source && source.GetSelfAndVisualAncestors().TakeWhile(v => !ReferenceEquals(v, row)).OfType<Button>().Any())
+            return;
+        ShowLineMenu(row, line);
+    }
+
+    private void ShowLineMenu(Border row, CartLineItemVm line)
+    {
+        HideLineMenu();
+        if (!Resources.TryGetResource("CartLineMenu", null, out var template) || template is not Avalonia.Controls.Templates.IDataTemplate menuTemplate)
+            return;
+        var host = new ContentControl { Content = line, ContentTemplate = menuTemplate };
+        var flyout = new Flyout { Content = host, Placement = PlacementMode.BottomEdgeAlignedRight, ShowMode = FlyoutShowMode.Standard };
+        flyout.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_lineMenu, flyout))
+            {
+                _lineMenu = null;
+                _lineMenuHost = null;
+            }
+        };
+        _lineMenu = flyout;
+        _lineMenuHost = host;
+        flyout.ShowAt(row);
+    }
+
+    private void HideLineMenu()
+    {
+        var menu = _lineMenu;
+        _lineMenu = null;
+        _lineMenuHost = null;
+        menu?.Hide();
+    }
+
+    /// <summary>Чек пересобрался (после «+»/«−» и любой правки строки модель создаёт новые объекты строк с тем же ItemId): если строки больше нет — меню закрываем, а если её заменили новым объектом —
+    /// меню переоткроется на новой строке (2026-12-13, А-7: прежнее «переключить Content» не спасало — строка-якорь заменяется, и окно меню закрывалось само вместе с набором).</summary>
+    private void SyncLineMenu()
+    {
+        if (_lineMenuHost?.Content is not CartLineItemVm shown)
+            return;
+        var fresh = _lines?.FirstOrDefault(l => ReferenceEquals(l, shown) || (shown.ItemId.Length > 0 && l.ItemId == shown.ItemId));
+        if (fresh is null)
+            HideLineMenu();
+        else if (!ReferenceEquals(fresh, shown))
+        {
+            var box = _lineMenuHost.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+            NoteMenuLineReplaced(shown.ItemId, box, box?.IsFocused == true);
+        }
+    }
+
+    // 2026-12-13 (аудит 13.12, А-7): меню строки живёт у строки списка. Фоновая правка цен (акции, оптовые ступени, ответ сервера) заменяет объект строки: список пересоздаёт строку-якорь,
+    // окно меню закрывалось, а поле количества теряло фокус — и уход фокуса применял недонабранное число («1» вместо «12»). Теперь: уход фокуса из заменённой строки количество не применяет,
+    // меню открывается заново у новой строки, фокус и курсор возвращаются, набранный текст берётся из строки (CarryTypedQuantity в модели).
+    private sealed record MenuReopen(string ItemId, bool HadFocus, int Caret, int SelStart, int SelEnd);
+
+    private MenuReopen? _menuReopen;
+    private bool _lineMenuSwapping;
+
+    private bool IsMenuLineReplaced(CartLineItemVm line) =>
+        _lines is not null
+        && !_lines.Contains(line)
+        && (_lineMenuSwapping || _menuReopen is not null || ReferenceEquals(_lineMenuHost?.Content, line));
+
+    private void NoteMenuLineReplaced(string itemId, TextBox? box, bool hadFocus)
+    {
+        if (_lineMenuSwapping || _menuReopen is not null || itemId.Length == 0)
+            return;
+        _menuReopen = new MenuReopen(itemId, hadFocus, box?.CaretIndex ?? 0, box?.SelectionStart ?? 0, box?.SelectionEnd ?? 0);
+        Dispatcher.UIThread.Post(ReopenLineMenu, DispatcherPriority.Background);
+    }
+
+    private void ReopenLineMenu()
+    {
+        var resume = _menuReopen;
+        _menuReopen = null;
+        if (resume is null)
+            return;
+        var fresh = _lines?.FirstOrDefault(l => l.ItemId == resume.ItemId);
+        if (fresh is null)
+        {
+            HideLineMenu();
+            return;
+        }
+        var row = (CartLinesList.ContainerFromItem(fresh) as Control)?.GetVisualDescendants().OfType<Border>().FirstOrDefault(x => x.Classes.Contains("cart-line"));
+        if (row is null)
+        {
+            // Строка вне видимой части списка — меню не к чему привязать: как раньше, применяем набранное и закрываем.
+            HideLineMenu();
+            if (fresh.SetQuantityCommand?.CanExecute(fresh) == true)
+                fresh.SetQuantityCommand.Execute(fresh);
+            return;
+        }
+        _lineMenuSwapping = true;
+        try
+        {
+            ShowLineMenu(row, fresh);
+        }
+        finally
+        {
+            _lineMenuSwapping = false;
+        }
+        if (!resume.HadFocus)
+            return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_lineMenuHost is not { } host || !ReferenceEquals(host.Content, fresh))
+                return;
+            var box = host.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+            if (box is null)
+                return;
+            box.Focus();
+            var length = box.Text?.Length ?? 0;
+            box.SelectionStart = Math.Min(resume.SelStart, length);
+            box.SelectionEnd = Math.Min(resume.SelEnd, length);
+            box.CaretIndex = Math.Min(resume.Caret, length);
+        }, DispatcherPriority.Input);
+    }
+
+    /// <summary>Кнопка действия в меню строки (скидка, весы, опт, торг, размер): команда строки выполняется как обычно, меню закрывается после неё.</summary>
+    private void LineMenuAction_Click(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(HideLineMenu, DispatcherPriority.Background);
 
     /// <summary>2026-11-05 (аудит №4, Д4-04): удаление строки — двойное нажатие. Первое нажатие делает кнопку красной «Удалить?»
     /// на 3 секунды, второе — удаляет (прежнее поведение: коды доступа, причина, журнал — в RemoveCommand). Промах по «+» больше не убирает товар.</summary>
@@ -373,5 +579,5 @@ public partial class BasketPanelView : UserControl
 
     /// <summary>2026-10-04, Android: камера как сканер — код уходит в чек как скан USB-сканера.</summary>
     private async void CameraScanButton_Click(object? sender, RoutedEventArgs e) =>
-        await CameraScan.ScanIntoKassaAsync().ConfigureAwait(true);
+        await NurMarketKassa.AvaloniaHost.Controls.CameraScanButton.ClickAsScanAsync((Avalonia.Controls.Control)sender!).ConfigureAwait(true);
 }

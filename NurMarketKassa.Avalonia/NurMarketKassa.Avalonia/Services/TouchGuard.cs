@@ -68,6 +68,14 @@ internal static class TouchGuard
             _twoFinger = false;
             _root = null;
             CancelDrag();
+            // 2026-12-10: новое касание остановило инерцию — само это касание кнопку не нажимает (см. OnPressed).
+            if (FlingActive)
+            {
+                // 2026-12-10: выбег уже почти кончился (медленнее TouchFling.TapThroughVelocity) — это касание считается нажатием.
+                _flingStoppedFast = TouchFling.StopsTouch(_flingVelocity);
+                CancelFling();
+                _flingStoppedUtc = DateTime.UtcNow;
+            }
         }
         catch (Exception ex)
         {
@@ -119,10 +127,24 @@ internal static class TouchGuard
                 _twoFinger = false;
                 _root = null;
             }
+            // 2026-12-10: касание, остановившее инерцию прокрутки, — не нажатие (как в списках Android: «тронул — остановил»); дальше палец может прокручивать как обычно.
+            // 2026-12-10 (аудит Android, п. 1.1): глотаем касание, только пока список заметно едет; почти остановившийся выбег
+            // (последние ~0,5 с) касание останавливает, но товар добавляется с первого раза.
+            var stopsFling = FlingActive
+                ? TouchFling.StopsTouch(_flingVelocity)
+                : _flingStoppedFast && DateTime.UtcNow - _flingStoppedUtc < TimeSpan.FromMilliseconds(300);
+            _flingStoppedUtc = default;
+            _flingStoppedFast = false;
+            CancelFling();
             Active[e.Pointer.Id] = new Touch { Pointer = e.Pointer, Position = e.GetPosition(top) };
             if (Active.Count < 2)
             {
                 BeginDragCandidate(top, e);
+                if (stopsFling)
+                {
+                    e.Handled = true;
+                    _swallowPointerId = e.Pointer.Id;
+                }
                 return;
             }
             CancelDrag();
@@ -191,7 +213,15 @@ internal static class TouchGuard
             return;
         // Отпускание после прокрутки одним пальцем — не нажатие.
         if (_dragging && e.Pointer.Id == _dragPointerId)
+        {
             e.Handled = true;
+            TryStartFling(top, e); // 2026-12-10: инерция после взмаха
+        }
+        if (e.Pointer.Id == _swallowPointerId) // 2026-12-10: касание остановило инерцию — не нажатие
+        {
+            e.Handled = true;
+            _swallowPointerId = -1;
+        }
         if (e.Pointer.Id == _dragPointerId)
             CancelDrag();
         Release(e.Pointer.Id, e);
@@ -253,6 +283,7 @@ internal static class TouchGuard
                 _dragVertical = ReferenceEquals(scroller, FindScroller(_dragSource, vertical)) ? vertical : !vertical;
                 _dragStartOffset = scroller.Offset;
                 _dragStartInScroller = e.GetPosition(scroller);
+                _flingTracker.Reset();
                 // Поле ввода / кнопка больше не держат касание — клика и выделения текста не будет.
                 e.Pointer.Capture(null);
             }
@@ -266,6 +297,7 @@ internal static class TouchGuard
                 Math.Max(0, _dragScroller!.Extent.Width - _dragScroller.Viewport.Width),
                 Math.Max(0, _dragScroller.Extent.Height - _dragScroller.Viewport.Height));
             _dragScroller.Offset = new Vector(Math.Clamp(offset.X, 0, max.X), Math.Clamp(offset.Y, 0, max.Y));
+            _flingTracker.Add(Seconds(), _dragVertical ? _dragScroller.Offset.Y : _dragScroller.Offset.X);
             e.Handled = true;
             return true;
         }
@@ -291,6 +323,96 @@ internal static class TouchGuard
             }
         }
         return null;
+    }
+
+    // ---- 2026-12-10: инерция после прокрутки пальцем (Android, Sunmi T2 Mini «без тормозов») ----
+    // DragMove забирает движение у жеста Avalonia (ScrollGestureRecognizer), а с ним и инерцию — прокрутка каталога «тяжёлая», без плавного выбега.
+    // Теперь при отпускании пальца со взмахом область докручивается с затуханием (математика — TouchFling). Новое касание инерцию останавливает
+    // и само нажатием не считается (_swallowPointerId), второй палец и сброс платформы — тоже. Мышь и Windows не затрагиваются (DragMove только на Android).
+    private static readonly TouchFling.Tracker _flingTracker = new();
+    private static ScrollViewer? _flingScroller;
+    private static bool _flingVertical;
+    private static double _flingVelocity;
+    private static TimeSpan _flingLast;
+    private static int _flingId;
+    private static int _swallowPointerId = -1;
+    private static DateTime _flingStoppedUtc;
+    private static bool _flingStoppedFast;
+
+    private static bool FlingActive => _flingScroller is not null;
+
+    private static double Seconds() => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+
+    private static void TryStartFling(TopLevel top, PointerReleasedEventArgs e)
+    {
+        try
+        {
+            var scroller = _dragScroller;
+            var velocity = _flingTracker.ReleaseVelocity(Seconds());
+            _flingTracker.Reset();
+            if (scroller is null || velocity is not { } v || _twoFinger)
+                return;
+            CancelFling();
+            _flingScroller = scroller;
+            _flingVertical = _dragVertical;
+            _flingVelocity = v;
+            _flingLast = TimeSpan.MinValue;
+            var id = ++_flingId;
+            top.RequestAnimationFrame(t => FlingFrame(top, id, t));
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Сенсор: инерция прокрутки не запущена: {ex.Message}", "WARNING");
+            CancelFling();
+        }
+    }
+
+    private static void FlingFrame(TopLevel top, int id, TimeSpan now)
+    {
+        if (id != _flingId || _flingScroller is not { } sv)
+            return;
+        try
+        {
+            if (sv.GetVisualRoot() is null)
+            {
+                CancelFling(); // окно закрыто
+                return;
+            }
+            if (_flingLast == TimeSpan.MinValue)
+            {
+                _flingLast = now; // первый кадр — только отметка времени
+                top.RequestAnimationFrame(t => FlingFrame(top, id, t));
+                return;
+            }
+            var dt = Math.Min((now - _flingLast).TotalSeconds, 0.05);
+            _flingLast = now;
+            var (delta, velocity) = TouchFling.Step(_flingVelocity, dt);
+            var max = _flingVertical
+                ? Math.Max(0, sv.Extent.Height - sv.Viewport.Height)
+                : Math.Max(0, sv.Extent.Width - sv.Viewport.Width);
+            var current = _flingVertical ? sv.Offset.Y : sv.Offset.X;
+            var next = Math.Clamp(current + delta, 0, max);
+            sv.Offset = _flingVertical ? new Vector(sv.Offset.X, next) : new Vector(next, sv.Offset.Y);
+            _flingVelocity = velocity;
+            var atEdge = (delta < 0 && next <= 0) || (delta > 0 && next >= max);
+            if (Math.Abs(velocity) < TouchFling.StopVelocity || atEdge)
+            {
+                CancelFling();
+                return;
+            }
+            top.RequestAnimationFrame(t => FlingFrame(top, id, t));
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Сенсор: инерция прокрутки прервана: {ex.Message}", "WARNING");
+            CancelFling();
+        }
+    }
+
+    private static void CancelFling()
+    {
+        _flingScroller = null;
+        _flingId++;
     }
 
     private static void CancelDrag()

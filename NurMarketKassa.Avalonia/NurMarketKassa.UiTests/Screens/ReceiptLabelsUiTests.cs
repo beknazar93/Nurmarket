@@ -133,6 +133,7 @@ public sealed class ReceiptLabelsUiTests
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
+        InvoiceDocumentWindow.AreaOverride = (1024, 600); // 2026-12-11: «экран» 1024×600 — компактный вид, как на настоящем мониторе (раньше окно 1024 рисовалось в широком виде, а ряд кнопок теперь переносится на 2 строки и в 600 px не помещался)
         var window = new InvoiceDocumentWindow(Receipt(), null, false, null, null, showReturnRepeat: true);
         var (reset, got) = HookLabels();
         try
@@ -158,6 +159,7 @@ public sealed class ReceiptLabelsUiTests
         }
         finally
         {
+            InvoiceDocumentWindow.AreaOverride = null;
             reset.Dispose();
             window.Close();
             UiShot.Pump();

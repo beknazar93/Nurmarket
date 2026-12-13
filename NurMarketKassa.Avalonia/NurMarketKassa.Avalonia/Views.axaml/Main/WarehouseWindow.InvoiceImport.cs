@@ -25,13 +25,13 @@ public partial class WarehouseWindow
             "A supplier's electronic invoice: Excel (.xlsx), CSV or XML. You can also drag the file into this window. Lines go to the receiving list; you post them yourself.",
             "Tedarikçinin elektronik faturası: Excel (.xlsx), CSV veya XML. Dosyayı bu pencereye sürükleyebilirsiniz. Satırlar mal kabul listesine gider, stoğa siz alırsınız.",
             "Yetkazib beruvchining elektron yuk xati: Excel (.xlsx), CSV yoki XML. Faylni shu oynaga sudrab ham tashlash mumkin. Qatorlar qabul ro'yxatiga tushadi, kirim qilishni o'zingiz bajarasiz."));
-        InvoiceImportFlow.AttachDrop(this, () => ReferenceEquals(WarehouseTabs.SelectedItem, ReceivingTabItem), () => _viewModel);
+        InvoiceImportFlow.AttachDrop(this, () => ReferenceEquals(WarehouseTabs.SelectedItem, ReceivingTabItem) && InvoiceImportOpen, () => _viewModel); // 2026-12-11: на «Старте» без модуля переноса данных файл не принимается
     }
 
     /// <summary>2026-12-04 (этап 2): «Накладная из файла» из «Доп. функций» кассы — вкладка «Приёмка» и та же кнопка «Загрузить накладную».</summary>
     public void StartInvoiceImport()
     {
-        if (!ImportAccess.Allowed || !SelectNavTab("receiving"))
+        if (!InvoiceImportOpen || !SelectNavTab("receiving"))
             return;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => ReceivingInvoiceImport_Click(this, new RoutedEventArgs()), Avalonia.Threading.DispatcherPriority.Background);
     }

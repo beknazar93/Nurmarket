@@ -91,7 +91,7 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
         ["shift_analytics"] = TariffGate.CanUseShiftAnalytics,
         ["analytics_export"] = TariffGate.CanUseAnalyticsExport,
         ["labeleditor"] = TariffGate.LabelEditorAvailable,
-        ["scales"] = TariffGate.CanUseScales,
+        ["scales"] = TariffGate.ScalesOneFreePlan ? TariffGate.ScalesMultiOpen : TariffGate.CanUseScales, // 2026-12-12: на «Старте» одни весы бесплатны — платная часть «несколько весов» (ScalesMultiOpen)
         ["showcase"] = ShowcaseApiService.IsShowcaseConnected,
     };
 

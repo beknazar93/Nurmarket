@@ -22,6 +22,8 @@ public static class OwnerDataProbe
     public static string? OwnerRootOverride { get; set; }
     public static string? SharedRootOverride { get; set; }
     public static Func<bool>? OwnerRunningOverride { get; set; }
+    /// <summary>2026-12-10: Android — запущена ли программа владельца (процесс ":owner"); не задано — «проверить нельзя».</summary>
+    public static Func<bool>? AndroidOwnerRunning { get; set; }
 
     private static string OwnerRoot => OwnerRootOverride ?? Path.Combine(AppPaths.Roaming, AppPaths.OwnerFolderName);
     private static string SharedRoot => SharedRootOverride ?? AppPaths.KassaRoaming;
@@ -70,6 +72,9 @@ public static class OwnerDataProbe
     {
         if (OwnerRunningOverride is { } probe)
             return probe();
+        // 2026-12-10: Android — программа владельца в своём процессе ":owner", замка Mutex там нет (проверяет Android-проект)
+        if (OperatingSystem.IsAndroid())
+            return AndroidOwnerRunning?.Invoke() ?? true;
         // замок второго запуска программы владельца (Program.Main): открытая программа может ещё не записать черновик
         if (!Mutex.TryOpenExisting(@"Local\NurMarketKassa-SingleInstance-Owner" + (AppMode.IsOwner ? "" : AppMode.InstanceSuffix), out var mutex))
             return false;

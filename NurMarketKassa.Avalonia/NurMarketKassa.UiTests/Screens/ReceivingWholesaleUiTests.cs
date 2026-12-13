@@ -72,6 +72,7 @@ public sealed class ReceivingWholesaleUiTests
             UiShot.Settle(12);
             var card = RcvCards.Card(window, line);
 
+            RcvCards.Expand(card); // 2026-12-11: «+ Опт. цена» — в раскрытой части строки
             card.GetVisualDescendants().OfType<TextBox>().Any(t => Equals(t.Tag, "wholesale") && t.IsEffectivelyVisible).Should().BeFalse($"пока не раскрыто — поля нет ({tag})");
             var add = card.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Tag, "rcv-wholesale-add") && b.IsEffectivelyVisible);
             add.Content.Should().Be(ReceivingWholesale.AddText);

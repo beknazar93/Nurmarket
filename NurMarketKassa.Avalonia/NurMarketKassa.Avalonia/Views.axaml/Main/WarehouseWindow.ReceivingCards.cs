@@ -73,7 +73,11 @@ public partial class WarehouseWindow
             return dock;
         });
         // 2026-11-21: узкая раскладка (панель «Наценка для всех» уезжает в ряд кнопок, итоги короче) раньше включалась по ширине таблицы — теперь по ширине списка карточек.
-        ReceivingCards.SizeChanged += (_, e) => ApplyReceivingColumns(e.NewSize.Width);
+        ReceivingCards.SizeChanged += (_, e) =>
+        {
+            ApplyReceivingColumns(e.NewSize.Width);
+            SetReceivingDensity(e.NewSize.Width); // 2026-12-11: плотность компактной строки по ширине списка
+        };
         _viewModel.ReceivingLines.CollectionChanged += (_, e) =>
         {
             var any = _viewModel.ReceivingLines.Count > 0;

@@ -155,7 +155,7 @@
                                 <TextBlock Text="{DynamicResource lx.railHistory}"/>
                             </StackPanel>
                         </Button>
-                        <Button Classes="pr-rail" Command="{Binding Basket.OpenDeferredCartsCommand}"
+                        <Button Classes="pr-rail" Command="{Binding Basket.OpenDeferredCartsCommand}" IsVisible="{Binding Basket.ShowDeferredList}"
                                 ToolTip.Tip="{DynamicResource csh.cart.deferredList}">
                             <StackPanel Spacing="4">
                                 <PathIcon Data="{StaticResource IconPauseCircle}"/>
@@ -558,7 +558,7 @@
 
                 <!-- 2026-10-19, К1: подписи кнопок переносятся на 2 строки (по-кыргызски обрезались «…»). -->
                 <Grid Grid.Row="6" ColumnDefinitions="*,6,*,6,*,6,Auto" Margin="0,0,0,6">
-                    <Button Grid.Column="0" Classes="lx-btn" Padding="6,0" HorizontalAlignment="Stretch" Command="{Binding Basket.DeferCartCommand}">
+                    <Button Grid.Column="0" Classes="lx-btn" Padding="6,0" HorizontalAlignment="Stretch" Command="{Binding Basket.DeferCartCommand}" IsVisible="{Binding Basket.CanHoldReceipt}">
                         <TextBlock Text="{DynamicResource onecLayout.holdButton}" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextAlignment="Center" HorizontalAlignment="Center"/>
                     </Button>
                     <Button Grid.Column="2" Classes="lx-btn" Padding="6,0" HorizontalAlignment="Stretch" Command="{Binding Basket.ApplyOrderDiscountCommand}">
@@ -571,8 +571,8 @@
                         <PathIcon Data="{StaticResource IconMore}" Width="16" Height="16"/>
                         <Button.Flyout>
                             <MenuFlyout Placement="TopEdgeAlignedRight">
-                                <MenuItem Header="{DynamicResource csh.cart.restore}" Command="{Binding Basket.RestoreLastHeldReceiptCommand}"/>
-                                <MenuItem Header="{DynamicResource csh.cart.deferredList}" Command="{Binding Basket.OpenDeferredCartsCommand}"/>
+                                <MenuItem Header="{DynamicResource csh.cart.restore}" Command="{Binding Basket.RestoreLastHeldReceiptCommand}" IsVisible="{Binding Basket.ShowDeferredList}"/>
+                                <MenuItem Header="{DynamicResource csh.cart.deferredList}" Command="{Binding Basket.OpenDeferredCartsCommand}" IsVisible="{Binding Basket.ShowDeferredList}"/>
                                 <MenuItem Header="{DynamicResource csh.cart.printLastReceipt}" Click="PrintLastReceipt_Click"/>
                                 <MenuItem Header="{DynamicResource csh.cart.writeOff}" Click="WriteOff_Click"/>
                                 <MenuItem Header="{DynamicResource csh.menu.rental}" Click="Rental_Click" IsVisible="{Binding Basket.ShowRental}"/>

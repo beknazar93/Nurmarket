@@ -530,7 +530,7 @@ public sealed class ReceiptEditorWindow : Window
                     }
                     catch (Exception ex)
                     {
-                        return ex.Message;
+                        return ServerOutageMonitor.PrintFailureText(ex);
                     }
                 });
             SetStatus(error ?? L("Образец отправлен на принтер.", "Үлгү принтерге жөнөтүлдү.", "Sample sent to the printer.", "Örnek yazıcıya gönderildi.", "Namuna printerga yuborildi."), error is not null);

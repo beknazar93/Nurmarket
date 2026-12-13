@@ -165,8 +165,8 @@ public partial class BulkImportWizardWindow
         }
         catch (Exception ex)
         {
-            _status.Text = T($"Не удалось сохранить шаблон: {ex.Message}", $"Үлгүнү сактоо мүмкүн болгон жок: {ex.Message}", $"Could not save the template: {ex.Message}",
-                $"Şablon kaydedilemedi: {ex.Message}", $"Shablonni saqlab bo'lmadi: {ex.Message}");
+            _status.Text = T($"Не удалось сохранить шаблон: {ServerOutageMonitor.FileFailureText(ex)}", $"Үлгүнү сактоо мүмкүн болгон жок: {ServerOutageMonitor.FileFailureText(ex)}", $"Could not save the template: {ServerOutageMonitor.FileFailureText(ex)}",
+                $"Şablon kaydedilemedi: {ServerOutageMonitor.FileFailureText(ex)}", $"Shablonni saqlab bo'lmadi: {ServerOutageMonitor.FileFailureText(ex)}");
         }
     }
 
@@ -332,8 +332,8 @@ public partial class BulkImportWizardWindow
         catch (Exception ex)
         {
             PosLogger.Log($"Массовая загрузка: проверка файла не удалась: {ex}", "WAREHOUSE");
-            _status.Text = T($"Не удалось проверить файл: {ex.Message}", $"Файлды текшерүү мүмкүн болгон жок: {ex.Message}", $"Could not check the file: {ex.Message}",
-                $"Dosya kontrol edilemedi: {ex.Message}", $"Faylni tekshirib bo'lmadi: {ex.Message}");
+            _status.Text = T($"Не удалось проверить файл: {ServerOutageMonitor.FileFailureText(ex)}", $"Файлды текшерүү мүмкүн болгон жок: {ServerOutageMonitor.FileFailureText(ex)}", $"Could not check the file: {ServerOutageMonitor.FileFailureText(ex)}",
+                $"Dosya kontrol edilemedi: {ServerOutageMonitor.FileFailureText(ex)}", $"Faylni tekshirib bo'lmadi: {ServerOutageMonitor.FileFailureText(ex)}");
         }
         finally
         {

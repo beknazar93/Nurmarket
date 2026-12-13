@@ -11,6 +11,9 @@
 /// кыргызским, а сами пункты русскими.</summary>
 public static class AppChangelog
 {
+    // 2026-12-13: из Latest* 1.18.7 убраны упоминания Android — касса для Android в этот выпуск не входит (терминалы — мобильная программа).
+    // 2026-12-13: к 1.18.7 — ещё 2 пункта в конце всех Latest* (купоны, учёт мяса по тушам); AndroidLatest* не менялись.
+    // 2026-12-12: 1.18.7 (тестовый выпуск Android) — списки Latest*/AndroidLatest* заменены на изменения после 1.18.6: тариф «Старт» и платные модули Маркетплейса, «Доп. функции» убраны, компактная «Приёмка», сенсорный режим владельца, до 3 сотрудников на «Старте», «По категориям», APK по архитектурам, быстрее каталог, исправления; в AndroidLatest* — без сенсорного режима владельца.
     // 2026-12-07: к 1.18.6 перед выпуском — ещё 7 пунктов в конце всех Latest* (сумма кассы наверху, отмена актов сервером, быстрая приёмка и консигнация на сервере, закупки, модули в Маркетплейсе, права сотрудников); в AndroidLatest* — про права.
     // 2026-12-07: 1.18.6 (обычный выпуск для клиентов) — списки Latest*/AndroidLatest* заменены на изменения после 1.18.5: долг без чека и «Оплатить долг суммой», значок «i» и бейдж PLU, фильтры и общие шаблоны ценников, «Все шрифты»; в AndroidLatest* — первые два.
     // 2026-12-07: 1.18.5 (обычный выпуск для клиентов) — списки Latest*/AndroidLatest* заменены на изменения после 1.18.4: чек с неизвестным исходом, понятные ошибки, способ оплаты долга, ревизия вслепую, заказ по минимуму, быстрая приёмка, отмена актов, консигнация, мастер, жёлтый акцент «Сенсорного»; в AndroidLatest* — первые три.
@@ -53,82 +56,82 @@ public static class AppChangelog
     // процент бонусов, настройки без повторов, остаток публикаций витрины, подписи по виду магазина); в AndroidLatest* — 5 общих.
     public static readonly string[] Latest =
     [
-        "Долг без чека и оплата долга суммой: Долг, перенесённый из другой программы без чека, теперь виден в «Оплате долга» строкой «Долг без чека (перенос)». Если на сервере долг клиента больше, чем по чекам в списке, или есть только долг без чека, появляется кнопка «Оплатить долг суммой»: введите всю сумму или часть, сервер сам распределит её от старых долгов к новым. Если сервер такую оплату не принимает, касса пишет не брать деньги и принять долг на сайте NurCRM.",
-        "Значок «i» и номер PLU в каталоге: На плитке товара значок «i» («Подробнее») больше не закрывает бейдж «PLU» и значок «Весовой»: они стоят рядом.",
-        "Фильтры в печати ценников и этикеток: В печати ценников и этикеток, в «Штрихкодах» и в «Ценниках на полки» появились фильтры как на складе: «Единица продажи» (Весовые, Штучные, Поштучно из упаковки) и «Наличие» (Заканчивается, Нет в наличии). Отобранные товары можно добавить в список разом («Добавить все», до 1000 за раз).",
-        "Единые шаблоны ценников: Отдельного окна «Массовая печать ценников» больше нет: его виды (простой, со штрихкодом, «Акция», подробный, с QR, «Хозтовары») стали готовыми шаблонами общего редактора, а «Печать» печатает выбранный шаблон — рабочий, быстрый по галочкам, готовый или свой. Ваш прежний свой шаблон ценника перенесён в «Мои шаблоны» («Мой ценник (из прежнего окна)»). В новых шаблонах нет цветной заливки «Акции», строки категории и цены за упаковку.",
-        "Все шрифты в редакторе этикеток: В редакторе есть список «Все шрифты: размер, жирный, курсив»: все тексты этикетки настраиваются в одном месте, включая цифры под штрихкодом и крупный номер ПЛУ.",
-        "Сумма кассы наверху: В Маркетплейсе есть функция «Сумма кассы наверху»: на главном экране видно, сколько наличных сейчас в ящике. Бесплатно, по умолчанию выключена.",
-        "Отмена актов списания и пересчёта: Такой акт теперь отменяет сам сервер. Отменить можно в течение 7 дней после проведения.",
-        "Быстрая приёмка на сервере: «Быстрая приёмка» записывается на сервер и видна на сайте и на других кассах.",
-        "Консигнация: Консигнационные приходы отмечаются на сервере, а проданное, где это возможно, считается по партиям.",
-        "Закупки: «Заказ по минимуму» быстрее находит поставщиков. Оплата поставщику не из смены записывается в кассу компании.",
-        "Модули в Маркетплейсе: Видно, что делает каждый модуль и сколько он стоит в месяц. Подключить модуль может владелец или администратор, после окна с ценой.",
-        "Права сотрудников: Владелец может точнее настроить права сотрудника. Если действие запрещено, касса пишет, какого права не хватает.",
+        "Тариф «Старт» — самый минимум: На тарифе «Старт» в программе только самое нужное для продажи. Всё остальное подключается платными модулями в Маркетплейсе. Неподключённое скрыто из меню, склада и настроек.",
+        "Модули подключаются после оплаты: Модуль включается после оплаты. Подключить его может владелец или администратор. Оплатить можно по QR прямо в программе: покажем сумму и до какого числа действует модуль, после оплаты он включится сам.",
+        "Каждая функция — своей плиткой в Маркетплейсе: Пункта «Доп. функции» больше нет: каждая функция стала отдельной плиткой в Маркетплейсе с описанием, инструкцией и демонстрацией.",
+        "Компактная «Приёмка»: В «Приёмке» параметры собраны в панель «Параметры ▾», строки товаров идут в одну линию: на экране помещается больше.",
+        "Сенсорный режим программы владельца: Программа владельца удобнее на сенсорном экране: крупные кнопки и отступы.",
+        "Сотрудники на «Старте»: На тарифе «Старт» можно добавить до 3 сотрудников.",
+        "Функции «Старта» ещё 30 дней: У действующих клиентов «Старта» ревизия, перемещение, аналитика склада, срок годности, архив, дубли и варианты, массовая загрузка, сотрудники и доступы, проверка цены и «Отложить» работают ещё 30 дней после обновления. Уже настроенные весы, экран покупателя, принтер этикеток и выгрузка в 1С продолжают работать.",
+        "Переключатель «По категориям» в каталоге: В каталоге кассы есть переключатель «По категориям»: товары можно смотреть по группам.",
+        "Каталог загружается быстрее: Каталог товаров на кассе открывается и обновляется быстрее.",
+        "Исправления: Исправлено окно просмотра чека.",
+        "Скидочные купоны: владелец или администратор выпускает купоны на процент или сумму со сроком действия, кассир применяет их при оплате. Подключается в Маркетплейсе.",
+        "Учёт мяса по тушам: приход туши, разделка на категории с точным распределением цены, списание при продаже, прибыль и остаток по каждой туше. Данные хранятся на этом компьютере. Включается в Маркетплейсе на тарифе «Стандарт».",
     ];
 
     public static readonly string[] LatestKy =
     [
-        "Чексиз карыз жана карызды сумма менен төлөө: Башка программадан чексиз которулуп келинген карыз эми «Карызды төлөөдө» «Чексиз карыз (которуп келинген)» деген сап менен көрүнөт. Сервердеги кардардын карызы тизмедеги чектерден көп болсо же чексиз карыз гана болсо, «Карызды сумма менен төлөө» баскычы чыгат: бардык сумманы же бир бөлүгүн жазыңыз, сервер аны эски карыздардан жаңыларына карай өзү бөлөт. Сервер мындай төлөмдү кабыл албаса, касса акчаны албай, карызды NurCRM сайтынан кабыл алууну жазат.",
-        "Каталогдогу «i» белгиси жана PLU номери: Товардын плиткасында «i» белгиси («Толугураак») эми «PLU» белгисин жана «Салмактуу» белгисин жаппайт: алар жанаша турат.",
-        "Баа белгилерин жана этикеткаларды басуудагы чыпкалар: Баа белгилерин жана этикеткаларды басууда, «Штрихкоддордо» жана «Текчелерге баа белгилеринде» кампадагыдай чыпкалар пайда болду: «Сатуу бирдиги» (Салмактуу, Даана, Таңгактан даана менен) жана «Бар-жогу» (Түгөнүп баратат, Калдыкта жок). Тандалган товарларды тизмеге бир жолу кошсо болот («Баарын кошуу», бир жолуда 1000ге чейин).",
-        "Баа белгилеринин бирдиктүү шаблондору: «Баа белгилерин массалык басып чыгаруу» деген өзүнчө терезе эми жок: анын түрлөрү (жөнөкөй, штрихкоддуу, «Акция», толук, QR менен, «Чарба буюмдары») жалпы редактордун даяр шаблондоруна айланды, ал эми «Басуу» тандалган шаблонду басат — иштөөчү, белгилер боюнча тез, даяр же өзүңүздүкү. Мурунку өз баа белгиңиздин шаблону «Менин шаблондорум» бөлүмүнө которулду («Менин баа белгим (мурунку терезеден)»). Жаңы шаблондордо «Акциянын» түстүү фону, категория сабы жана таңгактын баасы жок.",
-        "Этикетка редакторундагы бардык шрифттер: Редактордо «Бардык шрифттер: өлчөм, калың, курсив» тизмеси бар: этикетканын бардык тексттери бир жерден жөндөлөт, анын ичинде штрихкоддун астындагы сандар жана чоң ПЛУ номери.",
-        "Кассадагы сумма жогоруда: Маркетплейсте «Кассадагы сумма жогоруда» функциясы бар: башкы экранда азыр тартмада канча накталай акча бар экени көрүнөт. Акысыз, адегенде өчүк турат.",
-        "Эсептен чыгаруу жана кайра саноо актыларын жокко чыгаруу: Мындай актыны эми сервер өзү жокко чыгарат. Өткөрүлгөндөн кийин 7 күндүн ичинде жокко чыгарса болот.",
-        "Тез кабыл алуу серверде: «Тез кабыл алуу» серверге жазылат жана сайтта, башка кассаларда көрүнөт.",
-        "Консигнация: Консигнациялык кирешелер серверде белгиленет, ал эми сатылганы мүмкүн болгон жерде партиялар боюнча эсептелет.",
-        "Сатып алуулар: «Минимум боюнча буйрутма» жеткирүүчүлөрдү тезирээк табат. Сменадан тышкары жеткирүүчүгө төлөм компаниянын кассасына жазылат.",
-        "Маркетплейстеги модулдар: Ар бир модул эмне кыларын жана айына канча турарын көрүүгө болот. Модулду ээси же администратор баасы көрсөтүлгөн терезеден кийин туташтыра алат.",
-        "Кызматкерлердин укуктары: Ээси кызматкердин укуктарын так жөндөй алат. Аракетке тыюу салынса, касса кайсы укук жетишпей турганын жазат.",
+        "«Старт» тарифи — эң минимум: «Старт» тарифинде программада сатуу үчүн эң керектүүсү гана бар. Калганынын баары Маркетплейстеги акы төлөнүүчү модулдар менен кошулат. Кошулбаганы менюдан, кампадан жана жөндөөлөрдөн жашырылган.",
+        "Модулдар төлөмдөн кийин кошулат: Модуль төлөмдөн кийин күйгүзүлөт. Аны ээси же администратор кошо алат. Төлөмдү QR аркылуу түз эле программада жасаса болот: сумманы жана модуль качанга чейин иштээрин көрсөтөбүз, төлөгөндөн кийин ал өзү күйөт.",
+        "Ар бир функция — Маркетплейсте өз плиткасы менен: «Кошумча функциялар» пункту жок: ар бир функция Маркетплейсте сүрөттөмөсү, колдонмосу жана көрсөтмөсү бар өзүнчө плитка болду.",
+        "Ыкчам «Кабыл алуу»: «Кабыл алууда» параметрлер «Параметрлер ▾» панелине чогултулду, товар саптары бир сызыкка жайгашты: экранга көбүрөөк батат.",
+        "Ээсинин программасынын сенсордук режими: Ээсинин программасы сенсордук экранда ыңгайлуураак: чоң баскычтар жана боштуктар.",
+        "«Старт» тарифинде кызматкерлер: «Старт» тарифинде 3 кызматкерге чейин кошууга болот.",
+        "«Старт» функциялары дагы 30 күн: «Старт» учурдагы кардарларында ревизия, жылдыруу, кампа аналитикасы, жарамдуулук мөөнөтү, архив, кайталанмалар жана варианттар, массалык жүктөө, кызматкерлер жана жеткиликтүүлүк, бааны текшерүү жана «Кийинкиге калтыруу» жаңыртуудан кийин дагы 30 күн иштейт. Мурда жөнгө салынган тараза, сатып алуучунун экраны, этикетка принтери жана 1С'ке чыгаруу иштей берет.",
+        "Каталогдо «Категориялар боюнча» которгучу: Кассанын каталогунда «Категориялар боюнча» которгучу бар: товарларды топтор боюнча көрсө болот.",
+        "Каталог тезирээк жүктөлөт: Кассадагы товарлар каталогу тезирээк ачылат жана жаңыланат.",
+        "Оңдоолор: Чекти карап чыгуу терезеси оңдолду.",
+        "Арзандатуу купондору: ээси же администратор пайызга же суммага мөөнөтү менен купон чыгарат, кассир аны төлөмдө колдонот. Маркетплейсте кошулат.",
+        "Этти туша боюнча эсептөө: тушаны кабыл алуу, баасын так бөлүштүрүп категорияларга бөлүү, сатканда эсептен чыгаруу, ар бир туша боюнча пайда жана калдык. Маалымат ушул компьютерде сакталат. Маркетплейсте «Стандарт» тарифинде күйгүзүлөт.",
     ];
 
     public static readonly string[] LatestEn =
     [
-        "Debt without a receipt and paying a debt by amount: A debt transferred from another program without a receipt is now visible in “Debt payment” as the row “Debt without a receipt (transferred)”. If the client's debt on the server is larger than the receipts in the list cover, or there is only a debt without a receipt, the “Pay the debt by amount” button appears: enter the whole amount or a part, and the server applies it from the oldest debts to the newest. If the server does not accept such a payment, the till says not to take the money and to accept the debt on the NurCRM site.",
-        "The “i” icon and the PLU number in the catalog: On a product tile the “i” (“Details”) icon no longer covers the “PLU” badge or the “Weighed” label: they now stand side by side.",
-        "Filters in price tag and label printing: Price tag and label printing, “Barcodes” and “Shelf price tags” now have the same filters as the warehouse: “Sale unit” (Weighed, Piece items, Single pieces from a pack) and “Stock” (Running low, Out of stock). The filtered products can be added to the list at once (“Add all”, up to 1000 at a time).",
-        "One set of price tag templates: The separate “Bulk price tag printing” window is gone: its styles (simple, with barcode, “Promo”, detailed, with QR, “Hardware”) became ready templates of the single editor, and “Print” prints the chosen template: the working one, quick by ticks, a ready one or your own. Your previous own price tag template was moved to “My templates” (“My price tag (from the old window)”). The new templates have no coloured “Promo” background, no category line and no price per pack.",
-        "All fonts in the label editor: The editor has an “All fonts: size, bold, italic” list: every text on the label is set in one place, including the digits under the barcode and the large PLU number.",
-        "Cash in the till at the top: The Marketplace has the “Cash in the till at the top” feature: the main screen shows how much cash is in the drawer right now. Free, off by default.",
-        "Cancelling write-off and recount documents: The server itself now cancels such a document. It can be cancelled within 7 days of posting.",
-        "Quick receiving on the server: “Quick receiving” is recorded on the server and is visible on the website and on other tills.",
-        "Consignment: Consignment receipts are marked on the server, and what has been sold is counted by batches where possible.",
-        "Purchases: “Order up to minimum” finds suppliers faster. A supplier payment not made from a shift is recorded in the company cashbox.",
-        "Modules in the Marketplace: You can see what each module does and how much it costs per month. The owner or an administrator can connect a module, after a window showing the price.",
-        "Employee permissions: The owner can set an employee's permissions more precisely. If an action is forbidden, the till says which permission is missing.",
+        "The “Start” plan is the bare minimum: On the “Start” plan the program has only what is needed to sell. Everything else is added with paid modules in the Marketplace. Anything not connected is hidden from the menu, the warehouse and the settings.",
+        "Modules connect after payment: A module is turned on after payment. The owner or an administrator can connect it. You can pay by QR right in the program: we show the amount and the date the module is valid until, and after payment it turns on by itself.",
+        "Every feature has its own tile in the Marketplace: The “Extra features” item is gone: every feature is now a separate tile in the Marketplace with a description, instructions and a demonstration.",
+        "Compact “Receiving”: In “Receiving” the options are gathered in a “Options ▾” panel and product rows sit on one line, so more fits on the screen.",
+        "Touch mode in the owner program: The owner program is easier to use on a touch screen: larger buttons and spacing.",
+        "Employees on “Start”: On the “Start” plan you can add up to 3 employees.",
+        "Start features for 30 more days: For existing “Start” customers, stock count, transfers, warehouse analytics, expiry dates, archive, duplicates and variants, bulk import, staff and access, price check and “Hold” keep working for 30 days after the update. Scales, customer display, label printer and 1C export that were already set up keep working.",
+        "“By categories” switch in the catalog: The till catalog has a “By categories” switch: products can be browsed by group.",
+        "The catalog loads faster: The product catalog on the till opens and refreshes faster.",
+        "Fixes: The receipt viewing window is fixed.",
+        "Discount coupons: the owner or an administrator issues percentage or amount coupons with an expiry date, and the cashier applies them at payment. Connected in the Marketplace.",
+        "Meat accounting by carcass: carcass receiving, cutting into categories with exact cost split, write-off on sale, profit and remaining stock for each carcass. Data is kept on this computer. Turned on in the Marketplace on the “Standard” plan.",
     ];
 
     public static readonly string[] LatestTr =
     [
-        "Fişsiz borç ve borcu tutarla ödeme: Başka bir programdan fişsiz aktarılan borç artık «Borç ödemesi»nde «Fişsiz borç (aktarılan)» satırı olarak görünür. Müşterinin sunucudaki borcu listedeki fişlerin toplamından büyükse veya yalnızca fişsiz borç varsa «Borcu tutarla öde» düğmesi çıkar: tutarın tamamını veya bir kısmını girin, sunucu eski borçlardan yeniye doğru kendisi dağıtır. Sunucu bu ödemeyi kabul etmezse kasa parayı almamanızı ve borcu NurCRM sitesinde almanızı yazar.",
-        "Katalogda «i» simgesi ve PLU numarası: Ürün karosunda «i» («Ayrıntılar») simgesi artık «PLU» rozetini ve «Tartılı» etiketini kapatmıyor: yan yana duruyorlar.",
-        "Fiyat etiketi ve etiket yazdırmada filtreler: Fiyat etiketi ve etiket yazdırmada, «Barkodlar»da ve «Raf fiyat etiketleri»nde depodaki gibi filtreler var: «Satış birimi» (Tartılı, Adetli, Paketten tek tek) ve «Stok» (Tükenmek üzere, Stokta yok). Süzülen ürünler listeye tek seferde eklenebilir («Tümünü ekle», bir seferde en fazla 1000).",
-        "Tek fiyat etiketi şablonları: Ayrı «Toplu fiyat etiketi yazdırma» penceresi kaldırıldı: oradaki türler (basit, barkodlu, «Kampanya», ayrıntılı, QR'lı, «Hırdavat») ortak düzenleyicinin hazır şablonları oldu; «Yazdır» seçilen şablonu basar: çalışan, işaretlere göre hızlı, hazır veya kendinizinki. Eski kendi fiyat etiketi şablonunuz «Şablonlarım»a taşındı («Fiyat etiketim (eski pencereden)»). Yeni şablonlarda renkli «Kampanya» zemini, kategori satırı ve paket fiyatı yoktur.",
-        "Etiket düzenleyicide tüm yazılar: Düzenleyicide «Tüm yazılar: boyut, kalın, italik» listesi var: etiketteki bütün metinler tek yerden ayarlanır; barkodun altındaki rakamlar ve büyük PLU numarası da dahil.",
-        "Kasadaki tutar üstte: Marketplace'te «Kasadaki tutar üstte» özelliği var: ana ekranda çekmecede şu anda ne kadar nakit olduğu görünür. Ücretsizdir, varsayılan olarak kapalıdır.",
-        "Fire ve sayım belgelerinin iptali: Bu belgeyi artık sunucunun kendisi iptal eder. İşlendikten sonra 7 gün içinde iptal edilebilir.",
-        "Hızlı mal kabul sunucuda: «Hızlı mal kabul» sunucuya yazılır; sitede ve diğer kasalarda görünür.",
-        "Konsinyasyon: Konsinye girişleri sunucuda işaretlenir; satılan miktar, mümkün olan yerde partilere göre hesaplanır.",
-        "Satın alma: «Minimuma göre sipariş» tedarikçileri daha hızlı bulur. Vardiya dışından yapılan tedarikçi ödemesi şirket kasasına yazılır.",
-        "Marketplace modülleri: Her modülün ne yaptığı ve aylık ücreti görünür. Modülü sahip veya yönetici, fiyatın gösterildiği pencereden sonra bağlayabilir.",
-        "Personel yetkileri: Sahip, bir çalışanın yetkilerini daha ayrıntılı ayarlayabilir. İşlem yasaksa kasa hangi yetkinin eksik olduğunu yazar.",
+        "«Başlangıç» tarifesi — asgari düzey: «Başlangıç» tarifesinde programda yalnızca satış için gerekenler bulunur. Geri kalan her şey Pazaryeri'ndeki ücretli modüllerle eklenir. Bağlanmamış olanlar menüden, depodan ve ayarlardan gizlenir.",
+        "Modüller ödemeden sonra bağlanır: Modül ödemeden sonra açılır. Onu sahip veya yönetici bağlayabilir. Doğrudan programda QR ile ödeyebilirsiniz: tutarı ve modülün hangi tarihe kadar geçerli olduğunu gösteririz, ödemeden sonra kendiliğinden açılır.",
+        "Her özellik Pazaryeri'nde kendi karosunda: «Ek özellikler» maddesi kaldırıldı: her özellik artık Pazaryeri'nde açıklama, kullanım talimatı ve gösterimi olan ayrı bir karo.",
+        "Kompakt «Mal kabul»: «Mal kabul»de ayarlar «Ayarlar ▾» paneline toplandı, ürün satırları tek çizgide: ekrana daha fazlası sığar.",
+        "Sahip programında dokunmatik mod: Sahip programı dokunmatik ekranda daha rahat: daha büyük düğmeler ve boşluklar.",
+        "«Başlangıç»ta çalışanlar: «Başlangıç» tarifesinde 3 çalışana kadar eklenebilir.",
+        "Start özellikleri 30 gün daha: Mevcut «Başlangıç» müşterilerinde sayım, transfer, depo analitiği, son kullanma tarihi, arşiv, tekrarlar ve varyantlar, toplu yükleme, personel ve erişim, fiyat sorgulama ve «Beklet» güncellemeden sonra 30 gün daha çalışır. Önceden kurulmuş tartı, müşteri ekranı, etiket yazıcısı ve 1C aktarımı çalışmaya devam eder.",
+        "Katalogda «Kategorilere göre» anahtarı: Kasa kataloğunda «Kategorilere göre» anahtarı var: ürünler gruplara göre görüntülenebilir.",
+        "Katalog daha hızlı yüklenir: Kasadaki ürün kataloğu daha hızlı açılır ve yenilenir.",
+        "Düzeltmeler: Fiş görüntüleme penceresi düzeltildi.",
+        "İndirim kuponları: sahip veya yönetici, son kullanma tarihli yüzde ya da tutar kuponu oluşturur; kasiyer ödemede uygular. Marketplace'ten eklenir.",
+        "Karkas bazında et takibi: karkas kabulü, maliyeti tam bölerek kategorilere ayırma, satışta düşme, her karkas için kâr ve kalan. Veriler bu bilgisayarda saklanır. «Standart» tarifesinde Marketplace'ten açılır.",
     ];
 
     public static readonly string[] LatestUz =
     [
-        "Cheksiz qarz va qarzni summa bilan to'lash: Boshqa dasturdan cheksiz ko'chirilgan qarz endi «Qarz to'lovi»da «Cheksiz qarz (ko'chirilgan)» qatori bo'lib ko'rinadi. Mijozning serverdagi qarzi ro'yxatdagi cheklardan katta bo'lsa yoki faqat cheksiz qarz bo'lsa, «Qarzni summa bilan to'lash» tugmasi chiqadi: summaning hammasini yoki bir qismini kiriting, server uni eski qarzlardan yangisiga qarab o'zi taqsimlaydi. Server bunday to'lovni qabul qilmasa, kassa pulni olmaslikni va qarzni NurCRM saytida qabul qilishni yozadi.",
-        "Katalogdagi «i» belgisi va PLU raqami: Tovar plitkasida «i» («Batafsil») belgisi endi «PLU» belgisini va «Tortiladigan» yozuvini yopmaydi: ular yonma-yon turadi.",
-        "Narx yorlig'i va yorliq chop etishda filtrlar: Narx yorlig'i va yorliq chop etishda, «Shtrix-kodlar»da va «Peshtaxta narx yorliqlari»da ombordagidek filtrlar paydo bo'ldi: «Sotish birligi» (Vaznli, Donali, Qadoqdan donalab) va «Mavjudlik» (Tugab bormoqda, Mavjud emas). Saralangan tovarlarni ro'yxatga birdaniga qo'shish mumkin («Hammasini qo'shish», bir safarda 1000 tagacha).",
-        "Yagona narx yorlig'i shablonlari: Alohida «Narx yorliqlarini ommaviy chop etish» oynasi endi yo'q: undagi turlar (oddiy, shtrix-kodli, «Aksiya», batafsil, QR bilan, «Xo'jalik tovarlari») yagona muharrirning tayyor shablonlariga aylandi, «Chop etish» esa tanlangan shablonni chop etadi: ishchi, belgilar bo'yicha tezkor, tayyor yoki o'zingizniki. Avvalgi o'z narx yorlig'i shabloningiz «Mening shablonlarim»ga ko'chirildi («Mening narx yorlig'im (oldingi oynadan)»). Yangi shablonlarda «Aksiya»ning rangli foni, turkum qatori va qadoq narxi yo'q.",
-        "Yorliq muharririda barcha shriftlar: Muharrirda «Barcha shriftlar: o'lcham, qalin, kursiv» ro'yxati bor: yorliqdagi barcha matnlar bir joydan sozlanadi, shu jumladan shtrix-kod ostidagi raqamlar va katta PLU raqami.",
-        "Kassadagi summa tepada: Marketpleysda «Kassadagi summa tepada» funksiyasi bor: bosh ekranda hozir qutida qancha naqd pul borligi ko'rinadi. Bepul, boshida o'chirilgan.",
-        "Hisobdan chiqarish va qayta sanash dalolatnomalarini bekor qilish: Bunday dalolatnomani endi serverning o'zi bekor qiladi. O'tkazilgandan keyin 7 kun ichida bekor qilish mumkin.",
-        "Tezkor qabul serverda: «Tezkor qabul» serverga yoziladi va saytda hamda boshqa kassalarda ko'rinadi.",
-        "Konsignatsiya: Konsignatsiya kirimlari serverda belgilanadi, sotilgani esa imkoni bor joyda partiyalar bo'yicha hisoblanadi.",
-        "Xaridlar: «Minimum bo'yicha buyurtma» yetkazib beruvchilarni tezroq topadi. Smenadan tashqari yetkazib beruvchiga to'lov kompaniya kassasiga yoziladi.",
-        "Marketpleysdagi modullar: Har bir modul nima qilishi va oyiga qancha turishi ko'rinadi. Modulni egasi yoki administrator narx ko'rsatilgan oynadan keyin ulashi mumkin.",
-        "Xodimlar huquqlari: Egasi xodim huquqlarini aniqroq sozlashi mumkin. Amal taqiqlangan bo'lsa, kassa qaysi huquq yetishmasligini yozadi.",
+        "«Start» tarifi — eng kam imkoniyat: «Start» tarifida dasturda faqat sotish uchun zarur narsalar bor. Qolgan hamma narsa Marketpleysdagi pullik modullar bilan ulanadi. Ulanmagani menyudan, ombordan va sozlamalardan yashirilgan.",
+        "Modullar to'lovdan keyin ulanadi: Modul to'lovdan keyin yoqiladi. Uni egasi yoki administrator ulashi mumkin. To'lovni to'g'ridan-to'g'ri dasturda QR orqali qilish mumkin: summani va modul qaysi sanagacha amal qilishini ko'rsatamiz, to'lovdan keyin u o'zi yoqiladi.",
+        "Har bir funksiya — Marketpleysda o'z plitkasi bilan: «Qo'shimcha funksiyalar» bandi olib tashlandi: har bir funksiya Marketpleysda tavsif, yo'riqnoma va namoyishi bor alohida plitka bo'ldi.",
+        "Ixcham «Qabul qilish»: «Qabul qilish»da parametrlar «Parametrlar ▾» panelida jamlandi, tovar qatorlari bir chiziqda: ekranga ko'proq sig'adi.",
+        "Egasi dasturida sensorli rejim: Egasi dasturi sensorli ekranda qulayroq: yirik tugmalar va oraliqlar.",
+        "«Start»da xodimlar: «Start» tarifida 3 tagacha xodim qo'shish mumkin.",
+        "Start funksiyalari yana 30 kun: Mavjud «Start» mijozlarida inventarizatsiya, ko'chirish, ombor tahlili, yaroqlilik muddati, arxiv, takrorlar va variantlar, ommaviy yuklash, xodimlar va ruxsatlar, narxni tekshirish va «Kechiktirish» yangilanishdan keyin yana 30 kun ishlaydi. Oldin sozlangan tarozi, xaridor ekrani, yorliq printeri va 1C ga eksport ishlashda davom etadi.",
+        "Katalogda «Kategoriyalar bo'yicha» almashtirgich: Kassa katalogida «Kategoriyalar bo'yicha» almashtirgichi bor: tovarlarni guruhlar bo'yicha ko'rish mumkin.",
+        "Katalog tezroq yuklanadi: Kassadagi tovarlar katalogi tezroq ochiladi va yangilanadi.",
+        "Tuzatishlar: Chekni ko'rish oynasi tuzatildi.",
+        "Chegirma kuponlari: egasi yoki administrator foizli yoki summali, muddatli kupon chiqaradi, kassir uni to'lovda qo'llaydi. Marketpleysda ulanadi.",
+        "Go'shtni tusha bo'yicha hisoblash: tushani qabul qilish, narxni aniq bo'lib toifalarga ajratish, sotuvda hisobdan chiqarish, har bir tusha bo'yicha foyda va qoldiq. Ma'lumot shu kompyuterda saqlanadi. «Standart» tarifida Marketpleysda yoqiladi.",
     ];
 
     // 2026-10-05, владелец: «описание андройд выводи на андройд … не смешивай описание». На Android окно
@@ -194,37 +197,67 @@ public static class AppChangelog
     // 2026-10-05: Android 1.17.52. Без эмодзи — на Android их шрифт не рисует (снимок владельца: «Кнопка  в поиске»).
     public static readonly string[] AndroidLatest =
     [
-        "Долг без чека и оплата долга суммой: Долг, перенесённый из другой программы без чека, теперь виден в «Оплате долга» строкой «Долг без чека (перенос)». Если на сервере долг клиента больше, чем по чекам в списке, или есть только долг без чека, появляется кнопка «Оплатить долг суммой»: введите всю сумму или часть, сервер сам распределит её от старых долгов к новым. Если сервер такую оплату не принимает, касса пишет не брать деньги и принять долг на сайте NurCRM.",
-        "Значок «i» и номер PLU в каталоге: На плитке товара значок «i» («Подробнее») больше не закрывает бейдж «PLU» и значок «Весовой»: они стоят рядом.",
-        "Права сотрудников: Владелец может точнее настроить права сотрудника. Если действие запрещено, касса пишет, какого права не хватает.",
+        "Тариф «Старт» — самый минимум: На тарифе «Старт» в программе только самое нужное для продажи. Всё остальное подключается платными модулями в Маркетплейсе. Неподключённое скрыто из меню, склада и настроек.",
+        "Модули подключаются после оплаты: Модуль включается после оплаты. Подключить его может владелец или администратор.",
+        "Каждая функция — своей плиткой в Маркетплейсе: Пункта «Доп. функции» больше нет: каждая функция стала отдельной плиткой в Маркетплейсе с описанием, инструкцией и демонстрацией.",
+        "Компактная «Приёмка»: В «Приёмке» параметры собраны в панель «Параметры ▾», строки товаров идут в одну линию: на экране помещается больше.",
+        "Сотрудники на «Старте»: На тарифе «Старт» можно добавить до 3 сотрудников.",
+        "Переключатель «По категориям» в каталоге: В каталоге кассы есть переключатель «По категориям»: товары можно смотреть по группам.",
+        "Android: APK под каждую архитектуру: Для Android теперь есть отдельные APK под 64-битные (arm64-v8a) и 32-битные (armeabi-v7a, например Sunmi T2 Mini) устройства. Касса сама выбирает подходящий файл при обновлении; общий APK остаётся.",
+        "Каталог загружается быстрее: Каталог товаров на кассе открывается и обновляется быстрее.",
+        "Исправления: На Android исправлена сумма строки в корзине. Исправлено окно просмотра чека.",
     ];
 
     public static readonly string[] AndroidLatestKy =
     [
-        "Чексиз карыз жана карызды сумма менен төлөө: Башка программадан чексиз которулуп келинген карыз эми «Карызды төлөөдө» «Чексиз карыз (которуп келинген)» деген сап менен көрүнөт. Сервердеги кардардын карызы тизмедеги чектерден көп болсо же чексиз карыз гана болсо, «Карызды сумма менен төлөө» баскычы чыгат: бардык сумманы же бир бөлүгүн жазыңыз, сервер аны эски карыздардан жаңыларына карай өзү бөлөт. Сервер мындай төлөмдү кабыл албаса, касса акчаны албай, карызды NurCRM сайтынан кабыл алууну жазат.",
-        "Каталогдогу «i» белгиси жана PLU номери: Товардын плиткасында «i» белгиси («Толугураак») эми «PLU» белгисин жана «Салмактуу» белгисин жаппайт: алар жанаша турат.",
-        "Кызматкерлердин укуктары: Ээси кызматкердин укуктарын так жөндөй алат. Аракетке тыюу салынса, касса кайсы укук жетишпей турганын жазат.",
+        "«Старт» тарифи — эң минимум: «Старт» тарифинде программада сатуу үчүн эң керектүүсү гана бар. Калганынын баары Маркетплейстеги акы төлөнүүчү модулдар менен кошулат. Кошулбаганы менюдан, кампадан жана жөндөөлөрдөн жашырылган.",
+        "Модулдар төлөмдөн кийин кошулат: Модуль төлөмдөн кийин күйгүзүлөт. Аны ээси же администратор кошо алат.",
+        "Ар бир функция — Маркетплейсте өз плиткасы менен: «Кошумча функциялар» пункту жок: ар бир функция Маркетплейсте сүрөттөмөсү, колдонмосу жана көрсөтмөсү бар өзүнчө плитка болду.",
+        "Ыкчам «Кабыл алуу»: «Кабыл алууда» параметрлер «Параметрлер ▾» панелине чогултулду, товар саптары бир сызыкка жайгашты: экранга көбүрөөк батат.",
+        "«Старт» тарифинде кызматкерлер: «Старт» тарифинде 3 кызматкерге чейин кошууга болот.",
+        "Каталогдо «Категориялар боюнча» которгучу: Кассанын каталогунда «Категориялар боюнча» которгучу бар: товарларды топтор боюнча көрсө болот.",
+        "Android: ар бир архитектура үчүн APK: Android үчүн 64-биттик (arm64-v8a) жана 32-биттик (armeabi-v7a, мисалы Sunmi T2 Mini) түзмөктөргө өзүнчө APK бар. Жаңыртууда касса ылайыктуу файлды өзү тандайт; жалпы APK да калат.",
+        "Каталог тезирээк жүктөлөт: Кассадагы товарлар каталогу тезирээк ачылат жана жаңыланат.",
+        "Оңдоолор: Androidде себеттеги саптын суммасы оңдолду. Чекти карап чыгуу терезеси оңдолду.",
     ];
 
     public static readonly string[] AndroidLatestEn =
     [
-        "Debt without a receipt and paying a debt by amount: A debt transferred from another program without a receipt is now visible in “Debt payment” as the row “Debt without a receipt (transferred)”. If the client's debt on the server is larger than the receipts in the list cover, or there is only a debt without a receipt, the “Pay the debt by amount” button appears: enter the whole amount or a part, and the server applies it from the oldest debts to the newest. If the server does not accept such a payment, the till says not to take the money and to accept the debt on the NurCRM site.",
-        "The “i” icon and the PLU number in the catalog: On a product tile the “i” (“Details”) icon no longer covers the “PLU” badge or the “Weighed” label: they now stand side by side.",
-        "Employee permissions: The owner can set an employee's permissions more precisely. If an action is forbidden, the till says which permission is missing.",
+        "The “Start” plan is the bare minimum: On the “Start” plan the program has only what is needed to sell. Everything else is added with paid modules in the Marketplace. Anything not connected is hidden from the menu, the warehouse and the settings.",
+        "Modules connect after payment: A module is turned on after payment. The owner or an administrator can connect it.",
+        "Every feature has its own tile in the Marketplace: The “Extra features” item is gone: every feature is now a separate tile in the Marketplace with a description, instructions and a demonstration.",
+        "Compact “Receiving”: In “Receiving” the options are gathered in a “Options ▾” panel and product rows sit on one line, so more fits on the screen.",
+        "Employees on “Start”: On the “Start” plan you can add up to 3 employees.",
+        "“By categories” switch in the catalog: The till catalog has a “By categories” switch: products can be browsed by group.",
+        "Android: a separate APK for each architecture: Android now has separate APKs for 64-bit (arm64-v8a) and 32-bit (armeabi-v7a, for example Sunmi T2 Mini) devices. The till picks the right file by itself when updating; the universal APK stays.",
+        "The catalog loads faster: The product catalog on the till opens and refreshes faster.",
+        "Fixes: On Android the line total in the basket is fixed. The receipt viewing window is fixed.",
     ];
 
     public static readonly string[] AndroidLatestTr =
     [
-        "Fişsiz borç ve borcu tutarla ödeme: Başka bir programdan fişsiz aktarılan borç artık «Borç ödemesi»nde «Fişsiz borç (aktarılan)» satırı olarak görünür. Müşterinin sunucudaki borcu listedeki fişlerin toplamından büyükse veya yalnızca fişsiz borç varsa «Borcu tutarla öde» düğmesi çıkar: tutarın tamamını veya bir kısmını girin, sunucu eski borçlardan yeniye doğru kendisi dağıtır. Sunucu bu ödemeyi kabul etmezse kasa parayı almamanızı ve borcu NurCRM sitesinde almanızı yazar.",
-        "Katalogda «i» simgesi ve PLU numarası: Ürün karosunda «i» («Ayrıntılar») simgesi artık «PLU» rozetini ve «Tartılı» etiketini kapatmıyor: yan yana duruyorlar.",
-        "Personel yetkileri: Sahip, bir çalışanın yetkilerini daha ayrıntılı ayarlayabilir. İşlem yasaksa kasa hangi yetkinin eksik olduğunu yazar.",
+        "«Başlangıç» tarifesi — asgari düzey: «Başlangıç» tarifesinde programda yalnızca satış için gerekenler bulunur. Geri kalan her şey Pazaryeri'ndeki ücretli modüllerle eklenir. Bağlanmamış olanlar menüden, depodan ve ayarlardan gizlenir.",
+        "Modüller ödemeden sonra bağlanır: Modül ödemeden sonra açılır. Onu sahip veya yönetici bağlayabilir.",
+        "Her özellik Pazaryeri'nde kendi karosunda: «Ek özellikler» maddesi kaldırıldı: her özellik artık Pazaryeri'nde açıklama, kullanım talimatı ve gösterimi olan ayrı bir karo.",
+        "Kompakt «Mal kabul»: «Mal kabul»de ayarlar «Ayarlar ▾» paneline toplandı, ürün satırları tek çizgide: ekrana daha fazlası sığar.",
+        "«Başlangıç»ta çalışanlar: «Başlangıç» tarifesinde 3 çalışana kadar eklenebilir.",
+        "Katalogda «Kategorilere göre» anahtarı: Kasa kataloğunda «Kategorilere göre» anahtarı var: ürünler gruplara göre görüntülenebilir.",
+        "Android: her mimari için ayrı APK: Android için artık 64 bit (arm64-v8a) ve 32 bit (armeabi-v7a, örneğin Sunmi T2 Mini) cihazlara ayrı APK'lar var. Kasa güncellerken uygun dosyayı kendisi seçer; genel APK de kalır.",
+        "Katalog daha hızlı yüklenir: Kasadaki ürün kataloğu daha hızlı açılır ve yenilenir.",
+        "Düzeltmeler: Android'de sepetteki satır tutarı düzeltildi. Fiş görüntüleme penceresi düzeltildi.",
     ];
 
     public static readonly string[] AndroidLatestUz =
     [
-        "Cheksiz qarz va qarzni summa bilan to'lash: Boshqa dasturdan cheksiz ko'chirilgan qarz endi «Qarz to'lovi»da «Cheksiz qarz (ko'chirilgan)» qatori bo'lib ko'rinadi. Mijozning serverdagi qarzi ro'yxatdagi cheklardan katta bo'lsa yoki faqat cheksiz qarz bo'lsa, «Qarzni summa bilan to'lash» tugmasi chiqadi: summaning hammasini yoki bir qismini kiriting, server uni eski qarzlardan yangisiga qarab o'zi taqsimlaydi. Server bunday to'lovni qabul qilmasa, kassa pulni olmaslikni va qarzni NurCRM saytida qabul qilishni yozadi.",
-        "Katalogdagi «i» belgisi va PLU raqami: Tovar plitkasida «i» («Batafsil») belgisi endi «PLU» belgisini va «Tortiladigan» yozuvini yopmaydi: ular yonma-yon turadi.",
-        "Xodimlar huquqlari: Egasi xodim huquqlarini aniqroq sozlashi mumkin. Amal taqiqlangan bo'lsa, kassa qaysi huquq yetishmasligini yozadi.",
+        "«Start» tarifi — eng kam imkoniyat: «Start» tarifida dasturda faqat sotish uchun zarur narsalar bor. Qolgan hamma narsa Marketpleysdagi pullik modullar bilan ulanadi. Ulanmagani menyudan, ombordan va sozlamalardan yashirilgan.",
+        "Modullar to'lovdan keyin ulanadi: Modul to'lovdan keyin yoqiladi. Uni egasi yoki administrator ulashi mumkin.",
+        "Har bir funksiya — Marketpleysda o'z plitkasi bilan: «Qo'shimcha funksiyalar» bandi olib tashlandi: har bir funksiya Marketpleysda tavsif, yo'riqnoma va namoyishi bor alohida plitka bo'ldi.",
+        "Ixcham «Qabul qilish»: «Qabul qilish»da parametrlar «Parametrlar ▾» panelida jamlandi, tovar qatorlari bir chiziqda: ekranga ko'proq sig'adi.",
+        "«Start»da xodimlar: «Start» tarifida 3 tagacha xodim qo'shish mumkin.",
+        "Katalogda «Kategoriyalar bo'yicha» almashtirgich: Kassa katalogida «Kategoriyalar bo'yicha» almashtirgichi bor: tovarlarni guruhlar bo'yicha ko'rish mumkin.",
+        "Android: har bir arxitektura uchun APK: Android uchun endi 64-bitli (arm64-v8a) va 32-bitli (armeabi-v7a, masalan Sunmi T2 Mini) qurilmalarga alohida APK bor. Yangilashda kassa mos faylni o'zi tanlaydi; umumiy APK ham qoladi.",
+        "Katalog tezroq yuklanadi: Kassadagi tovarlar katalogi tezroq ochiladi va yangilanadi.",
+        "Tuzatishlar: Androidda savatdagi qator summasi tuzatildi. Chekni ko'rish oynasi tuzatildi.",
     ];
 
     public static string[] LatestForCurrentLanguage() =>

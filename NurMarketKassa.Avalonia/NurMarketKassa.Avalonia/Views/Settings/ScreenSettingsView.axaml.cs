@@ -81,6 +81,25 @@ public partial class ScreenSettingsView : UserControl
         };
         hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));
         stack.Children.Add(hint);
+        // 2026-12-13 (аудит 13.12, Н-2): без покупки «Разделов меню» карточка видна, только если есть скрытое до схемы «Старт»; тогда можно лишь вернуть пункт в меню.
+        var lockedHint = new TextBlock
+        {
+            Text = Tr.T("Разделы меню — платная функция. Скрытые раньше пункты можно вернуть в меню здесь; скрывать новые — после подключения.",
+                "Менюнун бөлүмдөрү — акы төлөнүүчү функция. Мурун жашырылган пункттарды ушул жерден менюга кайтарса болот; жаңыларын жашыруу — туташтыргандан кийин.",
+                "Menu sections is a paid feature. Items hidden earlier can be put back in the menu here; hiding new ones needs the module.",
+                "Menü bölümleri ücretli bir özelliktir. Daha önce gizlenen öğeleri buradan menüye geri alabilirsiniz; yenilerini gizlemek için modül gerekir.",
+                "Menyu bo'limlari — pullik funksiya. Avval yashirilgan bandlarni shu yerda menyuga qaytarish mumkin; yangilarini yashirish uchun modul kerak."),
+            FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false,
+        };
+        lockedHint.Bind(TextBlock.ForegroundProperty, lockedHint.GetResourceObservable("BrushTextSoft"));
+        stack.Children.Add(lockedHint);
+        var switches = new List<(string Key, CheckBox Check)>();
+        void UpdateRows()
+        {
+            lockedHint.IsVisible = !PaidTools.IsOpen(PaidTool.MenuSections);
+            foreach (var (rowKey, rowCheck) in switches)
+                rowCheck.IsEnabled = SectionVisibility.CanChange(rowKey);
+        }
         var wrap = new WrapPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
         foreach (var (key, title) in SectionVisibility.Catalog)
         {
@@ -88,7 +107,12 @@ public partial class ScreenSettingsView : UserControl
             // строка в своей ширине 250, подпись переносится (было StackPanel: текст выходил за 250).
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Width = 250, Margin = new Avalonia.Thickness(0, 0, 12, 6) };
             var check = new CheckBox { Classes = { "ToggleSwitch" }, IsChecked = !SectionVisibility.IsHidden(key), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            check.IsCheckedChanged += (_, _) => SectionVisibility.Set(key, check.IsChecked != true);
+            check.IsCheckedChanged += (_, _) =>
+            {
+                SectionVisibility.Set(key, check.IsChecked != true);
+                UpdateRows(); // 2026-12-13 (Н-2): вернули пункт — без покупки его снова скрыть нельзя
+            };
+            switches.Add((key, check));
             row.Children.Add(check);
             var label = new TextBlock
             {
@@ -104,6 +128,14 @@ public partial class ScreenSettingsView : UserControl
         stack.Children.Add(wrap);
         card.Child = stack;
         CardList.Children.Add(card);
+        // 2026-12-11 (решение владельца): на «Старте», «Мини» и «Своё» «Разделы меню» — платно (PaidTool.MenuSections); до покупки карточки нет, после подключения появляется сама.
+        // Сохранённые скрытые разделы, скрытые во время пробы, при этом не действуют (SectionVisibility.IsHidden), чтобы пункт не остался скрытым без возможности вернуть.
+        // 2026-12-13 (Н-2): скрытые ДО схемы продолжают действовать — для них карточка видна и без покупки, но только «показать» (SectionVisibility.CardAvailable).
+        card.IsVisible = SectionVisibility.CardAvailable;
+        UpdateRows();
+        Action refresh = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { card.IsVisible = SectionVisibility.CardAvailable; UpdateRows(); });
+        AttachedToVisualTree += (_, _) => { FuncModules.Changed += refresh; card.IsVisible = SectionVisibility.CardAvailable; UpdateRows(); };
+        DetachedFromVisualTree += (_, _) => FuncModules.Changed -= refresh;
     }
 
     /// <summary>2026-10-18: «Вид меню» программы владельца (новое / бургер ☰ / старое) — те же карточки, что в окне кнопки «Вид»

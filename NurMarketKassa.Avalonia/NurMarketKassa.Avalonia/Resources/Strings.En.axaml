@@ -752,7 +752,6 @@
   <x:String x:Key="marketplace.fontTitle">Font</x:String>
   <x:String x:Key="marketplace.fontSize">Size</x:String>
   <x:String x:Key="marketplace.fontColor">Text color</x:String>
-  <x:String x:Key="marketplace.editorPriceLabel">Paid editor — 1500 som</x:String>
   <x:String x:Key="marketplace.serialTitle">Theme activation</x:String>
   <x:String x:Key="marketplace.serialActivate">Activate</x:String>
   <x:String x:Key="marketplace.installedBadge">Installed</x:String>
@@ -804,7 +803,7 @@
   <x:String x:Key="posSettings.screen.langTurkish">Türkçe</x:String>
   <x:String x:Key="posSettings.screen.langUzbek">O'zbekcha</x:String>
   <x:String x:Key="posSettings.screen.langEnglish">English</x:String>
-  <x:String x:Key="posSettings.screen.languagePackHint">English, Turkish and Uzbek are part of the paid "Language pack": Marketplace → Extras</x:String>
+  <x:String x:Key="posSettings.screen.languagePackHint">All languages are free on every plan</x:String>
   <x:String x:Key="posSettings.screen.uiScale">UI scale</x:String>
   <x:String x:Key="posSettings.screen.uiScaleDesc">Size of all elements on the till screen, from 50% to 200%. Applies immediately, no restart needed.</x:String>
   <x:String x:Key="posSettings.screen.tileSize">Product tile size</x:String>

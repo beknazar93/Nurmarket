@@ -122,7 +122,7 @@ public partial class WarehouseWindow
     private static bool RevisionIsSenior() => RevisionSeniorOverride?.Invoke() ?? ActionGuard.IsSenior();
 
     /// <summary>Считающий слеп: настройка включена и он не старший (не зависит от того, открывали ли расхождения).</summary>
-    private static bool RevisionBlindFor() => UserPreferences.Instance.RevisionBlind && RevisionBlindRules.IsBlindFor(true, RevisionIsSenior()); // настройка выключена — роль не проверяем
+    private static bool RevisionBlindFor() => OperationsGate.RevisionBlind && RevisionBlindRules.IsBlindFor(true, RevisionIsSenior()); // настройка выключена — роль не проверяем
 
     /// <summary>Учёт, разница и деньги по расхождению сейчас скрыты: слепой считающий и старший ещё не подтверждал показ в этой ревизии.</summary>
     internal bool RevisionBlindNow => RevisionBlindFor() && _rev?.BlindApprovedBy is null;
@@ -146,7 +146,7 @@ public partial class WarehouseWindow
     /// <summary>Скрыть/показать остатки на «Складе»: класс окна rev-blind (плашки остатка в плитках и таблице, см. WarehouseWindow.axaml) и колонка «Остаток» в таблице.</summary>
     private void RevisionApplyStockHiding()
     {
-        var hide = UserPreferences.Instance.RevisionBlind && RevisionBlindRules.HideWarehouseStock(true, RevisionIsSenior(), _rev is not null || RevisionDraftExists());
+        var hide = OperationsGate.RevisionBlind && RevisionBlindRules.HideWarehouseStock(true, RevisionIsSenior(), _rev is not null || RevisionDraftExists());
         RevisionStockHidden = hide;
         Classes.Set("rev-blind", hide);
         foreach (var col in ProductsGrid.Columns.Where(c => c.SortMemberPath == "Quantity"))
@@ -163,7 +163,7 @@ public partial class WarehouseWindow
         _revCardDiffBox.IsVisible = !blind;
         _revEqualButton.IsVisible = !blind;
         _revPills[3].IsVisible = !blind;
-        _revExportButton.IsVisible = RevisionBlindRules.MayExportDraft(UserPreferences.Instance.RevisionBlind, RevisionIsSenior(), !blind);
+        _revExportButton.IsVisible = RevisionBlindRules.MayExportDraft(OperationsGate.RevisionBlind, RevisionIsSenior(), !blind);
         if (_cycleButton is not null)
             _cycleButton.IsVisible = !blind; // подбор «Пересчёта дня» показывает учётные остатки
         if (blind && _revFilter == RevisionFilter.WithDifference)
@@ -328,7 +328,7 @@ public partial class WarehouseWindow
         _revPlusOne.Margin = new Thickness(12, 0, 0, 0);
         Grid.SetColumn(_revCategoryBox, 1);
         Grid.SetColumn(_revPlusOne, 2);
-        top.Children.Add(_revSearchBox);
+        top.Children.Add(WithCameraButton(_revSearchBox)); // 2026-12-13: камера рядом со строкой скана
         top.Children.Add(_revCategoryBox);
         top.Children.Add(_revPlusOne);
         // 2026-12-04: накопитель сканов с телефона — кнопка только когда им есть смысл пользоваться.
@@ -617,7 +617,7 @@ public partial class WarehouseWindow
                 $"{info.StartedAt:dd.MM HH:mm} tarihli sayıma devam et, sayılan {info.Counted}",
                 $"{info.StartedAt:dd.MM HH:mm} dagi inventarizatsiyani davom ettirish, sanaldi {info.Counted}");
             // Часть актов уже создана на сервере — «заново» нельзя (были бы потеряны номера актов); продолжение довершит дело.
-            _revRestartButton.IsVisible = !info.PostingStarted;
+            _revRestartButton.IsVisible = !info.PostingStarted && !PaidTools.IsLocked(PaidTool.WhRevision); // 2026-12-13 (п. 4): на закрытой «Ревизии» — только продолжить
         }
 
         _revLockText.IsVisible = false;
@@ -654,6 +654,12 @@ public partial class WarehouseWindow
     {
         if (_revStarting)
             return;
+        // 2026-12-13 (п. 4): «Ревизия» закрыта (Старт без модуля) — остался только незаконченный черновик: продолжить можно, начать заново (удалить и создать новую) нельзя.
+        if (PaidTools.IsLocked(PaidTool.WhRevision))
+        {
+            PaidToolGate.Ensure(PaidTool.WhRevision, this);
+            return;
+        }
         var info = RevisionDraftStore.Peek();
         var ok = PosConfirmDialog.Show(this,
             RevT("Начать ревизию заново?", "Ревизияны кайра баштайсызбы?", "Start the stocktake over?", "Sayım yeniden başlatılsın mı?", "Inventarizatsiya qaytadan boshlansinmi?"),
@@ -699,6 +705,12 @@ public partial class WarehouseWindow
     {
         if (_revStarting || _rev is not null)
             return;
+        // 2026-12-13 (п. 4): новую ревизию на закрытой «Ревизии» не начинаем (продолжение черновика — resume — разрешено).
+        if (!resume && PaidTools.IsLocked(PaidTool.WhRevision))
+        {
+            PaidToolGate.Ensure(PaidTool.WhRevision, this);
+            return;
+        }
         RevisionStartBusy(true, RevT("Обновляю остатки с сервера…", "Калдыктарды серверден жаңыртып жатам…", "Refreshing stock from the server…", "Stoklar sunucudan güncelleniyor…", "Qoldiqlar serverdan yangilanmoqda…"));
         var started = false;
         try

@@ -457,7 +457,9 @@ public sealed class WindowLayerHost : Panel
                 // Раздел программы владельца: на телефоне — перестройка (см. выше), на широком — раскладка не уже
                 // ComfortWidth с прокруткой вбок.
                 window.AndroidPageScroll = false;
-                window.LayoutMinWidth = narrowAware || phone ? 0 : ComfortWidth;
+                // 2026-12-10: окно с заданной шириной уже ComfortWidth (карточка «Товар», 672) раскладывалось на 760 внутри окна в 672 — правый край обрезался.
+                var ownWidth = double.IsNaN(layer.Original.Width) || layer.Original.Width <= 0 ? ComfortWidth : Math.Min(layer.Original.Width, ComfortWidth);
+                window.LayoutMinWidth = narrowAware || phone ? 0 : ownWidth;
                 window.MaxWidth = Math.Min(layer.Original.MaxWidth, hostW);
                 window.MaxHeight = Math.Min(layer.Original.MaxHeight, hostH);
                 window.HorizontalAlignment = HorizontalAlignment.Left;

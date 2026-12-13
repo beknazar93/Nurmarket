@@ -59,6 +59,9 @@ public static class SimpleKassaActions
     {
         SimpleKassaRules.Return => vm?.SideMenu.CanViewReturn == true,
         SimpleKassaRules.PayDebt => vm?.SideMenu.CanViewPayDebt == true,
+        // 2026-12-11 (схема «Старт»): «Отложка» — только при купленном «Долги Pro»; список/возврат отложенного — и пока отложенные чеки остались.
+        SimpleKassaRules.Defer => vm?.Basket.CanHoldReceipt == true,
+        SimpleKassaRules.DeferredList or SimpleKassaRules.Restore => vm?.Basket.ShowDeferredList == true,
         _ => SimpleKassaRules.IsKnown(id),
     };
 

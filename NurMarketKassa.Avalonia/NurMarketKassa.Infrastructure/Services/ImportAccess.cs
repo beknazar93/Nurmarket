@@ -11,7 +11,7 @@ public static class ImportAccess
     /// <remarks>2026-12-04 (решение владельца, этап 2 «касса и программа владельца вместе»): перенос данных вернулся в кассу этих тарифов — вход «Доп. функции»,
     /// те же кнопки, что в программе владельца, есть и в «Складе» и «Настройки → Операции» (отменяет для этих тарифов решение 21.11).
     /// «Стандарт» и выше, кассир, автономный режим — как было: только программа владельца.</remarks>
-    public static bool Allowed => AppMode.IsOwner || OwnerExtras.MenuAvailable;
+    public static bool Allowed => AppMode.IsOwner || OwnerExtras.PlanAllowsTools; // 2026-12-11: пункт «Доп. функции» убран (MenuAvailable = false) — правило то же, но по PlanAllowsTools
 
     /// <summary>Пояснение вместо кнопки импорта в кассе (пустой склад и т. п.).</summary>
     public static string KassaNote => Tr.T("Импорт — в программе владельца", "Импорт — ээсинин программасында", "Import is in the owner program",

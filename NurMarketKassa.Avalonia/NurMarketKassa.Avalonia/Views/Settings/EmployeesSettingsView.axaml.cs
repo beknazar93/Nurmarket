@@ -33,6 +33,7 @@ public partial class EmployeesSettingsView : UserControl
     {
         InitializeComponent();
         EmployeeSearchBox.Watermark = Tr.T("Поиск: имя, почта, телефон", "Издөө: аты, почта, телефон", "Search: name, email, phone", "Ara: ad, e-posta, telefon", "Qidiruv: ism, email, telefon");
+        ApplyMinimalMode();
         RefreshIdleUi();
         RefreshList();
         // 2026-10-18, 6-й/7-й круг (П.3): облако этой компании пришло — список обновить (до этого чужой не показываем).
@@ -70,6 +71,46 @@ public partial class EmployeesSettingsView : UserControl
     }
 
     private bool _siteCheckStarted;
+
+    /// <summary>2026-12-11: «Старт», «Мини», «Своё» без модуля «Сотрудники и доступы» — только список и «Добавить сотрудника (до 3)»: без ролей, доступов, поиска и выхода при бездействии.</summary>
+    private static bool Minimal => StartStaffLimit.MinimalMode;
+
+    private void ApplyMinimalMode()
+    {
+        if (!Minimal)
+            return;
+        RolesCard.IsVisible = false;
+        EmployeeSearchBox.IsVisible = false;
+        if (IdleTitle.Parent?.Parent is Control idleCard)
+            idleCard.IsVisible = false;
+        // 2026-12-11: живая проверка — DynamicResource из разметки возвращал «+ Добавить сотрудника»; сначала снимаем привязку к ресурсу.
+        AddEmployeeButton.ClearValue(Button.ContentProperty);
+        AddEmployeeButton.Content =Tr.T("Добавить сотрудника (до 3)", "Кызматкер кошуу (3кө чейин)", "Add an employee (up to 3)", "Personel ekle (3'e kadar)", "Xodim qo'shish (3 tagacha)");
+        // 2026-12-11: живая проверка — подпись из ресурса («+ Добавить сотрудника») ставилась поверх уже после конструктора; ставим ещё раз, когда страница на экране.
+        AttachedToVisualTree += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (!Minimal)
+                return;
+            AddEmployeeButton.ClearValue(Button.ContentProperty);
+            AddEmployeeButton.Content = Tr.T("Добавить сотрудника (до 3)", "Кызматкер кошуу (3кө чейин)", "Add an employee (up to 3)", "Personel ekle (3'e kadar)", "Xodim qo'shish (3 tagacha)");
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+        // Подсказка, где остальное.
+        if (AddEmployeeButton.Parent is Panel row && row.Parent is Panel page && !page.Children.OfType<TextBlock>().Any(t => t.Name == "MinimalStaffHint"))
+        {
+            var hint = new TextBlock
+            {
+                Name = "MinimalStaffHint", FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                // 2026-12-11: про коды доступа здесь больше не пишем — раздел доступов не куплен.
+                Text = Tr.T("Роли и права сотрудников подключаются в Маркетплейсе — модуль «Сотрудники и доступы». Права ролей сейчас стандартные.",
+                    "Кызматкерлердин ролдору жана укуктары Маркетплейсте туташтырылат — «Кызматкерлер жана жеткиликтүүлүк» модулу. Ролдордун укуктары азыр стандарттуу.",
+                    "Staff roles and permissions are connected in the Marketplace — the “Staff and access” module. Role permissions are standard for now.",
+                    "Personel rolleri ve yetkileri Marketplace'ten bağlanır — «Personel ve erişim» modülü. Rol yetkileri şimdilik standarttır.",
+                    "Xodimlar rollari va huquqlari Marketpleysda ulanadi — «Xodimlar va ruxsatlar» moduli. Rol huquqlari hozircha standart."),
+            };
+            hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));
+            page.Children.Insert(page.Children.IndexOf(row) + 1, hint);
+        }
+    }
 
     /// <summary>2026-10-20, аудит программы владельца: подсказка «на сайте ещё N сотрудников» — только чтение, список не меняет.</summary>
     private async System.Threading.Tasks.Task ShowMissingSiteEmployeesAsync()
@@ -269,11 +310,8 @@ public partial class EmployeesSettingsView : UserControl
         // 2026-10-28: роль и телефон из последнего списка с сервера (если он уже загружен).
         var serverInfo = EmployeeDirectory.TryGet(employee.ServerId);
         var infoLine = string.Join(" · ", new[] { serverInfo?.RoleName, serverInfo?.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)));
-        var subtitleText = new TextBlock
-        {
-            // 2026-10-18: кодов теперь пять (+ приём оплаты долга) — число берётся из EmployeeAccessGate.
-            // 2026-10-19, этап О7: простыми словами («Кодов заполнено: 0/4» было непонятно), цвет — из темы (в тёмной читается).
-            Text = (filledCount == 0
+        // 2026-12-11 (схема «Старт»): раздел доступов не куплен — строки про личные коды в списке нет (остаются роль, телефон, рабочее время).
+        var codesLine = Minimal ? "" : (filledCount == 0
                 ? (IsSignedInOwnerRow(employee)
                     // 2026-10-22 (аудит 1.17.59, П-Г): у владельца/админа, который сейчас в кассе, кодов нет и не нужно —
                     // он работает без кода; надпись «действия закрыты» его пугала.
@@ -284,10 +322,15 @@ public partial class EmployeesSettingsView : UserControl
                         "Shaxsiy kodlar yo'q — kod bilan amallar yopiq"))
                 : Tr.T($"Личные коды: {filledCount} из {EmployeeAccessGate.ActionCount}", $"Жеке коддор: {filledCount} / {EmployeeAccessGate.ActionCount}",
                     $"Personal codes: {filledCount} of {EmployeeAccessGate.ActionCount}", $"Kişisel kodlar: {filledCount} / {EmployeeAccessGate.ActionCount}",
-                    $"Shaxsiy kodlar: {filledCount} / {EmployeeAccessGate.ActionCount}")) + shortNote
-                + (infoLine.Length > 0 ? "\n" + infoLine : "")
-                // 2026-11-08: рабочее время кассира (если ограничение включено) — строкой в списке.
-                + (WorkSchedule.RuleOf(employee) is { } workRule ? "\n" + WorkSchedule.HoursLine(workRule) : ""),
+                    $"Shaxsiy kodlar: {filledCount} / {EmployeeAccessGate.ActionCount}")) + shortNote;
+        var extraLines = (infoLine.Length > 0 ? "\n" + infoLine : "")
+            // 2026-11-08: рабочее время кассира (если ограничение включено) — строкой в списке.
+            + (WorkSchedule.RuleOf(employee) is { } workRule ? "\n" + WorkSchedule.HoursLine(workRule) : "");
+        var subtitleText = new TextBlock
+        {
+            // 2026-10-18: кодов теперь пять (+ приём оплаты долга) — число берётся из EmployeeAccessGate.
+            // 2026-10-19, этап О7: простыми словами, цвет — из темы (в тёмной читается).
+            Text = codesLine.Length > 0 ? codesLine + extraLines : extraLines.TrimStart('\n'),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
         };
@@ -389,7 +432,11 @@ public partial class EmployeesSettingsView : UserControl
         Grid.SetColumn(cardButton, 0);
         outer.Children.Add(cardButton);
 
-        if (employee.ServerId != null)
+        if (Minimal)
+        {
+            // 2026-12-11: без модуля «Сотрудники и доступы» — без кнопок «Доступы» и «Данные» (права роли стандартные).
+        }
+        else if (employee.ServerId != null)
         {
             // 2026-10-19, этап О7: подпись «Доступы» вместо одного значка-замка (было непонятно, что это).
             var accessText = Tr.T("Доступы", "Укуктар", "Permissions", "Erişimler", "Huquqlar");
@@ -614,6 +661,8 @@ public partial class EmployeesSettingsView : UserControl
         catch (ApiException ex)
         {
             ShowLoadStatus(EmployeeApiMessages.Describe(ex), isError: true);
+            if (StartStaffLimit.IsServerLimit(ex, out _)) // 2026-12-11 (ответ Умара 11.12): смена роли упёрлась в лимит «Старта» — понятное окно
+                await PosAlertDialog.ShowAsync(owner, StartStaffLimit.LimitTitle, StartStaffLimit.ServerLimitText(), PosAlertKind.Warning);
         }
     }
 
@@ -636,11 +685,24 @@ public partial class EmployeesSettingsView : UserControl
             return;
         }
 
-        var dialog = new AddEmployeeDialog(_roles);
         var owner = TopLevel.GetTopLevel(this) as Window;
+        // 2026-12-11: лимит «Старта» (3 человека: владелец, администратор, кассир) — понятное окно до формы, а не сырая ошибка сервера.
+        var existingRoles = StartStaffLimit.Applies ? await ExistingRoleNamesAsync() : new List<string?>();
+        if (StartStaffLimit.Check(existingRoles, null) == StartStaffLimit.Verdict.LimitReached)
+        {
+            await PosAlertDialog.ShowAsync(owner, StartStaffLimit.LimitTitle, StartStaffLimit.LimitText(StartStaffLimit.Verdict.LimitReached), PosAlertKind.Warning);
+            return;
+        }
+        var dialog = new AddEmployeeDialog(_roles, simple: Minimal);
         var confirmed = PosDialogHost.Show(dialog, owner);
         if (confirmed != true)
             return;
+        var chosenRole = _roles.FirstOrDefault(r => r.Id == dialog.RoleId)?.Name;
+        if (StartStaffLimit.Check(existingRoles, chosenRole) is { } verdict && verdict != StartStaffLimit.Verdict.Allowed)
+        {
+            await PosAlertDialog.ShowAsync(owner, StartStaffLimit.LimitTitle, StartStaffLimit.LimitText(verdict), PosAlertKind.Warning);
+            return;
+        }
 
         AddEmployeeButton.IsEnabled = false;
         try
@@ -675,13 +737,26 @@ public partial class EmployeesSettingsView : UserControl
                     _roles.FirstOrDefault(r => r.Id == dialog.RoleId)?.Name ?? "", created.Id), owner);
 
             ShowLoadStatus(
-                Tr.T(
+                Minimal // 2026-12-11: раздел доступов не куплен — про коды не говорим
+                ? Tr.T(
+                    $"Сотрудник «{name}» создан на сервере.",
+                    $"«{name}» кызматкери серверде түзүлдү.",
+                    $"Employee “{name}” created on the server.",
+                    $"Personel «{name}» sunucuda oluşturuldu.",
+                    $"«{name}» xodimi serverda yaratildi.")
+                : Tr.T(
                     $"Сотрудник «{name}» создан на сервере. Впишите ему коды доступа и нажмите «Сохранить».",
                     $"«{name}» кызматкери серверде түзүлдү. Ага кирүү коддорун жазып, «Сактоо» баскычын басыңыз.",
                     $"Employee “{name}” created on the server. Enter their access codes and click “Save”.",
                     $"Personel «{name}» sunucuda oluşturuldu. Erişim kodlarını girip «Kaydet»e basın.",
                     $"«{name}» xodimi serverda yaratildi. Uning kirish kodlarini kiriting va «Saqlash»ni bosing."),
                 isError: false);
+        }
+        catch (System.Exception ex) when (StartStaffLimit.IsServerLimit(ex, out _))
+        {
+            // 2026-12-11 (ответ Умара 11.12): сервер ответил employee_limit_reached — понятное окно вместо строки ошибки.
+            ShowLoadStatus(StartStaffLimit.ServerLimitText(), isError: true);
+            await PosAlertDialog.ShowAsync(owner, StartStaffLimit.LimitTitle, StartStaffLimit.ServerLimitText(), PosAlertKind.Warning);
         }
         catch (System.Exception ex)
         {
@@ -698,6 +773,23 @@ public partial class EmployeesSettingsView : UserControl
         {
             AddEmployeeButton.IsEnabled = EmployeeAccessGate.ListBelongsToCurrentCompany(); // 2026-10-18: см. RefreshList
         }
+    }
+
+    /// <summary>2026-12-11: роли уже заведённых сотрудников — с сервера, а нет ответа — по последнему списку кассы. Нужна для лимита «Старта» (<see cref="StartStaffLimit"/>).</summary>
+    private static async System.Threading.Tasks.Task<List<string?>> ExistingRoleNamesAsync()
+    {
+        try
+        {
+            if (AuthApi is { } api && await api.GetEmployeesAsync() is { } fromServer)
+                // 2026-12-13 (аудит 13.12, С-9): владельца определяем по id, а не по названию роли. Н-4: id — из записи с системной ролью owner, потом из данных компании, потом вошедший (раньше — только вошедший владелец).
+                return StartStaffLimit.RoleNames(fromServer.Select(x => ((string?)x.Id, (string?)x.RoleName)),
+                    StartStaffLimit.ResolveOwnerId(StartStaffLimit.OwnerIdInStaff(fromServer.Select(x => ((string?)x.Id, (string?)x.RoleCode)))));
+        }
+        catch (System.Exception ex) when (ex is not System.OutOfMemoryException)
+        {
+            PosLogger.Log($"Сотрудники: список для проверки лимита не получен ({ex.Message}), берём локальный.", "WARNING");
+        }
+        return StartStaffLimit.RoleNames(UserPreferences.Instance.EmployeeAccessCodes.Select(x => ((string?)x.ServerId, (string?)EmployeeDirectory.TryGet(x.ServerId)?.RoleName)));
     }
 
     /// <summary>2026-09-08: подтягивает реальных сотрудников компании с app.nurcrm.kg (раздел

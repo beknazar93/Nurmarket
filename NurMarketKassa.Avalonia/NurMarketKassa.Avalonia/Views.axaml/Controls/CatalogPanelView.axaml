@@ -1,5 +1,6 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cam="using:NurMarketKassa.AvaloniaHost.Services"
              xmlns:vm="using:NurMarketKassa.ViewModels.Main"
              xmlns:pos="using:NurMarketKassa.Models.Pos"
              xmlns:conv="using:NurMarketKassa.AvaloniaHost.Converters"
@@ -501,8 +502,9 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
                         <!-- 2026-10-05, владелец (Android): «добавь сканер при поиске товара» — код с камеры уходит в поиск. -->
+                        <!-- 2026-12-12: и в Windows (окно «Сканер камерой»), см. CameraScanUi. -->
                         <Button Grid.Column="3"
-                                IsVisible="{OnPlatform False, Android=True}"
+                                IsVisible="{Binding IsVisible, Source={x:Static cam:CameraScanUi.Instance}}"
                                 Click="SearchCameraScan_Click"
                                 Focusable="False"
                                 Width="44" Height="42" Padding="0"
@@ -514,7 +516,7 @@
                         </Button>
                     </Grid>
                 </Border>
-                <Button Grid.Column="1"
+                <Button x:Name="CatalogViewButton" Grid.Column="1"
                         Classes="main-secondary"
                         Width="44" Height="44"
                         Padding="0"
@@ -556,6 +558,23 @@
                                             <PathIcon Data="{StaticResource IconCheck}" Width="14" Height="14" VerticalAlignment="Center"
                                                       Foreground="{DynamicResource BrushAccentStrong}"
                                                       IsVisible="{Binding IsTableView}"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <!-- 2026-12-11 (просьба владельца): «По категориям» — вкл/выкл разделения каталога заголовками категорий, та же настройка, что в Настройки → Экран.
+                                         Пункт меню, а не отдельная кнопка: в строке поиска на узком экране (1024×640, Android) места под ещё одну кнопку нет. -->
+                                    <Border Height="1" Margin="4,2" Background="{DynamicResource BrushBorder}"/>
+                                    <Button x:Name="GroupByCategoryItem" Classes="main-ghost"
+                                            MinHeight="44" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            ToolTip.Tip="{Binding GroupByCategoryTip}"
+                                            AutomationProperties.Name="{Binding GroupByCategoryLabel}"
+                                            Click="GroupByCategory_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <PathIcon Data="{StaticResource IconViewList}" Width="16" Height="16" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="GroupByCategoryLabelText" Text="{Binding GroupByCategoryLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            <PathIcon x:Name="GroupByCategoryCheckIcon" Data="{StaticResource IconCheck}" Width="14" Height="14" VerticalAlignment="Center"
+                                                      Foreground="{DynamicResource BrushAccentStrong}"
+                                                      IsVisible="{Binding GroupByCategoryOn}"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>

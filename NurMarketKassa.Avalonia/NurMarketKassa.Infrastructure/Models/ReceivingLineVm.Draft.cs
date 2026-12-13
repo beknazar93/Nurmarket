@@ -67,6 +67,7 @@ public sealed partial class ReceivingLineVm
         CarcassYield = _carcassOn ? _cYield : null,
         CarcassNet = _carcassOn ? _cNet : null,
         CarcassNote = CarcassNote.Length > 0 ? CarcassNote : null,
+        CarcassSplit = CarcassSplit, // 2026-12-12: категория туши переживает перезапуск
     };
 
     private static double Finite(double v, double max = 1e12) => double.IsFinite(v) && Math.Abs(v) < max ? v : 0;
@@ -131,6 +132,7 @@ public sealed partial class ReceivingLineVm
         vm.ScannedQty = d.ScannedQty ?? 0; // 2026-12-04
         vm.VariantNote = d.VariantNote ?? ""; // 2026-11-20
         vm.CarcassFromDraft(d); // 2026-11-26: «Выход мяса при приходе»
+        vm.CarcassSplit = d.CarcassSplit; // 2026-12-12: «Учёт мяса» — метка категории туши
         vm._wholesalePrice = d.WholesalePrice is { } w ? Finite(w, PriceHardMax) : 0; // 2026-11-27: оптовая цена и срок/партия — напрямую, пересчётов нет
         vm.ExpiresAt = d.ExpiresAt;
         vm.ProducedAt = d.ProducedAt;

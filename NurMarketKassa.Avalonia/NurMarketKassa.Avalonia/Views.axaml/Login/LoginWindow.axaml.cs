@@ -69,6 +69,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
         public LoginWindow(LoginViewModel viewModel)
         {
             InitializeComponent();
+            EnsureHeroImage(UserPreferences.Instance.DarkTheme); // 2026-12-12: картинка слева — только для текущей темы (память)
 
             _viewModel = viewModel;
             DataContext = _viewModel;
@@ -360,6 +361,27 @@ namespace NurMarketKassa.AvaloniaHost.Views
             DarkThemeButton.Classes.Set("selected", dark);
             LightHeroImage.IsVisible = !dark;
             DarkHeroImage.IsVisible = dark;
+            EnsureHeroImage(dark);
+        }
+
+        /// <summary>2026-12-12 (память Android, цель Sunmi T2 Mini): раньше обе картинки слева (светлая и тёмная, по ~6 МБ после распаковки) грузились разметкой,
+        /// хотя видна одна. Теперь — только картинка текущей темы; вторая — при первом переключении темы. Не загрузилась — остаётся фон панели, как раньше без картинки.</summary>
+        private void EnsureHeroImage(bool dark)
+        {
+            var image = dark ? DarkHeroImage : LightHeroImage;
+            if (image.Source is not null)
+                return;
+            try
+            {
+                using var stream = Avalonia.Platform.AssetLoader.Open(new Uri(dark
+                    ? "avares://NurMarketKassa.Avalonia/Assets/login-hero-dark.webp"
+                    : "avares://NurMarketKassa.Avalonia/Assets/left-banner.webp"));
+                image.Source = new Avalonia.Media.Imaging.Bitmap(stream);
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Окно входа: картинка не загружена — {ex.Message}", "WARNING");
+            }
         }
 
         private IBrush ThemeBrush(string key, IBrush fallback) =>

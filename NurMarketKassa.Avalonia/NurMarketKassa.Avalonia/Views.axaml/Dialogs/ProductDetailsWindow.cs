@@ -64,6 +64,7 @@ public sealed class ProductDetailsWindow : Window
                    + Tr.T("сом", "сом", "som", "som", "so'm"),
             FontSize = 28,
             FontWeight = FontWeight.Bold,
+            TextWrapping = TextWrapping.Wrap, // 2026-12-10: на узком телефоне (414 dp) «сом» обрезался справа — теперь переносится
         };
         Use(price, TextBlock.ForegroundProperty, "BrushCatalogPrice");
         main.Children.Add(price);

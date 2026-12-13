@@ -42,7 +42,8 @@ public sealed partial class SyncService
             return (false, null);
 
         // 2026-10-29 (аварийный аудит, п. 3): ключ чека мог уйти на сервер раньше (оплата упала по таймауту/500 или прошлая досылка не получила ответа).
-        var keyMaybeSent = entry.QuickCheckoutAttempted;
+        // 2026-12-11 (ревью денег): и пакет — ключ чека мог уйти пакетной досылкой; а ниже после 500 / «ещё выполняется» ключ считается ушедшим уже в этом проходе.
+        var keyMaybeSent = entry.QuickCheckoutAttempted || entry.BatchCheckoutAttempted;
 
         // Отметка ДО запроса и переживает перезапуск: следующий цикл пошлёт тот же ключ.
         OfflinePendingSalesStore.Update(entry.Id, e => e.QuickCheckoutAttempted = true);
@@ -70,6 +71,7 @@ public sealed partial class SyncService
             catch (ApiException ex) when (ex.StatusCode == 500 && attempt == 1)
             {
                 // Один повтор тем же ключом: прошедшую продажу он вернёт как повтор (200).
+                keyMaybeSent = true; // 2026-12-11 (ревью денег): первая попытка с 500 могла провести продажу и погасить купон — отказ на повторе уже не «ясный»
                 PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 500, повтор тем же ключом.", "OFFLINE");
             }
             // 2026-11-28 (ответ Умара 28.11): 409 in_progress + Retry-After: 1 — первая отправка этого ключа ещё выполняется на сервере. Ждём указанный срок и шлём тот же ключ ещё раз (до трёх раз),
@@ -77,8 +79,21 @@ public sealed partial class SyncService
             catch (ApiException ex) when (CheckoutIdempotency.IsInProgress(ex) && inProgressRetries < CheckoutIdempotency.MaxInProgressRetries)
             {
                 inProgressRetries++;
+                keyMaybeSent = true; // 2026-12-11 (ревью денег): первая отправка ещё выполнялась на сервере — отказ на повторе не «ясный»
                 var pause = CheckoutIdempotency.InProgressWait(ex);
                 PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — 409 in_progress (повтор {inProgressRetries} из {CheckoutIdempotency.MaxInProgressRetries}), пауза {pause.TotalSeconds:0.#} с, тот же ключ.", "OFFLINE");
+                await Task.Delay(pause, ct).ConfigureAwait(false);
+            }
+            // 2026-12-11 (ответ Умара 11.12): повтор ключа, который уже мог уйти, получил coupon_exhausted — сервер мог проверить купон, пока первая отправка этого же ключа ещё шла
+            // (и именно она взяла последнее применение). Это не отказ: тот же ключ через несколько секунд (общий счётчик повторов in_progress) — проведённая продажа вернётся 200 "replayed".
+            // Повторы кончились — ниже обычный разбор отказа по купону: «Требует проверки», исход неизвестен (не «отклонён»).
+            catch (ApiException ex) when (keyMaybeSent && body.ContainsKey(QuickCheckoutBody.PromoCodeField)
+                                          && CouponsApi.IsExhaustedReason(CouponsApi.CouponReason(ex))
+                                          && inProgressRetries < CheckoutIdempotency.MaxInProgressRetries)
+            {
+                inProgressRetries++;
+                var pause = CouponExhaustedRetryWait(ex);
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — {ex.StatusCode} {CouponsApi.CouponReason(ex)} на повтор ключа (повтор {inProgressRetries} из {CheckoutIdempotency.MaxInProgressRetries}), пауза {pause.TotalSeconds:0.#} с, тот же ключ.", "OFFLINE");
                 await Task.Delay(pause, ct).ConfigureAwait(false);
             }
             // 2026-11-28 (ответ Умара): 409 idempotency_conflict — ключ чека уже занят запросом с ДРУГИМ телом (досылка добавляет offline / sold_at / cashbox, а первая отправка при оплате их не несла). Повторять то же самое
@@ -170,6 +185,26 @@ public sealed partial class SyncService
                 OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
                 throw new ReplayDeferredException(TotalMismatchReviewText(ex.Payload)) { NeedsReview = true };
             }
+            // 2026-12-11 (аудит 11.12, блокер 1): отказ по купону (coupon_* / ошибка поля promo_code, в том числе 409) у чека очереди с promo_code. Раньше 409 считался «ключ ещё выполняется»:
+            // чек повторялся бесконечно и останавливал всю очередь. Повтор тем же телом даст тот же отказ, а старый путь провёл бы скидку купона как ручную — «Требует проверки», очередь идёт дальше,
+            // чек не удаляется. Ключ уже мог уйти раньше (первая отправка без ответа) — тогда исход неизвестен: купон мог погасить именно этот чек.
+            catch (ApiException ex) when (body.ContainsKey(QuickCheckoutBody.PromoCodeField) && CouponsApi.CouponReason(ex) is { } couponReason)
+            {
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — сервер отказал по купону ({ex.StatusCode}, {couponReason}). На проверку, очередь идёт дальше.", "WARNING");
+                OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                throw new ReplayDeferredException(CouponReplayReviewText(couponReason, keyMaybeSent)) { NeedsReview = true, OutcomeUnknown = keyMaybeSent }; // 2026-12-11: текст по исходу (повторный аудит, P1)
+            }
+            // 2026-12-11 (ревью денег): чек с купоном, ключ мог уйти раньше (в том числе 500 / «ещё выполняется» в этом же проходе), а отказ — НЕ про купон (остаток, право…). Старым путём не идём,
+            // но и «ясным отказом» не называем: продажа с этим ключом могла быть проведена — «Требует проверки», исход неизвестен («Проведён на сервере»).
+            catch (ApiException ex) when (keyMaybeSent && body.ContainsKey(QuickCheckoutBody.PromoCodeField)
+                                          && ex.StatusCode is >= 400 and < 500 and not 426
+                                          && ex.StatusCode is not (401 or 402 or 403) && !IsShiftRefusal(ex) // 2026-12-11 (ревью): вход/тариф/право и «смена закрыта» — не отказ по существу, их ждёт общий обработчик
+                                          && !PosCheckoutService.IsQuickTransientStatus(ex.StatusCode))
+            {
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — отказ {ex.StatusCode} не по купону на ключ, который мог уйти раньше: {ex.Message}. На проверку, исход неизвестен.", "WARNING");
+                OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                throw new ReplayDeferredException(CouponReceiptUnknownText()) { NeedsReview = true, OutcomeUnknown = true };
+            }
             // 2026-10-29 (аварийный аудит, п. 3): второй 500 подряд и 4xx на ключ, который МОГ уже дойти до сервера (keyMaybeSent), больше не
             // отправляют чек старым путём без ключа — сервер мог записать продажу до сбоя, и старый путь создал бы дубль. Исключение уходит
             // в SyncBatchAsync: 500 — чек остаётся в очереди и досылается тем же ключом, 4xx — «Некорректные чеки» (решает человек).
@@ -178,6 +213,11 @@ public sealed partial class SyncService
                                           && ex.StatusCode is >= 400 and < 500 and not 426 // 2026-12-05: «сборка устарела» старым путём не обходим — чек ждёт обновления
                                           && !PosCheckoutService.IsQuickTransientStatus(ex.StatusCode))
             {
+                // 2026-12-11 (повторный аудит, P2): чек с купоном старым путём не отправляется (он не передаёт promo_code), а прежний код в этом случае писал «сервер не принял купон» при ЛЮБОМ отказе,
+                // в том числе «не хватило остатка», и чек выпадал из группы «Не хватило остатка». Отказ по купону разобран выше (coupon_*), значит это отказ по другой причине — отдаём его как есть:
+                // SyncBatchAsync разберёт код (смена закрыта → ждёт, остаток → «Не хватило остатка», право → «Требует проверки») и текст сервера останется причиной. Ключ ещё не уходил — продажи нет.
+                if (body.ContainsKey(QuickCheckoutBody.PromoCodeField))
+                    throw;
                 // Продажи с этим ключом нет (иначе был бы 200-повтор) — пробуем старым путём.
                 PosLogger.Log(
                     $"OFFLINE replay quick: чек {entry.Id} — отказ {ex.StatusCode}: {ex.Message} — старый путь.",
@@ -210,6 +250,13 @@ public sealed partial class SyncService
 
         await ResyncStockAfterReplayAsync(entry, ct).ConfigureAwait(false);
         return (true, saleId);
+    }
+
+    /// <summary>2026-12-11 (ответ Умара 11.12): пауза перед повтором ключа после coupon_exhausted — срок сервера (Retry-After / retry_after, не больше 5 с), иначе 3 с («через несколько секунд»).</summary>
+    internal static TimeSpan CouponExhaustedRetryWait(ApiException ex)
+    {
+        var named = ex.RetryAfterHeaderSeconds ?? ServerErrorCodes.RetryAfterSeconds(ex);
+        return named is > 0 ? CheckoutIdempotency.InProgressWait(ex) : TimeSpan.FromSeconds(3);
     }
 
     /// <summary>2026-11-01 (К-06): максимальный возраст офлайн-продажи, которую сервер принимает без подтверждения владельца (max_days в ответе Умара 31.10).</summary>
@@ -278,6 +325,92 @@ public sealed partial class SyncService
             "Needs review: the server's receipt total did not match the till's (price, promotion or discount changed), and the server did not record the sale." + sums + " The money has been taken and the receipt is kept: check it on the website and post it by hand, or return it to the queue.",
             "Kontrol gerekli: sunucudaki fiş tutarı kasadakiyle uyuşmadı (fiyat, kampanya veya indirim değişti), sunucu satışı kaydetmedi." + sums + " Para alındı, fiş saklandı: sitede kontrol edip elle işleyin veya kuyruğa geri alın.",
             "Tekshirish kerak: serverdagi chek summasi kassanikiga mos kelmadi (narx, aksiya yoki chegirma o'zgargan), server sotuvni o'tkazmadi." + sums + " Pul olingan, chek saqlandi: uni saytda solishtirib, qo'lda o'tkazing yoki navbatga qaytaring.");
+    }
+
+    /// <summary>2026-12-11 (аудит 11.12, блокер 1): причина «Требует проверки» для чека очереди, где сервер не принял скидочный купон.
+    /// 2026-12-11 (повторный аудит, P1): <paramref name="outcomeUnknown"/> — ключ чека уже уходил на сервер раньше (ответ мог потеряться), и сервер мог погасить купон ИМЕННО этим чеком, то есть продажа
+    /// могла быть проведена. Текст «продажа не проведена, проведите на сайте» тогда опасен (вторая продажа в CRM): говорим «проверьте на сайте, есть ли эта продажа», как у idempotency_conflict.</summary>
+    internal static string CouponReplayReviewText(string? couponReason, bool outcomeUnknown = false) =>
+        outcomeUnknown
+            ? Tr.T("Требует проверки: сервер ответил отказом по скидочному купону этого чека, но чек уже отправлялся раньше и ответа мы не получили — продажа МОГЛА быть проведена (купон мог погасить именно этот чек). ",
+                "Текшерүү керек: сервер бул чектин арзандатуу купону боюнча баш тартты, бирок чек мурун да жөнөтүлгөн жана жооп алынган жок — сатуу өткөрүлгөн БОЛУШУ мүмкүн (купонду так ушул чек өчүргөн болушу мүмкүн). ",
+                "Needs review: the server refused this receipt's discount coupon, but the receipt had been sent before and no reply was received — the sale MAY have been recorded (this very receipt may have used up the coupon). ",
+                "Kontrol gerekli: sunucu bu fişin indirim kuponunu reddetti, ancak fiş daha önce gönderilmişti ve yanıt alınamadı — satış kaydedilmiş OLABİLİR (kuponu bu fiş tüketmiş olabilir). ",
+                "Tekshirish kerak: server bu chekning chegirma kuponini rad etdi, lekin chek avval ham yuborilgan va javob olinmagan — sotuv o'tkazilgan BO'LISHI mumkin (kuponni aynan shu chek ishlatgan bo'lishi mumkin). ")
+              + CouponsApi.MessageFor(couponReason) + " "
+              + Tr.T("Деньги приняты, чек сохранён. Проверьте в «Продажах» (на сайте), есть ли этот чек: если есть — нажмите «Проведён на сервере» (не «Закрыть без отправки»), если нет — проведите продажу без купона вручную (верните покупателю разницу или доберите её).",
+                  "Акча алынган, чек сакталды. «Сатуулардан» (сайтта) бул чек бар-жогун текшериңиз: бар болсо — «Серверде өткөрүлгөн» баскычын басыңыз («Жөнөтпөй жабуу» эмес), жок болсо — сатууну купонсуз кол менен өткөрүңүз (айырманы сатып алуучуга кайтарыңыз же алыңыз).",
+                  "The money has been taken and the receipt is kept. Check “Sales” (on the website) for this receipt: if it is there, press “Posted on the server” (not “Close without sending”); if not, post the sale without the coupon by hand (refund or collect the difference).",
+                  "Para alındı, fiş saklandı. «Satışlar»da (sitede) bu fişin olup olmadığına bakın: varsa «Sunucuda işlendi»ye basın («Göndermeden kapat» değil), yoksa satışı kuponsuz elle işleyin (farkı müşteriye iade edin veya tahsil edin).",
+                  "Pul olingan, chek saqlandi. «Sotuvlar»da (saytda) bu chek bor-yo'qligini tekshiring: bo'lsa — «Serverda o'tkazilgan»ni bosing («Yubormasdan yopish» emas), bo'lmasa — sotuvni kuponsiz qo'lda o'tkazing (farqni xaridorga qaytaring yoki oling).")
+            : Tr.T("Требует проверки: сервер не принял скидочный купон этого чека, продажа не проведена. ", "Текшерүү керек: сервер бул чектин арзандатуу купонун кабыл алган жок, сатуу өткөрүлгөн жок. ",
+                "Needs review: the server did not accept this receipt's discount coupon, the sale was not recorded. ", "Kontrol gerekli: sunucu bu fişin indirim kuponunu kabul etmedi, satış kaydedilmedi. ",
+                "Tekshirish kerak: server bu chekning chegirma kuponini qabul qilmadi, sotuv o'tkazilmadi. ")
+              + CouponsApi.MessageFor(couponReason) + " "
+              + Tr.T("Деньги уже приняты, чек сохранён: проведите продажу без купона на сайте (верните покупателю разницу или доберите её) и закройте этот чек кнопкой «Закрыть без отправки».",
+                  "Акча алынган, чек сакталды: сатууну сайтта купонсуз өткөрүңүз (айырманы сатып алуучуга кайтарыңыз же алыңыз) жана бул чекти «Жөнөтпөй жабуу» баскычы менен жабыңыз.",
+                  "The money has been taken and the receipt is kept: post the sale without the coupon on the website (refund or collect the difference) and close this receipt with “Close without sending”.",
+                  "Para alındı, fiş saklandı: satışı sitede kuponsuz işleyin (farkı müşteriye iade edin veya tahsil edin) ve bu fişi «Göndermeden kapat» ile kapatın.",
+                  "Pul olingan, chek saqlandi: sotuvni saytda kuponsiz o'tkazing (farqni xaridorga qaytaring yoki oling) va bu chekni «Yubormasdan yopish» bilan yoping.");
+
+    private static string CheckSalesTail() => Tr.T("Проверьте в «Продажах» (на сайте), есть ли этот чек: если есть — нажмите «Проведён на сервере» (не «Закрыть без отправки»), если нет — проведите продажу вручную.",
+        "«Сатуулардан» (сайтта) бул чек бар-жогун текшериңиз: бар болсо — «Серверде өткөрүлгөн» баскычын басыңыз («Жөнөтпөй жабуу» эмес), жок болсо — сатууну кол менен өткөрүңүз.",
+        "Check “Sales” (on the website) for this receipt: if it is there, press “Posted on the server” (not “Close without sending”); if not, post the sale by hand.",
+        "«Satışlar»da (sitede) bu fişin olup olmadığına bakın: varsa «Sunucuda işlendi»ye basın («Göndermeden kapat» değil), yoksa satışı elle işleyin.",
+        "«Sotuvlar»da (saytda) bu chek bor-yo'qligini tekshiring: bo'lsa — «Serverda o'tkazilgan»ni bosing («Yubormasdan yopish» emas), bo'lmasa — sotuvni qo'lda o'tkazing.");
+
+    /// <summary>2026-12-11 (ревью денег): чек с купоном, ключ мог уйти раньше, а сервер ответил отказом не по купону — продажа могла быть проведена. Текст без дословного ответа сервера (слово «остаток» перевело бы чек в группу
+    /// «Не хватило остатка» без кнопки «Проведён на сервере»; сам ответ — в журнале).</summary>
+    internal static string CouponReceiptUnknownText() =>
+        Tr.T("Требует проверки: чек со скидочным купоном уже отправлялся раньше, ответа мы не получили, а теперь сервер ответил отказом — продажа МОГЛА быть проведена (и купон погашен этим чеком). Деньги приняты, чек сохранён. ",
+            "Текшерүү керек: арзандатуу купону бар чек мурун да жөнөтүлгөн, жооп алынган жок, эми сервер баш тартты — сатуу өткөрүлгөн БОЛУШУ мүмкүн (купон ушул чек менен өчүрүлгөн болушу мүмкүн). Акча алынган, чек сакталды. ",
+            "Needs review: the receipt with a discount coupon had been sent before and no reply was received; now the server has refused it — the sale MAY have been recorded (and the coupon used up by this receipt). The money has been taken and the receipt is kept. ",
+            "Kontrol gerekli: indirim kuponlu fiş daha önce gönderilmişti ve yanıt alınamadı; şimdi sunucu reddetti — satış kaydedilmiş OLABİLİR (kupon bu fişle tüketilmiş olabilir). Para alındı, fiş saklandı. ",
+            "Tekshirish kerak: chegirma kuponli chek avval ham yuborilgan va javob olinmagan, endi server rad etdi — sotuv o'tkazilgan BO'LISHI mumkin (kupon shu chek bilan ishlatilgan bo'lishi mumkin). Pul olingan, chek saqlandi. ")
+        + CheckSalesTail();
+
+    /// <summary>2026-12-11 (ревью денег): чек с купоном при пакетной досылке получил 500 много раз подряд — продажа могла быть проведена, а ответа нет; повтор прекращён.</summary>
+    internal static string CouponBatchErrorUnknownText() =>
+        Tr.T("Требует проверки: чек со скидочным купоном много раз подряд не получил ясного ответа сервера (ошибка 500) — продажа МОГЛА быть проведена (и купон погашен этим чеком). Деньги приняты, чек сохранён. ",
+            "Текшерүү керек: арзандатуу купону бар чек сервердин так жообун көп жолу алган жок (500 ката) — сатуу өткөрүлгөн БОЛУШУ мүмкүн (купон ушул чек менен өчүрүлгөн болушу мүмкүн). Акча алынган, чек сакталды. ",
+            "Needs review: the receipt with a discount coupon has not received a clear server reply many times in a row (error 500) — the sale MAY have been recorded (and the coupon used up by this receipt). The money has been taken and the receipt is kept. ",
+            "Kontrol gerekli: indirim kuponlu fiş art arda çok kez sunucudan net yanıt alamadı (500 hatası) — satış kaydedilmiş OLABİLİR (kupon bu fişle tüketilmiş olabilir). Para alındı, fiş saklandı. ",
+            "Tekshirish kerak: chegirma kuponli chek ketma-ket ko'p marta serverdan aniq javob olmadi (500 xato) — sotuv o'tkazilgan BO'LISHI mumkin (kupon shu chek bilan ishlatilgan bo'lishi mumkin). Pul olingan, chek saqlandi. ")
+        + CheckSalesTail();
+
+    /// <summary>2026-12-11 (ревью денег): чек с купоном остановлен на старом пути — сервер здесь НЕ вызывался (быстрый способ не подошёл, старый купон не передаёт).
+    /// <paramref name="maybeSent"/> — ключ уже уходил раньше (быстрой или пакетной досылкой), ответа не было: продажа могла быть проведена.</summary>
+    internal static string CouponNotSentText(bool maybeSent) =>
+        maybeSent
+            ? Tr.T("Требует проверки: чек со скидочным купоном уже отправлялся раньше, ответа мы не получили, а повторить его быстрым способом сейчас нельзя (старый способ купон не передаёт) — продажа МОГЛА быть проведена. Деньги приняты, чек сохранён. ",
+                "Текшерүү керек: арзандатуу купону бар чек мурун да жөнөтүлгөн, жооп алынган жок, ал эми азыр аны тез ыкма менен кайталоого болбойт (эски ыкма купонду бербейт) — сатуу өткөрүлгөн БОЛУШУ мүмкүн. Акча алынган, чек сакталды. ",
+                "Needs review: the receipt with a discount coupon had been sent before and no reply was received, and it cannot be re-sent the fast way now (the old method does not pass the coupon) — the sale MAY have been recorded. The money has been taken and the receipt is kept. ",
+                "Kontrol gerekli: indirim kuponlu fiş daha önce gönderilmişti ve yanıt alınamadı, şu an hızlı yöntemle yeniden gönderilemiyor (eski yöntem kuponu iletmiyor) — satış kaydedilmiş OLABİLİR. Para alındı, fiş saklandı. ",
+                "Tekshirish kerak: chegirma kuponli chek avval ham yuborilgan va javob olinmagan, hozir uni tez usulda qayta yuborib bo'lmaydi (eski usul kuponni uzatmaydi) — sotuv o'tkazilgan BO'LISHI mumkin. Pul olingan, chek saqlandi. ")
+              + CheckSalesTail()
+            : Tr.T("Требует проверки: чек со скидочным купоном не отправлен — быстрый способ отправки не подошёл, а старый способ купон не передаёт. Сервер этот чек не получал, продажи нет. Деньги приняты, чек сохранён: проведите продажу на сайте (с купоном или без него, как решит владелец) и закройте этот чек кнопкой «Закрыть без отправки».",
+                "Текшерүү керек: арзандатуу купону бар чек жөнөтүлгөн жок — жөнөтүүнүн тез ыкмасы туура келген жок, эски ыкма болсо купонду бербейт. Сервер бул чекти алган жок, сатуу жок. Акча алынган, чек сакталды: сатууну сайтта (купон менен же купонсуз — ээси чечет) өткөрүп, бул чекти «Жөнөтпөй жабуу» баскычы менен жабыңыз.",
+                "Needs review: the receipt with a discount coupon was not sent — the fast sending method did not fit and the old method does not pass the coupon. The server never received this receipt, there is no sale. The money has been taken and the receipt is kept: post the sale on the website (with or without the coupon, as the owner decides) and close this receipt with “Close without sending”.",
+                "Kontrol gerekli: indirim kuponlu fiş gönderilmedi — hızlı gönderim yöntemi uymadı, eski yöntem de kuponu iletmiyor. Sunucu bu fişi almadı, satış yok. Para alındı, fiş saklandı: satışı sitede (kuponlu veya kuponsuz, sahibi karar verir) işleyin ve bu fişi «Göndermeden kapat» ile kapatın.",
+                "Tekshirish kerak: chegirma kuponli chek yuborilmadi — tez yuborish usuli to'g'ri kelmadi, eski usul esa kuponni uzatmaydi. Server bu chekni olmagan, sotuv yo'q. Pul olingan, chek saqlandi: sotuvni saytda (kupon bilan yoki kuponsiz — egasi hal qiladi) o'tkazing va bu chekni «Yubormasdan yopish» bilan yoping.");
+
+    /// <summary>2026-12-11 (аудит 11.12, п. 1): в снимке чека очереди есть строка «поштучно из пачки».</summary>
+    internal static bool EntryHasSalePackageLine(OfflineSaleEntry entry) => QuickCheckoutBody.HasSalePackageLine(entry.CartJson);
+
+    /// <summary>2026-12-11 (аудит 11.12, блокер 1): в снимке чека очереди лежит promo_code серверного купона.</summary>
+    internal static bool EntryHasPromoCode(OfflineSaleEntry entry)
+    {
+        if (string.IsNullOrWhiteSpace(entry.CartJson) || !entry.CartJson.Contains(QuickCheckoutBody.PromoCodeField, StringComparison.Ordinal))
+            return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(entry.CartJson);
+            return QuickCheckoutBody.PromoCodeFrom(doc.RootElement) is not null;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Тело pos/checkout/ для чека очереди — для одиночной и пакетной досылки. null — чек этому пути не подходит.</summary>

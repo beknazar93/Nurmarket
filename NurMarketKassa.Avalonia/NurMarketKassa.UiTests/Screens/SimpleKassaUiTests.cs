@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -557,6 +558,63 @@ public sealed class SimpleKassaUiTests
             Assert.True(bad.Count == 0, "подписи «Моей панели» не помещаются:\n  " + string.Join("\n  ", bad));
             return Task.CompletedTask;
         }, language);
+    }
+
+    // ───────────── 2026-12-13: кнопка камеры-сканера в «Простой кассе» ─────────────
+
+    [AvaloniaTheory]
+    [InlineData(1366, 768, AppLanguage.Russian, UiTheme.Light)]
+    [InlineData(1024, 768, AppLanguage.Russian, UiTheme.Light)]
+    [InlineData(1024, 768, AppLanguage.Kyrgyz, UiTheme.Touch)]
+    [InlineData(1024, 768, AppLanguage.Uzbek, UiTheme.Light)]
+    public async Task CameraButton_InCodeFieldAndQuickSearch_NotOverlapping_AndScansIntoReceipt(int w, int h, AppLanguage language, UiTheme theme)
+    {
+        var mode = UserPreferences.Instance.CameraScanButtonMode;
+        var scanner = CameraScan.Scanner;
+        UserPreferences.Instance.CameraScanButtonMode = 1; // «Всегда»: проверка не зависит от камеры в этом компьютере
+        CameraScan.Scanner = () => Task.FromResult<string?>(null); // кнопка видна только при установленном сканере камеры
+        CameraScanUi.Instance.SetPresentForTests(true);
+        CameraScanUi.Instance.Refresh();
+        try
+        {
+            await WithTill(new UiSize(w, h), new SimpleKassaSettings(), till =>
+            {
+                var view = till.View!;
+                var basket = till.Vm.Basket;
+                TouchFit.Walk(till.Main);
+                Settle(till);
+                var top = view.GetVisualDescendants().OfType<CameraScanButton>().First(b => b.Name == "CodeCameraButton"); // имя задано кодом — вне области имён разметки
+                Assert.True(top.IsEffectivelyVisible && top.Bounds.Width >= 43.5 && top.Bounds.Height >= 43.5, $"кнопка камеры у поля кода видна и не мельче 44: {top.Bounds}");
+                var field = view.FindControl<Border>("CodeField")!;
+                Assert.False(In(top, till.Main).Intersects(In(field, till.Main).Deflate(1)), "кнопка камеры не налезает на поле кода");
+                Assert.False(In(top, till.Main).Intersects(In(view.FindControl<Button>("ExitButton")!, till.Main).Deflate(1)), "кнопка камеры не налезает на «Обычная касса»");
+                AssertClean(till, $"{w}x{h} camera top");
+
+                // код с камеры уходит в чек, как скан сканера
+                CameraScan.Scanner = () => Task.FromResult<string?>("4710000000007");
+                var before = basket.Lines.Count;
+                top.RunCameraAsync().GetAwaiter().GetResult();
+                Assert.True(UiRobot.WaitFor(() => basket.Lines.Count == before + 1, 6000), "код с камеры добавил товар в чек");
+                Settle(till);
+
+                // страница «Быстрые товары»: камера внутри поля поиска
+                UiDrive.Click(till.Main, view.KeyButton(SimpleKassaRules.Quick)!);
+                Settle(till);
+                var search = till.Main.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Name == "ProductSearchBox");
+                var inSearch = search.GetVisualDescendants().OfType<CameraScanButton>().FirstOrDefault(b => b.Name == "SearchCameraButton");
+                Assert.NotNull(inSearch);
+                Assert.True(inSearch!.IsEffectivelyVisible && inSearch.Bounds.Width >= 43.5, $"камера в поиске видна: {inSearch.Bounds}");
+                AssertClean(till, $"{w}x{h} camera quick");
+                Press(till.Main, PhysicalKey.Escape);
+                return Task.CompletedTask;
+            }, language, theme);
+        }
+        finally
+        {
+            UserPreferences.Instance.CameraScanButtonMode = mode;
+            CameraScan.Scanner = scanner;
+            CameraScanUi.Instance.SetPresentForTests(true);
+        }
     }
 
     // ───────────── окно настройки кнопок ─────────────

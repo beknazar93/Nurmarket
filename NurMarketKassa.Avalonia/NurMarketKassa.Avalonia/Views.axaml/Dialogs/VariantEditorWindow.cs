@@ -662,7 +662,7 @@ public sealed class VariantEditorWindow : Window
                 }
                 catch (Exception ex)
                 {
-                    errors.Add(ex.Message);
+                    errors.Add(ServerOutageMonitor.UserText(ex));
                 }
             }
 
@@ -698,7 +698,7 @@ public sealed class VariantEditorWindow : Window
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"{w.Size} {w.Color}: {ex.Message}");
+                    errors.Add($"{w.Size} {w.Color}: {ServerOutageMonitor.UserText(ex)}");
                     failedRows.Add(row);
                 }
             }

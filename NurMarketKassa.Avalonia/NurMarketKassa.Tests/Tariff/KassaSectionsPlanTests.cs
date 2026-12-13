@@ -68,11 +68,12 @@ public sealed class KassaSectionsPlanTests : IDisposable
         Offline(name);
 
         AppMode.ShowOwnerSectionsInKassa.Should().BeTrue();
-        OwnerExtras.MenuAvailable.Should().BeTrue();
+        OwnerExtras.PlanAllowsTools.Should().BeTrue(); // 2026-12-11: правило прежнее (владелец/админ на «Старте», «Мини», «Своё»), но пункта меню «Доп. функции» больше нет
+        OwnerExtras.MenuAvailable.Should().BeFalse("пункт «Доп. функции» убран: каждая функция — плитка Маркетплейса");
         OwnerOnlySettings.EmployeesAllowed.Should().BeTrue();
         var menu = Menu();
-        menu.CanViewExtras.Should().BeTrue();
-        menu.ShowCartRemovalsItem.Should().BeFalse("пункт переехал в «Доп. функции»");
+        menu.CanViewExtras.Should().BeFalse();
+        // 2026-12-11: пункта «Доп. функции» нет; «Удалено из чека» теперь плитка Маркетплейса (платная на «Старте»), а пункт бокового меню (ShowCartRemovalsItem) решает исполнитель меню — здесь не проверяем.
         menu.CanViewWarehouse.Should().BeTrue();
     }
 
@@ -85,18 +86,20 @@ public sealed class KassaSectionsPlanTests : IDisposable
         User(role);
 
         OwnerExtras.MenuAvailable.Should().BeFalse();
+        OwnerExtras.PlanAllowsTools.Should().BeFalse();
         OwnerOnlySettings.EmployeesAllowed.Should().BeFalse();
         Menu().CanViewExtras.Should().BeFalse();
         OwnerOnlySettings.EmployeesPath("Настройки → Сотрудники").Should().Be("Настройки → Сотрудники", "вкладка есть в этой кассе — у владельца");
     }
 
     [Fact]
-    public void Admin_gets_extras()
+    public void Admin_gets_extras_tools()
     {
         Offline("Своё");
         User("admin");
 
-        OwnerExtras.MenuAvailable.Should().BeTrue();
+        OwnerExtras.PlanAllowsTools.Should().BeTrue(); // 2026-12-11: плитки бывших «Доп. функций» открывает владелец и администратор
+        OwnerExtras.MenuAvailable.Should().BeFalse();
     }
 
     [Theory]
@@ -106,14 +109,17 @@ public sealed class KassaSectionsPlanTests : IDisposable
     {
         Offline(name);
         var offline = Menu();
-        new[] { offline.CanViewFinance, offline.CanViewSales, offline.CanViewSalary, offline.CanViewClients, offline.CanViewRestock, offline.CanViewCrm, offline.CanViewPurchases }
+        new[] { offline.CanViewSalary, offline.CanViewRestock, offline.CanViewCrm, offline.CanViewPurchases, offline.CanViewAbc }
             .Should().AllBeEquivalentTo(false, "без связи платное не куплено — не открыто");
+        // 2026-12-11 (решение владельца): «Продажи и финансы» и «Клиенты» бесплатны на любом тарифе.
+        new[] { offline.CanViewFinance, offline.CanViewSales, offline.CanViewClients }.Should().AllBeEquivalentTo(true);
 
         Online(code, name, new List<string> { "sales_analytics", "clients" });
         var menu = Menu();
         menu.CanViewFinance.Should().BeTrue();
         menu.CanViewSales.Should().BeTrue();
         menu.CanViewClients.Should().BeTrue();
+        menu.CanViewAbc.Should().BeTrue("пакет sales_analytics куплен — ABC открыт");
         menu.CanViewSalary.Should().BeFalse();
         menu.CanViewRestock.Should().BeFalse();
         menu.CanViewCrm.Should().BeFalse();

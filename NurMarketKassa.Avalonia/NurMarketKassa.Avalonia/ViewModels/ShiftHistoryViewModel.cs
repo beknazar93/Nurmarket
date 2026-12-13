@@ -238,6 +238,7 @@ public sealed class ShiftHistoryViewModel : INotifyPropertyChanged
                 SelectedShift = AllShifts.FirstOrDefault(s => s.Id == SelectedShift.Id) ?? AllShifts.FirstOrDefault();
 
             ReloadOperations();
+            await RefreshLostRecountAsync().ConfigureAwait(true);
             RebuildShiftPagination();
             RecalculateSummary();
             ApplySummaryFilters();
@@ -254,6 +255,27 @@ public sealed class ShiftHistoryViewModel : INotifyPropertyChanged
         {
             IsLoading = false;
         }
+    }
+
+    private string? _lostRecountText;
+
+    /// <summary>2026-12-11 (аудит 11.12, блокер 4): строки «смена закрыта сервером сама, пересчёт кассира не попал на сервер» по сменам списка (журнал событий смены).</summary>
+    public string? LostRecountText
+    {
+        get => _lostRecountText;
+        private set { _lostRecountText = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasLostRecount)); }
+    }
+
+    public bool HasLostRecount => !string.IsNullOrEmpty(LostRecountText);
+
+    private async Task RefreshLostRecountAsync()
+    {
+        var shifts = AllShifts.Take(60).Select(s => (s.Id, s.ShiftNumber)).ToList();
+        LostRecountText = await Task.Run(() =>
+        {
+            var lines = shifts.Select(s => ShiftEventsStore.ClosingRecountLostText(s.Id, s.ShiftNumber)).Where(t => t is not null).ToList();
+            return lines.Count == 0 ? null : string.Join("\n", lines);
+        }).ConfigureAwait(true);
     }
 
     private void ReloadOperations()

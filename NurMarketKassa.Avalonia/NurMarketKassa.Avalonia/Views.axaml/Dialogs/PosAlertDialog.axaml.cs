@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using NurMarketKassa.AvaloniaHost.Services;
@@ -21,7 +21,7 @@ public partial class PosAlertDialog : Window
 
     public PosAlertDialog() => InitializeComponent();
 
-    public PosAlertDialog(string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false)
+    public PosAlertDialog(string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false, bool support = false)
     {
         InitializeComponent();
         Title = title;
@@ -42,16 +42,17 @@ public partial class PosAlertDialog : Window
         DeferButton.IsVisible = isErrorOrWarning && !info;
         // 2026-11-13 (Л-9): «Написать в поддержку» — только в окне ошибки (не в предупреждении и не в подсказке).
         SupportButton.Content = Tr.T("Написать в поддержку", "Колдоого жазуу", "Contact support", "Destek ile iletişim", "Yordamga yozish");
-        SupportButton.IsVisible = kind == PosAlertKind.Error && !info;
+        // 2026-12-12: support — кнопка поддержки и в обычном окне (оплата модуля: не ошибка, но «Написать в поддержку» нужна).
+        SupportButton.IsVisible = (kind == PosAlertKind.Error && !info) || support;
 
         // 2026-10-16: красная главная кнопка — класс danger оболочки (тот же #DC2626, но с наведением).
         if (kind == PosAlertKind.Error)
             OkButton.Classes.Add("danger");
     }
 
-    public static void Show(Window? owner, string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false)
+    public static void Show(Window? owner, string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false, bool support = false)
     {
-        var dlg = new PosAlertDialog(title, message, kind, buttonText, info);
+        var dlg = new PosAlertDialog(title, message, kind, buttonText, info, support);
         PosDialogHost.Show(dlg, owner);
     }
 

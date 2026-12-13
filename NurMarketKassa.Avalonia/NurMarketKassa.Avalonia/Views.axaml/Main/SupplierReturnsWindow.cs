@@ -551,6 +551,7 @@ public sealed class SupplierReturnDialog : Window
         // 2026-11-20: скан штрихкода — найти строку возврата и прибавить 1 (поле видно, когда строки есть); код только цифры 4–14.
         _scan.Watermark = T("Сканируйте штрихкод товара — строка найдётся, количество +1", "Товардын штрихкодун сканерлеңиз — сап табылат, саны +1", "Scan the product barcode — the line is found, quantity +1",
             "Ürün barkodunu okutun — satır bulunur, miktar +1", "Mahsulot shtrix-kodini skanerlang — qator topiladi, miqdor +1");
+        _scan.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_scan, size: 36); // 2026-12-13: камера — в поле скана (код + Enter)
         Avalonia.Automation.AutomationProperties.SetName(_scan, T("Сканировать штрихкод", "Штрихкодду сканерлөө", "Scan a barcode", "Barkod okut", "Shtrix-kodni skanerlash"));
         Use(_scanNote, TextBlock.ForegroundProperty, "BrushTextSoft");
         _scan.KeyDown += (_, e) =>

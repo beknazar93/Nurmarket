@@ -320,7 +320,8 @@ public sealed partial class PurchasesWindow
             await ReceiveAddByCodeAsync((s.Scan.Text ?? "").Trim()).ConfigureAwait(true);
         };
         s.Scan.TextChanged += (_, _) => ReceiveSuggest();
-        tools.Children.Add(s.Scan);
+        // 2026-12-13 (владелец: кнопка камеры везде, где сканер): код с камеры вписывается в это поле и нажимается Enter — как скан сканером-клавиатурой.
+        tools.Children.Add(WarehouseWindow.WithCameraButton(s.Scan, 44, target: s.Scan));
         // 2026-10-24, ТЗ «Склад» (Б2): как в Склад → Приёмка — флажок «Сразу к скану» (курсор остаётся в поле скана, каждый скан = +1).
         s.FastNext = new CheckBox { Content = T("Сразу к скану", "Дароо сканерге", "Straight to scan", "Doğrudan okutmaya", "Darhol skanerga"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         Use(s.FastNext, ContentControl.ForegroundProperty, "BrushText");

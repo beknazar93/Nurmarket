@@ -93,6 +93,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
             if (!FinanceTabs.Items.Contains(AbcTab))
                 return;
             FinanceTabs.Items.Remove(AbcTab);
+            // 2026-12-11: живая проверка «Старта» — ABC платный (пункт меню с замком), а вкладка в «Продажах и финансах» открывала его бесплатно.
+            if (NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.MenuAbc))
+                return;
             FinanceTabs.Items.Add(AbcTab);
         }
 

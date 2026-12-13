@@ -193,8 +193,8 @@ internal static partial class ScaleUi
             catch (Exception ex)
             {
                 NurMarketKassa.Services.PosLogger.Log($"Весы ({o.Brand}): быстрая проверка связи: {ex}", "SCALES");
-                view.SetStatus(false, ex.Message);
-                o.ShowResult?.Invoke(ex.Message, true);
+                view.SetStatus(false, ServerOutageMonitor.DeviceFailureText(ex));
+                o.ShowResult?.Invoke(ServerOutageMonitor.DeviceFailureText(ex), true);
             }
             finally
             {

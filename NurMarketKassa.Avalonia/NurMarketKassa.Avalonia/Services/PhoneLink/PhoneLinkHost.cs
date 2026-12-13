@@ -27,12 +27,14 @@ public static class PhoneLinkHost
     private static PhoneLinkPairing? _pairing;
     private static PhoneLinkServer? _server;
     private static PhoneScanHandler? _scan;
+    private static PhoneProductHandler? _products; // 2026-12-13: товары с телефона без интернета (и касса, и программа владельца)
     // 2026-10-27, ревью Ф-1: окно, которое сейчас обслуживает приём, и его делегаты. Сервер и обработчик создаются один раз, а к окну
     // привязываются через эти поля: вышли из кассы / сменили кассира — окно закрылось (Detach), новое окно встаёт на его место (Attach).
     private static object? _owner;
     private static Func<CancellationToken, Task<bool>>? _isTillReady;
     private static Func<string, CancellationToken, Task<PhoneScanHandler.EnqueueResult>>? _enqueue;
     private static bool _companyHooked;
+    private const int OwnerPortOffset = 5;
 
     /// <summary>Причина, по которой приём не запустился (нет свободного порта и т. п.); null — всё в порядке.</summary>
     public static string? LastError { get; private set; }
@@ -43,8 +45,19 @@ public static class PhoneLinkHost
     /// <summary>Изменилось состояние (включили/выключили, порт открыт/закрыт, телефоны).</summary>
     public static event Action? StateChanged;
 
-    /// <summary>Связь с телефонами есть только в кассе Windows/Linux (не в программе владельца и не на Android).</summary>
-    public static bool Supported => !AppMode.IsOwner && !OperatingSystem.IsAndroid();
+    /// <summary>Связь с телефонами есть в кассе и в программе владельца (Windows/Linux), не на Android.
+    /// 2026-12-13 (мобилка без интернета): раньше только касса — теперь и программа владельца: телефон без интернета отдаёт ей новые товары (сканы в чек там не принимаются, см. <see cref="ScannerSupported"/>).</summary>
+    public static bool Supported => !OperatingSystem.IsAndroid();
+
+    /// <summary>Телефон как сканер чека — только в кассе: в программе владельца нет чека (на скан она отвечает «касса не готова»).</summary>
+    public static bool ScannerSupported => !AppMode.IsOwner && !OperatingSystem.IsAndroid();
+
+    /// <summary>2026-12-13 (решение владельца): приём НОВЫХ товаров с телефона бесплатный на любом тарифе (в том числе «Старт»), а «телефон как сканер в чек» — часть «Касса Плюс» (PaidTool.PriceCheck).
+    /// Сканер разрешён, только если он есть в этой программе (касса) и модуль куплен; иначе скан в чек получает отказ «касса не готова», а товары принимаются как обычно.</summary>
+    public static bool ScannerAllowed => ScannerSupported && ScannerOpenCheck();
+
+    /// <summary>«Телефон-сканер» открыт тарифом/модулем (по умолчанию — не закрыт инструмент PriceCheck = «Касса Плюс»). Только для тестов: подмена.</summary>
+    public static Func<bool> ScannerOpenCheck { get; set; } = () => !PaidTools.IsLocked(PaidTool.PriceCheck);
 
     public static PhoneLinkPairing Pairing
     {
@@ -86,6 +99,9 @@ public static class PhoneLinkHost
     /// <summary>Сколько сканов принято с телефонов с запуска кассы.</summary>
     public static long ScansAccepted => _scan?.AddedCount ?? 0;
 
+    /// <summary>2026-12-13: сколько товаров принято с телефонов (без интернета) с запуска программы.</summary>
+    public static long ProductsAccepted => _products?.AcceptedCount ?? 0;
+
     /// <summary>Включать приём и сопрягать телефоны могут владелец и администратор (право «настройки»); кассир только смотрит состояние.</summary>
     public static bool CanManage()
     {
@@ -119,14 +135,19 @@ public static class PhoneLinkHost
             if (_server is null)
             {
                 _scan = new PhoneScanHandler(
-                    ct => _isTillReady is { } ready ? ready(ct) : Task.FromResult(false),
+                    ct => ScannerAllowed && _isTillReady is { } ready ? ready(ct) : Task.FromResult(false), // 2026-12-13: без «Касса Плюс» сканы в чек не принимаются
                     LookupAsync,
-                    (code, ct) => _enqueue is { } post ? post(code, ct) : Task.FromResult(PhoneScanHandler.EnqueueResult.TillInactive),
+                    (code, ct) => ScannerAllowed && _enqueue is { } post ? post(code, ct) : Task.FromResult(PhoneScanHandler.EnqueueResult.TillInactive),
                     Pairing,
                     buffer: PhoneScanBuffer.Default); // 2026-12-04: накопитель сканов
-                _server = new PhoneLinkServer(Pairing, BuildHostInfo);
+                // 2026-12-13: программа владельца начинает перебор портов с середины диапазона — рядом с кассой на одном ПК у каждой свой постоянный порт.
+                _server = new PhoneLinkServer(Pairing, BuildHostInfo, startOffset: AppMode.IsOwner ? OwnerPortOffset : 0);
                 _server.Knocked += (address, op, code) => Knocked?.Invoke(address, op, code); // 2026-11-27: «телефон стучался»
                 _server.Register("scan", _scan.HandleAsync);
+                // 2026-12-13 (мобилка без интернета): телефон добавляет НОВЫЕ товары через этот компьютер — они встают в очередь «Неотправленное» и сами уходят на сервер.
+                _products = new PhoneProductHandler();
+                _server.Register(PhoneProductHandler.OpPut, _products.HandlePutAsync);
+                _server.Register(PhoneProductHandler.OpStatus, _products.HandleStatusAsync);
                 // 2026-10-29 (скорость синхронизации): касса — центр событий магазина; телефон держит «events» и шлёт «hint» после своей правки.
                 _server.Register(PhoneLinkEvents.OpEvents, PhoneLinkEvents.HandleEventsAsync);
                 _server.Register(PhoneLinkEvents.OpHint, PhoneLinkEvents.HandleHintAsync);
@@ -145,6 +166,10 @@ public static class PhoneLinkHost
         else
             StopListening();
     }
+
+    /// <summary>2026-12-13: окно программы владельца готово — приём телефонов включается и здесь. Скан чека не принимается (чека нет): ответ «касса не готова». Приём товаров без интернета работает так же, как в кассе.</summary>
+    public static void AttachOwner(object owner) =>
+        Attach(owner, _ => Task.FromResult(false), (_, _) => Task.FromResult(PhoneScanHandler.EnqueueResult.TillInactive));
 
     /// <summary>2026-10-27, ревью Ф-1: окно закрывается — отвязать его делегаты и закрыть порт. Если за это время уже привязалось
     /// другое (новое) окно — ничего не трогаем.</summary>
@@ -290,10 +315,11 @@ public static class PhoneLinkHost
 
     // ------------------------------------------------------------------ сведения о кассе
 
-    private static PhoneLinkHostInfo BuildHostInfo() => new(KassaName(), CompanyHash8(), !string.IsNullOrWhiteSpace(PosApp.ActiveShiftId));
+    private static PhoneLinkHostInfo BuildHostInfo() => new(KassaName(), CompanyHash8(), !string.IsNullOrWhiteSpace(PosApp.ActiveShiftId), AppMode.IsOwner);
 
     public static string KassaName() =>
-        !string.IsNullOrWhiteSpace(PosApp.PosCashboxDisplayName) ? PosApp.PosCashboxDisplayName!.Trim() : Environment.MachineName;
+        AppMode.IsOwner ? Tr.T("Владелец", "Ээси", "Owner", "Sahip", "Egasi") + " · " + Environment.MachineName // 2026-12-13: имя ПК в плашке телефона
+        : !string.IsNullOrWhiteSpace(PosApp.PosCashboxDisplayName) ? PosApp.PosCashboxDisplayName!.Trim() : Environment.MachineName;
 
     public static string CompanyHash8() => PhoneLinkProtocol.CompanyHash8(CompanyInfoService.LastCompany?.Id);
 

@@ -68,6 +68,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         // в сенсорной теме — 44. Ресурс окна, на него ссылаются поля количества / штук / цены в таблице приёмки.
         Resources["ReceivingCellHeight"] = 36d;
         InitializeComponent();
+        InitToolsLock(); // 2026-12-11: замки платных инструментов склада (WarehouseWindow.ToolsLock.cs); обработчик выбора вкладки — первым
         ApplyReceivingCellHeight();
         Activated += (_, _) => ApplyReceivingCellHeight(); // тему могли сменить в настройках, пока окно открыто
         // 2026-10-24 (аудит, круг 8, С-14): заголовок окна — «Склад» (в окне пять вкладок, не только ревизия и списание); ресурс не менялся.
@@ -91,6 +92,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         InitO9Look();
         // 2026-10-23: вкладка «Массовое добавление» — скан подряд, новые товары и приход (WarehouseWindow.BulkScan.cs).
         InitBulkScan();
+        InitCameraButtons(); // 2026-12-13: кнопки камеры на вкладках склада (WarehouseWindow.CameraButtons.cs)
         // 2026-11-11, запрос владельца «массовую печать ценников — в Склад сверху, как в вебе»: вкладка «Штрихкоды» после «Приёмки» (WarehouseWindow.Barcodes.cs).
         InitBarcodesTab();
         // 2026-10-24, ТЗ «Склад», пакеты Б1 и В: приёмка «скан → строка», панель товаров поставщика, «＋ поставщик» (WarehouseWindow.ReceivingScan.cs).
@@ -106,6 +108,7 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         InitPhoneBuffer(); // 2026-12-04: «С телефона» в приёмке (WarehouseWindow.PhoneBuffer.cs)
         WarehouseTabs.SelectionChanged += WarehouseTabs_SelectionChanged;
         RefreshPaidFeatureVisibility();
+        ApplyToolLocks();
         // 2026-11-11 (Д-3): раскладка склада — с первого кадра и после смены вкладки/размера/окна (WarehouseWindow.LayoutRefresh.cs).
         InitLayoutRefresh();
     }
@@ -122,8 +125,9 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         // В программе владельца аналитика склада живёт в разделе «Аналитика» (вкладка «Склад»). На
         // тарифе «Старт» этого раздела нет (как и «ABC-анализа») — там купленная аналитика остаётся
         // вкладкой склада, иначе её было бы негде открыть.
+        // 2026-12-11: на «Старте» без подключения вкладка «Аналитика» видна с замком (раньше пряталась) — клиент должен видеть, что можно подключить.
         AnalyticsTabItem.IsVisible = (!_isOwnerSection || !TariffGate.CanUseSalesAnalytics)
-                                     && UserPreferences.Instance.WarehouseAnalyticsUnlocked;
+                                     && (UserPreferences.Instance.WarehouseAnalyticsUnlocked || PaidTools.IsLocked(PaidTool.WhAnalytics));
     }
 
     /// <summary>Аналитика считается только когда кассир реально открыл эту вкладку — сразу

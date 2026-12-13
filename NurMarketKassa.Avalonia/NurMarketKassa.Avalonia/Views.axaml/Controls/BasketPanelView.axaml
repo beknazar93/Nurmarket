@@ -1,5 +1,6 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cam="using:NurMarketKassa.AvaloniaHost.Services"
              xmlns:vm="using:NurMarketKassa.ViewModels.Main"
              xmlns:pos="using:NurMarketKassa.Models.Pos"
              xmlns:ctl="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
@@ -104,6 +105,7 @@
         <!-- 2026-10-19, К1 (правило 4: красный — только долг, убыток, нет в наличии): корзина строки — обводкой с красным
              значком, красная заливка — только при наведении. -->
         <Style Selector="Button.cart-delete">
+            <Setter Property="Margin" Value="20,0,0,0"/> <!-- 2026-12-11: было литералом на кнопке в шаблоне строки — стилем, чтобы терминал мог его уменьшить -->
             <Setter Property="Width" Value="44"/>
             <Setter Property="Height" Value="44"/>
             <Setter Property="Padding" Value="0"/>
@@ -512,6 +514,14 @@
         <Style Selector=".shortscreen Button.cart-action">
             <Setter Property="Height" Value="44"/>
         </Style>
+        <!-- 2026-12-11 (эталон android-terminal 1280×720): в кнопке высотой 44 вторая строка подписи не помещалась — «Удали…», «До…».
+             Плотный чек: поля 4,2 и шрифт 13 — «Удалить / чек», «Доп. / услуга» целиком в две строки. -->
+        <Style Selector=".shortscreen Button.cart-action">
+            <Setter Property="Padding" Value="4,2"/>
+        </Style>
+        <Style Selector=".shortscreen TextBlock.cart-action-text">
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
         <Style Selector=".shortscreen Button.cart-accent">
             <Setter Property="Height" Value="52"/>
         </Style>
@@ -527,6 +537,64 @@
         </Style>
         <Style Selector=".shortscreen Grid.line-controls">
             <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+        <!-- 2026-12-11 (повтор аудита Android 11.12, п. 2): на Android-терминале (класс «oneline» на списке строк ставит код вида при ширине ≥ 480 в раскладке Android) строка чека — в одну линию:
+             название и «цена × количество» слева, сумма и кнопки справа, без второго этажа для кнопок (длинное название раньше уводило их вниз: строка 82 вместо ~50,
+             видно было 4,5 строки из 16). Только .shortscreen + .oneline — Windows и обычная высота не затронуты. -->
+        <Style Selector="StackPanel.line-badges">
+            <Setter Property="Margin" Value="0,0,0,3"/>
+        </Style>
+        <Style Selector="TextBlock.line-title">
+            <Setter Property="MaxLines" Value="2"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="24"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style Selector="TextBlock.line-total">
+            <Setter Property="LineHeight" Value="24"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline Border.cart-line">
+            <Setter Property="Padding" Value="8,2"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline StackPanel.line-badges">
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline TextBlock.line-title">
+            <Setter Property="MaxLines" Value="1"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="LineHeight" Value="20"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline TextBlock.line-total">
+            <Setter Property="LineHeight" Value="20"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline Border.cart-line Grid.line-controls">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Grid.Column" Value="2"/>
+            <Setter Property="Grid.ColumnSpan" Value="1"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline Border.cart-line StackPanel.line-amount">
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Grid.ColumnSpan" Value="1"/> <!-- 2026-12-11: в плотном виде («.compact StackPanel.line-amount») сумма занимает столбцы 1–2 и в одной линии уходила под кнопки (Pixel Tablet 1280×800); в одной линии — только свой столбец -->
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline Border.cart-line TextBlock.line-priceqty-wide">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline Border.cart-line TextBlock.line-priceqty-compact">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline Button.cart-delete">
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+        <!-- 2026-12-11 (аудит Android, раунд 4, п. 1): у выбранной строки и у только что добавленной (не повторный скан — там мигает «× 2») название в две строки, «цена × количество»
+             на это время скрыта. Две строки по 20 = 40 ≤ 44 (высота кнопок), поэтому высота строки и всего списка не меняется — «скачков» при выборе нет. -->
+        <Style Selector=".shortscreen ListBox.cart-list.oneline ListBoxItem:selected TextBlock.line-title, .shortscreen ListBox.cart-list.oneline Border.cart-line.fresh:not(.fresh-repeat) TextBlock.line-title">
+            <Setter Property="MaxLines" Value="2"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.oneline ListBoxItem:selected TextBlock.line-priceqty-wide, .shortscreen ListBox.cart-list.oneline Border.cart-line.fresh:not(.fresh-repeat) TextBlock.line-priceqty-wide">
+            <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector=".shortscreen Grid.cart-entry-row">
             <Setter Property="Margin" Value="0,0,0,2"/>
@@ -547,7 +615,188 @@
             <Setter Property="FontSize" Value="13"/> <!-- 2026-11-13 (Н-2): было 12 -->
             <Setter Property="TextAlignment" Value="Center"/>
         </Style>
+
+        <!-- 2026-12-12 (Sunmi T2 Mini, «Слабое устройство»): облегчённая строка чека (LiteCartLine ниже) — без переходов, один ряд, редкие действия в меню по нажатию на строку. -->
+        <Style Selector="Border.cart-line.lite">
+            <Setter Property="Transitions" Value="{x:Null}"/>
+            <Setter Property="MinHeight" Value="56"/>
+        </Style>
+        <Style Selector="Border.cart-line.lite Button.cart-delete">
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+        <Style Selector="TextBlock.lite-title">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="LineHeight" Value="22"/>
+            <Setter Property="MaxLines" Value="2"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
+        </Style>
+        <Style Selector="TextBlock.lite-sub">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
+        </Style>
+        <Style Selector="TextBlock.lite-total">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="LineHeight" Value="22"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushMoney}"/>
+        </Style>
+        <Style Selector="TextBlock.lite-badge">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
+        </Style>
+        <Style Selector="TextBlock.lite-badge.loss">
+            <Setter Property="Foreground" Value="{DynamicResource BrushDangerOnSoft}"/>
+        </Style>
     </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- 2026-12-12 (Sunmi T2 Mini, касса «в 5–7 раз медленнее»; решение владельца «делай как считаешь»): облегчённая строка чека для режима «Слабое устройство»
+             (UserPreferences.LowPerformanceMode; BasketPanelView.ApplyLineTemplate подставляет её вместо обычного шаблона и возвращает обратно на лету).
+             Обычная строка — ~70 элементов (поле количества с тяжёлым шаблоном, до шести кнопок, плашки); здесь — название, «количество × цена», сумма и одна кнопка удаления.
+             Скидка, «Перевзвесить», «Опт», «Торг», «Размер» и количество (−, поле, +) — в меню по нажатию на строку (CartLineMenu): те же команды строки, те же проверки прав.
+             Удаление — та же кнопка и то же «двойное нажатие» (CartDelete_Click → RemoveCommand: код доступа, причина, журнал), не обходится. -->
+        <DataTemplate x:Key="LiteCartLine" x:DataType="vm:CartLineItemVm">
+            <Border Classes="cart-line lite"
+                    BorderBrush="{DynamicResource BrushCatalogTileBorder}"
+                    HorizontalAlignment="Stretch"
+                    Tapped="LiteLine_Tapped">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" MinWidth="0">
+                    <StackPanel Grid.Column="0" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Classes="lite-title" Text="{Binding NumberedTitle}"/>
+                        <TextBlock Classes="lite-sub" Text="{Binding PriceQuantityLine}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <TextBlock Classes="num lite-total" Text="{Binding LineTotalAmount}"/>
+                        <TextBlock Classes="lite-badge loss" IsVisible="{Binding HasLoss}" Text="{Binding LossDisplayText}"/>
+                        <TextBlock Classes="lite-badge"
+                                   IsVisible="{Binding DiscountDisplayText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding DiscountDisplayText}"/>
+                    </StackPanel>
+                    <!-- 2026-12-13 (аудит 13.12, А-7): «+» вернули в лёгкую строку — добавить штуку одним нажатием, без меню (раньше +1 касание). Обычная кнопка, не повторяющаяся:
+                         на слабом процессоре удержание «+» сыпало бы пересборками чека. «−», поле количества и остальное — по-прежнему в меню строки. -->
+                    <Button Grid.Column="2"
+                            Classes="cart-qty"
+                            Focusable="False"
+                            VerticalAlignment="Center"
+                            Margin="8,0,0,0"
+                            IsEnabled="{Binding CanIncrease}"
+                            ToolTip.Tip="{DynamicResource csh.cart.increaseTooltip}"
+                            AutomationProperties.Name="{Binding IncreaseName}"
+                            Command="{Binding IncreaseCommand}"
+                            CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IconPlus}"/>
+                    </Button>
+                    <Button Grid.Column="3"
+                            Classes="cart-delete"
+                            Focusable="False"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="{DynamicResource csh.cart.removeTooltip}"
+                            AutomationProperties.Name="{Binding RemoveName}"
+                            Click="CartDelete_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                            <PathIcon Width="16"
+                                      Height="16"
+                                      Data="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z"/>
+                            <TextBlock Classes="cart-delete-ask" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- 2026-12-12: меню строки (нажатие на строку в лёгком виде) — количество и редкие действия; строится только при нажатии, в чеке его нет. -->
+        <DataTemplate x:Key="CartLineMenu" x:DataType="vm:CartLineItemVm">
+            <StackPanel Spacing="8" Width="300">
+                <TextBlock Text="{Binding NumberedTitle}"
+                           FontSize="15"
+                           FontWeight="Bold"
+                           TextWrapping="Wrap"
+                           MaxLines="2"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource BrushText}"/>
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <RepeatButton Grid.Column="0"
+                                  Classes="cart-qty"
+                                  Focusable="False"
+                                  AutomationProperties.Name="{Binding DecreaseName}"
+                                  Command="{Binding DecreaseCommand}"
+                                  CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IconMinus}"/>
+                    </RepeatButton>
+                    <TextBox Grid.Column="1"
+                             Classes="digits"
+                             Text="{Binding QuantityInput, Mode=TwoWay}"
+                             MaxLength="5"
+                             Margin="8,0"
+                             Height="44"
+                             MinHeight="0"
+                             Padding="6,0"
+                             FontSize="15"
+                             FontWeight="Bold"
+                             TextAlignment="Center"
+                             VerticalContentAlignment="Center"
+                             Foreground="{DynamicResource BrushText}"
+                             AutomationProperties.Name="{DynamicResource csh.cart.typeQuantityTooltip}"
+                             LostFocus="QuantityInput_LostFocus">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding SetQuantityCommand}" CommandParameter="{Binding}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <RepeatButton Grid.Column="2"
+                                  Classes="cart-qty"
+                                  Focusable="False"
+                                  IsEnabled="{Binding CanIncrease}"
+                                  AutomationProperties.Name="{Binding IncreaseName}"
+                                  Command="{Binding IncreaseCommand}"
+                                  CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IconPlus}"/>
+                    </RepeatButton>
+                </Grid>
+                <Button Classes="cart-action"
+                        Click="LineMenuAction_Click"
+                        Command="{Binding DiscountCommand}"
+                        CommandParameter="{Binding}">
+                    <TextBlock Classes="cart-action-text" Text="{DynamicResource csh.cart.discountTooltip}"/>
+                </Button>
+                <Button Classes="cart-action"
+                        IsVisible="{Binding IsWeight}"
+                        Click="LineMenuAction_Click"
+                        Command="{Binding WeighCommand}"
+                        CommandParameter="{Binding}">
+                    <TextBlock Classes="cart-action-text" Text="{DynamicResource csh.cart.weighTooltip}"/>
+                </Button>
+                <Button Classes="cart-action"
+                        IsVisible="{Binding CanWholesale}"
+                        Click="LineMenuAction_Click"
+                        Command="{Binding WholesaleCommand}"
+                        CommandParameter="{Binding}">
+                    <TextBlock Classes="cart-action-text" Text="{Binding WholesaleButtonText}"/>
+                </Button>
+                <Button Classes="cart-action"
+                        IsVisible="{Binding ShowHaggle}"
+                        Click="LineMenuAction_Click"
+                        Command="{Binding HaggleCommand}"
+                        CommandParameter="{Binding}">
+                    <TextBlock Classes="cart-action-text" Text="{Binding HaggleText}"/>
+                </Button>
+                <Button Classes="cart-action"
+                        IsVisible="{Binding CanChangeVariant}"
+                        Click="LineMenuAction_Click"
+                        Command="{Binding ChangeVariantCommand}"
+                        CommandParameter="{Binding}">
+                    <TextBlock Classes="cart-action-text" Text="{Binding ChangeVariantText}"/>
+                </Button>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
 
     <!-- 2026-09-30: своя кисть корзины (= BrushWindowAlt; у темы «Кыргыз» — узор тумар). -->
     <Border Classes="cart-surface"
@@ -633,7 +882,8 @@
                 <!-- 2026-10-04: пустой чек с «Быстрыми товарами» — в прокрутке. Без неё на низком месте для чека
                      (вертикальный телефон, маленький экран) блок вылезал за свою строку и ложился поверх
                      поля ввода, кнопок и «Итого». -->
-                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                <ScrollViewer x:Name="EmptyCartScroll"
+                              VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
                               IsVisible="{Binding IsEmpty}">
                 <StackPanel HorizontalAlignment="Center"
@@ -642,7 +892,8 @@
                             Margin="16"
                             IsVisible="{Binding IsEmpty}">
                     <!-- 2026-11-13 (Н-2): пустой чек говорит, что делать: «Отсканируйте товар» (значок штрихкода), куда вводить код руками и где шпаргалка клавиш. -->
-                    <PathIcon Width="56"
+                    <PathIcon x:Name="EmptyCartIcon"
+                              Width="56"
                               Height="56"
                               HorizontalAlignment="Center"
                               Foreground="{DynamicResource BrushAccentStrong}"
@@ -803,8 +1054,8 @@
                                           ColumnDefinitions="*,Auto,Auto"
                                           MinWidth="0">
                                         <!-- 2026-10-03, владелец: «при скидке, если в убыток продаёт, — рядом с товаром показывать, сколько убытка». -->
-                                        <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6"
-                                                    HorizontalAlignment="Right" Margin="0,0,0,3">
+                                        <StackPanel Classes="line-badges" Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6"
+                                                    HorizontalAlignment="Right">
                                             <Border IsVisible="{Binding HasLoss}" Background="#7F1D1D" CornerRadius="6" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="12" FontWeight="Bold"/></Border>
                                             <!-- 2026-10-19, К1 (правило 4): скидка — не убыток, плашка тёмно-синяя, а не красная. -->
                                             <!-- 2026-11-27: видна по тексту (меньше копейки текста нет) — пустой тёмной плашки не бывает. -->
@@ -829,13 +1080,11 @@
                                             <!-- 2026-11-21 (владелец: «наименование и цена не на одном уровне»): название и сумма — оба сверху строки и с одинаковой высотой
                                                  строки текста (LineHeight 24), поэтому базовые линии «#1. Капсула…» и «18,00» совпадают; раньше сумма стояла по центру
                                                  двух строк названия и «плыла» относительно него. -->
-                                            <TextBlock Text="{Binding NumberedTitle}"
+                                            <!-- 2026-12-11: MaxLines — стилем TextBlock.line-title (на терминале в одну линию — «oneline»). -->
+                                            <TextBlock Classes="line-title"
+                                                       Text="{Binding NumberedTitle}"
                                                        FontWeight="Bold"
-                                                       LineHeight="24"
-                                                       FontSize="15"
                                                        Foreground="{DynamicResource BrushText}"
-                                                       TextWrapping="Wrap"
-                                                       MaxLines="2"
                                                        TextTrimming="CharacterEllipsis"
                                                        ToolTip.Tip="{Binding Title}"/>
                                             <TextBlock Classes="line-priceqty-wide"
@@ -849,8 +1098,7 @@
                                                     VerticalAlignment="Top"
                                                     HorizontalAlignment="Right">
                                             <TextBlock Text="{Binding LineTotalAmount}"
-                                                       Classes="num"
-                                                       LineHeight="24"
+                                                       Classes="num line-total"
                                                        FontSize="18"
                                                        FontWeight="Bold"
                                                        Foreground="{DynamicResource BrushMoney}"
@@ -962,7 +1210,6 @@
                                                 <!-- 2026-11-06 (В7, ДС-2): имя для диктора/UIA — «Удалить из чека: товар»; после первого нажатия — «Подтвердить удаление: товар» (BasketPanelView.CartDelete_Click). -->
                                                 <Button Classes="cart-delete"
                                                         Focusable="False"
-                                                        Margin="20,0,0,0"
                                                         ToolTip.Tip="{DynamicResource csh.cart.removeTooltip}"
                                                         AutomationProperties.Name="{Binding RemoveName}"
                                                         Click="CartDelete_Click">
@@ -1006,8 +1253,9 @@
                             Padding="10,0">
                         <DockPanel>
                         <!-- 2026-10-04, Android: камера аппарата как сканер (CameraScan) — код уходит в чек как скан. -->
+                        <!-- 2026-12-12: и в Windows (окно «Сканер камерой»); виден, когда камера есть и настройка не «Никогда» (CameraScanUi). -->
                         <Button DockPanel.Dock="Right"
-                                IsVisible="{OnPlatform False, Android=True}"
+                                IsVisible="{Binding IsVisible, Source={x:Static cam:CameraScanUi.Instance}}"
                                 Click="CameraScanButton_Click"
                                 Focusable="False"
                                 Width="44" Height="44" Padding="0"
@@ -1105,6 +1353,7 @@
                             Classes="cart-action"
                             Focusable="False"
                             Command="{Binding DeferCartCommand}"
+                            IsVisible="{Binding CanHoldReceipt}"
                             IsEnabled="{Binding HasItems}"
                             ToolTip.Tip="{DynamicResource csh.cart.deferTooltip}">
                         <Grid ColumnDefinitions="Auto,*"
@@ -1220,11 +1469,13 @@
                 <UniformGrid Columns="4" HorizontalAlignment="Stretch" Margin="0,0,0,6" x:Name="MoreActionsGrid" x:FieldModifier="public">
                     <Button Classes="cart-action more-tile"
                             Command="{Binding RestoreLastHeldReceiptCommand}"
+                            IsVisible="{Binding ShowDeferredList}"
                             IsEnabled="{Binding HasHeldReceipts}">
                         <TextBlock Classes="more-text" Text="{DynamicResource csh.cart.restore}"/>
                     </Button>
                     <Button Classes="cart-action more-tile"
-                            Command="{Binding OpenDeferredCartsCommand}">
+                            Command="{Binding OpenDeferredCartsCommand}"
+                            IsVisible="{Binding ShowDeferredList}">
                         <TextBlock Classes="more-text" Text="{DynamicResource csh.cart.deferredList}"/>
                     </Button>
                     <Button Classes="cart-action more-tile"

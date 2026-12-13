@@ -57,7 +57,8 @@ public partial class UpdatesSettingsView : UserControl
     /// Карточка только в кассе (не в самой программе владельца и не в отдельном её пакете).</summary>
     private void RenderOwnerAppState()
     {
-        OwnerAppCard.IsVisible = !AppMode.IsOwner && !Services.OwnerShortcuts.IsSeparateOwnerInstall;
+        // 2026-12-11 (решение владельца): на «Старте», «Мини» и «Своё» блока «Программа владельца» нет совсем — не предлагаем ни ставить, ни открывать (разделы владельца там живут в кассе).
+        OwnerAppCard.IsVisible = !AppMode.IsOwner && !Services.OwnerShortcuts.IsSeparateOwnerInstall && !(PaidTools.StartSchemeEnabled && TariffGate.IsKassaSectionsPlan);
         if (!OwnerAppCard.IsVisible)
             return;
 

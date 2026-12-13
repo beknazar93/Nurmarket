@@ -173,7 +173,11 @@ public static class NetworkPrinterAddress
         ArgumentNullException.ThrowIfNull(payload);
         var (host, tcpPort) = ParseOrThrow(port);
         var writeMs = (int)Math.Clamp(timeout.TotalMilliseconds, 5_000, 10_000); // таймаут записи 5–10 с: зависшее соединение не держим
-        using var client = new TcpClient { NoDelay = true, SendTimeout = writeMs, LingerState = new LingerOption(true, 3) };
+        // 2026-12-10 (чек на 100+ позиций выходил не весь): закрытие ждало досылки всего 3 с (LingerState) — чек целиком ложился в буфер
+        // сокета, принтер забирал его со скоростью печати, а через 3 с Windows сбрасывала соединение, и хвост чека пропадал.
+        // Теперь досылка ждёт столько же, сколько вся отправка (лимит считается по длине ленты), но не меньше 3 с.
+        var lingerSec = (int)Math.Clamp(timeout.TotalSeconds, 3, 300);
+        using var client = new TcpClient { NoDelay = true, SendTimeout = writeMs, LingerState = new LingerOption(true, lingerSec) };
         switch (TryConnect(client, host, tcpPort, (int)ConnectTimeout.TotalMilliseconds))
         {
             case ConnectResult.Refused:

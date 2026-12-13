@@ -428,6 +428,7 @@ public static class OfflinePendingSalesStore
             e.ClosedWithoutSendAt = DateTimeOffset.Now;
             e.ClosedReason = reason;
             e.ReviewNeeded = false;
+            e.CartJson = StripPromoCode(e.CartJson); // 2026-12-11 (раунд 4): закрытый без отправки чек не хранит полный код купона (купон не погашен и ещё может действовать)
         });
         PosLogger.Log($"OFFLINE: чек {id} закрыт без отправки на сервер; причина: {reason}; последняя ошибка: {entry.LastError}", "OFFLINE");
         StockSyncService.ScheduleStockRereadForCart(entry.CartJson, TimeSpan.Zero); // 2026-11-01 (приёмка С-5): решение по чеку принято — остаток его товаров перечитывается с сервера
@@ -498,6 +499,7 @@ public static class OfflinePendingSalesStore
             entry.ClosedWithoutSendAt = DateTimeOffset.Now;
             entry.ClosedReason = reason;
             entry.ReviewNeeded = false;
+            entry.CartJson = StripPromoCode(entry.CartJson); // 2026-12-11 (раунд 4): см. CloseWithoutSending
             OfflineDatabase.UpdateEntry(entry);
             InvalidatePendingCache();
         }
@@ -505,6 +507,23 @@ public static class OfflinePendingSalesStore
         StockSyncService.ScheduleStockRereadForCart(entry.CartJson, TimeSpan.Zero); // как в CloseWithoutSending: остаток товаров чека перечитывается с сервера
         QueuedSaleRef.Discard(id); // 2026-12-06: баллы по закрытому без отправки чеку не начисляются (аудит 06.12)
         return true;
+    }
+
+    /// <summary>2026-12-11 (раунд 4): снимок чека без поля promo_code (полный код купона нужен только для досылки; у закрытого без отправки чека он больше не нужен). Не удалось разобрать — без изменений.</summary>
+    internal static string StripPromoCode(string? cartJson)
+    {
+        if (string.IsNullOrWhiteSpace(cartJson) || !cartJson.Contains(QuickCheckoutBody.PromoCodeField, StringComparison.Ordinal))
+            return cartJson ?? "";
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(cartJson) is System.Text.Json.Nodes.JsonObject root && root.Remove(QuickCheckoutBody.PromoCodeField))
+                return root.ToJsonString();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // оставляем как есть
+        }
+        return cartJson;
     }
 
     public static void RemoveSynced(string id)

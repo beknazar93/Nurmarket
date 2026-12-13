@@ -622,6 +622,7 @@ public sealed partial class NurMarketApiClient
             Name = ReadTopLevelString(data, "name"),
             Inn = TrimToMaxLength(ReadTopLevelString(data, "inn"), 32),
             Address = ReadTopLevelString(data, "address"),
+            OwnerId = ReadOwnerId(data), // 2026-12-13 (Н-4)
             StartDate = ReadTopLevelString(data, "start_date"),
             EndDate = ReadTopLevelString(data, "end_date"),
             SubscriptionPlanName = planName,
@@ -644,6 +645,27 @@ public sealed partial class NurMarketApiClient
             MaxDiscountPercent = ReadTopLevelDecimalAny(data,
                 "max_discount_percent", "max_discount", "discount_limit_percent", "discount_limit", "max_discount_percentage"),
         };
+    }
+
+    /// <summary>2026-12-13 (аудит 13.12, Н-4): id владельца из ответа компании — строка, число или объект с полем id; поле называется owner / owner_id / owner_user_id (имя сервер не подтвердил). Нет — null.</summary>
+    internal static string? ReadOwnerId(JsonElement company)
+    {
+        foreach (var name in new[] { "owner_id", "owner_user_id", "owner" })
+        {
+            if (!company.TryGetProperty(name, out var value))
+                continue;
+            if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("id", out var inner))
+                value = inner;
+            var text = value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString()?.Trim(),
+                JsonValueKind.Number => value.GetRawText(),
+                _ => null,
+            };
+            if (!string.IsNullOrEmpty(text))
+                return text;
+        }
+        return null;
     }
 
     private static string? ReadTopLevelString(JsonElement obj, string propertyName)

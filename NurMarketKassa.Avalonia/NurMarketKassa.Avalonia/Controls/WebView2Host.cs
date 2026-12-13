@@ -58,7 +58,7 @@ public sealed class WebView2Host : NativeControlHost
                 _controller = null;
                 return;
             }
-            _controller.Bounds = new System.Drawing.Rectangle(0, 0, (int)Bounds.Width, (int)Bounds.Height);
+            _controller.Bounds = PhysicalBounds();
             _controller.IsVisible = true;
 
             if (!string.IsNullOrWhiteSpace(_pendingUrl))
@@ -77,7 +77,14 @@ public sealed class WebView2Host : NativeControlHost
     {
         base.OnSizeChanged(e);
         if (_controller is not null)
-            _controller.Bounds = new System.Drawing.Rectangle(0, 0, (int)Bounds.Width, (int)Bounds.Height);
+            _controller.Bounds = PhysicalBounds();
+    }
+
+    /// <summary>2026-12-12: граница WebView2 задаётся в физических пикселях, а Bounds хоста — в независимых от экрана (при масштабе 125–150 % видео занимало бы лишь часть окна).</summary>
+    private System.Drawing.Rectangle PhysicalBounds()
+    {
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        return new System.Drawing.Rectangle(0, 0, (int)Math.Round(Bounds.Width * scale), (int)Math.Round(Bounds.Height * scale));
     }
 
     private bool _destroyed;

@@ -63,6 +63,7 @@ public partial class SideMenuView : UserControl
     public SideMenuView()
     {
         InitializeComponent();
+        SearchKeyChip.IsVisible = DeviceForm.HasHardwareKeyboard; // 2026-12-11 (аудит Android 11.12, п. 1.2): до первого поиска — тоже
         CollectCells();
         InitNewBadges();
         // 2026-10-22 (меню, сворачиваемые разделы): заголовки групп нового вида — кнопки сворачивания (SideMenuView.Groups.cs).
@@ -103,6 +104,9 @@ public partial class SideMenuView : UserControl
             ApplyTexts();
             ApplyHeroColors();
             ApplyStyle();
+            // 2026-12-10 (скорость запуска Android): меню создаётся кодом и может появиться уже под открытой панелью — тогда «открыто» не придёт от смены IsVisible панели.
+            if (_host is { IsVisible: true })
+                SetOpen(true);
         };
         DetachedFromVisualTree += (_, _) =>
         {
@@ -212,7 +216,8 @@ public partial class SideMenuView : UserControl
         OldExtrasText.Text = extras;
         AutomationProperties.SetName(OldExtrasButton, extras);
         // 2026-12-03: проверка цены без чека — в обоих видах меню.
-        var priceCheck = Views.Dialogs.PriceCheckDialog.ActionText;
+        // 2026-12-11: на «Старте» без модуля — замок на подписи (нажатие открывает окно «подключите»).
+        var priceCheck = NurMarketKassa.AvaloniaHost.Services.PaidToolGate.WithLock(Views.Dialogs.PriceCheckDialog.ActionText, NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.PriceCheck));
         NewPriceCheckText.Text = priceCheck;
         OldPriceCheckText.Text = priceCheck;
         AutomationProperties.SetName(OldPriceCheckButton, priceCheck);
@@ -220,6 +225,7 @@ public partial class SideMenuView : UserControl
         PartsOrdersText.Text = Tr.T("Заказы под клиента", "Кардарга заказдар", "Customer orders", "Müşteri siparişleri", "Mijozga buyurtmalar"); // 2026-11-20: Автозапчасти
         // 2026-10-20 (живой аудит кассы, К16): X-отчёт — цифры открытой смены без закрытия.
         var xReport = Tr.T("X-отчёт (без закрытия смены)", "X-отчёт (сменаны жаппай)", "X-report (shift stays open)", "X raporu (vardiya açık kalır)", "X-hisobot (smenani yopmasdan)");
+        // 2026-12-12 (решение владельца, аудит 12.12): X-отчёт бесплатен на всех тарифах — замка нет.
         OldXReportText.Text = xReport;
         // 2026-10-21 (меню ☰, жалоба владельца): на плитке — коротко «X-отчёт», пояснение мелкой подписью.
         NewXReportText.Text = Tr.T("X-отчёт", "X-отчёт", "X-report", "X raporu", "X-hisobot");
@@ -376,7 +382,7 @@ public partial class SideMenuView : UserControl
         ApplyGroupCollapse(searching, animate: false);
 
         NewNothingFound.IsVisible = searching && !anyMatch;
-        SearchKeyChip.IsVisible = !searching;
+        SearchKeyChip.IsVisible = !searching && DeviceForm.HasHardwareKeyboard; // 2026-12-11 (аудит Android 11.12, п. 1.2): «Ctrl+K» на сенсоре без клавиатуры не нужен
         SearchClearButton.IsVisible = searching;
 
         if (_kb is not null && !IsNavigable(_kb))
@@ -601,6 +607,8 @@ public partial class SideMenuView : UserControl
     /// чеки очереди), «Отложенные чеки», «Удалено из чека» (сегодня, своя компания). Читаются в фоне — меню открывается сразу.</summary>
     private async Task RefreshCountsAsync()
     {
+        // 2026-12-11 (схема «Старт»): «Отложенные чеки» — при купленном «Долги Pro» или пока отложенные чеки остались (открыть и провести можно всегда).
+        MiDeferredCarts.IsVisible = MainVm?.Basket.ShowDeferredList ?? true;
         var wantIrregular = MiIrregular.IsVisible;
         var wantRemovals = MiRemovals.IsVisible;
         var companyId = CompanyInfoService.LastCompany?.Id;
@@ -661,6 +669,7 @@ public partial class SideMenuView : UserControl
         }
         Set(IrregularCount, irregular);
         Set(DeferredCartsCount, deferred);
+        MiDeferredCarts.IsVisible = PaidTools.ShowParkedList(deferred > 0 || (MainVm?.Basket.HasHeldReceipts ?? false));
         Set(RemovalsCount, removals);
         UpdateAutomationNames();
         UpdateGroupHeaders(); // 2026-10-22 (меню, сворачиваемые разделы): бейджи свёрнутых групп

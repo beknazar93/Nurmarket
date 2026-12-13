@@ -8,7 +8,7 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 
 /// <summary>2026-12-02 (плохой отзыв клиента: «режим слабого устройства ухудшает, рандомные ошибки»): чтобы в журнале было видно, на каком железе и в каких режимах работает касса,
 /// — одна строка при старте (ядра, память, отрисовка, экран, сенсор, «Сенсорный режим», «Лёгкий интерфейс») и лёгкий сторож подвисаний интерфейса: если поток интерфейса
-/// не отвечал дольше 500 мс — строка [UI] (не чаще раза в 10 с). Сторож — таймер 250 мс, сам ничего не грузит.
+/// не отвечал дольше 500 мс — строка [UI] (не чаще раза в 10 с). Сторож — таймер 500 мс (до 2026-12-11 — 250 мс), сам ничего не грузит.
 /// 2026-12-03 (клиент: «не отвечает 2–3 минуты»): в строке — чем был занят ПК за это время (паузы сборщика, процессорное время, ошибки страниц = подкачка, свободная память,
 /// последнее поле в фокусе — только имя, без набранного). Пока интерфейс молчит дольше 5 с, фоновый сторож пишет строку сразу (кассир может закрыть «не отвечающую»
 /// программу раньше, чем она оживёт): что делает поток интерфейса по данным Windows (подкачка, ожидание другого процесса, замок). Стеки не снимаются.</summary>
@@ -45,14 +45,19 @@ public static partial class DeviceDiagnostics
             var (w, h, scale) = ScreenProfile.ScreenOf(top);
             var prefs = UserPreferences.Instance;
             PosLogger.Log(HardwareLine(cores, memory, RenderModeSettings.Current?.Effective ?? "—", w, h, scale, ScreenProfile.HasTouchScreen, prefs.TouchMode, prefs.LowPerformanceMode), "INFO");
+            // 2026-12-11 (моноблоки «3 в 1»): реальная отрисовка (видеокарта или ЦП), имя видеокарты и свободное место на диске — одной строкой; мало места — предупреждение.
+            RenderInfo.LogAtStartup(NurMarketKassa.AvaloniaHost.App.GetRequiredService<NurMarketKassa.Core.Contracts.IUserPrompts>());
 
-            _uiThreadId = OperatingSystem.IsWindows() ? (int)GetCurrentThreadId() : 0;
+            // 2026-12-13: на Android поток интерфейса — главный поток процесса (номер = номер процесса); там же — замер пауз сборщика Mono.
+            _uiThreadId = OperatingSystem.IsWindows() ? (int)GetCurrentThreadId() : OperatingSystem.IsAndroid() ? Environment.ProcessId : 0;
+            MonoPauseMeter.Start();
             InputElement.GotFocusEvent.AddClassHandler<InputElement>(NoteFocus, RoutingStrategies.Bubble, handledEventsToo: true);
             _beat = new Beat(Environment.TickCount64, Capture());
             _watchTick = Environment.TickCount64;
             _watchdog = new Timer(_ => Watch(), null, 2000, 2000);
 
-            var interval = TimeSpan.FromMilliseconds(250);
+            // 2026-12-11: такт сторожа 250 → 500 мс — вдвое меньше пробуждений потока интерфейса в простое (слабый ЦП); порог подвисания (500 мс сверх такта) прежний.
+            var interval = TimeSpan.FromMilliseconds(500);
             var last = DateTime.UtcNow;
             var lastLog = DateTime.MinValue;
             var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = interval };

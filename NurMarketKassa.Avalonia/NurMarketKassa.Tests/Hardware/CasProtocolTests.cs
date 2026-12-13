@@ -204,6 +204,52 @@ public sealed class CasProtocolTests
             CasScaleSettings.IsNetworkModel(file).Should().BeFalse();
     }
 
+    // 2026-12-12: «Отдел на весах» — отдельная настройка; префикс штрихкода больше не уходит на весы отделом.
+
+    [Fact]
+    public void Settings_Department_NewSettingsStartAtOne()
+    {
+        new CasScaleSettings().Department.Should().Be(1);
+        CasScaleSettings.Parse(null).Department.Should().Be(1);
+        CasScaleSettings.Parse("").Department.Should().Be(1);
+        CasScaleSettings.Parse("не json").Department.Should().Be(1);
+        CasScaleSettings.Parse(new CasScaleSettings().ToJson()).Department.Should().Be(1, "поле записано — второй раз не мигрирует");
+    }
+
+    [Theory]
+    [InlineData("{\"Ip\":\"192.168.1.80\",\"BarcodePrefix\":25}", 25)]
+    [InlineData("{\"Ip\":\"192.168.1.80\"}", 20)]
+    [InlineData("{\"BarcodePrefix\":5}", 20)]   // префикс вне 20…29 — как раньше (Normalize), отдел равен ему
+    [InlineData("{}", 20)]
+    public void Settings_Department_OldSavedSettingsKeepPrefixAsDepartment(string oldJson, int expected)
+    {
+        // сохранённые до 1.18.7 настройки без поля: отдел остаётся таким, каким касса его писала раньше
+        CasScaleSettings.Parse(oldJson).Department.Should().Be(expected);
+    }
+
+    [Fact]
+    public void Settings_Department_SavedValueWinsOverPrefix_AndIsClamped()
+    {
+        CasScaleSettings.Parse("{\"BarcodePrefix\":25,\"Department\":3}").Department.Should().Be(3);
+        CasScaleSettings.Parse("{\"BarcodePrefix\":25,\"Department\":0}").Department.Should().Be(1);
+        CasScaleSettings.Parse("{\"BarcodePrefix\":25,\"Department\":-4}").Department.Should().Be(1);
+        CasScaleSettings.Parse("{\"BarcodePrefix\":25,\"Department\":150}").Department.Should().Be(99);
+        new CasScaleSettings { Department = 500 }.Normalize().Department.Should().Be(99);
+        CasScaleSettings.Parse(new CasScaleSettings { BarcodePrefix = 27, Department = 7 }.ToJson()).Should().Match<CasScaleSettings>(s => s.Department == 7 && s.BarcodePrefix == 27);
+    }
+
+    [Fact]
+    public void Csv_UsesDepartmentNotBarcodePrefix()
+    {
+        // записи собирает ScalesPluWindow.BuildCasRecords: Department = настройка «Отдел на весах», префикс 25 в запись не попадает
+        var s = new CasScaleSettings { BarcodePrefix = 25, Department = 1 }.Normalize();
+        var plu = new CasPlu { Department = s.Department, PluNumber = 5, ItemCode = 123, Name = "Яблоки", UnitPriceUnits = 12550, Weighed = true };
+        CasCsvWriter.BuildLine(plu, 2).Should().StartWith("1,5,1,123,");
+        CasProtocol.BuildPluStruct(plu)[0].Should().Be(1);
+        CasProtocol.BuildPluStruct(plu)[1].Should().Be(0);
+        CasProtocol.Validate(plu).Should().Be(CasPluProblem.None);
+    }
+
     [Fact]
     public void Csv_Has50Columns_PriceAndEncoding()
     {

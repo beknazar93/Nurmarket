@@ -111,6 +111,8 @@ public static class SettingsCloudSync
         CashierBadgeRegistry.CloudKey,
         // 2026-12-05: подтверждение удаления бейджем старшего — тумблер и реестр «QR для подтверждения удалений» (хэши) — правило магазина.
         "RemovalBadgeApproval", RemovalBadgeApproval.CloudKey,
+        // 2026-12-10: реестр скидочных купонов (хэши кодов) и пороги статусов клиентов по посещаемости — выдаёт/меняет владелец, проверяют все кассы. null в облако не уходит.
+        CouponRegistry.CloudKey, ClientVisitStatus.CloudKey,
     };
 
     /// <summary>2026-10-27, Б-1: новые общие ключи правил (удаления, слепой пересчёт) не «заполняют пустое облако» значением по умолчанию

@@ -72,7 +72,7 @@ public sealed partial class CatalogApiService : ICatalogApiService
     }
 
     /// <summary>2026-10-04, отчёт о производительности (п. 5): адреса, которые всегда отвечают 404/405
-    /// (catalog-meta, meta, catalog/version, products/version, products/agent-stock, agents/products —
+    /// (products/agent-stock, agents/products; 2026-12-11: catalog-meta, meta, catalog/version, products/version больше не спрашиваются —
     /// проверено на NBS), запоминаются как «нет» до перезапуска программы. Раньше каждая синхронизация
     /// каталога (раз в 2 минуты) тратила на них 6 из 10 запросов.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> MissingPaths = new(StringComparer.Ordinal);
@@ -193,15 +193,14 @@ public sealed partial class CatalogApiService : ICatalogApiService
         return list;
     }
 
+    /// <summary>2026-12-11 (ответ Умара 11.12): адрес версии каталога.</summary>
+    internal const string CatalogVersionPath = "api/main/products/catalog-version/";
+
     public async Task<CatalogVersionInfo?> ProductsCatalogVersionAsync(CancellationToken ct = default)
     {
-        foreach (var path in new[]
-                 {
-                     "api/main/products/catalog-meta/",
-                     "api/main/products/meta/",
-                     "api/main/catalog/version/",
-                     "api/main/products/version/",
-                 })
+        // 2026-12-11 (ответ Умара 11.12): адресов catalog-meta, meta, catalog/version, products/version на сервере нет — запросы к ним убраны.
+        // Версия каталога — GET api/main/products/catalog-version/ (version, updated_at, products_total); пока не выкачено (404) — прежняя проба списка ниже.
+        foreach (var path in new[] { CatalogVersionPath })
         {
             if (IsKnownMissing(path))
                 continue;
@@ -288,7 +287,8 @@ public sealed partial class CatalogApiService : ICatalogApiService
     /// <summary>2026-11-02 (Н3-01): размер страницы каталога. Просим 300, сервер NurCRM отдаёт по 100 (журнал 02.11: 155 страниц на 15 461 товар); раньше
     /// это терялось: «есть ли следующая страница» без ссылки next считалось по 300. Теперь по первой странице запоминаем, сколько сервер реально отдал, и
     /// дальше просим именно столько (сутки; потом снова пробуем 300 — вдруг сервер разрешил больше).</summary>
-    private const int DefaultCatalogPageSize = 300;
+    // 2026-12-11 (ответ Умара 11.12): сервер разрешает page_size до 500 (пока не выкачено — сколько отдал, столько и берём, см. потолок ниже).
+    private const int DefaultCatalogPageSize = 500;
     private static readonly TimeSpan PageCapMemory = TimeSpan.FromHours(24);
     private static int _serverPageCap;
     private static DateTime _serverPageCapUtc = DateTime.MinValue;
@@ -361,6 +361,7 @@ public sealed partial class CatalogApiService : ICatalogApiService
                 resume.FromStart = !resumed;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var lastProgress = TimeSpan.Zero;
+            var ahead = new Dictionary<int, (Task<JsonElement> Task, int Size)>(); // 2026-12-11: страницы, запрошенные заранее (две параллельно)
 
             try
             {
@@ -379,7 +380,10 @@ public sealed partial class CatalogApiService : ICatalogApiService
                         ["page_size"] = requestedSize.ToString(CultureInfo.InvariantCulture),
                     };
 
-                    var data = await RequestPageResumingAsync(path, qs, page, ct).ConfigureAwait(false);
+                    // 2026-12-11 (ответ Умара 11.12): страница могла быть запрошена заранее тем же размером — берём её ответ, иначе запрос как раньше.
+                    var data = ahead.Remove(page, out var early) && early.Size == requestedSize
+                        ? await early.Task.ConfigureAwait(false)
+                        : await RequestPageResumingAsync(path, qs, page, ct).ConfigureAwait(false);
                     var batch = NurMarketApiClient.UnwrapList(data);
                     if (batch.Count == 0)
                         break;
@@ -390,6 +394,7 @@ public sealed partial class CatalogApiService : ICatalogApiService
                         PosLogger.Log($"CATALOG full: страница {page} пришла по {batch.Count} вместо {requestedSize} — размер страницы изменился, докачка невозможна, загрузка с первой страницы.", "CATALOG");
                         resumed = false;
                         resume!.FromStart = true;
+                        AbandonAhead(ahead);
                         page = 1;
                         pageSize = CurrentCatalogPageSize();
                         seen.Clear();
@@ -418,6 +423,7 @@ public sealed partial class CatalogApiService : ICatalogApiService
                         serverTotal = expected;
                     FullLoadProgress?.Invoke(delivered + batch.Count, expected);
                     FullLoadPage?.Invoke(batch);
+                    PrefetchAhead(ahead, path, page, pageSize, maxPages, limit - delivered - batch.Count, HasNextPage(data, batch.Count, pageSize), expected, ct);
 
                     var fresh = new List<JsonElement>(batch.Count);
                     var limitHit = false;
@@ -491,6 +497,10 @@ public sealed partial class CatalogApiService : ICatalogApiService
                 if (e.StatusCode != 404 || (restart is null && delivered > 0))
                     throw;
             }
+            finally
+            {
+                AbandonAhead(ahead); // 2026-12-11: лишние заранее запрошенные страницы (предел, обрыв, конец) — их ошибки не остаются ненаблюдаемыми
+            }
         }
 
         if (last404 != null && delivered == 0)
@@ -517,6 +527,39 @@ public sealed partial class CatalogApiService : ICatalogApiService
     {
         FullLoadProgress?.Invoke(loaded, total);
         FullLoadPage?.Invoke(batch);
+    }
+
+    /// <summary>2026-12-11 (ответ Умара 11.12: лимит 300 запросов в минуту на пользователя, можно 2 страницы параллельно): пока разбирается страница <paramref name="page"/>,
+    /// заранее запрашиваются следующие — всего не больше двух в пути. Вторая вперёд — только если по count сервера известно, что она существует (иначе 404 у DRF).
+    /// Идёт оплата / открыт чек / сервер просит паузу (429) — заранее не запрашиваем, страницы идут по одной, как раньше. 429 на странице — пауза и повтор внутри RequestPageResumingAsync.</summary>
+    internal const int ParallelCatalogPages = 2;
+
+    private void PrefetchAhead(Dictionary<int, (Task<JsonElement> Task, int Size)> ahead, string path, int page, int pageSize, int maxPages, int remainingLimit,
+        bool hasNext, int? serverTotal, CancellationToken ct)
+    {
+        if (!hasNext || remainingLimit <= 0 || pageSize <= 0 || ApiThrottle.CriticalInFlight || SyncCenter.OpenCheck || ApiThrottle.RemainingBlock > TimeSpan.Zero)
+            return;
+        var lastKnown = serverTotal is { } total ? (int)Math.Ceiling(total / (double)pageSize) : page + 1;
+        for (var next = page + 1; next <= page + ParallelCatalogPages && next <= maxPages && next <= lastKnown; next++)
+        {
+            if (ahead.ContainsKey(next))
+                continue;
+            if ((next - page - 1) * pageSize >= remainingLimit)
+                break; // предел загрузки наступит раньше — лишнее не просим
+            var qs = new Dictionary<string, string>
+            {
+                ["page"] = next.ToString(CultureInfo.InvariantCulture),
+                ["page_size"] = pageSize.ToString(CultureInfo.InvariantCulture),
+            };
+            ahead[next] = (RequestPageResumingAsync(path, qs, next, ct), pageSize);
+        }
+    }
+
+    private static void AbandonAhead(Dictionary<int, (Task<JsonElement> Task, int Size)> ahead)
+    {
+        foreach (var (_, (task, _)) in ahead)
+            _ = task.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        ahead.Clear();
     }
 
     /// <summary>2026-10-30: сколько раз подряд одна страница каталога может получить 429, прежде чем загрузка сдастся.</summary>

@@ -10,19 +10,24 @@ public interface IBillingApi
     Task<BillingConfig> GetConfigAsync(CancellationToken ct = default);
     /// <summary>POST users/billing/invoices/ {months, plan_code?} с заголовком Idempotency-Key: один ключ на попытку, повтор с тем же ключом сервер отдаёт тем же счётом.</summary>
     Task<BillingInvoice> CreateInvoiceAsync(int months, string? planCode, string idempotencyKey, CancellationToken ct = default);
-
-    /// <summary>2026-11-21 (ответ Умара 21.11): period "year" — счёт на 12 месяцев по цене 10 (строка «Скидка (год = 10 месяцев)» приходит в lines). По умолчанию — прежний счёт по месяцам.</summary>
-    Task<BillingInvoice> CreateInvoiceAsync(int months, string? planCode, string? period, string idempotencyKey, CancellationToken ct = default) =>
-        CreateInvoiceAsync(months, planCode, idempotencyKey, ct);
+    // 2026-12-10: прежний period "year" (год = 10 месяцев) убран — скидки за срок (5/10/20 %, +1 мес. у года) считает сервер по months; сумма и строки — в ответе счёта.
     Task<BillingInvoice> GetInvoiceAsync(string invoiceId, CancellationToken ct = default);
     Task<IReadOnlyList<BillingInvoice>> ListInvoicesAsync(string? status = null, CancellationToken ct = default);
     Task<BillingInvoice?> CancelInvoiceAsync(string invoiceId, CancellationToken ct = default);
     /// <summary>Только учебный банк (config.mode == "test"): result = success / processing / error / cancelled.</summary>
     Task<BillingInvoice?> TestPayAsync(string invoiceId, string result, CancellationToken ct = default);
+
+    /// <summary>2026-12-13: расчёт оплаты платного модуля без счёта — POST invoices/ {kind:"modules", modules, preview:true}. По умолчанию не поддерживается (заглушки окна подписки).</summary>
+    Task<BillingModulePreview> PreviewModulesAsync(IReadOnlyList<string> modules, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>2026-12-13: счёт с QR на оплату модуля — тот же запрос без preview; Idempotency-Key обязателен (один ключ на попытку: модуль + расчёт).</summary>
+    Task<BillingInvoice> CreateModulesInvoiceAsync(IReadOnlyList<string> modules, string idempotencyKey, CancellationToken ct = default) => throw new NotSupportedException();
 }
 
 /// <summary>Вид ошибки оплаты подписки (коды сервера: 409 billing_unavailable, 400 invalid / plan_unknown, 429 too_many_invoices, 502 bank_unavailable, 409 invoice_final).</summary>
-public enum BillingErrorKind { Other, Unavailable, InvalidMonths, PlanUnknown, TooManyInvoices, BankUnavailable, InvoiceFinal, NoRights, SessionExpired, Network }
+public enum BillingErrorKind { Other, Unavailable, InvalidMonths, PlanUnknown, TooManyInvoices, BankUnavailable, InvoiceFinal, NoRights, SessionExpired, Network,
+    /// <summary>2026-12-13 (оплата модулей по QR): 409 module_no_payment (на «Стандарте» оплата не нужна), module_already_active, subscription_inactive (сначала оплатить подписку), module_unknown.</summary>
+    ModuleNoPayment, ModuleAlreadyActive, SubscriptionInactive, ModuleUnknown }
 
 /// <summary>Разобранная ошибка: вид и (для 502) номер счёта со статусом error — повторить можно новым счётом.</summary>
 public sealed record BillingError(BillingErrorKind Kind, string? InvoiceId);
@@ -41,21 +46,37 @@ public sealed class BillingApi : IBillingApi
     public async Task<BillingConfig> GetConfigAsync(CancellationToken ct = default) =>
         BillingParser.ParseConfig(await _api.RequestAsync(HttpMethod.Get, Root + "config/", null, null, ct).ConfigureAwait(false));
 
-    public Task<BillingInvoice> CreateInvoiceAsync(int months, string? planCode, string idempotencyKey, CancellationToken ct = default) =>
-        CreateInvoiceAsync(months, planCode, null, idempotencyKey, ct);
-
-    public async Task<BillingInvoice> CreateInvoiceAsync(int months, string? planCode, string? period, string idempotencyKey, CancellationToken ct = default)
+    public async Task<BillingInvoice> CreateInvoiceAsync(int months, string? planCode, string idempotencyKey, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(idempotencyKey))
             throw new ArgumentException("Idempotency-Key обязателен.", nameof(idempotencyKey));
         var body = new Dictionary<string, object?> { ["months"] = months };
         if (!string.IsNullOrWhiteSpace(planCode))
             body["plan_code"] = planCode.Trim();
-        if (string.Equals(period, "year", StringComparison.OrdinalIgnoreCase))
-            body["period"] = "year"; // 2026-11-21: годовой счёт (12 месяцев по цене 10); months остаётся 12
         var data = await _api.PostWithIdempotencyKeyAsync(Root + "invoices/", body, idempotencyKey, ct, CreateTimeout).ConfigureAwait(false);
         return BillingParser.ParseInvoice(data);
     }
+
+    public async Task<BillingModulePreview> PreviewModulesAsync(IReadOnlyList<string> modules, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object?> { ["kind"] = "modules", ["modules"] = modules.ToArray(), ["preview"] = true };
+        // Расчёт не создаёт счёт, но ключ даём свой: общая защита денежных POST «invoice» не должна склеивать расчёты между собой.
+        var data = await _api.PostWithIdempotencyKeyAsync(Root + "invoices/", body, "billing-preview-" + Guid.NewGuid().ToString("N"), ct, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+        return BillingParser.ParseModulePreview(data);
+    }
+
+    public async Task<BillingInvoice> CreateModulesInvoiceAsync(IReadOnlyList<string> modules, string idempotencyKey, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+            throw new ArgumentException("Idempotency-Key обязателен.", nameof(idempotencyKey));
+        var body = new Dictionary<string, object?> { ["kind"] = "modules", ["modules"] = modules.ToArray() };
+        var data = await _api.PostWithIdempotencyKeyAsync(Root + "invoices/", body, idempotencyKey, ct, CreateTimeout).ConfigureAwait(false);
+        return BillingParser.ParseInvoice(data);
+    }
+
+    /// <summary>2026-12-13: сервер не знает счетов kind=modules (старый сервер: 400/404/405/501 на расчёте без известного кода) — оплата модуля идёт прежним путём, через поддержку.</summary>
+    public static bool IsOldServerForModules(Exception ex) =>
+        ex is ApiException { StatusCode: 400 or 404 or 405 or 501 } api && Classify(api).Kind is BillingErrorKind.Other or BillingErrorKind.InvalidMonths;
 
     public async Task<BillingInvoice> GetInvoiceAsync(string invoiceId, CancellationToken ct = default) =>
         BillingParser.ParseInvoice(await _api.RequestAsync(HttpMethod.Get, Root + "invoices/" + Uri.EscapeDataString(invoiceId) + "/", null, null, ct, TimeSpan.FromSeconds(20)).ConfigureAwait(false));
@@ -104,6 +125,10 @@ public sealed class BillingApi : IBillingApi
             "too_many_invoices" => BillingErrorKind.TooManyInvoices,
             "bank_unavailable" => BillingErrorKind.BankUnavailable,
             "invoice_final" => BillingErrorKind.InvoiceFinal,
+            "module_no_payment" => BillingErrorKind.ModuleNoPayment,
+            "module_already_active" => BillingErrorKind.ModuleAlreadyActive,
+            "subscription_inactive" => BillingErrorKind.SubscriptionInactive,
+            "module_unknown" => BillingErrorKind.ModuleUnknown,
             _ => BillingErrorKind.Other,
         };
         if (kind == BillingErrorKind.Other)
@@ -139,10 +164,20 @@ public sealed class BillingApi : IBillingApi
                 "The subscription is paid by the company owner or administrator.", "Aboneliği şirket sahibi veya yönetici öder.", "Obunani kompaniya egasi yoki administrator to'laydi."),
             BillingErrorKind.SessionExpired => Tr.T("Срок входа истёк — войдите заново.", "Кирүү мөөнөтү бүттү — кайра кириңиз.", "Your sign-in has expired — please sign in again.",
                 "Oturum süresi doldu — yeniden giriş yapın.", "Kirish muddati tugadi — qaytadan kiring."),
+            BillingErrorKind.ModuleNoPayment => Tr.T("Для этого модуля оплата не нужна — он входит в ваш тариф.", "Бул модулга төлөө керек эмес — ал сиздин тарифке кирет.",
+                "This module needs no payment — it is part of your plan.", "Bu modül için ödeme gerekmez — tarifinize dahildir.", "Bu modul uchun to'lov kerak emas — u tarifingizga kiradi."),
+            BillingErrorKind.ModuleAlreadyActive => ModuleAlreadyActiveText(),
+            BillingErrorKind.SubscriptionInactive => Tr.T("Подписка не действует. Сначала оплатите подписку, потом модуль.", "Жазылуу иштебейт. Адегенде жазылууну, андан кийин модулду төлөңүз.",
+                "The subscription is not active. Pay for the subscription first, then the module.", "Abonelik geçerli değil. Önce aboneliği, sonra modülü ödeyin.", "Obuna amal qilmayapti. Avval obunani, keyin modulni to'lang."),
+            BillingErrorKind.ModuleUnknown => Tr.T("Сервер не знает такого модуля — обновите Маркетплейс и попробуйте снова.", "Сервер мындай модулду билбейт — Маркетплейсти жаңыртып, кайра аракет кылыңыз.",
+                "The server does not know this module — refresh the Marketplace and try again.", "Sunucu bu modülü tanımıyor — Pazar yerini yenileyip tekrar deneyin.", "Server bunday modulni bilmaydi — Marketpleysni yangilab, qaytadan urinib ko'ring."),
             BillingErrorKind.Network => ServerOutageMonitor.FriendlyError(ex),
             _ => ex is ApiException a ? a.Message : ServerOutageMonitor.FriendlyError(ex),
         };
     }
+
+    /// <summary>409 module_already_active: модуль уже включён.</summary>
+    public static string ModuleAlreadyActiveText() => Tr.T("Модуль уже подключён.", "Модуль мурунтан эле туташтырылган.", "The module is already connected.", "Modül zaten bağlı.", "Modul allaqachon ulangan.");
 
     /// <summary>Пояснение, когда оплата для компании не включена (409 billing_unavailable или available:false).</summary>
     public static string NotConnectedText() => Tr.T("Оплата подписки через приложение ещё не подключена для вашей компании.",

@@ -515,7 +515,7 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
 
     /// <summary>2026-10-04, Android: камера аппарата как сканер — код приходит как скан USB-сканера (OnBarcodeScanned).</summary>
     private async void CameraScanButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        await NurMarketKassa.AvaloniaHost.Services.CameraScan.ScanIntoKassaAsync().ConfigureAwait(true);
+        await NurMarketKassa.AvaloniaHost.Controls.CameraScanButton.ClickAsScanAsync((Avalonia.Controls.Control)sender!).ConfigureAwait(true);
 
     private void OnBarcodeScanned(string barcode)
     {

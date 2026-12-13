@@ -36,8 +36,16 @@ public sealed class CasScaleSettings
     public int Port { get; set; } = CasProtocol.DefaultPort;
     public string Model { get; set; } = ModelCl5000J;
 
-    /// <summary>Префикс штрихкода 20…29 — уходит на весы номером отдела (формат штрихкода «DD…»). Для кассы: 20 — вес (режим «авто»), 25 — сумма.</summary>
+    /// <summary>Префикс штрихкода 20…29 — только для формата штрихкода («DD…»). Для кассы: 20 — вес (режим «авто»), 25 — сумма.
+    /// 2026-12-12: раньше этот же номер уходил на весы отделом — теперь отдел отдельной настройкой <see cref="Department"/>.</summary>
     public int BarcodePrefix { get; set; } = 20;
+
+    /// <summary>2026-12-12: «Отдел на весах» 1…99 — в какой отдел касса пишет карточки PLU. Весы CAS ищут товар в ТЕКУЩЕМ отделе (по умолчанию 1), поэтому при записи в отдел 20 они отвечали «данных нет».
+    /// Новые настройки — 1; сохранённые без этого поля — по <see cref="BarcodePrefix"/> (как было, у работающих клиентов ничего не ломается, см. <see cref="Parse"/>).</summary>
+    public int Department { get; set; } = 1;
+
+    public const int DepartmentMin = 1;
+    public const int DepartmentMax = 99;
 
     /// <summary>Знаков после запятой в цене на весах (весы показывают их сами; читается командой «Проверить связь»). По умолчанию 2 — как в CL-Works.</summary>
     public int PricePoint { get; set; } = 2;
@@ -65,6 +73,7 @@ public sealed class CasScaleSettings
         if (!Models.Contains(Model))
             Model = ModelCl5000J;
         BarcodePrefix = Math.Clamp(BarcodePrefix, 20, 29);
+        Department = Math.Clamp(Department, DepartmentMin, DepartmentMax);
         PricePoint = Math.Clamp(PricePoint, 0, 3);
         BarcodeNumber = Math.Clamp(BarcodeNumber, 0, 99);
         LabelNumber = Math.Clamp(LabelNumber, 0, 999);
@@ -82,7 +91,12 @@ public sealed class CasScaleSettings
             return new CasScaleSettings();
         try
         {
-            return (JsonSerializer.Deserialize<CasScaleSettings>(json, Json) ?? new CasScaleSettings()).Normalize();
+            var parsed = (JsonSerializer.Deserialize<CasScaleSettings>(json, Json) ?? new CasScaleSettings()).Normalize();
+            // 2026-12-12: сохранённые настройки без поля «Department» (до 1.18.7) — отдел был равен префиксу, оставляем так, чтобы обновление не сломало работающие весы.
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && !doc.RootElement.TryGetProperty(nameof(Department), out _))
+                parsed.Department = parsed.BarcodePrefix;
+            return parsed.Normalize();
         }
         catch (JsonException)
         {

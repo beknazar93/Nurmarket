@@ -96,7 +96,7 @@ public sealed class PrinterDiagnosticsWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Диагностика принтера: сбой {ex.GetType().Name}: {ex.Message}", "PRINTER");
-            findings = [new DiagnosticFinding(FindingLevel.Error, ex.Message)];
+            findings = [new DiagnosticFinding(FindingLevel.Error, ServerOutageMonitor.PrintFailureText(ex))];
         }
         Findings = findings;
         if (_closed)

@@ -218,14 +218,13 @@
                     <!-- 1. ИЗОБРАЖЕНИЕ-ФОН.
                     Объявляем первым, чтобы оно было самым нижним слоем.
                     Stretch="UniformToFill" заполнит весь Border, обрезая лишнее. -->
+                    <!-- 2026-12-12 (память Android): картинки 941×1672 и 1024×1536 — по 6 МБ в памяти каждая; грузится только картинка текущей темы (LoginWindow.EnsureHeroImage), вторая — при смене темы. -->
                     <Image x:Name="LightHeroImage"
-                           Source="avares://NurMarketKassa.Avalonia/Assets/left-banner.webp"
                            Stretch="UniformToFill"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center" />
 
                     <Image x:Name="DarkHeroImage"
-                           Source="avares://NurMarketKassa.Avalonia/Assets/login-hero-dark.webp"
                            Stretch="UniformToFill"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"

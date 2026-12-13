@@ -380,7 +380,7 @@
         <Border Grid.Row="3" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Content="{DynamicResource onecLayout.holdButton}" Classes="onec-pill"
-                        Command="{Binding Basket.HoldReceiptCommand}"/>
+                        Command="{Binding Basket.HoldReceiptCommand}" IsVisible="{Binding Basket.CanHoldReceipt}"/>
                 <Button Content="{DynamicResource onecLayout.customServiceButton}" Classes="onec-pill"
                         Command="{Binding Basket.AddCustomItemCommand}"/>
                 <Button Content="{DynamicResource onecLayout.discountButton}" Classes="onec-pill"

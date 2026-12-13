@@ -21,8 +21,11 @@ public partial class WarehouseWindow
             "Find products that are really one product (flavours, colours) and merge them into one with extra barcodes",
             "Aslında tek ürün olan ürünleri (tatlar, renkler) bulup ek barkodlarla tek ürün yapın",
             "Aslida bitta mahsulot bo'lgan mahsulotlarni (ta'm, rang) topib, qo'shimcha shtrix-kodlar bilan bittaga birlashtirish"));
+        _mergeButton = button;
         button.Click += async (_, _) =>
         {
+            if (!NurMarketKassa.AvaloniaHost.Services.PaidToolGate.Ensure(PaidTool.WhDuplicates, this)) // 2026-12-11: платный инструмент склада
+                return;
             try
             {
                 await ProductMergeWindow.OpenAsync(this).ConfigureAwait(true);

@@ -211,6 +211,31 @@ public partial class BarcodePrintView
         SetStatus(T($"С замечаниями: {list.Count}", $"Эскертүү менен: {list.Count}", $"With warnings: {list.Count}", $"Uyarılı: {list.Count}", $"Eslatmali: {list.Count}"));
     }
 
+    /// <summary>2026-12-11: «Показать все товары» — снять поиск, фильтр по штрихкоду, категорию, единицу и наличие (запомненные с прошлого раза тоже).</summary>
+    private void ResetAllFilters()
+    {
+        _restoring = true;
+        try
+        {
+            _search.Text = "";
+            _filter = BarcodeFilter.All;
+            foreach (var kv in _filterButtons)
+                UiKit.SetActive(kv.Value, kv.Key == _filter);
+            _category = null;
+            var wasInit = _init;
+            _init = true;
+            try { _categoryCombo.SelectedIndex = 0; }
+            finally { _init = wasInit; }
+            _kindFilter.Reset();
+            UpdateKindButton();
+        }
+        finally
+        {
+            _restoring = false;
+        }
+        ApplyFilter();
+    }
+
     /// <summary>2026-11-01 (П-9): поиск, фильтр, категория и страница — как были при закрытии окна. Копии и выбор не запоминаются.</summary>
     private void RestoreLast()
     {
@@ -324,6 +349,9 @@ public partial class BarcodePrintView
 
         var total = CatalogCacheService.Products.Count;
         _emptyText.IsVisible = _found.Count == 0;
+        // 2026-12-11: каталог есть, а фильтр/поиск скрыли всё — кнопка «Показать все товары» (фото владельца с моноблока).
+        var anyFilter = _filter != BarcodeFilter.All || _category != null || _kindFilter.IsActive || !string.IsNullOrWhiteSpace(_search.Text);
+        _emptyResetButton.IsVisible = _found.Count == 0 && total > 0 && anyFilter;
         if (_found.Count == 0)
             _emptyText.Text = _filter == BarcodeFilter.Scanned && total > 0
                 ? T("Пока ничего не отсканировано. Включите «Сканер: добавлять в печать» и отсканируйте товары — они появятся здесь.", "Азырынча эч нерсе сканерленген жок. «Сканер: басууга кошуу» күйгүзүп, товарларды сканерлеңиз — алар ушул жерде чыгат.",

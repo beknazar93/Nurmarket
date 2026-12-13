@@ -29,7 +29,6 @@ public sealed class SubscriptionWindowTests
         public int FailCreates;                       // сколько первых созданий падает обрывом связи
         public List<string> Keys { get; } = [];
         public int Created;
-        public List<string?> Periods { get; } = [];                   // 2026-11-21: period каждого счёта (null — по месяцам)
         public List<int> CreatedMonths { get; } = [];
         public Queue<BillingInvoice> Polls { get; } = new();
         public bool PollFails;
@@ -37,16 +36,11 @@ public sealed class SubscriptionWindowTests
         public List<string> TestPays { get; } = [];
         public List<string> Cancels { get; } = [];
         public string Qr = MakeQr();
+        public BillingInvoice? NextInvoice;
         public IReadOnlyList<BillingInvoice> History = [];
 
         public Task<BillingConfig> GetConfigAsync(CancellationToken ct = default) =>
             ConfigError is not null ? Task.FromException<BillingConfig>(ConfigError) : Task.FromResult(Config);
-
-        public Task<BillingInvoice> CreateInvoiceAsync(int months, string? planCode, string? period, string idempotencyKey, CancellationToken ct = default)
-        {
-            Periods.Add(period);
-            return CreateInvoiceAsync(months, planCode, idempotencyKey, ct);
-        }
 
         public Task<BillingInvoice> CreateInvoiceAsync(int months, string? planCode, string idempotencyKey, CancellationToken ct = default)
         {
@@ -57,7 +51,7 @@ public sealed class SubscriptionWindowTests
             if (CreateError is not null)
                 throw CreateError;
             Created++;
-            return Task.FromResult(Invoice("pending", months, Qr));
+            return Task.FromResult(NextInvoice ?? Invoice("pending", months, Qr));
         }
 
         public Task<BillingInvoice> GetInvoiceAsync(string invoiceId, CancellationToken ct = default)
@@ -93,10 +87,10 @@ public sealed class SubscriptionWindowTests
         return Convert.ToBase64String(data.ToArray());
     }
 
-    private static BillingConfig Cfg(string mode = "test", bool available = true, string? until = "2026-12-19", bool year = false) =>
+    private static BillingConfig Cfg(string mode = "test", bool available = true, string? until = "2026-12-19", bool terms = false) =>
         BillingParser.ParseConfig(JsonDocument.Parse("{\"available\":" + (available ? "true" : "false") + ",\"mode\":\"" + mode + "\",\"bank_fee\":\"30.00\",\"months\":[1,3,6,12],\"current_plan\":\"standard\","
             + (until is null ? "" : "\"valid_until\":\"" + until + "\",")
-            + (year ? "\"plans\":[{\"code\":\"start\",\"price_month\":\"1300.00\",\"price_year\":\"13000.00\"},{\"code\":\"standard\",\"price_month\":\"3600.00\",\"price_year\":\"36000.00\"}],\"periods\":[\"month\",\"year\"],\"year_paid_months\":10,"
+            + (terms ? "\"plans\":[{\"code\":\"start\",\"price_month\":\"1300.00\",\"prices\":{\"1\":\"1300.00\",\"3\":\"3705.00\",\"6\":\"7020.00\",\"12\":\"12480.00\"}},{\"code\":\"standard\",\"price_month\":\"3600.00\",\"prices\":{\"1\":\"3600.00\",\"3\":\"10260.00\",\"6\":\"19440.00\",\"12\":\"34560.00\"}}],\"period_discounts\":{\"3\":5,\"6\":10,\"12\":20},\"gift_months\":{\"12\":1},\"year_paid_months\":9.6,\"periods\":[\"month\",\"year\"],"
                 : "\"plans\":[{\"code\":\"start\",\"price_month\":\"1300.00\"},{\"code\":\"standard\",\"price_month\":\"3600.00\"}],")
             + "\"qr_ttl_seconds\":1200}").RootElement.Clone());
 
@@ -113,7 +107,8 @@ public sealed class SubscriptionWindowTests
 
     private static SubscriptionWindow Make(FakeBillingApi api, bool canManage = true, Action<string>? afterPaid = null)
     {
-        var window = new SubscriptionWindow(api, canManage) { Clock = () => Now, AfterPaid = () => { afterPaid?.Invoke("paid"); return Task.CompletedTask; } };
+        // 2026-12-10: без анимаций и с долгой паузой на экране «Оплачено» — состояние проверяется сразу, а не по часам отрисовки; анимации — отдельный тест.
+        var window = new SubscriptionWindow(api, canManage) { Clock = () => Now, AnimationsOn = false, PaidHold = TimeSpan.FromSeconds(30), AfterPaid = () => { afterPaid?.Invoke("paid"); return Task.CompletedTask; } };
         return window;
     }
 
@@ -122,7 +117,7 @@ public sealed class SubscriptionWindowTests
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
-        var api = new FakeBillingApi();
+        var api = new FakeBillingApi { Config = Cfg(terms: true) }; // 2026-12-10: сроки 1/3/6/12 — только когда сервер дал цены сроков
         var refreshed = 0;
         var window = Make(api, afterPaid: _ => refreshed++);
         try
@@ -169,28 +164,43 @@ public sealed class SubscriptionWindowTests
         }
     }
 
-    /// <summary>2026-11-21 (ответ Умара 21.11): «Месяц / Год» — год = 10 месяцев: переключатель есть, когда сервер отдал periods и price_year; цена тарифа за год — только серверная;
-    /// счёт на год уходит с period "year" (12 месяцев); без годовой оплаты на сервере переключателя нет, а «12 мес.» остаётся в списке сроков.</summary>
+    /// <summary>2026-12-10 (ТЗ бэкенда 10.12): скидки за срок — кнопки 1/3/6/12 мес. с ценой сервера (plans[].prices) и плашкой «−5 %» / «−10 %» / «−20 %»; у года «+1 мес. в подарок»; итог = цена срока + комиссия 30;
+    /// другой тариф — другие цены; счёт уходит с months (без period), строки и сумма — из ответа сервера, extend_months 13 — «продлится на 13 мес.»; старый сервер (нет prices) — только 1 месяц без своих расчётов.</summary>
     [AvaloniaFact]
-    public async Task Year_Toggle_SendsPeriodYear_ShowsServerYearPrice_AndHiddenWithoutServerSupport()
+    public async Task Terms_ShowServerPricesAndDiscountBadges_TotalIsPricePlusFee_AndOldServerHasOnlyOneMonth()
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
-        var api = new FakeBillingApi { Config = Cfg(year: true) };
+        var api = new FakeBillingApi { Config = Cfg(mode: "live", terms: true) };
         var window = Make(api);
         try
         {
             window.Show();
             await window.LoadAsync();
-            window.PeriodChoiceVisible.Should().BeTrue();
-            window.MonthChoices.Should().Equal(1, 3, 6);
-            Norm(window.PlanChipText("standard")).Should().Contain("3 600").And.Contain("/ мес");
-            window.SetYear(true);
-            Norm(window.PlanChipText("standard")).Should().Contain("36 000").And.Contain("/ год");
-            window.YearNoteText.Should().Contain("10");
+            window.MonthChoices.Should().Equal(1, 3, 6, 12);
+            Norm(window.TermChipText(1)).Should().Be("1 мес.\n3 600 сом");
+            Norm(window.TermChipText(3)).Should().Be("3 мес. · −5 %\n10 260 сом");
+            Norm(window.TermChipText(6)).Should().Be("6 мес. · −10 %\n19 440 сом");
+            Norm(window.TermChipText(12)).Should().Be("12 мес. · −20 %\n34 560 сом");
+            window.TermNoteText.Should().BeEmpty("у одного месяца скидки нет");
+            Norm(window.FeeNoteText).Should().Contain("3 600 сом + комиссия банка 30 сом").And.Contain("= 3 630 сом");
+
+            window.SetMonths(3);
+            window.TermNoteText.Should().Contain("−5 %");
+            Norm(window.FeeNoteText).Should().Contain("10 260 сом + комиссия банка 30 сом").And.Contain("= 10 290 сом");
+            window.SetMonths(12);
+            window.TermNoteText.Should().Contain("−20 % и +1 мес. в подарок").And.Contain("13 мес.");
+            Norm(window.FeeNoteText).Should().Contain("34 560 сом + комиссия банка 30 сом").And.Contain("= 34 590 сом");
+
+            window.SetPlan("start");
+            Norm(window.TermChipText(12)).Should().Contain("12 480 сом", "цена срока зависит от тарифа");
+            Norm(window.FeeNoteText).Should().Contain("= 12 510 сом");
+            Norm(window.PlanChipText("standard")).Should().Contain("3 600").And.Contain("/ мес").And.NotContain("/ год");
+            UiDrive.AllText(window).Should().NotContain("10 мес");
+            window.SetPlan("standard");
+
             await window.CreateForTestAsync();
-            api.Periods.Should().Equal("year");
-            api.CreatedMonths.Should().Equal(12);
+            api.CreatedMonths.Should().Equal(new[] { 12 }, "уходит срок, цену и скидку считает сервер");
         }
         finally
         {
@@ -204,15 +214,47 @@ public sealed class SubscriptionWindowTests
         {
             window2.Show();
             await window2.LoadAsync();
-            window2.PeriodChoiceVisible.Should().BeFalse("сервер года не отдал — переключателя нет");
-            window2.MonthChoices.Should().Equal(1, 3, 6, 12);
-            window2.SetMonths(12);
+            window2.MonthChoices.Should().Equal(1);
+            window2.ChooseMonthsVisible.Should().BeFalse("выбирать нечего");
+            window2.TermNoteText.Should().BeEmpty();
+            UiDrive.AllText(window2).Should().NotContain("−").And.NotContain("в подарок");
             await window2.CreateForTestAsync();
-            old.Periods.Should().BeEmpty("без года — прежний счёт по месяцам");
+            old.CreatedMonths.Should().Equal(1);
         }
         finally
         {
             window2.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task YearInvoice_ShowsServerLines_AndExtendNote13Months()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi { Config = Cfg(mode: "live", terms: true) };
+        var window = Make(api);
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            window.SetMonths(12);
+            api.NextInvoice = BillingParser.ParseInvoice(JsonDocument.Parse("{\"invoice_id\":\"inv-1\",\"status\":\"pending\",\"plan\":\"standard\",\"months\":12,\"discount_percent\":20,\"gift_months\":1,\"extend_months\":13,"
+                + "\"amount\":\"34590.00\",\"lines\":[{\"title\":\"Подписка NurCRM, 12 мес.\",\"amount\":\"43200.00\"},{\"title\":\"Скидка 20% за 12 мес.\",\"amount\":\"-8640.00\"},{\"title\":\"Комиссия банка — 30 сом\",\"amount\":\"30.00\"}],"
+                + "\"qr_image\":\"" + MakeQr() + "\",\"qr_link\":\"https://qr.example/pay/abc\",\"expires_at\":\"" + Now.AddMinutes(20).ToString("O") + "\"}").RootElement.Clone());
+            await window.CreateForTestAsync();
+            window.LineTexts.Select(l => l.Title).Should().Equal("Подписка NurCRM, 12 мес.", "Скидка 20% за 12 мес.", "Комиссия банка — 30 сом");
+            Norm(window.AmountText).Should().Contain("34 590");
+            window.ExtendNoteText.Should().Contain("13 мес.").And.Contain("12 + 1");
+
+            api.Polls.Enqueue(Invoice("paid", 12, null, paidUntil: "2028-01-19"));
+            await window.PollForTestAsync();
+            window.DoneUntilText.Should().Be("Подписка продлена до 19.01.2028", "дата — из valid_until ответа");
+        }
+        finally
+        {
+            window.Close();
             UiShot.Pump();
         }
     }
@@ -255,13 +297,18 @@ public sealed class SubscriptionWindowTests
             await window.CreateForTestAsync();
             api.Polls.Enqueue(Invoice("expired", 3, null));
             await window.PollForTestAsync();
-            window.StatusText.Should().Contain("Время оплаты вышло").And.Contain("новый счёт");
+            window.StatusText.Should().Contain("Время оплаты вышло").And.Contain("Новый QR");
             window.NewInvoiceVisible.Should().BeTrue();
-            window.HasQr.Should().BeFalse("старый QR не показываем");
+            // 2026-12-10: старый QR бледный (0,3) и не годится для оплаты; поверх «Время вышло» и кнопка «Новый QR»
+            window.QrDimmed.Should().BeTrue();
+            window.OverlayText.Should().Be("Время вышло");
+            window.OverlayButtonText.Should().Be("Новый QR");
+            UiDrive.ButtonByText(window, "Новый QR").Should().NotBeNull();
 
-            UiDrive.Click(window, UiDrive.ButtonByText(window, "Создать новый счёт"));
-            window.IsChoosePage.Should().BeTrue();
-            await window.CreateForTestAsync();
+            await window.NewQrForTestAsync(); // «Новый QR» — сразу новый счёт с новым ключом попытки
+            window.IsPayPage.Should().BeTrue();
+            window.QrDimmed.Should().BeFalse();
+            window.OverlayVisible.Should().BeFalse();
             api.Keys.Should().HaveCount(2).And.OnlyHaveUniqueItems("новая попытка — новый ключ, старый счёт не переиспользуется");
         }
         finally
@@ -343,6 +390,56 @@ public sealed class SubscriptionWindowTests
             api.Keys.Should().HaveCount(2);
             api.Keys[0].Should().Be(api.Keys[1], "обрыв связи — повтор с тем же ключом: сервер вернёт тот же счёт");
             window.IsPayPage.Should().BeTrue();
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NetworkDrop_ThenTermChanged_UsesNewKey_SoInvoiceIsNotForTheOldTerm()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi { FailCreates = 1, Config = Cfg(terms: true) };
+        var window = Make(api);
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            window.SetMonths(12);
+            await window.CreateForTestAsync(); // «12 мес.» → обрыв связи
+            window.SetMonths(1);                // кассир передумал: «1 мес.»
+            await window.CreateForTestAsync();
+            api.CreatedMonths.Should().Equal(12, 1);
+            api.Keys.Should().HaveCount(2);
+            api.Keys[0].Should().NotBe(api.Keys[1], "срок сменили — счёт на прежний срок по старому ключу прийти не должен");
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task NetworkDrop_ThenPlanChanged_UsesNewKey()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi { FailCreates = 1, Config = Cfg(terms: true) };
+        var window = Make(api);
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            await window.CreateForTestAsync();
+            window.SetPlan("start");
+            await window.CreateForTestAsync();
+            api.Keys.Should().HaveCount(2);
+            api.Keys[0].Should().NotBe(api.Keys[1], "тариф сменили после обрыва связи — новый ключ");
         }
         finally
         {
@@ -565,6 +662,286 @@ public sealed class SubscriptionWindowTests
         finally
         {
             first.Close();
+            UiShot.Pump();
+        }
+    }
+
+    // ── 2026-12-10 (ТЗ бэкенда 10.12: ELQR в бою): экран «Оплачено» и другие статусы ──────────────────────────────
+
+    private static async Task WithTimeout(Task task, int seconds = 10)
+    {
+        var done = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(seconds)));
+        done.Should().BeSameAs(task, "последовательность должна закончиться");
+        await task;
+    }
+
+    [AvaloniaFact]
+    public async Task Paid_StopsPolling_ShowsCheck_AndReturnsToSubscriptionWithNewDate()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi();
+        var window = Make(api);
+        window.PaidHold = TimeSpan.FromMilliseconds(60);
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            await window.CreateForTestAsync();
+            window.HasQr.Should().BeTrue();
+
+            api.Config = Cfg(mode: "live", until: "2027-03-19"); // сервер уже отдаёт новую дату
+            api.Polls.Enqueue(Invoice("paid", 3, null, paidUntil: "2027-03-19"));
+            await window.PollForTestAsync();
+
+            window.CurrentPaidPhase.Should().Be(SubscriptionWindow.PaidPhase.Hold, "анимации выключены — сразу на паузе");
+            window.DoneVisible.Should().BeTrue();
+            window.DoneTitleText.Should().Be("Оплачено");
+            window.DoneUntilText.Should().Be("Подписка продлена до 19.03.2027");
+            window.DoneReceiptText.Should().Be("Квитанция отправлена на почту");
+            window.HasQr.Should().BeFalse("QR исчез");
+            window.DoneButtonVisible.Should().BeTrue();
+            api.PollCount.Should().Be(1);
+            await window.PollForTestAsync(); // счёт закрыт — опрос стоит
+            api.PollCount.Should().Be(1);
+
+            await WithTimeout(window.PaidSequenceForTest);
+            window.CurrentPaidPhase.Should().Be(SubscriptionWindow.PaidPhase.Finished);
+            window.IsChoosePage.Should().BeTrue("после паузы — снова экран «Подписка»");
+            window.DoneVisible.Should().BeFalse();
+            window.UntilText.Should().Contain("19.03.2027");
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Paid_WithoutDateInInvoice_RereadsConfig_AndHidesLineIfThatFails()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi();
+        var window = Make(api);
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            await window.CreateForTestAsync();
+            api.Config = Cfg(until: "2027-02-19");
+            api.Polls.Enqueue(Invoice("paid", 1, null)); // в ответе нет valid_until
+            await window.PollForTestAsync();
+            window.DoneUntilText.Should().Be("Подписка продлена до 19.02.2027", "дата из перечитанного billing/config/");
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+
+        var broken = new FakeBillingApi();
+        var window2 = Make(broken);
+        try
+        {
+            window2.Show();
+            await window2.LoadAsync();
+            await window2.CreateForTestAsync();
+            broken.ConfigError = new HttpRequestException("нет сети");
+            broken.Polls.Enqueue(Invoice("paid", 1, null));
+            await window2.PollForTestAsync();
+            window2.DoneTitleText.Should().Be("Оплачено");
+            window2.DoneUntilText.Should().BeEmpty("старую дату не показываем");
+        }
+        finally
+        {
+            window2.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Paid_DoneButton_SkipsThePause_AndClosingTheWindowStopsEverything()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi();
+        var window = Make(api); // пауза 30 с — без «Готово» не дождаться
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            await window.CreateForTestAsync();
+            api.Polls.Enqueue(Invoice("paid", 3, null, paidUntil: "2027-03-19"));
+            await window.PollForTestAsync();
+            window.CurrentPaidPhase.Should().Be(SubscriptionWindow.PaidPhase.Hold);
+            UiShot.Settle(4);
+            using (var shot = UiShot.Render(window))
+            using (var image = SKImage.FromBitmap(shot))
+            using (var data = image.Encode(SKEncodedImageFormat.Png, 90))
+            {
+                var dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "ui-actual");
+                Directory.CreateDirectory(dir);
+                File.WriteAllBytes(Path.Combine(dir, "subscription-paid.png"), data.ToArray());
+            }
+            UiDrive.Click(window, UiDrive.ButtonByText(window, "Готово"));
+            await WithTimeout(window.PaidSequenceForTest, 5);
+            window.CurrentPaidPhase.Should().Be(SubscriptionWindow.PaidPhase.Finished);
+            window.IsChoosePage.Should().BeTrue();
+            window.DoneButtonVisible.Should().BeFalse();
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+
+        var api2 = new FakeBillingApi();
+        var window2 = Make(api2);
+        window2.Show();
+        await window2.LoadAsync();
+        await window2.CreateForTestAsync();
+        api2.Polls.Enqueue(Invoice("paid", 3, null, paidUntil: "2027-03-19"));
+        await window2.PollForTestAsync();
+        window2.Close(); // закрыли окно на паузе
+        UiShot.Pump();
+        await WithTimeout(window2.PaidSequenceForTest, 5);
+        window2.CurrentPaidPhase.Should().Be(SubscriptionWindow.PaidPhase.Hold, "после закрытия окна дальше ничего не идёт");
+        window2.SpinnerRunning.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task Paid_WithAnimations_Finishes_OnSchedule()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi { Config = Cfg(mode: "live", until: "2027-03-19") };
+        var window = Make(api);
+        window.AnimationsOn = true;
+        window.PaidHold = TimeSpan.FromMilliseconds(100);
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            await window.CreateForTestAsync();
+            api.Polls.Enqueue(Invoice("paid", 3, null, paidUntil: "2027-03-19"));
+            var started = DateTime.UtcNow;
+            await window.PollForTestAsync();
+            window.PaidError.Should().BeNull();
+            window.CurrentPaidPhase.Should().Be(SubscriptionWindow.PaidPhase.QrOut, "сначала гаснет QR");
+            window.DoneVisible.Should().BeFalse();
+            await WithTimeout(window.PaidSequenceForTest, 15);
+            (DateTime.UtcNow - started).Should().BeGreaterThan(TimeSpan.FromMilliseconds(SubscriptionWindow.QrOutMs + SubscriptionWindow.CircleMs + SubscriptionWindow.CheckMs - 100),
+                "анимации идут по расписанию, а не мгновенно");
+            window.CurrentPaidPhase.Should().Be(SubscriptionWindow.PaidPhase.Finished);
+            window.IsChoosePage.Should().BeTrue();
+            window.UntilText.Should().Contain("19.03.2027");
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Processing_KeepsQr_ShowsBankChecking_WithSpinnerThatStops()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi();
+        var window = Make(api);
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            await window.CreateForTestAsync();
+            window.ProcessingVisible.Should().BeFalse();
+            window.SpinnerRunning.Should().BeFalse();
+
+            api.Polls.Enqueue(Invoice("processing", 3, null));
+            await window.PollForTestAsync();
+            window.HasQr.Should().BeTrue("QR остаётся");
+            window.QrDimmed.Should().BeFalse();
+            window.ProcessingVisible.Should().BeTrue();
+            window.ProcessingText.Should().Be("Банк проверяет оплату…");
+            window.SpinnerRunning.Should().BeTrue();
+
+            api.Polls.Enqueue(Invoice("pending", 3, null));
+            await window.PollForTestAsync();
+            window.ProcessingVisible.Should().BeFalse("статус сменился — крутилки нет");
+            window.SpinnerRunning.Should().BeFalse();
+
+            api.Polls.Enqueue(Invoice("processing", 3, null));
+            await window.PollForTestAsync();
+            window.SpinnerRunning.Should().BeTrue();
+            api.Polls.Enqueue(Invoice("paid", 3, null, paidUntil: "2027-03-19"));
+            await window.PollForTestAsync();
+            window.SpinnerRunning.Should().BeFalse("после «Оплачено» бесконечных анимаций нет");
+            window.ProcessingVisible.Should().BeFalse();
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+
+        var api2 = new FakeBillingApi();
+        var window2 = Make(api2);
+        window2.Show();
+        await window2.LoadAsync();
+        await window2.CreateForTestAsync();
+        api2.Polls.Enqueue(Invoice("processing", 3, null));
+        await window2.PollForTestAsync();
+        window2.SpinnerRunning.Should().BeTrue();
+        window2.Close();
+        UiShot.Pump();
+        window2.SpinnerRunning.Should().BeFalse("закрыли окно — таймер крутилки остановлен");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("error")]
+    [InlineData("cancelled")]
+    public async Task ErrorOrCancelled_DimsQr_ShowsNoMoneyCharged_AndTryAgainMakesNewInvoice(string status)
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new FakeBillingApi();
+        var window = Make(api);
+        try
+        {
+            window.Show();
+            await window.LoadAsync();
+            await window.CreateForTestAsync();
+            api.Polls.Enqueue(Invoice(status, 3, null));
+            await window.PollForTestAsync();
+
+            window.QrDimmed.Should().BeTrue();
+            window.OverlayText.Should().Be("Оплата не прошла. Деньги не списаны");
+            window.OverlayButtonText.Should().Be("Попробовать снова");
+            window.NewInvoiceVisible.Should().BeTrue();
+            window.DoneVisible.Should().BeFalse();
+            window.SpinnerRunning.Should().BeFalse();
+            using (var shot = UiShot.Render(window))
+            using (var image = SKImage.FromBitmap(shot))
+            using (var data = image.Encode(SKEncodedImageFormat.Png, 90))
+            {
+                var dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "ui-actual");
+                Directory.CreateDirectory(dir);
+                File.WriteAllBytes(Path.Combine(dir, "subscription-" + status + ".png"), data.ToArray());
+            }
+
+            UiDrive.Click(window, UiDrive.ButtonByText(window, "Попробовать снова"));
+            UiShot.Settle(4);
+            window.IsPayPage.Should().BeTrue("новый счёт создан");
+            window.OverlayVisible.Should().BeFalse();
+            window.QrDimmed.Should().BeFalse();
+            api.Keys.Should().HaveCount(2).And.OnlyHaveUniqueItems("старый счёт не используется — новый ключ");
+        }
+        finally
+        {
+            window.Close();
             UiShot.Pump();
         }
     }

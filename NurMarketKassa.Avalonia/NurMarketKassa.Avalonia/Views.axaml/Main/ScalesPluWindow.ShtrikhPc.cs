@@ -505,7 +505,7 @@ public partial class ScalesPluWindow
         }
         catch (Exception ex)
         {
-            StatusText.Text = Tr.T($"Не удалось сохранить файл: {ex.Message}", $"Файлды сактоо мүмкүн болгон жок: {ex.Message}", $"Could not save the file: {ex.Message}", $"Dosya kaydedilemedi: {ex.Message}", $"Faylni saqlab bo'lmadi: {ex.Message}");
+            StatusText.Text = Tr.T($"Не удалось сохранить файл: {ServerOutageMonitor.FileFailureText(ex)}", $"Файлды сактоо мүмкүн болгон жок: {ServerOutageMonitor.FileFailureText(ex)}", $"Could not save the file: {ServerOutageMonitor.FileFailureText(ex)}", $"Dosya kaydedilemedi: {ServerOutageMonitor.FileFailureText(ex)}", $"Faylni saqlab bo'lmadi: {ServerOutageMonitor.FileFailureText(ex)}");
             return;
         }
         RememberSent(written, Array.Empty<int>());

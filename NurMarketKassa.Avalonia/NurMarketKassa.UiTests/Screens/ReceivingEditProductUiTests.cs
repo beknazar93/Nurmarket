@@ -143,6 +143,7 @@ public sealed class ReceivingEditProductUiTests : IDisposable
             UiShot.Settle(10);
             var tag = $"{width}x{height} {lang}";
             var card = RcvCards.Card(window, line);
+            RcvCards.Expand(card); // 2026-12-11: редкое — в раскрытой части строки (компактный вид приёмки)
             var button = EditButtons(card).Should().ContainSingle($"у товара склада кнопка есть ({tag})").Which;
             Avalonia.Automation.AutomationProperties.GetName(button).Should().StartWith(ReceivingCardEditor.ButtonText, "подсказка и имя для программ чтения — «Изменить товар»");
             button.BringIntoView();

@@ -20,10 +20,10 @@ public static class MarketplaceFeatureCards
 {
     public const string BotSeller = "bot_seller", BotBargain = "bot_bargain", Esf = "esf", Ekassa = "ekassa", ClientMailing = "client_mailing",
         OneCExport = "onec_export", FillBase = "fill_base", ShopQr = "shop_qr", PaymentQr = "payment_qr", ReceiptLink = "receipt_link", StockScan = "stock_scan",
-        Promotions = "promotions"; // 2026-11-27: «Конструктор акций» — код модуля из ТЗ (раздел 6); в public/modules его на 27.11 нет, работает по признаку promotions_v2
+        Promotions = "promotions", Coupons = "coupons"; // 2026-12-10: «Скидочные купоны» — встроенная функция (Builtin); 2026-11-27: «Конструктор акций» — код модуля из ТЗ (раздел 6); в public/modules его на 27.11 нет, работает по признаку promotions_v2
 
     /// <summary>Все коды таких карточек (для тестов и проверки полноты: значок, строка, страница, демо).</summary>
-    public static readonly string[] Ids = [BotSeller, BotBargain, Esf, Ekassa, ClientMailing, OneCExport, FillBase, ShopQr, PaymentQr, ReceiptLink, StockScan, Promotions];
+    public static readonly string[] Ids = [BotSeller, BotBargain, Esf, Ekassa, ClientMailing, OneCExport, FillBase, ShopQr, PaymentQr, ReceiptLink, StockScan, Promotions, Coupons];
 
     private enum Mode { Capability, Fiscal, Builtin, Service }
 
@@ -84,6 +84,15 @@ public static class MarketplaceFeatureCards
             () => T("Конструктор акций", "Акциялар конструктору", "Promotion builder", "Kampanya oluşturucu", "Aksiya konstruktori"),
             () => T("Акции создают владелец или администратор в программе владельца; функцию открывает сервер NurCRM", "Акцияларды ээси же администратор ээсинин программасында түзөт; функцияны NurCRM сервери ачат", "The owner or an administrator creates promotions in the owner's program; the NurCRM server opens the feature", "Kampanyaları sahip veya yönetici sahibin programında oluşturur; özelliği NurCRM sunucusu açar", "Aksiyalarni egasi yoki administrator egasining dasturida yaratadi; funksiyani NurCRM serveri ochadi"),
             Where, []),
+        // 2026-12-10 (просьба владельца): «Скидочные купоны» — входит в программу без доплаты; выдают владелец и администратор. Счётчик применений пока локальный (у каждой кассы свой).
+        new(Coupons, Mode.Builtin, null, MarketplaceGroup.Sales,
+            () => T("Скидочные купоны", "Арзандатуу купондору", "Discount coupons", "İndirim kuponları", "Chegirma kuponlari"),
+            () => T("Выдают владелец и администратор; печать — на чековый принтер кассы. Применения считает сервер",
+                "Купонду ээси жана администратор берет; басып чыгаруу — кассанын чек принтерине. Колдонууларды сервер эсептейт",
+                "Issued by the owner and administrators; printed on the till's receipt printer. The server counts the uses",
+                "Sahip ve yönetici verir; kasanın fiş yazıcısına yazdırılır. Kullanımları sunucu sayar",
+                "Egasi va administrator beradi; kassaning chek printerida chop etiladi. Qo'llanishlarni server sanaydi"),
+            Where, [Promotions]),
     ];
 
     private static readonly HashSet<string> IdSet = new(Ids, StringComparer.OrdinalIgnoreCase);
@@ -112,6 +121,8 @@ public static class MarketplaceFeatureCards
         return (Where(), string.Join("\n", steps.Select((s, i) => $"{i + 1}. {s}")));
     }
 
+    private static string Free() => T("Бесплатно", "Акысыз", "Free", "Ücretsiz", "Bepul");
+
     private static string Included() => T("Входит в программу", "Программага кирет", "Included in the program", "Programa dahil", "Dasturga kiradi");
 
     private static string PriceTbd() => T("Цена уточняется", "Баасы тактылууда", "Price to be confirmed", "Fiyat netleşiyor", "Narx aniqlanmoqda");
@@ -119,7 +130,7 @@ public static class MarketplaceFeatureCards
     private static string SupportPrice() => T("Цену называет поддержка", "Баасын колдоо айтат", "Support names the price", "Fiyatı destek söyler", "Narxni qo'llab-quvvatlash aytadi");
 
     /// <summary>Карточка — не модуль сервера (тест «без ответа сервера карточек-модулей нет» их пропускает).</summary>
-    public static bool IsLocalCardId(string itemId) => itemId.StartsWith("module:", StringComparison.Ordinal) && IsFeature(itemId["module:".Length..]);
+    public static bool IsLocalCardId(string itemId) => itemId.StartsWith("module:", StringComparison.Ordinal) && (IsFeature(itemId["module:".Length..]) || MarketplaceToolCards.IsTool(itemId["module:".Length..])); // 2026-12-11: + плитки бывших «Доп. функций»
 
     /// <summary>Добавить карточки, которых сервер как модули не знает. Сервер уже знает такой код — карточку соберёт MarketplaceModules.Append.</summary>
     internal static void Append(IList<MarketplaceItem> items, Action<string> run, string version)
@@ -145,7 +156,7 @@ public static class MarketplaceFeatureCards
                 : inPlan ? TariffGate.IncludedInPlanText
                 : def.Mode switch
                 {
-                    Mode.Builtin => Included(),
+                    Mode.Builtin => id == Coupons ? Free() : Included(), // 2026-12-10 (решение владельца): «Скидочные купоны» — бесплатно, без окна оплаты
                     Mode.Service => SupportPrice(),
                     Mode.Fiscal => active ? T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan") : price?.Label ?? PriceTbd(),
                     _ => T("Доступно", "Жеткиликтүү", "Available", "Kullanılabilir", "Mavjud"),

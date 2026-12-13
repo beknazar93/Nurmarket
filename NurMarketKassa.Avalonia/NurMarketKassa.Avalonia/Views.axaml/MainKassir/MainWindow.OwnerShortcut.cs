@@ -13,7 +13,8 @@ public partial class MainWindow
 
     private void StartOwnerShortcutWatch()
     {
-        if (AppMode.IsOwner || OperatingSystem.IsAndroid() || _ownerShortcutTimer is not null)
+        // 2026-12-10: на Android тоже — значок программы владельца по тарифу (OwnerIconHost)
+        if (AppMode.IsOwner || (OperatingSystem.IsAndroid() && OwnerShortcuts.IconPlatform is null) || _ownerShortcutTimer is not null)
             return;
         // раз в 20 с: тариф может прийти после открытия кассы или смениться на сервере; первый раз — после стартовых окон
         _ownerShortcutTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };

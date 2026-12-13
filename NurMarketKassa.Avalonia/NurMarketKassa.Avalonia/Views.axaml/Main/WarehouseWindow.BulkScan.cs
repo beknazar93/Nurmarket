@@ -114,6 +114,8 @@ public partial class WarehouseWindow
         pickFromList.Click += async (_, _) => await BulkPickFromListAsync().ConfigureAwait(true);
         var inputRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
         inputRow.Children.Add(_bulkScanBox);
+        // 2026-12-13 (владелец: массовая приёмка — «сканировать подряд»): камера не закрывается после кода, каждый код уходит в это поле (как скан + Enter).
+        inputRow.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_bulkScanBox, continuous: true));
         inputRow.Children.Add(pickFromList);
         var bulkOps = _bulkOpsPanel = BuildBulkOps(); // 2026-10-29: установить единицу / наценку / цену / количество у отмеченных строк (сворачивается кнопкой)
         inputRow.Children.Add(_bulkOpsToggle);
@@ -286,44 +288,29 @@ public partial class WarehouseWindow
         return panel;
     }
 
-    /// <summary>2026-10-24 (аудит, круг 8, С-2): шапка колонок над строками; ширины и отступы совпадают с line1 в BuildBulkRow
-    /// (36 галочка | 150 | * | кол-во 44+4+68+4+44 +8 отступ | 52), слева/справа — рамка и поля строки (1 + 10).
-    /// 2026-10-29: слева колонка галочек (действия над выбранными).</summary>
+    /// <summary>2026-10-24 (аудит, круг 8, С-2): шапка колонок над строками. 2026-12-11: колонки — как у компактной строки (RcvRowColumns), поля в строке без своих подписей —
+    /// подписи здесь: Название · Ед. · Закупка · Наценка % · Продажа · Кол-во · Сумма. Слева/справа — рамка и поля строки (1 + 10).</summary>
     private Control BuildBulkHeader()
     {
         TextBlock Cap(string text, int col, HorizontalAlignment align = HorizontalAlignment.Left)
         {
-            var t = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center };
+            var t = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(col == 0 ? 0 : 6, 0, 0, 0) };
             t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
             Grid.SetColumn(t, col);
             return t;
         }
-        var grid = BulkLine1Columns(new Grid { Margin = new Thickness(11, 0, 11, 4) });
-        grid.Children.Add(Cap(TrB("Штрихкод", "Штрихкод", "Barcode", "Barkod", "Shtrix-kod"), 1));
-        var nameCap = Cap(TrB("Название", "Аталышы", "Name", "Ad", "Nomi"), 2);
-        nameCap.Margin = new Thickness(8, 0, 0, 0);
+        var grid = new Grid { Margin = new Thickness(11, 0, 11, 2) };
+        RcvRowColumns(grid);
+        var nameCap = Cap(TrB("Название", "Аталышы", "Name", "Ad", "Nomi"), 1);
+        nameCap.Margin = new Thickness(6 + 30, 0, 0, 0); // под значком источника
         grid.Children.Add(nameCap);
-        var qtyCap = Cap(TrB("Кол-во", "Саны", "Qty", "Adet", "Soni"), 4, HorizontalAlignment.Center);
-        qtyCap.Margin = new Thickness(8, 0, 0, 0);
-        grid.Children.Add(qtyCap);
-        return grid;
-    }
-
-    /// <summary>2026-11-11 (жалоба владельца «наименование огромное»): колонки первой строки — одни и те же у шапки и у строки.
-    /// 36 галочка | штрихкод и сведения (звезда, 170…300) | название (звезда, 200…608 = 600 поле + 8 отступ) | 92 «Цены ▾» | 172 количество | 52 «✕» | свободное место.
-    /// Раньше название стояло в колонке «*» без предела и растягивалось на весь экран; свободное место теперь справа, а не внутри поля.</summary>
-    private static Grid BulkLine1Columns(Grid grid)
-    {
-        // 2026-11-12 (аудит Д-11): жёстких 300 + название «что осталось» не было: на узком окне владельца (1024–1280) названию доставались десятки пикселей. Теперь «код и сведения» и «название» —
-        // две равные звезды с пределами: код 170…300, название 200…608 — на узком окне делят место поровну (название не уже 200), на широком упираются в пределы, остаток — в свободную колонку справа.
-        // 2026-11-13: жалоба «в массовой загрузке наименование очень большое» — поле названия теперь не шире 440 px (колонка 448 с отступом 8), было 600.
-        grid.ColumnDefinitions.Add(new ColumnDefinition(36, GridUnitType.Pixel));
-        grid.ColumnDefinitions.Add(new ColumnDefinition(1000, GridUnitType.Star) { MinWidth = 170, MaxWidth = 300 });
-        grid.ColumnDefinitions.Add(new ColumnDefinition(1000, GridUnitType.Star) { MinWidth = 200, MaxWidth = 900 });
-        grid.ColumnDefinitions.Add(new ColumnDefinition(112, GridUnitType.Pixel)); // 2026-11-21: «упак. ▾» (способ приёмки) и «Цены ▾» рядом, в одной линии с названием и количеством
-        grid.ColumnDefinitions.Add(new ColumnDefinition(172, GridUnitType.Pixel));
-        grid.ColumnDefinitions.Add(new ColumnDefinition(52, GridUnitType.Pixel));
-        grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+        grid.Children.Add(Cap(TrB("Ед.", "Бир.", "Unit", "Birim", "Birlik"), 2));
+        grid.Children.Add(Cap(TrB("Закупка", "Сатып алуу", "Cost", "Alış", "Xarid"), 3));
+        grid.Children.Add(Cap(TrB("Наценка %", "Үстөк %", "Markup %", "Kâr %", "Ustama %"), 4));
+        grid.Children.Add(Cap(TrB("Продажа", "Сатуу", "Price", "Satış", "Sotuv"), 5));
+        grid.Children.Add(Cap(TrB("Кол-во", "Саны", "Qty", "Adet", "Soni"), 6, HorizontalAlignment.Center));
+        grid.Children.Add(Cap(TrB("Сумма", "Суммасы", "Total", "Tutar", "Summa"), 7, HorizontalAlignment.Right));
+        _rcvHeaderGrid = grid;
         return grid;
     }
 
@@ -609,9 +596,10 @@ public partial class WarehouseWindow
             "Seçili satır işlemleri için işaretle", "Tanlangan qatorlar uchun amallarga belgilash"));
 
         // Строка 1: галочка | код/вид | название | количество | ✕.
-        var barcode = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        // 2026-12-11 (владелец: «список товаров очень маленький»): штрихкод — мелкой подписью под названием в той же компактной строке (раньше отдельным этажом слева).
+        var barcode = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 0, 0, 0) }; // 2026-12-11: кегль не меньше 12 (DesignFloorsTests), было 11
         barcode.Bind(TextBlock.TextProperty, new Binding("Line.Barcode")); // 2026-12-03: штрихкод мог поменяться в карточке («✎ Изменить товар»)
-        barcode.Bind(TextBlock.ForegroundProperty, barcode.GetResourceObservable("BrushText"));
+        barcode.Bind(TextBlock.ForegroundProperty, barcode.GetResourceObservable("BrushTextSoft"));
         // 2026-11-11 (жалоба владельца «наименование огромное»): сведения о товаре — одним текстом в 1–2 строки рядом со штрихкодом
         // («На складе · остаток 10 → 12 · цена 110 · ед.: шт.»), а не стопкой из четырёх строк и кнопки: стопка делала строку ~100 px,
         // и поле названия тянулось на эту высоту.
@@ -645,25 +633,18 @@ public partial class WarehouseWindow
         priceToggle.HorizontalAlignment = HorizontalAlignment.Left;
         priceToggle.VerticalAlignment = VerticalAlignment.Center;
         priceToggle.IsVisible = false; // 2026-11-21: цены видны у всех строк приёмки
-        var codeCol = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         // 2026-11-21: у нового товара (неизвестный код, «+ Новый товар», «Из интернета») штрихкод вписывается и правится в самой карточке, только цифры (как колонка «Штрихкод» прежней таблицы);
         // у товара склада и общей базы CRM — подпись.
         var barcodeEditable = row.Line.Source is ReceivingSource.Unknown or ReceivingSource.Internet;
-        var barcodeBox = new TextBox { Watermark = BarcodeHintText, Height = 40, MinHeight = 40, FontSize = 13, VerticalContentAlignment = VerticalAlignment.Center, Tag = "barcode", IsVisible = barcodeEditable };
+        var barcodeBox = new TextBox { Watermark = BarcodeHintText, Width = 190, Height = 40, MinHeight = 40, FontSize = 13, VerticalContentAlignment = VerticalAlignment.Center, Tag = "barcode", IsVisible = barcodeEditable };
         barcodeBox.Bind(TextBox.TextProperty, new Binding("Line.Barcode") { Mode = BindingMode.TwoWay });
         BarcodeInput.Attach(barcodeBox, _ => true);
         HookReceivingCell(barcodeBox, row.Line);
-        barcode.IsVisible = !barcodeEditable;
+        // 2026-12-11: у нового товара правка штрихкода — в раскрытой части строки (barcodeBox), под названием остаётся подпись с кодом.
         // 2026-11-21: значок источника товара (склад / общая база CRM / неизвестный / из интернета) — первым в строке, как в прежней таблице приёмки (ReceivingSourceBadge, подсказка и имя для скринридера).
         var sourceBadge = new ReceivingSourceBadge { Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         sourceBadge.Bind(ReceivingSourceBadge.SourceProperty, new Binding("Line.Source"));
-        var barcodeStack = new StackPanel { Children = { barcodeBox, barcode } };
-        var codeLine = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-        Grid.SetColumn(barcodeStack, 1);
-        codeLine.Children.Add(sourceBadge);
-        codeLine.Children.Add(barcodeStack);
-        codeCol.Children.Add(codeLine);
-        codeCol.Children.Add(kind);
+        var kindHost = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 560, Margin = new Thickness(0, 0, 10, 6), Children = { kind } }; // «База · остаток · цена» — только в раскрытой строке
 
         // 2026-11-11: поле названия — одна строка высотой 40, по центру строки (раньше растягивалось на высоту левой колонки ~100 px
         // и на всю ширину колонки «*»; ширину теперь ограничивает колонка, BulkLine1Columns). Длинное название не переносится и не раздувает
@@ -671,8 +652,9 @@ public partial class WarehouseWindow
         var name = new TextBox
         {
             Watermark = TrB("Название товара *", "Товардын аталышы *", "Product name *", "Ürün adı *", "Mahsulot nomi *"), // 2026-11-12 (У-7): «*» — название обязательное (у нового товара); была потеряна
-            Height = 40,
-            MinHeight = 40, // стиль окна задаёт MinHeight 44 всем полям — для названия снимаем, иначе Height 40 не действует
+            Height = 30, // 2026-12-11: название и штрихкод друг под другом укладываются в 44 px — строка в одну линию (в сенсорном режиме TouchFit поднимает поле до 44)
+            MinHeight = 30, // стиль окна задаёт MinHeight 44 всем полям — для названия снимаем, иначе Height 30 не действует
+            Padding = new Thickness(8, 2, 6, 2),
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             AcceptsReturn = false,
@@ -690,8 +672,8 @@ public partial class WarehouseWindow
         }
         NameLook();
 
-        var minus = BulkButton("−", false, 44);
-        minus.Width = 44;
+        var minus = BulkButton("−", false, 40);
+        minus.Width = 40; // 2026-12-11: компактная строка — кнопки количества 40 px (в сенсорном режиме TouchFit поднимает до 44)
         minus.FontSize = 20; // 2026-11-21: «−» и «+» крупно и по центру кнопки
         minus.Padding = new Thickness(0);
         minus.Click += (_, _) =>
@@ -701,10 +683,10 @@ public partial class WarehouseWindow
             row.Line.Quantity = Math.Max(Math.Min(step, row.Line.Quantity), Math.Round(row.Line.Quantity - step, 3));
             RefreshBulkLastScan(row);
         };
-        var qty = new TextBox { Classes = { "digits" }, MinHeight = 44, Width = 68, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Tag = "qty" };
+        var qty = new TextBox { Classes = { "digits" }, MinHeight = 44, Width = 64, TextAlignment = TextAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Tag = "qty" };
         qty.Bind(TextBox.TextProperty, new Binding("Line.QtyInputText") { Mode = BindingMode.TwoWay, Converter = CommaDecimal });
-        var plus = BulkButton("+", false, 44);
-        plus.Width = 44;
+        var plus = BulkButton("+", false, 40);
+        plus.Width = 40;
         plus.FontSize = 20;
         plus.Padding = new Thickness(0);
         plus.Click += (_, _) =>
@@ -726,55 +708,34 @@ public partial class WarehouseWindow
 
         HookReceivingCell(name, row.Line);
         HookReceivingCell(qty, row.Line);
-        var line1 = BulkLine1Columns(new Grid());
-        // 2026-12-03 (отзыв клиента: «после приёмки долго ищешь тот же товар в Номенклатуре»): «✎ Изменить товар» — кнопка сразу за названием (та же карточка, что в «Склад → Товары»).
-        // В первой линии, чтобы карточка строки не становилась выше (на 1024×600 с подписью в ряду полей в список помещалась одна строка вместо двух). У новой строки и без права кнопки нет.
+        // 2026-12-03 (отзыв клиента: «после приёмки долго ищешь тот же товар в Номенклатуре»): «✎ Изменить товар» — та же карточка, что в «Склад → Товары».
+        // 2026-12-11: кнопка — в раскрытой части строки (в компактной линии места на неё нет). У новой строки и без права кнопки нет.
         var editBtn = BulkButton("✎", false, 44);
         editBtn.Width = 44;
         editBtn.Height = 44;
         editBtn.Padding = new Thickness(0);
         editBtn.FontSize = 18;
-        editBtn.Margin = new Thickness(6, 0, 0, 0);
         editBtn.Tag = "rcv-editproduct";
         ToolTip.SetTip(editBtn, ReceivingCardEditor.ButtonText + "\n" + ReceivingCardEditor.Hint);
         Avalonia.Automation.AutomationProperties.SetName(editBtn, ReceivingCardEditor.ButtonText + " " + row.Line.ProductName);
         editBtn.Click += (_, _) => _ = EditReceivingProductAsync(row.Line);
-        var nameHost = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(editBtn, 1);
-        nameHost.Children.Add(name);
-        nameHost.Children.Add(editBtn);
-        var col3 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { priceToggle } };
-        qtyBox.Margin = new Thickness(8, 0, 0, 0);
-        remove.Margin = new Thickness(8, 0, 0, 0);
-        Grid.SetColumn(pick, 0);
-        Grid.SetColumn(codeCol, 1);
-        Grid.SetColumn(nameHost, 2);
-        Grid.SetColumn(col3, 3);
-        Grid.SetColumn(qtyBox, 4);
-        Grid.SetColumn(remove, 5);
-        line1.Children.Add(pick);
-        line1.Children.Add(codeCol);
-        line1.Children.Add(nameHost);
-        line1.Children.Add(col3);
-        line1.Children.Add(qtyBox);
-        line1.Children.Add(remove);
 
         // Строка 2: единица | закупка | наценка % | продажа | авто | категория.
         // 2026-10-29 (жалоба владельца): у КАЖДОЙ строки есть единица, количество, закупка, наценка и цена продажи (единица и категория правятся у нового товара,
         // цены — у нового и у товара без цен; у товара склада с ценами — по кнопке «Цены»). Единицы — справочник UnitCatalog (шт, кг, г, л, мл, м, уп, пара…).
         // Наценка и «авто»: цена продажи считается от закупки по настройке автонаценки приёмки (ReceivingLineVm.EnableAutoSale / ReceivingPricing.AutoSalePrice).
-        var unitPicker = new UnitPickerBox { Width = 190, Value = row.Line.Unit, UseFlyout = true }; // 2026-11-22 (владелец: выбор единицы закрывал всё ниже): список всплывает поверх карточки
+        var unitPicker = new UnitPickerBox { Value = row.Line.Unit, UseFlyout = true, VerticalAlignment = VerticalAlignment.Center }; // 2026-11-22 (владелец: выбор единицы закрывал всё ниже): список всплывает поверх карточки
         unitPicker.PropertyChanged += (_, e) =>
         {
             if (e.Property == UnitPickerBox.ValueProperty && !string.Equals(unitPicker.Value, row.Line.Unit, StringComparison.Ordinal))
                 row.Line.Unit = unitPicker.Value;
         };
-        var purchase = BulkInput(TrB("Закупка *", "Сатып алуу *", "Cost *", "Alış *", "Xarid *"), 110, digits: true);
+        var purchase = BulkInput(TrB("Закупка *", "Сатып алуу *", "Cost *", "Alış *", "Xarid *"), double.NaN, digits: true); // 2026-12-11: ширину задаёт колонка компактной строки
         purchase.Bind(TextBox.TextProperty, new Binding("Line.PurchaseInputText") { Mode = BindingMode.TwoWay, Converter = CommaDecimal });
         // Наценка — по уходу из поля (иначе при вводе «25» поле переписывалось бы округлённым «25,03» на лету).
-        var markup = BulkInput(TrB("Наценка %", "Үстөк %", "Markup %", "Kâr %", "Ustama %"), 100, digits: true);
+        var markup = BulkInput(TrB("Наценка %", "Үстөк %", "Markup %", "Kâr %", "Ustama %"), double.NaN, digits: true);
         markup.Bind(TextBox.TextProperty, new Binding("Line.MarkupText") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus, Converter = CommaDecimal });
-        var sale = BulkInput(TrB("Продажа *", "Сатуу *", "Price *", "Satış *", "Sotuv *"), 110, digits: true);
+        var sale = BulkInput(TrB("Продажа *", "Сатуу *", "Price *", "Satış *", "Sotuv *"), double.NaN, digits: true);
         sale.Bind(TextBox.TextProperty, new Binding("Line.SalePriceText") { Mode = BindingMode.TwoWay, Converter = CommaDecimal });
         // 2026-10-28 (ДЕНЬГИ, «100.60» давало 10060): пока поле правят, в нём сырой набранный текст; по уходу из поля — нормальный показ («100,60»).
         purchase.Tag = "purchase"; // 2026-11-21: по тегам ячейку находит порядок Enter и фокус после скана (WarehouseWindow.ReceivingCards.cs)
@@ -831,10 +792,7 @@ public partial class WarehouseWindow
         };
         categoryRow.Children.Add(categoryPopup);
 
-        var unitHost = Labeled(TrB("Единица *", "Бирдик *", "Unit *", "Birim *", "Birlik *"), unitPicker);
-        var purchaseHost = Labeled(TrB("Закупка *", "Сатып алуу *", "Cost *", "Alış *", "Xarid *"), purchase);
-        var markupHost = Labeled(TrB("Наценка, %", "Үстөк, %", "Markup, %", "Kâr, %", "Ustama, %"), markup);
-        var saleHost = Labeled(TrB("Цена продажи *", "Сатуу баасы *", "Sale price *", "Satış fiyatı *", "Sotuv narxi *"), sale);
+        // 2026-12-11: единица, закупка, наценка и цена продажи стоят прямо в компактной строке (подписи — в шапке колонок над списком); на узком окне наценка уезжает в раскрытую часть (markupDetail).
         // 2026-11-27 (владелец: «при приёмке добавь возможность добавлять оптовую цену тоже»): необязательное поле «Оптовая цена» (пусто — оптовая цена товара не меняется).
         // Сразу видно в режиме «Опт», если цена уже задана или кассир раскрывал поле раньше (ReceivingWholesale.ShowField); иначе — кнопка «+ Опт. цена» (без фокуса, как остальные кнопки строки).
         // Порядок Enter/Tab: цена продажи → оптовая цена (если видна) → поле скана.
@@ -881,7 +839,7 @@ public partial class WarehouseWindow
         packBtn.Bind(Border.BackgroundProperty, packBtn.GetResourceObservable("BrushPanel")); // кнопка, а не бледная надпись
         packBtn.PointerPressed += ReceivingPackLink_PointerPressed;
         packBtn.Bind(Visual.IsVisibleProperty, new Binding("Line.PackLinkClickable"));
-        col3.Children.Insert(0, packBtn); // не отдельный ряд полей: известный товар не раздувается в высоту
+        var packHost = Labeled(" ", packBtn); // 2026-12-11: переключатель «шт / упак.» — в раскрытой части строки
         var genBtn = BulkButton(TrB("Сгенерировать штрихкод", "Штрихкод түзүү", "Generate barcode", "Barkod üret", "Shtrix-kod yaratish"), false);
         genBtn.DataContext = row.Line;
         genBtn.Tag = "rcv-genbar";
@@ -906,8 +864,12 @@ public partial class WarehouseWindow
         var extraHost = Labeled(" ", new WrapPanel { Orientation = Orientation.Horizontal, Children = { genBtn, netBtn, sizesBtn, batchBtn, carcassToggle } });
         foreach (var extra in new Control[] { genBtn, netBtn, sizesBtn, batchBtn, carcassToggle })
             extra.Margin = new Thickness(0, 0, 8, 0);
+        // 2026-12-11: «Сумма» — в самой компактной строке (колонка справа от количества); на узком окне колонки нет, сумма — в подписи раскрытой части.
+        var sumText = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        sumText.Classes.Add("num");
+        sumText.Bind(TextBlock.ForegroundProperty, sumText.GetResourceObservable("BrushText"));
         // Строка итогов карточки: размеры, изменение закупки, сумма и прибыль по строке — компактно, одной подписью.
-        var info = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(44, 0, 52, 4) };
+        var info = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(44, 0, 0, 4) };
         info.Bind(TextBlock.ForegroundProperty, info.GetResourceObservable("BrushTextSoft"));
         void Info()
         {
@@ -927,6 +889,7 @@ public partial class WarehouseWindow
             }
             if (l.NameRenamed)
                 parts.Add(l.NameWasHint);
+            sumText.Text = l.LineTotal > 0 ? NurMarketKassa.Services.MoneyText.Amount(l.LineTotal) : ""; // 2026-12-11: общий форматтер вместо ToString("N2") (NumberFormatRatchetTests)
             if (l.LineTotal > 0)
                 parts.Add(TrB("Сумма ", "Суммасы ", "Total ", "Tutar ", "Summa ") + l.LineTotal.ToString("N2"));
             // «Подробнее ▸» (запоминается): изменение закупки, прибыль с единицы и как посчитана цена — как подробные колонки прежней таблицы.
@@ -961,10 +924,15 @@ public partial class WarehouseWindow
             row.Line.PropertyChanged -= infoHandler;
             _rcvDetailsChanged -= detailsHandler;
         };
-        var line2 = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(44, 4, 52, 0) }; // 2026-11-11: слева — под галочкой (раньше 194 = под названием; при узком окне поля цен рвались по одному в строку)
-        foreach (var c in new Control[] { unitHost, purchaseHost, markupHost, saleHost, wholesaleHost, wholesaleAddHost, autoHost, piecesHost, categoryHost, extraHost })
+        // 2026-12-11: раскрытая часть строки — только редкое: сведения о товаре, штрихкод нового товара, «✎», способ приёма, «+ Опт. цена» / «Как у всех», категория, «Срок годности и партия» и т. п.
+        // Единица, закупка, наценка, цена продажи и количество — в самой строке. Margin слева — под названием (36 галочка).
+        var line2 = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(36, 6, 0, 0) };
+        var markupDetail = new StackPanel(); // на узком окне наценка переезжает сюда из линии (PlaceMarkup)
+        markupDetail.Children.Add(new TextBlock { Text = TrB("Наценка, %", "Үстөк, %", "Markup, %", "Kâr, %", "Ustama, %"), FontSize = 12, FontWeight = FontWeight.SemiBold, Margin = new Thickness(2, 0, 0, 2) });
+        markupDetail.IsVisible = false;
+        foreach (var c in new Control[] { kindHost, barcodeBox, editBtn, markupDetail, packHost, piecesHost, wholesaleHost, wholesaleAddHost, autoHost, categoryHost, extraHost })
         {
-            c.Margin = new Thickness(0, 0, 8, 6);
+            c.Margin = new Thickness(c.Margin.Left, c.Margin.Top, 10, 6);
             line2.Children.Add(c);
         }
         // Список категорий: все существующие (до 60 строк, дальше — набором текста), по набору — сужается; пусто — подсказка. Выбор — строка списка (крупная, для сенсора).
@@ -1045,36 +1013,124 @@ public partial class WarehouseWindow
                 categoryPopup.IsOpen = false;
         };
 
-        var error = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(44, 4, 0, 0) };
+        var error = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(36, 4, 0, 0) };
         error.Bind(TextBlock.ForegroundProperty, error.GetResourceObservable("BrushDanger"));
         error.Bind(TextBlock.TextProperty, new Binding(nameof(BulkScanRow.Error)));
         error.Bind(Visual.IsVisibleProperty, new Binding(nameof(BulkScanRow.HasError)));
 
+        // 2026-12-11 (владелец: «на больших экранах 3–4 товара, на маленьких один»): строка — ОДНА линия (≈ 52 px): галочка | название со штрихкодом под ним | единица | закупка | наценка | цена продажи | количество −/+ | сумма | «›» | «✕».
+        // Редкое — «База · остаток · цена», штрихкод нового товара, «✎», «+ Опт. цена», «Как у всех», «Срок годности и партия», категория, «шт/упак.» — в раскрытой части (details): строка раскрывается, когда в ней курсор,
+        // нажата «›», есть ошибка или предупреждение по цене, у нового товара пусто название, строка в режиме упаковок. Ввод с клавиатуры (скан → кол-во → Enter → закупка → …) идёт теми же полями с теми же тегами.
+        var line1 = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        RcvRowColumns(line1);
+        var nameCell = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        var nameStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, barcode } };
+        Grid.SetColumn(nameStack, 1);
+        nameCell.Children.Add(sourceBadge);
+        nameCell.Children.Add(nameStack);
+        var markupCell = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        markupCell.Children.Add(markup);
+        var more = BulkButton("›", false, 44);
+        more.Width = 44;
+        more.Height = 44;
+        more.Padding = new Thickness(0);
+        more.FontSize = 20;
+        more.Tag = "rcv-more";
+        more.Margin = new Thickness(6, 0, 0, 0);
+        Avalonia.Automation.AutomationProperties.SetName(more, TrB("Подробности строки", "Саптын чоо-жайы", "Line details", "Satır ayrıntıları", "Qator tafsilotlari"));
+        ToolTip.SetTip(more, TrB("Редкие поля строки: опт. цена, срок годности и партия, категория…", "Саптын сейрек талаалары: дүң баа, жарактуулук мөөнөтү жана партия, категория…",
+            "Rare line fields: wholesale price, expiry and batch, category…", "Satırın seyrek alanları: toptan fiyat, son kullanma ve parti, kategori…", "Qatorning kam uchraydigan maydonlari: ulgurji narx, yaroqlilik muddati va partiya, kategoriya…"));
+        remove.Margin = new Thickness(6, 0, 0, 0);
+        qtyBox.Margin = new Thickness(6, 0, 0, 0);
+        unitPicker.Margin = new Thickness(6, 0, 0, 0);
+        purchase.Margin = new Thickness(6, 0, 0, 0);
+        sale.Margin = new Thickness(6, 0, 0, 0);
+        var cells = new (Control Cell, int Col)[] { (pick, 0), (nameCell, 1), (unitPicker, 2), (purchase, 3), (markupCell, 4), (sale, 5), (qtyBox, 6), (sumText, 7), (more, 8), (remove, 9) };
+        foreach (var (cell, col) in cells)
+        {
+            Grid.SetColumn(cell, col);
+            line1.Children.Add(cell);
+        }
+
+        var details = new StackPanel();
+        details.Children.Add(line2);
+        details.Children.Add(carcassBlock); // 2026-11-26: блок «Выход мяса» (скрыт, пока не включён)
+        details.Children.Add(info);
+        details.Children.Add(error);
         var stack = new StackPanel();
         stack.Children.Add(line1);
-        stack.Children.Add(line2);
-        stack.Children.Add(carcassBlock); // 2026-11-26: блок «Выход мяса» (скрыт, пока не включён)
-        stack.Children.Add(info);
-        stack.Children.Add(error);
+        stack.Children.Add(details);
 
         var border = new Border
         {
             CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(10, 6),
-            Margin = new Thickness(0, 0, 0, 6),
+            Padding = new Thickness(10, 3),
+            Margin = new Thickness(0, 0, 0, 3),
             BorderThickness = new Thickness(1),
             Child = stack,
             DataContext = row,
         };
         border.Bind(Border.BorderBrushProperty, border.GetResourceObservable("BrushBorder"));
 
-        // Цены известного товара по кнопке «Цены» (у товара без цен они открыты сами).
-        var pricesOpen = false;
-        priceToggle.Click += (_, _) =>
+        // Раскрытая часть: нажатая «›» (pinned), курсор в строке (focusIn, пока её не свернули «›» — suppressed), либо строка сама просит места (ошибка, предупреждение по цене, пустое название нового товара, упаковки).
+        var pinned = false;
+        var suppressed = false;
+        var focusIn = false;
+        bool NeedsOpen()
         {
-            pricesOpen = !pricesOpen;
-            Look();
+            var l = row.Line;
+            return row.HasError || l.PackMode || l.IsBelowCost || l.PriceProblemText.Length > 0 || l.CarcassHasProblem
+                   || (row.IsNewProduct && string.IsNullOrWhiteSpace(l.ProductName));
+        }
+        bool Expanded() => pinned || NeedsOpen() || (focusIn && !suppressed);
+        void ApplyExpanded()
+        {
+            var open = Expanded();
+            if (details.IsVisible != open)
+                details.IsVisible = open;
+            more.Content = open ? "▴" : "›";
+            border.Classes.Set("rcv-open", open);
+        }
+        more.Click += (_, _) =>
+        {
+            if (Expanded())
+            {
+                pinned = false;
+                suppressed = true;
+            }
+            else
+                pinned = true;
+            ApplyExpanded();
         };
+        border.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != InputElement.IsKeyboardFocusWithinProperty)
+                return;
+            focusIn = border.IsKeyboardFocusWithin;
+            if (!focusIn)
+                suppressed = false;
+            ApplyExpanded();
+        };
+
+        void PlaceMarkup(bool inLine)
+        {
+            var target = inLine ? (Panel)markupCell : markupDetail;
+            if (ReferenceEquals(markup.Parent, target))
+                return;
+            (markup.Parent as Panel)?.Children.Remove(markup);
+            target.Children.Add(markup);
+            markup.Margin = inLine ? new Thickness(0) : new Thickness(0, 0, 0, 0);
+            markup.Width = inLine ? double.NaN : 100;
+            markupDetail.IsVisible = !inLine;
+        }
+        void ApplyDensity()
+        {
+            RcvApplyDensity(line1, _rcvDensity);
+            sumText.IsVisible = _rcvDensity == 0;
+            markupCell.IsVisible = _rcvDensity < 2;
+            PlaceMarkup(_rcvDensity < 2);
+            Info();
+        }
 
         void Look()
         {
@@ -1082,22 +1138,15 @@ public partial class WarehouseWindow
             border.Bind(Border.BackgroundProperty, border.GetResourceObservable(key));
             if (!string.Equals(unitPicker.Value, row.Line.Unit, StringComparison.Ordinal))
                 unitPicker.Value = row.Line.Unit;
-            var prices = true; // 2026-11-21: в приёмке цена закупки нужна у каждой строки (в накладной она своя) — поля цен видны и у товара склада; кнопки «Цены ▾» больше нет
             // Строка автонаценки: новая строка и строка без цен считаются по закупке сами (пока цену не вписали руками).
             // У товара склада с готовой ценой продажи автоматика не включается (цену не меняем молча), у нового и у товара без цены — включается.
-            if (prices && row.Line.SaleMode == SalePriceMode.None && (row.IsNewProduct || row.Line.SalePrice <= 0) && (row.Line.SalePrice <= 0 || !row.SaleEditedManually))
+            if (row.Line.SaleMode == SalePriceMode.None && (row.IsNewProduct || row.Line.SalePrice <= 0) && (row.Line.SalePrice <= 0 || !row.SaleEditedManually))
                 row.Line.EnableAutoSale();
-            line2.IsVisible = prices || row.IsNewProduct || row.Line.PackMode; // 2026-11-21: ряд полей — у нового товара, по «Цены ▾» и в режиме упаковок (там «шт/упак.»)
-            unitHost.IsVisible = prices || row.IsNewProduct; // 2026-11-21: единицу правят и у товара склада (как в прежней таблице приёмки)
             editBtn.IsVisible = ReceivingCardEditor.Offered(row.Line); // 2026-12-03
             categoryHost.IsVisible = row.IsNewProduct;
-            purchaseHost.IsVisible = prices;
-            markupHost.IsVisible = prices;
-            saleHost.IsVisible = prices;
-            autoHost.IsVisible = prices && row.Line.HasSaleMode;
-            priceToggle.Content = pricesOpen
-                ? TrB("Цены ▴", "Баалар ▴", "Prices ▴", "Fiyatlar ▴", "Narxlar ▴")
-                : TrB("Цены ▾", "Баалар ▾", "Prices ▾", "Fiyatlar ▾", "Narxlar ▾");
+            barcodeBox.IsVisible = barcodeEditable; // 2026-12-11: правка штрихкода нового товара — в раскрытой части
+            autoHost.IsVisible = row.Line.HasSaleMode;
+            ApplyExpanded();
         }
         PropertyChangedEventHandler handler = (_, e) =>
         {
@@ -1111,20 +1160,79 @@ public partial class WarehouseWindow
         {
             if (e.PropertyName is nameof(ReceivingLineVm.PackMode) or nameof(ReceivingLineVm.Unit) or null) // 2026-12-03: Unit — единицу поменяли в карточке товара
                 Look();
+            else
+                ApplyExpanded(); // 2026-12-11: ошибка или предупреждение по цене появились / ушли — раскрытая часть следует за ними
         };
+        Action densityHandler = ApplyDensity;
         border.AttachedToVisualTree += (_, _) =>
         {
             row.Line.PropertyChanged += packHandler;
             row.PropertyChanged += handler;
+            _rcvDensityChanged += densityHandler;
             NameLook();
             Look();
+            ApplyDensity();
         };
         border.DetachedFromVisualTree += (_, _) =>
         {
             row.PropertyChanged -= handler;
             row.Line.PropertyChanged -= packHandler;
+            _rcvDensityChanged -= densityHandler;
         };
         return border;
+    }
+
+    /// <summary>Колонки компактной строки приёмки (и шапки над списком): 0 галочка | 1 название | 2 единица | 3 закупка | 4 наценка | 5 цена продажи | 6 количество | 7 сумма | 8 «›» | 9 «✕».
+    /// Левый отступ ячейки 6 px — у самих ячеек.</summary>
+    private static void RcvRowColumns(Grid grid)
+    {
+        grid.ColumnDefinitions.Add(new ColumnDefinition(36, GridUnitType.Pixel));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MinWidth = 120 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition(124, GridUnitType.Pixel));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(94, GridUnitType.Pixel));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(RcvMarkupColumn, GridUnitType.Pixel));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(94, GridUnitType.Pixel));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(158, GridUnitType.Pixel));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(RcvSumColumn, GridUnitType.Pixel));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(50, GridUnitType.Pixel));
+        grid.ColumnDefinitions.Add(new ColumnDefinition(50, GridUnitType.Pixel));
+    }
+
+    private const double RcvMarkupColumn = 82;
+    private const double RcvSumColumn = 96;
+
+    /// <summary>Плотность строк по ширине списка: 0 — всё в линию; 1 — без суммы (она в раскрытой части); 2 — ещё и наценка в раскрытой части.</summary>
+    private static void RcvApplyDensity(Grid grid, int density)
+    {
+        if (grid.ColumnDefinitions.Count < 10)
+            return;
+        grid.ColumnDefinitions[4].Width = new GridLength(density < 2 ? RcvMarkupColumn : 0, GridUnitType.Pixel);
+        grid.ColumnDefinitions[7].Width = new GridLength(density == 0 ? RcvSumColumn : 0, GridUnitType.Pixel);
+    }
+
+    /// <summary>Ширина списка (ниже — пороги плотности): полная линия ≥ 1100, без суммы ≥ 1000 (поле названия при этом не уже ≈ 250 px), иначе без наценки. Порог чуть шире суммы колонок + названия 200.</summary>
+    private const double RcvFullWidth = 1100;
+    private const double RcvMidWidth = 1000;
+
+    private int _rcvDensity;
+    private event Action? _rcvDensityChanged;
+    private Grid? _rcvHeaderGrid;
+
+    private void SetReceivingDensity(double listWidth)
+    {
+        if (listWidth <= 0)
+            return;
+        var density = listWidth >= RcvFullWidth ? 0 : listWidth >= RcvMidWidth ? 1 : 2;
+        if (density == _rcvDensity && _rcvHeaderGrid is { } grid0 && grid0.ColumnDefinitions[7].Width.Value == (density == 0 ? RcvSumColumn : 0))
+            return;
+        _rcvDensity = density;
+        if (_rcvHeaderGrid is { } header)
+        {
+            RcvApplyDensity(header, density);
+            foreach (var cap in header.Children.OfType<TextBlock>())
+                cap.IsVisible = (Grid.GetColumn(cap) != 7 || density == 0) && (Grid.GetColumn(cap) != 4 || density < 2);
+        }
+        _rcvDensityChanged?.Invoke();
     }
 
     private sealed class JoinConverter : Avalonia.Data.Converters.IMultiValueConverter

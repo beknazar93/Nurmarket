@@ -616,7 +616,7 @@
                         <PathIcon Classes="header-icon" Data="{StaticResource IconMore}"/>
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Classes="header-menu-item"
+                                <MenuItem Tag="header-customer-display" Classes="header-menu-item"
                                           Header="{DynamicResource mainWindow.checkCustomerDisplayTooltip}"
                                           Command="{Binding Toolbar.CheckCustomerDisplayCommand}">
                                     <MenuItem.Icon>
@@ -682,14 +682,14 @@
                         </StackPanel>
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Classes="header-menu-item"
+                                <MenuItem Tag="shift-xreport" Classes="header-menu-item"
                                           Header="{DynamicResource shiftActions.xReport}"
                                           Click="XReport_Click">
                                     <MenuItem.Icon>
                                         <PathIcon Data="{StaticResource IconReceipt}" Width="18" Height="18"/>
                                     </MenuItem.Icon>
                                 </MenuItem>
-                                <MenuItem Classes="header-menu-item"
+                                <MenuItem Tag="shift-cashops" Classes="header-menu-item"
                                           Header="{DynamicResource csh.menu.cashOperation}"
                                           Command="{Binding SideMenu.OpenCashOperationCommand}">
                                     <MenuItem.Icon>
@@ -844,7 +844,9 @@
         <!-- Альтернативная раскладка "1С-стиль" (2026-09-06) — переключается в Настройках →
              Экран, см. UserPreferences.MainLayoutMode / MainWindow.RefreshLayoutMode. Видимость
              двух блоков всегда взаимоисключающая, задаётся из code-behind, не биндингом. -->
-        <mainKassir:OneCLayoutView x:Name="OneCLayout" Grid.Row="1" IsVisible="False"/>
+        <!-- 2026-12-10 (скорость запуска Android): вид «1С» создаётся кодом при первом показе (MainWindow.RefreshLayoutMode) — в обычной «Классике» он не нужен,
+             а 395 строк разметки строились при каждом запуске окна. Имя OneCLayout осталось у панели-места. -->
+        <Panel x:Name="OneCLayout" Grid.Row="1" IsVisible="False"/>
         <!-- Остальные раскладки (2026-09-28): «Табличная», «Карточки», «Минимал», «Профи» —
              создаются по выбору в Настройках → Экран (см. KassaLayouts / RefreshLayoutMode). -->
         <ContentControl x:Name="AltLayoutHost" Grid.Row="1" IsVisible="False"
@@ -862,16 +864,16 @@
                               HorizontalAlignment="Left"
                               VerticalAlignment="Bottom"
                               Margin="16"/>
-        <Panel Grid.RowSpan="2"
+        <!-- 2026-12-10 (скорость запуска Android): боковое меню (SideMenuView, 1831 строка разметки) создаётся кодом — в Windows сразу после разметки окна,
+             на Android позже, в простое после показа окна кассира (или при первом открытии ☰) — MainWindow.EnsureSideMenuView. -->
+        <Panel x:Name="SideMenuLayer"
+               Grid.RowSpan="2"
                ZIndex="200"
                IsVisible="{Binding IsSideMenuOpen}">
             <Border Background="#66000000"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
                     PointerPressed="OnSideMenuBackdropPressed"/>
-            <controls:SideMenuView DataContext="{Binding SideMenu}"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Stretch"/>
         </Panel>
 
         </Grid>

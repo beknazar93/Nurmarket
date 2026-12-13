@@ -17,13 +17,27 @@ internal static class CatalogVersionParser
         long? version = TryLong(payload, "catalogVersion", "catalog_version", "version");
         var lastModified = TryDate(payload, "lastModified", "last_modified", "updated_at", "modified_at");
 
+        // 2026-12-11 (ответ Умара 11.12, products/catalog-version/): products_total входит в маркер — товар удалили/добавили, а version вдруг та же, всё равно качаем.
+        // version может прийти строкой не из цифр (хэш) — тоже маркер.
+        var total = TryLong(payload, "products_total");
+        var totalSuffix = total is { } t ? "|" + t.ToString(CultureInfo.InvariantCulture) : "";
         if (version.HasValue)
         {
             return new CatalogVersionInfo
             {
                 CatalogVersion = version,
                 LastModified = lastModified,
-                Token = version.Value.ToString(CultureInfo.InvariantCulture),
+                Token = version.Value.ToString(CultureInfo.InvariantCulture) + totalSuffix,
+                Source = "meta",
+            };
+        }
+
+        if (payload.TryGetProperty("version", out var vText) && vText.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(vText.GetString()))
+        {
+            return new CatalogVersionInfo
+            {
+                LastModified = lastModified,
+                Token = vText.GetString()!.Trim() + totalSuffix,
                 Source = "meta",
             };
         }

@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using NurMarketKassa.Services;
+using NurMarketKassa.AvaloniaHost.Controls;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Settings;
 
@@ -17,7 +18,7 @@ public sealed class DebtPaymentSettingsCard : Border
     private readonly CheckBox _ownerCash;
     private readonly CheckBox _ownerTransfer;
     private readonly CheckBox _requireCode;
-    private readonly TextBlock _status = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private bool _suppress;
     private bool _saving;
 
@@ -32,11 +33,9 @@ public sealed class DebtPaymentSettingsCard : Border
         Padding = new Thickness(16); // 2026-11-19: как у всех карточек настроек (SettingsCard — 16), было 14
         IsVisible = TariffGate.CanUseDebtBasics; // 2026-12-03: приём оплаты долга есть и на «Старте»
         var stack = new StackPanel { Spacing = 6 };
-        stack.Children.Add(new TextBlock
-        {
+        stack.Children.Add(new ThemedText("NurFontBody") {
             Text = T("Оплата долга", "Карыз төлөө", "Debt payment", "Borç ödemesi", "Qarzni to'lash"),
-            Classes = { "SettingsCardTitle" }, FontSize = 14,
-        });
+            Classes = { "SettingsCardTitle" }, });
         stack.Children.Add(Hint(T("Как принимать оплату долга. Общие для всех касс и программы владельца; меняют владелец и администратор.",
             "Карыз төлөмүн кантип кабыл алуу. Бардык кассалар жана ээсинин программасы үчүн бирдей; ээси жана администратор өзгөртөт.",
             "How debt payments are taken. Shared by all tills and the owner app; the owner and administrators change it.",
@@ -50,12 +49,16 @@ public sealed class DebtPaymentSettingsCard : Border
             "Non-cash (card, transfer) — non-cash in the shift, not the drawer", "Nakitsiz (kart, havale) — vardiyada nakitsiz, çekmeceye değil",
             "Naqd emas (karta, o'tkazma) — smenada naqd emas, qutiga emas"));
 
-        stack.Children.Add(Sub(T("В программе владельца", "Ээсинин программасында", "In the owner app", "Sahip programında", "Egasining dasturida")));
+        var ownerSub = Sub(T("В программе владельца", "Ээсинин программасында", "In the owner app", "Sahip programında", "Egasining dasturida"));
+        stack.Children.Add(ownerSub);
         _ownerCash = Row(stack, T("Наличными «в руки» — без смены, касса не меняется", "Накталай «колго» — сменасыз, касса өзгөрбөйт",
             "Cash “in hand” — no shift, the till doesn't change", "Nakit «elden» — vardiyasız, kasa değişmez", "Naqd «qo'lga» — smenasiz, kassa o'zgarmaydi"));
         _ownerTransfer = Row(stack, T("Безналом (карта, перевод) — без смены", "Накталай эмес (карта, которуу) — сменасыз", "Non-cash (card, transfer) — no shift",
             "Nakitsiz (kart, havale) — vardiyasız", "Naqd emas (karta, o'tkazma) — smenasiz"));
 
+        // 2026-12-11 (схема «Старт»): программы владельца на «Старте» нет — подпункт и его два переключателя не показываем (значения на сервере не трогаем).
+        if (NurMarketKassa.Services.StartPlanPolicy.StrictStart && !NurMarketKassa.Services.AppMode.IsOwner)
+            ownerSub.IsVisible = _ownerCash.IsVisible = _ownerTransfer.IsVisible = false;
         stack.Children.Add(Sub(T("Доступ", "Кирүү", "Access", "Erişim", "Kirish")));
         _requireCode = Row(stack, T("Нужен код сотрудника для приёма оплаты", "Төлөм кабыл алуу үчүн кызматкердин коду керек", "An employee code is needed to take a payment",
             "Ödeme almak için personel kodu gerekir", "To'lov qabul qilish uchun xodim kodi kerak"));
@@ -102,14 +105,14 @@ public sealed class DebtPaymentSettingsCard : Border
 
     private TextBlock Hint(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
         return t;
     }
 
     private TextBlock Sub(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
+        var t = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushText"));
         return t;
     }
@@ -117,7 +120,7 @@ public sealed class DebtPaymentSettingsCard : Border
     private CheckBox Row(StackPanel stack, string text)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var label = new TextBlock { Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        var label = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("BrushText"));
         var check = new CheckBox { Classes = { "ToggleSwitch" }, VerticalAlignment = VerticalAlignment.Center };
         Avalonia.Automation.AutomationProperties.SetName(check, text);

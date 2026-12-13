@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Services;
@@ -48,9 +49,11 @@ public sealed record MockScene(string Title, IReadOnlyList<MockPart> Parts);
 public sealed record MockStep(string Caption, MockScene Scene);
 
 /// <summary>Запись реестра: шаги демонстрации и (необязательно) «Что получите» — ровно 3 пункта, заменяют Benefits карточки; у пакетов «Стандарта» ещё подробное
-/// «Что делает» (2–3 предложения с примером чисел; заменяет короткое описание из списка пакетов) и «Для кого» (если у карточки его нет).</summary>
+/// «Что делает» (2–3 предложения с примером чисел; заменяет короткое описание из списка пакетов) и «Для кого» (если у карточки его нет).
+/// 2026-12-11: HowTo — «Как начать» (3–6 шагов, заменяет прежние) и Inside — «Что внутри» (где в кассе; заменяет прежние) — у модулей-функций сервера (func:*), у которых своих страниц не было.</summary>
 internal sealed record MarketplaceDemoEntry(Func<IReadOnlyList<MockStep>> Steps, Func<IReadOnlyList<MarketplaceBenefit>>? Gains = null,
-    Func<string>? What = null, Func<IReadOnlyList<string>>? Audience = null);
+    Func<string>? What = null, Func<IReadOnlyList<string>>? Audience = null,
+    Func<IReadOnlyList<string>>? HowTo = null, Func<IReadOnlyList<string>>? Inside = null);
 
 /// <summary>Короткие конструкторы кадров — чтобы описание шага читалось как сам кадр. Подключать так: <c>using static NurMarketKassa.AvaloniaHost.Services.MockDsl;</c>.</summary>
 internal static class MockDsl
@@ -93,6 +96,8 @@ public static partial class MarketplaceDemos
         AddGroupB(map);
         AddGroupC(map);
         AddGroupD(map);
+        AddGroupTools(map); // 2026-12-11: плитки бывших «Доп. функций» (MarketplaceDemos.Tools.cs)
+        AddGroupFunc(map); // 2026-12-11: 11 модулей-функций сервера (func:*), после пакетов — «ИИ Нур» берёт кадры пакета «ИИ» (MarketplaceDemos.Func*.cs)
         AddGroupE(map); // 2026-11-26: бот, торг бота, ЭСФ, онлайн-ККМ, рассылки, 1С, «заполним базу», QR, электронный чек, сканер на складе
         return map;
     }
@@ -132,10 +137,37 @@ public static partial class MarketplaceDemos
                 item.LongDescription = longText;
             if (item.Audience.Count == 0 && entry.Audience is { } audience && audience() is { Count: > 0 } who)
                 item.Audience = who;
+            if (entry.HowTo is { } howTo && howTo() is { Count: > 0 } steps)
+                item.HowTo = steps;
+            if (entry.Inside is { } inside && inside() is { Count: > 0 } list2)
+                item.Features = list2;
         }
         catch (Exception ex)
         {
             PosLogger.Log($"Маркетплейс: демонстрация «{key}» не собралась: {ex.Message}", "WARNING");
+        }
+        FillGaps(item);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex StepNumber = new(@"^\s*\d+\.\s*", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>2026-12-11 (замечание владельца: «у плиток нет инструкции и „что внутри“ — единая схема страницы»): у страницы с демонстрацией, где «Что внутри» короче трёх пунктов, — пункты берутся из подписей
+    /// шагов демонстрации (каждая — конкретное место и действие в кассе, на языке программы), а «Как начать» короче трёх шагов дополняется шагом «Что вы увидите» из последнего кадра демонстрации.</summary>
+    private static void FillGaps(MarketplaceItem item)
+    {
+        if (item.MockDemo.Count < 3)
+            return;
+        var captions = item.MockDemo.Select(s => StepNumber.Replace(s.Caption, "").Trim()).Where(c => c.Length > 0).ToList();
+        if (item.Features.Count < 3)
+            item.Features = item.Features.Concat(captions).Distinct().Take(6).ToList();
+        if (item.HowTo.Count < 3)
+        {
+            var steps = item.HowTo.ToList();
+            var last = captions[^1];
+            steps.Add(Tr.T($"Что вы увидите: {last}", $"Эмне көрөсүз: {last}", $"What you will see: {last}", $"Göreceğiniz: {last}", $"Ko'radigan narsangiz: {last}"));
+            if (steps.Count < 3)
+                steps.Insert(steps.Count - 1, Tr.T($"Начните здесь: {captions[0]}", $"Мындан баштаңыз: {captions[0]}", $"Start here: {captions[0]}", $"Buradan başlayın: {captions[0]}", $"Shu yerdan boshlang: {captions[0]}"));
+            item.HowTo = steps;
         }
     }
 }

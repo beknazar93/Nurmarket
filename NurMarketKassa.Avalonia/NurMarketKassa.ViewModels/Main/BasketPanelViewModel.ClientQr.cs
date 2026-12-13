@@ -312,11 +312,11 @@ public sealed partial class BasketPanelViewModel
                 "Aloqa yo'q: mijoz kassa xotirasidan olindi. ") + text;
 
         if (!loyaltyOn)
-            text += Tr.T(" Бонусы выключены — включаются в Маркетплейс → Доп. функции → «Программа лояльности».",
-                " Бонустар өчүк — «Маркетплейс → Кошумча функциялар → Лоялдуулук программасы» бөлүмүндө күйгүзүлөт.",
-                " Bonus points are off — turn them on in Marketplace → Extras → “Loyalty program”.",
-                " Puanlar kapalı — «Pazar yeri → Ek özellikler → Sadakat programı» bölümünden açılır.",
-                " Bonuslar o'chirilgan — «Marketpleys → Qo'shimcha funksiyalar → Sodiqlik dasturi» bo'limida yoqiladi.");
+            text += Tr.T(" Бонусы выключены — включаются в Маркетплейсе — плитка «Программа лояльности».",
+                " Бонустар өчүк — Маркетплейсте «Лоялдуулук программасы» плиткасында күйгүзүлөт.",
+                " Bonus points are off — turn them on in the Marketplace — the “Loyalty program” tile.",
+                " Puanlar kapalı — Pazaryerinde «Sadakat programı» karosundan açılır.",
+                " Bonuslar o'chirilgan — Marketpleysda «Sodiqlik dasturi» kartochkasida yoqiladi.");
         else if (created)
             text += Tr.T(" Бонусы начислятся при оплате.", " Бонус төлөгөндө кошулат.", " Points will be earned at payment.",
                 " Puanlar ödemede kazanılacak.", " Bonuslar to'lovda beriladi.");

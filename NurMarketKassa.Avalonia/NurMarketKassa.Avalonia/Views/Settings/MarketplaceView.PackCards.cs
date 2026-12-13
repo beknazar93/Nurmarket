@@ -87,7 +87,7 @@ public partial class MarketplaceView
                 openAction: () => System.Threading.Tasks.Task.CompletedTask,
                 unlocked: TariffGate.HasPack(slug),
                 onUnlockClick: (_, _) => UnlockPack(slug, title),
-                priceLabel: TariffGate.PackPriceLabel);
+                priceLabel: TariffGate.PackPriceLabelFor(slug));
             _packCards.Add(card);
             ExtrasWrapPanel.Children.Add(card);
         }
@@ -196,7 +196,7 @@ public partial class MarketplaceView
             },
             unlocked: TariffGate.CanUseTelegramBot,
             onUnlockClick: TelegramBotUnlockButton_Click,
-            priceLabel: TariffGate.PackPriceLabel);
+            priceLabel: TariffGate.PackPriceLabelFor("telegram"));
 
         ExtrasWrapPanel.Children.Add(_telegramBotCard);
     }
@@ -267,7 +267,7 @@ public partial class MarketplaceView
             },
             unlocked: TariffGate.CanUseShiftAnalytics,
             onUnlockClick: ShiftAnalyticsUnlockButton_Click,
-            priceLabel: TariffGate.PackPriceLabel);
+            priceLabel: TariffGate.PackPriceLabelFor("shiftstats"));
 
         ExtrasWrapPanel.Children.Add(_shiftAnalyticsCard);
     }
@@ -332,7 +332,8 @@ public partial class MarketplaceView
                 return System.Threading.Tasks.Task.CompletedTask;
             },
             unlocked: TariffGate.LabelEditorAvailable, // 2026-11-28: «Стандарт» — входит, «Старт» — платный (addon kassa-labeleditor или ключ)
-            onUnlockClick: LabelEditorUnlockButton_Click);
+            onUnlockClick: LabelEditorUnlockButton_Click,
+            priceLabel: TariffGate.ActivateLabelFor("labeleditor"));
 
         ExtrasWrapPanel.Children.Add(_labelEditorCard);
     }
@@ -365,8 +366,8 @@ public partial class MarketplaceView
             owner,
             Tr.T("Редактор этикетки активирован", "Этикетка редактору иштетилди", "Label editor activated", "Etiket düzenleyici etkinleştirildi", "Yorliq muharriri faollashtirildi"),
             Tr.T(
-                "Теперь доступен редактор этикеток — Маркетплейс → Доп. функции или Склад → Товары.",
-                "Эми этикетка редактору жеткиликтүү — Маркетплейс → Кошумча функциялар же Кампа → Товарлар.", "The label editor is now available — Marketplace → Extras or Warehouse → Products.", "Etiket düzenleyici artık kullanılabilir — Mağaza → Ek özellikler veya Depo → Ürünler.", "Endi yorliq muharriri mavjud — Bozor → Qo'shimcha funksiyalar yoki Ombor → Mahsulotlar."),
+                "Теперь доступен редактор этикеток — Маркетплейс или Склад → Товары.",
+                "Эми этикетка редактору жеткиликтүү — Маркетплейс же Кампа → Товарлар.", "The label editor is now available — Marketplace or Warehouse → Products.", "Etiket düzenleyici artık kullanılabilir — Mağaza veya Depo → Ürünler.", "Endi yorliq muharriri mavjud — Bozor yoki Ombor → Mahsulotlar."),
             PosAlertKind.Success);
     }
 
@@ -731,7 +732,7 @@ public partial class MarketplaceView
             var unlockButton = new Button
             {
                 Classes = { "btn-secondary" },
-                Content = priceLabel ?? Tr.T("🔒 Активировать — 1500 сом", "🔒 Активдештирүү — 1500 сом", "🔒 Activate — 1500 som", "🔒 Etkinleştir — 1500 som", "🔒 Faollashtirish — 1500 so'm"),
+                Content = priceLabel ?? TariffGate.ActivateLabelFor(""), // 2026-12-10: вшитых 1500 сом больше нет — цена только серверная, иначе «цена у менеджера»
                 Height = 32,
                 Padding = new Thickness(14, 4),
                 HorizontalAlignment = HorizontalAlignment.Left,

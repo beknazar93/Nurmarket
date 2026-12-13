@@ -9,3 +9,4 @@ NurMarketLan            # %LOCALAPPDATA%\NurMarketLan\peers: реестр сос
 NurMarketShared         # %APPDATA%\NurMarketShared\{компания}\: имя компании уже в пути, смена компании чужих файлов не показывает
 unsent-receipts        # папка внутри data (уже в реестре): копии неотправленных чеков
 peers                   # %LOCALAPPDATA%\NurMarketLan\peers: список соседних касс этого ПК, не данные компании
+disk-low-warned         # 2026-12-11: метка «уже предупреждали о нехватке места» (RenderInfo), раз в сутки на этом ПК, не данные компании

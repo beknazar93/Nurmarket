@@ -253,6 +253,7 @@ public sealed class QuickLabelsView : UserControl
             InnerLeftContent = SoftIcon("magnify", 16, new Thickness(10, 0, 4, 0)),
         };
         Mark(_search, "QuickSearch", (string)_search.Watermark!);
+        _search.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_search, size: 36); // 2026-12-13: камера — в поле поиска/скана (код + Enter)
         _search.TextChanged += (_, _) => { _searchTimer.Stop(); _searchTimer.Start(); };
         _search.KeyDown += (_, e) =>
         {
@@ -287,6 +288,8 @@ public sealed class QuickLabelsView : UserControl
         bulkRow.Children.Add(copiesCaption);
         bulkRow.Children.Add(_copiesBox);
         bulkRow.Children.Add(_bulkAdd);
+        // 2026-12-13: «подряд» — каждый код с камеры сразу добавляется копиями в список (как строка в «Массовом добавлении»).
+        bulkRow.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(null, continuous: true, size: 44) { SinkOverride = code => BulkAdd(code), Margin = new Thickness(8, 0, 0, 6) });
         _listTitle = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         Bind(_listTitle, TextBlock.ForegroundProperty, "BrushText");
         _clear = Ghost(T("Очистить", "Тазалоо", "Clear", "Temizle", "Tozalash"));

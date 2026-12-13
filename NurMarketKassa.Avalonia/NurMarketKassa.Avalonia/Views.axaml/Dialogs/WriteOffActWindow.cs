@@ -77,6 +77,7 @@ public sealed class WriteOffActWindow : Window
             Watermark = Tr.T("Штрихкод или название товара — добавить в акт", "Штрихкод же товардын аталышы — актыга кошуу", "Barcode or product name — add to the document",
                 "Barkod veya ürün adı — belgeye ekle", "Shtrix-kod yoki mahsulot nomi — aktga qo'shish"),
         });
+        _search.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_search, size: 36); // 2026-12-13: камера — в поле скана (код + Enter)
         _search.TextChanged += (_, _) => ShowResults();
         _search.KeyDown += (_, e) =>
         {

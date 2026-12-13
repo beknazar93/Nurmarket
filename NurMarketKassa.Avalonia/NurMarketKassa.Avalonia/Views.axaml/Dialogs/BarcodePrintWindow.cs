@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -116,6 +116,7 @@ public sealed partial class BarcodePrintView : UserControl
     private readonly ScrollViewer _scroll;
     private readonly WrapPanel _cardsPanel;
     private readonly TextBlock _emptyText;
+    private readonly Button _emptyResetButton; // 2026-12-11: «Показать все товары» в пустом списке
     private readonly Button _prevButton, _nextButton;
     private readonly TextBlock _pagerText;
     private readonly TextBlock _status;
@@ -407,6 +408,7 @@ public sealed partial class BarcodePrintView : UserControl
             InnerLeftContent = Icon("magnify", 16, 10, 0, 4, 0),
         };
         Avalonia.Automation.AutomationProperties.SetName(_search, (string)_search.Watermark!);
+        _search.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_search, size: 36); // 2026-12-13: камера — в поле поиска/скана (код + Enter)
         _search.TextChanged += (_, _) => { if (_restoring || _scanClearing) return; _searchTimer.Stop(); _searchTimer.Start(); };
         _search.KeyDown += (_, e) =>
         {
@@ -714,7 +716,15 @@ public sealed partial class BarcodePrintView : UserControl
         Use(_emptyText, TextBlock.ForegroundProperty, "BrushTextSoft");
         // 2026-11-11: список карточек не даёт родителю желаемой ширины (WidthFreeHost) — раньше ширина ряда карточек (колонки × ширина) становилась желаемой шириной вкладки,
         // и обёртка масштаба раздела (LayoutTransformControl) сужала/раздувала всю область ступенями (видео «у.mp4»).
-        var gridHost = new WidthFreeHost { Child = new Grid { Children = { _scroll, _emptyText } } };
+        // 2026-12-11 (фото владельца: «Ничего не найдено» после «Обновить» — каталог есть, а запомненный с прошлого раза фильтр скрыл всё): кнопка снять все фильтры прямо под текстом.
+        _emptyResetButton = Ghost(T("Показать все товары", "Бардык товарларды көрсөтүү", "Show all products", "Tüm ürünleri göster", "Barcha mahsulotlarni ko'rsatish"));
+        _emptyResetButton.MinHeight = 44;
+        _emptyResetButton.HorizontalAlignment = HorizontalAlignment.Center;
+        _emptyResetButton.VerticalAlignment = VerticalAlignment.Top;
+        _emptyResetButton.Margin = new Thickness(24, 130, 24, 0);
+        _emptyResetButton.IsVisible = false;
+        _emptyResetButton.Click += (_, _) => ResetAllFilters();
+        var gridHost = new WidthFreeHost { Child = new Grid { Children = { _scroll, _emptyText, _emptyResetButton } } };
 
         _prevButton = Ghost("‹");
         _prevButton.MinWidth = 52;

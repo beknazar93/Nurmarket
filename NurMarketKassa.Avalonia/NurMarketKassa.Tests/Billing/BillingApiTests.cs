@@ -324,17 +324,80 @@ public sealed class BillingApiTests : IDisposable
     }
 
     [Fact]
-    public void ParseConfig_ReadsPeriodsPriceYearAndLocalizedName_AndInvoiceReadsPeriod()
+    public void ParseConfig_ReadsLocalizedPlanName_AndIgnoresOldPriceYear()
     {
-        using var doc = System.Text.Json.JsonDocument.Parse("""{"available":true,"mode":"test","months":[1,3,6,12],"current_plan":"standard","plans":[{"code":"mini","name":{"ru":"Мини","en":"Mini"},"price_month":"500.00","price_year":"5000.00"},{"code":"standard","price_month":"3600.00","price_year":"36000.00"}],"periods":["month","year"],"year_paid_months":10}""");
+        using var doc = System.Text.Json.JsonDocument.Parse("""{"available":true,"mode":"test","months":[1,3,6,12],"current_plan":"standard","plans":[{"code":"mini","name":{"ru":"Мини","en":"Mini"},"price_month":"500.00","price_year":"4800.00"},{"code":"standard","price_month":"3600.00"}],"periods":["month","year"],"year_paid_months":9.6}""");
         var config = BillingParser.ParseConfig(doc.RootElement);
-        config.CanPayYear.Should().BeTrue();
-        config.YearPaidMonths.Should().Be(10);
-        config.Plans[0].PriceYear.Should().Be(5000m);
         config.Plans[0].Name.Should().Be("Мини");
-        using var inv = System.Text.Json.JsonDocument.Parse("""{"invoice_id":"i1","status":"pending","period":"year","months":12,"amount":"36030.00","lines":[{"title":"Скидка (год = 10 месяцев)","amount":"-7200.00"}]}""");
-        var invoice = BillingParser.ParseInvoice(inv.RootElement);
-        invoice.Period.Should().Be("year");
-        invoice.Lines.Single().Title.Should().Contain("год = 10 месяцев");
+        config.HasTermPrices.Should().BeFalse("нет plans[].prices — сервер старый; price_year и year_paid_months (9.6) не используются");
+        config.TermsFor("standard").Should().Equal(1);
+        config.TermPrice("standard", 1).Should().Be(3600m);
+        config.TermPrice("standard", 12).Should().BeNull("свои расчёты скидок не делаем");
+    }
+
+    private const string TermsConfig = """
+        {"available":true,"mode":"live","bank_fee":"30.00","months":[1,3,6,12],"current_plan":"standard","valid_until":"2026-12-19",
+        "plans":[{"code":"start","price_month":"1300.00","price_year":"12480.00","prices":{"1":"1300.00","3":"3705.00","6":"7020.00","12":"12480.00"}},
+                 {"code":"standard","price_month":3600,"prices":{"1":3600,"3":"10260.00","6":"19440.00","12":"34560.00"}},{"code":"custom","price_month":"1500.00"}],
+        "period_discounts":{"3":5,"6":10,"12":20},"gift_months":{"12":1},"year_paid_months":9.6,"periods":["month","year"]}
+        """;
+
+    [Fact]
+    public void ParseConfig_ReadsTermPricesDiscountsAndGift()
+    {
+        var config = BillingParser.ParseConfig(J(TermsConfig));
+        config.HasTermPrices.Should().BeTrue();
+        config.TermsFor("standard").Should().Equal(1, 3, 6, 12);
+        config.TermPrice("standard", 1).Should().Be(3600m);
+        config.TermPrice("standard", 3).Should().Be(10260m, "готовая цена срока со скидкой, без комиссии");
+        config.TermPrice("standard", 12).Should().Be(34560m);
+        config.TermPrice("start", 6).Should().Be(7020m);
+        config.DiscountPercent(1).Should().Be(0m);
+        config.DiscountPercent(3).Should().Be(5m);
+        config.DiscountPercent(6).Should().Be(10m);
+        config.DiscountPercent(12).Should().Be(20m);
+        config.GiftFor(12).Should().Be(1);
+        config.GiftFor(3).Should().Be(0);
+        config.TermsFor("custom").Should().Equal(new[] { 1 }, "у тарифа без prices — только месяц");
+        config.TermPrice("custom", 1).Should().Be(1500m);
+        config.TermsFor("нет такого").Should().Equal(1);
+    }
+
+    [Fact]
+    public void ParseConfig_WithoutPrices_FallsBackToOneMonth_AndDiscountsAreEmpty()
+    {
+        var config = BillingParser.ParseConfig(J("""{"available":true,"mode":"live","months":[1,3,6,12],"current_plan":"standard","plans":[{"code":"standard","price_month":"3600.00"}]}"""));
+        config.HasTermPrices.Should().BeFalse();
+        config.PeriodDiscounts.Should().BeNull();
+        config.GiftMonths.Should().BeNull();
+        config.TermsFor("standard").Should().Equal(1);
+        config.DiscountPercent(12).Should().Be(0m);
+        config.GiftFor(12).Should().Be(0);
+        config.TermPrice("standard", 1).Should().Be(3600m);
+    }
+
+    [Fact]
+    public void ParseConfig_BrokenPricesAreSkipped()
+    {
+        var config = BillingParser.ParseConfig(J("""{"available":true,"plans":[{"code":"standard","price_month":"3600.00","prices":{"1":"3600.00","x":"1","3":"не число","6":null,"12":"34560.00"}}],"period_discounts":[],"gift_months":"1"}"""));
+        config.TermsFor("standard").Should().Equal(1, 12);
+        config.PeriodDiscounts.Should().BeNull();
+        config.GiftMonths.Should().BeNull();
+    }
+
+    [Fact]
+    public void Invoice_ReadsDiscountPercentGiftAndExtendMonths_AndServerLines()
+    {
+        var invoice = BillingParser.ParseInvoice(J("""{"invoice_id":"i1","status":"pending","months":12,"discount_percent":20,"gift_months":1,"extend_months":13,"amount":"34590.00","bank_fee":"30.00", "lines":[{"title":"Подписка NurCRM, 12 мес.","amount":"43200.00"},{"title":"Скидка 20% за 12 мес.","amount":"-8640.00"},{"title":"Комиссия банка — 30 сом","amount":"30.00"}]}"""));
+        invoice.DiscountPercent.Should().Be(20m);
+        invoice.GiftMonths.Should().Be(1);
+        invoice.ExtendMonths.Should().Be(13);
+        invoice.Months.Should().Be(12);
+        invoice.Amount.Should().Be(34590m);
+        invoice.Lines.Select(l => l.Title).Should().Contain("Скидка 20% за 12 мес.");
+        var old = BillingParser.ParseInvoice(J("""{"invoice_id":"i2","status":"pending","months":3,"amount":"10830.00"}"""));
+        old.DiscountPercent.Should().BeNull();
+        old.GiftMonths.Should().BeNull();
+        old.ExtendMonths.Should().BeNull();
     }
 }

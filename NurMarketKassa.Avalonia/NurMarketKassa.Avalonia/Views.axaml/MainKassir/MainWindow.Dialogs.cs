@@ -474,6 +474,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
 
         if (dialog.IsExpense && !_viewModel.Basket.HasItems)
         {
+            // 2026-12-12 (решение владельца, аудит 12.12): «Расход» при пустом чеке (это то же «Изъятие») бесплатен на всех тарифах — деньги из ящика всегда с записью в смену.
             // 2026-10-04, ТЗ 1.17.48 P0-2: изъятие не больше наличных в кассе и с подтверждением «станет».
             var amount = (decimal)(dialog.Price * dialog.Quantity);
             if (CashWithdrawalGuard.Refusal(amount) is { } refusal)
@@ -536,6 +537,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
             return;
         }
 
+        // 2026-12-12 (решение владельца, аудит 12.12): «Внесение / изъятие» бесплатно на всех тарифах — учёт денег смены не продаётся (иначе «должно быть в ящике» не сходится).
         var dialog = new NewOperationDialog(isDeposit: true);
         if (await PosDialogHost.ShowAsync(dialog, this).ConfigureAwait(true) != true
             || dialog.ResultOperation is not { } op)

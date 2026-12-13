@@ -383,6 +383,27 @@ public static partial class LabelScaleStore
         return false;
     }
 
+    /// <summary>2026-12-13 (аудит 13.12, п. 1): сколько весов записать в снимок «как было до схемы «Старт»»: максимум из списка этой программы и файлов label-scales.json кассы и владельца
+    /// (до 1.18.0 весы вели из кассы, потом из программы владельца — у обеих файлы свои, а снимок теперь у каждой программы тоже свой). Чужие файлы только читаются, ничего не меняется.</summary>
+    public static int CountForSnapshot()
+    {
+        var count = Model.Scales.Count;
+        foreach (var folder in new[] { "NurMarketKassa", "NurMarketOwner" })
+        {
+            try
+            {
+                var path = FilePath(folder);
+                if (File.Exists(path) && JsonSerializer.Deserialize<FileModel>(File.ReadAllText(path), Json)?.Scales is { } scales)
+                    count = Math.Max(count, scales.Count);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"Весы: число весов для снимка — файл {folder} не прочитан ({ex.Message}).", "WARNING");
+            }
+        }
+        return count;
+    }
+
     // 2026-12-03: галочка «по умолчанию» у новых весов не значит, что весами пользовались (иначе льготу получили бы все).
     private static bool IsConfigured(LabelScaleProfile s) => !string.IsNullOrWhiteSpace(s.Ip) || s is { AutoSend: true, AutoSendByDefault: false } || s.SentPlus?.Count > 0;
 

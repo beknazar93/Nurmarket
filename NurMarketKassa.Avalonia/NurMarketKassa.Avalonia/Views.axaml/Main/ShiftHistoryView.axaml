@@ -95,7 +95,8 @@
 
                     <!-- 2026-10-31 (стресс-тест 1.17.68, п. 9): сервер не ответил — вместо пустой таблицы «Нет связи» и «Повторить».
                          2026-11-12 (Д-4): отдельной строкой под заголовком таблицы (раньше стояла на одной строке с ним и в ky наезжала на заголовок). -->
-                    <Border Grid.Row="1" Margin="0,0,0,12" Padding="12,8" CornerRadius="8"
+                    <StackPanel Grid.Row="1">
+                    <Border Margin="0,0,0,12" Padding="12,8" CornerRadius="8"
                             Background="{DynamicResource BrushDangerSoft}"
                             IsVisible="{ReflectionBinding ServerOffline}">
                         <Grid ColumnDefinitions="*,Auto">
@@ -104,6 +105,13 @@
                             <Button Grid.Column="1" Content="{ReflectionBinding RetryText}" Command="{ReflectionBinding RefreshCommand}" Classes="sec-outline" Height="40" Padding="14,0"/>
                         </Grid>
                     </Border>
+                    <!-- 2026-12-11 (аудит 11.12, блокер 4): сервер закрыл смену сам, пересчёт кассира (закрытие без связи) не попал на сервер — видно в истории, а не только в журнале. -->
+                    <Border x:Name="LostRecountBanner" Margin="0,0,0,12" Padding="12,8" CornerRadius="8"
+                            Background="{DynamicResource BrushDangerSoft}"
+                            IsVisible="{ReflectionBinding HasLostRecount}">
+                        <TextBlock Text="{ReflectionBinding LostRecountText}" Foreground="{DynamicResource BrushDangerOnSoft}" FontSize="13" TextWrapping="Wrap"/>
+                    </Border>
+                    </StackPanel>
 
                     <Rectangle Grid.Row="2" Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,0,0,12"/>
 

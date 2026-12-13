@@ -345,7 +345,7 @@ internal static partial class ScaleUi
         catch (Exception ex)
         {
             PosLogger.Log($"Весы ({brand}): проверка связи {ip}: {ex}", "SCALES");
-            result = (false, ex.Message);
+            result = (false, ServerOutageMonitor.DeviceFailureText(ex));
         }
 
         LastChecks[brand] = new ScaleCheckState(DateTime.Now, result.Ok, ip, result.Message);
@@ -373,7 +373,7 @@ internal static partial class ScaleUi
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             PosLogger.Log($"Весы Штрих РС: проверка папки {settings.Folder}: {ex.Message}", "SCALES");
-            result = (false, ex.Message);
+            result = (false, ServerOutageMonitor.FileFailureText(ex));
         }
         LastChecks[BrandShtrikhPc] = new ScaleCheckState(DateTime.Now, result.Ok, settings.Folder, result.Message);
         return result;
@@ -480,9 +480,13 @@ internal static partial class ScaleUi
             : NobodyAnswers(ip));
     }
 
+    /// <summary>2026-12-12: отдел, прочитанный с весов CAS последней проверкой связи (null — не читали или не получилось). Окно настроек CAS по нему предлагает «Поставить N».</summary>
+    internal static int? LastCasScaleDepartment { get; private set; }
+
     /// <summary>2026-11-13: «Проверить связь» с весами CAS — подключение и чтение состояния (команда «RN», ничего не записывает). НЕ ПРОВЕРЕНО на живых весах.</summary>
     private static async Task<(bool, string)> CheckCasAsync(string ip, int port, CancellationToken ct)
     {
+        LastCasScaleDepartment = null;
         var scale = CasScaleService.TryCreate(ip, port);
         if (scale is null)
             return (false, NobodyAnswers(ip));
@@ -492,12 +496,26 @@ internal static partial class ScaleUi
         if (result.Ok)
         {
             var s = result.Status;
+            // 2026-12-12: отдел, который сейчас выбран на весах, — весы CAS ищут товар только в нём; не совпал с настройкой кассы → после отправки «данных нет»
+            var deptNote = "";
+            if (s is { Department: >= CasScaleSettings.DepartmentMin and <= CasScaleSettings.DepartmentMax })
+            {
+                LastCasScaleDepartment = s.Department;
+                var mine = CasScaleSettings.Current.Department;
+                deptNote = s.Department == mine
+                    ? L($" Текущий отдел весов: {s.Department} — совпадает с настройкой.", $" Таразадагы учурдагы бөлүм: {s.Department} — жөндөө менен дал келет.", $" Current department on the scale: {s.Department} — matches the setting.", $" Tartıdaki geçerli reyon: {s.Department} — ayarla aynı.", $" Tarozidagi joriy bo‘lim: {s.Department} — sozlamaga mos.")
+                    : L($" Текущий отдел весов: {s.Department}. ⚠ В настройке «Отдел на весах» указан {mine}: товары запишутся в отдел {mine}, а весы ищут их в отделе {s.Department} — будет «данных нет». Нажмите «Поставить {s.Department}».",
+                        $" Таразадагы учурдагы бөлүм: {s.Department}. ⚠ «Таразадагы бөлүм» жөндөөсүндө {mine} көрсөтүлгөн: товарлар {mine}-бөлүмгө жазылат, ал эми тараза аларды {s.Department}-бөлүмдөн издейт — «маалымат жок» болот. «{s.Department} коюу» баскычын басыңыз.",
+                        $" Current department on the scale: {s.Department}. ⚠ The “Department on the scale” setting is {mine}: goods will be written to department {mine}, but the scale looks for them in department {s.Department} — it will say “no data”. Press “Set {s.Department}”.",
+                        $" Tartıdaki geçerli reyon: {s.Department}. ⚠ «Tartıdaki reyon» ayarı {mine}: ürünler {mine} numaralı reyona yazılır, tartı ise {s.Department} numaralı reyonda arar — «veri yok» der. «{s.Department} yap»a basın.",
+                        $" Tarozidagi joriy bo‘lim: {s.Department}. ⚠ «Tarozidagi bo‘lim» sozlamasi {mine}: tovarlar {mine}-bo‘limga yoziladi, tarozi esa ularni {s.Department}-bo‘limdan qidiradi — «ma’lumot yo‘q» deydi. «{s.Department} qo‘yish»ni bosing.");
+            }
             var extra = s is null ? "" : L($" Знаков в цене на весах: {s.PriceDecimalPoint}, в весе: {s.WeightDecimalPoint}.", $" Таразадагы баада үтүрдөн кийин: {s.PriceDecimalPoint}, салмакта: {s.WeightDecimalPoint}.", $" Decimals in price on the scale: {s.PriceDecimalPoint}, in weight: {s.WeightDecimalPoint}.", $" Tartıda fiyatta ondalık: {s.PriceDecimalPoint}, ağırlıkta: {s.WeightDecimalPoint}.", $" Tarozida narxda kasr: {s.PriceDecimalPoint}, vaznda: {s.WeightDecimalPoint}.");
-            return (true, L("весы CAS на связи и ответили на чтение состояния (ничего не записано)." + extra,
-                "CAS таразасы байланышта жана абалды окууга жооп берди (эч нерсе жазылган жок)." + extra,
-                "the CAS scale is connected and answered the status read (nothing was written)." + extra,
-                "CAS tartı bağlı ve durum okumasına yanıt verdi (hiçbir şey yazılmadı)." + extra,
-                "CAS tarozi aloqada va holatni o‘qishga javob berdi (hech narsa yozilmadi)." + extra));
+            return (true, L("весы CAS на связи и ответили на чтение состояния (ничего не записано)." + extra + deptNote,
+                "CAS таразасы байланышта жана абалды окууга жооп берди (эч нерсе жазылган жок)." + extra + deptNote,
+                "the CAS scale is connected and answered the status read (nothing was written)." + extra + deptNote,
+                "CAS tartı bağlı ve durum okumasına yanıt verdi (hiçbir şey yazılmadı)." + extra + deptNote,
+                "CAS tarozi aloqada va holatni o‘qishga javob berdi (hech narsa yozilmadi)." + extra + deptNote));
         }
 
         if (result.Error == CasError.ConnectFailed)

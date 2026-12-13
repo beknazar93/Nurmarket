@@ -65,6 +65,18 @@ public sealed partial class SyncService : IDisposable
 
     private static readonly HashSet<string> WarnedForeignShifts = new(StringComparer.OrdinalIgnoreCase);
 
+    // 2026-12-10 (жалоба бэкенда, тысячи запросов с кодом 400): паузы между повторами. Чеки очереди, на которые сервер ответил «смена не открыта/закрыта», ждут открытия смены
+    // (контекст — id активной смены кассы) или растущую паузу до 10 мин; закрытия смен, которые сервер не принимает, — ту же растущую паузу. Записи не удаляются.
+    internal static readonly RetryBackoff ShiftRefusalBackoff = new();
+    internal static readonly RetryBackoff ShiftCloseBackoff = new();
+
+    /// <summary>2026-12-10: ручная отправка («Обновить», «Неотправленное → Отправить сейчас») паузы не ждёт.</summary>
+    internal static void ResetRetryPauses()
+    {
+        ShiftRefusalBackoff.ClearAll();
+        ShiftCloseBackoff.ClearAll();
+    }
+
     /// <summary>2026-10-29 (Б-1): момент создания службы — отсчёт паузы автоповтора после запуска кассы.</summary>
     private readonly DateTime _createdUtc = DateTime.UtcNow;
 
@@ -121,10 +133,23 @@ public sealed partial class SyncService : IDisposable
 
             // 2026-10-27 (Н-14): тот же POST, что у живого закрытия, — с повтором и округлением сумм («не более 2 цифр после запятой»).
             // Раньше очередь повторяла голый POST и получала тот же отказ при каждой попытке.
+            // 2026-12-10 (жалоба бэкенда: «закрыть смену» каждые несколько секунд, 400): отказавшее закрытие ждёт растущую паузу, а не повторяется на каждом проходе (15 с).
+            // Ручная отправка («Неотправленное») паузу не ждёт.
+            if (onlyShiftIds is null && ShiftCloseBackoff.IsWaiting(entry.ShiftId, DateTime.UtcNow))
+                continue;
+
             var (outcome, error) = await ShiftCloseRetry.CloseAsync(_shiftApi, entry.ShiftId, entry.ClosingCash, ct).ConfigureAwait(false);
             if (outcome is ShiftCloseOutcome.Closed or ShiftCloseOutcome.AlreadyClosed)
             {
                 // AlreadyClosed: смену закрыли где-то ещё (например, в веб-панели) — очередь об этом не знает.
+                if (outcome == ShiftCloseOutcome.AlreadyClosed)
+                {
+                    PosLogger.Log($"Очередь закрытий: сервер ответил «{error}» — смена {entry.ShiftId} уже закрыта (автозакрытие/сайт), запись убрана из очереди, повторов не будет.", "SHIFT");
+                    // 2026-12-10 (аудит 10.12, п. 10): сервер закрыл смену сам (полночь, 24 ч) — пересчёт кассира (closing_cash) на сервер уже не попадёт.
+                    // Сохраняем его в журнале смены и в логе, чтобы владелец мог сверить; сама запись очереди убирается как раньше.
+                    RememberLostClosingCash(entry);
+                }
+                ShiftCloseBackoff.Clear(entry.ShiftId);
                 PendingShiftCloseStore.Remove(entry.ShiftId);
             }
             else
@@ -132,7 +157,63 @@ public sealed partial class SyncService : IDisposable
                 // Сервер всё ещё не принимает — пробуем в следующий раз, в журнал пишем
                 // только смену попыток, чтобы не засорять его одной и той же строкой.
                 PendingShiftCloseStore.RecordFailure(entry.ShiftId, error);
+                var pause = ShiftCloseBackoff.RecordFailure(entry.ShiftId, DateTime.UtcNow);
+                PosLogger.Log($"Очередь закрытий: смена {entry.ShiftId} не закрыта ({error}) — следующая попытка не раньше чем через {pause.TotalSeconds:0} с.", "SHIFT");
             }
+        }
+    }
+
+    /// <summary>2026-12-10 (аудит 10.12, п. 10): пересчёт кассира при закрытии без связи, который сервер уже не примет (смену он закрыл сам) — в журнал событий смены (вид
+    /// <see cref="ShiftEventsStore.KindClosingRecountLost"/>, сумма = то, что насчитал кассир) и в лог. Нет суммы или она нулевая — писать нечего.</summary>
+    private static void RememberLostClosingCash(PendingShiftCloseStore.Entry entry)
+    {
+        try
+        {
+            if (!double.TryParse(entry.ClosingCash, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var cash) || Math.Abs(cash) < 0.005)
+                return;
+            // 2026-12-11 (раунд 4): оповещение владельцу — один раз на смену (повторная запись после сбоя события уже не новая).
+            var alreadyKnown = ShiftEventsStore.ListForShift(entry.ShiftId, ShiftEventsStore.KindClosingRecountLost).Count > 0;
+            // 2026-12-11 (ревью денег): ключ события — по id смены, без метки времени: если касса упала между записью и снятием записи очереди закрытий, повтор события не задвоит (уникальный индекс вид+источник).
+            ShiftEventsStore.Record(ShiftEventsStore.KindClosingRecountLost, entry.ShiftId, ShiftEventsStore.RecountLostKey(entry.ShiftId), cash,
+                "closing_cash=" + entry.ClosingCash);
+            PosLogger.Log($"Смена {entry.ShiftId} закрыта сервером сама; пересчёт кассира {entry.ClosingCash} сом на сервер не попал — сверьте с ящиком.", "WARNING");
+            if (!alreadyKnown)
+                NotifyOwnerAboutLostRecount(entry.ShiftId, cash);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Пересчёт кассира по смене {entry.ShiftId} не сохранён: {ex.Message}", "WARNING");
+        }
+    }
+
+    /// <summary>2026-12-11 (раунд 4): отдельное оповещение владельцу в Telegram — сводка смены уходит в момент закрытия кассиром, а потерянный пересчёт выясняется позже (при досылке очереди закрытий) и при серверном боте
+    /// касса сводку не шлёт. Один раз на смену (по <see cref="ShiftEventsStore.RecountLostKey"/>); с суммой пересчёта и датой.</summary>
+    private static void NotifyOwnerAboutLostRecount(string? shiftId, double cash)
+    {
+        try
+        {
+            if (!TelegramBotService.IsConfigured)
+                return;
+            var sum = MoneyText.Som((decimal)cash);
+            var when = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            var text = TelegramBotService.BuildAlert(
+                Tr.T("Смена закрыта сервером, пересчёт кассира не принят", "Смена сервер тарабынан жабылды, кассирдин эсеби кабыл алынган жок", "Shift closed by the server, cashier's count not accepted",
+                    "Vardiya sunucu tarafından kapatıldı, kasiyerin sayımı kabul edilmedi", "Smena server tomonidan yopildi, kassir hisobi qabul qilinmadi"),
+                Tr.T($"Касса: смену закрыл сервер сам, пересчёт кассира {sum} на сервер не попал ({when}). Сверьте деньги в ящике с отчётом смены.",
+                    $"Касса: сменаны сервер өзү жапты, кассирдин эсеби {sum} серверге жеткен жок ({when}). Кассадагы акчаны смена отчету менен салыштырыңыз.",
+                    $"Till: the server closed the shift itself; the cashier's count of {sum} did not reach the server ({when}). Check the cash in the drawer against the shift report.",
+                    $"Kasa: vardiyayı sunucu kendisi kapattı; kasiyerin {sum} sayımı sunucuya ulaşmadı ({when}). Çekmecedeki parayı vardiya raporuyla karşılaştırın.",
+                    $"Kassa: smenani server o'zi yopdi; kassirning {sum} hisobi serverga yetmadi ({when}). Qutidagi pulni smena hisoboti bilan solishtiring."));
+            _ = Task.Run(async () =>
+            {
+                var error = await TelegramBotService.SendAsync(text).ConfigureAwait(false);
+                if (error != null)
+                    PosLogger.Log($"Оповещение владельцу о потерянном пересчёте не ушло ({error}).", "WARNING");
+            });
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Оповещение о потерянном пересчёте не отправлено: {ex.Message}", "WARNING");
         }
     }
 
@@ -171,6 +252,7 @@ public sealed partial class SyncService : IDisposable
         OfflineOperationsStore.Appended += OnQueueAppended; // 2026-10-29: возврат/оплата долга без связи — тоже сразу, если связь есть
         SyncCenter.QueueFlusher = async ct =>
         {
+            ResetRetryPauses(); // 2026-12-10: «Обновить» — ручная отправка, паузы после отказов не ждёт
             await ProbeNowAsync(ct).ConfigureAwait(false);
             if (IsOnline)
                 await SyncPendingAsync(ct, waitForGate: true).ConfigureAwait(false);
@@ -570,6 +652,11 @@ public sealed partial class SyncService : IDisposable
 
     private async Task SyncBatchAsync(IReadOnlyList<OfflineSaleEntry> pending, CancellationToken ct)
     {
+        // 2026-12-10 (жалоба бэкенда: ~85 запросов «начать продажу»+«оплатить» в минуту с кодом 400, пока смена закрыта): чек, на который сервер ответил «смена не открыта/закрыта», ждёт —
+        // пока кассир не откроет смену (меняется id активной смены) или растущую паузу (30 с … 10 мин). Чек остаётся в очереди, не удаляется; сервер он больше не долбит.
+        pending = SkipWaitingForShift(pending);
+        if (pending.Count == 0)
+            return;
         var stopBatch = false;
         var noCauseFailures = 0;
         // 2026-10-06, ТЗ ч.12, п. 3.6: сначала — пакетом (до 50 чеков одним запросом, SyncService.BatchReplay.cs);
@@ -598,6 +685,7 @@ public sealed partial class SyncService : IDisposable
                 PosLogger.Log($"OFFLINE replay: чек {entry.Id} проведён на сервере, продажа {saleId ?? "—"}.", "OFFLINE");
                 OfflinePendingSalesStore.MarkSynced(entry.Id, saleId);
                 OfflinePendingSalesStore.RemoveSynced(entry.Id);
+                ShiftRefusalBackoff.Clear(entry.Id); // 2026-12-10
                 Interlocked.Increment(ref _replayedCount);
                 Interlocked.Exchange(ref _backgroundNetFailures, 0); // 2026-12-03: сервер ответил — счёт сбоев фоновой отправки заново
                 if (entry.BackgroundSend)
@@ -780,6 +868,14 @@ public sealed partial class SyncService : IDisposable
                         "Vardiya sunucu tarafından kapatıldı — fiş yeni vardiyayı bekleyip kendiliğinden gönderilecek.",
                         "Smena server tomonidan yopilgan — chek yangi smenani kutadi va o'zi yuboriladi.");
                 }
+                // 2026-12-10 (жалоба бэкенда): отказ «смена не открыта/закрыта» (4xx) у чека, который остаётся в очереди, — это ожидание смены, а не повод слать то же самое каждые 15 с.
+                // Чек не удаляется и не помечается ошибкой; пауза 30 с → 10 мин или до открытия смены. Остальные чеки на этом проходе не пробуем: у них будет тот же ответ.
+                if (retryable && shiftRefusal && IsPlainClientRefusal(ex.StatusCode))
+                {
+                    var wait = ShiftRefusalBackoff.RecordFailure(entry.Id, DateTime.UtcNow, PosApp.ActiveShiftId);
+                    stopBatch = true;
+                    PosLogger.Log($"OFFLINE replay: чек {entry.Id} — сервер ответил {ex.StatusCode} «{ex.Message}» (нет открытой смены); чек остаётся в очереди, следующая попытка не раньше чем через {wait.TotalSeconds:0} с или после открытия смены.", "OFFLINE");
+                }
                 if (!retryable && entry.OfflineDebt)
                     failText = Tr.T($"Требует проверки: сервер не принял продажу «в долг», оформленную без связи (лимит долга, клиент удалён или заблокирован и т. п.). Чек и товар не потеряны — проверьте клиента и долг, затем верните чек в очередь или проведите вручную. Ответ сервера: {ex.Message}",
                         $"Текшерүү керек: сервер байланышсыз жасалган «карызга» сатууну кабыл алган жок (карыз лимити, кардар өчүрүлгөн же бөгөттөлгөн ж. б.). Чек жана товар жоголгон жок — кардарды жана карызды текшерип, чекти кезекке кайтарыңыз же кол менен өткөрүңүз. Сервердин жообу: {ex.Message}",
@@ -806,14 +902,31 @@ public sealed partial class SyncService : IDisposable
         }
     }
 
+    /// <summary>2026-12-10: 4xx — «отказ по существу» от сервера (не 401/408/409/423/425/429 — те ждут по своим правилам).</summary>
+    internal static bool IsPlainClientRefusal(int? status) =>
+        status is >= 400 and < 500 and not (401 or 408 or 409 or 423 or 425 or 429);
+
+    /// <summary>2026-12-10: чеки, которым ещё рано повторять (ждут открытия смены или паузу после отказа «смена не открыта»); остальные идут как обычно.</summary>
+    private static IReadOnlyList<OfflineSaleEntry> SkipWaitingForShift(IReadOnlyList<OfflineSaleEntry> pending)
+    {
+        if (ShiftRefusalBackoff.Count == 0)
+            return pending;
+        var now = DateTime.UtcNow;
+        var active = PosApp.ActiveShiftId;
+        return pending.Where(e => !ShiftRefusalBackoff.IsWaiting(e.Id, now, active)).ToList();
+    }
+
     /// <summary>2026-12-05: тост «обновите программу» уже показан.</summary>
     private static int _outdatedTold;
 
     /// <summary>2026-12-05: отказ про смену — по коду ответа (shift_closed / shift_not_owned / shift_required) на любом языке кассы; запасной признак — слово в тексте.</summary>
     private static bool IsShiftRefusal(ApiException ex) =>
         OfflineRejection.IsShiftCode(ex)
-        || ex.Message.Contains("смен", StringComparison.OrdinalIgnoreCase)
-        || ex.Message.Contains("shift", StringComparison.OrdinalIgnoreCase);
+        || ShiftCloseRetry.ServerCode(ex) == "shift_not_found" // 2026-12-10 (ответ Умара): pos/sales/start с shift_id, которого нет на сервере
+        // 2026-12-10 (аудит 10.12): слово в тексте — только когда сервер не прислал свой код: ответ с другим кодом (например, «скидка/сменить цену») не про смену и ждать открытия смены не должен.
+        || (ShiftCloseRetry.ServerCode(ex) is null
+            && (ex.Message.Contains("смен", StringComparison.OrdinalIgnoreCase)
+                || ex.Message.Contains("shift", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>2026-10-29 (аварийный аудит кассы, п. 8): чек отклонён сервером или требует проверки — одно сообщение владельцу в Telegram
     /// (если бот подключён) на чек; деньги покупателя взяты, а продажи на сервере нет, и без оповещения это лежало бы днями.
@@ -900,6 +1013,32 @@ public sealed partial class SyncService : IDisposable
         if (quick.Handled)
             return quick.SaleId;
 
+        // 2026-12-11 (аудит 11.12, п. 1): ключ чека с «поштучно из пачки» уже мог уйти с sale_package, а признака сервера сейчас нет (список признаков не загружен/устарел
+        // или сервер его убрал) — быстрый путь тело не собрал. Старым путём такой чек не шлём (вторая продажа при уже проведённой): ждём признак, потом «Требует проверки, исход неизвестен».
+        // «В долг» и смешанную с безналом старый путь не шлёт и так (ниже — «Требует проверки»), им ожидание не нужно.
+        if ((entry.QuickCheckoutAttempted || entry.BatchCheckoutAttempted) && !entry.OfflineDebt
+            && !(string.Equals(entry.PaymentMethod, "mixed", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(entry.NonCashReceived))
+            && !QuickCheckoutBody.SalePackageSupported() && EntryHasSalePackageLine(entry))
+        {
+            var deferrals = entry.ReplayDeferrals + 1;
+            OfflinePendingSalesStore.Update(entry.Id, e => e.ReplayDeferrals = deferrals);
+            var review = deferrals >= MaxUnknownStateDeferrals;
+            PosLogger.Log($"OFFLINE replay: чек {entry.Id} с «поштучно из пачки» уже мог уйти быстрым путём, а признака сервера нет — старым путём не шлём ({deferrals} из {MaxUnknownStateDeferrals}).", "WARNING");
+            throw new ReplayDeferredException(review
+                ? Tr.T("Требует проверки: чек с товаром поштучно из пачки мог уже пройти на сервере, а повторить его тем же способом сейчас нельзя. Сверьте его с продажами на сервере.",
+                    "Текшерүү керек: пачкадан даналап сатылган товары бар чек серверде өтүп кетиши мүмкүн, аны ошол эле жол менен азыр кайталоого болбойт. Сервердеги сатуулар менен салыштырыңыз.",
+                    "Needs review: the receipt with items sold by the piece from a pack may already have gone through on the server, and it cannot be repeated the same way now. Compare it with the sales on the server.",
+                    "Kontrol gerekli: paketten tek tek satılan ürün içeren fiş sunucuda geçmiş olabilir ve şu anda aynı yolla tekrarlanamaz. Sunucudaki satışlarla karşılaştırın.",
+                    "Tekshirish kerak: pachkadan donalab sotilgan tovarli chek serverda o'tgan bo'lishi mumkin, uni hozir xuddi shu usulda takrorlab bo'lmaydi. Serverdagi sotuvlar bilan solishtiring.")
+                : Tr.T("Чек с товаром поштучно из пачки ждёт ответа сервера — повтор отложен.", "Пачкадан даналап сатылган товары бар чек сервердин жообун күтүүдө — кайталоо кийинкиге калтырылды.",
+                    "The receipt with items sold by the piece from a pack is waiting for the server — the retry is postponed.", "Paketten tek tek satılan ürün içeren fiş sunucuyu bekliyor — tekrar ertelendi.",
+                    "Pachkadan donalab sotilgan tovarli chek serverni kutmoqda — takrorlash keyinga qoldirildi."))
+            {
+                NeedsReview = review,
+                OutcomeUnknown = review,
+            };
+        }
+
         // 2026-11-01 (К-06, К2-07): старый путь не передаёт дату продажи (sold_at) — чек старше суток он провёл бы сегодняшним числом (в CRM и в чужую смену).
         if (IsTooOldForDatelessReplay(entry))
         {
@@ -909,6 +1048,14 @@ public sealed partial class SyncService : IDisposable
             PosLogger.Log($"OFFLINE replay: чек {entry.Id} от {entry.CreatedAt:yyyy-MM-dd HH:mm} старше {(olderThanServer ? "7 суток" : "суток")}, быстрый путь не взял — старым путём без даты не провожу, на проверку.", "WARNING");
             OfflinePendingSalesStore.Update(entry.Id, e => { e.ReviewNeeded = true; if (olderThanServer) e.TooOldForServer = true; }); // 2026-11-01: признак для кнопки «Провести по PIN владельца»
             throw new ReplayDeferredException(TooOldReviewText(entry)) { NeedsReview = true };
+        }
+
+        // 2026-12-11 (аудит 11.12, блокер 1): чек с серверным купоном (promo_code) старым путём не отправляется — он не передаёт promo_code и провёл бы скидку купона как ручную.
+        if (EntryHasPromoCode(entry))
+        {
+            OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+            var maybeSent = entry.QuickCheckoutAttempted || entry.BatchCheckoutAttempted; // 2026-12-11 (ревью денег): и пакетная досылка; сервер здесь не вызывался — текст без «сервер не принял»
+            throw new ReplayDeferredException(CouponNotSentText(maybeSent)) { NeedsReview = true, OutcomeUnknown = maybeSent };
         }
 
         // 2026-10-29: «в долг» без связи старым путём (корзина → позиции → checkout) не отправляется: он не умеет передать клиента, предоплату и график долга,

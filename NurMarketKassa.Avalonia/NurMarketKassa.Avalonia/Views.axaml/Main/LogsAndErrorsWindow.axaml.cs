@@ -354,17 +354,20 @@ public partial class LogsAndErrorsWindow : Window, IOwnerSection
                     continue;
 
                 var level = match.Groups["level"].Value;
-                if (!IsWarningOrAbove(level))
+                var message = CategoryPrefixRegex.Replace(match.Groups["rest"].Value, "");
+                // 2026-12-13 (Sunmi T2 Mini «каждое нажатие 2–3 с»): журнал снять с аппарата нельзя (нет ADB), а окно показывало только предупреждения —
+                // строки диагностики (отрисовка видеокартой/процессором, железо, подвисания интерфейса, время до окна кассира) теперь тоже видны здесь.
+                var diagnostic = !IsWarningOrAbove(level) && IsDiagnosticLine(message);
+                if (!IsWarningOrAbove(level) && !diagnostic)
                     continue;
 
-                var message = CategoryPrefixRegex.Replace(match.Groups["rest"].Value, "");
                 var isDeferred = message.Contains("[Отложено кассиром]", StringComparison.Ordinal);
 
                 rows.Add(new RowVm
                 {
                     DateText = FormatDate(currentDate),
                     TimeText = match.Groups["time"].Value,
-                    LevelText = LevelDisplayText(level, isDeferred),
+                    LevelText = diagnostic ? Tr.T("Диагностика", "Диагностика", "Diagnostics", "Tanılama", "Diagnostika") : LevelDisplayText(level, isDeferred),
                     IsWarning = string.Equals(level, "Warning", StringComparison.OrdinalIgnoreCase) && !isDeferred,
                     IsError = (string.Equals(level, "Error", StringComparison.OrdinalIgnoreCase)
                                || string.Equals(level, "Critical", StringComparison.OrdinalIgnoreCase)) && !isDeferred,
@@ -383,6 +386,17 @@ public partial class LogsAndErrorsWindow : Window, IOwnerSection
         DateTime.TryParseExact(isoDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
             ? d.ToString("dd.MM", CultureInfo.InvariantCulture)
             : isoDate;
+
+    /// <summary>2026-12-13: строки диагностики, которые показываются в окне, хотя это не предупреждения (чистое правило — тесты).</summary>
+    public static bool IsDiagnosticLine(string message)
+    {
+        var text = LeadingCategoryBracketRegex.Replace(message, "").TrimStart();
+        return text.StartsWith("Отрисовка:", StringComparison.Ordinal)
+            || text.StartsWith("Железо:", StringComparison.Ordinal)
+            || text.StartsWith("Интерфейс не отвечал", StringComparison.Ordinal)
+            || text.StartsWith("до первого окна кассира", StringComparison.Ordinal)
+            || text.StartsWith("Android: память", StringComparison.Ordinal);
+    }
 
     private static bool IsWarningOrAbove(string level) =>
         string.Equals(level, "Warning", StringComparison.OrdinalIgnoreCase)

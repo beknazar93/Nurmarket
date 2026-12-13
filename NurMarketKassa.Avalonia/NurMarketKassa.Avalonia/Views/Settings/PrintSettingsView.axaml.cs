@@ -21,12 +21,50 @@ public partial class PrintSettingsView : UserControl
     /// <summary>2026-11-13: мастер «Подключить принтер» сохранил настройки — поля страницы надо перечитать.</summary>
     public event EventHandler<PrinterWizardResult>? PrinterWizardApplied;
 
+    private TextBlock? _labelLockNote;
+
+    /// <summary>2026-12-11 (решение владельца): принтер этикеток на «Старте», «Мини» и «Своё» — платно (PaidTool.LabelPrinter, модуль «Ценники, этикетки и весы»). Без покупки и без настроенного принтера карточки нет;
+    /// уже настроенный принтер работает и остаётся виден, сверху плашка «подключите в Маркетплейсе». Печать этикеток эта проверка не останавливает.</summary>
+    private void ApplyLabelPrinterLock()
+    {
+        var locked = NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.LabelPrinter);
+        // 2026-12-13 (аудит 13.12, С-1): «уже настроенный» — только настроенный ДО схемы «Старт» (снимок); принтер, добавленный во время пробы, после неё закрывается.
+        var configured = !string.IsNullOrWhiteSpace(NurMarketKassa.Services.UserPreferences.Instance.LabelPrinterDevicePath) && NurMarketKassa.Services.StartSchemeGrandfather.LabelPrinter;
+        LabelPrinterCard.IsVisible = !locked || configured;
+        if (locked && configured)
+        {
+            _labelLockNote ??= new TextBlock { FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            _labelLockNote.Text = NurMarketKassa.Services.Tr.T("Принтер этикеток — платная функция: подключите её в Маркетплейсе. Уже настроенный принтер продолжает работать.",
+                "Этикетка принтери — акы төлөнүүчү функция: аны Маркетплейстен туташтырыңыз. Мурда жөнгө салынган принтер иштей берет.",
+                "The label printer is a paid feature: connect it in the Marketplace. The printer that is already set up keeps working.",
+                "Etiket yazıcısı ücretli bir özelliktir: Marketplace'ten bağlayın. Önceden kurulmuş yazıcı çalışmaya devam eder.",
+                "Yorliq printeri — pullik funksiya: uni Marketpleysdan ulang. Oldin sozlangan printer ishlashda davom etadi.");
+            _labelLockNote.Bind(TextBlock.ForegroundProperty, _labelLockNote.GetResourceObservable("BrushWarning"));
+            if (!LabelPrinterStack.Children.Contains(_labelLockNote))
+                LabelPrinterStack.Children.Insert(1, _labelLockNote);
+        }
+        else if (_labelLockNote is not null)
+            LabelPrinterStack.Children.Remove(_labelLockNote);
+    }
+
+    private void OnLabelModulesChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(ApplyLabelPrinterLock);
+
     public PrintSettingsView()
     {
         InitializeComponent();
+        ApplyLabelPrinterLock();
+        AttachedToVisualTree += (_, _) => { NurMarketKassa.Services.FuncModules.Changed += OnLabelModulesChanged; ApplyLabelPrinterLock(); };
+        DetachedFromVisualTree += (_, _) => NurMarketKassa.Services.FuncModules.Changed -= OnLabelModulesChanged;
         // 2026-10-27, К-П3: карточка «Телефон как сканер» (только касса Windows/Linux, не программа владельца).
+        // 2026-12-11 (решение владельца: на «Старте» не купленное в Настройках не показывается): телефон-сканер — модуль «Касса Плюс» (как «Проверка цены»).
+        // 2026-12-13 (мобилка без интернета): в программе владельца карточка есть всегда (приём НОВЫХ товаров с телефона — не платный модуль, работает и на «Старте»); в кассе — как раньше.
+        // 2026-12-13 (решение владельца): карточка есть всегда (и на «Старте»): приём товаров с телефона и «Подключить телефон» бесплатны; часть «телефон как сканер в чек» — только с «Касса Плюс»
+        // (без покупки карточка про товары без интернета, накопителя сканов нет, сканы в чек не принимаются).
         if (NurMarketKassa.AvaloniaHost.Services.PhoneLinkHost.Supported)
             PhoneLinkHost.Content = new PhoneLinkSettingsView();
+        // 2026-12-12 (владелец: «веб- и встроенная камера как сканер штрихкодов и QR-кодов»): карточка «Камера как сканер» — где показывать кнопку камеры (только Windows, где сканер камеры установлен).
+        if (NurMarketKassa.AvaloniaHost.Services.CameraScan.IsAvailable && OperatingSystem.IsWindows() && PhoneLinkHost.Parent is Avalonia.Controls.Panel cameraCardPanel)
+            cameraCardPanel.Children.Insert(cameraCardPanel.Children.IndexOf(PhoneLinkHost) + 1, new CameraScanSettingsCard());
         // 2026-10-20 (живой аудит кассы, К7): «Печатать чек после оплаты» включён, а в окне оплаты «Напечатать чек»
         // выключен — два переключателя путали. Подпись: этот — главный; окно оплаты помнит последний выбор кассира.
         PrintSwitchHint.Text = NurMarketKassa.Services.Tr.T(

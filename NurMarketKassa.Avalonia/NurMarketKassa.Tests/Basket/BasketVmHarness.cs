@@ -108,9 +108,14 @@ internal sealed class FakeWindows : IWindowService
     /// <summary>2026-12-05: кассир в окне оплаты нажал «Оплатить» (результат true).</summary>
     public bool ConfirmPayment { get; set; }
 
+    /// <summary>2026-12-10: что «делает кассир» в окне оплаты до нажатия «Оплатить» (например, меняет скидку на чек).</summary>
+    public Action<CheckoutViewModel>? OnCheckoutDialog { get; set; }
+
     public Task<TResult?> ShowDialogAsync<TViewModel, TResult>(TViewModel viewModel) where TViewModel : class
     {
         PaymentDialogs++;
+        if (viewModel is CheckoutViewModel dialogVm)
+            OnCheckoutDialog?.Invoke(dialogVm);
         if (ConfirmPayment && viewModel is CheckoutViewModel && (bool?)true is TResult confirmed)
             return Task.FromResult<TResult?>(confirmed);
         if (RentalRequestOnFirst && PaymentDialogs == 1 && viewModel is CheckoutViewModel checkout)

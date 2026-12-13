@@ -21,7 +21,24 @@ public sealed partial class ReceivingLineVm
     private string _carcassNoteStored = "";
 
     /// <summary>Строку можно принять с выходом: модуль включён (<see cref="CarcassYieldFeature"/>), товар весовой (кг или г) и строка не в режиме упаковок.</summary>
-    public bool CarcassAllowed => !_packMode && (IsWeight || NurMarketKassa.Services.UnitCatalog.Normalize(_unit) == "г") && CarcassYieldFeature.IsAvailable;
+    public bool CarcassAllowed => !_packMode && CarcassSplit is null && (IsWeight || NurMarketKassa.Services.UnitCatalog.Normalize(_unit) == "г") && CarcassYieldFeature.IsAvailable; // 2026-12-12: строка-категория туши идёт своим путём — «Выход мяса» у неё не включается
+
+    /// <summary>2026-12-12 (ТЗ «Учёт мяса»): строка — категория туши («Туша → разделить на категории»). Количество и закупка строки уже посчитаны разделением; при проведении прихода по метке создаётся запись журнала туш
+    /// (CarcassJournal.OnReceiptPosted). null — обычная строка. Переживает перезапуск вместе с черновиком и очередью.</summary>
+    public CarcassSplitTag? CarcassSplit
+    {
+        get => _carcassSplit;
+        set
+        {
+            if (Equals(_carcassSplit, value))
+                return;
+            _carcassSplit = value;
+            OnPropertyChanged(nameof(CarcassSplit)); // черновик пишется по любому изменению строки
+            OnPropertyChanged(nameof(CarcassAllowed));
+        }
+    }
+
+    private CarcassSplitTag? _carcassSplit;
 
     /// <summary>Блок «Выход мяса» включён у строки.</summary>
     public bool CarcassOn => _carcassOn;

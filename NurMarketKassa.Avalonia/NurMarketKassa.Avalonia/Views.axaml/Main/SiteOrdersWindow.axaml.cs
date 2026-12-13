@@ -1258,7 +1258,7 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
         var permissions = App.AppHost?.Services.GetService(typeof(NurMarketKassa.Core.Contracts.IPermissionService)) as NurMarketKassa.Core.Contracts.IPermissionService;
         if (permissions is not null && !permissions.HasPermission(NurMarketKassa.Core.Contracts.PosPermissions.ViewSettings))
         {
-            _ = Views.Dialogs.PosAlertDialog.ShowAsync(this, Views.Dialogs.ExtraFeaturesDialog.MenuText,
+            _ = Views.Dialogs.PosAlertDialog.ShowAsync(this, Tr.T("Маркетплейс", "Маркетплейс", "Marketplace", "Pazaryeri", "Marketpleys"), // 2026-12-11: пункта «Доп. функции» больше нет — заголовок «Маркетплейс»
                 PermissionService.DeniedMessage(permissions, NurMarketKassa.Core.Contracts.PosPermissions.ViewSettings), Views.Dialogs.PosAlertKind.Warning);
             return;
         }

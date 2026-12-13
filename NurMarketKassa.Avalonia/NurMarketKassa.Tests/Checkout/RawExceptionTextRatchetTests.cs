@@ -114,6 +114,41 @@ public sealed class RawExceptionTextRatchetTests
         where.Should().BeEmpty("сырой текст исключения кассиру не показываем (ShowError(ex.Message), …Text = ex.Message): используйте ServerOutageMonitor.UserText / DeviceFailureText / FileFailureText / FriendlyError");
     }
 
+    /// <summary>2026-12-10 (аудит 10.12, «сырые показы»): в окнах и моделях представления нельзя подставлять <c>{ex.Message}</c> в текст для кассира (<c>Tr.T($"…: {ex.Message}", …)</c>) — на пяти языках
+    /// хвост остаётся английским .NET-текстом. Вместо него — ServerOutageMonitor.UserText / FileFailureText / DeviceFailureText / PrintFailureText. Журнал (Log, LogFailure) и разбор ответа не считаются.</summary>
+    [Fact]
+    public void NoInterpolatedExceptionMessageInWindowsAndViewModels()
+    {
+        var root = SolutionRoot();
+        if (root is null)
+            return;
+        var raw = new Regex(@"\{(ex|e)\.Message\}", RegexOptions.Compiled);
+        var where = new List<string>();
+        foreach (var folder in new[] { Path.Combine(root, "NurMarketKassa.Avalonia", "Views.axaml"), Path.Combine(root, "NurMarketKassa.Avalonia", "Views"), Path.Combine(root, "NurMarketKassa.ViewModels") })
+        {
+            if (!Directory.Exists(folder))
+                continue;
+            foreach (var file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) || file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
+                    continue;
+                if (NotCashierText.Contains(Path.GetFileName(file)))
+                    continue;
+                var n = 0;
+                foreach (var line in File.ReadLines(file))
+                {
+                    n++;
+                    if (line.Contains("PosLogger", StringComparison.Ordinal) || line.Contains("Log(", StringComparison.Ordinal) || line.Contains("LogFailure", StringComparison.Ordinal)
+                        || line.Contains("Payload", StringComparison.Ordinal) || line.Contains("GetType()", StringComparison.Ordinal))
+                        continue; // журнал, разбор ответа, «Имя типа: текст» для журнала/диагностики
+                    if (raw.IsMatch(line))
+                        where.Add(Path.GetFileName(file) + ":" + n);
+                }
+            }
+        }
+        where.Should().BeEmpty("сырой {ex.Message} в тексте окна не показываем: ServerOutageMonitor.UserText / FileFailureText / DeviceFailureText / PrintFailureText");
+    }
+
     [Fact]
     public void DirectShowPatterns_CatchTheKnownBadForms()
     {

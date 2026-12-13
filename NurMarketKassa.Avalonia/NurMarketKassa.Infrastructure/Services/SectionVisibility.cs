@@ -11,8 +11,22 @@ public static class SectionVisibility
     /// <summary>2026-10-05: скрытые разделы пришли с сервера (SettingsCloudSync) — меню пересобирается.</summary>
     public static void RaiseChanged() => Changed?.Invoke();
 
+    // 2026-12-11: «Разделы меню» на «Старте», «Мини», «Своё» — платная функция (PaidTool.MenuSections). Не куплена — скрытие не действует (пункты видны), сохранённый список не меняется и после покупки снова работает.
     public static bool IsHidden(string key) =>
-        UserPreferences.Instance.HiddenSections.Contains(key, StringComparer.OrdinalIgnoreCase);
+        UserPreferences.Instance.HiddenSections.Contains(key, StringComparer.OrdinalIgnoreCase) && (PaidTools.IsOpen(PaidTool.MenuSections) || StartSchemeGrandfather.HiddenKept(key));
+    // 2026-12-13 (аудит 13.12, С-2; правило «обновление не трогает настройки»): раздел, скрытый владельцем ДО схемы «Старт» (снимок StartSchemeGrandfather), остаётся скрытым и без покупки «Разделов меню» — иначе обновление вернуло бы кассиру пункты, которые владелец убрал. Скрытое во время пробы после её окончания снова показывается.
+
+    // 2026-12-13 (аудит 13.12, Н-2): «Разделы меню» не куплены, но до схемы «Старт» владелец часть разделов скрыл — скрытие продолжает действовать (С-2), и вернуть пункт в меню без покупки было нельзя (тупик).
+    // Карточка «Разделы меню» в этом случае показывается, но разрешает только «показать» (снять скрытие); новое скрытие — по покупке.
+    /// <summary>Есть разделы, скрытые до схемы «Старт», которые действуют без покупки «Разделов меню» (и ещё не возвращены в меню).</summary>
+    public static bool HasKeptHidden =>
+        !PaidTools.IsOpen(PaidTool.MenuSections) && UserPreferences.Instance.HiddenSections.Any(StartSchemeGrandfather.HiddenKept);
+
+    /// <summary>Показывать карточку «Разделы меню» в настройках: функция открыта или есть скрытое до схемы, что надо вернуть.</summary>
+    public static bool CardAvailable => PaidTools.IsOpen(PaidTool.MenuSections) || HasKeptHidden;
+
+    /// <summary>Можно ли сейчас менять переключатель раздела: функция открыта — любой; нет — только вернуть в меню раздел, который сейчас скрыт.</summary>
+    public static bool CanChange(string key) => PaidTools.IsOpen(PaidTool.MenuSections) || IsHidden(key);
 
     public static void Set(string key, bool hidden)
     {

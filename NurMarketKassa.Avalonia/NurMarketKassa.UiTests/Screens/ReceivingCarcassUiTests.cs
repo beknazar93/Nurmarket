@@ -86,6 +86,7 @@ public sealed class ReceivingCarcassUiTests : IDisposable
         try
         {
             var card = RcvCards.Card(window, meat);
+            RcvCards.Expand(card); // 2026-12-11: редкое — в раскрытой части строки (компактный вид приёмки)
             var toggle = ById<Button>(card, "carcass-toggle");
             toggle.IsEffectivelyVisible.Should().BeTrue("весовой товар, модуль включён — кнопка «Выход мяса» видна");
             toggle.Bounds.Height.Should().BeGreaterThanOrEqualTo(44, "кнопка под палец");
@@ -145,6 +146,7 @@ public sealed class ReceivingCarcassUiTests : IDisposable
         var (window, _, meat, pieces) = Open(1366, 768, AppLanguage.Russian);
         try
         {
+            RcvCards.ExpandAll(window); // 2026-12-11: редкое — в раскрытой части строки (компактный вид приёмки)
             ByIdOrNull<Button>(RcvCards.Card(window, pieces), "carcass-toggle")?.IsEffectivelyVisible.Should().NotBe(true, "штучный товар — выхода нет");
             ById<Button>(RcvCards.Card(window, meat), "carcass-toggle").IsEffectivelyVisible.Should().BeTrue();
 
@@ -177,6 +179,7 @@ public sealed class ReceivingCarcassUiTests : IDisposable
         try
         {
             var card = RcvCards.Card(window, meat);
+            RcvCards.Expand(card); // 2026-12-11: редкое — в раскрытой части строки (компактный вид приёмки)
             UiDrive.Click(window, ById<Button>(card, "carcass-toggle"));
             UiShot.Settle(6);
 

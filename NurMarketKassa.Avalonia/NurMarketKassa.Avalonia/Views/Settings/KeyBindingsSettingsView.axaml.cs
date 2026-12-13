@@ -33,7 +33,7 @@ public partial class KeyBindingsSettingsView : UserControl
 
     private void LoadRows()
     {
-        _rows = new ObservableCollection<HotkeyRow>(PosHotkeyService.Definitions.Select(definition =>
+        _rows = new ObservableCollection<HotkeyRow>(PosHotkeyService.Definitions.Where(d => d.Action != PosHotkeyAction.ToggleCustomerDisplay || CustomerDisplayGate.Available).Select(definition => // 2026-12-11: не куплен «Касса Плюс» — строки «Экран покупателя» нет (сохранённая клавиша остаётся)
             new HotkeyRow(definition.Action, definition.Title, definition.Description, _hotkeys.GetGesture(definition.Action))));
         RowsList.ItemsSource = _rows;
         ShowError(null);
@@ -63,7 +63,8 @@ public partial class KeyBindingsSettingsView : UserControl
     private void Reset_Click(object? sender, RoutedEventArgs e)
     {
         foreach (var definition in PosHotkeyService.Definitions)
-            _rows.First(x => x.Action == definition.Action).Gesture = definition.DefaultGesture;
+            if (_rows.FirstOrDefault(x => x.Action == definition.Action) is { } row)
+                row.Gesture = definition.DefaultGesture;
         ShowError(null);
         SavedText.IsVisible = false;
     }
@@ -71,6 +72,7 @@ public partial class KeyBindingsSettingsView : UserControl
     private void Save_Click(object? sender, RoutedEventArgs e)
     {
         var values = _rows.ToDictionary(x => x.Action, x => x.Gesture);
+        values.TryAdd(PosHotkeyAction.ToggleCustomerDisplay, _hotkeys.GetGesture(PosHotkeyAction.ToggleCustomerDisplay)); // 2026-12-11: скрытая строка сохраняет прежнюю клавишу
         if (!_hotkeys.Save(values, out var error))
         {
             ShowError(error ?? Tr.T("Не удалось сохранить клавиши.", "Баскычтарды сактоо мүмкүн болгон жок.",

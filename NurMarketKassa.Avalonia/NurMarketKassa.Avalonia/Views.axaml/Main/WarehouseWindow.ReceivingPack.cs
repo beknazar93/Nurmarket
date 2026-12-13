@@ -45,6 +45,7 @@ public partial class WarehouseWindow
             });
         var apply = bar.ApplyToNew;
         _viewModel.NewLineDefaults = apply;
+        bar.ActiveProbe = ReceivingScanBox; // 2026-12-11: F4 работает и при скрытой панели «Параметры» — пока приёмка на экране
         bar.AttachScanBox(ReceivingScanBox); // 2026-11-12 (Л-9): метка «УПАКОВКАМИ» у поля скана, пока способ не «В штуках»
         // 2026-11-12 (Л-9, решение владельца): приход поставлен в очередь («Оприходовать») — способ возвращается «В штуках». IsReceivingPosting включается ровно после постановки в очередь.
         void OnVmChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
@@ -60,57 +61,21 @@ public partial class WarehouseWindow
             _viewModel.PropertyChanged -= OnVmChanged;
         };
 
-        // Третья колонка панели — под переключатель; подсказка «Как работает…» (звёздочка) уходит в четвёртую и сжимается первой.
-        ReceivingCtlGrid.ColumnDefinitions.Insert(2, new ColumnDefinition(GridLength.Auto));
-        Grid.SetColumn(ReceivingHintText, 3);
-        Grid.SetColumn(bar.Host, 2);
-        bar.Host.Margin = new Thickness(14, 0, 0, 0);
-        ReceivingCtlGrid.Children.Add(bar.Host);
-
+        // 2026-12-11: переключатель способа приёма живёт в панели «Параметры ▾» (WarehouseWindow.ReceivingParams.cs); сюда он попадает при её создании.
         void Later() => Dispatcher.UIThread.Post(UpdateReceivingPackPlacement, DispatcherPriority.Background);
-        ReceivingCtlPanel.SizeChanged += (_, _) => Later();
-        ReceivingCtlPanel.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == IsVisibleProperty)
-                Later(); // панель спрятана/показана раскладкой по ширине (ApplyReceivingCompactLayout) — переключатель переезжает вслед
-        };
+        ReceivingToolsWrap.SizeChanged += (_, _) => Later();
         Later();
         InitReceivingEmptyFit();
     }
 
-    /// <summary>Где и каким видом показать переключатель. Панель видна: сегменты, если они помещаются рядом с «Наценка для всех» и «Сразу к скану» (измеренная ширина, а не константа —
-    /// надписи ky/uz длиннее), иначе кнопка на той же панели. Панель спрятана (узкое окно) — кнопка в ряду инструментов вместе с «Наценка для всех» и «Сразу к скану».</summary>
+    /// <summary>Каким видом показать переключатель. 2026-12-11: он лежит в раскрывающейся панели «Параметры»; панель на экране — сегменты, если они помещаются в её ширину (измеренная, надписи ky/uz длиннее),
+    /// иначе кнопка «Приём: … ▾». Панель скрыта — вид не трогаем (она не измеряется).</summary>
     private void UpdateReceivingPackPlacement()
     {
-        if (_rcvPackBar is not { } bar)
+        if (_rcvPackBar is not { } bar || _rcvParamsPanel is not { IsVisible: true } panel)
             return;
-        var panelVisible = ReceivingCtlPanel.IsVisible;
-        Panel target = panelVisible ? ReceivingCtlGrid : ReceivingSupplierWrap; // 2026-11-12 (Д-4): узкое окно — в ряду «Поставщик», а не в отдельном ряду кнопок
-        if (bar.Host.Parent is Panel old && !ReferenceEquals(old, target))
-            old.Children.Remove(bar.Host);
-        if (!target.Children.Contains(bar.Host))
-            target.Children.Add(bar.Host);
-        if (panelVisible)
-        {
-            Grid.SetColumn(bar.Host, 2);
-            bar.Host.Margin = new Thickness(14, 0, 0, 0);
-        }
-        else
-            bar.Host.Margin = new Thickness(6, 0, 10, 8); // 2026-11-12 (Д-6): в ряду отступ слева 6 + общий отступ ряда — «Сразу к скану» и кнопка «Приём» больше не слипаются
-
-        var wide = false;
-        if (panelVisible)
-        {
-            bar.NoteWideMeasured();
-            if (bar.WideWidth <= 0)
-                wide = true; // ещё не измеряли — начинаем с сегментов, следующая раскладка решит по факту
-            else
-            {
-                var available = ReceivingCtlPanel.Bounds.Width - 26 - ReceivingHintMinWidth; // отступы панели 12 + 12 и рамка 2
-                var used = ReceivingMarkupGroup.DesiredSize.Width + ReceivingFastNextCheck.DesiredSize.Width + 14;
-                wide = available >= used + bar.WideWidth + (bar.IsWide ? 0 : ReceivingPackHysteresis);
-            }
-        }
+        bar.NoteWideMeasured();
+        var wide = bar.WideWidth <= 0 || panel.Bounds.Width - 26 >= bar.WideWidth + (bar.IsWide ? 0 : ReceivingPackHysteresis);
         bar.ShowWide(wide);
     }
 

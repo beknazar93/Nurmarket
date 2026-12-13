@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -24,7 +25,7 @@ public sealed class SupportRequestWindow : Window
     private readonly TextBox _description;
     private readonly CheckBox _withLog;
     private readonly CheckBox _withShot;
-    private readonly TextBlock _status = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _send;
     private readonly Button _whatsApp;
     private readonly StackPanel _history = new() { Spacing = 6 };
@@ -85,7 +86,7 @@ public sealed class SupportRequestWindow : Window
             hoursLines.Add(T("Первый ответ: ", "Биринчи жооп: ", "First reply: ", "İlk yanıt: ", "Birinchi javob: ") + responseValue);
         if (hoursLines.Count > 0)
         {
-            var hours = new TextBlock { Text = string.Join("\n", hoursLines), FontSize = 13, TextWrapping = TextWrapping.Wrap };
+            var hours = new ThemedText("NurFontCaption") { Text = string.Join("\n", hoursLines), TextWrapping = TextWrapping.Wrap };
             hours.Bind(TextBlock.ForegroundProperty, hours.GetResourceObservable("BrushText"));
             var hoursCard = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), BorderThickness = new Thickness(1), Child = hours };
             hoursCard.Bind(Border.BackgroundProperty, hoursCard.GetResourceObservable("BrushAccentSoft"));
@@ -142,10 +143,9 @@ public sealed class SupportRequestWindow : Window
         root.Children.Add(_status);
         root.Children.Add(_whatsApp);
 
-        var historyTitle = new TextBlock
-        {
+        var historyTitle = new ThemedText("NurFontBody") {
             Text = T("Мои обращения", "Менин кайрылууларым", "My requests", "Taleplerim", "Murojaatlarim"),
-            FontSize = 14, FontWeight = FontWeight.SemiBold,
+            FontWeight = FontWeight.SemiBold,
         };
         historyTitle.Bind(TextBlock.ForegroundProperty, historyTitle.GetResourceObservable("BrushText"));
         root.Children.Add(historyTitle);
@@ -175,7 +175,7 @@ public sealed class SupportRequestWindow : Window
 
     private static TextBlock Soft(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
         return t;
     }
@@ -346,11 +346,11 @@ public sealed class SupportRequestWindow : Window
         var description = item.Description.Replace('\n', ' ').Replace('\r', ' ');
         if (description.Length > 80)
             description = description[..80] + "…";
-        var title = new TextBlock { Text = $"{item.CreatedAt:dd.MM HH:mm} · № {item.Id}", FontSize = 12.5, FontWeight = FontWeight.SemiBold };
+        var title = new ThemedText("NurFontCaption") { Text = $"{item.CreatedAt:dd.MM HH:mm} · № {item.Id}", FontWeight = FontWeight.SemiBold };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
-        var body = new TextBlock { Text = description, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var body = new ThemedText("NurFontCaption") { Text = description, TextWrapping = TextWrapping.Wrap };
         body.Bind(TextBlock.ForegroundProperty, body.GetResourceObservable("BrushTextSoft"));
-        var badgeText = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var badgeText = new ThemedText("NurFontCaption") { Text = label, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         badgeText.Bind(TextBlock.ForegroundProperty, badgeText.GetResourceObservable(brush));
         var badge = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 3), Child = badgeText, VerticalAlignment = VerticalAlignment.Center };
         badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable(soft));

@@ -34,9 +34,48 @@ public static class RcvCards
         throw new InvalidOperationException("Карточка строки не построена (список виртуализирован, прокрутка не помогла).");
     }
 
-    public static TextBox Field(Visual root, ReceivingLineVm line, string tag) =>
-        Card(root, line).GetVisualDescendants().OfType<TextBox>().First(t => Equals(t.Tag, tag) && t.IsEffectivelyVisible);
+    private static TextBox? Visible(Border card, string tag) =>
+        card.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => Equals(t.Tag, tag) && t.IsEffectivelyVisible);
 
-    public static TextBox? FieldOrNull(Visual root, ReceivingLineVm line, string tag) =>
-        Card(root, line).GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => Equals(t.Tag, tag) && t.IsEffectivelyVisible);
+    /// <summary>2026-12-11: «›» строки — раскрыть редкие поля (как нажатие мышью). Уже раскрытая строка остаётся раскрытой.</summary>
+    public static void Expand(Border card)
+    {
+        if (card.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => Equals(b.Tag, "rcv-more") && b.IsEffectivelyVisible) is { } more && Equals(more.Content, "›"))
+        {
+            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            UiShot.Settle(3);
+        }
+    }
+
+    /// <summary>Поле строки по тегу. 2026-12-11: редкие поля (оптовая цена, «шт/упак.», штрихкод нового товара) видны, только когда строка раскрыта, — тест раскрывает строку «›», как кассир.</summary>
+    public static TextBox Field(Visual root, ReceivingLineVm line, string tag) => FieldOrNull(root, line, tag)
+        ?? throw new InvalidOperationException($"В строке нет видимого поля «{tag}» (даже после «›»).");
+
+    public static TextBox? FieldOrNull(Visual root, ReceivingLineVm line, string tag)
+    {
+        var card = Card(root, line);
+        if (Visible(card, tag) is { } direct)
+            return direct;
+        Expand(card);
+        return Visible(card, tag);
+    }
+
+    /// <summary>2026-12-11: раскрыть панель «Параметры ▾» окна склада (там наценка для всех, способ приёма, «Подробнее», «Убрать», «Очистить список» и др.), как нажатие мышью.</summary>
+    public static void OpenParams(Visual root)
+    {
+        var panel = root.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "ReceivingParamsPanel");
+        if (panel is { IsVisible: false } && root.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "ReceivingParamsButton") is { } button)
+        {
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            UiShot.Settle(6);
+        }
+    }
+
+    /// <summary>2026-12-11: раскрыть все видимые строки «›».</summary>
+    public static void ExpandAll(Visual root)
+    {
+        foreach (var card in Cards(root))
+            Expand(card);
+        UiShot.Settle(3);
+    }
 }

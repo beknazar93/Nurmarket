@@ -28,6 +28,7 @@ public sealed class PhoneLinkServer : IDisposable
     private readonly Func<DateTime> _utcNow;
     private readonly int _firstPort;
     private readonly int _lastPort;
+    private readonly int _startOffset;
     private readonly PhoneLinkNonceCache _nonces = new();
     private readonly Dictionary<string, OpHandler> _handlers = new(StringComparer.Ordinal);
     private readonly object _gate = new();
@@ -43,13 +44,17 @@ public sealed class PhoneLinkServer : IDisposable
     private Task? _loop;
 
     public PhoneLinkServer(PhoneLinkPairing pairing, Func<PhoneLinkHostInfo> hostInfo, Func<DateTime>? utcNow = null,
-        int firstPort = PhoneLinkProtocol.FirstPort, int lastPort = PhoneLinkProtocol.LastPort)
+        int firstPort = PhoneLinkProtocol.FirstPort, int lastPort = PhoneLinkProtocol.LastPort, int startOffset = 0)
     {
         _pairing = pairing;
         _hostInfo = hostInfo;
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _firstPort = firstPort;
         _lastPort = lastPort;
+        // 2026-12-13 (аудит «порт касса+владелец»): с какого порта диапазона начинать перебор (дальше по кругу). Касса и программа владельца на одном ПК берут РАЗНЫЕ начала —
+        // у каждой свой постоянный порт, а не «кто первым запустился»: телефон, сопряжённый с одной программой, не попадает на порт другой после перезапуска.
+        var count = Math.Max(1, lastPort - firstPort + 1);
+        _startOffset = ((startOffset % count) + count) % count;
     }
 
     /// <summary>2026-11-27 (диагностика «телефон не подключается»): телефон достучался до кассы — адрес, операция, код ответа.
@@ -90,8 +95,10 @@ public sealed class PhoneLinkServer : IDisposable
                 return true;
 
             SocketException? last = null;
-            for (var port = _firstPort; port <= _lastPort; port++)
+            var count = _lastPort - _firstPort + 1;
+            for (var i = 0; i < count; i++)
             {
+                var port = _firstPort + (_startOffset + i) % count;
                 TcpListener? candidate = null;
                 try
                 {
@@ -477,12 +484,15 @@ public sealed class PhoneLinkServer : IDisposable
         if (request.Op == "hello")
         {
             var info = _hostInfo();
-            return PhoneLinkReply.Success(PhoneLinkCodes.Ok, null, new JsonObject
+            var hello = new JsonObject
             {
                 ["kassa"] = info.Kassa,
                 ["company"] = info.Company8,
                 ["shift_open"] = info.ShiftOpen,
-            });
+            };
+            if (info.IsOwner)
+                hello["kind"] = "owner"; // 2026-12-13: старые телефоны поле не читают
+            return PhoneLinkReply.Success(PhoneLinkCodes.Ok, null, hello);
         }
 
         OpHandler? handler;

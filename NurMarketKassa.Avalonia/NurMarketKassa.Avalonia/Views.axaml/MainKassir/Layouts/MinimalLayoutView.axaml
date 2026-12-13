@@ -412,7 +412,7 @@
 
                 <!-- 2026-10-19, К1: подписи кнопок переносятся на 2 строки (по-кыргызски обрезались «…»). -->
                 <UniformGrid Grid.Row="6" Columns="4" Margin="0,12,0,0">
-                    <Button Classes="lx-ghost" Padding="1,0" Command="{Binding Basket.DeferCartCommand}">
+                    <Button Classes="lx-ghost" Padding="1,0" Command="{Binding Basket.DeferCartCommand}" IsVisible="{Binding Basket.CanHoldReceipt}">
                         <TextBlock Text="{DynamicResource onecLayout.holdButton}" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextAlignment="Center" HorizontalAlignment="Center"/>
                     </Button>
                     <Button Classes="lx-ghost" Padding="1,0" Command="{Binding Basket.ApplyOrderDiscountCommand}">
@@ -425,8 +425,8 @@
                         <TextBlock Text="{DynamicResource csh.cart.more}" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextAlignment="Center" HorizontalAlignment="Center"/>
                         <Button.Flyout>
                             <MenuFlyout Placement="TopEdgeAlignedRight">
-                                <MenuItem Header="{DynamicResource csh.cart.restore}" Command="{Binding Basket.RestoreLastHeldReceiptCommand}"/>
-                                <MenuItem Header="{DynamicResource csh.cart.deferredList}" Command="{Binding Basket.OpenDeferredCartsCommand}"/>
+                                <MenuItem Header="{DynamicResource csh.cart.restore}" Command="{Binding Basket.RestoreLastHeldReceiptCommand}" IsVisible="{Binding Basket.ShowDeferredList}"/>
+                                <MenuItem Header="{DynamicResource csh.cart.deferredList}" Command="{Binding Basket.OpenDeferredCartsCommand}" IsVisible="{Binding Basket.ShowDeferredList}"/>
                                 <MenuItem Header="{DynamicResource csh.cart.payDebt}" Command="{Binding Basket.OpenPayDebtCommand}"/>
                                 <MenuItem Header="{DynamicResource csh.cart.printLastReceipt}" Click="PrintLastReceipt_Click"/>
                                 <MenuItem Header="{DynamicResource csh.cart.writeOff}" Click="WriteOff_Click"/>

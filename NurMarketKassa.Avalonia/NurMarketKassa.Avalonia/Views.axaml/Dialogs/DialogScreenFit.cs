@@ -280,7 +280,9 @@ internal static class DialogScreenFit
             window.FitToKassaScreen();
             // 2026-10-23: окно с SizeToContent растёт вниз, когда внутри появляется ошибка/подсказка, а позиция остаётся —
             // подвал с кнопками уходил под панель задач (жалоба владельца). Каждый рост возвращает окно в рабочую область.
-            window.SizeChanged += (w, _) => KeepInsideWorkingArea((Window)w!);
+            // 2026-12-10: на Android место и размер окна задаёт WindowLayerHost; здесь высокая модалка (карточка «Товар») получала Position — слой считал её «окном в точке экрана» (раскладка 760 вместо 672, правый край обрезан).
+            if (!OperatingSystem.IsAndroid())
+                window.SizeChanged += (w, _) => KeepInsideWorkingArea((Window)w!);
         }
         catch (Exception ex)
         {

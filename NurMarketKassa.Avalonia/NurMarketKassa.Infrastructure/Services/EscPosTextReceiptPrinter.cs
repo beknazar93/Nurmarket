@@ -130,6 +130,11 @@ public static class EscPosTextReceiptPrinter
                 WriteQr(s, raw[3..].Trim());
                 continue;
             }
+            if (raw.StartsWith("LOGO\t", StringComparison.Ordinal)) // 2026-12-10: логотип скидочного купона (CouponPrint); в чеках eKassa такой строки не бывает
+            {
+                WriteLogo(s, raw[5..].Trim());
+                continue;
+            }
             WriteTextLine(s, encoding, raw);
         }
         if (copy)
@@ -179,6 +184,23 @@ public static class EscPosTextReceiptPrinter
             var mx = (x - left) / scale;
             return x >= left && mx < matrix.Width && matrix[mx, y / scale];
         });
+        EscPosCommands.WriteDefaultLineSpacing(s);
+    }
+
+    /// <summary>2026-12-10: логотип по центру ленты — чёрно-белая сетка точек (<see cref="LabelLogo"/>, как логотип на ценниках), полосами «ESC *» тем же ядром, что QR. Не больше 112 точек в высоту
+    /// и ширины ленты; файла нет или он не читается — строка молча пропускается (купон печатается без логотипа).</summary>
+    internal static void WriteLogo(Stream s, string path)
+    {
+        var paperDots = Math.Max(64, ReceiptLayout.RasterWidthPixels);
+        var cells = LabelLogo.Cells(path, Math.Min(paperDots, 384), 112, out _, out _);
+        if (cells is null)
+            return;
+        var logoWidth = cells.GetLength(0);
+        var height = cells.GetLength(1);
+        var left = Math.Max(0, (paperDots - logoWidth) / 2);
+        s.Write(new byte[] { 0x1B, 0x61, 0x00 });
+        EscPosCommands.WriteLineSpacing(s, 24);
+        GraphicReceiptSkia.WriteEscStarBandsCore(s, left + logoWidth, height, (x, y) => x >= left && x - left < logoWidth && cells[x - left, y]);
         EscPosCommands.WriteDefaultLineSpacing(s);
     }
 

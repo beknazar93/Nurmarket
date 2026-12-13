@@ -165,8 +165,8 @@ public partial class BulkImportWindow : Window
         catch (Exception ex)
         {
             PosLogger.Log($"Массовая загрузка: файл не прочитан: {ex}", "WAREHOUSE");
-            ShowFileError(Tr.T($"Не удалось прочитать файл: {ex.Message}", $"Файлды окуу мүмкүн болгон жок: {ex.Message}",
-                $"Could not read the file: {ex.Message}", $"Dosya okunamadı: {ex.Message}", $"Faylni o'qib bo'lmadi: {ex.Message}"));
+            ShowFileError(Tr.T($"Не удалось прочитать файл: {ServerOutageMonitor.FileFailureText(ex)}", $"Файлды окуу мүмкүн болгон жок: {ServerOutageMonitor.FileFailureText(ex)}",
+                $"Could not read the file: {ServerOutageMonitor.FileFailureText(ex)}", $"Dosya okunamadı: {ServerOutageMonitor.FileFailureText(ex)}", $"Faylni o'qib bo'lmadi: {ServerOutageMonitor.FileFailureText(ex)}"));
             return;
         }
 

@@ -52,15 +52,18 @@ public partial class WarehouseWindow
             Grid.SetColumn(total, sumGrid.ColumnDefinitions.Count - 2);
             sumGrid.Children.Add(total);
             sumGrid.RowDefinitions = new RowDefinitions("Auto,Auto");
-            var hint = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Text = ReceivingKeysHintText };
+            // 2026-12-11 (владелец: «список очень маленький»): подсказка клавиш — одна строка с обрезкой (полный текст — подсказкой кнопки «Оприходовать»), в сенсорном режиме её нет совсем.
+            var hint = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0), Text = ReceivingKeysHintText };
+            _rcvKeysHint = hint;
             hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));
             Grid.SetRow(hint, 1);
             Grid.SetColumnSpan(hint, sumGrid.ColumnDefinitions.Count);
             sumGrid.Children.Add(hint);
             // Низкий экран (касса 1024×600): строка клавиш уходит в подсказку кнопки — место под строки таблицы важнее.
             ToolTip.SetTip(ReceivingCommitButton, ReceivingKeysHintText);
-            void FitHint(double height) => hint.IsVisible = height <= 0 || height >= ReceivingKeysHintMinHeight;
+            void FitHint(double height) => hint.IsVisible = (height <= 0 || height >= ReceivingKeysHintMinHeight) && !ReceivingTouchNow();
             SizeChanged += (_, e) => FitHint(e.NewSize.Height);
+            Classes.CollectionChanged += (_, _) => FitHint(Bounds.Height); // класс touch-mode ставится после показа окна
             FitHint(Bounds.Height);
         }
 
@@ -98,6 +101,7 @@ public partial class WarehouseWindow
 
         // 2026-11-11 (владелец: «упаковку тоже сделай СВЕРХУ»): способ приёмки на верхней панели (WarehouseWindow.ReceivingPack.cs).
         InitReceivingPackBar();
+        InitReceivingParams(); // 2026-12-11: верхние параметры — в раскрывающуюся панель «Параметры ▾» (WarehouseWindow.ReceivingParams.cs)
     }
 
     /// <summary>F2/Ctrl+F, F9/Ctrl+Enter, Del (вне правки ячейки), Ctrl+Z.</summary>

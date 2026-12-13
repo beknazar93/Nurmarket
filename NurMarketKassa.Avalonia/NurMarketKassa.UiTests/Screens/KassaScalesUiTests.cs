@@ -193,10 +193,8 @@ public sealed class KassaScalesUiTests : IDisposable
     // ── не куплено — только плитка с замком ──────────────────────────────────
 
     [AvaloniaTheory]
-    [InlineData("start", "Старт", true)]
     [InlineData("mini", "Мини", true)]
     [InlineData("custom", "Прайм", true)]
-    [InlineData("start", "Старт", false)]  // список дополнений ещё не получен
     [InlineData("custom", "Прайм", false)]
     public async Task NotBought_NothingAppearsInTheTill(string code, string planName, bool addonsLoaded)
     {
@@ -364,7 +362,7 @@ public sealed class KassaScalesUiTests : IDisposable
     // ── куплено или льгота ───────────────────────────────────────────────────
 
     [AvaloniaTheory]
-    [InlineData("start", "Старт")]
+    // 2026-12-12 (решение владельца): «Старт» убран — одни весы там открыты без покупки (см. ScalesGateUiTests.StartPlan_*)
     [InlineData("mini", "Мини")]
     [InlineData("custom", "Прайм")]
     public async Task Bought_TabSendingTileAndAutoSendAppearInTheTill(string code, string planName)
@@ -404,7 +402,7 @@ public sealed class KassaScalesUiTests : IDisposable
     public async Task OwnerProgramGrace_OpensScalesInTheTill_AndIsNotGivenTwice()
     {
         await TestHost.WarmAsync();
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини"); // 2026-12-12: на «Старте» одни весы бесплатны без льготы — льготу проверяем на «Мини»
         Addons(scalesBought: false);
         UserPreferences.Instance.ScalesGraceUntil = null; // касса сама ещё не решала
         TariffGate.ScalesInUseProbe = () => true;

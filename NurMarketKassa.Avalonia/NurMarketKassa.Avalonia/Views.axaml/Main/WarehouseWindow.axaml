@@ -1,5 +1,6 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cam="using:NurMarketKassa.AvaloniaHost.Services"
         xmlns:vm="using:NurMarketKassa.AvaloniaHost.ViewModels"
         xmlns:models="using:NurMarketKassa.Models"
         xmlns:conv="using:NurMarketKassa.AvaloniaHost.Converters"
@@ -1288,7 +1289,8 @@
                          Подсказка вкладки — в коде (WarehouseWindow.ReceivingScan.cs). -->
                     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
                         <!-- 2026-10-29, спека Fable (Specs-1029/01): над таблицей одна панель — «Наценка для всех, %» (поле 88×44, число жирное 16) · «Сразу к скану» · подсказка в одну строку. -->
-                        <Border Grid.Row="0" x:Name="ReceivingCtlPanel" Margin="0,0,0,10" Padding="12,8" CornerRadius="12" BorderThickness="1" MinHeight="60"
+                        <!-- 2026-12-11: панель «Наценка для всех / Сразу к скану» больше не показывается сама — её элементы лежат в раскрывающейся панели «Параметры ▾» (WarehouseWindow.ReceivingParams.cs); сама рамка оставлена скрытой (на неё ссылается прежний код). -->
+                        <Border Grid.Row="1" x:Name="ReceivingCtlPanel" IsVisible="False" Margin="0,0,0,10" Padding="12,8" CornerRadius="12" BorderThickness="1" MinHeight="60"
                                 Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}">
                             <Grid x:Name="ReceivingCtlGrid" ColumnDefinitions="Auto,Auto,*">
                                 <StackPanel x:Name="ReceivingMarkupGroup" Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -1302,30 +1304,32 @@
                             </Grid>
                         </Border>
 
-                        <WrapPanel Grid.Row="1" x:Name="ReceivingToolsWrap" Margin="0,0,0,2">
+                        <WrapPanel Grid.Row="0" x:Name="ReceivingToolsWrap" Margin="0,0,0,2">
                             <WrapPanel.Styles>
                                 <Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,8"/></Style>
                             </WrapPanel.Styles>
                             <!-- Поле принимает и скан (сканер дописывает перевод строки, срабатывает
                                  Enter), и набор названия руками — тогда под полем появляются
                                  подсказки, см. ReceivingScan_TextChanged. -->
-                            <TextBox x:Name="ReceivingScanBox" Width="340" MinHeight="44" FontSize="15"
+                            <!-- 2026-12-11: поле скана 270 (было 340), количество 76, поставщик 170 — верхний ряд с «Параметры ▾» помещается в одну строку на окне раздела владельца ~1150 px -->
+                            <TextBox x:Name="ReceivingScanBox" Width="270" MinHeight="44" FontSize="15"
                                      Watermark="{DynamicResource warehouse.receivingScanHint}"
                                      TextChanged="ReceivingScan_TextChanged"
                                      KeyDown="ReceivingScan_KeyDown"/>
                             <!-- 2026-10-04, Android: камера аппарата как сканер (CameraScan). -->
                             <Button Classes="SecondaryButton"
-                                    IsVisible="{OnPlatform False, Android=True}"
+                                    IsVisible="{Binding IsVisible, Source={x:Static cam:CameraScanUi.Instance}}"
                                     Click="CameraScanButton_Click" Focusable="False"
-                                    ToolTip.Tip="{DynamicResource csh.cart.cameraScan}">
-                                <TextBlock Classes="mdl2" Text="&#xE722;" FontSize="18" VerticalAlignment="Center"/>
+                                    ToolTip.Tip="{DynamicResource csh.cart.cameraScan}"
+                                    AutomationProperties.Name="{DynamicResource csh.cart.cameraScan}">
+                                <TextBlock Classes="mdl2" FontFamily="Segoe MDL2 Assets, Segoe UI Symbol, sans-serif" Text="&#xE722;" FontSize="18" VerticalAlignment="Center"/> <!-- 2026-12-13: стиль mdl2 в этом окне не подключён — значок камеры был пустым квадратом -->
                             </Button>
-                            <TextBox Classes="digits" x:Name="ReceivingQuantityBox" Width="90" Text="1"
+                            <TextBox Classes="digits" x:Name="ReceivingQuantityBox" Width="76" Text="1"
                                      KeyDown="ReceivingQuantity_KeyDown"/>
                             <Button Classes="SecondaryButton"
                                     Content="{DynamicResource warehouse.transferPickFromList}"
                                     Click="ReceivingPickFromList_Click"/>
-                            <Button Classes="SecondaryButton tool-quiet"
+                            <Button x:Name="ReceivingRemoveButton" Classes="SecondaryButton tool-quiet"
                                     Content="{DynamicResource warehouse.transferRemoveItem}"
                                     Click="ReceivingRemove_Click"/>
                             <!-- Товар без скана: пустая строка, название/штрихкод/цены вписываются в
@@ -1395,11 +1399,11 @@
                                 <TextBlock Text="{DynamicResource warehouse.receivingSupplier}" VerticalAlignment="Center"
                                            FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
                                 <!-- 2026-10-27 (приёмка 1.17.63, Д-10): имя для диктора — выбранный поставщик (читалось «Без поставщика» и после выбора). -->
-                                <Button x:Name="ReceivingSupplierButton" Classes="SecondaryButton" Width="190"
+                                <Button x:Name="ReceivingSupplierButton" Classes="SecondaryButton" Width="170"
                                         AutomationProperties.Name="{Binding ReceivingSupplier.Name}"
                                         HorizontalContentAlignment="Stretch" Click="ReceivingSupplierButton_Click">
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0" Text="{Binding ReceivingSupplier.Name}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="0" Text="{Binding ReceivingSupplier.Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/> <!-- 2026-12-11: на узком окне кнопка 138 px — название поставщика в одну строку с «…» -->
                                         <TextBlock Grid.Column="1" Text="▾" Margin="8,0,0,0" Foreground="{DynamicResource BrushTextSoft}"/>
                                     </Grid>
                                 </Button>

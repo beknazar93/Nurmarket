@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -5,6 +6,7 @@ using FluentAssertions;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Hardware;
+using NurMarketKassa.Core.Application;
 using NurMarketKassa.UiTests.Harness;
 using SkiaSharp;
 using Xunit;
@@ -106,6 +108,122 @@ public sealed class CasScaleSettingsUiTests
         {
             window.Close();
             UiShot.Pump();
+        }
+    }
+
+    // ------------------------------------------------------------------ 2026-12-12: «Отдел на весах»
+
+    public static IEnumerable<object[]> DepartmentMatrix() =>
+        from lang in new[] { AppLanguage.Russian, AppLanguage.Kyrgyz, AppLanguage.English, AppLanguage.Turkish, AppLanguage.Uzbek }
+        from size in new (int W, int H)[] { (1024, 600), (1366, 768) }
+        from theme in new[] { UiTheme.Light, UiTheme.Touch }
+        select new object[] { lang, size.W, size.H, theme };
+
+    private static string Code(AppLanguage lang) => lang switch { AppLanguage.Kyrgyz => "ky", AppLanguage.English => "en", AppLanguage.Turkish => "tr", AppLanguage.Uzbek => "uz", _ => "ru" };
+
+    private static string DepartmentLabel(AppLanguage lang) => lang switch
+    {
+        AppLanguage.Kyrgyz => "Таразадагы бөлүм",
+        AppLanguage.English => "Department on the scale",
+        AppLanguage.Turkish => "Tartıdaki reyon",
+        AppLanguage.Uzbek => "Tarozidagi bo‘lim",
+        _ => "Отдел на весах",
+    };
+
+    /// <summary>Поле «Отдел на весах» есть на вкладке «Загрузка товаров» на 5 языках, подпись и подсказка видны, поля и подписи не налезают и не обрезаны; на вкладке «Штрих-код» при отделе не равном префиксу — предупреждение, тоже без налезания.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(DepartmentMatrix))]
+    public async Task DepartmentField_Visible_NotOverlapping_FiveLanguages(AppLanguage lang, int width, int height, UiTheme theme)
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(theme, lang);
+        var savedConfig = UserPreferences.Instance.CasScaleConfig;
+        CasScaleSettings.Save(new CasScaleSettings { Ip = "", Model = CasScaleSettings.ModelCl5000J, BarcodePrefix = 25, Department = 1 });
+        var window = new CasScaleSettingsWindow();
+        var failures = new List<string>();
+        try
+        {
+            using var _ = UiShot.Render(window, new UiSize(width, height));
+            UiShot.Settle(8);
+            var tabs = window.FindControl<TabControl>("Tabs")!;
+            var tag = $"{width}x{height} {theme} {lang}";
+
+            tabs.SelectedIndex = 1;
+            UiShot.Settle(8);
+            var text = UiDrive.AllText(window);
+            if (!text.Contains(DepartmentLabel(lang), StringComparison.Ordinal))
+                failures.Add($"нет подписи «{DepartmentLabel(lang)}» ({tag})");
+            var field = window.GetVisualDescendants().OfType<NumericUpDown>().FirstOrDefault(n => n.Minimum == CasScaleSettings.DepartmentMin && n.Maximum == CasScaleSettings.DepartmentMax);
+            if (field is null || !field.IsEffectivelyVisible)
+                failures.Add($"поле «Отдел на весах» не видно ({tag})");
+            else if (field.Value != 1)
+                failures.Add($"в поле {field.Value}, ожидалось 1 ({tag})");
+            failures.AddRange(OverlapProbe.Find(window).Select(v => $"налезание, вкладка 1 ({tag}): {v}"));
+            failures.AddRange(FormFieldsOverlapUiTests.FindViolations(window, "cas-department-tab1").Select(v => $"поля формы, вкладка 1 ({tag}): {v.Key} — {v.Detail}"));
+            failures.AddRange(TextClipChecker.Find(window, "cas-department-tab1", Code(lang)).Select(v => $"обрезано, вкладка 1 ({tag}): {v.Detail}"));
+
+            tabs.SelectedIndex = 2;
+            UiShot.Settle(8);
+            var warn = window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(b => b.IsEffectivelyVisible && (b.Text ?? "").StartsWith("⚠", StringComparison.Ordinal) && (b.Text ?? "").Contains("DD", StringComparison.Ordinal));
+            if (warn is null)
+                failures.Add($"на вкладке «Штрих-код» нет предупреждения «отдел ≠ префикс» ({tag})");
+            failures.AddRange(OverlapProbe.Find(window).Select(v => $"налезание, вкладка 2 ({tag}): {v}"));
+            failures.AddRange(FormFieldsOverlapUiTests.FindViolations(window, "cas-department-tab2").Select(v => $"поля формы, вкладка 2 ({tag}): {v.Key} — {v.Detail}"));
+            failures.AddRange(TextClipChecker.Find(window, "cas-department-tab2", Code(lang)).Select(v => $"обрезано, вкладка 2 ({tag}): {v.Detail}"));
+            failures.Should().BeEmpty(string.Join(" | ", failures));
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+            UserPreferences.Instance.CasScaleConfig = savedConfig;
+        }
+    }
+
+    /// <summary>Кнопка «Поставить N» появляется, только когда отдел, прочитанный с весов, не равен настройке; нажатие вписывает N в поле и сохраняет. Весам тест ничего не шлёт: отдел «прочитан» подставой.</summary>
+    [AvaloniaFact]
+    public async Task SetDepartmentButton_AppearsOnMismatch_AndFillsTheField()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var savedConfig = UserPreferences.Instance.CasScaleConfig;
+        CasScaleSettings.Save(new CasScaleSettings { Ip = "", Model = CasScaleSettings.ModelCl5000J, BarcodePrefix = 20, Department = 20 });
+        var window = new CasScaleSettingsWindow();
+        var scaleUi = typeof(CasScaleSettingsWindow).Assembly.GetType("NurMarketKassa.AvaloniaHost.Views.Dialogs.ScaleUi")!;
+        var lastDept = scaleUi.GetProperty("LastCasScaleDepartment", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
+        var update = typeof(CasScaleSettingsWindow).GetMethod("UpdateDepartmentFix", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var apply = typeof(CasScaleSettingsWindow).GetMethod("ApplyScaleDepartment", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var fixField = typeof(CasScaleSettingsWindow).GetField("_deptFix", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        try
+        {
+            using var _ = UiShot.Render(window, new UiSize(1366, 768));
+            UiShot.Settle(8);
+            var button = (Button)fixField.GetValue(window)!;
+            button.IsVisible.Should().BeFalse("до проверки связи кнопки нет");
+
+            lastDept.GetSetMethod(true)!.Invoke(null, [(int?)1]);
+            update.Invoke(window, null);
+            button.IsVisible.Should().BeTrue("на весах отдел 1, в настройке 20");
+            (button.Content?.ToString() ?? "").Should().Be("Поставить 1");
+
+            apply.Invoke(window, null);
+            button.IsVisible.Should().BeFalse();
+            CasScaleSettings.Current.Department.Should().Be(1);
+            window.FindControl<TabControl>("Tabs")!.SelectedIndex = 1; // поле «Отдел на весах» — на вкладке «Загрузка товаров»
+            UiShot.Settle(8);
+            var field = window.GetVisualDescendants().OfType<NumericUpDown>().First(n => n.Minimum == CasScaleSettings.DepartmentMin && n.Maximum == CasScaleSettings.DepartmentMax);
+            field.Value.Should().Be(1);
+
+            lastDept.GetSetMethod(true)!.Invoke(null, [(int?)1]);
+            update.Invoke(window, null);
+            button.IsVisible.Should().BeFalse("отдел на весах совпал с настройкой — предупреждения нет");
+        }
+        finally
+        {
+            lastDept.GetSetMethod(true)!.Invoke(null, [null]);
+            window.Close();
+            UiShot.Pump();
+            UserPreferences.Instance.CasScaleConfig = savedConfig;
         }
     }
 }

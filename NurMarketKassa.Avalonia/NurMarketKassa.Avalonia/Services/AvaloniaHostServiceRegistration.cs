@@ -29,6 +29,8 @@ internal static class AvaloniaHostServiceRegistration
         UserPreferences.LoadFromDiskAndMergeDefaults(settings);
         // 2026-10-05: платформенные доводки настроек — только после чтения файла (Android: встроенный принтер POS).
         UserPreferences.AfterLoadedFromDisk?.Invoke();
+        // 2026-12-13 (аудит 13.12, С-1…С-3): снимок «что было включено до схемы «Старт»» — один раз, пока в настройках только то, что клиент включил до обновления.
+        StartSchemeGrandfather.Capture(freshInstall: !UserPreferences.SettingsFileExistedAtLoad, settingsUnread: UserPreferences.SettingsReadFailedAtLoad); // 2026-12-13: настройки не прочитаны — снимок не берём
 
         services.AddSingleton(settings);
         services.AddSingleton<IUpdateCheckService, UpdateCheckService>();

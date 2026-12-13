@@ -112,3 +112,7 @@ docs/Отчеты/проверка-сфер-20.11/*.actual.png
 NurMarketKassa.Avalonia/NurMarketKassa.UiTests/TestResults/
 NurMarketKassa.Avalonia/bash.exe.stackdump
 __pycache__/
+
+# 2026-12-11 (аудит Android 11.12): дампы падений bash/du/grep и результаты тестов юнит-проекта — не коммитить
+*.stackdump
+NurMarketKassa.Avalonia/NurMarketKassa.Tests/TestResults/

@@ -70,6 +70,22 @@ public partial class OperationsSettingsView : UserControl
         return card;
     }
 
+    private void OnOperationsModulesChanged() => Dispatcher.UIThread.Post(ApplyOperationsLock);
+
+    private void ApplyOperationsLock()
+    {
+        var open = PaidTools.IsOpen(PaidTool.Operations);
+        // 2026-12-12 (решение владельца, аудит 12.12): уже включённые слепой пересчёт, ревизия вслепую и контроль удалений продолжают работать без покупки — их карточки остаются, чтобы можно было выключить;
+        // включить заново или впервые без покупки нельзя (RefuseNewEnable). Автозакрытие 23:59 и автоотметка в табеле — только после покупки.
+        var prefs = UserPreferences.Instance;
+        ShiftCloseCard.IsVisible = open || prefs.BlindCashCount;
+        ShiftAutoCloseBox.IsVisible = open && MarketSpheres.IsGroceryShop;
+        RevisionBlindCard.IsVisible = open || prefs.RevisionBlind;
+        AutoMarkCard.IsVisible = open;
+        CartRemovalCard.IsVisible = open || prefs.AskCartRemovalReason || prefs.RemovalBadgeApproval;
+        // «Перенос данных» и «Экспорт в 1С» — тоже платные (свои модули); карточки строятся ниже и сами проверяют доступ.
+    }
+
     /// <summary>2026-11-20 (владелец: «где импорт из других программ?»): заметная карточка «Перенос данных из другой программы» — открывает тот же мастер,
     /// что «Склад → Массовая загрузка». Видна только тем, у кого есть право на загрузку (владелец/администратор); обновляется при показе вкладки.</summary>
     internal Border BuildTransferCard()
@@ -121,8 +137,9 @@ public partial class OperationsSettingsView : UserControl
         panel.Children.Add(buttons);
         var card = new Border { Padding = new Avalonia.Thickness(16), Child = panel, Name = "TransferDataCard" };
         card.Classes.Add("SettingsCard");
-        card.IsVisible = BulkImportWizardWindow.CanOpenTransfer();
-        AttachedToVisualTree += (_, _) => card.IsVisible = BulkImportWizardWindow.CanOpenTransfer();
+        // 2026-12-11: «Перенос данных» на «Старте», «Мини», «Своё» — платно (PaidTool.DataTransfer); резервная копия и восстановление базы не закрываются.
+        card.IsVisible = BulkImportWizardWindow.CanOpenTransfer() && PaidTools.IsOpen(PaidTool.DataTransfer);
+        AttachedToVisualTree += (_, _) => card.IsVisible = BulkImportWizardWindow.CanOpenTransfer() && PaidTools.IsOpen(PaidTool.DataTransfer);
         return card;
     }
 
@@ -162,6 +179,8 @@ public partial class OperationsSettingsView : UserControl
     /// <summary>Программа владельца — всегда; касса — только при явном праве «Аналитика» (нет сервиса прав — карточки нет).</summary>
     internal static bool CanOneCExport()
     {
+        if (!PaidTools.IsOpen(PaidTool.Export1C)) // 2026-12-11: «Выгрузить в 1С» на «Старте», «Мини», «Своё» — платно; тот же вход у карточки Маркетплейса
+            return false;
         if (NurMarketKassa.Services.AppMode.IsOwner)
             return true;
         var permissions = App.AppHost?.Services is { } sp
@@ -173,6 +192,11 @@ public partial class OperationsSettingsView : UserControl
     public OperationsSettingsView()
     {
         InitializeComponent();
+        // 2026-12-11 (решение владельца): слепой пересчёт, автозакрытие 23:59, ревизия вслепую, автотабель и контроль удалений на «Старте», «Мини» и «Своё» — платный раздел «Операции»
+        // (PaidTool.Operations). Без покупки карточек нет (кроме уже включённых слепого пересчёта, ревизии вслепую и контроля удалений — они работают, 2026-12-12); сохранённые значения не трогаются.
+        ApplyOperationsLock();
+        AttachedToVisualTree += (_, _) => { FuncModules.Changed += OnOperationsModulesChanged; ApplyOperationsLock(); };
+        DetachedFromVisualTree += (_, _) => FuncModules.Changed -= OnOperationsModulesChanged;
         // 2026-10-22 (аудит 1.17.59, П-Г): всё про долги — рядом в «Операциях»: «Предоплата при продаже в долг» (DebtSaleCard)
         // и общая настройка компании «Оплата долга» следом за ней (раньше она была на вкладке «Экран»).
         DebtSaleTitle.Text = Tr.T("Продажа в долг", "Карызга сатуу", "Sale on credit", "Veresiye satış", "Qarzga sotuv");
@@ -435,7 +459,7 @@ public partial class OperationsSettingsView : UserControl
         RevisionBlindCheck.IsChecked = UserPreferences.Instance.RevisionBlind;
 
         // 2026-11-28: автозакрытие смены в 23:59 — переключатель виден только в сфере «Продуктовый» (в остальных правило не действует).
-        ShiftAutoCloseBox.IsVisible = MarketSpheres.IsGroceryShop;
+        ShiftAutoCloseBox.IsVisible = MarketSpheres.IsGroceryShop && PaidTools.IsOpen(PaidTool.Operations); // 2026-12-12: без покупки автозакрытие 23:59 не включается
         ShiftAutoCloseCheck.Content = MidnightShiftTexts.SettingToggle();
         ShiftAutoCloseDesc.Text = MidnightShiftTexts.SettingHint();
         Avalonia.Automation.AutomationProperties.SetName(ShiftAutoCloseCheck, MidnightShiftTexts.SettingTitle());
@@ -462,11 +486,23 @@ public partial class OperationsSettingsView : UserControl
         "Bu ayar mağazanın tüm kasaları için ortaktır: sahibi veya yönetici değiştirir.",
         "Bu sozlama do'konning barcha kassalari uchun umumiy: egasi yoki administrator o'zgartiradi.");
 
+    /// <summary>2026-12-12 (решение владельца, аудит 12.12): раздел «Операции» не куплен — включить слепой пересчёт, ревизию вслепую или контроль удалений нельзя (выключить можно): тумблер возвращается, открывается окно «подключите».</summary>
+    private bool RefuseNewEnable(CheckBox check, bool enabled)
+    {
+        if (!enabled || PaidTools.IsOpen(PaidTool.Operations))
+            return false;
+        check.IsChecked = false;
+        NurMarketKassa.AvaloniaHost.Services.PaidToolGate.Ensure(PaidTool.Operations, TopLevel.GetTopLevel(this) as Window);
+        return true;
+    }
+
     private void BlindCashCount_Changed(object? sender, RoutedEventArgs e)
     {
         var prefs = UserPreferences.Instance;
         var enabled = BlindCashCountCheck.IsChecked == true;
         if (prefs.BlindCashCount == enabled)
+            return;
+        if (RefuseNewEnable(BlindCashCountCheck, enabled))
             return;
         prefs.BlindCashCount = enabled;
         prefs.SaveToDisk();
@@ -479,6 +515,8 @@ public partial class OperationsSettingsView : UserControl
         var prefs = UserPreferences.Instance;
         var enabled = RevisionBlindCheck.IsChecked == true;
         if (prefs.RevisionBlind == enabled)
+            return;
+        if (RefuseNewEnable(RevisionBlindCheck, enabled))
             return;
         prefs.RevisionBlind = enabled;
         prefs.SaveToDisk();
@@ -566,6 +604,8 @@ public partial class OperationsSettingsView : UserControl
         var enabled = AskRemovalReasonCheck.IsChecked == true;
         if (prefs.AskCartRemovalReason == enabled)
             return;
+        if (RefuseNewEnable(AskRemovalReasonCheck, enabled))
+            return;
         prefs.AskCartRemovalReason = enabled;
         prefs.SaveToDisk();
     }
@@ -610,6 +650,10 @@ public partial class OperationsSettingsView : UserControl
         // Обработчик сравнивает значение перед записью, поэтому эта установка не вызывает
         // лишнего сохранения настроек.
         DynamicQrCheck.IsChecked = prefs.DynamicPaymentQrEnabled;
+        // 2026-12-11 (решение владельца: на «Старте» не купленное в Настройках не показывается): «QR с суммой» — платная функция (плитка payment_qr); значение не трогаем.
+        var dynamicQrShown = !(NurMarketKassa.Services.StartPlanPolicy.StrictStart && !PaidTools.CardModuleOn("payment_qr"));
+        DynamicQrCheck.IsVisible = dynamicQrShown;
+        DynamicQrStatusText.IsVisible = dynamicQrShown;
 
         ShowTelegramToken(prefs);
         TelegramSummaryCheck.IsChecked = prefs.TelegramShiftSummaryEnabled;
@@ -621,7 +665,7 @@ public partial class OperationsSettingsView : UserControl
         TelegramCard.IsVisible = TariffGate.CanUseTelegramBot;
         AiKeysPanel.IsVisible = TariffGate.CanUseAi && CanEditAiKeys;
         AiKeysHiddenText.IsVisible = TariffGate.CanUseAi && !CanEditAiKeys;
-        AiTariffLockText.IsVisible = !TariffGate.CanUseAi;
+        AiTariffLockText.IsVisible = !TariffGate.CanUseAi && !TariffGate.PaidOnlyIfBought; // 2026-12-11: на «Старте» не купленное не показывается (без надписей-замков)
         AiTariffLockText.Text = TariffGate.AiLockedMessage;
         UpdateTelegramStatus();
 

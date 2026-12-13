@@ -28,6 +28,10 @@
   <uses-feature android:name="android.hardware.usb.host" android:required="false" />
   <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <!-- 2026-12-10: Android 11+ скрывает чужие пакеты — служба принтера Sunmi (маленький экран покупателя T2 mini, AndroidSunmiLcd). -->
+  <queries>
+    <package android:name="woyou.aidlservice.jiuiv5" />
+  </queries>
   <application android:label="NurCRM Kassa" android:icon="@drawable/icon" android:allowBackup="false"
                android:usesCleartextTraffic="true" android:largeHeap="true">
     <!-- 2026-11-06: В4 А5-18 — подтип службы переднего плана specialUse (требование Google Play): зачем касса держит службу. -->

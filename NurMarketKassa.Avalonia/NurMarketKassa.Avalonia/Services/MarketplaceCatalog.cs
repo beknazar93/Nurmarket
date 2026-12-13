@@ -30,7 +30,18 @@ public enum MarketplacePricePeriod { OneTime, PerMonth }
 public sealed record MarketplacePrice(decimal? Amount, MarketplacePricePeriod Period = MarketplacePricePeriod.OneTime,
     decimal? MonthlyFee = null, string Currency = "сом")
 {
-    private string CurrencyWord => Currency == "сом" ? Tr.T("сом", "сом", "som", "som", "so'm") : Currency;
+    // 2026-12-10: валюта — из ответа сервера (public/modules.currency; «сом» по умолчанию и для KGS); чужой код (USD…) выводим как есть.
+    private string CurrencyWord => Currency == "сом" ? TariffGate.CurrencyWord
+        : Currency.Equals("KGS", StringComparison.OrdinalIgnoreCase) ? Tr.T("сом", "сом", "som", "som", "so'm") : Currency;
+
+    /// <summary>2026-12-10 (решение владельца: «касса показывает только серверные цены»): цена пакета/дополнения из каталога сервера (public/tariffs → packs[]).
+    /// Сервер цену не прислал — «Платно» без суммы (число не выдумываем; ненулевой объект нужен карточке для статуса «Куплено»).</summary>
+    public static MarketplacePrice ForPack(string slug) => TariffGate.ServerPackPrice(slug) switch
+    {
+        { Once: > 0 } p => new MarketplacePrice(p.Once, MarketplacePricePeriod.OneTime, p.Monthly > 0 ? p.Monthly : null),
+        { } p => new MarketplacePrice(p.Monthly, MarketplacePricePeriod.PerMonth),
+        _ => new MarketplacePrice((decimal?)null), // (decimal?) — иначе внутри record выбирается копирующий конструктор и падает NullReferenceException
+    };
 
     public string Label
     {
@@ -49,7 +60,8 @@ public sealed record MarketplacePrice(decimal? Amount, MarketplacePricePeriod Pe
 }
 
 /// <summary>Действие на странице: подпись и делегат (внутри — существующая логика активации/открытия/применения).</summary>
-public sealed record MarketplaceAction(string Label, Action Run, bool IsEnabled = true);
+/// <remarks>2026-12-13 (аудит 13.12, С-8): OwnerOnly — подключает/включает/выключает только владелец или администратор; кассиру кнопка не показывается (MarketplaceStartPlan.ForCashier).</remarks>
+public sealed record MarketplaceAction(string Label, Action Run, bool IsEnabled = true, bool OwnerOnly = false);
 
 /// <summary>Один элемент каталога. Все тексты уже на языке программы (Tr.T) — каталог собирается заново при смене языка/состояния.</summary>
 public sealed class MarketplaceItem
@@ -63,11 +75,13 @@ public sealed class MarketplaceItem
     public string IconGlyph { get; init; } = "";
     public string IconColor { get; init; } = "#FFB208";
     /// <summary>null = бесплатно.</summary>
-    public MarketplacePrice? Price { get; init; }
-    public MarketplaceStatus Status { get; init; } = MarketplaceStatus.Available;
+    public MarketplacePrice? Price { get; set; } // 2026-12-11: set — на «Старте» MarketplaceStartPlan меняет цену и подпись после сборки
+    public MarketplaceStatus Status { get; set; } = MarketplaceStatus.Available;
     /// <summary>Подпись состояния на плитке и странице («Включено», «Выбрана», «Входит в тариф»…); пусто — показать цену.</summary>
-    public string StatusText { get; init; } = "";
+    public string StatusText { get; set; } = "";
     public string Version { get; init; } = "";
+    /// <summary>2026-12-11: Version — не версия функции, а минимальная версия кассы (min_app_version модуля сервера; пусто — не задана): шапка пишет «Модуль NurCRM · касса от X».</summary>
+    public bool VersionIsMinimum { get; init; }
     public string Vendor { get; init; } = "NUR CRM";
     public IReadOnlyList<string> Tags { get; init; } = [];
     /// <summary>Пути ресурсов-скриншотов (avares://…); пусто — блока нет.</summary>
@@ -81,8 +95,8 @@ public sealed class MarketplaceItem
     public bool IsFeatured { get; init; }
     public bool IsNew { get; init; }
     /// <summary>Главное действие (Установить/Активировать/Открыть/Применить). null — кнопки нет.</summary>
-    public MarketplaceAction? Primary { get; init; }
-    public IReadOnlyList<MarketplaceAction> Secondary { get; init; } = [];
+    public MarketplaceAction? Primary { get; set; }
+    public IReadOnlyList<MarketplaceAction> Secondary { get; set; } = [];
     public IReadOnlyList<string> RelatedIds { get; set; } = [];
     /// <summary>Рисует значок вместо глифа (размер стороны квадрата).</summary>
     public Func<double, Control>? IconVisual { get; init; }
@@ -192,17 +206,19 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
     private static string TagOwner => T("Для владельца", "Ээси үчүн", "For the owner", "Sahibi için", "Egasi uchun");
     private static string TagLook => T("Оформление", "Жасалгалоо", "Appearance", "Görünüm", "Ko'rinish");
 
+    /// <summary>2026-12-11: карточки, вошедшие в модули: «Лояльность» → clients_loyalty, «Табель» → staff_pay, «Аналитика склада» → analytics_pro, «Ценник», «Массовые ценники», «Редактор этикеток» → labels_scales.</summary>
+    internal static readonly string[] RetiredCards = ["loyalty", "timesheet", "analytics", "pricetag", "bulktag", "labeleditor"];
+
     // ------------------------------------------------------------------ функции
     public IReadOnlyList<MarketplaceItem> GetItems()
     {
         var items = new List<MarketplaceItem>();
         var prefs = UserPreferences.Instance;
         var start = TariffGate.PaidOnlyIfBought; // 2026-12-04: цены пакетов видят и «Мини», «Своё»
-        var packPrice = new MarketplacePrice(TariffGate.PackActivationFee, MarketplacePricePeriod.OneTime, TariffGate.PackMonthlyFee);
 
         // 2026-10-27: карточка «Голосовое управление» убрана — есть ИИ-ассистент.
 
-        // --- Программа лояльности (1500 сом; после активации работает сама)
+        // --- Программа лояльности (цена — только серверная; после активации работает сама)
         // 2026-12-03 (решение владельца: «в Стандарте открыть всё»): на «Стандарте» входит в тариф — без ключа; сама не включается (баллы меняют сумму к оплате), включают кнопкой здесь.
         var loyaltyByPlan = TariffGate.AllIncludedInPlan;
         var loyaltyOff = loyaltyByPlan && !prefs.LoyaltyEnabled;
@@ -219,7 +235,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Списание баллов при следующей оплате", "Упайлар кийинки төлөмдө чегерилет", "Points are redeemed on the next payment", "Puanlar sonraki ödemede harcanır", "Ballar keyingi to'lovda ishlatiladi"),
              T("После активации включается сразу — отдельного тумблера нет", "Активдештирүүдөн кийин дароо күйөт — өзүнчө которгуч жок", "Turns on right after activation — there is no separate switch", "Etkinleştirmeden sonra hemen açılır — ayrı bir anahtar yoktur", "Faollashtirilgach darhol yoqiladi — alohida almashtirgich yo'q")],
             [T("Нужны клиенты в базе кассы", "Кассанын базасында кардарлар болушу керек", "Customers in the till database", "Kasa veritabanında müşteriler gerekir", "Kassa bazasida mijozlar bo'lishi kerak")],
-            prefs.LoyaltyEnabled || loyaltyByPlan, loyaltyByPlan ? null : new MarketplacePrice(1500), openLabel: loyaltyOff ? MarketplaceModules.EnableLabel : null,
+            prefs.LoyaltyEnabled || loyaltyByPlan, loyaltyByPlan ? null : MarketplacePrice.ForPack("loyalty"), openLabel: loyaltyOff ? MarketplaceModules.EnableLabel : null,
             hint: loyaltyOff ? "" : T("Работает автоматически на кассе — отдельно ничего открывать не нужно.", "Кассада автоматтык түрдө иштейт — өзүнчө эч нерсе ачуунун кереги жок.", "Works automatically at the till — nothing to open separately.", "Kasada otomatik çalışır — ayrıca bir şey açmanıza gerek yok.", "Kassada avtomatik ishlaydi — alohida hech narsani ochish shart emas."),
             tags: [TagSales, T("Клиенты", "Кардарлар", "Customers", "Müşteriler", "Mijozlar")],
             statusText: loyaltyByPlan ? TariffGate.IncludedInPlanText : T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan"), installedStatus: !loyaltyOff,
@@ -230,7 +246,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
             whatsNew: T("В Маркетплейсе с 05.09.2026", "Маркетплейсте 05.09.2026 тартып", "In the Marketplace since 05.09.2026", "Marketplace'te 05.09.2026'dan beri", "Marketpleysda 05.09.2026 dan beri"),
             featured: true, related: ["timesheet"]));
 
-        // --- Учёт сотрудников (1500 сом; открывает табель)
+        // --- Учёт сотрудников (цена — только серверная; открывает табель)
         items.Add(Gated("timesheet", "🧑‍💼", "#0D9488",
             T("Учёт сотрудников", "Кызматкерлерди эсепке алуу", "Staff timesheet", "Personel takibi", "Xodimlar hisobi"),
             T("Табель по кассирам: смены, часы, выручка", "Кассирлер боюнча табель: смена, саат, түшүм", "Cashier timesheet: shifts, hours, revenue", "Kasiyer çizelgesi: vardiya, saat, ciro", "Kassirlar tabeli: smena, soat, tushum"),
@@ -245,7 +261,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Данные берутся из смен — вводить ничего не нужно", "Маалымат сменалардан алынат — эч нерсе киргизүүнүн кереги жок", "Data comes from shifts — no manual entry", "Veriler vardiyalardan alınır — elle giriş gerekmez", "Ma'lumot smenalardan olinadi — hech narsa kiritish shart emas")],
             // 2026-10-23: данные идут с сервера NurCRM, без связи таблица пуста (StaffTimesheetWindow) — «нужен интернет».
             [T("Интернет: смены берутся из NurCRM", "Интернет: сменалар NurCRM'ден алынат", "Internet: shifts are taken from NurCRM", "İnternet: vardiyalar NurCRM'den alınır", "Internet: smenalar NurCRM'dan olinadi")],
-            prefs.StaffTimesheetUnlocked, new MarketplacePrice(1500),
+            prefs.StaffTimesheetUnlocked, MarketplacePrice.ForPack("timesheet"),
             openLabel: T("Открыть табель", "Табелди ачуу", "Open timesheet", "Çizelgeyi aç", "Tabelni ochish"),
             tags: [TagStaff, TagAnalytics], related: ["analytics", "shiftstats"]));
 
@@ -269,7 +285,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Журнал ремонтов — и в программе владельца", "Оңдоолор журналы — ээсинин программасында да", "The repair journal is in the owner's program too", "Tamir günlüğü sahibin programında da", "Ta'mirlar jurnali — egasining dasturida ham")],
             [T("Данные хранятся на этой кассе и не передаются между компьютерами (сервер ремонт пока не поддерживает)", "Маалымат ушул кассада сакталат жана компьютерлердин ортосунда берилбейт (сервер оңдоону азырынча колдобойт)", "Data is stored on this till and is not shared between computers (the server does not support repairs yet)", "Veriler bu kasada saklanır ve bilgisayarlar arasında paylaşılmaz (sunucu henüz tamiri desteklemiyor)", "Ma'lumotlar shu kassada saqlanadi va kompyuterlar o'rtasida uzatilmaydi (server ta'mirni hali qo'llamaydi)")],
             repairToggle || prefs.RepairUnlocked, repairCard.ServerMode || repairCard.InPlan ? repairCard.Price : repairCard.Price ?? new MarketplacePrice(null), // 2026-11-21: цена только с сервера (public/modules, сом/мес); прежние 1200 сом разово убраны
-            openLabel: repairToggle && !repairCard.On ? MarketplaceModules.EnableLabel : T("Открыть ремонт", "Оңдоону ачуу", "Open repairs", "Tamirleri aç", "Ta'mirlarni ochish"),
+            openLabel: repairToggle && !repairCard.On ? MarketplaceModules.EnableLabelOf(repairCard) : T("Открыть ремонт", "Оңдоону ачуу", "Open repairs", "Tamirleri aç", "Ta'mirlarni ochish"),
             module: repairCard.ServerMode, primaryCommand: repairToggle && !repairCard.On ? "module-on:repair" : null,
             statusText: repairCard.ServerMode || repairCard.InPlan ? MarketplaceModules.StatusText(repairCard) : "", installedStatus: (repairCard.ServerMode || repairCard.InPlan) && repairCard.On,
             secondary: repairCard.ServerMode ? MarketplaceModules.Secondary("repair", repairCard, true, _run) : null,
@@ -295,7 +311,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Печать акта приёма, журнал выкупов — и в программе владельца", "Кабыл алуу актысын басуу, сатып алуулар журналы — ээсинин программасында да", "Printing of the acceptance act, buy-back journal in the owner's program too", "Kabul tutanağı baskısı, alım günlüğü sahip programında da", "Qabul dalolatnomasini chop etish, sotib olishlar jurnali — egasining dasturida ham")],
             [T("Данные хранятся на этой кассе и не передаются между компьютерами (сервер trade-in пока не поддерживает)", "Маалымат ушул кассада сакталат жана компьютерлердин ортосунда берилбейт (сервер trade-in'ди азырынча колдобойт)", "Data is stored on this till and is not shared between computers (the server does not support trade-in yet)", "Veriler bu kasada saklanır ve bilgisayarlar arasında paylaşılmaz (sunucu henüz trade-in'i desteklemiyor)", "Ma'lumotlar shu kassada saqlanadi va kompyuterlar o'rtasida uzatilmaydi (server trade-in ni hali qo'llamaydi)")],
             tradeToggle || prefs.TradeInUnlocked, tradeCard.ServerMode || tradeCard.InPlan ? tradeCard.Price : tradeCard.Price ?? new MarketplacePrice(null), // 2026-11-21: цена только с сервера (public/modules, сом/мес); прежние 1000 сом разово убраны
-            openLabel: tradeToggle && !tradeCard.On ? MarketplaceModules.EnableLabel : T("Открыть trade-in", "Trade-in ачуу", "Open trade-in", "Trade-in'i aç", "Trade-in ni ochish"),
+            openLabel: tradeToggle && !tradeCard.On ? MarketplaceModules.EnableLabelOf(tradeCard) : T("Открыть trade-in", "Trade-in ачуу", "Open trade-in", "Trade-in'i aç", "Trade-in ni ochish"),
             module: tradeCard.ServerMode, primaryCommand: tradeToggle && !tradeCard.On ? "module-on:trade_in" : null,
             statusText: tradeCard.ServerMode || tradeCard.InPlan ? MarketplaceModules.StatusText(tradeCard) : "", installedStatus: (tradeCard.ServerMode || tradeCard.InPlan) && tradeCard.On,
             secondary: tradeCard.ServerMode ? MarketplaceModules.Secondary("trade_in", tradeCard, true, _run) : null,
@@ -323,7 +339,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("«Добавить всё в чек» в кассе — с проверкой цен и остатков", "Кассада «Баарын чекке кошуу» — баалар жана калдыктар текшерилет", "“Add all to the receipt” at the till — with a check of prices and stock", "Kasada «Hepsini fişe ekle» — fiyat ve stok kontrolüyle", "Kassada «Hammasini chekka qo'shish» — narx va qoldiq tekshiruvi bilan")],
             [T("Сметы хранятся только на этом компьютере и не передаются на другие кассы", "Сметалар ушул компьютерде гана сакталат жана башка кассаларга берилбейт", "Estimates are stored on this computer only and are not shared with other tills", "Keşifler yalnızca bu bilgisayarda saklanır, diğer kasalara aktarılmaz", "Smetalar faqat shu kompyuterda saqlanadi va boshqa kassalarga uzatilmaydi")],
             true, estimateCard.Price,
-            openLabel: estimateOn ? T("Открыть смету", "Сметаны ачуу", "Open the estimate", "Keşfi aç", "Smetani ochish") : MarketplaceModules.EnableLabel,
+            openLabel: estimateOn ? T("Открыть смету", "Сметаны ачуу", "Open the estimate", "Keşfi aç", "Smetani ochish") : MarketplaceModules.EnableLabelOf(estimateCard), // 2026-12-12: payment_required — «Оплатить и подключить»
             module: estimateCard.ServerMode, primaryCommand: estimateCard.ServerMode && !estimateOn ? "module-on:estimate" : null,
             secondary: estimateOn && (estimateCard.ServerMode || prefs.EstimateEnabled) ? [MarketplaceModules.DisableAction("estimate", _run)] : MarketplaceModules.Secondary("estimate", estimateCard, false, _run),
             hint: T("Раздел «Смета» — в меню кассы и в программе владельца (Товары → Смета).", "«Смета» бөлүмү — касса менюсунда жана ээсинин программасында (Товарлар → Смета).", "The “Estimate” section is in the till menu and in the owner's program (Products → Estimate).", "«Keşif» bölümü kasa menüsünde ve sahip programında (Ürünler → Keşif).", "«Smeta» bo'limi — kassa menyusida va egasining dasturida (Mahsulotlar → Smeta)."),
@@ -349,7 +365,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Напоминание о сроке возврата владельцу в Телеграм", "Кайтаруу мөөнөтү жөнүндө ээсине Телеграмда эскертме", "A reminder about the return date to the owner in Telegram", "İade tarihi için sahibe Telegram'da hatırlatma", "Qaytarish muddati haqida egasiga Telegramda eslatma")],
             [T("Данные проката хранятся в NurCRM; нужен интернет", "Прокат маалыматы NurCRM'де сакталат; интернет керек", "Rental data is stored in NurCRM; internet needed", "Kiralama verileri NurCRM'de saklanır; internet gerekir", "Prokat ma'lumotlari NurCRM'da saqlanadi; internet kerak")],
             true, rentalCard.Price,
-            openLabel: rentalOn ? T("Открыть прокат", "Прокатты ачуу", "Open rentals", "Kiralamayı aç", "Prokatni ochish") : MarketplaceModules.EnableLabel,
+            openLabel: rentalOn ? T("Открыть прокат", "Прокатты ачуу", "Open rentals", "Kiralamayı aç", "Prokatni ochish") : MarketplaceModules.EnableLabelOf(rentalCard), // 2026-12-12
             module: rentalCard.ServerMode, primaryCommand: rentalCard.ServerMode && !rentalOn ? "module-on:rental" : null,
             secondary: rentalOn && (rentalCard.ServerMode || prefs.RentalEnabled) ? [MarketplaceModules.DisableAction("rental", _run)] : MarketplaceModules.Secondary("rental", rentalCard, false, _run),
             hint: T("Раздел «Прокат» — в меню кассы (☰ или «Ещё») и в программе владельца (Продажи → Прокат).", "«Прокат» бөлүмү — касса менюсунда (☰ же «Дагы») жана ээсинин программасында (Сатуулар → Прокат).", "The “Rentals” section is in the till menu (☰ or “More”) and in the owner's program (Sales → Rentals).", "«Kiralama» bölümü kasa menüsünde (☰ veya «Daha fazla») ve sahip programında (Satışlar → Kiralama).", "«Prokat» bo'limi — kassa menyusida (☰ yoki «Yana») va egasining dasturida (Sotuvlar → Prokat)."),
@@ -385,7 +401,9 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
                  T("Взвешивание на кассе по COM остаётся бесплатным", "Кассадагы COM аркылуу тартуу акысыз бойдон калат", "Weighing at the till over COM stays free", "Kasada COM ile tartım ücretsiz kalır", "Kassada COM orqali tortish bepul qoladi")],
                 [T("Весы Штрих, Rongta или TM-30F (Dahua); для AI-весов — файл", "Штрих, Rongta же TM-30F (Dahua) таразасы; AI-таразалар үчүн — файл", "Shtrikh, Rongta or TM-30F (Dahua) scales; a file for AI scales", "Shtrikh, Rongta veya TM-30F (Dahua) tartısı; AI teraziler için dosya", "Shtrix, Rongta yoki TM-30F (Dahua) tarozisi; AI tarozilar uchun — fayl"),
                  T("Тариф «Старт», «Мини» или «Своё» (на «Стандарте» входит в тариф)", "«Старт», «Мини» же «Өзүмдүкү» тарифи («Стандарт» тарифине кирет)", "“Start”, “Mini” or “Custom” plan (included in “Standard”)", "«Start», «Mini» veya «Özel» tarifesi («Standart»'a dahildir)", "«Start», «Mini» yoki «O'zimniki» tarifi («Standart» tarifiga kiradi)")],
-                scalesIncluded || prefs.ScalesUnlocked, scalesIncluded ? null : ScalesGate.PriceForTile(), openLabel: null,
+                scalesIncluded || prefs.ScalesUnlocked,
+                // 2026-12-12: на «Старте» докупаются НЕСКОЛЬКО весов — модулем «Этикетки и весы»; цена модуля с сервера (нет — прежняя цена пакета «scales»)
+                scalesIncluded ? null : TariffGate.ScalesOneFreePlan && PlanMatrix.PriceOf(FuncModuleIds.LabelsScales) is { } moduleMonthly && moduleMonthly > 0 ? new MarketplacePrice(moduleMonthly, MarketplacePricePeriod.PerMonth) : ScalesGate.PriceForTile(), openLabel: null,
                 hint: TariffGate.ScalesPlanForKassa // 2026-12-04: в кассе вкладка — только владельцу и администратору
                     ? T("Открыто на вкладке Настройки → Весы → «Весы с этикетками» (владельцу и администратору).", "Жөндөөлөр → Тараза → «Этикеткалуу тараза» бетинде ачык (ээсине жана администраторго).",
                         "Available on Settings → Scales → “Label scales” (to the owner and the administrator).", "Ayarlar → Tartılar → «Etiketli tartı» sekmesinde açık (sahip ve yönetici için).",
@@ -393,12 +411,13 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
                     : T("Открыто на вкладке Настройки → Весы.", "Жөндөөлөр → Тараза бетинде ачык.", "Available on the Settings → Scales tab.", "Ayarlar → Tartılar sekmesinde açık.", "Sozlamalar → Tarozilar bo'limida ochiq."),
                 tags: [TagWarehouse, TagSales],
                 statusText: scalesIncluded && !TariffGate.ScalesAutonomousKassa ? T("Входит в ваш тариф", "Сиздин тарифке кирет", "Included in your plan", "Tarifinize dahil", "Tarifingizga kiradi") : T("Разблокировано", "Ачылды", "Unlocked", "Kilidi açıldı", "Ochildi"), installedStatus: true,
-                note: !scalesIncluded && !prefs.ScalesUnlocked && TariffGate.ScalesGraceUntilDate is { } graceUntil ? ScalesGate.GraceNotice(graceUntil) : "",
+                note: TariffGate.ScalesOneFreePlan && !TariffGate.ScalesMultiOpen ? ScalesGate.OneFreeNotice(false) // 2026-12-12: «Старт» — одни весы бесплатно, льготы 30 дней нет
+                    : !scalesIncluded && !prefs.ScalesUnlocked && TariffGate.ScalesGraceUntilDate is { } graceUntil ? ScalesGate.GraceNotice(graceUntil) : "",
                 whatsNew: T("В Маркетплейсе с 21.09.2026", "Маркетплейсте 21.09.2026 тартып", "In the Marketplace since 21.09.2026", "Marketplace'te 21.09.2026'dan beri", "Marketpleysda 21.09.2026 dan beri"),
                 related: ["pricetag", "bulktag"]));
         }
 
-        // --- Аналитика склада (1500 сом)
+        // --- Аналитика склада (цена — только серверная)
         items.Add(Gated("analytics", "📊", "#2563EB",
             T("Аналитика склада", "Складдын аналитикасы", "Warehouse analytics", "Depo analitiği", "Ombor analitikasi"),
             T("Остатки, топ товаров, категории", "Калдыктар, топ товарлар, категориялар", "Stock, top products, categories", "Stok, en iyi ürünler, kategoriler", "Qoldiqlar, top mahsulotlar, kategoriyalar"),
@@ -412,11 +431,11 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Топ товаров по стоимости", "Наркы боюнча топ товарлар", "Top products by value", "Değere göre en iyi ürünler", "Qiymati bo'yicha top mahsulotlar"),
              T("Разбивка по категориям", "Категориялар боюнча бөлүштүрүү", "Category breakdown", "Kategori dağılımı", "Kategoriyalar kesimi")],
             [T("Товары в базе кассы", "Кассанын базасындагы товарлар", "Products in the till database", "Kasa veritabanındaki ürünler", "Kassa bazasidagi mahsulotlar")],
-            prefs.WarehouseAnalyticsUnlocked, new MarketplacePrice(1500),
+            prefs.WarehouseAnalyticsUnlocked, MarketplacePrice.ForPack("analytics"),
             openLabel: T("Открыть аналитику склада", "Склад аналитикасын ачуу", "Open warehouse analytics", "Depo analitiğini aç", "Ombor analitikasini ochish"),
             tags: [TagWarehouse, TagAnalytics], featured: true, related: ["export", "shiftstats"]));
 
-        // --- Редактор ценников / массовая печать / редактор этикетки (по 1500 сом, флаги независимые)
+        // --- Редактор ценников / массовая печать / редактор этикетки (цена — только серверная, флаги независимые)
         items.Add(Gated("pricetag", "💲", "#F97316",
             T("Редактор ценников", "Баа белгиси редактору", "Price tag editor", "Fiyat etiketi düzenleyici", "Narx yorliqlari muharriri"),
             T("6 готовых шаблонов ценника", "Баа белгисинин 6 даяр шаблону", "6 ready-made price tag templates", "6 hazır fiyat etiketi şablonu", "Narx yorlig'ining 6 ta tayyor shabloni"),
@@ -429,7 +448,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
             [T("Простой, со штрих-кодом, два акционных, подробный и с QR-кодом", "Жөнөкөй, штрих-код менен, эки акциялык, толук жана QR-код менен", "Simple, with barcode, two promo ones, detailed and with QR code", "Basit, barkodlu, iki promosyonlu, detaylı ve QR kodlu", "Oddiy, shtrix-kodli, ikkita aksiya, batafsil va QR-kodli"),
              T("Печать для одного товара из карточки товара", "Товар карточкасынан бир товар үчүн басып чыгаруу", "Print for one product from the product card", "Ürün kartından tek ürün için yazdırma", "Mahsulot kartasidan bitta mahsulot uchun chop etish")],
             [T("Принтер этикеток или обычный принтер", "Этикетка принтери же кадимки принтер", "A label printer or a regular printer", "Etiket yazıcısı veya normal yazıcı", "Yorliq printeri yoki oddiy printer")],
-            prefs.PriceTagEditorUnlocked, new MarketplacePrice(1500),
+            prefs.PriceTagEditorUnlocked, MarketplacePrice.ForPack("pricetag"),
             openLabel: T("Открыть «Штрихкоды»", "«Штрих-коддор» ачуу", "Open “Barcodes”", "«Barkodlar»ı aç", "«Shtrix-kodlar»ni ochish"),
             tags: [TagWarehouse, TagPrint], related: ["bulktag", "labeleditor"]));
 
@@ -444,7 +463,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
             [T("Выбор нескольких товаров и печать за один проход", "Бир нече товарды тандап, бир жолу басып чыгаруу", "Select several products and print in one pass", "Birden fazla ürünü seçip tek seferde yazdırma", "Bir nechta mahsulotni tanlab, bir yo'la chop etish"),
              T("Термопринтер или обычный лист A4", "Термопринтер же кадимки A4 барагы", "Thermal printer or plain A4 sheet", "Termal yazıcı veya normal A4 sayfa", "Termoprinter yoki oddiy A4 varaq")],
             [T("Термопринтер или принтер A4", "Термопринтер же A4 принтери", "A thermal or A4 printer", "Termal veya A4 yazıcı", "Termoprinter yoki A4 printer")],
-            prefs.BulkPriceTagUnlocked, new MarketplacePrice(1500),
+            prefs.BulkPriceTagUnlocked, MarketplacePrice.ForPack("bulktag"),
             openLabel: T("Открыть «Штрихкоды»", "«Штрих-коддор» ачуу", "Open “Barcodes”", "«Barkodlar»ı aç", "«Shtrix-kodlar»ni ochish"),
             tags: [TagWarehouse, TagPrint], whatsNew: T("Отдельная активация с 04.09.2026", "Өзүнчө активдештирүү 04.09.2026 тартып", "Separate activation since 04.09.2026", "Ayrı etkinleştirme 04.09.2026'dan beri", "Alohida faollashtirish 04.09.2026 dan beri"),
             related: ["pricetag", "labeleditor"]));
@@ -460,7 +479,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
             [T("Штрих-код, название, цена, артикул, единица, магазин", "Штрих-код, аталыш, баа, артикул, бирдик, дүкөн", "Barcode, name, price, SKU, unit, store", "Barkod, ad, fiyat, stok kodu, birim, mağaza", "Shtrix-kod, nom, narx, artikul, birlik, do'kon"),
              T("Перетаскивание и настройка каждого элемента", "Ар бир элементти сүйрөө жана жөндөө", "Drag and configure every element", "Her öğeyi sürükleme ve ayarlama", "Har bir elementni sudrash va sozlash")],
             [T("Принтер этикеток", "Этикетка принтери", "A label printer", "Etiket yazıcısı", "Yorliq printeri")],
-            TariffGate.LabelEditorAvailable, new MarketplacePrice(1500), // 2026-11-28: «Стандарт» — входит, «Старт» — платный (addon/ключ)
+            TariffGate.LabelEditorAvailable, MarketplacePrice.ForPack("labeleditor"), // 2026-11-28: «Стандарт» — входит, «Старт» — платный (addon/ключ)
             openLabel: T("Открыть «Штрихкоды»", "«Штрих-коддор» ачуу", "Open “Barcodes”", "«Barkodlar»ı aç", "«Shtrix-kodlar»ni ochish"),
             tags: [TagWarehouse, TagPrint], whatsNew: T("Платная с 07.09.2026", "Акылуу 07.09.2026 тартып", "Paid since 07.09.2026", "07.09.2026'dan beri ücretli", "07.09.2026 dan beri pullik"),
             related: ["pricetag", "bulktag"]));
@@ -482,7 +501,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Excel: все чеки и проданные товары за период (листы «Чеки» и «Товары»)", "Excel: мезгилдеги бардык чектер жана сатылган товарлар («Чектер» жана «Товарлар» барактары)", "Excel: all receipts and sold items for the period (“Receipts” and “Products” sheets)", "Excel: dönemdeki tüm fişler ve satılan ürünler («Fişler» ve «Ürünler» sayfaları)", "Excel: davrdagi barcha cheklar va sotilgan mahsulotlar («Cheklar» va «Mahsulotlar» varaqlari)"),
              T("Excel и Word на компьютере не нужны", "Компьютерде Excel жана Word керек эмес", "No Excel or Word needed on the computer", "Bilgisayarda Excel ve Word gerekmez", "Kompyuterda Excel va Word shart emas")],
             [T("Кнопки «Excel» и «Word» — в разделе «Отчёты»", "«Excel» жана «Word» баскычтары — «Отчёттор» бөлүмүндө", "The “Excel” and “Word” buttons are in the “Reports” section", "«Excel» ve «Word» düğmeleri «Raporlar» bölümünde", "«Excel» va «Word» tugmalari — «Hisobotlar» bo'limida")],
-            TariffGate.CanUseAnalyticsExport, start ? packPrice : null,
+            TariffGate.CanUseAnalyticsExport, start ? MarketplacePrice.ForPack("export") : null,
             openLabel: T("Где выгрузить", "Кайдан чыгарса болот", "Where to export", "Nereden aktarılır", "Qayerda eksport qilinadi"),
             tags: [TagAnalytics, TagOwner],
             statusText: start ? connected : inTariff, installedStatus: true,
@@ -508,7 +527,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("Список должников со ссылками для напоминания", "Эскертүү шилтемелери менен карызкорлордун тизмеси", "A list of debtors with reminder links", "Hatırlatma bağlantılı borçlu listesi", "Eslatma havolalari bilan qarzdorlar ro'yxati")],
             // 2026-10-23, ТЗ «Маркетплейс» (П-1): без переноса на сервер бот отвечает, только пока включена касса (TelegramBotPollingService).
             [T("Telegram и интернет; без переноса на сервер бот работает, пока включена касса", "Telegram жана интернет; серверге которулбаса, бот касса күйүп турганда иштейт", "Telegram and internet; without moving to the server the bot works while the till is on", "Telegram ve internet; sunucuya taşınmazsa bot kasa açıkken çalışır", "Telegram va internet; serverga ko'chirilmasa, bot kassa yoniq turganda ishlaydi")],
-            TariffGate.CanUseTelegramBot, start ? packPrice : null,
+            TariffGate.CanUseTelegramBot, start ? MarketplacePrice.ForPack("telegram") : null,
             openLabel: T("Настроить бота", "Ботту жөндөө", "Set up the bot", "Botu ayarla", "Botni sozlash"),
             tags: [TagOwner, TagAnalytics],
             statusText: start ? connected : inTariff, installedStatus: true,
@@ -528,7 +547,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
              T("В окне смены, X/Z-отчёте и сводке закрытия", "Смена терезесинде, X/Z-отчётто жана жабуу жыйынтыгында", "In the shift window, the X/Z report and the closing summary", "Vardiya penceresinde, X/Z raporunda ve kapanış özetinde", "Smena oynasida, X/Z-hisobotda va yopilish hisobotida"),
              T("Учёт ведётся с версии 1.16.86; без связи показывается то, что записала эта касса", "Эсеп 1.16.86 версиясынан бери жүрөт; байланыш жок болсо, ушул касса жазганы көрсөтүлөт", "Tracked since version 1.16.86; without a connection, what this till recorded is shown", "Kayıt 1.16.86 sürümünden beri tutulur; bağlantı yokken bu kasanın kaydettikleri gösterilir", "Hisob 1.16.86 versiyasidan beri yuritiladi; aloqa bo'lmasa, shu kassa yozganlari ko'rsatiladi")],
             [T("Итоги открываются из меню кассы: «Смены» → выбрать смену", "Жыйынтыктар касса менюсунан ачылат: «Смена» → сменаны тандаңыз", "Totals open from the till menu: “Shifts” → select a shift", "Özet kasa menüsünden açılır: «Vardiyalar» → vardiyayı seçin", "Yakunlar kassa menyusidan ochiladi: «Smenalar» → smenani tanlang")],
-            TariffGate.CanUseShiftAnalytics, start ? packPrice : null,
+            TariffGate.CanUseShiftAnalytics, start ? MarketplacePrice.ForPack("shiftstats") : null,
             openLabel: T("Открыть смены", "Сменаларды көрүү", "View shifts", "Vardiyaları aç", "Smenalar bo'limini ochish"),
             tags: [TagSales, TagAnalytics],
             statusText: start ? connected : inTariff, installedStatus: true,
@@ -542,23 +561,23 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
 
         // --- Языковой пакет (платный, сумма в коде не задана)
         {
-            var unlocked = LanguagePackGate.IsUnlocked;
+            var unlocked = true; // 2026-12-11: языки бесплатны (LanguagePackGate.IsUnlocked всегда true)
             items.Add(Gated("language", "🌐", "#2563EB",
                 T("Языковой пакет", "Тил пакети", "Language pack", "Dil paketi", "Til paketi"),
                 T("English, Türkçe, O'zbekcha", "English, Türkçe, O'zbekcha", "English, Türkçe, O'zbekcha", "English, Türkçe, O'zbekcha", "English, Türkçe, O'zbekcha"),
-                T("English, Türkçe, O'zbekcha — дополнительные языки интерфейса кассы. По умолчанию доступны русский и кыргызский. После активации языки появятся в Настройки → Экран.",
-                  "English, Türkçe, O'zbekcha — кассанын кошумча интерфейс тилдери. Демейки боюнча орусча жана кыргызча жеткиликтүү. Активациядан кийин тилдер Жөндөөлөр → Экран бөлүмүндө пайда болот.",
-                  "English, Türkçe, O'zbekcha — additional interface languages for the till. Russian and Kyrgyz are available by default. After activation, the languages appear in Settings → Screen.",
-                  "English, Türkçe, O'zbekcha — kasa arayüzü için ek diller. Varsayılan olarak Rusça ve Kırgızca kullanılabilir. Etkinleştirmeden sonra diller Ayarlar → Ekran bölümünde görünür.",
-                  "English, Türkçe, O'zbekcha — kassa interfeysining qo'shimcha tillari. Standart holatda rus va qirg'iz tillari mavjud. Faollashtirilgach, tillar Sozlamalar → Ekran bo'limida paydo bo'ladi."),
+                T("English, Türkçe, O'zbekcha — дополнительные языки интерфейса кассы. По умолчанию доступны русский и кыргызский. Все языки бесплатны на всех тарифах и выбираются в Настройки → Экран.",
+                  "English, Türkçe, O'zbekcha — кассанын кошумча интерфейс тилдери. Демейки боюнча орусча жана кыргызча жеткиликтүү. Бардык тилдер бардык тарифтерде акысыз, Жөндөөлөр → Экран бөлүмүндө тандалат.",
+                  "English, Türkçe, O'zbekcha — additional interface languages for the till. Russian and Kyrgyz are available by default. All languages are free on every plan and are chosen in Settings → Screen.",
+                  "English, Türkçe, O'zbekcha — kasa arayüzü için ek diller. Varsayılan olarak Rusça ve Kırgızca kullanılabilir. Tüm diller her tarifede ücretsizdir ve Ayarlar → Ekran bölümünde seçilir.",
+                  "English, Türkçe, O'zbekcha — kassa interfeysining qo'shimcha tillari. Standart holatda rus va qirg'iz tillari mavjud. Barcha tillar har qanday tarifda bepul va Sozlamalar → Ekran bo'limida tanlanadi."),
                 [T("Три дополнительных языка интерфейса: английский, турецкий, узбекский", "Интерфейстин үч кошумча тили: англисче, түркчө, өзбекче", "Three extra interface languages: English, Turkish, Uzbek", "Üç ek arayüz dili: İngilizce, Türkçe, Özbekçe", "Interfeysning uchta qo'shimcha tili: inglizcha, turkcha, o'zbekcha"),
                  T("Словари встроены — скачивать ничего не нужно", "Сөздүктөр орнотулган — эч нерсе жүктөөнүн кереги жок", "Dictionaries are built in — nothing to download", "Sözlükler dahili — indirmeye gerek yok", "Lug'atlar o'rnatilgan — hech narsa yuklab olish shart emas"),
                  T("Языки включаются в Настройки → Экран", "Тилдер Жөндөөлөр → Экран бөлүмүндө күйгүзүлөт", "Languages are selected in Settings → Screen", "Diller Ayarlar → Ekran'da seçilir", "Tillar Sozlamalar → Ekran bo'limida tanlanadi")],
                 [T("Русский и кыргызский доступны всегда", "Орус жана кыргыз тили дайыма жеткиликтүү", "Russian and Kyrgyz are always available", "Rusça ve Kırgızca her zaman kullanılabilir", "Rus va qirg'iz tillari doim mavjud")],
-                unlocked, new MarketplacePrice(null), openLabel: null,
+                unlocked, null, openLabel: null, // 2026-12-11 (решение владельца): языки бесплатны на всех тарифах — без пометки цены
                 hint: T("Языки появились в Настройки → Экран.", "Тилдер Жөндөөлөр → Экран бөлүмүндө пайда болду.", "The languages are now in Settings → Screen.", "Diller Ayarlar → Ekran bölümünde göründü.", "Tillar Sozlamalar → Ekran bo'limida paydo bo'ldi."),
                 tags: [TagLook, T("Языки", "Тилдер", "Languages", "Diller", "Tillar")],
-                statusText: T("Активировано", "Активдештирилди", "Activated", "Etkinleştirildi", "Faollashtirildi"), installedStatus: true,
+                statusText: T("Бесплатно на всех тарифах", "Бардык тарифтерде акысыз", "Free on every plan", "Her tarifede ücretsiz", "Har qanday tarifda bepul"), installedStatus: true,
                 whatsNew: T("В Маркетплейсе с 07.09.2026", "Маркетплейсте 07.09.2026 тартып", "In the Marketplace since 07.09.2026", "Marketplace'te 07.09.2026'dan beri", "Marketpleysda 07.09.2026 dan beri"),
                 related: ["nurmarket"]));
         }
@@ -597,7 +616,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
                     [!TariffGate.IsStartTariff
                         ? T("Тарифы «Своё» и «Мини» (на «Стандарте» всё это уже входит в тариф)", "«Өзүмдүкү» жана «Мини» тарифтери («Стандарт» тарифинде мунун баары кирет)", "“Custom” and “Mini” plans (all of this is already in “Standard”)", "«Özel» ve «Mini» tarifeleri («Standart»'ta bunların hepsi dahildir)", "«O'zimniki» va «Mini» tariflari («Standart» tarifida bularning hammasi kiradi)")
                         : T("Тариф «Старт» (на «Стандарте» всё это уже входит в тариф)", "«Старт» тарифи («Стандарт» тарифинде мунун баары кирет)", "“Start” plan (all of this is already in “Standard”)", "«Start» tarifesi («Standart»'ta bunların hepsi dahildir)", "«Start» tarifi («Standart» tarifida bularning hammasi kiradi)")],
-                    has, packPrice, openLabel: null,
+                    has, MarketplacePrice.ForPack(slug), openLabel: null,
                     hint: T("Подключено — разделы в меню.", "Туташтырылды — бөлүмдөр менюда.", "Connected — the sections are in the menu.", "Bağlandı — bölümler menüde.", "Ulandi — bo'limlar menyuda."),
                     tags: [T("Пакет «Стандарта»", "«Стандарт» пакети", "“Standard” pack", "«Standart» paketi", "«Standart» paketi")],
                     statusText: connected, installedStatus: true,
@@ -750,7 +769,12 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         MarketplaceModules.Append(items, _run, AppVersion); // 2026-11-21: общие карточки «Модуль» для модулей сервера без своей карточки (только при ответе сервера)
         MarketplaceFuncModules.Append(items, _run, AppVersion); // 2026-12-07: платные модули-функции (GET users/func-modules/) — только при ответе сервера
         MarketplaceFeatureCards.Append(items, _run, AppVersion); // 2026-11-26: функции без модуля сервера (бот-продавец, торг бота, ЭСФ, онлайн-ККМ, рассылки, 1С, QR…) — с описанием и демонстрацией
+        MarketplaceToolCards.Append(items, _run, AppVersion); // 2026-12-11: бывшие «Доп. функции» (итог дня, загрузка из файла, калькуляция, «Удалено из чека», заказы и настройки витрины) — каждая своей плиткой
+        // 2026-12-11 (решение владельца): старые карточки, которые дублируют новые модули-функции, убраны; доступ по старому ключу (TariffGate / UserPreferences.*Unlocked) остаётся.
+        items.RemoveAll(i => RetiredCards.Contains(i.Id));
         MarketplaceContent.Enrich(items); // 2026-10-23: группы и (позже) контент страницы «подробно» — отдельным файлом
+        MarketplaceStartPlan.Apply(items, _run); // 2026-12-11: «Старт», «Мини», «Своё»: без «Бесплатно / Входит в программу / Доступно / Входит в тариф» у небазовых, цена только с сервера
+        MarketplaceStartPlan.ForCashier(items); // 2026-12-13 (аудит 13.12, С-8): кассиру вместо «Подключить» — «Обратитесь к владельцу»
         return items;
     }
 
@@ -787,7 +811,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         }
         MarketplaceAction? primary;
         if (unlocked)
-            primary = openLabel is null ? null : new MarketplaceAction(openLabel, () => _run(primaryCommand ?? "open:" + slug)); // 2026-11-21: primaryCommand — «module-on:id» у выключенного модуля сервера
+            primary = openLabel is null ? null : new MarketplaceAction(openLabel, () => _run(primaryCommand ?? "open:" + slug), OwnerOnly: primaryCommand?.StartsWith("module-on:", StringComparison.Ordinal) == true); // 2026-11-21: primaryCommand — «module-on:id» у выключенного модуля сервера
         else
             // 2026-10-23, ТЗ «Маркетплейс» (П-1): подпись кнопки — просто «Активировать» (без замка-эмодзи и без цены: цену показывает
             // страница рядом с кнопкой, значок замка рисует сама страница при Status == Paid).
@@ -800,7 +824,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
             status = MarketplaceStatus.Paid;
         else
             // 2026-10-24 (приёмка, ПР-2): купленная платная функция без своей подписи (аналитика, ценники, этикетка, табель) — «Куплено»,
-            // а не «Доступно» с ценой: иначе плитка рисовала «1500 сом», а страница не писала «Куплено» (риск второй оплаты).
+            // а не «Доступно» с ценой: иначе плитка рисовала цену, а страница не писала «Куплено» (риск второй оплаты).
             // Голос/лояльность/языковой пакет/тарифные (свой statusText) не меняются.
             status = installedStatus || (price != null && statusText.Length == 0) ? MarketplaceStatus.Installed : MarketplaceStatus.Available;
 

@@ -33,6 +33,8 @@ public sealed class CoachMarkOverlay : Canvas
     public event Action? QuitRequested;
     public event Action? StartWorkRequested;
     public event Action? OpenHelpRequested;
+    /// <summary>2026-12-13: «Мой тариф «Старт»» в конце обучения (только на «Старте»).</summary>
+    public event Action? OpenPlanRequested;
 
     /// <summary>Положение «окна» подсветки (для тестов): null — подсвечивать нечего (карточка по центру).</summary>
     public Rect? HoleRect { get; private set; }
@@ -112,6 +114,9 @@ public sealed class CoachMarkOverlay : Canvas
             foreach (var action in step.Actions)
             {
                 var key = action.Key;
+                // 2026-12-11: весы не куплены («Старт» и др.) — кнопки «Весы — подключение» в обучении нет
+                if (key == "scales" && !CoachTour.ScalesAvailable())
+                    continue;
                 // 2026-12-06 (аудит 06.12, п. 8): пока действие шага не сделано, главная (жёлтая) кнопка — само действие («Выбрать вид магазина»), а не «Далее»/«Пропустить».
                 actions.Children.Add(MakeButton("CoachAction_" + key, action.Label(), _note is null ? "nur-primary" : "nur-secondary", () => ActionRequested?.Invoke(key)));
             }
@@ -159,6 +164,8 @@ public sealed class CoachMarkOverlay : Canvas
         buttons.Children.Add(MakeButton("CoachStartWork", CoachTour.StartWorkText, "nur-primary", () => StartWorkRequested?.Invoke()));
         buttons.Children.Add(MakeButton("CoachAgain", CoachTour.AgainText, "nur-secondary", _engine.Restart));
         buttons.Children.Add(MakeButton("CoachOpenHelp", CoachTour.OpenHelpText, "nur-secondary", () => OpenHelpRequested?.Invoke()));
+        if (TariffGate.IsStartTariff) // 2026-12-13 (аудит 12.12): новый клиент «Старта» сразу видит, что входит бесплатно и что можно подключить
+            buttons.Children.Add(MakeButton("CoachOpenPlan", CoachTour.OpenPlanText, "nur-secondary", () => OpenPlanRequested?.Invoke()));
         return new StackPanel { Spacing = 14, Margin = new Thickness(24), Children = { mark, title, summary, buttons } };
     }
 

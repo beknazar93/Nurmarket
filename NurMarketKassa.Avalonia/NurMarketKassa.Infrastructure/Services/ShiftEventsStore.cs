@@ -31,6 +31,10 @@ public static class ShiftEventsStore
     /// Z-отчёт и окно закрытия смены суммируют внесения по-прежнему из журнала операций (ShiftCashOperationsStore), этот вид им не мешает.</summary>
     public const string KindDeposit = "cash_deposit";
 
+    /// <summary>2026-12-10 (аудит 10.12, п. 10): пересчёт кассира при закрытии смены без связи, а сервер закрыл смену сам — сумма «что насчитал кассир» (для сверки). Не выручка и не расход,
+    /// в отчёты не входит (отчёты читают только свои виды).</summary>
+    public const string KindClosingRecountLost = "closing_recount_lost";
+
     /// <summary>Погашение долга клиентом наличными (в ящик). Записи до 2026-10-18 — все этого вида (касса принимала только наличные).</summary>
     public const string KindDebtPayment = "debt_payment";
 
@@ -51,6 +55,9 @@ public static class ShiftEventsStore
     public static string OperationKey(string? id) =>
         (string.IsNullOrWhiteSpace(id) ? "op" : id.Trim())
         + ":" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+
+    /// <summary>2026-12-11 (ревью денег): постоянный ключ события «потерянный пересчёт» — одна запись на смену (повторная запись после сбоя игнорируется уникальным индексом «вид + источник»).</summary>
+    public static string RecountLostKey(string? shiftId) => "recount-lost:" + (string.IsNullOrWhiteSpace(shiftId) ? "op" : shiftId.Trim());
 
     public static void Record(string kind, string? shiftId, string? sourceId, double amount, string? note = null) =>
         TryRecord(kind, shiftId, sourceId, amount, note);
@@ -164,6 +171,50 @@ public static class ShiftEventsStore
         string.IsNullOrWhiteSpace(shiftId)
             ? new List<(DateTime, double, string?)>()
             : Db.ListShiftEvents(shiftId!, kind);
+
+    /// <summary>2026-12-11 (аудит 11.12, блокер 4): потерянный пересчёт кассира (<see cref="KindClosingRecountLost"/>) — строка для «Истории смен» и карточки смены. null — записей нет.</summary>
+    public static string? ClosingRecountLostText(string? shiftId, string? shiftNumber = null)
+    {
+        List<(DateTime CreatedAt, double Amount, string? Note)> list;
+        try
+        {
+            list = ListForShift(shiftId, KindClosingRecountLost);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Журнал смены: потерянный пересчёт не прочитан ({ex.GetType().Name}).", "WARNING");
+            return null;
+        }
+        if (list.Count == 0)
+            return null;
+        var cash = MoneyText.Som((decimal)list[^1].Amount);
+        var num = string.IsNullOrWhiteSpace(shiftNumber) ? "" : " №" + shiftNumber.Trim();
+        return Tr.T($"Смена{num} закрыта сервером сама, пересчёт кассира {cash} на сервер не попал — сверьте с ящиком.",
+            $"Смена{num} сервер тарабынан өзү жабылды, кассирдин эсеби {cash} серверге жеткен жок — кассадагы акча менен салыштырыңыз.",
+            $"Shift{num} was closed by the server itself; the cashier's count of {cash} did not reach the server — check it against the drawer.",
+            $"Vardiya{num} sunucu tarafından kendiliğinden kapatıldı; kasiyerin {cash} sayımı sunucuya ulaşmadı — çekmeceyle karşılaştırın.",
+            $"Smena{num} server tomonidan o'zi yopildi; kassirning {cash} hisobi serverga yetmadi — quti bilan solishtiring.");
+    }
+
+    /// <summary>2026-12-11 (повторный аудит, P2): потерянные пересчёты кассиров за последние <paramref name="days"/> суток по всем сменам этого ПК — для строки в Сводке владельца.
+    /// Count — сколько случаев, LastAmount — сумма последнего пересчёта. Журнал не прочитан или записей нет — Count = 0.</summary>
+    public static (int Count, DateTime LastAt, double LastAmount) ClosingRecountLostRecent(int days = 14)
+    {
+        try
+        {
+            var to = DateTime.UtcNow.AddMinutes(5);
+            var list = ListBetween(new[] { KindClosingRecountLost }, DateTime.UtcNow.AddDays(-Math.Max(1, days)), to);
+            if (list is not { Count: > 0 })
+                return (0, default, 0);
+            var last = list.OrderBy(e => e.CreatedAt).Last();
+            return (list.Count, last.CreatedAt, last.Amount);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Журнал смены: потерянные пересчёты за период не прочитаны ({ex.GetType().Name}).", "WARNING");
+            return (0, default, 0);
+        }
+    }
 
     /// <summary>2026-11-26: записи одного вида за смену вместе с source_id события — окно «Возвраты» смены показывает номер чека и товары (ShiftEventText).</summary>
     public static List<(DateTime CreatedAt, double Amount, string? Note, string? SourceId)> ListDetailedForShift(string? shiftId, string kind) =>

@@ -42,6 +42,49 @@ public static class SiblingTillQueue
         }
     }
 
+    /// <summary>2026-12-11 (раунд 4): потерянные пересчёты кассиров (<see cref="ShiftEventsStore.KindClosingRecountLost"/>) за последние дни — для строки Сводки владельца.
+    /// Касса пишет событие в СВОЮ базу (%APPDATA%\NurMarketKassa\data\pos_local.db), а программа владельца — отдельный процесс со своей папкой, поэтому в режиме владельца читается база кассы этого ПК
+    /// (только чтение, короткое соединение без пула, ошибки — тихо в журнал); вне режима владельца — собственный журнал. Вызывать вне UI-потока.</summary>
+    public static (int Count, DateTime LastAt, double LastAmount) ClosingRecountLostRecent(int days = 14)
+    {
+        var root = Root();
+        if (root is null)
+            return ShiftEventsStore.ClosingRecountLostRecent(days);
+        try
+        {
+            return ClosingRecountLostRecent(root, days);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Сводка: потерянные пересчёты из базы кассы этого ПК не прочитаны: {ex.Message}", "WARNING");
+            return (0, default, 0);
+        }
+    }
+
+    internal static (int Count, DateTime LastAt, double LastAmount) ClosingRecountLostRecent(string root, int days)
+    {
+        var db = Path.Combine(root, "data", "pos_local.db");
+        if (!File.Exists(db))
+            return (0, default, 0);
+        using var connection = new SqliteConnection($"Data Source={db};Mode=ReadOnly;Default Timeout=2;Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT created_at, amount FROM ShiftEvents WHERE kind = $kind AND created_at >= $from ORDER BY created_at;";
+        command.Parameters.AddWithValue("$kind", ShiftEventsStore.KindClosingRecountLost);
+        command.Parameters.AddWithValue("$from", DateTime.UtcNow.AddDays(-Math.Max(1, days)).ToString("O"));
+        var count = 0;
+        DateTime last = default;
+        double amount = 0;
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            count++;
+            last = DateTime.TryParse(reader.GetString(0), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : default;
+            amount = reader.GetDouble(1);
+        }
+        return (count, last, amount);
+    }
+
     /// <summary>Чеки очереди кассы (все, кроме отправленных; автономные продажи не считаются — им некуда уходить).</summary>
     internal static int CountSales(string root)
     {

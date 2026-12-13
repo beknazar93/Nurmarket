@@ -33,6 +33,12 @@ public sealed partial class SyncService
         if (!IsOnline)
             return;
 
+        // 2026-12-10: ручная отправка выбранных записей паузы после отказов «смена не открыта/закрыта» не ждёт.
+        foreach (var id in scope.SaleIds)
+            ShiftRefusalBackoff.Clear(id);
+        foreach (var id in scope.ShiftIds)
+            ShiftCloseBackoff.Clear(id);
+
         // Ждём конец идущего прохода (он может сам отправить эту запись), но не бесконечно.
         using var gateWait = CancellationTokenSource.CreateLinkedTokenSource(ct);
         gateWait.CancelAfter(TimeSpan.FromSeconds(45));

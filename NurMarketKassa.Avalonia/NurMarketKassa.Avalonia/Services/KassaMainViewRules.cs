@@ -17,10 +17,20 @@ internal static class KassaMainViewRules
     }
 
     /// <summary>Подсказка и имя для диктора: что внутри меню пилюли.</summary>
-    public static string ShiftPillTooltip(DateTime? openedAt)
+    /// <param name="xReport">2026-12-11: «X-отчёт» подключён (на «Старте» — модуль); false — в подсказке его нет.</param>
+    /// <param name="cashOps">2026-12-11: «Внесение / изъятие» подключено; false — в подсказке его нет.</param>
+    public static string ShiftPillTooltip(DateTime? openedAt, bool xReport = true, bool cashOps = true)
     {
-        var menu = Tr.T("X-отчёт, внесение / изъятие, закрыть смену", "X-отчёт, акча салуу / алуу, сменаны жабуу",
-            "X-report, cash in / out, close shift", "X raporu, para girişi / çıkışı, vardiyayı kapat", "X-hisobot, kirim / chiqim, smenani yopish");
+        var menu = (xReport, cashOps) switch
+        {
+            (true, true) => Tr.T("X-отчёт, внесение / изъятие, закрыть смену", "X-отчёт, акча салуу / алуу, сменаны жабуу",
+                "X-report, cash in / out, close shift", "X raporu, para girişi / çıkışı, vardiyayı kapat", "X-hisobot, kirim / chiqim, smenani yopish"),
+            (true, false) => Tr.T("X-отчёт, закрыть смену", "X-отчёт, сменаны жабуу",
+                "X-report, close shift", "X raporu, vardiyayı kapat", "X-hisobot, smenani yopish"),
+            (false, true) => Tr.T("Внесение / изъятие, закрыть смену", "Акча салуу / алуу, сменаны жабуу",
+                "Cash in / out, close shift", "Para girişi / çıkışı, vardiyayı kapat", "Kirim / chiqim, smenani yopish"),
+            _ => Tr.T("Закрыть смену", "Сменаны жабуу", "Close shift", "Vardiyayı kapat", "Smenani yopish"),
+        };
         return openedAt is { } t
             ? Tr.T($"Смена открыта в {t:HH:mm}. ", $"Смена саат {t:HH:mm} ачылган. ", $"Shift opened at {t:HH:mm}. ", $"Vardiya {t:HH:mm} saatinde açıldı. ", $"Smena {t:HH:mm} da ochilgan. ") + menu
             : menu;

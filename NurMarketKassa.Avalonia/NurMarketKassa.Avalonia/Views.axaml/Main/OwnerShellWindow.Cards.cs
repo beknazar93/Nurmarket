@@ -1279,7 +1279,7 @@ public partial class OwnerShellWindow
     private void AllSales_Click(object? sender, RoutedEventArgs e)
     {
         // 2026-10-18: «Все продажи» — раздел «Продажи и финансы», вкладка «Чеки» (OwnerShellWindow.SalesFinance.cs).
-        if (TariffGate.CanUseSalesAnalytics && Authorize(PosPermissions.ViewSales))
+        if (TariffGate.CanOpenSalesFinance && Authorize(PosPermissions.ViewSales)) // 2026-12-11
             OpenSalesFinance("checks");
     }
 

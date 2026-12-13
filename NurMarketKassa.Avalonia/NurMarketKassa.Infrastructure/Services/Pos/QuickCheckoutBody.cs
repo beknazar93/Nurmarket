@@ -41,8 +41,12 @@ public static class PrepaymentMethod
 /// Размер/цвет одежды (2026-10-04) — "variant": uuid варианта в позиции; сервер списывает остаток и товара, и размера.
 /// Всё, чего новый адрес не умеет, возвращает null — такой чек идёт старым путём
 /// (sales/start → позиции → скидка → checkout):
-/// поштучная продажа из пачки (sale_package_id сервер здесь не знает), строка без товара,
+/// строка без товара,
 /// которая не «Доп. услуга», товар с не-UUID id (локальные комплекты), нулевое количество.
+/// 2026-12-11 (ответ Умара 11.12): поштучная продажа из пачки идёт этим же запросом — в строке "sale_package": id упаковки, qty в штуках, price за штуку
+/// (раньше — только старым путём в 4 запроса, ~1,15 с). Отказ сервера по формату на первой отправке → старый путь, как у любого 4xx (PosCheckoutService.Quick).
+/// 2026-12-11 (аудит 11.12, п. 1): сервер поддержку ещё НЕ выкатил — путь включается только признаком сервера pos_checkout_sale_package (<see cref="SalePackageSupported"/>;
+/// признак нужно попросить у бэкенда). Без признака строка из пачки — прежний отказ (null), чек идёт старым путём, как до 11.12.
 /// 2026-12-05 (negative_price): «Доп. услуга» с минусом («Расход», Trade-in) строкой не уходит — её сумма идёт скидкой на чек (<see cref="ExpenseLines"/>).
 /// </summary>
 public static class QuickCheckoutBody
@@ -70,6 +74,7 @@ public static class QuickCheckoutBody
         bool keepExpenseLines = false)
     {
         unsupportedReason = null;
+        var salePackageOk = SalePackageSupported(); // 2026-12-11 (аудит 11.12, п. 1): sale_package — только по признаку сервера
         if (string.IsNullOrWhiteSpace(paymentMethod))
         {
             unsupportedReason = "нет способа оплаты";
@@ -110,7 +115,7 @@ public static class QuickCheckoutBody
             {
                 if (expenseAsDiscount && ExpenseLines.IsExpense(it))
                     continue;
-                var line = TryBuildLine(it, out unsupportedReason, keepNegative);
+                var line = TryBuildLine(it, out unsupportedReason, keepNegative, allowSalePackage: salePackageOk);
                 if (line == null)
                     return null;
                 if (line["product"] is JsonValue productValue && productValue.TryGetValue<string>(out var product)
@@ -120,7 +125,8 @@ public static class QuickCheckoutBody
                     var variant = line["variant"] is JsonValue variantValue && variantValue.TryGetValue<string>(out var v) ? v : "";
                     // 2026-10-27 (Б-03 сервера): строка с намеренно изменённой ценой (price_override) не сливается с обычной строкой той же цены —
                     // иначе обычная строка потеряла бы строгую проверку устаревшей цены.
-                    var key = product + "|" + price + "|" + variant + "|" + (line["price_override"] is not null ? "o" : "") + (line["line_total"] is not null ? "|lt" : "");
+                    var key = product + "|" + price + "|" + variant + "|" + (line["price_override"] is not null ? "o" : "") + (line["line_total"] is not null ? "|lt" : "")
+                              + (line[SalePackageField] is JsonValue sp && sp.TryGetValue<string>(out var spId) ? "|sp:" + spId : ""); // 2026-12-11: штуки из пачки не сливаются с обычной строкой той же цены и с другой упаковкой
                     if (byProductAndPrice.TryGetValue(key, out var first))
                     {
                         first["qty"] = SumDecimalText(first["qty"], line["qty"]);
@@ -146,6 +152,14 @@ public static class QuickCheckoutBody
             if (items.Count == 0)
             {
                 unsupportedReason = "в чеке нет позиций";
+                return null;
+            }
+
+            // 2026-12-11 (аудит 11.12, п. 2): товар из пачки и тот же товар ещё одной строкой (целая пачка, другая упаковка) — две позиции одного товара;
+            // такое сервер отклоняет 400 duplicate_line. Такой чек — только старым путём.
+            if (SalePackageProductRepeated(items))
+            {
+                unsupportedReason = "поштучно из пачки вместе с другой строкой того же товара";
                 return null;
             }
 
@@ -247,6 +261,16 @@ public static class QuickCheckoutBody
             // Только при признаке pos_quote (без него тело прежнее байт в байт). В ключ повтора не входит (Fingerprint).
             if (ServerCapabilities.Has(ServerCapabilities.PosQuote))
                 body[ExpectedTotalField] = ComputeTotal(body).ToString("0.00", CultureInfo.InvariantCulture);
+            // 2026-12-10 (ответ Умара 10.12, купоны на сервере): в снимке чека лежит promo_code (кассир отсканировал купон) — скидку купона считает СЕРВЕР: скидка на чек из тела убирается
+            // (expected_total выше уже посчитан с ней и включает скидку купона), вместо неё уходит promo_code. «Расход» как скидка — не трогаем.
+            if (!expenseAsDiscount && PromoCodeFrom(root) is { } promoCode)
+            {
+                // 2026-12-11 (аудит 11.12, блокер 6): итог тела со скидкой купона (как у кассы) — до того, как скидка уходит из тела. По нему касса сверяет итог чека с купоном и без признака pos_quote.
+                CouponLocalTotals.AddOrUpdate(body, new StrongBox<double>(ComputeTotal(body)));
+                body.Remove("order_discount_percent");
+                body.Remove("order_discount_total");
+                body[PromoCodeField] = promoCode;
+            }
             NegativeStockPolicy.ApplyTo(body); // 2026-11-21: «Продавать товар без остатка (в минус)» включено — allow_negative_stock (без него сервер откажет 409 insufficient_stock); до полей устройства: те дописываются в конец (ReplaceDeviceFields)
             DeviceIdentity.ApplyTo(body); // 2026-11-05: device_key / device_name / branch — только при признаке сервера checkout_branch
             ServerStock.ApplyReservationIds(body); // 2026-11-19 (склад К-8): reservation_ids — только при признаке reservations и выбранном резерве (иначе тело прежнее)
@@ -256,6 +280,76 @@ public static class QuickCheckoutBody
 
     private static readonly string[] DeviceFieldNames = { "device_key", "device_name", "branch" };
     public const string ExpectedTotalField = "expected_total";
+    public const string PromoCodeField = "promo_code";
+    /// <summary>2026-12-11 (ответ Умара 11.12): id упаковки в строке pos/checkout/ — поштучная продажа из пачки (qty в штуках, price за штуку).</summary>
+    public const string SalePackageField = "sale_package";
+
+    /// <summary>2026-12-11 (аудит 11.12, п. 1): сервер объявил поддержку sale_package в pos/checkout/ (признак pos_checkout_sale_package или синоним checkout_sale_package).
+    /// На 11.12 признака нет (поддержка не выкачена) — попросить у бэкенда. false — поведение до 11.12.</summary>
+    public static bool SalePackageSupported() =>
+        ServerCapabilities.Has(ServerCapabilities.PosCheckoutSalePackage) || ServerCapabilities.Has(ServerCapabilities.CheckoutSalePackage);
+
+    /// <summary>2026-12-11 (аудит 11.12, п. 2): в снимке чека есть строка «поштучно из пачки» (с id упаковки).</summary>
+    public static bool HasSalePackageLine(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            return false;
+        foreach (var it in CartDisplayHelper.EnumerateItems(root))
+            if (!string.IsNullOrWhiteSpace(CartDisplayHelper.SalePackageId(it)))
+                return true;
+        return false;
+    }
+
+    /// <summary>2026-12-11: то же по тексту снимка чека; снимок не читается — false.</summary>
+    public static bool HasSalePackageLine(string? cartJson)
+    {
+        if (string.IsNullOrWhiteSpace(cartJson))
+            return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(cartJson);
+            return HasSalePackageLine(doc.RootElement);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>2026-12-11: товар строки с sale_package встречается в теле ещё раз (400 duplicate_line у сервера).</summary>
+    private static bool SalePackageProductRepeated(JsonArray items)
+    {
+        var count = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var withPackage = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in items)
+        {
+            if (node is not JsonObject o || o["product"] is not JsonValue pv || !pv.TryGetValue<string>(out var product))
+                continue;
+            count[product] = count.TryGetValue(product, out var c) ? c + 1 : 1;
+            if (o[SalePackageField] is not null)
+                withPackage.Add(product);
+        }
+        return withPackage.Any(p => count[p] > 1);
+    }
+
+    /// <summary>2026-12-11 (аудит 11.12, блокер 6): итог тела с купоном, посчитанный кассой (скидка купона как скидка на чек). Не сериализуется.</summary>
+    private static readonly ConditionalWeakTable<JsonObject, StrongBox<double>> CouponLocalTotals = new();
+
+    /// <summary>2026-12-11: итог тела с promo_code по расчёту кассы (позиции тела + скидка купона из снимка). false — тело без купона или собрано не через <see cref="TryBuild"/>.</summary>
+    public static bool TryGetCouponLocalTotal(JsonObject body, out double total)
+    {
+        total = 0;
+        if (!CouponLocalTotals.TryGetValue(body, out var box))
+            return false;
+        total = box.Value;
+        return true;
+    }
+
+    /// <summary>2026-12-10: код скидочного купона из снимка чека (поле promo_code ставит касса только на время оплаты). null — купона нет.</summary>
+    public static string? PromoCodeFrom(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty(PromoCodeField, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString())
+            ? v.GetString()!.Trim()
+            : null;
 
     /// <summary>2026-11-27 (pos/quote/): позиции запроса БЕЗ склейки одинаковых строк — index ответа quote = порядок строк чека (PromoV2Cart.ApplyServerLines).
     /// null — чек этим путём не отправить (как <see cref="TryBuild"/>).</summary>
@@ -351,7 +445,7 @@ public static class QuickCheckoutBody
         }
     }
 
-    private static JsonObject? TryBuildLine(JsonElement it, out string? unsupportedReason, bool allowNegativeCustom = false)
+    private static JsonObject? TryBuildLine(JsonElement it, out string? unsupportedReason, bool allowNegativeCustom = false, bool allowSalePackage = false)
     {
         unsupportedReason = null;
         var name = CartDisplayHelper.ItemName(it);
@@ -393,7 +487,11 @@ public static class QuickCheckoutBody
             return null;
         }
 
-        if (!string.IsNullOrWhiteSpace(CartDisplayHelper.SalePackageId(it)))
+        // 2026-12-11 (ответ Умара 11.12): поштучно из пачки — в pos/checkout/ полем sale_package. pos/quote/ (TryBuildUnmerged) его не обещал — там прежний отказ.
+        // Пачка вместе с размером/цветом или единицей продажи — как раньше, старым путём (он выбирает один из признаков, не будем гадать).
+        var salePackageId = CartDisplayHelper.SalePackageId(it);
+        var hasSalePackage = !string.IsNullOrWhiteSpace(salePackageId);
+        if (hasSalePackage && (!allowSalePackage || !string.IsNullOrWhiteSpace(CartDisplayHelper.ServerVariantId(it)) || ProductSaleUnits.LineKey(it) is not null))
         {
             unsupportedReason = $"«{name}»: поштучно из пачки";
             return null;
@@ -415,6 +513,9 @@ public static class QuickCheckoutBody
         // 2026-11-01: признак «весовая» нужен только для сверки итога (ComputeTotal) и в тело запроса не попадает.
         if (CartDisplayHelper.LineIsWeightProduct(it))
             WeighedLines.AddOrUpdate(line, WeighedMark);
+        // 2026-12-11: штука из пачки — id упаковки; цену штуки сервер сверяет с ценой упаковки, поэтому price_override у такой строки не ставится (ниже).
+        if (hasSalePackage)
+            line[SalePackageField] = salePackageId!.Trim();
         // 2026-10-01: вариант (размер/цвет) шёл только старым путём (add-item с variant_id).
         // 2026-10-04, владелец: «по одеждам очень тормозит» — каждый чек с одеждой шёл старым путём
         // (открыть продажу, каждая позиция, провести). Сервер принимает вариант и здесь — полем "variant":
@@ -438,7 +539,10 @@ public static class QuickCheckoutBody
             PromoV2Lines.AddOrUpdate(line, new StrongBox<decimal>(QuantityRules.ToMoneyDecimal(v2.Promo)));
         // 2026-10-27 (Б-03 сервера, PRICE_SYNC): цена строки изменена кассиром намеренно — серверу не считать её устаревшей.
         // Скидка строки и чека сюда НЕ входят: цена товара прежняя, скидка уходит отдельно (discount / order_discount_*).
-        if (IsIntentionalPrice(it))
+        // 2026-12-11 (аудит 11.12, п. 3): у штуки из пачки price_override снимается, только если цена — обычная цена штуки; опт и цена, введённая кассиром, остаются «намеренными».
+        if (hasSalePackage
+                ? (it.TryGetProperty("is_wholesale", out var wholesale) && wholesale.ValueKind == JsonValueKind.True) || ReceiptSnapshotCartEditor.IsManualPriceLine(it)
+                : IsIntentionalPrice(it))
             line["price_override"] = true;
         // 2026-11-13 (сервер sn1311, «Электроника»): серийники строки (поле serials строки чека кассы) уходят как serial_numbers — только при флаге компании electronics_2026_11.
         // Без флага (и у других сфер, где номеров нет) тело прежнее байт в байт: номера остаются в местном журнале.

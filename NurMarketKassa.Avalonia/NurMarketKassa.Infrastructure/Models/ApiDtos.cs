@@ -112,6 +112,10 @@ namespace NurMarketKassa.Models
         [JsonPropertyName("address")]
         public string? Address { get; set; }
 
+        /// <summary>2026-12-13 (аудит 13.12, Н-4): id владельца компании (поле owner / owner_id / owner_user_id ответа GET /users/company/). Точное имя поля сервер не подтвердил — пробуем несколько;
+        /// нет поля — null (тогда владельца находим по роли в списке сотрудников или по вошедшему владельцу, см. StartStaffLimit).</summary>
+        public string? OwnerId { get; set; }
+
         /// <summary>Начало оплаченного периода подписки NurCRM (ISO 8601).</summary>
         [JsonPropertyName("start_date")]
         public string? StartDate { get; set; }

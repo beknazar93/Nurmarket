@@ -53,6 +53,7 @@ public partial class WriteOffDialog : Window
             "Ürünü okutun, adıyla bulun veya mevcut fişten seçin. Stok hemen düşer.",
             "Mahsulotni skanerlang, nomi bo'yicha toping yoki joriy chekdan tanlang. Ombordagi qoldiq darhol kamayadi.");
         CartLabel.Text = Tr.T("Из текущего чека", "Учурдагы чектен", "From the current receipt", "Mevcut fişten", "Joriy chekdan");
+        SearchBox.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(SearchBox, size: 36); // 2026-12-13: камера — в поле скана (код + Enter)
         SearchBox.Watermark = Tr.T("Штрихкод или название товара…", "Штрихкод же товардын аталышы…", "Barcode or product name…",
             "Barkod veya ürün adı…", "Shtrix-kod yoki mahsulot nomi…");
         SelectedLabel.Text = Tr.T("Товар", "Товар", "Product", "Ürün", "Mahsulot");

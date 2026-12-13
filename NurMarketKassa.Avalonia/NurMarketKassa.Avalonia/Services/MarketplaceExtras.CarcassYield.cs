@@ -9,21 +9,23 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 // в кассе нет — оно уходит на сервер вместе с приходом, поэтому в кадрах его нет.
 public static partial class MarketplaceExtras
 {
+    // 2026-12-12: в «Как работает» добавлено «Туша → разделить на категории» и раздел «Туши» (ТЗ «Учёт мяса»); число пунктов «Что внутри» и бейджей не менялось (тест ждёт 3 бейджа и 3–6 пунктов).
     private static MarketplaceExtra CarcassYield() => new()
     {
-        Tagline = T("Купили тушу — в продажу идёт меньше: вес и цена килограмма пересчитаются сами", "Союш сатып алдыңыз — сатууга азыраак чыгат: салмак жана килонун баасы өзү кайра эсептелет",
-            "You bought a carcass — less goes on sale: the weight and the price per kilogram recalculate themselves", "Karkas aldınız — satışa daha azı çıkar: ağırlık ve kilogram fiyatı kendiliğinden yeniden hesaplanır", "Tusha sotib oldingiz — sotuvga kamroq chiqadi: vazn va kilogramm narxi o'zi qayta hisoblanadi"),
+        // 2026-12-13 (решение владельца): плитка «Мясо: выход и учёт туш» — выход при приходе + разделка туши, список «Туши», прибыль по туше.
+        Tagline = T("Купили тушу — вес и цена килограмма пересчитаются сами; разделили на части — видны остаток и прибыль с каждой туши", "Союш сатып алдыңыз — салмак жана килонун баасы өзү кайра эсептелет; бөлүктөргө бөлдүңүз — ар бир союштун калдыгы жана пайдасы көрүнөт",
+            "You bought a carcass — the weight and the price per kilogram recalculate themselves; cut it into parts — see the remainder and profit of each carcass", "Karkas aldınız — ağırlık ve kilogram fiyatı kendiliğinden yeniden hesaplanır; parçalara ayırdınız — her karkasın kalanı ve kârı görünür", "Tusha sotib oldingiz — vazn va kilogramm narxi o'zi qayta hisoblanadi; qismlarga bo'ldingiz — har bir tushaning qoldig'i va foydasi ko'rinadi"),
         Facts =
         [
-            T("Выход в % или сразу вес в продажу", "Чыгым % менен же сатуудагы салмак", "Yield in % or the weight for sale", "Verim % olarak veya satış ağırlığı", "Chiqish % bilan yoki sotuvdagi vazn"),
-            T("Себестоимость кг считается сама", "Килонун өздүк баасы өзү эсептелет", "Cost per kg is worked out for you", "Kilo maliyeti kendiliğinden hesaplanır", "Kilo tannarxi o'zi hisoblanadi"),
+            T("Выход в % и себестоимость кг сами", "Чыгым % жана 1 кг баасы өзү эсептелет", "Yield in % and cost per kg by itself", "Verim % ve kilo maliyeti kendiliğinden", "Chiqish % va kilo tannarxi o'zi"),
+            T("Разделка туши и прибыль по ней", "Союшту бөлүү жана андан пайда", "Carcass cutting and its profit", "Karkas bölme ve kârı", "Tushani bo'lish va uning foydasi"),
             T("Бесплатно", "Акысыз", "Free", "Ücretsiz", "Bepul"),
         ],
-        AutoNote = T("Работает в «Склад → Приёмка»: включили — и у весовых товаров (кг) в строке появляется кнопка «Выход мяса», без перезапуска. У штучных товаров кнопки нет, остальная приёмка не меняется.",
-            "«Кампа → Кабыл алуу» ичинде иштейт: күйгүздүңүз — салмактуу товарлардын (кг) сабында «Эттин чыгымы» баскычы пайда болот, кайра күйгүзбөстөн. Даана товарларда баскыч жок, калган кабыл алуу өзгөрбөйт.",
-            "Works in “Warehouse → Receiving”: switch it on and weighed products (kg) get a “Meat yield” button in the row, no restart. Piece products have no button and the rest of receiving does not change.",
-            "«Depo → Mal kabul» içinde çalışır: açtığınızda tartılı ürünlerin (kg) satırında «Et verimi» düğmesi çıkar, yeniden başlatmadan. Adetli ürünlerde düğme yok, mal kabulün geri kalanı değişmez.",
-            "«Ombor → Qabul qilish» ichida ishlaydi: yoqdingiz — tarozidagi tovarlarning (kg) qatorida «Go'sht chiqishi» tugmasi chiqadi, qayta ishga tushirmasdan. Donali tovarlarda tugma yo'q, qabulning qolgan qismi o'zgarmaydi."),
+        AutoNote = T("Работает в «Склад → Приёмка»: включили — и у весовых товаров (кг) в строке появляется кнопка «Выход мяса», без перезапуска. У штучных товаров кнопки нет, остальная приёмка не меняется. Целую тушу можно разделить на категории: «Параметры → Туша → разделить» — один приход, вес и себестоимость каждой категории; продажи и прибыль по туше — в «Тушах».",
+            "«Кампа → Кабыл алуу» ичинде иштейт: күйгүздүңүз — салмактуу товарлардын (кг) сабында «Эттин чыгымы» баскычы пайда болот, кайра күйгүзбөстөн. Даана товарларда баскыч жок, калган кабыл алуу өзгөрбөйт. Бүтүн союшту категорияларга бөлүүгө болот: «Параметрлер → Союш → бөлүү» — бир кирүү, ар бир категориянын салмагы жана өздүк баасы; союш боюнча сатуулар жана пайда «Союштарда».",
+            "Works in “Warehouse → Receiving”: switch it on and weighed products (kg) get a “Meat yield” button in the row, no restart. Piece products have no button and the rest of receiving does not change. A whole carcass can be split into categories: “Options → Carcass → split” — one delivery, each category gets its weight and cost; the carcass sales and profit are in “Carcasses”.",
+            "«Depo → Mal kabul» içinde çalışır: açtığınızda tartılı ürünlerin (kg) satırında «Et verimi» düğmesi çıkar, yeniden başlatmadan. Adetli ürünlerde düğme yok, mal kabulün geri kalanı değişmez. Bütün karkas kategorilere bölünebilir: «Seçenekler → Karkas → böl» — tek giriş, her kategorinin ağırlığı ve maliyeti; karkasın satış ve kârı «Karkaslar»da.",
+            "«Ombor → Qabul qilish» ichida ishlaydi: yoqdingiz — tarozidagi tovarlarning (kg) qatorida «Go'sht chiqishi» tugmasi chiqadi, qayta ishga tushirmasdan. Donali tovarlarda tugma yo'q, qabulning qolgan qismi o'zgarmaydi. Butun tushani kategoriyalarga bo'lish mumkin: «Parametrlar → Tusha → bo'lish» — bitta kirim, har bir kategoriyaning vazni va tannarxi; tusha bo'yicha sotuv va foyda «Tushalar»da."),
         Requirements =
         [
             T("Весовой товар в приёмке: единица «кг» (или «г»), приём не в режиме «Упаковками»",
@@ -70,16 +72,17 @@ public static partial class MarketplaceExtras
                 "You pay the supplier the whole amount: “To pay the supplier: 120,000.00 som” — the yield does not change it. The price is stored up to 4 decimals, so the delivery total may differ by a kopeck",
                 "Tedarikçiye tüm tutarı ödersiniz: «Tedarikçiye ödenecek: 120.000,00 som» — verim bunu değiştirmez. Fiyat 4 basamağa kadar saklanır, bu yüzden giriş toplamında bir kuruşluk fark çıkabilir",
                 "Yetkazib beruvchiga butun summani to'laysiz: «Yetkazib beruvchiga to'lanadi: 120 000,00 so'm» — chiqish uni o'zgartirmaydi. Narx 4 xonagacha saqlanadi, shuning uchun kirim yakunida bir tiyin farq chiqishi mumkin"),
-            T("В примечание прихода (у прихода с поставщиком) пишется «Брутто 300 кг, выход 75 %, отходы 75 кг»; если строк с выходом несколько — с названием товара",
-                "Кирешенин эскертмесине (жеткирүүчүсү бар кирешеде) «Брутто 300 кг, чыгым 75 %, калдык 75 кг» жазылат; чыгымы бар саптар бир нече болсо — товардын аталышы менен",
-                "The delivery note (for a delivery with a supplier) gets “Gross 300 kg, yield 75 %, waste 75 kg”; with several rows with a yield, each comes with the product name",
-                "Giriş notuna (tedarikçili girişte) «Brüt 300 kg, verim %75, fire 75 kg» yazılır; verimli birkaç satır varsa — ürün adıyla",
-                "Kirim izohiga (yetkazib beruvchili kirimda) «Brutto 300 kg, chiqish 75 %, chiqindi 75 kg» yoziladi; chiqishli qatorlar bir nechta bo'lsa — tovar nomi bilan"),
-            T("Выход запоминается по товару на этой кассе, когда приход проведён: в следующий раз тот же процент уже стоит в поле, при желании его меняют. Ошибки ввода — красная причина: выход больше 100 % такую строку не пропустит",
-                "Киреше өткөрүлгөндө чыгым ушул кассада товар боюнча эсте калат: кийинки жолу ошол эле пайыз талаада турат, кааласаңыз өзгөртөсүз. Киргизүү каталары — кызыл себеп: 100 %дан ашкан чыгым мындай сапты өткөрбөйт",
-                "The yield is remembered per product on this till once the delivery is posted: next time the same percent is already in the field, change it if you wish. Input mistakes show a red reason: a yield above 100 % will not let the row through",
-                "Verim, giriş kaydedilince bu kasada ürün başına hatırlanır: bir sonraki sefer aynı yüzde alanda hazır durur, isterseniz değiştirirsiniz. Giriş hataları kırmızı nedenle gösterilir: %100'ün üstündeki verim satırı geçirmez",
-                "Chiqish kirim o'tkazilganda shu kassada tovar bo'yicha eslab qolinadi: keyingi safar o'sha foiz maydonda turadi, xohlasangiz o'zgartirasiz. Kiritish xatolari — qizil sabab: 100 % dan oshgan chiqish bunday qatorni o'tkazmaydi"),
+            T("В примечание прихода (у прихода с поставщиком) пишется «Брутто 300 кг, выход 75 %, отходы 75 кг»; выход запоминается по товару на этой кассе — в следующий раз тот же процент уже стоит в поле. Выход больше 100 % такую строку не пропустит",
+                "Кирешенин эскертмесине (жеткирүүчүсү бар кирешеде) «Брутто 300 кг, чыгым 75 %, калдык 75 кг» жазылат; чыгым ушул кассада товар боюнча эсте калат — кийинки жолу ошол эле пайыз талаада турат. 100 %дан ашкан чыгым мындай сапты өткөрбөйт",
+                "The delivery note (for a delivery with a supplier) gets “Gross 300 kg, yield 75 %, waste 75 kg”; the yield is remembered per product on this till — next time the same percent is already in the field. A yield above 100 % will not let the row through",
+                "Giriş notuna (tedarikçili girişte) «Brüt 300 kg, verim %75, fire 75 kg» yazılır; verim bu kasada ürün başına hatırlanır — bir sonraki sefer aynı yüzde alanda hazır durur. %100'ün üstündeki verim satırı geçirmez",
+                "Kirim izohiga (yetkazib beruvchili kirimda) «Brutto 300 kg, chiqish 75 %, chiqindi 75 kg» yoziladi; chiqish shu kassada tovar bo'yicha eslab qolinadi — keyingi safar o'sha foiz maydonda turadi. 100 % dan oshgan chiqish bunday qatorni o'tkazmaydi"),
+            // 2026-12-13: учёт туш (разделка на категории, список «Туши», прибыль по туше) — шестой пункт «Что внутри»; число пунктов не больше 6.
+            T("Тушу целиком можно разделить на части (вырезка, рёбра, фарш…): у каждой свой вес и себестоимость. Список «Туши» — остаток и прибыль с каждой туши; в карточке туши — продано, остаток и расходы по каждой части",
+                "Бүтүн союшту бөлүктөргө бөлүүгө болот (филе, кабырга, фарш…): ар биринин өз салмагы жана өздүк баасы бар. «Союштар» тизмеси — ар бир союштун калган салмагы жана пайдасы; союштун карточкасында ар бир бөлүк боюнча сатылганы, калганы жана чыгымдар",
+                "A whole carcass can be cut into parts (tenderloin, ribs, mince…): each gets its own weight and cost. The “Carcasses” list shows the remainder and profit of each carcass; the carcass card shows sold, remaining and expenses for each part",
+                "Bütün karkas parçalara ayrılabilir (bonfile, kaburga, kıyma…): her birinin kendi ağırlığı ve maliyeti olur. «Karkaslar» listesi her karkasın kalanını ve kârını gösterir; karkas kartında her parça için satılan, kalan ve giderler görünür",
+                "Butun tushani qismlarga bo'lish mumkin (bel go'sht, qovurg'a, qiyma…): har birining o'z vazni va tannarxi bor. «Tushalar» ro'yxati har bir tushaning qoldig'i va foydasini ko'rsatadi; tusha kartochkasida har bir qism bo'yicha sotilgani, qolgani va xarajatlar ko'rinadi"),
         ],
         Frames =
         [

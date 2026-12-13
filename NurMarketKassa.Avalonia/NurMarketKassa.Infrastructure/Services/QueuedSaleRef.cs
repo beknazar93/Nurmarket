@@ -49,6 +49,7 @@ public static class QueuedSaleRef
             if (ClientLoyaltyStore.RemainingForSale(from) > 0)
                 ClientLoyaltyStore.ReverseRemainingForSale(from);
         });
+        Try("скидочные купоны", () => CouponUseJournal.Default.ReleaseForSale(from)); // 2026-12-10: продажи не будет — применение купона возвращается
         _ = Task.Run(() => ServerLoyalty.FlushQueueAsync());
     }
 
@@ -68,6 +69,7 @@ public static class QueuedSaleRef
                 PosDataEvents.RaiseSalesChanged();
         });
         Try("«Продажи в убыток»", () => LossSalesStore.Relink(from, to));
+        Try("скидочные купоны", () => CouponUseJournal.Default.Relink(from, to)); // 2026-12-10: применение купона переезжает на номер продажи
         // серийники чека очереди записаны под самим id записи (PosCheckoutService, офлайн-чек)
         Try("журнал серийников", () => SerialJournal.Relink(entryId.Trim(), to));
         // баллы, ждущие номер продажи, теперь можно отправить

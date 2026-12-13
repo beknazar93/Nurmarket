@@ -147,7 +147,7 @@ public static class ScaleAutoSendService
         {
             Id = p.Id,
             Brand = p.Brand,
-            AutoSend = AutoSendHere(p),
+            AutoSend = AutoSendHere(p) && ScalesGate.CanSendTo(p), // 2026-12-13 (Н-3): весы, заведённые после обновления на «Старте» без модуля, товары сами не получают
             DirectSend = Supported(p),
             Prepared = Prepared(p),
         }).ToList();

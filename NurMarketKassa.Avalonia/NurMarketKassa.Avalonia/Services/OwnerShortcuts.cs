@@ -74,8 +74,24 @@ public static class OwnerShortcuts
     }
 
     /// <summary>Есть ли на компьютере ярлык программы владельца (рабочий стол или «Пуск»).</summary>
+    /// <summary>2026-12-10: Android — значок «NurCRM Владелец» вместо ярлыков (задаёт Android-проект, см. OwnerIconHost).</summary>
+    public static IOwnerIconPlatform? IconPlatform
+    {
+        get => _iconPlatform;
+        set
+        {
+            _iconPlatform = value;
+            _iconHost = value is null ? null : new OwnerIconHost(value);
+        }
+    }
+
+    private static IOwnerIconPlatform? _iconPlatform;
+    private static OwnerIconHost? _iconHost;
+
     public static bool IsInstalled()
     {
+        if (_iconPlatform is { } icon)
+            return icon.Enabled;
         try
         {
             foreach (var path in OwnerShortcutPaths())
@@ -89,12 +105,17 @@ public static class OwnerShortcuts
     }
 
     /// <summary>Отдельная программа владельца (свой пакет с owner.mode) — у неё выбор не нужен.</summary>
-    public static bool IsSeparateOwnerInstall => IsSeparateOwnerPackage();
+    public static bool IsSeparateOwnerInstall => _iconPlatform is null && IsSeparateOwnerPackage();
 
     /// <summary>Выбор человека: true — касса и программа владельца, false — только касса. Выбор
     /// запоминается отметкой «создан»: касса больше не досоздаёт ярлык сама.</summary>
     public static void ApplyChoice(bool withOwner)
     {
+        if (_iconHost is { } iconHost)
+        {
+            iconHost.ApplyChoice(withOwner);
+            return;
+        }
         try
         {
             if (RootDir() is { } root)
@@ -297,6 +318,11 @@ public static class OwnerShortcuts
             launch();
             return;
         }
+        if (_iconPlatform is { } icon)
+        {
+            icon.Launch();
+            return;
+        }
         if (Exe is not { Length: > 0 } exe)
             return;
         using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--owner")
@@ -308,7 +334,9 @@ public static class OwnerShortcuts
 
     // ── 2026-12-04: хозяин правил OwnerShortcutFlow ──────────────────────────────────────
 
-    public static NurMarketKassa.Services.IOwnerShortcutHost Host { get; } = new FlowHost();
+    public static NurMarketKassa.Services.IOwnerShortcutHost Host => (NurMarketKassa.Services.IOwnerShortcutHost?)_iconHost ?? FileHost;
+
+    private static readonly FlowHost FileHost = new();
 
     private static string? ReadNote(string name) => ReadNotes().GetValueOrDefault(name);
 

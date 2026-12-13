@@ -19,7 +19,7 @@ public partial class HotkeySettingsWindow : Window, INotifyPropertyChanged
     {
         _hotkeys = hotkeys;
         Rows = new ObservableCollection<HotkeyRow>(
-            PosHotkeyService.Definitions.Select(definition =>
+            PosHotkeyService.Definitions.Where(d => d.Action != PosHotkeyAction.ToggleCustomerDisplay || CustomerDisplayGate.Available).Select(definition => // 2026-12-11: не куплен «Касса Плюс» — строки «Экран покупателя» нет (сохранённая клавиша остаётся)
                 new HotkeyRow(
                     definition.Action,
                     definition.Title,
@@ -71,7 +71,8 @@ public partial class HotkeySettingsWindow : Window, INotifyPropertyChanged
     private void Reset_Click(object? sender, RoutedEventArgs e)
     {
         foreach (var definition in PosHotkeyService.Definitions)
-            Rows.First(x => x.Action == definition.Action).Gesture = definition.DefaultGesture;
+            if (Rows.FirstOrDefault(x => x.Action == definition.Action) is { } row)
+                row.Gesture = definition.DefaultGesture;
         ErrorText = "";
     }
 
@@ -80,6 +81,7 @@ public partial class HotkeySettingsWindow : Window, INotifyPropertyChanged
     private void Save_Click(object? sender, RoutedEventArgs e)
     {
         var values = Rows.ToDictionary(x => x.Action, x => x.Gesture);
+        values.TryAdd(PosHotkeyAction.ToggleCustomerDisplay, _hotkeys.GetGesture(PosHotkeyAction.ToggleCustomerDisplay)); // 2026-12-11: скрытая строка сохраняет прежнюю клавишу
         if (!_hotkeys.Save(values, out var error))
         {
             ErrorText = error ?? Tr.T("Не удалось сохранить комбинации.", "Айкалыштарды сактоо мүмкүн болгон жок.", "Could not save the key combinations.", "Tuş kombinasyonları kaydedilemedi.", "Tugmalar kombinatsiyalarini saqlab bo'lmadi.");

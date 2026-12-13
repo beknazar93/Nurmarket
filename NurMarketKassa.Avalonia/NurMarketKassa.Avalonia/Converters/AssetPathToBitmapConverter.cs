@@ -153,6 +153,13 @@ public sealed class AssetPathToBitmapConverter : IValueConverter
         }
     }
 
+    /// <summary>2026-12-10 (цель: касса на аппаратах с 1–2 ГБ — Sunmi T2 Mini): предел кэша миниатюр по объёму ОЗУ (Android, AndroidMemoryTuning). Только сужает предел по умолчанию; лишнее уйдёт при следующем показе плитки.</summary>
+    public static void ConfigureThumbBudget(int maxCount, long maxBytes)
+    {
+        lock (ThumbGate)
+            ThumbLru.Reconfigure(Math.Min(MaxThumbs, maxCount), Math.Min(MaxThumbBytes, maxBytes));
+    }
+
     /// <summary>Сколько миниатюр и байтов пикселей сейчас в кэше — для журнала «ПАМЯТЬ» и тестов.</summary>
     public static (int Count, long Bytes) ThumbCacheStats()
     {

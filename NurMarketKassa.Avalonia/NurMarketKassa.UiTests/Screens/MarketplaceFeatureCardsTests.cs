@@ -49,7 +49,7 @@ public sealed class MarketplaceFeatureCardsTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
-        MarketplaceFeatureCards.Ids.Should().HaveCount(12).And.OnlyHaveUniqueItems(); // 2026-11-27: + «Конструктор акций» (promotions)
+        MarketplaceFeatureCards.Ids.Should().HaveCount(13).And.OnlyHaveUniqueItems(); // 2026-11-27: + «Конструктор акций» (promotions); 2026-12-10: + «Скидочные купоны» (coupons)
         MarketplaceFeatureCards.Ids.Should().NotIntersectWith(TariffBuilderFixture.LiveIds, "это функции, которых на сервере как модулей нет; когда сервер заведёт код — переехать в TariffBuilderFixture.Live");
         foreach (var id in MarketplaceFeatureCards.Ids)
         {

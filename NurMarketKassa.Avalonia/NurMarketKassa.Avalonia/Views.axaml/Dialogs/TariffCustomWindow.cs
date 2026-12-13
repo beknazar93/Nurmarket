@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Settings;
 using NurMarketKassa.Services;
@@ -45,12 +46,12 @@ public sealed class TariffCustomWindow : Window
 
     private readonly ITariffApi _api;
     private readonly StackPanel _rows = new() { Spacing = 2 };
-    private readonly TextBlock _intro = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _info = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _summary = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _standardHint = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _done = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _intro = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _info = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _summary = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _standardHint = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _done = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _submit;
     private readonly Button _close;
     private readonly Button _manager; // 2026-11-20: «Написать менеджеру» — только когда сервер отказал по тарифу (409)
@@ -67,17 +68,23 @@ public sealed class TariffCustomWindow : Window
     private bool _locked;
     private bool _submitting;
     private TariffQuote? _baseQuote; // 2026-11-21: расчёт «ничего не меняли» (Стандарт как есть) — к нему возвращаемся, когда все галочки снова стоят
-    private string _period = "month"; // 2026-11-21 (ответ Умара 21.11): "month" | "year" (год = 10 месяцев)
+    private string _period = "month"; // 2026-11-21 (ответ Умара 21.11): "month" | "year" (скидку и подарок года считает сервер)
     private readonly WrapPanel _periodRow = new() { Orientation = Orientation.Horizontal, IsVisible = false };
     private readonly Dictionary<string, Button> _periodButtons = new();
-    private readonly TextBlock _removeHint = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _removeHint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     // 2026-11-26 («Своё» собирается из Маркетплейса): набор выбора — общий (TariffDraft); здесь галочки только отражают его. Модули — вторая часть списка, с теми же строками.
     private readonly StackPanel _moduleRowsHost = new() { Spacing = 2 };
     private readonly Dictionary<string, ModuleRow> _moduleRows = new(StringComparer.OrdinalIgnoreCase);
-    private readonly TextBlock _packsHeader = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, IsVisible = false, Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBlock _modulesHeader = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, IsVisible = false, Margin = new Thickness(0, 12, 0, 0) };
-    private readonly TextBlock _modulesCaption = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _changes = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _packsHeader = new ThemedText("NurFontSubtitle") { FontWeight = FontWeight.SemiBold, IsVisible = false, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly TextBlock _modulesHeader = new ThemedText("NurFontSubtitle") { FontWeight = FontWeight.SemiBold, IsVisible = false, Margin = new Thickness(0, 12, 0, 0) };
+    private readonly TextBlock _modulesCaption = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _changes = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    // 2026-12-11 («Своё» = база + модули): основа с сервера и мгновенный итог «основа + выбранные функции» (цены только серверные; нет цены — «уточняется» и пометка в итоге).
+    private readonly TextBlock _baseTitle = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _baseContents = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _buildLine = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _afterNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private Border _baseBox = null!;
     private bool _applyingDraft;
     private bool _suppress; // MarkActive ставит галочку из кода — это не выбор владельца
     private CancellationTokenSource? _quoteCts;
@@ -108,6 +115,12 @@ public sealed class TariffCustomWindow : Window
     public string? ModuleLineText(string id) => _moduleRows.TryGetValue(id, out var r) ? r.Line : null;
     public string ModuleStatusText(string id) => _moduleRows.TryGetValue(id, out var r) && r.Active.IsVisible ? r.ActiveText.Text ?? "" : "";
     public string ChangesLineText => _changes.IsVisible ? _changes.Text ?? "" : "";
+
+    // 2026-12-11: основа «Своё» и итог сборки — для проверок.
+    public string BaseTitleText => _baseBox.IsVisible ? _baseTitle.Text ?? "" : "";
+    public string BaseContentsText => _baseBox.IsVisible ? _baseContents.Text ?? "" : "";
+    public string BuildLineText => _buildLine.IsVisible ? _buildLine.Text ?? "" : "";
+    public string AfterNoteText => _afterNote.IsVisible ? _afterNote.Text ?? "" : "";
     public void RebuildModulesForTest() => BuildModuleRows();
 
     /// <summary>Открыть чат менеджера (общий путь поддержки — номер из RemoteSupportHost.SupportPhone); для проверок подменяется.</summary>
@@ -150,7 +163,13 @@ public sealed class TariffCustomWindow : Window
         _done.Bind(TextBlock.ForegroundProperty, _done.GetResourceObservable("BrushSuccess"));
         _info.Text = T("Загрузка…", "Жүктөлүүдө…", "Loading…", "Yükleniyor…", "Yuklanmoqda…");
 
-        var summaryBox = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10), Child = new StackPanel { Spacing = 4, Children = { _changes, _summary, _standardHint } } };
+        Soft(_baseContents);
+        Soft(_afterNote);
+        _baseTitle.Bind(TextBlock.ForegroundProperty, _baseTitle.GetResourceObservable("BrushText"));
+        _buildLine.Bind(TextBlock.ForegroundProperty, _buildLine.GetResourceObservable("BrushText"));
+        _baseBox = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10), IsVisible = false, Child = new StackPanel { Spacing = 2, Children = { _baseTitle, _baseContents } } };
+        _baseBox.Bind(Border.BackgroundProperty, _baseBox.GetResourceObservable("BrushPanelSoft"));
+        var summaryBox = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10), Child = new StackPanel { Spacing = 4, Children = { _buildLine, _afterNote, _changes, _summary, _standardHint } } };
         summaryBox.Bind(Border.BackgroundProperty, summaryBox.GetResourceObservable("BrushPanelSoft"));
 
         _close = SectionCards.Cancel(T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish"));
@@ -166,7 +185,7 @@ public sealed class TariffCustomWindow : Window
 
         Content = SectionCards.Shell(Title, null,
             // 2026-11-08: итог и результат — над списком: на 1024×600 список прокручивается, итог должен быть виден без прокрутки.
-            new StackPanel { Spacing = 10, Children = { _intro, _info, SectionCards.ErrorBox(this, _error), _manager, _done, _periodRow, summaryBox, _removeHint, _packsHeader, _rows, _modulesHeader, _modulesCaption, _moduleRowsHost } },
+            new StackPanel { Spacing = 10, Children = { _intro, _info, SectionCards.ErrorBox(this, _error), _manager, _done, _periodRow, _baseBox, summaryBox, _removeHint, _packsHeader, _rows, _modulesHeader, _modulesCaption, _moduleRowsHost } },
             SectionCards.Buttons(_close, _submit));
 
         _debounce.Tick += (_, _) =>
@@ -316,11 +335,11 @@ public sealed class TariffCustomWindow : Window
 
             var box = new CheckBox { Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center, MinHeight = 44 };
             Avalonia.Automation.AutomationProperties.SetName(box, pack.Name);
-            var monthly = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
+            var monthly = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
             monthly.Bind(TextBlock.ForegroundProperty, monthly.GetResourceObservable("BrushText"));
-            var once = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
+            var once = new ThemedText("NurFontCaption") { HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
             Soft(once);
-            var activeText = new TextBlock { Text = T("уже подключено", "мурунтан туташкан", "already connected", "zaten bağlı", "allaqachon ulangan"), FontSize = 12, FontWeight = FontWeight.SemiBold };
+            var activeText = new ThemedText("NurFontCaption") { Text = T("уже подключено", "мурунтан туташкан", "already connected", "zaten bağlı", "allaqachon ulangan"), FontWeight = FontWeight.SemiBold };
             activeText.Bind(TextBlock.ForegroundProperty, activeText.GetResourceObservable("BrushSuccess"));
             var active = new Border { Child = activeText, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 2, 0, 0) };
             var price = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { monthly, once, active } };
@@ -351,11 +370,12 @@ public sealed class TariffCustomWindow : Window
     /// <summary>2026-11-26: общая раскладка строки (пакет и функция): значок 40 px слева, справа название и ОДНА строка «что делает». Пустое описание строку не создаёт.</summary>
     private static Control RowContent(string iconKey, string iconColor, string title, string? description)
     {
-        var name = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var name = new ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         name.Bind(TextBlock.ForegroundProperty, name.GetResourceObservable("BrushText"));
         var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name } };
         if (!string.IsNullOrWhiteSpace(description))
         {
+            // 2026-12-13 (аудит 13.12, п. 7): подпись «что делает» — ровно одна строка в фиксированной высоте ряда; 12 → 12,5 из шкалы темы переносило её на вторую (тест «текст не обрезан») — размер оставлен зашитым.
             var desc = new TextBlock { Text = description, FontSize = 12, TextWrapping = TextWrapping.Wrap };
             desc.Bind(TextBlock.ForegroundProperty, desc.GetResourceObservable("BrushTextSoft"));
             texts.Children.Add(desc);
@@ -569,9 +589,9 @@ public sealed class TariffCustomWindow : Window
             var content = RowContent(MarketplaceModuleContent.ListIconKey(m.Id), MarketplaceModuleContent.ListColor(m.Id), m.Name, line);
             var box = new CheckBox { Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center, MinHeight = 44, IsEnabled = !_locked };
             Avalonia.Automation.AutomationProperties.SetName(box, m.Name);
-            var monthly = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
+            var monthly = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
             monthly.Bind(TextBlock.ForegroundProperty, monthly.GetResourceObservable("BrushText"));
-            var activeText = new TextBlock { FontSize = 12, FontWeight = FontWeight.SemiBold };
+            var activeText = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold };
             activeText.Bind(TextBlock.ForegroundProperty, activeText.GetResourceObservable("BrushSuccess"));
             var active = new Border { Child = activeText, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 2, 0, 0) };
             var price = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { monthly, active } };
@@ -603,7 +623,9 @@ public sealed class TariffCustomWindow : Window
     private void RefreshModuleRow(ModuleRow row)
     {
         var selected = row.Box.IsChecked == true;
-        var priceText = row.Price is { } p ? M(p) + " " + T("/ мес", "/ ай", "/ mo", "/ ay", "/ oy") : "";
+        // 2026-12-11: цены нет (сервер не прислал или прислал 0) — «цена уточняется», а не «0 сом»; функции вашей сферы входят в тариф и без цены.
+        var priceText = row.Price is { } p && p > 0 ? M(p) + " " + T("/ мес", "/ ай", "/ mo", "/ ay", "/ oy")
+            : row.InSphere ? "" : T("цена уточняется", "баасы тактылануу", "price to be confirmed", "fiyat netleşiyor", "narx aniqlanmoqda");
         string? status = null;
         var warn = false;
         if (selected && row.Baseline)
@@ -640,7 +662,7 @@ public sealed class TariffCustomWindow : Window
         foreach (var (code, label) in new[]
                  {
                      ("month", T("Месяц", "Ай", "Month", "Ay", "Oy")),
-                     ("year", T("Год — платите за 10 мес.", "Жыл — 10 ай үчүн төлөйсүз", "Year — pay for 10 months", "Yıl — 10 ay için ödersiniz", "Yil — 10 oy uchun to'laysiz")),
+                     ("year", YearChipLabel()), // 2026-12-10: скидка и подарок года — из каталога сервера, без «10 месяцев»
                  })
         {
             var c = code;
@@ -652,7 +674,23 @@ public sealed class TariffCustomWindow : Window
         }
     }
 
-    /// <summary>2026-11-21: «Месяц / Год» (год = 10 месяцев): перерасчёт у сервера с period.</summary>
+    /// <summary>2026-12-10 (ТЗ бэкенда 10.12): подпись «Год» — «−20 % и +1 мес. в подарок» из plans[].year каталога; сервер скидку не отдал — просто «Год».</summary>
+    private string YearChipLabel()
+    {
+        var plan = _catalog?.Plans.FirstOrDefault(p => p.YearDiscountPercent is > 0 || p.YearGiftMonths is > 0);
+        var percent = plan?.YearDiscountPercent ?? 0m;
+        var gift = plan?.YearGiftMonths ?? 0;
+        var pct = "−" + percent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " %";
+        if (percent > 0 && gift > 0)
+            return T($"Год — {pct} и +{gift} мес. в подарок", $"Жыл — {pct} жана +{gift} ай белек", $"Year — {pct} and +{gift} mo. as a gift", $"Yıl — {pct} ve +{gift} ay hediye", $"Yil — {pct} va +{gift} oy sovg'a");
+        if (percent > 0)
+            return T($"Год — {pct}", $"Жыл — {pct}", $"Year — {pct}", $"Yıl — {pct}", $"Yil — {pct}");
+        if (gift > 0)
+            return T($"Год — +{gift} мес. в подарок", $"Жыл — +{gift} ай белек", $"Year — +{gift} mo. as a gift", $"Yıl — +{gift} ay hediye", $"Yil — +{gift} oy sovg'a");
+        return T("Год", "Жыл", "Year", "Yıl", "Yil");
+    }
+
+    /// <summary>2026-11-21: «Месяц / Год»: перерасчёт у сервера с period.</summary>
     private void SetPeriod(string period)
     {
         period = string.Equals(period, "year", StringComparison.OrdinalIgnoreCase) ? "year" : "month";
@@ -762,8 +800,31 @@ public sealed class TariffCustomWindow : Window
     /// <summary>Итого в месяц: если сервер посчитал и модули — его total_month (тариф + пакеты + модули других сфер), иначе основа + пакеты.</summary>
     private static decimal MonthTotal(TariffQuote q) => q.TotalMonth ?? q.Base + q.Monthly;
 
+    /// <summary>2026-12-11: «Основа «Своё»: 500 сом/мес (цена с сервера)» + мгновенный итог «основа + выбранные функции = N сом/мес» (пересчёт при каждой галочке, без ожидания расчёта сервера).
+    /// Цены только серверные; у функции нет цены — она «уточняется» и в итог не входит (с пометкой). На «Стандарте» блок не показываем: там всё считает сервер (основа — «Стандарт», пакеты входят).</summary>
+    private void RenderBuild()
+    {
+        var show = _catalog is { Packs.Count: > 0 } && !string.Equals(_planCode, TariffGate.PlanCodeStandard, StringComparison.OrdinalIgnoreCase);
+        _baseBox.IsVisible = show;
+        _buildLine.IsVisible = show;
+        _afterNote.IsVisible = show && HasChanges();
+        if (!show)
+            return;
+        var basePrice = CustomPlanBuild.BasePrice(_catalog);
+        _baseTitle.Text = CustomPlanBuild.BaseTitle(basePrice);
+        _baseContents.Text = CustomPlanBuild.BaseContents;
+        var items = new List<CustomPlanBuild.Item>();
+        foreach (var r in _packRows.Values.Where(r => r.Box.IsChecked == true && !_included.Contains(r.Pack.Code)))
+            items.Add(new CustomPlanBuild.Item(r.Pack.Name, r.Pack.MonthlyFee));
+        foreach (var r in _moduleRows.Values.Where(r => r.Box.IsChecked == true && !r.InSphere))
+            items.Add(new CustomPlanBuild.Item(r.Name, CustomPlanBuild.ModulePrice(r.Id, r.Price)));
+        _buildLine.Text = CustomPlanBuild.TotalLine(CustomPlanBuild.Calc(basePrice, items), items.Count);
+        _afterNote.Text = CustomPlanBuild.AfterBuildNote;
+    }
+
     private void RenderSummary()
     {
+        RenderBuild();
         _standardHint.IsVisible = false;
         if (_quote is null)
         {
@@ -806,14 +867,13 @@ public sealed class TariffCustomWindow : Window
             lines.InsertRange(Math.Min(2, lines.Count), extraLines);
         }
 
-        // 2026-11-21 (ответ Умара 21.11): год = 10 месяцев — итог за год и скидка только с сервера (total_year, year_discount).
+        // 2026-11-21 (ответ Умара 21.11): итог за год и скидка только с сервера (total_year, year_discount); 2026-12-10: «платите за N мес.» убрано — скидку и подарок считает сервер.
         if (string.Equals(_period, "year", StringComparison.OrdinalIgnoreCase) && q.TotalYear is { } ty)
         {
             lines.Add(T($"Итого за год (12 мес.): {M(ty)}", $"Жылына бардыгы (12 ай): {M(ty)}", $"Total for the year (12 months): {M(ty)}", $"Yıllık toplam (12 ay): {M(ty)}", $"Yillik jami (12 oy): {M(ty)}"));
             if (q.YearDiscount is { } yd and > 0)
             {
-                var paid = q.YearPaidMonths ?? 10;
-                lines.Add(T($"Скидка за год: {M(yd)} (платите за {paid} мес.)", $"Жылдык арзандатуу: {M(yd)} ({paid} ай үчүн төлөйсүз)", $"Year discount: {M(yd)} (you pay for {paid} months)", $"Yıllık indirim: {M(yd)} ({paid} ay için ödersiniz)", $"Yillik chegirma: {M(yd)} ({paid} oy uchun to'laysiz)"));
+                lines.Add(T($"Скидка за год: {M(yd)}", $"Жылдык арзандатуу: {M(yd)}", $"Year discount: {M(yd)}", $"Yıllık indirim: {M(yd)}", $"Yillik chegirma: {M(yd)}"));
             }
         }
 
@@ -871,8 +931,7 @@ public sealed class TariffCustomWindow : Window
             ask += "\n" + T($"Снять функции: {delNames}.", $"Функцияларды алып салуу: {delNames}.", $"Remove features: {delNames}.", $"Kaldırılacak özellikler: {delNames}.", $"Olib tashlanadigan funksiyalar: {delNames}.");
         }
         if (string.Equals(_period, "year", StringComparison.OrdinalIgnoreCase) && q.TotalYear is { } totalYear)
-            ask += "\n" + T($"Период: год (платите за 10 мес. из 12) — {M(totalYear)}.", $"Мөөнөт: жыл (12 айдан 10 ай үчүн төлөйсүз) — {M(totalYear)}.", $"Period: year (you pay for 10 of 12 months) — {M(totalYear)}.",
-                $"Dönem: yıl (12 ayın 10'unu ödersiniz) — {M(totalYear)}.", $"Davr: yil (12 oydan 10 tasi uchun to'laysiz) — {M(totalYear)}.");
+            ask += "\n" + T($"Период: год — {M(totalYear)}.", $"Мөөнөт: жыл — {M(totalYear)}.", $"Period: year — {M(totalYear)}.", $"Dönem: yıl — {M(totalYear)}.", $"Davr: yil — {M(totalYear)}.");
         var confirmed = Confirm is { } custom
             ? await custom(ask).ConfigureAwait(true)
             : await PosDialogs.ConfirmYesNoModalAsync(this, ask, Title, T("Отправить", "Жөнөтүү", "Send", "Gönder", "Yuborish")).ConfigureAwait(true);

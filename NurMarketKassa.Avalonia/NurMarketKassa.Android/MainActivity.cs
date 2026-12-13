@@ -44,7 +44,11 @@ public class MainActivity : AvaloniaMainActivity<NurMarketKassa.AvaloniaHost.App
         // Как первая строка Program.Main в Windows: режим до любых путей к данным.
         NurMarketKassa.Services.AppMode.Initialize(IsOwnerProgram ? new[] { "--owner" } : Array.Empty<string>());
         AndroidBootstrap.BeforeAvalonia(this);
+        // 2026-12-10: сборку хоста служб в фоне пробовали начинать здесь, до base.OnCreate, — после показа заставки программа зависала (поток интерфейса не получал таймеры);
+        // хост стартует в App.Initialize (после настройки Avalonia) — App.PrebuildHostEarly.
+        NurMarketKassa.Services.StartupMark.Step("Activity.OnCreate: до запуска Avalonia");
         base.OnCreate(savedInstanceState);
+        NurMarketKassa.Services.StartupMark.Step("Activity.OnCreate: Avalonia запущена");
         // 2026-10-04, редизайн под любые устройства: телефон боком — поле у выреза камеры было белым (фон окна
         // Android после запуска Avalonia). Теперь тёмное, как панели состояния и навигации.
         Window?.SetBackgroundDrawable(new Android.Graphics.Drawables.ColorDrawable(Android.Graphics.Color.Black));
@@ -132,10 +136,31 @@ public class MainActivity : AvaloniaMainActivity<NurMarketKassa.AvaloniaHost.App
         var action = ev?.ActionMasked;
         if (action == Android.Views.MotionEventActions.Down)
             NurMarketKassa.AvaloniaHost.Services.TouchGuard.ResetFromPlatform();
+        var startMs = Android.OS.SystemClock.UptimeMillis();
         var handled = base.DispatchTouchEvent(ev);
         if (action == Android.Views.MotionEventActions.Cancel)
             NurMarketKassa.AvaloniaHost.Services.TouchGuard.ResetFromPlatform();
+        if (action == Android.Views.MotionEventActions.Up && ev is not null)
+            NoteTouchLatency(ev.EventTime, startMs);
         return handled;
+    }
+
+    private static long _lastLatencyLogMs;
+
+    /// <summary>2026-12-13 (Sunmi T2 Mini: «каждое нажатие 2–3 с»): сколько касание ждало в очереди, сколько шла его обработка и когда после него освободился поток интерфейса
+    /// (раскладка и кадр — до очереди Background). В журнал — только если всё вместе дольше 400 мс, не чаще раза в 3 с.</summary>
+    private static void NoteTouchLatency(long eventMs, long startMs)
+    {
+        var handledMs = Android.OS.SystemClock.UptimeMillis();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            var doneMs = Android.OS.SystemClock.UptimeMillis();
+            if (doneMs - eventMs < 400 || doneMs - _lastLatencyLogMs < 3000)
+                return;
+            _lastLatencyLogMs = doneMs;
+            NurMarketKassa.Services.PosLogger.Log(
+                $"Касание: отклик {doneMs - eventMs} мс (ждало очереди {startMs - eventMs} мс, обработка {handledMs - startMs} мс, раскладка и кадр {doneMs - handledMs} мс).", "UI");
+        }, Avalonia.Threading.DispatcherPriority.Background);
     }
 
     public override bool DispatchKeyEvent(Android.Views.KeyEvent? e)

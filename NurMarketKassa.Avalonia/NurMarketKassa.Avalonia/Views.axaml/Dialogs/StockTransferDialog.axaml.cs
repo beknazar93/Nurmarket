@@ -30,6 +30,7 @@ public partial class StockTransferDialog : Window
     {
         _transferId = transferId;
         InitializeComponent();
+        ItemSearchBox.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(ItemSearchBox, size: 36); // 2026-12-13: камера — в поле добавления товара (код + Enter)
         InitializeFileKinds();
         InitDocumentUi(); // 2026-10-31: «Создать документ» (StockTransferDialog.Documents)
         Opened += (_, _) => Reload();

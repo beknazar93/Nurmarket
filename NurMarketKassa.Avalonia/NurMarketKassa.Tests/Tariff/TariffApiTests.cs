@@ -121,7 +121,6 @@ public sealed class TariffApiTests : IDisposable
         q.TotalMonth.Should().Be(5300m);
         q.TotalYear.Should().Be(53000m);
         q.YearDiscount.Should().Be(10600m);
-        q.YearPaidMonths.Should().Be(10);
         var body = JsonDocument.Parse(_server.Server.LogEntries.Single(e => e.RequestMessage.Path == "/api/users/company/tariff/quote/").RequestMessage.Body!).RootElement;
         body.GetProperty("remove").EnumerateArray().Select(x => x.GetString()).Should().Equal("ai");
         body.GetProperty("period").GetString().Should().Be("year");
@@ -147,9 +146,11 @@ public sealed class TariffApiTests : IDisposable
     [Fact]
     public void Catalog_ParsesYearPriceAndTrialDays_AndNameObjectOrString()
     {
-        using var doc = JsonDocument.Parse("""{"plans":[{"code":"mini","name":{"ru":"Мини","ky":"Мини","en":"Mini"},"price":"500.00","trial_days":14,"year":{"months":12,"paid_months":10,"price":"5000.00"}},{"code":"custom","name":"Своё"}],"packs":[]}""");
+        using var doc = JsonDocument.Parse("""{"plans":[{"code":"mini","name":{"ru":"Мини","ky":"Мини","en":"Mini"},"price":"500.00","trial_days":14,"year":{"months":12,"price":"5000.00","discount_percent":20,"gift_months":1,"extend_months":13}},{"code":"custom","name":"Своё"}],"packs":[]}""");
         var catalog = TariffApi.ParseCatalog(doc.RootElement);
         catalog.Plan("mini")!.YearPrice.Should().Be(5000m);
+        catalog.Plan("mini")!.YearDiscountPercent.Should().Be(20m);
+        catalog.Plan("mini")!.YearGiftMonths.Should().Be(1);
         catalog.Plan("mini")!.TrialDays.Should().Be(14);
         catalog.Plan("mini")!.Name.Should().Be("Мини");
         catalog.Plan("custom")!.Name.Should().Be("Своё", "строка тоже допустима");

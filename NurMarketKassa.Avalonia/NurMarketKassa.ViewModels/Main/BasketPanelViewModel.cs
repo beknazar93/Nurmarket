@@ -150,7 +150,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
 
         AddByBarcodeCommand = new RelayCommand(SubmitBarcodeInput, CanAddByBarcode);
         PayCommand = new AsyncRelayCommand(PayAsync, () => HasItems && !IsBusy);
-        DeferCartCommand = new AsyncRelayCommand(DeferCartAsync, () => HasItems && !IsBusy);
+        DeferCartCommand = new AsyncRelayCommand(DeferCartAsync, () => HasItems && !IsBusy && CanHoldReceipt); // 2026-12-11: не куплено «Долги Pro» — и по клавише не откладывается (служебный DeferCartAsync при выходе работает)
         HoldReceiptCommand = DeferCartCommand;
         DeleteReceiptCommand = new AsyncRelayCommand(DeleteActiveReceiptAsync, CanDeleteActiveReceiptCore);
         ClearCartCommand = new AsyncRelayCommand(ClearCartAsync, () => HasItems && !IsBusy);
@@ -219,6 +219,10 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         SkipUpsellCommand = new RelayCommand(SkipUpsell, () => _upsell != null);
         _upsellChanged = () => _dispatcher.InvokeAsync(ScheduleUpsell);
         UserPreferences.UpsellEnabledChanged += _upsellChanged;
+        // 2026-12-11: модуль «Долги Pro» куплен/отключён — «Отложить» и «Список отлож.» появляются/пропадают без перезапуска.
+        _parkedAccessChanged = () => _dispatcher.InvokeAsync(NotifyHeldReceiptsChanged);
+        FuncModules.Changed += _parkedAccessChanged;
+        TariffGate.PacksChanged += _parkedAccessChanged;
         // 2026-12-03: чек фоновой отправки проведён сервером — плашка «Продажа прошла» получает id продажи (копия чека — с номером и QR).
         _backgroundSent = (entryId, saleId) => _dispatcher.Post(() =>
         {
@@ -234,6 +238,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     private readonly Action _showQuickChanged;
     private readonly Action _languageChanged;
     private readonly Action _upsellChanged;
+    private readonly Action _parkedAccessChanged;
     private readonly Action<string, string?> _backgroundSent;
     private int _disposed;
 
@@ -246,6 +251,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         UserPreferences.ShowQuickProductsChanged -= _showQuickChanged;
         Tr.LanguageChanged -= _languageChanged;
         UserPreferences.UpsellEnabledChanged -= _upsellChanged;
+        FuncModules.Changed -= _parkedAccessChanged;
+        TariffGate.PacksChanged -= _parkedAccessChanged;
         BackgroundCheckoutNotice.Sent -= _backgroundSent;
     }
 
@@ -440,7 +447,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     public bool HasOrderDiscount => _orderDiscount > 0.004;
 
     public string OrderDiscountText =>
-        Tr.T("Скидка на чек", "Чекке арзандатуу", "Receipt discount", "Fiş indirimi", "Chek chegirmasi");
+        ActiveCouponLabel() // 2026-12-10: скидка чека — от скидочного купона: подпись «Купон …XA»
+        ?? Tr.T("Скидка на чек", "Чекке арзандатуу", "Receipt discount", "Fiş indirimi", "Chek chegirmasi");
 
     public string OrderDiscountValue => "−" + MoneyText.Som(_orderDiscount);
 
@@ -594,6 +602,12 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     public bool HasItems => Lines.Count > 0;
     public bool HasLines => HasItems;
     public bool IsEmpty => Lines.Count == 0;
+    /// <summary>2026-12-11 (схема «Старт»): кнопка «Отложить» видна только при купленном модуле «Долги Pro» (на «Стандарте» и вне «Старта» — всегда).</summary>
+    public bool CanHoldReceipt => NurMarketKassa.Services.PaidTools.IsOpen(NurMarketKassa.Services.PaidTool.ParkedReceipts);
+
+    /// <summary>2026-12-11: «Список отлож.» и «Вернуть последний» — при купленном модуле ИЛИ пока у клиента остались отложенные чеки (их нельзя потерять: открыть и провести можно всегда).</summary>
+    public bool ShowDeferredList => NurMarketKassa.Services.PaidTools.ShowParkedList(HasHeldReceipts);
+
     public bool HasHeldReceipts => DeferredCartsStore.Count() > 0 || _sessions.Any(s => s.DeferredAt != null && s.Id != _activeSessionId); // 2026-11-21: и чеки-вкладки «Отложен ЧЧ:ММ»
 
     /// <summary>2026-11-21 (владелец: «список отложенных должен показывать все»): чеки, отложенные кнопкой «Отложить» (вкладки «Отложен ЧЧ:ММ»), в виде записей —
@@ -723,6 +737,12 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         if (state?.Sessions is null || state.Sessions.Count == 0)
             return;
 
+        // 2026-12-10 (аудит 10.12, дыра 4): купоны открытых чеков поднимаются из файла по ВОССТАНОВЛЕННЫМ вкладкам; признак «уже поднято» и прежние связи сбрасываются.
+        _couponsHydrated = false;
+        _appliedCoupons.Clear();
+        _lostCoupons.Clear();
+        _couponLostNote = null;
+        _ = Task.Run(CouponAppliedStore.Default.Warm); // 2026-12-11 (аудит 11.12, п. 9): файл купонов вкладок читается вне UI-потока, разбор вкладок ниже берёт его из памяти
         _sessions.Clear();
         foreach (var savedSession in state.Sessions.Where(s => !string.IsNullOrWhiteSpace(s.Id)))
         {
@@ -749,10 +769,11 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         if (active is null)
             return;
 
+        EnsureCouponsHydrated(); // 2026-12-10: до ApplySessionToCart — потерянный купон активной вкладки снимается при её открытии
         ActiveReceiptTitle = active.BaseName;
         ApplySessionToCart(active);
         SyncLinesAndTotals();
-        CartMessage = "";
+        CartMessage = _couponLostNote ?? "";
         RaiseCartCommands();
     }
     public void RefreshFromCart()
@@ -1981,6 +2002,13 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         await RunOnUiThreadAsync(() => IsBusy = true).ConfigureAwait(false);
         try
         {
+            // 2026-12-10: скидочный купон (NMC + 10 знаков) — раньше QR клиента и поиска товара; в журнал код не пишется (только маска).
+            if (CouponCode.TryParse(barcode, out var scannedCoupon))
+            {
+                await HandleCouponScanAsync(scannedCoupon).ConfigureAwait(true);
+                return;
+            }
+
             // 2026-10-04, ТЗ разработчика NurCRM: QR клиента «NURCRM» + 12 цифр телефона проверяем ПЕРВЫМ,
             // до товара и весового кода. Только строки с префиксом NURCRM — обычные штрихкоды идут дальше как
             // были. Раньше строки журнала ниже: полный номер клиента в журнал не пишем (там будет маска).
@@ -2410,6 +2438,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         finally
         {
             _paymentInProgress = false;
+            await ClearPromoMarkerAsync().ConfigureAwait(false); // 2026-12-10: promo_code из снимка чека убирается после оплаты (успех или отказ)
             // Оплата закончилась (проведена, отменена или упала): накопленные сканы — в чек по порядку (после успеха это уже новый чек).
             // 2026-10-27 (ревью, См-3): идёт закрытие смены — сканы держит оно, их отпустит SetShiftClosing(false).
             if (!_shiftClosing && _scanGate.Release())
@@ -2721,6 +2750,19 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        // 2026-12-10: купон чека проверяется заново до оплаты (срок, остаток, клиент, минимум); не прошёл — снят из чека и оплата остановлена.
+        string? couponStop = null;
+        var couponSessionId = GetActiveSession()?.Id;
+        if (_appliedCoupons.Count > 0)
+            await Task.Run(CouponUseJournal.Default.Warm).ConfigureAwait(true); // 2026-12-11 (аудит 11.12, п. 9): журнал купонов читается вне UI-потока, проверка ниже берёт его из памяти
+        await RunOnUiThreadAsync(() => couponStop = PrepareCouponForPayment(couponSessionId)).ConfigureAwait(true);
+        if (couponStop is not null)
+        {
+            PosLogger.Log("PAY aborted: coupon no longer valid", "PAYMENT");
+            CartMessage = couponStop;
+            return;
+        }
+
         // Захватываем ID сессии ДО сетевого запроса оплаты: пока он в полёте (может занять
         // секунду и больше), UI-поток свободен, и кассир вполне может успеть переключиться на
         // другую вкладку чека (обычное дело — параллельно обслуживает другого покупателя).
@@ -2841,6 +2883,9 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 await OfferCancelUnpaidRentalAsync(paidSessionId).ConfigureAwait(false);
                 return;
             }
+
+            // 2026-12-10 (аудит 10.12, дыра 6): скидка/баллы, изменённые в окне оплаты, при серверном купоне сервер отбросил бы молча — купон снимается, дальше скидка окна идёт как ручная.
+            await RunOnUiThreadAsync(() => DropServerCouponIfDiscountEdited(checkoutVm)).ConfigureAwait(false);
 
             var cashReceived = checkoutVm.CashReceivedForApi;
             // 2026-11-21 («Базар», модуль currencies): наличные приняты в валюте — в снимок чека (fx_payment), оттуда в payment.payments[] тела продажи и в офлайн-очередь; сомы — поле убирается.
@@ -3072,6 +3117,9 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 }
 
                 PosLogger.Log($"PAY failed result: {error}", "PAYMENT");
+                // 2026-12-10 (аудит 10.12, дыра 1): сервер отказал по купону — продажа не проведена, купон со скидкой снимается из чека (кассир решает, продавать ли без него).
+                if (result.CouponRejected)
+                    await RunOnUiThreadAsync(() => DropRefusedCoupon(paidSessionId)).ConfigureAwait(false);
                 // 2026-09-28: после отказа (в том числе сверки суммы с сервером) чек мог
                 // обновиться данными серверной корзины — экран показывает то, что реально в чеке.
                 await RunOnUiThreadAsync(() =>
@@ -3141,6 +3189,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             RecordSoldLineItemsForHistory(saleRef);
             RecordLossSale(saleRef, lossLines);
             CreditOrRedeemLoyaltyPoints(checkoutVm, result, saleRef);
+            RecordCouponUseAfterSale(checkoutVm, saleRef, result); // 2026-12-10: применение скидочного купона — только после успешной оплаты
             if (!string.IsNullOrWhiteSpace(queuedId))
                 QueuedSaleRef.RelinkIfSynced(queuedId); // фоновая отправка успела раньше этих записей
             // 2026-10-04, стресс-тест на Android: касса, закрытая сразу после оплаты (сбой, разряд, смахнули из
@@ -4123,7 +4172,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     {
         var prefs = UserPreferences.Instance;
         return AskRemovalReason != null
-               && prefs.AskCartRemovalReason
+               && NurMarketKassa.Services.OperationsGate.AskCartRemovalReason // 2026-12-11: раздел «Операции» платный
                && line.LineTotal + 0.005 >= Math.Max(0, prefs.CartRemovalReasonThreshold);
     }
 
@@ -4530,7 +4579,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         };
 
         // 2026-12-05 (просьба владельца): удаление из чека можно подтвердить и сканом бейджа администратора или владельца (настройка, по умолчанию выключена).
-        if (action != NurMarketKassa.Services.EmployeeAccessGate.CartDelete || !UserPreferences.Instance.RemovalBadgeApproval)
+        if (action != NurMarketKassa.Services.EmployeeAccessGate.CartDelete || !NurMarketKassa.Services.OperationsGate.RemovalBadgeApproval)
             return await _prompts.ConfirmWithCodeAsync(title, message, validator).ConfigureAwait(false);
 
         var answer = await _prompts.ConfirmRemovalWithCodeAsync(title, message, validator).ConfigureAwait(false);
@@ -4685,6 +4734,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         // 2026-11-06 (аудит Этапа 2, С-2): прокат этого чека отменили, пока была открыта другая вкладка — строку «Прокат №N» убираем сейчас.
         if (_cancelledRentalLines.Remove(session.Id, out var prefix))
             RemoveRentalLine(prefix);
+        EnsureCouponsHydrated();
+        StripLostCoupon(session.Id); // 2026-12-10 (аудит 10.12, дыра 2): потерянный после перезапуска купон — скидка снимается из чека
     }
 
     /// <summary>После успешной оплаты доп. вкладки ("Чек 2", "Чек 3"...) она свою роль
@@ -4810,6 +4861,8 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     private void NotifyHeldReceiptsChanged()
     {
         OnPropertyChanged(nameof(HasHeldReceipts));
+        OnPropertyChanged(nameof(CanHoldReceipt)); // 2026-12-11
+        OnPropertyChanged(nameof(ShowDeferredList));
         (ReturnPreviousReceiptCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 
@@ -4980,6 +5033,10 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                     SetQuantityCommand = SetQuantityCommand,
                 });
             }
+            // 2026-12-13 (аудит 13.12, А-7): кассир набрал количество в поле строки, но ещё не нажал Enter — фоновая пересборка чека (акции, цены, скан другого товара)
+            // создавала строку с «чистым» полем и затирала набранное; теперь набранный текст переносится на новую строку (если само количество не менялось),
+            // а строка, у которой ничего кроме него не изменилось, остаётся прежним объектом.
+            CarryTypedQuantity(fresh);
             ObservableListPatch.Apply(Lines, fresh, SameLine);
         }
         finally
@@ -4995,6 +5052,20 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         PersistActiveSessionSnapshot();
         RebuildReceiptTabs();
         PushCustomerDisplay();
+    }
+
+    /// <summary>2026-12-13 (аудит 13.12, А-7): недонабранное количество («1» на пути к «12») из старой строки переносится в новую строку той же позиции.
+    /// Переносим только если количество самой позиции не поменялось: «+», «−» и ввод через Enter сбрасывают поле к новому количеству, как и раньше.</summary>
+    private void CarryTypedQuantity(List<CartLineItemVm> fresh)
+    {
+        foreach (var old in Lines)
+        {
+            if (old.ItemId.Length == 0 || string.Equals(old.QuantityInput, old.QuantityDisplay, StringComparison.Ordinal))
+                continue;
+            var match = fresh.FirstOrDefault(f => string.Equals(f.ItemId, old.ItemId, StringComparison.Ordinal));
+            if (match is not null && match.Quantity.Equals(old.Quantity))
+                match.QuantityInput = old.QuantityInput;
+        }
     }
 
     /// <summary>2026-10-20: строка чека не изменилась — все данные, из которых она собрана, те же (в списке остаётся
@@ -5048,6 +5119,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         Subtotal = totals.Subtotal;
         Discount = totals.LineDiscounts + totals.OrderDiscount;
         OrderDiscountAmount = totals.OrderDiscount;
+        OnPropertyChanged(nameof(OrderDiscountText)); // 2026-12-10: подпись зависит от купона вкладки (смена вкладки, снятие купона)
         SetRounding(totals.RoundingAdjustment, totals.HasWeighedLines);
         Total = totals.TotalDue;
         LineCount = totals.LineCount;

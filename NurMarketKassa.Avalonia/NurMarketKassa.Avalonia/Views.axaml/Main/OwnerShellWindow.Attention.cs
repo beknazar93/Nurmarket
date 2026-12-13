@@ -31,6 +31,8 @@ public partial class OwnerShellWindow
     private readonly List<AttentionStock> _attnStock = new();
     private int _attnStockMore;
     private AttentionDebts? _attnDebts;
+    // 2026-12-11 (раунд 4): потерянные пересчёты кассира — читаются в фоне из базы кассы этого ПК (SiblingTillQueue), не на UI-потоке.
+    private (int Count, DateTime LastAt, double LastAmount) _attnRecountLost;
 
     // 2026-10-18, ревью О1: «Всё в порядке — срочных дел нет» показывался, когда данные просто ещё не загрузились (конструктор,
     // офлайн, ошибка долгов). Теперь — «Загрузка…», пока хоть один источник не получен, «Всё в порядке» — когда все получены и пусты.
@@ -91,13 +93,14 @@ public partial class OwnerShellWindow
             {
                 _attnUnsentAgain = false;
                 var access = OutboxSetup.CurrentAccess(); // роль берётся на UI-потоке
-                var (own, till) = await Task.Run(() => (OutboxService.Default.Snapshot(access).Count, SiblingTillQueue.CountUnsent())).ConfigureAwait(true);
+                var (own, till, lost) = await Task.Run(() => (OutboxService.Default.Snapshot(access).Count, SiblingTillQueue.CountUnsent(), SiblingTillQueue.ClosingRecountLostRecent())).ConfigureAwait(true);
                 if (_loggingOut)
                     return;
-                if (own != _attnUnsent || till != _attnUnsentTill)
+                if (own != _attnUnsent || till != _attnUnsentTill || lost != _attnRecountLost)
                 {
                     _attnUnsent = own;
                     _attnUnsentTill = till;
+                    _attnRecountLost = lost;
                     RenderAttention();
                 }
             }
@@ -261,6 +264,22 @@ public partial class OwnerShellWindow
                             $"Of them in this computer's till: {_attnUnsentTill}", $"Bunlardan bu bilgisayarın kasasında: {_attnUnsentTill}", $"Shundan shu kompyuter kassasida: {_attnUnsentTill}")
                         : ""),
                     Tr.T("Открыть", "Ачуу", "Open", "Aç", "Ochish"), "outbox")); // 2026-11-06: строка ведёт в «Неотправленное»
+            // 2026-12-11 (повторный аудит, P2): сервер сам закрыл смену, а пересчёт кассира на него не попал (журнал этого ПК, 14 суток) — владелец должен сверить ящик.
+            var lostRecount = _attnRecountLost;
+            if (lostRecount.Count > 0)
+            {
+                var lostCash = Money(lostRecount.LastAmount);
+                var lostDay = lostRecount.LastAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+                urgent.Add(AttentionRow(false,
+                    Tr.T($"Пересчёт кассира не дошёл до сервера: {lostRecount.Count}", $"Кассирдин эсеби серверге жеткен жок: {lostRecount.Count}", $"Cashier's count did not reach the server: {lostRecount.Count}",
+                        $"Kasiyerin sayımı sunucuya ulaşmadı: {lostRecount.Count}", $"Kassir hisobi serverga yetmadi: {lostRecount.Count}"),
+                    Tr.T($"Смену закрыл сервер сам. Последний случай: {lostDay}, пересчёт {lostCash} — сверьте с ящиком.",
+                        $"Сменаны сервер өзү жапты. Акыркы учур: {lostDay}, эсеп {lostCash} — кассадагы акча менен салыштырыңыз.",
+                        $"The server closed the shift itself. Latest case: {lostDay}, count {lostCash} — check it against the drawer.",
+                        $"Vardiyayı sunucu kendisi kapattı. Son olay: {lostDay}, sayım {lostCash} — çekmeceyle karşılaştırın.",
+                        $"Smenani server o'zi yopdi. Oxirgi holat: {lostDay}, hisob {lostCash} — quti bilan solishtiring."),
+                    "", ""));
+            }
             var irregular = IrregularReceiptsStore.LoadAll().Count(e => e.ClosedAt is null);
             if (irregular > 0)
                 waiting.Add(AttentionRow(false,

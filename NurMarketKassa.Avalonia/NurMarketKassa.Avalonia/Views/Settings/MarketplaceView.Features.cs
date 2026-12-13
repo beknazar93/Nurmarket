@@ -11,6 +11,11 @@ public partial class MarketplaceView
 {
     private void OpenLocalFeature(string id, Window? owner)
     {
+        if (MarketplaceToolCards.IsTool(id)) // 2026-12-11: плитки бывших «Доп. функций» — открывают своё окно
+        {
+            MarketplaceToolCards.Open(id, owner);
+            return;
+        }
         if (!MarketplaceFeatureCards.IsFeature(id))
             return;
         if (id == MarketplaceFeatureCards.OneCExport && OperationsSettingsView.CanOneCExport())

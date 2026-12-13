@@ -92,7 +92,7 @@ public partial class WarehouseWindow
                      ("all", ProductListFilters.StockText("all")), // 2026-12-07: подписи общие с печатью (ProductListFilters)
                      ("low", ProductListFilters.StockText("low")),
                      ("out", ProductListFilters.StockText("out")),
-                     ("expiry", ProductListFilters.StockText("expiry")),
+                     ("expiry", PaidToolGate.WithLock(ProductListFilters.StockText("expiry"), PaidTools.IsLocked(PaidTool.WhExpiry))), // 2026-12-11: замок на «Старте» без подключения
                  })
         {
             var radio = new RadioButton { GroupName = "WarehouseStockFilter", Classes = { "sec-seg" }, Content = text, IsChecked = key == _viewModel.StockFilter };
@@ -114,8 +114,11 @@ public partial class WarehouseWindow
         // 2026-11-13 (Д-1): своя высота 40 убрана — высота общей вторичной кнопки (NurHeightControl, 44).
         archiveButton.Padding = new Thickness(16, 0);
         ToolTip.SetTip(archiveButton, T("Товары, отправленные в архив: посмотреть и вернуть", "Архивге жөнөтүлгөн товарлар: карап чыгуу жана кайтаруу", "Products sent to the archive: view and restore", "Arşive gönderilen ürünler: görüntüle ve geri al", "Arxivga yuborilgan mahsulotlar: ko'rish va qaytarish"));
+        _archiveButton = archiveButton;
         archiveButton.Click += async (_, _) =>
         {
+            if (!PaidToolGate.Ensure(PaidTool.WhArchive, this)) // 2026-12-11: платный инструмент склада («Старт» без подключения — замок)
+                return;
             var archiveApi = App.AppHost?.Services.GetService(typeof(NurMarketKassa.Services.Api.ICatalogApiService)) as NurMarketKassa.Services.Api.ICatalogApiService;
             if (archiveApi is null)
                 return;
@@ -134,6 +137,7 @@ public partial class WarehouseWindow
         WarehouseFiltersRow.Children.Add(archiveButton);
         AddProductMergeButton(); // 2026-11-21: «Дубли и варианты» — объединение вкусов/цветов одного товара
         AddMinOrderButton(); // 2026-12-06: «Ниже минимума (N)» — заказ поставщикам по минимальному остатку (виден, только если такие товары есть)
+        ApplyToolLocks(); // 2026-12-11: кнопки «Архив» и «Дубли и варианты» созданы только здесь — замки на них
         _ = RefreshExpiryAsync(force: false);
         // 2026-10-22 (аудит 1.17.59, П-И, Б10): на низком окне (1366×768) вкладка «Товары» показывала 3,5 строки — плитки,
         // поиск и два ряда фильтров занимали ~60 % высоты.
@@ -248,7 +252,7 @@ public partial class WarehouseWindow
             ProductsGrid.RowHeight = 44;
         // 2026-11-19: приёмка на низком окне (1024×600): рамка вкладки, шапка и строки таблицы плотнее — после новой шкалы высот (поля 44) таблице оставалось 3,3 строки, нужно не меньше 4 (Д-4).
         ReceivingTabBorder.Padding = tiny ? new Thickness(12, 4) : new Thickness(16);
-        ReceivingSupplierBlock.Margin = new Thickness(0, 0, 0, tiny ? 4 : 10);
+        ReceivingSupplierBlock.Margin = new Thickness(0, 0, 0, tiny ? 0 : 4); // 2026-12-11: ряд «Поставщик» теперь наверху, в блоке остаются только раскрывающиеся списки — запас снизу меньше
         ReceivingSupplierWrap.Margin = new Thickness(0, 0, 0, tiny ? -6 : 0); // нижние отступы 8 у кнопок ряда «Поставщик» на низком окне не нужны
         ReceivingGrid.ColumnHeaderHeight = ReceivingHeaderHeight(ReceivingGrid.Classes.Contains("rcv-compact"));
         if (_isOwnerSection)
@@ -446,6 +450,13 @@ public partial class WarehouseWindow
 
     private void SetStockFilter(string key)
     {
+        // 2026-12-11: «Срок годности» (плитка и фильтр) на «Старте» без подключения — замок и окно «подключите»; сами данные и проверка при продаже не затрагиваются.
+        if (key == "expiry" && !PaidToolGate.Ensure(PaidTool.WhExpiry, this))
+        {
+            foreach (var (k, radio) in _stockFilterButtons)
+                radio.IsChecked = k == _viewModel.StockFilter; // нажатая «Срок годности» не остаётся выбранной
+            return;
+        }
         _viewModel.SetStockFilter(key);
         foreach (var (k, radio) in _stockFilterButtons)
             radio.IsChecked = k == key;
@@ -503,7 +514,7 @@ public partial class WarehouseWindow
                 T("остаток 0", "калдык 0", "stock 0", "stok 0", "qoldiq 0"),
                 outOfStock > 0 ? "BrushDanger" : null, "out",
                 T("остаток 0 — нажмите, чтобы показать", "калдык 0 — көрсөтүү үчүн басыңыз", "stock 0 — click to show", "stok 0 — göstermek için tıklayın", "qoldiq 0 — ko'rsatish uchun bosing")),
-            Card(T("Срок годности", "Жарактуулук мөөнөтү", "Expiry", "Son kullanma", "Yaroqlilik muddati"),
+            Card(PaidToolGate.WithLock(T("Срок годности", "Жарактуулук мөөнөтү", "Expiry", "Son kullanma", "Yaroqlilik muddati"), PaidTools.IsLocked(PaidTool.WhExpiry)),
                 ProductExpiryIndex.IsLoaded ? marks.Count.ToString("N0", RuCulture) : "…",
                 ProductExpiryIndex.IsLoaded
                     ? T($"просрочено {expired} · скоро {expiring}", $"мөөнөтү өткөн {expired} · жакында {expiring}", $"expired {expired} · soon {expiring}",
@@ -512,6 +523,9 @@ public partial class WarehouseWindow
                 expired > 0 ? "BrushDanger" : expiring > 0 ? "BrushWarning" : null, "expiry",
                 T("нажмите, чтобы показать", "көрсөтүү үчүн басыңыз", "click to show", "göstermek için tıklayın", "ko'rsatish uchun bosing")),
         };
+        // 2026-12-11 (решение владельца: не куплено — не показывать): плитки «Срок годности» на «Старте» без модуля нет (она последняя).
+        if (PaidTools.IsLocked(PaidTool.WhExpiry))
+            cards.RemoveAt(cards.Count - 1);
         // 2026-10-30 (приёмка 1.17.65, «Права»): без права видеть закупку нет плитки «Склад по закупке», а у «Склада по продаже» — подсказки с наценкой (по ней считается закупка).
         if (!RevisionShowPurchase)
         {

@@ -479,6 +479,7 @@ public partial class OwnerShellWindow : Window, IMainShell
             }
             // 2026-10-25, ТЗ «оприходование в фоне» (Q5): очередь приходов в фоне догружает незавершённое.
             BackgroundReceiptsHost.Start();
+            StartPhoneLinkOwner(); // 2026-12-13: приём товаров с телефона без интернета (если включён в Настройках → Печать)
         }
         catch (OperationCanceledException)
         {
@@ -871,7 +872,7 @@ public partial class OwnerShellWindow : Window, IMainShell
         // Виден, если доступна хотя бы одна часть (право и «Разделы меню»); название — по доступным частям.
         var salesFinanceParts = SalesFinanceParts();
         Add(SalesFinanceKey, "SalesIcon", SalesFinanceNavTitle(salesFinanceParts),
-            TariffGate.CanUseSalesAnalytics && (salesFinanceParts.Sales || salesFinanceParts.Finance),
+            TariffGate.CanOpenSalesFinance && (salesFinanceParts.Sales || salesFinanceParts.Finance), // 2026-12-11: «Продажи и финансы» бесплатны на любом тарифе
             () => OpenSalesFinance());
         // 2026-10-05, владелец: «аналитика по долгам — при нажатии подробно показывать долги».
         // 2026-11-10, владелец: «возвраты добавь в программу владельца тоже» — то же окно возврата, что в кассе («Возврат товаров по чеку»: фильтры, поиск по товару,
@@ -957,7 +958,7 @@ public partial class OwnerShellWindow : Window, IMainShell
 
         // 2026-10-06, редизайн меню: «Люди» → «Клиенты» — всё о покупателях вместе (клиенты, бот, WhatsApp, воронка).
         Group("clients", Tr.T("Клиенты", "Кардарлар", "Customers", "Müşteriler", "Mijozlar"));
-        Add("clients", "ClientsIcon", Tr.T("Клиенты", "Кардарлар", "Customers", "Müşteriler", "Mijozlar"), TariffGate.CanViewClients,
+        Add("clients", "ClientsIcon", Tr.T("Клиенты", "Кардарлар", "Customers", "Müşteriler", "Mijozlar"), TariffGate.CanOpenClients, // 2026-12-11: «Клиенты» бесплатны
             () => { if (Authorize(PosPermissions.ViewClients)) OpenSection("clients", () => App.GetRequiredService<ClientsWindow>()); });
         // 2026-10-01, владелец: «в админке где аналитика по боту — обращения, клиенты, заказы?»
         // 2026-10-05: бот на «Старте» — только если куплен в Маркетплейсе (TariffGate.CanUseTelegramBot).
@@ -977,6 +978,9 @@ public partial class OwnerShellWindow : Window, IMainShell
         // (создавать и менять акции сервер разрешает им); меню пересобирается по ServerCapabilities.Changed.
         Add("promotions", "IconPercent", Tr.T("Акции", "Акциялар", "Promotions", "Kampanyalar", "Aksiyalar"), PromotionsWindow.CanOffer(),
             () => OpenSection("promotions", () => new PromotionsWindow()));
+        // 2026-12-10 (просьба владельца): «Скидочные купоны» — выдача и печать купонов на чековый принтер, рядом с «Акциями». Только владелец и администратор.
+        Add("coupons", "IconCoupon", Tr.T("Скидочные купоны", "Арзандатуу купондору", "Discount coupons", "İndirim kuponları", "Chegirma kuponlari"), CouponsWindow.CanOffer(),
+            () => OpenSection("coupons", () => new CouponsWindow()));
 
         // 2026-10-06, редизайн меню: «Сервис» → «Управление» — зарплата, сайт NurCRM, покупка функций, настройки.
         Group("manage", Tr.T("Управление", "Башкаруу", "Management", "Yönetim", "Boshqaruv"));

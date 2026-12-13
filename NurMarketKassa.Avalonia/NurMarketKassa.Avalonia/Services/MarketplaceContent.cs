@@ -24,6 +24,7 @@ internal static partial class MarketplaceContent
                 Fill(item);
                 MarketplaceDemos.Apply(item); // 2026-11-26: демонстрация работы (код-макет) и «Что получите» — для функций без GIF
                 MarketplaceExtras.Apply(item); // 2026-12-01 (1.18.0): бейджи, плашка, требования, «Похожие», «Что внутри», кадры настоящих окон — по Id, в том числе у общей карточки «Модуль»
+                MarketplacePageFill.Apply(item); // 2026-12-11: единая схема страницы — то, чего не хватало у местных плиток
                 ApplyIncludedInPlan(item); // 2026-12-03
             }
             catch (Exception ex)
@@ -72,7 +73,7 @@ internal static partial class MarketplaceContent
             "sms" => MarketplaceGroup.Soon,
             "timesheet" or "export" or "telegram" => MarketplaceGroup.Owner,
             "scales" or "analytics" or "pricetag" or "bulktag" or "labeleditor" => MarketplaceGroup.Warehouse,
-            _ => MarketplaceFeatureCards.GroupOf(item.Id) ?? MarketplaceGroup.Sales, // loyalty, shiftstats, language; 2026-11-26: карточки без модуля сервера — своя группа
+            _ => MarketplaceFeatureCards.GroupOf(item.Id) ?? MarketplaceToolCards.GroupOf(item.Id) ?? MarketplaceGroup.Sales, // 2026-12-11: + плитки бывших «Доп. функций» // loyalty, shiftstats, language; 2026-11-26: карточки без модуля сервера — своя группа
         };
     }
 
@@ -139,39 +140,41 @@ internal static partial class MarketplaceContent
         "Разовая активация серийным ключом", "Сериялык ачкыч менен бир жолку активдештирүү",
         "One-time activation with a serial key", "Seri anahtarla tek seferlik etkinleştirme", "Seriya kaliti bilan bir martalik faollashtirish");
 
-    /// <summary>Условия цены для того, что на «Старте» подключается за 1500 + 400 сом/мес, а на «Стандарте» входит в тариф.
-    /// Суммы — из TariffGate, чтобы не разойтись с ценой на кнопке.</summary>
-    private static string TariffTerms()
+    /// <summary>2026-12-10 (решение владельца: «только серверные цены»): «Подключение 1500 сом + 400 сом/мес.» по цене пакета из каталога сервера;
+    /// сервер цену не прислал — «Цена — у менеджера.» (вшитых сумм нет).</summary>
+    private static string ConnectPhrase(string slug) =>
+        TariffGate.PackPriceText(slug) is { Length: > 0 } price
+            ? T($"Подключение {price}.", $"Туташтыруу {price}.", $"Connection {price}.", $"Bağlantı {price}.", $"Ulash {price}.")
+            : TariffGate.PriceAskManager + ".";
+
+    /// <summary>Условия цены для того, что на «Старте» подключается платно, а на «Стандарте» входит в тариф.
+    /// Суммы — из каталога сервера (TariffGate.PackPriceText), чтобы не разойтись с ценой на кнопке.</summary>
+    private static string TariffTerms(string slug)
     {
-        var fee = TariffGate.PackActivationFee;
-        var month = TariffGate.PackMonthlyFee;
         return TariffGate.PaidOnlyIfBought // 2026-12-04: и на «Мини», «Своё»
-            ? T($"Подключение {fee} сом + {month} сом в месяц. На тарифе «Стандарт» входит в тариф.",
-                $"Туташтыруу {fee} сом + айына {month} сом. «Стандарт» тарифине кирет.",
-                $"Connection {fee} som + {month} som per month. Included in the “Standard” plan.",
-                $"Bağlantı {fee} som + aylık {month} som. «Standart» tarifesine dahildir.",
-                $"Ulash {fee} so'm + oyiga {month} so'm. «Standart» tarifiga kiradi.")
+            ? ConnectPhrase(slug) + " " + T("На тарифе «Стандарт» входит в тариф.", "«Стандарт» тарифине кирет.", "Included in the “Standard” plan.",
+                "«Standart» tarifesine dahildir.", "«Standart» tarifiga kiradi.")
             : T("Входит в тариф «Стандарт»", "«Стандарт» тарифине кирет", "Included in the “Standard” plan",
                 "«Standart» tarifesine dahildir", "«Standart» tarifiga kiradi");
     }
 
     /// <summary>Условия цены пакета «Стандарта» на «Старте» (ТЗ 5.14).</summary>
-    private static string PackTerms() => T(
-        $"Подключение {TariffGate.PackActivationFee} сом + {TariffGate.PackMonthlyFee} сом в месяц. На тарифе «Стандарт» всё это уже входит.",
-        $"Туташтыруу {TariffGate.PackActivationFee} сом + айына {TariffGate.PackMonthlyFee} сом. «Стандарт» тарифинде мунун баары кирет.",
-        $"Connection {TariffGate.PackActivationFee} som + {TariffGate.PackMonthlyFee} som per month. All of this is already included in the “Standard” plan.",
-        $"Bağlantı {TariffGate.PackActivationFee} som + aylık {TariffGate.PackMonthlyFee} som. «Standart» tarifesinde bunların hepsi dahildir.",
-        $"Ulash {TariffGate.PackActivationFee} so'm + oyiga {TariffGate.PackMonthlyFee} so'm. «Standart» tarifida bularning hammasi kiradi.");
+    private static string PackTerms(string slug) => ConnectPhrase(slug) + " " + T(
+        "На тарифе «Стандарт» всё это уже входит.",
+        "«Стандарт» тарифинде мунун баары кирет.",
+        "All of this is already included in the “Standard” plan.",
+        "«Standart» tarifesinde bunların hepsi dahildir.",
+        "«Standart» tarifida bularning hammasi kiradi.");
 
-    private static string SubscribeStep()
+    private static string SubscribeStep(string slug)
     {
-        var fee = TariffGate.PackActivationFee;
-        var month = TariffGate.PackMonthlyFee;
-        return T($"«Старт»: подключите ({fee} сом + {month} сом/мес); «Стандарт»: уже входит.",
-            $"«Старт»: туташтырыңыз ({fee} сом + айына {month} сом); «Стандарт»: тарифке кирет.",
-            $"“Start”: connect it ({fee} som + {month} som/mo); “Standard”: already included.",
-            $"«Start»: bağlayın ({fee} som + aylık {month} som); «Standart»: zaten dahildir.",
-            $"«Start»: ulang ({fee} so'm + oyiga {month} so'm); «Standart»: tarifga kiradi.");
+        var price = TariffGate.PackPriceText(slug);
+        var p = price.Length > 0 ? $" ({price})" : "";
+        return T($"«Старт»: подключите{p}; «Стандарт»: уже входит.",
+            $"«Старт»: туташтырыңыз{p}; «Стандарт»: тарифке кирет.",
+            $"“Start”: connect it{p}; “Standard”: already included.",
+            $"«Start»: bağlayın{p}; «Standart»: zaten dahildir.",
+            $"«Start»: ulang{p}; «Standart»: tarifga kiradi.");
     }
 
     private static string LightVariant() => T("Светлый вариант", "Ачык вариант", "Light variant", "Açık varyant", "Yorug' variant");

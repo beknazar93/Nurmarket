@@ -42,6 +42,8 @@ internal sealed class AndroidPrinterTransport : IPlatformPrinterTransport
     {
         if (IsTcp(port))
             WriteTcp(port, payload, timeout);
+        else if (IsBluetooth(port) && IsBuiltInPort(port) && AndroidSunmiPrinterService.IsCandidate)
+            WriteBuiltInSunmi(port, payload, timeout);
         else if (IsBluetooth(port))
             WriteBluetooth(port, payload, timeout);
         else
@@ -64,7 +66,14 @@ internal sealed class AndroidPrinterTransport : IPlatformPrinterTransport
 
             if (IsBluetooth(port))
             {
-                var device = FindBluetoothDevice(port);
+                // 2026-12-11: встроенный принтер Sunmi при выключенном Bluetooth печатает через службу принтера — порт доступен.
+                if (IsBuiltInPort(port) && AndroidSunmiPrinterService.IsCandidate
+                    && Adapter is not { IsEnabled: true } && AndroidSunmiPrinterService.IsAvailable())
+                    return new(true, Tr.T("● Встроенный принтер (служба Sunmi, без Bluetooth)", "● Камтылган принтер (Sunmi кызматы, Bluetooth'сүз)", "● Built-in printer (Sunmi service, no Bluetooth)", "● Dahili yazıcı (Sunmi hizmeti, Bluetooth'suz)", "● Ichki printer (Sunmi xizmati, Bluetooth'siz)"), "sunmi");
+                _probeOnly = true; // 2026-12-10: проверка порта в настройках окно Bluetooth не открывает
+                BluetoothDevice? device;
+                try { device = FindBluetoothDevice(port); }
+                finally { _probeOnly = false; }
                 return device is not null
                     ? new(true, Tr.T($"● Найден (Bluetooth {device.Name})", $"● Табылды (Bluetooth {device.Name})", $"● Found (Bluetooth {device.Name})", $"● Bulundu (Bluetooth {device.Name})", $"● Topildi (Bluetooth {device.Name})"), "bt")
                     : new(false, Tr.T("○ Bluetooth-принтер не сопряжён", "○ Bluetooth-принтер жупташтырылган эмес", "○ Bluetooth printer is not paired", "○ Bluetooth yazıcı eşleştirilmemiş", "○ Bluetooth-printer ulanmagan"), "bt");
@@ -110,12 +119,64 @@ internal sealed class AndroidPrinterTransport : IPlatformPrinterTransport
         throw new InvalidOperationException(Tr.T("Разрешите программе доступ к Bluetooth (окно Android) и повторите печать.", "Программага Bluetooth'ка уруксат бериңиз (Android терезеси) жана басып чыгарууну кайталаңыз.", "Allow Bluetooth access for the app (Android prompt) and print again.", "Uygulamaya Bluetooth erişimi verin (Android penceresi) ve yeniden yazdırın.", "Dasturga Bluetooth ruxsatini bering (Android oynasi) va qayta chop eting."));
     }
 
+    /// <summary>2026-12-10: порт — встроенный принтер терминала (адрес Sunmi, либо «BT» на аппарате Sunmi/iMin).</summary>
+    private static bool IsBuiltInPort(string port)
+    {
+        if (port.StartsWith("BT:", StringComparison.Ordinal))
+            return string.Equals(port[3..].Trim(), AndroidBuiltInPrinter.SunmiInnerPrinterAddress, StringComparison.OrdinalIgnoreCase);
+        var maker = Build.Manufacturer ?? "";
+        return port == "BT" && (maker.Contains("sunmi", StringComparison.OrdinalIgnoreCase) || maker.Contains("imin", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [ThreadStatic] private static bool _probeOnly;
+    private static bool ProbeOnly => _probeOnly;
+
+    /// <summary>2026-12-10: показать системное окно «Включить Bluetooth?» (кнопки «Разрешить» / «Отклонить»); нет окна — настройки Bluetooth.
+    /// Запуск окна — с главного потока приложения не требуется: печать идёт в фоновом потоке, Activity.StartActivity потокобезопасен.</summary>
+    private static void AskToEnableBluetooth()
+    {
+        try
+        {
+            var ctx = AndroidBootstrap.CurrentActivity ?? (Context)AndroidBootstrap.AppContext;
+            var intent = new Intent(BluetoothAdapter.ActionRequestEnable);
+            if (ctx is not Activity)
+                intent.AddFlags(ActivityFlags.NewTask);
+            try { ctx.StartActivity(intent); }
+            catch (ActivityNotFoundException)
+            {
+                var settings = new Intent(Android.Provider.Settings.ActionBluetoothSettings);
+                if (ctx is not Activity)
+                    settings.AddFlags(ActivityFlags.NewTask);
+                ctx.StartActivity(settings);
+            }
+            PosLogger.Log("Android: Bluetooth выключен — кассиру показано окно «Включить Bluetooth» (встроенный принтер).", "PRINTER");
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Android: окно включения Bluetooth не открылось — {ex.Message}", "WARNING");
+        }
+    }
+
     private static BluetoothDevice? FindBluetoothDevice(string port)
     {
         EnsureBluetoothPermission();
         var adapter = Adapter ?? throw new InvalidOperationException(Tr.T("На аппарате нет Bluetooth.", "Аппаратта Bluetooth жок.", "This device has no Bluetooth.", "Cihazda Bluetooth yok.", "Qurilmada Bluetooth yo'q."));
         if (!adapter.IsEnabled)
+        {
+            // 2026-12-10 (аудит Android, п. 3.2): встроенный принтер Sunmi/iMin работает только через виртуальный Bluetooth — выключенный Bluetooth
+            // кассиру нужно объяснить прямо и дать включить одним нажатием (системное окно «Включить Bluetooth?»; без него — настройки Bluetooth).
+            if (IsBuiltInPort(port))
+            {
+                if (!ProbeOnly)
+                    AskToEnableBluetooth();
+                throw new InvalidOperationException(Tr.T("Включите Bluetooth — встроенный принтер Sunmi работает через него. Нажмите «Разрешить» в окне Android.",
+                    "Bluetooth'ту күйгүзүңүз — Sunmi'нин камтылган принтери ал аркылуу иштейт. Android терезесинде «Уруксат берүү» баскычын басыңыз.",
+                    "Turn on Bluetooth — the built-in Sunmi printer works through it. Tap \"Allow\" in the Android prompt.",
+                    "Bluetooth'u açın — Sunmi'nin yerleşik yazıcısı onun üzerinden çalışır. Android penceresinde \"İzin ver\"e dokunun.",
+                    "Bluetooth'ni yoqing — Sunmi'ning o'rnatilgan printeri u orqali ishlaydi. Android oynasida \"Ruxsat berish\"ni bosing."));
+            }
             throw new InvalidOperationException(Tr.T("Bluetooth выключен — включите его в настройках Android.", "Bluetooth өчүк — Android жөндөөлөрүнөн күйгүзүңүз.", "Bluetooth is off — turn it on in Android settings.", "Bluetooth kapalı — Android ayarlarından açın.", "Bluetooth o'chiq — Android sozlamalarida yoqing."));
+        }
 
         if (port.StartsWith("BT:", StringComparison.Ordinal) && port.Length > 3)
         {
@@ -133,6 +194,56 @@ internal sealed class AndroidPrinterTransport : IPlatformPrinterTransport
                                              || (d.Name ?? "").Contains("inner", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>2026-12-11 (аудит Android 11.12, п. 3.1): встроенный принтер Sunmi — сначала виртуальный Bluetooth «InnerPrinter» (без окон
+    /// и запросов), а если он недоступен (Bluetooth выключен, нет права, не сопряжён, не подключился — ничего ещё не отправлено) —
+    /// служба принтера Sunmi (sendRAWData). Нет и службы — прежний путь Bluetooth с его окнами и понятной ошибкой.</summary>
+    private static void WriteBuiltInSunmi(string port, byte[] payload, TimeSpan timeout)
+    {
+        var limit = timeout > TimeSpan.Zero ? timeout : TimeSpan.FromSeconds(15);
+        string? reason = null;
+        BluetoothSocket? socket = null;
+        try
+        {
+            var permitted = !OperatingSystem.IsAndroidVersionAtLeast(31)
+                            || AndroidBootstrap.AppContext.CheckSelfPermission(Manifest.Permission.BluetoothConnect) == Permission.Granted;
+            if (!permitted)
+                reason = "нет права Bluetooth";
+            else if (Adapter is not { IsEnabled: true })
+                reason = "Bluetooth выключен";
+            else
+            {
+                BluetoothDevice? device;
+                _probeOnly = true;
+                try { device = FindBluetoothDevice(port); }
+                finally { _probeOnly = false; }
+                if (device is null)
+                    reason = "InnerPrinter не сопряжён";
+                else
+                {
+                    try { Adapter?.CancelDiscovery(); } catch { /* поиск не шёл */ }
+                    socket = ConnectBluetooth(device, TimeSpan.FromSeconds(Math.Min(8, limit.TotalSeconds)));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            reason = ex.Message; // до записи: ничего не напечатано
+            socket = null;
+        }
+
+        if (socket is not null)
+        {
+            WriteToBluetoothSocket(socket, payload, limit);
+            return;
+        }
+
+        PosLogger.Log($"Принтер Sunmi: виртуальный Bluetooth недоступен ({reason}) — печать через службу принтера.", "PRINTER");
+        if (AndroidSunmiPrinterService.TryWrite(payload, timeout))
+            return;
+        // службы нет — прежний путь: окно «Включить Bluetooth», права, понятная ошибка
+        WriteBluetooth(port, payload, timeout);
+    }
+
     private static void WriteBluetooth(string port, byte[] payload, TimeSpan timeout)
     {
         // 2026-11-05 (аудит №3, А3-02): подключение и запись — с тайм-аутом; обрыв ПОСЛЕ начала записи — PrinterStalledException
@@ -146,6 +257,12 @@ internal sealed class AndroidPrinterTransport : IPlatformPrinterTransport
         // Каждая попытка — не дольше 8 с (раньше три повтора по 15 с держали порт до 45 с). Все попытки неудачны — ничего не печаталось;
         // повтор самим кассиром (PrinterStalledException — SendRawBytes не повторяет, чтобы не копить очередь ожиданий).
         var socket = ConnectBluetooth(device, TimeSpan.FromSeconds(Math.Min(8, limit.TotalSeconds)));
+        WriteToBluetoothSocket(socket, payload, limit);
+    }
+
+    // 2026-12-11: запись в подключённый сокет вынесена — общая для обычного Bluetooth и встроенного принтера Sunmi.
+    private static void WriteToBluetoothSocket(BluetoothSocket socket, byte[] payload, TimeSpan limit)
+    {
         using var socketGuard = socket;
         var stream = socket.OutputStream ?? throw new IOException("Bluetooth: нет потока записи");
         var write = Task.Run(() =>

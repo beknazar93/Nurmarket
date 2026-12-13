@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -46,6 +46,7 @@ public sealed class FuncModulesUiTests : IDisposable
     private readonly Func<NurMarketApiClient?>? _apiProvider = CompanyModules.ApiProvider;
     private readonly Func<Window?, string, string, string, Task<bool>> _confirm = MarketplaceView.ModuleConfirm;
     private readonly Action<Window?, string, string, PosAlertKind> _alert = MarketplaceView.AddonRequestAlert;
+    private readonly Action<Window?, string, string> _payAlert = MarketplaceView.PaymentRequiredAlert;
     private readonly Action<Window?, string, string> _rightAlert = FuncRightGate.Alert;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "func-ui-" + Guid.NewGuid().ToString("N")[..8]);
 
@@ -65,6 +66,7 @@ public sealed class FuncModulesUiTests : IDisposable
     {
         MarketplaceView.ModuleConfirm = _confirm;
         MarketplaceView.AddonRequestAlert = _alert;
+        MarketplaceView.PaymentRequiredAlert = _payAlert;
         FuncRightGate.Alert = _rightAlert;
         CompanyModules.ApiProvider = _apiProvider;
         CompanyModules.ResetForTests();
@@ -122,7 +124,7 @@ public sealed class FuncModulesUiTests : IDisposable
         commands.Should().Equal("func-on:stock_pro");
         cards.Single(c => c.Id == "func:purchasing").StatusText.Should().Be("По старым условиям");
         cards.Single(c => c.Id == "func:purchasing").Note.Should().Contain("05.02.2027");
-        cards.Single(c => c.Id == "func:branches").StatusText.Should().Be("Куплен до 10.01.2027");
+        cards.Single(c => c.Id == "func:branches").StatusText.Should().Be("Оплачено до 10.01.2027"); // 2026-12-11: source "purchased"
         cards.Single(c => c.Id == "func:labels_scales").StatusText.Should().Be("Проба до 14.12.2026");
         cards.Single(c => c.Id == "func:analytics_pro").StatusText.Should().Be("Подключён");
         cards.Single(c => c.Id == "func:analytics_pro").Secondary.Should().ContainSingle(a => a.Label == "Отключить");
@@ -132,6 +134,23 @@ public sealed class FuncModulesUiTests : IDisposable
 
         FuncModules.Reset();
         new LocalMarketplaceCatalogSource(_ => { }).GetItems().Should().NotContain(i => i.Id.StartsWith("func:", StringComparison.Ordinal), "старый сервер — как раньше");
+    }
+
+    // 2026-12-10: min_app_version модуля выше версии кассы — «Нужно обновить кассу до X», без «Подключить» и пробы; у обычных (без поля / не выше) — как раньше.
+    [AvaloniaFact]
+    public async Task Module_needing_newer_kassa_shows_update_text_and_no_connect_button()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        Show("""{"plan":"start","items":[{"id":"stock_pro","monthly":300,"enabled":false,"source":"off","min_app_version":"99.0.0"},{"id":"purchasing","monthly":300,"enabled":false,"source":"off","min_app_version":"1.0.0"},{"id":"branches","monthly":300,"enabled":false,"source":"off"}]}""");
+        var items = new LocalMarketplaceCatalogSource(_ => { }).GetItems();
+
+        var newer = items.Single(i => i.Id == "func:stock_pro");
+        newer.StatusText.Should().Be("Нужно обновить кассу до 99.0.0");
+        newer.Primary.Should().BeNull();
+        newer.Secondary.Should().BeEmpty();
+        items.Single(i => i.Id == "func:purchasing").Primary.Should().NotBeNull("версия кассы выше требуемой");
+        items.Single(i => i.Id == "func:branches").Primary.Should().NotBeNull("поля нет — подходит любая версия");
     }
 
     // ───────────── подключение ─────────────
@@ -178,6 +197,60 @@ public sealed class FuncModulesUiTests : IDisposable
         Puts.Should().Be(1);
         alerts.Should().ContainSingle("сервер ответил ошибкой");
         FuncModules.Snapshot!.Item("stock_pro")!.Enabled.Should().BeFalse("при ошибке ничего не отмечаем подключённым");
+    }
+
+    // ───────────── 2026-12-11: подключение только после оплаты (payment_required / 402) ─────────────
+
+    private static string PayRequiredJson() => FuncJson().Replace("\"free_on_plan\":false,\"enabled\":false,\"source\":\"off\"", "\"free_on_plan\":false,\"payment_required\":true,\"enabled\":false,\"source\":\"off\"");
+
+    [AvaloniaFact]
+    public async Task PaymentRequired_module_card_says_pay_and_connect_and_marks_price()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        Show(PayRequiredJson());
+        var items = new LocalMarketplaceCatalogSource(_ => { }).GetItems();
+
+        var stock = items.Single(i => i.Id == "func:stock_pro");
+        stock.Primary!.Label.Should().Be("Оплатить и подключить");
+        stock.StatusText.Should().Contain("Оплата перед подключением");
+        stock.Note.Should().Contain("после оплаты");
+        string? confirm = null;
+        MarketplaceView.ModuleConfirm = (_, _, text, _) => { confirm = text; return Task.FromResult(false); };
+        await new MarketplaceView().ConnectFuncModuleAsync("stock_pro");
+        confirm.Should().Contain("300 сом").And.Contain("после оплаты");
+        // модуль без признака — как раньше
+        Show(FuncJson());
+        var plain = new LocalMarketplaceCatalogSource(_ => { }).GetItems().Single(i => i.Id == "func:stock_pro");
+        plain.Primary!.Label.Should().Be("Подключить");
+        plain.StatusText.Should().NotContain("Оплата перед подключением");
+    }
+
+    [AvaloniaFact]
+    public async Task PaymentRequired_402_shows_payment_window_and_marks_nothing_connected()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var api = new NurMarketApiClient(new AppSettings { ApiBaseUrl = _server.Url });
+        await api.LoginAsync("owner@test.kg", "12345678");
+        CompanyModules.ApiProvider = () => api;
+        _server.Json("GET", "/api/users/func-modules/", 200, PayRequiredJson());
+        _server.Json("PUT", "/api/users/company/modules/", 402, """{"code":"payment_required","amount":"100.00","currency":"KGS","modules":["stock_pro"],"detail":"Нужна оплата"}""");
+        Show(PayRequiredJson());
+        var alerts = new List<(string Title, string Text, PosAlertKind Kind)>();
+        MarketplaceView.AddonRequestAlert = (_, title, text, kind) => alerts.Add((title, text, kind));
+        MarketplaceView.PaymentRequiredAlert = (_, title, text) => alerts.Add((title, text, PosAlertKind.Info)); // 2026-12-12: оплата — обычное окно с кнопкой поддержки
+        MarketplaceView.ModuleConfirm = (_, _, _, button) => { button.Should().Be("Оплатить и подключить"); return Task.FromResult(true); };
+
+        await new MarketplaceView().ConnectFuncModuleAsync("stock_pro");
+
+        Puts.Should().Be(1);
+        var alert = alerts.Should().ContainSingle().Subject;
+        alert.Kind.Should().Be(PosAlertKind.Info, "2026-12-12: оплата — не ошибка; кнопка поддержки включена параметром support");
+        alert.Text.Should().Contain("Модуль «Склад Pro» подключается после оплаты: 100 сом/мес").And.Contain("Как оплатить").And.Contain("Написать в поддержку").And.Contain(MarketSphereLock.SupportPhone).And.NotContain("Нужна оплата"); // 2026-12-12: detail сервера в окно не выводится (повторял текст), только в журнал
+        alert.Text.Should().NotContain("в течение", "срок подключения не обещаем — его у сервера нет");
+        FuncModules.Snapshot!.Item("stock_pro")!.Enabled.Should().BeFalse("при 402 ничего не отмечаем подключённым");
+        CompanyModules.IsOn("stock_pro", false).Should().BeFalse();
     }
 
     // ───────────── отказ по праву ─────────────

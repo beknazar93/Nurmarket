@@ -147,7 +147,7 @@ public partial class WarehouseWindow
         }
         PropertyChangedEventHandler handler = (_, e) =>
         {
-            if (e.PropertyName is nameof(ReceivingLineVm.CarcassOn) or nameof(ReceivingLineVm.Unit) or nameof(ReceivingLineVm.PackMode) or nameof(ReceivingLineVm.IsWeight) or null)
+            if (e.PropertyName is nameof(ReceivingLineVm.CarcassOn) or nameof(ReceivingLineVm.Unit) or nameof(ReceivingLineVm.PackMode) or nameof(ReceivingLineVm.IsWeight) or nameof(ReceivingLineVm.CarcassSplit) or null) // 2026-12-12: строка стала категорией туши — «Выход мяса» у неё прячется
                 Apply();
         };
         Action moduleChanged = () => Dispatcher.UIThread.Post(Apply, DispatcherPriority.Background); // модуль включили или выключили в Маркетплейсе — кнопка появляется и пропадает без пересборки карточки

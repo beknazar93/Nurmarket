@@ -21,7 +21,8 @@ public sealed class OwnerShortcutPrompt
     /// <param name="isBusy">Сейчас кассира не прерываем (чек с товарами, оплата, открыто другое окно) — окно покажется в следующий раз.</param>
     public async Task TickAsync(Window kassa, Func<bool> isBusy)
     {
-        if (_running || AppMode.IsOwner || AppMode.OwnerSectionsInKassa || OperatingSystem.IsAndroid())
+        // 2026-12-10: Android тоже (значок «NurCRM Владелец», OwnerIconHost); без него (Android-тесты, старый запуск) — как раньше, ничего.
+        if (_running || AppMode.IsOwner || AppMode.OwnerSectionsInKassa || (OperatingSystem.IsAndroid() && OwnerShortcuts.IconPlatform is null && HostOverride is null))
             return;
         _running = true;
         try
@@ -33,7 +34,13 @@ public sealed class OwnerShortcutPrompt
                 EmployeeAccessGate.CurrentUserIsOwnerOrAdmin(), OwnerShortcutFlow.HasUnfinishedReceiving);
             if (window == OwnerShortcutWindow.None || isBusy())
                 return;
-            if (window == OwnerShortcutWindow.AskChoice)
+            if (window == OwnerShortcutWindow.AskChoice && host is OwnerIconHost)
+            {
+                // 2026-12-10: Android, новая установка на «Стандарте» и выше — оба значка, как было всегда; не спрашиваем
+                host.MarkCreated();
+                host.ClearChoicePending();
+            }
+            else if (window == OwnerShortcutWindow.AskChoice)
                 await AskChoiceAsync(kassa, host).ConfigureAwait(true);
             else if (window == OwnerShortcutWindow.Upgraded)
                 await ShowUpgradeAsync(kassa, host).ConfigureAwait(true);
@@ -69,11 +76,11 @@ public sealed class OwnerShortcutPrompt
     /// <summary>«Основное теперь есть в кассе» с кнопкой «Убрать ярлык».</summary>
     public static OwnerShortcutDialog RemovalDialog() =>
         new(RemovalTitle,
-            T("Склад, сотрудники и «Доп. функции» (итог дня, перенос данных, калькуляция и другое) открываются прямо в кассе — меню ☰.\n\nПлатные отчёты, ИИ, бот и редактор сайта есть только в программе владельца: если пользуетесь ими, оставьте ярлык.\n\n«Убрать ярлык» убирает только ярлык, данные программы владельца остаются. Вернуть: Настройки → Обновления → «Программа владельца».",
-                "Кампа, кызматкерлер жана «Кошумча функциялар» (күндүн жыйынтыгы, маалымат которуу, калькуляция ж.б.) түз эле кассада ачылат — ☰ менюсу.\n\nАкы төлөнүүчү отчёттор, ИИ, бот жана сайт редактору ээсинин программасында гана бар: аларды колдонсоңуз, энбелгини калтырыңыз.\n\n«Энбелгини алып салуу» энбелгини гана алып салат, ээсинин программасынын маалыматтары калат. Кайтаруу: Жөндөөлөр → Жаңыртуулар → «Ээсинин программасы».",
-                "Warehouse, employees and “Extra tools” (day summary, data transfer, pricing calculator and more) open right in the till — the ☰ menu.\n\nPaid reports, AI, the bot and the website editor exist only in the owner app: keep the shortcut if you use them.\n\n“Remove shortcut” removes only the shortcut; the owner app data stays. To bring it back: Settings → Updates → “Owner app”.",
-                "Depo, çalışanlar ve «Ek işlevler» (gün özeti, veri aktarımı, hesaplama ve diğerleri) doğrudan kasada açılır — ☰ menüsü.\n\nÜcretli raporlar, yapay zekâ, bot ve site düzenleyici yalnızca sahip programında: kullanıyorsanız kısayolu bırakın.\n\n«Kısayolu kaldır» yalnızca kısayolu kaldırır, sahip programının verileri kalır. Geri getirmek: Ayarlar → Güncellemeler → «Sahip programı».",
-                "Ombor, xodimlar va «Qo'shimcha funksiyalar» (kun yakuni, ma'lumot ko'chirish, kalkulyatsiya va boshqalar) to'g'ridan-to'g'ri kassada ochiladi — ☰ menyusi.\n\nPullik hisobotlar, SI, bot va sayt muharriri faqat egasining dasturida bor: ulardan foydalansangiz, yorliqni qoldiring.\n\n«Yorliqni olib tashlash» faqat yorliqni olib tashlaydi, egasining dasturi ma'lumotlari qoladi. Qaytarish: Sozlamalar → Yangilanishlar → «Egasining dasturi»."),
+            T("Склад, сотрудники и бывшие «Доп. функции» (итог дня, перенос данных, калькуляция и другое) открываются прямо в кассе: подключаются и открываются плитками в Маркетплейсе (меню ☰ → «Маркетплейс»).\n\nПлатные отчёты, ИИ, бот и редактор сайта есть только в программе владельца: если пользуетесь ими, оставьте ярлык.\n\n«Убрать ярлык» убирает только ярлык, данные программы владельца остаются. Вернуть: Настройки → Обновления → «Программа владельца».",
+                "Кампа, кызматкерлер жана мурунку «Кошумча функциялар» (күндүн жыйынтыгы, маалымат которуу, калькуляция ж.б.) түз эле кассада ачылат: Маркетплейстеги плиткалар аркылуу кошулат жана ачылат (☰ менюсу → «Маркетплейс»).\n\nАкы төлөнүүчү отчёттор, ИИ, бот жана сайт редактору ээсинин программасында гана бар: аларды колдонсоңуз, энбелгини калтырыңыз.\n\n«Энбелгини алып салуу» энбелгини гана алып салат, ээсинин программасынын маалыматтары калат. Кайтаруу: Жөндөөлөр → Жаңыртуулар → «Ээсинин программасы».",
+                "Warehouse, employees and the former “Extra tools” (day summary, data transfer, pricing calculator and more) open right in the till: they are connected and opened as tiles in the Marketplace (☰ menu → “Marketplace”).\n\nPaid reports, AI, the bot and the website editor exist only in the owner app: keep the shortcut if you use them.\n\n“Remove shortcut” removes only the shortcut; the owner app data stays. To bring it back: Settings → Updates → “Owner app”.",
+                "Depo, çalışanlar ve eski «Ek işlevler» (gün özeti, veri aktarımı, hesaplama ve diğerleri) doğrudan kasada açılır: Pazaryerindeki kutucuklarla bağlanır ve açılır (☰ menüsü → «Pazaryeri»).\n\nÜcretli raporlar, yapay zekâ, bot ve site düzenleyici yalnızca sahip programında: kullanıyorsanız kısayolu bırakın.\n\n«Kısayolu kaldır» yalnızca kısayolu kaldırır, sahip programının verileri kalır. Geri getirmek: Ayarlar → Güncellemeler → «Sahip programı».",
+                "Ombor, xodimlar va avvalgi «Qo'shimcha funksiyalar» (kun yakuni, ma'lumot ko'chirish, kalkulyatsiya va boshqalar) to'g'ridan-to'g'ri kassada ochiladi: Marketpleysdagi kartochkalar orqali ulanadi va ochiladi (☰ menyusi → «Marketpleys»).\n\nPullik hisobotlar, SI, bot va sayt muharriri faqat egasining dasturida bor: ulardan foydalansangiz, yorliqni qoldiring.\n\n«Yorliqni olib tashlash» faqat yorliqni olib tashlaydi, egasining dasturi ma'lumotlari qoladi. Qaytarish: Sozlamalar → Yangilanishlar → «Egasining dasturi»."),
             T("Убрать ярлык", "Энбелгини алып салуу", "Remove shortcut", "Kısayolu kaldır", "Yorliqni olib tashlash"),
             T("Оставить", "Калтыруу", "Keep it", "Kalsın", "Qoldirish"));
 

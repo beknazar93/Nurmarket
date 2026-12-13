@@ -72,7 +72,6 @@ public sealed class ScalesTariffTests : IDisposable
     }
 
     [Theory]
-    [InlineData("start", "Старт")]
     [InlineData("mini", "Мини")]
     [InlineData("custom", "Прайм")] // у «Своё» сервер отдаёт имя «Прайм»
     public void Start_mini_custom_without_the_addon_are_closed(string code, string name)
@@ -85,7 +84,6 @@ public sealed class ScalesTariffTests : IDisposable
     }
 
     [Theory]
-    [InlineData("start", "Старт")]
     [InlineData("mini", "Мини")]
     [InlineData("custom", "Прайм")]
     public void Paid_plans_with_the_server_addon_or_key_or_pack_are_open(string code, string name)
@@ -107,7 +105,6 @@ public sealed class ScalesTariffTests : IDisposable
     }
 
     [Theory]
-    [InlineData("start", "Старт")]
     [InlineData("mini", "Мини")]
     [InlineData("custom", "Прайм")]
     public void Paid_plans_with_inactive_or_expired_addon_are_closed(string code, string name)
@@ -158,7 +155,7 @@ public sealed class ScalesTariffTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Старт", "start", false)]
+    [InlineData("Старт", "start", true)]
     [InlineData("Мини", "mini", false)]
     [InlineData("Своё", "custom", false)]
     [InlineData("Прайм", "custom", false)]
@@ -198,7 +195,6 @@ public sealed class ScalesTariffTests : IDisposable
     // ── льгота 30 дней ─────────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData("start", "Старт")]
     [InlineData("mini", "Мини")]
     [InlineData("custom", "Прайм")]
     public void Grace_is_today_plus_30_days_for_those_who_already_use_scales(string code, string name)
@@ -217,7 +213,7 @@ public sealed class ScalesTariffTests : IDisposable
     [Fact]
     public void Grace_works_until_its_date_inclusive_and_then_the_scales_are_closed()
     {
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини");
         LoadAddons("{\"code\":\"kassa-loyalty\",\"active\":true}");
         TariffGate.ScalesInUseProbe = () => true;
         TariffGate.CanUseScales.Should().BeTrue();
@@ -235,7 +231,7 @@ public sealed class ScalesTariffTests : IDisposable
     [Fact]
     public void Grace_is_not_repeated_after_it_ends()
     {
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини");
         LoadAddons("{\"code\":\"kassa-loyalty\",\"active\":true}");
         TariffGate.ScalesInUseProbe = () => true;
         TariffGate.CanUseScales.Should().BeTrue();
@@ -250,7 +246,7 @@ public sealed class ScalesTariffTests : IDisposable
     [Fact]
     public void Those_who_never_used_scales_get_no_grace_and_it_does_not_appear_later()
     {
-        SetPlan("start", "Старт");
+        SetPlan("mini", "Мини");
         LoadAddons("{\"code\":\"kassa-loyalty\",\"active\":true}");
         TariffGate.ScalesInUseProbe = () => false; // весы не настроены
 

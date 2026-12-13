@@ -150,6 +150,8 @@ public sealed class SideMenuViewModel : ViewModelBase
         OnPropertyChanged(nameof(CashierLabel));
         OnPropertyChanged(nameof(CashboxTitle));
         OnPropertyChanged(nameof(ReturnNeedsShift)); // 2026-11-11 (Д-11)
+        OnPropertyChanged(nameof(ShowXReport)); // 2026-12-11: X-отчёт и внесение/изъятие — по смене и покупке
+        OnPropertyChanged(nameof(ShowCashOps));
     }
 
     public string CashboxTitle =>
@@ -200,6 +202,26 @@ public sealed class SideMenuViewModel : ViewModelBase
         get => _canViewRestock;
         private set => SetProperty(ref _canViewRestock, value);
     }
+
+    // 2026-12-11 (решение владельца): платные пункты меню на «Старте», «Мини», «Своё» — не скрываются, а видны с замком; нажатие открывает окно «подключите» (PaidToolGate).
+    // CanView* — можно пользоваться; Locked* — виден с замком; Show* — пункт в меню есть (то и другое).
+    public bool CanViewAbc { get; private set; }
+    public bool LockedRestock { get; private set; }
+    public bool LockedSalary { get; private set; }
+    public bool LockedAbc { get; private set; }
+    public bool LockedTimesheet { get; private set; }
+    // 2026-12-11 (новое решение владельца по снимку меню: «убери вообще из меню, если не куплено!»): на «Старте», «Мини», «Своё» платное, что не куплено, в меню НЕ показывается
+    // (ни с замком, ни без); подключается только в Маркетплейсе, после покупки пункт появляется. Locked* — «закрыто», в меню больше не выводится.
+    public bool LockedRemovals => !NurMarketKassa.Services.PaidTools.CardOpen("cart_removals");
+    public bool ShowRestock => CanViewRestock && !LockedRestock;
+    public bool ShowSalary => CanViewSalary && !LockedSalary;
+    public bool ShowAbc => CanViewAbc && !LockedAbc;
+    public bool ShowTimesheet => CanViewStaffTimesheet && !LockedTimesheet;
+    public bool ShowPriceCheck => !NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.PriceCheck);
+    public bool ShowCustomerDisplay => NurMarketKassa.Services.CustomerDisplayGate.Available; // 2026-12-11: экран покупателя — модуль «Касса Плюс»; 2026-12-12: уже настроенный до платности экран остаётся (CustomerDisplayGate)
+    // 2026-12-12 (решение владельца, аудит 12.12): X-отчёт и «Внесение / изъятие» бесплатны на всех тарифах — зависят только от открытой смены.
+    public bool ShowXReport => IsShiftOpen;
+    public bool ShowCashOps => IsShiftOpen;
 
     public bool CanViewFinance
     {
@@ -335,7 +357,7 @@ public sealed class SideMenuViewModel : ViewModelBase
     public bool CanViewExtras => NurMarketKassa.Services.OwnerExtras.MenuAvailable;
 
     /// <summary>2026-12-04: «Удалено из чека» в основном меню; у кого есть «Доп. функции» — пункт переехал туда.</summary>
-    public bool ShowCartRemovalsItem => CanViewSettings && !CanViewExtras;
+    public bool ShowCartRemovalsItem => CanViewSettings && !CanViewExtras && !LockedRemovals; // 2026-12-11: не куплено — пункта нет
 
     public ICommand NavigateCartRemovalsCommand => _navigateCartRemovalsCommand ??= new RelayCommand(() =>
     {
@@ -450,14 +472,22 @@ public sealed class SideMenuViewModel : ViewModelBase
         // 2026-12-04 (этап 1): разделы владельца в кассе на «Мини» и «Своё» — только купленные (HasPackForKassaSection); остальные тарифы — как раньше.
         static bool Pack(string slug) => NurMarketKassa.Services.TariffGate.HasPackForKassaSection(slug);
         CanViewRestock = Pack(NurMarketKassa.Services.TariffGate.Packs.Restock) && owner;
-        CanViewFinance = (_permissions?.HasPermission(PosPermissions.ViewAnalytics) ?? true) && Pack(NurMarketKassa.Services.TariffGate.Packs.SalesAnalytics) && owner;
+        // 2026-12-11 (решение владельца): «Продажи и финансы» и «Клиенты» — бесплатно на «Старте», «Мини» и «Своё» (TariffGate.CanOpenSalesFinance / CanOpenClients); ABC, «Зарплата», «Пополнение», «Табель» — платные, видны с замком.
+        CanViewFinance = (_permissions?.HasPermission(PosPermissions.ViewAnalytics) ?? true) && NurMarketKassa.Services.TariffGate.CanOpenSalesFinance && owner;
         CanViewSalary = (_permissions?.HasPermission(PosPermissions.ViewSettings) ?? true) && Pack(NurMarketKassa.Services.TariffGate.Packs.Salary) && owner;
-        CanViewSales = (_permissions?.HasPermission(PosPermissions.ViewSales) ?? true) && Pack(NurMarketKassa.Services.TariffGate.Packs.SalesAnalytics) && owner;
-        CanViewClients = (_permissions?.HasPermission(PosPermissions.ViewClients) ?? true) && Pack(NurMarketKassa.Services.TariffGate.Packs.Clients) && owner;
+        CanViewSales = (_permissions?.HasPermission(PosPermissions.ViewSales) ?? true) && NurMarketKassa.Services.TariffGate.CanOpenSalesFinance && owner;
+        CanViewClients = (_permissions?.HasPermission(PosPermissions.ViewClients) ?? true) && NurMarketKassa.Services.TariffGate.CanOpenClients && owner;
+        // ABC — отдельно от «Продаж»: видна по праву «Продажи», открыта только купленная (пакет или модуль); иначе пункт с замком.
+        var abcShown = (_permissions?.HasPermission(PosPermissions.ViewSales) ?? true) && owner;
+        CanViewAbc = abcShown && Pack(NurMarketKassa.Services.TariffGate.Packs.SalesAnalytics);
+        LockedRestock = owner && NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.MenuRestock);
+        LockedSalary = (_permissions?.HasPermission(PosPermissions.ViewSettings) ?? true) && owner && NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.MenuSalary);
+        LockedAbc = abcShown && NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.MenuAbc);
+        LockedTimesheet = owner && NurMarketKassa.Services.PaidTools.IsLocked(NurMarketKassa.Services.PaidTool.MenuTimesheet);
         // 2026-11-13 (живая проверка доступов, замечание 7): «Оплата долга» — как «Клиенты и долги» на сайте: скрыта, когда выключены и «Клиенты», и «Долги».
         CanViewPayDebt = (_permissions?.HasPermission(PosPermissions.ViewSales) ?? true)
                          && ((_permissions?.HasPermission(PosPermissions.ViewClients) ?? true) || (_permissions?.HasPermission(PosPermissions.ViewDebts) ?? true))
-                         && NurMarketKassa.Services.TariffGate.CanUseDebtBasics; // 2026-12-03: оплата долга — и на «Старте» без пакета
+                         && NurMarketKassa.Services.TariffGate.CanUseDebtBasics; // 2026-12-03: оплата долга — и на «Старте» без пакета (2026-12-11: решение подтверждено)
         CanViewCrm = Pack(NurMarketKassa.Services.TariffGate.Packs.Service) && owner;
         // 2026-10-27, аудит С-17: «Логи и ошибки» — только с правом «Настройки» (владелец/админ).
         CanViewErrorLogs = NurMarketKassa.Services.TariffGate.CanUseService && (_permissions?.HasPermission(PosPermissions.ViewSettings) ?? true);
@@ -471,6 +501,11 @@ public sealed class SideMenuViewModel : ViewModelBase
         CanViewReturn &= !Hidden("kassa.return");
         CanViewDeferredReceipts &= !Hidden("kassa.deferred");
         CanViewRestock &= !Hidden("kassa.restock");
+        CanViewAbc &= !Hidden("kassa.sales");
+        LockedRestock &= !Hidden("kassa.restock");
+        LockedSalary &= !Hidden("kassa.salary");
+        LockedAbc &= !Hidden("kassa.sales");
+        LockedTimesheet &= !Hidden("kassa.timesheet");
         CanViewFinance &= !Hidden("kassa.finance");
         CanViewSalary &= !Hidden("kassa.salary");
         CanViewSales &= !Hidden("kassa.sales");
@@ -483,6 +518,22 @@ public sealed class SideMenuViewModel : ViewModelBase
         CanViewMarketplace &= !Hidden("kassa.marketplace");
         // 2026-10-18: «Продажи» и «Финансы» — один пункт «Продажи и финансы» (виден, если доступна хотя бы одна часть).
         OnPropertyChanged(nameof(CanViewSalesFinance));
+        OnPropertyChanged(nameof(ShowRestock));
+        OnPropertyChanged(nameof(ShowSalary));
+        OnPropertyChanged(nameof(ShowAbc));
+        OnPropertyChanged(nameof(ShowTimesheet));
+        // 2026-12-11: живая проверка «Старта» — замки Locked* считались, но интерфейс о них не узнавал (замок в меню не появлялся).
+        OnPropertyChanged(nameof(LockedRestock));
+        OnPropertyChanged(nameof(LockedSalary));
+        OnPropertyChanged(nameof(LockedAbc));
+        OnPropertyChanged(nameof(LockedTimesheet));
+        OnPropertyChanged(nameof(CanViewAbc));
+        OnPropertyChanged(nameof(LockedRemovals));
+        OnPropertyChanged(nameof(ShowPriceCheck));
+        OnPropertyChanged(nameof(ShowCustomerDisplay));
+        OnPropertyChanged(nameof(ShowXReport));
+        OnPropertyChanged(nameof(ShowCashOps));
+        OnPropertyChanged(nameof(ShowCartRemovalsItem));
         OnPropertyChanged(nameof(SalesFinanceShowsBoth));
         OnPropertyChanged(nameof(SalesFinanceShowsSalesOnly));
         OnPropertyChanged(nameof(SalesFinanceShowsFinanceOnly));

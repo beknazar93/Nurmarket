@@ -140,7 +140,7 @@ public sealed class PurchaseRefreshTests : IDisposable
         await LoginAsync();
         StubAddons();
         await ServerAddons.RefreshDetailedAsync(force: true);
-        LanguagePackGate.IsAvailable(AppLanguage.English).Should().BeFalse();
+        LanguagePackGate.IsAvailable(AppLanguage.English).Should().BeTrue("2026-12-11: языки бесплатны на всех тарифах — замка нет, покупка по ключу ничего не ломает");
 
         _server.Server.ResetMappings();
         StubAddons("kassa-language");

@@ -230,6 +230,9 @@ public static class AdvisorNavRouter
             "воронка|воронку|воронка продаж|sales funnel|funnel|satis hunisi|huni|savdo voronkasi|voronka"),
         S("promotions", "promotions", "Акции", "Акциялар", "Promotions", "Kampanyalar", "Aksiyalar",
             "акции|акция|акций|акциями|конструктор акций|скидки по акции|акциялар|promotions|promotion|promo|kampanyalar|kampanya|aksiyalar|aksiya"),
+        // 2026-12-11: новый пункт меню владельца «Скидочные купоны» (10.12) — без записи здесь советник не знал раздел (тест AdvisorToolsTests красный).
+        S("coupons", "coupons", "Скидочные купоны", "Арзандатуу купондору", "Discount coupons", "İndirim kuponları", "Chegirma kuponlari",
+            "скидочные купоны|купоны|купон|купонов|купондор|арзандатуу купондору|discount coupons|coupons|coupon|indirim kuponlari|kuponlar|kupon|chegirma kuponlari"),
         S("mailing", "mailing", "Рассылка", "Жөнөтмө", "Mailing", "Toplu mesaj", "Xabarnoma",
             "рассылка|рассылку|рассылки|рассылка клиентам|жонотмо|mailing|newsletter|broadcast|toplu mesaj|xabarnoma"),
         // 2026-11-27: «табель» — свой пункт меню «Табель» (раньше слово вело в «Зарплату»).

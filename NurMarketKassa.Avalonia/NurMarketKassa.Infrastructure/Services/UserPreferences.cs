@@ -319,6 +319,13 @@ public sealed partial class UserPreferences
     // 2026-12-03 (просьба владельца): «Запомнить последний поиск» — набранный в поиске кассы текст сам не стирается после добавления товара
     // и сохраняется после перезапуска. По умолчанию выключено — касса ведёт себя как раньше. Только на этом компьютере.
     public bool RememberLastSearch { get; set; }
+
+    // 2026-12-12 (владелец: «веб- и встроенная камера как сканер штрихкодов и QR-кодов» для Windows): кнопка камеры в чеке, поиске и приёмке.
+    // 0 — «Сам» (по умолчанию): кнопка есть, только если в компьютере найдена камера; 1 — «Всегда»; 2 — «Никогда». Только на этом компьютере.
+    public int CameraScanButtonMode { get; set; }
+
+    // 2026-12-12: какая камера выбрана в окне «Сканер камерой» (если их несколько) — идентификатор устройства из браузера окна; пусто — первая.
+    public string CameraScanDeviceId { get; set; } = "";
     public double LabelGapMm { get; set; } = 2;
     public double LabelOffsetXMm { get; set; }
     public double LabelOffsetYMm { get; set; }
@@ -720,6 +727,11 @@ public sealed partial class UserPreferences
     /// null — ещё не решали (поля в старом user-settings.json нет); дата не позже сегодняшней — льготы нет или она кончилась (повторно не выдаётся). Поле необязательное; облаком настроек не передаётся.</summary>
     public DateTime? ScalesGraceUntil { get; set; }
 
+    /// <summary>2026-12-13 (аудит 13.12, Н-1): отметка «снимок «как было до схемы «Старт»» уже брался на этом ПК» (дата и время). Лежит в user-settings.json (Roaming) рядом с самим снимком:
+    /// если файл снимка пропал, а настройки остались, снимок заново с текущих настроек не берётся (иначе всё, что клиент включил во время пробы, стало бы «было до схемы» и бесплатным навсегда).
+    /// null — снимка ещё не было (старый файл настроек или новая установка). Облаком настроек не передаётся.</summary>
+    public string? StartSchemeSnapshotAt { get; set; }
+
     /// <summary>Последние настройки массовой печати ценников (2026-09-05, по просьбе
     /// пользователя: "зона где настраивается высота и ширина этикеток и прочее должно
     /// запоминаться") — BulkPriceTagPrintDialog заполняет свои поля этими значениями при
@@ -836,6 +848,14 @@ public sealed partial class UserPreferences
 
     /// <summary>2026-11-12 (ХМ15 / ХМ8): отметки клиентов «Покупает по оптовой цене (прораб)» — JSON-массив id, ≤ 16 КБ; null — отметок нет. См. <see cref="ClientPriceGroups"/>.</summary>
     public string? ClientPriceGroupsJson { get; set; }
+
+    /// <summary>2026-12-10: реестр скидочных купонов (хэши кодов, без самих кодов) — JSON, ≤ 64 КБ. Выдают и блокируют владелец и администратор, на все кассы идёт через SettingsCloudSync
+    /// (CompanyKeys). null — купонов не выдавали. Разбор и запись — <see cref="CouponRegistry"/>.</summary>
+    public string? CouponsJson { get; set; }
+
+    /// <summary>2026-12-10: пороги статусов клиентов по посещаемости (любитель / постоянник / VIP) и ручные отметки — JSON, ≤ 16 КБ. Общее для магазина (CompanyKeys).
+    /// См. <see cref="ClientVisitStatus"/>.</summary>
+    public string? ClientVisitStatusJson { get; set; }
 
     /// <summary>2026-11-21 («Редактор ценников»): сохранённые шаблоны ценников/этикеток («Мои шаблоны») — JSON-массив, ≤ 256 КБ; null — нет. Общее для магазина (SettingsCloudSync, CompanyKeys); разбор — <see cref="LabelDesignLibrary"/>.</summary>
     public string? LabelDesignsJson { get; set; }
