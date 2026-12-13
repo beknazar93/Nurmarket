@@ -292,6 +292,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
               ),
               // 2026-10-26 (живой аудит, П10): высота плитки растёт вместе со шрифтом (при 1,3× подпись вылезала на 19 px).
               GridView(
+                padding: EdgeInsets.zero, // 2026-12-13: без отступа строки состояния над сеткой
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

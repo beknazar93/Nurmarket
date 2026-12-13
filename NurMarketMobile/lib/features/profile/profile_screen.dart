@@ -162,10 +162,10 @@ class ProfileScreen extends ConsumerWidget {
                 // 2026-11-22 (владелец: «у клиента нет возможности выбора сферы в мобилке»): только показ — сферу выбирает владелец в кассе/CRM,
                 // телефон берёт её с сервера (ShopModeSync.syncFromServer); нажатия и окна выбора нет.
                 item(
-                  prefs.shopChosen ? prefs.shop.icon : Icons.storefront_outlined,
+                  prefs.shopShown ? prefs.shop.icon : Icons.storefront_outlined,
                   l.shopModeTitle,
-                  tint: prefs.shopChosen ? prefs.shop.accent : null,
-                  sub: prefs.shopChosen ? prefs.shop.title(l) : l.shopModeNotChosen,
+                  tint: prefs.shopShown ? prefs.shop.accent : null,
+                  sub: prefs.shopShown ? prefs.shop.title(l) : l.shopModeNotChosen,
                 ),
                 // 2026-11-20 (тариф «Мини», Простой режим): переключатель вручную — до появления тарифа «Мини» на сервере; по умолчанию выключен.
                 // На тарифе «Мини» режим включён всегда (выключить нельзя).

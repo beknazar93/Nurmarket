@@ -853,6 +853,11 @@ class Prefs {
   final ShopMode shop;
   final bool shopChosen;
 
+  /// 2026-12-13 (замечание владельца: «в вебе и в кассе вид магазина стоит, а мобилка не видит»): сервер ответил «Продукты». Это и выбор
+  /// владельца, и значение новой компании, поэтому поведение продажи не меняем ([shopChosen]), но показываем вид магазина, а не «Не выбран».
+  final bool shopServerGrocery;
+  bool get shopShown => shopChosen || shopServerGrocery;
+
   /// 13.10, макет С5: магазин одежды — при продаже выбор размера и цвета (как MarketSpheres.IsClothing кассы).
   /// 2026-10-31: теперь это режим магазина «Одежда».
   bool get clothing => shop == ShopMode.clothing;
@@ -865,9 +870,10 @@ class Prefs {
     this.darkTo = 7 * 60,
     this.shop = ShopMode.grocery,
     this.shopChosen = false,
+    this.shopServerGrocery = false,
   });
 
-  Prefs copyWith({Locale? locale, bool? dark, bool? system, bool? auto, int? darkFrom, int? darkTo, ShopMode? shop, bool? shopChosen}) => Prefs(
+  Prefs copyWith({Locale? locale, bool? dark, bool? system, bool? auto, int? darkFrom, int? darkTo, ShopMode? shop, bool? shopChosen, bool? shopServerGrocery}) => Prefs(
     locale: locale ?? this.locale,
     dark: dark ?? this.dark,
     system: system ?? this.system,
@@ -876,6 +882,7 @@ class Prefs {
     darkTo: darkTo ?? this.darkTo,
     shop: shop ?? this.shop,
     shopChosen: shopChosen ?? this.shopChosen,
+    shopServerGrocery: shopServerGrocery ?? this.shopServerGrocery,
   );
 
   String get mode => auto ? 'auto' : (system ? 'system' : (dark ? 'dark' : 'light'));
@@ -942,6 +949,7 @@ class PrefsController extends Notifier<Prefs> {
       darkTo: _minutes(await db.getSetting('ui.darkTo'), 7 * 60),
       shop: shop ?? ShopMode.grocery,
       shopChosen: shop != null,
+      shopServerGrocery: await db.getSetting(ShopModeSync.serverSeenKey) == ShopMode.grocery.code,
     );
     _lastDark = state.darkNow;
   }
@@ -984,8 +992,13 @@ class PrefsController extends Notifier<Prefs> {
       if (r == null || s1 == null || OutboxMeta.ownerOf(s1) != owner) return false;
       _shopSyncAt = DateTime.now();
       final m = await ShopModeSync.applyServer(ref.read(databaseProvider), base: r.base, detail: r.detail);
-      if (m == null) return false;
-      state = state.copyWith(shop: m, shopChosen: true);
+      if (!ref.mounted) return false; // 2026-12-13: пока читали сервер и базу, настройки могли закрыть (выход, перезапуск)
+      final grocery = r.base == ShopModeSync.groceryNoSettings || ShopModeX.fromServer(r.base, r.detail) == ShopMode.grocery; // 2026-12-13: «Продукты» с сервера — показать на главной
+      if (m == null) {
+        if (grocery != state.shopServerGrocery) state = state.copyWith(shopServerGrocery: grocery);
+        return false;
+      }
+      state = state.copyWith(shop: m, shopChosen: true, shopServerGrocery: grocery);
       return true;
     } finally {
       if (_shopSyncingOwner == owner) _shopSyncingOwner = null;

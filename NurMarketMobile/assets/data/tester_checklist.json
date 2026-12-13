@@ -6423,6 +6423,43 @@
           "Qabulda tovarni ikki marta skanerlang: soni 2, sotuv chekiga tushmagan."
         ]
       }
+    },
+    {
+      "id": "1.18.31/shop-type",
+      "version": "1.18.31",
+      "area": "other",
+      "severity": "major",
+      "title": {
+        "ru": "Вид магазина «Продукты»",
+        "ky": "Дүкөндүн түрү «Азык-түлүк»",
+        "en": "Shop type “Grocery”",
+        "tr": "Mağaza türü «Market (gıda)»",
+        "uz": "Do'kon turi «Oziq-ovqat»"
+      },
+      "changed": {
+        "ru": "Вид магазина, выбранный на сайте или в кассе, виден и в телефоне; под «Режимом магазина» нет пустого места.",
+        "ky": "Сайтта же кассада тандалган дүкөндүн түрү телефондо да көрүнөт; «Дүкөндүн режиминин» астында бош жер жок.",
+        "en": "The shop type chosen on the website or till is shown on the phone too; no empty gap under “Store mode”.",
+        "tr": "Sitede veya kasada seçilen mağaza türü telefonda da görünür; «Mağaza modu» altında boşluk yok.",
+        "uz": "Saytda yoki kassada tanlangan do'kon turi telefonda ham ko'rinadi; «Do'kon rejimi» ostida bo'sh joy yo'q."
+      },
+      "steps": {
+        "ru": [
+          "Выберите «Продукты» на сайте, войдите в телефон: на главной и в профиле показан этот вид магазина."
+        ],
+        "ky": [
+          "Сайттан «Азык-түлүктү» тандап, телефонго кириңиз: башкы бетте жана профилде ушул түр көрүнөт."
+        ],
+        "en": [
+          "Choose “Grocery” on the website and sign in on the phone: the home screen and profile show this shop type."
+        ],
+        "tr": [
+          "Sitede «Market (gıda)» seçip telefonda giriş yapın: ana ekranda ve profilde bu tür görünür."
+        ],
+        "uz": [
+          "Saytda «Oziq-ovqat»ni tanlab, telefonda kiring: bosh sahifa va profilda shu tur ko'rinadi."
+        ]
+      }
     }
   ]
 }

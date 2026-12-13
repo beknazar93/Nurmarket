@@ -123,6 +123,9 @@ class ShopModeSync {
   static const settingsPath = 'api/main/app-settings/nurmarket-kassa/';
   static const detailKey = 'MarketSphereDetail';
 
+  /// 2026-12-13: сервер назвал «Продукты», но общих настроек с точной сферой нет (404). [ShopModeX.fromServer] даёт null — режим не применяется.
+  static const groceryNoSettings = 'grocery?';
+
   /// Выбранный режим; null — не выбирали. Старая настройка «Размеры и цвета при продаже» (shop.clothing = 1) — режим «Одежда».
   static Future<ShopMode?> read(AppDatabase db) async {
     final m = ShopModeX.parse(await db.getSetting(modeKey));
@@ -190,6 +193,9 @@ class ShopModeSync {
           final st = doc is Map && doc['settings'] is Map ? doc['settings'] as Map : null;
           final d = st?[detailKey];
           if (d is String) detail = d;
+        } on ApiException catch (e) {
+          // 2026-12-13: 404 — общих настроек у компании нет: «Продукты» только показываем, режим на телефоне не меняем (404 бывает и временным)
+          return e.status == 404 ? (base: groceryNoSettings, detail: null) : null;
         } catch (_) {
           // 2026-11-22: общих настроек не прочитать — НЕ применяем «голую» grocery (иначе Базар/Автозапчасти/Хозтовары на миг слетали бы в «Продукты»)
           return null;

@@ -121,6 +121,7 @@ void main() {
     await loginAs('standard@nur.kg');
     expect(prefs().shop, ShopMode.grocery);
     expect(prefs().shopChosen, isFalse);
+    expect(prefs().shopShown, isTrue, reason: '«Продукты» с сервера видны на главной, а не «Не выбран»'); // 2026-12-13
 
     await loginAs('hozmag@nur.kg'); // без выхода: данные прошлого аккаунта стираются
     expect(prefs().shop, ShopMode.hardware);
@@ -128,6 +129,7 @@ void main() {
 
     await c.read(sessionProvider.notifier).logout();
     expect(prefs().shopChosen, isFalse, reason: 'после выхода сфера прошлого аккаунта не остаётся');
+    expect(prefs().shopShown, isFalse);
     await loginAs('autoparts@nur.kg');
     expect(prefs().shop, ShopMode.autoparts);
 

@@ -140,7 +140,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
     final shown = views.where(match).toList();
     // 2026-12-11 (живая проверка): на главной «Режим магазина: Не выбран», а здесь «Продукты · ваша сфера» (профиль сервера по умолчанию). Пока сфера
     // не выбрана, «ваша сфера» не пишем — вместо этого подсказка выбрать сферу.
-    final sphereChosen = ref.watch(prefsProvider.select((x) => x.shopChosen));
+    final sphereChosen = ref.watch(prefsProvider.select((x) => x.shopShown));
     final mine = sphereChosen ? companyGroup(snap.company) : '';
     final order = <String>[];
     for (final v in shown) {

@@ -1589,7 +1589,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
         ),
         const SuppliersCachedBar(),
         if (_scanning) _cameraBox(),
-        _ModeReceiveBanner(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopChosen),
+        _ModeReceiveBanner(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopShown),
         if (_autoparts) _partBlock(l),
         const ReceiveWideHeader(),
         Expanded(
@@ -1736,7 +1736,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
             ),
             if (_scanning) _cameraBox(),
             // 2026-10-31 (режим магазина): подсказка приёмки под режим — размеры / срок годности / единицы
-            _ModeReceiveBanner(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopChosen),
+            _ModeReceiveBanner(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopShown),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
               child: Row(

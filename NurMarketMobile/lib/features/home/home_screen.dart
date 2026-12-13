@@ -285,7 +285,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // 2026-10-29 (аудит мобилки, п. 5): плашка следит за связью сама (ApiClient.link) и уходит, когда связь вернулась
           // 2026-10-29 (полная изоляция аккаунтов): загрузка данных этого аккаунта и неотправленные продажи других аккаунтов
           // 2026-10-31 (владелец: «режимы должны отличаться в интерфейсе»): режим магазина виден на главной — значок, цвет, название
-          Padding(padding: const EdgeInsets.only(top: 12), child: _ShopModeChip(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopChosen)),
+          Padding(padding: const EdgeInsets.only(top: 12), child: _ShopModeChip(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopShown)),
           const AccountLoadBanner(margin: EdgeInsets.only(top: 10)),
           LinkBanner(force: shift.error != null, dataAt: shift.fetchedAt, detail: l.offlineWorking, margin: const EdgeInsets.only(top: 10)),
           // 2026-11-01 (обновление через GitHub): «Доступна версия X»; пока в чеке есть позиции (идёт продажа) — не показывается
@@ -293,6 +293,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const PaidGraceNotice(), // 2026-12-13: «функции ещё работают до …» — только владельцу и администратору
           const SizedBox(height: 14),
           GridView(
+            padding: EdgeInsets.zero, // 2026-12-13: без этого сетка добавляла сверху отступ строки состояния — пустота под «Режимом магазина»
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: tileExtent),
