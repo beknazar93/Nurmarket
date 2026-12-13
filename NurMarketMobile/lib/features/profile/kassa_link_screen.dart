@@ -8,10 +8,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../core/link/kassa_link.dart';
+import '../../core/link/pc_products.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/util/ui.dart';
 import '../../l10n/app_localizations.dart';
+import '../admin/pc_saved_dialog.dart';
 import '../scan/cam_label.dart';
 
 // 2026-10-27: экран «Связь с кассой» (М-П1): сопряжение с кассой по QR, состояние связи, смена на кассе, «Проверить связь»,
@@ -79,13 +81,17 @@ const kassaQrPhotoRequest = '\u0000photo';
 class KassaLinkScreen extends ConsumerStatefulWidget {
   /// [link] — только для тестов (по умолчанию общая связь приложения).
   final KassaLink? link;
-  const KassaLinkScreen({super.key, this.link});
+
+  /// Только для тестов: операции «товар через ПК».
+  final PcProductTracker? pcTracker;
+  const KassaLinkScreen({super.key, this.link, this.pcTracker});
   @override
   ConsumerState<KassaLinkScreen> createState() => _KassaLinkScreenState();
 }
 
 class _KassaLinkScreenState extends ConsumerState<KassaLinkScreen> {
   late final link = widget.link ?? KassaLink.instance;
+  late final PcProductTracker pcTracker = widget.pcTracker ?? PcProductTracker.instance;
   bool _busy = false;
 
   @override
@@ -99,6 +105,17 @@ class _KassaLinkScreenState extends ConsumerState<KassaLinkScreen> {
     await link.ensureLoaded();
     // 2026-10-27: при входе на экран связь проверяется сама (без поиска по подсети — он по кнопке)
     if (mounted && link.isPaired) await link.check(discover: false);
+    if (mounted) unawaited(_refreshPc());
+  }
+
+  /// 2026-12-13 (товары через ПК без интернета): спросить ПК, что стало с отданными ему товарами; отправленные уже на сервере — подтянуть в каталог телефона.
+  Future<void> _refreshPc() async {
+    try {
+      final sent = await pcTracker.refresh();
+      if (sent > 0 && mounted) await ref.read(catalogRepoProvider).sync();
+    } catch (_) {
+      // ПК не в сети или каталог не обновился — статусы прежние, повтор по кнопке «Проверить связь»
+    }
   }
 
   Future<void> _scanQr() async {
@@ -301,7 +318,7 @@ class _KassaLinkScreenState extends ConsumerState<KassaLinkScreen> {
                               ),
                               if (paired && link.kassaName.isNotEmpty)
                                 Text(l.klKassaName(link.kassaName), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                              if (paired && link.shiftOpen != null)
+                              if (paired && link.shiftOpen != null && !link.peerIsOwner)
                                 Text(link.shiftOpen! ? l.klShiftOpen : l.klShiftClosed, style: TextStyle(fontSize: 12.5, color: pal.textSoft)),
                             ],
                           ),
@@ -331,7 +348,12 @@ class _KassaLinkScreenState extends ConsumerState<KassaLinkScreen> {
               if (paired) ...[
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: btn),
-                  onPressed: busy ? null : () => link.check(),
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          await link.check();
+                          unawaited(_refreshPc());
+                        },
                   icon: const Icon(Icons.sync_rounded),
                   label: Text(l.klCheckNow),
                 ),
@@ -341,6 +363,7 @@ class _KassaLinkScreenState extends ConsumerState<KassaLinkScreen> {
                   onPressed: _busy ? null : _disconnect,
                   child: Text(l.klDisconnect),
                 ),
+                PcOpsPanel(tracker: pcTracker), // 2026-12-13: товары, отданные ПК без интернета, и их статус
                 const SizedBox(height: 12),
                 pairBlock,
               ],

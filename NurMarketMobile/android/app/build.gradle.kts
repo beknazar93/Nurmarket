@@ -43,7 +43,9 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // ТЗ мобильного приложения, раздел 1: минимальный Android — 8.0 (API 26).
-        minSdk = 26
+        // 2026-12-13: снижено до 7.0 (API 24) по решению владельца — режим кассы для терминалов
+        // Sunmi T2 Mini (Android 7.1.1); функции, требующие API 26+, на старых аппаратах выключаются.
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -81,4 +83,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // 2026-12-13 («Скан sunmi не работает»): камера окна SCAN терминала Sunmi читает коды сама (SunmiCameraScanner.kt) той же библиотекой,
+    // что уже входит в приложение через mobile_scanner 7.4.2 (встроенная модель, без Google Play Services и интернета). У плагина она объявлена
+    // как implementation — приложению не видна, поэтому объявлена и здесь, версия та же (17.3.0). Новых библиотек в сборку не попадает.
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 }

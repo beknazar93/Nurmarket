@@ -35,6 +35,7 @@ import 'receive_units.dart';
 import 'unit_picker.dart' show qtyErrorText;
 import '../../core/units.dart';
 import 'stock_repository.dart';
+import '../marketplace/paid_tool_ui.dart';
 import '../scan/smart_camera.dart';
 
 /// Склад кассира (Т7): остатки, «Приёмка сканером», «Ревизия». Цены и новые товары меняет администратор.
@@ -185,10 +186,10 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                 child: FilledButton.icon(
                   onPressed: () {
                     Navigator.pop(c);
-                    context.push('/admin/purchase');
+                    openGated(context, '/admin/purchase'); // 2026-12-13: «Заказ поставщику» — модуль «Закупки», как на кассе
                   },
                   icon: const Icon(Icons.local_shipping_outlined),
-                  label: Text(l.supplierOrder),
+                  label: PaidLockLabel(route: '/admin/purchase', child: Text(l.supplierOrder)),
                 ),
               );
             },
@@ -291,14 +292,25 @@ class _StockScreenState extends ConsumerState<StockScreen> {
       return e;
     }
 
-    final list = await db.searchProducts(_q.text, category: _category, limit: _limit + 1, extra: extra);
-    final total = more ? _total : await db.countProducts(_q.text, category: _category, extra: extra);
+    // 2026-12-10 (аудит, быстродействие): подгрузка — только следующая страница (OFFSET) и дописывание, а не перечитывание всего окна
+    final base = _list;
+    final list = more
+        ? await db.searchProducts(_q.text, category: _category, limit: _page + 1, offset: base.length, extra: extra)
+        : await db.searchProducts(_q.text, category: _category, limit: _limit + 1, extra: extra);
+    // 2026-12-10 (аудит, быстродействие): весь результат уместился в окно — счётчик равен длине списка, второй проход по таблице (COUNT) не нужен
+    final total = more ? _total : (list.length <= _limit ? list.length : await db.countProducts(_q.text, category: _category, extra: extra));
     final health = _q.text.trim().isEmpty && _category == null && !more ? await _healthSql(db) : null;
     final packs = more ? null : await PackageStore.read(db);
     if (!mounted || seq != _seq) return; // пришёл более новый запрос — этот ответ устарел
+    if (more && !identical(base, _list)) return; // список успели заменить — страница устарела
     setState(() {
-      _hasMore = list.length > _limit;
-      _list = _hasMore ? list.sublist(0, _limit) : list;
+      if (more) {
+        _hasMore = list.length > _page;
+        _list = [...base, ...(_hasMore ? list.sublist(0, _page) : list)];
+      } else {
+        _hasMore = list.length > _limit;
+        _list = _hasMore ? list.sublist(0, _limit) : list;
+      }
       _total = total;
       if (health != null) _health = health;
       if (packs != null) _packs = packs;
@@ -425,71 +437,16 @@ class _StockScreenState extends ConsumerState<StockScreen> {
     final pal = context.pal;
     // 2026-10-26 (живой аудит, П7, В-3): плавающая «Новый товар» убрана — она перекрывала строки списка (касание по
     // товару открывало создание), а плитка «Новый товар» уже есть над поиском.
-    return Column(
-      children: [
-        ScreenTitle(l.tabStock, back: false),
+    // 2026-12-10 (аудит, адаптивность): на низком экране или при крупном шрифте (320×640 при ×1,5 — «высота / шрифт» < 560) шапка с плитками,
+    // поиском и фильтрами съедала всю высоту, и список товаров не помещался. Тогда шапка едет первой строкой самого списка и прокручивается с ним.
+    // 2026-12-11 (живая проверка): шапка (плитки действий, фильтры, полоса остатков) теперь ВСЕГДА едет первой строкой списка и прокручивается
+    // с ним — в портрете она занимала ~60 % экрана, в альбоме — весь экран. Закреплены только поиск и плашка «Остатки на ЧЧ:ММ».
+    // В альбоме (высота < 500) плитки действий — одним рядом, заголовок «Склад» убран (вкладка видна в боковой панели).
+    final land = isLandscapeCompact(context);
+    final pinned = <Widget>[
         const LinkBanner(catalog: true, margin: EdgeInsets.fromLTRB(16, 0, 16, 8)), // 2026-10-29 (аудит, п. 5): «Остатки на ЧЧ:ММ»
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: Panel(
-                  color: T.accent,
-                  onTap: () => context.push('/stock/receive'),
-                  child: Row(
-                    children: [
-                      Icon(Icons.add_rounded, color: context.pal.action),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l.receiveByScanner,
-                          style: const TextStyle(fontWeight: FontWeight.w800, color: T.navy),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Panel(
-                  onTap: () => context.push('/stock/audit'),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.fact_check_outlined),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(l.audit, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        // 13.10, владелец: «на складе нет создания товара и массовой загрузки товара» (и умная камера — Т9).
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: _StockAction(icon: Icons.add_box_outlined, text: l.newProduct, onTap: () => context.push('/admin/new-product')),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _StockAction(icon: Icons.upload_file_rounded, text: l.bulkImport, onTap: () => context.push('/stock/import')),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _StockAction(icon: Icons.photo_camera_rounded, text: l.smartCam, onTap: () => context.push('/admin/smartcam')),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          padding: EdgeInsets.fromLTRB(16, land ? 4 : 0, 16, 6),
           // 2026-11-26 (владелец: «на складе поиск сканером и по виду»): рядом с поиском по названию — сканер штрихкода и поиск по фото
           child: Row(
             children: [
@@ -521,6 +478,86 @@ class _StockScreenState extends ConsumerState<StockScreen> {
             ],
           ),
         ),
+    ];
+    final header = <Widget>[
+        if (land)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: Row(
+              children: [
+                Expanded(child: _StockAction(icon: Icons.add_rounded, text: l.receiveByScanner, accent: true, onTap: () => context.push('/stock/receive'))),
+                const SizedBox(width: 6),
+                Expanded(child: _StockAction(icon: Icons.fact_check_outlined, text: l.audit, lockRoute: '/stock/audit', onTap: () => openGated(context, '/stock/audit'))),
+                const SizedBox(width: 6),
+                Expanded(child: _StockAction(icon: Icons.add_box_outlined, text: l.newProduct, onTap: () => context.push('/admin/new-product'))),
+                const SizedBox(width: 6),
+                Expanded(child: _StockAction(icon: Icons.upload_file_rounded, text: l.bulkImport, lockRoute: '/stock/import', onTap: () => openGated(context, '/stock/import'))),
+                const SizedBox(width: 6),
+                Expanded(child: _StockAction(icon: Icons.photo_camera_rounded, text: l.smartCam, onTap: () => context.push('/admin/smartcam'))),
+              ],
+            ),
+          )
+        else ...[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Panel(
+                  color: T.accent,
+                  onTap: () => context.push('/stock/receive'),
+                  child: Row(
+                    children: [
+                      Icon(Icons.add_rounded, color: context.pal.action),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l.receiveByScanner,
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: T.navy),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Panel(
+                  onTap: () => openGated(context, '/stock/audit'), // 2026-12-13: «Ревизия» — отдельный модуль, как на кассе
+                  child: Row(
+                    children: [
+                      const Icon(Icons.fact_check_outlined),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: PaidLockLabel(route: '/stock/audit', child: Text(l.audit, style: const TextStyle(fontWeight: FontWeight.w800))),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // 13.10, владелец: «на складе нет создания товара и массовой загрузки товара» (и умная камера — Т9).
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: _StockAction(icon: Icons.add_box_outlined, text: l.newProduct, onTap: () => context.push('/admin/new-product')),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _StockAction(icon: Icons.upload_file_rounded, text: l.bulkImport, lockRoute: '/stock/import', onTap: () => openGated(context, '/stock/import')),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _StockAction(icon: Icons.photo_camera_rounded, text: l.smartCam, onTap: () => context.push('/admin/smartcam')),
+              ),
+            ],
+          ),
+        ),
+        ],
         if (const {'sizes', 'weight', 'units', 'expiry', 'zero', 'minus', 'noprice', 'nocode'}.contains(_filter))
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
@@ -580,6 +617,12 @@ class _StockScreenState extends ConsumerState<StockScreen> {
               },
             ),
           ),
+    ];
+    return MaxWidthBody(
+      child: Column(
+      children: [
+        if (!land) ScreenTitle(l.tabStock, back: false),
+        ...pinned,
         Expanded(
           child: RefreshIndicator(
             onRefresh: () async {
@@ -595,14 +638,17 @@ class _StockScreenState extends ConsumerState<StockScreen> {
               onNotification: _onScroll,
               child: ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                itemCount: _list.length + 2,
+                padding: const EdgeInsets.fromLTRB(0, 4, 0, 16), // у шапки свои отступы 16 — боковые отступы строк ниже
+                itemCount: _list.length + 3,
                 separatorBuilder: (_, _) => const SizedBox(height: 6),
                 itemBuilder: (c, i) {
+                  if (i == 0) return Column(children: header);
+                  i -= 1;
+                  Widget pad(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w);
                   // 2026-10-31: первая строка списка — «Показано N из M» / «Товаров: M» (M — по базе телефона, не по окну) и «Обновить каталог»;
                   // она прокручивается вместе со списком и не отнимает высоту у экрана
                   if (i == 0) {
-                    return Wrap(
+                    return pad(Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
@@ -616,11 +662,11 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                           label: Text(l.catalogRefresh),
                         ),
                       ],
-                    );
+                    ));
                   }
                   i -= 1;
                   if (i == _list.length) {
-                    return Padding(
+                    return pad(Padding(
                       padding: const EdgeInsets.all(12),
                       child: Column(
                         children: [
@@ -633,11 +679,11 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                           const SizedBox(height: 40),
                         ],
                       ),
-                    );
+                    ));
                   }
                   final p = _list[i];
                   final color = p.quantity <= 0 ? T.danger : (isLowStock(p.quantity, p.minQuantity) ? T.warn : null);
-                  return Panel(
+                  return pad(Panel(
                     // 13.10, владелец: «кнопку удалить товар добавь» — нажатие на товар: действия с ним
                     // 2026-10-22 (мобилка, админ): владелец — «нельзя редактировать товары на складе». С правом «Склад» —
                     // сразу карточка товара (правка, остаток документом, обучение камеры и удаление — в её меню).
@@ -683,13 +729,14 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                         ),
                       ],
                     ),
-                  );
+                  ));
                 },
               ),
             ),
           ),
         ),
       ],
+      ),
     );
   }
 }
@@ -1135,9 +1182,25 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
   bool _done = false;
   final _q = TextEditingController();
 
+  // 2026-12-11 (аудит 11.12, оптимизация): ревизия «Весь склад» больше не читает весь каталог в память (было searchProducts(limit: 1000000)) —
+  // товары подгружаются страницами по [_pageSize] при прокрутке (LIMIT/OFFSET, как «Продажа» и «Склад»); всего — счётом из базы. Посчитанные
+  // товары (в том числе из черновика и по скану) держатся в [_known], чтобы разница и суммы считались без чтения остальных.
+  static const _pageSize = 200;
+  final Map<String, Product> _known = {};
+  int _total = 0;
+  int _offset = 0;
+  bool _more = false;
+  bool _loadingMore = false;
+  int _loadGen = 0;
+  Timer? _queryTimer;
+  final _scroll = ScrollController();
+
+  static Expression<bool> _notService($ProductsTable p) => p.isService.equals(false);
+
   /// 2026-10-22 (мобилка, деньги): черновик пересчёта — на телефоне до проведения (закрыли экран, позвонили — не пропадёт).
   static const _draftKey = 'audit.draft';
   Map<String, dynamic>? _draft;
+  bool _draftLoaded = false; // 2026-12-13: черновик прочитан (закрытая «Ревизия» без черновика показывает «подключается отдельно»)
   Timer? _saveTimer;
 
   @override
@@ -1145,20 +1208,27 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
     super.initState();
     final db = ref.read(databaseProvider);
     db.categories().then((c) => mounted ? setState(() => _categories = c) : null);
-    db.getSetting(_draftKey).then((raw) {
-      if (raw == null || raw.isEmpty || !mounted) return;
-      try {
-        final m = (jsonDecode(raw) as Map).cast<String, dynamic>();
-        if ((m['counted'] as Map?)?.isNotEmpty ?? false) setState(() => _draft = m);
-      } catch (_) {
-        // испорченный черновик — без него
-      }
-    });
+    db
+        .getSetting(_draftKey)
+        .then((raw) {
+          if (raw == null || raw.isEmpty || !mounted) return;
+          try {
+            final m = (jsonDecode(raw) as Map).cast<String, dynamic>();
+            if ((m['counted'] as Map?)?.isNotEmpty ?? false) setState(() => _draft = m);
+          } catch (_) {
+            // испорченный черновик — без него
+          }
+        })
+        .whenComplete(() {
+          if (mounted) setState(() => _draftLoaded = true);
+        });
   }
 
   @override
   void dispose() {
     _saveTimer?.cancel();
+    _queryTimer?.cancel();
+    _scroll.dispose();
     for (final c in _ctrls.values) {
       c.dispose();
     }
@@ -1174,21 +1244,77 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
   }
 
   Future<void> _start(String? category, {Map<String, double>? counted}) async {
-    // 2026-10-22: без предела 2000 — ревизия «Весь склад» видит все товары.
-    final list = (await ref.read(databaseProvider).searchProducts('', category: category, limit: 1000000)).where((p) => !p.isService).toList();
+    final db = ref.read(databaseProvider);
+    _category = category;
+    _total = await db.countProducts('', category: category, extra: _notService);
+    // посчитанные товары из черновика — сразу в память (их может не быть в первой странице)
+    if (counted != null && counted.isNotEmpty) _known.addAll(await db.productsByIds(counted.keys));
+    _products = [];
+    _offset = 0;
+    await _loadPage();
     if (!mounted) return;
     setState(() {
-      _category = category;
-      _products = list;
       _started = true;
       if (counted != null) {
         _counted.addAll(counted);
-        for (final p in list) {
-          final v = counted[p.id];
-          if (v != null) _ctrlFor(p).text = qtyText(v);
+        for (final id in counted.keys) {
+          final v = counted[id];
+          if (v != null && _known[id] != null) _ctrlFor(_known[id]!).text = qtyText(v);
         }
       }
     });
+  }
+
+  /// Следующая страница списка по текущему поиску и фильтру. Фильтр «Не проверены» пропускает уже посчитанные, пока не наберётся хоть сколько-то строк.
+  Future<void> _loadPage() async {
+    final gen = _loadGen;
+    final db = ref.read(databaseProvider);
+    final query = _q.text.trim();
+    final fresh = <Product>[];
+    var more = true;
+    var guard = 0;
+    while (more && fresh.length < 30 && guard++ < 50) {
+      final rows = await db.searchProducts(query, category: _category, limit: _pageSize, offset: _offset, extra: _notService);
+      if (gen != _loadGen || !mounted) return; // поиск или фильтр сменились, пока читали
+      _offset += rows.length;
+      more = rows.length == _pageSize;
+      for (final p in rows) {
+        _known[p.id] = p;
+        if (_filter == 'unchecked' && _counted.containsKey(p.id)) continue;
+        fresh.add(p);
+      }
+      if (_filter != 'unchecked') break; // обычная страница — одним чтением
+    }
+    if (!mounted) return;
+    setState(() {
+      _products.addAll(fresh);
+      _more = more;
+    });
+  }
+
+  /// Поиск или фильтр сменились — список читается заново с начала.
+  Future<void> _reloadList() async {
+    _loadGen++;
+    _offset = 0;
+    setState(() {
+      _products = [];
+      _more = false;
+    });
+    if (_filter == 'diff') return; // «Расхождения» — только посчитанные, они уже в памяти
+    await _loadPage();
+  }
+
+  void _onQuery() {
+    _queryTimer?.cancel();
+    _queryTimer = Timer(const Duration(milliseconds: 250), _reloadList);
+    setState(() {});
+  }
+
+  void _onScroll() {
+    if (!_more || _loadingMore || !_scroll.hasClients) return;
+    if (_scroll.position.extentAfter > 800) return;
+    _loadingMore = true;
+    _loadPage().whenComplete(() => _loadingMore = false);
   }
 
   Future<void> _scan() async {
@@ -1199,6 +1325,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
       final hit = await receiveScanHit(ref.read(databaseProvider), code); // 13.10: и UPC-A ↔ EAN-13; 2026-10-26: и упаковка
       final p = hit?.product;
       if (p == null) continue;
+      _known[p.id] = p;
       if (!_products.any((x) => x.id == p.id)) _products.insert(0, p);
       _counted[p.id] = (_counted[p.id] ?? 0) + hit!.qty;
       _ctrlFor(p).text = qtyText(_counted[p.id]!);
@@ -1207,22 +1334,22 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
     _saveDraftSoon();
   }
 
-  TextEditingController _ctrlFor(Product p) => _ctrls.putIfAbsent(p.id, () => TextEditingController());
+  TextEditingController _ctrlFor(Product p) => _ctrls.putIfAbsent(p.id, () => TextEditingController(text: _counted[p.id] == null ? null : qtyText(_counted[p.id]!)));
 
   /// 2026-10-30 (ревизия в деньгах): закупка и суммы — только владельцу, администратору и тому, кому открыты «Настройки».
   bool get _money => ref.read(sessionProvider)?.canSeePurchase ?? false;
 
   /// Посчитанные позиции с ценами — для денежных итогов и окна завершения.
   List<AuditLine> _auditLines() => [
-    for (final p in _products)
-      if (_counted[p.id] != null) AuditLine.of(p, _counted[p.id]!),
+    for (final e in _counted.entries)
+      if (_known[e.key] != null) AuditLine.of(_known[e.key]!, e.value),
   ];
 
   /// 2026-10-22 (мобилка, деньги, К-10): «Провести ревизию» — акт и проведение, как на ПК (остатки = пересчитанным).
   Future<void> _send() async {
     final l = context.l;
     if (_busy) return;
-    final diffs = _products.where((p) => _counted[p.id] != null && (_counted[p.id]! - p.quantity).abs() > 0.0001).length;
+    final diffs = _counted.entries.where((e) => _known[e.key] != null && (e.value - _known[e.key]!.quantity).abs() > 0.0001).length;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -1291,6 +1418,9 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
   Widget build(BuildContext context) {
     final l = context.l;
     final pal = context.pal;
+    // 2026-12-13: «Ревизия» — отдельный модуль, как на кассе. Закрыта: новый пересчёт не начать, но незаконченный черновик можно завершить
+    final revisionLocked = !_started && PaidTools.isLocked(PaidTool.whRevision);
+    if (revisionLocked && _draftLoaded && _draft == null) return const ToolLockedScreen(tool: PaidTool.whRevision);
     if (!_started) {
       return Scaffold(
         appBar: ScreenTitle(l.audit, subtitle: l.chooseWhatToCount),
@@ -1311,12 +1441,13 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                   ),
                 ),
               ),
-            Panel(
-              onTap: () => _start(null),
-              child: Text(l.allStock, style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
+            if (!revisionLocked)
+              Panel(
+                onTap: () => _start(null),
+                child: Text(l.allStock, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
             const SizedBox(height: 8),
-            for (final c in _categories)
+            for (final c in revisionLocked ? const <String>[] : _categories)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Panel(
@@ -1330,25 +1461,25 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
     }
     final showMoney = ref.watch(sessionProvider.select((s) => s?.canSeePurchase ?? false)); // 2026-10-30
     final q = _q.text.trim().toLowerCase();
-    final shown = _products.where((p) {
-      final c = _counted[p.id];
-      // 2026-10-22: поиск по названию, штрихкоду, артикулу
-      if (q.isNotEmpty && !p.searchKey.contains(q) && !(p.barcode ?? '').contains(q)) return false;
-      return switch (_filter) {
-        'unchecked' => c == null,
-        'diff' => c != null && (c - p.quantity).abs() > 0.0001,
-        _ => true,
-      };
-    }).toList();
+    // 2026-12-11: «Расхождения» — из посчитанных (они все в памяти); остальные списки — подгруженные страницы (поиск и фильтр «Не проверены» уже учтены в чтении)
+    final shown = _filter == 'diff'
+        ? (_counted.entries
+              .map((e) => _known[e.key])
+              .whereType<Product>()
+              .where((p) => (_counted[p.id]! - p.quantity).abs() > 0.0001)
+              .where((p) => q.isEmpty || p.searchKey.contains(q) || (p.barcode ?? '').contains(q))
+              .toList()
+            ..sort((a, b) => a.name.compareTo(b.name)))
+        : (_filter == 'unchecked' ? _products.where((p) => _counted[p.id] == null).toList() : _products);
     // 2026-10-22: выход с непроведённым пересчётом — с вопросом (черновик и так сохранён).
     return LeaveGuard(ask: () => _counted.isNotEmpty && !_done, child: Scaffold(
       appBar: ScreenTitle(
         '${l.audit} · ${_category ?? l.allStock}',
-        subtitle: l.checkedOf(_counted.length, _products.length),
+        subtitle: l.checkedOf(_counted.length, _total),
         actions: [
           IconButton.filled(
             tooltip: l.a11yScanner, // 2026-10-26 (живой аудит, П7): подпись для TalkBack
-            style: IconButton.styleFrom(backgroundColor: T.navy),
+            style: IconButton.styleFrom(backgroundColor: context.pal.heroBg, side: BorderSide(color: context.pal.heroBorder)), // 2026-12-11: тёмная тема — не T.navy (= фон окна)
             onPressed: _scan,
             icon: const Icon(Icons.qr_code_scanner_rounded, color: T.accent),
           ),
@@ -1359,7 +1490,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: LinearProgressIndicator(
-              value: _products.isEmpty ? 0 : _counted.length / _products.length,
+              value: _total <= 0 ? 0 : (_counted.length / _total).clamp(0.0, 1.0),
               minHeight: 6,
               borderRadius: BorderRadius.circular(3),
               color: T.accent,
@@ -1376,7 +1507,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                   width: 170,
                   child: TextField(
                     controller: _q,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => _onQuery(),
                     decoration: InputDecoration(
                       isDense: true,
                       prefixIcon: const Icon(Icons.search_rounded, size: 18),
@@ -1392,14 +1523,23 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                       label: Text(label),
                       selected: _filter == v,
                       labelStyle: TextStyle(color: _filter == v ? pal.onAction : pal.text, fontWeight: FontWeight.w600), // 2026-11-05 (М6-11)
-                      onSelected: (_) => setState(() => _filter = v),
+                      onSelected: (_) {
+                        setState(() => _filter = v);
+                        _reloadList();
+                      },
                     ),
                   ),
               ],
             ),
           ),
           Expanded(
-            child: ListView.builder(
+            child: NotificationListener<ScrollNotification>(
+             onNotification: (_) {
+              _onScroll();
+              return false;
+             },
+             child: ListView.builder(
+              controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               itemCount: shown.length,
               itemBuilder: (c, i) {
@@ -1459,6 +1599,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                   ),
                 );
               },
+            ),
             ),
           ),
         ],
@@ -1604,23 +1745,30 @@ class _StockAction extends StatelessWidget {
   final IconData icon;
   final String text;
   final VoidCallback onTap;
-  const _StockAction({required this.icon, required this.text, required this.onTap});
+  final bool accent; // 2026-12-11: «Приёмка сканером» в компактном ряду альбомного вида — жёлтая плитка
+  final String? lockRoute; // 2026-12-13: платный раздел — у подписи замок, пока он закрыт
+  const _StockAction({required this.icon, required this.text, required this.onTap, this.accent = false, this.lockRoute});
   @override
   Widget build(BuildContext context) => Panel(
+    color: accent ? T.accent : null,
     onTap: onTap,
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
     child: Column(
       children: [
         Icon(icon, color: context.pal.action),
         const SizedBox(height: 4),
-        Text(
-          text,
-          maxLines: 2,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.15),
-        ),
+        lockRoute == null
+            ? _label()
+            : PaidLockLabel(route: lockRoute!, child: _label()),
       ],
     ),
+  );
+
+  Widget _label() => Text(
+    text,
+    maxLines: 2,
+    textAlign: TextAlign.center,
+    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.15, color: accent ? T.navy : null),
   );
 }
 

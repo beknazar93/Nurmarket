@@ -193,7 +193,7 @@ class ScaleRulesLoader {
       // нет связи — остаются прежние правила
     }
     try {
-      final shared = await api.get(sharedPath, timeout: const Duration(seconds: 6));
+      final shared = await api.getShared(sharedPath, timeout: const Duration(seconds: 8)).timeout(const Duration(seconds: 6)); // 2026-12-11: общий запрос при входе
       final settings = shared is Map && shared['settings'] is Map ? shared['settings'] as Map : null;
       final pref = settings?[sharedKey];
       if (pref is Map) {
@@ -206,6 +206,7 @@ class ScaleRulesLoader {
 
   /// Записать префиксы для всех телефонов компании (окно «Этикетки весов» сканера).
   static Future<void> savePrefixes(AppDatabase db, ApiClient api, Set<String> amount, Set<String> weight) async {
+    api.forgetShared(sharedPath); // 2026-12-11
     await api.patch(sharedPath, body: {
       sharedKey: {'amount': amount.toList()..sort(), 'weight': weight.toList()..sort()},
     });

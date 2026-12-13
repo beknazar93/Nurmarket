@@ -7,6 +7,8 @@ class QuickPayPreset {
   final PayMethod method;
 
   /// Получено наличными; null — «ровно» (без сдачи).
+  /// 2026-12-13 (пакет Б): у [PayMethod.mixed] — НАЛИЧНАЯ ЧАСТЬ чека (безнал = итог − она, сдачи нет); null — экран откроется для ввода частей
+  /// и сам не оплатит (даже при [auto] = true): смешанную без суммы наличных провести нельзя. Кнопка «Смешанно»: `QuickPayPreset(method: PayMethod.mixed, auto: false)`.
   final double? received;
   final Client? client;
   final DateTime? debtDue;

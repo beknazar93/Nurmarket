@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -235,6 +236,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
     final l = context.l;
     final amount = TextEditingController(text: d.debt.toStringAsFixed(d.debt == d.debt.roundToDouble() ? 0 : 2));
     var method = 'cash';
+    final nonCash = TextEditingController(); // 2026-12-11: «Смешанная» — сколько из общей суммы безналом
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -243,6 +245,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
           final got = parseNum(amount.text) ?? 0;
           final toDebt = got > d.debt ? d.debt : got;
           final change = method == 'cash' && got > d.debt ? roundMoney(got - d.debt) : 0.0;
+          final mixed = method == 'mixed';
+          final split = mixed ? debtMixedSplit(got, parseNum(nonCash.text) ?? 0, d.debt) : null;
           return AlertDialog(
             title: Text(d.name),
             content: Column(
@@ -258,16 +262,36 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                   decoration: InputDecoration(labelText: method == 'cash' ? l.received : l.amount),
                   onChanged: (_) => set(() {}),
                 ),
+                if (mixed) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('debtMixedNonCash'),
+                    controller: nonCash,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [numberLimit(NumKind.money)],
+                    decoration: InputDecoration(labelText: l.payDebtMixedNonCash),
+                    onChanged: (_) => set(() {}),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 SegmentedButton<String>(
                   segments: [
                     ButtonSegment(value: 'cash', label: Text(l.cash)),
                     ButtonSegment(value: 'transfer', label: Text(l.card)),
+                    ButtonSegment(value: 'mixed', label: Text(l.mixed)), // 2026-12-11: «Наличные + безнал» одной оплатой, как в кассе
                   ],
                   selected: {method},
                   onSelectionChanged: (s) => set(() => method = s.first),
                 ),
-                if (got > 0) ...[
+                // 2026-12-11 (ревью денег, п. 4): красная ошибка — только когда безнал уже вводили; до этого поле просто пустое
+                if (mixed && got > 0 && (split != null || nonCash.text.trim().isNotEmpty))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: split != null
+                        ? Text(l.payDebtMixedSplit(money(split.cash), money(split.non)), key: const Key('debtMixedSplit'), style: const TextStyle(fontWeight: FontWeight.w700))
+                        : Text(l.payDebtMixedBad, key: const Key('debtMixedBad'), style: TextStyle(color: context.pal.danger, fontSize: 12.5)),
+                  ),
+                if (got > 0 && !mixed) ...[
                   const SizedBox(height: 10),
                   Text(l.payDebtToDebt(money(toDebt)), style: const TextStyle(fontWeight: FontWeight.w700)),
                   if (change > 0)
@@ -281,7 +305,11 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.cancel)),
-              FilledButton(onPressed: method != 'cash' && got > d.debt + 0.004 ? null : () => Navigator.pop(c, true), child: Text(l.payDebt)),
+              FilledButton(
+                key: const Key('debtPayConfirm'),
+                onPressed: mixed ? (split == null ? null : () => Navigator.pop(c, true)) : (method != 'cash' && got > d.debt + 0.004 ? null : () => Navigator.pop(c, true)),
+                child: Text(l.payDebt),
+              ),
             ],
           );
         },
@@ -289,45 +317,130 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
     );
     final got = parseNum(amount.text);
     if (ok != true || got == null || got <= 0 || !mounted) return;
+    final mixedSplit = method == 'mixed' ? debtMixedSplit(got, parseNum(nonCash.text) ?? 0, d.debt) : null;
+    if (method == 'mixed' && mixedSplit == null) return; // кнопка в окне и так закрыта; страховка
     final sum = got > d.debt ? d.debt : got;
+    // 2026-12-11 (ревью денег, п. 4, как DuplicatePaymentWarning кассы): такая же оплата этого клиента была меньше 5 минут назад — спросить ещё раз
+    final warn = await _recentSamePayment(d, sum);
+    if (warn != null) {
+      if (!mounted || !await confirmAsk(context, title: d.name, message: warn, ok: l.payDebt, danger: false)) return;
+    }
+    if (!mounted) return;
     final change = method == 'cash' && got > d.debt ? roundMoney(got - d.debt) : 0.0;
     setState(() => _paying = true);
     try {
       // Ключ повтора — в репозитории, живёт до успеха: повтор после обрыва не проведёт деньги дважды.
-      await ref.read(opsRepoProvider).payDebt(clientId: d.clientId, amount: sum, method: method, shiftId: ref.read(shiftProvider).shift?.id);
+      if (mixedSplit != null) {
+        await ref.read(opsRepoProvider).payDebtMixed(
+          clientId: d.clientId,
+          cash: mixedSplit.cash,
+          nonCash: mixedSplit.non,
+          shiftId: ref.read(shiftProvider).shift?.id,
+          cashboxId: ref.read(shiftProvider).shift?.cashboxId,
+        );
+      } else {
+        await ref.read(opsRepoProvider).payDebt(
+          clientId: d.clientId,
+          amount: sum,
+          method: method,
+          shiftId: ref.read(shiftProvider).shift?.id,
+          cashboxId: ref.read(shiftProvider).shift?.cashboxId,
+        );
+      }
       Audit.log('cash', '${l.payDebtDone} · ${d.name}', amount: sum);
+      unawaited(_rememberPayment(d, sum));
       ref.read(shiftProvider.notifier).refresh();
       if (!mounted) return;
-      toast(context, '${l.payDebtDone}: ${money(sum)} ${l.som}${change > 0 ? ' · ${l.change}: ${money(change)} ${l.som}' : ''}');
+      toast(
+        context,
+        mixedSplit != null
+            ? l.payDebtMixedDone(l.payDebtMixedSplit(money(mixedSplit.cash), money(mixedSplit.non)))
+            : '${l.payDebtDone}: ${money(sum)} ${l.som}${change > 0 ? ' · ${l.change}: ${money(change)} ${l.som}' : ''}',
+      );
       // 2026-10-26 (живой аудит, П5): после оплаты долга — квитанция «Принято N, остаток M» с печатью, PDF и отправкой.
-      final left = debtLeftAfter(d.debt, sum);
-      final doc = debtReceiptDoc(
-        l,
-        ref.read(sessionProvider),
-        clientName: d.name,
-        phone: d.phone,
-        debtBefore: d.debt,
-        accepted: sum,
-        method: method,
-        change: change,
-      );
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => TapeDocScreen(
-            doc: doc,
-            title: l.debtReceiptTitle,
-            subtitle: d.name,
-            banner: _AcceptedBanner(l.debtReceiptAcceptedLine('${money(sum)} ${l.som}', '${money(left)} ${l.som}')),
-          ),
-        ),
-      );
+      await _showReceipt(d, accepted: sum, method: method, change: change, cashPart: mixedSplit?.cash, nonCashPart: mixedSplit?.non);
       if (!mounted) return;
       setState(() => _rows = null);
       await _load();
+    } on MixedDebtPartial catch (e) {
+      // наличная часть уже принята сервером — деньги повторно не брать; список обновляется, остаток видно сразу
+      Audit.log('cash', '${l.payDebtDone} (наличная часть; безнал ${e.unknown ? 'исход неизвестен' : 'не принят'}) · ${d.name}', amount: e.cashAccepted);
+      unawaited(_rememberPayment(d, e.cashAccepted));
+      ref.read(shiftProvider.notifier).refresh();
+      if (mounted) {
+        // 2026-12-11 (ревью денег, п. 2): обрыв/5xx — «исход неизвестен, сверьте остаток», а не «не принята»; ясный отказ — как раньше
+        final non = mixedSplit?.non ?? 0;
+        toast(
+          context,
+          e.unknown ? l.payDebtMixedUnknown(money(e.cashAccepted), money(non)) : '${l.payDebtMixedPartial(money(e.cashAccepted))} ${e.cause.message}',
+          error: true,
+        );
+        // 2026-12-11 (п. 3): на принятую наличную часть — квитанция, как у обычной оплаты долга наличными
+        await _showReceipt(d, accepted: e.cashAccepted, method: 'cash');
+        if (!mounted) return;
+        setState(() => _rows = null);
+        await _load();
+      }
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } finally {
       if (mounted) setState(() => _paying = false);
+    }
+  }
+
+  /// Квитанция об оплате долга: «Принято N, остаток M» с печатью, PDF и отправкой.
+  Future<void> _showReceipt(Debtor d, {required double accepted, required String method, double change = 0, double? cashPart, double? nonCashPart}) async {
+    final l = context.l;
+    final left = debtLeftAfter(d.debt, accepted);
+    final doc = debtReceiptDoc(
+      l,
+      ref.read(sessionProvider),
+      clientName: d.name,
+      phone: d.phone,
+      debtBefore: d.debt,
+      accepted: accepted,
+      method: method,
+      change: change,
+      cashPart: cashPart,
+      nonCashPart: nonCashPart,
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TapeDocScreen(
+          doc: doc,
+          title: l.debtReceiptTitle,
+          subtitle: d.name,
+          banner: _AcceptedBanner(l.debtReceiptAcceptedLine('${money(accepted)} ${l.som}', '${money(left)} ${l.som}')),
+        ),
+      ),
+    );
+  }
+
+  static const _recentKey = 'debt.recentPay';
+
+  /// 2026-12-11 (ревью денег, п. 4): последняя принятая оплата долга — клиент, сумма, время (настройка телефона, как журнал повторов кассы).
+  Future<void> _rememberPayment(Debtor d, double sum) async {
+    try {
+      await ref.read(databaseProvider).setSetting(_recentKey, jsonEncode({'c': d.clientId, 's': sum, 'at': DateTime.now().toIso8601String()}));
+    } catch (e) {
+      Audit.log('error', 'ops: _rememberPayment: $e');
+    }
+  }
+
+  /// Текст предупреждения, если такая же оплата этого клиента принята меньше 5 минут назад; null — повтора нет.
+  Future<String?> _recentSamePayment(Debtor d, double sum) async {
+    try {
+      final raw = await ref.read(databaseProvider).getSetting(_recentKey);
+      if (raw == null || raw.isEmpty) return null;
+      final m = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final at = DateTime.tryParse('${m['at']}');
+      if (m['c'] != d.clientId || at == null || ((m['s'] as num?)?.toDouble() ?? -1) != sum) return null;
+      if (DateTime.now().difference(at) > const Duration(minutes: 5)) return null;
+      if (!mounted) return null;
+      return context.l.payDebtSameRecent(money(sum), '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}');
+    } catch (e) {
+      Audit.log('error', 'ops: _recentSamePayment: $e');
+      return null;
     }
   }
 
@@ -340,7 +453,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
     final total = (_rows ?? []).fold<double>(0, (s, d) => s + d.debt);
     return Scaffold(
       appBar: ScreenTitle(l.debts, subtitle: _rows == null ? null : '${l.debtorsTotal}: ${money(total)} ${l.som}'),
-      body: _rows == null && _error != null
+      body: MaxWidthBody(child: _rows == null && _error != null
           ? _RetryBox(
               message: '${l.debtsLoadFailed}: $_error',
               onRetry: () {
@@ -389,7 +502,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                                   children: [
                                     Text(d.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                                     Text(
-                                      [d.phone, '${d.salesCount} ${l.check.toLowerCase()}'].where((x) => x.isNotEmpty).join(' · '),
+                                      [d.phone, l.checksCount(d.salesCount)].where((x) => x.isNotEmpty).join(' · '),
                                       style: TextStyle(fontSize: 12, color: pal.textSoft),
                                     ),
                                   ],
@@ -409,7 +522,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                     ),
                 ],
               ),
-            ),
+            )),
     );
   }
 }
@@ -1030,4 +1143,14 @@ class _DebtConcentration extends StatelessWidget {
   final back = part('bonus_return_per_som', 'bonus_return_left');
   final revert = part('bonus_revert_per_som', 'bonus_revert_left');
   return back <= 0 && revert <= 0 ? null : (back: back, revert: revert);
+}
+
+/// 2026-12-11 (смешанная оплата долга, как PayMixedAsync кассы): общая сумма [total] = наличные + безнал. Безнал — больше 0 и меньше общей суммы,
+/// общая сумма — не больше долга. Части считаются до копеек: наличные = общая − безнал. null — ввод неверный.
+({double cash, double non})? debtMixedSplit(double total, double nonCash, double debt) {
+  final t = (total * 100).round();
+  final n = (nonCash * 100).round();
+  if (t <= 0 || n <= 0 || n >= t) return null;
+  if (t > (debt * 100).round()) return null;
+  return (cash: (t - n) / 100, non: n / 100);
 }

@@ -233,7 +233,7 @@ void main() {
       await t.pumpWidget(app(const SaleScreen()));
       await settle(t);
       final l = ru();
-      expect(find.text(l.searchProduct), findsOneWidget, reason: 'режим не выбран — прежняя подсказка');
+      expect(find.text('Товар / штрихкод'), findsOneWidget, reason: 'режим не выбран — короткая подсказка в одну строку (2026-12-11)');
       for (final m in ShopMode.values) {
         await setMode(t, m);
         expect(find.text(m.searchHint(l)), findsOneWidget, reason: m.code);

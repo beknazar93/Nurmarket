@@ -31,6 +31,7 @@ import '../../../features/stock/product_edit_repository.dart';
 import '../../../features/stock/stock_repository.dart';
 import '../../api/api_client.dart';
 import '../../api/session_store.dart';
+import '../../modules/paid_tools.dart';
 import '../../db/database.dart';
 import '../../language_pack.dart';
 import '../../providers.dart';
@@ -689,7 +690,7 @@ List<AssistantTool> buildActionTools(ActionKit k) {
       done: _supplierDone,
     ),
     _writeOff(k, products),
-    _stockCount(k, products),
+    _stockCount(k, (s) => products(s) && PaidTools.isOpen(PaidTool.whRevision)), // 2026-12-13: «Ревизия» — отдельный модуль, как на кассе
     _setPrice(k),
     _bulkMarkup(k),
     _productEdit(k),
@@ -974,6 +975,10 @@ AssistantTool _holdCart(ActionKit k) => AssistantTool(
     final op = _s(r.args['op']);
     if (_cartFrozen(host)) return _fail(env, 'cartPaying'); // 2026-11-05 (М4-01): идёт оплата — чек не откладываем и не подменяем
     if (op == 'hold') {
+      // 2026-12-13: новый отложенный чек — отдельный модуль «Долги Pro», как на кассе (уже отложенные остаются, «верни отложенный» работает)
+      if (PaidTools.isLocked(PaidTool.parkedReceipts)) {
+        return ToolResult(ToolStatus.denied, tr5(lang, 'Отложенные чеки подключаются отдельно в Маркетплейсе.', 'Калтырылган чектер Маркетплейстен өзүнчө туташтырылат.', 'Kechiktirilgan cheklar Marketpleysda alohida ulanadi.', 'Held receipts are connected separately in the Marketplace.', 'Bekletilen fişler Marketplace’te ayrıca bağlanır.'));
+      }
       if (host.cart.isEmpty) return _fail(env, 'emptyCart');
       final snap = cloneCart(host.cart);
       final note = _s(r.args['note']);

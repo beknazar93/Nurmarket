@@ -10,17 +10,45 @@ import '../../core/sync/outbox_meta.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/util/ui.dart';
 import '../home/shell.dart';
+import '../terminal/terminal_mode.dart';
+import '../terminal/terminal_shell.dart';
 
 /// 2026-11-20 (тариф «Мини», E1/E2): оболочка выбирается профилем режима. Простой режим — [SimpleShell], иначе прежняя [CashierShell].
-class AdaptiveShell extends ConsumerWidget {
+/// 2026-12-13 (режим кассы для терминалов): приоритет — терминал (включён, экран годится) → простой → обычный. Сузили окно — мягкий возврат
+/// к обычной оболочке с короткой плашкой; корзина общая (`cartProvider`), не теряется.
+class AdaptiveShell extends ConsumerStatefulWidget {
   final Widget child;
   final String location;
   const AdaptiveShell({super.key, required this.child, required this.location});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdaptiveShell> createState() => _AdaptiveShellState();
+}
+
+class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
+  bool _wasTerminal = false;
+  bool _offerTried = false;
+
+  @override
+  Widget build(BuildContext context) {
     final simple = ref.watch(modeProfileProvider.select((m) => m.simple));
-    return simple ? SimpleShell(location: location, child: child) : CashierShell(location: location, child: child);
+    final terminal = terminalActive(context, ref);
+    if (_wasTerminal && !terminal && ref.read(terminalModeProvider) && TerminalScreenRule.displayFits(terminalDisplayDp(context))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) toast(context, context.t5('Обычный вид: экран узкий', 'Кадимки көрүнүш: экран тар', "Oddiy ko'rinish: ekran tor", 'Standard view: the screen is narrow', 'Standart görünüm: ekran dar'));
+      });
+    }
+    _wasTerminal = terminal;
+    // автопредложение «Включить режим кассы?» — один раз на устройство и только когда экран годится и окно уже широкое (терминал, планшет в альбоме);
+    // на телефоне и в узком окне диалог не появляется
+    if (!_offerTried && !terminal && TerminalScreenRule.displayFits(terminalDisplayDp(context)) && TerminalScreenRule.windowFits(MediaQuery.sizeOf(context))) {
+      _offerTried = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) maybeOfferTerminalMode(context, ref);
+      });
+    }
+    if (terminal) return TerminalShell(location: widget.location, child: widget.child);
+    return simple ? SimpleShell(location: widget.location, child: widget.child) : CashierShell(location: widget.location, child: widget.child);
   }
 }
 

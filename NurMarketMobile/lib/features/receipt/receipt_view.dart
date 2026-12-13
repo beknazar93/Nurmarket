@@ -115,13 +115,19 @@ class ReceiptView extends StatelessWidget {
                     if (qrData != null) ...[
                       const SizedBox(height: 14),
                       Center(
-                        child: QrImageView(
-                          data: qrData,
-                          size: 132,
-                          // 13.10, владелец: «и QR тоже цвет поменять» — в цветах чека (тёмная тема — светлые точки на тёмном)
-                          backgroundColor: p.panel,
-                          eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: p.text),
-                          dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: p.text),
+                        // 2026-12-11 (живая проверка): в тёмной теме QR был светлым на тёмном — многие сканеры такой не читают. QR всегда тёмный на белой
+                        // подложке (с «тихой зоной» вокруг), как на экране «Показать QR покупателю»
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                          child: QrImageView(
+                            key: const Key('receiptViewQr'),
+                            data: qrData,
+                            size: 132,
+                            backgroundColor: Colors.white,
+                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: T.navy),
+                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: T.navy),
+                          ),
                         ),
                       ),
                       Text(

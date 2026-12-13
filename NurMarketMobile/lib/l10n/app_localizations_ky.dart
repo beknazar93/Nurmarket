@@ -2842,6 +2842,28 @@ class AppLocalizationsKy extends AppLocalizations {
   String get payDebtOverCard => 'Которуу менен — карыздан ашпасын.';
 
   @override
+  String get payDebtMixedNonCash => 'Анын ичинен накталай эмес';
+
+  @override
+  String payDebtMixedSplit(String cash, String non) {
+    return 'Накталай: $cash сом · накталай эмес: $non сом';
+  }
+
+  @override
+  String get payDebtMixedBad =>
+      'Накталай эмес бөлүк 0дөн чоң жана жалпы суммадан кичине болушу керек; жалпы сумма карыздан ашпашы керек.';
+
+  @override
+  String payDebtMixedPartial(String sum) {
+    return 'Накталай бөлүк ($sum сом) кабыл алынды, накталай эмес бөлүк — КАБЫЛ АЛЫНГАН ЖОК. Накталайды кайра албаңыз: карыздын калдыгы жаңыртылды, накталай эмес бөлүгүн өзүнчө төлөм менен алыңыз.';
+  }
+
+  @override
+  String payDebtMixedDone(String parts) {
+    return 'Аралаш төлөм кабыл алынды: $parts.';
+  }
+
+  @override
   String receiveNotAccepted(String reason) {
     return 'Кириш сервер тарабынан кабыл алынган жок: $reason. Жазуу — «Синхрондоштурууда».';
   }
@@ -7882,4 +7904,508 @@ class AppLocalizationsKy extends AppLocalizations {
   String phoneReqSavedNotRemoved(String reason) {
     return 'Номер сакталды, бирок эскертме алынган жок — кийинчерээк «Алып салуу» баскычын басыңыз. $reason';
   }
+
+  @override
+  String shiftAlreadyClosedAuto(String time) {
+    return 'Смена сервер тарабынан саат $time да жабылган (автоматтык). Жаңы сатуулар үчүн жаңы смена ачыңыз.';
+  }
+
+  @override
+  String shiftAlreadyClosedAt(String time) {
+    return 'Смена саат $time да эле жабылган.';
+  }
+
+  @override
+  String get shiftAlreadyClosed => 'Смена эле жабылган.';
+
+  @override
+  String get shiftClosedByServerTitle => 'Смена сервер тарабынан жабылды';
+
+  @override
+  String get shiftClosedByServerBody =>
+      'Төлөм өткөн жок: сервер сиздин сменаңызды жаап койду (мисалы, түн ортосунда). Чек сакталды — жаңы смена ачып, «Төлөө» дагы басыңыз.';
+
+  @override
+  String get shiftClosedPayRefreshed =>
+      'Смена серверден жаңыланды. «Төлөө» дагы басыңыз.';
+
+  @override
+  String get apiSaleShiftClosedWait =>
+      'Смена сервер тарабынан жабылды — чек смена ачылганча күтөт жана өзү жөнөтүлөт. Акча жана чек жоголгон жок.';
+
+  @override
+  String couponLine(String mask, String sum) {
+    return 'Купон $mask: −$sum сом';
+  }
+
+  @override
+  String couponLineLeft(String mask, String sum, int n) {
+    return 'Купон $mask: −$sum сом · калган колдонуу: $n';
+  }
+
+  @override
+  String get couponMenu => 'Купон';
+
+  @override
+  String get couponEnterTitle => 'Арзандатуу купону';
+
+  @override
+  String get couponEnterHint => 'Купон коду (NMC…)';
+
+  @override
+  String get couponApply => 'Колдонуу';
+
+  @override
+  String get couponRemove => 'Купонду алып салуу';
+
+  @override
+  String get couponCartEmpty =>
+      'Адегенде чекке товар кошуңуз, анан купонду сканерлеңиз.';
+
+  @override
+  String get couponNoLink =>
+      'Сервер менен байланыш жок: арзандатуу купонун ал гана текшерет. Купон колдонулган жок — купонсуз сатыңыз же байланыш пайда болгондо кайталаңыз.';
+
+  @override
+  String get couponNotFound =>
+      'Купон табылган жок: мындай код системада жок. Арзандатуу колдонулган жок.';
+
+  @override
+  String get couponBlocked => 'Купон бөгөттөлгөн. Арзандатуу колдонулган жок.';
+
+  @override
+  String get couponExpired =>
+      'Купондун мөөнөтү бүттү. Арзандатуу колдонулган жок.';
+
+  @override
+  String get couponExhausted =>
+      'Купон колдонулуп бүттү: колдонуу калган жок. Арзандатуу колдонулган жок.';
+
+  @override
+  String get couponNotStarted =>
+      'Купондун мөөнөтү азырынча башталган жок. Арзандатуу колдонулган жок.';
+
+  @override
+  String get couponWrongClient =>
+      'Бул башка кардардын жеке купону. Арзандатуу колдонулган жок.';
+
+  @override
+  String get couponMinReceipt =>
+      'Чектин суммасы бул купон үчүн минималдуудан аз. Товар кошуп, купонду кайра колдонуңуз.';
+
+  @override
+  String get couponTooMany =>
+      'Катары менен өтө көп туура эмес код. Бир мүнөт күтүп, кайталаңыз.';
+
+  @override
+  String get couponUnknown =>
+      'Купонду сервер кабыл алган жок. Арзандатуу колдонулган жок.';
+
+  @override
+  String get couponPayRefused => 'Купон чектен алынды, төлөм өткөрүлгөн жок.';
+
+  @override
+  String get couponReplacedDiscount => 'Чектеги арзандатууну купон алмаштырды.';
+
+  @override
+  String get couponNoBonus => 'Купон менен бирге упайды чыгымдоого болбойт.';
+
+  @override
+  String get couponHint =>
+      'Купон боюнча арзандатууну сервер эсептейт — чектин жыйынтыгы төлөмдөн кийин так болот.';
+
+  @override
+  String modUpdateApp(String v) {
+    return 'Колдонмону $v версиясына чейин жаңыртыңыз';
+  }
+
+  @override
+  String get debtPrepayHow => 'Алдын ала төлөм эмне менен киргизилди';
+
+  @override
+  String get checkPickOne => 'Сол жактагы тизмеден чекти тандаңыз';
+
+  @override
+  String get shiftWaitReleaseTitle => 'Чектерди учурдагы сменага жөнөтөбүзбү?';
+
+  @override
+  String shiftWaitReleaseBody(int n) {
+    return 'Жабык сменага сервер кабыл албаган чектер: $n. Алар боюнча акча алынган, чектер жоголгон жок. Азыр жөнөтсөңүз, сервер аларды сатуу убактысы боюнча же ачык сменага байлайт, накталай акча бүгүнкү Z-отчетко кириши мүмкүн. «Карызга» сатуулар күтө берет.';
+  }
+
+  @override
+  String get shiftWaitReleaseOk => 'Учурдагы сменага жөнөтүү';
+
+  @override
+  String shiftWaitDebtHeld(int n) {
+    return '«Карызга» сатуулар өзүнчө чечимди күтүүдө: $n. Тилкедеги «Чечүү» баскычын басыңыз.';
+  }
+
+  @override
+  String shiftWaitDebtBar(int n) {
+    return 'Чечимди күткөн «карызга» сатуулар: $n. Сервер алардын сменасын жапты, кардардын карызы азырынча жазылган жок. Алар сменаны жабууга тоскоол болбойт.';
+  }
+
+  @override
+  String get shiftWaitDebtDecide => 'Чечүү';
+
+  @override
+  String get shiftWaitDebtTitle => '«Карызга» сатуулар чечимди күтүүдө';
+
+  @override
+  String shiftWaitDebtBody(int n) {
+    return 'Сервер жабык сменага кабыл албаган «карызга» сатуулар: $n. Товар берилген, кардардын карызы азырынча жазылган жок. «Учурдагы сменага жөнөтүү» — сервер аларды ачык сменага же сатуу убактысы боюнча жазат. «Алып салуу» — чек кезектен чыгат, кардардын карызы ЖАЗЫЛБАЙТ, телефондогу товар калдыгы кайтат. Алар өзү эч нерсе жөнөтпөйт.';
+  }
+
+  @override
+  String get shiftWaitDebtSend => 'Учурдагы сменага жөнөтүү';
+
+  @override
+  String get shiftWaitDebtDrop => 'Алып салуу';
+
+  @override
+  String shiftWaitDebtDropAsk(int n) {
+    return '«Карызга» сатууларды алып салабызбы: $n? Кардардын карызы ЖАЗЫЛБАЙТ, чектер кезектен жоголот. Муну артка кайтаруу мүмкүн эмес.';
+  }
+
+  @override
+  String get shiftWaitDebtDropOk => 'Чектерди алып салуу';
+
+  @override
+  String get shiftWaitDebtSending => 'Жөнөтүлүүдө… Жыйынтыкты күтүңүз.';
+
+  @override
+  String get shiftWaitDebtSendDone => '«Карызга» сатуулар жөнөтүлдү.';
+
+  @override
+  String shiftWaitDebtSendStill(int n) {
+    return 'Баары жөнөтүлгөн жок, дагы күтүүдө: $n. Байланышты жана сменаны текшериңиз — чектер жоголгон жок.';
+  }
+
+  @override
+  String get shiftWaitDebtNeedShift =>
+      'Адегенде сменаны ачыңыз: «карызга» сатуулар ачык сменага кетет.';
+
+  @override
+  String shiftWaitDebtDropPrepay(String sum) {
+    return 'Киргизилген алдын ала төлөм ($sum сом) кутуда калат — аны өзүнчө тариздеңиз.';
+  }
+
+  @override
+  String payDebtMixedUnknown(String cash, String non) {
+    return 'Накталай бөлүк ($cash сом) кабыл алынды. Накталай эмес бөлүк ($non сом): жыйынтыгы белгисиз — байланыш үзүлдү. Кардардын карызынын калдыгын салыштырыңыз; ошол эле сумманы гана кайталоого болот (кайталоо коопсуз).';
+  }
+
+  @override
+  String payDebtSameRecent(String sum, String time) {
+    return 'Бул кардардан $sum сом ушундай төлөм саат $time кабыл алынган. Кайра басылган болсо — жокко чыгарыңыз.';
+  }
+
+  @override
+  String shiftWaitBar(int n) {
+    return 'Сменаны күткөн чектер: $n. Сервер алардын сменасын жапты — чектер жана акча жоголгон жок, чечимден кийин жөнөтүлөт.';
+  }
+
+  @override
+  String closeShiftWaitClosedBody(int n) {
+    return 'Сервер сменаны өзү жапты (мисалы, түнкүсүн). Жаңы сменаны күткөн чектер: $n. Алар жоголгон жок. Сменаны ачыңыз да, бул чектерди кайда жөнөтүүнү чечиңиз.';
+  }
+
+  @override
+  String get closeShiftNoShiftBody =>
+      'Жабууга эч нерсе жок: ачык смена жок. Сатууну улантуу үчүн жаңы сменаны ачыңыз.';
+
+  @override
+  String get subTitle => 'Жазылуу';
+
+  @override
+  String subValidUntil(String date) {
+    return 'Жазылуу $date чейин';
+  }
+
+  @override
+  String get subPlan => 'Тариф';
+
+  @override
+  String get subTerm => 'Мөөнөт';
+
+  @override
+  String subMonths(int n) {
+    return '$n ай';
+  }
+
+  @override
+  String subDiscountBadge(String p) {
+    return 'арзандатуу $p %';
+  }
+
+  @override
+  String subGiftBadge(int n) {
+    return '+$n ай белек';
+  }
+
+  @override
+  String subFeeNote(String price, String fee, String total) {
+    return 'Төлөм: $price + банктын комиссиясы $fee (аны кардар төлөйт, бир эсепке бир жолу) = $total. Так жыйынтыкты сервер кийинки кадамда көрсөтөт.';
+  }
+
+  @override
+  String subFeeNoteShort(String fee) {
+    return 'Төлөм — тандалган мөөнөткө тарифтин баасы жана банктын комиссиясы $fee. Так жыйынтыкты сервер кийинки кадамда көрсөтөт.';
+  }
+
+  @override
+  String get subPayElqr => 'ELQR аркылуу төлөө';
+
+  @override
+  String subToPay(String amount) {
+    return 'Төлөөгө: $amount';
+  }
+
+  @override
+  String subExtend(int total, int months, int gift) {
+    return 'Жазылуу $total айга узартылат ($months + $gift белек)';
+  }
+
+  @override
+  String get subWaiting => 'Төлөмдү күтүп жатабыз…';
+
+  @override
+  String get subProcessing => 'Банк төлөмдү текшерүүдө…';
+
+  @override
+  String subTimeLeft(String t) {
+    return 'Калды: $t';
+  }
+
+  @override
+  String get subOpenBank => 'Банкты ачуу';
+
+  @override
+  String get subCopyLink => 'Шилтемени көчүрүү';
+
+  @override
+  String get subLinkCopied => 'Шилтеме көчүрүлдү';
+
+  @override
+  String get subCancelInvoice => 'Эсепти жокко чыгаруу';
+
+  @override
+  String get subPaid => 'Төлөндү';
+
+  @override
+  String subPaidUntil(String date) {
+    return 'Жазылуу $date чейин узартылды';
+  }
+
+  @override
+  String get subReceipt => 'Квитанция почтага жөнөтүлдү';
+
+  @override
+  String get subDone => 'Даяр';
+
+  @override
+  String get subNewQr => 'Жаңы QR';
+
+  @override
+  String get subTryAgain => 'Кайра аракет кылуу';
+
+  @override
+  String get subExpired => 'Төлөө убактысы бүттү';
+
+  @override
+  String get subCancelled => 'Эсеп жокко чыгарылды';
+
+  @override
+  String get subFailed => 'Төлөм өткөн жок. Акча алынган жок';
+
+  @override
+  String get subNewQrHint => 'Эски QR колдонууга болбойт — жаңы эсеп түзүңүз.';
+
+  @override
+  String get subRetryHint =>
+      '«ELQR аркылуу төлөө» баскычын дагы бир жолу басса болот — эсеп эки эсе болбойт.';
+
+  @override
+  String get subPayMenu => 'Жазылууну төлөө';
+
+  @override
+  String get subPayMenuHint =>
+      '1, 3, 6 же 12 айга узартуу, мөөнөт үчүн арзандатуу менен — ELQR эсеби, каалаган банк тиркемесинен төлөө.';
+
+  @override
+  String get subNoRights =>
+      'Жазылууну компаниянын ээси же администратору төлөйт.';
+
+  @override
+  String get modFreeOnPlan => 'Тарифиңизге кирет';
+
+  @override
+  String get modUpdateBtn => 'Тиркемени жаңыртуу';
+
+  @override
+  String get srvErrPriceBelowCost =>
+      'Сатуу баасы сатып алуу баасынан төмөн. Сервер «сатып алуудан төмөн сатуу» укугусуз мындай бааны кабыл албайт — баасын көтөрүңүз же ээсине кайрылыңыз.';
+
+  @override
+  String get srvErrPriceZero =>
+      'Баасы 0: сервер мындай бааны ырастоосуз кабыл албайт.';
+
+  @override
+  String get srvErrBarcodeChecksum =>
+      'Штрихкод текшерүү цифрасынан өтпөй жатат — туура киргизилгенин текшериңиз.';
+
+  @override
+  String get srvErrReceiptDuplicate =>
+      'Бул жеткирүүчүдөн мындай номерлүү накладная буга чейин бар. Номерин текшериңиз же кирешени кайра өткөрбөңүз.';
+
+  @override
+  String get srvErrQuantityBelowMin =>
+      'Саны бул товар үчүн минималдуудан аз. Санын көбөйтүңүз.';
+
+  @override
+  String get srvErrQuantityStep =>
+      'Саны бул товардын кадамына эселенген эмес. Кадамга эселенген санды тандаңыз.';
+
+  @override
+  String get srvErrSaleUnit =>
+      'Сатуу бирдиги (таңгак) туура эмес тандалды же товарда жок. Товарды жаңыртып, бирдикти кайра тандаңыз.';
+
+  @override
+  String get srvErrObjectNotFound =>
+      'Объект (курулуш, заказ) табылган жок. Тизмени жаңыртып, кайра тандаңыз.';
+
+  @override
+  String get srvErrCreditLimit =>
+      'Кардардын карыз чеги ашты. Төлөмдү алыңыз же ээсине кайрылыңыз.';
+
+  @override
+  String get srvErrNegativeStock =>
+      'Кирешени өчүрүүгө болбойт: андагы товардын бир бөлүгү сатылып же эсептен чыгарылган — калдык терс болуп калмак.';
+
+  @override
+  String get srvErrHasReturns =>
+      'Кирешени өчүрүүгө болбойт: ал боюнча жеткирүүчүгө кайтаруу жасалган.';
+
+  @override
+  String get srvErrDebtPaid =>
+      'Кирешени өчүрүүгө болбойт: анын карызы боюнча жеткирүүчүгө буга чейин төлөнгөн.';
+
+  @override
+  String get srvErrVersionRequired =>
+      'Серверде маалымат өзгөрдү. Экранды жаңыртып, кайра аракет кылыңыз.';
+
+  @override
+  String get srvErrReadOnly =>
+      'Сизде товарларды өзгөртүүгө укук жок («көрүү гана» режими). Ээсине кайрылыңыз.';
+
+  @override
+  String get srvErrPinInvalid => 'PIN туура эмес.';
+
+  @override
+  String get srvErrPinLocked =>
+      'PIN туура эмес аракеттерден кийин бөгөттөлдү. Кийинчерээк кайталаңыз.';
+
+  @override
+  String get srvErrPinNotSet =>
+      'PIN коюлган эмес — аны кызматкерлердин жөндөөлөрүндө коюңуз.';
+
+  @override
+  String get srvErrSerialSold =>
+      'Бул сериялык номер буга чейин сатылган. Номерин текшериңиз.';
+
+  @override
+  String get srvErrSerialCount =>
+      'Сериялык номерлердин саны саптагы санга дал келбейт. Ар бир бирдикке бирден номер киргизиңиз.';
+
+  @override
+  String get srvErrSerialDup =>
+      'Сериялык номер чектин бир сабында кайталанып жатат. Кайталоону алып салыңыз.';
+
+  @override
+  String get srvErrSerialLong => 'Сериялык номер өтө узун. Номерин текшериңиз.';
+
+  @override
+  String get srvErrNotEnoughStock =>
+      'Кампада товар жетишсиз. Санын азайтыңыз же кирешени тариздеңиз.';
+
+  @override
+  String get srvErrClientOutdated =>
+      'Тиркеменин бул версиясы эскирген, сервер аны кабыл албайт. Тиркемени жаңыртыңыз — кезек сакталды, жаңыртуудан кийин жөнөтүлөт.';
+
+  @override
+  String get srvErrBillingUnavailable =>
+      'Жазылууну тиркеме аркылуу төлөө сиздин компания үчүн азырынча туташтырылган эмес.';
+
+  @override
+  String get srvErrBillingInvalid =>
+      'Жазылуу мөөнөтү туура эмес тандалды — 1, 3, 6 же 12 ай тандаңыз.';
+
+  @override
+  String get srvErrPlanUnknown =>
+      'Сервер тандалган тарифти билбейт — экранды жаңыртып, кайра тандаңыз.';
+
+  @override
+  String get srvErrTooManyInvoices =>
+      'Эсептер өтө көп — бир аз күтүп, кайра аракет кылыңыз.';
+
+  @override
+  String get srvErrBankUnavailable =>
+      'Банк азыр жооп бербей жатат. Акча алынган жок — эсепти дагы бир жолу түзүп көрүңүз.';
+
+  @override
+  String get srvErrInvoiceFinal => 'Бул эсеп жабылган — жаңысын түзүңүз.';
+
+  @override
+  String get pcDefaultName => 'ПК';
+
+  @override
+  String get pcSavedTitle => 'Товар ПКга сакталды';
+
+  @override
+  String pcSavedBanner(String pc) {
+    return 'Интернет жок — товар «$pc» ПКсына сакталды. ПКда интернет пайда болгондо ал серверге жөнөтүлөт.';
+  }
+
+  @override
+  String get pcStQueued => 'Абалы: серверге жөнөтүлүүнү күтүүдө';
+
+  @override
+  String get pcStSent => 'Абалы: серверге жөнөтүлдү';
+
+  @override
+  String pcStFailed(String error) {
+    return 'Абалы: сервер кабыл албады — $error. ПКда «Жөнөтүлбөгөндөр» ичинен оңдоңуз же алып салыңыз.';
+  }
+
+  @override
+  String get pcStUnknown =>
+      'Абалы: ПК мындай товарды билбейт — ал «Жөнөтүлбөгөндөрдөн» алынып салынган';
+
+  @override
+  String get pcStNoLink => 'ПК менен байланыш жок — абалы текшерилген жок';
+
+  @override
+  String get pcCheckStatus => 'Абалын текшерүү';
+
+  @override
+  String get pcDone => 'Даяр';
+
+  @override
+  String get pcPhotosSkipped =>
+      'Сүрөттөр ПК аркылуу берилбейт — аларды кийин товардын карточкасына кошуңуз.';
+
+  @override
+  String get pcSectionTitle => 'ПК аркылуу товарлар';
+
+  @override
+  String get pcSectionHint =>
+      'Интернетсиз ПК аркылуу кошулган товарлар. ПК тармакта болгондо абалы жаңыланат.';
+
+  @override
+  String get pcRemoveOp => 'Тизмеден алып салуу';
+
+  @override
+  String get pcQtyHint =>
+      'Калдыкты интернет пайда болгондо киреше менен кошосуз.';
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../shift/shift_waiting.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../payment/receipt_pdf.dart';
@@ -20,6 +21,7 @@ import '../../core/db/database.dart';
 import '../../core/providers.dart';
 import '../../core/shop_mode.dart';
 import '../../core/sync/outbox_meta.dart';
+import '../../core/theme/tokens.dart';
 import '../../core/util/ui.dart';
 import '../payment/receipt_qr.dart';
 import '../admin/admin_more.dart';
@@ -96,6 +98,9 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
   bool _numberSearching = false;
   bool _numberOffline = false;
   Timer? _numberTimer;
+
+  /// 2026-12-10 (аудит, адаптивность): на планшете (≥ 840 dp) чек открывается справа от списка, а не отдельным экраном.
+  CheckRow? _selected;
 
   @override
   void dispose() {
@@ -229,7 +234,8 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
         // 2026-11-28 (П1): чек, найденный на сервере по номеру, — первым (если его ещё нет в списке)
         final hit = _serverHit;
         final shown = !_unsent && hit != null && !filtered.any((r) => r.id == hit.id) ? [hit, ...filtered] : filtered;
-        return Column(
+        final wide = MediaQuery.sizeOf(context).width >= 840;
+        final listPane = Column(
           children: [
             ScreenTitle(l.myChecks, back: false),
             Padding(
@@ -267,6 +273,8 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
                   ),
                 ),
               ),
+            // 2026-12-11 (аудит 11.12): чеки, которые ждут смену (сервер её закрыл), — счётчик и кнопка «Отправить в текущую смену»
+            if (_unsent) const ShiftWaitingBar(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: TextField(
@@ -326,10 +334,29 @@ class _ChecksScreenState extends ConsumerState<ChecksScreen> {
                         itemCount: shown.length + (!_unsent && _hasMore ? 1 : 0),
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (c, i) => i < shown.length
-                            ? _CheckTile(shown[i], foreign: _foreign(shown[i]), fromServer: identical(shown[i], _serverHit))
+                            ? _CheckTile(
+                                shown[i],
+                                foreign: _foreign(shown[i]),
+                                fromServer: identical(shown[i], _serverHit),
+                                selected: wide && _selected?.id == shown[i].id,
+                                onOpen: wide ? () => setState(() => _selected = shown[i]) : null,
+                              )
                             : OutlinedButton(onPressed: _loading ? null : () => _load(more: true), child: Text(l.loadMore)),
                       ),
               ),
+            ),
+          ],
+        );
+        if (!wide) return listPane;
+        // две колонки «список | карточка чека»: карточка — тот же экран, что на телефоне, без кнопки «назад» (после возврата / снятия чека — закрывается сама)
+        return Row(
+          children: [
+            SizedBox(width: 400, child: listPane),
+            VerticalDivider(width: 1, color: pal.border),
+            Expanded(
+              child: _selected == null
+                  ? EmptyState(icon: Icons.receipt_long_outlined, text: l.checkPickOne)
+                  : CheckDetailScreen(key: ValueKey(_selected!.id), row: _selected!, onClose: () => setState(() => _selected = null)),
             ),
           ],
         );
@@ -346,7 +373,11 @@ class _CheckTile extends StatelessWidget {
 
   /// 2026-11-28 (П1): чек найден на сервере по номеру (не из загруженной смены).
   final bool fromServer;
-  const _CheckTile(this.r, {this.foreign = false, this.fromServer = false});
+
+  /// 2026-12-10: на планшете чек открывается в правой колонке ([onOpen]), выбранный подсвечен.
+  final bool selected;
+  final VoidCallback? onOpen;
+  const _CheckTile(this.r, {this.foreign = false, this.fromServer = false, this.selected = false, this.onOpen});
   @override
   Widget build(BuildContext context) {
     final l = context.l;
@@ -355,14 +386,15 @@ class _CheckTile extends StatelessWidget {
     final returned = checkFullyReturned(r.status);
     final partly = checkPartlyReturned(r.status);
     return Panel(
-      onTap: () => context.push('/checks/detail', extra: r),
+      onTap: onOpen ?? () => context.push('/checks/detail', extra: r),
+      color: selected ? T.accent.withValues(alpha: .25) : null,
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(r.pending ? l.checkNotSent : '${l.check} №${r.number}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(r.pending ? l.checkNotSent : '${l.check} №${checkNoText(r.number)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 if (r.summary.isNotEmpty) Text(r.summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
                 Text('$time · ${paymentLabel(context, r.payment)}', style: TextStyle(fontSize: 12, color: pal.textSoft)),
                 if (fromServer) Text(l.checkFoundServer, key: const Key('checkFoundServer'), style: TextStyle(fontSize: 11.5, color: pal.success, fontWeight: FontWeight.w700)),
@@ -414,7 +446,10 @@ bool checkPartlyReturned(String status) {
 /// Карточка чека (Т6): состав, итог, отправить покупателю; возврат — с разрешения администратора.
 class CheckDetailScreen extends ConsumerStatefulWidget {
   final CheckRow row;
-  const CheckDetailScreen({super.key, required this.row});
+
+  /// 2026-12-10: карточка в правой колонке планшета — «назад» нет, а где раньше экран закрывался (`pop`), вызывается [onClose].
+  final VoidCallback? onClose;
+  const CheckDetailScreen({super.key, required this.row, this.onClose});
   @override
   ConsumerState<CheckDetailScreen> createState() => _CheckDetailScreenState();
 }
@@ -428,6 +463,9 @@ class _CheckDetailScreenState extends ConsumerState<CheckDetailScreen> {
     super.initState();
     if (!widget.row.pending) _load();
   }
+
+  /// Закрыть карточку: отдельный экран — `pop`, правая колонка планшета — [CheckDetailScreen.onClose].
+  void _close() => widget.onClose != null ? widget.onClose!() : Navigator.of(context).pop();
 
   Future<void> _load() async {
     try {
@@ -506,7 +544,8 @@ class _CheckDetailScreenState extends ConsumerState<CheckDetailScreen> {
         : '${r.at!.day.toString().padLeft(2, '0')}.${r.at!.month.toString().padLeft(2, '0')} ${TimeOfDay.fromDateTime(r.at!).format(context)}';
     return Scaffold(
       appBar: ScreenTitle(
-        r.pending ? l.checkNotSent : '${l.check} №${r.number}',
+        r.pending ? l.checkNotSent : '${l.check} №${checkNoText(r.number)}',
+        back: widget.onClose == null,
         subtitle: [at, s?.userName].whereType<String>().where((e) => e.isNotEmpty).join(' · '),
       ),
       body: ListView(
@@ -557,7 +596,7 @@ class _CheckDetailScreenState extends ConsumerState<CheckDetailScreen> {
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             onPressed: _receipt() == null
                 ? null
-                : () => ReceiptQrScreen.show(context, receipt: _receipt()!, title: r.pending ? l.checkNotSent : '${l.check} №${r.number}'),
+                : () => ReceiptQrScreen.show(context, receipt: _receipt()!, title: r.pending ? l.checkNotSent : '${l.check} №${checkNoText(r.number)}'),
             icon: const Icon(Icons.qr_code_2_rounded),
             label: Text(l.showQr),
           ),
@@ -609,7 +648,7 @@ class _CheckDetailScreenState extends ConsumerState<CheckDetailScreen> {
                     builder: (_) => ReturnScreen(saleId: r.id, number: r.number, sale: _sale!),
                   ),
                 );
-                if (done == true && context.mounted) Navigator.of(context).pop();
+                if (done == true && context.mounted) _close();
               },
               icon: const Icon(Icons.undo_rounded),
               label: Text(l.returnTitle),
@@ -621,7 +660,7 @@ class _CheckDetailScreenState extends ConsumerState<CheckDetailScreen> {
               onPressed: () async {
                 await ref.read(databaseProvider).retryFailed(r.id);
                 await ref.read(syncProvider).runOnce();
-                if (context.mounted) Navigator.pop(context);
+                if (context.mounted) _close();
               },
               child: Text(l.sendAgain),
             ),
@@ -642,7 +681,7 @@ class _CheckDetailScreenState extends ConsumerState<CheckDetailScreen> {
                 );
                 if (ok != true) return;
                 await OutboxMeta.drop(ref.read(databaseProvider), r.local!);
-                if (context.mounted) Navigator.pop(context);
+                if (context.mounted) _close();
               },
               child: Text(l.dropRow),
             ),

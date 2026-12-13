@@ -5120,6 +5120,36 @@ abstract class AppLocalizations {
   /// **'Переводом — не больше долга.'**
   String get payDebtOverCard;
 
+  /// No description provided for @payDebtMixedNonCash.
+  ///
+  /// In ru, this message translates to:
+  /// **'Из них безналом'**
+  String get payDebtMixedNonCash;
+
+  /// No description provided for @payDebtMixedSplit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Наличными: {cash} сом · безналом: {non} сом'**
+  String payDebtMixedSplit(String cash, String non);
+
+  /// No description provided for @payDebtMixedBad.
+  ///
+  /// In ru, this message translates to:
+  /// **'Безнал — больше 0 и меньше общей суммы; общая сумма — не больше долга.'**
+  String get payDebtMixedBad;
+
+  /// No description provided for @payDebtMixedPartial.
+  ///
+  /// In ru, this message translates to:
+  /// **'Наличная часть ({sum} сом) принята, безналичная — НЕ принята. Наличные повторно не берите: остаток долга обновлён, безнал примите отдельной оплатой.'**
+  String payDebtMixedPartial(String sum);
+
+  /// No description provided for @payDebtMixedDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Принято смешанной оплатой: {parts}.'**
+  String payDebtMixedDone(String parts);
+
   /// No description provided for @receiveNotAccepted.
   ///
   /// In ru, this message translates to:
@@ -13485,6 +13515,804 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Номер сохранён, но плашку убрать не удалось — нажмите «Убрать» позже. {reason}'**
   String phoneReqSavedNotRemoved(String reason);
+
+  /// No description provided for @shiftAlreadyClosedAuto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смена уже закрыта сервером в {time} (автозакрытие). Для новых продаж откройте новую смену.'**
+  String shiftAlreadyClosedAuto(String time);
+
+  /// No description provided for @shiftAlreadyClosedAt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смена уже закрыта в {time}.'**
+  String shiftAlreadyClosedAt(String time);
+
+  /// No description provided for @shiftAlreadyClosed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смена уже закрыта.'**
+  String get shiftAlreadyClosed;
+
+  /// No description provided for @shiftClosedByServerTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смена закрыта сервером'**
+  String get shiftClosedByServerTitle;
+
+  /// No description provided for @shiftClosedByServerBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплата не проведена: сервер уже закрыл вашу смену (например, в полночь). Чек сохранён — откройте новую смену и нажмите «Оплатить» ещё раз.'**
+  String get shiftClosedByServerBody;
+
+  /// No description provided for @shiftClosedPayRefreshed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смена обновлена с сервера. Нажмите «Оплатить» ещё раз.'**
+  String get shiftClosedPayRefreshed;
+
+  /// No description provided for @apiSaleShiftClosedWait.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смена закрыта сервером — чек дождётся смены и уйдёт сам. Деньги и чек не потеряны.'**
+  String get apiSaleShiftClosedWait;
+
+  /// No description provided for @couponLine.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купон {mask}: −{sum} сом'**
+  String couponLine(String mask, String sum);
+
+  /// No description provided for @couponLineLeft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купон {mask}: −{sum} сом · осталось применений: {n}'**
+  String couponLineLeft(String mask, String sum, int n);
+
+  /// No description provided for @couponMenu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купон'**
+  String get couponMenu;
+
+  /// No description provided for @couponEnterTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скидочный купон'**
+  String get couponEnterTitle;
+
+  /// No description provided for @couponEnterHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код купона (NMC…)'**
+  String get couponEnterHint;
+
+  /// No description provided for @couponApply.
+  ///
+  /// In ru, this message translates to:
+  /// **'Применить'**
+  String get couponApply;
+
+  /// No description provided for @couponRemove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять купон'**
+  String get couponRemove;
+
+  /// No description provided for @couponCartEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала добавьте товары в чек, потом отсканируйте купон.'**
+  String get couponCartEmpty;
+
+  /// No description provided for @couponNoLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет связи с сервером: скидочный купон проверяет только он. Купон не применён — продайте без него или повторите, когда связь появится.'**
+  String get couponNoLink;
+
+  /// No description provided for @couponNotFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купон не найден: такого кода нет в системе. Скидка не применена.'**
+  String get couponNotFound;
+
+  /// No description provided for @couponBlocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купон заблокирован. Скидка не применена.'**
+  String get couponBlocked;
+
+  /// No description provided for @couponExpired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Срок действия купона истёк. Скидка не применена.'**
+  String get couponExpired;
+
+  /// No description provided for @couponExhausted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купон уже использован: применений не осталось. Скидка не применена.'**
+  String get couponExhausted;
+
+  /// No description provided for @couponNotStarted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Срок действия купона ещё не начался. Скидка не применена.'**
+  String get couponNotStarted;
+
+  /// No description provided for @couponWrongClient.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это именной купон другого клиента. Скидка не применена.'**
+  String get couponWrongClient;
+
+  /// No description provided for @couponMinReceipt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сумма чека меньше минимальной для этого купона. Добавьте товары и примените купон ещё раз.'**
+  String get couponMinReceipt;
+
+  /// No description provided for @couponTooMany.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слишком много неверных кодов подряд. Подождите минуту и повторите.'**
+  String get couponTooMany;
+
+  /// No description provided for @couponUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купон не принят сервером. Скидка не применена.'**
+  String get couponUnknown;
+
+  /// No description provided for @couponPayRefused.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купон снят из чека, оплата не проведена.'**
+  String get couponPayRefused;
+
+  /// No description provided for @couponReplacedDiscount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скидку на чек заменил купон.'**
+  String get couponReplacedDiscount;
+
+  /// No description provided for @couponNoBonus.
+  ///
+  /// In ru, this message translates to:
+  /// **'Баллы нельзя списать вместе с купоном.'**
+  String get couponNoBonus;
+
+  /// No description provided for @couponHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скидку по купону считает сервер — итог чека уточнится после оплаты.'**
+  String get couponHint;
+
+  /// No description provided for @modUpdateApp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновите приложение до {v}'**
+  String modUpdateApp(String v);
+
+  /// No description provided for @debtPrepayHow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чем внесена предоплата'**
+  String get debtPrepayHow;
+
+  /// No description provided for @checkPickOne.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите чек в списке слева'**
+  String get checkPickOne;
+
+  /// No description provided for @shiftWaitReleaseTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить чеки в текущую смену?'**
+  String get shiftWaitReleaseTitle;
+
+  /// No description provided for @shiftWaitReleaseBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чеков, которые сервер не принял в закрытую смену: {n}. Деньги по ним уже взяты, чеки не потеряны. Если отправить сейчас, сервер отнесёт их по времени продажи или к открытой смене, и наличные могут попасть в сегодняшний Z-отчёт. Продажи «в долг» останутся ждать.'**
+  String shiftWaitReleaseBody(int n);
+
+  /// No description provided for @shiftWaitReleaseOk.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить в текущую смену'**
+  String get shiftWaitReleaseOk;
+
+  /// No description provided for @shiftWaitDebtHeld.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продажи «в долг» ждут отдельного решения: {n}. Нажмите «Решить» в плашке.'**
+  String shiftWaitDebtHeld(int n);
+
+  /// No description provided for @shiftWaitDebtBar.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продаж «в долг» ждут решения: {n}. Сервер закрыл их смену, долг клиента пока не записан. Закрытию смены они не мешают.'**
+  String shiftWaitDebtBar(int n);
+
+  /// No description provided for @shiftWaitDebtDecide.
+  ///
+  /// In ru, this message translates to:
+  /// **'Решить'**
+  String get shiftWaitDebtDecide;
+
+  /// No description provided for @shiftWaitDebtTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продажи «в долг» ждут решения'**
+  String get shiftWaitDebtTitle;
+
+  /// No description provided for @shiftWaitDebtBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продаж «в долг», которые сервер не принял в закрытую смену: {n}. Товар отдан, долг клиента пока не записан. «Отправить в текущую смену» — сервер запишет их в открытую смену или по времени продажи. «Снять» — чек уйдёт из очереди, долг клиента НЕ запишется, остаток товара на телефоне вернётся. Сами они ничего не отправляют.'**
+  String shiftWaitDebtBody(int n);
+
+  /// No description provided for @shiftWaitDebtSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить в текущую смену'**
+  String get shiftWaitDebtSend;
+
+  /// No description provided for @shiftWaitDebtDrop.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять'**
+  String get shiftWaitDebtDrop;
+
+  /// No description provided for @shiftWaitDebtDropAsk.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять продажи «в долг»: {n}? Долг клиента НЕ запишется, чеки пропадут из очереди. Отменить это нельзя.'**
+  String shiftWaitDebtDropAsk(int n);
+
+  /// No description provided for @shiftWaitDebtDropOk.
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять чеки'**
+  String get shiftWaitDebtDropOk;
+
+  /// No description provided for @shiftWaitDebtSending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправляется… Дождитесь результата.'**
+  String get shiftWaitDebtSending;
+
+  /// No description provided for @shiftWaitDebtSendDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продажи «в долг» отправлены.'**
+  String get shiftWaitDebtSendDone;
+
+  /// No description provided for @shiftWaitDebtSendStill.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не все отправлены, ещё ждут: {n}. Проверьте связь и смену — чеки не потеряны.'**
+  String shiftWaitDebtSendStill(int n);
+
+  /// No description provided for @shiftWaitDebtNeedShift.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала откройте смену: продажи «в долг» уйдут в открытую смену.'**
+  String get shiftWaitDebtNeedShift;
+
+  /// No description provided for @shiftWaitDebtDropPrepay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Внесённая предоплата ({sum} сом) остаётся в ящике — оформите её отдельно.'**
+  String shiftWaitDebtDropPrepay(String sum);
+
+  /// No description provided for @payDebtMixedUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Наличная часть ({cash} сом) принята. Безналичная часть ({non} сом): исход неизвестен — связь оборвалась. Сверьте остаток долга клиента; повторять можно только ту же сумму (повтор безопасен).'**
+  String payDebtMixedUnknown(String cash, String non);
+
+  /// No description provided for @payDebtSameRecent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Такая же оплата {sum} сом от этого клиента уже принята в {time}. Если это повторное нажатие — отмените.'**
+  String payDebtSameRecent(String sum, String time);
+
+  /// No description provided for @shiftWaitBar.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чеков ждут смену: {n}. Сервер закрыл их смену — чеки и деньги не потеряны, они уйдут после решения.'**
+  String shiftWaitBar(int n);
+
+  /// No description provided for @closeShiftWaitClosedBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер уже закрыл смену сам (например, в полночь). Чеков ждут новую смену: {n}. Они не потеряны. Откройте смену — и решите, куда отправить эти чеки.'**
+  String closeShiftWaitClosedBody(int n);
+
+  /// No description provided for @closeShiftNoShiftBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрывать нечего: открытой смены нет. Откройте новую смену, чтобы продолжить продажи.'**
+  String get closeShiftNoShiftBody;
+
+  /// No description provided for @subTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка'**
+  String get subTitle;
+
+  /// No description provided for @subValidUntil.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка до {date}'**
+  String subValidUntil(String date);
+
+  /// No description provided for @subPlan.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тариф'**
+  String get subPlan;
+
+  /// No description provided for @subTerm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Срок'**
+  String get subTerm;
+
+  /// No description provided for @subMonths.
+  ///
+  /// In ru, this message translates to:
+  /// **'{n} мес.'**
+  String subMonths(int n);
+
+  /// No description provided for @subDiscountBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'скидка {p} %'**
+  String subDiscountBadge(String p);
+
+  /// No description provided for @subGiftBadge.
+  ///
+  /// In ru, this message translates to:
+  /// **'+{n} мес. в подарок'**
+  String subGiftBadge(int n);
+
+  /// No description provided for @subFeeNote.
+  ///
+  /// In ru, this message translates to:
+  /// **'К оплате: {price} + комиссия банка {fee} (её платит клиент, один раз на счёт) = {total}. Точный итог покажет сервер на следующем шаге.'**
+  String subFeeNote(String price, String fee, String total);
+
+  /// No description provided for @subFeeNoteShort.
+  ///
+  /// In ru, this message translates to:
+  /// **'К оплате — цена тарифа за выбранный срок плюс комиссия банка {fee}. Точный итог покажет сервер на следующем шаге.'**
+  String subFeeNoteShort(String fee);
+
+  /// No description provided for @subPayElqr.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплатить через ELQR'**
+  String get subPayElqr;
+
+  /// No description provided for @subToPay.
+  ///
+  /// In ru, this message translates to:
+  /// **'К оплате: {amount}'**
+  String subToPay(String amount);
+
+  /// No description provided for @subExtend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка продлится на {total} мес. ({months} + {gift} в подарок)'**
+  String subExtend(int total, int months, int gift);
+
+  /// No description provided for @subWaiting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ожидаем оплату…'**
+  String get subWaiting;
+
+  /// No description provided for @subProcessing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Банк проверяет оплату…'**
+  String get subProcessing;
+
+  /// No description provided for @subTimeLeft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Осталось {t}'**
+  String subTimeLeft(String t);
+
+  /// No description provided for @subOpenBank.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть банк'**
+  String get subOpenBank;
+
+  /// No description provided for @subCopyLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировать ссылку'**
+  String get subCopyLink;
+
+  /// No description provided for @subLinkCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка скопирована'**
+  String get subLinkCopied;
+
+  /// No description provided for @subCancelInvoice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отменить счёт'**
+  String get subCancelInvoice;
+
+  /// No description provided for @subPaid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплачено'**
+  String get subPaid;
+
+  /// No description provided for @subPaidUntil.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка продлена до {date}'**
+  String subPaidUntil(String date);
+
+  /// No description provided for @subReceipt.
+  ///
+  /// In ru, this message translates to:
+  /// **'Квитанция отправлена на почту'**
+  String get subReceipt;
+
+  /// No description provided for @subDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get subDone;
+
+  /// No description provided for @subNewQr.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новый QR'**
+  String get subNewQr;
+
+  /// No description provided for @subTryAgain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Попробовать снова'**
+  String get subTryAgain;
+
+  /// No description provided for @subExpired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Время оплаты вышло'**
+  String get subExpired;
+
+  /// No description provided for @subCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Счёт отменён'**
+  String get subCancelled;
+
+  /// No description provided for @subFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплата не прошла. Деньги не списаны'**
+  String get subFailed;
+
+  /// No description provided for @subNewQrHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Старый QR использовать нельзя — создайте новый счёт.'**
+  String get subNewQrHint;
+
+  /// No description provided for @subRetryHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Можно нажать «Оплатить через ELQR» ещё раз — счёт не задвоится.'**
+  String get subRetryHint;
+
+  /// No description provided for @subPayMenu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплатить подписку'**
+  String get subPayMenu;
+
+  /// No description provided for @subPayMenuHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продление на 1, 3, 6 или 12 месяцев со скидкой за срок — счёт ELQR, оплата из любого банковского приложения.'**
+  String get subPayMenuHint;
+
+  /// No description provided for @subNoRights.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписку оплачивает владелец или администратор компании.'**
+  String get subNoRights;
+
+  /// No description provided for @modFreeOnPlan.
+  ///
+  /// In ru, this message translates to:
+  /// **'Входит в ваш тариф'**
+  String get modFreeOnPlan;
+
+  /// No description provided for @modUpdateBtn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить приложение'**
+  String get modUpdateBtn;
+
+  /// No description provided for @srvErrPriceBelowCost.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цена продажи ниже закупочной. Сервер не принимает такую цену без права «продавать ниже закупки» — поднимите цену или обратитесь к владельцу.'**
+  String get srvErrPriceBelowCost;
+
+  /// No description provided for @srvErrPriceZero.
+  ///
+  /// In ru, this message translates to:
+  /// **'Цена 0: сервер не принимает такую цену без подтверждения.'**
+  String get srvErrPriceZero;
+
+  /// No description provided for @srvErrBarcodeChecksum.
+  ///
+  /// In ru, this message translates to:
+  /// **'Штрихкод не проходит проверку контрольной цифры — проверьте, правильно ли он введён.'**
+  String get srvErrBarcodeChecksum;
+
+  /// No description provided for @srvErrReceiptDuplicate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Накладная с таким номером от этого поставщика уже есть. Проверьте номер или не проводите приход повторно.'**
+  String get srvErrReceiptDuplicate;
+
+  /// No description provided for @srvErrQuantityBelowMin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Количество меньше минимального для этого товара. Увеличьте количество.'**
+  String get srvErrQuantityBelowMin;
+
+  /// No description provided for @srvErrQuantityStep.
+  ///
+  /// In ru, this message translates to:
+  /// **'Количество не кратно шагу этого товара. Выберите количество, кратное шагу.'**
+  String get srvErrQuantityStep;
+
+  /// No description provided for @srvErrSaleUnit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Единица продажи (упаковка) выбрана неверно или её нет у товара. Обновите товар и выберите единицу заново.'**
+  String get srvErrSaleUnit;
+
+  /// No description provided for @srvErrObjectNotFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Объект (стройка, заказ) не найден. Обновите список и выберите заново.'**
+  String get srvErrObjectNotFound;
+
+  /// No description provided for @srvErrCreditLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Превышен лимит долга клиента. Возьмите оплату или обратитесь к владельцу.'**
+  String get srvErrCreditLimit;
+
+  /// No description provided for @srvErrNegativeStock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приход удалить нельзя: часть товара из него уже продана или списана — остаток стал бы отрицательным.'**
+  String get srvErrNegativeStock;
+
+  /// No description provided for @srvErrHasReturns.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приход удалить нельзя: по нему уже оформлен возврат поставщику.'**
+  String get srvErrHasReturns;
+
+  /// No description provided for @srvErrDebtPaid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приход удалить нельзя: по его долгу уже платили поставщику.'**
+  String get srvErrDebtPaid;
+
+  /// No description provided for @srvErrVersionRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Данные изменились на сервере. Обновите экран и повторите.'**
+  String get srvErrVersionRequired;
+
+  /// No description provided for @srvErrReadOnly.
+  ///
+  /// In ru, this message translates to:
+  /// **'У вас нет права менять товары (режим «только просмотр»). Обратитесь к владельцу.'**
+  String get srvErrReadOnly;
+
+  /// No description provided for @srvErrPinInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN неверный.'**
+  String get srvErrPinInvalid;
+
+  /// No description provided for @srvErrPinLocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN заблокирован после неверных попыток. Повторите позже.'**
+  String get srvErrPinLocked;
+
+  /// No description provided for @srvErrPinNotSet.
+  ///
+  /// In ru, this message translates to:
+  /// **'PIN не задан — задайте его в настройках сотрудников.'**
+  String get srvErrPinNotSet;
+
+  /// No description provided for @srvErrSerialSold.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот серийный номер уже продан. Проверьте номер.'**
+  String get srvErrSerialSold;
+
+  /// No description provided for @srvErrSerialCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Число серийных номеров не совпадает с количеством в строке. Введите по номеру на каждую единицу.'**
+  String get srvErrSerialCount;
+
+  /// No description provided for @srvErrSerialDup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Серийный номер повторяется в одной строке чека. Уберите повтор.'**
+  String get srvErrSerialDup;
+
+  /// No description provided for @srvErrSerialLong.
+  ///
+  /// In ru, this message translates to:
+  /// **'Серийный номер слишком длинный. Проверьте номер.'**
+  String get srvErrSerialLong;
+
+  /// No description provided for @srvErrNotEnoughStock.
+  ///
+  /// In ru, this message translates to:
+  /// **'Товара на складе недостаточно. Уменьшите количество или оформите приход.'**
+  String get srvErrNotEnoughStock;
+
+  /// No description provided for @srvErrClientOutdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта версия приложения устарела, сервер её не принимает. Обновите приложение — очередь сохранена и уйдёт после обновления.'**
+  String get srvErrClientOutdated;
+
+  /// No description provided for @srvErrBillingUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплата подписки через приложение ещё не подключена для вашей компании.'**
+  String get srvErrBillingUnavailable;
+
+  /// No description provided for @srvErrBillingInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Срок подписки выбран неверно — выберите 1, 3, 6 или 12 месяцев.'**
+  String get srvErrBillingInvalid;
+
+  /// No description provided for @srvErrPlanUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер не знает выбранный тариф — обновите экран и выберите заново.'**
+  String get srvErrPlanUnknown;
+
+  /// No description provided for @srvErrTooManyInvoices.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слишком много счетов — подождите немного и повторите.'**
+  String get srvErrTooManyInvoices;
+
+  /// No description provided for @srvErrBankUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Банк сейчас не отвечает. Деньги не списаны — попробуйте создать счёт ещё раз.'**
+  String get srvErrBankUnavailable;
+
+  /// No description provided for @srvErrInvoiceFinal.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот счёт уже закрыт — создайте новый.'**
+  String get srvErrInvoiceFinal;
+
+  /// No description provided for @pcDefaultName.
+  ///
+  /// In ru, this message translates to:
+  /// **'ПК'**
+  String get pcDefaultName;
+
+  /// No description provided for @pcSavedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Товар сохранён на ПК'**
+  String get pcSavedTitle;
+
+  /// No description provided for @pcSavedBanner.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет интернета — товар сохранён на ПК «{pc}». Он отправится на сервер, когда у ПК появится интернет.'**
+  String pcSavedBanner(String pc);
+
+  /// No description provided for @pcStQueued.
+  ///
+  /// In ru, this message translates to:
+  /// **'Статус: ждёт отправки на сервер'**
+  String get pcStQueued;
+
+  /// No description provided for @pcStSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Статус: отправлено на сервер'**
+  String get pcStSent;
+
+  /// No description provided for @pcStFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Статус: сервер не принял — {error}. Исправьте или уберите товар на ПК в «Неотправленном».'**
+  String pcStFailed(String error);
+
+  /// No description provided for @pcStUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Статус: ПК такого товара не знает — его убрали из «Неотправленного»'**
+  String get pcStUnknown;
+
+  /// No description provided for @pcStNoLink.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет связи с ПК — статус не проверен'**
+  String get pcStNoLink;
+
+  /// No description provided for @pcCheckStatus.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить статус'**
+  String get pcCheckStatus;
+
+  /// No description provided for @pcDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Готово'**
+  String get pcDone;
+
+  /// No description provided for @pcPhotosSkipped.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото через ПК не передаются — добавьте их позже в карточке товара.'**
+  String get pcPhotosSkipped;
+
+  /// No description provided for @pcSectionTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Товары через ПК'**
+  String get pcSectionTitle;
+
+  /// No description provided for @pcSectionHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Товары, добавленные без интернета через ПК. Статус обновляется, когда ПК в сети.'**
+  String get pcSectionHint;
+
+  /// No description provided for @pcRemoveOp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из списка'**
+  String get pcRemoveOp;
+
+  /// No description provided for @pcQtyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Остаток добавите приходом, когда появится интернет.'**
+  String get pcQtyHint;
 }
 
 class _AppLocalizationsDelegate

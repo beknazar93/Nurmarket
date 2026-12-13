@@ -223,6 +223,20 @@ const kSectionGuide = <String, List<String>>{
     'Supplier order: a list of what is running out and a WhatsApp message to the supplier.',
     'Tedarikçi siparişi: azalan ürünlerin listesi ve tedarikçiye WhatsApp mesajı.',
   ],
+  'purchases_hub': [
+    'Меню закупок: принять товар, накладная из файла, заказ поставщику и журнал закупок.',
+    'Сатып алуу менюсу: товар кабыл алуу, файлдан накладной, жеткирүүчүгө заказ жана сатып алуу журналы.',
+    'Xaridlar menyusi: tovar qabul qilish, fayldan faktura, yetkazib beruvchiga buyurtma va xaridlar jurnali.',
+    'Buying menu: receive goods, invoice from a file, supplier order and the purchase journal.',
+    'Satın alma menüsü: mal kabul, dosyadan irsaliye, tedarikçi siparişi ve satın alma günlüğü.',
+  ],
+  'purchase_journal': [
+    'Журнал закупок: приходы по дате и поставщику, сумма, долг и состав.',
+    'Сатып алуу журналы: дата жана жеткирүүчү боюнча кирешелер, сумма, карыз жана курамы.',
+    'Xaridlar jurnali: sana va yetkazib beruvchi boʻyicha kirimlar, summa, qarz va tarkibi.',
+    'Purchase journal: receipts by date and supplier, with total, debt and contents.',
+    'Satın alma günlüğü: tarih ve tedarikçiye göre girişler, tutar, borç ve içerik.',
+  ],
   'deletions': [
     'Удалено из чека: журнал удалённых позиций — кто, что и когда убрал.',
     'Чектен өчүрүлгөн: өчүрүлгөн позициялар журналы — ким, эмнени жана качан алып салган.',

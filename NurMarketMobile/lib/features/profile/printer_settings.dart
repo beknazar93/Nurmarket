@@ -11,6 +11,8 @@ import '../../core/util/ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../payment/receipt_qr.dart';
 import '../receipt/receipt.dart';
+import '../stock/label_print_screen.dart';
+import 'receipt_style_screen.dart';
 
 /// 2026-10-20, владелец: «исправь подключение к принтерам». Понятный текст ошибки печати на языке кассира.
 String printerProblemText(AppLocalizations l, PrinterException e) => switch (e.problem) {
@@ -79,11 +81,22 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
     SunmiBuiltIn.isSunmi().then((v) {
       if (mounted && v) setState(() => _sunmiDevice = true);
     }).catchError((_) {});
-    _service.load().then((c) {
+    // 2026-12-13 (режим кассы для терминалов, пакет В): на Sunmi без выбранного принтера встроенный включается сам (один раз)
+    _service.autoSelectSunmi().then((auto) async => (auto, await _service.load())).then((r) {
       if (!mounted) return;
+      final (auto, c) = r;
       setState(() {
         _c = c;
         _loaded = true;
+        if (auto) {
+          _note = context.t5(
+            'Встроенный принтер Sunmi включён сам. Нажмите «Проверить печать».',
+            'Sunmi ичине орнотулган принтер өзү күйгүзүлдү. «Басып чыгарууну текшерүү» баскычын басыңыз.',
+            'Sunmi ichki printeri avtomatik yoqildi. «Chop etishni tekshirish» tugmasini bosing.',
+            'The built-in Sunmi printer was turned on automatically. Press "Test print".',
+            'Dahili Sunmi yazıcı otomatik açıldı. «Test baskısı» düğmesine basın.',
+          );
+        }
         if (c.kind == PrinterKind.network) _ip.text = c.address;
         _port.text = '${c.port}';
         _table.text = '${c.codeTable}';
@@ -245,6 +258,32 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
+          // 2026-12-13: «Вид чека» (редактор чека) и «Печать штрихкодов» — входы из настроек принтера
+          Panel(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  key: const Key('prnOpenStyle'),
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(context.t5('Вид чека', 'Чектин көрүнүшү', 'Chek ko‘rinishi', 'Receipt layout', 'Fiş görünümü'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(context.t5('Что показывать, свой текст, размер, копии', 'Эмнени көрсөтүү, өз тексти, өлчөмү, көчүрмөлөр', 'Nimani ko‘rsatish, o‘z matni, o‘lcham, nusxalar', 'What to show, your text, size, copies', 'Ne gösterilsin, kendi metniniz, boyut, kopya'), style: TextStyle(color: pal.textSoft, fontSize: 12)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReceiptStyleScreen())),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('prnOpenLabels'),
+                  leading: const Icon(Icons.qr_code_2_rounded),
+                  title: Text(context.t5('Печать штрихкодов', 'Штрих-код басуу', 'Shtrix-kod chop etish', 'Print barcodes', 'Barkod yazdır'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(context.t5('Этикетки и штрихкоды товаров', 'Товарлардын этикеткалары жана штрих-коддору', 'Tovar yorliqlari va shtrix-kodlari', 'Product labels and barcodes', 'Ürün etiketleri ve barkodları'), style: TextStyle(color: pal.textSoft, fontSize: 12)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => LabelPrintScreen.open(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
           FieldLabel(l.prnConnection),
           Wrap(
             spacing: 6,
@@ -457,7 +496,8 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-            onPressed: _busy || _c.kind == PrinterKind.none ? null : _test,
+            // 2026-12-13 (пакет В): встроенный Sunmi — «Проверить печать» доступна и без типа подключения (раньше кнопка была серой)
+            onPressed: _busy || (_c.kind == PrinterKind.none && !_c.sunmi) ? null : _test,
             icon: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Icon(Icons.print_rounded),
             label: Text(l.prnTest),
           ),

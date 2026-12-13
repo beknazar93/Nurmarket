@@ -70,6 +70,10 @@ class ReceiptFiscal {
   }
 }
 
+/// 2026-12-11 (живая проверка): единый вид номера чека — с нулями, как на самом чеке (2289 → 002289); в заголовках «Чек №2289» и на ленте
+/// «Чек № 002289» он был разным. Номер не из цифр (офлайн-метка) остаётся как есть.
+String checkNoText(String number) => number.isEmpty ? '—' : (int.tryParse(number) != null ? number.padLeft(6, '0') : number);
+
 class Receipt {
   final String shop;
   final String inn;
@@ -93,6 +97,10 @@ class Receipt {
   final String payment; // cash | card | transfer | debt | mixed
   final double? received;
   final double change;
+
+  /// 2026-12-13 (пакет Б): смешанная оплата — наличная и безналичная части (сумма = итог); у остальных способов null.
+  final double? cashAmount;
+  final double? cardAmount;
   final ReceiptFiscal? fiscal;
   final String? eReceiptUrl;
 
@@ -131,6 +139,8 @@ class Receipt {
     this.payment = 'cash',
     this.received,
     this.change = 0,
+    this.cashAmount,
+    this.cardAmount,
     this.fiscal,
     this.eReceiptUrl,
     this.saleId,
@@ -163,6 +173,8 @@ class Receipt {
     payment: payment,
     received: received,
     change: change,
+    cashAmount: cashAmount,
+    cardAmount: cardAmount,
     fiscal: fiscal,
     eReceiptUrl: url,
     saleId: saleId,
@@ -184,6 +196,11 @@ class Receipt {
         if (d != null) ('Вернуть до', '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}'),
       ];
     }
+    // 2026-12-13 (пакет Б): смешанная — «Оплата: Смешанная», «Наличными: …», «Безналичными: …» (как CartReceiptTextBuilder кассы ПК)
+    if (payment == 'mixed') {
+      final c = cashAmount, k = cardAmount;
+      return [('Оплата', paymentText), if (c != null && k != null) ...[('Наличными', money(c)), ('Безналичными', money(k))]];
+    }
     return [(paymentText, money(received ?? total))];
   }
 
@@ -200,7 +217,7 @@ class Receipt {
     // 2026-11-29 (владелец: «в безнал входит оплата по QR и переводом — не разделяй»): card и qr с других устройств — тоже «Безналичными»
     'card' || 'transfer' || 'qr' => 'Безналичными',
     'debt' => 'В долг',
-    'mixed' => 'Смешанная оплата',
+    'mixed' => 'Смешанная', // 2026-12-13: как «Способ оплаты: Смешанная» кассы ПК
     _ => payment,
   };
 
@@ -208,7 +225,7 @@ class Receipt {
       '${at.day.toString().padLeft(2, '0')}.${at.month.toString().padLeft(2, '0')}.${at.year} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
   /// Номер с нулями, как на кассе: 1744 → 001744.
-  String get numberText => number.isEmpty ? '—' : (int.tryParse(number) != null ? number.padLeft(6, '0') : number);
+  String get numberText => checkNoText(number);
 
   /// Чек сразу после оплаты — из корзины (сервер мог ещё не ответить: offline).
   factory Receipt.fromCart({
@@ -217,6 +234,8 @@ class Receipt {
     required String? number,
     required String payment,
     double? received,
+    double? cashAmount,
+    double? cardAmount,
     String client = '',
     Map<String, dynamic>? response,
     bool offline = false,
@@ -244,6 +263,8 @@ class Receipt {
       payment: payment,
       received: received,
       change: payment == 'cash' && received != null && received > total ? roundMoney(received - total) : 0,
+      cashAmount: payment == 'mixed' ? cashAmount : null,
+      cardAmount: payment == 'mixed' ? cardAmount : null,
       fiscal: ReceiptFiscal.parse(response),
       eReceiptUrl: qr.eReceiptUrl(response),
       // 2026-11-26: ссылки в ответе нет и ключа share_url тоже нет — можно запросить; share_url: null — отозвана, не создаём
@@ -288,7 +309,8 @@ class Receipt {
           name: saleItemName(m), // 2026-10-31: с размером и цветом
           qty: qty,
           // 2026-10-27 (М4): штука из упаковки (sale_package_id в строке продажи) — «3 шт × 12», а не единица упаковки товара
-          unit: (str(m, 'sale_package_id') ?? '').isNotEmpty ? 'шт' : _unitOf(m),
+          // 2026-12-11 (живая проверка): сервер без единицы у строки — «1 × 10», сразу после оплаты — «1 шт × 10»; теперь везде «шт» по умолчанию
+          unit: (str(m, 'sale_package_id') ?? '').isNotEmpty || _unitOf(m).isEmpty ? 'шт' : _unitOf(m),
           price: price,
           discount: disc,
           total: lineTotal,
@@ -330,6 +352,9 @@ class Receipt {
       payment: payment,
       received: received,
       change: num0(sale, 'change') > 0 ? num0(sale, 'change') : (received != null && received > total ? roundMoney(received - total) : 0),
+      // 2026-12-13 (пакет Б): сервер хранит смешанную в cash_amount / card_amount продажи; нет обеих частей — строк разбивки в чеке нет
+      cashAmount: payment == 'mixed' && num0(sale, 'cash_amount') + num0(sale, 'card_amount') > 0 ? num0(sale, 'cash_amount') : null,
+      cardAmount: payment == 'mixed' && num0(sale, 'cash_amount') + num0(sale, 'card_amount') > 0 ? num0(sale, 'card_amount') : null,
       fiscal: ReceiptFiscal.parse(sale),
       eReceiptUrl: qr.eReceiptUrl(sale),
       saleId: str(sale, 'id'),

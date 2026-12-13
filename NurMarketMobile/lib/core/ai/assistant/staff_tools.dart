@@ -16,6 +16,7 @@ import 'dart:async';
 import '../../../features/admin/admin_more.dart' show StaffRepository;
 import '../../api/api_client.dart';
 import '../../api/session_store.dart';
+import '../../modules/paid_tools.dart';
 import '../live_tools.dart';
 import 'action_texts.dart' show am;
 import 'action_tools.dart' show ActionKit;
@@ -1042,7 +1043,7 @@ class _StaffTools {
 
   // ---- табель и зарплата
   AssistantTool? timesheet() {
-    bool allowed(Session s) => s.can(Session.viewShifts) || canViewSalary(s);
+    bool allowed(Session s) => (s.can(Session.viewShifts) || canViewSalary(s)) && PaidTools.isOpen(PaidTool.menuSalary); // 2026-12-13: табель и зарплата — отдельный модуль, как на кассе
     if (!has(StaffCap.timesheet)) return null;
     return AssistantTool(
       decl: ToolDecl(
@@ -1109,7 +1110,7 @@ class _StaffTools {
         parameters: sObj({'from': sStr(), 'to': sStr(), 'employee': sStr(), 'pick': sInt()}),
       ),
       group: ToolGroup.read,
-      allowed: canViewSalary,
+      allowed: (s) => canViewSalary(s) && PaidTools.isOpen(PaidTool.menuSalary),
       needs: 'Зарплата',
       run: (r) => guarded(r.env, () async {
         final env = r.env;
@@ -1163,7 +1164,7 @@ class _StaffTools {
   }
 
   AssistantTool? salaryDue() {
-    bool allowed(Session s) => canViewSalary(s);
+    bool allowed(Session s) => canViewSalary(s) && PaidTools.isOpen(PaidTool.menuSalary);
     if (!has(StaffCap.salary)) return null;
     return AssistantTool(
       decl: ToolDecl(
@@ -1218,7 +1219,7 @@ class _StaffTools {
         }, required: ['employee']),
       ),
       group: ToolGroup.money,
-      allowed: canEditSalary,
+      allowed: (s) => canEditSalary(s) && PaidTools.isOpen(PaidTool.menuSalary),
       needs: 'Выплата зарплаты',
       intentWords: Intents.salary,
       numericArgs: const ['amount'],
@@ -1292,7 +1293,7 @@ class _StaffTools {
         }, required: ['employee', 'scheme']),
       ),
       group: ToolGroup.action,
-      allowed: canEditSalary,
+      allowed: (s) => canEditSalary(s) && PaidTools.isOpen(PaidTool.menuSalary),
       needs: 'Схема оплаты',
       intentWords: Intents.salaryScheme,
       numericArgs: const ['base', 'percent', 'per_item'],

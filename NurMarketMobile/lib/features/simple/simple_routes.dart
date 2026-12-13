@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/mode/mode_provider.dart';
+import '../terminal/terminal_mode.dart';
+import '../terminal/terminal_sale_screen.dart';
 import 'simple_more_screen.dart';
 import 'simple_receive_screen.dart';
 import 'simple_sale_screen.dart';
@@ -24,7 +26,7 @@ List<RouteBase> simpleShellRoutes() => [
   ),
 ];
 
-/// «Продажа»: в Простом режиме — [SimpleSaleScreen], иначе прежний экран.
+/// «Продажа»: режим кассы (терминал) → [TerminalSaleScreen]; в Простом режиме — [SimpleSaleScreen], иначе прежний экран.
 class SaleEntry extends ConsumerWidget {
   final Widget classic;
   const SaleEntry({super.key, required this.classic});
@@ -32,6 +34,8 @@ class SaleEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final simple = ref.watch(modeProfileProvider.select((m) => m.simple));
+    // 2026-12-13: режим кассы для терминалов имеет приоритет над простым (экран годится и включено в настройках)
+    if (terminalActive(context, ref)) return const TerminalSaleScreen();
     return simple ? const SimpleSaleScreen() : classic;
   }
 }

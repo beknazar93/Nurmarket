@@ -72,6 +72,16 @@ class ShiftLookup {
   const ShiftLookup(this.shift, {this.movedCashbox = false, this.foreignOnThisCashbox = false});
 }
 
+/// 2026-12-10 (коды смены сервера, П0): итог закрытия смены. [closedByServer] — смену уже закрыл сервер (в полночь или по таймауту 24 часа):
+/// кассиру достаточно сообщения «Смена уже закрыта сервером в …». [reason] — `auto_midnight` или пусто (закрыли вручную в другом месте).
+class ShiftCloseResult {
+  final bool closedByServer;
+  final DateTime? closedAt;
+  final String reason;
+  const ShiftCloseResult({this.closedByServer = false, this.closedAt, this.reason = ''});
+  bool get auto => reason == 'auto_midnight';
+}
+
 /// Смены: api/construction/shifts/ (ТЗ, раздел 4). Смена своя у кассира на кассе; сервер сам закрывает смены в 01:00.
 class ShiftRepository {
   final ApiClient api;
@@ -151,15 +161,37 @@ class ShiftRepository {
     }
   }
 
+  /// 2026-12-11 (БЛ-6, аудит 11.12): ошибка именно поля кассы (`cashbox` / `cashbox_id`: сервер ждёт другое имя) — только тогда повторяем открытие со вторым именем поля.
+  /// Раньше повтор шёл на любой 400, в том числе `shift_already_open` и неверную сумму, — и маскировал настоящую причину.
+  static bool isCashboxFieldError(ApiException e) {
+    if (e.status != 400) return false;
+    final c = e.code;
+    if (c != null && c != 'validation_error' && c != 'invalid') return false; // другой код (shift_already_open …) — не про поле
+    final p = e.payload;
+    if (p is! Map) return false;
+    final d = p['data'] is Map ? p['data'] as Map : p;
+    return d.containsKey('cashbox') || d.containsKey('cashbox_id'); // сервер жалуется на поле кассы (нужно другое имя поля)
+  }
+
   Future<ShiftInfo> open(String cashboxId, double openingCash) async {
     final cash = openingCash.toStringAsFixed(2);
     try {
       return ShiftInfo.fromJson((await api.post('api/construction/shifts/open/', body: {'cashbox': cashboxId, 'opening_cash': cash})) as Map<String, dynamic>);
     } on ApiException catch (e) {
-      if (e.status != 400) rethrow;
+      if (!isCashboxFieldError(e)) rethrow;
       return ShiftInfo.fromJson(
         (await api.post('api/construction/shifts/open/', body: {'cashbox_id': cashboxId, 'opening_cash': cash})) as Map<String, dynamic>,
       );
+    }
+  }
+
+  /// 2026-12-10: смены [shiftId] нет среди открытых (сервер закрыл её сам). false — смена в списке открытых; null-случай (нет связи) — исключение.
+  Future<bool> isNotOpen(String shiftId) async {
+    try {
+      final data = await api.get('api/construction/shifts/', query: {'status': 'open'});
+      return !asList(data).any((m) => str(m, 'id') == shiftId && (str(m, 'status') ?? 'open') == 'open');
+    } on ApiException {
+      return false; // список не получен — закрытие НЕ считаем состоявшимся, исходная ошибка уйдёт кассиру
     }
   }
 

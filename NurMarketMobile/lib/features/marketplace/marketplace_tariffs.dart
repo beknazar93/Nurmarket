@@ -11,6 +11,7 @@ import 'marketplace_data.dart';
 import 'marketplace_screen.dart';
 import 'marketplace_state.dart';
 import 'marketplace_strings.dart';
+import 'subscription_screen.dart';
 
 /// 2026-11-27 (Маркетплейс мобилки): вкладка «Тарифы» — тарифы с серверными ценами (GET public/tariffs/) и сборка «Своё»: отметить функции и пакеты, получить расчёт
 /// у сервера (POST users/company/tariff/quote/) и отправить заявку (POST users/company/tariff/custom/ с Idempotency-Key; её отправляет только владелец — как в кассе).
@@ -102,6 +103,7 @@ class _MpTariffsViewState extends ConsumerState<MpTariffsView> {
       return EmptyState(icon: Icons.cloud_off_rounded, text: Ms.loadFail(context), actionLabel: Ms.retry(context), onAction: () => ref.read(marketplaceProvider.notifier).load());
     }
     final isOwner = ref.watch(sessionProvider)?.isOwner ?? false;
+    final isPayer = ref.watch(sessionProvider)?.isAdmin ?? false; // владелец или администратор
     final currency = snap.currency;
     final views = buildModuleViews(snap, st.content, lang, features: ServerCapabilities.featureSet).where((v) => !v.soon && !v.linked && !v.isFeatureCard).toList();
     if (_initial == null) {
@@ -135,8 +137,35 @@ class _MpTariffsViewState extends ConsumerState<MpTariffsView> {
                     ),
                     const SizedBox(height: 6),
                     Text(plan.price == null ? Ms.priceTbd(context) : Ms.priceMonth(context, plan.price!, currency), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.price)),
-                    if (plan.yearPrice != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(Ms.yearOffer(context, Ms.money(context, plan.yearPrice!, currency), 10), style: TextStyle(fontSize: 13, color: p.textSoft))),
                     if (plan.trialDays > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text(Ms.trialDaysLabel(context, plan.trialDays), style: TextStyle(fontSize: 13, color: p.textSoft))),
+                  ],
+                ),
+              ),
+            ),
+          // 2026-12-11 (аудит 11.12): подписка на 1 / 3 / 6 / 12 месяцев со счётом ELQR — для владельца и администратора
+          if (isPayer)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.qr_code_2_rounded, color: p.action),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(context.l.subPayMenu, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(context.l.subPayMenuHint, style: TextStyle(fontSize: 13.5, height: 1.4, color: p.textSoft)),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      key: const Key('mpPaySubscription'),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SubscriptionScreen())),
+                      child: Text(context.l.subPayElqr, maxLines: 2, textAlign: TextAlign.center),
+                    ),
                   ],
                 ),
               ),

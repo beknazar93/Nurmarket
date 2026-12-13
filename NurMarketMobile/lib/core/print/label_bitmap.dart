@@ -67,9 +67,11 @@ MonoBitmap? renderBarcodeBitmap(String data, {required int widthDots, required i
 /// Задание TSPL: одна этикетка [widthMm] × [heightMm] с картинкой [bitmap] в точке ([x], [y]) и [copies] копиями.
 /// В TSPL у BITMAP бит 0 — чёрная точка, бит 1 — белая, поэтому байты картинки инвертируются. Режим 0 — запись поверх.
 /// На реальном принтере (Xprinter/TSC) проверяется в волне 3: читается ли EAN-13 сканером кассы.
-Uint8List tsplBitmapLabel({required int widthMm, required int heightMm, required MonoBitmap bitmap, int gapMm = 2, int copies = 1, int x = 0, int y = 0}) {
+/// 2026-12-13 (печать штрихкодов): размер и зазор — num (этикетки 43×25, 40,5×30 бывают нецелыми); для целых строка команды прежняя.
+Uint8List tsplBitmapLabel({required num widthMm, required num heightMm, required MonoBitmap bitmap, num gapMm = 2, int copies = 1, int x = 0, int y = 0}) {
+  String mm(num v) => v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
   final b = BytesBuilder();
-  b.add(latin1.encode('SIZE $widthMm mm,$heightMm mm\r\nGAP $gapMm mm,0 mm\r\nDIRECTION 1\r\nCLS\r\n'));
+  b.add(latin1.encode('SIZE ${mm(widthMm)} mm,${mm(heightMm)} mm\r\nGAP ${mm(gapMm)} mm,0 mm\r\nDIRECTION 1\r\nCLS\r\n'));
   b.add(latin1.encode('BITMAP $x,$y,${bitmap.rowBytes},${bitmap.height},0,'));
   b.add(Uint8List.fromList([for (final v in bitmap.bytes) ~v & 0xFF]));
   b.add(latin1.encode('\r\nPRINT ${copies < 1 ? 1 : copies},1\r\n'));

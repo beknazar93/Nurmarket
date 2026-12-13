@@ -379,8 +379,8 @@ class _SquareBtn extends StatelessWidget {
   const _SquareBtn({super.key, required this.icon, required this.tooltip, required this.onTap});
   @override
   Widget build(BuildContext context) => Material(
-    color: T.navy,
-    borderRadius: BorderRadius.circular(12),
+    color: context.pal.heroBg, // 2026-12-11: тёмная тема — не T.navy (= фон окна), рамка из палитры
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: context.pal.heroBorder)),
     child: InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,

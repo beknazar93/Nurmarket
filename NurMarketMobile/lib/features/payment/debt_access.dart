@@ -73,7 +73,7 @@ class DebtAccessRepository {
   /// Сначала сервер, без связи — копия телефона.
   Future<List<DebtRule>> load() async {
     try {
-      final data = await api.get('api/main/app-settings/$_app/', timeout: const Duration(seconds: 10));
+      final data = await api.getShared('api/main/app-settings/$_app/', timeout: const Duration(seconds: 10)); // 2026-12-11: общий запрос при входе
       final list = data is Map && data['settings'] is Map ? (data['settings'] as Map)[_key] : null;
       final raw = jsonEncode(list is List ? list : const []);
       await db.setSetting(_local, raw);
@@ -86,6 +86,7 @@ class DebtAccessRepository {
   Future<void> save(List<DebtRule> rules) async {
     final raw = jsonEncode([for (final r in rules) r.toJson()]);
     await api.patch('api/main/app-settings/$_app/', body: {_key: jsonDecode(raw)});
+    api.forgetShared('api/main/app-settings/$_app/'); // 2026-12-11
     await db.setSetting(_local, raw);
   }
 

@@ -2,13 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/server_capabilities.dart';
+import '../../core/providers.dart' show sessionProvider;
+import '../../core/update/update_ui.dart' show checkForUpdatesManually;
 import '../../core/util/ui.dart';
 import 'marketplace_content.dart';
 import 'marketplace_demo.dart';
+import 'marketplace_data.dart' show MpChange, MpChangeResult;
 import 'marketplace_icons.dart';
 import 'marketplace_screen.dart';
 import 'marketplace_state.dart';
 import 'marketplace_strings.dart';
+import 'module_payment.dart';
+import 'module_payment_screen.dart';
+import 'subscription_screen.dart' show billingRepoProvider;
 
 /// 2026-11-27 (Маркетплейс мобилки): страница функции — полное описание «что делает», для кого, как включить, демонстрация «как работает», цена с сервера и действия
 /// «Включить» / «Выключить» / «Попробовать N дн.» (те же серверные вызовы, что в кассе, перед включением и выключением — вопрос). Тексты — из content.json (касса).
@@ -30,17 +36,40 @@ class _MpModuleScreenState extends ConsumerState<MpModuleScreen> {
   Future<void> _toggle(MpModuleView v, bool enable, String currency) async {
     final c = context;
     final price = enable ? mpPriceLabel(c, v, currency) : null;
+    // 2026-12-13: оплаченный модуль (не пробный, не входит в тариф) при включённой оплате по QR — предупреждение про невозврат и срок
+    final paidOn = !enable && ServerCapabilities.has(billingElqrFlag) && v.on && !v.included && !v.onTrial && !v.freeOnPlan && v.monthly != null;
     final ok = await confirmAsk(
       c,
       title: enable ? Ms.confirmEnableTitle(c, v.name) : Ms.confirmDisableTitle(c, v.name),
-      message: enable ? (v.included ? Ms.priceTermsIncluded(c) : (price != null && v.monthly != null ? Ms.priceTermsPaid(c, price) : Ms.priceTermsUnknown(c))) : Ms.confirmDisableBody(c),
+      message: enable ? (v.included ? Ms.priceTermsIncluded(c) : (price != null && v.monthly != null ? Ms.priceTermsPaid(c, price) : Ms.priceTermsUnknown(c))) : (paidOn ? '${Ms.confirmDisableBody(c)}\n\n${modulePayDisableWarning(c)}' : Ms.confirmDisableBody(c)),
       ok: enable ? Ms.enable(c) : Ms.disable(c),
       danger: !enable,
     );
     if (!ok || !mounted) return;
     final r = await ref.read(marketplaceProvider.notifier).toggle(v.id, enable);
     if (!mounted) return;
+    if (enable && r.status == MpChange.paymentRequired) {
+      final handled = await _offerPay(v, r);
+      if (handled || !mounted) return;
+    }
     _toast(r.ok ? (enable ? Ms.doneOn(context, v.name) : Ms.doneOff(context, v.name)) : Ms.describe(context, r));
+  }
+
+  /// 2026-12-13: сервер ответил 402 — платный модуль. Есть оплата по QR (признак billing_elqr, billing/config available, владелец или администратор) —
+  /// открываем экран оплаты; нет — false, и всё идёт по-старому (текст сервера, поддержка).
+  Future<bool> _offerPay(MpModuleView v, MpChangeResult r) async {
+    if (!await canPayModules(ref.read(sessionProvider), ref.read(billingRepoProvider))) return false;
+    if (!mounted) return true;
+    final o = await Navigator.of(context).push<ModulePayOutcome>(MaterialPageRoute(builder: (_) => ModulePaymentScreen(moduleId: v.id, moduleName: v.name, pay: r.pay)));
+    if (!mounted) return true;
+    if (o == ModulePayOutcome.paid || o == ModulePayOutcome.alreadyActive) {
+      _toast(Ms.doneOn(context, v.name));
+    } else if (o == ModulePayOutcome.enableDirect) {
+      final r2 = await ref.read(marketplaceProvider.notifier).toggle(v.id, true);
+      if (!mounted) return true;
+      _toast(r2.ok ? Ms.doneOn(context, v.name) : Ms.describe(context, r2));
+    }
+    return true;
   }
 
   Future<void> _trial(MpModuleView v) async {
@@ -80,7 +109,7 @@ class _MpModuleScreenState extends ConsumerState<MpModuleScreen> {
         ? Ms.soonNote(context)
         : v.linked
         ? Ms.linkedNote(context)
-        : v.included
+        : (v.included || v.freeOnPlan)
         ? Ms.priceTermsIncluded(context)
         : (v.monthly != null ? Ms.priceTermsPaid(context, Ms.priceMonth(context, v.monthly!, currency)) : Ms.priceTermsUnknown(context));
     final gains = c == null ? const <MpGain>[] : (c.gains.isNotEmpty ? c.gains : c.benefits);
@@ -124,6 +153,17 @@ class _MpModuleScreenState extends ConsumerState<MpModuleScreen> {
             Text(Ms.offline(context), style: TextStyle(fontSize: 12.5, color: p.warn, height: 1.3)),
           ],
           const SizedBox(height: 16),
+          // 2026-12-11 (аудит 11.12): модулю нужна новее версия приложения — кнопка «Обновить» вместо одной подписи
+          if (v.updateTo != null) ...[
+            Text(context.l.modUpdateApp(v.updateTo!), style: TextStyle(fontSize: 13.5, color: p.warn, height: 1.35)),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const Key('mpUpdateApp'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: () => checkForUpdatesManually(context, ref),
+              child: Text(context.l.modUpdateBtn),
+            ),
+          ],
           if (v.canToggle) ...[
             if (v.on)
               OutlinedButton(

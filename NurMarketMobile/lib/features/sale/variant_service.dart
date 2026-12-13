@@ -74,6 +74,13 @@ class VariantService {
     ];
   }
 
+  /// 2026-12-13: о размерах товара на телефоне ничего не известно (или «размеров нет» узнали больше суток назад) — [forProduct] пошёл бы на сервер и ждал.
+  Future<bool> needsServer(String productId) async {
+    if ((await db.variantsOf(productId)).isNotEmpty) return false;
+    final check = await db.variantCheck(productId);
+    return check == null || DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(check.checkedAt)) >= noVariantsFor;
+  }
+
   /// Что известно о вариантах товара; при необходимости ходит на сервер (не дольше [timeout]).
   Future<VariantSet> forProduct(String productId, {Duration timeout = loadTimeout, bool allowServer = true}) async {
     final check = await db.variantCheck(productId);

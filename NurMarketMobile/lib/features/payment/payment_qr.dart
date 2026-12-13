@@ -147,7 +147,7 @@ class PayQrRepository {
   /// Сначала сервер (общий список магазина), без связи — копия на телефоне.
   Future<List<PayQr>> load() async {
     try {
-      final data = await api.get('api/main/app-settings/$_app/', timeout: const Duration(seconds: 10));
+      final data = await api.getShared('api/main/app-settings/$_app/', timeout: const Duration(seconds: 10)); // 2026-12-11: общий запрос при входе
       final list = data is Map && data['settings'] is Map ? (data['settings'] as Map)[_key] : null;
       if (list is List) {
         final raw = jsonEncode(list);
@@ -164,6 +164,7 @@ class PayQrRepository {
     final raw = jsonEncode([for (final q in list) q.toJson()]);
     await db.setSetting(_local, raw);
     await api.patch('api/main/app-settings/$_app/', body: {_key: jsonDecode(raw)});
+    api.forgetShared('api/main/app-settings/$_app/'); // 2026-12-11
   }
 }
 
@@ -235,7 +236,8 @@ class _PayQrPanelState extends ConsumerState<PayQrPanel> {
           style: TextStyle(fontWeight: FontWeight.w800, color: pal.price),
         ),
         Text(
-          l.payQrShowCustomer,
+          // 2026-12-13: кнопка называется «Провести оплату»; деньги подтверждает кассир — касса о поступлении не узнаёт
+          context.t5('Покажите покупателю (нажмите — крупно). Проверьте, что деньги пришли, и нажмите «${l.doPay}».', 'Сатып алуучуга көрсөтүңүз (басыңыз — чоңоёт). Акча түшкөнүн текшерип, «${l.doPay}» басыңыз.', "Xaridorga ko'rsating (bosing — kattalashadi). Pul tushganini tekshirib, «${l.doPay}»ni bosing.", 'Show it to the customer (tap to enlarge). Check that the money has arrived and press “${l.doPay}”.', 'Müşteriye gösterin (büyütmek için dokunun). Paranın geldiğini kontrol edip «${l.doPay}»ya basın.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: pal.textSoft, fontSize: 12),
         ),

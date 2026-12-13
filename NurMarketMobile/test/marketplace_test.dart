@@ -172,8 +172,15 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Widget app(Widget home, Session s, {String lang = 'ru', bool dark = false}) => ProviderScope(
-    overrides: [databaseProvider.overrideWithValue(db), pendingCountProvider.overrideWith((ref) => Stream.value(0)), apiProvider.overrideWithValue(api), sessionProvider.overrideWith(() => _Fixed(s))],
+  // 2026-12-11: «ваша сфера» пишется, только когда сфера магазина выбрана ([sphere]); не выбрана — подсказка выбрать (см. тест ниже)
+  Widget app(Widget home, Session s, {String lang = 'ru', bool dark = false, bool sphere = true}) => ProviderScope(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      pendingCountProvider.overrideWith((ref) => Stream.value(0)),
+      apiProvider.overrideWithValue(api),
+      sessionProvider.overrideWith(() => _Fixed(s)),
+      prefsProvider.overrideWith(() => _SpherePrefs(sphere)),
+    ],
     child: MaterialApp(
       theme: buildTheme(dark: false),
       darkTheme: buildTheme(dark: true),
@@ -304,6 +311,16 @@ void main() {
   });
 
   group('список', () {
+    testWidgets('сфера магазина не выбрана — «ваша сфера» не пишем, вместо этого подсказка выбрать сферу', (t) async {
+      _phone(t);
+      await t.pumpWidget(app(const MarketplaceScreen(), _owner, sphere: false));
+      await t.pumpAndSettle();
+      expect(find.textContaining('ваша сфера'), findsNothing);
+      expect(find.text('Продукты'), findsOneWidget);
+      expect(find.textContaining('Сфера магазина не выбрана'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('владелец: группы (ваша сфера первой), плитки с названием, строкой, статусом и серверной ценой', (t) async {
       _phone(t);
       await t.pumpWidget(app(const MarketplaceScreen(), _owner));
@@ -527,7 +544,7 @@ void main() {
       expect(find.text('500 сом/мес'), findsOneWidget);
       expect(find.text('1 300 сом/мес'), findsOneWidget);
       expect(find.text('3 600 сом/мес'), findsOneWidget);
-      await _scrollTo(t, find.text('Тариф «Своё»').last);
+      await _scrollTo(t, find.widgetWithText(OutlinedButton, 'Тариф «Своё»')); // 2026-12-11: над «Своё» теперь панель «Оплатить подписку» — до неё долистываем
       await t.tap(find.widgetWithText(OutlinedButton, 'Тариф «Своё»'));
       await t.pumpAndSettle();
       await _scrollTo(t, find.text('Смета'));
@@ -558,8 +575,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Тарифы'));
       await t.pumpAndSettle();
+      await _scrollTo(t, find.widgetWithText(OutlinedButton, 'Тариф «Своё»')); // 2026-12-11: над «Своё» теперь панель «Оплатить подписку» — до неё долистываем
       expect(find.text('Заявку на «Своё» отправляет только владелец компании.'), findsWidgets);
-      await _scrollTo(t, find.text('Тариф «Своё»').last);
       await t.tap(find.widgetWithText(OutlinedButton, 'Тариф «Своё»'));
       await t.pumpAndSettle();
       await _scrollTo(t, find.text('Смета'));
@@ -658,3 +675,10 @@ String tabTariffsLabel(String lang) => {'ru': 'Тарифы', 'ky': 'Тариф�
 
 String mpStatusLabelForTest(MpModuleView v) => v.status == MpStatus.on ? 'on' : (v.status == MpStatus.soon ? 'soon' : 'available');
 
+/// 2026-12-11: настройки с выбранной (или нет) сферой магазина — от этого зависит подпись «ваша сфера» в Маркетплейсе.
+class _SpherePrefs extends PrefsController {
+  _SpherePrefs(this.chosen);
+  final bool chosen;
+  @override
+  Prefs build() => super.build().copyWith(shopChosen: chosen);
+}

@@ -102,7 +102,7 @@ void main() {
     final appRoutes = RegExp(r"path:\s*'([^']+)'").allMatches(src).map((m) => m.group(1)!).toList();
 
     test('в app.dart 49 маршрутов, и каждый есть в реестре (новый маршрут нельзя забыть)', () {
-      expect(appRoutes.length, 54); // 2026-11-27: +/admin/stock-analytics (Аналитика склада); 2026-11-27: +/admin/marketplace (Маркетплейс мобилки); 2026-10-31: +/sizes (режим «Одежда»); 2026-10-27: +/admin/invoice, +/tester (в реестре: /tester исключён, /admin/invoice — экран invoice); -/bookings (запись к мастерам убрана); 2026-10-26 (В5): +/ai/settings, +/ai/log; (В7): +/admin/tasks, +/tasks/my, +/admin/salary
+      expect(appRoutes.length, 58); // 2026-12-13: +/admin/purchases, +/admin/purchases/journal (закупки на терминале); +/phone-scanner (телефон как сканер на терминале; в реестре — среди исключённых); +/scales (весы по сети, пакет Г режима кассы для терминалов; в реестре — среди исключённых); 2026-11-27: +/admin/stock-analytics (Аналитика склада); 2026-11-27: +/admin/marketplace (Маркетплейс мобилки); 2026-10-31: +/sizes (режим «Одежда»); 2026-10-27: +/admin/invoice, +/tester (в реестре: /tester исключён, /admin/invoice — экран invoice); -/bookings (запись к мастерам убрана); 2026-10-26 (В5): +/ai/settings, +/ai/log; (В7): +/admin/tasks, +/tasks/my, +/admin/salary
       final inRegistry = screens.routes;
       final missing = appRoutes.where((r) => !inRegistry.contains(r) && !ScreenRegistry.excludedRoutes.contains(r)).toList();
       expect(missing, isEmpty, reason: 'маршруты app.dart без записи в screen_registry.dart: $missing');

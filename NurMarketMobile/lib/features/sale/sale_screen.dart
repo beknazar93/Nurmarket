@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/util/route_top.dart';
+import '../../core/hw/sunmi_camera.dart';
+import '../../core/hw/sunmi_scan_button.dart';
 import '../../core/ui/link_banner.dart';
 import '../../core/util/access.dart';
 import '../../core/api/session_store.dart';
@@ -16,6 +19,7 @@ import '../../core/util/ui.dart';
 import '../admin/admin_repository.dart';
 import '../admin/admin_screens.dart';
 import '../home/home_screen.dart' show openShiftFlow;
+import '../payment/coupons.dart';
 import '../scan/barcode_lookup.dart' show ScaleRules, parseWeightLabel;
 import '../scan/code_lookup.dart';
 import '../scan/scale_label_flow.dart';
@@ -29,6 +33,7 @@ import 'catalog_repository.dart';
 import 'variant_picker.dart';
 import 'variant_service.dart';
 import '../../core/shop_mode.dart';
+import '../marketplace/paid_tool_ui.dart';
 import '../../core/util/audit.dart';
 
 /// Продажа (Т2): поиск, избранное и категории, плитки, чек; смахнуть строку влево — убрать.
@@ -58,6 +63,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   bool _moreBusy = false;
   int _seq = 0;
   final _scroll = ScrollController();
+  late final SunmiCamSession _sunmiCam; // 2026-12-13 («Скан sunmi не работает»): камера окна SCAN терминала Sunmi как сканер
 
   /// 13.10, владелец: «в чеке отдельное таб-окно» — «Товары» и «Чек» отдельными вкладками.
   bool _showCheck = false;
@@ -67,6 +73,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   void dispose() {
     _debounce?.cancel();
     _catalogProgress?.removeListener(_onCatalogProgress);
+    _sunmiCam.dispose();
     _scroll.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     _search.dispose();
@@ -83,6 +90,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     _catalogWasRunning = _catalogProgress!.value.running;
     _scroll.addListener(_onScrollMore);
     HardwareKeyboard.instance.addHandler(_onKey);
+    _sunmiCam = SunmiCamSession(db: ref.read(databaseProvider), onCode: (c) {
+      // как у сканера-клавиатуры: окно оплаты или другое окно поверх продажи — код в чек не пишем
+      if (mounted && routeOnTop(context)) unawaited(_submitScan(c));
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_sunmiCam.attach(context));
+    });
     unawaited(ScaleRulesLoader.ensure(ref.read(databaseProvider), ref.read(apiProvider)).catchError((_) {}));
   }
 
@@ -112,10 +126,28 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   final _keys = StringBuffer();
   DateTime _lastKey = DateTime(2000);
 
+  /// 2026-12-11 (живая проверка): аппаратный сканер/клавиатура замечены (знаки пачкой быстрее 80 мс). Только тогда фокус сам возвращается
+  /// в поле поиска; на сенсорном телефоне без сканера клавиатура больше не всплывает после добавления товара, меню и возврата с оплаты.
+  bool _hwScanner = false;
+  int _burst = 0;
+  DateTime _burstAt = DateTime(2000);
+
+  /// Убрать фокус из поиска (и клавиатуру), если рядом нет сканера: иначе Flutter возвращает фокус в поле после закрытия меню/экрана.
+  void _dropFocus() {
+    if (!_hwScanner && _searchFocus.hasFocus) _searchFocus.unfocus();
+  }
+
   bool _onKey(KeyEvent e) {
     if (e is! KeyDownEvent) return false;
+    final ch0 = e.character;
+    if (ch0 != null && ch0.length == 1) {
+      final t = DateTime.now();
+      _burst = t.difference(_burstAt) < const Duration(milliseconds: 80) ? _burst + 1 : 1;
+      _burstAt = t;
+      if (_burst >= 4) _hwScanner = true;
+    }
     // 2026-11-02 (аудит №2, М3-01): экран оплаты (или другое окно) поверх продажи — сканер в чек не пишет
-    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    if (!mounted || !routeOnTop(context)) return false;
     // 2026-11-05 (аудит №4, М6-30): узел фокуса — это Focus ВНУТРИ EditableText, поэтому прежняя проверка `widget is EditableText`
     // не срабатывала никогда; ищем EditableTextState среди предков
     final focused = FocusManager.instance.primaryFocus?.context;
@@ -163,6 +195,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     // 2026-11-02 (аудит №2, М3-01): идёт оплата — чек заморожен, код не принимаем
     if (ref.read(cartProvider.notifier).frozen) {
       if (mounted) toast(context, context.l.payInProgressScan, error: true);
+      return;
+    }
+    // 2026-12-10 (П1, купоны): код купона (NMC…) — не товар: проверяем на сервере и применяем к чеку
+    if (looksLikeCoupon(q)) {
+      _search.clear();
+      _hideNotice();
+      await applyCouponCode(context, ref, q);
       return;
     }
     _scanBusy = true;
@@ -277,7 +316,8 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
       _search.clear();
       await _reload();
     }
-    if (refocus && mounted) _searchFocus.requestFocus();
+    // 2026-12-11: без сканера (сенсорный телефон) фокус не возвращаем — иначе после каждого добавления выскакивает клавиатура
+    if (refocus && mounted && _hwScanner) _searchFocus.requestFocus();
   }
 
   /// Дошли почти до конца плиток — окно растёт на страницу.
@@ -285,9 +325,28 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     if ((_showCheck && !_wide) || !_hasMore || _moreBusy || !_scroll.hasClients) return; // 2026-11-13: на планшете чек всегда рядом, прокрутка плиток идёт всегда
     if (_scroll.position.extentAfter < 900) {
       _moreBusy = true;
-      _limit += _page;
-      _reload(keepWindow: true).whenComplete(() => _moreBusy = false);
+      _loadMore().whenComplete(() => _moreBusy = false);
     }
+  }
+
+  /// 2026-12-10 (аудит, быстродействие): следующая страница плиток — `LIMIT … OFFSET …` и дописывание к списку, а не перечитывание всего окна с первой плитки
+  /// (на 2000-м товаре каждая подгрузка читала 2000 строк). Пришёл новый запрос (поиск, продажа) — страница устарела и отбрасывается.
+  Future<void> _loadMore() async {
+    final seq = _seq;
+    final base = _products;
+    final db = ref.read(databaseProvider);
+    final list = await db.searchProducts(_search.text, category: _category == '' ? null : _category, favorites: _category == '', limit: _page + 1, offset: base.length);
+    final fresh = list.length > _page ? list.sublist(0, _page) : list;
+    final variants = await db.variantSummary(fresh.map((x) => x.id));
+    if (!mounted || seq != _seq || !identical(base, _products)) return;
+    final all = [...base, ...fresh];
+    setState(() {
+      _limit = all.length;
+      _hasMore = list.length > _page;
+      _products = all;
+      _variants = {..._variants, ...variants};
+    });
+    unawaited(_prefetchVariants(fresh, seq));
   }
 
   /// [keepWindow] — окно не сбрасывается (после продажи, при подгрузке); [refreshMeta] — заново прочитать категории и упаковки
@@ -406,8 +465,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final cart = ref.watch(cartProvider);
+    // 2026-12-10 (П1, купоны): итог и скидка — по чеку с купоном (ожидаемая скидка; настоящую считает сервер при оплате)
+    final cart = ref.watch(effectiveCartProvider);
+    final coupon = ref.watch(couponProvider);
     final p = context.pal;
+    // 2026-12-10 (аудит, быстродействие): экран зависит только от режима магазина и «весов», а не от всех настроек — другие настройки его не перестраивают
+    final shopOrNull = ref.watch(prefsProvider.select((x) => x.shopChosen ? x.shop : null));
+    final shopWeighing = ref.watch(prefsProvider.select((x) => x.shop.weighing));
     // 2026-10-31 (режим магазина): режим сменили (профиль, подсказка, сервер) — плитки, подсказки и размеры обновляются сразу
     ref.listen<ShopMode>(prefsProvider.select((x) => x.shop), (prev, next) {
       if (prev != next) _reload(keepWindow: true, refreshMeta: true);
@@ -428,7 +492,14 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     }
     final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
     // 2026-11-13 (аудит UX мобилки, п. 2): планшет и телефон в ландшафте — товары слева, чек справа (раньше вкладки «Товары / Чек» и на 10 дюймах)
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    // 2026-12-11 (живая проверка): телефон в альбоме (ширина ≥ 600 при высоте < 500) — тоже «товары | чек» в две колонки
+    // 2026-12-11 (аудит раунда 4, А-3): раскладка — по ФАКТИЧЕСКОЙ ширине экрана продажи (без колонки вкладок в альбоме), а не по ширине окна:
+    // от 600 dp — две колонки (планшет в портрете тоже), чеку не меньше 320 dp
+    final landscape = isLandscapeCompact(context);
+    final screenW = MediaQuery.sizeOf(context).width;
+    final availW = landscape ? screenW - kRailWidth - MediaQuery.paddingOf(context).left : screenW;
+    final wide = availW >= 600;
+    final checkW = (availW * 0.42).clamp(320.0, 440.0);
     _wide = wide;
     final showCheck = !wide && _showCheck;
     final productsHeader = <Widget>[
@@ -454,7 +525,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     },
                     decoration: InputDecoration(
                       // 2026-10-31 (режим магазина): подсказка поиска под режим; режим не выбран — прежняя
-                      hintText: ref.watch(prefsProvider).shopChosen ? ref.watch(prefsProvider).shop.searchHint(l) : l.searchProduct,
+                      // 2026-12-11: «Товар или штрих…» обрезалось; перенос на 2 строки делал поле выше — подсказка короче и в одну строку (высота поля прежняя)
+                      hintText: shopOrNull != null ? shopOrNull.searchHint(l) : context.t5('Товар / штрихкод', 'Товар / штрихкод', 'Nom / shtrix-kod', 'Item / barcode', 'Ürün / barkod'),
+                      hintMaxLines: 1,
+                      hintStyle: TextStyle(color: p.textSoft, fontWeight: FontWeight.w400, fontSize: 14),
                       prefixIcon: const Icon(Icons.search_rounded),
                       // 2026-10-26 (С-1): кнопка «×» — очистить поиск
                       suffixIcon: ValueListenableBuilder<TextEditingValue>(
@@ -475,22 +549,24 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                // 2026-12-11 (аудит 11.12, дизайн): в тёмной теме T.navy == фон окна — края кнопки не было видно; фон и рамка из палитры
                 Material(
-                  color: T.navy,
-                  borderRadius: BorderRadius.circular(12),
+                  color: context.pal.heroBg,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: context.pal.heroBorder)),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: () => context.push('/scan?mode=sale'),
                     child: const SizedBox(width: 48, height: 48, child: Icon(Icons.qr_code_scanner_rounded, color: T.accent)),
                   ),
                 ),
+                const SunmiScanButton(), // 2026-12-13: запасной путь «Сканировать» через экран Sunmi (только на Sunmi)
                 // 2026-10-20, владелец: весовой товар умной камерой — товар и вес с табло весов сразу в чек.
                 // 2026-10-31 (режим магазина): в «Одежде» и «Услугах» весов нет — кнопка не показывается
-                if (ref.watch(prefsProvider).shop.weighing) ...[
+                if (shopWeighing) ...[
                   const SizedBox(width: 8),
                   Material(
-                    color: T.navy,
-                    borderRadius: BorderRadius.circular(12),
+                    color: context.pal.heroBg,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: context.pal.heroBorder)),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => weighForSale(context, ref),
@@ -541,7 +617,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                                 // 2026-11-05 (М6-19): каталог ещё качается — это не «ничего нет», а «загружаем»
                                 _search.text.isEmpty && (_catalogProgress?.value.running ?? false)
                                     ? l.catalogLoadingNoTotal(_catalogProgress!.value.loaded)
-                                    : (ref.watch(prefsProvider).shopChosen ? '${l.nothingFound}\n${ref.watch(prefsProvider).shop.emptyText(l)}' : l.nothingFound),
+                                    : (shopOrNull != null ? '${l.nothingFound}\n${shopOrNull.emptyText(l)}' : l.nothingFound),
                                 key: const Key('saleEmpty'),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: p.textSoft),
@@ -558,8 +634,9 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                             mainAxisExtent: 96 + (_variants.isEmpty ? 72 : 86) * textScale, // 2026-11-05 (М6-21): шрифты плитки крупнее
                           ),
                           itemCount: _products.length,
-                          itemBuilder: (c, i) => _ProductTile(_products[i], inCart: inCart[_products[i].id], pack: _packs[_products[i].id], variants: _variants[_products[i].id], mode: ref.watch(prefsProvider).shopChosen ? ref.watch(prefsProvider).shop : null, onTap: () {
+                          itemBuilder: (c, i) => _ProductTile(_products[i], inCart: inCart[_products[i].id], pack: _packs[_products[i].id], variants: _variants[_products[i].id], mode: shopOrNull, onTap: () {
                             _hideNotice();
+                            _dropFocus(); // 2026-12-11: клавиатура не остаётся после выбора товара
                             final tapped = _products[i];
                             // 2026-11-05 (М5-32): касание плитки больше не перечитывает окно до 400+ товаров и не пересчитывает остальное —
                             // значок «×N» берётся из чека, остаток от добавления в чек не меняется. Перечитываем только товар с размерами
@@ -625,7 +702,29 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                       ),
                     ),
                   ),
-                if (cart.orderDiscount > 0)
+                if (coupon != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 4, 8),
+                      child: Row(
+                        key: const Key('couponRow'),
+                        children: [
+                          Icon(Icons.confirmation_number_outlined, size: 20, color: p.success),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(couponLineText(l, coupon, ref.read(cartProvider)), style: TextStyle(color: p.success, fontWeight: FontWeight.w700)),
+                          ),
+                          IconButton(
+                            tooltip: l.couponRemove,
+                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                            onPressed: ref.read(cartProvider.notifier).frozen ? null : () => ref.read(couponProvider.notifier).drop(),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (cart.orderDiscount > 0)
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -645,11 +744,11 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 if (cart.lines.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(32, 32, 32, 16),
+                      padding: landscape ? const EdgeInsets.fromLTRB(24, 12, 24, 8) : const EdgeInsets.fromLTRB(32, 32, 32, 16), // 2026-12-11: в альбоме подсказка не обрезается
                       child: Column(
                         children: [
-                          Icon(Icons.shopping_cart_outlined, size: 52, color: p.textSoft),
-                          const SizedBox(height: 12),
+                          Icon(Icons.shopping_cart_outlined, size: landscape ? 36 : 52, color: p.textSoft),
+                          SizedBox(height: landscape ? 6 : 12),
                           Text(l.cartEmptyHint, textAlign: TextAlign.center, style: TextStyle(color: p.textSoft, height: 1.35)),
                           // 2026-11-13 (аудит UX мобилки, п. 2): на планшете товары рядом — кнопка «К товарам» не нужна
                           if (!wide) ...[
@@ -665,9 +764,63 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     ),
                   ),
     ];
+    final payBar = Container(
+      key: _payBarKey,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      decoration: BoxDecoration(
+        color: p.window,
+        border: Border(top: BorderSide(color: p.border)),
+      ),
+      child: Row(
+        children: [
+          Material(
+            color: p.panel,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: p.border),
+            ),
+            child: PopupMenuButton<String>(
+              icon: const Icon(Icons.more_horiz_rounded),
+              onOpened: _dropFocus, // 2026-12-11: после закрытия меню фокус не возвращается в поиск
+              onSelected: (v) => _menu(context, v),
+              itemBuilder: (c) => [
+                PopupMenuItem(value: 'discount', child: Text(l.orderDiscount)),
+                PopupMenuItem(value: 'coupon', enabled: !cart.isEmpty, child: Text(l.couponMenu)),
+                PopupMenuItem(value: 'custom', child: Text(l.extraService)),
+                PopupMenuItem(value: 'hold', enabled: !cart.isEmpty, child: PaidLockLabel(tool: PaidTool.parkedReceipts, child: Text(l.holdCheck))),
+                PopupMenuItem(value: 'held', child: Text(l.heldChecks)),
+                // 2026-11-05 (М6-01): «Очистить чек» отделён чертой и красный — рядом с «Отложенными» его легко задеть
+                const PopupMenuDivider(),
+                PopupMenuItem(value: 'clear', enabled: !cart.isEmpty, child: Text(l.clearCheck, style: TextStyle(color: cart.isEmpty ? null : c.pal.danger))),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              key: const Key('salePayBtn'), // 2026-11-05 (E2E)
+              onPressed: cart.isEmpty
+                  ? null
+                  : () {
+                      _dropFocus(); // 2026-12-11: с экрана оплаты клавиатура в поиск не возвращается
+                      context.push('/pay');
+                    },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                transitionBuilder: (c, a) => ScaleTransition(
+                  scale: Tween(begin: .8, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
+                  child: FadeTransition(opacity: a, child: c),
+                ),
+                child: Text(l.payAmount(money(cart.total)), key: ValueKey(cart.total)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     return Column(
       children: [
-        ScreenTitle(l.newCheck, back: false),
+        if (!landscape) ScreenTitle(l.newCheck, back: false), // 2026-12-11: в альбоме заголовок убран — каталогу нужна высота
         if (!wide)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -699,7 +852,14 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                   ),
                 ),
                 VerticalDivider(width: 1, color: p.border),
-                Expanded(flex: 4, child: CustomScrollView(slivers: checkSlivers)),
+                // 2026-12-11: в альбоме панель «Оплатить» — под чеком (правая колонка), а не поперёк всего экрана: каталог получает всю высоту
+                SizedBox(
+                  key: const Key('saleCheckColumn'),
+                  width: checkW,
+                  child: landscape
+                      ? Column(children: [Expanded(child: CustomScrollView(slivers: checkSlivers)), payBar])
+                      : CustomScrollView(slivers: checkSlivers),
+                ),
               ],
             ),
           )
@@ -707,53 +867,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
           if (!showCheck) ...productsHeader,
           Expanded(child: CustomScrollView(controller: _scroll, slivers: showCheck ? checkSlivers : productSlivers)),
         ],
-        Container(
-          key: _payBarKey,
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          decoration: BoxDecoration(
-            color: p.window,
-            border: Border(top: BorderSide(color: p.border)),
-          ),
-          child: Row(
-            children: [
-              Material(
-                color: p.panel,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: p.border),
-                ),
-                child: PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_horiz_rounded),
-                  onSelected: (v) => _menu(context, v),
-                  itemBuilder: (c) => [
-                    PopupMenuItem(value: 'discount', child: Text(l.orderDiscount)),
-                    PopupMenuItem(value: 'custom', child: Text(l.extraService)),
-                    PopupMenuItem(value: 'hold', enabled: !cart.isEmpty, child: Text(l.holdCheck)),
-                    PopupMenuItem(value: 'held', child: Text(l.heldChecks)),
-                    // 2026-11-05 (М6-01): «Очистить чек» отделён чертой и красный — рядом с «Отложенными» его легко задеть
-                    const PopupMenuDivider(),
-                    PopupMenuItem(value: 'clear', enabled: !cart.isEmpty, child: Text(l.clearCheck, style: TextStyle(color: cart.isEmpty ? null : c.pal.danger))),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  key: const Key('salePayBtn'), // 2026-11-05 (E2E)
-                  onPressed: cart.isEmpty ? null : () => context.push('/pay'),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    transitionBuilder: (c, a) => ScaleTransition(
-                      scale: Tween(begin: .8, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
-                      child: FadeTransition(opacity: a, child: c),
-                    ),
-                    child: Text(l.payAmount(money(cart.total)), key: ValueKey(cart.total)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        if (!(wide && landscape)) payBar,
       ],
     );
   }
@@ -790,6 +904,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         final base = state.subtotal - state.lineDiscounts;
         final d = await askDiscount(context, title: l.orderDiscount, base: base, percent: state.orderDiscountPercent, sum: state.orderDiscountSum);
         if (d != null) {
+          ref.read(couponProvider.notifier).drop(); // 2026-12-10: ручная скидка на чек заменяет купон (сервер считает одну)
           cart.setOrderDiscount(percent: d.percent, sum: d.sum);
           Audit.log(
             'discount',
@@ -797,10 +912,16 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
             amount: ref.read(cartProvider).orderDiscount,
           );
         }
+      case 'coupon':
+        // 2026-12-10 (П1, купоны): ввод кода вручную (скан идёт через поле поиска / сканер — тот же путь)
+        final code = await askCouponCode(context);
+        if (code != null && code.trim().isNotEmpty && context.mounted) await applyCouponCode(context, ref, code);
       case 'custom':
         final price = await askNumber(context, title: l.extraService, hint: l.price);
         if (price != null && price > 0 && context.mounted) cart.addCustom(l.extraService, price, 1);
       case 'hold':
+        // 2026-12-13: новый отложенный чек — модуль «Долги Pro», как на кассе (уже отложенные остаются доступны); продажа и оплата не блокируются
+        if (!await ensureToolOpen(context, PaidTool.parkedReceipts) || !context.mounted) return;
         // 13.10: «Отложить чек» — как в кассе: чек уходит в отложенные на телефоне, касса свободна для следующего покупателя.
         final note = TextEditingController();
         final ok = await showDialog<bool>(
@@ -1052,6 +1173,13 @@ Future<bool> _addWithVariants(BuildContext context, WidgetRef ref, Product p, {d
   // размеров в магазине нет — не спрашиваем (хозяйственный магазин не ждёт лишний запрос).
   final discover = prefs.clothing || !prefs.shopChosen || hasAny;
   final svc = ref.read(variantServiceProvider);
+  // 2026-12-13 (владелец, Sunmi T2 Mini: «при выборе товара небольшое зависание»): товар нажали впервые — до 2 секунд ждали ответа сервера о размерах.
+  // Вне режима «Одежда» кладём в чек сразу, а сервер спрашиваем в фоне; нашлись размеры — окно выбора заменит строку.
+  if (discover && !prefs.clothing && await svc.needsServer(p.id)) {
+    if (context.mounted) unawaited(_discoverVariants(context, ref, p));
+    return false;
+  }
+  if (!context.mounted) return true;
   final set = await svc.forProduct(p.id, timeout: prefs.clothing ? VariantService.loadTimeout : const Duration(seconds: 2), allowServer: discover);
   if (!context.mounted) return true;
   if (set.unknown) {
@@ -1070,6 +1198,34 @@ Future<bool> _addWithVariants(BuildContext context, WidgetRef ref, Product p, {d
   if (pick == null) return true;
   ref.read(cartProvider.notifier).add(p, qty: pick.qty, variantId: pick.variant.id, variantLabel: pick.variant.lineLabel, variantPrice: pick.variant.price);
   return true;
+}
+
+final Set<String> _discovering = {};
+
+/// 2026-12-13: фоновый вопрос серверу о размерах товара, уже положенного в чек без размера. Размеры есть — строка без размера убирается и открывается
+/// выбор. Идёт оплата, открыт другой экран или строки уже нет — чек не трогаем (как раньше, когда сервер не успевал ответить).
+Future<void> _discoverVariants(BuildContext context, WidgetRef ref, Product p) async {
+  if (!_discovering.add(p.id)) return;
+  try {
+    final set = await ref.read(variantServiceProvider).forProduct(p.id, timeout: const Duration(seconds: 8));
+    if (!context.mounted || !set.has || !routeOnTop(context)) return;
+    final ctrl = ref.read(cartProvider.notifier);
+    if (ctrl.frozen) return;
+    final i = ref.read(cartProvider).lines.indexWhere((l) => !l.custom && l.productId == p.id && l.variantId == null && l.salePackageId == null);
+    if (i < 0) return;
+    ctrl.remove(i);
+    if (set.active.isEmpty) {
+      toast(context, context.l.variantPickAllOut, error: true);
+      return;
+    }
+    final pick = await pickVariant(context, p, set.active, inCart: variantsInCart(ref.read(cartProvider)), refresh: set.refresh);
+    if (pick == null || !context.mounted) return;
+    ctrl.add(p, qty: pick.qty, variantId: pick.variant.id, variantLabel: pick.variant.lineLabel, variantPrice: pick.variant.price);
+  } catch (e) {
+    Audit.log('error', 'sale: _discoverVariants: $e');
+  } finally {
+    _discovering.remove(p.id);
+  }
 }
 
 /// Размер найден по штрихкоду: неактивный или закончившийся в чек не кладётся (понятное сообщение), иначе — в чек количеством скана.
@@ -1323,7 +1479,7 @@ Future<bool> clearCartAudited(BuildContext context, WidgetRef ref) async {
   final cart = ref.read(cartProvider);
   if (cart.isEmpty || ref.read(cartProvider.notifier).frozen) return false;
   final l = context.l;
-  if (!await confirmAsk(context, title: l.clearCheckAsk, message: '${cart.lines.length} · ${money(cart.total)} ${l.som}', ok: l.clearCheck)) return false;
+  if (!await confirmAsk(context, title: l.clearCheckAsk, message: '${l.positions(cart.lines.length)} · ${money(cart.total)} ${l.som}', ok: l.clearCheck)) return false;
   if (!context.mounted) return false;
   final ctrl = ref.read(cartProvider.notifier);
   if (ctrl.frozen) return false;
@@ -1365,6 +1521,9 @@ Future<bool> allowReduceQty(BuildContext context, WidgetRef ref, int index, doub
   return true;
 }
 
+/// 2026-12-13 (режим кассы для терминалов): то же удаление строки (право, причина, запись в «Удалено из чека») для панели чека терминала.
+Future<bool> removeCartLineAudited(BuildContext context, WidgetRef ref, int index) => _removeLine(context, ref, index);
+
 Future<bool> _removeLine(BuildContext context, WidgetRef ref, int index) async {
   if (!checkAccess(context, ref, Session.deleteLine)) return false;
   final cart = ref.read(cartProvider);
@@ -1381,14 +1540,21 @@ Future<bool> _removeLine(BuildContext context, WidgetRef ref, int index) async {
   return true;
 }
 
+/// Что видно в строке чека: сама строка (после удаления соседней индекс указывает на другую) и поля, которые правятся на месте.
+@visibleForTesting
+(int, double, double, double, double, double, bool) cartRowSignature(CartLine l) => (identityHashCode(l), l.qty, l.price, l.discount, l.retailPrice, l.wholesalePrice, l.wholesale);
+
 class _CartRow extends ConsumerWidget {
   final int index;
   const _CartRow({required this.index});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cart = ref.watch(cartProvider);
-    if (index >= cart.lines.length) return const SizedBox.shrink();
-    final line = cart.lines[index];
+    final hardwareShop = ref.watch(prefsProvider.select((x) => x.shopChosen && x.shop == ShopMode.hardware)); // 2026-12-10: одна подписка вместо двух полных на каждую строку чека
+    // 2026-12-11 (аудит раунда 4, Б-1): строка перестраивается только когда меняется ЕЁ состояние, а не при любой правке чека. Поля строки
+    // правятся на месте (qty, цена, скидка, опт), поэтому подпись — значения этих полей и сама строка; не изменились — перестройки нет.
+    final sig = ref.watch(cartProvider.select((c) => index < c.lines.length ? cartRowSignature(c.lines[index]) : null));
+    if (sig == null) return const SizedBox.shrink();
+    final line = ref.read(cartProvider).lines[index];
     final ctrl = ref.read(cartProvider.notifier);
     final p = context.pal;
     final l = context.l;
@@ -1586,7 +1752,7 @@ class _CartRow extends ConsumerWidget {
                           fit: BoxFit.scaleDown,
                           key: ValueKey(line.qty),
                           child: Text(
-                            '${qtyText(line.qty)}${line.isWeight || (ref.watch(prefsProvider).shopChosen && ref.watch(prefsProvider).shop == ShopMode.hardware && !isPieceUnit(line.unit)) ? ' ${line.unit}' : ''}',
+                            '${qtyText(line.qty)}${line.isWeight || (hardwareShop && !isPieceUnit(line.unit)) ? ' ${line.unit}' : ''}',
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                           ),
                         ),

@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../../core/shop_mode.dart';
 import 'package:dio/dio.dart' show DioMediaType, FormData, MultipartFile;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyEvent, KeyDownEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -17,6 +18,7 @@ import '../../core/catalog/part_numbers.dart';
 import '../../core/sync/supplier_cache.dart';
 import '../../core/catalog/global_products.dart';
 import '../../core/db/database.dart';
+import '../../core/hw/hw_scanner.dart';
 import '../../core/invoice/invoice_match.dart' show InvoiceGuard;
 import '../../core/providers.dart';
 import '../../core/util/price_limits.dart';
@@ -34,6 +36,9 @@ import '../stock/part_photo.dart';
 import '../stock/product_edit_repository.dart' show isWeightUnit;
 import '../stock/receive_units.dart';
 import '../stock/unit_picker.dart';
+import '../terminal/terminal_hotkeys.dart' show TerminalKeyDecoder;
+import '../terminal/terminal_mode.dart' show terminalModeProvider;
+import 'receive_wide.dart';
 import '../../core/units.dart';
 
 /// Строка приёмки администратора: количество, закупка и продажа.
@@ -600,6 +605,15 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   final _costCtl = <ReceiveLine, TextEditingController>{};
   final _priceCtl = <ReceiveLine, TextEditingController>{};
 
+  /// 2026-12-13 (режим кассы для терминалов): поле «Наценка %» широкой таблицы — свой контроллер у строки; цена остаётся главной (наценка считается от неё).
+  final _markCtl = <ReceiveLine, TextEditingController>{};
+
+  /// 2026-12-13: сканер терминала (рассылка Sunmi и сканер-клавиатура USB). Код добавляет товар или +1; неизвестный — «Новый товар».
+  StreamSubscription<String>? _hwSub;
+  final _hwKeys = TerminalKeyDecoder();
+  final _hwQueue = <String>[];
+  bool _hwDraining = false;
+
   /// 2026-10-22 (мобилка, админ, П8): скан обрабатывается по одному — пока ищется товар или открыто окно нового товара,
   /// следующие коды не берём (раньше окна открывались одно поверх другого и строки дублировались).
   bool _scanBusy = false;
@@ -713,6 +727,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
     _lines.remove(line);
     _costCtl.remove(line)?.dispose();
     _priceCtl.remove(line)?.dispose();
+    _markCtl.remove(line)?.dispose();
   }
 
   @override
@@ -720,6 +735,12 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
     super.initState();
     _aiHandles.register('receive', _aiHandle);
     _partNo.addListener(_onPartChanged);
+    // 2026-12-13 (режим кассы для терминалов): сканер-клавиатура работает везде; рассылка встроенного сканера — только в режиме кассы
+    HardwareKeyboard.instance.addHandler(_onHwKey);
+    if (ref.read(terminalModeProvider)) {
+      HwScanner.start(); // повторный вызов ничего не меняет; выключает приёмник экран продажи, не этот
+      _hwSub = HwScanner.codes.listen(_onHwCode);
+    }
     ref
         .read(adminReceiveRepoProvider)
         .suppliers()
@@ -732,11 +753,13 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   @override
   void dispose() {
     _aiHandles.unregister('receive', _aiHandle);
+    HardwareKeyboard.instance.removeHandler(_onHwKey);
+    _hwSub?.cancel();
     _camera?.dispose();
     _partTimer?.cancel();
     _partNo.removeListener(_onPartChanged);
     _partNo.dispose();
-    for (final c in [..._costCtl.values, ..._priceCtl.values]) {
+    for (final c in [..._costCtl.values, ..._priceCtl.values, ..._markCtl.values]) {
       c.dispose();
     }
     super.dispose();
@@ -860,6 +883,67 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
         ),
       ),
     );
+  }
+
+  /// 2026-12-13 (режим кассы для терминалов): сканер-клавиатура USB «печатает» код быстрее 80 мс между знаками и завершает его Enter/Tab.
+  /// Вне поля ввода такой код добавляет товар (или +1 к строке); в поле поиска его принимает Enter самого поля ([_searchAdd]).
+  bool _onHwKey(KeyEvent e) {
+    if (e is! KeyDownEvent || !mounted) return false;
+    // поверх приёмки окно (новый товар, количество, накладная) — клавиши ему
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    final focused = FocusManager.instance.primaryFocus?.context;
+    final inField = focused != null && focused.findAncestorStateOfType<EditableTextState>() != null;
+    final out = _hwKeys.feed(
+      key: e.logicalKey,
+      character: e.character,
+      ctrl: HardwareKeyboard.instance.isControlPressed,
+      alt: HardwareKeyboard.instance.isAltPressed,
+      inTextField: inField,
+      now: DateTime.now(),
+    );
+    final code = out?.scan;
+    if (code == null) return false; // действия кассы (оплата и др.) в приёмке не нужны
+    if (HwScanner.acceptKeyboard(code)) _onHwCode(code);
+    return true;
+  }
+
+  /// Код сканера терминала: по одному, по очереди. Каждый скан — отдельное событие (в отличие от камеры повтор кода — это ещё одна штука,
+  /// окно «Сколько штук?» не нужно). Пока открыто окно (новый товар, накладная), коды не копятся.
+  void _onHwCode(String raw) {
+    final code = raw.trim();
+    if (code.isEmpty || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (_hwQueue.length < 20) _hwQueue.add(code);
+    if (!_hwDraining) unawaited(_drainHw());
+  }
+
+  Future<void> _drainHw() async {
+    _hwDraining = true;
+    try {
+      while (_hwQueue.isNotEmpty && mounted) {
+        while (_scanBusy && mounted) {
+          await Future<void>.delayed(const Duration(milliseconds: 40)); // камера или прошлый скан ещё разбирается
+        }
+        if (!mounted || _hwQueue.isEmpty) break;
+        final code = _hwQueue.removeAt(0);
+        _scanBusy = true;
+        try {
+          await _handleCode(code);
+        } finally {
+          _scanBusy = false;
+        }
+      }
+    } finally {
+      _hwDraining = false;
+    }
+  }
+
+  /// 2026-12-13: наценка строки для поля широкой таблицы («33,3»); пусто, пока нет закупки или цены.
+  String _markText(ReceiveLine x) => x.cost > 0 && x.price > 0 ? _numText((x.markup * 10).round() / 10) : '';
+
+  void _syncMarkup(ReceiveLine x) {
+    final c = _markCtl[x];
+    final t = _markText(x);
+    if (c != null && c.text != t) c.text = t;
   }
 
   Future<void> _onCode(String code) async {
@@ -1169,6 +1253,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
           x.price = _rounded(x.cost);
           // 2026-10-22 (мобилка, админ, П8): поле показывает новую цену (раньше оставалась прежняя цифра)
           _priceCtl[x]?.text = _numText(x.price);
+          _syncMarkup(x);
         }
       }
     });
@@ -1357,6 +1442,19 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
     if (recalced > 0) toast(context, l.recvCostAvg(recalced));
   }
 
+  /// Ввод количества строки (нажатие на число): общий для карточек телефона и широкой таблицы.
+  Future<void> _askQty(ReceiveLine line) async {
+    final v = await askNumber(context, title: line.name, initial: line.qty, kind: NumKind.qty, suffix: line.unit);
+    if (v == null || v <= 0 || !mounted) return;
+    // 2026-11-08: дробное число — только там, где единица это допускает (л, кг, м…); у «шт» — целое
+    final bad = qtyErrorText(context.l, line.unit, v);
+    if (bad != null) {
+      toast(context, bad, error: true);
+      return;
+    }
+    setState(() => line.qty = v);
+  }
+
   Future<void> _searchAdd() async {
     final q = _search.text.trim();
     // 14.10: пустой поиск или несколько совпадений — общий выбор товара с фильтрами (остаток, категория).
@@ -1365,6 +1463,13 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
     if (rows.length == 1) {
       await _addProduct(rows.first);
       _search.clear();
+      return;
+    }
+    // 2026-12-13 (терминал): сканер напечатал в поле штрихкод, а в базе телефона такого товара нет — тот же разбор, что у скана
+    // (сервер, справочник, «Новый товар»), а не пустой выбор товара
+    if (rows.isEmpty && RegExp(r'^\d{6,}$').hasMatch(q.replaceAll(' ', ''))) {
+      _search.clear();
+      _onHwCode(q.replaceAll(' ', ''));
       return;
     }
     final p = await pickProduct(context, noServices: true, initialQuery: q);
@@ -1384,6 +1489,207 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
     ),
   );
 
+  /// 2026-12-13: камера приёмки (телефон и широкая раскладка).
+  Widget _cameraBox() => SizedBox(
+    height: 180,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: MobileScanner(
+          controller: _camera ??= MobileScannerController(formats: const [BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.code128, BarcodeFormat.upcA, BarcodeFormat.upcE, BarcodeFormat.itf14, BarcodeFormat.qrCode], detectionSpeed: DetectionSpeed.normal),
+          onDetect: (cap) {
+            final v = cap.barcodes.firstOrNull?.rawValue;
+            if (v != null && v.isNotEmpty) _onCode(v);
+          },
+        ),
+      ),
+    ),
+  );
+
+  /// 2026-11-28 (сфера «Автозапчасти»): номер детали — ввод, скан, фото; плашка «Найдено: название · марка» (телефон и широкая раскладка).
+  Widget _partBlock(AppLocalizations l) =>
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('recvPartNo'),
+            controller: _partNo,
+            textCapitalization: TextCapitalization.characters,
+            onSubmitted: _searchPart,
+            decoration: InputDecoration(
+              hintText: l.apPartNoHint,
+              labelText: l.apPartNo,
+              isDense: true,
+              prefixIcon: const Icon(Icons.tag_rounded),
+              suffixIcon: IconButton(key: const Key('recvPartPhoto'), tooltip: l.ocrPhotoNumber, icon: const Icon(Icons.photo_camera_outlined), onPressed: _partFromPhoto),
+            ),
+          ),
+          ReceivePartPlaque(
+            matches: _partFound,
+            searching: _partSearching,
+            searched: _partQueried.isNotEmpty && _partQueried == _partNo.text.trim(),
+            showPrices: ref.watch(sessionProvider.select((s) => s?.canSeePurchase ?? false)),
+            onAdd: _partAdd,
+            onFill: _partNew,
+            onNew: () => _partNew(),
+          ),
+        ],
+      ),
+    );
+
+  /// 2026-12-13 (режим кассы для терминалов): широкая раскладка приёмки (≥ 900 dp). Сверху в одну строку — поставщик, поиск/скан и накладная,
+  /// ниже таблица на всю ширину (ленивый список), внизу всегда видны итоги, способ оплаты и «Провести». Те же поля и тот же [_post].
+  Widget _wideBody(AppLocalizations l) {
+    final qty = _lines.fold(0.0, (s, x) => s + x.qty);
+    final busy = _busy || _posting;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: DropdownButtonFormField<String?>(
+                  key: ValueKey('sup-${_suppliers.length}-$_supplierId'),
+                  initialValue: _suppliers.any((s) => s.$1 == _supplierId) ? _supplierId : null,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l.supplierName, isDense: true),
+                  items: [
+                    DropdownMenuItem<String?>(value: null, child: Text(l.noSupplier)),
+                    for (final (id, name) in _suppliers) DropdownMenuItem<String?>(value: id, child: Text(name, overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (v) => setState(() => _supplierId = v),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 5,
+                child: TextField(
+                  key: const Key('recvWideSearch'),
+                  controller: _search,
+                  decoration: InputDecoration(hintText: l.nameOrBarcode, prefixIcon: const Icon(Icons.search_rounded), isDense: true),
+                  onSubmitted: (_) => _searchAdd(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                key: const Key('recvWideCamera'),
+                onPressed: () => setState(() => _scanning = !_scanning),
+                icon: Icon(_scanning ? Icons.videocam_off_rounded : Icons.qr_code_scanner_rounded),
+                tooltip: l.scanProduct,
+              ),
+              const SizedBox(width: 4),
+              TextButton.icon(onPressed: busy ? null : _importInvoice, icon: const Icon(Icons.upload_file_rounded), label: Text(l.invTitle)),
+            ],
+          ),
+        ),
+        const SuppliersCachedBar(),
+        if (_scanning) _cameraBox(),
+        _ModeReceiveBanner(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopChosen),
+        if (_autoparts) _partBlock(l),
+        const ReceiveWideHeader(),
+        Expanded(
+          child: _lines.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      key: const Key('recvWideEmpty'),
+                      context.t5(
+                        'Отсканируйте товар или найдите его по названию — строки появятся здесь',
+                        'Товарды сканерлеңиз же аты боюнча издеңиз — саптар ушул жерде чыгат',
+                        "Tovarni skanerlang yoki nomi bo'yicha qidiring — qatorlar shu yerda paydo bo'ladi",
+                        'Scan a product or search by name — rows will appear here',
+                        'Ürünü tarayın veya adıyla arayın — satırlar burada görünür',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: context.pal.textSoft),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  key: const Key('recvWideList'),
+                  itemExtent: 64,
+                  itemCount: _lines.length,
+                  itemBuilder: (c, i) => _wideRow(_lines[i]),
+                ),
+        ),
+        Container(
+          key: const Key('recvWideFooter'),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          decoration: BoxDecoration(color: context.pal.panel, border: Border(top: BorderSide(color: context.pal.border))),
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton.icon(onPressed: _lines.isEmpty ? null : _applyRule, icon: const Icon(Icons.auto_fix_high_rounded), label: Text(l.pricesTitle)),
+                      if (_supplierId != null)
+                        SegmentedButton<bool>(
+                          segments: [ButtonSegment(value: false, label: Text(l.onCredit)), ButtonSegment(value: true, label: Text(l.payNowCash))],
+                          selected: {_paidNow},
+                          onSelectionChanged: (s) => setState(() => _paidNow = s.first),
+                        ),
+                      Text(
+                        '${_lines.length} ${context.t5('поз.', 'саптар', 'qator', 'items', 'kalem')} · ${qtyText(qty)} ${context.t5('шт', 'дана', 'dona', 'pcs', 'adet')}',
+                        key: const Key('recvWideTotals'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                FilledButton(
+                  key: const Key('recvWidePost'),
+                  style: FilledButton.styleFrom(minimumSize: const Size(260, 56)),
+                  onPressed: _lines.isEmpty || busy ? null : _post,
+                  child: Text('${l.postReceipt} · ${l.purchaseSum(money(_total))}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wideRow(ReceiveLine line) => ReceiveWideRow(
+    key: ObjectKey(line),
+    line: line,
+    cost: _ctl(_costCtl, line, line.cost),
+    price: _ctl(_priceCtl, line, line.price),
+    markup: _markCtl.putIfAbsent(line, () => TextEditingController(text: _markText(line))),
+    onCost: (v) => setState(() {
+      line.cost = v;
+      _syncMarkup(line);
+    }),
+    onPrice: (v) => setState(() {
+      line.price = v;
+      _syncMarkup(line);
+    }),
+    onMarkup: (pct) {
+      // наценка вписана — цена продажи по тому же правилу, что у «Нового товара» (закупка × (1 + %), до копеек); без закупки считать не от чего
+      if (line.cost <= 0 || (_markCtl[line]?.text.trim().isEmpty ?? true)) return;
+      setState(() {
+        line.price = priceFromMarkup(line.cost, pct);
+        _priceCtl[line]?.text = _numText(line.price);
+      });
+    },
+    onQtyMinus: () => setState(() => line.qty > 1 ? line.qty -= 1 : _removeLine(line)),
+    onQtyPlus: () => setState(() => line.qty += 1),
+    onQtyTap: () => _askQty(line),
+    onRemove: () => setState(() => _removeLine(line)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l = context.l;
@@ -1392,7 +1698,8 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
       ask: () => _lines.isNotEmpty && !_busy,
       child: Scaffold(
         appBar: ScreenTitle(l.receiveWithPrices, subtitle: l.receiveWithPricesSub),
-        body: Column(
+        // 2026-12-13 (режим кассы для терминалов): от 900 dp — таблица на всю ширину; на телефоне прежние карточки
+        body: isWideLayout(context) ? _wideBody(l) : Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -1427,23 +1734,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                 ),
               ),
             ),
-            if (_scanning)
-              SizedBox(
-                height: 180,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: MobileScanner(
-                      controller: _camera ??= MobileScannerController(formats: const [BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.code128, BarcodeFormat.upcA, BarcodeFormat.upcE, BarcodeFormat.itf14, BarcodeFormat.qrCode], detectionSpeed: DetectionSpeed.normal),
-                      onDetect: (cap) {
-                        final v = cap.barcodes.firstOrNull?.rawValue;
-                        if (v != null && v.isNotEmpty) _onCode(v);
-                      },
-                    ),
-                  ),
-                ),
-              ),
+            if (_scanning) _cameraBox(),
             // 2026-10-31 (режим магазина): подсказка приёмки под режим — размеры / срок годности / единицы
             _ModeReceiveBanner(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopChosen),
             Padding(
@@ -1467,37 +1758,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
               ),
             ),
             // 2026-11-28 (сфера «Автозапчасти»): номер детали — ввод, скан, фото; плашка «Найдено: название · марка»
-            if (_autoparts)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      key: const Key('recvPartNo'),
-                      controller: _partNo,
-                      textCapitalization: TextCapitalization.characters,
-                      onSubmitted: _searchPart,
-                      decoration: InputDecoration(
-                        hintText: l.apPartNoHint,
-                        labelText: l.apPartNo,
-                        isDense: true,
-                        prefixIcon: const Icon(Icons.tag_rounded),
-                        suffixIcon: IconButton(key: const Key('recvPartPhoto'), tooltip: l.ocrPhotoNumber, icon: const Icon(Icons.photo_camera_outlined), onPressed: _partFromPhoto),
-                      ),
-                    ),
-                    ReceivePartPlaque(
-                      matches: _partFound,
-                      searching: _partSearching,
-                      searched: _partQueried.isNotEmpty && _partQueried == _partNo.text.trim(),
-                      showPrices: ref.watch(sessionProvider.select((s) => s?.canSeePurchase ?? false)),
-                      onAdd: _partAdd,
-                      onFill: _partNew,
-                      onNew: () => _partNew(),
-                    ),
-                  ],
-                ),
-              ),
+            if (_autoparts) _partBlock(l),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1540,17 +1801,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                             ),
                             // 13.10, владелец: «количество не вводится» — нажатие на число: ввод количества
                             InkWell(
-                              onTap: () async {
-                                final v = await askNumber(context, title: line.name, initial: line.qty, kind: NumKind.qty, suffix: line.unit);
-                                if (v == null || v <= 0) return;
-                                // 2026-11-08: дробное число — только там, где единица это допускает (л, кг, м…); у «шт» — целое
-                                final bad = qtyErrorText(l, line.unit, v);
-                                if (bad != null) {
-                                  if (context.mounted) toast(context, bad, error: true);
-                                  return;
-                                }
-                                setState(() => line.qty = v);
-                              },
+                              onTap: () => _askQty(line),
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
                                 constraints: const BoxConstraints(minWidth: 48),

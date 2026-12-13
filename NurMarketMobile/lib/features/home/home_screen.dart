@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import '../shift/shift_waiting.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,7 @@ import '../../core/util/ui.dart';
 import '../staff/staff_providers.dart' show myTasksProvider;
 import '../staff/tasks_screen.dart' show TasksTodayPlate;
 import 'phone_request.dart';
+import '../marketplace/paid_tool_ui.dart';
 
 /// Главная кассира (Т1): смена и мои продажи за смену, четыре плитки, «Заканчиваются N товаров».
 class HomeScreen extends ConsumerStatefulWidget {
@@ -79,7 +81,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final tileExtent = 64 + textScale * (15 + 3 * 11.5) * 1.35;
     final isAdmin = s?.showAdmin ?? false;
     final canOrder = s?.canRoute('/admin/purchase') ?? false;
-    return RefreshIndicator(
+    // 2026-12-11 (аудит раунда 4, Д-2): на планшете «Главная» не растягивается на всю ширину (плитки по 620 px) — столбец не шире 720 dp
+    return MaxWidthBody(child: RefreshIndicator(
       onRefresh: () {
         unawaited(ref.read(phoneRequestProvider.notifier).refresh(force: true)); // 2026-12-05: плашка «укажите номер»
         return _load();
@@ -225,6 +228,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           // 2026-12-05 (просьба бэкенда): «укажите номер телефона» — владельцу и администратору, пока не нажмут кнопку
           const PhoneRequestBanner(margin: EdgeInsets.only(top: 10)),
+          // 2026-12-11 (аудит 11.12): «N чеков ждут смену» — чтобы тупик «смена закрыта сервером» был виден сразу
+          const ShiftWaitingBar(margin: EdgeInsets.only(top: 10)),
           // 2026-10-26 (голос-управление, В7): «Задач на сегодня: 2 · просрочено 1» и напоминание — тапом в «Мои задачи».
           TasksTodayPlate(
             onTap: () async {
@@ -285,6 +290,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           LinkBanner(force: shift.error != null, dataAt: shift.fetchedAt, detail: l.offlineWorking, margin: const EdgeInsets.only(top: 10)),
           // 2026-11-01 (обновление через GitHub): «Доступна версия X»; пока в чеке есть позиции (идёт продажа) — не показывается
           const UpdateBanner(margin: EdgeInsets.only(top: 10), hideWhenSelling: true),
+          const PaidGraceNotice(), // 2026-12-13: «функции ещё работают до …» — только владельцу и администратору
           const SizedBox(height: 14),
           GridView(
             shrinkWrap: true,
@@ -319,7 +325,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Panel(
               // 2026-10-26 (П2, Н-5): «Сообщите администратору» — только кассиру. Администратору и владельцу — «заказать»
               // со ссылкой на заказ поставщику (если раздел открыт), иначе — список «Заканчиваются».
-              onTap: () => isAdmin && canOrder ? context.push('/admin/purchase') : context.go('/stock?filter=low'),
+              onTap: () => isAdmin && canOrder ? openGated(context, '/admin/purchase') : context.go('/stock?filter=low'),
               child: Row(
                 children: [
                   Container(
@@ -349,7 +355,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -379,7 +385,7 @@ List<Widget> homeTiles(BuildContext context, ShopMode mode, bool chosen) {
   if (!chosen) {
     return [
       sale,
-      _Tile(icon: Icons.qr_code_scanner_rounded, title: l.tabScan, sub: l.scanTileSub, onTap: () => context.go('/scan?mode=price')),
+      _Tile(icon: Icons.qr_code_scanner_rounded, title: l.tabScan, sub: l.scanTileSub, onTap: () => context.go(PaidTools.routeLocked('/scan?mode=price') ? '/scan' : '/scan?mode=price')), // 2026-12-13: «Проверка цены» закрыта — плитка открывает сканер продажи
       _Tile(icon: Icons.receipt_long_outlined, title: l.tabChecks, sub: l.checksTileSub, onTap: () => context.go('/checks')),
       _Tile(icon: Icons.inventory_2_outlined, title: l.tabStock, sub: l.stockTileSub, onTap: () => context.go('/stock')),
     ];
@@ -397,7 +403,7 @@ List<Widget> homeTiles(BuildContext context, ShopMode mode, bool chosen) {
       return [
         sale,
         _Tile(key: const Key('tileWeighed'), icon: Icons.scale_rounded, title: l.tileWeighed, sub: l.tileWeighedSub, onTap: () => context.go('/stock?filter=weight')),
-        _Tile(key: const Key('tileExpiry'), icon: Icons.event_busy_outlined, title: l.tileExpiry, sub: l.tileExpirySub, onTap: () => context.go('/stock?filter=expiry')),
+        _Tile(key: const Key('tileExpiry'), icon: Icons.event_busy_outlined, title: l.tileExpiry, sub: l.tileExpirySub, lockRoute: '/stock?filter=expiry', onTap: () => openGated(context, '/stock?filter=expiry', go: true)),
         receive,
       ];
     case ShopMode.hardware:
@@ -486,7 +492,8 @@ class _Tile extends StatelessWidget {
   final String sub;
   final bool accent;
   final VoidCallback onTap;
-  const _Tile({super.key, required this.icon, required this.title, required this.sub, required this.onTap, this.accent = false});
+  final String? lockRoute; // 2026-12-13: платный раздел — у названия замок, пока он закрыт
+  const _Tile({super.key, required this.icon, required this.title, required this.sub, required this.onTap, this.accent = false, this.lockRoute});
   @override
   Widget build(BuildContext context) => Panel(
     color: accent ? T.accent : null,
@@ -499,12 +506,7 @@ class _Tile extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: accent ? T.navy : null),
-            ),
+            lockRoute == null ? _title() : PaidLockLabel(route: lockRoute!, child: _title()),
             // 2026-10-26 (П2, С-2): подпись плитки — до трёх строк (кыргызский, шрифт 1,3×), высота плитки считается от шрифта.
             Text(
               sub,
@@ -516,6 +518,13 @@ class _Tile extends StatelessWidget {
         ),
       ],
     ),
+  );
+
+  Widget _title() => Text(
+    title,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: accent ? T.navy : null),
   );
 }
 

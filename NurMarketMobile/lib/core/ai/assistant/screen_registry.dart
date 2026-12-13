@@ -582,6 +582,21 @@ final List<ScreenDef> _screens = [
     'supplier order|purchase|purchasing|suppliers',
     'tedarikci siparisi|satin alma',
   ], parent: 'stock'),
+  // 2026-12-13: закупки на терминале — экран с кнопками и журнал приходов
+  _def('purchases_hub', '/admin/purchases', ['Меню закупок', 'Сатып алуу менюсу', 'Xaridlar menyusi', 'Buying menu', 'Satın alma menüsü'], [
+    'меню закупок|раздел закупок',
+    'сатып алуу менюсу|сатып алуу болуму',
+    'xaridlar menyusi|xaridlar bolimi',
+    'buying menu|buying section',
+    'satin alma menusu',
+  ], parent: 'stock'),
+  _def('purchase_journal', '/admin/purchases/journal', ['Журнал закупок', 'Сатып алуу журналы', 'Xaridlar jurnali', 'Purchase journal', 'Satın alma günlüğü'], [
+    'журнал закупок|журнал приходов|история закупок',
+    'сатып алуу журналы|кабыл алуу журналы',
+    'xaridlar jurnali|xarid tarixi',
+    'purchase journal|purchase history',
+    'satin alma gunlugu',
+  ], parent: 'stock'),
   _def('deletions', '/admin/deletions', ['Удалено из чека', 'Чектен өчүрүлгөн', 'Chekdan o\'chirilgan', 'Deleted items', 'Silinenler'], [
     'удалено из чека|удаленные|удаления',
     'чектен очурулгон',
@@ -803,7 +818,7 @@ class ScreenRegistry {
   const ScreenRegistry();
 
   /// Маршруты app.dart, которых в реестре нарочно нет: вход, выбор кассы, отказ в доступе (ИИ их не открывает).
-  static const excludedRoutes = {'/login', '/cashbox', '/denied'}; // 2026-10-27: '/tester' теперь в реестре (экран «Режим тестировщика»)
+  static const excludedRoutes = {'/login', '/cashbox', '/denied', '/scales', '/phone-scanner'}; // 2026-10-27: '/tester' теперь в реестре (экран «Режим тестировщика»); 2026-12-13: '/scales' — весы по сети (пакет Г режима кассы для терминалов), '/phone-scanner' — «Телефон как сканер» (терминал), голосом не открываются
 
   List<ScreenDef> get all => _screens;
 

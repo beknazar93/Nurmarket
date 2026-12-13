@@ -513,11 +513,11 @@ void main() {
 
       await t.pumpWidget(_app(const ChecksScreen(), overrides: [databaseProvider.overrideWithValue(db), apiProvider.overrideWithValue(api)]));
       await settle();
-      expect(find.text('Чек №5'), findsOneWidget);
+      expect(find.text('Чек №000005'), findsOneWidget);
       await t.enterText(find.byKey(const Key('checkSearchField')), '№1744');
       await t.pump(const Duration(milliseconds: 700));
       await settle();
-      expect(find.text('Чек №1744'), findsOneWidget);
+      expect(find.text('Чек №001744'), findsOneWidget);
       expect(find.byKey(const Key('checkFoundServer')), findsOneWidget);
       await t.enterText(find.byKey(const Key('checkSearchField')), '99');
       await t.pump(const Duration(milliseconds: 700));

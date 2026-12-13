@@ -1,3 +1,4 @@
+import 'dart:async';
 // 2026-10-31 (владелец: «почему продажа одежды в мобилке нету? Реализуй» + «режим магазина тоже добавь»): размеры и цвета при
 // продаже, остаток по размеру (в том числе без связи), штрихкод размера, режим магазина (сфера кассы). Без сети и без боевой
 // базы: база в памяти, фейковый клиент; NBS из тестов не трогается.
@@ -38,10 +39,14 @@ class _Api extends ApiClient {
   Future<dynamic> Function(Object? body, Map<String, String>? headers)? onPost;
   bool offline = false;
 
+  /// 2026-12-13: медленный сервер — ответ о размерах придёт, когда тест разрешит.
+  Completer<void>? variantsGate;
+
   @override
   Future<dynamic> get(String path, {Map<String, dynamic>? query, Duration? timeout}) async {
     ifNoneMatch = null;
     gets.add(path);
+    if (path.contains('/variants/') && variantsGate != null) await variantsGate!.future;
     if (offline) throw ApiException('нет связи');
     final r = routes[path];
     if (r == null) throw ApiException('404', status: 404);
@@ -630,6 +635,60 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       expect(of(t).read(cartProvider).lines.single.name, 'Кружка');
       expect(api.gets.any((g) => g.contains('variants')), isFalse, reason: 'режим выбран и размеров в магазине нет — товар не спрашиваем');
+    });
+
+    Future<void> tick(WidgetTester t) async {
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await t.pump(const Duration(milliseconds: 60));
+      }
+    }
+
+    testWidgets('2026-12-13: режим не выбран, сервер думает — товар в чеке сразу, ответа о размерах не ждём', (t) async {
+      phone(t);
+      api.variantsGate = Completer<void>();
+      await t.pumpWidget(app());
+      await of(t).read(prefsProvider.notifier).load();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.text('Кружка'));
+      await tick(t);
+      expect(of(t).read(cartProvider).lines.single.name, 'Кружка');
+      api.variantsGate!.complete();
+      await tick(t);
+      expect(of(t).read(cartProvider).lines.single.name, 'Кружка', reason: 'размеров нет — строка осталась');
+    });
+
+    testWidgets('2026-12-13: сервер ответил позже, что размеры есть — строка без размера заменяется выбранным размером', (t) async {
+      phone(t);
+      api.variantsGate = Completer<void>();
+      await t.pumpWidget(app());
+      await of(t).read(prefsProvider.notifier).load();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.text('Футболка'));
+      await tick(t);
+      expect(of(t).read(cartProvider).lines.single.variantId, isNull);
+      api.variantsGate!.complete();
+      await tick(t);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('variant_v-m-red')));
+      await t.pump();
+      await t.tap(find.byKey(const Key('variantAdd')));
+      await t.pumpAndSettle();
+      expect(of(t).read(cartProvider).lines.single.variantId, 'v-m-red');
+    });
+
+    testWidgets('2026-12-13: пока сервер думал, началась оплата — чек не трогаем', (t) async {
+      phone(t);
+      api.variantsGate = Completer<void>();
+      await t.pumpWidget(app());
+      await of(t).read(prefsProvider.notifier).load();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.text('Футболка'));
+      await tick(t);
+      of(t).read(cartProvider.notifier).frozen = true;
+      api.variantsGate!.complete();
+      await tick(t);
+      expect(of(t).read(cartProvider).lines.single.name, 'Футболка');
     });
 
     testWidgets('в режиме «Одежда» без связи и без данных о размерах продажа без размера не допускается', (t) async {

@@ -12,6 +12,9 @@ import '../ai/vision.dart';
 import '../catalog/catalog_matcher.dart';
 import '../db/database.dart';
 import '../link/kassa_link.dart';
+import '../link/pc_products.dart';
+import '../link/phone_link_pairing.dart';
+import '../link/phone_scanner_host.dart';
 import '../util/audit.dart';
 import '../util/photo_cache.dart';
 import 'outbox_meta.dart';
@@ -28,10 +31,12 @@ class AccountSwitch {
 
   /// Не стирается: метка «ключи поиска приведены к новому виду» (миграция базы), данных аккаунта в ней нет.
   // 2026-11-05: и случайный номер установки `device.key` (поле device_key чека; личных данных в нём нет, у установки он один)
-  static const _keepKeys = {'search.keyV', 'device.key'};
+  // 2026-12-13: и срок льготы по тарифам `tariff.grace` (TariffGrace: выход и вход срок не продлевают, чужой аккаунт льготы не получает).
+  // 2026-12-13: и режим кассы терминала (настройка устройства, не аккаунта: терминал остаётся терминалом при смене аккаунта)
+  static const _keepKeys = {'search.keyV', 'device.key', 'mode.terminal', 'mode.terminal.asked', 'mode.terminal.photos', 'tariff.grace'};
 
   /// Секреты телефона, привязанные к аккаунту: ключи ИИ (Gemini, Groq, OpenRouter), сопряжение с кассой (PhoneLink), вход.
-  static const secretKeys = [...VisionService.accountSecretKeys, 'kassa.link.pairing', 'kassa.link.phone', 'kassa.link.seq', 'nurmarket.session'];
+  static const secretKeys = [...VisionService.accountSecretKeys, 'kassa.link.pairing', 'kassa.link.phone', 'kassa.link.seq', ...PhoneLinkPairing.storageKeys, 'nurmarket.session'];
 
   /// Только для тестов: папка вместо папки приложения (вход идёт через SessionController, параметров у него нет).
   static Directory? testDirectory;
@@ -201,6 +206,12 @@ class AccountSwitch {
     ScaleRulesLoader.forgetAccount();
     try {
       await KassaLink.instance.forgetAccount();
+    } catch (_) {}
+    try {
+      await PcProductTracker.instance.forgetAccount(); // 2026-12-13: операции «товар через ПК» прошлого аккаунта
+    } catch (_) {}
+    try {
+      await PhoneScannerHost.instance.forgetAccount(); // 2026-12-13: «Телефон как сканер» — порт закрыт, ключи и телефоны прошлого аккаунта стёрты
     } catch (_) {}
   }
 }

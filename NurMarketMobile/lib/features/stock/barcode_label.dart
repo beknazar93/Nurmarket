@@ -7,9 +7,15 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/api/api_client.dart';
+import '../../core/print/label_print.dart';
+import '../../core/print/label_render.dart';
+import '../../core/print/printer_service.dart';
 import '../../core/util/ui.dart';
 import '../scan/barcode_lookup.dart';
+import 'label_print_screen.dart';
 
 // 2026-10-26 (живой аудит, П7, С-12): у товара с новым (сгенерированным) штрихкодом нет этикетки — значит, его нельзя
 // сканировать. Здесь: проверка кода по серверу, PDF этикетки 58 × 40 мм (название, штрихкод, цена) и вопрос «Напечатать
@@ -112,8 +118,22 @@ Future<void> askPrintLabel(BuildContext context, {required String name, required
 }
 
 /// Печать этикетки без вопроса (кнопка в карточке товара).
-Future<void> printLabelNow(BuildContext context, {required String name, required String code, required double price}) async {
+/// 2026-12-13 (печать штрихкодов): если есть принтер (чековый или этикеток) — открывается «Печать штрихкодов» с этим товаром (копии, размер, принтер);
+/// принтера нет — как раньше PDF-этикетка через «Поделиться».
+Future<void> printLabelNow(BuildContext context, {required String name, required String code, required double price, String article = ''}) async {
   final l = context.l;
+  try {
+    final c = ProviderScope.containerOf(context, listen: false);
+    final receiptReady = (await c.read(printerProvider).load()).ready;
+    final tsplReady = (await c.read(labelPrintServiceProvider).loadConfig()).tsplReady;
+    if ((receiptReady || tsplReady) && context.mounted) {
+      await LabelPrintScreen.open(context, initial: [LabelItem(name: name, code: code, price: price, article: article, currency: l.som)]);
+      return;
+    }
+  } catch (_) {
+    // принтеры не прочитать — остаётся PDF
+  }
+  if (!context.mounted) return;
   try {
     await shareLabel(name: name, code: code, price: price, currency: l.som);
   } catch (e) {

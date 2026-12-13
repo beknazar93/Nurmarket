@@ -16,6 +16,7 @@ import '../features/stock/stock_repository.dart';
 import 'api/api_client.dart';
 import 'api/checkout_device.dart';
 import 'api/server_capabilities.dart';
+import 'modules/func_modules.dart';
 import 'api/session_store.dart';
 import 'db/database.dart';
 import 'ai/ai_language.dart';
@@ -46,8 +47,10 @@ final shiftRepoProvider = Provider((ref) => ShiftRepository(ref.watch(apiProvide
 final salesRepoProvider = Provider((ref) => SalesRepository(ref.watch(apiProvider), ref.watch(databaseProvider)));
 final stockRepoProvider = Provider((ref) => StockRepository(ref.watch(apiProvider), ref.watch(databaseProvider)));
 final opsRepoProvider = Provider((ref) => OpsRepository(ref.watch(apiProvider), ref.watch(databaseProvider)));
-final syncProvider = Provider(
-  (ref) => SyncService(
+final syncProvider = Provider((ref) {
+  // 2026-12-11 (живая проверка: опрос ленты каталога слишком частый): сервис пересоздаётся, когда сбрасываются репозитории аккаунта
+  // (resetAccountProviders); прежний должен остановить свой таймер, иначе тикают два сервиса и каждый опрашивает ленту
+  final svc = SyncService(
     db: ref.watch(databaseProvider),
     sales: ref.watch(salesRepoProvider),
     stock: ref.watch(stockRepoProvider),
@@ -63,8 +66,10 @@ final syncProvider = Provider(
       final api = ref.read(apiProvider);
       if (api.session != null) await ServerCapabilities.refresh(api, ref.read(databaseProvider), OutboxMeta.ownerOf(api.session));
     },
-  ),
-);
+  );
+  ref.onDispose(svc.stop);
+  return svc;
+});
 
 /// 2026-10-29 (полная изоляция аккаунтов): считаются только неотправленные записи ВХОДА (аккаунта), а не всего телефона —
 /// записи другого аккаунта (если остались после истёкшего входа) под этим входом не показываются и не отправляются.
@@ -127,7 +132,11 @@ class SessionController extends Notifier<Session?> {
     unawaited(refreshLanguagePack()); // 2026-11-05: пакет «Язык» — обновить с сервера; потеряли пакет — платный язык сбросится на русский
     // 2026-11-05 (сервер ceba67c): признаки сервера — сначала последний известный список этого аккаунта (офлайн-старт считает чек по тем же правилам),
     // потом свежий с сервера в фоне (список отдаётся только после входа)
-    await ServerCapabilities.loadCached(ref.read(databaseProvider), OutboxMeta.ownerOf(s));
+    // 2026-12-11 (холодный старт): два чтения кэша из базы — одновременно, а не одно за другим (запуск ждёт их до первого кадра)
+    await Future.wait([
+      ServerCapabilities.loadCached(ref.read(databaseProvider), OutboxMeta.ownerOf(s)),
+      FuncModules.loadCached(ref.read(databaseProvider), OutboxMeta.ownerOf(s)),
+    ]);
     unawaited(ServerCapabilities.refresh(_api, ref.read(databaseProvider), OutboxMeta.ownerOf(s)));
     return true;
   }
@@ -173,7 +182,8 @@ class SessionController extends Notifier<Session?> {
       await _store.save(s);
       state = s;
       return true;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'providers: SessionController.refreshProfile: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше молча; поведение прежнее
       return false; // без связи — в следующий запуск
     }
   }
@@ -187,7 +197,7 @@ class SessionController extends Notifier<Session?> {
 
   Future<bool> _refreshCompany() async {
     try {
-      final company = (await _api.get('api/users/company/')) as Map<String, dynamic>;
+      final company = (await _api.getShared('api/users/company/')) as Map<String, dynamic>;
       final cur = state;
       if (cur == null) return false;
       final s = cur.copyWith(
@@ -198,7 +208,8 @@ class SessionController extends Notifier<Session?> {
       await _store.save(s);
       state = s;
       return true;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'providers: SessionController._refreshCompany: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше молча; поведение прежнее
       return false; // без связи — в следующий запуск
     }
   }
@@ -212,8 +223,20 @@ class SessionController extends Notifier<Session?> {
     _profileLoaded = false;
     _companyLoaded = false;
     String? serverLang; // 2026-10-29: язык интерфейса аккаунта с сервера — для первого входа
-    try {
-      final profile = (await _api.get('api/users/profile/')) as Map<String, dynamic>;
+    // 2026-12-11 (живая проверка: вход 7–9 с): профиль и компания друг от друга не зависят (нужен только токен) — идут одновременно,
+    // а не друг за другом; компания — общий запрос (ApiClient.getShared), её же потом читают «Режим магазина» и признаки сервера.
+    Future<Map<String, dynamic>?> fetchMap(Future<dynamic> f) async {
+      try {
+        return (await f) as Map<String, dynamic>;
+      } on ApiException {
+        return null; // не загрузилось — входим без этих данных (профиль: логин вместо имени; компания: не критично)
+      }
+    }
+
+    final got = await Future.wait([fetchMap(_api.get('api/users/profile/')), fetchMap(_api.getShared('api/users/company/'))]);
+    final profile = got[0];
+    final company = got[1];
+    if (profile != null) {
       final user = (profile['user'] is Map ? profile['user'] : profile) as Map;
       final u = user.cast<String, dynamic>();
       CheckoutDevice.branch = CheckoutDevice.branchOf(profile, u); // 2026-11-05: филиал сотрудника — в тело чека (checkout_branch)
@@ -229,15 +252,10 @@ class SessionController extends Notifier<Session?> {
       _profileLoaded = true;
       final lang = (str(u, 'language') ?? str(u, 'lang') ?? '').trim().toLowerCase();
       if (const {'ru', 'ky', 'en', 'tr', 'uz'}.contains(lang)) serverLang = lang; // 2026-11-05: платный язык без пакета отсеивается ниже
-    } on ApiException {
-      // Профиль не загрузился — входим с логином вместо имени.
     }
-    try {
-      final company = (await _api.get('api/users/company/')) as Map<String, dynamic>;
+    if (company != null) {
       s = s.copyWith(companyName: str(company, 'name') ?? '', companyInn: str(company, 'inn') ?? '', companyAddress: str(company, 'address') ?? '');
       _companyLoaded = true;
-    } on ApiException {
-      // не критично
     }
     _api.attach(s);
     await _store.save(s);
@@ -256,10 +274,12 @@ class SessionController extends Notifier<Session?> {
     }
     // 2026-11-05 (языковой пакет): состояние пакета «Язык» этого аккаунта — до выбора языка. Нет пакета — только ru и ky.
     await LanguagePackGate.loadCached(db, owner);
-    await LanguagePackGate.refresh(_api, db, owner);
     // 2026-11-05 (сервер ceba67c): признаки сервера этого аккаунта (смена аккаунта — список прошлого сбрасывается); сбой не мешает входу и не запоминается
     await ServerCapabilities.loadCached(db, owner);
-    await ServerCapabilities.refresh(_api, db, owner);
+    await FuncModules.loadCached(db, owner); // 2026-12-10: модули-функции (последний ответ этого аккаунта)
+    // 2026-12-11: языковой пакет и признаки сервера — независимые запросы, идут одновременно (оба не бросают ошибок наружу)
+    await Future.wait([LanguagePackGate.refresh(_api, db, owner), ServerCapabilities.refresh(_api, db, owner, sharedCompany: true)]);
+    unawaited(FuncModules.refresh(_api, db, owner)); // 2026-12-10: модули-функции — фоном, вход не ждёт
     // язык интерфейса нового аккаунта — с сервера (если прислал и пользователь сам не выбирал на экране входа)
     // 2026-11-05: платный язык из профиля сервера без пакета не включаем
     if (serverLang != null && LanguagePackGate.isAvailable(serverLang) && (await db.getSetting('ui.lang') ?? '').isEmpty) {
@@ -282,61 +302,104 @@ class SessionController extends Notifier<Session?> {
   bool _profileLoaded = false;
   bool _companyLoaded = false;
 
-  /// 2026-10-29 (полная изоляция аккаунтов, уточнение владельца): подтянуть с сервера данные ЭТОГО аккаунта. Шаги идут по
-  /// очереди с общим прогрессом [accountLoadProvider]; каждый ограничен по времени, сбой одного не мешает остальным. Каталог
-  /// и клиенты грузятся фоном (SyncService.start при входе) — здесь только то, без чего экраны покажут чужое или пустое.
-  /// Вызывается при входе и по «Повторить» на главной.
-  Future<void> loadAccountData() async {
+  /// 2026-10-29 (полная изоляция аккаунтов, уточнение владельца): подтянуть с сервера данные ЭТОГО аккаунта. Каждый шаг ограничен по
+  /// времени, сбой одного не мешает остальным. Каталог и клиенты грузятся фоном (SyncService.start при входе) — здесь только то, без чего
+  /// экраны покажут чужое или пустое. Вызывается при входе и по «Повторить» на главной.
+  /// 2026-12-11 (живая проверка 11.12: плашка «Данные аккаунта загрузились не полностью» висела постоянно, «Повторить» не помогало, после перезапуска её нет):
+  /// 1) ПРИЧИНА — шаг «смена» читал `ref.read(sessionProvider)` внутри самого SessionController; в debug/profile-сборке riverpod бросает
+  ///    «A provider cannot depend on itself», шаг падал на каждом входе и каждом «Повторить» (после перезапуска загрузка не запускается — плашки нет);
+  /// 2) ИИ, общие настройки и должники — необязательные шаги (сбой пишется в журнал, плашки нет, перечитаются при первом обращении);
+  /// 3) «Повторить» гонял все шесть шагов заново — теперь повторяются только упавшие;
+  /// 4) шаги шли строго по очереди (7–9 с на входе) — после профиля и компании остальные идут одновременно.
+  /// [onlyFailed] — повторить только шаги, упавшие в прошлый раз (если упавших нет — все).
+  Future<void> loadAccountData({bool onlyFailed = false}) {
+    final running = _accountLoad;
+    if (running != null) return running;
+    final f = _loadAccountData(onlyFailed: onlyFailed).whenComplete(() => _accountLoad = null);
+    return _accountLoad = f;
+  }
+
+  Future<void>? _accountLoad;
+
+  /// Имена шагов, которые не загрузились в последний раз (необязательные тоже — «Повторить» перезапустит и их).
+  final Set<String> _failedSteps = {};
+
+  Future<void> _loadAccountData({required bool onlyFailed}) async {
     final load = ref.read(accountLoadProvider.notifier);
     final api = ref.read(apiProvider);
     final db = ref.read(databaseProvider);
-    final steps = <Future<bool> Function()>[
-      () async => _profileLoaded || await refreshProfile(),
-      () async => _companyLoaded || await _refreshCompany(),
-      () async {
+    // (имя, обязательный ли, действие). true — загружено. Обязательные: профиль, компания, смена — без них экраны покажут чужое или пустое.
+    final all = <(String, bool, Future<bool> Function())>[
+      ('profile', true, () async => _profileLoaded || await refreshProfile()),
+      ('company', true, () async => _companyLoaded || await _refreshCompany()),
+      ('ai', false, () async {
         // доступ к ИИ (кому разрешён, лимит) и ключи ИИ своего аккаунта
-        await ref.read(aiAccessRepoProvider).load(force: true);
+        await ref.read(aiAccessRepoProvider).load(force: onlyFailed); // при входе — общий запрос уже идёт; по «Повторить» — спросить заново
         final ok = AiAccessRepository.lastLoadFromServer;
         try {
-          await ref.read(visionProvider).key();
+          await ref.read(visionProvider).key().timeout(const Duration(seconds: 8));
         } catch (_) {
-          // нет права на ИИ или ключа нет — это тоже загруженный ответ
+          // нет права на ИИ, ключа нет или он не успел — это тоже загруженный ответ
         }
         return ok;
-      },
-      () async {
+      }),
+      ('settings', false, () async {
         // настройки компании: правила весов, долги, QR оплаты, названия камеры
         await ScaleRulesLoader.ensure(db, api);
         await CamAliases.ensure(db, api, force: true);
         await ref.read(debtAccessRepoProvider).load();
         await ref.read(payQrRepoProvider).load();
         // 2026-10-31: режим магазина компании (market_sphere) — не критично, без связи остаётся прежний
-        unawaited(ref.read(prefsProvider.notifier).syncShopFromServer());
+        unawaited(ref.read(prefsProvider.notifier).syncShopFromServer(shared: true)); // при входе — компания уже спрошена, общий ответ
         return true;
-      },
-      () async {
+      }),
+      ('debtors', false, () async {
         await ref.read(opsRepoProvider).debtors();
         return true;
-      },
-      () async {
-        if (ref.read(sessionProvider)?.cashboxId == null) return true; // касса ещё не выбрана — смену прочитает главная
+      }),
+      ('shift', true, () async {
+        // 2026-12-11: ТОЧНАЯ ПРИЧИНА плашки — здесь было `ref.read(sessionProvider)` ВНУТРИ самого SessionController: в debug/profile-сборке riverpod
+        // бросает «A provider cannot depend on itself», шаг падал на любом входе и при каждом «Повторить» (в release утверждения выключены — не видно)
+        if (state?.cashboxId == null) return true; // касса ещё не выбрана — смену прочитает главная
         await ref.read(shiftProvider.notifier).refresh();
         return ref.read(shiftProvider).error == null;
-      },
+      }),
     ];
-    var failed = false;
+    final steps = onlyFailed && _failedSteps.isNotEmpty ? [for (final x in all) if (_failedSteps.contains(x.$1)) x] : all;
+    _failedSteps.clear();
+    var failedRequired = false;
+    var done = 0;
     load.set(AccountLoadState(loading: true, total: steps.length));
-    for (var i = 0; i < steps.length; i++) {
+    Future<void> run((String, bool, Future<bool> Function()) step) async {
+      var ok = true;
+      Object? why;
       try {
-        if (!await steps[i]().timeout(const Duration(seconds: 20))) failed = true;
+        ok = await step.$3().timeout(const Duration(seconds: 20));
       } catch (e) {
         // нет прав на раздел (403) — не сбой загрузки; обрыв связи и ошибка сервера — сбой, на главной «Повторить»
-        if (e is! ApiException || e.status == null || e.status! >= 500) failed = true;
+        if (e is! ApiException || e.status == null || e.status! >= 500) {
+          ok = false;
+          why = e;
+        }
       }
-      if (state == null) break; // вышли во время загрузки
-      load.set(AccountLoadState(loading: true, done: i + 1, total: steps.length, failed: failed));
+      if (state == null) return; // вышли во время загрузки
+      if (!ok) {
+        _failedSteps.add(step.$1);
+        if (step.$2) failedRequired = true;
+        unawaited(Audit.log('sync', 'Данные аккаунта: шаг «${step.$1}» не загрузился${why == null ? '' : ': $why'}'));
+      }
+      done++;
+      load.set(AccountLoadState(loading: true, done: done, total: steps.length, failed: failedRequired));
     }
-    load.set(AccountLoadState(done: steps.length, total: steps.length, failed: failed));
+
+    // профиль и компания — первыми и по очереди (оба переписывают вход); остальное друг от друга не зависит — одновременно
+    final first = [for (final x in steps) if (x.$1 == 'profile' || x.$1 == 'company') x];
+    for (final x in first) {
+      await run(x);
+    }
+    await Future.wait([for (final x in steps) if (x.$1 != 'profile' && x.$1 != 'company') run(x)]);
+    if (state == null) return;
+    load.set(AccountLoadState(done: steps.length, total: steps.length, failed: failedRequired));
   }
 
   static const _lastOwnerKey = AccountSwitch.lastOwnerKey;
@@ -366,6 +429,7 @@ class SessionController extends Notifier<Session?> {
     ref.read(cartProvider.notifier).clear(force: true); // 2026-11-05 (М4-01): выход чистит чек всегда
     await ref.read(cartProvider.notifier).flush();
     await LanguagePackGate.reset(ref.read(databaseProvider)); // 2026-11-05: пакет «Язык» прошлого аккаунта не действует
+    FuncModules.reset(); // 2026-12-10: модули-функции прошлого аккаунта не действуют
     await ServerCapabilities.reset(ref.read(databaseProvider)); // 2026-11-05: признаки сервера и филиал прошлого аккаунта не действуют
     CheckoutDevice.branch = '';
     ref.read(shiftProvider.notifier).reset();
@@ -435,7 +499,8 @@ class ShiftController extends Notifier<ShiftState> {
       final box = ref.read(sessionProvider)?.cashboxId;
       if (m['owner'] != _owner() || (box != null && m['cashbox'] != null && m['cashbox'] != box)) return null;
       return m['id'] as String?;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'providers: ShiftController._cached: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше молча; поведение прежнее
       return null;
     }
   }
@@ -472,20 +537,61 @@ class ShiftController extends Notifier<ShiftState> {
 
   Future<void> open(double openingCash) async {
     final s = ref.read(sessionProvider)!;
-    final shift = await ref.read(shiftRepoProvider).open(s.cashboxId!, openingCash);
+    final ShiftInfo shift;
+    try {
+      shift = await ref.read(shiftRepoProvider).open(s.cashboxId!, openingCash);
+    } on ApiException catch (e) {
+      // 2026-12-11 (БЛ-6): `shift_already_open` — смена уже открыта (другим телефоном, повтором): перечитываем её, а не показываем ошибку
+      if (e.code != 'shift_already_open') rethrow;
+      await refresh();
+      if (state.shift != null) return;
+      rethrow;
+    }
     state = ShiftState(shift: shift);
     Audit.log('shift', 'Смена открыта', amount: openingCash);
     await _remember(shift);
     await refresh();
   }
 
-  Future<void> close(double? closingCash) async {
+  /// 2026-12-10 (коды смены сервера, П0): перечитать смену, если её давно не проверяли (или ни разу). [maxAge] — «давно».
+  /// Возврат в приложение и оплата зовут это, чтобы телефон не считал открытой смену, которую сервер уже закрыл (полночь, 24 часа).
+  Future<void> refreshIfStale({Duration maxAge = const Duration(minutes: 5)}) async {
+    if (state.loading) return;
+    final at = state.fetchedAt;
+    if (at != null && DateTime.now().difference(at) < maxAge) return;
+    await refresh();
+  }
+
+  /// 2026-12-10 (П0): сервер прямо сказал «смена закрыта» (`shift_closed` / `shift_not_found` на оплате), а перечитать её не удалось —
+  /// телефон больше не считает её открытой: состояние и память сбрасываются, на экранах появляется «Открыть смену».
+  Future<void> markClosedByServer() async {
+    await _forget();
+    state = const ShiftState();
+  }
+
+  /// 2026-12-10 (коды смены сервера, П0): закрыть смену. Сервер уже закрыл её сам (400 `shift_already_closed`, `shift_closed`…) —
+  /// это не ошибка: смена считается закрытой, состояние сбрасывается, результат несёт время и причину («Смена уже закрыта сервером в 00:00»).
+  /// Ответ без кода (старый сервер) — сверка со списком открытых смен: нашей смены там нет = закрыта.
+  Future<ShiftCloseResult> close(double? closingCash) async {
     final id = state.shift?.id;
-    if (id == null) return;
-    await ref.read(shiftRepoProvider).close(id, closingCash);
+    if (id == null) return const ShiftCloseResult();
+    final repo = ref.read(shiftRepoProvider);
+    try {
+      await repo.close(id, closingCash);
+    } on ApiException catch (e) {
+      final byCode = e.isShiftAlreadyClosed || e.isShiftClosedRefusal;
+      final noCode = e.code == null && (e.status == 400 || e.status == 404);
+      if (!byCode && !(noCode && await repo.isNotOpen(id))) rethrow;
+      final info = e.shiftCloseInfo;
+      Audit.log('shift', 'Смена уже закрыта сервером${info?.reason.isNotEmpty == true ? ' (${info!.reason})' : ''}');
+      await _forget();
+      state = const ShiftState();
+      return ShiftCloseResult(closedByServer: true, closedAt: info?.closedAt, reason: info?.reason ?? '');
+    }
     Audit.log('shift', 'Смена закрыта', amount: closingCash);
     await _forget();
     state = const ShiftState();
+    return const ShiftCloseResult();
   }
 }
 
@@ -564,7 +670,8 @@ class CartController extends Notifier<Cart> {
           await db.setSetting('cart.clearedAt', clearedAt);
         });
       }).catchError((_) {});
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'providers: CartController._writeDraft: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше молча; поведение прежнее
       // базы нет (например, в тесте без неё) — чек просто остаётся в памяти
     }
   }
@@ -581,7 +688,8 @@ class CartController extends Notifier<Cart> {
       if (held.cart.isEmpty) return;
       wholesaleMode = m['ws'] == true;
       state = held.cart;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'providers: CartController.restoreDraft: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше молча; поведение прежнее
       // испорченный черновик — игнорируем, продавать это не мешает
     }
   }
@@ -863,7 +971,7 @@ class PrefsController extends Notifier<Prefs> {
   /// 2026-11-26 («при смене сферы сфера не меняется»): вызывается при входе, запуске с сохранённым входом, по «потянуть для обновления» на главной и при
   /// возврате в приложение; на возврате [force] = false — не чаще раза в [shopSyncEvery]. Режим применяется сразу (Prefs → экраны перестраиваются).
   /// Ответ прошлого аккаунта (вышли или вошли другим, пока шёл запрос) выбрасывается — сфера не переходит между аккаунтами.
-  Future<bool> syncShopFromServer({bool force = true}) async {
+  Future<bool> syncShopFromServer({bool force = true, bool shared = false}) async {
     final s0 = ref.read(sessionProvider);
     if (s0 == null) return false;
     final owner = OutboxMeta.ownerOf(s0);
@@ -871,7 +979,7 @@ class PrefsController extends Notifier<Prefs> {
     if (!force && _shopSyncAt != null && DateTime.now().difference(_shopSyncAt!) < shopSyncEvery) return false;
     _shopSyncingOwner = owner;
     try {
-      final r = await ShopModeSync.fetchServer(ref.read(apiProvider));
+      final r = await ShopModeSync.fetchServer(ref.read(apiProvider), shared: shared);
       final s1 = ref.read(sessionProvider);
       if (r == null || s1 == null || OutboxMeta.ownerOf(s1) != owner) return false;
       _shopSyncAt = DateTime.now();

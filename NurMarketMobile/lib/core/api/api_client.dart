@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../mode/plan_limit_event.dart';
+import '../util/audit.dart';
+import 'server_codes.dart';
 import 'session_store.dart';
 
 /// 2026-10-26 (живой аудит, П4): тексты ошибок сети — на языке приложения. У ApiClient нет контекста, поэтому язык берётся
@@ -28,6 +30,9 @@ class ApiText {
   // 2026-11-01 (аудит 10 из 10, М-08): офлайн-чек старше 7 суток — сервер отвечает offline_too_old
   static String get saleTooOld =>
       l?.apiSaleTooOld ?? 'Чек старше 7 суток: сервер не принимает его без подтверждения владельца. Не снимайте чек, сообщите владельцу.';
+  // 2026-12-10 (коды смены сервера, П0): чек из очереди, чья смена закрыта сервером, ждёт смены, а не уходит в «Не принято»
+  static String get saleShiftClosedWait =>
+      l?.apiSaleShiftClosedWait ?? 'Смена закрыта сервером — чек дождётся смены и уйдёт сам. Деньги и чек не потеряны.';
   // 2026-11-05 (сервер ceba67c): 400 duplicate_line — тот же товар в чеке по разной цене или в другой единице
   static String get saleDuplicateLine =>
       l?.apiSaleDuplicateLine ?? 'Один товар в чеке с разной ценой или единицей: сервер не может объединить строки. Оставьте одну цену или уберите лишнюю строку.';
@@ -54,6 +59,13 @@ class ApiText {
 
   /// Текст ошибки по ответу сервера [data] и коду [code]; null — ответ не разобран, нужен общий текст.
   static String? friendly(dynamic data, int? code) {
+    // 2026-12-11 (аудит 11.12, удобство): известный код отказа сервера (price_below_cost, receipt_duplicate …) — текст на языке приложения из общего словаря
+    final srvCode = ServerCodes.find(data);
+    final lo = l;
+    if (srvCode != null && lo != null) {
+      final t = ServerCodes.text(lo, srvCode);
+      if (t != null) return t;
+    }
     if (data is Map) {
       for (final key in ['detail', 'error', 'message', 'non_field_errors']) {
         final v = data[key];
@@ -105,6 +117,36 @@ class ApiException implements Exception {
   /// 2026-11-26: действие нужно подтвердить PIN владельца/админа (403 pin_required, у компании включено «Подтверждать PIN»).
   bool get isPinRequired => status == 403 && code == 'pin_required';
 
+  /// 2026-12-10 (ответ Умара, коды смены в бою): 400 `shift_already_closed` — закрытие уже закрытой смены. В `data` — `closed_at` и
+  /// `close_reason` (`auto_midnight` — закрыл сервер в полночь, пусто — закрыли вручную).
+  bool get isShiftAlreadyClosed => status == 400 && code == 'shift_already_closed';
+
+  /// 2026-12-10: у смены нет открытой — `shift_closed` (продажа/оплата в закрытую смену), `shift_not_found` (смены с таким id нет),
+  /// а также `shift_not_open` / `no_open_shift`. Опора — только на `code`, не на текст ответа.
+  bool get isShiftClosedRefusal => (status == 400 || status == 404 || status == 409) && const {'shift_closed', 'shift_not_found', 'shift_not_open', 'no_open_shift'}.contains(code);
+
+  /// 2026-12-10: когда и почему сервер закрыл смену (`data.closed_at`, `data.close_reason`); null — тело ответа этого не несёт.
+  ({DateTime? closedAt, String reason})? get shiftCloseInfo {
+    final p = payload;
+    if (p is! Map) return null;
+    final d = p['data'];
+    if (d is! Map) return null;
+    final at = DateTime.tryParse('${d['closed_at'] ?? ''}')?.toLocal();
+    final reason = '${d['close_reason'] ?? ''}'.trim().toLowerCase();
+    if (at == null && reason.isEmpty) return null;
+    return (closedAt: at, reason: reason);
+  }
+
+  /// 2026-12-10 (скидочные купоны на сервере): код отказа по купону (`coupon_used`, `coupon_expired` …) в ответе 4xx; null — отказ не про купон.
+  /// Ошибка поля `promo_code` без кода тоже про купон — `coupon_rejected`.
+  String? get couponReason {
+    final c = code;
+    if (c != null && c.startsWith('coupon_')) return c;
+    final p = payload;
+    if (p is Map && p['promo_code'] != null) return 'coupon_rejected';
+    return null;
+  }
+
   bool get isTransient => status == null || status == 408 || status == 409 || status == 423 || status == 425 || status == 429 || (status! >= 500);
 
   @override
@@ -124,6 +166,8 @@ class ServerClock {
   static final ValueNotifier<bool> wrong = ValueNotifier(false);
 
   /// Запомнить время сервера из заголовка `Date` ответа (формат HTTP-date, секундная точность — для 5 минут достаточно).
+  static bool _badDateLogged = false;
+
   static void note(String? dateHeader, {DateTime? phoneNow}) {
     if (dateHeader == null || dateHeader.isEmpty) return;
     try {
@@ -131,8 +175,13 @@ class ServerClock {
       offset = server.difference((phoneNow ?? DateTime.now()).toUtc());
       final bad = offset!.abs() > tolerance;
       if (wrong.value != bad) wrong.value = bad;
-    } catch (_) {
+    } catch (e) {
       // непонятный заголовок — часы не трогаем
+      // 2026-12-11 (аудит раунда 4, О-1): в журнал — один раз за запуск (заголовок приходит с каждым ответом)
+      if (!_badDateLogged) {
+        _badDateLogged = true;
+        Audit.log('error', 'api: ServerClock.note: заголовок Date не разобран ($dateHeader): $e');
+      }
     }
   }
 
@@ -250,7 +299,10 @@ class ApiClient {
 
   Session? get session => _session;
 
-  void attach(Session? s) => _session = s;
+  void attach(Session? s) {
+    if (s?.email != _session?.email) _shared.clear(); // 2026-12-11: общие ответы прошлого входа не переходят к новому (смена кассы/токенов — тот же вход, кэш остаётся)
+    _session = s;
+  }
 
   // ------------------------------------------------------------------ вход
 
@@ -276,6 +328,7 @@ class ApiClient {
     final refresh = map['refresh'] as String? ?? '';
     if (access.isEmpty) throw ApiException(ApiText.noToken);
     _session = Session(email: email.trim(), access: access, refresh: refresh);
+    _shared.clear();
     return map;
   }
 
@@ -306,6 +359,35 @@ class ApiClient {
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query, Duration? timeout}) => _send('GET', path, query: query, timeout: timeout);
 
+  /// 2026-12-11 (живая проверка: вход 7–9 с — «users/company» ×3, «app-settings/nurmarket-mobile» ×5 подряд): общий GET без параметров.
+  /// Запрос, который уже идёт или завершился не раньше [ttl] назад, не повторяется — все ждут один и тот же ответ (разбирать его нужно
+  /// только на чтение). Сбой не запоминается. [force] — спросить сервер заново. Кэш сбрасывается при смене входа и записью (PATCH/POST/…)
+  /// по тому же адресу; после записи не через ApiClient (подмена в тестах) — [forgetShared].
+  Future<dynamic> getShared(String path, {Duration ttl = const Duration(seconds: 15), Duration? timeout, bool force = false}) {
+    final key = '${_session?.email ?? ''}|$path';
+    final cur = _shared[key];
+    final now = DateTime.now();
+    if (!force && cur != null && now.difference(cur.at) < ttl) return cur.future;
+    final f = get(path, timeout: timeout);
+    final e = (future: f, at: now);
+    _shared[key] = e;
+    f.then<void>((_) {}, onError: (_) {
+      if (identical(_shared[key], e)) _shared.remove(key); // сбой не запоминаем
+    });
+    return f;
+  }
+
+  final Map<String, ({Future<dynamic> future, DateTime at})> _shared = {};
+
+  /// Забыть общий ответ по адресу [path] (null — все).
+  void forgetShared([String? path]) {
+    if (path == null) {
+      _shared.clear();
+    } else {
+      _shared.removeWhere((k, _) => k.endsWith('|$path'));
+    }
+  }
+
   Future<dynamic> post(String path, {Object? body, Map<String, String>? headers, Duration? timeout}) =>
       _send('POST', path, body: body, headers: headers, timeout: timeout);
 
@@ -328,6 +410,7 @@ class ApiClient {
     bool auth = true,
   }) async {
     var refreshed = false;
+    if (method != 'GET') forgetShared(path); // 2026-12-11: запись по адресу — общий ответ устарел
     final cond = ifNoneMatch;
     ifNoneMatch = null;
     final sendHeaders = cond == null || cond.isEmpty ? headers : {...?headers, 'If-None-Match': stripWeak(cond)};

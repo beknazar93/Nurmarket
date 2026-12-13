@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/hw/sunmi_camera.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/util/ui.dart';
 import 'cam_label.dart';
@@ -93,6 +94,7 @@ class CameraGate {
   /// 2026-10-26 (видеозвонок): [lens] — сторона камеры; по умолчанию задняя, остальные экраны вызывают как раньше.
   static Future<CameraController> open(ResolutionPreset preset, {CameraLensDirection lens = CameraLensDirection.back}) async {
     await idle();
+    await SunmiCam.externalHold(CameraGate, true); // 2026-12-13: камера-сканер Sunmi уступает камеру (одна USB-камера на всех)
     final c = CameraController(await _camera(lens), preset, enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
     _active.add(c);
     try {
@@ -117,6 +119,10 @@ class CameraGate {
       final f = _freed;
       _freed = null;
       f?.complete();
+      // 2026-12-13: камера-сканер Sunmi возвращается, когда контроллер освобождён совсем
+      _disposing.whenComplete(() {
+        if (_active.isEmpty) unawaited(SunmiCam.externalHold(CameraGate, false));
+      });
     }
   }
 }

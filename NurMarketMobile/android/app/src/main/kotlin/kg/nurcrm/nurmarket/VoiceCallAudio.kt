@@ -65,6 +65,7 @@ class VoiceCallAudio : FlutterPlugin, ActivityAware, PluginRegistry.RequestPermi
     private var outThread: Thread? = null
     private val outQueue = LinkedBlockingQueue<ByteArray>()
     private var focus: AudioFocusRequest? = null
+    private var legacyFocus: AudioManager.OnAudioFocusChangeListener? = null // 2026-12-13: Android 7 (API 24–25)
     private var oldMode = AudioManager.MODE_NORMAL
 
     override fun onAttachedToEngine(b: FlutterPlugin.FlutterPluginBinding) {
@@ -199,16 +200,24 @@ class VoiceCallAudio : FlutterPlugin, ActivityAware, PluginRegistry.RequestPermi
             .build()
         if (am != null) {
             // Входящий звонок или другое приложение со звуком забирает фокус — Dart завершает разговор.
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener { change ->
-                    if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                        emit(mapOf("event" to "focusLoss"))
-                    }
+            val onFocus = AudioManager.OnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                    emit(mapOf("event" to "focusLoss"))
                 }
-                .build()
-            focus = request
-            am.requestAudioFocus(request)
+            }
+            // 2026-12-13: minSdk 24 — AudioFocusRequest есть только с Android 8 (API 26); ниже — прежний вызов с потоком голоса
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(onFocus)
+                    .build()
+                focus = request
+                am.requestAudioFocus(request)
+            } else {
+                legacyFocus = onFocus
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(onFocus, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN)
+            }
             am.mode = AudioManager.MODE_IN_COMMUNICATION
         }
         setSpeaker(speaker)
@@ -311,10 +320,16 @@ class VoiceCallAudio : FlutterPlugin, ActivityAware, PluginRegistry.RequestPermi
                 am.isSpeakerphoneOn = false
             }
             am.mode = oldMode
-            focus?.let { am.abandonAudioFocusRequest(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                focus?.let { am.abandonAudioFocusRequest(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                legacyFocus?.let { am.abandonAudioFocus(it) }
+            }
         } catch (_: Exception) {
         }
         focus = null
+        legacyFocus = null
     }
 
     private fun stop() {

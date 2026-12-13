@@ -8,6 +8,9 @@ import 'core/catalog/global_products.dart';
 import 'core/db/database.dart';
 import 'core/providers.dart';
 import 'core/mode/mode_provider.dart';
+import 'features/terminal/terminal_mode.dart';
+import 'core/modules/tariff_grace.dart';
+import 'core/sync/account_switch.dart';
 import 'core/sync/outbox_meta.dart';
 import 'core/tester/tester_mode.dart' show AppBuild;
 import 'core/util/audit.dart';
@@ -35,24 +38,35 @@ Future<void> main() async {
   final db = AppDatabase();
   final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
   // Язык и вход читаются параллельно — заставка висит меньше (13.10, «открытие очень долгое»).
-  final (_, signedIn) = await (container.read(prefsProvider.notifier).load(), container.read(sessionProvider.notifier).restore()).wait;
+  // 2026-12-11 (холодный старт): «Простой режим» (одна настройка из базы) читается в том же пакете, а не отдельным шагом после — раньше три чтения шли друг за другом
   // 2026-11-20 (тариф «Мини»): переключатель «Простой режим» читается до первого кадра — оболочка не мигает
-  await container.read(simpleModeProvider.notifier).load();
-  // 2026-10-27: справочник готовых наименований NurCRM открывается заранее, в фоне (первый запуск копирует его из assets)
-  container.read(globalProductsProvider).warmUp();
+  final (_, signedIn, _, _) = await (
+    container.read(prefsProvider.notifier).load(),
+    container.read(sessionProvider.notifier).restore(),
+    container.read(simpleModeProvider.notifier).load(),
+    container.read(terminalModeProvider.notifier).load(), // 2026-12-13: «Режим кассы как на компьютере» — настройка устройства, читается до первого кадра
+  ).wait;
   // 2026-11-05 (ревью волн 0–3, М-1): вход восстановлен до runApp, а ref.listen в app.dart срабатывает только на изменение —
   // владелец и имя для журнала ставим здесь, иначе после перезапуска записи «delete» шли без владельца, а журнал показывал чужие.
   final restored = container.read(sessionProvider);
   Audit.currentUser = restored?.userName ?? '';
   Audit.currentOwner = OutboxMeta.ownerOf(restored);
-  // 2026-10-30 (оптимизация, п. 12): дисковый кэш фото не больше 200 МБ — лишнее удаляется в фоне (не чаще раза в 6 часов)
-  PhotoCache.trim();
+  // 2026-12-13: льгота 30 дней по тарифам — действующим считается вход, что был на телефоне до этого запуска (сохранённый вход или прошлый владелец данных)
+  await TariffGrace.bootstrap(db, signedInOwners: [OutboxMeta.ownerOf(restored), (await db.getSetting(AccountSwitch.lastOwnerKey)) ?? '']);
+  TariffGrace.owner = OutboxMeta.ownerOf(restored);
   runApp(
     UncontrolledProviderScope(
       container: container,
       child: NurMarketApp(signedIn: signedIn),
     ),
   );
+  // 2026-12-10 (аудит, быстродействие): несрочное — после первого кадра, чтобы не делить время запуска с чтением диска.
+  // 2026-10-27: справочник готовых наименований NurCRM открывается заранее, в фоне (первый запуск копирует его из assets)
+  // 2026-10-30 (оптимизация, п. 12): дисковый кэш фото не больше 200 МБ — лишнее удаляется в фоне (не чаще раза в 6 часов)
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    container.read(globalProductsProvider).warmUp();
+    PhotoCache.trim();
+  });
 }
 
 /// Запись о сбое в журнале — не длиннее 400 знаков (стек обрезается).

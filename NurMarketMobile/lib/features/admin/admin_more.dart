@@ -9,6 +9,7 @@ import '../../core/util/product_picker.dart';
 import '../../core/util/ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../receipt/receipt.dart';
+import '../marketplace/paid_tool_ui.dart';
 import 'admin_screens.dart';
 import 'staff_form.dart';
 import 'waybill_pdf.dart';
@@ -373,6 +374,12 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
   }
 
   Future<void> _open(Employee? e) async {
+    // 2026-12-13: «Сотрудники и доступы» — отдельный модуль, как на кассе: права и коды существующих сотрудников закрыты, добавить нового можно до
+    // PaidTools.staffFree человек (с владельцем) без модуля
+    if (PaidTools.isLocked(PaidTool.employees) && (e != null || (_rows ?? const <Employee>[]).where((x) => !x.dismissed).length >= PaidTools.staffFree)) {
+      await showToolLockedDialog(context, PaidTool.employees);
+      return;
+    }
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => StaffFormScreen(employee: e, knownKeys: StaffRepository.keysOf(_rows ?? const []))),
     );
@@ -497,7 +504,7 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
                                 child: Row(
                                   children: [
                                     CircleAvatar(
-                                      backgroundColor: e.dismissed ? soft : T.navy,
+                                      backgroundColor: e.dismissed ? soft : c.pal.avatarBg, // 2026-12-11: тёмная тема — не T.navy
                                       child: Text(
                                         initials(e.name).toUpperCase(),
                                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),

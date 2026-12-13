@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
+import '../../core/modules/func_modules.dart';
 
 /// 2026-11-27 (Маркетплейс мобилки): данные сервера о модулях и тарифах — те же ответы и те же вызовы, что у кассы (CompanyModules, PublicModules, TariffApi):
 /// GET public/modules/ (цены модулей), GET users/company/modules/ (что включено), PUT users/company/modules/ {enable|disable} с If-Match,
@@ -267,13 +268,15 @@ class MpOrder {
 }
 
 /// Итог действия с модулем (включить / выключить / проба): коды как у ModuleChangeStatus кассы.
-enum MpChange { ok, forbidden, noConnection, unknownModule, conflict, trialUsed, alreadyActive, unsupported, failed }
+// 2026-12-13 (оплата модулей): paymentRequired — сервер ответил 402 payment_required: модуль платный, нужен счёт ELQR (в [MpChangeResult.pay] — подсказка сервера).
+enum MpChange { ok, forbidden, noConnection, unknownModule, conflict, trialUsed, alreadyActive, unsupported, failed, paymentRequired }
 
 class MpChangeResult {
   final MpChange status;
   final String? detail;
   final MpCompany? company;
-  const MpChangeResult(this.status, {this.detail, this.company});
+  final Object? pay;
+  const MpChangeResult(this.status, {this.detail, this.company, this.pay});
   bool get ok => status == MpChange.ok;
 }
 
@@ -285,7 +288,10 @@ class MpSnapshot {
   final MpTariffs tariffs;
   final bool offline;
   final DateTime? at;
-  const MpSnapshot({this.modules = const [], this.currency = 'KGS', this.company, this.tariffs = MpTariffs.none, this.offline = false, this.at});
+
+  /// 2026-12-10 (П1): модули-функции (users/func-modules/): включён ли модуль, `min_app_version`, цена. null — сервер их не прислал.
+  final FuncModulesSnapshot? func;
+  const MpSnapshot({this.modules = const [], this.currency = 'KGS', this.company, this.tariffs = MpTariffs.none, this.offline = false, this.at, this.func});
 }
 
 /// Работа с сервером и кэш последнего ответа (в настройках телефона, по аккаунту).
@@ -301,7 +307,7 @@ class MarketplaceRepository {
   /// Загрузить всё. Каждая часть независима: что не пришло — берётся из кэша того же аккаунта; не пришло ничего — полностью кэш и offline = true.
   Future<MpSnapshot> load() async {
     final cached = await _readCache();
-    Object? rawModules, rawCompany, rawTariffs;
+    Object? rawModules, rawCompany, rawTariffs, rawFunc;
     var fails = 0;
     Future<Object?> tryGet(String path) async {
       try {
@@ -312,10 +318,21 @@ class MarketplaceRepository {
       }
     }
 
-    final res = await Future.wait([tryGet('api/public/modules/'), tryGet('api/users/company/modules/'), tryGet('api/public/tariffs/')]);
+    // func-modules — необязательная часть: старый сервер её не знает, сбой не считается обрывом связи (fails не растёт)
+    Future<Object?> tryFunc() async {
+      try {
+        return await _api.get('api/users/func-modules/', timeout: _timeout);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final res = await Future.wait([tryGet('api/public/modules/'), tryGet('api/users/company/modules/'), tryGet('api/public/tariffs/'), tryFunc()]);
     rawModules = res[0];
     rawCompany = res[1];
     rawTariffs = res[2];
+    rawFunc = res[3];
+    final func = FuncModulesSnapshot.parse(rawFunc) ?? FuncModulesSnapshot.parse(cached?['func']);
     final modules = MpServerModule.parseList(rawModules);
     final company = MpCompany.parse(rawCompany);
     final tariffs = MpTariffs.parse(rawTariffs);
@@ -328,6 +345,7 @@ class MarketplaceRepository {
         'modules': gotModules ? rawModules : cached?['modules'],
         'company': gotCompany ? rawCompany : cached?['company'],
         'tariffs': gotTariffs ? rawTariffs : cached?['tariffs'],
+        'func': FuncModulesSnapshot.parse(rawFunc) != null ? rawFunc : cached?['func'],
       };
       await _writeCache(merged);
       final m = gotModules ? modules : MpServerModule.parseList(cached?['modules']);
@@ -338,6 +356,7 @@ class MarketplaceRepository {
         tariffs: gotTariffs ? tariffs : MpTariffs.parse(cached?['tariffs']),
         offline: fails > 0 && !(gotModules && gotCompany && gotTariffs),
         at: DateTime.now(),
+        func: func,
       );
     }
     if (cached != null) {
@@ -348,6 +367,7 @@ class MarketplaceRepository {
         tariffs: MpTariffs.parse(cached['tariffs']),
         offline: true,
         at: DateTime.tryParse('${cached['at'] ?? ''}'),
+        func: FuncModulesSnapshot.parse(cached['func']),
       );
     }
     return const MpSnapshot(offline: true);
@@ -365,6 +385,7 @@ class MarketplaceRepository {
       tariffs: MpTariffs.parse(cached['tariffs']),
       offline: true,
       at: DateTime.tryParse('${cached['at'] ?? ''}'),
+      func: FuncModulesSnapshot.parse(cached['func']),
     );
   }
 
@@ -390,7 +411,7 @@ class MarketplaceRepository {
   /// Переписать в кэше только состояние компании (после включения / выключения).
   Future<void> rememberCompany(Object? rawCompany) async {
     final c = await _readCache();
-    await _writeCache({'modules': c?['modules'], 'company': rawCompany, 'tariffs': c?['tariffs']});
+    await _writeCache({'modules': c?['modules'], 'company': rawCompany, 'tariffs': c?['tariffs'], 'func': c?['func']});
   }
 
   // ───────────────────────── изменение модулей ─────────────────────────
@@ -422,6 +443,10 @@ class MarketplaceRepository {
           return const MpChangeResult(MpChange.conflict);
         }
         if (e.status == 409 && raw.contains('module_not_enabled') && disabling) return const MpChangeResult(MpChange.ok); // уже выключен — цель достигнута
+        if (e.status == 402 && !disabling && (e.code == 'payment_required' || raw.contains('payment_required'))) {
+          final p = e.payload;
+          return MpChangeResult(MpChange.paymentRequired, detail: e.message, pay: p is Map ? p['pay'] : null); // 2026-12-13: платный модуль — счёт ELQR
+        }
         return MpChangeResult(_classify(e, raw), detail: e.message);
       }
     }
@@ -455,6 +480,15 @@ class MarketplaceRepository {
       if (e.status == 409 && raw.contains('trial_used')) return const MpChangeResult(MpChange.trialUsed);
       if (e.status == 409 && raw.contains('already_active')) return const MpChangeResult(MpChange.alreadyActive);
       return MpChangeResult(_classify(e, raw), detail: e.message);
+    }
+  }
+
+  /// 2026-12-10: свежий ответ модулей-функций после включения / выключения; null — не получен.
+  Future<FuncModulesSnapshot?> reloadFunc() async {
+    try {
+      return FuncModulesSnapshot.parse(await _api.get('api/users/func-modules/', timeout: _timeout));
+    } catch (_) {
+      return null;
     }
   }
 

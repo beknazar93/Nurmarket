@@ -29,7 +29,7 @@ class AccountLoadBanner extends ConsumerWidget {
             Icon(Icons.sync_problem_rounded, size: 20, color: pal.danger),
           const SizedBox(width: 10),
           Expanded(child: Text(st.loading ? l.accountLoading(st.done, st.total) : l.accountLoadFailed, style: const TextStyle(fontSize: 13))),
-          if (!st.loading) TextButton(onPressed: () => ref.read(sessionProvider.notifier).loadAccountData(), child: Text(l.retry)),
+          if (!st.loading) TextButton(onPressed: () => ref.read(sessionProvider.notifier).loadAccountData(onlyFailed: true), child: Text(l.retry)),
         ],
       ),
     );

@@ -327,20 +327,21 @@ void main() {
       final list = find.descendant(of: find.byType(StockScreen), matching: find.byWidgetPredicate((w) => w is ListView && w.childrenDelegate is SliverChildBuilderDelegate));
       int items() => (((t.widget(list.last) as ListView).childrenDelegate as SliverChildBuilderDelegate).estimatedChildCount! + 1) ~/ 2;
       // 2026-10-31: + строка «Показано N из M / Обновить каталог» сверху списка
-      expect(items(), 402, reason: '400 товаров окна + строка счётчика + строка подсказки; раньше читались все 1000 сразу');
+      // 2026-12-11: + шапка (плитки действий, фильтры) первой строкой списка — она теперь прокручивается вместе с товарами
+      expect(items(), 403, reason: '400 товаров окна + шапка + строка счётчика + строка подсказки; раньше читались все 1000 сразу');
       expect(find.textContaining('Показано 400 из 1000'), findsOneWidget);
-      for (var i = 0; i < 20 && items() == 402; i++) {
+      for (var i = 0; i < 20 && items() == 403; i++) {
         await t.drag(list.last, const Offset(0, -2500));
         await t.pumpAndSettle();
       }
       // ignore: avoid_print
-      print('ЗАМЕР п.13  склад, 1000 товаров: первый экран ${402 - 2}, после прокрутки в тестовом окне ${items() - 2}');
-      expect(items(), greaterThan(402), reason: 'дошли до конца окна — подгрузилась следующая страница');
+      print('ЗАМЕР п.13  склад, 1000 товаров: первый экран ${403 - 3}, после прокрутки в тестовом окне ${items() - 3}');
+      expect(items(), greaterThan(403), reason: 'дошли до конца окна — подгрузилась следующая страница');
       // поиск — в SQL: ровно один товар
       await t.enterText(find.byType(TextField).first, 'товар 0777');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
-      expect(items(), 3);
+      expect(items(), 4); // 2026-12-11: + шапка
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(milliseconds: 50));
     });

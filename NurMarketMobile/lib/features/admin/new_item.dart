@@ -14,6 +14,7 @@ import '../../core/ai/vision.dart';
 import '../../core/catalog/auto_part.dart';
 import '../../core/catalog/part_numbers.dart';
 import '../../core/api/api_client.dart';
+import '../../core/link/pc_products.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/units.dart';
@@ -35,6 +36,7 @@ import '../stock/product_edit_repository.dart' show isWeightUnit;
 import '../stock/product_packages.dart';
 import '../stock/unit_picker.dart';
 import 'admin_receive.dart';
+import 'pc_saved_dialog.dart';
 import '../../core/util/audit.dart';
 import '../../core/ai/product_refs.dart';
 
@@ -114,6 +116,10 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
 
   /// Создание осталось без ответа (обрыв, 5xx) — перед повтором ищем товар на сервере.
   bool _createUnknown = false;
+
+  /// 2026-12-13 (товары через ПК без интернета): номер операции этой формы — повтор «Сохранить» отдаёт ПК тот же номер, второй товар не создаётся.
+  String? _pcOpId;
+  bool _pcSaved = false;
   final Set<int> _photosDone = {};
   bool _teachDone = false;
   bool _stockDone = false;
@@ -161,6 +167,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
   /// Что-то введено — случайное «Назад» спрашивает (LeaveGuard).
   bool get _dirty =>
       _createdId == null &&
+      !_pcSaved &&
       (_name.text.trim().isNotEmpty || _barcode.text.trim().isNotEmpty || _cost.text.trim().isNotEmpty || _price.text.trim().isNotEmpty || _photos.isNotEmpty || (_autoparts && !_part.data().isEmpty));
 
   /// Создать товар один раз: id запоминается; создание без ответа — сначала поиск на сервере.
@@ -187,6 +194,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
   void initState() {
     super.initState();
     _aiHandles.register('new_item', _aiHandle);
+    unawaited(PcProductTracker.instance.link.ensureLoaded().catchError((_) {})); // 2026-12-13: сопряжение с ПК — заранее, чтобы «Сохранить» не ждало хранилище
     _part.partNo.addListener(_onPartChanged);
     ref
         .read(adminReceiveRepoProvider)
@@ -634,6 +642,68 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
     if (v.isNotEmpty && !_colors.contains(v)) setState(() => _colors.add(v));
   }
 
+  /// 2026-12-13: товар можно отдать ПК: товар или услуга; без размеров/цветов, поставщика, упаковки и блока «Автозапчасть» (их ПК не принимает). Фото не передаются — плашка скажет.
+  bool get _pcEligible =>
+      _createdId == null &&
+      (_kind == 'product' || _kind == 'service') &&
+      _supplierId == null &&
+      !_pack.enabled &&
+      !(_autoparts && !_part.data().isEmpty);
+
+  Future<PcProduct> _pcProduct(String name, double price, double cost) async {
+    final service = _kind == 'service';
+    final weight = !service && isWeightUnit(_unit);
+    final plu = weight ? await ref.read(adminReceiveRepoProvider).nextPluOr(_plu.text) : null;
+    return PcProduct(
+      opId: _pcOpId ??= PcProductTracker.instance.newOpId(),
+      name: name,
+      price: price,
+      barcode: service ? '' : _barcode.text.trim(),
+      altBarcodes: service
+          ? const []
+          : [
+              for (final a in _altCodes)
+                if (a.code.text.trim().isNotEmpty) (barcode: a.code.text.trim(), name: a.name.text.trim(), quantity: parseNum(a.qty.text) ?? 0),
+            ],
+      purchasePrice: service ? null : _effectiveCost,
+      wholesalePrice: parseNum(_wholesale.text),
+      unit: service ? 'шт' : _unit,
+      isWeight: weight,
+      plu: plu,
+      category: _category.text,
+      brand: _brand.text,
+      description: _description.text,
+      quantity: 0, // 2026-12-13: остаток через ПК не задаётся — только приходом (см. PcProduct.toBody)
+      kind: _kind,
+    );
+  }
+
+  /// 2026-12-13 (владелец: «если интернет пропал, можно подключиться к компьютеру … и добавлять товары»): отдать новый товар ПК (программе владельца
+  /// или кассе) в той же Wi-Fi сети — ПК положит его в очередь «Неотправленное» и сам отправит на сервер, когда у него появится интернет.
+  /// true — вопрос закрыт (товар у ПК и плашка показана, либо ПК отказал и причина показана); false — ПК недоступен, дальше обычный путь с сервером.
+  Future<bool> _saveViaPc(String name, double price, double cost) async {
+    final l = context.l;
+    final product = await _pcProduct(name, price, cost);
+    final res = await PcProductTracker.instance.send(product);
+    if (!mounted) return true;
+    switch (res.kind) {
+      case PcSendKind.unavailable:
+        return false;
+      case PcSendKind.exists:
+      case PcSendKind.rejected:
+        toast(context, res.message.isEmpty ? l.apiNetworkError : res.message, error: true);
+        _aiSink.report(HandleOutcome.error(res.message));
+        return true;
+      case PcSendKind.accepted:
+        _pcSaved = true;
+        Audit.log('product', '${l.productCreated} (ПК): $name');
+        _aiSink.report(HandleOutcome.ok({'id': ''}));
+        await showPcSavedDialog(context, op: res.op!, photosSkipped: _photos.isNotEmpty || _camShots.isNotEmpty, qtySkipped: _kind == 'product' && (parseNum(_qty.text) ?? 0) > 0);
+        if (mounted) Navigator.of(context).pop();
+        return true;
+    }
+  }
+
   Future<void> _save() async {
     final l = context.l;
     final name = _name.text.trim();
@@ -686,6 +756,7 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
     setState(() => _busy = true);
     final repo = ref.read(adminReceiveRepoProvider);
     final api = ref.read(apiProvider);
+    final unknownBefore = _createUnknown; // 2026-12-13: прошлая попытка создания осталась без ответа — товар мог уже быть на сервере
     try {
       // 2026-10-22 (мобилка, админ, П10): «уже есть» — как скан кассы: все написания кода, упаковка, сервер (товар,
       // заведённый на ПК минуту назад). Раньше проверялся только точный штрихкод в базе телефона и только по Enter.
@@ -697,6 +768,11 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
           _aiSink.report(HandleOutcome.error(l.alreadyInStock(hit.product!.name)));
           return;
         }
+      }
+      // 2026-12-13: по последнему запросу сервера нет, а ПК сопряжён — сразу через ПК (10 секунд тайм-аута сервера не ждём)
+      final pcLink = PcProductTracker.instance.link; // сопряжение прочитано при открытии экрана (initState)
+      if (ProductSavePolicy.first(serverKnownOffline: api.link.value.offline, pcPaired: pcLink.isPaired, eligible: _pcEligible) == ProductSavePath.pc) {
+        if (await _saveViaPc(name, price, cost)) return;
       }
       if (_kind == 'service') {
         final line = ReceiveLine(productId: '', name: name, unit: 'шт', cost: 0, price: price, qty: 0, isNew: true);
@@ -790,6 +866,21 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
       }
       Navigator.of(context).pop();
     } on ApiException catch (e) {
+      // 2026-12-13: сервер не ответил (нет интернета) — пробуем отдать товар ПК; тайм-аут без штрихкода не обходим: товар мог уже создаться на сервере
+      if (mounted &&
+          ProductSavePolicy.fallbackToPc(
+            status: e.status,
+            timedOut: e.message == ApiText.timeout || unknownBefore,
+            hasBarcode: _kind != 'service' && _barcode.text.trim().isNotEmpty,
+            pcPaired: PcProductTracker.instance.link.isPaired,
+            eligible: _pcEligible,
+          )) {
+        try {
+          if (await _saveViaPc(name, price, cost)) return;
+        } catch (_) {
+          // ПК не ответил как надо — остаётся ошибка сервера ниже
+        }
+      }
       if (mounted) toast(context, e.message, error: true);
       // создание без ответа: экран запомнит это (_createUnknown) и при повторе найдёт товар на сервере, а не создаст второй
       _aiSink.report(AdminReceiveRepository.outcomeUnknown(e) ? const HandleOutcome(ToolStatus.error, unknown: true) : HandleOutcome.error(e.message));
@@ -958,14 +1049,25 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
           if (_kind == 'product') ...[
             const SizedBox(height: 8),
             FieldLabel(l.quantityLabel),
+            // 2026-12-13: нет интернета и ПК сопряжён — товар уйдёт на ПК, а ПК остаток не принимает: поле закрыто, подсказка «добавите приходом»
             ListenableBuilder(
-              listenable: Listenable.merge([_qty, _pack]),
-              builder: (c, _) => TextField(
-                key: const Key('newItemQty'),
-                controller: _qty,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(suffixText: _unit, errorText: qtyErrorText(l, _unit, parseNum(_qty.text), packed: _pack.enabled)),
-              ),
+              listenable: Listenable.merge([_qty, _pack, ref.read(apiProvider).link, PcProductTracker.instance.link]),
+              builder: (c, _) {
+                final viaPc = ProductSavePolicy.first(serverKnownOffline: ref.read(apiProvider).link.value.offline, pcPaired: PcProductTracker.instance.link.isPaired, eligible: _pcEligible) == ProductSavePath.pc;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      key: const Key('newItemQty'),
+                      controller: _qty,
+                      enabled: !viaPc,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(suffixText: _unit, errorText: viaPc ? null : qtyErrorText(l, _unit, parseNum(_qty.text), packed: _pack.enabled)),
+                    ),
+                    if (viaPc) Padding(padding: const EdgeInsets.only(top: 4), child: Text(l.pcQtyHint, key: const Key('newItemQtyPcHint'), style: TextStyle(color: pal.textSoft, fontSize: 12))),
+                  ],
+                );
+              },
             ),
             FieldLabel(l.unitLabel),
             UnitPicker(

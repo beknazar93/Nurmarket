@@ -6260,6 +6260,169 @@
           "«Yangilanishlarni tekshirish» tugmasini bosing — ilova xatosiz oxirgi versiya o'rnatilganini aytadi."
         ]
       }
+    },
+    {
+      "id": "1.18.30/terminal",
+      "version": "1.18.30",
+      "area": "sale",
+      "severity": "major",
+      "title": {
+        "ru": "Режим кассы как на компьютере",
+        "ky": "Компьютердегидей касса режими",
+        "en": "Register mode like on a computer",
+        "tr": "Bilgisayardaki gibi kasa modu",
+        "uz": "Kompyuterdagidek kassa rejimi"
+      },
+      "changed": {
+        "ru": "На большом экране каталог и чек рядом, смешанная оплата, меню смены.",
+        "ky": "Чоң экранда каталог менен чек жанаша, аралаш төлөм, смена менюсу.",
+        "en": "On a large screen the catalog and receipt are side by side, with mixed payment and a shift menu.",
+        "tr": "Büyük ekranda katalog ve fiş yan yana, karma ödeme ve vardiya menüsü.",
+        "uz": "Katta ekranda katalog va chek yonma-yon, aralash to'lov, smena menyusi."
+      },
+      "steps": {
+        "ru": [
+          "Профиль → включите «Режим кассы как на компьютере».",
+          "Проведите смешанную оплату: наличные и безнал вместе равны сумме чека."
+        ],
+        "ky": [
+          "Профиль → «Компьютердегидей касса режимин» күйгүзүңүз.",
+          "Аралаш төлөм өткөрүңүз: накталай менен накталайсыз чектин суммасына барабар."
+        ],
+        "en": [
+          "Profile → turn on “Register mode like on a computer”.",
+          "Make a mixed payment: cash plus cashless equals the receipt total."
+        ],
+        "tr": [
+          "Profil → «Bilgisayardaki gibi kasa modu»nu açın.",
+          "Karma ödeme yapın: nakit ve nakitsiz toplamı fiş tutarına eşit."
+        ],
+        "uz": [
+          "Profil → «Kompyuterdagidek kassa rejimi»ni yoqing.",
+          "Aralash to'lov qiling: naqd va naqdsiz yig'indisi chek summasiga teng."
+        ]
+      }
+    },
+    {
+      "id": "1.18.30/print",
+      "version": "1.18.30",
+      "area": "other",
+      "severity": "major",
+      "title": {
+        "ru": "Редакторы чека и этикетки",
+        "ky": "Чек жана этикетка редакторлору",
+        "en": "Receipt and label editors",
+        "tr": "Fiş ve etiket düzenleyicileri",
+        "uz": "Chek va yorliq muharrirlari"
+      },
+      "changed": {
+        "ru": "Блоки чека можно переставлять, элементы этикетки — двигать пальцем.",
+        "ky": "Чек блокторун жылдырса, этикетка элементтерин манжа менен сүйрөсө болот.",
+        "en": "Receipt blocks can be reordered and label elements dragged.",
+        "tr": "Fiş blokları sıralanabilir, etiket öğeleri parmakla taşınabilir.",
+        "uz": "Chek bloklarini almashtirish, yorliq elementlarini barmoq bilan surish mumkin."
+      },
+      "steps": {
+        "ru": [
+          "Измените порядок блоков чека и напечатайте проверочный чек.",
+          "Напечатайте этикетку и отсканируйте её штрихкод."
+        ],
+        "ky": [
+          "Чек блокторунун тартибин өзгөртүп, сынак чек басып чыгарыңыз.",
+          "Этикетка басып, анын штрихкодун сканерлеңиз."
+        ],
+        "en": [
+          "Change the order of receipt blocks and print a test receipt.",
+          "Print a label and scan its barcode."
+        ],
+        "tr": [
+          "Fiş bloklarının sırasını değiştirip deneme fişi yazdırın.",
+          "Etiket yazdırıp barkodunu okutun."
+        ],
+        "uz": [
+          "Chek bloklari tartibini o'zgartirib, sinov chekini chop eting.",
+          "Yorliq chop etib, shtrix-kodini skanerlang."
+        ]
+      }
+    },
+    {
+      "id": "1.18.30/plans",
+      "version": "1.18.30",
+      "area": "other",
+      "severity": "critical",
+      "title": {
+        "ru": "Тариф «Старт» и оплата модулей",
+        "ky": "«Старт» тарифи жана модулдарды төлөө",
+        "en": "“Start” plan and module payment",
+        "tr": "«Start» tarifesi ve modül ödemesi",
+        "uz": "«Start» tarifi va modullar to'lovi"
+      },
+      "changed": {
+        "ru": "Платные функции закрываются как в кассе; модуль оплачивается по QR; действующим клиентам — 30 дней.",
+        "ky": "Акы төлөнүүчү функциялар кассадагыдай жабылат; модуль QR менен төлөнөт; учурдагы кардарларга 30 күн.",
+        "en": "Paid features are locked as on the till; a module is paid by QR; existing customers have 30 days.",
+        "tr": "Ücretli özellikler kasadaki gibi kilitlenir; modül QR ile ödenir; mevcut müşterilere 30 gün.",
+        "uz": "Pullik funksiyalar kassadagidek yopiladi; modul QR orqali to'lanadi; amaldagi mijozlarga 30 kun."
+      },
+      "steps": {
+        "ru": [
+          "На «Старте» продажа, оплата и смена работают без ограничений.",
+          "Откройте закрытую функцию: видны цена и кнопка подключения, кассиру — «Обратитесь к владельцу»."
+        ],
+        "ky": [
+          "«Стартта» сатуу, төлөм жана смена чектөөсүз иштейт.",
+          "Жабык функцияны ачыңыз: баасы жана туташтыруу баскычы көрүнөт, кассирге — «Ээсине кайрылыңыз»."
+        ],
+        "en": [
+          "On “Start” sales, payment and shifts work without limits.",
+          "Open a locked feature: the price and connect button are shown; a cashier sees “Contact the owner”."
+        ],
+        "tr": [
+          "«Start»ta satış, ödeme ve vardiya sınırsız çalışır.",
+          "Kilitli özelliği açın: fiyat ve bağlama düğmesi görünür; kasiyer «Sahibine başvurun» görür."
+        ],
+        "uz": [
+          "«Start»da sotuv, to'lov va smena cheklovsiz ishlaydi.",
+          "Yopiq funksiyani oching: narx va ulash tugmasi ko'rinadi, kassirga — «Egasiga murojaat qiling»."
+        ]
+      }
+    },
+    {
+      "id": "1.18.30/purchases",
+      "version": "1.18.30",
+      "area": "stock",
+      "severity": "major",
+      "title": {
+        "ru": "Закупки и массовая загрузка",
+        "ky": "Сатып алуулар жана массалык жүктөө",
+        "en": "Purchases and bulk import",
+        "tr": "Satın alma ve toplu yükleme",
+        "uz": "Xaridlar va ommaviy yuklash"
+      },
+      "changed": {
+        "ru": "Приёмка таблицей на большом экране, журнал закупок, выбор столбцов файла.",
+        "ky": "Чоң экранда таблица түрүндө кабыл алуу, сатып алуу журналы, файлдын мамычаларын тандоо.",
+        "en": "Receiving as a table on a large screen, purchase journal, file column selection.",
+        "tr": "Büyük ekranda tablo olarak mal kabul, satın alma günlüğü, dosya sütunu seçimi.",
+        "uz": "Katta ekranda jadval ko'rinishida qabul, xaridlar jurnali, fayl ustunlarini tanlash."
+      },
+      "steps": {
+        "ru": [
+          "В приёмке отсканируйте товар дважды: количество 2, в чек продажи он не попал."
+        ],
+        "ky": [
+          "Кабыл алууда товарды эки жолу сканерлеңиз: саны 2, сатуу чегине түшкөн жок."
+        ],
+        "en": [
+          "Scan a product twice in receiving: quantity 2, and it is not in the sale receipt."
+        ],
+        "tr": [
+          "Mal kabulde ürünü iki kez okutun: miktar 2, satış fişine girmedi."
+        ],
+        "uz": [
+          "Qabulda tovarni ikki marta skanerlang: soni 2, sotuv chekiga tushmagan."
+        ]
+      }
     }
   ]
 }

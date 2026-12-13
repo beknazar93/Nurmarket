@@ -140,11 +140,20 @@ class PackageStore {
     }
   }
 
+  static String? _raw;
+  static Map<String, PiecePack> _parsed = {};
+
   static String encode(Map<String, PiecePack> m) => jsonEncode({for (final e in m.entries) e.key: e.value.toJson()});
 
   static Future<Map<String, PiecePack>> read(AppDatabase db) async {
     try {
-      return decode(await db.getSetting(setting));
+      // 2026-12-13 (T2 Mini): список всех упаковок разбирался заново при каждом нажатии на товар — держим разобранный, пока запись не изменилась
+      final raw = await db.getSetting(setting);
+      if (raw != _raw) {
+        _parsed = decode(raw);
+        _raw = raw;
+      }
+      return {..._parsed};
     } catch (_) {
       return {};
     }

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/ui/link_banner.dart';
 import '../../core/api/api_client.dart';
@@ -12,6 +11,7 @@ import '../../core/ui/infographic/chart_logic.dart';
 import '../../core/ui/infographic/infographic_data.dart';
 import '../../core/ui/infographic/infographics.dart';
 import '../../core/util/ui.dart';
+import '../marketplace/paid_tool_ui.dart';
 
 /// 13.10, владелец: «ABC-анализ, диаграмма Парето и сводка — в мобилку». Цифры — из отчётов сервера, как у программы
 /// владельца на компьютере (FinanceWindow, OwnerShellWindow): GET api/main/analytics/market/?tab=sales (выручка, чеки,
@@ -328,9 +328,9 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                 gap,
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  onPressed: () => context.push('/admin/abc'),
+                  onPressed: () => openGated(context, '/admin/abc'), // 2026-12-13: «ABC-анализ» — модуль «Аналитика Pro», как на кассе
                   icon: const Icon(Icons.bar_chart_rounded),
-                  label: Text(l.abcTitle),
+                  label: PaidLockLabel(route: '/admin/abc', child: Text(l.abcTitle)),
                 ),
               ]);
             }

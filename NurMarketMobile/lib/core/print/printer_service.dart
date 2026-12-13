@@ -10,6 +10,7 @@ import '../../features/receipt/receipt.dart';
 import '../db/database.dart';
 import '../providers.dart';
 import 'escpos.dart';
+import 'receipt_style.dart';
 import 'sunmi_builtin.dart';
 
 /// 2026-10-20, владелец: «в мобилке андроид флаттер исправь подключение к принтерам!». До этого печати на телефоне
@@ -184,11 +185,74 @@ class PrinterService {
     return r;
   }
 
+  /// 2026-12-13: задание в общую очередь принтера (чек, этикетки, ящик идут по одному) — для печати этикеток встроенным Sunmi (label_print.dart).
+  Future<void> runQueued(Future<void> Function() job) => _enqueue(job);
+
   static const _channel = MethodChannel('kg.nurcrm.nurmarket/printer');
   static const _key = 'printer.config';
 
-  Future<PrinterConfig> load() async => PrinterConfig.fromJson(await db?.getSetting(_key));
+  /// 2026-12-13 («Вид чека»): настройка вида печатного чека на этом устройстве.
+  static const _styleKey = 'printer.receiptStyle';
+
+  static const _autoSunmiKey = 'printer.sunmiAuto';
+  static const _sunmiPaperKey = 'printer.sunmiPaper';
+
+  Future<PrinterConfig> _loadRaw() async => PrinterConfig.fromJson(await db?.getSetting(_key));
+
+  /// 2026-12-13 (режим кассы для терминалов, пакет В): на Sunmi встроенный принтер выбирается сам — один раз, если принтер не выбран
+  /// (никакого: ни встроенного, ни Bluetooth/сети/USB). Заодно включается «Печатать чек сразу». Выбор владельца потом не трогаем:
+  /// метка [_autoSunmiKey] ставится при первом автовключении, выключил — не включится снова. Не Sunmi — ничего не делает.
+  /// true — только что включили.
+  Future<bool> autoSelectSunmi() async {
+    final d = db;
+    if (d == null || SunmiBuiltIn.knownNotSunmi) return false;
+    try {
+      final c = await _loadRaw();
+      if (c.ready || c.kind != PrinterKind.none || c.sunmi) return false;
+      if (await d.getSetting(_autoSunmiKey) == '1') return false;
+      if (!await SunmiBuiltIn.isSunmi()) return false;
+      await d.setSetting(_autoSunmiKey, '1');
+      await save(c.copyWith(sunmi: true, autoPrint: true));
+      return true;
+    } catch (_) {
+      return false; // база недоступна — принтер остаётся как был
+    }
+  }
+
+  /// 2026-12-13 (владелец, T2 Mini): ширина ленты встроенного Sunmi берётся у принтера — один раз. Раньше стояли 58 мм, и на ленте 80
+  /// чек занимал две трети. Потом ширину меняет только человек в настройках (метка [_sunmiPaperKey]).
+  Future<void> _fixSunmiPaper() async {
+    final d = db;
+    if (d == null) return;
+    try {
+      final c = await _loadRaw();
+      if (!await _useSunmi(c) || await d.getSetting(_sunmiPaperKey) == '1') return;
+      final mm = await SunmiBuiltIn.paperMm();
+      if (mm == null) return; // принтер не ответил — спросим при следующей печати
+      await d.setSetting(_sunmiPaperKey, '1');
+      if (mm != c.paperMm) await save(c.copyWith(paperMm: mm));
+    } catch (_) {}
+  }
+
+  Future<PrinterConfig> load() async {
+    await autoSelectSunmi();
+    await _fixSunmiPaper();
+    return _loadRaw();
+  }
+
   Future<void> save(PrinterConfig c) async => await db?.setSetting(_key, jsonEncode(c.toJson()));
+
+  /// 2026-12-13 («Вид чека»): вид печатного чека; нет базы, пусто или испорчено — стандартный (чек как до редактора).
+  Future<ReceiptStyle> loadStyle() async {
+    try {
+      return ReceiptStyle.fromJson(await db?.getSetting(_styleKey));
+    } catch (_) {
+      return ReceiptStyle.standard;
+    }
+  }
+
+  /// Стандартный вид хранится пустой строкой — так «Вернуть как было» не оставляет следов.
+  Future<void> saveStyle(ReceiptStyle s) async => await db?.setSetting(_styleKey, s.isStandard ? '' : s.toJsonString());
 
   static PrinterException _fromPlatform(PlatformException e) {
     final p = PrinterProblem.values.where((x) => x.name == e.code).firstOrNull ?? PrinterProblem.io;
@@ -229,6 +293,18 @@ class PrinterService {
 
   /// Запросить разрешение Bluetooth (окно Android); true — дали.
   Future<bool> requestBtPermission({bool scan = false}) async => await _call<bool>('btRequestPermission', {'scan': scan}, const Duration(minutes: 2)) == true;
+
+  /// 2026-12-13: перед печатью по Bluetooth — разрешение и включение. Нет разрешения / выключен — [PrinterException] с понятной причиной (после запроса включения —
+  /// «Bluetooth выключен»: кассир нажмёт печать ещё раз). Общее для «Вида чека» и печати этикеток.
+  Future<void> ensureBluetooth() async {
+    final st = await btState();
+    if (!st.supported) throw const PrinterException(PrinterProblem.btUnsupported);
+    if (!st.permission && !await requestBtPermission()) throw const PrinterException(PrinterProblem.noPermission);
+    if (!(await btState()).enabled) {
+      await enableBt();
+      throw const PrinterException(PrinterProblem.btOff);
+    }
+  }
 
   /// Окно Android «Включить Bluetooth?».
   Future<void> enableBt() => _call<Object?>('btEnable');
@@ -324,6 +400,9 @@ class PrinterService {
     throw last!;
   }
 
+  /// 2026-12-13 (пакет В): срок подключения к сетевому принтеру (ТЗ «режим кассы»: ≤ 3 с).
+  static const netConnectTimeout = Duration(seconds: 3);
+
   /// Пауза перед повтором (в тестах — ноль).
   Duration retryDelay = const Duration(seconds: 1);
 
@@ -334,7 +413,8 @@ class PrinterService {
         // 2026-10-22 (мобилка, админ): П6 — после подключения байты считаются ушедшими (повтор не нужен).
         var connected = false;
         try {
-          s = await Socket.connect(c.address.trim(), c.port, timeout: const Duration(seconds: 5));
+          // 2026-12-13 (режим кассы для терминалов, пакет В): подключение к сетевому принтеру — не дольше 3 с (было 5), дальше «не отвечает»
+          s = await Socket.connect(c.address.trim(), c.port, timeout: netConnectTimeout);
           connected = true;
           s.add(bytes);
           await s.flush().timeout(const Duration(seconds: 10));
@@ -366,21 +446,38 @@ class PrinterService {
 
   /// [afterSale] — печать сразу после продажи: при включённом ящике и наличной оплате в том же задании импульс ящика
   /// (один раз на чек). 2026-10-22 (мобилка, админ): П6 — двойное нажатие «Печать», пока чек печатается, не даёт второй чек.
-  Future<void> printReceipt(Receipt r, {PrinterConfig? config, bool afterSale = false}) {
+  /// 2026-12-13 («Вид чека»): [style] — вид чека (не задан — сохранённый на устройстве); копии ([ReceiptStyle.copies]) идут подряд, ящик — один раз, после последней;
+  /// сбой на второй и следующей копии помечается «часть ушла» ([PrinterException.sent]) — первая копия уже вышла, повтор не нужен.
+  Future<void> printReceipt(Receipt r, {PrinterConfig? config, bool afterSale = false, ReceiptStyle? style}) {
     final key = _receiptKey(r);
     final running = _inflight[key];
     if (running != null) return running;
     final f = () async {
       final c = config ?? await load();
+      final st = (style ?? await loadStyle()).normalized();
       final drawer = afterSale && c.drawer && receiptNeedsDrawer(r) && !_drawerDone.contains(key);
       // 2026-11-05 (волна 0-D, М5-05): встроенный принтер Sunmi — текстом средствами Sunmi (все буквы); только на SUNMI и по настройке
       if (await _useSunmi(c)) {
-        await _enqueue(() => SunmiBuiltIn.printLines(receiptLines(r, lineWidth(c.paperMm)), qr: c.qr ? receiptQrData(r) : null, drawer: drawer));
+        // 2026-12-13 (редактор чека): QR стоит там, где блок «QR» шаблона — после стольких-то строк
+        final parts = receiptParts(r, lineWidth(c.paperMm), style: st, qr: c.qr);
+        final lines = parts.whereType<PrintLine>().toList();
+        final qrAt = parts.indexWhere((p) => p is ReceiptQrPart);
+        final qrData = qrAt < 0 ? null : (parts[qrAt] as ReceiptQrPart).data;
+        final qrAfter = qrAt < 0 ? null : parts.take(qrAt).whereType<PrintLine>().length;
+        for (var copy = 0; copy < st.copies; copy++) {
+          final last = copy == st.copies - 1;
+          try {
+            await _enqueue(() => SunmiBuiltIn.printLines(lines, qr: qrData, drawer: drawer && last, cut: c.paperMm >= 80, qrAfter: qrAfter));
+          } on PrinterException catch (e) {
+            if (copy > 0) throw PrinterException(e.problem, e.detail, true);
+            rethrow;
+          }
+        }
         if (drawer) _drawerDone.add(key);
         return;
       }
       try {
-        await send(c, receiptToEscPos(r, paperMm: c.paperMm, codepage: c.codepage, codeTable: c.codeTable, qr: c.qr, openDrawer: drawer, drawerPin: c.drawerPin));
+        await send(c, receiptToEscPos(r, paperMm: c.paperMm, codepage: c.codepage, codeTable: c.codeTable, qr: c.qr, openDrawer: drawer, drawerPin: c.drawerPin, style: st));
       } on PrinterException catch (e) {
         // 2026-11-05 (аудит №4, М6-28): часть байтов (с импульсом ящика) уже ушла или принтер завис — «Повторить печать» не должна открывать ящик второй раз
         if (drawer && (e.sent || e.problem == PrinterProblem.stalled)) _drawerDone.add(key);
@@ -401,6 +498,12 @@ class PrinterService {
     await send(c, drawerPulse(pin: c.drawerPin));
   }
 
+  /// 2026-12-13: документ строками (отчёты смены, внесение/изъятие). Встроенный Sunmi байты ESC/POS не принимает — ему те же строки.
+  Future<void> printDoc(PrinterConfig c, List<PrintLine> Function(int width) lines, Uint8List Function() escPos) async {
+    if (await _useSunmi(c)) return _enqueue(() => SunmiBuiltIn.printLines(lines(lineWidth(c.paperMm)), cut: c.paperMm >= 80));
+    return send(c, escPos());
+  }
+
   /// Идти ли печатью через встроенный принтер Sunmi: настройка включена И телефон — Sunmi.
   Future<bool> _useSunmi(PrinterConfig c) async => c.sunmi && await SunmiBuiltIn.isSunmi();
 
@@ -413,7 +516,17 @@ class PrinterService {
   Future<void> printTest(PrinterConfig c, {String title = 'NurCRM'}) async {
     if (await _useSunmi(c)) {
       // 2026-11-05 (М5-05): проверка всех букв, включая кыргызские и турецкие
-      return _enqueue(() => SunmiBuiltIn.printLines([PrintLine(title, bold: true, center: true), const PrintLine('ң ө ү ş ğ ё Ж'), const PrintLine('NurCRM · Sunmi', center: true)]));
+      // 2026-12-13: линейка во всю ширину — сразу видно, та ли лента выбрана; в конце отрезка, как у чека
+      final w = lineWidth(c.paperMm);
+      return _enqueue(
+        () => SunmiBuiltIn.printLines([
+          PrintLine(title, bold: true, center: true),
+          PrintLine('${c.paperMm} мм: $w знаков', center: true),
+          PrintLine(List.generate(w, (i) => '${(i + 1) % 10}').join()),
+          const PrintLine('ң ө ү ş ğ ё Ж'),
+          const PrintLine('NurCRM · Sunmi', center: true),
+        ], cut: c.paperMm >= 80),
+      );
     }
     return send(c, testPage(paperMm: c.paperMm, codepage: c.codepage, codeTable: c.codeTable, title: title));
   }

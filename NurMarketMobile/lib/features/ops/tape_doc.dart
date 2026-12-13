@@ -256,7 +256,7 @@ Future<void> printTapeUi(BuildContext context, TapeDoc doc) async {
     return;
   }
   try {
-    await service.send(c, doc.toEscPos(paperMm: c.paperMm, codepage: c.codepage, codeTable: c.codeTable));
+    await service.printDoc(c, doc.toPrintLines, () => doc.toEscPos(paperMm: c.paperMm, codepage: c.codepage, codeTable: c.codeTable));
     if (context.mounted) toast(context, l.prnSent);
   } on PrinterException catch (e) {
     if (context.mounted) toast(context, printerProblemText(l, e), error: true);

@@ -6,6 +6,16 @@ import '../../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'photo_cache.dart';
 
+/// 2026-12-11 (аудит раунда 4, А-2): альбомный телефон — низкое окно (< 500 dp) И шире, чем выше. Разделённый экран Android в портрете (360×400)
+/// не считается: вкладки там остаются снизу, заголовки не прячутся.
+bool isLandscapeCompact(BuildContext context) {
+  final s = MediaQuery.sizeOf(context);
+  return s.height < 500 && s.width > s.height;
+}
+
+/// Ширина колонки вкладок в альбоме (без выреза камеры).
+const double kRailWidth = 76;
+
 extension L10nX on BuildContext {
   AppLocalizations get l => AppLocalizations.of(this)!;
   Palette get pal => Palette.of(this);
@@ -185,6 +195,24 @@ class ScreenTitle extends StatelessWidget implements PreferredSizeWidget {
   );
 }
 
+/// 2026-12-10 (аудит, адаптивность): содержимое экрана-формы или списка на планшете и в альбомной ориентации не растягивается на всю ширину —
+/// столбец не шире [maxWidth] (720 dp) по центру сверху. На телефоне (уже 720 dp) ничего не меняется.
+class MaxWidthBody extends StatelessWidget {
+  final Widget child;
+  final double maxWidth;
+
+  /// Для нижней панели (`bottomNavigationBar`): высота — по содержимому, иначе панель займёт весь экран.
+  final bool shrinkHeight;
+  const MaxWidthBody({super.key, required this.child, this.maxWidth = 720, this.shrinkHeight = false});
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    heightFactor: shrinkHeight ? 1 : null,
+    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
+  );
+}
+
 /// 2026-10-26 (живой аудит, П1, Н-1): экран с ТЁМНОЙ шапкой в светлой теме (вход, главная со сменой) — значки строки
 /// состояния (время, сеть) на нём не видны. Оберните такой экран: значки станут светлыми. На светлой шапке в светлой теме
 /// и во всей тёмной теме стиль выбирает само приложение (app.dart).
@@ -252,7 +280,7 @@ Color tileColor(String name) {
 void toast(BuildContext context, String text, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? T.danger : T.navy));
+    ..showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? T.danger : context.pal.heroBg)); // 2026-12-11: тёмная тема — не T.navy (= фон окна)
 }
 
 /// 2026-11-05 (аудит №4, М6-13): короткая плашка, которая «плавает» над нижней панелью (отступ [bottom]) и уходит сама через [duration].
@@ -262,7 +290,7 @@ void toastAbove(BuildContext context, String text, {required double bottom, Dura
     ..showSnackBar(
       SnackBar(
         content: Text(text),
-        backgroundColor: error ? T.danger : T.navy,
+        backgroundColor: error ? T.danger : context.pal.heroBg, // 2026-12-11: тёмная тема
         persist: false,
         duration: duration,
         behavior: SnackBarBehavior.floating,

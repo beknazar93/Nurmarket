@@ -305,7 +305,9 @@ class CatalogRepository {
       }
       // ETag относится к ответу на запрос с курсором requested — уйдёт вместе с ним, пока курсор не сдвинется
       await db.setSetting(etagKey, newEtag == null || newEtag.isEmpty ? '' : '$requested|${ApiClient.stripWeak(newEtag)}');
-      if (!parsed.hasMore || !moved) break;
+      // 2026-12-11 (живая проверка: products/changes опрашивался ~раз в секунду): страница без изменений — дальше идти нечего, даже если
+      // сервер пометил has_more (иначе до 40 запросов подряд в один проход)
+      if (!parsed.hasMore || !moved || (parsed.items.isEmpty && parsed.deleted.isEmpty)) break;
     }
     await _markChecked();
     if (changed > 0) await db.setSetting('catalog.syncedAt', DateTime.now().toIso8601String());

@@ -151,7 +151,7 @@ class CamAliases {
     await ensureLocal(db);
     if (!force && DateTime.now().difference(_syncedAt) < const Duration(minutes: 10)) return;
     _syncedAt = DateTime.now();
-    final r = await _readRemote(api);
+    final r = await _readRemote(api, shared: true); // 2026-12-11: при входе документ читает не только этот шаг — один общий запрос
     if (r == null) return;
     removed = _mergeRemoved(r.removed, removed);
     final merged = subtract(merge(r.aliases, current), removed);
@@ -221,9 +221,11 @@ class CamAliases {
     } catch (_) {}
   }
 
-  static Future<({Map<String, List<String>> aliases, Map<String, List<String>> removed})?> _readRemote(ApiClient api) async {
+  static Future<({Map<String, List<String>> aliases, Map<String, List<String>> removed})?> _readRemote(ApiClient api, {bool shared = false}) async {
     try {
-      final data = await api.get(path, timeout: const Duration(seconds: 5)).timeout(const Duration(seconds: 6));
+      final data = shared
+          ? await api.getShared(path, timeout: const Duration(seconds: 8)).timeout(const Duration(seconds: 6))
+          : await api.get(path, timeout: const Duration(seconds: 5)).timeout(const Duration(seconds: 6));
       final settings = data is Map ? data['settings'] : null;
       return (aliases: parse(settings is Map ? settings[key] : null), removed: parse(settings is Map ? settings[removedKey] : null, limit: maxRemovedPerProduct));
     } catch (_) {
@@ -235,6 +237,7 @@ class CamAliases {
     if (_writeDenied) return false;
     try {
       await api.patch(path, body: _body(v));
+      api.forgetShared(path); // 2026-12-11
       return true;
     } on ApiException catch (e) {
       // нет права записи общих настроек — дальше в этом сеансе только на телефоне

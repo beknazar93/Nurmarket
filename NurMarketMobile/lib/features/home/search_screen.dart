@@ -9,6 +9,7 @@ import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
 import '../../core/providers.dart';
 import '../../core/util/ui.dart';
+import '../marketplace/paid_tool_ui.dart';
 import '../ops/ops_repository.dart';
 import '../payment/sales_repository.dart';
 
@@ -186,12 +187,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: Icon(icon),
-              title: Text(title),
+              title: PaidLockLabel(route: route, child: Text(title)), // 2026-12-13: замок у закрытого платного раздела
               trailing: Text(
                 l.openAction,
                 style: TextStyle(color: context.pal.action, fontWeight: FontWeight.w700),
               ),
-              onTap: () => context.push(route),
+              onTap: () => openGated(context, route),
             ),
           if (held.isNotEmpty) head(l.heldChecks),
           for (final h in held)

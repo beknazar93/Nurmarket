@@ -14,14 +14,54 @@ import '../sale/variant_service.dart';
 import 'receipt_qr.dart';
 
 /// Способ оплаты: как у кассы (cash | transfer | debt). QR и терминал — часть 21 бэкенда, этап 3.
-enum PayMethod { cash, card, debt }
+/// 2026-12-13 (пакет Б, режим кассы): [mixed] — часть наличными + часть безналом в одном чеке, как «Смешанная» кассы ПК.
+enum PayMethod { cash, card, debt, mixed }
 
 extension PayMethodApi on PayMethod {
   String get api => switch (this) {
     PayMethod.cash => 'cash',
     PayMethod.card => 'transfer',
     PayMethod.debt => 'debt',
+    PayMethod.mixed => 'mixed',
   };
+}
+
+/// 2026-12-13 (пакет Б): разбивка смешанной оплаты в ЦЕЛЫХ ТЫЙЫНАХ (int) — сумма частей всегда ровно итог, без накопления double.
+/// Как у кассы ПК (QuickCheckoutBody: `cash_amount` = наличные, `card_amount` = итог − наличные; обе части > 0; сдачи у смешанной нет).
+class MixedSplit {
+  final int totalCents;
+  final int cashCents;
+  const MixedSplit._(this.totalCents, this.cashCents);
+
+  /// Сумма в тыйынах: HALF_UP до 0,01 (`roundMoney` — как округление сервера), без ошибки умножения double.
+  static int centsOf(double v) => v.isFinite ? (roundMoney(v) * 100).round() : 0;
+
+  /// Наличная часть задана; безнал = итог − наличные. Наличные вне [0; итог] обрезаются (такая разбивка не `valid`).
+  factory MixedSplit.fromCash(double total, double cash) {
+    final t = centsOf(total);
+    return MixedSplit._(t, centsOf(cash).clamp(0, t < 0 ? 0 : t).toInt());
+  }
+
+  /// Безналичная часть задана; наличные = итог − безнал.
+  factory MixedSplit.fromCard(double total, double card) {
+    final t = centsOf(total);
+    return MixedSplit._(t, t - centsOf(card).clamp(0, t < 0 ? 0 : t).toInt());
+  }
+
+  int get cardCents => totalCents - cashCents;
+
+  /// Обе части больше нуля (нулевая часть — это обычная наличная или безналичная оплата, а не «смешанная»).
+  bool get valid => totalCents >= 2 && cashCents >= 1 && cardCents >= 1;
+  double get cash => cashCents / 100;
+  double get card => cardCents / 100;
+
+  /// «123.45» — строка суммы в запросе (две цифры, точка), собрана из целых.
+  static String textOf(int cents) => '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+
+  /// «123» или «123.45» — для поля ввода.
+  static String fieldOf(int cents) => cents % 100 == 0 ? '${cents ~/ 100}' : textOf(cents);
+  String get cashText => textOf(cashCents);
+  String get cardText => textOf(cardCents);
 }
 
 class Client {
@@ -45,6 +85,14 @@ class Client {
 class CheckoutUnknownException extends ApiException {
   final bool debt;
   CheckoutUnknownException(super.message, {this.debt = false});
+}
+
+/// 2026-12-10 (скидочные купоны): сервер отказал в продаже из-за купона (код `coupon_*`). Продажа НЕ проведена, ключ забыт.
+class CouponRejectedException extends ApiException {
+  final String reason;
+  CouponRejectedException(super.message, this.reason, {super.status, super.payload});
+  @override
+  bool get isTransient => false;
 }
 
 /// 2026-10-29 (аудит мобилки, п. 8): строка чека, цена которой на сервере другая (было → стало).
@@ -135,7 +183,9 @@ class SalesRepository {
   final AppDatabase db;
   SalesRepository(this.api, this.db);
 
-  static Map<String, dynamic> buildBody({required Cart cart, required String shiftId, required PayMethod method, double? received, String? clientId}) {
+  /// [promoCode] — 2026-12-10 (скидочные купоны на сервере): код купона уходит полем `promo_code`, а скидка на чек в тело НЕ кладётся —
+  /// сервер считает её сам и отбросил бы ручную. [prepayCashless] — предоплата по долгу внесена безналом (`prepayment_method`, карта вместо наличных).
+  static Map<String, dynamic> buildBody({required Cart cart, required String shiftId, required PayMethod method, double? received, String? clientId, String? promoCode, bool prepayCashless = false}) {
     // Строки одного товара по одной цене — одной позицией.
     final merged = <String, Map<String, dynamic>>{};
     final items = <Map<String, dynamic>>[];
@@ -171,18 +221,37 @@ class SalesRepository {
     }
     final body = <String, dynamic>{'shift': shiftId, 'items': items, 'print_receipt': false};
     if (clientId != null && clientId.isNotEmpty) body['client'] = clientId;
-    if (cart.orderDiscountPercent > 0) {
+    if (promoCode != null && promoCode.isNotEmpty) {
+      body['promo_code'] = promoCode;
+    } else if (cart.orderDiscountPercent > 0) {
       body['order_discount_percent'] = cart.orderDiscountPercent.toStringAsFixed(2);
     } else if (cart.orderDiscountSum > 0) {
       // 2026-10-22 (мобилка, деньги): скидка суммой — не больше итога строк (cart.orderDiscount обрезает), как у кассы.
       body['order_discount_total'] = cart.orderDiscount.toStringAsFixed(2);
     }
     final payment = <String, dynamic>{'method': method.api};
-    if (received != null && received > 0) payment['received'] = received.toStringAsFixed(2);
+    if (method == PayMethod.mixed) {
+      // 2026-12-13 (пакет Б): смешанная — как QuickCheckoutBody кассы ПК: received = cash_amount = наличная часть, card_amount = итог − наличные
+      // (порядок полей тот же: method, received, cash_amount, card_amount). [received] здесь — наличная часть; сдачи нет.
+      final s = MixedSplit.fromCash(cart.total, received ?? 0);
+      payment['received'] = s.cashText;
+      payment['cash_amount'] = s.cashText;
+      payment['card_amount'] = s.cardText;
+    } else if (received != null && received > 0) {
+      payment['received'] = received.toStringAsFixed(2);
+    }
     if (method == PayMethod.debt && received != null && received > 0) {
-      // Внесённое сразу при продаже в долг — наличными (AN-01).
-      payment['cash_amount'] = received.toStringAsFixed(2);
-      payment['card_amount'] = '0.00';
+      if (prepayCashless) {
+        // 2026-12-10 (П1, долги; ответ Умара 07.12): предоплата безналом — card_amount и prepayment_method, иначе сервер считает её наличной
+        // и завышает наличные смены. Банк кассир не выбирает — как касса, всегда `transfer`.
+        payment['cash_amount'] = '0.00';
+        payment['card_amount'] = received.toStringAsFixed(2);
+        payment['prepayment_method'] = 'transfer';
+      } else {
+        // Внесённое сразу при продаже в долг — наличными (AN-01).
+        payment['cash_amount'] = received.toStringAsFixed(2);
+        payment['card_amount'] = '0.00';
+      }
     }
     body['payment'] = payment;
     return body;
@@ -231,7 +300,8 @@ class SalesRepository {
       final raw = await db.getSetting(shelvedKeysSetting);
       if (raw == null || raw.isEmpty) return [];
       return [for (final m in (jsonDecode(raw) as List).cast<Map>()) m.cast<String, dynamic>()].where(_alive).toList();
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: _readShelved: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       return [];
     }
   }
@@ -268,7 +338,8 @@ class SalesRepository {
       for (final m in await _readShelved()) {
         if (m['sent'] == true) out.add('${m['sig']}');
       }
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: liveSentSignatures: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       // плашка — подсказка
     }
     return out;
@@ -311,7 +382,8 @@ class SalesRepository {
         final m = found;
         return _Attempt(m['key'] as String, (m['body'] as Map).cast<String, dynamic>(), DateTime.parse(m['sold'] as String), m['cashbox'] as String?, m['sent'] == true, signature, DateTime.parse(m['at'] as String));
       }
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: _attempt: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       // испорченная запись — новый ключ
     }
     final key = const Uuid().v4().replaceAll('-', '');
@@ -334,7 +406,8 @@ class SalesRepository {
     try {
       final cur = await _readCurrent();
       if (cur != null && cur['key'] == key) await db.setSetting(pendingKeySetting, jsonEncode({...cur, 'done': true, 'doneAt': DateTime.now().toIso8601String(), 'doneSeq': await _clearedSeq()}));
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: _markDone: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       // отметка — страховка
     }
   }
@@ -349,11 +422,12 @@ class SalesRepository {
 
   /// 2026-10-29 (аудит мобилки, п. 9): есть ли живая попытка оплаты именно этого чека (исход неизвестен). Тогда цены чека
   /// сверять и менять нельзя — повтор должен уйти тем же телом и ключом.
-  Future<bool> hasLiveAttempt({required Cart cart, required String shiftId, required PayMethod method, double? received, Client? client}) async {
+  Future<bool> hasLiveAttempt({required Cart cart, required String shiftId, required PayMethod method, double? received, Client? client, String? promoCode, bool prepayCashless = false}) async {
     try {
-      final body = buildBody(cart: cart, shiftId: shiftId, method: method, received: received, clientId: client?.id);
+      final body = buildBody(cart: cart, shiftId: shiftId, method: method, received: received, clientId: client?.id, promoCode: promoCode, prepayCashless: prepayCashless);
       return await _findAttempt(signatureOf(body, method)) != null; // 2026-11-01 (М-20): и среди отложенных
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: hasLiveAttempt: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       return false;
     }
   }
@@ -396,7 +470,8 @@ class SalesRepository {
     if (payload == null) return false;
     try {
       return (payload is String ? payload : jsonEncode(payload)).toLowerCase().contains(code);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: _payloadHas: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       return false;
     }
   }
@@ -445,14 +520,16 @@ class SalesRepository {
           try {
             final m = await api.get('api/main/products/$id/', timeout: timeout).timeout(timeout);
             if (m is Map) fresh[id] = m.cast<String, dynamic>();
-          } catch (_) {
+          } catch (e) {
+            Audit.log('error', 'sales: checkPrices: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
             // нет ответа по этому товару — цену не сверили
           }
           if (lines.any((l) => l.productId == id && l.variantId != null)) {
             try {
               final v = await api.get('api/main/products/$id/variants/', timeout: timeout).timeout(timeout);
               freshVariants[id] = {for (final x in VariantService.parse(v, productId: id)) x.id: x.price};
-            } catch (_) {
+            } catch (e) {
+              Audit.log('error', 'sales: checkPrices: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
               // размеры не получены — цену размера не сверили
             }
           }
@@ -490,10 +567,28 @@ class SalesRepository {
     Client? client,
     bool requireOnline = false,
     bool deferForget = false,
+    String? promoCode,
+    bool prepayCashless = false,
   }) {
+    // 2026-12-13 (пакет Б): смешанная с нулевой частью (или частью больше итога) — не «смешанная»; на сервер такое не уходит и ключ не заводится.
+    // Экран проверяет это раньше и сюда не доходит; это страховка денег.
+    if (method == PayMethod.mixed && !MixedSplit.fromCash(cart.total, received ?? 0).valid) {
+      return Future.error(StateError('mixed payment: обе части должны быть больше нуля'));
+    }
     // 2026-10-22: оплаты — по одной: вторая ждёт исход первой и берёт её ключ, если исход неизвестен.
+    // 2026-12-10: чек с купоном — только при связи (купон проверяет сервер, в очередь он не встаёт).
     final run = _lock.then(
-      (_) => _checkout(cart: cart, shiftId: shiftId, method: method, received: received, client: client, requireOnline: requireOnline, deferForget: deferForget),
+      (_) => _checkout(
+        cart: cart,
+        shiftId: shiftId,
+        method: method,
+        received: received,
+        client: client,
+        requireOnline: requireOnline || (promoCode != null && promoCode.isNotEmpty),
+        deferForget: deferForget,
+        promoCode: promoCode,
+        prepayCashless: prepayCashless,
+      ),
     );
     _lock = run.then((_) {}, onError: (_) {});
     return run;
@@ -509,9 +604,11 @@ class SalesRepository {
     Client? client,
     bool requireOnline = false,
     bool deferForget = false,
+    String? promoCode,
+    bool prepayCashless = false,
   }) async {
     // 2026-11-01 (М-04): deferForget — ключ стирает вызывающий (forgetPendingKey) после очистки черновика чека.
-    final plain = buildBody(cart: cart, shiftId: shiftId, method: method, received: received, clientId: client?.id);
+    final plain = buildBody(cart: cart, shiftId: shiftId, method: method, received: received, clientId: client?.id, promoCode: promoCode, prepayCashless: prepayCashless);
     // 2026-10-29: тело, время продажи и касса — из запомненной попытки (повтор уходит ровно с теми же полями, что и первая отправка).
     final att = await _attempt(signatureOf(plain, method), plain);
     // при deferForget ключ получает отметку «проведено» (приёмка, Н-1): если стереть его не успели, он не достанется следующему такому же чеку
@@ -552,6 +649,13 @@ class SalesRepository {
         throw PriceChangedException(e.message, changes: parseMismatch(e.payload, cart));
       }
       // 2026-10-29 (аудит мобилки, п. 1): 409 idempotency_conflict — продажа с этим ключом уже проведена: «проведено, сверить».
+      // 2026-12-10 (скидочные купоны): сервер отказал по купону (уже использован на другой кассе, истёк, чужой клиент…) — продажа НЕ проведена:
+      // ключ забывается, экран снимает купон и объясняет причину. Раньше 409 считался «временным» и превращался в «исход неизвестен».
+      final couponReason = e.couponReason;
+      if (couponReason != null && (e.status == 400 || e.status == 404 || e.status == 409 || e.status == 422)) {
+        await _forgetKey();
+        throw CouponRejectedException(e.message, couponReason, status: e.status, payload: e.payload);
+      }
       if (e.status == 409 && isKeyConflict(e.payload)) {
         await forgetDone();
         await db.enqueue(row);
@@ -604,13 +708,15 @@ class SalesRepository {
           final m = (await api.get('api/main/products/${l.productId}/', timeout: t).timeout(t)) as Map;
           out[l.productId] = num0(m.cast<String, dynamic>(), 'quantity');
           continue;
-        } catch (_) {
+        } catch (e) {
+          Audit.log('error', 'sales: _packStockBefore: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
           // сервер не ответил — берём остаток телефона
         }
         final p = await db.productById(l.productId);
         if (p != null) out[l.productId] = p.quantity;
       }
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: _packStockBefore: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       // без остатка сверять нечего
     }
     return out;
@@ -641,7 +747,8 @@ class SalesRepository {
           out.add(PackStockMismatch(e.key, names[e.key] ?? '', expected, actual));
           Audit.log('sale', 'Остаток после штуки из упаковки не сошёлся: ${names[e.key]} · ожидали ${expected.toStringAsFixed(3)}, сервер ${actual.toStringAsFixed(3)}');
         }
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'sales: verifyPackStock: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
         // нет связи или ответ не того вида — сверку пропускаем
       }
     }
@@ -712,7 +819,8 @@ class SalesRepository {
       if (!changed) return null;
       raw['items'] = [for (var i = 0; i < items.length; i++) if (!drop.contains(i)) items[i]];
       return jsonEncode(raw);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: mergeDuplicateLines: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       return null;
     }
   }
@@ -758,7 +866,8 @@ class SalesRepository {
         }
         if (attempt < 3) await Future.delayed(Duration(seconds: 2 * attempt));
       }
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: setDebtDue: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       // срок не записан — подсказка кассиру
     }
     return false;
@@ -871,7 +980,8 @@ class SalesRepository {
     } on ApiException catch (e) {
       if (e.status == 404 || e.status == 405) serverLacksShareLink = true;
       return null;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sales: shareLink: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       return null;
     }
   }

@@ -92,6 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       setState(() => _error = context.l.loginEmpty);
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus(); // 2026-12-11: клавиатура убирается сразу при нажатии «Войти»
     setState(() {
       _busy = true;
       _error = null;
@@ -115,6 +116,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (!mounted || !await _askReplaceDevice(e)) return;
         await ref.read(sessionProvider.notifier).login(_login.text, _password.text, replaceDevice: true);
       }
+      FocusManager.instance.primaryFocus?.unfocus(); // 2026-12-11: на экране «Выберите кассу» клавиатура входа не висит
       if (mounted) context.go('/cashbox');
     } on ApiException catch (e) {
       // 2026-11-26: «Неверный логин или пароль» только для настоящего 400/401; код слота устройства — свой текст (раньше «Мини» получал «неверный пароль»)
@@ -144,9 +146,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 children: [
                   Container(
                     width: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: T.navy,
-                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                    // 2026-12-11 (аудит 11.12, дизайн): в тёмной теме шапка из T.navy сливалась с фоном окна — цвет из палитры
+                    decoration: BoxDecoration(
+                      color: context.pal.heroBg,
+                      border: Border(bottom: BorderSide(color: context.pal.heroBorder)),
+                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
                     ),
                     padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + (kb ? 4 : 32), 24, kb ? 12 : 28),
                     child: Column(
@@ -193,7 +197,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   Expanded(
-                    child: Padding(
+                    // 2026-12-13 (терминал/планшет): на широком экране форма не растягивается — не шире 480 dp по центру
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,6 +261,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
                       ),
                     ),
                   ),
@@ -325,7 +335,7 @@ class _CashboxScreenState extends ConsumerState<CashboxScreen> {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: BoxDecoration(color: T.navy, borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: context.pal.avatarBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: context.pal.avatarBorder)),
                     alignment: Alignment.center,
                     child: const Icon(Icons.point_of_sale_rounded, color: T.accent, size: 22),
                   ),

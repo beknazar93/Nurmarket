@@ -170,9 +170,10 @@ class ShopModeSync {
   /// 2026-11-26 («при смене сферы сфера не меняется»): сервер отдаёт готовый профиль компании `market_profile` (grocery, clothing, hozmag,
   /// stroymag, bazaar_retail, bazaar_wholesale, autoparts, electronics …). У «Хозмага» и «Строймага» `market_sphere` = null — раньше телефон
   /// такой ответ не понимал и сферу не менял. Профиль главнее; нет его (старый сервер) — прежний путь через market_sphere + MarketSphereDetail.
-  static Future<({String? base, String? detail})?> fetchServer(ApiClient api, {Duration timeout = const Duration(seconds: 6)}) async {
+  static Future<({String? base, String? detail})?> fetchServer(ApiClient api, {Duration timeout = const Duration(seconds: 6), bool shared = false}) async {
     try {
-      var company = await api.get(companyPath, timeout: timeout);
+      // 2026-12-11: при входе компанию уже спросили — [shared] берёт тот же ответ; «потянуть для обновления» и возврат в приложение читают свежий
+      var company = shared ? await api.getShared(companyPath, ttl: const Duration(seconds: 8), timeout: timeout) : await api.get(companyPath, timeout: timeout);
       if (company is Map && company['data'] is Map) company = company['data'];
       if (company is! Map) return null;
       final profile = company['market_profile'] is String ? (company['market_profile'] as String).trim().toLowerCase() : '';

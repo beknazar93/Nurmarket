@@ -219,15 +219,37 @@ class OpsRepository {
 
   /// Оплата долга одной суммой: сервер гасит от старых долгов к новым; повтор с тем же ключом не проводит деньги дважды.
   /// 2026-10-22 (мобилка, деньги): ключ живёт до успеха (раньше — только пока открыт диалог: повтор после ошибки = новый).
-  Future<Map<String, dynamic>> payDebt({required String clientId, required double amount, required String method, String? shiftId}) =>
+  /// 2026-12-10 (П1, долги; ответ Умара 07.12 «всегда передавать cashbox или shift»): деньги оплаты долга без кассы падали в «Основную» —
+  /// теперь кроме смены уходит и касса ([cashboxId], а нет её — касса входа). Сервер сам выбирает: cashbox → касса открытой смены.
+  Future<Map<String, dynamic>> payDebt({required String clientId, required double amount, required String method, String? shiftId, String? cashboxId}) =>
       _withKey('paydebt', '$clientId|${amount.toStringAsFixed(2)}|$method', (key) async {
+        final box = cashboxId ?? api.session?.cashboxId;
         final resp = await api.post(
           'api/main/clients/$clientId/pay-debt/',
-          body: {'amount': amount.toStringAsFixed(2), 'method': method, if (shiftId != null && !shiftId.startsWith('offline-')) 'shift': shiftId},
+          body: {
+            'amount': amount.toStringAsFixed(2),
+            'method': method,
+            if (shiftId != null && !shiftId.startsWith('offline-')) 'shift': shiftId,
+            if (box != null && box.isNotEmpty) 'cashbox': box,
+          },
           headers: {'Idempotency-Key': key},
         );
         return resp is Map<String, dynamic> ? resp : <String, dynamic>{};
       });
+
+  /// 2026-12-11 (владелец: смешанная оплата долга, как в кассе): две оплаты одним действием — сначала наличная часть, затем безналичная; каждая — отдельный
+  /// запрос pay-debt со своим ключом повтора (как PayMixedAsync кассы). Первая не принята — вторая не уходит, исключение первой уходит наверх (ничего не оплачено).
+  /// Принята первая, не принята вторая — [MixedDebtPartial]: деньги по наличной части уже у сервера, брать их повторно нельзя.
+  Future<void> payDebtMixed({required String clientId, required double cash, required double nonCash, String? shiftId, String? cashboxId}) async {
+    await payDebt(clientId: clientId, amount: cash, method: 'cash', shiftId: shiftId, cashboxId: cashboxId);
+    try {
+      await payDebt(clientId: clientId, amount: nonCash, method: 'transfer', shiftId: shiftId, cashboxId: cashboxId);
+    } on ApiException catch (e) {
+      // 2026-12-11 (ревью денег, п. 2): обрыв, тайм-аут, 5xx, 408 — исход безналичной части НЕИЗВЕСТЕН (сервер мог её принять, ответ потерялся); ясный отказ (4xx) — не принята
+      final unknown = e.status == null || e.status! >= 500 || e.status == 408;
+      throw MixedDebtPartial(cash, e, unknown: unknown);
+    }
+  }
 
   /// Возврат: весь чек (lines пусто) или строки {sale_item_id, quantity} — тот же запрос, что кнопка «Возврат» сайта.
   /// 2026-10-22 (мобилка, деньги): ключ повтора живёт до успеха (раньше новый при каждой попытке — двойной возврат).
@@ -478,4 +500,15 @@ class HeldCart {
       ],
     ),
   );
+}
+
+/// Смешанная оплата долга: наличная часть принята сервером ([cashAccepted]), безналичная — нет ([cause]).
+class MixedDebtPartial implements Exception {
+  final double cashAccepted;
+  final ApiException cause;
+  /// true — безналичная часть могла пройти (обрыв связи, 5xx): не говорить «не принята»; повтор той же суммой идёт тем же ключом — безопасен.
+  final bool unknown;
+  const MixedDebtPartial(this.cashAccepted, this.cause, {this.unknown = false});
+  @override
+  String toString() => 'MixedDebtPartial($cashAccepted): ${cause.message}';
 }

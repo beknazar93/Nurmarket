@@ -2835,6 +2835,28 @@ class AppLocalizationsTr extends AppLocalizations {
   String get payDebtOverCard => 'Havale ile — borçtan fazla olamaz.';
 
   @override
+  String get payDebtMixedNonCash => 'Bunun nakitsiz kısmı';
+
+  @override
+  String payDebtMixedSplit(String cash, String non) {
+    return 'Nakit: $cash som · nakitsiz: $non som';
+  }
+
+  @override
+  String get payDebtMixedBad =>
+      'Nakitsiz kısım 0’dan büyük ve toplamdan küçük olmalı; toplam borcu aşmamalı.';
+
+  @override
+  String payDebtMixedPartial(String sum) {
+    return 'Nakit kısım ($sum som) alındı, nakitsiz kısım ALINMADI. Nakdi tekrar almayın: kalan borç yenilendi, nakitsiz kısmı ayrı bir ödeme olarak alın.';
+  }
+
+  @override
+  String payDebtMixedDone(String parts) {
+    return 'Karışık ödeme alındı: $parts.';
+  }
+
+  @override
   String receiveNotAccepted(String reason) {
     return 'Mal kabul sunucu tarafından kabul edilmedi: $reason. Kayıt «Eşitleme»de.';
   }
@@ -7855,4 +7877,507 @@ class AppLocalizationsTr extends AppLocalizations {
   String phoneReqSavedNotRemoved(String reason) {
     return 'Numara kaydedildi ama uyarı kaldırılamadı — daha sonra “Çıkar” düğmesine basın. $reason';
   }
+
+  @override
+  String shiftAlreadyClosedAuto(String time) {
+    return 'Vardiya sunucu tarafından saat $time itibarıyla zaten kapatıldı (otomatik kapanış). Yeni satışlar için yeni vardiya açın.';
+  }
+
+  @override
+  String shiftAlreadyClosedAt(String time) {
+    return 'Vardiya saat $time itibarıyla zaten kapatılmıştı.';
+  }
+
+  @override
+  String get shiftAlreadyClosed => 'Vardiya zaten kapalı.';
+
+  @override
+  String get shiftClosedByServerTitle => 'Vardiya sunucu tarafından kapatıldı';
+
+  @override
+  String get shiftClosedByServerBody =>
+      'Ödeme yapılmadı: sunucu vardiyanızı zaten kapattı (örneğin gece yarısı). Fiş saklandı — yeni vardiya açıp tekrar «Öde»ye dokunun.';
+
+  @override
+  String get shiftClosedPayRefreshed =>
+      'Vardiya sunucudan güncellendi. Tekrar «Öde»ye dokunun.';
+
+  @override
+  String get apiSaleShiftClosedWait =>
+      'Vardiya sunucu tarafından kapatıldı — fiş vardiya açılana kadar bekler ve kendiliğinden gönderilir. Para ve fiş kaybolmadı.';
+
+  @override
+  String couponLine(String mask, String sum) {
+    return 'Kupon $mask: −$sum som';
+  }
+
+  @override
+  String couponLineLeft(String mask, String sum, int n) {
+    return 'Kupon $mask: −$sum som · kalan kullanım: $n';
+  }
+
+  @override
+  String get couponMenu => 'Kupon';
+
+  @override
+  String get couponEnterTitle => 'İndirim kuponu';
+
+  @override
+  String get couponEnterHint => 'Kupon kodu (NMC…)';
+
+  @override
+  String get couponApply => 'Uygula';
+
+  @override
+  String get couponRemove => 'Kuponu kaldır';
+
+  @override
+  String get couponCartEmpty => 'Önce fişe ürün ekleyin, sonra kuponu okutun.';
+
+  @override
+  String get couponNoLink =>
+      'Sunucuyla bağlantı yok: indirim kuponunu yalnızca sunucu doğrular. Kupon uygulanmadı — kuponsuz satın veya bağlantı gelince tekrar deneyin.';
+
+  @override
+  String get couponNotFound =>
+      'Kupon bulunamadı: sistemde böyle bir kod yok. İndirim uygulanmadı.';
+
+  @override
+  String get couponBlocked => 'Kupon engellenmiş. İndirim uygulanmadı.';
+
+  @override
+  String get couponExpired => 'Kuponun süresi dolmuş. İndirim uygulanmadı.';
+
+  @override
+  String get couponExhausted =>
+      'Kupon tamamen kullanılmış: hak kalmadı. İndirim uygulanmadı.';
+
+  @override
+  String get couponNotStarted =>
+      'Kuponun geçerlilik süresi henüz başlamadı. İndirim uygulanmadı.';
+
+  @override
+  String get couponWrongClient =>
+      'Bu başka bir müşterinin kişisel kuponu. İndirim uygulanmadı.';
+
+  @override
+  String get couponMinReceipt =>
+      'Fiş tutarı bu kuponun minimumundan az. Ürün ekleyip kuponu yeniden uygulayın.';
+
+  @override
+  String get couponTooMany =>
+      'Art arda çok fazla yanlış kod. Bir dakika bekleyip tekrar deneyin.';
+
+  @override
+  String get couponUnknown =>
+      'Kupon sunucu tarafından kabul edilmedi. İndirim uygulanmadı.';
+
+  @override
+  String get couponPayRefused => 'Kupon fişten kaldırıldı, ödeme yapılmadı.';
+
+  @override
+  String get couponReplacedDiscount => 'Kupon fiş indiriminin yerini aldı.';
+
+  @override
+  String get couponNoBonus => 'Puanlar kuponla birlikte kullanılamaz.';
+
+  @override
+  String get couponHint =>
+      'Kupon indirimini sunucu hesaplar — fiş toplamı ödemeden sonra kesinleşir.';
+
+  @override
+  String modUpdateApp(String v) {
+    return 'Uygulamayı $v sürümüne güncelleyin';
+  }
+
+  @override
+  String get debtPrepayHow => 'Ön ödeme nasıl yapıldı';
+
+  @override
+  String get checkPickOne => 'Soldaki listeden bir fiş seçin';
+
+  @override
+  String get shiftWaitReleaseTitle => 'Fişler mevcut vardiyaya gönderilsin mi?';
+
+  @override
+  String shiftWaitReleaseBody(int n) {
+    return 'Sunucunun kapalı vardiya için kabul etmediği fişler: $n. Para alındı, fişler kaybolmadı. Şimdi gönderirseniz sunucu bunları satış zamanına göre veya açık vardiyaya yerleştirir; nakit bugünkü Z raporuna girebilir. Veresiye satışlar beklemeye devam eder.';
+  }
+
+  @override
+  String get shiftWaitReleaseOk => 'Mevcut vardiyaya gönder';
+
+  @override
+  String shiftWaitDebtHeld(int n) {
+    return 'Ayrı karar bekleyen veresiye satışlar: $n. Bannerdaki “Karar ver” düğmesine dokunun.';
+  }
+
+  @override
+  String shiftWaitDebtBar(int n) {
+    return 'Kararınızı bekleyen veresiye satışlar: $n. Sunucu vardiyalarını kapattı, müşterinin borcu henüz yazılmadı. Vardiyanın kapatılmasını engellemezler.';
+  }
+
+  @override
+  String get shiftWaitDebtDecide => 'Karar ver';
+
+  @override
+  String get shiftWaitDebtTitle => 'Veresiye satışlar karar bekliyor';
+
+  @override
+  String shiftWaitDebtBody(int n) {
+    return 'Sunucunun kapalı vardiyaya kabul etmediği veresiye satışlar: $n. Mal verildi, müşterinin borcu henüz yazılmadı. “Geçerli vardiyaya gönder” — sunucu bunları açık vardiyaya veya satış saatine göre yazar. “Kaldır” — fiş kuyruktan çıkar, müşterinin borcu YAZILMAZ, telefondaki stok geri gelir. Kendiliğinden hiçbir şey gönderilmez.';
+  }
+
+  @override
+  String get shiftWaitDebtSend => 'Geçerli vardiyaya gönder';
+
+  @override
+  String get shiftWaitDebtDrop => 'Kaldır';
+
+  @override
+  String shiftWaitDebtDropAsk(int n) {
+    return 'Veresiye satışlar kaldırılsın mı: $n? Müşterinin borcu YAZILMAZ, fişler kuyruktan silinir. Bu geri alınamaz.';
+  }
+
+  @override
+  String get shiftWaitDebtDropOk => 'Fişleri kaldır';
+
+  @override
+  String get shiftWaitDebtSending => 'Gönderiliyor… Sonucu bekleyin.';
+
+  @override
+  String get shiftWaitDebtSendDone => 'Veresiye satışlar gönderildi.';
+
+  @override
+  String shiftWaitDebtSendStill(int n) {
+    return 'Hepsi gönderilmedi, hâlâ bekleyen: $n. Bağlantıyı ve vardiyayı kontrol edin — fişler kaybolmadı.';
+  }
+
+  @override
+  String get shiftWaitDebtNeedShift =>
+      'Önce vardiya açın: veresiye satışlar açık vardiyaya gider.';
+
+  @override
+  String shiftWaitDebtDropPrepay(String sum) {
+    return 'Alınan ön ödeme ($sum som) çekmecede kalır — ayrıca işleyin.';
+  }
+
+  @override
+  String payDebtMixedUnknown(String cash, String non) {
+    return 'Nakit kısım ($cash som) alındı. Nakitsiz kısım ($non som): sonuç bilinmiyor — bağlantı koptu. Müşterinin kalan borcunu kontrol edin; yalnızca aynı tutar tekrarlanabilir (tekrar güvenlidir).';
+  }
+
+  @override
+  String payDebtSameRecent(String sum, String time) {
+    return 'Bu müşteriden aynı $sum som ödeme saat $time\'te zaten alındı. Yanlışlıkla tekrar bastıysanız — iptal edin.';
+  }
+
+  @override
+  String shiftWaitBar(int n) {
+    return 'Vardiya bekleyen fişler: $n. Sunucu vardiyalarını kapattı — fişler ve para kaybolmadı, kararınızdan sonra gönderilecek.';
+  }
+
+  @override
+  String closeShiftWaitClosedBody(int n) {
+    return 'Sunucu vardiyayı kendisi kapattı (örneğin gece yarısı). Yeni vardiyayı bekleyen fişler: $n. Kaybolmadılar. Vardiyayı açın ve bu fişlerin nereye gideceğine karar verin.';
+  }
+
+  @override
+  String get closeShiftNoShiftBody =>
+      'Kapatılacak bir şey yok: açık vardiya yok. Satışa devam etmek için yeni vardiya açın.';
+
+  @override
+  String get subTitle => 'Abonelik';
+
+  @override
+  String subValidUntil(String date) {
+    return 'Abonelik: $date tarihine kadar';
+  }
+
+  @override
+  String get subPlan => 'Tarife';
+
+  @override
+  String get subTerm => 'Süre';
+
+  @override
+  String subMonths(int n) {
+    return '$n ay';
+  }
+
+  @override
+  String subDiscountBadge(String p) {
+    return '%$p indirim';
+  }
+
+  @override
+  String subGiftBadge(int n) {
+    return '+$n ay hediye';
+  }
+
+  @override
+  String subFeeNote(String price, String fee, String total) {
+    return 'Ödenecek: $price + banka komisyonu $fee (müşteri öder, fatura başına bir kez) = $total. Kesin toplamı sunucu sonraki adımda gösterir.';
+  }
+
+  @override
+  String subFeeNoteShort(String fee) {
+    return 'Ödenecek: seçilen süre için tarife fiyatı artı $fee banka komisyonu. Kesin toplamı sunucu sonraki adımda gösterir.';
+  }
+
+  @override
+  String get subPayElqr => 'ELQR ile öde';
+
+  @override
+  String subToPay(String amount) {
+    return 'Ödenecek: $amount';
+  }
+
+  @override
+  String subExtend(int total, int months, int gift) {
+    return 'Abonelik $total ay uzatılır ($months + $gift hediye)';
+  }
+
+  @override
+  String get subWaiting => 'Ödeme bekleniyor…';
+
+  @override
+  String get subProcessing => 'Banka ödemeyi kontrol ediyor…';
+
+  @override
+  String subTimeLeft(String t) {
+    return 'Kalan süre: $t';
+  }
+
+  @override
+  String get subOpenBank => 'Bankayı aç';
+
+  @override
+  String get subCopyLink => 'Bağlantıyı kopyala';
+
+  @override
+  String get subLinkCopied => 'Bağlantı kopyalandı';
+
+  @override
+  String get subCancelInvoice => 'Faturayı iptal et';
+
+  @override
+  String get subPaid => 'Ödendi';
+
+  @override
+  String subPaidUntil(String date) {
+    return 'Abonelik $date tarihine kadar uzatıldı';
+  }
+
+  @override
+  String get subReceipt => 'Makbuz e-postayla gönderildi';
+
+  @override
+  String get subDone => 'Tamam';
+
+  @override
+  String get subNewQr => 'Yeni QR';
+
+  @override
+  String get subTryAgain => 'Tekrar dene';
+
+  @override
+  String get subExpired => 'Ödeme süresi doldu';
+
+  @override
+  String get subCancelled => 'Fatura iptal edildi';
+
+  @override
+  String get subFailed => 'Ödeme başarısız. Para çekilmedi';
+
+  @override
+  String get subNewQrHint =>
+      'Eski QR yeniden kullanılamaz — yeni fatura oluşturun.';
+
+  @override
+  String get subRetryHint =>
+      '«ELQR ile öde» düğmesine tekrar basabilirsiniz — fatura tekrarlanmaz.';
+
+  @override
+  String get subPayMenu => 'Aboneliği öde';
+
+  @override
+  String get subPayMenuHint =>
+      '1, 3, 6 veya 12 ay süre indirimiyle yenileme — ELQR faturası, herhangi bir banka uygulamasından ödeme.';
+
+  @override
+  String get subNoRights => 'Aboneliği şirket sahibi veya yönetici öder.';
+
+  @override
+  String get modFreeOnPlan => 'Tarifinize dahil';
+
+  @override
+  String get modUpdateBtn => 'Uygulamayı güncelle';
+
+  @override
+  String get srvErrPriceBelowCost =>
+      'Satış fiyatı alış fiyatının altında. Sunucu «maliyetin altında satış» yetkisi olmadan kabul etmez — fiyatı yükseltin veya sahibine başvurun.';
+
+  @override
+  String get srvErrPriceZero => 'Fiyat 0: sunucu onay olmadan kabul etmez.';
+
+  @override
+  String get srvErrBarcodeChecksum =>
+      'Barkod kontrol hanesi doğrulamasından geçmiyor — doğru girildiğini kontrol edin.';
+
+  @override
+  String get srvErrReceiptDuplicate =>
+      'Bu tedarikçiden bu numaralı irsaliye zaten var. Numarayı kontrol edin veya girişi tekrar işlemeyin.';
+
+  @override
+  String get srvErrQuantityBelowMin =>
+      'Miktar bu ürün için minimumun altında. Artırın.';
+
+  @override
+  String get srvErrQuantityStep =>
+      'Miktar bu ürünün adımına uymuyor. Adımın katı olan bir miktar seçin.';
+
+  @override
+  String get srvErrSaleUnit =>
+      'Satış birimi (paket) yanlış veya üründe yok. Ürünü yenileyip birimi tekrar seçin.';
+
+  @override
+  String get srvErrObjectNotFound =>
+      'Nesne (şantiye, sipariş) bulunamadı. Listeyi yenileyip tekrar seçin.';
+
+  @override
+  String get srvErrCreditLimit =>
+      'Müşterinin borç limiti aşıldı. Ödeme alın veya sahibine başvurun.';
+
+  @override
+  String get srvErrNegativeStock =>
+      'Giriş silinemez: içindeki malların bir kısmı satıldı veya silindi — stok eksiye düşerdi.';
+
+  @override
+  String get srvErrHasReturns =>
+      'Giriş silinemez: bunun için tedarikçiye iade zaten yapıldı.';
+
+  @override
+  String get srvErrDebtPaid =>
+      'Giriş silinemez: borcu için tedarikçiye zaten ödeme yapıldı.';
+
+  @override
+  String get srvErrVersionRequired =>
+      'Veriler sunucuda değişti. Ekranı yenileyip tekrar deneyin.';
+
+  @override
+  String get srvErrReadOnly =>
+      'Ürünleri değiştirme yetkiniz yok («salt okunur» modu). Sahibine başvurun.';
+
+  @override
+  String get srvErrPinInvalid => 'PIN yanlış.';
+
+  @override
+  String get srvErrPinLocked =>
+      'PIN yanlış denemelerden sonra kilitlendi. Daha sonra tekrar deneyin.';
+
+  @override
+  String get srvErrPinNotSet =>
+      'PIN ayarlanmamış — çalışan ayarlarında belirleyin.';
+
+  @override
+  String get srvErrSerialSold =>
+      'Bu seri numarası zaten satıldı. Numarayı kontrol edin.';
+
+  @override
+  String get srvErrSerialCount =>
+      'Seri numarası sayısı satırdaki miktarla eşleşmiyor. Her birim için bir numara girin.';
+
+  @override
+  String get srvErrSerialDup =>
+      'Seri numarası aynı fiş satırında tekrarlanıyor. Tekrarı kaldırın.';
+
+  @override
+  String get srvErrSerialLong =>
+      'Seri numarası çok uzun. Numarayı kontrol edin.';
+
+  @override
+  String get srvErrNotEnoughStock =>
+      'Depoda yeterli ürün yok. Miktarı azaltın veya giriş yapın.';
+
+  @override
+  String get srvErrClientOutdated =>
+      'Uygulamanın bu sürümü eski, sunucu kabul etmiyor. Uygulamayı güncelleyin — kuyruk saklandı, güncellemeden sonra gönderilecek.';
+
+  @override
+  String get srvErrBillingUnavailable =>
+      'Uygulama üzerinden abonelik ödemesi şirketiniz için henüz bağlanmadı.';
+
+  @override
+  String get srvErrBillingInvalid =>
+      'Abonelik süresi geçersiz — 1, 3, 6 veya 12 ay seçin.';
+
+  @override
+  String get srvErrPlanUnknown =>
+      'Sunucu seçilen tarifeyi tanımıyor — ekranı yenileyip tekrar seçin.';
+
+  @override
+  String get srvErrTooManyInvoices =>
+      'Çok fazla fatura — biraz bekleyip tekrar deneyin.';
+
+  @override
+  String get srvErrBankUnavailable =>
+      'Banka şu an yanıt vermiyor. Para çekilmedi — faturayı tekrar oluşturmayı deneyin.';
+
+  @override
+  String get srvErrInvoiceFinal =>
+      'Bu fatura zaten kapatıldı — yenisini oluşturun.';
+
+  @override
+  String get pcDefaultName => 'PC';
+
+  @override
+  String get pcSavedTitle => 'Ürün PC\'ye kaydedildi';
+
+  @override
+  String pcSavedBanner(String pc) {
+    return 'İnternet yok — ürün «$pc» PC\'sine kaydedildi. PC\'nin interneti gelince sunucuya gönderilecek.';
+  }
+
+  @override
+  String get pcStQueued => 'Durum: sunucuya gönderilmeyi bekliyor';
+
+  @override
+  String get pcStSent => 'Durum: sunucuya gönderildi';
+
+  @override
+  String pcStFailed(String error) {
+    return 'Durum: sunucu kabul etmedi — $error. PC\'de «Gönderilmeyenler» içinde düzeltin veya kaldırın.';
+  }
+
+  @override
+  String get pcStUnknown =>
+      'Durum: PC bu ürünü bilmiyor — «Gönderilmeyenler»den kaldırılmış';
+
+  @override
+  String get pcStNoLink => 'PC ile bağlantı yok — durum kontrol edilmedi';
+
+  @override
+  String get pcCheckStatus => 'Durumu kontrol et';
+
+  @override
+  String get pcDone => 'Tamam';
+
+  @override
+  String get pcPhotosSkipped =>
+      'Fotoğraflar PC üzerinden gönderilmez — daha sonra ürün kartına ekleyin.';
+
+  @override
+  String get pcSectionTitle => 'PC üzerinden ürünler';
+
+  @override
+  String get pcSectionHint =>
+      'İnternetsiz PC üzerinden eklenen ürünler. PC çevrimiçi olunca durum güncellenir.';
+
+  @override
+  String get pcRemoveOp => 'Listeden kaldır';
+
+  @override
+  String get pcQtyHint =>
+      'Stoku, internet geldiğinde giriş (mal kabul) ile eklersiniz.';
 }

@@ -21,9 +21,12 @@ import '../sale/piece_sale_mode.dart';
 import '../../core/mode/mode_profile.dart' show ModeSource;
 import '../../core/mode/mode_provider.dart';
 import '../admin/advisor.dart';
+import '../terminal/terminal_mode.dart' show TerminalModeTile, TerminalScreenRule, terminalDisplayDp, terminalModeProvider;
 import '../admin/ai_access_ui.dart';
 import 'kassa_link_screen.dart';
 import 'printer_settings.dart';
+import 'customer_display_screen.dart';
+import 'sunmi_scanner_screen.dart';
 
 /// Профиль (Т19): касса, язык, тёмная тема, работа без интернета (очередь), выход.
 class ProfileScreen extends ConsumerWidget {
@@ -40,7 +43,7 @@ class ProfileScreen extends ConsumerWidget {
     final pending = ref.watch(pendingCountProvider).value ?? 0;
     // 2026-10-26 (владелец: ИИ — не больше 2 сотрудникам): правило «кому разрешён ИИ» — статус рядом с «Настройкой ИИ».
     final aiPolicy = ref.watch(aiPolicyProvider).value;
-    Widget item(IconData icon, String title, {String? sub, Widget? trailing, VoidCallback? onTap, Color? tint}) => ListTile(
+    Widget item(IconData icon, String title, {String? sub, Widget? subWidget, Widget? trailing, VoidCallback? onTap, Color? tint}) => ListTile(
       leading: Container(
         width: 36,
         height: 36,
@@ -48,13 +51,14 @@ class ProfileScreen extends ConsumerWidget {
         child: Icon(icon, size: 20, color: tint),
       ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
-      subtitle: sub == null ? null : Text(sub, style: TextStyle(fontSize: 12, color: pal.textSoft)),
+      subtitle: subWidget ?? (sub == null ? null : Text(sub, style: TextStyle(fontSize: 12, color: pal.textSoft))),
       trailing: trailing,
       onTap: onTap,
     );
     return Scaffold(
       appBar: ScreenTitle(l.profileTitle), // 2026-10-26 (П2): у экрана был пустой заголовок
-      body: ListView(
+      // 2026-12-11 (аудит раунда 4, Д-2): на планшете «Профиль» не растягивается на всю ширину
+      body: MaxWidthBody(child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           Row(
@@ -102,6 +106,21 @@ class ProfileScreen extends ConsumerWidget {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PrinterSettingsScreen())),
                 ),
+                // 2026-12-13 (пакет Г режима кассы для терминалов): «Весы» — отправка PLU на весы по сети (Rongta, TM-30F); владельцу и администратору
+                if (s?.isAdmin ?? false) item(Icons.scale_rounded, context.t5('Весы', 'Таразалар', 'Tarozilar', 'Scales', 'Tartılar'), sub: context.t5('Отправка товаров на весы по сети', 'Товарларды таразага тармак аркылуу жөнөтүү', 'Tovarlarni taroziga tarmoq orqali yuborish', 'Sending goods to scales over the network', 'Ürünleri tartıya ağ üzerinden gönderme'), trailing: const Icon(Icons.chevron_right_rounded), onTap: () => context.push('/scales')),
+                // 2026-12-13 («телефон как сканер»): только на устройстве в режиме кассы (терминал принимает коды с телефонов); владельцу и администратору
+                if ((s?.isAdmin ?? false) && ref.watch(terminalModeProvider) && TerminalScreenRule.displayFits(terminalDisplayDp(context)))
+                  item(
+                    Icons.phone_android_rounded,
+                    context.t5('Телефон как сканер', 'Телефон сканер катары', 'Telefon skaner sifatida', 'Phone as a scanner', 'Tarayıcı olarak telefon'),
+                    sub: context.t5('Телефон сканирует штрихкоды в чек терминала', 'Телефон штрих-коддорду терминалдын чегине сканерлейт', 'Telefon shtrix-kodlarni terminal chekiga skanerlaydi', 'A phone scans barcodes into the terminal receipt', 'Telefon barkodları terminal fişine tarar'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push('/phone-scanner'),
+                  ),
+                // 2026-12-13 (владелец: «в мобилке 2 экран не работает»): «Экран покупателя» — маленький экран Sunmi T2 Mini; не Sunmi — карточки нет
+                const CustomerDisplayTile(),
+                // 2026-12-13 («Скан sunmi не работает»): камера окна SCAN как сканер, проверка и «Скопировать сведения»; не Sunmi — строки нет
+                const SunmiScannerTile(),
                 // 2026-10-27: «Связь с кассой» — сопряжение телефона с кассой по QR (сканер для кассы). Только в мобилке.
                 if (KassaLink.supported)
                   ListenableBuilder(
@@ -163,6 +182,8 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                // 2026-12-13 (режим кассы для терминалов): «Режим кассы как на компьютере» — для терминалов и планшетов, включает владелец или администратор
+                const TerminalModeTile(),
                 // 2026-10-27 (ревью М-6): быстро выключить продажу штуки из упаковки, если сервер её не понимает
                 item(
                   Icons.view_in_ar_rounded,
@@ -280,8 +301,16 @@ class ProfileScreen extends ConsumerWidget {
                   item(
                     Icons.system_update_alt_rounded,
                     l.updVersionTitle,
-                    sub: updateRowSubtitle(context, ref.watch(appUpdateProvider)),
-                    trailing: Text(l.updCheck, style: TextStyle(color: T.accent, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                    // 2026-12-11 (живая проверка): «Проверить обновления» справа сжимало заголовок до слогов («приложени-я») —
+                    // кнопка-подпись ушла под версию, заголовок на всю ширину
+                    subWidget: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(updateRowSubtitle(context, ref.watch(appUpdateProvider)), style: TextStyle(fontSize: 12, color: pal.textSoft)),
+                        const SizedBox(height: 4),
+                        Text(l.updCheck, style: TextStyle(color: pal.action, fontWeight: FontWeight.w700, fontSize: 12.5)) // 2026-12-11: жёлтый на белом не читался — цвет действия темы,
+                      ],
+                    ),
                     onTap: () => checkForUpdatesManually(context, ref),
                   ),
               ],
@@ -308,7 +337,7 @@ class ProfileScreen extends ConsumerWidget {
             child: Center(child: TesterTap(child: BrandLogo(width: 130, variant: pal.dark ? BrandVariant.dark : BrandVariant.light))),
           ),
         ],
-      ),
+      )),
     );
   }
 }

@@ -1797,6 +1797,35 @@
     }
   },
   "payDebtOverCard": "Переводом — не больше долга.",
+  "payDebtMixedNonCash": "Из них безналом",
+  "payDebtMixedSplit": "Наличными: {cash} сом · безналом: {non} сом",
+  "@payDebtMixedSplit": {
+    "placeholders": {
+      "cash": {
+        "type": "String"
+      },
+      "non": {
+        "type": "String"
+      }
+    }
+  },
+  "payDebtMixedBad": "Безнал — больше 0 и меньше общей суммы; общая сумма — не больше долга.",
+  "payDebtMixedPartial": "Наличная часть ({sum} сом) принята, безналичная — НЕ принята. Наличные повторно не берите: остаток долга обновлён, безнал примите отдельной оплатой.",
+  "@payDebtMixedPartial": {
+    "placeholders": {
+      "sum": {
+        "type": "String"
+      }
+    }
+  },
+  "payDebtMixedDone": "Принято смешанной оплатой: {parts}.",
+  "@payDebtMixedDone": {
+    "placeholders": {
+      "parts": {
+        "type": "String"
+      }
+    }
+  },
   "receiveNotAccepted": "Приход не принят сервером: {reason}. Запись — в «Синхронизации».",
   "@receiveNotAccepted": {
     "placeholders": {
@@ -5629,5 +5658,361 @@
   "phoneReqRemoveFailed": "Убрать плашку не удалось. {reason}",
   "@phoneReqRemoveFailed": {"placeholders": {"reason": {"type": "String"}}},
   "phoneReqSavedNotRemoved": "Номер сохранён, но плашку убрать не удалось — нажмите «Убрать» позже. {reason}",
-  "@phoneReqSavedNotRemoved": {"placeholders": {"reason": {"type": "String"}}}
+  "@phoneReqSavedNotRemoved": {"placeholders": {"reason": {"type": "String"}}},
+  "shiftAlreadyClosedAuto": "Смена уже закрыта сервером в {time} (автозакрытие). Для новых продаж откройте новую смену.",
+  "@shiftAlreadyClosedAuto": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftAlreadyClosedAt": "Смена уже закрыта в {time}.",
+  "@shiftAlreadyClosedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftAlreadyClosed": "Смена уже закрыта.",
+  "shiftClosedByServerTitle": "Смена закрыта сервером",
+  "shiftClosedByServerBody": "Оплата не проведена: сервер уже закрыл вашу смену (например, в полночь). Чек сохранён — откройте новую смену и нажмите «Оплатить» ещё раз.",
+  "shiftClosedPayRefreshed": "Смена обновлена с сервера. Нажмите «Оплатить» ещё раз.",
+  "apiSaleShiftClosedWait": "Смена закрыта сервером — чек дождётся смены и уйдёт сам. Деньги и чек не потеряны.",
+  "couponLine": "Купон {mask}: −{sum} сом",
+  "@couponLine": {
+    "placeholders": {
+      "mask": {
+        "type": "String"
+      },
+      "sum": {
+        "type": "String"
+      }
+    }
+  },
+  "couponLineLeft": "Купон {mask}: −{sum} сом · осталось применений: {n}",
+  "@couponLineLeft": {
+    "placeholders": {
+      "mask": {
+        "type": "String"
+      },
+      "sum": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "couponMenu": "Купон",
+  "couponEnterTitle": "Скидочный купон",
+  "couponEnterHint": "Код купона (NMC…)",
+  "couponApply": "Применить",
+  "couponRemove": "Снять купон",
+  "couponCartEmpty": "Сначала добавьте товары в чек, потом отсканируйте купон.",
+  "couponNoLink": "Нет связи с сервером: скидочный купон проверяет только он. Купон не применён — продайте без него или повторите, когда связь появится.",
+  "couponNotFound": "Купон не найден: такого кода нет в системе. Скидка не применена.",
+  "couponBlocked": "Купон заблокирован. Скидка не применена.",
+  "couponExpired": "Срок действия купона истёк. Скидка не применена.",
+  "couponExhausted": "Купон уже использован: применений не осталось. Скидка не применена.",
+  "couponNotStarted": "Срок действия купона ещё не начался. Скидка не применена.",
+  "couponWrongClient": "Это именной купон другого клиента. Скидка не применена.",
+  "couponMinReceipt": "Сумма чека меньше минимальной для этого купона. Добавьте товары и примените купон ещё раз.",
+  "couponTooMany": "Слишком много неверных кодов подряд. Подождите минуту и повторите.",
+  "couponUnknown": "Купон не принят сервером. Скидка не применена.",
+  "couponPayRefused": "Купон снят из чека, оплата не проведена.",
+  "couponReplacedDiscount": "Скидку на чек заменил купон.",
+  "couponNoBonus": "Баллы нельзя списать вместе с купоном.",
+  "couponHint": "Скидку по купону считает сервер — итог чека уточнится после оплаты.",
+  "modUpdateApp": "Обновите приложение до {v}",
+  "@modUpdateApp": {
+    "placeholders": {
+      "v": {
+        "type": "String"
+      }
+    }
+  },
+  "debtPrepayHow": "Чем внесена предоплата",
+  "checkPickOne": "Выберите чек в списке слева",
+  "shiftWaitReleaseTitle": "Отправить чеки в текущую смену?",
+  "shiftWaitReleaseBody": "Чеков, которые сервер не принял в закрытую смену: {n}. Деньги по ним уже взяты, чеки не потеряны. Если отправить сейчас, сервер отнесёт их по времени продажи или к открытой смене, и наличные могут попасть в сегодняшний Z-отчёт. Продажи «в долг» останутся ждать.",
+  "@shiftWaitReleaseBody": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftWaitReleaseOk": "Отправить в текущую смену",
+  "shiftWaitDebtHeld": "Продажи «в долг» ждут отдельного решения: {n}. Нажмите «Решить» в плашке.",
+  "@shiftWaitDebtHeld": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftWaitDebtBar": "Продаж «в долг» ждут решения: {n}. Сервер закрыл их смену, долг клиента пока не записан. Закрытию смены они не мешают.",
+  "@shiftWaitDebtBar": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftWaitDebtDecide": "Решить",
+  "shiftWaitDebtTitle": "Продажи «в долг» ждут решения",
+  "shiftWaitDebtBody": "Продаж «в долг», которые сервер не принял в закрытую смену: {n}. Товар отдан, долг клиента пока не записан. «Отправить в текущую смену» — сервер запишет их в открытую смену или по времени продажи. «Снять» — чек уйдёт из очереди, долг клиента НЕ запишется, остаток товара на телефоне вернётся. Сами они ничего не отправляют.",
+  "@shiftWaitDebtBody": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftWaitDebtSend": "Отправить в текущую смену",
+  "shiftWaitDebtDrop": "Снять",
+  "shiftWaitDebtDropAsk": "Снять продажи «в долг»: {n}? Долг клиента НЕ запишется, чеки пропадут из очереди. Отменить это нельзя.",
+  "@shiftWaitDebtDropAsk": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftWaitDebtDropOk": "Снять чеки",
+  "shiftWaitDebtSending": "Отправляется… Дождитесь результата.",
+  "shiftWaitDebtSendDone": "Продажи «в долг» отправлены.",
+  "shiftWaitDebtSendStill": "Не все отправлены, ещё ждут: {n}. Проверьте связь и смену — чеки не потеряны.",
+  "@shiftWaitDebtSendStill": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shiftWaitDebtNeedShift": "Сначала откройте смену: продажи «в долг» уйдут в открытую смену.",
+  "shiftWaitDebtDropPrepay": "Внесённая предоплата ({sum} сом) остаётся в ящике — оформите её отдельно.",
+  "@shiftWaitDebtDropPrepay": {
+    "placeholders": {
+      "sum": {
+        "type": "String"
+      }
+    }
+  },
+  "payDebtMixedUnknown": "Наличная часть ({cash} сом) принята. Безналичная часть ({non} сом): исход неизвестен — связь оборвалась. Сверьте остаток долга клиента; повторять можно только ту же сумму (повтор безопасен).",
+  "@payDebtMixedUnknown": {
+    "placeholders": {
+      "cash": {
+        "type": "String"
+      },
+      "non": {
+        "type": "String"
+      }
+    }
+  },
+  "payDebtSameRecent": "Такая же оплата {sum} сом от этого клиента уже принята в {time}. Если это повторное нажатие — отмените.",
+  "@payDebtSameRecent": {
+    "placeholders": {
+      "sum": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftWaitBar": "Чеков ждут смену: {n}. Сервер закрыл их смену — чеки и деньги не потеряны, они уйдут после решения.",
+  "@shiftWaitBar": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "closeShiftWaitClosedBody": "Сервер уже закрыл смену сам (например, в полночь). Чеков ждут новую смену: {n}. Они не потеряны. Откройте смену — и решите, куда отправить эти чеки.",
+  "@closeShiftWaitClosedBody": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "closeShiftNoShiftBody": "Закрывать нечего: открытой смены нет. Откройте новую смену, чтобы продолжить продажи.",
+  "subTitle": "Подписка",
+  "subValidUntil": "Подписка до {date}",
+  "@subValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subPlan": "Тариф",
+  "subTerm": "Срок",
+  "subMonths": "{n} мес.",
+  "@subMonths": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "subDiscountBadge": "скидка {p} %",
+  "@subDiscountBadge": {
+    "placeholders": {
+      "p": {
+        "type": "String"
+      }
+    }
+  },
+  "subGiftBadge": "+{n} мес. в подарок",
+  "@subGiftBadge": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "subFeeNote": "К оплате: {price} + комиссия банка {fee} (её платит клиент, один раз на счёт) = {total}. Точный итог покажет сервер на следующем шаге.",
+  "@subFeeNote": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "subFeeNoteShort": "К оплате — цена тарифа за выбранный срок плюс комиссия банка {fee}. Точный итог покажет сервер на следующем шаге.",
+  "@subFeeNoteShort": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "subPayElqr": "Оплатить через ELQR",
+  "subToPay": "К оплате: {amount}",
+  "@subToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "subExtend": "Подписка продлится на {total} мес. ({months} + {gift} в подарок)",
+  "@subExtend": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "months": {
+        "type": "int"
+      },
+      "gift": {
+        "type": "int"
+      }
+    }
+  },
+  "subWaiting": "Ожидаем оплату…",
+  "subProcessing": "Банк проверяет оплату…",
+  "subTimeLeft": "Осталось {t}",
+  "@subTimeLeft": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "subOpenBank": "Открыть банк",
+  "subCopyLink": "Скопировать ссылку",
+  "subLinkCopied": "Ссылка скопирована",
+  "subCancelInvoice": "Отменить счёт",
+  "subPaid": "Оплачено",
+  "subPaidUntil": "Подписка продлена до {date}",
+  "@subPaidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "subReceipt": "Квитанция отправлена на почту",
+  "subDone": "Готово",
+  "subNewQr": "Новый QR",
+  "subTryAgain": "Попробовать снова",
+  "subExpired": "Время оплаты вышло",
+  "subCancelled": "Счёт отменён",
+  "subFailed": "Оплата не прошла. Деньги не списаны",
+  "subNewQrHint": "Старый QR использовать нельзя — создайте новый счёт.",
+  "subRetryHint": "Можно нажать «Оплатить через ELQR» ещё раз — счёт не задвоится.",
+  "subPayMenu": "Оплатить подписку",
+  "subPayMenuHint": "Продление на 1, 3, 6 или 12 месяцев со скидкой за срок — счёт ELQR, оплата из любого банковского приложения.",
+  "subNoRights": "Подписку оплачивает владелец или администратор компании.",
+  "modFreeOnPlan": "Входит в ваш тариф",
+  "modUpdateBtn": "Обновить приложение",
+  "srvErrPriceBelowCost": "Цена продажи ниже закупочной. Сервер не принимает такую цену без права «продавать ниже закупки» — поднимите цену или обратитесь к владельцу.",
+  "srvErrPriceZero": "Цена 0: сервер не принимает такую цену без подтверждения.",
+  "srvErrBarcodeChecksum": "Штрихкод не проходит проверку контрольной цифры — проверьте, правильно ли он введён.",
+  "srvErrReceiptDuplicate": "Накладная с таким номером от этого поставщика уже есть. Проверьте номер или не проводите приход повторно.",
+  "srvErrQuantityBelowMin": "Количество меньше минимального для этого товара. Увеличьте количество.",
+  "srvErrQuantityStep": "Количество не кратно шагу этого товара. Выберите количество, кратное шагу.",
+  "srvErrSaleUnit": "Единица продажи (упаковка) выбрана неверно или её нет у товара. Обновите товар и выберите единицу заново.",
+  "srvErrObjectNotFound": "Объект (стройка, заказ) не найден. Обновите список и выберите заново.",
+  "srvErrCreditLimit": "Превышен лимит долга клиента. Возьмите оплату или обратитесь к владельцу.",
+  "srvErrNegativeStock": "Приход удалить нельзя: часть товара из него уже продана или списана — остаток стал бы отрицательным.",
+  "srvErrHasReturns": "Приход удалить нельзя: по нему уже оформлен возврат поставщику.",
+  "srvErrDebtPaid": "Приход удалить нельзя: по его долгу уже платили поставщику.",
+  "srvErrVersionRequired": "Данные изменились на сервере. Обновите экран и повторите.",
+  "srvErrReadOnly": "У вас нет права менять товары (режим «только просмотр»). Обратитесь к владельцу.",
+  "srvErrPinInvalid": "PIN неверный.",
+  "srvErrPinLocked": "PIN заблокирован после неверных попыток. Повторите позже.",
+  "srvErrPinNotSet": "PIN не задан — задайте его в настройках сотрудников.",
+  "srvErrSerialSold": "Этот серийный номер уже продан. Проверьте номер.",
+  "srvErrSerialCount": "Число серийных номеров не совпадает с количеством в строке. Введите по номеру на каждую единицу.",
+  "srvErrSerialDup": "Серийный номер повторяется в одной строке чека. Уберите повтор.",
+  "srvErrSerialLong": "Серийный номер слишком длинный. Проверьте номер.",
+  "srvErrNotEnoughStock": "Товара на складе недостаточно. Уменьшите количество или оформите приход.",
+  "srvErrClientOutdated": "Эта версия приложения устарела, сервер её не принимает. Обновите приложение — очередь сохранена и уйдёт после обновления.",
+  "srvErrBillingUnavailable": "Оплата подписки через приложение ещё не подключена для вашей компании.",
+  "srvErrBillingInvalid": "Срок подписки выбран неверно — выберите 1, 3, 6 или 12 месяцев.",
+  "srvErrPlanUnknown": "Сервер не знает выбранный тариф — обновите экран и выберите заново.",
+  "srvErrTooManyInvoices": "Слишком много счетов — подождите немного и повторите.",
+  "srvErrBankUnavailable": "Банк сейчас не отвечает. Деньги не списаны — попробуйте создать счёт ещё раз.",
+  "srvErrInvoiceFinal": "Этот счёт уже закрыт — создайте новый.",
+  "pcDefaultName": "ПК",
+  "pcSavedTitle": "Товар сохранён на ПК",
+  "pcSavedBanner": "Нет интернета — товар сохранён на ПК «{pc}». Он отправится на сервер, когда у ПК появится интернет.",
+  "@pcSavedBanner": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      }
+    }
+  },
+  "pcStQueued": "Статус: ждёт отправки на сервер",
+  "pcStSent": "Статус: отправлено на сервер",
+  "pcStFailed": "Статус: сервер не принял — {error}. Исправьте или уберите товар на ПК в «Неотправленном».",
+  "@pcStFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pcStUnknown": "Статус: ПК такого товара не знает — его убрали из «Неотправленного»",
+  "pcStNoLink": "Нет связи с ПК — статус не проверен",
+  "pcCheckStatus": "Проверить статус",
+  "pcDone": "Готово",
+  "pcPhotosSkipped": "Фото через ПК не передаются — добавьте их позже в карточке товара.",
+  "pcSectionTitle": "Товары через ПК",
+  "pcSectionHint": "Товары, добавленные без интернета через ПК. Статус обновляется, когда ПК в сети.",
+  "pcRemoveOp": "Убрать из списка",
+  "pcQtyHint": "Остаток добавите приходом, когда появится интернет."
 }

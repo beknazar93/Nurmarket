@@ -19,6 +19,7 @@ import '../../core/util/barcode_generator.dart';
 import '../../core/util/ui.dart';
 import '../../l10n/app_localizations.dart';
 import 'admin_receive.dart';
+import 'receive_wide.dart' show isWideLayout;
 
 /// 2026-10-27 (владелец: «в мобилке и в десктопе добавь возможность загрузки электронных накладных»): «Загрузить накладную».
 /// Файл поставщика (Excel / CSV / XML) → разбор ([InvoiceParser]) → предпросмотр: поставщик (по ИНН/названию), номер и дата,
@@ -736,12 +737,22 @@ class _InvoiceImportScreenState extends ConsumerState<InvoiceImportScreen> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              children: [
-                if (inv == null) ..._startBlock(l, pal) else ..._previewBlock(l, pal, inv),
-              ],
-            ),
+            // 2026-12-13 (режим кассы для терминалов): от 900 dp — слева документ и поставщик, справа таблица позиций на всю высоту
+            child: inv != null && isWideLayout(context)
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(width: 360, child: ListView(key: const Key('invWideSide'), padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: _previewBlock(l, pal, inv, withRows: false))),
+                      VerticalDivider(width: 1, color: pal.border),
+                      Expanded(child: _wideTable(l, pal)),
+                    ],
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    children: [
+                      if (inv == null) ..._startBlock(l, pal) else ..._previewBlock(l, pal, inv),
+                    ],
+                  ),
           ),
           if (inv != null)
             SafeArea(
@@ -749,6 +760,7 @@ class _InvoiceImportScreenState extends ConsumerState<InvoiceImportScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 child: FilledButton(
+                  key: const Key('invAddBtn'),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                   onPressed: canAdd ? _addToReceipt : null,
                   child: _adding
@@ -793,7 +805,7 @@ class _InvoiceImportScreenState extends ConsumerState<InvoiceImportScreen> {
     return l.invDocNone;
   }
 
-  List<Widget> _previewBlock(AppLocalizations l, Palette pal, ParsedInvoice inv) {
+  List<Widget> _previewBlock(AppLocalizations l, Palette pal, ParsedInvoice inv, {bool withRows = true}) {
     final live = _liveTotal;
     final fileTotal = inv.fileTotal;
     final tol = fileTotal == null ? 0.0 : (fileTotal.abs() * 0.001 < 1 ? 1.0 : fileTotal.abs() * 0.001);
@@ -896,7 +908,7 @@ class _InvoiceImportScreenState extends ConsumerState<InvoiceImportScreen> {
       const SizedBox(height: 4),
       Text(l.invSummary(_rows.length, '$stock', '$fresh', '$bad'), style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      for (final r in _rows) Padding(padding: const EdgeInsets.only(bottom: 8), child: _rowCard(l, pal, r)),
+      if (withRows) for (final r in _rows) Padding(padding: const EdgeInsets.only(bottom: 8), child: _rowCard(l, pal, r)),
     ];
   }
 
@@ -977,6 +989,140 @@ class _InvoiceImportScreenState extends ConsumerState<InvoiceImportScreen> {
       onChanged: (_) => onChanged(),
     ),
   );
+
+  /// 2026-12-13 (режим кассы для терминалов): таблица позиций накладной — статус, название, штрихкод, количество, закупка, наценка %, продажа, сумма.
+  /// Те же строки и те же обработчики, что у карточек телефона ([_rowCard]); под строкой — предупреждения, упаковки, «похожий товар».
+  Widget _wideTable(AppLocalizations l, Palette pal) {
+    final style = TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pal.textSoft);
+    Widget h(String t, double w, {bool flexible = false}) => flexible ? Expanded(child: Text(t, style: style, maxLines: 1)) : SizedBox(width: w, child: Text(t, style: style, maxLines: 1));
+    return Column(
+      children: [
+        Container(
+          key: const Key('invWideHeader'),
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(color: pal.window, border: Border(bottom: BorderSide(color: pal.border))),
+          child: Row(
+            children: [
+              const SizedBox(width: 28),
+              h(context.t5('Название', 'Аталышы', 'Nomi', 'Name', 'Ad'), 0, flexible: true),
+              h(context.t5('Штрихкод', 'Штрихкод', 'Shtrixkod', 'Barcode', 'Barkod'), 130),
+              h(context.t5('Кол-во', 'Саны', 'Soni', 'Qty', 'Adet'), 88),
+              h(context.t5('Закупка', 'Сатып алуу', 'Xarid', 'Cost', 'Alış'), 100),
+              h(context.t5('Наценка %', 'Үстөк %', 'Ustama %', 'Markup %', 'Kâr %'), 84),
+              h(context.t5('Продажа', 'Сатуу', 'Sotuv', 'Sale', 'Satış'), 100),
+              h(context.t5('Сумма', 'Сумма', 'Summa', 'Sum', 'Tutar'), 100),
+              const SizedBox(width: 48),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            key: const Key('invWideList'),
+            itemCount: _rows.length,
+            itemBuilder: (c, i) => _wideRow(l, pal, _rows[i]),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wideField(TextEditingController c, double w, VoidCallback onChanged, {bool error = false}) => SizedBox(
+    width: w,
+    child: Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+        onChanged: (_) => onChanged(),
+        decoration: InputDecoration(isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11), errorText: error ? '' : null, errorStyle: const TextStyle(height: 0, fontSize: 0)),
+      ),
+    ),
+  );
+
+  Widget _wideRow(AppLocalizations l, Palette pal, _Row r) {
+    final (statusText, color, icon) = _status(l, pal, r);
+    final p = r.product;
+    final src = r.src;
+    return Container(
+      key: ObjectKey(r),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 6),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: pal.border))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Tooltip(message: statusText, child: SizedBox(width: 28, child: Icon(icon, size: 20, color: color))),
+              Expanded(
+                child: r.bad
+                    ? Text(src.name.isEmpty ? '—' : src.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))
+                    : p != null
+                    ? Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))
+                    : Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: TextField(
+                          controller: r.name,
+                          decoration: InputDecoration(isDense: true, hintText: l.peName, errorText: r.name.text.trim().isEmpty ? '' : null, errorStyle: const TextStyle(height: 0, fontSize: 0)),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+              ),
+              SizedBox(width: 130, child: Text(src.barcode.isEmpty ? '—' : src.barcode, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: pal.textSoft))),
+              if (r.bad) ...[
+                Expanded(child: Text(src.issue == InvoiceLineIssue.noName ? l.invBadNoName : l.invBadNoQty, style: TextStyle(color: pal.danger, fontSize: 12.5))),
+              ] else ...[
+                _wideField(r.qty, 88, () => setState(() {}), error: r.qtyV <= 0),
+                _wideField(r.cost, 100, () => _onCost(r), error: r.costV <= 0),
+                _wideField(r.markup, 84, () => _onMarkup(r)),
+                _wideField(r.price, 100, () => _onPrice(r), error: r.priceV <= 0),
+                SizedBox(width: 100, child: Text(money(r.qtyV * r.costV), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
+              ],
+              IconButton(tooltip: l.invRemoveRow, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), onPressed: () => _remove(r), icon: const Icon(Icons.delete_outline_rounded)),
+            ],
+          ),
+          if (!r.bad) ...[
+            Padding(padding: const EdgeInsets.only(left: 28), child: Text(statusText, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12))),
+            if (p != null && !r.packSuspect && unitDiffers(src.unit, p.unit))
+              Padding(padding: const EdgeInsets.only(left: 28, top: 2), child: Text(l.invUnitCheck(src.unit.trim(), p.unit), style: TextStyle(color: pal.warn, fontWeight: FontWeight.w700, fontSize: 12))),
+            if (p != null && r.packSuspect) Padding(padding: const EdgeInsets.only(left: 28, top: 4), child: _packBox(l, pal, r, p)),
+            if (r.match.kind == MatchKind.fuzzy)
+              Padding(
+                padding: const EdgeInsets.only(left: 28, top: 4),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    ChoiceChip(
+                      label: Text(l.invUseCandidate(r.match.product!.name)),
+                      selected: r.useCandidate,
+                      onSelected: (_) => setState(() {
+                        r.useCandidate = true;
+                        _packFields(r);
+                        _initRow(r, resetPrice: true);
+                      }),
+                    ),
+                    ChoiceChip(
+                      label: Text(l.invAsNew),
+                      selected: !r.useCandidate,
+                      onSelected: (_) => setState(() {
+                        r.useCandidate = false;
+                        _packFields(r);
+                        _initRow(r, resetPrice: true);
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            if (r.costV <= 0 || r.priceV <= 0)
+              Padding(padding: const EdgeInsets.only(left: 28, top: 2), child: Text(r.costV <= 0 ? l.invCostMissing : l.invPriceMissing, style: TextStyle(color: pal.danger, fontSize: 12))),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _rowCard(AppLocalizations l, Palette pal, _Row r) {
     final (statusText, color, icon) = _status(l, pal, r);

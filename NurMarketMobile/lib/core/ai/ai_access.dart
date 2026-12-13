@@ -206,18 +206,19 @@ class AiAccessRepository {
     final running = _pending;
     if (!force && running != null && _pendingFor == who) return running;
     late final Future<AiAccessPolicy> f;
-    f = _fetch().whenComplete(() {
+    f = _fetch(force: force).whenComplete(() {
       if (identical(_pending, f)) _pending = null;
     });
     _pendingFor = who;
     return _pending = f;
   }
 
-  Future<AiAccessPolicy> _fetch() async {
+  Future<AiAccessPolicy> _fetch({bool force = false}) async {
     AiAccessPolicy p;
     var ttl = const Duration(minutes: 5);
     try {
-      final data = await api.get(path, timeout: const Duration(seconds: 4)).timeout(const Duration(seconds: 5));
+      // 2026-12-11: общий документ nurmarket-mobile читают пять мест при входе — один запрос на всех (ApiClient.getShared); свой срок ожидания — у каждого
+      final data = await api.getShared(path, timeout: const Duration(seconds: 8), force: force).timeout(const Duration(seconds: 5));
       if (data is! Map) throw const FormatException('not a map');
       final settings = data['settings'];
       p = AiAccessPolicy.fromJson(settings is Map ? settings[key] : null);
@@ -237,6 +238,7 @@ class AiAccessRepository {
 
   Future<void> save(AiAccessPolicy p) async {
     await api.patch(path, body: {key: p.toJson()});
+    api.forgetShared(path); // 2026-12-11: общий ответ устарел (подмена api в тестах не проходит через _send)
     await _saveLocal(p);
     _cached = p;
     _cachedFor = _who;

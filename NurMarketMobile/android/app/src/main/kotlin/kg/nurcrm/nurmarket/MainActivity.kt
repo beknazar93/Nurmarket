@@ -28,6 +28,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -51,7 +52,17 @@ class MainActivity : FlutterActivity() {
     // 2026-10-22 (мобилка, админ): П6 — «бип» сканера (ToneGenerator, без новых зависимостей); создаётся при первом звуке.
     private var tone: ToneGenerator? = null
 
+    // 2026-12-13 (режим кассы для терминалов, пакет В): приёмник рассылок встроенного сканера (Sunmi и др.), живёт, пока Dart
+    // подписан на EventChannel (вход в режим кассы — подписка, выход — отписка). Код уходит в Flutter только пока приложение на экране.
+    private var scannerReceiver: ScannerReceiver? = null
+    private var scannerSink: EventChannel.EventSink? = null
+    private var screenOn = false
+
+    // 2026-12-13 («Скан sunmi не работает»): камера окна SCAN терминала Sunmi T2 Mini как постоянный сканер (SunmiScanBridge.kt, SunmiCameraScanner.kt).
+    private var sunmiScan: SunmiScanBridge? = null
+
     companion object {
+        private const val SCANNER_CHANNEL = "kg.nurcrm.nurmarket/scanner"
         private const val CHANNEL = "kg.nurcrm.nurmarket/printer"
         private const val BEEP_CHANNEL = "kg.nurcrm.nurmarket/beep"
         private const val UPDATE_CHANNEL = "kg.nurcrm.nurmarket/update"
@@ -90,6 +101,21 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+        // 2026-12-13: код из кадра камеры идёт в Dart по тому же каналу сканера, что и рассылка (raw — правила двух кадров решает Dart)
+        sunmiScan = SunmiScanBridge(this, flutterEngine.dartExecutor.binaryMessenger, flutterEngine.renderer) { code, format ->
+            scannerSink?.success(mapOf("code" to code, "brand" to "SunmiCamera", "raw" to true, "format" to format))
+        }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, SCANNER_CHANNEL).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                scannerSink = events
+                startScanner()
+            }
+
+            override fun onCancel(arguments: Any?) {
+                stopScanner()
+                scannerSink = null
+            }
+        })
         // 2026-11-01 (владелец: «обновление через GitHub»): установка скачанного APK поверх. APK лежит в cacheDir/updates
         // (см. res/xml/update_paths.xml), системное окно установки открывается через FileProvider (androidx.core уже
         // приходит вместе с Flutter, зависимости не добавлялись).
@@ -137,7 +163,42 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /// 2026-12-13 (пакет В): включить приём рассылок сканера. Сбой регистрации не роняет приложение: касса работает и от клавиатуры сканера.
+    private fun startScanner() {
+        if (scannerReceiver != null) return
+        try {
+            val r = ScannerReceiver(
+                onCode = { code, brand -> scannerSink?.success(mapOf("code" to code, "brand" to brand)) },
+                isActive = { screenOn },
+            )
+            r.attach(this)
+            scannerReceiver = r
+        } catch (e: Exception) {
+            scannerSink?.error("scanner", e.message, null)
+        }
+    }
+
+    private fun stopScanner() {
+        scannerReceiver?.detach(this)
+        scannerReceiver = null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        screenOn = true
+        sunmiScan?.onResume()
+    }
+
+    override fun onPause() {
+        screenOn = false
+        sunmiScan?.onPause()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        stopScanner()
+        sunmiScan?.onDestroy()
+        sunmiScan = null
         try {
             tone?.release()
         } catch (_: Exception) {
@@ -255,8 +316,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        sunmiScan?.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (sunmiScan?.onPermissionResult(requestCode) == true) return
         if (requestCode == REQ_BT) {
             val r = permissionResult
             permissionResult = null

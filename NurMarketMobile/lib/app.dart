@@ -9,11 +9,14 @@ import 'package:go_router/go_router.dart';
 
 import 'core/api/api_client.dart' show ApiClient, ApiText;
 import 'core/api/session_store.dart';
+import 'core/modules/tariff_grace.dart';
 import 'core/sync/background_sync.dart';
+import 'features/marketplace/paid_tool_ui.dart';
 import 'core/sync/outbox_meta.dart' show OutboxMeta;
 import 'core/util/access.dart';
 import 'core/util/ui.dart' show statusBarStyle;
 import 'core/providers.dart';
+import 'core/hw/customer_display_provider.dart';
 import 'core/theme/theme.dart';
 import 'features/admin/admin_more.dart';
 import 'features/payment/payment_qr.dart';
@@ -23,6 +26,7 @@ import 'features/admin/ai_access_ui.dart';
 import 'features/admin/analytics.dart';
 import 'features/admin/stock_analytics.dart';
 import 'features/admin/admin_receive.dart';
+import 'features/admin/purchases_hub.dart';
 import 'features/admin/invoice_import.dart';
 import 'features/admin/admin_repository.dart';
 import 'features/admin/admin_screens.dart';
@@ -33,6 +37,7 @@ import 'features/checks/checks_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/home/search_screen.dart';
 import 'core/api/server_capabilities.dart';
+import 'core/modules/func_modules.dart';
 import 'core/mode/mode_provider.dart';
 import 'core/mode/plan_limit.dart';
 import 'features/marketplace/marketplace_screen.dart';
@@ -43,6 +48,9 @@ import 'features/payment/payment_screen.dart';
 import 'features/payment/quick_pay_preset.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/rentals/rentals.dart';
+import 'features/scales/scale_auto_send_runner.dart';
+import 'features/scales/scales_screen.dart';
+import 'features/terminal/phone_scanner_screen.dart';
 import 'features/sale/sale_screen.dart';
 import 'features/scan/scan_screen.dart';
 import 'features/scan/smart_camera.dart';
@@ -82,6 +90,10 @@ GoRouter buildRouter(Reader read, {required bool signedIn, Listenable? refresh})
     if (s != null) {
       final mode = read(modeProfileProvider);
       if (mode.hidesRoute(loc)) return mode.homeRoute;
+      // 2026-12-13 (тарифы в мобилке как в кассе): платный инструмент, не подключённый отдельно, не открывается и по прямой ссылке (голосовой помощник, поиск,
+      // уведомления, закладки). «Ревизия» решает сам экран — он видит незаконченный черновик пересчёта. Продажа и оплата сюда не входят никогда.
+      final tool = PaidTools.toolForUri(state.uri);
+      if (tool != null && tool != PaidTool.whRevision && PaidTools.isLocked(tool)) return ToolLockedScreen.location(tool);
     }
     return null;
   },
@@ -89,6 +101,7 @@ GoRouter buildRouter(Reader read, {required bool signedIn, Listenable? refresh})
     GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
     GoRoute(path: '/cashbox', builder: (_, _) => const CashboxScreen()),
     GoRoute(path: '/denied', builder: (_, _) => const AccessDeniedScreen()),
+    GoRoute(path: ToolLockedScreen.path, builder: (_, s) => ToolLockedScreen(tool: ToolLockedScreen.toolOf(s.uri))), // 2026-12-13: «подключается отдельно»
     ShellRoute(
       builder: (c, state, child) => AdaptiveShell(location: state.matchedLocation, child: child),
       routes: [
@@ -128,6 +141,8 @@ GoRouter buildRouter(Reader read, {required bool signedIn, Listenable? refresh})
     GoRoute(path: '/close-shift', builder: (_, _) => const CloseShiftScreen()),
     GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
     GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
+    GoRoute(path: '/phone-scanner', builder: (_, _) => const PhoneScannerScreen()), // 2026-12-13: «Телефон как сканер» (терминал принимает коды с телефонов по Wi-Fi/LAN, PhoneLink v1)
+    GoRoute(path: '/scales', builder: (_, _) => const ScalesScreen()), // 2026-12-13: весы по сети (пакет Г режима кассы для терминалов): список, проверка связи, отправка PLU
     // 2026-10-27, владелец: «Режим тестировщика» — список функций версии с отметками «проверено / проблема» (5 нажатий на логотип)
     GoRoute(path: '/tester', builder: (_, _) => const TesterScreen()),
     // 2026-10-26 (голос-управление, В5): режим помощника и журнал действий ИИ (открыты всем по роли, права — в самих экранах).
@@ -152,6 +167,9 @@ GoRouter buildRouter(Reader read, {required bool signedIn, Listenable? refresh})
     ),
     GoRoute(path: '/admin/clients', builder: (_, _) => const ClientsScreen()),
     GoRoute(path: '/admin/purchase', builder: (_, _) => const SupplierOrderScreen()),
+    // 2026-12-13 (режим кассы для терминалов): раздел «Закупки» — хаб и журнал приходов
+    GoRoute(path: '/admin/purchases', builder: (_, _) => const PurchasesHubScreen()),
+    GoRoute(path: '/admin/purchases/journal', builder: (_, _) => const PurchaseJournalScreen()),
     GoRoute(path: '/admin/deletions', builder: (_, _) => const DeletionsScreen()),
     GoRoute(
       path: '/admin/receive',
@@ -254,6 +272,11 @@ class _NurMarketAppState extends ConsumerState<NurMarketApp> {
     // 2026-11-20 (тариф «Мини»): план и признаки обновляются при возврате в приложение (не чаще раза в 6 часов)
     final s = ref.read(sessionProvider);
     if (s != null) unawaited(ServerCapabilities.refreshIfStale(ref.read(apiProvider), ref.read(databaseProvider), OutboxMeta.ownerOf(s)));
+    // 2026-12-10 (коды смены сервера, П0): сервер мог закрыть смену, пока приложение было свёрнуто (полночь, 24 часа) — перечитываем смену
+    // при возврате (не чаще раза в 5 минут), чтобы продажа не упиралась в отказ закрытой смены
+    unawaited(ref.read(shiftProvider.notifier).refreshIfStale().catchError((_) {}));
+    // 2026-12-10 (П1): модули-функции компании (users/func-modules/) — не чаще раза в 6 часов
+    if (s != null) unawaited(FuncModules.refreshIfStale(ref.read(apiProvider), ref.read(databaseProvider), OutboxMeta.ownerOf(s)));
     // 2026-11-26 («при смене сферы сфера не меняется»): владелец мог сменить сферу магазина — при возврате в приложение (не чаще раза в 5 минут)
     unawaited(ref.read(prefsProvider.notifier).syncShopFromServer(force: false));
   }
@@ -281,6 +304,7 @@ class _NurMarketAppState extends ConsumerState<NurMarketApp> {
     _api.link.addListener(_onLink);
     // 2026-10-26 (голос-управление, В4): звонок ИИ ходит по разделам через этот же роутер.
     ref.read(callControllerProvider).attachRouter(_router);
+    customerDisplayOf(ref); // 2026-12-13: табло покупателя Sunmi (на другом аппарате само ничего не делает)
     // 2026-11-20 (тариф «Мини»): сервер ответил plan_limit / plan_client_not_allowed — окно «Доступно на тарифе «Старт»»; план обновляется
     _planLimitSub = PlanLimitEvents.stream.listen((e) {
       final ctx = _router.routerDelegate.navigatorKey.currentContext;
@@ -297,6 +321,7 @@ class _NurMarketAppState extends ConsumerState<NurMarketApp> {
     });
     if (widget.signedIn) {
       ref.read(syncProvider).start();
+      ref.read(scaleAutoSendProvider); // 2026-12-13: автоотправка цен на весы работает с запуска, а не только на экране «Весы» (у весов по умолчанию выключена)
       unawaited(ref.read(syncProvider).planBackground()); // 2026-10-30 (оптимизация, п. 14): фоновая отправка — разовой задачей, если очередь не пуста
       // 2026-11-26: запуск с сохранённым входом — сфера магазина с сервера (раньше читалась только при вводе пароля)
       unawaited(ref.read(prefsProvider.notifier).syncShopFromServer());
@@ -310,10 +335,12 @@ class _NurMarketAppState extends ConsumerState<NurMarketApp> {
       // 14.10: журнал аудита — кто работает; вход и выход.
       Audit.currentUser = next?.userName ?? '';
       Audit.currentOwner = OutboxMeta.ownerOf(next); // 2026-11-05 (М6-03): записи журнала привязаны к аккаунту
+      TariffGrace.owner = OutboxMeta.ownerOf(next); // 2026-12-13: льгота по тарифам — у того, кто входил до обновления
       if (prev == null && next != null) Audit.log('login', 'Вход · ${next.email}');
       // 2026-10-29: запись «Выход» не пишем — выход стирает журнал, следов аккаунта на телефоне не остаётся
       if (prev == null && next != null) {
         ref.read(syncProvider).start();
+        ref.read(scaleAutoSendProvider); // 2026-12-13: автоотправка цен на весы работает с запуска, а не только на экране «Весы» (у весов по умолчанию выключена)
         unawaited(BackgroundSync.rebind().then((_) => ref.read(syncProvider).planBackground())); // 2026-10-29 (смена аккаунта): задача очереди — заново под новый вход
       }
       if (next == null) {

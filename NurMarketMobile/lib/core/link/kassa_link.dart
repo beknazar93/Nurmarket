@@ -195,6 +195,9 @@ class KassaReply {
 
   String? get kassa => raw['kassa'] as String?;
   String? get company => raw['company'] as String?;
+
+  /// 2026-12-13: отвечает программа владельца (а не касса): у неё нет смены. Старые версии программы поля не шлют (null).
+  String? get kind => raw['kind'] as String?;
   bool? get shiftOpen => raw['shift_open'] as bool?;
   String? get productName => raw['name'] as String?;
 }
@@ -504,6 +507,9 @@ class KassaLink extends ChangeNotifier {
   /// Смена на кассе открыта (из ответа hello); null — не известно.
   bool? shiftOpen;
 
+  /// 2026-12-13: на том конце программа владельца (в hello kind=owner) — «смены» там нет, строку про смену не показываем.
+  bool peerIsOwner = false;
+
   /// Идёт проверка связи / поиск кассы.
   bool checking = false;
 
@@ -624,6 +630,7 @@ class KassaLink extends ChangeNotifier {
     }
     if (r.code == 'ok' && r.ok && r.raw.containsKey('shift_open')) {
       shiftOpen = r.shiftOpen;
+      peerIsOwner = r.kind == 'owner';
       _kassaName = r.kassa ?? _kassaName;
       notifyListeners();
     }
@@ -641,6 +648,7 @@ class KassaLink extends ChangeNotifier {
     _kassaSigns = false;
     _kassaName = '';
     shiftOpen = null;
+    peerIsOwner = false;
     lastFailure = null;
     _status = KassaLinkStatus.unknown;
     await _store.write(_kPairing, p.toJsonString());
@@ -759,6 +767,7 @@ class KassaLink extends ChangeNotifier {
     _kassaSigns = false;
     _kassaName = '';
     shiftOpen = null;
+    peerIsOwner = false;
     _status = KassaLinkStatus.unpaired;
     _phone = '';
     _seq = 0;
@@ -779,6 +788,7 @@ class KassaLink extends ChangeNotifier {
     _kassaSigns = false;
     _kassaName = '';
     shiftOpen = null;
+    peerIsOwner = false;
     _status = KassaLinkStatus.unpaired;
     await _store.delete(_kPairing);
     notifyListeners();

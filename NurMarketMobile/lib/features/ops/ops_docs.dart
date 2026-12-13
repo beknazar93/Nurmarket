@@ -31,6 +31,8 @@ TapeDoc debtReceiptDoc(
   required double accepted,
   required String method,
   double change = 0,
+  double? cashPart,
+  double? nonCashPart,
   DateTime? at,
 }) {
   final left = debtLeftAfter(debtBefore, accepted);
@@ -48,7 +50,10 @@ TapeDoc debtReceiptDoc(
     ],
     items: [
       TapeItem.row(l.debtReceiptBefore, _som(l, debtBefore)),
-      TapeItem.row(l.debtReceiptMethod, methodLabel(l, method)),
+      TapeItem.row(l.debtReceiptMethod, method == 'mixed' ? l.mixed : methodLabel(l, method)),
+      // 2026-12-11: смешанная оплата — обе части отдельными строками
+      if (method == 'mixed' && cashPart != null) TapeItem.row(l.cash, _som(l, cashPart)),
+      if (method == 'mixed' && nonCashPart != null) TapeItem.row(l.card, _som(l, nonCashPart)),
       const TapeItem.rule(),
       TapeItem.total(l.debtReceiptAccepted, _som(l, accepted), tone: TapeTone.good),
       if (change > 0.004) TapeItem.row(l.change, _som(l, change)),

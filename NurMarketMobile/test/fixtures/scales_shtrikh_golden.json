@@ -1,0 +1,1133 @@
+[
+  {
+    "kind": "frame",
+    "cmd": 17,
+    "params": "",
+    "sync": false,
+    "dyn": false,
+    "hex": "020111"
+  },
+  {
+    "kind": "frame",
+    "cmd": 19,
+    "params": "",
+    "sync": false,
+    "dyn": false,
+    "hex": "020113"
+  },
+  {
+    "kind": "frame",
+    "cmd": 86,
+    "params": "3030333001",
+    "sync": false,
+    "dyn": false,
+    "hex": "0206563030333001"
+  },
+  {
+    "kind": "frame",
+    "cmd": 252,
+    "params": "",
+    "sync": true,
+    "dyn": false,
+    "hex": "0301fc"
+  },
+  {
+    "kind": "frame",
+    "cmd": 85,
+    "params": "3030333001aabb",
+    "sync": false,
+    "dyn": true,
+    "hex": "02ff553030333001aabb"
+  },
+  {
+    "kind": "frame",
+    "cmd": 87,
+    "params": "00",
+    "sync": true,
+    "dyn": true,
+    "hex": "03ff5700"
+  },
+  {
+    "kind": "frameTooLong",
+    "threw": true
+  },
+  {
+    "kind": "frame253",
+    "len": 256,
+    "declared": 254
+  },
+  {
+    "kind": "parse",
+    "hex": "0203110000",
+    "ok": true,
+    "cmd": 17,
+    "err": 0,
+    "payload": "00"
+  },
+  {
+    "kind": "parse",
+    "hex": "02021100",
+    "ok": true,
+    "cmd": 17,
+    "err": 0,
+    "payload": ""
+  },
+  {
+    "kind": "parse",
+    "hex": "02021178",
+    "ok": true,
+    "cmd": 17,
+    "err": 120,
+    "payload": ""
+  },
+  {
+    "kind": "parse",
+    "hex": "0305fc0001000100000041",
+    "ok": true,
+    "cmd": 252,
+    "err": 0,
+    "payload": "010001"
+  },
+  {
+    "kind": "parse",
+    "hex": "ff",
+    "ok": false,
+    "cmd": 0,
+    "err": 0,
+    "payload": ""
+  },
+  {
+    "kind": "parse",
+    "hex": "0203",
+    "ok": false,
+    "cmd": 0,
+    "err": 0,
+    "payload": ""
+  },
+  {
+    "kind": "parse",
+    "hex": "0102110000",
+    "ok": false,
+    "cmd": 0,
+    "err": 0,
+    "payload": ""
+  },
+  {
+    "kind": "parse",
+    "hex": "02ff1100aabbcc",
+    "ok": true,
+    "cmd": 17,
+    "err": 0,
+    "payload": "aabbcc"
+  },
+  {
+    "kind": "parse",
+    "hex": "02051100010203",
+    "ok": true,
+    "cmd": 17,
+    "err": 0,
+    "payload": "010203"
+  },
+  {
+    "kind": "parse",
+    "hex": "02ff1100",
+    "ok": true,
+    "cmd": 17,
+    "err": 0,
+    "payload": ""
+  },
+  {
+    "kind": "parse",
+    "hex": "0801",
+    "ok": false,
+    "cmd": 0,
+    "err": 0,
+    "payload": ""
+  },
+  {
+    "kind": "parse",
+    "hex": "020b1101",
+    "ok": true,
+    "cmd": 17,
+    "err": 1,
+    "payload": ""
+  },
+  {
+    "kind": "password",
+    "in": null,
+    "hex": "30303030"
+  },
+  {
+    "kind": "password",
+    "in": "",
+    "hex": "30303030"
+  },
+  {
+    "kind": "password",
+    "in": "   ",
+    "hex": "30303030"
+  },
+  {
+    "kind": "password",
+    "in": "30",
+    "hex": "30303330"
+  },
+  {
+    "kind": "password",
+    "in": "0030",
+    "hex": "30303330"
+  },
+  {
+    "kind": "password",
+    "in": "1234",
+    "hex": "31323334"
+  },
+  {
+    "kind": "password",
+    "in": " 12 ",
+    "hex": "30303132"
+  },
+  {
+    "kind": "password",
+    "in": "12345",
+    "hex": "31323334"
+  },
+  {
+    "kind": "password",
+    "in": "7",
+    "hex": "30303037"
+  },
+  {
+    "kind": "password",
+    "in": "0000",
+    "hex": "30303030"
+  },
+  {
+    "kind": "passwordBad",
+    "in": "abcd",
+    "threw": true
+  },
+  {
+    "kind": "passwordBad",
+    "in": "12a4",
+    "threw": true
+  },
+  {
+    "kind": "passwordBad",
+    "in": "1 34",
+    "threw": true
+  },
+  {
+    "kind": "fixed",
+    "text": "",
+    "w28": "20202020202020202020202020202020202020202020202020202020",
+    "w10": "20202020202020202020",
+    "zero22": "00000000000000000000000000000000000000000000",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "Яблоко",
+    "w28": "dfe1ebeeeaee20202020202020202020202020202020202020202020",
+    "w10": "dfe1ebeeeaee20202020",
+    "zero22": "dfe1ebeeeaee00000000000000000000000000000000",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "Сыр «Российский» №1",
+    "w28": "d1fbf020abd0eef1f1e8e9f1eae8e9bb20b931202020202020202020",
+    "w10": "d1fbf020abd0eef1f1e8",
+    "zero22": "d1fbf020abd0eef1f1e8e9f1eae8e9bb20b931000000",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "Үнүбүз ө ң Ү Ө Ң",
+    "w28": "3fed3fe13fe7203f203f203f203f203f202020202020202020202020",
+    "w10": "3fed3fe13fe7203f203f",
+    "zero22": "3fed3fe13fe7203f203f203f203f203f000000000000",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "Ұ қ ғ ҳ ў ә і",
+    "w28": "3f203f203f203f20a2203f20b3202020202020202020202020202020",
+    "w10": "3f203f203f203f20a220",
+    "zero22": "3f203f203f203f20a2203f20b3000000000000000000",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "Кофе ☕ \uD83D\uDE00",
+    "w28": "caeef4e5203f203f3f20202020202020202020202020202020202020",
+    "w10": "caeef4e5203f203f3f20",
+    "zero22": "caeef4e5203f203f3f00000000000000000000000000",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "Очень длинное название товара которое не поместится в двадцать восемь байт",
+    "w28": "cef7e5edfc20e4ebe8ededeee520ede0e7e2e0ede8e520f2eee2e0f0",
+    "w10": "cef7e5edfc20e4ebe8ed",
+    "zero22": "cef7e5edfc20e4ebe8ededeee520ede0e7e2e0ede8e5",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "abc XYZ 0123",
+    "w28": "6162632058595a203031323320202020202020202020202020202020",
+    "w10": "6162632058595a203031",
+    "zero22": "6162632058595a203031323300000000000000000000",
+    "ascii4": "61626320"
+  },
+  {
+    "kind": "fixed",
+    "text": "Ёё ёж",
+    "w28": "a8b820b8e62020202020202020202020202020202020202020202020",
+    "w10": "a8b820b8e62020202020",
+    "zero22": "a8b820b8e60000000000000000000000000000000000",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "Ёлка-ёлка № — … • ™ € ©",
+    "w28": "a8ebeae02db8ebeae020b92097208520952099208820a92020202020",
+    "w10": "a8ebeae02db8ebeae020",
+    "zero22": "a8ebeae02db8ebeae020b92097208520952099208820",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": "naïve café ü ß",
+    "w28": "6e6169766520636166652075203f2020202020202020202020202020",
+    "w10": "6e616976652063616665",
+    "zero22": "6e6169766520636166652075203f0000000000000000",
+    "ascii4": "6e612076"
+  },
+  {
+    "kind": "fixed",
+    "text": "Тест\tтаб\nстрока",
+    "w28": "d2e5f1f209f2e0e10af1f2f0eeeae020202020202020202020202020",
+    "w10": "d2e5f1f209f2e0e10af1",
+    "zero22": "d2e5f1f209f2e0e10af1f2f0eeeae000000000000000",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "fixed",
+    "text": null,
+    "w28": "20202020202020202020202020202020202020202020202020202020",
+    "w10": "",
+    "zero22": "",
+    "ascii4": "20202020"
+  },
+  {
+    "kind": "decode",
+    "hex": "c8c1c1d1d3d0000020",
+    "text": "ИББСУР"
+  },
+  {
+    "kind": "decode",
+    "hex": "d1fbf0",
+    "text": "Сыр"
+  },
+  {
+    "kind": "decode",
+    "hex": "5445535400",
+    "text": "TEST"
+  },
+  {
+    "kind": "decode",
+    "hex": "",
+    "text": ""
+  },
+  {
+    "kind": "record",
+    "name": "weighed",
+    "plu": 1,
+    "code": 1,
+    "n1": "Яблоко",
+    "n2": "",
+    "price": 12550,
+    "shelf": 0,
+    "tare": 0,
+    "group": 0,
+    "msg": 0,
+    "piece": false,
+    "rostest": "",
+    "saleDate": null,
+    "fmt": 0,
+    "struct": 0,
+    "ptype": 0,
+    "img": 0,
+    "hex": "010001000000dfe1ebeeeaee20202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020200631000000000000000000000020202020000000",
+    "dec": {
+      "code": 1,
+      "n1": "Яблоко",
+      "n2": "",
+      "price": 12550,
+      "fmt": 0,
+      "struct": 0,
+      "shelf": 0,
+      "tare": 0,
+      "group": 0,
+      "msg": 0,
+      "img": 0,
+      "ptype": 0,
+      "piece": false,
+      "rostest": "",
+      "saleDate": null
+    }
+  },
+  {
+    "kind": "record",
+    "name": "piece",
+    "plu": 4000,
+    "code": 999999,
+    "n1": "Булочка",
+    "n2": "с маком",
+    "price": 999999,
+    "shelf": 0,
+    "tare": 0,
+    "group": 0,
+    "msg": 0,
+    "piece": true,
+    "rostest": "",
+    "saleDate": null,
+    "fmt": 0,
+    "struct": 0,
+    "ptype": 0,
+    "img": 0,
+    "hex": "a00f3f420f00c1f3ebeef7eae0202020202020202020202020202020202020202020f120ece0eaeeec2020202020202020202020202020202020202020203f420f0000000000000000008020202020000000",
+    "dec": {
+      "code": 999999,
+      "n1": "Булочка",
+      "n2": "с маком",
+      "price": 999999,
+      "fmt": 0,
+      "struct": 0,
+      "shelf": 0,
+      "tare": 0,
+      "group": 0,
+      "msg": 0,
+      "img": 0,
+      "ptype": 0,
+      "piece": true,
+      "rostest": "",
+      "saleDate": null
+    }
+  },
+  {
+    "kind": "record",
+    "name": "full",
+    "plu": 123,
+    "code": 456789,
+    "n1": "Колбаса варёная",
+    "n2": "Докторская",
+    "price": 34500,
+    "shelf": 9999,
+    "tare": 250,
+    "group": 77,
+    "msg": 12,
+    "piece": false,
+    "rostest": "AB12",
+    "saleDate": "2026-12-13",
+    "fmt": 3,
+    "struct": 5,
+    "ptype": 4,
+    "img": 15,
+    "hex": "7b0055f80600caeeebe1e0f1e020e2e0f0b8ede0ff20202020202020202020202020c4eeeaf2eef0f1eae0ff202020202020202020202020202020202020c48600530f27fa004d000c004f414231320d0c1a",
+    "dec": {
+      "code": 456789,
+      "n1": "Колбаса варёная",
+      "n2": "Докторская",
+      "price": 34500,
+      "fmt": 3,
+      "struct": 5,
+      "shelf": 9999,
+      "tare": 250,
+      "group": 77,
+      "msg": 12,
+      "img": 15,
+      "ptype": 4,
+      "piece": false,
+      "rostest": "AB12",
+      "saleDate": "2026-12-13"
+    }
+  },
+  {
+    "kind": "record",
+    "name": "long",
+    "plu": 65535,
+    "code": 1,
+    "n1": "ЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯ",
+    "n2": "",
+    "price": 0,
+    "shelf": 70000,
+    "tare": 70000,
+    "group": 0,
+    "msg": 0,
+    "piece": false,
+    "rostest": "ЯЯЯЯЯ",
+    "saleDate": null,
+    "fmt": 31,
+    "struct": 0,
+    "ptype": 9,
+    "img": 255,
+    "hex": "ffff01000000dfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdf202020202020202020202020202020202020202020202020202020200000000f70117011000000001f20202020000000",
+    "dec": {
+      "code": 1,
+      "n1": "ЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯ",
+      "n2": "",
+      "price": 0,
+      "fmt": 15,
+      "struct": 0,
+      "shelf": 4464,
+      "tare": 4464,
+      "group": 0,
+      "msg": 0,
+      "img": 15,
+      "ptype": 1,
+      "piece": false,
+      "rostest": "",
+      "saleDate": null
+    }
+  },
+  {
+    "kind": "record",
+    "name": "kyrgyz",
+    "plu": 7,
+    "code": 7,
+    "n1": "Үй ө ң",
+    "n2": "",
+    "price": 100,
+    "shelf": 0,
+    "tare": 0,
+    "group": 0,
+    "msg": 0,
+    "piece": false,
+    "rostest": "",
+    "saleDate": "2099-01-05",
+    "fmt": 0,
+    "struct": 0,
+    "ptype": 0,
+    "img": 0,
+    "hex": "0700070000003fe9203f203f20202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020206400000000000000000000000020202020050163",
+    "dec": {
+      "code": 7,
+      "n1": "?й ? ?",
+      "n2": "",
+      "price": 100,
+      "fmt": 0,
+      "struct": 0,
+      "shelf": 0,
+      "tare": 0,
+      "group": 0,
+      "msg": 0,
+      "img": 0,
+      "ptype": 0,
+      "piece": false,
+      "rostest": "",
+      "saleDate": "2099-01-05"
+    }
+  },
+  {
+    "kind": "record",
+    "name": "neg",
+    "plu": 2,
+    "code": 2,
+    "n1": "X",
+    "n2": "",
+    "price": -5,
+    "shelf": 0,
+    "tare": -3,
+    "group": 0,
+    "msg": 0,
+    "piece": false,
+    "rostest": "",
+    "saleDate": null,
+    "fmt": 0,
+    "struct": 0,
+    "ptype": 0,
+    "img": 0,
+    "hex": "02000200000058202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020200000000000000000000000000020202020000000",
+    "dec": {
+      "code": 2,
+      "n1": "X",
+      "n2": "",
+      "price": 0,
+      "fmt": 0,
+      "struct": 0,
+      "shelf": 0,
+      "tare": 0,
+      "group": 0,
+      "msg": 0,
+      "img": 0,
+      "ptype": 0,
+      "piece": false,
+      "rostest": "",
+      "saleDate": null
+    }
+  },
+  {
+    "kind": "decodeBadDate",
+    "hex": "010001000000612020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202000000000000000000000000000202020201f021a",
+    "saleNull": true
+  },
+  {
+    "kind": "decodeShort",
+    "null": true
+  },
+  {
+    "kind": "price",
+    "text": "0",
+    "d0": 0,
+    "d1": 0,
+    "d2": 0,
+    "d3": 0
+  },
+  {
+    "kind": "price",
+    "text": "12.5",
+    "d0": 13,
+    "d1": 13,
+    "d2": 1250,
+    "d3": 1250
+  },
+  {
+    "kind": "price",
+    "text": "12.505",
+    "d0": 13,
+    "d1": 13,
+    "d2": 1251,
+    "d3": 1251
+  },
+  {
+    "kind": "price",
+    "text": "12.495",
+    "d0": 12,
+    "d1": 12,
+    "d2": 1250,
+    "d3": 1250
+  },
+  {
+    "kind": "price",
+    "text": "0.005",
+    "d0": 0,
+    "d1": 0,
+    "d2": 1,
+    "d3": 1
+  },
+  {
+    "kind": "price",
+    "text": "0.004",
+    "d0": 0,
+    "d1": 0,
+    "d2": 0,
+    "d3": 0
+  },
+  {
+    "kind": "price",
+    "text": "9999.99",
+    "d0": 10000,
+    "d1": 10000,
+    "d2": 999999,
+    "d3": 999999
+  },
+  {
+    "kind": "price",
+    "text": "10000",
+    "d0": 10000,
+    "d1": 10000,
+    "d2": 1000000,
+    "d3": 1000000
+  },
+  {
+    "kind": "price",
+    "text": "99999.99",
+    "d0": 100000,
+    "d1": 100000,
+    "d2": 9999999,
+    "d3": 9999999
+  },
+  {
+    "kind": "price",
+    "text": "-5",
+    "d0": 0,
+    "d1": 0,
+    "d2": 0,
+    "d3": 0
+  },
+  {
+    "kind": "price",
+    "text": "21474836.47",
+    "d0": 21474836,
+    "d1": 21474836,
+    "d2": 2147483647,
+    "d3": 2147483647
+  },
+  {
+    "kind": "price",
+    "text": "99999999999",
+    "d0": 2147483647,
+    "d1": 2147483647,
+    "d2": 2147483647,
+    "d3": 2147483647
+  },
+  {
+    "kind": "price",
+    "text": "1.005",
+    "d0": 1,
+    "d1": 1,
+    "d2": 101,
+    "d3": 101
+  },
+  {
+    "kind": "price",
+    "text": "2.675",
+    "d0": 3,
+    "d1": 3,
+    "d2": 268,
+    "d3": 268
+  },
+  {
+    "kind": "date",
+    "text": "2026-12-13",
+    "hex": "0d0c1a",
+    "packed": 28186
+  },
+  {
+    "kind": "date",
+    "text": "2000-01-01",
+    "hex": "010100",
+    "packed": 2176
+  },
+  {
+    "kind": "date",
+    "text": "2099-12-31",
+    "hex": "1f0c63",
+    "packed": 65123
+  },
+  {
+    "kind": "date",
+    "text": "2026-02-28",
+    "hex": "1c021a",
+    "packed": 57626
+  },
+  {
+    "kind": "date",
+    "text": null,
+    "hex": "000000",
+    "packed": 0
+  },
+  {
+    "kind": "hotkey",
+    "key": 1,
+    "fn": 0,
+    "value": 1234,
+    "hex": "0100d2040000"
+  },
+  {
+    "kind": "hotkey",
+    "key": 5,
+    "fn": 1,
+    "value": 5,
+    "hex": "050105000000"
+  },
+  {
+    "kind": "hotkey",
+    "key": 255,
+    "fn": 2,
+    "value": 999999,
+    "hex": "ff023f420f00"
+  },
+  {
+    "kind": "hotkey",
+    "key": 90,
+    "fn": 255,
+    "value": 0,
+    "hex": "5aff00000000"
+  },
+  {
+    "kind": "hotkey",
+    "key": 7,
+    "fn": 1,
+    "value": -1,
+    "hex": "070100000000"
+  },
+  {
+    "kind": "hotkey",
+    "key": 3,
+    "fn": 0,
+    "value": 4294967296,
+    "hex": "030000000000"
+  },
+  {
+    "kind": "hotkeyBad",
+    "key": 0,
+    "threw": true
+  },
+  {
+    "kind": "hotkeyBad",
+    "key": 256,
+    "threw": true
+  },
+  {
+    "kind": "int16",
+    "v": -1,
+    "le": 4294967295
+  },
+  {
+    "kind": "split",
+    "name": "",
+    "n1": "",
+    "n2": ""
+  },
+  {
+    "kind": "split",
+    "name": "Яблоко",
+    "n1": "Яблоко",
+    "n2": ""
+  },
+  {
+    "kind": "split",
+    "name": "АААААААААААААААААААААААААААА",
+    "n1": "АААААААААААААААААААААААААААА",
+    "n2": ""
+  },
+  {
+    "kind": "split",
+    "name": "ААААААААААААААААААААААААААААА",
+    "n1": "АААААААААААААААААААААААААААА",
+    "n2": "А"
+  },
+  {
+    "kind": "split",
+    "name": "Колбаса варёная Докторская высший сорт",
+    "n1": "Колбаса варёная Докторская",
+    "n2": "высший сорт"
+  },
+  {
+    "kind": "split",
+    "name": "ААААААААААААААААААААААААААААААААААААААААААААААААААААААААААА",
+    "n1": "АААААААААААААААААААААААААААА",
+    "n2": "ААААААААААААААААААААААААААААААА"
+  },
+  {
+    "kind": "split",
+    "name": "Колбаса варёная Докторская высший сорт ГОСТ 123456 и ещё",
+    "n1": "Колбаса варёная Докторская",
+    "n2": "высший сорт ГОСТ 123456 и ещё"
+  },
+  {
+    "kind": "split",
+    "name": " пробел",
+    "n1": " пробел",
+    "n2": ""
+  },
+  {
+    "kind": "split",
+    "name": "Слово ББББББББББББББББББББББББББББББББББББББББ",
+    "n1": "Слово",
+    "n2": "ББББББББББББББББББББББББББББББББББББББББ"
+  },
+  {
+    "kind": "split",
+    "name": "A B C D E F G H I J K L M N O P Q R S T",
+    "n1": "A B C D E F G H I J K L M N",
+    "n2": "O P Q R S T"
+  },
+  {
+    "kind": "split",
+    "name": "ААААААААААААААААААААААААААААА ББ",
+    "n1": "АААААААААААААААААААААААААААА",
+    "n2": "А ББ"
+  },
+  {
+    "kind": "split",
+    "name": "ААААААААААААААААААААААААААААА Б",
+    "n1": "АААААААААААААААААААААААААААА",
+    "n2": "А Б"
+  },
+  {
+    "kind": "split",
+    "name": "ААААААААААААААААААААААААААА Б ВВВ",
+    "n1": "ААААААААААААААААААААААААААА",
+    "n2": "Б ВВВ"
+  },
+  {
+    "kind": "split",
+    "name": "АААААААААААААААААААААААААААА Б",
+    "n1": "АААААААААААААААААААААААААААА",
+    "n2": "Б"
+  },
+  {
+    "kind": "status",
+    "hex": "34350100000000a00f6400050f00030700001000040d0c1a0a141e0001000201010232000f11e803140010270000204e000005000100000000000000000000000000000000000000",
+    "version": "4.5",
+    "variant": 1,
+    "table": 4000,
+    "msgTable": 100,
+    "msgLines": 5,
+    "maxKg": 15,
+    "scaleNo": 3,
+    "mode": 4096,
+    "sub": 0,
+    "decimals": 2,
+    "printMode": 2,
+    "printer": 15,
+    "wdev": 17,
+    "weight": 1000,
+    "tare": 20,
+    "price": 10000,
+    "total": 20000,
+    "sel": 5,
+    "selPiece": true,
+    "major": 4,
+    "minor": 5,
+    "label": 7,
+    "kb": 4,
+    "clock": "2026-12-13T10:20:30",
+    "dateFormat": 0,
+    "timeFormat": 1,
+    "pack": true,
+    "sound": true,
+    "auto": 50,
+    "idle": false,
+    "hotkeys": 240,
+    "busy": "открыто системное меню",
+    "kbLocked": false,
+    "hasPaper": true,
+    "headOpen": true,
+    "overloaded": false
+  },
+  {
+    "kind": "status",
+    "hex": "33390400000000a00f6400050f0003070000040104000c1a0a141e0001000201010232000f11e803140010270000204e000005000100000000000000000000000000000000000000",
+    "version": "3.9",
+    "variant": 4,
+    "table": 4000,
+    "msgTable": 100,
+    "msgLines": 5,
+    "maxKg": 15,
+    "scaleNo": 3,
+    "mode": 1024,
+    "sub": 1,
+    "decimals": 2,
+    "printMode": 2,
+    "printer": 15,
+    "wdev": 17,
+    "weight": 1000,
+    "tare": 20,
+    "price": 10000,
+    "total": 20000,
+    "sel": 5,
+    "selPiece": true,
+    "major": 3,
+    "minor": 9,
+    "label": 7,
+    "kb": 4,
+    "clock": null,
+    "dateFormat": 0,
+    "timeFormat": 1,
+    "pack": true,
+    "sound": true,
+    "auto": 50,
+    "idle": false,
+    "hotkeys": 0,
+    "busy": "идёт очистка базы товаров",
+    "kbLocked": false,
+    "hasPaper": true,
+    "headOpen": true,
+    "overloaded": false
+  },
+  {
+    "kind": "status",
+    "hex": "34350000000000a00f6400050f00030700000200040d0c1a0a141e0001000201010232000f11e803140010270000204e000005000100000000000000000000000000000000000000",
+    "version": "4.5",
+    "variant": 0,
+    "table": 4000,
+    "msgTable": 100,
+    "msgLines": 5,
+    "maxKg": 15,
+    "scaleNo": 3,
+    "mode": 512,
+    "sub": 0,
+    "decimals": 2,
+    "printMode": 2,
+    "printer": 15,
+    "wdev": 17,
+    "weight": 1000,
+    "tare": 20,
+    "price": 10000,
+    "total": 20000,
+    "sel": 5,
+    "selPiece": true,
+    "major": 4,
+    "minor": 5,
+    "label": 7,
+    "kb": 4,
+    "clock": "2026-12-13T10:20:30",
+    "dateFormat": 0,
+    "timeFormat": 1,
+    "pack": true,
+    "sound": true,
+    "auto": 50,
+    "idle": true,
+    "hotkeys": 90,
+    "busy": "весы свободны",
+    "kbLocked": false,
+    "hasPaper": true,
+    "headOpen": true,
+    "overloaded": false
+  },
+  {
+    "kind": "status",
+    "hex": "34300100000000a00f6400050f00030700024004040d0c1a0a141e0001000201010232000f11e803140010270000204e000005000100000000000000000000000000000000000000",
+    "version": "4.0",
+    "variant": 1,
+    "table": 4000,
+    "msgTable": 100,
+    "msgLines": 5,
+    "maxKg": 15,
+    "scaleNo": 3,
+    "mode": 16386,
+    "sub": 4,
+    "decimals": 2,
+    "printMode": 2,
+    "printer": 15,
+    "wdev": 17,
+    "weight": 1000,
+    "tare": 20,
+    "price": 10000,
+    "total": 20000,
+    "sel": 5,
+    "selPiece": true,
+    "major": 4,
+    "minor": 0,
+    "label": 7,
+    "kb": 4,
+    "clock": "2026-12-13T10:20:30",
+    "dateFormat": 0,
+    "timeFormat": 1,
+    "pack": true,
+    "sound": true,
+    "auto": 50,
+    "idle": false,
+    "hotkeys": 64,
+    "busy": "показывается срочное сообщение, включён режим быстрой загрузки, идёт добавление в сумматор",
+    "kbLocked": false,
+    "hasPaper": true,
+    "headOpen": true,
+    "overloaded": false
+  },
+  {
+    "kind": "status",
+    "hex": "34340200000000a00f6400050f00030700000000040d0c1a0a141e0001000201010232000f11e803140010270000204e000005000100000000000000000000000000000000000000",
+    "version": "4.4",
+    "variant": 2,
+    "table": 4000,
+    "msgTable": 100,
+    "msgLines": 5,
+    "maxKg": 15,
+    "scaleNo": 3,
+    "mode": 0,
+    "sub": 0,
+    "decimals": 2,
+    "printMode": 2,
+    "printer": 15,
+    "wdev": 17,
+    "weight": 1000,
+    "tare": 20,
+    "price": 10000,
+    "total": 20000,
+    "sel": 5,
+    "selPiece": true,
+    "major": 4,
+    "minor": 4,
+    "label": 7,
+    "kb": 4,
+    "clock": "2026-12-13T10:20:30",
+    "dateFormat": 0,
+    "timeFormat": 1,
+    "pack": true,
+    "sound": true,
+    "auto": 50,
+    "idle": true,
+    "hotkeys": 80,
+    "busy": "весы свободны",
+    "kbLocked": false,
+    "hasPaper": true,
+    "headOpen": true,
+    "overloaded": false
+  },
+  {
+    "kind": "status",
+    "hex": "34340300000000a00f6400050f00030700000000040d0c1a0a141e0001000201010232000f11e803140010270000204e000005000100000000000000000000000000000000000000",
+    "version": "4.4",
+    "variant": 3,
+    "table": 4000,
+    "msgTable": 100,
+    "msgLines": 5,
+    "maxKg": 15,
+    "scaleNo": 3,
+    "mode": 0,
+    "sub": 0,
+    "decimals": 2,
+    "printMode": 2,
+    "printer": 15,
+    "wdev": 17,
+    "weight": 1000,
+    "tare": 20,
+    "price": 10000,
+    "total": 20000,
+    "sel": 5,
+    "selPiece": true,
+    "major": 4,
+    "minor": 4,
+    "label": 7,
+    "kb": 4,
+    "clock": "2026-12-13T10:20:30",
+    "dateFormat": 0,
+    "timeFormat": 1,
+    "pack": true,
+    "sound": true,
+    "auto": 50,
+    "idle": true,
+    "hotkeys": 0,
+    "busy": "весы свободны",
+    "kbLocked": false,
+    "hasPaper": true,
+    "headOpen": true,
+    "overloaded": false
+  },
+  {
+    "kind": "statusShort",
+    "null": true
+  },
+  {
+    "kind": "hasPayload",
+    "err": 0,
+    "v": true
+  },
+  {
+    "kind": "hasPayload",
+    "err": 165,
+    "v": true
+  },
+  {
+    "kind": "hasPayload",
+    "err": 168,
+    "v": true
+  },
+  {
+    "kind": "hasPayload",
+    "err": 1,
+    "v": false
+  },
+  {
+    "kind": "hasPayload",
+    "err": 122,
+    "v": false
+  }
+]

@@ -2913,6 +2913,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payDebtOverCard => 'By transfer — no more than the debt.';
 
   @override
+  String get payDebtMixedNonCash => 'Of which non-cash';
+
+  @override
+  String payDebtMixedSplit(String cash, String non) {
+    return 'Cash: $cash som · non-cash: $non som';
+  }
+
+  @override
+  String get payDebtMixedBad =>
+      'Non-cash must be above 0 and below the total; the total must not exceed the debt.';
+
+  @override
+  String payDebtMixedPartial(String sum) {
+    return 'The cash part ($sum som) was accepted, the non-cash part was NOT. Do not take the cash again: the remaining debt has been refreshed, take the non-cash part as a separate payment.';
+  }
+
+  @override
+  String payDebtMixedDone(String parts) {
+    return 'Accepted as a mixed payment: $parts.';
+  }
+
+  @override
   String receiveNotAccepted(String reason) {
     return 'The receipt of goods was not accepted by the server: $reason. The record is in “Sync”.';
   }
@@ -7993,4 +8015,515 @@ class AppLocalizationsEn extends AppLocalizations {
   String phoneReqSavedNotRemoved(String reason) {
     return 'The number was saved, but the notice was not removed — tap “Remove” later. $reason';
   }
+
+  @override
+  String shiftAlreadyClosedAuto(String time) {
+    return 'The shift was already closed by the server at $time (auto-close). Open a new shift for new sales.';
+  }
+
+  @override
+  String shiftAlreadyClosedAt(String time) {
+    return 'The shift was already closed at $time.';
+  }
+
+  @override
+  String get shiftAlreadyClosed => 'The shift is already closed.';
+
+  @override
+  String get shiftClosedByServerTitle => 'Shift closed by the server';
+
+  @override
+  String get shiftClosedByServerBody =>
+      'The payment was not made: the server has already closed your shift (for example, at midnight). The receipt is kept — open a new shift and tap “Pay” again.';
+
+  @override
+  String get shiftClosedPayRefreshed =>
+      'The shift was refreshed from the server. Tap “Pay” again.';
+
+  @override
+  String get apiSaleShiftClosedWait =>
+      'The shift was closed by the server — the receipt will wait for a shift and be sent automatically. The money and the receipt are not lost.';
+
+  @override
+  String couponLine(String mask, String sum) {
+    return 'Coupon $mask: −$sum som';
+  }
+
+  @override
+  String couponLineLeft(String mask, String sum, int n) {
+    return 'Coupon $mask: −$sum som · uses left: $n';
+  }
+
+  @override
+  String get couponMenu => 'Coupon';
+
+  @override
+  String get couponEnterTitle => 'Discount coupon';
+
+  @override
+  String get couponEnterHint => 'Coupon code (NMC…)';
+
+  @override
+  String get couponApply => 'Apply';
+
+  @override
+  String get couponRemove => 'Remove coupon';
+
+  @override
+  String get couponCartEmpty =>
+      'Add items to the receipt first, then scan the coupon.';
+
+  @override
+  String get couponNoLink =>
+      'No connection to the server: only the server verifies a discount coupon. The coupon was not applied — sell without it or retry when the connection is back.';
+
+  @override
+  String get couponNotFound =>
+      'Coupon not found: there is no such code in the system. The discount was not applied.';
+
+  @override
+  String get couponBlocked =>
+      'The coupon is blocked. The discount was not applied.';
+
+  @override
+  String get couponExpired =>
+      'The coupon has expired. The discount was not applied.';
+
+  @override
+  String get couponExhausted =>
+      'The coupon is fully used: no uses left. The discount was not applied.';
+
+  @override
+  String get couponNotStarted =>
+      'The coupon is not valid yet. The discount was not applied.';
+
+  @override
+  String get couponWrongClient =>
+      'This is another customer\'s personal coupon. The discount was not applied.';
+
+  @override
+  String get couponMinReceipt =>
+      'The receipt total is below this coupon\'s minimum. Add items and apply the coupon again.';
+
+  @override
+  String get couponTooMany =>
+      'Too many wrong codes in a row. Wait a minute and try again.';
+
+  @override
+  String get couponUnknown =>
+      'The server did not accept the coupon. The discount was not applied.';
+
+  @override
+  String get couponPayRefused =>
+      'The coupon was removed from the receipt; the payment was not made.';
+
+  @override
+  String get couponReplacedDiscount =>
+      'The coupon replaced the receipt discount.';
+
+  @override
+  String get couponNoBonus =>
+      'Points cannot be redeemed together with a coupon.';
+
+  @override
+  String get couponHint =>
+      'The server calculates the coupon discount — the receipt total is confirmed after payment.';
+
+  @override
+  String modUpdateApp(String v) {
+    return 'Update the app to $v';
+  }
+
+  @override
+  String get debtPrepayHow => 'How the prepayment was paid';
+
+  @override
+  String get checkPickOne => 'Pick a check from the list on the left';
+
+  @override
+  String get shiftWaitReleaseTitle => 'Send the receipts to the current shift?';
+
+  @override
+  String shiftWaitReleaseBody(int n) {
+    return 'Receipts the server refused for a closed shift: $n. The money is already taken and the receipts are not lost. If you send them now, the server will place them by the time of sale or into the open shift, so cash may land in today\'s Z-report. Credit sales will keep waiting.';
+  }
+
+  @override
+  String get shiftWaitReleaseOk => 'Send to the current shift';
+
+  @override
+  String shiftWaitDebtHeld(int n) {
+    return 'Credit sales waiting for a separate decision: $n. Tap “Decide” in the banner.';
+  }
+
+  @override
+  String shiftWaitDebtBar(int n) {
+    return 'Credit sales waiting for your decision: $n. The server closed their shift, the customer\'s debt is not recorded yet. They do not block closing the shift.';
+  }
+
+  @override
+  String get shiftWaitDebtDecide => 'Decide';
+
+  @override
+  String get shiftWaitDebtTitle => 'Credit sales are waiting for a decision';
+
+  @override
+  String shiftWaitDebtBody(int n) {
+    return 'Credit sales the server did not accept into a closed shift: $n. The goods were handed over, the customer\'s debt is not recorded yet. “Send to the current shift” — the server records them in the open shift or by sale time. “Remove” — the receipt leaves the queue, the customer\'s debt will NOT be recorded, the stock on the phone is restored. Nothing is sent on its own.';
+  }
+
+  @override
+  String get shiftWaitDebtSend => 'Send to the current shift';
+
+  @override
+  String get shiftWaitDebtDrop => 'Remove';
+
+  @override
+  String shiftWaitDebtDropAsk(int n) {
+    return 'Remove credit sales: $n? The customer\'s debt will NOT be recorded, the receipts disappear from the queue. This cannot be undone.';
+  }
+
+  @override
+  String get shiftWaitDebtDropOk => 'Remove receipts';
+
+  @override
+  String get shiftWaitDebtSending => 'Sending… Wait for the result.';
+
+  @override
+  String get shiftWaitDebtSendDone => 'Credit sales were sent.';
+
+  @override
+  String shiftWaitDebtSendStill(int n) {
+    return 'Not all were sent, still waiting: $n. Check the connection and the shift — the receipts are safe.';
+  }
+
+  @override
+  String get shiftWaitDebtNeedShift =>
+      'Open a shift first: credit sales go into the open shift.';
+
+  @override
+  String shiftWaitDebtDropPrepay(String sum) {
+    return 'The prepayment taken ($sum som) stays in the drawer — record it separately.';
+  }
+
+  @override
+  String payDebtMixedUnknown(String cash, String non) {
+    return 'The cash part ($cash som) was accepted. The non-cash part ($non som): outcome unknown — the connection dropped. Check the client\'s remaining debt; you may repeat only the same amount (a repeat is safe).';
+  }
+
+  @override
+  String payDebtSameRecent(String sum, String time) {
+    return 'The same payment of $sum som from this client was already accepted at $time. If it is a double press — cancel.';
+  }
+
+  @override
+  String shiftWaitBar(int n) {
+    return 'Receipts waiting for a shift: $n. The server closed their shift — the receipts and money are safe and will go out after your decision.';
+  }
+
+  @override
+  String closeShiftWaitClosedBody(int n) {
+    return 'The server has already closed the shift itself (for example at midnight). Receipts waiting for a new shift: $n. They are not lost. Open a shift and decide where to send them.';
+  }
+
+  @override
+  String get closeShiftNoShiftBody =>
+      'There is nothing to close: no shift is open. Open a new shift to keep selling.';
+
+  @override
+  String get subTitle => 'Subscription';
+
+  @override
+  String subValidUntil(String date) {
+    return 'Subscription until $date';
+  }
+
+  @override
+  String get subPlan => 'Plan';
+
+  @override
+  String get subTerm => 'Term';
+
+  @override
+  String subMonths(int n) {
+    return '$n mo.';
+  }
+
+  @override
+  String subDiscountBadge(String p) {
+    return '$p % off';
+  }
+
+  @override
+  String subGiftBadge(int n) {
+    return '+$n mo. as a gift';
+  }
+
+  @override
+  String subFeeNote(String price, String fee, String total) {
+    return 'To pay: $price + bank fee $fee (paid by the customer, once per invoice) = $total. The server shows the exact total on the next step.';
+  }
+
+  @override
+  String subFeeNoteShort(String fee) {
+    return 'To pay: the plan price for the chosen term plus the bank fee of $fee. The server shows the exact total on the next step.';
+  }
+
+  @override
+  String get subPayElqr => 'Pay with ELQR';
+
+  @override
+  String subToPay(String amount) {
+    return 'To pay: $amount';
+  }
+
+  @override
+  String subExtend(int total, int months, int gift) {
+    return 'The subscription will be extended by $total months ($months + $gift as a gift)';
+  }
+
+  @override
+  String get subWaiting => 'Waiting for payment…';
+
+  @override
+  String get subProcessing => 'The bank is checking the payment…';
+
+  @override
+  String subTimeLeft(String t) {
+    return 'Time left: $t';
+  }
+
+  @override
+  String get subOpenBank => 'Open the bank app';
+
+  @override
+  String get subCopyLink => 'Copy the link';
+
+  @override
+  String get subLinkCopied => 'Link copied';
+
+  @override
+  String get subCancelInvoice => 'Cancel the invoice';
+
+  @override
+  String get subPaid => 'Paid';
+
+  @override
+  String subPaidUntil(String date) {
+    return 'Subscription extended until $date';
+  }
+
+  @override
+  String get subReceipt => 'The receipt was sent by email';
+
+  @override
+  String get subDone => 'Done';
+
+  @override
+  String get subNewQr => 'New QR';
+
+  @override
+  String get subTryAgain => 'Try again';
+
+  @override
+  String get subExpired => 'The payment time has run out';
+
+  @override
+  String get subCancelled => 'The invoice was cancelled';
+
+  @override
+  String get subFailed => 'Payment failed. No money was charged';
+
+  @override
+  String get subNewQrHint =>
+      'The old QR cannot be reused — create a new invoice.';
+
+  @override
+  String get subRetryHint =>
+      'You can press “Pay with ELQR” again — the invoice will not be duplicated.';
+
+  @override
+  String get subPayMenu => 'Pay for the subscription';
+
+  @override
+  String get subPayMenuHint =>
+      'Renew for 1, 3, 6 or 12 months with a term discount — an ELQR invoice, paid from any banking app.';
+
+  @override
+  String get subNoRights =>
+      'The subscription is paid by the company owner or administrator.';
+
+  @override
+  String get modFreeOnPlan => 'Included in your plan';
+
+  @override
+  String get modUpdateBtn => 'Update the app';
+
+  @override
+  String get srvErrPriceBelowCost =>
+      'The selling price is below cost. The server does not accept it without the “sell below cost” right — raise the price or ask the owner.';
+
+  @override
+  String get srvErrPriceZero =>
+      'The price is 0: the server does not accept it without confirmation.';
+
+  @override
+  String get srvErrBarcodeChecksum =>
+      'The barcode fails the check digit test — check that it was entered correctly.';
+
+  @override
+  String get srvErrReceiptDuplicate =>
+      'An invoice with this number from this supplier already exists. Check the number or do not post the receipt again.';
+
+  @override
+  String get srvErrQuantityBelowMin =>
+      'The quantity is below the minimum for this product. Increase it.';
+
+  @override
+  String get srvErrQuantityStep =>
+      'The quantity does not match this product\'s step. Choose a multiple of the step.';
+
+  @override
+  String get srvErrSaleUnit =>
+      'The sale unit (package) is wrong or the product does not have it. Refresh the product and choose the unit again.';
+
+  @override
+  String get srvErrObjectNotFound =>
+      'The object (site, order) was not found. Refresh the list and choose again.';
+
+  @override
+  String get srvErrCreditLimit =>
+      'The client\'s debt limit is exceeded. Take payment or ask the owner.';
+
+  @override
+  String get srvErrNegativeStock =>
+      'The receipt cannot be deleted: part of its goods has been sold or written off — the stock would go negative.';
+
+  @override
+  String get srvErrHasReturns =>
+      'The receipt cannot be deleted: a return to the supplier has already been made for it.';
+
+  @override
+  String get srvErrDebtPaid =>
+      'The receipt cannot be deleted: payments on its debt have already been made to the supplier.';
+
+  @override
+  String get srvErrVersionRequired =>
+      'The data changed on the server. Refresh the screen and try again.';
+
+  @override
+  String get srvErrReadOnly =>
+      'You do not have the right to edit products (view-only mode). Ask the owner.';
+
+  @override
+  String get srvErrPinInvalid => 'Wrong PIN.';
+
+  @override
+  String get srvErrPinLocked =>
+      'The PIN is locked after wrong attempts. Try again later.';
+
+  @override
+  String get srvErrPinNotSet =>
+      'The PIN is not set — set it in the employee settings.';
+
+  @override
+  String get srvErrSerialSold =>
+      'This serial number has already been sold. Check the number.';
+
+  @override
+  String get srvErrSerialCount =>
+      'The number of serial numbers does not match the line quantity. Enter one per unit.';
+
+  @override
+  String get srvErrSerialDup =>
+      'A serial number repeats within one receipt line. Remove the duplicate.';
+
+  @override
+  String get srvErrSerialLong =>
+      'The serial number is too long. Check the number.';
+
+  @override
+  String get srvErrNotEnoughStock =>
+      'Not enough stock. Reduce the quantity or post a receipt.';
+
+  @override
+  String get srvErrClientOutdated =>
+      'This app version is outdated and the server does not accept it. Update the app — the queue is kept and will be sent after the update.';
+
+  @override
+  String get srvErrBillingUnavailable =>
+      'Paying for the subscription through the app is not yet connected for your company.';
+
+  @override
+  String get srvErrBillingInvalid =>
+      'The subscription term is invalid — choose 1, 3, 6 or 12 months.';
+
+  @override
+  String get srvErrPlanUnknown =>
+      'The server does not know the chosen plan — refresh the screen and choose again.';
+
+  @override
+  String get srvErrTooManyInvoices =>
+      'Too many invoices — wait a moment and try again.';
+
+  @override
+  String get srvErrBankUnavailable =>
+      'The bank is not responding. No money was charged — try creating the invoice again.';
+
+  @override
+  String get srvErrInvoiceFinal =>
+      'This invoice is already closed — create a new one.';
+
+  @override
+  String get pcDefaultName => 'PC';
+
+  @override
+  String get pcSavedTitle => 'Product saved on the PC';
+
+  @override
+  String pcSavedBanner(String pc) {
+    return 'No internet — the product is saved on the PC “$pc”. It will go to the server when the PC gets internet.';
+  }
+
+  @override
+  String get pcStQueued => 'Status: waiting to be sent to the server';
+
+  @override
+  String get pcStSent => 'Status: sent to the server';
+
+  @override
+  String pcStFailed(String error) {
+    return 'Status: the server did not accept it — $error. Fix or remove it on the PC in “Unsent”.';
+  }
+
+  @override
+  String get pcStUnknown =>
+      'Status: the PC does not know this product — it was removed from “Unsent”';
+
+  @override
+  String get pcStNoLink => 'No connection to the PC — status not checked';
+
+  @override
+  String get pcCheckStatus => 'Check status';
+
+  @override
+  String get pcDone => 'Done';
+
+  @override
+  String get pcPhotosSkipped =>
+      'Photos are not sent through the PC — add them later in the product card.';
+
+  @override
+  String get pcSectionTitle => 'Products via the PC';
+
+  @override
+  String get pcSectionHint =>
+      'Products added through the PC without internet. The status updates when the PC is online.';
+
+  @override
+  String get pcRemoveOp => 'Remove from list';
+
+  @override
+  String get pcQtyHint =>
+      'Add the stock with a receipt when the internet is back.';
 }

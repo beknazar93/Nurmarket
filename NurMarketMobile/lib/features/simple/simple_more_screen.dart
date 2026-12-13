@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../marketplace/paid_tool_ui.dart';
 import '../../core/api/server_capabilities.dart';
 import '../../core/mode/mode_provider.dart';
 import '../../core/mode/plan_limit.dart';
@@ -11,6 +12,7 @@ import '../../core/providers.dart';
 import '../../core/sync/outbox_meta.dart';
 import '../../core/util/ui.dart';
 import '../home/phone_request.dart';
+import '../terminal/terminal_mode.dart' show TerminalModeTile;
 
 /// 2026-11-20 (Простой режим): вкладка «Ещё» — товары, долги, чеки, неотправленное, настройки; тариф и «обычный режим».
 /// Здесь же обновляется тариф (при открытии, не чаще раза в 6 часов).
@@ -75,6 +77,7 @@ class _SimpleMoreScreenState extends ConsumerState<SimpleMoreScreen> {
       children: [
         Text(context.t5('Ещё', 'Дагы', 'Yana', 'More', 'Daha'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
+        const Padding(padding: EdgeInsets.only(bottom: 10), child: PaidGraceNotice()), // 2026-12-13: в «Простом режиме» главной нет
         const PhoneRequestBanner(margin: EdgeInsets.only(bottom: 10)), // 2026-12-05 (просьба бэкенда): «укажите номер телефона»
         row(
           'moreStock',
@@ -112,6 +115,7 @@ class _SimpleMoreScreenState extends ConsumerState<SimpleMoreScreen> {
         ),
         row('moreSettings', Icons.settings_outlined, context.l.profileTitle, session?.userName, () => context.push('/profile')),
         const SizedBox(height: 8),
+        const TerminalModeTile(), // 2026-12-13: режим кассы для терминалов (на телефоне неактивен с подсказкой)
         if (mode.plan.present && mode.plan.code.isNotEmpty)
           Container(
             key: const Key('morePlan'),

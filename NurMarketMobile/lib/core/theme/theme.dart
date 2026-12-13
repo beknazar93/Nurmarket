@@ -66,6 +66,9 @@ ThemeData buildTheme({required bool dark}) {
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(fontFamily: 'Montserrat', fontSize: 20, fontWeight: FontWeight.w800, color: p.text),
     ),
+    // 2026-12-11 (живая проверка): заголовки окон были разными — «Скидочный купон» тонкий и крупный, «Открыть смену» / «Закрыть смену?» жирные 18.
+    // Один стиль для всех окон (там, где заголовок задан вручную, он остаётся тем же).
+    dialogTheme: DialogThemeData(titleTextStyle: TextStyle(fontFamily: 'Montserrat', fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
     cardTheme: CardThemeData(
       color: p.panel,
       elevation: 0,

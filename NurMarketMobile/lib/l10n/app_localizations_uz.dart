@@ -2848,6 +2848,28 @@ class AppLocalizationsUz extends AppLocalizations {
   String get payDebtOverCard => 'O\'tkazma bilan — qarzdan ko\'p emas.';
 
   @override
+  String get payDebtMixedNonCash => 'Shundan naqd emas';
+
+  @override
+  String payDebtMixedSplit(String cash, String non) {
+    return 'Naqd: $cash so\'m · naqd emas: $non so\'m';
+  }
+
+  @override
+  String get payDebtMixedBad =>
+      'Naqd emas qism 0 dan katta va umumiy summadan kichik bo\'lishi kerak; umumiy summa qarzdan oshmasligi kerak.';
+
+  @override
+  String payDebtMixedPartial(String sum) {
+    return 'Naqd qism ($sum so\'m) qabul qilindi, naqd emas qism QABUL QILINMADI. Naqdni qayta olmang: qarz qoldig\'i yangilandi, naqd emas qismni alohida to\'lov bilan oling.';
+  }
+
+  @override
+  String payDebtMixedDone(String parts) {
+    return 'Aralash to\'lov qabul qilindi: $parts.';
+  }
+
+  @override
   String receiveNotAccepted(String reason) {
     return 'Kirim server tomonidan qabul qilinmadi: $reason. Yozuv — «Sinxronlash»da.';
   }
@@ -7913,4 +7935,510 @@ class AppLocalizationsUz extends AppLocalizations {
   String phoneReqSavedNotRemoved(String reason) {
     return 'Raqam saqlandi, lekin eslatma olib tashlanmadi — keyinroq «Olib tashlash» tugmasini bosing. $reason';
   }
+
+  @override
+  String shiftAlreadyClosedAuto(String time) {
+    return 'Smena server tomonidan soat $time da allaqachon yopilgan (avtomatik). Yangi sotuvlar uchun yangi smena oching.';
+  }
+
+  @override
+  String shiftAlreadyClosedAt(String time) {
+    return 'Smena soat $time da allaqachon yopilgan.';
+  }
+
+  @override
+  String get shiftAlreadyClosed => 'Smena allaqachon yopilgan.';
+
+  @override
+  String get shiftClosedByServerTitle => 'Smena server tomonidan yopildi';
+
+  @override
+  String get shiftClosedByServerBody =>
+      'To\'lov o\'tkazilmadi: server smenangizni allaqachon yopgan (masalan, yarim tunda). Chek saqlandi — yangi smena ochib, «To\'lash»ni yana bosing.';
+
+  @override
+  String get shiftClosedPayRefreshed =>
+      'Smena serverdan yangilandi. «To\'lash»ni yana bosing.';
+
+  @override
+  String get apiSaleShiftClosedWait =>
+      'Smena server tomonidan yopilgan — chek smena ochilishini kutadi va o\'zi yuboriladi. Pul va chek yo\'qolmadi.';
+
+  @override
+  String couponLine(String mask, String sum) {
+    return 'Kupon $mask: −$sum so\'m';
+  }
+
+  @override
+  String couponLineLeft(String mask, String sum, int n) {
+    return 'Kupon $mask: −$sum so\'m · qolgan qo\'llanish: $n';
+  }
+
+  @override
+  String get couponMenu => 'Kupon';
+
+  @override
+  String get couponEnterTitle => 'Chegirma kuponi';
+
+  @override
+  String get couponEnterHint => 'Kupon kodi (NMC…)';
+
+  @override
+  String get couponApply => 'Qo\'llash';
+
+  @override
+  String get couponRemove => 'Kuponni olib tashlash';
+
+  @override
+  String get couponCartEmpty =>
+      'Avval chekka mahsulot qo\'shing, keyin kuponni skanerlang.';
+
+  @override
+  String get couponNoLink =>
+      'Server bilan aloqa yo\'q: chegirma kuponini faqat server tekshiradi. Kupon qo\'llanmadi — kuponsiz soting yoki aloqa tiklanganda qayta urining.';
+
+  @override
+  String get couponNotFound =>
+      'Kupon topilmadi: tizimda bunday kod yo\'q. Chegirma qo\'llanmadi.';
+
+  @override
+  String get couponBlocked => 'Kupon bloklangan. Chegirma qo\'llanmadi.';
+
+  @override
+  String get couponExpired =>
+      'Kuponning muddati tugagan. Chegirma qo\'llanmadi.';
+
+  @override
+  String get couponExhausted =>
+      'Kupon to\'liq ishlatilgan: qo\'llanish qolmagan. Chegirma qo\'llanmadi.';
+
+  @override
+  String get couponNotStarted =>
+      'Kuponning amal qilish muddati hali boshlanmagan. Chegirma qo\'llanmadi.';
+
+  @override
+  String get couponWrongClient =>
+      'Bu boshqa mijozning shaxsiy kuponi. Chegirma qo\'llanmadi.';
+
+  @override
+  String get couponMinReceipt =>
+      'Chek summasi bu kuponning minimalidan kam. Mahsulot qo\'shib, kuponni qayta qo\'llang.';
+
+  @override
+  String get couponTooMany =>
+      'Ketma-ket juda ko\'p noto\'g\'ri kod. Bir daqiqa kutib, qayta urinib ko\'ring.';
+
+  @override
+  String get couponUnknown =>
+      'Kuponni server qabul qilmadi. Chegirma qo\'llanmadi.';
+
+  @override
+  String get couponPayRefused =>
+      'Kupon chekdan olib tashlandi, to\'lov o\'tkazilmadi.';
+
+  @override
+  String get couponReplacedDiscount => 'Kupon chek chegirmasini almashtirdi.';
+
+  @override
+  String get couponNoBonus => 'Ballarni kupon bilan birga yechib bo\'lmaydi.';
+
+  @override
+  String get couponHint =>
+      'Kupon chegirmasini server hisoblaydi — chek jami to\'lovdan keyin aniqlanadi.';
+
+  @override
+  String modUpdateApp(String v) {
+    return 'Ilovani $v versiyasigacha yangilang';
+  }
+
+  @override
+  String get debtPrepayHow => 'Avans qanday kiritildi';
+
+  @override
+  String get checkPickOne => 'Chapdagi ro\'yxatdan chekni tanlang';
+
+  @override
+  String get shiftWaitReleaseTitle => 'Cheklar joriy smenaga yuborilsinmi?';
+
+  @override
+  String shiftWaitReleaseBody(int n) {
+    return 'Server yopiq smenaga qabul qilmagan cheklar: $n. Pul olingan, cheklar yo\'qolmagan. Hozir yuborsangiz, server ularni sotuv vaqtiga ko\'ra yoki ochiq smenaga qo\'shadi, naqd pul bugungi Z-hisobotga tushishi mumkin. «Qarzga» sotuvlar kutishda qoladi.';
+  }
+
+  @override
+  String get shiftWaitReleaseOk => 'Joriy smenaga yuborish';
+
+  @override
+  String shiftWaitDebtHeld(int n) {
+    return 'Alohida qaror kutayotgan «qarzga» sotuvlar: $n. Plashkadagi «Hal qilish» tugmasini bosing.';
+  }
+
+  @override
+  String shiftWaitDebtBar(int n) {
+    return 'Qaroringizni kutayotgan «qarzga» sotuvlar: $n. Server ularning smenasini yopdi, mijozning qarzi hali yozilmadi. Ular smenani yopishga xalaqit bermaydi.';
+  }
+
+  @override
+  String get shiftWaitDebtDecide => 'Hal qilish';
+
+  @override
+  String get shiftWaitDebtTitle => '«Qarzga» sotuvlar qaror kutmoqda';
+
+  @override
+  String shiftWaitDebtBody(int n) {
+    return 'Server yopilgan smenaga qabul qilmagan «qarzga» sotuvlar: $n. Tovar berilgan, mijozning qarzi hali yozilmadi. «Joriy smenaga yuborish» — server ularni ochiq smenaga yoki sotuv vaqti bo\'yicha yozadi. «Olib tashlash» — chek navbatdan chiqadi, mijozning qarzi YOZILMAYDI, telefondagi tovar qoldig\'i qaytadi. Ular o\'zlari hech narsa yubormaydi.';
+  }
+
+  @override
+  String get shiftWaitDebtSend => 'Joriy smenaga yuborish';
+
+  @override
+  String get shiftWaitDebtDrop => 'Olib tashlash';
+
+  @override
+  String shiftWaitDebtDropAsk(int n) {
+    return '«Qarzga» sotuvlar olib tashlansinmi: $n? Mijozning qarzi YOZILMAYDI, cheklar navbatdan yo\'qoladi. Buni bekor qilib bo\'lmaydi.';
+  }
+
+  @override
+  String get shiftWaitDebtDropOk => 'Cheklarni olib tashlash';
+
+  @override
+  String get shiftWaitDebtSending => 'Yuborilmoqda… Natijani kuting.';
+
+  @override
+  String get shiftWaitDebtSendDone => '«Qarzga» sotuvlar yuborildi.';
+
+  @override
+  String shiftWaitDebtSendStill(int n) {
+    return 'Hammasi yuborilmadi, hali kutmoqda: $n. Aloqa va smenani tekshiring — cheklar yo\'qolmagan.';
+  }
+
+  @override
+  String get shiftWaitDebtNeedShift =>
+      'Avval smenani oching: «qarzga» sotuvlar ochiq smenaga ketadi.';
+
+  @override
+  String shiftWaitDebtDropPrepay(String sum) {
+    return 'Kiritilgan oldindan to\'lov ($sum so\'m) qutida qoladi — uni alohida rasmiylashtiring.';
+  }
+
+  @override
+  String payDebtMixedUnknown(String cash, String non) {
+    return 'Naqd qism ($cash so\'m) qabul qilindi. Naqd emas qism ($non so\'m): natija noma\'lum — aloqa uzildi. Mijozning qarz qoldig\'ini solishtiring; faqat xuddi shu summani takrorlash mumkin (takror xavfsiz).';
+  }
+
+  @override
+  String payDebtSameRecent(String sum, String time) {
+    return 'Bu mijozdan $sum so\'m xuddi shunday to\'lov soat $time da allaqachon qabul qilingan. Takror bosilgan bo\'lsa — bekor qiling.';
+  }
+
+  @override
+  String shiftWaitBar(int n) {
+    return 'Smenani kutayotgan cheklar: $n. Server ularning smenasini yopdi — cheklar va pul yo\'qolmagan, qaror qilingandan keyin yuboriladi.';
+  }
+
+  @override
+  String closeShiftWaitClosedBody(int n) {
+    return 'Server smenani o\'zi yopdi (masalan, yarim tunda). Yangi smenani kutayotgan cheklar: $n. Ular yo\'qolmagan. Smenani oching va bu cheklar qayerga yuborilishini hal qiling.';
+  }
+
+  @override
+  String get closeShiftNoShiftBody =>
+      'Yopadigan narsa yo\'q: ochiq smena yo\'q. Sotuvni davom ettirish uchun yangi smena oching.';
+
+  @override
+  String get subTitle => 'Obuna';
+
+  @override
+  String subValidUntil(String date) {
+    return 'Obuna $date gacha';
+  }
+
+  @override
+  String get subPlan => 'Tarif';
+
+  @override
+  String get subTerm => 'Muddat';
+
+  @override
+  String subMonths(int n) {
+    return '$n oy';
+  }
+
+  @override
+  String subDiscountBadge(String p) {
+    return '$p % chegirma';
+  }
+
+  @override
+  String subGiftBadge(int n) {
+    return '+$n oy sovg\'a';
+  }
+
+  @override
+  String subFeeNote(String price, String fee, String total) {
+    return 'To\'lov: $price + bank komissiyasi $fee (uni mijoz to\'laydi, har bir hisobga bir marta) = $total. Aniq jami summani server keyingi bosqichda ko\'rsatadi.';
+  }
+
+  @override
+  String subFeeNoteShort(String fee) {
+    return 'To\'lov: tanlangan muddat uchun tarif narxi va bank komissiyasi $fee. Aniq jami summani server keyingi bosqichda ko\'rsatadi.';
+  }
+
+  @override
+  String get subPayElqr => 'ELQR orqali to\'lash';
+
+  @override
+  String subToPay(String amount) {
+    return 'To\'lov: $amount';
+  }
+
+  @override
+  String subExtend(int total, int months, int gift) {
+    return 'Obuna $total oyga uzaytiriladi ($months + $gift sovg\'a)';
+  }
+
+  @override
+  String get subWaiting => 'To\'lov kutilmoqda…';
+
+  @override
+  String get subProcessing => 'Bank to\'lovni tekshirmoqda…';
+
+  @override
+  String subTimeLeft(String t) {
+    return 'Qolgan vaqt: $t';
+  }
+
+  @override
+  String get subOpenBank => 'Bankni ochish';
+
+  @override
+  String get subCopyLink => 'Havolani nusxalash';
+
+  @override
+  String get subLinkCopied => 'Havola nusxalandi';
+
+  @override
+  String get subCancelInvoice => 'Hisobni bekor qilish';
+
+  @override
+  String get subPaid => 'To\'landi';
+
+  @override
+  String subPaidUntil(String date) {
+    return 'Obuna $date gacha uzaytirildi';
+  }
+
+  @override
+  String get subReceipt => 'Kvitansiya pochtaga yuborildi';
+
+  @override
+  String get subDone => 'Tayyor';
+
+  @override
+  String get subNewQr => 'Yangi QR';
+
+  @override
+  String get subTryAgain => 'Qayta urinib ko\'ring';
+
+  @override
+  String get subExpired => 'To\'lov vaqti tugadi';
+
+  @override
+  String get subCancelled => 'Hisob bekor qilindi';
+
+  @override
+  String get subFailed => 'To\'lov o\'tmadi. Pul yechilmadi';
+
+  @override
+  String get subNewQrHint =>
+      'Eski QR dan foydalanib bo\'lmaydi — yangi hisob yarating.';
+
+  @override
+  String get subRetryHint =>
+      '«ELQR orqali to\'lash» tugmasini yana bosish mumkin — hisob takrorlanmaydi.';
+
+  @override
+  String get subPayMenu => 'Obunani to\'lash';
+
+  @override
+  String get subPayMenuHint =>
+      '1, 3, 6 yoki 12 oyga muddat chegirmasi bilan uzaytirish — ELQR hisobi, istalgan bank ilovasidan to\'lov.';
+
+  @override
+  String get subNoRights =>
+      'Obunani kompaniya egasi yoki administrator to\'laydi.';
+
+  @override
+  String get modFreeOnPlan => 'Tarifingizga kiradi';
+
+  @override
+  String get modUpdateBtn => 'Ilovani yangilash';
+
+  @override
+  String get srvErrPriceBelowCost =>
+      'Sotuv narxi xarid narxidan past. Server «xarid narxidan past sotish» huquqisiz qabul qilmaydi — narxni oshiring yoki egasiga murojaat qiling.';
+
+  @override
+  String get srvErrPriceZero => 'Narx 0: server tasdiqsiz qabul qilmaydi.';
+
+  @override
+  String get srvErrBarcodeChecksum =>
+      'Shtrixkod nazorat raqami tekshiruvidan o\'tmayapti — to\'g\'ri kiritilganini tekshiring.';
+
+  @override
+  String get srvErrReceiptDuplicate =>
+      'Bu yetkazib beruvchidan bunday raqamli nakladnoy allaqachon bor. Raqamni tekshiring yoki kirimni qayta o\'tkazmang.';
+
+  @override
+  String get srvErrQuantityBelowMin =>
+      'Miqdor bu mahsulot uchun minimaldan kam. Oshiring.';
+
+  @override
+  String get srvErrQuantityStep =>
+      'Miqdor bu mahsulotning qadamiga karrali emas. Qadamga karrali miqdorni tanlang.';
+
+  @override
+  String get srvErrSaleUnit =>
+      'Sotuv birligi (qadoq) noto\'g\'ri tanlangan yoki mahsulotda yo\'q. Mahsulotni yangilab, birlikni qaytadan tanlang.';
+
+  @override
+  String get srvErrObjectNotFound =>
+      'Obyekt (qurilish, buyurtma) topilmadi. Ro\'yxatni yangilab, qaytadan tanlang.';
+
+  @override
+  String get srvErrCreditLimit =>
+      'Mijozning qarz limiti oshdi. To\'lov oling yoki egasiga murojaat qiling.';
+
+  @override
+  String get srvErrNegativeStock =>
+      'Kirimni o\'chirib bo\'lmaydi: undagi tovarning bir qismi sotilgan yoki hisobdan chiqarilgan — qoldiq manfiy bo\'lib qolardi.';
+
+  @override
+  String get srvErrHasReturns =>
+      'Kirimni o\'chirib bo\'lmaydi: u bo\'yicha yetkazib beruvchiga qaytarish allaqachon rasmiylashtirilgan.';
+
+  @override
+  String get srvErrDebtPaid =>
+      'Kirimni o\'chirib bo\'lmaydi: uning qarzi bo\'yicha yetkazib beruvchiga allaqachon to\'langan.';
+
+  @override
+  String get srvErrVersionRequired =>
+      'Serverda ma\'lumot o\'zgardi. Ekranni yangilab, qayta urinib ko\'ring.';
+
+  @override
+  String get srvErrReadOnly =>
+      'Sizda mahsulotlarni o\'zgartirish huquqi yo\'q («faqat ko\'rish» rejimi). Egasiga murojaat qiling.';
+
+  @override
+  String get srvErrPinInvalid => 'PIN noto\'g\'ri.';
+
+  @override
+  String get srvErrPinLocked =>
+      'PIN noto\'g\'ri urinishlardan keyin bloklandi. Keyinroq takrorlang.';
+
+  @override
+  String get srvErrPinNotSet =>
+      'PIN o\'rnatilmagan — uni xodimlar sozlamalarida o\'rnating.';
+
+  @override
+  String get srvErrSerialSold =>
+      'Bu seriya raqami allaqachon sotilgan. Raqamni tekshiring.';
+
+  @override
+  String get srvErrSerialCount =>
+      'Seriya raqamlari soni qatordagi miqdorga mos kelmaydi. Har bir birlikka bittadan kiriting.';
+
+  @override
+  String get srvErrSerialDup =>
+      'Seriya raqami chekning bir qatorida takrorlanmoqda. Takrorni olib tashlang.';
+
+  @override
+  String get srvErrSerialLong => 'Seriya raqami juda uzun. Raqamni tekshiring.';
+
+  @override
+  String get srvErrNotEnoughStock =>
+      'Omborda tovar yetarli emas. Miqdorni kamaytiring yoki kirim qiling.';
+
+  @override
+  String get srvErrClientOutdated =>
+      'Ilovaning bu versiyasi eskirgan, server uni qabul qilmaydi. Ilovani yangilang — navbat saqlandi, yangilangandan keyin yuboriladi.';
+
+  @override
+  String get srvErrBillingUnavailable =>
+      'Obunani ilova orqali to\'lash kompaniyangiz uchun hali ulanmagan.';
+
+  @override
+  String get srvErrBillingInvalid =>
+      'Obuna muddati noto\'g\'ri tanlangan — 1, 3, 6 yoki 12 oy tanlang.';
+
+  @override
+  String get srvErrPlanUnknown =>
+      'Server tanlangan tarifni bilmaydi — ekranni yangilab, qaytadan tanlang.';
+
+  @override
+  String get srvErrTooManyInvoices =>
+      'Hisoblar juda ko\'p — biroz kutib, qaytadan urinib ko\'ring.';
+
+  @override
+  String get srvErrBankUnavailable =>
+      'Bank hozir javob bermayapti. Pul yechilmadi — hisobni yana bir bor yaratib ko\'ring.';
+
+  @override
+  String get srvErrInvoiceFinal =>
+      'Bu hisob allaqachon yopilgan — yangisini yarating.';
+
+  @override
+  String get pcDefaultName => 'PC';
+
+  @override
+  String get pcSavedTitle => 'Tovar kompyuterga saqlandi';
+
+  @override
+  String pcSavedBanner(String pc) {
+    return 'Internet yo\'q — tovar «$pc» kompyuterida saqlandi. Kompyuterda internet paydo bo\'lganda serverga yuboriladi.';
+  }
+
+  @override
+  String get pcStQueued => 'Holati: serverga yuborilishini kutmoqda';
+
+  @override
+  String get pcStSent => 'Holati: serverga yuborildi';
+
+  @override
+  String pcStFailed(String error) {
+    return 'Holati: server qabul qilmadi — $error. Kompyuterda «Yuborilmaganlar»da to\'g\'rilang yoki olib tashlang.';
+  }
+
+  @override
+  String get pcStUnknown =>
+      'Holati: kompyuter bu tovarni bilmaydi — u «Yuborilmaganlar»dan olib tashlangan';
+
+  @override
+  String get pcStNoLink => 'Kompyuter bilan aloqa yo\'q — holat tekshirilmadi';
+
+  @override
+  String get pcCheckStatus => 'Holatni tekshirish';
+
+  @override
+  String get pcDone => 'Tayyor';
+
+  @override
+  String get pcPhotosSkipped =>
+      'Suratlar kompyuter orqali yuborilmaydi — ularni keyinroq tovar kartasiga qo\'shing.';
+
+  @override
+  String get pcSectionTitle => 'Kompyuter orqali tovarlar';
+
+  @override
+  String get pcSectionHint =>
+      'Internetsiz kompyuter orqali qo\'shilgan tovarlar. Kompyuter tarmoqda bo\'lganda holat yangilanadi.';
+
+  @override
+  String get pcRemoveOp => 'Ro\'yxatdan olib tashlash';
+
+  @override
+  String get pcQtyHint =>
+      'Qoldiqni internet paydo bo\'lganda kirim orqali qo\'shasiz.';
 }

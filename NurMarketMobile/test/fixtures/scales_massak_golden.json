@@ -1,0 +1,868 @@
+{
+  "records": [
+    {
+      "id": 7,
+      "code": "7",
+      "price": "123.45",
+      "piece": false,
+      "name": "Сыр Гауда",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": false,
+      "plu": 7,
+      "record": "070000002600182f80000037202020202020202020202020202039300000140900d1fbf020c3e0f3e4e00000",
+      "pluRecord": "070000001300070000000000070000002020202020e8030000",
+      "goodsFrame": "f855ce34008265010001002c00070000002600182f80000037202020202020202020202020202039300000140900d1fbf020c3e0f3e4e00000f876",
+      "pluFrame": "f855ce21008269010001001900070000001300070000000000070000002020202020e803000082fa",
+      "problem": "None",
+      "units": 12345
+    },
+    {
+      "id": 1,
+      "code": "1",
+      "price": "10",
+      "piece": true,
+      "name": "Яйцо",
+      "ingredients": "",
+      "unit": "шт",
+      "tare": 0,
+      "prefix": 0,
+      "shelf": 0,
+      "latin": false,
+      "plu": 1,
+      "record": "0100000026001d3f0100003120202020202020202020202020203f3f202020e8030000010400dfe9f6ee0000",
+      "pluRecord": "010000001300010000000000010000003f3f202020e8030000",
+      "goodsFrame": "f855ce34008265010001002c000100000026001d3f0100003120202020202020202020202020203f3f202020e8030000010400dfe9f6ee0000045b",
+      "pluFrame": "f855ce21008269010001001900010000001300010000000000010000003f3f202020e80300003445",
+      "problem": "None",
+      "units": 1000
+    },
+    {
+      "id": 1,
+      "code": "1",
+      "price": "10",
+      "piece": true,
+      "name": "Яйцо",
+      "ingredients": "",
+      "unit": "pcs",
+      "tare": 0,
+      "prefix": 29,
+      "shelf": 0,
+      "latin": false,
+      "plu": 1,
+      "record": "0100000027001e3f8100003120202020202020202020202020207063732020e8030000011d0400dfe9f6ee0000",
+      "pluRecord": "010000001300010000000000010000007063732020e8030000",
+      "goodsFrame": "f855ce35008265010001002d000100000027001e3f8100003120202020202020202020202020207063732020e8030000011d0400dfe9f6ee00002703",
+      "pluFrame": "f855ce21008269010001001900010000001300010000000000010000007063732020e8030000a692",
+      "problem": "None",
+      "units": 1000
+    },
+    {
+      "id": 12,
+      "code": "12",
+      "price": "0",
+      "piece": false,
+      "name": "Кымыз өрүк ңүө",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": false,
+      "plu": 12,
+      "record": "0c0000002700140f800000313220202020202020202020202020140e00cafbecfbe720eef0f3ea20edf3ee0000",
+      "pluRecord": "0c00000013000c00000000000c0000002020202020e8030000",
+      "goodsFrame": "f855ce35008265010001002d000c0000002700140f800000313220202020202020202020202020140e00cafbecfbe720eef0f3ea20edf3ee0000e5e8",
+      "pluFrame": "f855ce210082690100010019000c00000013000c00000000000c0000002020202020e8030000e621",
+      "problem": "None",
+      "units": 0
+    },
+    {
+      "id": 12,
+      "code": "12",
+      "price": "0.01",
+      "piece": false,
+      "name": "Қымыз Ғылым Ұлан Ҳамза",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": true,
+      "plu": 12,
+      "record": "0c0000003200182f8000003132202020202020202020202020200100000014150051796d797a2047796c796d20556c616e20616d7a610000",
+      "pluRecord": "0c00000013000c00000000000c0000002020202020e8030000",
+      "goodsFrame": "f855ce400082650100010038000c0000003200182f8000003132202020202020202020202020200100000014150051796d797a2047796c796d20556c616e20616d7a610000e2bd",
+      "pluFrame": "f855ce210082690100010019000c00000013000c00000000000c0000002020202020e8030000e621",
+      "problem": "None",
+      "units": 1
+    },
+    {
+      "id": 99999999,
+      "code": "99999999",
+      "price": "999999.99",
+      "piece": false,
+      "name": "Колбаса",
+      "ingredients": "Мясо, соль",
+      "unit": "",
+      "tare": 150,
+      "prefix": 25,
+      "shelf": 14400,
+      "latin": false,
+      "plu": 99999999,
+      "record": "ffe0f5053600206fa00000393939393939393920202020202020ffe0f5059600000040380000190700caeeebe1e0f1e00a00ccfff1ee2c20f1eeebfc",
+      "pluRecord": "ffe0f5051300ffe0f5050000ffe0f5052020202020e8030000",
+      "goodsFrame": "f855ce44008265010001003c00ffe0f5053600206fa00000393939393939393920202020202020ffe0f5059600000040380000190700caeeebe1e0f1e00a00ccfff1ee2c20f1eeebfc460c",
+      "pluFrame": "f855ce21008269010001001900ffe0f5051300ffe0f5050000ffe0f5052020202020e803000005ff",
+      "problem": "None",
+      "units": 99999999
+    },
+    {
+      "id": 5,
+      "code": "000123456789012",
+      "price": "1.005",
+      "piece": false,
+      "name": "Рыба «Форель»",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 4320,
+      "latin": false,
+      "plu": 5,
+      "record": "050000002e001c2fa0000030303031323334353637383930313265000000e0100000140d00d0fbe1e020abd4eef0e5ebfcbb0000",
+      "pluRecord": "050000001300050000000000050000002020202020e8030000",
+      "goodsFrame": "f855ce3c008265010001003400050000002e001c2fa0000030303031323334353637383930313265000000e0100000140d00d0fbe1e020abd4eef0e5ebfcbb0000a4a6",
+      "pluFrame": "f855ce21008269010001001900050000001300050000000000050000002020202020e8030000e3b1",
+      "problem": "None",
+      "units": 101
+    },
+    {
+      "id": 5,
+      "code": "000123456789012",
+      "price": "0.005",
+      "piece": false,
+      "name": "Fish & chips №5",
+      "ingredients": "",
+      "unit": "",
+      "tare": 20,
+      "prefix": 20,
+      "shelf": 1,
+      "latin": true,
+      "plu": 5,
+      "record": "050000003300206fa00000303030313233343536373839303132010000001400000001000000140e0046697368202620636869707320350000",
+      "pluRecord": "050000001300050000000000050000002020202020e8030000",
+      "goodsFrame": "f855ce41008265010001003900050000003300206fa00000303030313233343536373839303132010000001400000001000000140e0046697368202620636869707320350000909d",
+      "pluFrame": "f855ce21008269010001001900050000001300050000000000050000002020202020e8030000e3b1",
+      "problem": "None",
+      "units": 1
+    },
+    {
+      "id": 300,
+      "code": "300",
+      "price": "50",
+      "piece": false,
+      "name": "Ёжик Щука Ъ Ь",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 0,
+      "shelf": 0,
+      "latin": true,
+      "plu": 300,
+      "record": "2c0100002b00172f000000333030202020202020202020202020881300000f00596f7a68696b20536368756b6120200000",
+      "pluRecord": "2c01000013002c01000000002c0100002020202020e8030000",
+      "goodsFrame": "f855ce390082650100010031002c0100002b00172f000000333030202020202020202020202020881300000f00596f7a68696b20536368756b612020000017d6",
+      "pluFrame": "f855ce210082690100010019002c01000013002c01000000002c0100002020202020e8030000cb7d",
+      "problem": "None",
+      "units": 5000
+    },
+    {
+      "id": 301,
+      "code": "301",
+      "price": "50",
+      "piece": false,
+      "name": "Ёжик Щука Ъ Ь",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 0,
+      "shelf": 0,
+      "latin": false,
+      "plu": 301,
+      "record": "2d0100002900172f000000333031202020202020202020202020881300000d00a8e6e8ea20d9f3eae020da20dc0000",
+      "pluRecord": "2d01000013002d01000000002d0100002020202020e8030000",
+      "goodsFrame": "f855ce37008265010001002f002d0100002900172f000000333031202020202020202020202020881300000d00a8e6e8ea20d9f3eae020da20dc0000a359",
+      "pluFrame": "f855ce210082690100010019002d01000013002d01000000002d0100002020202020e80300006bd0",
+      "problem": "None",
+      "units": 5000
+    },
+    {
+      "id": 400,
+      "code": "400",
+      "price": "65535.5",
+      "piece": false,
+      "name": "ЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯ конец",
+      "ingredients": "мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода мука соль вода",
+      "unit": "",
+      "tare": 65535,
+      "prefix": 99,
+      "shelf": 525600,
+      "latin": false,
+      "plu": 400,
+      "record": "900100004a02206fa00000343030202020202020202020202020ceff6300ffff00002005080063fa00dfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdf2b01ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e0",
+      "pluRecord": "900100001300900100000000900100002020202020e8030000",
+      "goodsFrame": "f855ce58028265010001005002900100004a02206fa00000343030202020202020202020202020ceff6300ffff00002005080063fa00dfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdf2b01ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e020ecf3eae020f1eeebfc20e2eee4e03349",
+      "pluFrame": "f855ce21008269010001001900900100001300900100000000900100002020202020e803000041b1",
+      "problem": "None",
+      "units": 6553550
+    },
+    {
+      "id": 401,
+      "code": "401",
+      "price": "70",
+      "piece": false,
+      "name": "^12Сыр|Гауда\r\nкопчёный",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": false,
+      "plu": 401,
+      "record": "910100003200182f800000343031202020202020202020202020581b00001415003132d1fbf02fc3e0f3e4e02020eaeeeff7b8edfbe90000",
+      "pluRecord": "910100001300910100000000910100002020202020e8030000",
+      "goodsFrame": "f855ce40008265010001003800910100003200182f800000343031202020202020202020202020581b00001415003132d1fbf02fc3e0f3e4e02020eaeeeff7b8edfbe90000b0b1",
+      "pluFrame": "f855ce21008269010001001900910100001300910100000000910100002020202020e8030000e11c",
+      "problem": "None",
+      "units": 7000
+    },
+    {
+      "id": 402,
+      "code": "402",
+      "price": "70",
+      "piece": false,
+      "name": "Эмодзи \uD83D\uDE00 тест",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": false,
+      "plu": 402,
+      "record": "920100002b00182f800000343032202020202020202020202020581b0000140e00ddeceee4e7e8203f3f20f2e5f1f20000",
+      "pluRecord": "920100001300920100000000920100002020202020e8030000",
+      "goodsFrame": "f855ce39008265010001003100920100002b00182f800000343032202020202020202020202020581b0000140e00ddeceee4e7e8203f3f20f2e5f1f20000e040",
+      "pluFrame": "f855ce21008269010001001900920100001300920100000000920100002020202020e803000020fa",
+      "problem": "None",
+      "units": 7000
+    },
+    {
+      "id": 403,
+      "code": "403",
+      "price": "80",
+      "piece": true,
+      "name": "Конфета",
+      "ingredients": "",
+      "unit": "кг",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": false,
+      "plu": 403,
+      "record": "930100002a001e3f8100003430332020202020202020202020203f3f202020401f000001140700caeeedf4e5f2e00000",
+      "pluRecord": "930100001300930100000000930100003f3f202020e8030000",
+      "goodsFrame": "f855ce38008265010001003000930100002a001e3f8100003430332020202020202020202020203f3f202020401f000001140700caeeedf4e5f2e00000c49b",
+      "pluFrame": "f855ce21008269010001001900930100001300930100000000930100003f3f202020e80300009535",
+      "problem": "None",
+      "units": 8000
+    },
+    {
+      "id": 404,
+      "code": "404",
+      "price": "80",
+      "piece": true,
+      "name": "Конфета",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": false,
+      "plu": 404,
+      "record": "940100002500192f810000343034202020202020202020202020401f000001140700caeeedf4e5f2e00000",
+      "pluRecord": "940100001300940100000000940100002020202020e8030000",
+      "goodsFrame": "f855ce33008265010001002b00940100002500192f810000343034202020202020202020202020401f000001140700caeeedf4e5f2e0000027f2",
+      "pluFrame": "f855ce21008269010001001900940100001300940100000000940100002020202020e80300008327",
+      "problem": "None",
+      "units": 8000
+    },
+    {
+      "id": 405,
+      "code": "405",
+      "price": "80",
+      "piece": true,
+      "name": "Конфета",
+      "ingredients": "",
+      "unit": "кг",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": false,
+      "plu": 281474976710655,
+      "record": "950100002a001e3f8100003430352020202020202020202020203f3f202020401f000001140700caeeedf4e5f2e00000",
+      "pluRecord": "950100001300ffffffffffff950100003f3f202020e8030000",
+      "goodsFrame": "f855ce38008265010001003000950100002a001e3f8100003430352020202020202020202020203f3f202020401f000001140700caeeedf4e5f2e000001a45",
+      "pluFrame": "f855ce21008269010001001900950100001300ffffffffffff950100003f3f202020e8030000525c",
+      "problem": "None",
+      "units": 8000
+    },
+    {
+      "id": 406,
+      "code": "406",
+      "price": "80",
+      "piece": true,
+      "name": "Конфета",
+      "ingredients": "",
+      "unit": "",
+      "tare": 0,
+      "prefix": 20,
+      "shelf": 0,
+      "latin": false,
+      "plu": 123456,
+      "record": "960100002500192f810000343036202020202020202020202020401f000001140700caeeedf4e5f2e00000",
+      "pluRecord": "96010000130040e201000000960100002020202020e8030000",
+      "goodsFrame": "f855ce33008265010001002b00960100002500192f810000343036202020202020202020202020401f000001140700caeeedf4e5f2e00000eeda",
+      "pluFrame": "f855ce2100826901000100190096010000130040e201000000960100002020202020e80300005f1c",
+      "problem": "None",
+      "units": 8000
+    }
+  ],
+  "validate": [
+    {
+      "id": 7,
+      "code": "7",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "None",
+      "units": 1000
+    },
+    {
+      "id": 0,
+      "code": "7",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadId",
+      "units": 1000
+    },
+    {
+      "id": 1,
+      "code": "7",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "None",
+      "units": 1000
+    },
+    {
+      "id": 99999999,
+      "code": "7",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "None",
+      "units": 1000
+    },
+    {
+      "id": 100000000,
+      "code": "7",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadId",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadCode",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": " ",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadCode",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "123456789012345",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "None",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "1234567890123456",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadCode",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "а1",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadCode",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "a b",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "None",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "-1",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadPrice",
+      "units": -100
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "999999.99",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "None",
+      "units": 99999999
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "1000000",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadPrice",
+      "units": 100000000
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "1000000.00",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadPrice",
+      "units": 100000000
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "999999.994",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "None",
+      "units": 99999999
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "999999.995",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadPrice",
+      "units": 100000000
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "99999999.99",
+      "name": "Сыр",
+      "prefix": 0,
+      "problem": "BadPrice",
+      "units": 9999999999
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "10",
+      "name": " ",
+      "prefix": 0,
+      "problem": "EmptyName",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "10",
+      "name": "",
+      "prefix": 0,
+      "problem": "EmptyName",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": -1,
+      "problem": "BadPrefix",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 99,
+      "problem": "None",
+      "units": 1000
+    },
+    {
+      "id": 7,
+      "code": "7",
+      "price": "10",
+      "name": "Сыр",
+      "prefix": 100,
+      "problem": "BadPrefix",
+      "units": 1000
+    }
+  ],
+  "texts": [
+    {
+      "text": "^Сыр|Гауда",
+      "clean50": "Сыр/Гауда",
+      "clean5": "Сыр/Г",
+      "cp1251": "5ed1fbf07cc3e0f3e4e0",
+      "latin": "5e5379727c4761756461"
+    },
+    {
+      "text": "  пробелы  ",
+      "clean50": "пробелы",
+      "clean5": "пробе",
+      "cp1251": "2020eff0eee1e5ebfb2020",
+      "latin": "202070726f62656c792020"
+    },
+    {
+      "text": "Қымыз өрүк",
+      "clean50": "Қымыз өрүк",
+      "clean5": "Қымыз",
+      "cp1251": "cafbecfbe720eef0f3ea",
+      "latin": "51796d797a206f72756b"
+    },
+    {
+      "text": "Ң ң Ү ү Ө ө Ғ ғ Қ қ Ұ ұ Ҳ ҳ Һ һ",
+      "clean50": "Ң ң Ү ү Ө ө Ғ ғ Қ қ Ұ ұ Ҳ ҳ Һ һ",
+      "clean5": "Ң ң Ү",
+      "cp1251": "cd20ed20d320f320ce20ee20c320e320ca20ea20d320f320d520f5203f203f",
+      "latin": "4e67206e6720552075204f206f204720672051207120552075202020482068"
+    },
+    {
+      "text": "abc ABC 123 ~!",
+      "clean50": "abc ABC 123 ~!",
+      "clean5": "abc A",
+      "cp1251": "6162632041424320313233207e21",
+      "latin": "6162632041424320313233207e21"
+    },
+    {
+      "text": "Щи Ёж Ъ Ь Ы",
+      "clean50": "Щи Ёж Ъ Ь Ы",
+      "clean5": "Щи Ёж",
+      "cp1251": "d9e820a8e620da20dc20db",
+      "latin": "5363686920596f7a6820202059"
+    },
+    {
+      "text": "Привет\tмир",
+      "clean50": "Привет\tмир",
+      "clean5": "Приве",
+      "cp1251": "cff0e8e2e5f209ece8f0",
+      "latin": "5072697665746d6972"
+    },
+    {
+      "text": "tab\u00A0nbsp",
+      "clean50": "tab\u00A0nbsp",
+      "clean5": "tab\u00A0n",
+      "cp1251": "746162a06e627370",
+      "latin": "7461626e627370"
+    },
+    {
+      "text": "\uD83D\uDE00",
+      "clean50": "\uD83D\uDE00",
+      "clean5": "\uD83D\uDE00",
+      "cp1251": "3f3f",
+      "latin": ""
+    },
+    {
+      "text": "€ ™ — «»",
+      "clean50": "€ ™ — «»",
+      "clean5": "€ ™ —",
+      "cp1251": "882099209720abbb",
+      "latin": "202020"
+    },
+    {
+      "text": "",
+      "clean50": "",
+      "clean5": "",
+      "cp1251": "",
+      "latin": ""
+    },
+    {
+      "text": "ЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯ конец",
+      "clean50": "ЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯЯ",
+      "clean5": "",
+      "cp1251": "dfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdf",
+      "latin": "5961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961596159615961"
+    }
+  ],
+  "frames": [
+    {
+      "hex": "f855ce0100a0a000",
+      "state": "Ok",
+      "used": 8,
+      "command": 160,
+      "data": "",
+      "rebuilt": "f855ce0100a0a000",
+      "crc": 160
+    },
+    {
+      "hex": "f855ce0700100000000001015b05",
+      "state": "Ok",
+      "used": 14,
+      "command": 16,
+      "data": "000000000101",
+      "rebuilt": "f855ce0700100000000001015b05",
+      "crc": 1371
+    },
+    {
+      "hex": "f855ce020091040491",
+      "state": "Ok",
+      "used": 9,
+      "command": 145,
+      "data": "04",
+      "rebuilt": "f855ce020091040491",
+      "crc": 37124
+    },
+    {
+      "hex": "f855ce0100515100",
+      "state": "Ok",
+      "used": 8,
+      "command": 81,
+      "data": "",
+      "rebuilt": "f855ce0100515100",
+      "crc": 81
+    },
+    {
+      "hex": "f855ce0100000000",
+      "state": "Ok",
+      "used": 8,
+      "command": 0,
+      "data": "",
+      "rebuilt": "f855ce0100000000",
+      "crc": 0
+    },
+    {
+      "hex": "f855ce1b00010200001529fb004e220001040000000000000000000000000000134d",
+      "state": "Ok",
+      "used": 34,
+      "command": 1,
+      "data": "0200001529fb004e220001040000000000000000000000000000",
+      "rebuilt": "f855ce1b00010200001529fb004e220001040000000000000000000000000000134d",
+      "crc": 19731
+    },
+    {
+      "hex": "f855ce0100909000",
+      "state": "Ok",
+      "used": 8,
+      "command": 144,
+      "data": "",
+      "rebuilt": "f855ce0100909000",
+      "crc": 144
+    },
+    {
+      "hex": "f855ce050050fb004e22d7df",
+      "state": "Ok",
+      "used": 12,
+      "command": 80,
+      "data": "fb004e22",
+      "rebuilt": "f855ce050050fb004e22d7df",
+      "crc": 57303
+    },
+    {
+      "hex": "f855ce0100232300",
+      "state": "Ok",
+      "used": 8,
+      "command": 35,
+      "data": "",
+      "rebuilt": "f855ce0100232300",
+      "crc": 35
+    },
+    {
+      "hex": "f855ce090024e80300000101000088e4",
+      "state": "Ok",
+      "used": 16,
+      "command": 36,
+      "data": "e803000001010000",
+      "rebuilt": "f855ce090024e80300000101000088e4",
+      "crc": 58504
+    }
+  ],
+  "broken": [
+    {
+      "hex": "f855ce050050fb004e22d7de",
+      "state": "BadCrc",
+      "consumed": 12,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "f855ce050050",
+      "state": "NeedMore",
+      "consumed": 0,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "0011f855ce0100515100",
+      "state": "BadHeader",
+      "consumed": 2,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "f8",
+      "state": "NeedMore",
+      "consumed": 0,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "f855",
+      "state": "NeedMore",
+      "consumed": 0,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "f855ce",
+      "state": "NeedMore",
+      "consumed": 0,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "f855ce01",
+      "state": "NeedMore",
+      "consumed": 0,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "f855ce00000000",
+      "state": "BadHeader",
+      "consumed": 3,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "f855ceffff00",
+      "state": "BadHeader",
+      "consumed": 3,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "112233",
+      "state": "BadHeader",
+      "consumed": 3,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "aaf8f855",
+      "state": "BadHeader",
+      "consumed": 1,
+      "command": -1,
+      "data": ""
+    },
+    {
+      "hex": "f855ce0100a0a000f855ce0100515100",
+      "state": "Ok",
+      "consumed": 8,
+      "command": 160,
+      "data": ""
+    }
+  ],
+  "weights": [
+    {
+      "data": "e80300000101",
+      "kg": 1,
+      "stable": true
+    },
+    {
+      "data": "e80300000000",
+      "kg": 0.1,
+      "stable": false
+    },
+    {
+      "data": "e80300000201",
+      "kg": 10,
+      "stable": true
+    },
+    {
+      "data": "e80300000300",
+      "kg": 100,
+      "stable": false
+    },
+    {
+      "data": "e80300000401",
+      "kg": 1000,
+      "stable": true
+    },
+    {
+      "data": "e80300000701",
+      "kg": 1,
+      "stable": true
+    },
+    {
+      "data": "18fcffff0101",
+      "kg": -1,
+      "stable": true
+    },
+    {
+      "data": "000000000101",
+      "kg": 0,
+      "stable": true
+    }
+  ],
+  "other": {
+    "getDeviceId": "f855ce0100909000",
+    "getStatus": "f855ce0100808000",
+    "getWeight": "f855ce0100a0a000",
+    "setWorkMode": "f855ce020091040491",
+    "dfile": "f855ce0b00826501000100030001020391e5",
+    "dfileEmpty": "f855ce0800826901000100000045ab",
+    "frame0x42": "f855ce06004265010001005ec1"
+  }
+}

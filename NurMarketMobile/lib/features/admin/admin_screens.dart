@@ -26,6 +26,7 @@ import '../scan/repeat_scan_guard.dart';
 import '../stock/product_delete.dart';
 import '../stock/product_edit.dart';
 import '../marketplace/marketplace_strings.dart' show Ms;
+import '../marketplace/paid_tool_ui.dart';
 
 final adminRepoProvider = Provider((ref) => AdminRepository(ref.watch(apiProvider), ref.watch(databaseProvider)));
 
@@ -183,7 +184,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => context.push(x.$3),
+        onTap: () => openGated(context, x.$3), // 2026-12-13: платный раздел без модуля — окно «подключается отдельно»
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
           child: Column(
@@ -196,12 +197,15 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                 child: Icon(x.$1, color: context.pal.action, size: 22),
               ),
               const SizedBox(height: 8),
-              Text(
-                x.$2,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+              PaidLockLabel(
+                route: x.$3,
+                child: Text(
+                  x.$2,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
               ),
             ],
           ),
@@ -210,11 +214,12 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
     );
     return Scaffold(
       appBar: ScreenTitle(l.admin, subtitle: s?.companyName),
-      body: RefreshIndicator(
+      body: MaxWidthBody(child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
+            const PaidGraceNotice(), // 2026-12-13: «функции ещё работают до …» — только владельцу и администратору
             // 2026-10-26 (живой аудит, П10): ряд плиток одной высоты; «Заканчиваются» + число (раньше число было и в подписи, и в значении).
             IntrinsicHeight(
               child: Row(
@@ -300,7 +305,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -1260,7 +1265,7 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     final l = context.l;
     return Scaffold(
       appBar: ScreenTitle(l.clientsBonuses),
-      body: Column(
+      body: MaxWidthBody(child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1333,7 +1338,7 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                   ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

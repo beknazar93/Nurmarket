@@ -7,14 +7,17 @@ import '../../core/ai/assistant/tool_registry.dart' show ToolStatus;
 import '../../core/api/api_client.dart';
 import '../../core/providers.dart';
 import '../../core/sync/outbox_meta.dart';
+import '../../core/sync/sync_service.dart' show SyncService;
 import '../../core/theme/tokens.dart';
 import '../../core/util/ui.dart';
 import '../ops/ops_repository.dart' show OpsRepository;
 import '../ops/tape_doc.dart';
 import '../sale/sale_screen.dart' show clearCartAudited;
+import '../home/home_screen.dart' show openShiftFlow;
 import 'shift_doc.dart';
 import 'shift_infographic.dart';
 import 'shift_repository.dart';
+import 'shift_waiting.dart';
 
 /// Закрыть смену (Т18): итоги смены, «должно быть в кассе», пересчёт наличных.
 /// Неотправленные чеки сначала уходят на сервер — иначе их не будет в отчёте смены.
@@ -85,8 +88,45 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
     final me = OutboxMeta.ownerOf(ref.read(sessionProvider));
     final legacy = await db.getSetting(OutboxMeta.legacyOwnerSetting);
     final rows = await (db.select(db.outbox)..where((o) => o.status.isIn(const ['pending', 'failed']))).get();
-    final mine = rows.where((r) => OutboxMeta.belongsTo(r, me, legacyOwner: legacy));
+    // 2026-12-11 (аудит раунда 4, У-1): продажи «в долг», которые сервер не принял в закрытую смену, ждут решения кассира и закрытие смены НЕ блокируют
+    // (раньше новую смену нельзя было закрыть никогда); они остаются в плашке «ждут решения» ([ShiftWaitingBar])
+    final sync = ref.read(syncProvider);
+    await sync.restoreWaiting(); // 2026-12-11 (ревью денег, п. 6): после перезапуска списки ждущих — из базы, а не пустые до прохода очереди
+    final debts = sync.debtWaitingIds;
+    // 2026-12-11 (ревью денег, п. 1): бонус клиента, привязанный к ждущему долговому чеку, тоже не считается неотправленным (уйдёт после чека или снимется вместе с ним)
+    final mine = rows.where((r) => OutboxMeta.belongsTo(r, me, legacyOwner: legacy) && !(r.status == 'pending' && (debts.contains(r.id) || debts.contains(SyncService.bonusAfter(r)))));
     return (mine.where((r) => r.status == 'pending').length, mine.where((r) => r.status == 'failed' && r.kind == 'sale').length);
+  }
+
+  /// 2026-12-11 (блокер №1): чеки ждут смену. Смена перечитывается с сервера; закрыта сервером — окно «Смена закрыта сервером» с кнопкой «Открыть смену»
+  /// (после открытия — предложение отправить чеки в неё); открыта — пауза у ждущих чеков снимается (ещё одна попытка), остаток — предложение «Отправить в текущую смену».
+  Future<void> _resolveShiftWaiting() async {
+    final l = context.l;
+    final sync = ref.read(syncProvider);
+    await ref.read(shiftProvider.notifier).refresh();
+    if (!mounted) return;
+    final st = ref.read(shiftProvider);
+    if (st.cached) return; // связи с сервером нет — смену не проверить, остаётся обычное «чеки ждут отправки»
+    if (st.shift == null) {
+      final n = sync.plainWaitingCount;
+      final open = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(l.shiftClosedByServerTitle),
+          content: Text(l.closeShiftWaitClosedBody(n)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.cancel)),
+            FilledButton(key: const Key('closeShiftOpenNewDialog'), onPressed: () => Navigator.pop(c, true), child: Text(l.openShift)),
+          ],
+        ),
+      );
+      if (open != true || !mounted) return;
+      await openShiftFlow(context, ref);
+      if (!mounted || !ref.read(shiftProvider).isOpen) return;
+    }
+    await sync.retryShiftWaitingNow();
+    if (!mounted || sync.plainWaitingCount == 0) return;
+    await offerShiftWaitingRelease(context, ref);
   }
 
   /// 2026-11-05 (аудит №4, М6-24, паритет с кассой KindShiftClose): в чеке остались позиции — смена закрывается только после выбора:
@@ -137,10 +177,23 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
     try {
       // 2026-10-29 (аудит мобилки, п. 4): только очередь чеков, без каталога — и ждём уже идущий проход, а не выходим из него.
       await ref.read(syncProvider).runQueue();
-      final (pending, failed) = await _queueCounts();
+      var (pending, failed) = await _queueCounts();
+      // 2026-12-11 (аудит 11.12, блокер №1): чеки ждут смену, потому что сервер её уже закрыл (полночь, 24 часа) — раньше «закрыть смену» упиралось
+      // в «чеки ждут отправки» без выхода. Теперь смена перечитывается: закрыта сервером — «Открыть смену»; открыта — предложение отправить чеки в неё.
+      if (pending > 0 && ref.read(syncProvider).plainWaitingCount > 0) {
+        await _resolveShiftWaiting();
+        if (!mounted) return;
+        (pending, failed) = await _queueCounts();
+        if (ref.read(shiftProvider).shift == null) {
+          _aiSink.report(HandleOutcome.error(l.shiftClosedByServerTitle));
+          return; // смены больше нет — закрывать нечего
+        }
+      }
       if (pending > 0) {
-        if (mounted) toast(context, l.closeShiftPending(pending), error: true);
-        _aiSink.report(HandleOutcome.error(l.closeShiftPending(pending)));
+        final waiting = ref.read(syncProvider).plainWaitingCount;
+        final text = waiting > 0 ? l.shiftWaitBar(waiting) : l.closeShiftPending(pending);
+        if (mounted) toast(context, text, error: true);
+        _aiSink.report(HandleOutcome.error(text));
         return;
       }
       if (failed > 0) {
@@ -179,17 +232,18 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
             );
       if (ok != true) return;
       if (!mounted || !await _applyOpenCart(cartChoice)) return;
-      await ref.read(shiftProvider.notifier).close(counted);
-      _aiSink.report(HandleOutcome.ok({'counted': counted ?? 0.0}));
+      final res = await ref.read(shiftProvider.notifier).close(counted);
+      _aiSink.report(HandleOutcome.ok({'counted': counted ?? 0.0, if (res.closedByServer) 'closed_by_server': true}));
       if (!mounted) return;
-      toast(context, l.shiftClosedOk);
+      // 2026-12-10 (коды смены сервера, П0): сервер уже закрыл смену сам — это не ошибка, а понятное сообщение со временем
+      toast(context, res.closedByServer ? _serverClosedText(context, res) : l.shiftClosedOk);
       // Z-итог — документ закрытой смены с печатью (смена уже закрыта: «Назад» и «Готово» ведут на главную).
       // 2026-10-26 (приёмка 1.18.6, Б-1): раньше документ подменял этот экран через pushReplacement, а «Готово» вызывало
       // c.go('/home') — go_router уже считал адрес «/home» и ничего не менял, а PopScope(canPop: false) глушил «Назад»:
       // кассир оставался заперт. Теперь документ открывается ПОВЕРХ этого экрана, «Готово» и «Назад» просто закрывают его
       // (явный pop), а после закрытия мы сами уходим на «Главную» — этот экран остаётся под документом и убирается вместе с ним.
       if (shift != null && bd != null) {
-        final doc = shiftTapeDoc(l, ref.read(sessionProvider), shift, bd, z: true, counted: counted, closedAt: DateTime.now());
+        final doc = shiftTapeDoc(l, ref.read(sessionProvider), shift, bd, z: true, counted: counted, closedAt: res.closedAt ?? DateTime.now());
         final router = GoRouter.of(context);
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -207,6 +261,14 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// 2026-12-10: «Смена уже закрыта сервером в 00:00» — для автозакрытия и для смены, закрытой где-то ещё (с временем, если сервер его прислал).
+  String _serverClosedText(BuildContext context, ShiftCloseResult r) {
+    final l = context.l;
+    final t = r.closedAt == null ? null : TimeOfDay.fromDateTime(r.closedAt!).format(context);
+    if (r.auto) return l.shiftAlreadyClosedAuto(t ?? '00:00');
+    return t == null ? l.shiftAlreadyClosed : l.shiftAlreadyClosedAt(t);
   }
 
   /// X-отчёт — итоги смены без закрытия (свежие с сервера), как на кассе ПК; отдельный экран-«лента» с печатью и PDF.
@@ -249,11 +311,31 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
         l.closeShift,
         subtitle: opened == null ? null : l.sinceChecks(TimeOfDay.fromDateTime(opened).format(context), shift?.salesCount ?? 0),
       ),
-      body: ListView(
+      body: MaxWidthBody(
+        child: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           if (_bdLoading) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
+          // 2026-12-11 (блокер №1): сервер уже закрыл смену — кнопка «Открыть смену» прямо здесь; ждущие чеки показываются счётчиком
+          if (shift == null && !ref.watch(shiftProvider).loading) ...[
+            Panel(
+              key: const Key('closeShiftServerClosed'),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.shiftClosedByServerTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  const SizedBox(height: 6),
+                  Text(l.closeShiftNoShiftBody, style: TextStyle(color: pal.textSoft, fontSize: 13)),
+                  const SizedBox(height: 10),
+                  FilledButton(key: const Key('closeShiftOpenNew'), onPressed: _busy ? null : () => openShiftFlow(context, ref), child: Text(l.openShift)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          const ShiftWaitingBar(margin: EdgeInsets.only(bottom: 12)),
           // 2026-10-26 (приёмка 1.18.6, С-3н): поле «Пересчитано в кассе» было ниже сгиба (на 411×731 dp его не видно без прокрутки,
           // а закреплённая кнопка закрывала смену без пересчёта) — теперь оно стоит первым, итоги смены ниже.
           Container(
@@ -286,8 +368,9 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
                   textInputAction: TextInputAction.done,
                   // Поле прокручивается над клавиатурой вместе с подсказкой и кнопкой под ним.
                   scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 220),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: T.text),
-                  decoration: InputDecoration(hintText: l.howMuchInDrawer, fillColor: Colors.white),
+                  // 2026-12-11 (живая проверка): в тёмной теме поле пересчёта оставалось белым — теперь цвет темы (светлая тема — как было)
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: pal.dark ? pal.text : T.text),
+                  decoration: InputDecoration(hintText: l.howMuchInDrawer, fillColor: pal.dark ? pal.window : Colors.white),
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 8),
@@ -317,10 +400,14 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
           if (kb) ...[const SizedBox(height: 12), closeButton],
         ],
       ),
+      ),
       bottomNavigationBar: kb
           ? null
           : SafeArea(
-              child: Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 12), child: closeButton),
+              child: MaxWidthBody(
+                shrinkHeight: true,
+                child: Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 12), child: closeButton),
+              ),
             ),
     );
   }

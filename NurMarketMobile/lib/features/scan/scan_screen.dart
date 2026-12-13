@@ -16,6 +16,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/util/ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../sale/sale_screen.dart';
+import '../payment/coupons.dart';
 import 'barcode_lookup.dart';
 import 'code_lookup.dart';
 import 'scale_label_flow.dart';
@@ -32,6 +33,7 @@ import 'smart_camera.dart';
 import '../checks/checks_screen.dart' show openCheckByQr;
 import '../checks/check_lookup.dart';
 import '../stock/part_photo.dart';
+import '../marketplace/paid_tool_ui.dart';
 
 import 'weigh_camera.dart';
 
@@ -114,7 +116,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> with WidgetsBindingObse
     if (!mounted || _modeTouched || saved == null) return;
     if (saved == ScanModeMemory.kassa) {
       if (KassaLink.supported && !_kassa) _toggleKassa();
-    } else if (saved == ScanMode.price.name) {
+    } else if (saved == ScanMode.price.name && PaidTools.isOpen(PaidTool.priceCheck)) { // 2026-12-13: «Проверка цены» закрыта — запомненный режим «Цена» не включается
       setState(() => _mode = ScanMode.price);
     }
   }
@@ -363,6 +365,20 @@ class _ScanScreenState extends ConsumerState<ScanScreen> with WidgetsBindingObse
       // 2026-10-26 (живой аудит, П7): штрихкод упаковки прибавляет всю упаковку — в подсказке то же число, что запишет приёмка
       _popups.currentState?.add(p == null ? '+1 · $code' : '+${qtyText(hit!.qty ?? 1)} ${p.name}', color: p == null ? T.warn : T.success);
       if (mounted) setState(() {});
+      return;
+    }
+    // 2026-12-10 (П1, купоны): код купона (NMC…) — не товар: проверяется на сервере и применяется к открытому чеку
+    if (looksLikeCoupon(code)) {
+      HapticFeedback.mediumImpact();
+      final done = await applyCouponCode(context, ref, code);
+      if (done) {
+        Beep.ok();
+        _frame.currentState?.success();
+      } else {
+        Beep.error();
+        _frame.currentState?.fail();
+      }
+      _repeat.seen(code, DateTime.now());
       return;
     }
     // 2026-11-28 (П1): QR чека (ссылка на красивый чек https://app.nurcrm.kg/r/…) — не товар: открыть карточку этого чека
@@ -1009,6 +1025,11 @@ class ScanModeSelect extends StatelessWidget {
       ),
     );
     if (picked == null || !context.mounted) return;
+    // 2026-12-13: «Проверка цены» — модуль «Касса Плюс» (как на кассе ПК); закрыто — окно «подключается отдельно», режим не меняется
+    if (picked.mode == ScanMode.price && PaidTools.isLocked(PaidTool.priceCheck)) {
+      await showToolLockedDialog(context, PaidTool.priceCheck);
+      return;
+    }
     if (picked == ScanChoice.kassa) {
       onKassa();
     } else {
@@ -1110,7 +1131,10 @@ class _ScanModeSheet extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(c.label(l), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: pal.text)),
+                                  // 2026-12-13: замок у закрытой «Проверки цены»
+                                  c == ScanChoice.price
+                                      ? PaidLockLabel(route: '/scan?mode=price', child: Text(c.label(l), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: pal.text)))
+                                      : Text(c.label(l), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: pal.text)),
                                   Text(c.sub(l), style: TextStyle(fontSize: 13, color: pal.textSoft)),
                                 ],
                               ),

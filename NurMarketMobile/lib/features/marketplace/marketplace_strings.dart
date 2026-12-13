@@ -58,6 +58,13 @@ class Ms {
   }
 
   static String priceTbd(BuildContext c) => c.t5('Цена уточняется', 'Баасы тактала элек', 'Narx aniqlanmoqda', 'Price to be confirmed', 'Fiyat belirleniyor');
+  static String sphereNotChosen(BuildContext c) => c.t5(
+    'Сфера магазина не выбрана. Выберите её в кассе или в программе владельца (Настройки → Сфера магазина) — здесь появятся функции вашей сферы.',
+    'Дүкөндүн чөйрөсү тандалган эмес. Аны кассадан же ээсинин программасынан тандаңыз (Жөндөөлөр → Дүкөндүн чөйрөсү) — бул жерде чөйрөңүздүн функциялары чыгат.',
+    "Do'kon sohasi tanlanmagan. Uni kassada yoki egasi dasturida tanlang (Sozlamalar → Do'kon sohasi) — bu yerda sohangiz funksiyalari paydo bo'ladi.",
+    'The store sphere is not chosen. Pick it in the POS or the owner app (Settings → Store sphere) — your sphere\'s features will appear here.',
+    'Mağaza alanı seçilmedi. Kasada veya sahip programında seçin (Ayarlar → Mağaza alanı) — alanınızın işlevleri burada görünecek.',
+  );
   static String yourSphere(BuildContext c) => c.t5('ваша сфера', 'сиздин чөйрө', 'sizning sohangiz', 'your sphere', 'alanınız');
   static String offline(BuildContext c) => c.t5(
     'Нет связи — показаны сохранённые данные. Включать и выключать функции можно, когда появится интернет.',
@@ -226,6 +233,7 @@ class Ms {
         return c.t5('Этот сервер пока не умеет менять функции.', 'Бул сервер функцияларды азырынча өзгөртө албайт.', "Bu server funksiyalarni hali o'zgartira olmaydi.", 'This server cannot change features yet.', 'Bu sunucu henüz özellikleri değiştiremiyor.');
       case MpChange.ok:
       case MpChange.failed:
+      case MpChange.paymentRequired: // 2026-12-13: оплата по QR недоступна — прежний текст сервера
         return (r.detail != null && r.detail!.trim().isNotEmpty)
             ? r.detail!
             : c.t5('Не удалось изменить функцию. Повторите позже.', 'Функцияны өзгөртүү мүмкүн болбоду. Кийинчерээк аракет кылыңыз.', "Funksiyani o'zgartirib bo'lmadi. Keyinroq urinib ko'ring.", 'Could not change the feature. Try again later.', 'Özellik değiştirilemedi. Daha sonra tekrar deneyin.');
@@ -280,5 +288,6 @@ class Ms {
   static String openTariffs(BuildContext c) => c.t5('Тарифы и «Своё»', 'Тарифтер жана «Өзүмдүкү»', "Tariflar va «O'zimniki»", 'Plans and “Custom”', 'Tarifeler ve «Özel»');
 
   /// Название группы без записи в контенте: код с заглавной буквы.
+  static String groupFunc(BuildContext c) => c.t5('Функции компании', 'Компания функциялары', 'Kompaniya funksiyalari', 'Company features', 'Şirket özellikleri');
   static String groupFallback(String code) => code.isEmpty ? '' : code[0].toUpperCase() + code.substring(1).replaceAll('_', ' ');
 }

@@ -171,8 +171,42 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'nurmarket'));
 
   // 2026-11-28: 11 — таблица part_refs (память деталей по номеру); только добавление
+  // 2026-12-11 (владелец разрешил изменить схему): 12 — быстрый поиск товаров: виртуальная таблица FTS5 `products_fts` по `search_key`
+  // (внешнее содержимое — данные не дублируются) и триггеры синхронизации. Только добавление: товары и остальные таблицы не трогаются.
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
+
+  /// 2026-12-11: быстрый поиск FTS5 готов (таблица и триггеры созданы, индекс сверен с товарами). false — sqlite на устройстве без FTS5 или сбой создания:
+  /// поиск идёт по-старому, через LIKE по `search_key`.
+  bool ftsReady = false;
+  bool _opened = false;
+
+  /// Создать (если нет) таблицу FTS5, триггеры и сверить индекс с товарами; при расхождении (старая база, прерванная загрузка, запись мимо триггеров) — перестроить.
+  /// Идемпотентно. Любая ошибка (FTS5 не собран в sqlite) — [ftsReady] = false, приложение работает на LIKE.
+  Future<void> ensureFts() async {
+    ftsReady = false;
+    try {
+      // trigram: подстрока от 3 знаков ищется по индексу (как LIKE '%…%', но без перебора всех товаров)
+      await customStatement(
+        'CREATE VIRTUAL TABLE IF NOT EXISTS products_fts USING fts5(search_key, content=\'products\', content_rowid=\'rowid\', tokenize=\'trigram\')',
+      );
+      await customStatement(
+        'CREATE TRIGGER IF NOT EXISTS products_fts_ai AFTER INSERT ON products BEGIN INSERT INTO products_fts(rowid, search_key) VALUES (new.rowid, new.search_key); END',
+      );
+      await customStatement(
+        "CREATE TRIGGER IF NOT EXISTS products_fts_ad AFTER DELETE ON products BEGIN INSERT INTO products_fts(products_fts, rowid, search_key) VALUES ('delete', old.rowid, old.search_key); END",
+      );
+      await customStatement(
+        "CREATE TRIGGER IF NOT EXISTS products_fts_au AFTER UPDATE OF search_key ON products BEGIN INSERT INTO products_fts(products_fts, rowid, search_key) VALUES ('delete', old.rowid, old.search_key); INSERT INTO products_fts(rowid, search_key) VALUES (new.rowid, new.search_key); END",
+      );
+      final n = (await customSelect('SELECT count(*) AS c FROM products').getSingle()).read<int>('c');
+      final f = (await customSelect('SELECT count(*) AS c FROM products_fts_docsize').getSingle()).read<int>('c');
+      if (n != f) await customStatement("INSERT INTO products_fts(products_fts) VALUES ('rebuild')");
+      ftsReady = true;
+    } catch (_) {
+      ftsReady = false; // нет FTS5 — поиск как раньше
+    }
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -181,6 +215,8 @@ class AppDatabase extends _$AppDatabase {
     beforeOpen: (details) async {
       // 2026-10-29 (аудит, п. 3): фоновая отправка очереди открывает ту же базу из другого изолята — занятая база ждёт, а не падает
       await customStatement('PRAGMA busy_timeout = 5000');
+      // 2026-12-11: товары пишутся и через INSERT OR REPLACE — триггер удаления индекса FTS должен срабатывать и для замены строки
+      await customStatement('PRAGMA recursive_triggers = ON');
       // 2026-10-31 (одежда): индексы вариантов — по товару и по штрихкоду размера (скан этикетки размера)
       try {
         await customStatement('CREATE INDEX IF NOT EXISTS ix_variants_product ON product_variants(product_id)');
@@ -220,8 +256,11 @@ class AppDatabase extends _$AppDatabase {
           // не вышло — поиск работает по старым ключам, их обновит полная загрузка каталога
         }
       }
+      await ensureFts(); // 2026-12-11: после выравнивания ключей — индекс строится уже по нормализованным
     },
     onUpgrade: (m, from, to) async {
+      // 2026-12-11: схема 12 — таблица FTS5 создаётся и заполняется из товаров в [ensureFts] (beforeOpen, сразу после миграции); здесь ничего не нужно:
+      // прежние данные не трогаются, при отсутствии FTS5 поиск остаётся на LIKE.
       // 13.10: PLU для весовых этикеток; каталог заполнит его при ближайшей синхронизации.
       if (from < 2) await m.addColumn(products, products.plu);
       // 13.10: оптовая цена — для «Розница / Опт» в продаже.
@@ -339,11 +378,45 @@ class AppDatabase extends _$AppDatabase {
   /// с «не той раскладкой» и транслитом (Asu↔Асу, ФЫГ↔ASU). Всё в SQL по готовому ключу (search_key), без чтения всех строк.
   /// 2026-10-30 (оптимизация, п. 13): [extra] — дополнительное условие в SQL (остаток, услуги) — экраны «Продажа» и «Склад» берут
   /// товары окном (LIMIT), а не читают весь каталог на каждую букву поиска.
-  Future<List<Product>> searchProducts(String query, {String? category, bool favorites = false, int limit = 200, Expression<bool> Function($ProductsTable p)? extra}) async {
+  /// 2026-12-10 (аудит, быстродействие): [offset] — подгрузка следующей страницы (`LIMIT n OFFSET k`) вместо повторного чтения всего окна с начала;
+  /// при смещении запасной поиск «не та раскладка» не нужен — страница дальше нуля бывает только у нашедшего строго.
+  Future<List<Product>> searchProducts(String query, {String? category, bool favorites = false, int limit = 200, int offset = 0, Expression<bool> Function($ProductsTable p)? extra}) async {
     final sq = SearchQuery(query);
-    final strict = await _searchRows(query, sq, fuzzy: false, category: category, favorites: favorites, limit: limit, extra: extra);
-    if (strict.isNotEmpty || sq.isEmpty) return strict;
-    return _searchRows(query, sq, fuzzy: true, category: category, favorites: favorites, limit: limit, extra: extra);
+    final fts = await _useFts(sq);
+    final strict = await _searchRows(query, sq, fuzzy: false, fts: fts, category: category, favorites: favorites, limit: limit, offset: offset, extra: extra);
+    if (strict.isNotEmpty || sq.isEmpty || offset > 0) return strict;
+    return _searchRows(query, sq, fuzzy: true, category: category, favorites: favorites, limit: limit, offset: offset, extra: extra);
+  }
+
+  /// 2026-12-11 (владелец: быстрый поиск FTS5): строка запроса для индекса. Токенайзер `trigram` ищет ЛЮБУЮ подстроку от 3 знаков — ровно то, что делал LIKE
+  /// '%слово%' («ола» находит «Кока-Кола», «кол» — «Колбаса», «Кола»), поэтому результаты прежние, а ищет по индексу, а не перебором. Слова короче 3 знаков
+  /// индексом не искать — их проверяет LIKE. Слова — через AND, каждое в кавычках (кавычка внутри удваивается). null — для индекса подходящих слов нет.
+  static String? ftsMatchOf(SearchQuery sq) {
+    final terms = <String>[];
+    for (final t in sq.tokens) {
+      if (t.runes.length < 3) continue;
+      terms.add('"${t.replaceAll('"', '""')}"');
+    }
+    return terms.isEmpty ? null : terms.join(' AND ');
+  }
+
+  /// Условие «слова запроса — подстроки ключа» по индексу FTS5; строка запроса — литерал SQL (апостроф удваивается). LIKE-проверка остаётся сверху:
+  /// если индекс когда-нибудь разойдётся с таблицей, лишних товаров не будет.
+  Expression<bool> _ftsWhere(String match) => CustomExpression<bool>("products.rowid IN (SELECT rowid FROM products_fts WHERE products_fts MATCH '${match.replaceAll("'", "''")}')");
+
+  /// Идти ли по индексу: FTS5 готов и в запросе есть слово от 3 знаков. Результаты те же, что у LIKE, поэтому решение зависит только от запроса — страницы одного списка согласованы.
+  Future<bool> _useFts(SearchQuery sq) async {
+    if (sq.isEmpty || ftsMatchOf(sq) == null) return false;
+    // база открывается лениво: beforeOpen (там ставится ftsReady) отрабатывает на первом запросе — не раньше
+    if (!_opened) {
+      try {
+        await customSelect('SELECT 1').get();
+        _opened = true;
+      } catch (_) {
+        return false;
+      }
+    }
+    return ftsReady;
   }
 
   /// 2026-10-31 (мобилка «не все товары»): условие поиска вынесено — один и тот же фильтр для списка (_searchRows) и для счётчика
@@ -351,7 +424,7 @@ class AppDatabase extends _$AppDatabase {
   /// 2026-11-05 (М6-31): `%` и `_` в тексте запроса — шаблон LIKE, а не буквы; убираем, чтобы запрос «50%» не находил всё подряд.
   static String _likeSafe(String t) => t.replaceAll('%', '').replaceAll('_', '');
 
-  Expression<bool> _searchWhere($ProductsTable p, String query, SearchQuery sq, {required bool fuzzy, String? category, required bool favorites, Expression<bool> Function($ProductsTable p)? extra}) {
+  Expression<bool> _searchWhere($ProductsTable p, String query, SearchQuery sq, {required bool fuzzy, bool fts = false, String? category, required bool favorites, Expression<bool> Function($ProductsTable p)? extra}) {
     Expression<bool> e = const Constant(true);
     if (!sq.isEmpty) {
       // каждое слово запроса — в любом месте ключа («кола 2л» найдёт «Кока-Кола (ПЭТ) 2л»)
@@ -365,6 +438,9 @@ class AppDatabase extends _$AppDatabase {
         }
         text = text & one;
       }
+      // 2026-12-11: по индексу FTS5 — кандидаты сужаются до префиксов слов; LIKE выше остаётся проверкой
+      final match = fts ? ftsMatchOf(sq) : null;
+      if (match != null) text = _ftsWhere(match) & text;
       e = text | p.barcode.equals(query.trim());
       // 2026-11-05 (аудит №4, М6-31): по дополнительным штрихкодам — только если в запросе 4+ цифры (раньше «5» добавлял в выдачу
       // сотни товаров, у которых в доп. штрихкоде есть «5»)
@@ -377,12 +453,12 @@ class AppDatabase extends _$AppDatabase {
     return e;
   }
 
-  Future<List<Product>> _searchRows(String query, SearchQuery sq, {required bool fuzzy, String? category, required bool favorites, required int limit, Expression<bool> Function($ProductsTable p)? extra}) {
+  Future<List<Product>> _searchRows(String query, SearchQuery sq, {required bool fuzzy, bool fts = false, String? category, required bool favorites, required int limit, int offset = 0, Expression<bool> Function($ProductsTable p)? extra}) {
     final s = select(products);
-    s.where((p) => _searchWhere(p, query, sq, fuzzy: fuzzy, category: category, favorites: favorites, extra: extra));
+    s.where((p) => _searchWhere(p, query, sq, fuzzy: fuzzy, fts: fts, category: category, favorites: favorites, extra: extra));
     // 2026-10-30 (оптимизация, п. 13): id вторым ключом — порядок товаров с одинаковым ключом не меняется между запросами
     s.orderBy([(p) => OrderingTerm(expression: p.searchKey), (p) => OrderingTerm(expression: p.id)]);
-    s.limit(limit);
+    s.limit(limit, offset: offset > 0 ? offset : null);
     return s.get();
   }
 
@@ -390,11 +466,12 @@ class AppDatabase extends _$AppDatabase {
   /// сначала точный поиск, при нуле — «не та раскладка» и транслит.
   Future<int> countProducts(String query, {String? category, bool favorites = false, Expression<bool> Function($ProductsTable p)? extra}) async {
     final sq = SearchQuery(query);
+    final fts = await _useFts(sq);
     Future<int> count(bool fuzzy) async {
       final c = products.id.count();
       final q = selectOnly(products)
         ..addColumns([c])
-        ..where(_searchWhere(products, query, sq, fuzzy: fuzzy, category: category, favorites: favorites, extra: extra));
+        ..where(_searchWhere(products, query, sq, fuzzy: fuzzy, fts: fuzzy ? false : fts, category: category, favorites: favorites, extra: extra));
       return (await q.getSingle()).read(c) ?? 0;
     }
 

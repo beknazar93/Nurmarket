@@ -82,7 +82,30 @@ class SunmiPrinterPlusPlugin : FlutterPlugin, MethodCallHandler {
         }
     }
 
+    // 2026-12-13 (T2 Mini): табло обновляется при каждом товаре, а вызов службы Sunmi синхронный и держал главный поток (в этом Flutter он же рисует экран).
+    // Команды табло идут по очереди в своём потоке; ответ — на главном, как требует MethodChannel. Печать не тронута.
+    private val lcdThread = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val lcdMethods = setOf("configLCD", "sendTextLCD", "showDigital", "sendImageLCD")
+
+    private inner class MainResult(private val r: MethodChannel.Result) : MethodChannel.Result {
+        override fun success(v: Any?) { mainHandler.post { r.success(v) } }
+        override fun error(code: String, message: String?, details: Any?) { mainHandler.post { r.error(code, message, details) } }
+        override fun notImplemented() { mainHandler.post { r.notImplemented() } }
+    }
+
     private fun dispatch(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method in lcdMethods) {
+            try {
+                lcdThread.execute { dispatchNow(call, MainResult(result)) }
+            } catch (e: java.util.concurrent.RejectedExecutionException) {
+                result.error("sunmi_error", "Плагин отключён", null)
+            }
+            return
+        }
+        dispatchNow(call, result)
+    }
+
+    private fun dispatchNow(call: MethodCall, result: MethodChannel.Result) {
         try {
             dispatchInner(call, result)
         } catch (e: Exception) {
@@ -229,5 +252,6 @@ class SunmiPrinterPlusPlugin : FlutterPlugin, MethodCallHandler {
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        lcdThread.shutdown()
     }
 }

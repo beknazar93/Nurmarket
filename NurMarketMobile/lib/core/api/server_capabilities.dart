@@ -133,7 +133,7 @@ class ServerCapabilities {
   }
 
   /// Спросить сервер. true — список получен; false — не удалось (прошлый список того же аккаунта остаётся, ничего не запоминается).
-  static Future<bool> refresh(ApiClient api, AppDatabase db, String owner) async {
+  static Future<bool> refresh(ApiClient api, AppDatabase db, String owner, {bool sharedCompany = false}) async {
     try {
       final data = await api.get('api/main/capabilities/', timeout: const Duration(seconds: 8));
       final set = parse(data);
@@ -152,7 +152,8 @@ class ServerCapabilities {
       if (set.contains(weightLineTotalFloor)) {
         // шаг весов — настройка компании
         try {
-          final company = await api.get('api/users/company/', timeout: const Duration(seconds: 8));
+          // 2026-12-11: при входе компанию уже спросили (профиль + компания) — [sharedCompany] берёт тот же ответ; в остальное время — всегда свежий
+          final company = sharedCompany ? await api.getShared('api/users/company/', timeout: const Duration(seconds: 8)) : await api.get('api/users/company/', timeout: const Duration(seconds: 8));
           if (company is Map) {
             step = stepCentsOf(company['scale_barcode_amount_unit']);
           } else {

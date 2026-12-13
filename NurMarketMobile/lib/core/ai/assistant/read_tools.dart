@@ -20,6 +20,7 @@ import '../../../features/scan/code_lookup.dart';
 import '../../../features/shift/shift_repository.dart';
 import '../../api/api_client.dart';
 import '../../api/session_store.dart';
+import '../../modules/paid_tools.dart';
 import '../../db/database.dart';
 import '../../providers.dart';
 import '../../util/audit.dart';
@@ -411,7 +412,7 @@ List<AssistantTool> buildReadTools(ReadContext c) {
   return [
     _salesReport(c, analytics),
     _topProducts(c, analytics),
-    _abcReport(c, analytics),
+    _abcReport(c, (s) => analytics(s) && PaidTools.isOpen(PaidTool.menuAbc)), // 2026-12-13: «ABC-анализ» — отдельный модуль, как на кассе
     _stockList(c, products),
     _productInfo(c),
     _checksList(c),

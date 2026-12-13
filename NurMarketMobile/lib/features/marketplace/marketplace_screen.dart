@@ -22,6 +22,7 @@ String mpLang(BuildContext c) => Localizations.localeOf(c).languageCode;
 /// Подпись состояния: «Подключён» / «Входит в вашу сферу» / «Проба до …» / «Доступен» / «Скоро».
 String mpStatusLabel(BuildContext c, MpModuleView v) {
   if (v.soon) return Ms.statusSoon(c);
+  if (v.updateTo != null) return c.l.modUpdateApp(v.updateTo!); // 2026-12-10 (П1): модулю нужна новее версия приложения
   if (v.featureMode != null) {
     return switch (v.featureMode) {
       'builtin' => Ms.included(c),
@@ -35,12 +36,13 @@ String mpStatusLabel(BuildContext c, MpModuleView v) {
     if (v.included) return Ms.includedSphere(c);
     return Ms.statusOn(c);
   }
+  if (v.freeOnPlan) return c.l.modFreeOnPlan; // 2026-12-11: бесплатно входит в тариф
   return Ms.statusAvail(c);
 }
 
 /// Цена к показу: у включённого, у «входит в сферу» и у «привязано» цены нет; нет цены сервера — «Цена уточняется».
 String? mpPriceLabel(BuildContext c, MpModuleView v, String currency) {
-  if (v.soon || v.linked || v.on || v.included) return null;
+  if (v.soon || v.linked || v.on || v.included || v.updateTo != null || v.freeOnPlan) return null; // 2026-12-11: free_on_plan — цены нет
   if (v.featureMode == 'builtin' || v.featureMode == 'service' || v.featureMode == 'capability') return null;
   final m = v.monthly;
   return m == null ? Ms.priceTbd(c) : Ms.priceMonth(c, m, currency);
@@ -82,7 +84,8 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
     final st = ref.watch(marketplaceProvider);
     return Scaffold(
       appBar: ScreenTitle(Ms.title(context), subtitle: s?.companyName),
-      body: Column(
+      body: MaxWidthBody(
+        child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -99,6 +102,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
           ),
           Expanded(child: _tab == 0 ? _features(context, st) : MpTariffsView(state: st)),
         ],
+      ),
       ),
     );
   }
@@ -134,7 +138,10 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
       });
     }
     final shown = views.where(match).toList();
-    final mine = companyGroup(snap.company);
+    // 2026-12-11 (живая проверка): на главной «Режим магазина: Не выбран», а здесь «Продукты · ваша сфера» (профиль сервера по умолчанию). Пока сфера
+    // не выбрана, «ваша сфера» не пишем — вместо этого подсказка выбрать сферу.
+    final sphereChosen = ref.watch(prefsProvider.select((x) => x.shopChosen));
+    final mine = sphereChosen ? companyGroup(snap.company) : '';
     final order = <String>[];
     for (final v in shown) {
       if (!order.contains(v.group)) order.add(v.group);
@@ -148,6 +155,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
         children: [
           if (snap.offline) _Banner(icon: Icons.cloud_off_rounded, text: Ms.offline(context)),
           if (snap.company == null && !snap.offline) _Banner(icon: Icons.info_outline_rounded, text: Ms.stateUnknown(context)),
+          if (!sphereChosen) _Banner(icon: Icons.storefront_outlined, text: Ms.sphereNotChosen(context)),
           TextField(
             controller: _find,
             onChanged: (_) => setState(() {}),
@@ -184,7 +192,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(2, 12, 2, 8),
               child: Text(
-                '${st.content.groups[g]?.of(lang) ?? Ms.groupFallback(g)}${g == mine ? ' · ${Ms.yourSphere(context)}' : ''}',
+                '${st.content.groups[g]?.of(lang) ?? (g == 'func' ? Ms.groupFunc(context) : Ms.groupFallback(g))}${g == mine ? ' · ${Ms.yourSphere(context)}' : ''}',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: p.textSoft),
               ),
             ),

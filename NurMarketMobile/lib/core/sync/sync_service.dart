@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../../features/payment/sales_repository.dart';
 import '../../features/sale/catalog_repository.dart';
@@ -8,6 +10,7 @@ import '../../features/stock/stock_repository.dart';
 import '../api/api_client.dart';
 import '../api/server_capabilities.dart';
 import '../db/database.dart';
+import '../util/audit.dart';
 import 'outbox_meta.dart';
 
 /// Досылка очереди по порядку при связи и обновление каталога раз в 5 минут (ТЗ, раздел 8).
@@ -86,7 +89,8 @@ class SyncService {
   Future<void> _clearTally(String id) async {
     try {
       await db.customStatement('DELETE FROM settings WHERE key = ?', [tallyKey(id)]);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sync: _clearTally: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       // счёт — вспомогательный; не вышло убрать — устареет сам (serverTallyGap)
     }
   }
@@ -96,6 +100,279 @@ class SyncService {
     final sec = 20 * (1 << (streak <= 1 ? 0 : (streak - 1).clamp(0, 10)));
     final d = Duration(seconds: sec);
     return d > serverDownPauseMax ? serverDownPauseMax : d;
+  }
+
+  // 2026-12-11 (аудит 11.12, блокер №2): чек из очереди, на который сервер ответил кодом `shift_closed` / `shift_not_found` («смена закрыта»), НЕ удаляется
+  // и в «Не принято» не уходит (деньги взяты). Поле `shift` в теле больше не убирается вслепую (раньше так — и вчерашняя наличка могла попасть в сегодняшнюю
+  // или в чужую смену, ящик не сходился). Как касса (RetryBackoff / ShiftRefusalBackoff): чек повторяется с исходной сменой с растущей паузой
+  // 30 с → 1 → 2 → 5 → 10 минут (потолок), а не каждые 20 секунд; открыли другую смену — пауза снимается, и чек пробуется ещё раз.
+  // Если и это не помогло — чек ждёт, пока кассир сам не решит «Отправить в текущую смену» ([releaseShiftWaiting], с предупреждением на экране).
+  static const shiftWaitSteps = [Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2), Duration(minutes: 5), Duration(minutes: 10)];
+
+  /// Пауза после [failures]-го подряд отказа «смена закрыта».
+  static Duration shiftWaitPause(int failures) => shiftWaitSteps[(failures <= 1 ? 0 : failures - 1).clamp(0, shiftWaitSteps.length - 1)];
+
+  /// Пауза по каждому ждущему чеку отдельно (ключ — id записи очереди): число отказов подряд, когда пробовать снова и при какой открытой смене.
+  final Map<String, ({int failures, DateTime until, String? ctx})> _rowWait = {};
+
+  /// Сколько чеков сейчас ждут открытия смены (по последнему проходу) — для «Чеков», «Синхронизации» и закрытия смены. Слушается экранами.
+  final ValueNotifier<int> shiftWaiting = ValueNotifier(0);
+  int get shiftWaitingCount => shiftWaiting.value;
+
+  /// 2026-12-11 (аудит раунда 4, У-1): чеки «в долг», которые сервер не принял в закрытую смену. Автоматически они не уходят никогда — их решает кассир
+  /// ([releaseWaitingDebt] / [dropWaitingDebt]); при закрытии смены они НЕ считаются «ждущими отправки» (иначе новую смену нельзя было закрыть вообще).
+  /// Входят и в [shiftWaiting] (общий счёт ждущих смену), и в этот отдельный счёт.
+  final Set<String> _debtWait = {};
+  final ValueNotifier<int> debtWaiting = ValueNotifier(0);
+  int get debtWaitingCount => debtWaiting.value;
+
+  /// id записей очереди — ждущих решения «в долг» (экран закрытия смены не считает их неотправленными).
+  Set<String> get debtWaitingIds => Set.of(_debtWait);
+
+  /// Сколько ждущих смену чеков — НЕ долговых (их можно отправить в текущую смену общим решением).
+  int get plainWaitingCount => _rowWait.keys.where((k) => !_debtWait.contains(k)).length;
+
+  /// Идёт ли пауза у чека [rowId] при открытой смене [ctx] (смену сменили/открыли — ждать не нужно, запись паузы снимается).
+  bool rowShiftWaitActive(String rowId, String? ctx, DateTime now) {
+    final w = _rowWait[rowId];
+    if (w == null) return false;
+    if (w.ctx != ctx) {
+      _rowWait.remove(rowId);
+      return false;
+    }
+    return now.isBefore(w.until);
+  }
+
+  /// Записать очередной отказ «смена закрыта» по чеку; возвращает паузу до следующей попытки.
+  Duration noteRowShiftRefusal(String rowId, String? ctx, DateTime now) {
+    final failures = (_rowWait[rowId]?.failures ?? 0) + 1;
+    final pause = shiftWaitPause(failures);
+    _rowWait[rowId] = (failures: failures, until: now.add(pause), ctx: ctx);
+    return pause;
+  }
+
+  /// Последняя известная открытая смена этого телефона (id из настроек `shift.id`, их пишет ShiftController) — признак «смену открыли».
+  Future<String?> activeShiftId() async {
+    try {
+      final raw = await db.getSetting('shift.id');
+      if (raw == null || !raw.startsWith('{')) return null;
+      final m = jsonDecode(raw);
+      return m is Map ? m['id'] as String? : null;
+    } catch (e) {
+      Audit.log('error', 'sync: activeShiftId: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
+      return null;
+    }
+  }
+
+  /// В теле чека есть поле `shift`.
+  static bool bodyHasShift(String rawBody) {
+    try {
+      final m = jsonDecode(rawBody);
+      return m is Map && '${m['shift'] ?? ''}'.isNotEmpty;
+    } catch (e) {
+      Audit.log('error', 'sync: bodyHasShift: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
+      return false;
+    }
+  }
+
+  static String? _shiftOf(String rawBody) {
+    try {
+      final m = jsonDecode(rawBody);
+      final v = m is Map ? '${m['shift'] ?? ''}' : '';
+      return v.isEmpty ? null : v;
+    } catch (e) {
+      Audit.log('error', 'sync: _shiftOf: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
+      return null;
+    }
+  }
+
+  /// Чек «в долг» (в закрытую смену его не переносим никогда — как касса: долг и выручка легли бы не в ту смену).
+  static bool isDebtBody(String rawBody) {
+    try {
+      final m = jsonDecode(rawBody);
+      final p = m is Map ? m['payment'] : null;
+      return p is Map && p['method'] == 'debt';
+    } catch (e) {
+      Audit.log('error', 'sync: isDebtBody: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
+      return false;
+    }
+  }
+
+  /// 2026-12-11: пауза у ждущих чеков снимается, очередь идёт сразу (кассир перечитал смену или нажал «обновить») — чек пробуется с исходной сменой ещё раз.
+  Future<void> retryShiftWaitingNow() async {
+    _rowWait.clear();
+    shiftWaiting.value = 0;
+    await runQueue();
+  }
+
+  /// 2026-12-11: только по явному «Отправить в текущую смену» (кассир видел предупреждение): у ждущих чеков убирается поле `shift`, и сервер
+  /// отнесёт чек по времени продажи или к открытой смене. Чеки «в долг» остаются ждать (их решает человек). Возвращает (сколько отпущено, сколько осталось).
+  /// Чек не удаляется; служебные поля очереди остаются.
+  Future<({int released, int heldDebt})> releaseShiftWaiting() async {
+    var released = 0, held = 0;
+    await _settleQueue(); // 2026-12-11 (ревью денег, п. 5): идущий проход не должен вернуть старый текст чека
+    for (final r in await db.pending()) {
+      if (r.kind != 'sale' || !_rowWait.containsKey(r.id)) continue;
+      if (isDebtBody(r.body)) {
+        held++;
+        _debtWait.add(r.id);
+        continue;
+      }
+      try {
+        final m = (jsonDecode(r.body) as Map).cast<String, dynamic>();
+        if ('${m['shift'] ?? ''}'.isEmpty) continue;
+        final was = m.remove('shift');
+        await (db.update(db.outbox)..where((o) => o.id.equals(r.id))).write(OutboxCompanion(body: Value(jsonEncode(m))));
+        _rowWait.remove(r.id);
+        released++;
+        Audit.log('sync', 'Чек ${r.id}: по решению кассира уходит без закрытой смены $was');
+      } catch (e) {
+        Audit.log('error', 'sync: retryShiftWaitingNow: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
+        // тело не разобралось — чек остаётся как был
+      }
+    }
+    shiftWaiting.value = _rowWait.length;
+    debtWaiting.value = _debtWait.length;
+    await _persistWaiting();
+    return (released: released, heldDebt: held);
+  }
+
+  /// 2026-12-11 (ревью денег, п. 1): запись очереди — бонус клиента, привязанный к чеку [after] (id записи с чеком).
+  static String? bonusAfter(OutboxData row) {
+    if (row.kind != 'bonus') return null;
+    try {
+      final m = jsonDecode(row.body);
+      final a = m is Map ? '${m['after'] ?? ''}' : '';
+      return a.isEmpty ? null : a;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 2026-12-11 (ревью денег, п. 8): сколько внесено предоплатой (наличными или безналом) по ждущим долговым чекам — «Снять» её не вернёт.
+  Future<double> waitingDebtPrepayment() async {
+    var sum = 0.0;
+    for (final r in await db.pending()) {
+      if (r.kind != 'sale' || !_debtWait.contains(r.id)) continue;
+      try {
+        final m = jsonDecode(r.body);
+        final p = m is Map ? m['payment'] : null;
+        if (p is Map) sum += double.tryParse('${p['received'] ?? ''}') ?? 0;
+      } catch (_) {
+        // тело не разобралось — предоплата неизвестна
+      }
+    }
+    return sum;
+  }
+
+  /// 2026-12-11 (ревью денег, п. 6): списки ждущих хранятся в памяти, поэтому после перезапуска плашка и закрытие смены считали бы их «неотправленными» до
+  /// прохода очереди. Список id пишется в настройки ([_persistWaiting]) и восстанавливается здесь — только для записей, которые ещё ждут и принадлежат этому входу.
+  bool _restored = false;
+  String _waitSaved = '';
+  static const _waitKey = 'sync.waiting';
+
+  Future<void> restoreWaiting() async {
+    if (_restored) return;
+    _restored = true;
+    try {
+      final raw = await db.getSetting(_waitKey);
+      if (raw == null || raw.isEmpty) return;
+      _waitSaved = raw;
+      final m = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final me = owner();
+      final legacy = await db.getSetting(OutboxMeta.legacyOwnerSetting);
+      final pend = {for (final r in await db.pending()) if (r.kind == 'sale' && OutboxMeta.belongsTo(r, me, legacyOwner: legacy)) r.id: r};
+      for (final id in (m['debt'] as List? ?? const []).whereType<String>()) {
+        if (pend.containsKey(id) && isDebtBody(pend[id]!.body)) _debtWait.add(id);
+      }
+      for (final id in (m['plain'] as List? ?? const []).whereType<String>()) {
+        final r = pend[id];
+        if (r != null && !isDebtBody(r.body)) _rowWait.putIfAbsent(id, () => (failures: 1, until: DateTime.now(), ctx: null));
+      }
+      for (final id in _debtWait) {
+        _rowWait.putIfAbsent(id, () => (failures: 1, until: DateTime.now(), ctx: null));
+      }
+      shiftWaiting.value = _rowWait.length;
+      debtWaiting.value = _debtWait.length;
+    } catch (e) {
+      Audit.log('error', 'sync: restoreWaiting: $e');
+    }
+  }
+
+  Future<void> _persistWaiting() async {
+    try {
+      final json = jsonEncode({
+        'debt': _debtWait.toList()..sort(),
+        'plain': _rowWait.keys.where((k) => !_debtWait.contains(k)).toList()..sort(),
+      });
+      if (json == _waitSaved) return;
+      await db.setSetting(_waitKey, json);
+      _waitSaved = json;
+    } catch (e) {
+      Audit.log('error', 'sync: _persistWaiting: $e');
+    }
+  }
+
+  /// Дождаться прохода очереди, который идёт сейчас: он мог прочитать старый текст чека (до нашего решения) и отправить его ещё раз со старой сменой.
+  Future<void> _settleQueue() async {
+    final busy = _queueRun;
+    if (busy != null) await busy.catchError((_) {});
+  }
+
+  /// 2026-12-11 (аудит раунда 4, У-1): явное решение кассира «Отправить в текущую смену» для ждущих чеков «в долг» (после подтверждающего окна на экране).
+  /// У них убирается поле `shift` — сервер отнесёт долг по времени продажи или к открытой смене. Ничего не уходит само. Возвращает, сколько отпущено.
+  Future<int> releaseWaitingDebt() async {
+    var n = 0;
+    await _settleQueue();
+    for (final r in await db.pending()) {
+      if (r.kind != 'sale' || !_debtWait.contains(r.id)) continue;
+      try {
+        final m = (jsonDecode(r.body) as Map).cast<String, dynamic>();
+        final was = m.remove('shift');
+        await (db.update(db.outbox)..where((o) => o.id.equals(r.id))).write(OutboxCompanion(body: Value(jsonEncode(m))));
+        _rowWait.remove(r.id);
+        _debtWait.remove(r.id);
+        n++;
+        Audit.log('sync', 'Чек «в долг» ${r.id}: по решению кассира уходит без закрытой смены $was');
+      } catch (e) {
+        Audit.log('error', 'Чек «в долг» ${r.id}: не удалось отправить в текущую смену: $e');
+      }
+    }
+    shiftWaiting.value = _rowWait.length;
+    debtWaiting.value = _debtWait.length;
+    await _persistWaiting();
+    return n;
+  }
+
+  /// Явное решение кассира «Снять» (после предупреждения, что долг клиента не запишется): чек уходит из очереди (статус `dropped`, запись остаётся в истории),
+  /// остаток товара на телефоне возвращается ([OutboxMeta.drop]). Возвращает, сколько снято.
+  Future<int> dropWaitingDebt() async {
+    var n = 0;
+    await _settleQueue();
+    final rows = await db.pending();
+    for (final r in rows) {
+      if (r.kind != 'sale' || !_debtWait.contains(r.id)) continue;
+      try {
+        await OutboxMeta.drop(db, r);
+        // 2026-12-11 (ревью денег, п. 1): привязанный к чеку бонус клиента тоже снимается — по снятому чеку баллы не начисляются и не списываются
+        for (final b in rows) {
+          if (bonusAfter(b) == r.id) {
+            await OutboxMeta.drop(db, b);
+            Audit.log('sync', 'Бонус ${b.id} к снятому чеку «в долг» ${r.id}: снят вместе с ним');
+          }
+        }
+        _rowWait.remove(r.id);
+        _debtWait.remove(r.id);
+        n++;
+        Audit.log('sync', 'Чек «в долг» ${r.id}: снят по решению кассира, долг клиента не записан');
+      } catch (e) {
+        Audit.log('error', 'Чек «в долг» ${r.id}: не удалось снять: $e');
+      }
+    }
+    shiftWaiting.value = _rowWait.length;
+    debtWaiting.value = _debtWait.length;
+    await _persistWaiting();
+    return n;
   }
 
   /// Ответ сервера «лежу / перегружен»: запись остаётся ждать (а не «Не принято»).
@@ -128,7 +405,8 @@ class SyncService {
     if (cb == null) return;
     try {
       cb(await hasOwnWork());
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sync: planBackground: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       // фоновая задача — страховка, сбой не мешает
     }
   }
@@ -158,6 +436,7 @@ class SyncService {
     _started = true;
     _failedAt = null;
     _arm();
+    unawaited(restoreWaiting()); // 2026-12-11: ждущие смену чеки — из базы, не ждём прохода очереди
     // 2026-10-30 (оптимизация, чистка очереди): старые отправленные записи (старше 30 дней, сверх 500 последних) удаляются
     unawaited(db.purgeOutbox().catchError((_) => 0));
     runOnce();
@@ -178,6 +457,7 @@ class SyncService {
   /// Только очередь (чеки, приход, ревизия), без каталога. Если проход уже идёт — дожидается его и делает ещё один
   /// (чек мог встать в очередь уже после старта прохода). Закрытие смены ждёт именно это.
   Future<void> runQueue() async {
+    await restoreWaiting();
     final busy = _queueRun;
     if (busy != null) {
       await busy.catchError((_) {});
@@ -199,7 +479,8 @@ class SyncService {
     if (ServerCapabilities.stepUnknown) {
       try {
         await refreshCapabilities?.call();
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'sync: runOnce: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
         // шаг весов подождёт следующего прохода
       }
     }
@@ -208,7 +489,8 @@ class SyncService {
       _quotesRunning = true;
       try {
         await quotes?.call();
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'sync: runOnce: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
         // КП подождут следующего раза — очередь чеков важнее
       } finally {
         _quotesRunning = false;
@@ -261,13 +543,35 @@ class SyncService {
     final legacy = await db.getSetting(OutboxMeta.legacyOwnerSetting);
     var downThisPass = false;
     var waiting = 0;
-    for (final row in await db.pending()) {
+    final shiftCtx = await activeShiftId();
+    final refusedShifts = <String>{}; // смены, на которые сервер уже ответил «закрыта» в этом проходе (остальные чеки с ними не шлём)
+    final rows = await db.pending();
+    _rowWait.removeWhere((id, _) => !rows.any((r) => r.id == id)); // чек ушёл или снят — пауза не нужна
+    _debtWait.removeWhere((id) => !rows.any((r) => r.id == id));
+    for (var row in rows) {
       // К-6: чек другого аккаунта (вход сменили) — не отправляем под этим токеном, ждёт входа своим логином.
       if (!OutboxMeta.belongsTo(row, me, legacyOwner: legacy)) continue;
+      // 2026-12-11 (ревью денег, п. 5): текст чека — свежий из базы: кассир мог только что нажать «Отправить в текущую смену» (убрана смена), а проход держал старую копию
+      if (row.kind == 'sale') {
+        final fresh = await (db.select(db.outbox)..where((o) => o.id.equals(row.id))).getSingleOrNull();
+        if (fresh == null || fresh.status != 'pending') continue;
+        row = fresh;
+      }
+      // 2026-12-11 (блокер №2): чек, на который сервер уже ответил «смена закрыта», ждёт паузу (с исходной сменой в теле) или решения кассира
+      if (row.kind == 'sale' && rowShiftWaitActive(row.id, shiftCtx, DateTime.now())) continue;
+      if (row.kind == 'sale' && refusedShifts.isNotEmpty) {
+        final sid = _shiftOf(row.body);
+        if (sid != null && refusedShifts.contains(sid)) {
+          noteRowShiftRefusal(row.id, shiftCtx, DateTime.now()); // у той же смены тот же ответ — без лишнего запроса
+          if (isDebtBody(row.body)) _debtWait.add(row.id);
+          continue;
+        }
+      }
       // 2026-11-02 (М2-07): замок очереди живёт 3 минуты — продлеваем перед каждой записью
       try {
         await db.renewQueueLock(lockOwner);
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'sync: _drainQueue: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
         // продление — страховка
       }
       try {
@@ -276,6 +580,7 @@ class SyncService {
             final resp = await sales.replay(row);
             await db.markSent(row.id, serverId: str(resp, 'id'), serverNumber: str(resp, 'number'));
             SalesRepository.noteWarnings(resp, number: str(resp, 'number')); // 2026-11-05: below_cost / negative_stock досылки — в журнал
+            _rowWait.remove(row.id); // 2026-12-11: чек ушёл — ожидание смены закончилось
           case 'bonus':
             await sales.replayBonus(row); // 2026-11-01 (М-05): бонусы клиента, не прошедшие сразу после продажи
           case 'receive':
@@ -299,6 +604,18 @@ class SyncService {
           // нет связи — порядок не нарушаем, ждём (2026-11-06, М7-09: попытку не тратим)
           await db.markAttempt(row.id, e.message, failed: false, count: false);
           break;
+        }
+        // 2026-12-11 (коды смены сервера, блокер №2): 400 `shift_closed` / `shift_not_found` на досылке чека — не «Не принято»: деньги взяты.
+        // Тело чека НЕ меняется (смену не убираем): повтор с исходной сменой через растущую паузу, см. [releaseShiftWaiting].
+        if (row.kind == 'sale' && e.isShiftClosedRefusal) {
+          final sid = _shiftOf(row.body);
+          if (sid != null) refusedShifts.add(sid);
+          final pause = noteRowShiftRefusal(row.id, shiftCtx, DateTime.now());
+          if (isDebtBody(row.body)) _debtWait.add(row.id); // 2026-12-11 (У-1): долг ждёт решения кассира, закрытие смены не блокирует
+          Audit.log('sync', 'Чек ${row.id}: смена закрыта сервером (${e.code}) — чек ждёт, следующая попытка через ${pause.inSeconds} с или после открытия смены');
+          await db.markAttempt(row.id, ApiText.saleShiftClosedWait, failed: false, count: false);
+          lastError = ApiText.saleShiftClosedWait;
+          continue;
         }
         // 2026-10-29 (аудит мобилки, п. 1): 409 idempotency_conflict на досылке — продажа с этим ключом у сервера УЖЕ есть:
         // «проведено, сверить», а не «Не принято» (иначе «Отправить снова» даст тот же 409, а «Снять» вернёт остаток зря).
@@ -365,6 +682,9 @@ class SyncService {
         if (!giveUp) break;
       }
     }
+    shiftWaiting.value = _rowWait.length;
+    debtWaiting.value = _debtWait.length;
+    await _persistWaiting();
     if (downThisPass) {
       _serverDownStreak++;
       serverDownSince ??= DateTime.now();

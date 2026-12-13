@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/server_capabilities.dart';
+import '../../core/modules/func_modules.dart';
 import '../../core/providers.dart';
 import '../../core/sync/outbox_meta.dart';
 import 'marketplace_content.dart';
@@ -43,6 +44,12 @@ class MpModuleView {
 
   /// «Что нужно» для карточки функции.
   final LText? need;
+
+  /// 2026-12-10 (П1): модулю нужна версия приложения новее нашей (`min_app_version`) — «Обновите приложение до X»; null — версия подходит.
+  final String? updateTo;
+
+  /// 2026-12-11 (аудит 11.12): сервер отдаёт `free_on_plan` — модуль бесплатно входит в тариф компании: цены нет, подпись «Входит в ваш тариф».
+  final bool freeOnPlan;
   const MpModuleView({
     required this.id,
     required this.name,
@@ -60,6 +67,8 @@ class MpModuleView {
     required this.stateKnown,
     this.featureMode,
     this.need,
+    this.updateTo,
+    this.freeOnPlan = false,
   });
 
   MpStatus get status => soon ? MpStatus.soon : (on ? MpStatus.on : MpStatus.available);
@@ -74,7 +83,7 @@ class MpModuleView {
   }
 
   /// Можно ли включить / выключить здесь.
-  bool get canToggle => stateKnown && !soon && !linked && featureMode == null;
+  bool get canToggle => stateKnown && !soon && !linked && featureMode == null && updateTo == null;
   bool get trialAvailable => canToggle && !on && !included && trialDays > 0;
 
   bool get isFeatureCard => featureMode != null;
@@ -101,6 +110,13 @@ List<MpModuleView> buildModuleViews(MpSnapshot snap, MarketplaceContent content,
       if (!ids.contains(id)) ids.add(id);
     }
   }
+  // 2026-12-10 (П1): модули-функции (users/func-modules/) — тоже плитки; включённость — по старому правилу ИЛИ по модулю
+  final func = snap.func;
+  if (func != null) {
+    for (final fi in func.items) {
+      if (!ids.contains(fi.id)) ids.add(fi.id);
+    }
+  }
   if (ids.isNotEmpty && !ids.contains(repairStatusId)) ids.add(repairStatusId);
   final views = <MpModuleView>[];
   for (final id in ids) {
@@ -108,15 +124,16 @@ List<MpModuleView> buildModuleViews(MpSnapshot snap, MarketplaceContent content,
     final c = content.module(id);
     final linked = id == repairStatusId;
     final soon = linked && !features.contains(repairStatusFlag);
-    final names = <String, String>{...?company?.catalogNames[id], ...?p?.names};
-    final on = linked ? features.contains(repairStatusFlag) : (company?.isOn(id) ?? false);
+    final fi = func?.item(id);
+    final names = <String, String>{...?fi?.names, ...?company?.catalogNames[id], ...?p?.names};
+    final on = linked ? features.contains(repairStatusFlag) : ((company?.isOn(id) ?? false) || FuncModuleAccess.isOn(func, id));
     final item = company?.items[id];
     views.add(
       MpModuleView(
         id: id,
         name: pickName(lang, names, c?.name, id),
-        group: (p?.group.isNotEmpty ?? false) ? p!.group : (linked ? 'electronics' : 'other'),
-        monthly: linked ? null : p?.monthly,
+        group: (p?.group.isNotEmpty ?? false) ? p!.group : (linked ? 'electronics' : (fi != null ? 'func' : 'other')),
+        monthly: linked ? null : (p?.monthly ?? fi?.price),
         trialDays: linked ? 0 : (p?.trialDays ?? 0),
         content: c,
         serverDescription: p?.description,
@@ -127,6 +144,8 @@ List<MpModuleView> buildModuleViews(MpSnapshot snap, MarketplaceContent content,
         soon: soon,
         linked: linked,
         stateKnown: company != null,
+        updateTo: FuncModuleAccess.needsUpdate(func, id),
+        freeOnPlan: fi?.freeOnPlan ?? false,
       ),
     );
   }
@@ -236,6 +255,7 @@ class MarketplaceController extends Notifier<MpState> {
     if (r.ok || r.status == MpChange.alreadyActive || r.status == MpChange.conflict) {
       company ??= await _repo.reloadCompany();
     }
+    final func = await _repo.reloadFunc(); // 2026-12-10: включённость модуля-функции читается из users/func-modules/ — обновляем и её
     if (!ref.mounted) return;
     final snap = state.snap;
     final busy = {...state.busy}..remove(id);
@@ -243,7 +263,7 @@ class MarketplaceController extends Notifier<MpState> {
       busy: busy,
       snap: snap == null || company == null
           ? snap
-          : MpSnapshot(modules: snap.modules, currency: snap.currency, company: company, tariffs: snap.tariffs, offline: false, at: DateTime.now()),
+          : MpSnapshot(modules: snap.modules, currency: snap.currency, company: company, tariffs: snap.tariffs, offline: false, at: DateTime.now(), func: func ?? snap.func),
     );
     if (r.ok) unawaited(_refreshFeatures());
   }

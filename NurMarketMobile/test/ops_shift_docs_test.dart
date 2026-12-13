@@ -41,6 +41,7 @@ class _Ops extends OpsRepository {
   _Ops(super.api, super.db);
   bool offline = false;
   final paid = <double>[];
+  ApiException? failTransfer; // 2026-12-11: безналичная часть смешанной оплаты не прошла
   @override
   Future<List<Debtor>> debtors() async {
     if (offline) throw ApiException('Нет связи с сервером.');
@@ -48,7 +49,8 @@ class _Ops extends OpsRepository {
   }
 
   @override
-  Future<Map<String, dynamic>> payDebt({required String clientId, required double amount, required String method, String? shiftId}) async {
+  Future<Map<String, dynamic>> payDebt({required String clientId, required double amount, required String method, String? shiftId, String? cashboxId}) async {
+    if (method == 'transfer' && failTransfer != null) throw failTransfer!;
     paid.add(amount);
     return {};
   }
@@ -228,6 +230,78 @@ void main() {
       expect(find.textContaining('Принято 500 сом, остаток 300 сом'), findsOneWidget);
       await t.scrollUntilVisible(find.text('PDF'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('PDF'), findsOneWidget);
+    });
+
+    testWidgets('смешанная оплата долга (2026-12-11): общая сумма + «из них безналом» → две оплаты: наличные, затем безнал; неверная сумма — кнопка закрыта', (t) async {
+      final api = _Api((m, p, q) async => []);
+      final ops = _Ops(api, db);
+      await t.pumpWidget(app(ops, ShiftRepository(api)));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Бакыт'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Смешанная'));
+      await t.pumpAndSettle();
+      // безнала нет — кнопка закрыта, но красной ошибки до ввода нет (ревью п. 4)
+      expect(find.byKey(const Key('debtMixedBad')), findsNothing);
+      expect(t.widget<FilledButton>(find.byKey(const Key('debtPayConfirm'))).onPressed, isNull);
+      await t.enterText(find.byKey(const Key('debtMixedNonCash')), '900'); // больше общей суммы — вот теперь ошибка
+      await t.pump();
+      expect(find.byKey(const Key('debtMixedBad')), findsOneWidget);
+      await t.enterText(find.byKey(const Key('debtMixedNonCash')), '300');
+      await t.pump();
+      expect(find.byKey(const Key('debtMixedSplit')), findsOneWidget);
+      expect(find.textContaining('Наличными: 500'), findsOneWidget);
+      await t.tap(find.byKey(const Key('debtPayConfirm')));
+      await t.pumpAndSettle();
+      expect(ops.paid, [500, 300], reason: 'сначала наличная часть, затем безналичная');
+      expect(find.text('Квитанция об оплате долга'), findsWidgets);
+    });
+
+    testWidgets('ревью п. 2–3: безнал не дошёл из-за обрыва связи — «исход неизвестен» (не «не принята»), на принятую наличную часть — квитанция', (t) async {
+      final api = _Api((m, p, q) async => []);
+      final ops = _Ops(api, db)..failTransfer = ApiException('Нет связи с сервером.');
+      await t.pumpWidget(app(ops, ShiftRepository(api)));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Бакыт'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Смешанная'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('debtMixedNonCash')), '300');
+      await t.pump();
+      await t.tap(find.byKey(const Key('debtPayConfirm')));
+      await t.pumpAndSettle();
+      expect(ops.paid, [500], reason: 'наличная часть принята');
+      expect(find.text('Квитанция об оплате долга'), findsWidgets, reason: 'квитанция на принятую наличную часть');
+      expect(find.textContaining('Принято 500 сом, остаток 300 сом'), findsOneWidget);
+      // возврат с квитанции — сообщение об итоге
+      t.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await t.pumpAndSettle();
+    });
+
+    testWidgets('ревью п. 4: такая же оплата этого клиента меньше 5 минут назад — предупреждение, «Отмена» не проводит', (t) async {
+      final api = _Api((m, p, q) async => []);
+      final ops = _Ops(api, db);
+      await t.pumpWidget(app(ops, ShiftRepository(api)));
+      await t.pumpAndSettle();
+      Future<void> payOnce() async {
+        await t.tap(find.text('Бакыт'));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField).last, '500');
+        await t.pump();
+        await t.tap(find.text('Принять оплату долга').last);
+        await t.pumpAndSettle();
+      }
+
+      await payOnce();
+      expect(ops.paid, [500]);
+      t.state<NavigatorState>(find.byType(Navigator).first).pop(); // с квитанции
+      await t.pumpAndSettle();
+      await payOnce();
+      expect(find.textContaining('уже принята'), findsOneWidget, reason: 'предупреждение о повторе');
+      expect(ops.paid, [500], reason: 'пока не подтвердили — вторая оплата не проведена');
+      await t.tap(find.text('Отмена').last);
+      await t.pumpAndSettle();
+      expect(ops.paid, [500]);
     });
 
     testWidgets('нет связи: «Повторить» и последний сохранённый список', (t) async {

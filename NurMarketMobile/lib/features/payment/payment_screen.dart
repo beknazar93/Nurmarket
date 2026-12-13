@@ -17,6 +17,8 @@ import '../sale/cart.dart';
 import '../receipt/receipt.dart';
 import '../receipt/receipt_view.dart';
 import 'loyalty.dart';
+import 'coupons.dart';
+import '../home/home_screen.dart' show openShiftFlow;
 import 'receipt_qr.dart';
 import 'sales_repository.dart';
 import '../../core/util/audit.dart';
@@ -25,6 +27,8 @@ import '../../core/print/printer_service.dart';
 import '../profile/printer_settings.dart';
 import '../ops/return_ledger.dart';
 import '../../core/ai/assistant/ai_handles.dart';
+import '../../core/hw/customer_display_provider.dart';
+import '../../core/hw/customer_display_service.dart';
 import '../../core/ai/assistant/tool_registry.dart' show ToolStatus;
 
 enum ReceiptTo { whatsapp, qr, none }
@@ -41,9 +45,22 @@ class PaymentScreen extends ConsumerStatefulWidget {
 class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   PayMethod _method = PayMethod.cash;
   final _received = TextEditingController();
+
+  /// 2026-12-13 (пакет Б): «Безналом» смешанной оплаты — второе поле; всегда парой с [_received] («Наличными»): итог = наличные + безнал.
+  final _cardPart = TextEditingController();
   ReceiptTo _receipt = ReceiptTo.none;
   Client? _client;
   bool _busy = false;
+
+  /// 2026-12-11 (живая проверка): во время «Проводим оплату…» оплата очищает корзину, и шапка показывала «0 позиций, 0 сом». Пока идёт оплата,
+  /// шапка и итог берут снимок оплачиваемого чека, сделанный в момент нажатия.
+  Cart? _paySnapshot;
+
+  /// 2026-12-10 (П1, долги): предоплата по долгу внесена безналом (карта/перевод), а не наличными — `prepayment_method` в чеке.
+  bool _prepayCashless = false;
+
+  /// 2026-12-10 (П0): смену не перечитывали дольше этого — перед оплатой перечитываем (сервер мог закрыть её в полночь).
+  static const _shiftStaleBeforePay = Duration(minutes: 10);
 
   /// 2026-11-20 (Простой режим): оплата проводится сама при открытии — до её конца вместо формы крутится «Проводим оплату…».
   bool _autoRun = false;
@@ -67,12 +84,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   // 2026-10-26 (голос-управление, В3б): «ручка» для Нур Советника в звонке — заполняет поля экрана и нажимает ТУ ЖЕ `_pay`
   // (доступ к долгу, очередь, ключ операции, журнал возвратов — всё как при нажатии кнопки), итог докладывает `_aiSink`.
   final _aiSink = OutcomeSink();
+
+  /// 2026-12-13: табло покупателя Sunmi (null — не Sunmi или служба недоступна). Берётся в initState: в dispose ref уже нельзя.
+  CustomerDisplayService? _display;
   late final AiScreenHandles _aiHandles = ref.read(aiHandlesProvider);
   late final AiHandle _aiHandle = AiHandle(fill: _aiFill, run: () => _aiSink.run(_pay));
 
   @override
   void dispose() {
     _aiHandles.unregister('pay', _aiHandle);
+    _display?.payClosed(this); // 2026-12-13: табло покупателя вернулось к чеку или приветствию
     super.dispose();
   }
 
@@ -84,7 +105,18 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         PayMethod.cash => _received.text.isEmpty || received + 0.004 >= cart.total,
         PayMethod.card => true,
         PayMethod.debt => _client != null && received <= cart.total,
+        PayMethod.mixed => MixedSplit.fromCash(cart.total, received).valid, // 2026-12-13: обе части > 0, сумма = итог
       };
+
+  /// 2026-12-13 (пакет Б): ввели одну часть смешанной — вторая = итог − она, до тыйына (целые тыйыны, без double). Часть больше итога — вторая пуста.
+  void _syncMixed(Cart cart, {required bool fromCash}) {
+    final src = fromCash ? _received : _cardPart;
+    final dst = fromCash ? _cardPart : _received;
+    final v = parseNum(src.text);
+    final total = MixedSplit.centsOf(cart.total);
+    final c = v == null ? null : MixedSplit.centsOf(v);
+    dst.text = c == null || c > total ? '' : MixedSplit.fieldOf(total - c);
+  }
 
   /// Заполнить экран из просьбы: способ, клиент, сколько дали, срок долга. Клиент, выбранный на экране, остаётся.
   Future<HandleOutcome?> _aiFill(Map<String, dynamic> a) async {
@@ -148,6 +180,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   @override
   void initState() {
     super.initState();
+    _display = customerDisplayOf(ref);
     _aiHandles.register('pay', _aiHandle);
     final preset = widget.preset;
     if (preset != null) {
@@ -157,7 +190,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (preset.debtDue != null) _debtDue = DateUtils.dateOnly(preset.debtDue!);
       final r = preset.received;
       if (r != null && preset.method != PayMethod.card) _received.text = r.toStringAsFixed(r.truncateToDouble() == r ? 0 : 2);
-      if (preset.auto) {
+      // 2026-12-13 (пакет Б): смешанная — received это наличная часть; безнал = итог − она (поле заполняется, когда чек уже известен — в build)
+      if (preset.method == PayMethod.mixed && r != null) _syncMixed(_payCart(ref.read(cartProvider)), fromCash: true);
+      // смешанная без наличной части провести сама не может — экран остаётся открытым для ввода частей
+      if (preset.auto && !(preset.method == PayMethod.mixed && r == null)) {
         _autoRun = true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (!mounted) return;
@@ -185,6 +221,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   double _redeemSum(Cart cart) {
     if (_client == null || !_bonusEnabled) return 0;
+    if (ref.read(couponProvider) != null) return 0; // 2026-12-10: с купоном сервер отбрасывает любую скидку на чек — баллы не списываем
     final want = parseNum(_redeem.text) ?? 0;
     final balance = _bonusBalance ?? 0;
     final max = balance < cart.total ? balance : cart.total;
@@ -199,6 +236,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   /// Чек к оплате: бонусы — как скидка суммой на чек вместе с обычной скидкой (сервер принимает одну сумму, как у кассы).
   Cart _payCart(Cart cart) {
+    // 2026-12-10 (купон): ожидаемая скидка купона заменяет ручную скидку на чек; баллы вместе с купоном не списываются
+    final coupon = ref.read(couponProvider);
+    if (coupon != null) return coupon.applyTo(cart);
     final r = _redeemSum(cart);
     if (r <= 0) return cart;
     return Cart(lines: cart.lines, orderDiscountSum: cart.orderDiscount + r);
@@ -227,9 +267,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Widget build(BuildContext context) {
     final l = context.l;
     final baseCart = ref.watch(cartProvider);
-    final cart = _payCart(baseCart);
+    final coupon = ref.watch(couponProvider);
+    final cart = _busy && _paySnapshot != null ? _paySnapshot! : _payCart(baseCart);
     final redeem = _redeemSum(baseCart);
     final total = cart.total;
+    if (!cart.isEmpty) _display?.payOpened(this, total); // 2026-12-13: табло покупателя — «К оплате» ровно на ту сумму, что видит кассир (со скидкой)
     final received = parseNum(_received.text) ?? 0;
     final pal = context.pal;
     // 2026-10-26 (живой аудит, П4, В-8): в альбомной ориентации (высота < 500 dp) закреплённая кнопка съедала полэкрана —
@@ -240,7 +282,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     var prevMayPass = false;
     if (_sentSigs.isNotEmpty) {
       final payReceived = _method == PayMethod.card ? null : (parseNum(_received.text) ?? (_method == PayMethod.cash ? cart.total : null));
-      final body = SalesRepository.buildBody(cart: cart, shiftId: ref.watch(shiftProvider).shift?.id ?? '', method: _method, received: payReceived, clientId: _client?.id);
+      final body = SalesRepository.buildBody(
+        cart: cart,
+        shiftId: ref.watch(shiftProvider).shift?.id ?? '',
+        method: _method,
+        received: payReceived,
+        clientId: _client?.id,
+        promoCode: coupon?.code,
+        prepayCashless: _method == PayMethod.debt && _prepayCashless,
+      );
       prevMayPass = !_sentSigs.contains(SalesRepository.signatureOf(body, _method));
     }
     final payButton = FilledButton(
@@ -311,6 +361,35 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               ],
             ),
           ),
+          // 2026-12-10 (П1, купоны): купон чека — строка «Купон …XA: −N сом», скидку считает сервер (итог уточнится после оплаты)
+          if (coupon != null)
+            Container(
+              key: const Key('payCouponRow'),
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              decoration: BoxDecoration(color: pal.successSoft, borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  Icon(Icons.confirmation_number_outlined, size: 20, color: pal.success),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(couponLineText(l, coupon, baseCart), style: TextStyle(color: pal.success, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        Text(l.couponHint, style: TextStyle(color: pal.textSoft, fontSize: 11.5)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l.couponRemove,
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    onPressed: _busy ? null : () => ref.read(couponProvider.notifier).drop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 16),
           FieldLabel(l.payMethod),
           Row(
@@ -319,11 +398,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 (PayMethod.cash, Icons.payments_outlined, l.cash),
                 (PayMethod.card, Icons.credit_card_rounded, l.card),
                 (PayMethod.debt, Icons.person_outline_rounded, l.debt),
+                (PayMethod.mixed, Icons.call_split_rounded, l.mixed), // 2026-12-13 (пакет Б)
               ])
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: _Choice(icon: icon, label: label, selected: _method == m, onTap: () => setState(() => _method = m)),
+                    child: _Choice(icon: icon, label: label, selected: _method == m, onTap: () => setState(() {
+                      // 2026-12-13 (пакет Б): «получено» наличных и «наличная часть» смешанной — разные суммы, при переходе поля очищаются
+                      if ((m == PayMethod.mixed) != (_method == PayMethod.mixed)) {
+                        _received.clear();
+                        _cardPart.clear();
+                      }
+                      _method = m;
+                    })),
                   ),
                 ),
             ],
@@ -413,7 +500,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ),
           ],
           // Бонусы: списать часть или максимум (не больше баланса и не больше чека), предпросмотр начисления.
-          if (_client != null && _bonusEnabled && (_bonusBalance ?? 0) > 0) ...[
+          if (_client != null && _bonusEnabled && (_bonusBalance ?? 0) > 0 && coupon != null)
+            Padding(padding: const EdgeInsets.only(top: 10), child: Text(l.couponNoBonus, style: TextStyle(color: pal.textSoft, fontSize: 12.5))),
+          if (_client != null && _bonusEnabled && (_bonusBalance ?? 0) > 0 && coupon == null) ...[
             const SizedBox(height: 10),
             FieldLabel(l.bonusRedeem),
             TextField(
@@ -448,7 +537,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           if (_method == PayMethod.card) PayQrPanel(amount: total),
           if (_method != PayMethod.card) ...[
             const SizedBox(height: 14),
-            FieldLabel(_method == PayMethod.debt ? l.receivedNowDebt : l.received),
+            FieldLabel(_method == PayMethod.debt ? l.receivedNowDebt : (_method == PayMethod.mixed ? l.cash : l.received)),
             TextField(
               controller: _received,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -460,16 +549,57 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               onSubmitted: (_) {
                 if (!_busy && _canPayWith(_payCart(ref.read(cartProvider)), parseNum(_received.text) ?? 0)) _pay();
               },
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() {
+                if (_method == PayMethod.mixed) _syncMixed(cart, fromCash: true); // 2026-12-13 (пакет Б): безнал = итог − наличные
+              }),
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
               decoration: InputDecoration(
-                hintText: _method == PayMethod.debt ? '0' : money(total),
+                hintText: _method == PayMethod.debt || _method == PayMethod.mixed ? '0' : money(total),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(color: pal.dark ? T.accent : T.navy, width: 2),
                 ),
               ),
             ),
+            // 2026-12-13 (пакет Б): смешанная — второе поле «Безналом» (парное: ввод любого пересчитывает другое) и подсказка про сумму
+            if (_method == PayMethod.mixed) ...[
+              const SizedBox(height: 12),
+              FieldLabel(context.t5('Безналом', 'Накталайсыз', 'Naqdsiz', 'Cashless', 'Nakitsiz')),
+              TextField(
+                key: const Key('mixedCardPart'),
+                controller: _cardPart,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [TextInputFormatter.withFunction((old, nw) => RegExp(r'^\d{0,10}([.,]\d{0,3})?$').hasMatch(nw.text) ? nw : old)],
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() => _syncMixed(cart, fromCash: false)),
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                decoration: InputDecoration(
+                  hintText: '0',
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: pal.dark ? T.accent : T.navy, width: 2),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  MixedSplit.fromCash(total, received).valid
+                      ? context.t5('Сумма сходится: ${money(total)} ${l.som}', 'Сумма туура келет: ${money(total)} ${l.som}', 'Summa mos: ${money(total)} ${l.som}', 'Amounts match: ${money(total)} ${l.som}', 'Tutar uyuşuyor: ${money(total)} ${l.som}')
+                      : context.t5(
+                          'Введите наличные — остаток пойдёт на безнал. Обе части должны быть больше нуля.',
+                          'Накталайды киргизиңиз — калганы накталайсыз болот. Эки бөлүк тең нөлдөн чоң болушу керек.',
+                          'Naqdni kiriting — qolgani naqdsizga o\'tadi. Ikkala qism ham noldan katta bo\'lishi kerak.',
+                          'Enter the cash — the rest goes to cashless. Both parts must be above zero.',
+                          'Nakiti girin — kalanı nakitsize gider. İki parça da sıfırdan büyük olmalı.',
+                        ),
+                  key: const ValueKey('mixed-hint'),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MixedSplit.fromCash(total, received).valid ? pal.success : pal.warn),
+                ),
+              ),
+            ],
+            // 2026-12-13: QR банка — только на безналичную часть смешанной; стоит под полями, иначе при вводе сдвигал их вниз
+            if (_method == PayMethod.mixed && MixedSplit.fromCash(total, received).valid) PayQrPanel(amount: MixedSplit.fromCash(total, received).card),
             // 2026-10-26 (живой аудит, П4, С-4): в долг — сразу видно, сколько останется должен клиент после внесённого
             if (_method == PayMethod.debt)
               Padding(
@@ -480,6 +610,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: pal.warn),
                 ),
               ),
+            // 2026-12-10 (П1, долги): предоплату по долгу можно внести безналом — иначе сервер запишет её в наличные смены
+            if (_method == PayMethod.debt && received > 0) ...[
+              const SizedBox(height: 10),
+              FieldLabel(l.debtPrepayHow),
+              SegmentedButton<bool>(
+                key: const Key('debtPrepayMethod'),
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
+                segments: [
+                  ButtonSegment(value: false, label: Text(l.cash)),
+                  ButtonSegment(value: true, label: Text(l.card)),
+                ],
+                selected: {_prepayCashless},
+                onSelectionChanged: (s) => setState(() => _prepayCashless = s.first),
+              ),
+            ],
             if (_method == PayMethod.cash) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -562,6 +708,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         _redeem.clear();
       });
       await _loadBonus();
+      await _recheckCouponForClient(c);
+    }
+  }
+
+  /// 2026-12-11 (аудит 11.12): клиент выбран после купона — купон проверяется с этим клиентом (именной купон другого клиента снимается сразу, а не при оплате).
+  Future<void> _recheckCouponForClient(Client c) async {
+    final coupon = ref.read(couponProvider);
+    if (coupon == null || ref.read(apiProvider).link.value.offline) return;
+    final l = context.l;
+    try {
+      final r = await ref.read(couponRepoProvider).check(coupon.code, clientId: c.id);
+      if (!mounted || _client?.id != c.id) return;
+      if (!r.ok) {
+        ref.read(couponProvider.notifier).drop();
+        toast(context, '${l.couponRemove}: ${couponMessage(l, r.reason, detail: r.detail)}', error: true);
+      }
+    } on ApiException {
+      // нет связи — купон проверится при оплате, как раньше
     }
   }
 
@@ -569,6 +733,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     // 2026-10-22 (мобилка, деньги, К-2): занятость — сразу, до первой паузы (проверка «Доступа к долгу» ждёт базу):
     // второе нажатие раньше успевало начать вторую оплату.
     if (_busy) return;
+    _paySnapshot = _payCart(ref.read(cartProvider)); // 2026-12-11: снимок для шапки на время оплаты (корзина очистится сама)
     setState(() => _busy = true);
     // 2026-11-02 (аудит №2, М3-01): пока идёт оплата, состав чека заморожен (сканер и команды ИИ ничего не добавят в оплачиваемый чек)
     final cartNotifier = ref.read(cartProvider.notifier);
@@ -577,6 +742,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       await _payCore();
     } finally {
       cartNotifier.frozen = false;
+      _paySnapshot = null;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -601,6 +767,38 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     );
   }
 
+  /// 2026-12-10 (коды смены сервера, П0): оплата отклонена кодом `shift_closed` / `shift_not_found`. Перечитываем смену с сервера: нашлась другая
+  /// открытая — «смена обновлена, оплатите ещё раз»; открытой нет — телефон больше не считает смену открытой и предлагает «Открыть смену». Чек остаётся.
+  Future<void> _shiftClosedOnPay(ShiftController n, String oldId) async {
+    final l = context.l;
+    try {
+      await n.refresh();
+    } catch (e) {
+      Audit.log('error', 'pay: _shiftClosedOnPay: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
+      // связи нет — ниже всё равно считаем смену закрытой: сервер сказал это явно
+    }
+    if (!mounted) return;
+    final now = ref.read(shiftProvider).shift;
+    if (now != null && now.id != oldId) {
+      toast(context, l.shiftClosedPayRefreshed, error: true);
+      return;
+    }
+    await n.markClosedByServer();
+    if (!mounted) return;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l.shiftClosedByServerTitle),
+        content: Text(l.shiftClosedByServerBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.cancel)),
+          FilledButton(key: const Key('payOpenShift'), onPressed: () => Navigator.pop(c, true), child: Text(l.openShift)),
+        ],
+      ),
+    );
+    if (open == true && mounted) await openShiftFlow(context, ref);
+  }
+
   Future<void> _payCore() async {
     final l = context.l;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -613,6 +811,21 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final session = ref.read(sessionProvider);
     final redeem = _redeemSum(baseCart);
     final cart = _payCart(baseCart);
+    final coupon = ref.read(couponProvider);
+    final couponNotifier = ref.read(couponProvider.notifier);
+    final apiClient = ref.read(apiProvider);
+    // 2026-12-10 (коды смены сервера, П0): смену давно не перечитывали — сервер мог закрыть её в полночь или по таймауту. Перечитываем до оплаты
+    // (не дольше 4 секунд; без связи — не ждём). Закрытая смена не даст сделать оплату вслепую.
+    final st = ref.read(shiftProvider);
+    if (st.shift != null && st.fetchedAt != null && !apiClient.link.value.offline && DateTime.now().difference(st.fetchedAt!) > _shiftStaleBeforePay) {
+      try {
+        await shiftNotifier.refresh().timeout(const Duration(seconds: 4));
+      } catch (e) {
+        Audit.log('error', 'pay: _payCore: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
+        // не успели — платим по смене, которая у нас есть; сервер ответит кодом, если она закрыта
+      }
+      if (!mounted) return;
+    }
     final shift = ref.read(shiftProvider).shift;
     if (shift == null) {
       toast(context, l.openShiftFirst, error: true);
@@ -630,6 +843,34 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final method = _method;
     final client = _client;
     final received = parseNum(_received.text);
+    final prepayCashless = method == PayMethod.debt && _prepayCashless;
+    // 2026-12-13 (пакет Б): смешанная — обе части больше нуля и вместе дают итог (сдачи нет); иначе не проводим, чек цел
+    final mixed = method == PayMethod.mixed ? MixedSplit.fromCash(cart.total, received ?? 0) : null;
+    if (mixed != null && !mixed.valid) {
+      final msg = context.t5(
+        'Смешанная оплата: обе части (наличные и безнал) должны быть больше нуля и вместе дать сумму чека.',
+        'Аралаш төлөм: эки бөлүк (накталай жана накталайсыз) нөлдөн чоң болуп, чектин суммасын түзүшү керек.',
+        'Aralash to\'lov: ikkala qism (naqd va naqdsiz) noldan katta bo\'lib, chek summasini berishi kerak.',
+        'Mixed payment: both parts (cash and cashless) must be above zero and add up to the receipt total.',
+        'Karma ödeme: iki parça (nakit ve nakitsiz) sıfırdan büyük olmalı ve fiş tutarını vermeli.',
+      );
+      toast(context, msg, error: true);
+      _aiSink.report(HandleOutcome.error(msg));
+      return;
+    }
+    // 2026-12-10 (купоны): купон проверяет только сервер — без связи его снимаем ДО оплаты, чек остаётся (продажа без купона или повтор позже)
+    if (coupon != null) {
+      final problem = apiClient.link.value.offline
+          ? l.couponNoLink
+          : (coupon.minReceipt != null && AppliedCoupon.baseTotal(baseCart) + 0.004 < coupon.minReceipt! ? couponMessage(l, 'coupon_min_receipt') : null);
+      if (problem != null) {
+        couponNotifier.drop();
+        final msg = '${l.couponPayRefused} $problem';
+        toast(context, msg, error: true);
+        _aiSink.report(HandleOutcome.error(msg));
+        return;
+      }
+    }
     final debtDue = method == PayMethod.debt ? _debtDue : null;
     // 2026-11-01 (М-10): «Получено» больше итога в 20 раз — переспросить сдачу (лишние нули или чужой штрихкод в поле).
     if (method == PayMethod.cash && received != null && received >= 1000 && received > cart.total * 20) {
@@ -660,10 +901,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       }
     }
     final sales = ref.read(salesRepoProvider);
-    final payReceived = method == PayMethod.card ? null : (received ?? (method == PayMethod.cash ? cart.total : null));
+    final payReceived = method == PayMethod.card ? null : (mixed?.cash ?? received ?? (method == PayMethod.cash ? cart.total : null));
     // 2026-10-29 (аудит мобилки, п. 8): перед оплатой сверяем цены чека с сервером, как касса («Цена изменилась: 205 → 195»).
     // Если прошлая попытка ЭТОГО чека без ответа (ключ жив) — не сверяем: повтор должен уйти тем же телом (п. 9).
-    if (!await sales.hasLiveAttempt(cart: cart, shiftId: shift.id, method: method, received: payReceived, client: client)) {
+    if (!await sales.hasLiveAttempt(cart: cart, shiftId: shift.id, method: method, received: payReceived, client: client, promoCode: coupon?.code, prepayCashless: prepayCashless)) {
       final check = await sales.checkPrices(baseCart);
       if (check.changes.isNotEmpty) {
         await _showPriceChanged(check.changes);
@@ -687,6 +928,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         // Бонусы без сервера не списать — такая продажа только при связи (в очередь не встаёт).
         requireOnline: redeem > 0,
         deferForget: true, // 2026-11-01 (М-04): ключ стираем ниже, после очистки черновика
+        promoCode: coupon?.code,
+        prepayCashless: prepayCashless,
       );
     } on PriceChangedException catch (e) {
       // Сервер отказал: цена устарела, продажа НЕ проведена. Цены строк — из ответа сервера, нет их — запрашиваем карточки.
@@ -698,7 +941,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (mounted) toast(context, l.payOutcomeUnknown, error: true);
       _aiSink.report(const HandleOutcome(ToolStatus.error, unknown: true));
       return;
+    } on CouponRejectedException catch (e) {
+      // 2026-12-10 (купоны): сервер отказал по купону (использован на другой кассе, истёк, чужой клиент) — продажа не проведена, купон снимается, чек цел
+      couponNotifier.drop();
+      final msg = '${l.couponPayRefused} ${couponMessage(l, e.reason, detail: e.message)}';
+      if (mounted) toast(context, msg, error: true);
+      _aiSink.report(HandleOutcome.error(msg));
+      return;
     } on ApiException catch (e) {
+      // 2026-12-10 (коды смены сервера, П0): сервер закрыл смену — перечитываем её, чек не теряем, кассиру — «Открыть смену»
+      if (e.isShiftClosedRefusal) {
+        _aiSink.report(HandleOutcome.error(l.shiftClosedByServerBody));
+        await _shiftClosedOnPay(shiftNotifier, shift.id);
+        return;
+      }
       if (mounted) toast(context, e.message, error: true);
       _aiSink.report(HandleOutcome.error(e.message));
       return;
@@ -712,6 +968,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     // 2026-11-01 (М-03): очищаем только тот же чек, что оплачен (не успели начать следующий); ключ забываем после записи
     // пустого черновика (М-04).
     final saleId = result.response == null ? null : str(result.response, 'id');
+    final couponNote = couponNoteFrom(l, result.response); // 2026-12-10: «Купон …XA: −N сом · осталось …» из order_discounts ответа
     // 2026-11-01 (приёмка, Н-6): бонусы записываются в очередь на диск ДО стирания ключа продажи и до отправки — падение приложения
     // дальше не оставит выданную скидку без списания бонусов. Отправка — ниже, после «Оплачено»-подготовки.
     final bonusKeys = <String>[];
@@ -771,8 +1028,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           saleId: saleId,
           total: result.total,
           method: method.api,
-          paidCash: method == PayMethod.card ? 0 : (prepaid < result.total ? prepaid : result.total),
-          paidNonCash: method == PayMethod.card ? result.total : 0,
+          // 2026-12-13 (пакет Б): смешанная — обе части как приняты, для будущего возврата (наличные и безнал отдельно)
+          paidCash: mixed != null ? mixed.cash : (method == PayMethod.card ? 0 : (prepaid < result.total ? prepaid : result.total)),
+          paidNonCash: mixed != null ? mixed.card : (method == PayMethod.card ? result.total : 0),
           linesTotal: roundMoney(cart.subtotal - cart.lineDiscounts),
         );
       }
@@ -831,7 +1089,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       cart: cart,
       number: result.number,
       payment: method.api,
-      received: method == PayMethod.card ? null : (method == PayMethod.cash ? (received ?? paidTotal) : (received ?? 0)),
+      received: method == PayMethod.card ? null : (mixed != null ? mixed.cash : (method == PayMethod.cash ? (received ?? paidTotal) : (received ?? 0))),
+      cashAmount: mixed?.cash,
+      cardAmount: mixed?.card,
       client: client?.display ?? '',
       response: result.response,
       offline: result.queued,
@@ -850,6 +1110,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         // 2026-11-05 (аудит №4, М6-08): сервер насчитал больше, чем получено наличными, — сколько доплатить
         shortfall: method == PayMethod.cash && received != null && received + 0.004 < paidTotal ? roundMoney(paidTotal - received) : 0,
         simple: widget.preset != null,
+        couponNote: couponNote,
       ),
     );
     // 13.10, владелец: чек клиенту — PDF-файлом (WhatsApp, Telegram…), а не текстом.
@@ -870,7 +1131,10 @@ class PaidInfo {
 
   /// 2026-11-20 (Простой режим): оплата из Простого режима — сдача показывается очень крупно.
   final bool simple;
-  const PaidInfo(this.result, this.change, this.receipt, {this.showQr = false, this.shortfall = 0, this.simple = false});
+
+  /// 2026-12-10 (купоны): строка про купон из ответа сервера (маска, скидка, сколько применений осталось); null — купона не было.
+  final String? couponNote;
+  const PaidInfo(this.result, this.change, this.receipt, {this.showQr = false, this.shortfall = 0, this.simple = false, this.couponNote});
 }
 
 /// Чек проведён (или сохранён без связи — уйдёт на сервер сам).
@@ -890,6 +1154,10 @@ class _PaidScreenState extends State<PaidScreen> {
     if (info.showQr) WidgetsBinding.instance.addPostFrameCallback((_) => _showQr());
     // 2026-10-20: печать чека сразу после оплаты, если включено в «Принтер чеков».
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoPrint());
+    // 2026-12-13: табло покупателя Sunmi — «Сдача» и «Спасибо!» (сумма и сдача те же, что на этом экране)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) customerDisplayOfContext(context)?.paid(total: info.result.total > 0 ? info.result.total : info.receipt.total, change: info.change);
+    });
   }
 
   Future<void> _autoPrint() async {
@@ -902,7 +1170,8 @@ class _PaidScreenState extends State<PaidScreen> {
     } else {
       try {
         await service.drawerAfterSale(info.receipt, c);
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'pay: _autoPrint: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
         // ящик не открылся — продажа уже проведена
       }
     }
@@ -964,7 +1233,8 @@ class _PaidScreenState extends State<PaidScreen> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                // 2026-12-13 (T2 Mini): на широком экране кнопки не тянутся во всю ширину
+                padding: EdgeInsets.symmetric(vertical: 20, horizontal: ((MediaQuery.sizeOf(context).width - 640) / 2).clamp(20, double.infinity)),
                 child: Column(
                   children: [
                     const Spacer(),
@@ -991,6 +1261,10 @@ class _PaidScreenState extends State<PaidScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(color: pal.textSoft),
                     ),
+                    if (info.couponNote != null) ...[
+                      const SizedBox(height: 8),
+                      Text(info.couponNote!, key: const Key('paidCoupon'), textAlign: TextAlign.center, style: TextStyle(color: pal.success, fontWeight: FontWeight.w700)),
+                    ],
                     if (info.change > 0) ...[
                       const SizedBox(height: 18),
                       Text(
@@ -1124,6 +1398,8 @@ class _Choice extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               label,
+              maxLines: 1, // 2026-12-13 (пакет Б): четыре способа в ряд — подпись не переносится
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: selected ? Colors.white : null),
             ),
           ],
@@ -1163,7 +1439,8 @@ class _ClientPickerState extends ConsumerState<_ClientPicker> {
     try {
       final rows = await ref.read(opsRepoProvider).debtors();
       if (mounted) setState(() => _debts = {for (final d in rows) d.clientId: d.debt});
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'pay: _loadDebts: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
       // долги не показываем
     }
   }
@@ -1229,7 +1506,7 @@ class _ClientPickerState extends ConsumerState<_ClientPicker> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     tooltip: l.newClient,
-                    style: IconButton.styleFrom(backgroundColor: T.navy, fixedSize: const Size(48, 48)),
+                    style: IconButton.styleFrom(backgroundColor: context.pal.heroBg, side: BorderSide(color: context.pal.heroBorder), fixedSize: const Size(48, 48)), // 2026-12-11: тёмная тема — не T.navy (= фон окна)
                     onPressed: _create,
                     icon: const Icon(Icons.person_add_alt_1, color: T.accent),
                   ),

@@ -237,7 +237,7 @@ void main() {
       expect(find.text('Добавьте товар: найдите, отсканируйте или нажмите плитку'), findsOneWidget);
       await t.tap(find.text('К товарам'));
       await t.pumpAndSettle();
-      expect(find.text('Товар или штрихкод'), findsOneWidget);
+      expect(find.text('Товар / штрихкод'), findsOneWidget);
     });
 
     testWidgets('чек и плитки при шрифте 1,3× на 360 dp — без переполнения', (t) async {

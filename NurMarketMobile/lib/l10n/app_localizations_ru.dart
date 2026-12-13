@@ -2931,6 +2931,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get payDebtOverCard => 'Переводом — не больше долга.';
 
   @override
+  String get payDebtMixedNonCash => 'Из них безналом';
+
+  @override
+  String payDebtMixedSplit(String cash, String non) {
+    return 'Наличными: $cash сом · безналом: $non сом';
+  }
+
+  @override
+  String get payDebtMixedBad =>
+      'Безнал — больше 0 и меньше общей суммы; общая сумма — не больше долга.';
+
+  @override
+  String payDebtMixedPartial(String sum) {
+    return 'Наличная часть ($sum сом) принята, безналичная — НЕ принята. Наличные повторно не берите: остаток долга обновлён, безнал примите отдельной оплатой.';
+  }
+
+  @override
+  String payDebtMixedDone(String parts) {
+    return 'Принято смешанной оплатой: $parts.';
+  }
+
+  @override
   String receiveNotAccepted(String reason) {
     return 'Приход не принят сервером: $reason. Запись — в «Синхронизации».';
   }
@@ -8009,4 +8031,508 @@ class AppLocalizationsRu extends AppLocalizations {
   String phoneReqSavedNotRemoved(String reason) {
     return 'Номер сохранён, но плашку убрать не удалось — нажмите «Убрать» позже. $reason';
   }
+
+  @override
+  String shiftAlreadyClosedAuto(String time) {
+    return 'Смена уже закрыта сервером в $time (автозакрытие). Для новых продаж откройте новую смену.';
+  }
+
+  @override
+  String shiftAlreadyClosedAt(String time) {
+    return 'Смена уже закрыта в $time.';
+  }
+
+  @override
+  String get shiftAlreadyClosed => 'Смена уже закрыта.';
+
+  @override
+  String get shiftClosedByServerTitle => 'Смена закрыта сервером';
+
+  @override
+  String get shiftClosedByServerBody =>
+      'Оплата не проведена: сервер уже закрыл вашу смену (например, в полночь). Чек сохранён — откройте новую смену и нажмите «Оплатить» ещё раз.';
+
+  @override
+  String get shiftClosedPayRefreshed =>
+      'Смена обновлена с сервера. Нажмите «Оплатить» ещё раз.';
+
+  @override
+  String get apiSaleShiftClosedWait =>
+      'Смена закрыта сервером — чек дождётся смены и уйдёт сам. Деньги и чек не потеряны.';
+
+  @override
+  String couponLine(String mask, String sum) {
+    return 'Купон $mask: −$sum сом';
+  }
+
+  @override
+  String couponLineLeft(String mask, String sum, int n) {
+    return 'Купон $mask: −$sum сом · осталось применений: $n';
+  }
+
+  @override
+  String get couponMenu => 'Купон';
+
+  @override
+  String get couponEnterTitle => 'Скидочный купон';
+
+  @override
+  String get couponEnterHint => 'Код купона (NMC…)';
+
+  @override
+  String get couponApply => 'Применить';
+
+  @override
+  String get couponRemove => 'Снять купон';
+
+  @override
+  String get couponCartEmpty =>
+      'Сначала добавьте товары в чек, потом отсканируйте купон.';
+
+  @override
+  String get couponNoLink =>
+      'Нет связи с сервером: скидочный купон проверяет только он. Купон не применён — продайте без него или повторите, когда связь появится.';
+
+  @override
+  String get couponNotFound =>
+      'Купон не найден: такого кода нет в системе. Скидка не применена.';
+
+  @override
+  String get couponBlocked => 'Купон заблокирован. Скидка не применена.';
+
+  @override
+  String get couponExpired =>
+      'Срок действия купона истёк. Скидка не применена.';
+
+  @override
+  String get couponExhausted =>
+      'Купон уже использован: применений не осталось. Скидка не применена.';
+
+  @override
+  String get couponNotStarted =>
+      'Срок действия купона ещё не начался. Скидка не применена.';
+
+  @override
+  String get couponWrongClient =>
+      'Это именной купон другого клиента. Скидка не применена.';
+
+  @override
+  String get couponMinReceipt =>
+      'Сумма чека меньше минимальной для этого купона. Добавьте товары и примените купон ещё раз.';
+
+  @override
+  String get couponTooMany =>
+      'Слишком много неверных кодов подряд. Подождите минуту и повторите.';
+
+  @override
+  String get couponUnknown => 'Купон не принят сервером. Скидка не применена.';
+
+  @override
+  String get couponPayRefused => 'Купон снят из чека, оплата не проведена.';
+
+  @override
+  String get couponReplacedDiscount => 'Скидку на чек заменил купон.';
+
+  @override
+  String get couponNoBonus => 'Баллы нельзя списать вместе с купоном.';
+
+  @override
+  String get couponHint =>
+      'Скидку по купону считает сервер — итог чека уточнится после оплаты.';
+
+  @override
+  String modUpdateApp(String v) {
+    return 'Обновите приложение до $v';
+  }
+
+  @override
+  String get debtPrepayHow => 'Чем внесена предоплата';
+
+  @override
+  String get checkPickOne => 'Выберите чек в списке слева';
+
+  @override
+  String get shiftWaitReleaseTitle => 'Отправить чеки в текущую смену?';
+
+  @override
+  String shiftWaitReleaseBody(int n) {
+    return 'Чеков, которые сервер не принял в закрытую смену: $n. Деньги по ним уже взяты, чеки не потеряны. Если отправить сейчас, сервер отнесёт их по времени продажи или к открытой смене, и наличные могут попасть в сегодняшний Z-отчёт. Продажи «в долг» останутся ждать.';
+  }
+
+  @override
+  String get shiftWaitReleaseOk => 'Отправить в текущую смену';
+
+  @override
+  String shiftWaitDebtHeld(int n) {
+    return 'Продажи «в долг» ждут отдельного решения: $n. Нажмите «Решить» в плашке.';
+  }
+
+  @override
+  String shiftWaitDebtBar(int n) {
+    return 'Продаж «в долг» ждут решения: $n. Сервер закрыл их смену, долг клиента пока не записан. Закрытию смены они не мешают.';
+  }
+
+  @override
+  String get shiftWaitDebtDecide => 'Решить';
+
+  @override
+  String get shiftWaitDebtTitle => 'Продажи «в долг» ждут решения';
+
+  @override
+  String shiftWaitDebtBody(int n) {
+    return 'Продаж «в долг», которые сервер не принял в закрытую смену: $n. Товар отдан, долг клиента пока не записан. «Отправить в текущую смену» — сервер запишет их в открытую смену или по времени продажи. «Снять» — чек уйдёт из очереди, долг клиента НЕ запишется, остаток товара на телефоне вернётся. Сами они ничего не отправляют.';
+  }
+
+  @override
+  String get shiftWaitDebtSend => 'Отправить в текущую смену';
+
+  @override
+  String get shiftWaitDebtDrop => 'Снять';
+
+  @override
+  String shiftWaitDebtDropAsk(int n) {
+    return 'Снять продажи «в долг»: $n? Долг клиента НЕ запишется, чеки пропадут из очереди. Отменить это нельзя.';
+  }
+
+  @override
+  String get shiftWaitDebtDropOk => 'Снять чеки';
+
+  @override
+  String get shiftWaitDebtSending => 'Отправляется… Дождитесь результата.';
+
+  @override
+  String get shiftWaitDebtSendDone => 'Продажи «в долг» отправлены.';
+
+  @override
+  String shiftWaitDebtSendStill(int n) {
+    return 'Не все отправлены, ещё ждут: $n. Проверьте связь и смену — чеки не потеряны.';
+  }
+
+  @override
+  String get shiftWaitDebtNeedShift =>
+      'Сначала откройте смену: продажи «в долг» уйдут в открытую смену.';
+
+  @override
+  String shiftWaitDebtDropPrepay(String sum) {
+    return 'Внесённая предоплата ($sum сом) остаётся в ящике — оформите её отдельно.';
+  }
+
+  @override
+  String payDebtMixedUnknown(String cash, String non) {
+    return 'Наличная часть ($cash сом) принята. Безналичная часть ($non сом): исход неизвестен — связь оборвалась. Сверьте остаток долга клиента; повторять можно только ту же сумму (повтор безопасен).';
+  }
+
+  @override
+  String payDebtSameRecent(String sum, String time) {
+    return 'Такая же оплата $sum сом от этого клиента уже принята в $time. Если это повторное нажатие — отмените.';
+  }
+
+  @override
+  String shiftWaitBar(int n) {
+    return 'Чеков ждут смену: $n. Сервер закрыл их смену — чеки и деньги не потеряны, они уйдут после решения.';
+  }
+
+  @override
+  String closeShiftWaitClosedBody(int n) {
+    return 'Сервер уже закрыл смену сам (например, в полночь). Чеков ждут новую смену: $n. Они не потеряны. Откройте смену — и решите, куда отправить эти чеки.';
+  }
+
+  @override
+  String get closeShiftNoShiftBody =>
+      'Закрывать нечего: открытой смены нет. Откройте новую смену, чтобы продолжить продажи.';
+
+  @override
+  String get subTitle => 'Подписка';
+
+  @override
+  String subValidUntil(String date) {
+    return 'Подписка до $date';
+  }
+
+  @override
+  String get subPlan => 'Тариф';
+
+  @override
+  String get subTerm => 'Срок';
+
+  @override
+  String subMonths(int n) {
+    return '$n мес.';
+  }
+
+  @override
+  String subDiscountBadge(String p) {
+    return 'скидка $p %';
+  }
+
+  @override
+  String subGiftBadge(int n) {
+    return '+$n мес. в подарок';
+  }
+
+  @override
+  String subFeeNote(String price, String fee, String total) {
+    return 'К оплате: $price + комиссия банка $fee (её платит клиент, один раз на счёт) = $total. Точный итог покажет сервер на следующем шаге.';
+  }
+
+  @override
+  String subFeeNoteShort(String fee) {
+    return 'К оплате — цена тарифа за выбранный срок плюс комиссия банка $fee. Точный итог покажет сервер на следующем шаге.';
+  }
+
+  @override
+  String get subPayElqr => 'Оплатить через ELQR';
+
+  @override
+  String subToPay(String amount) {
+    return 'К оплате: $amount';
+  }
+
+  @override
+  String subExtend(int total, int months, int gift) {
+    return 'Подписка продлится на $total мес. ($months + $gift в подарок)';
+  }
+
+  @override
+  String get subWaiting => 'Ожидаем оплату…';
+
+  @override
+  String get subProcessing => 'Банк проверяет оплату…';
+
+  @override
+  String subTimeLeft(String t) {
+    return 'Осталось $t';
+  }
+
+  @override
+  String get subOpenBank => 'Открыть банк';
+
+  @override
+  String get subCopyLink => 'Скопировать ссылку';
+
+  @override
+  String get subLinkCopied => 'Ссылка скопирована';
+
+  @override
+  String get subCancelInvoice => 'Отменить счёт';
+
+  @override
+  String get subPaid => 'Оплачено';
+
+  @override
+  String subPaidUntil(String date) {
+    return 'Подписка продлена до $date';
+  }
+
+  @override
+  String get subReceipt => 'Квитанция отправлена на почту';
+
+  @override
+  String get subDone => 'Готово';
+
+  @override
+  String get subNewQr => 'Новый QR';
+
+  @override
+  String get subTryAgain => 'Попробовать снова';
+
+  @override
+  String get subExpired => 'Время оплаты вышло';
+
+  @override
+  String get subCancelled => 'Счёт отменён';
+
+  @override
+  String get subFailed => 'Оплата не прошла. Деньги не списаны';
+
+  @override
+  String get subNewQrHint =>
+      'Старый QR использовать нельзя — создайте новый счёт.';
+
+  @override
+  String get subRetryHint =>
+      'Можно нажать «Оплатить через ELQR» ещё раз — счёт не задвоится.';
+
+  @override
+  String get subPayMenu => 'Оплатить подписку';
+
+  @override
+  String get subPayMenuHint =>
+      'Продление на 1, 3, 6 или 12 месяцев со скидкой за срок — счёт ELQR, оплата из любого банковского приложения.';
+
+  @override
+  String get subNoRights =>
+      'Подписку оплачивает владелец или администратор компании.';
+
+  @override
+  String get modFreeOnPlan => 'Входит в ваш тариф';
+
+  @override
+  String get modUpdateBtn => 'Обновить приложение';
+
+  @override
+  String get srvErrPriceBelowCost =>
+      'Цена продажи ниже закупочной. Сервер не принимает такую цену без права «продавать ниже закупки» — поднимите цену или обратитесь к владельцу.';
+
+  @override
+  String get srvErrPriceZero =>
+      'Цена 0: сервер не принимает такую цену без подтверждения.';
+
+  @override
+  String get srvErrBarcodeChecksum =>
+      'Штрихкод не проходит проверку контрольной цифры — проверьте, правильно ли он введён.';
+
+  @override
+  String get srvErrReceiptDuplicate =>
+      'Накладная с таким номером от этого поставщика уже есть. Проверьте номер или не проводите приход повторно.';
+
+  @override
+  String get srvErrQuantityBelowMin =>
+      'Количество меньше минимального для этого товара. Увеличьте количество.';
+
+  @override
+  String get srvErrQuantityStep =>
+      'Количество не кратно шагу этого товара. Выберите количество, кратное шагу.';
+
+  @override
+  String get srvErrSaleUnit =>
+      'Единица продажи (упаковка) выбрана неверно или её нет у товара. Обновите товар и выберите единицу заново.';
+
+  @override
+  String get srvErrObjectNotFound =>
+      'Объект (стройка, заказ) не найден. Обновите список и выберите заново.';
+
+  @override
+  String get srvErrCreditLimit =>
+      'Превышен лимит долга клиента. Возьмите оплату или обратитесь к владельцу.';
+
+  @override
+  String get srvErrNegativeStock =>
+      'Приход удалить нельзя: часть товара из него уже продана или списана — остаток стал бы отрицательным.';
+
+  @override
+  String get srvErrHasReturns =>
+      'Приход удалить нельзя: по нему уже оформлен возврат поставщику.';
+
+  @override
+  String get srvErrDebtPaid =>
+      'Приход удалить нельзя: по его долгу уже платили поставщику.';
+
+  @override
+  String get srvErrVersionRequired =>
+      'Данные изменились на сервере. Обновите экран и повторите.';
+
+  @override
+  String get srvErrReadOnly =>
+      'У вас нет права менять товары (режим «только просмотр»). Обратитесь к владельцу.';
+
+  @override
+  String get srvErrPinInvalid => 'PIN неверный.';
+
+  @override
+  String get srvErrPinLocked =>
+      'PIN заблокирован после неверных попыток. Повторите позже.';
+
+  @override
+  String get srvErrPinNotSet =>
+      'PIN не задан — задайте его в настройках сотрудников.';
+
+  @override
+  String get srvErrSerialSold =>
+      'Этот серийный номер уже продан. Проверьте номер.';
+
+  @override
+  String get srvErrSerialCount =>
+      'Число серийных номеров не совпадает с количеством в строке. Введите по номеру на каждую единицу.';
+
+  @override
+  String get srvErrSerialDup =>
+      'Серийный номер повторяется в одной строке чека. Уберите повтор.';
+
+  @override
+  String get srvErrSerialLong =>
+      'Серийный номер слишком длинный. Проверьте номер.';
+
+  @override
+  String get srvErrNotEnoughStock =>
+      'Товара на складе недостаточно. Уменьшите количество или оформите приход.';
+
+  @override
+  String get srvErrClientOutdated =>
+      'Эта версия приложения устарела, сервер её не принимает. Обновите приложение — очередь сохранена и уйдёт после обновления.';
+
+  @override
+  String get srvErrBillingUnavailable =>
+      'Оплата подписки через приложение ещё не подключена для вашей компании.';
+
+  @override
+  String get srvErrBillingInvalid =>
+      'Срок подписки выбран неверно — выберите 1, 3, 6 или 12 месяцев.';
+
+  @override
+  String get srvErrPlanUnknown =>
+      'Сервер не знает выбранный тариф — обновите экран и выберите заново.';
+
+  @override
+  String get srvErrTooManyInvoices =>
+      'Слишком много счетов — подождите немного и повторите.';
+
+  @override
+  String get srvErrBankUnavailable =>
+      'Банк сейчас не отвечает. Деньги не списаны — попробуйте создать счёт ещё раз.';
+
+  @override
+  String get srvErrInvoiceFinal => 'Этот счёт уже закрыт — создайте новый.';
+
+  @override
+  String get pcDefaultName => 'ПК';
+
+  @override
+  String get pcSavedTitle => 'Товар сохранён на ПК';
+
+  @override
+  String pcSavedBanner(String pc) {
+    return 'Нет интернета — товар сохранён на ПК «$pc». Он отправится на сервер, когда у ПК появится интернет.';
+  }
+
+  @override
+  String get pcStQueued => 'Статус: ждёт отправки на сервер';
+
+  @override
+  String get pcStSent => 'Статус: отправлено на сервер';
+
+  @override
+  String pcStFailed(String error) {
+    return 'Статус: сервер не принял — $error. Исправьте или уберите товар на ПК в «Неотправленном».';
+  }
+
+  @override
+  String get pcStUnknown =>
+      'Статус: ПК такого товара не знает — его убрали из «Неотправленного»';
+
+  @override
+  String get pcStNoLink => 'Нет связи с ПК — статус не проверен';
+
+  @override
+  String get pcCheckStatus => 'Проверить статус';
+
+  @override
+  String get pcDone => 'Готово';
+
+  @override
+  String get pcPhotosSkipped =>
+      'Фото через ПК не передаются — добавьте их позже в карточке товара.';
+
+  @override
+  String get pcSectionTitle => 'Товары через ПК';
+
+  @override
+  String get pcSectionHint =>
+      'Товары, добавленные без интернета через ПК. Статус обновляется, когда ПК в сети.';
+
+  @override
+  String get pcRemoveOp => 'Убрать из списка';
+
+  @override
+  String get pcQtyHint => 'Остаток добавите приходом, когда появится интернет.';
 }
