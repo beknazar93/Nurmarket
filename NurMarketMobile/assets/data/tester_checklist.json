@@ -6460,6 +6460,48 @@
           "Saytda «Oziq-ovqat»ni tanlab, telefonda kiring: bosh sahifa va profilda shu tur ko'rinadi."
         ]
       }
+    },
+    {
+      "id": "1.18.32/labels-web",
+      "version": "1.18.32",
+      "area": "stock",
+      "severity": "major",
+      "title": {
+        "ru": "Печать штрихкодов как в вебе",
+        "ky": "Штрих-код басуу веб сыяктуу",
+        "en": "Barcode printing like the website",
+        "tr": "Barkod yazdırma web gibi",
+        "uz": "Shtrix-kod chop etish vebdagidek"
+      },
+      "changed": {
+        "ru": "«По одной / По остатку / Вручную», «Добавить все найденные», ценники 58×38 (Классика, Крупная цена, Акция) выбираются сразу, сдвиг печати; по шаблону размер этикетки берётся из шаблона.",
+        "ky": "«Бирден / Калдык боюнча / Кол менен», «Табылгандардын баарын кошуу», 58×38 баа белгилери дароо тандалат, басууну жылдыруу; шаблон боюнча өлчөм шаблондон алынат.",
+        "en": "“One each / By stock / Manually”, “Add all found”, 58×38 price tags (Classic, Big price, Sale) are chosen right away, print shift; with a template the label size comes from the template.",
+        "tr": "«Birer / Stoka göre / Elle», «Bulunanların hepsini ekle», 58×38 etiketler doğrudan seçilir, baskı kaydırma; şablonla etiket boyutu şablondan alınır.",
+        "uz": "«Bittadan / Qoldiq bo'yicha / Qo'lda», «Topilganlarning hammasini qo'shish», 58×38 narx yorliqlari darhol tanlanadi, chop etishni surish; shablon bilan o'lcham shablondan olinadi."
+      },
+      "steps": {
+        "ru": [
+          "Найдите несколько товаров, нажмите «Добавить все найденные», затем «По остатку»: у каждого столько этикеток, сколько штук на складе.",
+          "Выберите «Классика 58×38» и напечатайте на принтер этикеток 58×38: ценник целиком на одной этикетке."
+        ],
+        "ky": [
+          "Бир нече товар табыңыз, «Табылгандардын баарын кошуу», анан «Калдык боюнча» басыңыз: ар бирине складдагы санындай этикетка.",
+          "«Классика 58×38» тандап, 58×38 этикетка принтерине басыңыз: баа белгиси толугу менен бир этикеткада."
+        ],
+        "en": [
+          "Find several products, tap “Add all found”, then “By stock”: each gets as many labels as pieces in stock.",
+          "Choose “Classic 58×38” and print on a 58×38 label printer: the whole tag fits on one label."
+        ],
+        "tr": [
+          "Birkaç ürün bulun, «Bulunanların hepsini ekle», sonra «Stoka göre»ye basın: her birine stoktaki adet kadar etiket.",
+          "«Klasik 58×38»i seçip 58×38 etiket yazıcısına basın: etiket tek etikete sığar."
+        ],
+        "uz": [
+          "Bir nechta tovar toping, «Topilganlarning hammasini qo'shish», so'ng «Qoldiq bo'yicha»ni bosing: har biriga ombordagi soni qadar yorliq.",
+          "«Klassika 58×38»ni tanlab, 58×38 yorliq printerida chop eting: yorliq bitta yorliqqa to'liq sig'adi."
+        ]
+      }
     }
   ]
 }

@@ -43,12 +43,25 @@ class LabelDesignsStore {
   Future<LabelDesign?> selected() async {
     final n = await selectedName();
     if (n.isEmpty) return null;
+    if (n.startsWith(labelPresetPrefix)) {
+      final id = n.substring(labelPresetPrefix.length);
+      for (final p in labelPresets) {
+        if (p.id == id) return LabelDesign(p.names.first, p.build());
+      }
+      return null;
+    }
     for (final d in await load()) {
       if (d.name == n) return d;
     }
     return null;
   }
 }
+
+/// 2026-12-16: выбор готового шаблона для печати хранится как «preset:id» (см. [labelPresets]).
+const labelPresetPrefix = 'preset:';
+
+/// 2026-12-16 (как «Сколько на товар» в вебе): по одной, по остатку, вручную.
+enum LabelQtyMode { one, stock, manual }
 
 /// Данные товара для шаблона.
 LabelData labelDataOf(LabelItem it, {String pluWord = 'PLU'}) {

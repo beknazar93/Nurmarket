@@ -127,7 +127,7 @@ void main() {
     });
 
     test('все готовые шаблоны кассы: собираются, внутри этикетки, сцена без падений', () {
-      expect(labelPresets, hasLength(12));
+      expect(labelPresets, hasLength(15)); // 2026-12-16: +3 ценника из веба (Классика, Крупная цена, Акция)
       for (final p in labelPresets) {
         final t = p.build();
         for (final b in t.visible) {

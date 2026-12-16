@@ -648,6 +648,41 @@ LabelTemplate _tune(LabelTemplate t, String key, LabelBox Function(LabelBox b) f
 
 /// Готовые шаблоны — те же, что в «Редакторе ценников» кассы ПК.
 final List<LabelPreset> labelPresets = [
+  // 2026-12-16 (просьба владельца «шаблоны сделай как в вебе»): ценники на полку из веба market.nurcrm.kg (Классика, Крупная цена, Акция; ч/б — термопринтер цвет не печатает), 58×38.
+  LabelPreset('web_classic', ['Классика 58×38', 'Классика 58×38', 'Klassika 58×38', 'Classic 58×38', 'Klasik 58×38'], () {
+    var t = LabelTemplate.standard().copy(widthMm: 58, heightMm: 38);
+    t = _lay(t, 'store', 2, 1, 34, 4);
+    t = _tune(t, 'store', (b) => b.copyWith(align: 0));
+    t = _lay(t, 'name', 2, 5.5, 54, 9);
+    t = _tune(t, 'name', (b) => b.copyWith(bold: true, align: 0));
+    t = _lay(t, 'price', 2, 15, 54, 12);
+    t = _tune(t, 'price', (b) => b.copyWith(fontSizePx: 30.0));
+    t = _lay(t, 'barcode', 2, 28, 54, 9.5);
+    return t.copy(extras: [_x(LabelExtraKind.date, 37, 1, 19, 4, (b) => b.copyWith(align: 2))]);
+  }),
+  LabelPreset('web_big', ['Крупная цена 58×38', 'Ири баа 58×38', 'Katta narx 58×38', 'Big price 58×38', 'Büyük fiyat 58×38'], () {
+    var t = LabelTemplate.standard().copy(widthMm: 58, heightMm: 38);
+    t = _lay(t, 'name', 2, 1.5, 54, 7);
+    t = _tune(t, 'name', (b) => b.copyWith(align: 0));
+    t = _lay(t, 'price', 2, 9, 54, 18);
+    t = _tune(t, 'price', (b) => b.copyWith(fontSizePx: 44.0));
+    t = _lay(t, 'barcode', 2, 28, 36, 9.5);
+    return t.copy(extras: [_x(LabelExtraKind.date, 39, 32, 17, 4, (b) => b.copyWith(align: 2))]);
+  }),
+  LabelPreset('web_sale', ['Акция 58×38', 'Акция 58×38', 'Aksiya 58×38', 'Sale 58×38', 'Kampanya 58×38'], () {
+    var t = LabelTemplate.standard().copy(widthMm: 58, heightMm: 38, frame: true);
+    t = _lay(t, 'name', 2, 7.5, 54, 7);
+    t = _tune(t, 'name', (b) => b.copyWith(bold: true));
+    t = _lay(t, 'price', 2, 19, 54, 9);
+    t = _tune(t, 'price', (b) => b.copyWith(fontSizePx: 26.0));
+    t = _lay(t, 'barcode', 2, 28.5, 54, 8.5);
+    return t.copy(
+      extras: [
+        LabelExtra(id: LabelExtra.newId(), kind: LabelExtraKind.freeText, text: 'АКЦИЯ', box: const LabelBox(x: 2, y: 1, w: 54, h: 6, bold: true)),
+        _x(LabelExtraKind.oldPrice, 2, 14.5, 54, 4.5),
+      ],
+    );
+  }),
   LabelPreset('simple', ['Простой 40×30', 'Жөнөкөй 40×30', 'Oddiy 40×30', 'Simple 40×30', 'Basit 40×30'], LabelTemplate.standard),
   LabelPreset('mini', ['Мини 30×20', 'Мини 30×20', 'Mini 30×20', 'Mini 30×20', 'Mini 30×20'], () {
     var t = LabelTemplate.standard().copy(widthMm: 30, heightMm: 20);

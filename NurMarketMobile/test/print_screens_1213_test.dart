@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nurmarket/core/api/api_client.dart';
 import 'package:nurmarket/core/api/session_store.dart';
 import 'package:nurmarket/core/db/database.dart';
+import 'package:nurmarket/core/print/label_designs.dart';
 import 'package:nurmarket/core/print/label_print.dart';
 import 'package:nurmarket/core/print/label_render.dart';
 import 'package:nurmarket/core/print/printer_service.dart';
@@ -345,6 +346,38 @@ void main() {
       expect(String.fromCharCodes(sent.single.take(40)), contains('SIZE 58 mm,40 mm'));
       expect(find.byKey(const Key('lpNote')), findsOneWidget);
       expect(t.widget<Text>(find.byKey(const Key('lpNote'))).data, contains('2'));
+    });
+
+    // 2026-12-16 (как в вебе): «Добавить все найденные», «Сколько на товар», готовый ценник 58×38 сразу для печати.
+    testWidgets('все найденные → «По остатку» (по 12) → «По одной» → ценник «Классика» печатается 58×38', (t) async {
+      await chooseTspl(t);
+      await open(t, const LabelPrintScreen(), _sizes['360x3000']!, 1.0, 'ru', labels: svc);
+      await t.enterText(find.byKey(const Key('lpSearch')), 'название товара');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump();
+      await t.tap(find.byKey(const Key('lpAddAll')));
+      await t.pump();
+      expect(find.byKey(const Key('lpItem5')), findsOneWidget);
+      noOverlap(t, const [Key('lpQtyone'), Key('lpQtystock'), Key('lpQtymanual')]);
+      await t.tap(find.byKey(const Key('lpQtystock')));
+      await t.pump();
+      expect(t.widget<Text>(find.byKey(const Key('lpCopies0'))).data, '12');
+      expect(find.text('Напечатать (60)'), findsOneWidget, reason: '5 товаров со штрихкодом по 12');
+      await t.tap(find.byKey(const Key('lpQtyone')));
+      await t.pump();
+      expect(find.text('Напечатать (5)'), findsOneWidget);
+      await t.ensureVisible(find.byKey(const Key('lpPreset_web_classic')));
+      await t.tap(find.byKey(const Key('lpPreset_web_classic')));
+      await t.pumpAndSettle();
+      expect(await LabelDesignsStore(db).selectedName(), 'preset:web_classic');
+      await t.runAsync(() async {
+        await t.tap(find.byKey(const Key('lpPrint')));
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+      });
+      await t.pumpAndSettle();
+      expect(sent, isNotEmpty);
+      expect(String.fromCharCodes(sent.first.take(40)), contains('SIZE 58 mm,38 mm'));
     });
 
     testWidgets('товар без штрихкода: подпись «не напечатается»; печать только таких — сообщение, на принтер ничего не уходит', (t) async {

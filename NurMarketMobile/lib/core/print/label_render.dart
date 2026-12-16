@@ -43,9 +43,16 @@ class LabelItem {
   final String unit;
   final int plu;
   final String store;
-  const LabelItem({required this.name, required this.code, this.price = 0, this.article = '', this.copies = 1, this.currency = '', this.unit = '', this.plu = 0, this.store = ''});
 
-  LabelItem withCopies(int n) => LabelItem(name: name, code: code, price: price, article: article, copies: n.clamp(1, 99), currency: currency, unit: unit, plu: plu, store: store);
+  /// 2026-12-16 (как в вебе «Сколько на товар → По остатку»): остаток товара; весовой — 1 этикетка на товар.
+  final double stock;
+  final bool weight;
+  const LabelItem({required this.name, required this.code, this.price = 0, this.article = '', this.copies = 1, this.currency = '', this.unit = '', this.plu = 0, this.store = '', this.stock = 0, this.weight = false});
+
+  LabelItem withCopies(int n) => LabelItem(name: name, code: code, price: price, article: article, copies: n.clamp(1, 99), currency: currency, unit: unit, plu: plu, store: store, stock: stock, weight: weight);
+
+  /// Сколько этикеток «по остатку»: целые штуки остатка (дробный — вверх), не меньше 1 и не больше 99; весовой товар — 1.
+  int get stockCopies => weight || stock <= 0 ? 1 : stock.ceil().clamp(1, 99);
 
   /// Штрихкод можно напечатать.
   bool get hasCode => labelBarcodeKindOf(code) != null;

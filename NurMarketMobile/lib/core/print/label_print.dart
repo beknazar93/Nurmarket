@@ -39,6 +39,10 @@ class LabelPrintConfig {
   final LabelSpec spec;
   final LabelContent content;
 
+  /// 2026-12-16 (как «Сдвиг по горизонтали/вертикали» в вебе): сдвиг картинки на принтере этикеток, точки (0–80) — если печать съезжает с этикетки.
+  final int shiftX;
+  final int shiftY;
+
   const LabelPrintConfig({
     this.target = LabelTarget.receipt,
     this.kind = PrinterKind.none,
@@ -47,6 +51,8 @@ class LabelPrintConfig {
     this.port = 9100,
     this.spec = const LabelSpec(58, 40),
     this.content = const LabelContent(),
+    this.shiftX = 0,
+    this.shiftY = 0,
   });
 
   /// Принтер этикеток для отправки байтов (транспорт общий с чековым).
@@ -54,7 +60,7 @@ class LabelPrintConfig {
 
   bool get tsplReady => kind != PrinterKind.none && address.trim().isNotEmpty;
 
-  LabelPrintConfig copyWith({LabelTarget? target, PrinterKind? kind, String? address, String? name, int? port, LabelSpec? spec, LabelContent? content}) => LabelPrintConfig(
+  LabelPrintConfig copyWith({LabelTarget? target, PrinterKind? kind, String? address, String? name, int? port, LabelSpec? spec, LabelContent? content, int? shiftX, int? shiftY}) => LabelPrintConfig(
     target: target ?? this.target,
     kind: kind ?? this.kind,
     address: address ?? this.address,
@@ -62,6 +68,8 @@ class LabelPrintConfig {
     port: port ?? this.port,
     spec: spec ?? this.spec,
     content: content ?? this.content,
+    shiftX: (shiftX ?? this.shiftX).clamp(0, labelMaxShift),
+    shiftY: (shiftY ?? this.shiftY).clamp(0, labelMaxShift),
   );
 
   Map<String, Object?> toJson() => {
@@ -77,6 +85,8 @@ class LabelPrintConfig {
     'cPrice': content.price,
     'cCode': content.barcode,
     'cArt': content.article,
+    'sx': shiftX,
+    'sy': shiftY,
   };
 
   static LabelPrintConfig fromJson(String? raw) {
@@ -92,6 +102,8 @@ class LabelPrintConfig {
         port: (m['port'] as num?)?.toInt() ?? 9100,
         spec: LabelSpec(d('w', 58, 20, 110), d('h', 40, 15, 200), gapMm: d('gap', 2, 0, 10)),
         content: LabelContent(name: m['cName'] != false, price: m['cPrice'] != false, barcode: m['cCode'] != false, article: m['cArt'] == true),
+        shiftX: ((m['sx'] as num?)?.toInt() ?? 0).clamp(0, labelMaxShift),
+        shiftY: ((m['sy'] as num?)?.toInt() ?? 0).clamp(0, labelMaxShift),
       );
     } catch (_) {
       return const LabelPrintConfig();
@@ -107,6 +119,9 @@ const labelWarnTotal = 100;
 
 /// Предел копий одной позиции.
 const labelMaxCopies = 99;
+
+/// 2026-12-16: самый большой сдвиг картинки на принтере этикеток, точки (10 мм при 203 dpi).
+const labelMaxShift = 80;
 
 /// Чековый принтер: печать одной этикетки обычным чеком (ESC/POS). Название — текстом, штрихкод — командой GS k, цена — крупно. [copies] копий подряд,
 /// после каждой протяжка и отрезка.
@@ -263,7 +278,8 @@ class LabelPrintService {
           }
           final n = left < labelChunkCopies ? left : labelChunkCopies;
           if (useTspl) {
-            await _send(cfg.tsplPrinter, tsplBitmapLabel(widthMm: cfg.spec.widthMm, heightMm: cfg.spec.heightMm, bitmap: bmp!, gapMm: cfg.spec.gapMm, copies: n));
+            // 2026-12-16: по шаблону размер этикетки — из шаблона (раньше брался из настройки: шаблон 58×40 при настройке 40×30 печатался не на ту этикетку)
+            await _send(cfg.tsplPrinter, tsplBitmapLabel(widthMm: tpl?.widthMm ?? cfg.spec.widthMm, heightMm: tpl?.heightMm ?? cfg.spec.heightMm, bitmap: bmp!, gapMm: cfg.spec.gapMm, copies: n, x: cfg.shiftX, y: cfg.shiftY));
           } else if (rc == null || !rc.ready) {
             throw const PrinterException(PrinterProblem.notConfigured);
           } else if (sunmi) {

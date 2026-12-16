@@ -53,6 +53,11 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
   List<PrinterDevice>? _devices;
   bool _searchingPrinter = false;
   bool _customSize = false;
+  // 2026-12-16 (как в вебе «Сколько на товар»): по одной / по остатку / вручную (+ и − у товара)
+  LabelQtyMode _qty = LabelQtyMode.manual;
+  final Map<String, LabelDesign> _presetCache = {};
+  final _sx = TextEditingController();
+  final _sy = TextEditingController();
   final _query = TextEditingController();
   final _ip = TextEditingController();
   final _port = TextEditingController(text: '9100');
@@ -87,13 +92,15 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
       _cfg = cfg.target == LabelTarget.receipt && !rp.ready && cfg.tsplReady ? cfg.copyWith(target: LabelTarget.tspl) : cfg;
       _receiptPrinter = rp;
       _designs = designs;
-      _designName = designs.any((d) => d.name == sel) ? sel : '';
+      _designName = designs.any((d) => d.name == sel) || _presetOf(sel) != null ? sel : '';
       _gate = gate;
       // нет принтера этикеток, а чековый выбран — печатаем на нём; нет ни одного — оставляем «чековый» (подскажет, куда идти)
       if (_cfg.target == LabelTarget.tspl) {
         _ip.text = _cfg.kind == PrinterKind.network ? _cfg.address : '';
         _port.text = '${_cfg.port}';
       }
+      _sx.text = '${cfg.shiftX}';
+      _sy.text = '${cfg.shiftY}';
       _w.text = _fmt(cfg.spec.widthMm);
       _h.text = _fmt(cfg.spec.heightMm);
       _customSize = !LabelSpec.presets.any((p) => p.widthMm == cfg.spec.widthMm && p.heightMm == cfg.spec.heightMm);
@@ -109,6 +116,8 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
     _port.dispose();
     _w.dispose();
     _h.dispose();
+    _sx.dispose();
+    _sy.dispose();
     super.dispose();
   }
 
@@ -121,7 +130,7 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
 
   // ── товары ──
 
-  LabelItem _itemOf(Product p) => LabelItem(name: p.name, code: pickLabelCode(p.barcode, p.altBarcodes), price: p.price, article: (p.sku ?? '').trim(), currency: context.l.som, unit: p.unit, plu: int.tryParse((p.plu ?? '').trim()) ?? 0, store: (ref.read(sessionProvider)?.companyName ?? '').trim());
+  LabelItem _itemOf(Product p) => LabelItem(name: p.name, code: pickLabelCode(p.barcode, p.altBarcodes), price: p.price, article: (p.sku ?? '').trim(), currency: context.l.som, unit: p.unit, plu: int.tryParse((p.plu ?? '').trim()) ?? 0, store: (ref.read(sessionProvider)?.companyName ?? '').trim(), stock: p.quantity, weight: p.isWeight);
 
   void _onQuery(String q) {
     _debounce?.cancel();
@@ -139,8 +148,26 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
 
   void _add(Product p) {
     if (_has(p)) return;
-    setState(() => _items = [..._items, _itemOf(p)]);
+    setState(() => _items = [..._items, _withMode(_itemOf(p))]);
   }
+
+  /// 2026-12-16 (как «Выбрать все в списке» в вебе): все найденные товары разом.
+  void _addAll() {
+    final add = [for (final p in _found) if (!_has(p)) _withMode(_itemOf(p))];
+    if (add.isEmpty) return;
+    setState(() => _items = [..._items, ...add]);
+  }
+
+  LabelItem _withMode(LabelItem it) => switch (_qty) {
+    LabelQtyMode.one => it.withCopies(1),
+    LabelQtyMode.stock => it.withCopies(it.stockCopies),
+    LabelQtyMode.manual => it,
+  };
+
+  void _setQty(LabelQtyMode m) => setState(() {
+    _qty = m;
+    if (m != LabelQtyMode.manual) _items = [for (final it in _items) _withMode(it)];
+  });
 
   Future<void> _scan() async {
     final code = await StockScanPage.open(context);
@@ -157,7 +184,10 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
     toast(context, hit.name);
   }
 
-  void _copies(int i, int d) => setState(() => _items = [for (var k = 0; k < _items.length; k++) k == i ? _items[k].withCopies(_items[k].copies + d) : _items[k]]);
+  void _copies(int i, int d) => setState(() {
+    _qty = LabelQtyMode.manual; // 2026-12-16: + и − — это «Вручную»
+    _items = [for (var k = 0; k < _items.length; k++) k == i ? _items[k].withCopies(_items[k].copies + d) : _items[k]];
+  });
 
   // ── принтер этикеток ──
 
@@ -199,11 +229,28 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
     _setCfg(_cfg.copyWith(spec: LabelSpec(w, h, gapMm: _cfg.spec.gapMm)));
   }
 
+  void _applyShift() {
+    final x = int.tryParse(_sx.text.trim());
+    final y = int.tryParse(_sy.text.trim());
+    if (x == null || y == null || x < 0 || y < 0 || x > labelMaxShift || y > labelMaxShift) return;
+    _setCfg(_cfg.copyWith(shiftX: x, shiftY: y));
+  }
+
   // ── печать ──
 
   LabelDesign? get _design {
     for (final d in _designs) {
       if (d.name == _designName) return d;
+    }
+    return _presetOf(_designName);
+  }
+
+  /// 2026-12-16: готовый шаблон выбирается сразу для печати, как в вебе (выбор хранится как «preset:id»); шаблон строится один раз — предпросмотр не мигает.
+  LabelDesign? _presetOf(String sel) {
+    if (!sel.startsWith(labelPresetPrefix)) return null;
+    final id = sel.substring(labelPresetPrefix.length);
+    for (final p in labelPresets) {
+      if (p.id == id) return _presetCache[id] ??= LabelDesign(p.names.first, p.build());
     }
     return null;
   }
@@ -222,7 +269,7 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
     if (mounted) {
       setState(() {
         _designs = l;
-        _designName = l.any((d) => d.name == s) ? s : '';
+        _designName = l.any((d) => d.name == s) || _presetOf(s) != null ? s : '';
       });
     }
   }
@@ -424,7 +471,30 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
           trailing: _has(p) ? const Icon(Icons.check_circle_rounded, color: Colors.green) : const Icon(Icons.add_circle_outline_rounded),
           onTap: () => _add(p),
         ),
+      if (_found.length > 1)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('lpAddAll'),
+            onPressed: _addAll,
+            icon: const Icon(Icons.playlist_add_rounded),
+            label: Text(t('Добавить все найденные (${_found.length})', 'Табылгандардын баарын кошуу (${_found.length})', 'Topilganlarning hammasini qo‘shish (${_found.length})', 'Add all found (${_found.length})', 'Bulunanların hepsini ekle (${_found.length})')),
+          ),
+        ),
       FieldLabel(t('К печати', 'Басууга', 'Chop etishga', 'To print', 'Yazdırılacak') + (_items.isEmpty ? '' : ' (${_items.length})')),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final (m, label) in [
+            (LabelQtyMode.one, t('По одной', 'Бирден', 'Bittadan', 'One each', 'Birer')),
+            (LabelQtyMode.stock, t('По остатку', 'Калдык боюнча', 'Qoldiq bo‘yicha', 'By stock', 'Stoka göre')),
+            (LabelQtyMode.manual, t('Вручную', 'Кол менен', 'Qo‘lda', 'Manually', 'Elle')),
+          ])
+            ChoiceChip(key: Key('lpQty${m.name}'), label: Text(label), selected: _qty == m, onSelected: (_) => _setQty(m)),
+        ],
+      ),
+      const SizedBox(height: 6),
       if (_items.isEmpty)
         Panel(child: Text(t('Найдите товар или отсканируйте штрихкод — он появится здесь.', 'Товарды издеңиз же штрих-кодду сканерлеңиз — ал бул жерде чыгат.', 'Tovarni qidiring yoki shtrix-kodni skanerlang — u shu yerda chiqadi.', 'Find a product or scan a barcode — it will appear here.', 'Ürün arayın veya barkod okutun — burada görünür.'), style: TextStyle(color: pal.textSoft))),
       for (var i = 0; i < _items.length; i++) _itemRow(i),
@@ -505,6 +575,13 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
         children: [
           ChoiceChip(key: const Key('lpDesignNone'), label: Text(t('Как раньше', 'Мурункудай', 'Avvalgidek', 'As before', 'Eskisi gibi')), selected: _design == null, onSelected: (_) => _pickDesign('')),
           for (var i = 0; i < _designs.length; i++) ChoiceChip(key: Key('lpDesign$i'), label: Text(_designs[i].name), selected: _designName == _designs[i].name, onSelected: (_) => _pickDesign(_designs[i].name)),
+          for (final p in labelPresets)
+            ChoiceChip(
+              key: Key('lpPreset_${p.id}'),
+              label: Text(t(p.names[0], p.names[1], p.names[2], p.names[3], p.names[4])),
+              selected: _designName == '$labelPresetPrefix${p.id}',
+              onSelected: (_) => _pickDesign('$labelPresetPrefix${p.id}'),
+            ),
           ActionChip(key: const Key('lpOpenEditor'), avatar: const Icon(Icons.edit_outlined, size: 18), label: Text(t('Редактор шаблонов', 'Шаблон редактору', 'Shablon muharriri', 'Template editor', 'Şablon düzenleyici')), onPressed: _openEditor),
         ],
       ),
@@ -552,6 +629,35 @@ class _LabelPrintScreenState extends ConsumerState<LabelPrintScreen> {
             ),
           ),
       ],
+      if (_cfg.target == LabelTarget.tspl)
+        ExpansionTile(
+          key: const Key('lpPrinterSettings'),
+          tilePadding: EdgeInsets.zero,
+          title: Text(t('Настройки принтера', 'Принтердин жөндөөлөрү', 'Printer sozlamalari', 'Printer settings', 'Yazıcı ayarları'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          children: [
+            Row(
+              children: [
+                Expanded(child: TextField(key: const Key('lpShiftX'), controller: _sx, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('Сдвиг вправо, точек', 'Оңго жылдыруу, чекит', 'O‘ngga surish, nuqta', 'Shift right, dots', 'Sağa kaydırma, nokta'), isDense: true), onChanged: (_) => _applyShift())),
+                const SizedBox(width: 8),
+                Expanded(child: TextField(key: const Key('lpShiftY'), controller: _sy, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('Сдвиг вниз, точек', 'Төмөн жылдыруу, чекит', 'Pastga surish, nuqta', 'Shift down, dots', 'Aşağı kaydırma, nokta'), isDense: true), onChanged: (_) => _applyShift())),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                t(
+                  'Если печать съезжает с этикетки: 8 точек = 1 мм, от 0 до $labelMaxShift.',
+                  'Басуу этикеткадан жылып кетсе: 8 чекит = 1 мм, 0дөн $labelMaxShift чейин.',
+                  'Chop etish yorliqdan siljisa: 8 nuqta = 1 mm, 0 dan $labelMaxShift gacha.',
+                  'If the print drifts off the label: 8 dots = 1 mm, from 0 to $labelMaxShift.',
+                  'Baskı etiketten kayarsa: 8 nokta = 1 mm, 0 ile $labelMaxShift arası.',
+                ),
+                style: TextStyle(color: pal.textSoft, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
       if (_items.isNotEmpty && (_cfg.target == LabelTarget.tspl || _design != null)) ...[
         FieldLabel(t('Предпросмотр', 'Алдын ала көрүү', 'Oldindan ko‘rish', 'Preview', 'Önizleme')),
         LabelPreview(item: _items.first, spec: _design == null ? _cfg.spec : LabelSpec(_design!.template.widthMm, _design!.template.heightMm), content: _cfg.content, template: _design?.template),
