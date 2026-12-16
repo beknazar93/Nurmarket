@@ -86,10 +86,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return ok == true;
   }
 
+  /// 2026-12-16 (аудит 16.12): вернуть курсор в пароль и выделить введённое — можно сразу печатать заново. Поле в этот момент ещё занято (_busy), поэтому — после кадра.
+  void _refocusPassword() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _passwordFocus.requestFocus();
+      _password.selection = TextSelection(baseOffset: 0, extentOffset: _password.text.length);
+    });
+  }
+
   Future<void> _submit() async {
     if (_busy) return;
     if (_login.text.trim().isEmpty || _password.text.isEmpty) {
       setState(() => _error = context.l.loginEmpty);
+      if (_login.text.trim().isNotEmpty) _refocusPassword(); // 2026-12-16: логин введён, пароль пуст — курсор в пароль
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus(); // 2026-12-11: клавиатура убирается сразу при нажатии «Войти»
@@ -121,6 +131,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } on ApiException catch (e) {
       // 2026-11-26: «Неверный логин или пароль» только для настоящего 400/401; код слота устройства — свой текст (раньше «Мини» получал «неверный пароль»)
       setState(() => _error = e.isDeviceKeyRequired ? context.l.loginDeviceKeyRequired : (e.status == 401 || e.status == 400 ? context.l.loginWrong : e.message));
+      _refocusPassword(); // 2026-12-16 (аудит 16.12): после ошибки входа курсор возвращается в поле пароля
     } finally {
       if (mounted) setState(() => _busy = false);
     }

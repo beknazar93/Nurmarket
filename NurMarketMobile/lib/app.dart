@@ -27,6 +27,8 @@ import 'features/admin/analytics.dart';
 import 'features/admin/stock_analytics.dart';
 import 'features/admin/admin_receive.dart';
 import 'features/admin/purchases_hub.dart';
+import 'features/admin/quick_receipt.dart'; // 2026-12-16 (аудит 16.12)
+import 'features/admin/min_order.dart';
 import 'features/admin/invoice_import.dart';
 import 'features/admin/admin_repository.dart';
 import 'features/admin/admin_screens.dart';
@@ -167,6 +169,9 @@ GoRouter buildRouter(Reader read, {required bool signedIn, Listenable? refresh})
     ),
     GoRoute(path: '/admin/clients', builder: (_, _) => const ClientsScreen()),
     GoRoute(path: '/admin/purchase', builder: (_, _) => const SupplierOrderScreen()),
+    // 2026-12-16 (аудит 16.12): «Быстрая приёмка» (приход одной суммой) и «Заказ по минимуму» — модуль «Закупки»
+    GoRoute(path: '/admin/quick-receipt', builder: (_, _) => const QuickReceiptScreen()),
+    GoRoute(path: '/admin/min-order', builder: (_, _) => const MinOrderScreen()),
     // 2026-12-13 (режим кассы для терминалов): раздел «Закупки» — хаб и журнал приходов
     GoRoute(path: '/admin/purchases', builder: (_, _) => const PurchasesHubScreen()),
     GoRoute(path: '/admin/purchases/journal', builder: (_, _) => const PurchaseJournalScreen()),

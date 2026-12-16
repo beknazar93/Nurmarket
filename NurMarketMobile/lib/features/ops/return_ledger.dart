@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../sale/variant_service.dart';
 import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
+import '../../core/util/audit.dart';
 import '../sale/cart.dart' show roundMoney;
 
 /// 2026-10-22 (мобилка, деньги, К-3): журнал возвратов по чекам — как SaleReturnLedger кассы (эталон ПК).
@@ -262,7 +263,8 @@ class ReturnLedger {
         for (final m in (jsonDecode(raw) as List).cast<Map>())
           if (LedgerEntry.fromJson(m.cast<String, dynamic>()) case final e when e.saleId.isNotEmpty) e.saleId: e,
       };
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'return_ledger: журнал возвратов не прочитан: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
       return {};
     }
   }

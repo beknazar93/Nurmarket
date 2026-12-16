@@ -113,7 +113,7 @@ class Session {
   bool get canEditStaff => isAdmin || can(editEmployees);
 
   /// Разделы, которым кроме [routePermission] нужны закупки (см. [canProcure]).
-  static const _procureRoutes = {'/admin/receive', '/admin/purchase', '/admin/invoice', '/admin/purchases'};
+  static const _procureRoutes = {'/admin/receive', '/admin/purchase', '/admin/invoice', '/admin/purchases', '/admin/quick-receipt', '/admin/min-order'};
 
   /// Какой доступ нужен для раздела (как разделы десктопа: AdminWindow, меню кассы). null — открыт всем.
   static String? routePermission(String loc) {
@@ -126,6 +126,8 @@ class Session {
       case '/admin/new-product':
       case '/admin/purchase':
       case '/admin/purchases': // 2026-12-13: хаб «Закупки» — те же права, что у приёмки
+      case '/admin/quick-receipt': // 2026-12-16 (аудит 16.12): «Быстрая приёмка» и «Заказ по минимуму» — как приёмка кассы: «Склад» + закупки
+      case '/admin/min-order':
         return viewProducts;
       case '/admin/shifts':
         return viewShifts;

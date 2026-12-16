@@ -92,6 +92,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         (Icons.schedule_rounded, l.shifts, '/admin/shifts'),
         (Icons.badge_outlined, l.staff, '/admin/staff'),
         (Icons.local_shipping_outlined, l.supplierOrder, '/admin/purchase'),
+        (Icons.bolt_rounded, context.t5('Быстрая приёмка', 'Тез кабыл алуу', 'Tezkor qabul', 'Quick receiving', 'Hızlı mal kabul'), '/admin/quick-receipt'), // 2026-12-16 (аудит 16.12)
+        (Icons.low_priority_rounded, context.t5('Заказ по минимуму', 'Минимум боюнча заказ', 'Minimum bo‘yicha buyurtma', 'Order to minimum', 'Asgariye göre sipariş'), '/admin/min-order'),
         (Icons.request_quote_outlined, l.quotesTitle, '/admin/quotes'),
         (Icons.account_balance_outlined, l.esfTitle, '/admin/esf'),
       ],

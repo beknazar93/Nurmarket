@@ -818,7 +818,7 @@ class ScreenRegistry {
   const ScreenRegistry();
 
   /// Маршруты app.dart, которых в реестре нарочно нет: вход, выбор кассы, отказ в доступе (ИИ их не открывает).
-  static const excludedRoutes = {'/login', '/cashbox', '/denied', '/scales', '/phone-scanner'}; // 2026-10-27: '/tester' теперь в реестре (экран «Режим тестировщика»); 2026-12-13: '/scales' — весы по сети (пакет Г режима кассы для терминалов), '/phone-scanner' — «Телефон как сканер» (терминал), голосом не открываются
+  static const excludedRoutes = {'/login', '/cashbox', '/denied', '/scales', '/phone-scanner', '/admin/quick-receipt', '/admin/min-order'}; // 2026-12-16: '/admin/quick-receipt' и '/admin/min-order' — голосом пока не открываются (бюджет описаний open_screen); 2026-10-27: '/tester' теперь в реестре (экран «Режим тестировщика»); 2026-12-13: '/scales' — весы по сети (пакет Г режима кассы для терминалов), '/phone-scanner' — «Телефон как сканер» (терминал), голосом не открываются
 
   List<ScreenDef> get all => _screens;
 

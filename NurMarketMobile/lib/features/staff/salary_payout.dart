@@ -19,6 +19,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../core/api/api_client.dart';
+import '../../core/util/audit.dart';
 import '../ops/ops_repository.dart' show OpsRepository;
 
 const kSalaryCategoryTitle = 'Зарплата';
@@ -372,7 +373,8 @@ class SalaryPayoutService {
     final String? raw;
     try {
       raw = await settings.get(_journalKey);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'salary: журнал выплат не прочитан: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
       return null;
     }
     if (raw == null || raw.isEmpty) return [];
@@ -380,11 +382,14 @@ class SalaryPayoutService {
       final j = jsonDecode(raw);
       if (j is! List) throw const FormatException('not a list');
       return [for (final x in j) ?SalaryPayoutRecord.fromJson(x)];
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'salary: журнал выплат испорчен: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
       _broken = true;
       try {
         await settings.set('$_journalKey.bad', raw);
-      } catch (_) {}
+      } catch (e) {
+        Audit.log('error', 'salary: копия испорченного журнала не записана: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
+      }
       return null;
     }
   }
@@ -396,7 +401,8 @@ class SalaryPayoutService {
     try {
       await settings.set(_journalKey, jsonEncode([for (final r in list.take(300)) r.toJson()]));
       return true;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'salary: журнал выплат не записан: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
       return false;
     }
   });
@@ -495,7 +501,8 @@ class SalaryPayoutService {
         rows.addAll(asList(data));
         if (!(data is Map && data['next'] is String)) break;
       }
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'salary: категории расходов не загрузились: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
       return null;
     }
     String? bySlug;
@@ -521,7 +528,8 @@ class SalaryPayoutService {
       try {
         final r = await api.post('api/construction/cashflow-categories/', body: {'title': kSalaryCategoryTitle}, timeout: const Duration(seconds: 15));
         found = r is Map ? (str(r.cast<String, dynamic>(), 'id') ?? str(r.cast<String, dynamic>(), 'uuid')) : null;
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'salary: категория зарплаты не создана: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
         found = null;
       }
     }
@@ -597,7 +605,8 @@ class SalaryPayoutService {
     String? catId;
     try {
       catId = await categoryId(create: true).timeout(const Duration(seconds: 15), onTimeout: () => null);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'salary: категория зарплаты не получена: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
       catId = null;
     }
 
@@ -689,7 +698,9 @@ class SalaryPayoutService {
         final r = await _filtered({'source_id': sid}, (row) => str(row, 'source_id') == sid, 3);
         final hit = r?.flows.where((f) => !f.rejected).firstOrNull;
         if (hit != null) return await _markFound(record, hit.id);
-      } catch (_) {}
+      } catch (e) {
+        Audit.log('error', 'salary: поиск расхода по метке не удался: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
+      }
     }
     try {
       final s = await _searchSalary();
@@ -698,7 +709,9 @@ class SalaryPayoutService {
         final hit = s.flows.where((f) => !f.rejected && !taken.contains(f.id) && _sameRecord(f, _parseNameTag(f.name), record)).firstOrNull;
         if (hit != null) return await _markFound(record, hit.id);
       }
-    } catch (_) {}
+    } catch (e) {
+      Audit.log('error', 'salary: поиск расхода в смене не удался: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
+    }
     return false;
   }
 
@@ -806,7 +819,8 @@ class SalaryPayoutService {
         final id = catId!;
         final a = await _filtered({'category': id}, (row) => _categoryOf(row) == id, 10);
         return a != null && a.complete ? a.flows : null;
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'salary: поиск расходов по категории не удался: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
         return null;
       }
     }
@@ -815,7 +829,8 @@ class SalaryPayoutService {
       try {
         final b = await _searchSalary();
         return b != null && b.complete ? b.flows : null;
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'salary: поиск расходов по названию не удался: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
         return null;
       }
     }
@@ -846,7 +861,9 @@ class SalaryPayoutService {
             byId[f.id] = f;
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        Audit.log('error', 'salary: поиск расходов не удался: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
+      }
     }
     final coverage = full ? PaidCoverage.full : (catFlows != null ? PaidCoverage.partial : PaidCoverage.none);
     final read = _ServerRead(byId.values.toList(), coverage, searchFull, catId);

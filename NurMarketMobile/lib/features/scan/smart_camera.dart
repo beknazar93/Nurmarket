@@ -54,7 +54,8 @@ Future<Uint8List?> takeProductPhoto(BuildContext context, String mode) {
   };
   // 2026-10-22: под подсказкой — что будет после снимка
   // 2026-10-30 (оптимизация, п. 5): обычный снимок — high (1280×720); накладная и полка — veryHigh (мелкий текст)
-  final preset = mode == 'invoice' || mode == 'shelf' ? ResolutionPreset.veryHigh : ResolutionPreset.high;
+  // 2026-12-16 (аудит 16.12): накладная — тоже high (veryHigh грузил слабые телефоны); veryHigh остаётся только у полки
+  final preset = mode == 'shelf' ? ResolutionPreset.veryHigh : ResolutionPreset.high;
   return LiveShotPage.open(context, title: l.smartCam, hint: hint, next: l.liveNextList, preset: preset);
 }
 

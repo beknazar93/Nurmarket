@@ -127,6 +127,8 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
           (Icons.sell_outlined, l.productPrice, '/admin/product'),
           (Icons.photo_camera_rounded, l.smartCam, '/admin/smartcam'),
           (Icons.local_shipping_outlined, l.supplierOrder, '/admin/purchase'),
+          (Icons.bolt_rounded, context.t5('Быстрая приёмка', 'Тез кабыл алуу', 'Tezkor qabul', 'Quick receiving', 'Hızlı mal kabul'), '/admin/quick-receipt'), // 2026-12-16 (аудит 16.12)
+          (Icons.low_priority_rounded, context.t5('Заказ по минимуму', 'Минимум боюнча заказ', 'Minimum bo‘yicha buyurtma', 'Order to minimum', 'Asgariye göre sipariş'), '/admin/min-order'),
         ],
       ),
       (

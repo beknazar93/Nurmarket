@@ -6581,6 +6581,48 @@
           "Tovar soting: plitkadagi qoldig'i kamaydi, boshqa plitkalar miltillamaydi."
         ]
       }
+    },
+    {
+      "id": "1.18.35/quick-receipt-min-order",
+      "version": "1.18.35",
+      "area": "stock",
+      "severity": "major",
+      "title": {
+        "ru": "Быстрая приёмка и заказ по минимуму",
+        "ky": "Тез кабыл алуу жана минимум боюнча заказ",
+        "en": "Quick receiving and minimum-stock order",
+        "tr": "Hızlı mal kabul ve minimum stok siparişi",
+        "uz": "Tez qabul va minimum bo'yicha buyurtma"
+      },
+      "changed": {
+        "ru": "В «Управление → Склад» появились «Быстрая приёмка» (приход одной суммой от поставщика) и «Заказ по минимуму» (товары ниже минимума и сколько докупить). Нужен модуль «Закупки».",
+        "ky": "«Башкаруу → Склад» бөлүмүндө «Тез кабыл алуу» (жеткирүүчүдөн бир сумма менен кирүү) жана «Минимум боюнча заказ» (минимумдан аз товарлар жана канча сатып алуу керек) пайда болду. «Сатып алуулар» модулу керек.",
+        "en": "“Management → Stock” now has “Quick receiving” (one-sum delivery from a supplier) and “Minimum-stock order” (products below minimum and how much to buy). Requires the Purchasing module.",
+        "tr": "«Yönetim → Stok» bölümünde «Hızlı mal kabul» (tedarikçiden tek tutarlı giriş) ve «Minimum stok siparişi» (minimumun altındaki ürünler ve ne kadar alınacağı) eklendi. «Satın alma» modülü gerekir.",
+        "uz": "«Boshqaruv → Ombor» bo'limida «Tez qabul» (yetkazib beruvchidan bitta summa bilan kirim) va «Minimum bo'yicha buyurtma» (minimumdan kam tovarlar va qancha sotib olish kerak) paydo bo'ldi. «Xaridlar» moduli kerak."
+      },
+      "steps": {
+        "ru": [
+          "Откройте «Заказ по минимуму»: в списке товары с остатком ниже минимума и количество до нормы.",
+          "Проведите «Быструю приёмку» в долг на 100 сом: в закупках появился приход, долг поставщику вырос на 100."
+        ],
+        "ky": [
+          "«Минимум боюнча заказды» ачыңыз: тизмеде калдыгы минимумдан аз товарлар жана нормага чейинки саны бар.",
+          "«Тез кабыл алууну» 100 сомго карызга өткөрүңүз: сатып алууларда кирүү пайда болду, жеткирүүчүгө карыз 100гө өстү."
+        ],
+        "en": [
+          "Open “Minimum-stock order”: the list shows products below minimum and the quantity up to the norm.",
+          "Post a “Quick receiving” on credit for 100 som: a delivery appears in purchases, the supplier debt grows by 100."
+        ],
+        "tr": [
+          "«Minimum stok siparişi»ni açın: listede minimumun altındaki ürünler ve norma kadar miktar var.",
+          "100 som veresiye «Hızlı mal kabul» yapın: satın almalarda giriş görünür, tedarikçi borcu 100 artar."
+        ],
+        "uz": [
+          "«Minimum bo'yicha buyurtma»ni oching: ro'yxatda qoldig'i minimumdan kam tovarlar va meʼyorgacha miqdor bor.",
+          "100 somga qarzga «Tez qabul» o'tkazing: xaridlarda kirim paydo bo'ldi, yetkazib beruvchiga qarz 100 ga oshdi."
+        ]
+      }
     }
   ]
 }

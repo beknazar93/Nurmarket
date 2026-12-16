@@ -32,6 +32,12 @@ enum PaidTool {
   /// «Заказ поставщику» / пополнение (`/admin/purchase`) — модуль «Закупки».
   menuRestock,
 
+  /// 2026-12-16 (аудит 16.12): «Быстрая приёмка» (`/admin/quick-receipt`) — приход одной суммой, модуль «Закупки» (как QuickReceipt кассы).
+  menuQuickReceipt,
+
+  /// 2026-12-16 (аудит 16.12): «Заказ по минимуму» (`/admin/min-order`) — товары ниже минимального остатка, модуль «Закупки» (как «Ниже минимума» кассы).
+  menuMinOrder,
+
   /// «ABC-анализ» (`/admin/abc`) — модуль «Аналитика Pro».
   menuAbc,
 
@@ -55,7 +61,7 @@ class PaidTools {
   static String moduleOf(PaidTool t) => switch (t) {
     PaidTool.priceCheck => FuncModuleIds.kassaPlus,
     PaidTool.employees => staffAccessModule,
-    PaidTool.menuRestock => FuncModuleIds.purchasing,
+    PaidTool.menuRestock || PaidTool.menuQuickReceipt || PaidTool.menuMinOrder => FuncModuleIds.purchasing,
     PaidTool.menuAbc => FuncModuleIds.analyticsPro,
     PaidTool.menuSalary => FuncModuleIds.staffPay,
     PaidTool.parkedReceipts => FuncModuleIds.debtsPro,
@@ -115,6 +121,10 @@ class PaidTools {
         return PaidTool.menuSalary;
       case '/admin/purchase':
         return PaidTool.menuRestock;
+      case '/admin/quick-receipt':
+        return PaidTool.menuQuickReceipt;
+      case '/admin/min-order':
+        return PaidTool.menuMinOrder;
       case '/stock':
         return uri.queryParameters['filter'] == 'expiry' ? PaidTool.whExpiry : null;
       case '/scan':

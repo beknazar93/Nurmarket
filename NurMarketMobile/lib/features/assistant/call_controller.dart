@@ -1588,7 +1588,8 @@ class AssistantCallController extends ChangeNotifier with WidgetsBindingObserver
     notifyListeners();
     VideoCard card;
     try {
-      final preset = ask == VideoAsk.invoice || ask == VideoAsk.shelf ? ResolutionPreset.veryHigh : ResolutionPreset.high;
+      // 2026-12-16 (аудит 16.12): накладная — тоже high (veryHigh грузил слабые телефоны); veryHigh остаётся только у полки
+      final preset = ask == VideoAsk.shelf ? ResolutionPreset.veryHigh : ResolutionPreset.high;
       final still = await v.takeStill(preset);
       if (!still.ok) {
         card = VideoErrorCard(videoMsg(still.errorKey ?? 'stillFailed', _uiLang));

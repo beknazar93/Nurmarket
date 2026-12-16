@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery, Value, Var
 
 import '../api/session_store.dart';
 import '../db/database.dart';
+import '../util/audit.dart';
 
 /// 2026-10-22 (мобилка, деньги): служебные поля записи очереди — кто её создал (аккаунт), на какой кассе и когда.
 /// Хранятся в теле записи под ключом `_meta` (схема базы не меняется) и серверу не отправляются (stripMeta).
@@ -52,7 +53,8 @@ class OutboxMeta {
     try {
       final m = jsonDecode(rawBody);
       if (m is Map && m[key] is Map) return (m[key] as Map).cast<String, dynamic>();
-    } catch (_) {
+    } catch (e) {
+      Audit.logThrottled('outbox_meta.read', 'outbox: _meta не прочитан: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
       // повреждённое тело — без служебных полей
     }
     return null;
@@ -82,7 +84,8 @@ class OutboxMeta {
           final vid = it['variant']?.toString();
           if (vid != null && vid.isNotEmpty && q > 0) await db.adjustVariantStock(vid, q);
         }
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'outbox: остаток после снятия чека не поправлен: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
         // без поправки остатка
       }
     }
@@ -113,7 +116,8 @@ extension OutboxCounts on AppDatabase {
     try {
       final r = await customSelect(_sql, variables: [Variable.withString(eff), Variable.withString(me)], readsFrom: {outbox}).getSingle();
       return r.read<int>('c');
-    } catch (_) {
+    } catch (e) {
+      Audit.logThrottled('outbox_meta.count', 'outbox: быстрый подсчёт очереди не удался: $e'); // 2026-12-16 (аудит 16.12)
       // JSON1 нет или тело повреждено — старый путь (разбор тел)
       return (await pending()).where((r) => OutboxMeta.belongsTo(r, me, legacyOwner: legacyOwner)).length;
     }
@@ -140,7 +144,8 @@ extension OutboxCounts on AppDatabase {
         readsFrom: {outbox},
       ).getSingle();
       return r.read<int>('c');
-    } catch (_) {
+    } catch (e) {
+      Audit.logThrottled('outbox_meta.stale', 'outbox: подсчёт старых чеков не удался: $e'); // 2026-12-16 (аудит 16.12)
       final rows = await (select(outbox)..where((o) => o.kind.equals('sale'))..where((o) => o.status.isIn(const ['pending', 'failed']))).get();
       return rows.where((r) => r.createdAt.isBefore(cutoff) && OutboxMeta.belongsTo(r, me, legacyOwner: legacyOwner)).length;
     }

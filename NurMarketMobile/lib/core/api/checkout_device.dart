@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
+import '../util/audit.dart';
 import 'server_capabilities.dart';
 
 /// 2026-11-05 (сервер ceba67c, признак `checkout_branch`): поля `device_key`, `device_name`, `branch` в теле pos/checkout/ — сервер помнит,
@@ -31,7 +32,8 @@ class CheckoutDevice {
       final id = 'mob-${const Uuid().v4().replaceAll('-', '')}';
       await db.setSetting(keySetting, id);
       return id;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'checkout: номер устройства не прочитан: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
       return 'mob-unknown00'; // база недоступна — поле не должно ломать продажу
     }
   }

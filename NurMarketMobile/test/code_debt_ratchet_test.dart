@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const maxCatchUnderscore = 481; // `catch (_)` во всём lib/
+const maxCatchUnderscore = 463; // `catch (_)` во всём lib/
 const maxSetState = 903; // `setState(` во всём lib/
 const maxColorHexInFeatures = 55; // `Color(0x` в lib/features/
 
