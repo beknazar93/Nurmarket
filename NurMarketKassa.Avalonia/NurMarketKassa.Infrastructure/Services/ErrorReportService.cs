@@ -73,7 +73,10 @@ public static class ErrorReportService
         }
 
         var payFailed = message.Contains("PAY failed", StringComparison.OrdinalIgnoreCase);
-        if (level < LogLevel.Error && !payFailed)
+        // 2026-12-16 (владелец: «не отправляй все, а только критические»): на сервер уходят только падения и критические сбои.
+        // Ошибки вроде «Смена не открыта», «цена ниже закупки», «нет связи» — подсказки кассиру, они остаются в журнале на ПК.
+        // 2026-12-16 (после аудита): сбой оплаты — это деньги, считаем его критическим и отправляем по-прежнему.
+        if (level < LogLevel.Critical && !payFailed)
             return;
         // Сами отчёты об отправке отчётов не отправляем — иначе при сбое сервера получится петля.
         if (message.StartsWith("Отчёты об ошибках", StringComparison.Ordinal))
@@ -81,7 +84,7 @@ public static class ErrorReportService
 
         try
         {
-            Add(level == LogLevel.Critical ? "critical" : "error", MapCategory(category, message, payFailed), message);
+            Add(level == LogLevel.Critical || payFailed ? "critical" : "error", MapCategory(category, message, payFailed), message);
         }
         catch
         {
@@ -240,6 +243,8 @@ public static class ErrorReportService
         {
             if (File.Exists(QueuePath))
                 _queue = JsonSerializer.Deserialize<List<Report>>(File.ReadAllText(QueuePath));
+            // 2026-12-16: накопленные раньше обычные ошибки больше не досылаем — только критические
+            _queue?.RemoveAll(r => r.Level != "critical");
         }
         catch
         {

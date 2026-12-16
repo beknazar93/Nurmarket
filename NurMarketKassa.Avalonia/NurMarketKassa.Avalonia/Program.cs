@@ -171,6 +171,10 @@ internal static class Program
                 try
                 {
                     signal.WaitOne();
+                    // 2026-12-16: падение у клиентов «PlatformNotSupportedException в Dispatcher.MainLoop» через секунду после запуска
+                    // (УМАР, Кут, Мадина, САХАБА…): двойной щелчок по ярлыку будил эту кассу раньше, чем поднялась Avalonia, —
+                    // первое обращение к Dispatcher.UIThread создавало «пустой» диспетчер, и главный цикл не запускался. Ждём Avalonia.
+                    WaitAvaloniaReady();
                     Avalonia.Threading.Dispatcher.UIThread.Post(RestoreMainWindow);
                 }
                 catch (Exception)
@@ -184,6 +188,14 @@ internal static class Program
             Name = "NurMarketKassa-ShowRequest",
         };
         thread.Start();
+    }
+
+    /// <summary>2026-12-16: ждать, пока Avalonia включит оконную систему (Application.Current есть только после этого).
+    /// Обращение к Dispatcher.UIThread раньше — из потока слушателя — создаёт диспетчер без Windows, и касса падает при запуске.</summary>
+    private static void WaitAvaloniaReady()
+    {
+        while (Avalonia.Application.Current is null)
+            Thread.Sleep(100);
     }
 
     /// <summary>2026-11-05 (Р3-02): слушатель «--close-quiet». Ставит признак тихого закрытия и просит программу завершиться штатно
@@ -208,6 +220,7 @@ internal static class Program
                 {
                     signal.WaitOne();
                     NurMarketKassa.AvaloniaHost.Services.QuietShutdown.Requested = true;
+                    WaitAvaloniaReady(); // 2026-12-16: см. слушатель показа окна — до Avalonia диспетчер не трогаем
                     Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                     {
                         if (Avalonia.Application.Current?.ApplicationLifetime
