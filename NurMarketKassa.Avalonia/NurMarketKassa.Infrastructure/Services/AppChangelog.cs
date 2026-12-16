@@ -11,6 +11,7 @@
 /// кыргызским, а сами пункты русскими.</summary>
 public static class AppChangelog
 {
+    // 2026-12-17: 1.18.11 — списки Latest* заменены: весы с отправкой в кассе (Стандарт / модуль), приход в фоне не зависает; AndroidLatest* не менялись.
     // 2026-12-16: 1.18.10 — списки Latest* заменены: вопрос «закупка за штуку или упаковку» в приёмке, «Товары ниже закупки» у владельца; AndroidLatest* не менялись.
     // 2026-12-16: 1.18.9 — списки Latest* заменены: автообновление, «Открыть смену и провести этот чек», суточная сводка ошибок; AndroidLatest* не менялись.
     // 2026-12-16: 1.18.8 (исправление) — списки Latest* заменены: касса не закрывается при запуске (двойной щелчок по ярлыку), в техподдержку только критические ошибки; AndroidLatest* не менялись — Android в выпуск не входит.
@@ -59,32 +60,32 @@ public static class AppChangelog
     // процент бонусов, настройки без повторов, остаток публикаций витрины, подписи по виду магазина); в AndroidLatest* — 5 общих.
     public static readonly string[] Latest =
     [
-        "Приёмка: закупка за штуку или за упаковку?: Если закупочная цена выше цены продажи, приёмка спросит, за штуку она указана или за упаковку, и одной кнопкой пересчитает цену за штуку.",
-        "Товары ниже закупки — у владельца: В разделе «Требует внимания» программы владельца видно, сколько товаров продаётся дешевле закупки, и открывается их список.",
+        "Весы с отправкой — в кассе: В тарифе «Стандарт» окно «Весы» с отправкой товаров и автоотправкой открывается прямо в кассе. На «Мини» и «Своё» — с модулем «Этикетки и весы» из Маркетплейса.",
+        "Приход в фоне не зависает: Если связь с сервером очень медленная, касса пишет об этом и пропускает следующие приходы. Строки, которые сервер не принял, помечаются «нужна проверка» — весь приход повторно не отправляется.",
     ];
 
     public static readonly string[] LatestKy =
     [
-        "Кабыл алуу: сатып алуу бир даанага же таңгакка?: Сатып алуу баасы сатуу баасынан жогору болсо, кабыл алуу ал бир даанага же таңгакка көрсөтүлгөнүн сурайт жана бир баскыч менен бир даананын баасын кайра эсептейт.",
-        "Сатып алуу баасынан арзан товарлар — ээсинде: Ээсинин программасынын «Көңүл буруу керек» бөлүмүндө канча товар сатып алуу баасынан арзан сатылып жатканы көрүнөт жана алардын тизмеси ачылат.",
+        "Жөнөтүү менен таразалар — кассада: «Стандарт» тарифинде товарларды жөнөтүү жана автожөнөтүү менен «Таразалар» терезеси түз кассада ачылат. «Мини» жана «Өзүңүздүн» тарифтеринде — Маркетплейстеги «Этикеткалар жана таразалар» модулу менен.",
+        "Фондогу кирүү токтоп калбайт: Сервер менен байланыш өтө жай болсо, касса бул тууралуу жазат жана кийинки кирүүлөрдү өткөрөт. Сервер кабыл албаган саптар «текшерүү керек» деп белгиленет — бүт кирүү кайра жөнөтүлбөйт.",
     ];
 
     public static readonly string[] LatestEn =
     [
-        "Receiving: cost per piece or per pack?: If the purchase price is higher than the selling price, receiving asks whether it is per piece or per pack and recalculates the per-piece price with one button.",
-        "Products below cost — for the owner: In the owner program's “Needs attention” section you can see how many products sell below cost and open their list.",
+        "Scales with sending — in the till: On the Standard plan the Scales window with product sending and auto-send opens right in the till. On Mini and Custom — with the Labels and Scales module from the Marketplace.",
+        "Background receiving no longer hangs: If the connection to the server is very slow, the till says so and lets the next receipts through. Lines the server did not accept are marked “needs checking” — the whole receipt is not sent again.",
     ];
 
     public static readonly string[] LatestTr =
     [
-        "Mal kabul: alış adet başına mı, paket başına mı?: Alış fiyatı satış fiyatından yüksekse mal kabul, fiyatın adet mi paket mi başına girildiğini sorar ve tek düğmeyle adet fiyatını yeniden hesaplar.",
-        "Maliyetin altındaki ürünler — sahipte: Sahip programının «Dikkat gerektiren» bölümünde kaç ürünün maliyetin altında satıldığı görünür ve listeleri açılır.",
+        "Gönderimli teraziler — kasada: Standart tarifede ürün gönderme ve otomatik gönderimli «Teraziler» penceresi doğrudan kasada açılır. Mini ve Özel tarifelerde — Marketplace'teki «Etiketler ve teraziler» modülüyle.",
+        "Arka planda mal kabul takılmıyor: Sunucu bağlantısı çok yavaşsa kasa bunu bildirir ve sonraki mal kabullerini geçirir. Sunucunun kabul etmediği satırlar «kontrol gerekli» olarak işaretlenir — mal kabulünün tamamı yeniden gönderilmez.",
     ];
 
     public static readonly string[] LatestUz =
     [
-        "Qabul qilish: xarid dona uchunmi yoki qadoq uchunmi?: Xarid narxi sotuv narxidan yuqori bo'lsa, qabul qilish u dona yoki qadoq uchun ko'rsatilganini so'raydi va bitta tugma bilan dona narxini qayta hisoblaydi.",
-        "Xarid narxidan arzon tovarlar — egasida: Egasi dasturining «Diqqat talab qiladi» bo'limida nechta tovar xarid narxidan arzon sotilayotgani ko'rinadi va ularning ro'yxati ochiladi.",
+        "Yuborish bilan tarozilar — kassada: «Standart» tarifida tovarlarni yuborish va avto-yuborish bilan «Tarozilar» oynasi to'g'ridan-to'g'ri kassada ochiladi. «Mini» va «O'zingizniki» tariflarida — Marketpleysdagi «Etiketkalar va tarozilar» moduli bilan.",
+        "Fondagi kirim to'xtab qolmaydi: Server bilan aloqa juda sekin bo'lsa, kassa bu haqda yozadi va keyingi kirimlarni o'tkazadi. Server qabul qilmagan qatorlar «tekshirish kerak» deb belgilanadi — butun kirim qayta yuborilmaydi.",
     ];
 
     // 2026-10-05, владелец: «описание андройд выводи на андройд … не смешивай описание». На Android окно

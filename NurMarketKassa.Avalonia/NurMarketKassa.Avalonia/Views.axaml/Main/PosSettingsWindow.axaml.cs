@@ -175,6 +175,9 @@ namespace NurMarketKassa.AvaloniaHost.Views
         {
             if (NurMarketKassa.Services.AppMode.IsOwner || !NurMarketKassa.Services.PaidTools.StartSchemeEnabled || !TariffGate.PaidOnlyIfBought || TariffGate.CanUseScales)
                 return false;
+            // 2026-12-16 (решение владельца: «весы на кассу в маркетплейс»): владелец и администратор видят «Весы» и без покупки — «Весы с этикетками» ведут на плитку модуля в Маркетплейсе (ScaleSettingsView).
+            if (TariffGate.ScalesPlanForKassa && NurMarketKassa.Services.EmployeeAccessGate.CurrentUserIsOwnerOrAdmin())
+                return false;
             try
             {
                 if (UserPreferences.Instance.ScaleEnabled || LabelScaleStore.InUse())

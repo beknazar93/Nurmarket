@@ -179,6 +179,7 @@ public sealed class PurchaseReceivingService
 
         if (st.ReceiptOutcome == ReceivingReceiptOutcome.Unknown)
         {
+            st.SetStep("сверка прихода с сервером (журнал ключа, список приходов)"); // 2026-12-16
             try
             {
                 // 2026-11-06: офлайн-приход — исход неизвестен: сперва спрашиваем журнал идемпотентности сервера по ключу прихода (idempotency/{ключ}/):
@@ -229,7 +230,7 @@ public sealed class PurchaseReceivingService
             if (st.ExpenseCashboxId is { Length: > 0 } cashbox)
                 body["cashbox"] = cashbox;
         }
-        var sendKey = st.BeginSend();
+        var sendKey = st.BeginSend(ready.Select(st.KeyOf));
         body["idempotency_key"] = sendKey;
         if (st.AllowDuplicate)
             body[ReceiptDuplicate.AllowField] = true; // 2026-12-05: кассир подтвердил повторную накладную
@@ -244,6 +245,7 @@ public sealed class PurchaseReceivingService
             body["offline"] = true;
             body["received_at"] = offlineStamp;
         }
+        st.SetStep("отправка документа прихода (ждём ответ сервера)"); // 2026-12-16
         try
         {
             JsonElement response;
@@ -1211,12 +1213,15 @@ public sealed class PurchaseReceivingService
         var degree = st?.Parallelism ?? 1;
         void AddErr(string e) { lock (errors) errors.Add(e); }
         var createdNow = new HashSet<ReceivingLineVm>(ReferenceEqualityComparer.Instance); // созданные ЭТИМ вызовом (остаток заведомо 0)
-        await ForEachLineAsync(lines.Where(l => string.IsNullOrWhiteSpace(l.ProductId)).ToList(), degree,
+        // 2026-12-16: документ прихода уже ушёл/проведён, а этой строки в нём нет — товар для неё не создаём (иначе на складе появится товар с остатком 0, а строка так и не придёт).
+        bool LeftOut(ReceivingLineVm l) => st is not null && supplier is not null && st.IsLeftOut(st.KeyOf(l), !string.IsNullOrWhiteSpace(l.ProductId));
+        await ForEachLineAsync(lines.Where(l => string.IsNullOrWhiteSpace(l.ProductId) && !LeftOut(l)).ToList(), degree,
             l => string.IsNullOrWhiteSpace(l.Barcode) ? Guid.NewGuid().ToString("N") : l.Barcode.Trim(), ct, async line =>
         {
             if (st is { Interrupted: true })
                 return;
             line.RefusalCode = null; // 2026-12-05
+            st?.SetStep($"создание товара «{line.ProductName}»"); // 2026-12-16: для журнала долгой попытки
             try
             {
                 // 2026-10-25: прошлая попытка уже посылала создание этого товара, а ответа мы не видели — не создаём второй: ищем
@@ -1353,6 +1358,9 @@ public sealed class PurchaseReceivingService
         });
 
         var ready = lines.Where(l => !string.IsNullOrWhiteSpace(l.ProductId)).ToList();
+        // 2026-12-16: состав отправленного документа не меняется — строки, которых в нём нет, из прихода убираем (их примет кассир: «нужна проверка»).
+        if (supplier is not null && st is not null)
+            ready.RemoveAll(l => st.IsLeftOut(st.KeyOf(l), true));
         // 2026-11-01 (контрольный аудит, С2-10): с поставщиком дробное количество принимается только у весовых и мерных товаров (ответ Умара; PATCH прихода отвечал
         // 422 fractional_not_allowed) — иначе сервер отвергнет ВЕСЬ приход. Штучные строки с дробью не отправляем, показываем по строкам, корректные идут как обычно.
         if (supplier is not null)
@@ -1371,7 +1379,7 @@ public sealed class PurchaseReceivingService
 
         // 2026-10-25: приход документом — одно целое. Если создание какого-то товара не удалось по причине «исход неизвестен» (сеть, таймаут),
         // документ сейчас не отправляем — очередь повторит все создания, а затем отправит приход одним документом (второго не будет).
-        if (st is not null && (st.Interrupted || (supplier is not null && lines.Any(l => string.IsNullOrWhiteSpace(l.ProductId) && IsLineOutcome(st, l, "unknown")))))
+        if (st is not null && (st.Interrupted || (supplier is not null && lines.Any(l => string.IsNullOrWhiteSpace(l.ProductId) && !LeftOut(l) && IsLineOutcome(st, l, "unknown")))))
             return new PostResult(Array.Empty<ReceivingLineVm>(), 0, created, errors);
 
         // 2026-11-10 (владелец: «В приёмке как в вебе — как упаковка, продажа поштучно!»): товар склада, принимаемый «упаковкой с поштучной продажей», сначала получает в карточке
@@ -1381,6 +1389,7 @@ public sealed class PurchaseReceivingService
         {
             if (st is { Interrupted: true })
                 break;
+            st?.SetStep($"перевод в упаковки «{line.ProductName}»"); // 2026-12-16
             try
             {
                 // 2026-11-11: атомарный convert-to-packages (Умар); старый сервер (404/405) — прежний PATCH с предупреждением.
@@ -1401,7 +1410,7 @@ public sealed class PurchaseReceivingService
         }
         // 2026-12-13 (аудит Т-2): строки одной туши проводятся «всё или ничего». Если хоть одна категория туши выпала (товар не создался, дробь у штучного, упаковка не записалась),
         // остальные категории этой туши в приход не идут — иначе запись туши в журнале собралась бы из части строк, а второй приход потерял бы первый.
-        var droppedCarcasses = lines.Where(l => l.CarcassSplit is not null && l.Quantity > 0 && !ready.Contains(l)).Select(l => l.CarcassSplit!.CarcassId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var droppedCarcasses = lines.Where(l => l.CarcassSplit is not null && l.Quantity > 0 && !ready.Contains(l) && !LeftOut(l)).Select(l => l.CarcassSplit!.CarcassId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (droppedCarcasses.Count > 0)
         {
             var held = ready.Where(l => l.CarcassSplit is { } tag && droppedCarcasses.Contains(tag.CarcassId)).ToList();
@@ -1502,6 +1511,7 @@ public sealed class PurchaseReceivingService
             var serverKeeps = ServerPriceContract.ServerKeepsSalePrice;
             if (st is null || st.ReceiptOutcome is ReceivingReceiptOutcome.NotSent or ReceivingReceiptOutcome.Rejected)
             {
+                st?.SetStep("чтение цен продажи до прихода"); // 2026-12-16
                 try
                 {
                     fresh = await ReadSalePricesAsync(ready.Where(l => !l.IsNew && !PriceBeforeTryGet(st, l, out _) && (serverKeeps ? PurchaseDiffers(l) : MayRecalculate(l))).Select(l => l.ProductId!), ct).ConfigureAwait(false);
@@ -1614,6 +1624,7 @@ public sealed class PurchaseReceivingService
                     break;
                 if (st is not null && st.IsPriceStepDone(line))
                     continue; // 2026-11-06: офлайн-приход — этот PATCH прошёл при прошлой попытке, делаем только недоделанное
+                st?.SetStep($"запись цены/себестоимости «{line.ProductName}»"); // 2026-12-16
                 try
                 {
                     var fields = new Dictionary<string, object?>();
@@ -1689,6 +1700,7 @@ public sealed class PurchaseReceivingService
                 }
             }
 
+            st?.SetStep("проверка цен продажи после прихода"); // 2026-12-16
             // 2026-10-22 (закупки как в вебе): цена продажи после прихода не должна смениться без явного выбора — возвращаем.
             // 2026-10-25: приход в фоне — оборвалась связь на полпути: приход уже проведён, возврат цены не проверен (предупреждение, не повтор).
             if (st is { Interrupted: true })
@@ -1745,6 +1757,7 @@ public sealed class PurchaseReceivingService
             {
                 if (st is { Interrupted: true })
                     return;
+                st?.SetStep($"запись остатка «{line.ProductName}»"); // 2026-12-16
                 try
                 {
                     // 2026-10-30: товар только что создан этим же вызовом с остатком 0 и прошлых записей остатка у него нет — читать остаток незачем (был GET на каждую новую строку).
@@ -1871,6 +1884,7 @@ public sealed class PurchaseReceivingService
                 }
                 st.MarkVariants(line, false);
             }
+            st?.SetStep($"остатки размеров «{line.ProductName}»"); // 2026-12-16
             try
             {
                 var fresh = await Api.GetProductVariantsAsync(line.ProductId!, ct).ConfigureAwait(false);
@@ -1906,6 +1920,7 @@ public sealed class PurchaseReceivingService
         {
             if (st is { Interrupted: true })
                 break;
+            st?.SetStep($"оптовая цена «{line.ProductName}»"); // 2026-12-16
             try
             {
                 var wholesale = new Dictionary<string, object?> { ["wholesale_price"] = line.WholesalePrice };

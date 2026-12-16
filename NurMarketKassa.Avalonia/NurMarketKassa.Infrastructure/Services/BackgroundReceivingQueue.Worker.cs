@@ -58,7 +58,7 @@ public sealed partial class BackgroundReceivingQueue
                     continue;
                 }
 
-                await RunAttemptAsync(job, stop).ConfigureAwait(false);
+                await RunAttemptGuardedAsync(job, stop).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
@@ -156,24 +156,151 @@ public sealed partial class BackgroundReceivingQueue
 
     // ------------------------------------------------------------------ одна попытка
 
-    private async Task RunAttemptAsync(ReceivingJob job, CancellationToken stop)
+    /// <summary>2026-12-16 (случай клиента из России: приход «Отправляется…» 3 ч 35 мин при страховке попытки 20 мин): одна идущая попытка воркера.
+    /// <see cref="Token"/> — срок попытки (<see cref="AttemptTimeout"/> от начала, плюс остановка программы); <see cref="Abandoned"/> — сторож её бросил: её поздние результаты отбрасываются.</summary>
+    private sealed class AttemptGuard(string jobId, DateTime startedUtc, CancellationToken token)
     {
-        using var fileLock = await AcquireFileLockAsync(stop).ConfigureAwait(false);
-        if (fileLock is null)
+        public string JobId { get; } = jobId;
+        public DateTime StartedUtc { get; } = startedUtc;
+        public CancellationToken Token { get; } = token;
+        public volatile bool Abandoned;
+        /// <summary>Замок файла очереди этой попытки: брошенная попытка его отдаёт, иначе новая ждала бы его вечно (тот же процесс, FileShare.None).</summary>
+        public volatile IDisposable? FileLock;
+    }
+
+    /// <summary>Сторож попытки: воркер не ждёт её дольше <see cref="AttemptTimeout"/> + <see cref="AttemptGrace"/>. Токен отменяется по сроку и доходит до всех запросов
+    /// (PostAsync, подготовка, шаг после прихода); зависло что-то, что токен не видит, — попытка объявляется брошенной (<see cref="AbandonAttempt"/>), задача уходит на сверку с сервером,
+    /// очередь идёт дальше. Попытка дольше <see cref="SlowAttemptAfter"/> — строка в журнал (задача, сколько идёт, на каком шаге).</summary>
+    private async Task RunAttemptGuardedAsync(ReceivingJob job, CancellationToken stop)
+    {
+        using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        attemptCts.CancelAfter(AttemptTimeout);
+        var guard = new AttemptGuard(job.Id, DateTime.UtcNow, attemptCts.Token);
+        // Task.Run: синхронная часть попытки (файл замка, запись очереди) не должна держать сам воркер — иначе сторож до WaitAsync не дойдёт.
+        var task = Task.Run(() => RunAttemptAsync(job, stop, guard));
+        var nextSlowLog = SlowAttemptAfter;
+        while (true)
         {
-            // Замок держит другая копия программы на этом ПК — не мешаем ей; подождём.
-            Update(job, j => { j.Status = ReceivingJobStatus.RetryWait; j.WaitingForServer = false; j.NextAttemptAt = DateTime.UtcNow.AddSeconds(30); });
-            return;
+            var elapsed = DateTime.UtcNow - guard.StartedUtc;
+            var left = AttemptTimeout + AttemptGrace - elapsed;
+            if (left <= TimeSpan.Zero)
+                break;
+            var toLog = nextSlowLog - elapsed;
+            var wait = toLog > TimeSpan.Zero && toLog < left ? toLog : left;
+            try
+            {
+                await task.WaitAsync(wait, stop).ConfigureAwait(false);
+                return;
+            }
+            catch (TimeoutException) when (!task.IsCompleted)
+            {
+            }
+            elapsed = DateTime.UtcNow - guard.StartedUtc;
+            if (elapsed >= nextSlowLog)
+            {
+                PosLogger.Log($"Приход в фоне: задача {job.Id} идёт уже {elapsed.TotalMinutes:0.0} мин — {DescribeStep(job)}.", "WARNING");
+                nextSlowLog = elapsed + SlowLogEvery;
+            }
         }
 
-        SyncOutcomesFromState(job);
-        bool needReceive;
+        // Срок вышел и запас кончился, а попытка не вернулась: что-то не увидело токен.
+        guard.Abandoned = true;
+        try { attemptCts.Cancel(); } catch (ObjectDisposedException) { }
+        AbandonAttempt(job, guard);
+        ObserveAbandoned(task, job.Id, guard);
+    }
+
+    /// <summary>Брошенная попытка: задача переходит в «ждёт связь» с короткой паузой и при следующем проходе СНАЧАЛА сверяется с сервером — так же, как после аварийного выхода
+    /// (состояние прихода «исход неизвестен» уже на диске: журнал идемпотентности по ключу, поиск прихода в списке, чтение остатка перед PATCH, поиск созданного товара по штрихкоду);
+    /// повтор вслепую невозможен. Состояние задачи заменяется копией: зависшая попытка, если проснётся, пишет только в старое. Замок файла отдаётся.</summary>
+    private void AbandonAttempt(ReceivingJob job, AttemptGuard guard)
+    {
+        var step = DescribeStep(job);
         lock (_sync)
-            needReceive = job.Lines.Any(l => l.Outcome is ReceivingLineOutcome.Pending or ReceivingLineOutcome.Unknown) || NeedsPostSteps(job);
-        if (needReceive)
-            await ReceiveAsync(job, stop).ConfigureAwait(false);
-        else
-            await FinishAsync(job, stop).ConfigureAwait(false);
+        {
+            job.State = ReceivingPostState.FromJson(job.State.ToJson());
+            job.Attempts = Math.Min(job.Attempts + 1, MaxRetries); // как у «нет ответа»: приход не убивается, пауза растёт
+            job.Status = ReceivingJobStatus.RetryWait;
+            job.WaitingForServer = true;
+            job.NextAttemptAt = DateTime.UtcNow + RetryDelays[Math.Min(Math.Max(job.Attempts - 1, 0), RetryDelays.Length - 1)];
+            job.LastError = ReceivingJob.SlowLinkText;
+            job.AttemptStartedAt = null;
+            Save();
+        }
+        try { guard.FileLock?.Dispose(); } catch (Exception ex) when (ex is not OutOfMemoryException) { }
+        RaiseChanged(job);
+        PosLogger.Log($"Приход в фоне: задача {job.Id} — попытка не вернулась за {(DateTime.UtcNow - guard.StartedUtc).TotalMinutes:0.0} мин (срок {AttemptTimeout.TotalMinutes:0.#} + запас {AttemptGrace.TotalMinutes:0.#}) — {step}. "
+                      + "Попытка брошена, её поздний результат отбрасывается; задача сверится с сервером перед повтором (второй приход не создаётся), очередь идёт дальше.", "WARNING");
+        Wake();
+    }
+
+    /// <summary>Брошенная попытка когда-нибудь закончится (или упадёт) — пишем это в журнал, чтобы исключение не пропало.</summary>
+    private static void ObserveAbandoned(Task task, string jobId, AttemptGuard guard) =>
+        task.ContinueWith(t =>
+        {
+            var lived = (DateTime.UtcNow - guard.StartedUtc).TotalMinutes;
+            if (t.IsFaulted)
+                PosLogger.Log($"Приход в фоне: брошенная попытка задачи {jobId} закончилась ошибкой через {lived:0.0} мин ({t.Exception?.GetBaseException().GetType().Name}: {t.Exception?.GetBaseException().Message}); результат отброшен.", "WARNING");
+            else
+                PosLogger.Log($"Приход в фоне: брошенная попытка задачи {jobId} закончилась через {lived:0.0} мин; результат отброшен — задача сверяется с сервером.", "STOCK");
+        }, TaskScheduler.Default);
+
+    /// <summary>Где сейчас попытка: шаг (создание товара, отправка прихода, PATCH цены строки…), документ прихода, сколько строк принято. Для журнала.</summary>
+    private string DescribeStep(ReceivingJob job)
+    {
+        try
+        {
+            lock (_sync)
+            {
+                var st = job.State;
+                var posted = job.Lines.Count(l => l.Outcome == ReceivingLineOutcome.Posted);
+                var open = job.Lines.Count(l => l.Outcome is ReceivingLineOutcome.Pending or ReceivingLineOutcome.Unknown);
+                string step;
+                ReceivingReceiptOutcome receipt;
+                int patches;
+                double stepSeconds;
+                lock (st.Gate)
+                {
+                    step = string.IsNullOrWhiteSpace(st.Step) ? "—" : st.Step!;
+                    stepSeconds = st.StepSinceUtc is { } since ? (DateTime.UtcNow - since).TotalSeconds : 0;
+                    receipt = st.ReceiptOutcome;
+                    patches = st.StockPatches.Count;
+                }
+                return $"шаг «{step}» (на нём {stepSeconds:0} с), документ прихода: {receipt}, строк принято {posted} из {job.Lines.Count} (ждут {open}), записей остатка без ответа {patches}, статус {job.Status}";
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return "шаг неизвестен (" + ex.GetType().Name + ")";
+        }
+    }
+
+    private async Task RunAttemptAsync(ReceivingJob job, CancellationToken stop, AttemptGuard guard)
+    {
+        var fileLock = await AcquireFileLockAsync(stop).ConfigureAwait(false);
+        guard.FileLock = fileLock;
+        try
+        {
+            if (fileLock is null)
+            {
+                // Замок держит другая копия программы на этом ПК — не мешаем ей; подождём.
+                Update(job, j => { j.Status = ReceivingJobStatus.RetryWait; j.WaitingForServer = false; j.NextAttemptAt = DateTime.UtcNow.AddSeconds(30); });
+                return;
+            }
+
+            SyncOutcomesFromState(job);
+            bool needReceive;
+            lock (_sync)
+                needReceive = job.Lines.Any(l => l.Outcome is ReceivingLineOutcome.Pending or ReceivingLineOutcome.Unknown) || NeedsPostSteps(job);
+            if (needReceive)
+                await ReceiveAsync(job, stop, guard).ConfigureAwait(false);
+            else
+                await FinishAsync(job, stop, guard).ConfigureAwait(false);
+        }
+        finally
+        {
+            fileLock?.Dispose();
+        }
     }
 
     /// <summary>2026-11-06: приход от поставщика создан, но шаги после него (PATCH цен/себестоимости, возврат цены) прервала сеть — нужно только их доделать.</summary>
@@ -214,12 +341,56 @@ public sealed partial class BackgroundReceivingQueue
                     changed = true;
                 }
             }
+            // 2026-12-16: задача, сохранённая до исправления (документ проведён, строки без товара висят «ждёт»), освобождается сразу при следующем проходе.
+            if (SettleLeftOutLines(job))
+                changed = true;
             if (changed)
                 Save();
         }
     }
 
-    private async Task ReceiveAsync(ReceivingJob job, CancellationToken stop)
+    /// <summary>2026-12-16 (приход 821, «Отправляется» часами: 13 строк из 15 проведены, две — нет): документ прихода проведён, а строка в него не вошла (новый товар не создан / ошибка строки / строка выпала при подготовке).
+    /// Раньше она оставалась «ждёт»/«неизвестно», задача повторяла попытки и держала всю очередь (следующий приход ждал). Теперь строка — «нужна проверка» с понятной причиной, остаток НЕ прибавлен, документ второй раз НЕ уходит;
+    /// кассир вернёт строку в приёмку кнопкой и проведёт отдельным приходом. Вызывать под lock (_sync). true — что-то изменилось.</summary>
+    private static bool SettleLeftOutLines(ReceivingJob job)
+    {
+        var st = job.State;
+        if (job.Supplier is null || st.ReceiptOutcome != ReceivingReceiptOutcome.Posted)
+            return false;
+        var changed = false;
+        foreach (var l in job.Lines)
+        {
+            if (l.Outcome is not (ReceivingLineOutcome.Pending or ReceivingLineOutcome.Unknown))
+                continue;
+            var hasProduct = !string.IsNullOrWhiteSpace(l.ProductId);
+            if (!st.IsLeftOut(l.Key, hasProduct))
+                continue;
+            var n = l.ProductName;
+            var why = hasProduct
+                ? Tr.T($"{n}: строка не вошла в проведённый приход (ошибка строки) — остаток не прибавлен. Верните строку в приёмку и проведите её отдельно.",
+                    $"{n}: сап өткөрүлгөн кирүүгө кирген жок (сап катасы) — калдык кошулган жок. Сапты кабыл алууга кайтарып, өзүнчө өткөрүңүз.",
+                    $"{n}: the line was not part of the posted delivery (line error) — stock was not added. Return the line to receiving and post it separately.",
+                    $"{n}: satır işlenen mal kabulüne girmedi (satır hatası) — stok eklenmedi. Satırı mal kabule geri alıp ayrıca işleyin.",
+                    $"{n}: qator o'tkazilgan kirimga kirmadi (qator xatosi) — qoldiq qo'shilmadi. Qatorni qabulga qaytarib, alohida o'tkazing.")
+                : Tr.T($"{n}: товара нет на сервере (новый товар не создан) — приход проведён без этой строки, остаток не прибавлен. Верните строку в приёмку и проведите её отдельно.",
+                    $"{n}: товар серверде жок (жаңы товар түзүлгөн жок) — кирүү бул сапсыз өткөрүлдү, калдык кошулган жок. Сапты кабыл алууга кайтарып, өзүнчө өткөрүңүз.",
+                    $"{n}: the product is not on the server (the new product was not created) — the delivery was posted without this line, stock was not added. Return the line to receiving and post it separately.",
+                    $"{n}: ürün sunucuda yok (yeni ürün oluşturulmadı) — mal kabulü bu satır olmadan işlendi, stok eklenmedi. Satırı mal kabule geri alıp ayrıca işleyin.",
+                    $"{n}: mahsulot serverda yo'q (yangi mahsulot yaratilmadi) — kirim bu qatorsiz o'tkazildi, qoldiq qo'shilmadi. Qatorni qabulga qaytarib, alohida o'tkazing.");
+            l.Outcome = ReceivingLineOutcome.Check;
+            l.LeftOut = true;
+            l.Error = why;
+            lock (st.Gate)
+                st.LineOutcome[l.Key] = ReceivingLineOutcome.Check;
+            AddError(job, why);
+            job.LastError ??= why;
+            changed = true;
+            PosLogger.Log($"Приход в фоне: задача {job.Id} — строка «{n}» не вошла в проведённый документ ({(hasProduct ? "ошибка строки" : "товар не создан")}), помечена «нужна проверка», очередь свободна.", "STOCK");
+        }
+        return changed;
+    }
+
+    private async Task ReceiveAsync(ReceivingJob job, CancellationToken stop, AttemptGuard guard)
     {
         Update(job, j =>
         {
@@ -227,6 +398,7 @@ public sealed partial class BackgroundReceivingQueue
             j.WaitingForServer = false;
             j.NextAttemptAt = null;
             j.LastError = null;
+            j.AttemptStartedAt = guard.StartedUtc; // 2026-12-16: «идёт дольше 2 минут» считается от начала попытки
         });
 
         // 2026-10-26 (ТЗ «Склад — массовое добавление», М1): подготовка задачи (проверка штрихкода новых товаров на сервере) — до PostAsync.
@@ -238,7 +410,7 @@ public sealed partial class BackgroundReceivingQueue
             job.State.LastStatusCode = null;
             try
             {
-                await PrepareJobAsync(job, stop).ConfigureAwait(false);
+                await PrepareJobAsync(job, guard.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
@@ -253,10 +425,14 @@ public sealed partial class BackgroundReceivingQueue
             if (prepFailure is not null)
             {
                 await ApplyAttemptAsync(job, new Dictionary<ReceivingLineVm, JobLine>(ReferenceEqualityComparer.Instance),
-                    new List<ReceivingLineVm>(), null, prepFailure).ConfigureAwait(false);
+                    new List<ReceivingLineVm>(), null, prepFailure, guard).ConfigureAwait(false);
                 return;
             }
         }
+
+        // 2026-12-16: подготовка могла зависнуть и проснуться уже после того, как сторож бросил попытку и задача пошла на новый круг, — состояние задачи теперь чужое, не трогаем его.
+        if (guard.Abandoned)
+            return;
 
         var map = new Dictionary<ReceivingLineVm, JobLine>(ReferenceEqualityComparer.Instance);
         List<ReceivingLineVm> vms;
@@ -313,7 +489,7 @@ public sealed partial class BackgroundReceivingQueue
         using var quiet = job.Source == ReceivingJobSource.Bulk ? SyncCenter.QuietLocalChanges() : null;
         try
         {
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(guard.Token); // 2026-12-16: срок всей попытки (guard.Token уже включает остановку программы)
             cts.CancelAfter(AttemptTimeout);
             var supplier = job.Supplier?.ToSupplier();
             result = await PurchaseReceivingService.Instance
@@ -337,8 +513,14 @@ public sealed partial class BackgroundReceivingQueue
         // Страховка: остановка программы могла прийти внутри PostAsync (он выпускает отмену только по токену остановки).
         if (stop.IsCancellationRequested && result is null)
             return;
+        // 2026-12-16: сторож уже бросил эту попытку и задача ушла на сверку с сервером — поздний результат зависшей попытки не применяем (он мог бы затереть новое состояние).
+        if (guard.Abandoned)
+        {
+            PosLogger.Log($"Приход в фоне: задача {job.Id} — брошенная попытка всё же дошла до конца, её результат отброшен (задача сверится с сервером).", "STOCK");
+            return;
+        }
 
-        await ApplyAttemptAsync(job, map, vms, result, failure).ConfigureAwait(false);
+        await ApplyAttemptAsync(job, map, vms, result, failure, guard).ConfigureAwait(false);
     }
 
     /// <summary>2026-10-26 (М1): крючок подготовки получает КОПИЮ задачи; изменённые строки (по Key) возвращаются в задачу под замком и пишутся
@@ -381,8 +563,10 @@ public sealed partial class BackgroundReceivingQueue
     }
 
     private async Task ApplyAttemptAsync(ReceivingJob job, Dictionary<ReceivingLineVm, JobLine> map, List<ReceivingLineVm> vms,
-        PurchaseReceivingService.PostResult? result, Exception? failure)
+        PurchaseReceivingService.PostResult? result, Exception? failure, AttemptGuard guard)
     {
+        if (guard.Abandoned)
+            return; // 2026-12-16: брошенная попытка
         var st = job.State;
         lock (_sync)
         {
@@ -411,9 +595,13 @@ public sealed partial class BackgroundReceivingQueue
             if (job.Supplier is not null && st.ReceiptOutcome == ReceivingReceiptOutcome.Rejected)
                 foreach (var jl in map.Values.Where(l => l.Outcome is ReceivingLineOutcome.Pending or ReceivingLineOutcome.Unknown && !string.IsNullOrWhiteSpace(l.ProductId)))
                     jl.Outcome = ReceivingLineOutcome.Rejected;
+            // 2026-12-16 (приход 821: в документ вошли 13 строк из 15): «документ проведён ⇒ строки с товаром приняты» верно только для строк, ВОШЕДШИХ в документ.
+            // Строка, которой в нём нет (товар не создан, строка выпала), раньше тоже становилась «принятой» (остаток не прибавлен, долг завышен) или оставалась ждать вечно.
             if (job.Supplier is not null && st.ReceiptOutcome == ReceivingReceiptOutcome.Posted)
-                foreach (var jl in map.Values.Where(l => l.Outcome is ReceivingLineOutcome.Pending or ReceivingLineOutcome.Unknown && !string.IsNullOrWhiteSpace(l.ProductId)))
+                foreach (var jl in map.Values.Where(l => l.Outcome is ReceivingLineOutcome.Pending or ReceivingLineOutcome.Unknown && !string.IsNullOrWhiteSpace(l.ProductId)
+                    && !st.IsLeftOut(l.Key, true)))
                     jl.Outcome = ReceivingLineOutcome.Posted;
+            SettleLeftOutLines(job);
 
             if (st.ReceiptOutcome == ReceivingReceiptOutcome.Posted)
             {
@@ -444,7 +632,9 @@ public sealed partial class BackgroundReceivingQueue
             Save();
         }
 
-        await ApplyPendingStockAsync(job).ConfigureAwait(false);
+        await ApplyPendingStockAsync(job, guard).ConfigureAwait(false);
+        if (guard.Abandoned)
+            return; // 2026-12-16: пока прибавляли остатки, сторож бросил попытку — решение «что дальше» уже принято им
         // 2026-10-27 (цена склад-касса): после прихода каталог кассы читаем заново не только при новых товарах, но и когда у принятых
         // товаров менялась закупка/цена продажи (сервер мог пересчитать цену; версия каталога от этого не меняется — без этого
         // касса продавала бы по старой цене до полной загрузки раз в 15–30 мин).
@@ -549,28 +739,53 @@ public sealed partial class BackgroundReceivingQueue
 
     /// <summary>Остатки плиток принятых строк — только после ответа сервера, от ТЕКУЩЕГО остатка плитки (продажи за это время не откатываются).
     /// Отметка StockApplied пишется сразу: второй раз не прибавляем.</summary>
-    private async Task ApplyPendingStockAsync(ReceivingJob job)
+    /// <summary>2026-12-16 (случай клиента из России: «Отправляется…» 3,5 часа): этот шаг идёт уже ПОСЛЕ ответа сервера, но пока задача в «Отправляется», и раньше он не имел ни токена, ни срока
+    /// (запрос остатка на каждую строку, ожидание UI-потока). Теперь: общий срок <see cref="StockApplyBudget"/>, срок ожидания UI <see cref="StockUiWait"/>, строка не прибавляется
+    /// дважды (занята другой — пропускаем). Не успели — плитка перечитается с сервера (ScheduleStockReread), остаток не двоится.</summary>
+    private async Task ApplyPendingStockAsync(ReceivingJob job, AttemptGuard guard)
     {
         List<(JobLine Line, bool Restored)> todo;
         lock (_sync)
             todo = job.Lines.Where(l => l.Outcome == ReceivingLineOutcome.Posted && !l.IsNew && !l.StockApplied && !string.IsNullOrWhiteSpace(l.ProductId))
                 .Select(l => (l, _restoredKeys.Contains(l.Key))).ToList(); // 2026-11-12 (Л-1): строка поднята с диска — остаток с сервера
+        if (todo.Count == 0)
+            return;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(guard.Token);
+        budget.CancelAfter(StockApplyBudget);
         foreach (var (jl, restored) in todo)
         {
-            await ApplyStockToTileAsync(jl, restored).ConfigureAwait(false);
+            if (guard.Abandoned)
+                return;
+            var claim = job.Id + "|" + jl.Key;
             lock (_sync)
+                if (!_stockClaims.Add(claim))
+                    continue; // эту строку прямо сейчас прибавляет другая (брошенная) попытка — второй раз не прибавляем
+            try
             {
-                jl.StockApplied = true;
-                _restoredKeys.Remove(jl.Key);
-                Save();
+                await ApplyStockToTileAsync(jl, restored, budget.Token).ConfigureAwait(false);
+                if (guard.Abandoned)
+                    return;
+                lock (_sync)
+                {
+                    jl.StockApplied = true;
+                    _restoredKeys.Remove(jl.Key);
+                    Save();
+                }
+            }
+            finally
+            {
+                lock (_sync)
+                    _stockClaims.Remove(claim);
             }
         }
     }
 
-    private async Task FinishAsync(ReceivingJob job, CancellationToken stop)
+    private async Task FinishAsync(ReceivingJob job, CancellationToken stop, AttemptGuard guard)
     {
-        await ApplyPendingStockAsync(job).ConfigureAwait(false);
-        Update(job, j => { j.Status = ReceivingJobStatus.Finishing; j.WaitingForServer = false; j.NextAttemptAt = null; });
+        Update(job, j => { j.Status = ReceivingJobStatus.Finishing; j.WaitingForServer = false; j.NextAttemptAt = null; j.AttemptStartedAt = guard.StartedUtc; });
+        await ApplyPendingStockAsync(job, guard).ConfigureAwait(false);
+        if (guard.Abandoned)
+            return;
 
         PurchaseReceivingService.PostResult built;
         PurchaseReceivingService.Supplier? supplier;
@@ -588,7 +803,7 @@ public sealed partial class BackgroundReceivingQueue
         {
             try
             {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(guard.Token); // 2026-12-16: срок всей попытки
                 cts.CancelAfter(TimeSpan.FromSeconds(120));
 
                 // Долг поставщику — для склада и накладной (Source закупок — у финишера окна).
@@ -654,6 +869,9 @@ public sealed partial class BackgroundReceivingQueue
                 PosLogger.Log($"Приход в фоне: задача {job.Id} — шаг после прихода не выполнен ({ex.GetType().Name}: {ex.Message}).", "WARNING");
             }
         }
+
+        if (guard.Abandoned)
+            return; // 2026-12-16: сторож уже бросил эту попытку — итог за него решит следующий проход
 
         if (failure is not null)
         {
@@ -753,7 +971,7 @@ public sealed partial class BackgroundReceivingQueue
 
     /// <summary>Остаток плитки = ТЕКУЩИЙ остаток + принятое (чтение и запись — в одном заходе UI-потока, чтобы подряд идущие
     /// приходы одного товара не потеряли друг друга).</summary>
-    private static async Task ApplyStockToTileAsync(JobLine line, bool restoredFromFile = false)
+    private static async Task ApplyStockToTileAsync(JobLine line, bool restoredFromFile, CancellationToken ct)
     {
         // 2026-11-11 (Д-4): «упаковка с поштучной продажей» у товара склада — приход в упаковках, а плитка до перевода в упаковки (convert-to-packages) в штуках:
         // «остаток плитки + принятое» смешало бы единицы (100 шт + 1 упак. = 101). Остаток после прихода — с сервера: он уже учёл и перевод, и приход.
@@ -761,7 +979,7 @@ public sealed partial class BackgroundReceivingQueue
         // отметка StockApplied не записана) — «плитка + принятое» задвоило бы его.
         if (line.PackSaleSize >= 2 || restoredFromFile)
         {
-            if (!await StockSyncService.ApplyServerStockAfterReceiptAsync(line.ProductId!).ConfigureAwait(false))
+            if (!await StockSyncService.ApplyServerStockAfterReceiptAsync(line.ProductId!, ct).ConfigureAwait(false)) // 2026-12-16: со сроком (раньше запрос без токена)
                 StockSyncService.ScheduleStockReread(line.ProductId!, TimeSpan.FromSeconds(5));
             return;
         }
@@ -770,15 +988,34 @@ public sealed partial class BackgroundReceivingQueue
         var mustWeigh = false;
         try
         {
-            await UiDispatcherHolder.InvokeAsync(() =>
+            // 2026-12-16: ожидание UI-потока — со сроком (StockUiWait). Состояние действия: 0 — ждёт UI, 1 — выполняется, 2 — отменено по сроку (на UI оно тогда ничего не сделает:
+            // иначе позднее выполнение прибавило бы остаток второй раз после перечитывания с сервера).
+            var uiState = 0;
+            var uiTask = UiDispatcherHolder.InvokeAsync(() =>
             {
+                if (Interlocked.CompareExchange(ref uiState, 1, 0) != 0)
+                    return;
                 var tile = CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, line.ProductId, StringComparison.OrdinalIgnoreCase));
                 if (tile is null)
                     return;
                 mustWeigh = tile.MustWeigh;
                 next = Math.Round(tile.Quantity + line.Quantity, 6); // 2026-10-31: только шум double, показ не округляется
                 StockSyncService.ApplyQuantityToTile(tile, next.Value, mustWeigh);
-            }).ConfigureAwait(false);
+            });
+            try
+            {
+                await uiTask.WaitAsync(StockUiWait, ct).ConfigureAwait(false);
+            }
+            catch (Exception waitEx) when (waitEx is TimeoutException or OperationCanceledException)
+            {
+                if (Interlocked.CompareExchange(ref uiState, 2, 0) == 0)
+                {
+                    PosLogger.Log($"Приход в фоне: интерфейс не ответил за {StockUiWait.TotalSeconds:0} с — остаток товара {line.ProductId} на плитку не прибавлен, перечитаем с сервера.", "WARNING");
+                    StockSyncService.ScheduleStockReread(line.ProductId!, FeedStockGuard.LocalTouchWindow + TimeSpan.FromSeconds(5));
+                    return;
+                }
+                await uiTask.ConfigureAwait(false); // действие уже идёт на UI-потоке и короткое — дожидаемся
+            }
             if (next is { } value)
                 CatalogCacheService.PersistProductStock(line.ProductId!, value, mustWeigh);
             // 2026-11-12 (Л-6, аудит Fable): пока приход ждал, лента по товару отбрасывалась, а чужие продажи/приходы за это время (иногда часы) на плитку не попали.

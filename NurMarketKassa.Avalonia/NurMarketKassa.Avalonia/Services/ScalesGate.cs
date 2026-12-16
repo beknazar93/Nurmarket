@@ -262,7 +262,8 @@ public static class ScalesGate
         try
         {
             // 2026-12-12: на «Старте» докупается модуль «Этикетки и весы» (плитка модуля), если сервер его прислал; иначе — прежняя плитка «Весы».
-            var tile = TariffGate.ScalesOneFreePlan && PaidTools.HasMarketplaceTile(PaidTool.MultiScales) ? PaidTools.TileOf(PaidTool.MultiScales) : "scales";
+            // 2026-12-16 (решение владельца: весы в кассе — модулем «Этикетки и весы»): и на «Мини»/«Своё» ведём на плитку модуля, если сервер его прислал; иначе — прежняя плитка «Весы».
+            var tile = PaidTools.HasMarketplaceTile(PaidTool.MultiScales) ? PaidTools.TileOf(PaidTool.MultiScales) : "scales";
             if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
                 && desktop.Windows.OfType<OwnerShellWindow>().FirstOrDefault() is { } shell)
                 shell.OpenMarketplaceItem(tile);

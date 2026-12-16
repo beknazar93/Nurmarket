@@ -463,7 +463,11 @@ public sealed class ScalesGateUiTests : IDisposable
         tile.Price.Should().BeNull("на «Стандарте» цены нет");
 
         IsOwnerProp.SetValue(null, false);
-        ScalesTile().Should().BeNull("в кассе плитки нет — отправка цен на весы только в программе владельца");
+        // 2026-12-16 (решение владельца): на «Стандарте» весы входят в тариф и работают и в кассе — плитка «Входит в ваш тариф» есть и там
+        var kassaTile = ScalesTile();
+        kassaTile.Should().NotBeNull("в кассе на «Стандарте» плитка есть — весы входят в тариф");
+        kassaTile!.StatusText.Should().Be("Входит в ваш тариф");
+        kassaTile.Price.Should().BeNull();
     }
 
     [AvaloniaFact]

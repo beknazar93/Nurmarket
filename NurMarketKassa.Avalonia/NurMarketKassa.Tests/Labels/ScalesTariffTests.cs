@@ -139,6 +139,106 @@ public sealed class ScalesTariffTests : IDisposable
         TariffGate.CanUseScales.Should().BeTrue("чужой кэш — для этой компании списка нет");
     }
 
+    // ── 2026-12-16 (решение владельца «верни весы в программу кассира»): весы в кассе ─────────────────
+
+    private static readonly PropertyInfo IsOwnerProp = typeof(AppMode).GetProperty(nameof(AppMode.IsOwner))!;
+
+    private static void ModuleLabelsScales(bool enabled)
+    {
+        var json = "{\"plan\":\"start\",\"items\":[{\"id\":\"labels_scales\",\"enabled\":" + (enabled ? "true" : "false") + ",\"source\":\"purchased\",\"free_on_plan\":false}]}";
+        using var doc = JsonDocument.Parse(json);
+        FuncModules.SetForTests(FuncModulesSnapshot.Parse(doc.RootElement.Clone()));
+    }
+
+    [Fact]
+    public void Standard_has_the_scales_in_the_kassa_without_buying_the_module()
+    {
+        SetPlan("standard", "Стандарт");
+        LoadAddons("{\"code\":\"kassa-loyalty\",\"active\":true}"); // модуль «Этикетки и весы» не куплен
+
+        TariffGate.ScalesInKassa.Should().BeTrue("«Стандарт»: весы входят в тариф и работают и в кассе");
+        TariffGate.ScalesSendingHere.Should().BeTrue();
+        TariffGate.ScalesStandardInKassa.Should().BeTrue();
+        TariffGate.ScalesPlanForKassa.Should().BeFalse("покупать нечего");
+        TariffGate.ScalesTextsNameKassa.Should().BeTrue("страница Маркетплейса называет и кассу");
+    }
+
+    [Fact]
+    public void Standard_scales_in_the_kassa_wait_until_the_plan_is_known()
+    {
+        ServerCapabilities.SetPlanForTests(null);
+        typeof(CompanyInfoService).GetProperty("LastCompany", BindingFlags.Public | BindingFlags.Static)!.SetValue(null, null);
+        UserPreferences.Instance.LastKnownPlanName = null;
+        var seen = UserPreferences.Instance.StandardPlanCompanyKey;
+        UserPreferences.Instance.StandardPlanCompanyKey = null;
+        try
+        {
+            TariffGate.CurrentPlanCode.Should().BeNull();
+            TariffGate.CanUseScales.Should().BeTrue("тариф не получен — не закрываем (как было)");
+            TariffGate.ScalesInKassa.Should().BeFalse("но «касса на Старте» не должна на миг получить окно отправки, пока тариф не известен");
+
+            UserPreferences.Instance.StandardPlanCompanyKey = UserPreferences.Instance.LastDataAccountKey; // в прошлый вход компания была на «Стандарте»
+            TariffGate.ScalesInKassa.Should().BeTrue();
+        }
+        finally
+        {
+            UserPreferences.Instance.StandardPlanCompanyKey = seen;
+        }
+    }
+
+    [Theory]
+    [InlineData("mini", "Мини")]
+    [InlineData("custom", "Прайм")]
+    public void Paid_plans_have_the_scales_in_the_kassa_only_with_the_labels_scales_module(string code, string name)
+    {
+        var dir = Path.Combine(_dir, "modules");
+        Directory.CreateDirectory(dir);
+        FuncModules.DirOverride = dir;
+        try
+        {
+            SetPlan(code, name);
+            LoadAddons("{\"code\":\"kassa-loyalty\",\"active\":true}");
+
+            ModuleLabelsScales(enabled: false);
+            TariffGate.ScalesInKassa.Should().BeFalse($"«{name}» без модуля «Этикетки и весы» — окна отправки в кассе нет");
+            TariffGate.ScalesPlanForKassa.Should().BeTrue("значит, пункт меню ведёт на плитку модуля");
+
+            ModuleLabelsScales(enabled: true);
+            TariffGate.ScalesInKassa.Should().BeTrue($"«{name}» с модулем «Этикетки и весы» — окно «Весы» открывается и в кассе");
+            TariffGate.ScalesSendingHere.Should().BeTrue();
+        }
+        finally
+        {
+            FuncModules.Reset();
+            FuncModules.DirOverride = null;
+        }
+    }
+
+    [Fact]
+    public void Owner_program_is_unchanged_scales_there_follow_the_tariff_only()
+    {
+        var was = AppMode.IsOwner;
+        IsOwnerProp.SetValue(null, true);
+        try
+        {
+            SetPlan("standard", "Стандарт");
+            LoadAddons("");
+            TariffGate.ScalesInKassa.Should().BeFalse("«в кассе» — понятие кассы; программа владельца считает свой путь");
+            TariffGate.ScalesStandardInKassa.Should().BeFalse();
+            TariffGate.ScalesSendingHere.Should().BeTrue("в программе владельца отправка есть всегда");
+            TariffGate.ScalesSetupHere.Should().BeTrue();
+
+            SetPlan("mini", "Мини");
+            LoadAddons("{\"code\":\"kassa-loyalty\",\"active\":true}");
+            TariffGate.ScalesSendingHere.Should().BeTrue();
+            TariffGate.CanUseScales.Should().BeFalse("на «Мини» без дополнения окно в программе владельца по-прежнему закрыто — замок как был");
+        }
+        finally
+        {
+            IsOwnerProp.SetValue(null, was);
+        }
+    }
+
     // ── код важнее имени; запасной путь по имени ─────────────────────────────────────
 
     [Fact]

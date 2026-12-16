@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -50,9 +51,9 @@ public sealed class AcceptDebtPaymentWindow : Window
     /// <summary>2026-10-18, десятый круг (п.7): версия долга клиента (PosDataEvents) на момент начала последней успешной загрузки.</summary>
     private long _loadedVersion;
 
-    private readonly TextBlock _total = new() { FontSize = 26, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _totalCaption = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _meta = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _total = new ThemedText("NurFontDisplay") { FontWeight = FontWeight.Bold }; // 2026-12-16: размер шрифта — токен темы (число совпадает), см. FontSizeRatchetTests
+    private readonly TextBlock _totalCaption = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _meta = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Button _retryLoad;
     private readonly RadioButton _modeAll;
     private readonly RadioButton _modeSale;
@@ -60,13 +61,13 @@ public sealed class AcceptDebtPaymentWindow : Window
     private readonly Border _salesBlock;
     private readonly TextBox _amount;
     private readonly Button _fillAll;
-    private readonly TextBlock _amountError = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _amountError = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly StackPanel _plan = new() { Spacing = 3 };
     private readonly Grid _methods = new() { ColumnDefinitions = new ColumnDefinitions("*,8,*") };
-    private readonly TextBlock _singleMethod = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, IsVisible = false };
+    private readonly TextBlock _singleMethod = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, IsVisible = false };
     private readonly TextBlock _note = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _success = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _success = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     /// <summary>Плашки сообщений (мягкий красный / зелёный фон) — видимость у них, текст внутри.</summary>
     private readonly Border _errorBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), IsVisible = false };
     private readonly Border _successBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), IsVisible = false };
@@ -742,7 +743,7 @@ public sealed class AcceptDebtPaymentWindow : Window
                 .Where(x => !string.IsNullOrWhiteSpace(x)));
             if (row.IsNoSale)
                 title += T("  (только «Одной суммой»)", "  («Бир сумма менен» гана)", "  (only “One sum”)", "  (yalnızca “Tek tutar”)", "  (faqat «Bir summada»)"); // 2026-10-23: у долга без продажи нет чека
-            var name = new TextBlock { Text = title, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var name = new ThemedText("NurFontBody") { Text = title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             Use(name, TextBlock.ForegroundProperty, "BrushText");
             // 2026-10-18, девятый круг: точного остатка нет — «остаток уточняется» вместо суммы.
             var sum = new TextBlock { Text = row.RemainingUnknown ? row.RemainingUnknownLabel : Money(row.Amount), FontSize = 14.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
@@ -1244,7 +1245,7 @@ public sealed class AcceptDebtPaymentWindow : Window
     private Border Block(string title, params Control[] content)
     {
         var stack = new StackPanel { Spacing = 8 };
-        var t = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold };
+        var t = new ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.SemiBold };
         Use(t, TextBlock.ForegroundProperty, "BrushText");
         stack.Children.Add(t);
         foreach (var c in content)
@@ -1254,7 +1255,7 @@ public sealed class AcceptDebtPaymentWindow : Window
 
     private TextBlock Small(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

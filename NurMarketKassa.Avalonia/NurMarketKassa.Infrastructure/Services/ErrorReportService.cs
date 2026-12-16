@@ -63,8 +63,24 @@ public static class ErrorReportService
         _timer = new Timer(_ => _ = FlushAsync(), null, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5));
     }
 
+    /// <summary>2026-12-16 (ответ Умара): сервер отклонял отчёты с нулевыми байтами в context (они попадают в журнал из ответов весов/принтеров/COM-портов) —
+    /// убираем управляющие символы, кроме перевода строки и табуляции.</summary>
+    internal static string Clean(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return s ?? "";
+        var ok = true;
+        foreach (var c in s)
+            if (char.IsControl(c) && c != '\n' && c != '\r' && c != '\t') { ok = false; break; }
+        if (ok) return s;
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (var c in s)
+            sb.Append(char.IsControl(c) && c != '\n' && c != '\r' && c != '\t' ? ' ' : c);
+        return sb.ToString();
+    }
+
     private static void OnLog(LogLevel level, string category, string message)
     {
+        message = Clean(message);
         lock (Sync)
         {
             Recent.Enqueue($"{DateTime.Now:HH:mm:ss} [{category}] {(message.Length > 300 ? message[..300] : message)}");
@@ -159,15 +175,23 @@ public static class ErrorReportService
                         ["level"] = r.Level,
                         ["category"] = r.Category,
                         ["fingerprint"] = r.Fingerprint,
-                        ["message"] = r.Message,
-                        ["stack"] = r.Stack,
-                        ["context"] = r.Context,
+                        ["message"] = Clean(r.Message),
+                        ["stack"] = r.Stack is null ? null : Clean(r.Stack),
+                        ["context"] = r.Context.Select(Clean).ToList(), // 2026-12-16: старые отчёты в очереди тоже чистим
                         ["count"] = r.Count,
                         ["first_at"] = r.FirstAt.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
                         ["last_at"] = r.LastAt.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
                     }).ToList(),
                 };
-                await Sender(body).ConfigureAwait(false);
+                try
+                {
+                    await Sender(body).ConfigureAwait(false);
+                }
+                catch (ApiException ex) when (ex.StatusCode is 400 or 413 or 422)
+                {
+                    // 2026-12-16 (ответ Умара): сервер отверг пачку по содержимому — повтор того же даст тот же отказ, касса слала бы её по кругу. Убираем пачку.
+                    PosLogger.Log($"Отчёты об ошибках: сервер отклонил {batch.Count} шт. (код {ex.StatusCode}) — убраны из очереди.", "DEBUG");
+                }
                 lock (Sync)
                 {
                     var ids = batch.Select(b => b.ClientReportId).ToHashSet();
@@ -220,7 +244,7 @@ public static class ErrorReportService
                     ["level"] = "info",
                     ["category"] = "other",
                     ["fingerprint"] = "daily-digest",
-                    ["message"] = digest.Message.Length > 1000 ? digest.Message[..1000] : digest.Message,
+                    ["message"] = Clean(digest.Message.Length > 1000 ? digest.Message[..1000] : digest.Message),
                     ["stack"] = null,
                     ["context"] = new List<string>(),
                     ["count"] = digest.Total,

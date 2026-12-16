@@ -14,6 +14,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.AvaloniaHost.Views.Main.Controls;
@@ -835,7 +836,7 @@ public partial class SimpleKassaView : KassaLayoutBase
 
     private TextBlock Note(string text)
     {
-        var block = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap };
+        var block = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap }; // 2026-12-16: размер шрифта — токен темы (число совпадает), см. FontSizeRatchetTests
         block.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushTextSoft"));
         return block;
     }

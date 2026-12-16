@@ -112,8 +112,11 @@ public sealed class JwtBearerRefreshHandler : DelegatingHandler
             var path = request.RequestUri?.AbsolutePath ?? "";
             if (path.Contains("/auth/login", StringComparison.OrdinalIgnoreCase) || path.Contains("/auth/badge/", StringComparison.OrdinalIgnoreCase) || response.Content is null)
                 return;
-            await response.Content.LoadIntoBufferAsync().ConfigureAwait(false);
-            var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            // 2026-12-16 (случай клиента из России: приход висел 3,5 часа): чтение тела 401 шло без токена и без срока — на медленной линии (HTTP/1.1 без пингов) обрыв тела
+            // не замечался часами, и запрос, а с ним вся попытка прихода, не отпускали. Теперь — токен вызывающего и срок BodyReadBudget; не дочитали — тело не наше, обычная обработка 401.
+            using var bodyBudget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bodyBudget.CancelAfter(BodyReadBudget);
+            var text = await response.Content.ReadAsStringAsync(bodyBudget.Token).ConfigureAwait(false);
             if (text.Length == 0 || !text.Contains("session_revoked", StringComparison.Ordinal))
                 return;
             using var doc = System.Text.Json.JsonDocument.Parse(text);
@@ -129,9 +132,10 @@ public sealed class JwtBearerRefreshHandler : DelegatingHandler
             if (!path.Contains("/auth/refresh", StringComparison.OrdinalIgnoreCase))
                 _api.ExpireSession(path);
         }
-        catch (Exception ex) when (ex is System.Text.Json.JsonException or HttpRequestException or ObjectDisposedException or InvalidOperationException)
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or HttpRequestException or ObjectDisposedException or InvalidOperationException
+                                       || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            // Не JSON или обрыв при чтении тела — это не session_revoked; обычная обработка 401 продолжается.
+            // Не JSON или обрыв/срок при чтении тела — это не session_revoked; обычная обработка 401 продолжается.
         }
     }
 
@@ -142,15 +146,21 @@ public sealed class JwtBearerRefreshHandler : DelegatingHandler
         {
             if (response.Content is null)
                 return;
-            await response.Content.LoadIntoBufferAsync().ConfigureAwait(false);
-            var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            // 2026-12-16: то же — токен и срок (раньше тело 403 буферизовалось без токена; ReadAsStringAsync(токен) читает тело в буфер тоже, но с отменой).
+            using var bodyBudget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bodyBudget.CancelAfter(BodyReadBudget);
+            var text = await response.Content.ReadAsStringAsync(bodyBudget.Token).ConfigureAwait(false);
             PlanBlockMonitor.Note(403, text);
         }
-        catch (Exception ex) when (ex is HttpRequestException or ObjectDisposedException or InvalidOperationException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or ObjectDisposedException or InvalidOperationException or IOException
+                                       || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
             // Обрыв при чтении тела — это не отказ по тарифу; обычная обработка 403 продолжается.
         }
     }
+
+    /// <summary>2026-12-16: срок чтения тела 401/403 в этом обработчике (тело — несколько десятков байт; дольше — линия мёртвая).</summary>
+    private static readonly TimeSpan BodyReadBudget = TimeSpan.FromSeconds(10);
 
     /// <summary>Запрос, отменённый после такого ожидания, считается таймаутом сервера.</summary>
     private static readonly TimeSpan LongRequest = TimeSpan.FromSeconds(10);

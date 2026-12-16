@@ -254,8 +254,8 @@ public static class ScaleAutoSendService
                 $"Kassadan «{paused.Name}» tarozisiga avtoyuborish to‘xtatib turilibdi: u egasi dasturida ham yoqilgan. U yerda o‘chiring yoki kassaning «Tarozilar» oynasida tasdiqlang.");
         else if (before118 is null)
             return;
-        else if (TariffGate.ScalesIncludedInPlan)
-            text = Tr.T($"После обновления касса не отправляет цены на весы «{before118.Name}» сама. Настройте весы и автоотправку в программе владельца: Настройки → Весы.",
+        else if (TariffGate.ScalesIncludedInPlan && !TariffGate.ScalesInKassa) // 2026-12-16: на «Стандарте» весы снова и в кассе — тогда подсказка «включите галочку в окне „Весы“» (ниже)
+            text =Tr.T($"После обновления касса не отправляет цены на весы «{before118.Name}» сама. Настройте весы и автоотправку в программе владельца: Настройки → Весы.",
                 $"Жаңыртуудан кийин касса «{before118.Name}» таразасына бааларды өзү жөнөтпөйт. Таразаны жана автожөнөтүүнү ээсинин программасында жөндөңүз: Жөндөөлөр → Тараза.",
                 $"After the update the till no longer sends prices to “{before118.Name}” by itself. Set up the scale and auto-send in the owner program: Settings → Scales.",
                 $"Güncellemeden sonra kasa «{before118.Name}» tartısına fiyatları kendiliğinden göndermiyor. Tartıyı ve otomatik gönderimi sahip programında ayarlayın: Ayarlar → Tartılar.",

@@ -73,6 +73,12 @@ public partial class ScaleSettingsView : UserControl
     // 2026-12-04 (решение владельца): в кассе вкладка — только вошедшему владельцу или администратору (TariffGate.ScalesSetupHere); кассиру её нет.
     private bool LabelScalesHere => OwnerSectionMode || NurMarketKassa.Services.TariffGate.ScalesSetupHere;
 
+    // 2026-12-16 (решение владельца: «весы на кассу в маркетплейс или в тарифе Стандарт»): в кассе владельцу и администратору на платном тарифе без модуля «Этикетки и весы» вкладка «Весы с этикетками»
+    // остаётся в ряду и ведёт на плитку модуля в Маркетплейсе (вместо пустой страницы или ошибки). Куплено — открывается сама страница (LabelScalesHere). Кассиру и «Стандарту» вкладка-ссылка не нужна.
+    private bool LabelScalesTeaser => !OwnerSectionMode && !LabelScalesHere && NurMarketKassa.Services.TariffGate.ScalesPlanForKassa && NurMarketKassa.Services.EmployeeAccessGate.CurrentUserIsOwnerOrAdmin();
+
+    private bool _teaserBusy; // 2026-12-16: вкладку выбрали → IsCheckedChanged и Click оба доходят до ShowSection(1) — Маркетплейс открываем один раз
+
     /// <summary>2026-11-12: «Штрих-код: вес / сумма» — и в кассе (как в 1.17.85), и в программе владельца (правила едут через облако ScaleBarcodeRulesSync).</summary>
     private bool BarcodeRulesHere => true;
 
@@ -110,7 +116,7 @@ public partial class ScaleSettingsView : UserControl
         // 2026-11-30 (задача I): вкладка «Весы с этикетками» видна всегда (в программе владельца) — без подключённого дополнения в ней плашка «Подключить», а проверка стоит на входе в окно «Весы» и
         // на кнопках «Отправить товары» (ScalesGate); раньше вкладка и вся страница прятались, и «Штрих-код: вес / сумма» в программе владельца пропадал вместе с ней.
         var allowed = LabelScalesHere;
-        TabLabelButton.IsVisible = allowed;
+        TabLabelButton.IsVisible = allowed || LabelScalesTeaser; // 2026-12-16: без модуля — вкладка-ссылка на плитку Маркетплейса
         // 2026-11-12: в кассе все вкладки, как в 1.17.85. В программе владельца «Весы на кассе» и «Табло цены» убраны (решение владельца).
         TabWeighingButton.IsVisible = !OwnerSectionMode;
         TabDisplayButton.IsVisible = !OwnerSectionMode;
@@ -141,7 +147,7 @@ public partial class ScaleSettingsView : UserControl
     /// <summary>2026-12-04 (этап 4): в кассе набор купленного изменился — вкладка «Весы с этикетками» появляется или прячется; ничего не изменилось — страницу не трогаем.</summary>
     public void RefreshKassaScalesTab()
     {
-        if (!OwnerSectionMode && TabLabelButton.IsVisible != LabelScalesHere)
+        if (!OwnerSectionMode && (TabLabelButton.IsVisible != (LabelScalesHere || LabelScalesTeaser) || PluCard.IsVisible && !LabelScalesHere)) // 2026-12-16: вкладка-ссылка остаётся, а страница весов без модуля закрывается
             RefreshPluCardVisibility();
     }
 
@@ -164,7 +170,7 @@ public partial class ScaleSettingsView : UserControl
     {
         if (e.Key is not (Avalonia.Input.Key.Left or Avalonia.Input.Key.Right or Avalonia.Input.Key.Home or Avalonia.Input.Key.End))
             return;
-        var visible = SectionTabs.Where(t => t.IsVisible).ToList();
+        var visible = SectionTabs.Where(t => t.IsVisible && !(t == TabLabelButton && LabelScalesTeaser)).ToList(); // 2026-12-16: вкладка-ссылка на Маркетплейс стрелками не выбирается
         if (visible.Count == 0)
             return;
         var current = visible.FindIndex(t => t.IsChecked == true);
@@ -185,6 +191,17 @@ public partial class ScaleSettingsView : UserControl
     {
         if (OwnerSectionMode && index is 0 or 3)
             index = 1; // 2026-11-12: у владельца вкладок «Весы на кассе» и «Табло цены» нет
+        if (index == 1 && LabelScalesTeaser)
+        {
+            // 2026-12-16: модуль не подключён — ведём на его плитку в Маркетплейсе, текущий раздел страницы остаётся
+            if (!_teaserBusy)
+            {
+                _teaserBusy = true;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _teaserBusy = false, Avalonia.Threading.DispatcherPriority.Background);
+                NurMarketKassa.AvaloniaHost.Services.ScalesGate.OpenMarketplace();
+            }
+            index = _lastSection is 0 or 2 or 3 ? _lastSection : 0;
+        }
         if (index == 1 && !LabelScalesHere)
             index = OwnerSectionMode ? 2 : 0;
         if (index == 2 && !BarcodeRulesHere)

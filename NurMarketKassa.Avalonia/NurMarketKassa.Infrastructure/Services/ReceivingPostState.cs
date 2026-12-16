@@ -39,6 +39,9 @@ public sealed class ReceivingPostState
     public string? ReceiptKey { get; set; }
     public DateTime? ReceiptFirstSentUtc { get; set; }
     public ReceivingReceiptOutcome ReceiptOutcome { get; set; }
+    /// <summary>2026-12-16 (приход 821: 13 строк из 15 прошли, задача висела в «Отправляется»): ключи строк, вошедших в ОТПРАВЛЕННЫЙ документ прихода. Состав документа после первой отправки не меняется:
+    /// строка, которой в нём нет, не станет «принятой» и не уйдёт вторым документом (двойного прихода нет), а получит «нужна проверка». Пусто — задача старого формата или документ ещё не отправляли.</summary>
+    public HashSet<string> DocLineKeys { get; set; } = new();
     public string? ReceiptId { get; set; }
     public double? ReceiptTotal { get; set; }
     public DateTime? ReceiptAt { get; set; }
@@ -107,6 +110,18 @@ public sealed class ReceivingPostState
 
     [JsonIgnore] public int CreatedThisAttempt { get; set; }
 
+    /// <summary>2026-12-16 (случай клиента из России: приход висел 3,5 часа): где сейчас PostAsync («создание товара …», «отправка документа прихода», «запись остатка …»).
+    /// Только для журнала долгой попытки (BackgroundReceivingQueue); в файл не пишется.</summary>
+    [JsonIgnore] public string? Step { get; private set; }
+
+    [JsonIgnore] public DateTime? StepSinceUtc { get; private set; }
+
+    internal void SetStep(string step)
+    {
+        Step = step;
+        StepSinceUtc = DateTime.UtcNow;
+    }
+
     /// <summary>2026-10-30 (скорость массовой загрузки): сколько строк прихода обрабатывается одновременно (создание товара, запись остатка). 1 — по одной, как всегда;
     /// больше 1 ставит только очередь для задач мастера «Массовая загрузка» (BackgroundReceivingQueue.BulkPostParallel).</summary>
     [JsonIgnore] public int Parallelism { get; set; } = 1;
@@ -120,7 +135,7 @@ public sealed class ReceivingPostState
     // ------------------------------------------------------------------ документ прихода
 
     /// <summary>Перед отправкой: ключ (создаётся один раз) и исход «неизвестен» — записать на диск.</summary>
-    internal string BeginSend()
+    internal string BeginSend(IEnumerable<string>? docLines = null)
     {
         string key;
         lock (Gate)
@@ -131,6 +146,9 @@ public sealed class ReceivingPostState
                 ReceiptKey = null;
                 ReceiptFirstSentUtc = null;
             }
+            // 2026-12-16: состав документа запоминается при ПЕРВОЙ отправке (до неё — NotSent); повтор после обрыва шлёт тот же состав.
+            if (ReceiptOutcome == ReceivingReceiptOutcome.NotSent && docLines is not null)
+                DocLineKeys = new HashSet<string>(docLines);
             ReceiptKey ??= Guid.NewGuid().ToString();
             ReceiptOutcome = ReceivingReceiptOutcome.Unknown;
             ReceiptFirstSentUtc ??= DateTime.UtcNow;
@@ -138,6 +156,20 @@ public sealed class ReceivingPostState
         }
         RaiseChanged();
         return key;
+    }
+
+    /// <summary>2026-12-16: строки НЕТ в отправленном (или отправляемом) документе прихода — его состав заморожен. Документ ушёл/мог уйти, а эта строка в него не вошла
+    /// (товар не создан, ошибка строки): вторым документом её не шлём, она ждёт кассира. Задача старого формата (состав не записан): известно только про строки без товара на сервере.</summary>
+    internal bool IsLeftOut(string key, bool hasProductId)
+    {
+        lock (Gate)
+        {
+            if (ReceiptOutcome is not (ReceivingReceiptOutcome.Unknown or ReceivingReceiptOutcome.Posted))
+                return false;
+            if (DocLineKeys.Count > 0)
+                return !DocLineKeys.Contains(key);
+            return ReceiptOutcome == ReceivingReceiptOutcome.Posted && !hasProductId;
+        }
     }
 
     internal void MarkPosted(string? id, double? total, DateTime? at, string? serverNumber = null)

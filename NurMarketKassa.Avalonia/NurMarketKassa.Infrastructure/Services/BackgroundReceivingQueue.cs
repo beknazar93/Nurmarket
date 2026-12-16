@@ -44,6 +44,23 @@ public sealed partial class BackgroundReceivingQueue
     /// <summary>Страховка одной попытки (без поставщика запросов много). Не «таймаут запроса» — тот 55 с в NurMarketApiClient.</summary>
     public static TimeSpan AttemptTimeout { get; set; } = TimeSpan.FromMinutes(20);
 
+    /// <summary>2026-12-16 (случай клиента из России: приход «Отправляется…» 3 ч 35 мин при страховке 20 мин): запас после <see cref="AttemptTimeout"/>, за который попытка должна
+    /// сама размотаться после отмены по токену. Не размоталась — сторож объявляет её «брошенной» (см. RunAttemptGuardedAsync): воркер не ждёт её вечно.</summary>
+    public static TimeSpan AttemptGrace { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>2026-12-16: попытка идёт дольше этого — окна пишут «Связь с сервером очень медленная…», в журнал идёт строка «задача идёт N мин, шаг …» (и дальше раз в <see cref="SlowLogEvery"/>).</summary>
+    public static TimeSpan SlowAttemptAfter { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>2026-12-16: как часто повторять строку журнала о долгой попытке.</summary>
+    public static TimeSpan SlowLogEvery { get; set; } = TimeSpan.FromMinutes(3);
+
+    /// <summary>2026-12-16: сколько ждём UI-поток при прибавке принятого остатка к плитке (раньше — без срока: заблокированный UI держал задачу в «Отправляется…» вечно).
+    /// Не дождались — плитку не трогаем (действие отменяется), остаток перечитывается с сервера.</summary>
+    public static TimeSpan StockUiWait { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>2026-12-16: общий срок шага «прибавить принятое к плиткам» на одну попытку (на каждую строку — сетевой запрос у упаковок и строк после перезапуска).</summary>
+    public static TimeSpan StockApplyBudget { get; set; } = TimeSpan.FromMinutes(2);
+
     /// <summary>2026-10-30 (скорость массовой загрузки): сколько строк части из мастера загрузки создаётся и записывается одновременно (для остальных приходов — по одной).
     /// Общая очередь запросов клиента — 12 мест, часть из них нужна кассе (продажи, лента).</summary>
     public static int BulkPostParallel { get; set; } = 8;
@@ -94,6 +111,8 @@ public sealed partial class BackgroundReceivingQueue
         [BulkReceivingFeeder.PreparerName] = BulkReceivingFeeder.PrepareJobAsync,
     };
     private bool _subscribed;
+    /// <summary>2026-12-16: «задача|строка», у которых остаток плитки прибавляется прямо сейчас (под lock (_sync)) — брошенная зависшая попытка и новая не прибавят его оба.</summary>
+    private readonly HashSet<string> _stockClaims = new(StringComparer.Ordinal);
 
     private sealed record PurchaseFinisher(Func<ReceivingJob, PurchaseReceivingService.PostResult, CancellationToken, Task<FinisherResult>> Run);
 
@@ -564,6 +583,8 @@ public sealed partial class BackgroundReceivingQueue
     {
         if (l.Outcome == ReceivingLineOutcome.Rejected)
             return true;
+        if (l.LeftOut && l.Outcome == ReceivingLineOutcome.Check)
+            return true; // 2026-12-16: строка в проведённый документ не входила — остаток не прибавлен, можно вернуть в приёмку и провести отдельно
         if (l.Outcome != ReceivingLineOutcome.Pending)
             return false;
         // Не отправлялась: с поставщиком — документ не уходил; без — по строке не было ни PATCH остатка, ни ответа.

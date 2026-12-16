@@ -125,6 +125,8 @@ public sealed class JobLine
     public string Outcome { get; set; } = ReceivingLineOutcome.Pending;
     public bool StockApplied { get; set; }
     public string? Error { get; set; }
+    /// <summary>2026-12-16: приход проведён БЕЗ этой строки (товар не создан / ошибка строки) — в документ она не входила, остаток не прибавлен, строка ждёт кассира («Вернуть строки в приёмку»). В файл — только при true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool LeftOut { get; set; }
     /// <summary>2026-10-26 (М1): номер строки в файле импорта (для «Скачать строки с ошибками»); у обычных приходов null.</summary>
     public int? FileRow { get; set; }
 
@@ -271,6 +273,24 @@ public sealed class ReceivingJob
     /// <summary>Когда сервер принял приход (первый успех). null — ещё не отправлен.</summary>
     public DateTime? SentAt { get; set; }
 
+    /// <summary>2026-12-16 (случай клиента из России: приход «Отправляется…» 3,5 часа): UTC-время начала идущей попытки (Sending/Finishing). Идёт дольше
+    /// <see cref="BackgroundReceivingQueue.SlowAttemptAfter"/> — окна пишут «связь очень медленная», а не вечное «Отправляется…». Вне попытки значения не имеет.</summary>
+    public DateTime? AttemptStartedAt { get; set; }
+
+    /// <summary>2026-12-16: попытка идёт слишком долго (сервер отвечает очень медленно или молчит).</summary>
+    [JsonIgnore]
+    public bool IsSlowAttempt =>
+        Status is ReceivingJobStatus.Sending or ReceivingJobStatus.Finishing && AttemptStartedAt is { } started
+        && DateTime.UtcNow - started >= BackgroundReceivingQueue.SlowAttemptAfter;
+
+    /// <summary>2026-12-16: подпись «связь очень медленная» вместо бесконечного «Отправляется…».</summary>
+    public static string SlowLinkText => Tr.T(
+        "Связь с сервером очень медленная — проверьте интернет. Запись не потеряется.",
+        "Сервер менен байланыш өтө жай — интернетти текшериңиз. Жазуу жоголбойт.",
+        "The connection to the server is very slow — check your internet. The record will not be lost.",
+        "Sunucuyla bağlantı çok yavaş — internetinizi kontrol edin. Kayıt kaybolmayacak.",
+        "Server bilan aloqa juda sekin — internetni tekshiring. Yozuv yo'qolmaydi.");
+
     /// <summary>Время приёма (местное): часы ПК в момент «Оприходовать» плюс запомненная поправка ServerClock. Перезапуск его не меняет.</summary>
     [JsonIgnore]
     public DateTime ReceivedAt => ServerClock.SoldAt(new DateTimeOffset(CreatedAt), ClockSkewSeconds, DateTimeOffset.MaxValue).LocalDateTime;
@@ -357,6 +377,9 @@ public sealed class ReceivingJob
             {
                 case ReceivingJobStatus.Queued:
                     return Tr.T("в очереди", "кезекте", "queued", "sırada", "navbatda") + ReceivedSuffix;
+                case ReceivingJobStatus.Sending when IsSlowAttempt:
+                case ReceivingJobStatus.Finishing when IsSlowAttempt:
+                    return SlowLinkText; // 2026-12-16
                 case ReceivingJobStatus.Sending:
                     return Tr.T("отправляется…", "жөнөтүлүүдө…", "sending…", "gönderiliyor…", "yuborilmoqda…");
                 case ReceivingJobStatus.Finishing:

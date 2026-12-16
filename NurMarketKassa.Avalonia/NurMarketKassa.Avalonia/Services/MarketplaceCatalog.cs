@@ -404,7 +404,7 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
                 scalesIncluded || prefs.ScalesUnlocked,
                 // 2026-12-12: на «Старте» докупаются НЕСКОЛЬКО весов — модулем «Этикетки и весы»; цена модуля с сервера (нет — прежняя цена пакета «scales»)
                 scalesIncluded ? null : TariffGate.ScalesOneFreePlan && PlanMatrix.PriceOf(FuncModuleIds.LabelsScales) is { } moduleMonthly && moduleMonthly > 0 ? new MarketplacePrice(moduleMonthly, MarketplacePricePeriod.PerMonth) : ScalesGate.PriceForTile(), openLabel: null,
-                hint: TariffGate.ScalesPlanForKassa // 2026-12-04: в кассе вкладка — только владельцу и администратору
+                hint: TariffGate.ScalesPlanForKassa || TariffGate.ScalesStandardInKassa // 2026-12-04: в кассе вкладка — только владельцу и администратору; 2026-12-16: и «Стандарт» в кассе
                     ? T("Открыто на вкладке Настройки → Весы → «Весы с этикетками» (владельцу и администратору).", "Жөндөөлөр → Тараза → «Этикеткалуу тараза» бетинде ачык (ээсине жана администраторго).",
                         "Available on Settings → Scales → “Label scales” (to the owner and the administrator).", "Ayarlar → Tartılar → «Etiketli tartı» sekmesinde açık (sahip ve yönetici için).",
                         "Sozlamalar → Tarozilar → «Yorliqli tarozi» bo'limida ochiq (egasi va administratorga).")

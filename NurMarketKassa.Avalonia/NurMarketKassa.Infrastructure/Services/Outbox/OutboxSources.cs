@@ -402,6 +402,9 @@ public sealed class ReceivingOutboxSource : IOutboxSource
         var error = j.Status is ReceivingJobStatus.Failed or ReceivingJobStatus.NeedsCheck or ReceivingJobStatus.Partial;
         var sending = j.Status is ReceivingJobStatus.Sending or ReceivingJobStatus.Finishing;
         var reasonParts = new List<string>();
+        // 2026-12-16 (случай клиента из России: «Отправляется…» 3,5 часа): попытка идёт дольше 2 минут — честная подпись вместо вечного «Отправляется…».
+        if (j.IsSlowAttempt)
+            reasonParts.Add(ReceivingJob.SlowLinkText);
         if (!string.IsNullOrWhiteSpace(j.LastError))
             reasonParts.Add(ReceivingServerMessages.Humanize(j.LastError) ?? j.LastError!);
         foreach (var l in j.Lines.Where(l => !string.IsNullOrWhiteSpace(l.Error)).Take(3))
@@ -434,9 +437,10 @@ public sealed class ReceivingOutboxSource : IOutboxSource
                     "The server refused on the merits — “Retry” will not help: return the lines to receiving and fix the data.", "Sunucu esasa göre reddetti — «Tekrar dene» yardımcı olmaz: satırları mal kabule geri alıp verileri düzeltin.", "Server mohiyati bo'yicha rad etdi — «Qayta urinish» yordam bermaydi: qatorlarni qabulga qaytarib, ma'lumotlarni tuzating.")
                 : null,
             CanSend = !error && !sending,
-            CanRetry = error && !rejected,
+            // 2026-12-16: приход проведён без части строк — «Повторить» нечего (документ второй раз не уходит), остаётся «Вернуть строки в приёмку».
+            CanRetry = error && !rejected && !j.Lines.Any(l => l.LeftOut),
             CanRemove = error,
-            CanTakeBack = error && j.Lines.Any(l => l.Outcome is ReceivingLineOutcome.Rejected or ReceivingLineOutcome.Pending),
+            CanTakeBack = error && j.Lines.Any(l => l.Outcome is ReceivingLineOutcome.Rejected or ReceivingLineOutcome.Pending || l.LeftOut),
         };
     }
 

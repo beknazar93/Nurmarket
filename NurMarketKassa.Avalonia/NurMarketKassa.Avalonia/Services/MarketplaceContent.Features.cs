@@ -171,8 +171,12 @@ internal static partial class MarketplaceContent
     {
         i.IconKey = "scale";
         // 2026-12-01 (1.18.0): отправка цен на весы — только в программе владельца (с кассы её убрали), строка «Цены с кассы…» была неверной.
-        i.Tagline = T("Цены из программы владельца — сразу на весы с этикетками", "Ээсинин программасындагы баалар — дароо этикеткалуу таразага",
-            "Prices from the owner's program — straight to label scales", "Sahip programındaki fiyatlar — doğrudan etiketli teraziye", "Egasi dasturidagi narxlar — to'g'ridan-to'g'ri yorliqli taroziga");
+        // 2026-12-16: где весы есть и в кассе (в том числе «Стандарт»), подпись не говорит «из программы владельца» (то же, что MarketplaceExtras.Scales).
+        i.Tagline = NurMarketKassa.Services.TariffGate.ScalesTextsNameKassa
+            ? T("Цены — сразу на весы с этикетками, из кассы или программы владельца", "Баалар — кассадан же ээсинин программасынан дароо этикеткалуу таразага",
+                "Prices straight to label scales, from the till or the owner's program", "Fiyatlar kasadan veya sahip programından doğrudan etiketli teraziye", "Narxlar kassadan yoki egasi dasturidan to'g'ridan-to'g'ri yorliqli taroziga")
+            : T("Цены из программы владельца — сразу на весы с этикетками", "Ээсинин программасындагы баалар — дароо этикеткалуу таразага",
+                "Prices from the owner's program — straight to label scales", "Sahip programındaki fiyatlar — doğrudan etiketli teraziye", "Egasi dasturidagi narxlar — to'g'ridan-to'g'ri yorliqli taroziga");
         // 2026-12-04 (этап 4): где весы подключены для кассы, «где делается» называет и кассу. 2026-12-04: и тем, кто в кассе ещё только покупает (ScalesPlanForKassa).
         var where = NurMarketKassa.Services.TariffGate.ScalesTextsNameKassa
             ? T("Всё делается в кассе или программе владельца: Настройки → Весы.", "Баары кассада же ээсинин программасында жасалат: Жөндөөлөр → Тараза.",

@@ -29,8 +29,9 @@ internal static class MarketplaceFuncModules
             "Stock transfers between branches and stock by location", "Şubeler arası stok transferi ve noktalara göre stok", "Filiallar o'rtasida tovar ko'chirish va nuqtalar bo'yicha qoldiq")),
         [FuncModuleIds.LabelsScales] = new("label-outline", "#4D7C0F", MarketplaceGroup.Warehouse, () => T(
             // 2026-12-12 (решение владельца): на «Старте» одни весы бесплатны — модуль даёт несколько весов, свои шаблоны этикеток и ценников, штрихкоды
-            "Несколько весов, свои шаблоны этикеток и ценников, штрихкоды", "Бир нече тараза, өз этикетка жана баа калыптары, штрихкод",
-            "Several scales, your own label and price tag templates, barcodes", "Birden çok tartı, kendi etiket şablonlarınız, barkodlar", "Bir nechta tarozi, o'z yorliq shablonlaringiz, shtrix-kod")),
+            // 2026-12-16 (решение владельца: «весы на кассу в маркетплейс»): модуль открывает и отправку товаров на весы прямо из кассы
+            "Отправка товаров на весы прямо из кассы, несколько весов, свои шаблоны этикеток и ценников", "Товарларды таразага түз кассадан жөнөтүү, бир нече тараза, өз этикетка жана баа калыптары",
+            "Send products to scales right from the till, several scales, your own label and price tag templates", "Ürünleri doğrudan kasadan teraziye gönderme, birden çok tartı, kendi etiket ve fiyat şablonlarınız", "Mahsulotlarni to'g'ridan-to'g'ri kassadan taroziga yuborish, bir nechta tarozi, o'z yorliq va narx shablonlaringiz")),
         [FuncModuleIds.AnalyticsPro] = new("chart-box-outline", "#6D28D9", MarketplaceGroup.Owner, () => T(
             "Расширенные отчёты, выгрузка в файл и свои отчёты", "Кеңейтилген отчёттор, файлга жүктөө жана өз отчётторуңуз",
             "Advanced reports, export to a file and your own reports", "Gelişmiş raporlar, dosyaya aktarma ve kendi raporlarınız", "Kengaytirilgan hisobotlar, faylga eksport va o'z hisobotlaringiz")),

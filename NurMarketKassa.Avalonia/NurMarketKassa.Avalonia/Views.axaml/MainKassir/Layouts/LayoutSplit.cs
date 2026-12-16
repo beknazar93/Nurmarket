@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.ViewModels.Main;
 
@@ -169,7 +170,7 @@ public sealed class LayoutSplit
             var first = new ToggleButton
             {
                 Focusable = false, Classes = { "phone-tab" }, MinHeight = ScreenProfile.TouchTarget, HorizontalAlignment = HorizontalAlignment.Stretch,
-                Content = new TextBlock { Text = _firstLabel(), FontSize = 14, FontWeight = FontWeight.SemiBold },
+                Content = new ThemedText("NurFontBody") { Text = _firstLabel(), FontWeight = FontWeight.SemiBold }, // 2026-12-16: размер шрифта — токен темы (число совпадает), см. FontSizeRatchetTests
             };
             var count = new TextBlock { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center };
             count[!TextBlock.TextProperty] = new Avalonia.Data.Binding("Basket.Lines.Count");
@@ -182,7 +183,7 @@ public sealed class LayoutSplit
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { new TextBlock { Text = _secondLabel(), FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, badge },
+                    Children = { new ThemedText("NurFontBody") { Text = _secondLabel(), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, badge },
                 },
             };
             // PayButtonText уже содержит сумму («Оплатить 13 049,50 сом», с 05.11) — одна строка, без повтора суммы.

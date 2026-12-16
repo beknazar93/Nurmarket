@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 
@@ -85,7 +86,7 @@ public partial class WarehouseWindow
             fields.Children.Add(host);
         }
 
-        var title = new TextBlock { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var title = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }; // 2026-12-16: размер шрифта — токен темы (число совпадает), см. FontSizeRatchetTests
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
         title.Text = TrB("Выход мяса: сколько куплено и сколько пойдёт в продажу", "Эттин чыгымы: канча сатып алынды жана канчасы сатууга кетет",
             "Meat yield: how much was bought and how much goes on sale", "Et verimi: ne kadar alındı ve ne kadarı satışa gider", "Go'sht chiqishi: qancha sotib olindi va qanchasi sotuvga ketadi");
@@ -98,11 +99,11 @@ public partial class WarehouseWindow
         pay.Bind(TextBlock.TextProperty, new Binding("Line.CarcassPayText"));
         pay.Bind(Visual.IsVisibleProperty, new Binding("Line.CarcassPayText") { Converter = Avalonia.Data.Converters.StringConverters.IsNotNullOrEmpty });
         AutomationProperties.SetAutomationId(pay, "carcass-pay");
-        var loss = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var loss = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
         loss.Bind(TextBlock.ForegroundProperty, loss.GetResourceObservable("BrushDanger"));
         loss.Bind(TextBlock.TextProperty, new Binding("Line.CarcassLossText"));
         loss.Bind(Visual.IsVisibleProperty, new Binding("Line.CarcassLossText") { Converter = Avalonia.Data.Converters.StringConverters.IsNotNullOrEmpty });
-        var problem = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var problem = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
         problem.Bind(TextBlock.ForegroundProperty, problem.GetResourceObservable("BrushDanger"));
         problem.Bind(TextBlock.TextProperty, new Binding("Line.CarcassProblemText"));
         problem.Bind(Visual.IsVisibleProperty, new Binding("Line.CarcassHasProblem"));

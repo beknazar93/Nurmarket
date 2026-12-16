@@ -55,6 +55,8 @@ public sealed class KassaScalesUiTests : IDisposable
     private readonly Dictionary<string, object?> _savedPrefs = ScalePrefs.ToDictionary(n => n, n => Prop(n).GetValue(UserPreferences.Instance));
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nm-kassa-scales-" + Guid.NewGuid().ToString("N")[..8]);
     private readonly byte[]? _savedList;
+    private readonly Action _savedOpenMarketplace = ScalesGate.OpenMarketplace;
+    private int _marketplaceOpened; // 2026-12-16: сколько раз «Весы с этикетками» без модуля повели на плитку Маркетплейса
 
     private static PropertyInfo Prop(string name) => typeof(UserPreferences).GetProperty(name)!;
 
@@ -80,10 +82,12 @@ public sealed class KassaScalesUiTests : IDisposable
         TariffGate.ScalesInUseProbe = null;
         ScaleAutoSendService.ResetForTests();
         EmptyKassaScales();
+        ScalesGate.OpenMarketplace = () => _marketplaceOpened++; // настоящий Маркетплейс в тестах не открываем
     }
 
     public void Dispose()
     {
+        ScalesGate.OpenMarketplace = _savedOpenMarketplace;
         ScaleAutoSendService.ResetForTests();
         OwnerScalesCopy.Ask = _savedAsk;
         UserPreferences.OwnerDirOverride = null;
@@ -222,8 +226,11 @@ public sealed class KassaScalesUiTests : IDisposable
         UiRobot.Reset(window);
         try
         {
-            view.FindControl<RadioButton>("TabLabelButton")!.IsVisible.Should().BeFalse();
-            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeFalse();
+            // 2026-12-16 (решение владельца): без модуля пункт «Весы с этикетками» (владельцу и администратору) ведёт на плитку Маркетплейса — не пустая страница и не ошибка
+            view.FindControl<RadioButton>("TabLabelButton")!.IsVisible.Should().BeTrue("вкладка-ссылка на плитку модуля");
+            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeFalse("страницы весов с отправкой без модуля нет");
+            _marketplaceOpened.Should().Be(1, "ShowSection(1) из SettingsPage — один переход на плитку");
+            view.FindControl<RadioButton>("TabLabelButton")!.IsChecked.Should().NotBe(true, "остаёмся на прежнем разделе");
             Named(window, "OwnerScalesCopyCard").Should().BeNull();
             Named(window, "ScalesNotice").Should().BeNull();
             OpenScalesWindowFromBrandWindow(window);
@@ -239,16 +246,59 @@ public sealed class KassaScalesUiTests : IDisposable
         File.ReadAllBytes(KassaList).Should().Equal(before, "файл весов кассы не тронут");
     }
 
-    [AvaloniaFact]
-    public async Task Standard_StaysInOwnerProgram_AutonomousTillKeepsScales()
+    [AvaloniaTheory]
+    [InlineData("mini", "Мини")]
+    [InlineData("custom", "Прайм")]
+    public async Task NotBought_ScalesMenuLeadsToTheModuleTile_NotToAnError(string code, string planName)
     {
         await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        SetPlan(code, planName);
+        Addons(scalesBought: false);
+        var (window, view) = SettingsPage();
+        UiRobot.Reset(window);
+        try
+        {
+            var tab = view.FindControl<RadioButton>("TabLabelButton")!;
+            tab.IsVisible.Should().BeTrue();
+            _marketplaceOpened = 0;
+
+            tab.IsChecked = true; // нажатие на «Весы с этикетками»
+            UiShot.Settle(3, 20);
+            _marketplaceOpened.Should().Be(1, "одно нажатие — один переход на плитку модуля, окно ошибки не показано");
+            UiRobot.Opened.Any(w => w is ScalesPluWindow).Should().BeFalse();
+            view.FindControl<Control>("PluCard")!.IsVisible.Should().BeFalse();
+
+            // кассир (не владелец и не администратор) вкладки-ссылки не видит
+            Role("cashier");
+            view.RefreshKassaScalesTab();
+            UiShot.Settle(2, 20);
+            view.FindControl<RadioButton>("TabLabelButton")!.IsVisible.Should().BeFalse();
+        }
+        finally
+        {
+            UiRobot.CloseAll();
+            window.Close();
+            UiShot.Pump();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Standard_HasScalesInTheTill_AutonomousTillKeepsScales()
+    {
+        await TestHost.WarmAsync();
+        // 2026-12-16 (решение владельца: «верни весы в программу кассира»): на «Стандарте» окно «Весы», отправка и автоотправка есть и в кассе — без покупки модуля
         SetPlan("standard", "Стандарт");
-        Addons(scalesBought: true);
+        Addons(scalesBought: false);
         OwnerProgram(grace: DateTime.Today.AddDays(10));
-        TariffGate.ScalesInKassa.Should().BeFalse("на «Стандарте» и выше — только в программе владельца");
-        ScalesTile().Should().BeNull();
-        OwnerScalesCopy.Available.Should().BeFalse();
+        TariffGate.ScalesInKassa.Should().BeTrue("на «Стандарте» весы входят в тариф и работают и в кассе");
+        TariffGate.ScalesSetupHere.Should().BeTrue("владельцу и администратору");
+        ScalesTile().Should().NotBeNull("плитка «Входит в ваш тариф»");
+        ScalesTile()!.Status.Should().NotBe(MarketplaceStatus.Paid);
+        OwnerScalesCopy.Available.Should().BeTrue("копия настроек владельца — по кнопке, как на других тарифах");
+        Role("cashier");
+        TariffGate.ScalesSetupHere.Should().BeFalse("кассиру настройка не открыта");
+        Role("owner");
 
         SetPlan("start", "Старт");
         TariffGate.ScalesInKassa.Should().BeTrue();
@@ -345,7 +395,8 @@ public sealed class KassaScalesUiTests : IDisposable
         Addons(scalesBought: true);
         Role("cashier");
         TariffGate.ScalesPlanForKassa.Should().BeFalse();
-        ScalesTile().Should().BeNull();
+        TariffGate.ScalesSetupHere.Should().BeFalse("2026-12-16: на «Стандарте» весы в кассе есть, но настраивает владелец или администратор");
+        ScalesTile().Should().NotBeNull("2026-12-16: на «Стандарте» плитка «Входит в ваш тариф» есть и в кассе");
 
         SetPlan("start", "Старт");
         AppMode.OwnerSectionsInKassa = true; // 2026-12-05: в автономном режиме ролей NurCRM нет — настройка весов открыта
@@ -384,11 +435,11 @@ public sealed class KassaScalesUiTests : IDisposable
             window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(UiDrive.LabelOf).Should().Contain("Отправить товары");
             Named(window, "OwnerScalesCopyCard").Should().BeNull("в программе владельца ничего нет — копировать нечего");
 
-            // дополнение отключили при открытой странице — вкладка прячется
+            // дополнение отключили при открытой странице — страница весов прячется; вкладка остаётся ссылкой на плитку модуля (владельцу/администратору, 2026-12-16)
             Addons(scalesBought: false);
             view.RefreshKassaScalesTab();
             UiShot.Settle(2, 20);
-            view.FindControl<RadioButton>("TabLabelButton")!.IsVisible.Should().BeFalse();
+            view.FindControl<RadioButton>("TabLabelButton")!.IsVisible.Should().BeTrue();
             view.FindControl<Control>("PluCard")!.IsVisible.Should().BeFalse();
         }
         finally
@@ -561,6 +612,33 @@ public sealed class KassaScalesUiTests : IDisposable
         ScaleAutoSendService.AutoSendHere(LabelScaleStore.Active).Should().BeTrue("в программе владельца всё как было");
     }
 
+    /// <summary>2026-12-16: «Стандарт» — та же защита от двойной автоотправки на одни весы из кассы и из программы владельца.</summary>
+    [AvaloniaFact]
+    public async Task Standard_OwnerOverlapPausesTheTill_SameAsOnOtherPlans()
+    {
+        await TestHost.WarmAsync();
+        SetPlan("standard", "Стандарт");
+        Addons(scalesBought: false);
+        OwnerProgram();
+        TariffGate.ScalesInKassa.Should().BeTrue();
+
+        ConfiguredKassaScales(OwnerIp);
+        ScaleAutoSendService.AutoSendHere(LabelScaleStore.Active).Should().BeFalse("прежняя галочка в файле кассы сама не оживает");
+
+        ConfiguredKassaScales(OwnerIp, inKassa: true);
+        ScaleAutoSendService.PausedByOwner(LabelScaleStore.Active).Should().BeTrue("на эти же весы пишет программа владельца");
+        ScaleAutoSendService.AutoSendHere(LabelScaleStore.Active).Should().BeFalse();
+        LabelScaleStore.Active.AutoSendDespiteOwner = true;
+        ScaleAutoSendService.AutoSendHere(LabelScaleStore.Active).Should().BeTrue("человек подтвердил");
+        LabelScaleStore.Active.AutoSendDespiteOwner = false;
+
+        OwnerProgram(autoSend: false);
+        ScaleAutoSendService.AutoSendHere(LabelScaleStore.Active).Should().BeTrue("в программе владельца выключили — пауза снята");
+
+        ScaleAutoSendService.Start();
+        ScaleAutoSendService.IsRunning.Should().BeTrue("на «Стандарте» служба в кассе работает");
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -651,7 +729,8 @@ public sealed class KassaScalesUiTests : IDisposable
             toasts.Clear();
             ScaleAutoSendService.ResetForTests();
             ScaleAutoSendService.Start();
-            SetPlan("standard", "Стандарт"); // перешли на «Стандарт»: отправка снова только у владельца
+            SetPlan("mini", "Мини"); // 2026-12-16: перешли на «Мини» без модуля (на «Стандарте» весы теперь и в кассе): отправка из кассы остановлена
+            Addons(scalesBought: false);
             await Tick();
             await Tick();
             toasts.Should().ContainSingle().Which.Should().Contain("остановлена");
@@ -688,7 +767,7 @@ public sealed class KassaScalesUiTests : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData("standard", "Стандарт", "в программе владельца")]
+    [InlineData("standard", "Стандарт", "Включите галочку")] // 2026-12-16: на «Стандарте» весы теперь и в кассе — подсказка та же, что на «Старте»
     [InlineData("start", "Старт", "Включите галочку")]
     public async Task Cloud_AutoSendFrom11799_WarnsOncePerRun(string code, string planName, string expected)
     {

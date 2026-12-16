@@ -447,8 +447,10 @@ public static class TariffGate
         {
             if (ScalesAutonomousKassa)
                 return true;
-            if (AppMode.IsOwner || ScalesIncludedInPlan)
+            if (AppMode.IsOwner)
                 return false;
+            if (ScalesIncludedInPlan) // 2026-12-16 (решение владельца: «верни весы в программу кассира»): на «Стандарте» весы входят в тариф и работают и в кассе
+                return ScalesStandardInKassa;
             if (ScalesOneFreePlan) // 2026-12-12: на «Старте» одни весы — и в кассе (настройка владельцем или администратором, отправка PLU)
                 return true;
             if (UserPreferences.Instance.ScalesUnlocked || CompanyHasFeature("scales"))
@@ -463,6 +465,10 @@ public static class TariffGate
     /// <summary>Касса в автономном режиме (без NurCRM): весы с этикетками — всегда здесь.</summary>
     public static bool ScalesAutonomousKassa => !AppMode.IsOwner && AppMode.OwnerSectionsInKassa;
 
+    /// <summary>2026-12-16 (решение владельца): касса на «Стандарте» (весы входят в тариф) — окно «Весы», отправка и автоотправка есть и в кассе, без покупки модуля. Тариф должен быть ИЗВЕСТЕН
+    /// (код получен или в прошлый вход этой компании был «Стандарт»): пока тариф не получен, платная «Старт»-касса вкладку весов не видит.</summary>
+    public static bool ScalesStandardInKassa => !AppMode.IsOwner && !AppMode.OwnerSectionsInKassa && ScalesIncludedInPlan && (CurrentPlanCode is not null || AllIncludedInPlan);
+
     /// <summary>Есть ли в этой программе отправка товаров и цен на весы: программа владельца — всегда (дальше действует <see cref="CanUseScales"/>), касса — <see cref="ScalesInKassa"/>.</summary>
     public static bool ScalesSendingHere => AppMode.IsOwner || ScalesInKassa;
 
@@ -471,7 +477,7 @@ public static class TariffGate
     public static bool ScalesPlanForKassa => !AppMode.IsOwner && !AppMode.OwnerSectionsInKassa && !ScalesIncludedInPlan;
 
     /// <summary>2026-12-05: тексты Маркетплейса «где делается» называют и кассу — где весы в кассе есть или покупаются (включая автономную).</summary>
-    public static bool ScalesTextsNameKassa => ScalesPlanForKassa || ScalesAutonomousKassa;
+    public static bool ScalesTextsNameKassa => ScalesPlanForKassa || ScalesAutonomousKassa || ScalesStandardInKassa; // 2026-12-16: и «Стандарт» в кассе
 
     // 2026-12-04 (решение владельца): настройка весов с этикетками в кассе — только вошедшему владельцу или администратору (по роли из профиля). Взвешивание
     // и автоотправка, включённая владельцем, от роли не зависят: они смотрят на ScalesInKassa.

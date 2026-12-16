@@ -144,7 +144,7 @@ public partial class ScalesPluWindow
     {
         get
         {
-            var kassa = TariffGate.IsKassaSectionsPlan || TariffGate.ScalesAutonomousKassa; // 2026-12-05: и автономная касса
+            var kassa = TariffGate.IsKassaSectionsPlan || TariffGate.ScalesAutonomousKassa || TariffGate.ScalesStandardInKassa; // 2026-12-05: и автономная касса; 2026-12-16: и «Стандарт» в кассе
             return Tr.T(
                 "Цена, название или новый весовой товар — через 1–2 минуты уйдут на весы сами, тихо, только изменённые. Работает только в той программе ("
                     + (kassa ? "программе владельца или кассе" : "программе владельца") + "), где галочка включена, и пока она открыта; включайте на одном компьютере для одних весов.",
