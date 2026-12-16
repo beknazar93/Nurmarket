@@ -115,9 +115,21 @@ Future<void> openProductEditor(BuildContext context, WidgetRef ref, Product p) a
   await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ProductEditScreen(product: p)));
 }
 
+/// 2026-12-16 (аудит 16.12, адаптивность): «ручка» встроенной карточки — список слева спрашивает у неё, есть ли несохранённые правки, прежде чем показать другой товар.
+class EmbeddedEditHandle {
+  bool Function()? isDirty;
+}
+
 class ProductEditScreen extends ConsumerStatefulWidget {
   final Product product;
-  const ProductEditScreen({super.key, required this.product});
+
+  /// 2026-12-16: на планшете карточка стоит в правой колонке «Склада»: без кнопки «назад» и без перехвата «назад» всего экрана;
+  /// [onClosed] — товар удалён (колонка очищается), [onSaved] — карточка сохранена (список слева перечитывается).
+  final bool embedded;
+  final VoidCallback? onClosed;
+  final VoidCallback? onSaved;
+  final EmbeddedEditHandle? handle;
+  const ProductEditScreen({super.key, required this.product, this.embedded = false, this.onClosed, this.onSaved, this.handle});
   @override
   ConsumerState<ProductEditScreen> createState() => _ProductEditScreenState();
 }
@@ -166,11 +178,13 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   void initState() {
     super.initState();
     _stock = p.quantity;
+    widget.handle?.isDirty = _dirty;
     _load();
   }
 
   @override
   void dispose() {
+    if (widget.handle?.isDirty == _dirty) widget.handle?.isDirty = null;
     _pack.dispose(); // раньше полей цены: снимает с них слушатели
     _part.dispose();
     for (final c in [_name, _price, _purchase, _wholesale, _category, _barcode, _min, _altInput]) {
@@ -411,6 +425,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       final labelCode = _generatedCode != null && d.barcode == _generatedCode && b.barcode != d.barcode ? d.barcode : null;
       _generatedCode = null;
       await _load();
+      widget.onSaved?.call();
       if (labelCode != null && mounted) await askPrintLabel(context, name: d.name, code: labelCode, price: d.price);
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
@@ -519,7 +534,13 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   /// 2026-10-27 (М3): удалить товар — остаток берём свежий, с сервера; после удаления карточка закрывается.
   Future<void> _delete() async {
     if (_saving) return;
-    if (await confirmDeleteProduct(context, ref, p, stock: _stock) && mounted) Navigator.of(context).pop(true);
+    if (await confirmDeleteProduct(context, ref, p, stock: _stock) && mounted) {
+      if (widget.embedded) {
+        widget.onClosed?.call();
+      } else {
+        Navigator.of(context).pop(true);
+      }
+    }
   }
 
   Future<void> _addPhoto(Future<Uint8List?> Function() pick) async {
@@ -804,12 +825,11 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         ],
       );
     }
-    return LeaveGuard(
-      ask: _dirty,
-      child: Scaffold(
+    final scaffold = Scaffold(
         appBar: ScreenTitle(
           l.peEdit,
           subtitle: p.name,
+          back: !widget.embedded,
           actions: [
             PopupMenuButton<String>(
               onSelected: (v) async {
@@ -830,7 +850,8 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
           ],
         ),
         body: body,
-      ),
-    );
+      );
+    // встроенная карточка не перехватывает «назад» всего экрана: о несохранённых правках спрашивает список при выборе другого товара
+    return widget.embedded ? scaffold : LeaveGuard(ask: _dirty, child: scaffold);
   }
 }

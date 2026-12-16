@@ -100,6 +100,24 @@ class Palette {
   Color get heroBg => dark ? const Color(0xFF333333) : T.navy;
   Color get heroBorder => dark ? const Color(0xFF5A5A5A) : Colors.transparent;
 
+  /// 2026-12-16 (аудит 16.12, дизайн-долг): цвета на тёмной «героевой» карточке (главная) и графиков аналитики — раньше жёсткими hex в features.
+  Color get heroTextSoft => const Color(0xFFC7D2DB);
+  Color get heroOk => const Color(0xFF34D399);
+  Color get heroBad => const Color(0xFFF87171);
+  Color get heroOutline => const Color(0x55FFFFFF);
+
+  /// Цвет обычного столбца старого вида и линия накопления Парето.
+  Color get chartBase => dark ? const Color(0xFF9AA3B2) : T.navy;
+  Color get paretoLine => dark ? Colors.white : const Color(0xFFB42318);
+
+  /// Группы ABC (как в кассе, BarChartRenderer.AbcColor): A зелёный, B жёлтый, C синий — столбцы графика (≥ 3:1) и более тёмные/светлые оттенки для текста (≥ 4,5:1).
+  Color abcBar(String g) => g == 'A' ? const Color(0xFF16A34A) : (g == 'B' ? const Color(0xFFF2B300) : const Color(0xFF3B82F6));
+  Color abcText(String g) => switch (g) {
+    'A' => dark ? const Color(0xFF4ADE80) : const Color(0xFF0E7A3A),
+    'B' => dark ? const Color(0xFFF2B300) : const Color(0xFF7A5A00),
+    _ => dark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
+  };
+
   /// Аватар (инициалы): в тёмной теме navy сливался с фоном — серая заливка и жёлтая рамка; буквы всегда светлые.
   Color get avatarBg => dark ? const Color(0xFF3D3D3D) : T.navy;
   Color get avatarBorder => dark ? T.accent : Colors.transparent;

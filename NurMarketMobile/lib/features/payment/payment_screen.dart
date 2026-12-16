@@ -48,7 +48,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   /// 2026-12-13 (пакет Б): «Безналом» смешанной оплаты — второе поле; всегда парой с [_received] («Наличными»): итог = наличные + безнал.
   final _cardPart = TextEditingController();
-  ReceiptTo _receipt = ReceiptTo.none;
+  // 2026-12-16 (аудит 16.12, оптимизация): выбор «Чек покупателю» и срок долга — ValueNotifier: касание чипа перерисовывает только сами чипы, а не весь экран оплаты.
+  final _receiptSel = ValueNotifier<ReceiptTo>(ReceiptTo.none);
+  ReceiptTo get _receipt => _receiptSel.value;
   Client? _client;
   bool _busy = false;
 
@@ -79,7 +81,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   String _debtHint = '';
 
   /// 2026-10-22 (мобилка, деньги): срок долга «Вернуть до» — как окно оплаты кассы (по умолчанию 30 дней, как сервер).
-  DateTime _debtDue = DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 30));
+  final _debtDueSel = ValueNotifier<DateTime>(DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 30)));
+  DateTime get _debtDue => _debtDueSel.value;
+  set _debtDue(DateTime v) => _debtDueSel.value = v;
 
   // 2026-10-26 (голос-управление, В3б): «ручка» для Нур Советника в звонке — заполняет поля экрана и нажимает ТУ ЖЕ `_pay`
   // (доступ к долгу, очередь, ключ операции, журнал возвратов — всё как при нажатии кнопки), итог докладывает `_aiSink`.
@@ -92,6 +96,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   @override
   void dispose() {
+    _receiptSel.dispose();
+    _debtDueSel.dispose();
     _aiHandles.unregister('pay', _aiHandle);
     _display?.payClosed(this); // 2026-12-13: табло покупателя вернулось к чеку или приветствию
     super.dispose();
@@ -272,30 +278,33 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final redeem = _redeemSum(baseCart);
     final total = cart.total;
     if (!cart.isEmpty) _display?.payOpened(this, total); // 2026-12-13: табло покупателя — «К оплате» ровно на ту сумму, что видит кассир (со скидкой)
-    final received = parseNum(_received.text) ?? 0;
     final pal = context.pal;
     // 2026-10-26 (живой аудит, П4, В-8): в альбомной ориентации (высота < 500 dp) закреплённая кнопка съедала полэкрана —
     // тогда «Провести оплату» стоит в конце прокручиваемого экрана, а не внизу
     final compact = MediaQuery.sizeOf(context).height < 500;
-    final canPay = _canPayWith(cart, received);
     // 2026-11-01 (Н-2): есть неоконченная попытка оплаты с другим составом (способ, клиент, строки) — повтор пойдёт под новым ключом
-    var prevMayPass = false;
-    if (_sentSigs.isNotEmpty) {
+    // 2026-12-16 (аудит 16.12, оптимизация): зависит от поля «Получено», поэтому считается в функции под ValueListenableBuilder поля,
+    // а не при каждой перерисовке всего экрана; ввод суммы перестраивает только сумму/сдачу/кнопку (раньше — весь экран через setState)
+    final shiftId = ref.watch(shiftProvider).shift?.id ?? '';
+    bool prevMayPassNow() {
+      if (_sentSigs.isEmpty) return false;
       final payReceived = _method == PayMethod.card ? null : (parseNum(_received.text) ?? (_method == PayMethod.cash ? cart.total : null));
       final body = SalesRepository.buildBody(
         cart: cart,
-        shiftId: ref.watch(shiftProvider).shift?.id ?? '',
+        shiftId: shiftId,
         method: _method,
         received: payReceived,
         clientId: _client?.id,
         promoCode: coupon?.code,
         prepayCashless: _method == PayMethod.debt && _prepayCashless,
       );
-      prevMayPass = !_sentSigs.contains(SalesRepository.signatureOf(body, _method));
+      return !_sentSigs.contains(SalesRepository.signatureOf(body, _method));
     }
-    final payButton = FilledButton(
+    final payButton = ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _received,
+      builder: (context, value, child) => FilledButton(
       key: const Key('doPayBtn'), // 2026-11-05 (E2E)
-      onPressed: canPay ? _pay : null,
+      onPressed: _canPayWith(cart, parseNum(_received.text) ?? 0) ? _pay : null,
       // 2026-11-05 (аудит №4, М6-15): индикатор цвета текста (navy на тёмной неактивной кнопке не виден) + подпись «Проводим оплату…»
       child: _busy
           ? Row(
@@ -307,6 +316,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               ],
             )
           : Text(l.doPay),
+      ),
     );
     if (_autoRun) {
       return PopScope(
@@ -339,12 +349,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         children: [
-          if (prevMayPass)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: pal.warnSoft, borderRadius: BorderRadius.circular(12)),
-              child: Text(l.prevSaleMayPass, key: const ValueKey('prev-sale-may-pass'), style: TextStyle(color: pal.warn, fontWeight: FontWeight.w700, fontSize: 13)),
+          if (_sentSigs.isNotEmpty)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _received,
+              builder: (context, value, child) => prevMayPassNow()
+                  ? Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: pal.warnSoft, borderRadius: BorderRadius.circular(12)),
+                      child: Text(l.prevSaleMayPass, key: const ValueKey('prev-sale-may-pass'), style: TextStyle(color: pal.warn, fontWeight: FontWeight.w700, fontSize: 13)),
+                    )
+                  : const SizedBox.shrink(),
             ),
           Container(
             padding: EdgeInsets.symmetric(vertical: compact ? 10 : 20),
@@ -470,20 +485,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           if (_method == PayMethod.debt) ...[
             const SizedBox(height: 10),
             FieldLabel(l.debtDueLabel),
-            Wrap(
+            ValueListenableBuilder<DateTime>(
+              valueListenable: _debtDueSel,
+              builder: (context, due, child) => Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
                 for (final days in const [7, 14, 30])
                   ChoiceChip(
                     label: Text(l.debtDueDays(days)),
-                    selected: _debtDue == DateUtils.dateOnly(DateTime.now()).add(Duration(days: days)),
-                    onSelected: (_) => setState(() => _debtDue = DateUtils.dateOnly(DateTime.now()).add(Duration(days: days))),
+                    selected: due == DateUtils.dateOnly(DateTime.now()).add(Duration(days: days)),
+                    onSelected: (_) => _debtDue = DateUtils.dateOnly(DateTime.now()).add(Duration(days: days)),
                   ),
                 ActionChip(
                   avatar: const Icon(Icons.event_outlined, size: 18),
                   label: Text(
-                    '${_debtDue.day.toString().padLeft(2, '0')}.${_debtDue.month.toString().padLeft(2, '0')}.${_debtDue.year}',
+                    '${due.day.toString().padLeft(2, '0')}.${due.month.toString().padLeft(2, '0')}.${due.year}',
                   ),
                   onPressed: () async {
                     final today = DateUtils.dateOnly(DateTime.now());
@@ -493,10 +510,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       firstDate: today.add(const Duration(days: 1)),
                       lastDate: today.add(const Duration(days: 730)),
                     );
-                    if (d != null && mounted) setState(() => _debtDue = DateUtils.dateOnly(d));
+                    if (d != null && mounted) _debtDue = DateUtils.dateOnly(d);
                   },
                 ),
               ],
+            ),
             ),
           ],
           // Бонусы: списать часть или максимум (не больше баланса и не больше чека), предпросмотр начисления.
@@ -535,7 +553,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ),
           // 14.10, владелец: оплата переводом — QR банка с суммой чека (2–5 банков на выбор, какие назначил владелец).
           if (_method == PayMethod.card) PayQrPanel(amount: total),
-          if (_method != PayMethod.card) ...[
+          if (_method != PayMethod.card)
+            // 2026-12-16 (аудит 16.12, оптимизация): поля «Получено/Безналом», сдача и подсказки живут под слушателем поля «Получено» —
+            // набор суммы перерисовывает только этот блок и кнопку «Провести оплату», а не весь экран
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _received,
+              builder: (context, value, child) {
+            final received = parseNum(_received.text) ?? 0;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 14),
             FieldLabel(_method == PayMethod.debt ? l.receivedNowDebt : (_method == PayMethod.mixed ? l.cash : l.received)),
             TextField(
@@ -549,9 +574,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               onSubmitted: (_) {
                 if (!_busy && _canPayWith(_payCart(ref.read(cartProvider)), parseNum(_received.text) ?? 0)) _pay();
               },
-              onChanged: (_) => setState(() {
+              onChanged: (_) {
                 if (_method == PayMethod.mixed) _syncMixed(cart, fromCash: true); // 2026-12-13 (пакет Б): безнал = итог − наличные
-              }),
+              },
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
               decoration: InputDecoration(
                 hintText: _method == PayMethod.debt || _method == PayMethod.mixed ? '0' : money(total),
@@ -571,7 +596,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [TextInputFormatter.withFunction((old, nw) => RegExp(r'^\d{0,10}([.,]\d{0,3})?$').hasMatch(nw.text) ? nw : old)],
                 textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(() => _syncMixed(cart, fromCash: false)),
+                onChanged: (_) => _syncMixed(cart, fromCash: false),
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                 decoration: InputDecoration(
                   hintText: '0',
@@ -635,7 +660,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   for (final v in cashSuggestions(total))
                     ActionChip(
                       label: Text(v == total ? l.exact : money(v)),
-                      onPressed: () => setState(() => _received.text = v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2)),
+                      onPressed: () => _received.text = v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2),
                     ),
                 ],
               ),
@@ -643,31 +668,44 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               Row(
                 children: [
                   Text(l.change, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                  const Spacer(),
-                  Text(
-                    '${money(change(received, total))} ${l.som}',
-                    // 2026-10-26 (живой аудит, П1/П4): «0 сом» сдачи не зелёный (не «успех»); цвета — из палитры темы
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: change(received, total) > 0 ? pal.success : pal.textSoft),
+                  // 2026-12-16: блок «Получено» строится целиком (а не лениво строками ListView) — строка сдачи при шрифте 1,3× на 360 dp (tr) вылезала на 7 px;
+                  // сумма теперь сжимается по ширине, а не вылезает
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${money(change(received, total))} ${l.som}',
+                        // 2026-10-26 (живой аудит, П1/П4): «0 сом» сдачи не зелёный (не «успех»); цвета — из палитры темы
+                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: change(received, total) > 0 ? pal.success : pal.textSoft),
+                      ),
+                    ),
                   ),
                 ],
               ),
               if (_received.text.isNotEmpty && received + 0.004 < total)
                 Text(l.notEnough(money(total - received)), style: TextStyle(color: pal.danger, fontSize: 12.5)),
             ],
-          ],
+            ]);
+              },
+            ),
           const SizedBox(height: 16),
           FieldLabel(l.receiptToCustomer),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final (r, label) in [(ReceiptTo.whatsapp, 'PDF · WhatsApp'), (ReceiptTo.qr, l.receiptQr), (ReceiptTo.none, l.notNeeded)])
-                ChoiceChip(
-                  label: Text(label),
-                  selected: _receipt == r,
-                  labelStyle: TextStyle(color: _receipt == r ? pal.onAction : pal.text, fontWeight: FontWeight.w600), // 2026-11-05 (М6-11)
-                  onSelected: (_) => setState(() => _receipt = r),
-                ),
-            ],
+          ValueListenableBuilder<ReceiptTo>(
+            valueListenable: _receiptSel,
+            builder: (context, sel, child) => Wrap(
+              spacing: 6,
+              children: [
+                for (final (r, label) in [(ReceiptTo.whatsapp, 'PDF · WhatsApp'), (ReceiptTo.qr, l.receiptQr), (ReceiptTo.none, l.notNeeded)])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: sel == r,
+                    labelStyle: TextStyle(color: sel == r ? pal.onAction : pal.text, fontWeight: FontWeight.w600), // 2026-11-05 (М6-11)
+                    onSelected: (_) => _receiptSel.value = r,
+                  ),
+              ],
+            ),
           ),
           if (compact) ...[
             const SizedBox(height: 16),

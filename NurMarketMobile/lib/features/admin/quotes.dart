@@ -97,11 +97,12 @@ Future<List<String>> sellDocToCart(QuoteDoc d, Future<Product?> Function(String 
   final l = context.l;
   final p = context.pal;
   // 14.10, обход мобилки: светлые плашки и тёмно-коричневый текст в тёмной теме не читались — цвета палитры.
-  final red = p.dark ? const Color(0xFFF97066) : T.danger;
-  final yellow = p.dark ? T.accent : const Color(0xFF7A5A00);
-  final green = p.dark ? const Color(0xFF4ADE80) : T.success;
-  final orange = p.dark ? const Color(0xFFFBBF24) : const Color(0xFFB54708);
-  final grey = p.dark ? const Color(0x22FFFFFF) : const Color(0xFFF2F4F7);
+  // 2026-12-16 (аудит 16.12, дизайн-долг): красный/зелёный/оранжевый — из палитры (оттенки в тёмной теме чуть изменились), серая плашка — белый 12 % / фон окна
+  final red = p.danger;
+  final yellow = p.abcText('B'); // тёмно-жёлтый текст в светлой теме, жёлтый в тёмной
+  final green = p.success;
+  final orange = p.warn;
+  final grey = p.dark ? Colors.white12 : p.window;
   if (d.overdue) return (l.invoicesOverdue, p.dangerSoft, red);
   if (d.expired) return (l.stExpired, grey, p.textSoft);
   return switch (d.status) {
@@ -426,7 +427,7 @@ class _QuotesScreenState extends ConsumerState<QuotesScreen> {
       ),
     );
     // 2026-10-21: состояние общего списка — «не отправлено» (без связи / нет прав) сверху, время обновления внизу.
-    final warn = pal.dark ? const Color(0xFFFBBF24) : T.warn;
+    final warn = pal.warn;
     final forbidden = _sync?.state == QuotesSyncState.forbidden;
     String two(int v) => v.toString().padLeft(2, '0');
     final syncNote = _syncing
@@ -675,7 +676,7 @@ class _QuoteViewScreenState extends State<QuoteViewScreen> {
     final l = context.l;
     final pal = context.pal;
     final d = _doc;
-    final red = pal.dark ? const Color(0xFFF97066) : T.danger;
+    final red = pal.danger;
     final primary = d.isWaybill
         ? null
         : d.isQuote

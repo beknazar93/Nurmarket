@@ -6539,6 +6539,48 @@
           "Odatdagidek ishlang: sotuv, to'lov, sinxronlash — hammasi avvalgidek, yangi oynalarsiz ishlaydi."
         ]
       }
+    },
+    {
+      "id": "1.18.34/tablet-speed",
+      "version": "1.18.34",
+      "area": "stock",
+      "severity": "major",
+      "title": {
+        "ru": "Планшет и скорость",
+        "ky": "Планшет жана ылдамдык",
+        "en": "Tablet and speed",
+        "tr": "Tablet ve hız",
+        "uz": "Planshet va tezlik"
+      },
+      "changed": {
+        "ru": "Склад на планшете — список слева, карточка справа; главная в 3–4 колонки; после продажи обновляются только проданные товары; окно оплаты отзывчивее.",
+        "ky": "Планшетте склад — сол жакта тизме, оң жакта карточка; башкы бет 3–4 мамыча; сатуудан кийин сатылган товарлар гана жаңыланат; төлөм терезеси тезирээк.",
+        "en": "Stock on a tablet — list on the left, card on the right; home in 3–4 columns; after a sale only sold products refresh; the payment screen is snappier.",
+        "tr": "Tablette stok — solda liste, sağda kart; ana sayfa 3–4 sütun; satıştan sonra yalnızca satılan ürünler yenilenir; ödeme ekranı daha hızlı.",
+        "uz": "Planshetda ombor — chapda ro'yxat, o'ngda kartochka; bosh sahifa 3–4 ustun; sotuvdan keyin faqat sotilgan tovarlar yangilanadi; to'lov oynasi tezroq."
+      },
+      "steps": {
+        "ru": [
+          "На планшете откройте «Склад» и нажмите товар: карточка открывается справа, список остаётся слева.",
+          "Продайте товар: его остаток на плитке уменьшился, остальные плитки не мигают."
+        ],
+        "ky": [
+          "Планшетте «Склад» ачып, товарды басыңыз: карточка оң жакта ачылат, тизме сол жакта калат.",
+          "Товар сатыңыз: анын плиткадагы калдыгы азайды, башка плиткалар жымыңдабайт."
+        ],
+        "en": [
+          "On a tablet open “Stock” and tap a product: the card opens on the right, the list stays on the left.",
+          "Sell a product: its stock on the tile went down, the other tiles do not flicker."
+        ],
+        "tr": [
+          "Tablette «Stok»u açıp bir ürüne dokunun: kart sağda açılır, liste solda kalır.",
+          "Bir ürün satın: kutucuktaki stoku azaldı, diğer kutucuklar titremez."
+        ],
+        "uz": [
+          "Planshetda «Ombor»ni ochib, tovarni bosing: kartochka o'ngda ochiladi, ro'yxat chapda qoladi.",
+          "Tovar soting: plitkadagi qoldig'i kamaydi, boshqa plitkalar miltillamaydi."
+        ]
+      }
     }
   ]
 }

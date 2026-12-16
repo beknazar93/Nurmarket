@@ -6,8 +6,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const maxCatchUnderscore = 481; // `catch (_)` во всём lib/
-const maxSetState = 906; // `setState(` во всём lib/
-const maxColorHexInFeatures = 82; // `Color(0x` в lib/features/
+const maxSetState = 903; // `setState(` во всём lib/
+const maxColorHexInFeatures = 55; // `Color(0x` в lib/features/
 
 int _count(String dir, String needle) {
   var n = 0;

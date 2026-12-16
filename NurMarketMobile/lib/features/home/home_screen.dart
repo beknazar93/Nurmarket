@@ -79,10 +79,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final oneColumn = textScale > 1.15;
     final tileExtent = 64 + textScale * (15 + 3 * 11.5) * 1.35;
+    // 2026-12-16 (аудит 16.12, адаптивность): от 840 dp (планшет, окно) — столбец шире и плитки в 3 (до 1200 dp) или 4 колонки, а не 2 колонки по 720 dp
+    final screenW = MediaQuery.sizeOf(context).width;
+    final wide = screenW >= 840;
+    final tileCols = !wide ? 2 : (screenW >= 1200 ? 4 : 3);
     final isAdmin = s?.showAdmin ?? false;
     final canOrder = s?.canRoute('/admin/purchase') ?? false;
     // 2026-12-11 (аудит раунда 4, Д-2): на планшете «Главная» не растягивается на всю ширину (плитки по 620 px) — столбец не шире 720 dp
-    return MaxWidthBody(child: RefreshIndicator(
+    return MaxWidthBody(maxWidth: wide ? 1100 : 720, child: RefreshIndicator(
       onRefresh: () {
         unawaited(ref.read(phoneRequestProvider.notifier).refresh(force: true)); // 2026-12-05: плашка «укажите номер»
         return _load();
@@ -159,7 +163,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.circle, size: 9, color: shift.isOpen ? const Color(0xFF34D399) : const Color(0xFFF87171)),
+                    Icon(Icons.circle, size: 9, color: shift.isOpen ? p.heroOk : p.heroBad),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -170,7 +174,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text(l.mySalesForShift, style: const TextStyle(color: Color(0xFFC7D2DB), fontSize: 12)),
+                Text(l.mySalesForShift, style: TextStyle(color: p.heroTextSoft, fontSize: 12)),
                 const SizedBox(height: 4),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -186,7 +190,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (!noTotals) Text(l.checksCount(shift.shift?.salesCount ?? 0), style: const TextStyle(color: Color(0xFFC7D2DB), fontSize: 12)),
+                    if (!noTotals) Text(l.checksCount(shift.shift?.salesCount ?? 0), style: TextStyle(color: p.heroTextSoft, fontSize: 12)),
                   ],
                 ),
                 if (shift.cached && shift.shift != null) ...[
@@ -196,7 +200,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       noTotals ? l.noDataOffline : l.dataAsOf(TimeOfDay.fromDateTime(shift.fetchedAt!).format(context)),
                       if (pending > 0) l.unsentOnPhone(pending),
                     ].join(' · '),
-                    style: const TextStyle(color: Color(0xFFC7D2DB), fontSize: 11.5),
+                    style: TextStyle(color: p.heroTextSoft, fontSize: 11.5),
                   ),
                 ],
                 // 2026-10-29 (инфографика, спека Fable): чем платили в этой смене — полоса и проценты (нет продаж — не показываем).
@@ -211,7 +215,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       minimumSize: const Size.fromHeight(48),
                       backgroundColor: Colors.transparent,
                       foregroundColor: Colors.white,
-                      side: const BorderSide(color: Color(0x55FFFFFF)),
+                      side: BorderSide(color: p.heroOutline),
                     ),
                     onPressed: () => context.push('/close-shift'),
                     child: Text(l.closeShift),
@@ -256,7 +260,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           l.admin,
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
                         ),
-                        Text(l.adminSub, style: const TextStyle(color: Color(0xFFC7D2DB), fontSize: 12)),
+                        Text(l.adminSub, style: TextStyle(color: p.heroTextSoft, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -296,14 +300,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             padding: EdgeInsets.zero, // 2026-12-13: без этого сетка добавляла сверху отступ строки состояния — пустота под «Режимом магазина»
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: tileExtent),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: tileCols, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: tileExtent),
             children: homeTiles(context, ref.watch(prefsProvider).shop, ref.watch(prefsProvider).shopChosen),
           ),
           // 13.10: операции старой кассы — внесение/изъятие, долги, отложенные чеки. 2026-10-26 (П2, С-2): подписи в 2 строки.
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (c, box) {
-              final half = (box.maxWidth - 8) / 2;
+              final half = wide ? (box.maxWidth - 8 * 3) / 4 : (box.maxWidth - 8) / 2; // 2026-12-16: на планшете четыре кнопки в ряд
               Widget action(IconData icon, String label, String route, {bool full = false}) => SizedBox(
                 width: full || oneColumn ? box.maxWidth : half,
                 child: _ActionButton(icon: icon, label: label, onTap: () => context.push(route)),

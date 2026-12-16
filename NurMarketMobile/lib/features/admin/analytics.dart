@@ -430,7 +430,7 @@ class RevenueDayBars extends StatelessWidget {
   }
 
   /// Цвет обычного столбца старого вида (оставлен для тестов и других экранов).
-  static Color baseColor(bool dark) => dark ? const Color(0xFF9AA3B2) : T.navy;
+  static Color baseColor(bool dark) => Palette(dark).chartBase;
 
   @override
   Widget build(BuildContext context) {
@@ -553,14 +553,10 @@ class _AbcScreenState extends ConsumerState<AbcScreen> {
 
             // 2026-10-26, владелец: «РАЗНЫЕ ЦВЕТА в диаграммах» — группы ABC как в кассе (BarChartRenderer.AbcColor): A зелёный,
             // B жёлтый, C синий (было тёмный/жёлтый/серый). Столбцы ≥ 3:1 на белом и тёмной панели; для текста — отдельные оттенки.
-            Color groupColor(String g) => g == 'A' ? const Color(0xFF16A34A) : (g == 'B' ? const Color(0xFFF2B300) : const Color(0xFF3B82F6));
+            Color groupColor(String g) => pal.abcBar(g);
             // 2026-10-21, владелец: жёлтая буква «B» на белом не читалась — у текста в светлой теме тёмно-жёлтый (контраст ≈ 8:1),
             // столбцы графика остаются жёлтыми. 2026-10-26: так же для A и C — текстом тёмные (светлая тема) или светлые (тёмная) оттенки, ≥ 4,5:1.
-            Color groupText(String g) => switch (g) {
-              'A' => pal.dark ? const Color(0xFF4ADE80) : const Color(0xFF0E7A3A),
-              'B' => pal.dark ? const Color(0xFFF2B300) : const Color(0xFF7A5A00),
-              _ => pal.dark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
-            };
+            Color groupText(String g) => pal.abcText(g); // 2026-12-16: оттенки вынесены в Palette
             Widget tile(String g, String title) {
               final (n, share) = stat(g);
               return Expanded(
@@ -605,7 +601,7 @@ class _AbcScreenState extends ConsumerState<AbcScreen> {
                         cumulative: cumulative.take(40).toList(),
                         groups: groups.take(40).toList(),
                         colorOf: groupColor,
-                        line: pal.dark ? Colors.white : const Color(0xFFB42318),
+                        line: pal.paretoLine,
                         grid: pal.border,
                         text: pal.textSoft,
                       ),

@@ -77,6 +77,34 @@ class _StockScreenState extends ConsumerState<StockScreen> {
   int _total = 0; // 2026-10-31: сколько товаров подходит под поиск и фильтр во всей базе телефона (не длина окна)
   bool _refreshing = false;
 
+  /// 2026-12-16 (аудит 16.12, адаптивность): на планшете (≥ 840 dp) у пользователя с правом «Склад» карточка товара открывается справа от списка
+  /// (колонка «список | карточка»), а не отдельным экраном; на телефоне — как раньше.
+  Product? _selected;
+  final _editHandle = EmbeddedEditHandle();
+
+  bool _twoPane(BuildContext context) => MediaQuery.sizeOf(context).width >= 840 && (ref.read(sessionProvider)?.canRoute('/admin/product') ?? false);
+
+  /// Выбор товара в правой колонке; в открытой карточке есть несохранённые правки — сначала спрашиваем (как при выходе с экрана).
+  Future<void> _selectProduct(Product p) async {
+    if (_selected?.id == p.id) return;
+    if (_editHandle.isDirty?.call() == true) {
+      final l = context.l;
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(l.leaveAsk),
+          content: Text(l.leaveAskSub),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.leaveNo)),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l.leaveYes)),
+          ],
+        ),
+      );
+      if (leave != true || !mounted) return;
+    }
+    setState(() => _selected = p);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -336,6 +364,10 @@ class _StockScreenState extends ConsumerState<StockScreen> {
   Future<void> _openProduct(Product p) async {
     final s = ref.read(sessionProvider);
     if (s != null && s.canRoute('/admin/product')) {
+      if (_twoPane(context)) {
+        await _selectProduct(p);
+        return;
+      }
       await openProductEditor(context, ref, p);
       await _load(keepWindow: true);
     } else {
@@ -618,8 +650,8 @@ class _StockScreenState extends ConsumerState<StockScreen> {
             ),
           ),
     ];
-    return MaxWidthBody(
-      child: Column(
+    final twoPane = _twoPane(context);
+    final listPane = Column(
       children: [
         if (!land) ScreenTitle(l.tabStock, back: false),
         ...pinned,
@@ -684,6 +716,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   final p = _list[i];
                   final color = p.quantity <= 0 ? T.danger : (isLowStock(p.quantity, p.minQuantity) ? T.warn : null);
                   return pad(Panel(
+                    color: twoPane && _selected?.id == p.id ? T.accent.withValues(alpha: .25) : null, // 2026-12-16: выбранный товар в двух колонках
                     // 13.10, владелец: «кнопку удалить товар добавь» — нажатие на товар: действия с ним
                     // 2026-10-22 (мобилка, админ): владелец — «нельзя редактировать товары на складе». С правом «Склад» —
                     // сразу карточка товара (правка, остаток документом, обучение камеры и удаление — в её меню).
@@ -736,7 +769,32 @@ class _StockScreenState extends ConsumerState<StockScreen> {
           ),
         ),
       ],
-      ),
+    );
+    if (!twoPane) return MaxWidthBody(child: listPane);
+    // две колонки «список | карточка товара»: карточка — тот же экран, что на телефоне, без кнопки «назад»; после удаления колонка очищается
+    return Row(
+      children: [
+        SizedBox(width: 400, child: listPane),
+        VerticalDivider(width: 1, color: pal.border),
+        Expanded(
+          child: _selected == null
+              ? EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  text: context.t5('Выберите товар в списке слева', 'Сол жактагы тизмеден товарды тандаңыз', 'Chapdagi ro\'yxatdan tovarni tanlang', 'Pick a product from the list on the left', 'Soldaki listeden bir ürün seçin'),
+                )
+              : ProductEditScreen(
+                  key: ValueKey(_selected!.id),
+                  product: _selected!,
+                  embedded: true,
+                  handle: _editHandle,
+                  onSaved: () => _load(keepWindow: true),
+                  onClosed: () {
+                    setState(() => _selected = null);
+                    _load(keepWindow: true);
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

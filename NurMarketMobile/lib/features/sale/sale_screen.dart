@@ -373,6 +373,22 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     unawaited(_prefetchVariants(shown, seq));
   }
 
+  /// 2026-12-16 (аудит 16.12, быстродействие): после продажи обновляются остатки (и размеры) только проданных товаров, которые сейчас на плитках.
+  /// Окно, поиск, категории и прокрутка не трогаются; товаров нет на экране — в базу вообще не ходим.
+  Future<void> _refreshSold(List<String> ids) async {
+    final onScreen = {for (final x in _products) x.id};
+    final want = {for (final id in ids) if (onScreen.contains(id)) id};
+    if (want.isEmpty) return;
+    final db = ref.read(databaseProvider);
+    final fresh = await db.productsByIds(want);
+    final variants = await db.variantSummary(want);
+    if (!mounted) return;
+    setState(() {
+      _products = [for (final x in _products) fresh[x.id] ?? x];
+      _variants = {for (final e in _variants.entries) if (!want.contains(e.key)) e.key: e.value, ...variants};
+    });
+  }
+
   /// 2026-10-31 (режим магазина): размеры есть, режим «Одежда» выключен и на подсказку не отвечали «Не нужно».
   Future<bool> _needClothingHint(AppDatabase db) async {
     // 2026-11-22 (владелец: «у клиента нет возможности выбора сферы в мобилке»): подсказка-переключатель отключена — сферу задаёт
@@ -479,10 +495,17 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     // 2026-10-26 (живой аудит, П3, С-1): чек оплачен/отложен/очищен — поиск прошлого покупателя не остаётся в поле
     ref.listen<Cart>(cartProvider, (prev, next) {
       if (prev != null && !prev.isEmpty && next.isEmpty) {
-        if (_search.text.isNotEmpty) _search.clear();
+        final hadSearch = _search.text.isNotEmpty;
+        if (hadSearch) _search.clear();
         // 2026-10-27 (аудит мобилки, С-2): после проданного чека остаток на плитке — из базы телефона (продажа уже вычла его
         // локально, sales_repository._applyStock); раньше список перечитывался только при очистке поиска и показывал старые «48 шт».
-        _reload(keepWindow: true, refreshMeta: true);
+        // 2026-12-16 (аудит 16.12, быстродействие): перечитываются только проданные товары по id, а не всё окно (до 2000 строк) с категориями
+        // (поиск сбросили — список всё равно меняется, тогда читается окно целиком, как раньше)
+        if (hadSearch) {
+          _reload(keepWindow: true);
+        } else {
+          unawaited(_refreshSold([for (final ln in prev.lines) if (!ln.custom) ln.productId]));
+        }
       }
     });
     // сколько штук каждого товара уже в чеке — значок «×2» на плитке
