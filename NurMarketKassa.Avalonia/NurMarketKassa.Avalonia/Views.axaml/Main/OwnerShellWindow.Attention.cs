@@ -31,6 +31,8 @@ public partial class OwnerShellWindow
     private readonly List<AttentionStock> _attnStock = new();
     private int _attnStockMore;
     private AttentionDebts? _attnDebts;
+    /// <summary>2026-12-16 (аудит 16.12, дыра 5): сколько товаров с ценой продажи ниже закупки (считает ApplyLowStock по каталогу в памяти).</summary>
+    private int _attnBelowCost;
     // 2026-12-11 (раунд 4): потерянные пересчёты кассира — читаются в фоне из базы кассы этого ПК (SiblingTillQueue), не на UI-потоке.
     private (int Count, DateTime LastAt, double LastAmount) _attnRecountLost;
 
@@ -297,6 +299,14 @@ public partial class OwnerShellWindow
             PosLogger.Log($"Сводка: «Требует внимания» — очередь/некорректные чеки не прочитаны ({ex.Message}).", "WARNING");
         }
 
+        // 2026-12-16 (аудит 16.12, дыра 5): «Товары ниже закупки: N» — частая причина отказа «Цена ниже закупки» на кассе (закупку записали за упаковку). Только тем, кто видит закупку;
+        // нажатие открывает Нур Советника с готовым списком (AdvisorStockQuery, Kind.BelowCost: без ИИ, с выгрузкой в Excel).
+        if (_attnBelowCost > 0 && _navButtons.ContainsKey("aiadvisor") && WarehouseWindow.RevisionShowPurchase)
+            waiting.Add(AttentionActionRow(false,
+                Tr.T($"Товары ниже закупки: {_attnBelowCost}", $"Сатып алуудан төмөн товарлар: {_attnBelowCost}", $"Products below purchase price: {_attnBelowCost}",
+                    $"Alışın altındaki ürünler: {_attnBelowCost}", $"Xariddan past mahsulotlar: {_attnBelowCost}"),
+                Tr.T("Список", "Тизме", "List", "Liste", "Ro'yxat"), OpenBelowCostList));
+
         var restock = Tr.T("Пополнение", "Толуктоо", "Restock", "Stok yenileme", "To'ldirish");
         foreach (var p in _attnStock)
         {
@@ -393,12 +403,25 @@ public partial class OwnerShellWindow
         return button;
     }
 
+    /// <summary>2026-12-16: «Товары ниже закупки» — Нур Советник со списком, который строит сама программа (без ИИ).</summary>
+    private void OpenBelowCostList()
+    {
+        if (!_navButtons.TryGetValue("aiadvisor", out var nav))
+            return;
+        nav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (_activeSection is { Key: "aiadvisor", Window: AiAdvisorWindow advisor })
+            _ = advisor.ShowBelowCostListAsync();
+    }
+
     /// <summary>2026-10-18, девятый круг (п.8): строка с действием «Повторить» (без перехода в раздел).</summary>
-    private Control AttentionRetryRow(string title, string action, Action retry)
+    private Control AttentionRetryRow(string title, string action, Action retry) => AttentionActionRow(true, title, action, retry);
+
+    /// <summary>2026-12-16: строка блока с собственным действием (красная точка — срочно, оранжевая — ждёт).</summary>
+    private Control AttentionActionRow(bool urgent, string title, string action, Action retry)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 10, 0) };
-        UseBrush(dot, Shape.FillProperty, "BrushDanger");
+        UseBrush(dot, Shape.FillProperty, urgent ? "BrushDanger" : "BrushWarning");
         grid.Children.Add(dot);
         var head = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         UseBrush(head, TextBlock.ForegroundProperty, "BrushText");

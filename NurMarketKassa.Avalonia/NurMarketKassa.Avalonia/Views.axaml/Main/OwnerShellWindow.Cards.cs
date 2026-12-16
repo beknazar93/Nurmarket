@@ -443,6 +443,16 @@ public partial class OwnerShellWindow
             _attnStock.Add(new AttentionStock(p.Title, p.Quantity, p.Unit));
         _attnStockMore = Math.Max(0, low.Count - AttentionStockRows);
         _attnStockLoaded = true;
+        // 2026-12-16 (аудит 16.12, дыра 5): «Товары ниже закупки: N» — то же правило, что у списка Нур Советника (AdvisorStockQuery.IsBelowCost); каталог уже в памяти.
+        try
+        {
+            _attnBelowCost = AdvisorStockQuery.CountBelowCost(CatalogCacheService.Products.ToArray());
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            // каталог обновлялся в этот момент — число обновится при следующем пересчёте
+            PosLogger.Log($"Сводка: число товаров ниже закупки не посчитано ({ex.Message}).", "WARNING");
+        }
 
         ApplyLowSizes();
         RecalcNotifications(); // 2026-12-03: колокольчик и числа «Требует внимания» — вместе с остатками

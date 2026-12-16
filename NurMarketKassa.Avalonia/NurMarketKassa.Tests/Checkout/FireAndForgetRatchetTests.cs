@@ -10,7 +10,7 @@ public sealed class FireAndForgetRatchetTests
 {
     // Было на 16.12.2026: async void — 301, «_ = …Async(» — 715 (в основном обработчики окон и фоновые обновления интерфейса).
     private const int AsyncVoidBaseline = 301;
-    private const int DiscardedAsyncBaseline = 715;
+    private const int DiscardedAsyncBaseline = 716; // 2026-12-16: +1 — OwnerShellWindow.OpenBelowCostList (ShowBelowCostListAsync ловит ошибки сам)
 
     private static readonly Regex AsyncVoid = new(@"\basync\s+void\b", RegexOptions.Compiled);
 

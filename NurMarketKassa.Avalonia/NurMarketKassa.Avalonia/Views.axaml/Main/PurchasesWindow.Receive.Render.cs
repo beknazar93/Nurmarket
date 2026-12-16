@@ -451,7 +451,19 @@ public partial class PurchasesWindow
                 ReceiveRefresh();
             }
         };
-        var saleSub = new StackPanel { Margin = new Thickness(0, -2, 10, 0), HorizontalAlignment = HorizontalAlignment.Stretch, Children = { autoText, profitText, lowText } };
+        // 2026-12-16 (аудит 16.12, дыра 5): закупка выше цены продажи — вопрос «за штуку или за упаковку?» под строкой (без окна, сохранение не блокирует)
+        // и, если размер упаковки известен, ссылка «За упаковку: ÷k = X за шт.» (цена меняется только по нажатию).
+        var belowAsk = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right, HorizontalAlignment = HorizontalAlignment.Right, IsVisible = false };
+        Use(belowAsk, TextBlock.ForegroundProperty, "BrushWarning");
+        var belowDivide = new TextBlock { FontSize = 12, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right, HorizontalAlignment = HorizontalAlignment.Right,
+            Cursor = new Cursor(StandardCursorType.Hand), TextDecorations = TextDecorations.Underline, IsVisible = false };
+        Use(belowDivide, TextBlock.ForegroundProperty, "BrushAccent");
+        belowDivide.PointerPressed += (_, _) =>
+        {
+            if (line.DivideBelowCostByPack())
+                ReceiveRefresh();
+        };
+        var saleSub = new StackPanel { Margin = new Thickness(0, -2, 10, 0), HorizontalAlignment = HorizontalAlignment.Stretch, Children = { autoText, profitText, lowText, belowAsk, belowDivide } };
 
         // Обновление чисел строки без пересборки (курсор остаётся в поле): все поля, где сейчас не стоит курсор, показывают актуальные значения.
         void Sync(bool force)
@@ -532,6 +544,10 @@ public partial class PurchasesWindow
                 lowText.Text = line.LowMarginText.Length == 0 && line.IsSalePriceMissing
                     ? T("нет цены продажи", "сатуу баасы жок", "no sale price", "satış fiyatı yok", "sotuv narxi yo'q")
                     : line.LowMarginText;
+                belowAsk.Text = line.BelowCostAskText;
+                belowAsk.IsVisible = belowAsk.Text.Length > 0;
+                belowDivide.Text = line.BelowCostDivideText;
+                belowDivide.IsVisible = line.CanDivideBelowCost;
                 autoText.Text = line.CanReturnToAuto ? line.SaleStatusText + " · " + line.SaleButtonText : line.SaleStatusText; // «вручную · Как у всех» (нажатие возвращает)
                 ToolTip.SetTip(autoText, line.HasSaleMode ? line.SaleModeHint : null);
                 // 2026-11-11 (аудит «Закупки», БП-4): кисть — по варианту темы окна (ловушка AI_HANDOFF §10: FindResource без варианта в тёмной теме подсветку не давал).

@@ -11,6 +11,7 @@
 /// кыргызским, а сами пункты русскими.</summary>
 public static class AppChangelog
 {
+    // 2026-12-16: 1.18.10 — списки Latest* заменены: вопрос «закупка за штуку или упаковку» в приёмке, «Товары ниже закупки» у владельца; AndroidLatest* не менялись.
     // 2026-12-16: 1.18.9 — списки Latest* заменены: автообновление, «Открыть смену и провести этот чек», суточная сводка ошибок; AndroidLatest* не менялись.
     // 2026-12-16: 1.18.8 (исправление) — списки Latest* заменены: касса не закрывается при запуске (двойной щелчок по ярлыку), в техподдержку только критические ошибки; AndroidLatest* не менялись — Android в выпуск не входит.
     // 2026-12-13: из Latest* 1.18.7 убраны упоминания Android — касса для Android в этот выпуск не входит (терминалы — мобильная программа).
@@ -58,37 +59,32 @@ public static class AppChangelog
     // процент бонусов, настройки без повторов, остаток публикаций витрины, подписи по виду магазина); в AndroidLatest* — 5 общих.
     public static readonly string[] Latest =
     [
-        "Обновления ставятся сами (Windows): Касса скачивает новую версию в фоне и устанавливает её при выходе или после закрытия смены — никогда посреди чека. Кассиру не нужно право на настройки. Выключается в Настройки → Обновления.",
-        "«Смена не открыта» — одной кнопкой: Если при оплате оказалось, что смена закрыта, касса предложит «Открыть смену и провести этот чек» — чек не теряется и не проводится дважды.",
-        "Меньше лишних сообщений в техподдержку: Раз в сутки уходит короткая сводка ошибок (только какие и сколько, без сумм и телефонов).",
+        "Приёмка: закупка за штуку или за упаковку?: Если закупочная цена выше цены продажи, приёмка спросит, за штуку она указана или за упаковку, и одной кнопкой пересчитает цену за штуку.",
+        "Товары ниже закупки — у владельца: В разделе «Требует внимания» программы владельца видно, сколько товаров продаётся дешевле закупки, и открывается их список.",
     ];
 
     public static readonly string[] LatestKy =
     [
-        "Жаңыртуулар өзү орнотулат (Windows): Касса жаңы версияны фондо жүктөп, чыкканда же смена жабылгандан кийин орнотот — чектин ортосунда эч качан. Кассирге жөндөөлөргө укук керек эмес. Жөндөөлөр → Жаңыртуулар бөлүмүндө өчүрүлөт.",
-        "«Смена ачылган эмес» — бир баскыч менен: Төлөмдө смена жабык болуп чыкса, касса «Сменаны ачып, ушул чекти өткөрүү» сунуштайт — чек жоголбойт жана эки жолу өткөрүлбөйт.",
-        "Техколдоого ашыкча билдирүүлөр азыраак: Күнүнө бир жолу каталардын кыскача жыйынтыгы жөнөтүлөт (кайсы жана канча гана, суммасыз жана телефонсуз).",
+        "Кабыл алуу: сатып алуу бир даанага же таңгакка?: Сатып алуу баасы сатуу баасынан жогору болсо, кабыл алуу ал бир даанага же таңгакка көрсөтүлгөнүн сурайт жана бир баскыч менен бир даананын баасын кайра эсептейт.",
+        "Сатып алуу баасынан арзан товарлар — ээсинде: Ээсинин программасынын «Көңүл буруу керек» бөлүмүндө канча товар сатып алуу баасынан арзан сатылып жатканы көрүнөт жана алардын тизмеси ачылат.",
     ];
 
     public static readonly string[] LatestEn =
     [
-        "Updates install by themselves (Windows): The till downloads the new version in the background and installs it on exit or after the shift is closed — never in the middle of a receipt. The cashier does not need the settings permission. Turn it off in Settings → Updates.",
-        "“Shift is not open” — one button: If at payment the shift turns out to be closed, the till offers “Open shift and record this receipt” — the receipt is not lost and is not recorded twice.",
-        "Fewer extra messages to support: Once a day a short error summary is sent (only which errors and how many, without amounts or phone numbers).",
+        "Receiving: cost per piece or per pack?: If the purchase price is higher than the selling price, receiving asks whether it is per piece or per pack and recalculates the per-piece price with one button.",
+        "Products below cost — for the owner: In the owner program's “Needs attention” section you can see how many products sell below cost and open their list.",
     ];
 
     public static readonly string[] LatestTr =
     [
-        "Güncellemeler kendiliğinden kurulur (Windows): Kasa yeni sürümü arka planda indirir ve çıkışta ya da vardiya kapandıktan sonra kurar — asla fişin ortasında değil. Kasiyerin ayarlar yetkisine ihtiyacı yoktur. Ayarlar → Güncellemeler'den kapatılır.",
-        "«Vardiya açık değil» — tek düğmeyle: Ödemede vardiyanın kapalı olduğu anlaşılırsa kasa «Vardiyayı aç ve bu fişi işle» önerir — fiş kaybolmaz ve iki kez işlenmez.",
-        "Desteğe daha az gereksiz mesaj: Günde bir kez kısa bir hata özeti gönderilir (yalnızca hangi hatalar ve kaç tane; tutar ve telefon olmadan).",
+        "Mal kabul: alış adet başına mı, paket başına mı?: Alış fiyatı satış fiyatından yüksekse mal kabul, fiyatın adet mi paket mi başına girildiğini sorar ve tek düğmeyle adet fiyatını yeniden hesaplar.",
+        "Maliyetin altındaki ürünler — sahipte: Sahip programının «Dikkat gerektiren» bölümünde kaç ürünün maliyetin altında satıldığı görünür ve listeleri açılır.",
     ];
 
     public static readonly string[] LatestUz =
     [
-        "Yangilanishlar o'zi o'rnatiladi (Windows): Kassa yangi versiyani fonda yuklab oladi va chiqishda yoki smena yopilgandan keyin o'rnatadi — hech qachon chek o'rtasida emas. Kassirga sozlamalar huquqi kerak emas. Sozlamalar → Yangilanishlar bo'limida o'chiriladi.",
-        "«Smena ochilmagan» — bitta tugma bilan: To'lovda smena yopiq bo'lib chiqsa, kassa «Smenani ochib, shu chekni o'tkazish»ni taklif qiladi — chek yo'qolmaydi va ikki marta o'tkazilmaydi.",
-        "Qo'llab-quvvatlashga ortiqcha xabarlar kamroq: Kuniga bir marta xatolarning qisqa xulosasi yuboriladi (faqat qaysi va nechta; summa va telefonsiz).",
+        "Qabul qilish: xarid dona uchunmi yoki qadoq uchunmi?: Xarid narxi sotuv narxidan yuqori bo'lsa, qabul qilish u dona yoki qadoq uchun ko'rsatilganini so'raydi va bitta tugma bilan dona narxini qayta hisoblaydi.",
+        "Xarid narxidan arzon tovarlar — egasida: Egasi dasturining «Diqqat talab qiladi» bo'limida nechta tovar xarid narxidan arzon sotilayotgani ko'rinadi va ularning ro'yxati ochiladi.",
     ];
 
     // 2026-10-05, владелец: «описание андройд выводи на андройд … не смешивай описание». На Android окно

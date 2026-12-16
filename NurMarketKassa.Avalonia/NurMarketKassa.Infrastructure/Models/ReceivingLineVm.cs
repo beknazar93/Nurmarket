@@ -1631,7 +1631,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
     }
 
     /// <summary>Всплывающая подсказка «Как посчитана цена»: пояснение + прибыль с единицы (в 1024 колонки «Прибыль» нет).</summary>
-    public string ModeHint => (SaleModeHint + (ProfitText.Length > 0 ? "\n" + ProfitText : "")).Trim();
+    public string ModeHint => (SaleModeHint + (ProfitText.Length > 0 ? "\n" + ProfitText : "") + (BelowCostAskText.Length > 0 ? "\n" + BelowCostAskText : "")).Trim(); // 2026-12-16: у «Склад → Приёмка» вопрос про упаковку — в подсказке (колонка узкая)
 
     /// <summary>Подсказка к ячейке: что с чем сравнивается.</summary>
     public string PurchaseChangeHint
@@ -1914,6 +1914,7 @@ public sealed partial class ReceivingLineVm : INotifyPropertyChanged // 2026-11-
         OnPropertyChanged(nameof(IsChangeDown));
         OnPropertyChanged(nameof(IsChangeSame));
         OnPropertyChanged(nameof(IsBelowCost));
+        NotifyBelowCostAsk(); // 2026-12-16: «закупка за штуку или за упаковку?»
         NotifyView();
     }
 

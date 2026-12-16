@@ -469,6 +469,12 @@ public static class AdvisorStockQuery
 
     private sealed record Row(CatalogProductTileVm Tile, double Qty, double Price, double Cost);
 
+    /// <summary>2026-12-16 (аудит 16.12, дыра 5): одно правило «цена ниже закупки» для списка и для числа в «Требует внимания» владельца: обе цены заданы, продажа меньше закупки.</summary>
+    public static bool IsBelowCost(double price, double cost) => cost > 0 && price > 0 && price < cost;
+
+    /// <summary>Сколько товаров (не услуг) с ценой продажи ниже закупки — число для «Требует внимания»; список — <see cref="Run(Parsed, IReadOnlyList{CatalogProductTileVm}, bool)"/> с <see cref="Kind.BelowCost"/>.</summary>
+    public static int CountBelowCost(IEnumerable<CatalogProductTileVm> tiles) => tiles.Count(t => !t.IsService && IsBelowCost(t.PriceValue, t.PurchasePrice));
+
     /// <summary>Выполнить запрос по каталогу. <paramref name="showMoney"/> — можно ли показывать закупку и стоимость остатка.</summary>
     public static Result? Run(string? question, IReadOnlyList<CatalogProductTileVm> tiles, bool showMoney) =>
         Parse(question) is { } p ? Run(p, tiles, showMoney) : null;
@@ -521,7 +527,7 @@ public static class AdvisorStockQuery
                 found = rows.Where(r => string.IsNullOrWhiteSpace(r.Tile.Category)).OrderBy(r => r.Tile.Title, StringComparer.CurrentCultureIgnoreCase);
                 title = T("Товары без категории", "Категориясыз товарлар", "Products without a category", "Kategorisiz ürünler", "Kategoriyasiz mahsulotlar"); break;
             case Kind.BelowCost:
-                found = rows.Where(r => r.Cost > 0 && r.Price > 0 && r.Price < r.Cost).OrderBy(r => r.Price - r.Cost);
+                found = rows.Where(r => IsBelowCost(r.Price, r.Cost)).OrderBy(r => r.Price - r.Cost);
                 title = T("Цена продажи ниже закупки", "Сатуу баасы сатып алуудан төмөн", "Sale price below purchase price", "Satış fiyatı alışın altında", "Sotuv narxi xariddan past"); break;
             case Kind.DupBarcode:
                 found = rows.Where(r => !string.IsNullOrWhiteSpace(r.Tile.Barcode)).GroupBy(r => r.Tile.Barcode!.Trim()).Where(g => g.Count() > 1).SelectMany(g => g).OrderBy(r => r.Tile.Barcode);

@@ -82,6 +82,38 @@ public sealed partial class AiAdvisorWindow
         return await ShowStockListAsync(parsed, question).ConfigureAwait(true);
     }
 
+    /// <summary>2026-12-16 (аудит 16.12, дыра 5): «Сводка → Требует внимания → Товары ниже закупки»: готовый список, как на вопрос «товары ниже закупки», но без ключа ИИ
+    /// (список строит сама программа). Те же проверки: Нур Советник включён, «Списки склада» разрешены, у пользователя есть доступ к складу.</summary>
+    internal async Task ShowBelowCostListAsync()
+    {
+        if (!AdvisorCapabilities.MasterOn)
+        {
+            AddBubble(AdvisorCapabilities.BlockedText(), fromOwner: false);
+            return;
+        }
+        var question = T("Товары с ценой ниже закупки", "Баасы сатып алуудан төмөн товарлар", "Products priced below purchase", "Fiyatı alışın altındaki ürünler", "Narxi xariddan past mahsulotlar");
+        AddBubble(question, fromOwner: true);
+        if (!Cap("read.stocklists"))
+        {
+            SayDisabled("read.stocklists");
+            return;
+        }
+        if (!CurrentAccess().Products)
+        {
+            AddBubble(NoAccessText(T("складу", "кампага", "the warehouse", "depoya", "omborga"), "Склад"), fromOwner: false);
+            return;
+        }
+        try
+        {
+            await ShowStockListAsync(new AdvisorStockQuery.Parsed(AdvisorStockQuery.Kind.BelowCost), question).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"ИИ-советник: список «ниже закупки» не показан ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
+        ScrollToEnd();
+    }
+
     /// <summary>2026-10-30 (приёмка 1.17.66): список по разобранному запросу; неясная фраза («нулевой» без «остаток / цена», «до 100») —
     /// вопрос «Вы имеете в виду: …?» с кнопками, выбор кнопкой запускает тот же показ уже по выбранному смыслу.</summary>
     private async Task<bool> ShowStockListAsync(AdvisorStockQuery.Parsed parsed, string question)
