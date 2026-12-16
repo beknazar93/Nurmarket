@@ -19,6 +19,41 @@ public partial class UpdatesSettingsView : UserControl
                 AppVersionText.Text = shorter;
         };
         AddGlobalCatalogStatus();
+        AddAutoUpdateToggle();
+    }
+
+    /// <summary>2026-12-16 (аудит 16.12, п. 2.2а): переключатель «Обновлять автоматически» под кнопками обновления (XAML не менялся — строка добавляется в ту же колонку). По умолчанию включён; другие настройки обновление не трогает.</summary>
+    private void AddAutoUpdateToggle()
+    {
+        if (CheckUpdateButton.Parent is not StackPanel host)
+            return;
+        var check = new CheckBox
+        {
+            Content = Tr.T("Обновлять автоматически", "Автоматтык жаңыртуу", "Update automatically", "Otomatik güncelle", "Avtomatik yangilash"),
+            IsChecked = UserPreferences.Instance.AutoUpdateEnabled,
+            FontSize = 13,
+        };
+        check.IsCheckedChanged += (_, _) =>
+        {
+            var on = check.IsChecked == true;
+            if (UserPreferences.Instance.AutoUpdateEnabled == on)
+                return;
+            UserPreferences.Instance.AutoUpdateEnabled = on;
+            UserPreferences.Instance.SaveToDisk();
+        };
+        var hint = new TextBlock
+        {
+            FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Foreground = this.TryFindResource("BrushTextSoft", ActualThemeVariant, out var b) ? b as IBrush : null,
+            Text = Tr.T("Новая версия скачивается в фоне и ставится при выходе из кассы; после закрытия смены касса спросит «Установить сейчас?». Посреди чека обновление не ставится. Все настройки сохраняются.",
+                "Жаңы версия фондо жүктөлөт жана кассадан чыкканда орнотулат; смена жабылгандан кийин касса «Азыр орнотолубу?» деп сурайт. Чектин ортосунда жаңыртуу орнотулбайт. Бардык жөндөөлөр сакталат.",
+                "The new version downloads in the background and installs when you exit the till; after the shift is closed the till asks “Install now?”. It never installs in the middle of a receipt. All settings are kept.",
+                "Yeni sürüm arka planda iner ve kasadan çıkarken kurulur; vardiya kapandıktan sonra kasa «Şimdi yüklensin mi?» diye sorar. Fişin ortasında kurulmaz. Tüm ayarlar korunur.",
+                "Yangi versiya fonda yuklanadi va kassadan chiqqanda o'rnatiladi; smena yopilgandan keyin kassa «Hozir o'rnatilsinmi?» deb so'raydi. Chek o'rtasida o'rnatilmaydi. Barcha sozlamalar saqlanadi."),
+        };
+        var at = Math.Min(host.Children.IndexOf(CheckUpdateButton) + 1, host.Children.Count);
+        host.Children.Insert(at, check);
+        host.Children.Insert(at + 1, hint);
     }
 
     /// <summary>2026-10-27: строка «Справочник: N товаров, обновлён …, добавлено с сервера: M» под номером версии

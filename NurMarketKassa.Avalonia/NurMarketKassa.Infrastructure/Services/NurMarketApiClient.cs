@@ -108,6 +108,13 @@ public sealed partial class NurMarketApiClient : IDisposable
         // 2026-11-06: В3 А5-19 — сервер и поддержка отличают платформу: у Android и Linux после версии добавляется «(android)» / «(linux)»; у Windows заголовок прежний.
         try { _http.DefaultRequestHeaders.TryAddWithoutValidation("X-NurMarket-Client", BuildClientHeader(OperatingSystem.IsAndroid(), OperatingSystem.IsLinux(), AppVersionInfo.CurrentVersionLabel, AppMode.IsOwner)); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { PosLogger.Log($"Заголовок X-NurMarket-Client не добавлен: {ex.GetType().Name}", "WARNING"); }
+        // 2026-12-16: для сервера: список версий касс у владельца (запрос Умару 16.12) — версия сборки и вид программы отдельными заголовками.
+        try
+        {
+            _http.DefaultRequestHeaders.TryAddWithoutValidation("X-App-Version", AppVersionInfo.CurrentVersionLabel);
+            _http.DefaultRequestHeaders.TryAddWithoutValidation("X-App-Kind", AppMode.IsOwner ? "owner" : "kassa");
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { PosLogger.Log($"Заголовки X-App-Version/X-App-Kind не добавлены: {ex.GetType().Name}", "WARNING"); }
         UserPayload = default;
         // 2026-09-29: этим клиентом ServerOutageMonitor проверяет, ожил ли сервер после аварии.
         ServerOutageMonitor.HealthProbe = ProbeServerHealthAsync;

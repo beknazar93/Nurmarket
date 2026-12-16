@@ -55,6 +55,56 @@ public sealed class VelopackUpdateService : IAppUpdateService
 
     public bool HasPendingUpdate => _pendingUpdate != null;
 
+    // 2026-12-16 (аудит 16.12, п. 2.2а, автообновление): скачанное ОБНОВЛЕНИЕ (не откат) помнится отдельно от «ожидающего» пакета: повторная проверка или откат в окне «Обновления» его не затирают.
+    private (UpdateManager Manager, UpdateInfo Update)? _downloaded;
+    private readonly SemaphoreSlim _downloadLock = new(1, 1);
+    private volatile bool _applying;
+
+    public bool SupportsBackgroundInstall => !OperatingSystem.IsAndroid() && GetOrCreateManager() is { IsInstalled: true };
+
+    public bool IsUpdateDownloaded => _downloaded != null;
+
+    public string? DownloadedVersion => _downloaded?.Update.TargetFullRelease.Version.ToString();
+
+    public bool OtherCopyOfAppRunning => OtherCopyOfThisExeRunning();
+
+    /// <summary>Velopack поставит пакет, когда этот процесс завершится, и не станет запускать кассу снова. Вторая копия exe (программа владельца рядом с кассой) — не ставим:
+    /// установщик закрыл бы её посреди работы; обновление подхватится при выходе, когда она одна, или кнопкой.</summary>
+    public bool ScheduleApplyOnExit()
+    {
+        if (_downloaded is not { } d || _applying)
+            return false;
+        if (OtherCopyOfThisExeRunning())
+        {
+            PosLogger.Log("Автообновление: при выходе открыта вторая копия программы — обновление при выходе не запланировано.", "UPDATE");
+            return false;
+        }
+
+        try
+        {
+            d.Manager.WaitExitThenApplyUpdates(d.Update.TargetFullRelease, silent: true, restart: false);
+            PosLogger.Log($"Автообновление: версия {d.Update.TargetFullRelease.Version} будет установлена после выхода (без перезапуска).", "UPDATE");
+            _applying = true;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Автообновление: не удалось запланировать установку при выходе: {ex.GetType().Name}: {ex.Message}", "WARNING");
+            return false;
+        }
+    }
+
+    public void ApplyDownloadedAndRestart()
+    {
+        if (_downloaded is { } d)
+        {
+            _pendingManager = d.Manager;
+            _pendingUpdate = d.Update;
+        }
+
+        ApplyUpdateAndRestart();
+    }
+
     public async Task<AppUpdateCheckResult> CheckAsync(CancellationToken cancellationToken = default)
     {
         var manager = GetOrCreateManager();
@@ -151,7 +201,18 @@ public sealed class VelopackUpdateService : IAppUpdateService
                 "Önce güncellemeleri kontrol edin — indirilecek bir şey yok.",
                 "Avval yangilanishlarni tekshiring — yuklab olinadigan narsa yo'q."));
 
-        await manager.DownloadUpdatesAsync(update, onProgress, cancellationToken).ConfigureAwait(false);
+        // 2026-12-16: фоновая закачка и кнопка в «Обновлениях» не качают один файл одновременно — второй ждёт и находит готовый пакет.
+        await _downloadLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await manager.DownloadUpdatesAsync(update, onProgress, cancellationToken).ConfigureAwait(false);
+            if (!update.IsDowngrade)
+                _downloaded = (manager, update);
+        }
+        finally
+        {
+            _downloadLock.Release();
+        }
     }
 
     public void ApplyUpdateAndRestart()
@@ -184,7 +245,16 @@ public sealed class VelopackUpdateService : IAppUpdateService
         // Не возвращает управление — Velopack сам завершает процесс и запускает новую версию.
         // Программа владельца из общей установки после обновления должна открыться снова владельцем.
         string[] restartArgs = AppMode.IsOwner && !AppMode.IsSeparateOwnerPackage ? ["--owner"] : [];
-        manager.ApplyUpdatesAndRestart(update.TargetFullRelease, restartArgs: restartArgs);
+        _applying = true; // 2026-12-16: выход из процесса теперь не должен ещё раз планировать установку (ScheduleApplyOnExit)
+        try
+        {
+            manager.ApplyUpdatesAndRestart(update.TargetFullRelease, restartArgs: restartArgs);
+        }
+        catch
+        {
+            _applying = false;
+            throw;
+        }
     }
 
     private static bool OtherCopyOfThisExeRunning()

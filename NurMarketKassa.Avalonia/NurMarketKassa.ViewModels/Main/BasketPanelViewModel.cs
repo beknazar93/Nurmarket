@@ -3074,6 +3074,61 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                 }
             }
 
+            // 2026-12-16 (аудит 16.12, дыра 3): сервер отказал «смена не открыта» — продажа НЕ создана. Раньше: ошибка → снова «Оплатить» → открыть смену → платить заново.
+            // Теперь одна кнопка: открываем смену тем же путём, что и перед оплатой (EnsureShiftBeforePayment — сверка с сервером, окно «Открыть смену» с начальной суммой),
+            // и повторяем ТУ ЖЕ оплату тем же запросом (сумма и способ те же). Дубля нет: отказ по существу ничего не создаёт, а тело с новой сменой — новый ключ идемпотентности.
+            // Один раз за оплату. Не открылась смена или кассир отказался — чек остаётся в корзине, дальше обычное сообщение об ошибке.
+            if (!result.IsSuccess && LooksLikeShiftNotOpenError(result.ErrorMessage) && EnsureShiftBeforePayment is { } openShiftAndRetry)
+            {
+                PosLogger.Log("PAY: сервер отказал «смена не открыта» — предложено открыть смену и провести этот же чек.", "PAYMENT");
+                ShiftDesyncDetected?.Invoke(this, EventArgs.Empty); // касса приводит локальную смену в соответствие серверу (откроется заново ниже)
+                if (_checkoutUiFlow != null)
+                {
+                    await _checkoutUiFlow.ClosePaymentProcessingAsync().ConfigureAwait(false);
+                    paymentStatusActive = false;
+                }
+                var openAndPay = await _prompts.ConfirmAsync(
+                    Tr.T("Смена не открыта на сервере — продажа НЕ проведена, чек остался в кассе. Открыть смену и провести этот чек?",
+                        "Смена серверде ачык эмес — сатуу ӨТКӨРҮЛГӨН ЖОК, чек кассада калды. Сменаны ачып, ушул чекти өткөрөлүбү?",
+                        "The shift is not open on the server — the sale was NOT recorded, the receipt is kept in the till. Open the shift and record this receipt?",
+                        "Vardiya sunucuda açık değil — satış KAYDEDİLMEDİ, fiş kasada kaldı. Vardiyayı açıp bu fişi işleyelim mi?",
+                        "Smena serverda ochiq emas — sotuv O'TKAZILMADI, chek kassada qoldi. Smenani ochib, shu chekni o'tkazamizmi?"),
+                    Tr.T("Открыть смену и провести этот чек", "Сменаны ачып, ушул чекти өткөрүү", "Open shift and record this receipt", "Vardiyayı aç ve bu fişi işle", "Smenani ochib, shu chekni o'tkazish"),
+                    Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")).ConfigureAwait(false);
+                if (!openAndPay)
+                {
+                    PosLogger.Log("PAY: кассир отказался открывать смену — чек остался в корзине.", "PAYMENT");
+                    result = PosCheckoutResult.Failed(Tr.T("Оплата не проведена: нет открытой смены. Чек остался в кассе — откройте смену и оплатите ещё раз.",
+                        "Төлөм өткөрүлгөн жок: ачык смена жок. Чек кассада калды — сменаны ачып, кайра төлөңүз.",
+                        "The payment was not made: there is no open shift. The receipt is kept in the till — open the shift and pay again.",
+                        "Ödeme yapılmadı: açık vardiya yok. Fiş kasada kaldı — vardiyayı açıp tekrar ödeyin.",
+                        "To'lov o'tkazilmadi: ochiq smena yo'q. Chek kassada qoldi — smenani ochib, qayta to'lang."));
+                    await ReopenProcessingForResultAsync(totals.TotalDue, paymentWait).ConfigureAwait(false);
+                    paymentStatusActive = _checkoutUiFlow != null;
+                }
+                else if (!await openShiftAndRetry().ConfigureAwait(false))
+                {
+                    PosLogger.Log("PAY: смену открыть не удалось — оплата не повторена, чек остался в корзине.", "PAYMENT");
+                    result = PosCheckoutResult.Failed(Tr.T("Смену открыть не удалось — оплата не проведена. Чек остался в кассе: проверьте связь, откройте смену и оплатите ещё раз.",
+                        "Сменаны ачуу мүмкүн болгон жок — төлөм өткөрүлгөн жок. Чек кассада калды: байланышты текшерип, сменаны ачып, кайра төлөңүз.",
+                        "The shift could not be opened — the payment was not made. The receipt is kept in the till: check the connection, open the shift and pay again.",
+                        "Vardiya açılamadı — ödeme yapılmadı. Fiş kasada kaldı: bağlantıyı kontrol edin, vardiyayı açıp tekrar ödeyin.",
+                        "Smenani ochib bo'lmadi — to'lov o'tkazilmadi. Chek kassada qoldi: aloqani tekshiring, smenani ochib, qayta to'lang."));
+                    await ReopenProcessingForResultAsync(totals.TotalDue, paymentWait).ConfigureAwait(false);
+                    paymentStatusActive = _checkoutUiFlow != null;
+                }
+                else
+                {
+                    PosLogger.Log("PAY: смена открыта — повтор оплаты того же чека (та же сумма и способ).", "PAYMENT");
+                    if (_checkoutUiFlow != null)
+                    {
+                        await _checkoutUiFlow.ShowPaymentProcessingAsync(totals.TotalDue, paymentWait.Snapshot).ConfigureAwait(false);
+                        paymentStatusActive = true;
+                    }
+                    result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
+                }
+            }
+
             if (!result.IsSuccess)
             {
                 var error = string.IsNullOrWhiteSpace(result.ErrorMessage)
@@ -3421,19 +3476,17 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>2026-12-16 (дыра 3): окно «Проводим оплату…» закрыто ради вопроса «открыть смену?»; перед показом ошибки открываем его снова — окно результата показывается в нём
+    /// (без окна ShowPaymentResultAsync ничего не показывает и кассир не увидит причину).</summary>
+    private async Task ReopenProcessingForResultAsync(double totalDue, PaymentWaitState wait)
+    {
+        if (_checkoutUiFlow != null)
+            await _checkoutUiFlow.ShowPaymentProcessingAsync(totalDue, wait.Snapshot).ConfigureAwait(false);
+    }
+
     /// <summary>Отличает отказ сервера "смена не открыта" от прочих ошибок оплаты (нехватка
-    /// наличных, сбой сети и т.п.) по тексту ответа — отдельного кода ошибки сервер не отдаёт.</summary>
-    private static bool LooksLikeShiftNotOpenError(string? error) =>
-        !string.IsNullOrWhiteSpace(error) &&
-        // 2026-11-01 (К-14, контрольный аудит): отказы «смена закрыта» / shift_closed / shift_not_owned / shift_required тоже запускают сверку смены с сервером.
-        (error.Contains("shift_closed", StringComparison.OrdinalIgnoreCase)
-         || error.Contains("shift_not_owned", StringComparison.OrdinalIgnoreCase)
-         || error.Contains("shift_required", StringComparison.OrdinalIgnoreCase)
-         || (error.Contains("смен", StringComparison.OrdinalIgnoreCase) &&
-             (error.Contains("не открыт", StringComparison.OrdinalIgnoreCase)
-              || error.Contains("откройте смену", StringComparison.OrdinalIgnoreCase)
-              || error.Contains("закрыта", StringComparison.OrdinalIgnoreCase)
-              || error.Contains("принадлежит другому", StringComparison.OrdinalIgnoreCase))));
+    /// наличных, сбой сети и т.п.) по тексту ответа или по коду shift_not_open — логика в ShiftRefusal (2026-12-16: вынесена для тестов, добавлен код).</summary>
+    internal static bool LooksLikeShiftNotOpenError(string? error) => ShiftRefusal.LooksLikeShiftNotOpen(error);
 
     /// <summary>
     /// Вызывается из MainWindow.Dialogs.cs (TryReplenishStockForOverrideAsync) после того, как

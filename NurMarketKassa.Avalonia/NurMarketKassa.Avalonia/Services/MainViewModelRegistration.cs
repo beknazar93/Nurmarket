@@ -138,7 +138,8 @@ internal static class MainViewModelRegistration
             main = new MainWindowViewModel(
                 toolbar, catalog, basket, sideMenu, session,
                 sp.GetService<IUpdateCheckService>(),
-                sp.GetService<AppSettings>());
+                sp.GetService<AppSettings>(),
+                sp.GetService<AutoUpdateCoordinator>());
             return main;
         });
     }

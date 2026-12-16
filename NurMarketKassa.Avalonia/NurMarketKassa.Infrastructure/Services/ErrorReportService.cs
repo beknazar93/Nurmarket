@@ -73,6 +73,8 @@ public static class ErrorReportService
         }
 
         var payFailed = message.Contains("PAY failed", StringComparison.OrdinalIgnoreCase);
+        // 2026-12-16 (аудит 16.12, п. 2.3): обычные ошибки и предупреждения не уходят по одной, а считаются в суточную сводку (ErrorDigest) — один отчёт уровня info раз в сутки.
+        try { ErrorDigest.Default.Record(level, category, message); } catch { /* сводка не должна ломать программу */ }
         // 2026-12-16 (владелец: «не отправляй все, а только критические»): на сервер уходят только падения и критические сбои.
         // Ошибки вроде «Смена не открыта», «цена ниже закупки», «нет связи» — подсказки кассиру, они остаются в журнале на ПК.
         // 2026-12-16 (после аудита): сбой оплаты — это деньги, считаем его критическим и отправляем по-прежнему.
@@ -124,6 +126,7 @@ public static class ErrorReportService
 
     public static async Task FlushAsync()
     {
+        try { ErrorDigest.Default.SaveIfDirty(); } catch { /* счётчики сводки — не критично */ }
         if (_unsupported || Sender is null || Interlocked.Exchange(ref _sending, 1) == 1)
             return;
         try
@@ -174,6 +177,9 @@ public static class ErrorReportService
                 }
                 PosLogger.Log($"Отчёты об ошибках: отправлено в поддержку {batch.Count}.", "SYNC");
             }
+
+            // 2026-12-16 (аудит 16.12, п. 2.3): суточная сводка обычных ошибок — раз в 24 ч, после успешной отправки счётчики обнуляются.
+            await SendDigestIfDueAsync().ConfigureAwait(false);
         }
         catch (ApiException ex) when (ex.StatusCode == 404)
         {
@@ -191,7 +197,47 @@ public static class ErrorReportService
         }
     }
 
+    /// <summary>2026-12-16: отправить суточную сводку, если пора (ErrorDigest.TakeDue); тем же POST api/support/error-reports/, level "info", без журнала и стека. Не вышло — повтор не раньше чем через час.</summary>
+    private static async Task SendDigestIfDueAsync()
+    {
+        var digest = ErrorDigest.Default.TakeDue(AppVersion);
+        if (digest is null || Sender is null)
+            return;
+        var body = new Dictionary<string, object?>
+        {
+            ["reports"] = new List<Dictionary<string, object?>>
+            {
+                new()
+                {
+                    ["client_report_id"] = digest.ClientReportId,
+                    ["app"] = AppMode.IsOwner ? "owner" : "kassa",
+                    ["version"] = AppVersion,
+                    ["os"] = RuntimeInformation.OSDescription,
+                    ["device_id"] = LanSyncService.DeviceId,
+                    ["company_id"] = CompanyInfoService.LastCompany?.Id,
+                    ["company_name"] = CompanyInfoService.LastCompany?.Name,
+                    ["plan"] = CompanyInfoService.LastCompany?.SubscriptionPlanName,
+                    ["level"] = "info",
+                    ["category"] = "other",
+                    ["fingerprint"] = "daily-digest",
+                    ["message"] = digest.Message.Length > 1000 ? digest.Message[..1000] : digest.Message,
+                    ["stack"] = null,
+                    ["context"] = new List<string>(),
+                    ["count"] = digest.Total,
+                    ["first_at"] = digest.FirstAt.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
+                    ["last_at"] = digest.LastAt.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
+                },
+            },
+        };
+        await Sender(body).ConfigureAwait(false);
+        ErrorDigest.Default.MarkSent();
+        PosLogger.Log($"Отчёты об ошибках: суточная сводка отправлена ({digest.Total} ошибок).", "SYNC");
+    }
+
     private static string AppVersion => AppVersionInfo.CurrentVersion.ToString(3); // 2026-12-05: и на Android версия программы, а не 1.0.0
+
+    /// <summary>2026-12-16: та же категория для суточной сводки (ErrorDigest).</summary>
+    internal static string MapCategoryForDigest(string category, string message, bool payFailed) => MapCategory(category, message, payFailed);
 
     /// <summary>Раздел журнала → категория отчёта из ТЗ (payment, shift, print, …).</summary>
     private static string MapCategory(string category, string message, bool payFailed)

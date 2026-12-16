@@ -16,6 +16,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
     private bool _isSideMenuOpen;
     private readonly IUpdateCheckService? _updateCheck;
     private readonly UpdateSettings? _updateSettings;
+    private readonly AutoUpdateCoordinator? _autoUpdate;
+    private bool _lastShiftOpen;
 
     public MainWindowViewModel(
         MainToolbarViewModel toolbar,
@@ -24,7 +26,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         SideMenuViewModel sideMenu,
         IAppSession session,
         IUpdateCheckService? updateCheck = null,
-        AppSettings? appSettings = null)
+        AppSettings? appSettings = null,
+        AutoUpdateCoordinator? autoUpdate = null)
     {
         Toolbar = toolbar;
         Catalog = catalog;
@@ -33,6 +36,25 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         _session = session;
         _updateCheck = updateCheck;
         _updateSettings = appSettings?.Updates;
+        _autoUpdate = autoUpdate;
+        if (autoUpdate is not null)
+        {
+            // 2026-12-16 (автообновление): «чек не пуст» берём из корзины; закрытие смены — переход «открыта → закрыта» в состоянии шапки.
+            autoUpdate.CartBusy = () => Basket.HasItems || Basket.IsBusy;
+            _lastShiftOpen = session.IsShiftOpen;
+            Toolbar.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(MainToolbarViewModel.CanOpenShift))
+                    return;
+                var open = _session.IsShiftOpen;
+                var wasOpen = _lastShiftOpen;
+                _lastShiftOpen = open;
+                if (wasOpen && !open)
+                    _autoUpdate?.RequestOfferAfterShiftClose();
+            };
+            if (autoUpdate.IsDownloaded && autoUpdate.DownloadedVersion is { } ready)
+                Toolbar.SetUpdateReady(ready);
+        }
         // 2026-10-28: кнопка «Обновить» во всех видах кассы — недоступна, пока каталог и так грузится.
         RefreshAllCommand = new AsyncRelayCommand(RefreshAllAsync, () => !Catalog.IsLoading);
         Catalog.PropertyChanged += (_, e) =>
@@ -253,6 +275,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
                 PosLogger.Log(
                     $"Update check: newer version available {result.CurrentVersion} -> {result.LatestVersion}",
                     "UPDATE");
+                _ = DownloadUpdateInBackgroundAsync(result.LatestVersion!);
             }
             else if (result.IsConfigured)
             {
@@ -264,6 +287,22 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             PosLogger.Log($"Startup update check failed: {ex}", "WARNING");
+        }
+    }
+
+    /// <summary>2026-12-16 (автообновление): тихо скачать найденную версию; готово — значок меняется на «установить». Окон нет, ошибки — только в журнал.</summary>
+    private async Task DownloadUpdateInBackgroundAsync(string version)
+    {
+        if (_autoUpdate is null)
+            return;
+        try
+        {
+            if (await _autoUpdate.EnsureDownloadedAsync(version).ConfigureAwait(true) && _autoUpdate.DownloadedVersion is { } ready)
+                Toolbar.SetUpdateReady(ready);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Автообновление: фоновое скачивание — {ex.Message}", "WARNING");
         }
     }
 

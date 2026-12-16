@@ -2520,6 +2520,10 @@ public partial class MainWindow : Window
     /// системном браузере в обход этого экрана (см. MainToolbarViewModel.SetUpdateAvailable).</summary>
     internal void NavigateSettingsUpdates()
     {
+        // 2026-12-16 (автообновление): значок без права на Настройки — обновление настроек не меняет: скачано → «Установить сейчас?», не скачано → качаем в фоне.
+        // Право на Настройки нужно только для перехода в сами Настройки (запасной путь: Linux-архив, запуск из папки).
+        if (AutoUpdateUi.HandleBadgeClick(this, version => _viewModel.Toolbar.SetUpdateReady(version)))
+            return;
         if (!Authorize(PosPermissions.ViewSettings))
             return;
         _viewModel.CloseSideMenu();

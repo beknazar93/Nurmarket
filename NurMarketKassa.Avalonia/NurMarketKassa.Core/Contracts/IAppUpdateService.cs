@@ -36,6 +36,27 @@ public interface IAppUpdateService
     /// чтобы было видно, что реально было в той версии. Null, если получить не удалось
     /// (нет сети, версии нет на GitHub и т.п.) — откат в этом случае всё равно возможен.</summary>
     Task<string?> GetReleaseNotesAsync(string version, CancellationToken cancellationToken = default);
+
+    // 2026-12-16 (аудит 16.12, п. 2.2а, автообновление): методы по умолчанию — Android и поддельные службы в тестах остаются прежними (фонового обновления у них нет).
+
+    /// <summary>Можно ли тихо скачать и поставить обновление без участия кассира: только установленная копия Windows (Velopack). Android, Linux-архив и запуск из папки — нет.</summary>
+    bool SupportsBackgroundInstall => false;
+
+    /// <summary>Обновление (не откат) скачано и лежит в папке пакетов — готово к установке.</summary>
+    bool IsUpdateDownloaded => false;
+
+    /// <summary>Версия скачанного обновления; null — ничего не скачано.</summary>
+    string? DownloadedVersion => null;
+
+    /// <summary>Запущена ли на этом компьютере ещё одна копия того же exe (касса + программа владельца): установщик Velopack закрывает все процессы из папки программы.</summary>
+    bool OtherCopyOfAppRunning => false;
+
+    /// <summary>Поставить скачанное обновление ПОСЛЕ выхода из программы и НЕ запускать её снова (закрыли — значит закрыли). Вызывается при штатном выходе.
+    /// false — ничего не запланировано (нечего ставить, есть вторая копия, обновление уже ставится).</summary>
+    bool ScheduleApplyOnExit() => false;
+
+    /// <summary>Как <see cref="ApplyUpdateAndRestart"/>, но именно скачанное обновление (а не последнее подготовленное, например откат).</summary>
+    void ApplyDownloadedAndRestart() => ApplyUpdateAndRestart();
 }
 
 /// <param name="TestingVersion">Более новая версия, которая пока в тестировании (pre-release на

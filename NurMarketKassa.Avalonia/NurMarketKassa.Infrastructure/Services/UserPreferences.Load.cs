@@ -436,6 +436,8 @@ public sealed partial class UserPreferences
                 p.MarketplaceWebUrl = MarketplaceWebLink.MigrateSaved(fromFile.MarketplaceWebUrl); // 2026-11-06: адрес Маркетплейса на сайте; 2026-11-19: старый /crm/marketplace → /marketplace
             if (fromFile.AutoInstallPurchasedThemes is not null)
                 p.AutoInstallPurchasedThemes = fromFile.AutoInstallPurchasedThemes.Value;
+            if (fromFile.AutoUpdateEnabled is not null)
+                p.AutoUpdateEnabled = fromFile.AutoUpdateEnabled.Value; // 2026-12-16: нет поля в старом файле — остаётся ВКЛ
             if (fromFile.Language is not null)
                 p.Language = fromFile.Language.Value;
             p.AiLanguageOverride = fromFile.AiLanguageOverride; // 2026-11-05

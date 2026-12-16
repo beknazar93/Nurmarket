@@ -22,7 +22,7 @@ public static class CompanyScopedSettings
         "TouchMode", // 2026-11-29: «Сенсорный режим» — свойство этого экрана/ПК, а не компании
         "Language", "PostgreSqlConnectionStringEncrypted",
         "ModalBackgroundBlur", "WindowsRenderMode", "WeakPcHintShown", // 2026-11-11: размытие под модалками и режим отрисовки — свойства этого ПК
-        "MarketplaceWebUrl", "AutoInstallPurchasedThemes", // 2026-11-06: настройки этого компьютера (адрес Маркетплейса на сайте, автоустановка купленных тем)
+        "MarketplaceWebUrl", "AutoInstallPurchasedThemes", "AutoUpdateEnabled" /* 2026-12-16: настройка этого ПК */, // 2026-11-06: настройки этого компьютера (адрес Маркетплейса на сайте, автоустановка купленных тем)
         "AutonomousModeActivated", "AutonomousModeActivationKey", "AutonomousAutoResume", "PreserveCatalogOnNextAutonomousLogin",
         // 2026-11-11: вычисляемое свойство (правила весовых штрихкодов для облака) — сами поля правил сбрасываются по одному, как остальные правила магазина.
         "ScaleBarcodeRulesShared",

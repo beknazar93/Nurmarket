@@ -11,6 +11,7 @@
 /// кыргызским, а сами пункты русскими.</summary>
 public static class AppChangelog
 {
+    // 2026-12-16: 1.18.9 — списки Latest* заменены: автообновление, «Открыть смену и провести этот чек», суточная сводка ошибок; AndroidLatest* не менялись.
     // 2026-12-16: 1.18.8 (исправление) — списки Latest* заменены: касса не закрывается при запуске (двойной щелчок по ярлыку), в техподдержку только критические ошибки; AndroidLatest* не менялись — Android в выпуск не входит.
     // 2026-12-13: из Latest* 1.18.7 убраны упоминания Android — касса для Android в этот выпуск не входит (терминалы — мобильная программа).
     // 2026-12-13: к 1.18.7 — ещё 2 пункта в конце всех Latest* (купоны, учёт мяса по тушам); AndroidLatest* не менялись.
@@ -57,32 +58,37 @@ public static class AppChangelog
     // процент бонусов, настройки без повторов, остаток публикаций витрины, подписи по виду магазина); в AndroidLatest* — 5 общих.
     public static readonly string[] Latest =
     [
-        "Касса больше не закрывается при запуске: Исправлено закрытие кассы сразу после запуска, если ярлык нажимали два раза подряд.",
-        "В техподдержку уходят только серьёзные ошибки: Подсказки кассиру («Смена не открыта», «Нет связи», «Цена ниже закупки») остаются в журнале на компьютере и больше не отправляются в техподдержку.",
+        "Обновления ставятся сами (Windows): Касса скачивает новую версию в фоне и устанавливает её при выходе или после закрытия смены — никогда посреди чека. Кассиру не нужно право на настройки. Выключается в Настройки → Обновления.",
+        "«Смена не открыта» — одной кнопкой: Если при оплате оказалось, что смена закрыта, касса предложит «Открыть смену и провести этот чек» — чек не теряется и не проводится дважды.",
+        "Меньше лишних сообщений в техподдержку: Раз в сутки уходит короткая сводка ошибок (только какие и сколько, без сумм и телефонов).",
     ];
 
     public static readonly string[] LatestKy =
     [
-        "Касса ишке киргизгенде жабылбайт: Белгини эки жолу катары менен басканда касса ишке кирээри менен жабылып калышы оңдолду.",
-        "Техколдоого олуттуу каталар гана жөнөтүлөт: Кассирге кеңештер («Смена ачылган эмес», «Байланыш жок», «Баа сатып алуу баасынан төмөн») компьютердеги журналда калат жана техколдоого жөнөтүлбөйт.",
+        "Жаңыртуулар өзү орнотулат (Windows): Касса жаңы версияны фондо жүктөп, чыкканда же смена жабылгандан кийин орнотот — чектин ортосунда эч качан. Кассирге жөндөөлөргө укук керек эмес. Жөндөөлөр → Жаңыртуулар бөлүмүндө өчүрүлөт.",
+        "«Смена ачылган эмес» — бир баскыч менен: Төлөмдө смена жабык болуп чыкса, касса «Сменаны ачып, ушул чекти өткөрүү» сунуштайт — чек жоголбойт жана эки жолу өткөрүлбөйт.",
+        "Техколдоого ашыкча билдирүүлөр азыраак: Күнүнө бир жолу каталардын кыскача жыйынтыгы жөнөтүлөт (кайсы жана канча гана, суммасыз жана телефонсуз).",
     ];
 
     public static readonly string[] LatestEn =
     [
-        "The till no longer closes at startup: Fixed the till closing right after start when the shortcut was clicked twice in a row.",
-        "Only serious errors go to support: Cashier hints (“Shift is not open”, “No connection”, “Price below cost”) stay in the log on the computer and are no longer sent to support.",
+        "Updates install by themselves (Windows): The till downloads the new version in the background and installs it on exit or after the shift is closed — never in the middle of a receipt. The cashier does not need the settings permission. Turn it off in Settings → Updates.",
+        "“Shift is not open” — one button: If at payment the shift turns out to be closed, the till offers “Open shift and record this receipt” — the receipt is not lost and is not recorded twice.",
+        "Fewer extra messages to support: Once a day a short error summary is sent (only which errors and how many, without amounts or phone numbers).",
     ];
 
     public static readonly string[] LatestTr =
     [
-        "Kasa açılışta artık kapanmıyor: Kısayola art arda iki kez tıklandığında kasanın açılır açılmaz kapanması düzeltildi.",
-        "Desteğe yalnızca ciddi hatalar gider: Kasiyer ipuçları («Vardiya açık değil», «Bağlantı yok», «Fiyat alış fiyatının altında») bilgisayardaki günlükte kalır ve artık desteğe gönderilmez.",
+        "Güncellemeler kendiliğinden kurulur (Windows): Kasa yeni sürümü arka planda indirir ve çıkışta ya da vardiya kapandıktan sonra kurar — asla fişin ortasında değil. Kasiyerin ayarlar yetkisine ihtiyacı yoktur. Ayarlar → Güncellemeler'den kapatılır.",
+        "«Vardiya açık değil» — tek düğmeyle: Ödemede vardiyanın kapalı olduğu anlaşılırsa kasa «Vardiyayı aç ve bu fişi işle» önerir — fiş kaybolmaz ve iki kez işlenmez.",
+        "Desteğe daha az gereksiz mesaj: Günde bir kez kısa bir hata özeti gönderilir (yalnızca hangi hatalar ve kaç tane; tutar ve telefon olmadan).",
     ];
 
     public static readonly string[] LatestUz =
     [
-        "Kassa ishga tushganda endi yopilmaydi: Yorliq ketma-ket ikki marta bosilganda kassaning ishga tushishi bilan yopilib qolishi tuzatildi.",
-        "Qo'llab-quvvatlashga faqat jiddiy xatolar yuboriladi: Kassirga maslahatlar («Smena ochilmagan», «Aloqa yo'q», «Narx xarid narxidan past») kompyuterdagi jurnalda qoladi va endi qo'llab-quvvatlashga yuborilmaydi.",
+        "Yangilanishlar o'zi o'rnatiladi (Windows): Kassa yangi versiyani fonda yuklab oladi va chiqishda yoki smena yopilgandan keyin o'rnatadi — hech qachon chek o'rtasida emas. Kassirga sozlamalar huquqi kerak emas. Sozlamalar → Yangilanishlar bo'limida o'chiriladi.",
+        "«Smena ochilmagan» — bitta tugma bilan: To'lovda smena yopiq bo'lib chiqsa, kassa «Smenani ochib, shu chekni o'tkazish»ni taklif qiladi — chek yo'qolmaydi va ikki marta o'tkazilmaydi.",
+        "Qo'llab-quvvatlashga ortiqcha xabarlar kamroq: Kuniga bir marta xatolarning qisqa xulosasi yuboriladi (faqat qaysi va nechta; summa va telefonsiz).",
     ];
 
     // 2026-10-05, владелец: «описание андройд выводи на андройд … не смешивай описание». На Android окно

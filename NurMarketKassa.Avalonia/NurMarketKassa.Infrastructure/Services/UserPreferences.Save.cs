@@ -151,6 +151,7 @@ public sealed partial class UserPreferences
                 BarcodePrintListView = BarcodePrintListView, // 2026-11-22
                 MarketplaceWebUrl = MarketplaceWebUrl, // 2026-11-06
                 AutoInstallPurchasedThemes = AutoInstallPurchasedThemes,
+                AutoUpdateEnabled = AutoUpdateEnabled, // 2026-12-16
                 Language = Language,
                 AiLanguageOverride = AiLanguageOverride, // 2026-11-05
                 PreferredCashboxId = PreferredCashboxId,
@@ -577,6 +578,7 @@ public sealed partial class UserPreferences
         public bool? BarcodePrintListView { get; set; } // 2026-11-22
         public string? MarketplaceWebUrl { get; set; } // 2026-11-06
         public bool? AutoInstallPurchasedThemes { get; set; }
+        public bool? AutoUpdateEnabled { get; set; } // 2026-12-16
         public AppLanguage? Language { get; set; }
         public AppLanguage? AiLanguageOverride { get; set; } // 2026-11-05: язык ИИ по команде пользователя (null — как интерфейс)
         public string? PreferredCashboxId { get; set; }

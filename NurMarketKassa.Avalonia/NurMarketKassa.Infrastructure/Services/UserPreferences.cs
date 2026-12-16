@@ -1092,6 +1092,9 @@ public sealed partial class UserPreferences
     public string MarketplaceWebUrl { get; set; } = MarketplaceWebLink.DefaultUrl;
     /// <summary>2026-11-06: «Устанавливать купленные темы автоматически» — темы, купленные на сайте, сами скачиваются в программу после проверки покупок. По умолчанию включено.</summary>
     public bool AutoInstallPurchasedThemes { get; set; } = true;
+    /// <summary>2026-12-16 (аудит 16.12, п. 2.2а): «Обновлять автоматически» — новая версия тихо скачивается в фоне и ставится при выходе из кассы или по вопросу после закрытия смены. По умолчанию ВКЛ
+    /// (в старых настройках без поля тоже включено); настройка этого ПК, при смене компании не сбрасывается.</summary>
+    public bool AutoUpdateEnabled { get; set; } = true;
     /// <summary>Язык интерфейса (пока только экран кассира).</summary>
     public AppLanguage Language { get; set; } = AppLanguage.Russian;
     /// <summary>2026-11-05 (жалоба «ИИ сам уходит на узбекский/турецкий»; просьба владельца «кыргызча жооп бер»): язык, на котором говорит и пишет ИИ-советник.

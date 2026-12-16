@@ -38,6 +38,7 @@ internal static class AvaloniaHostServiceRegistration
             services.AddSingleton(_ => platformUpdates());
         else
             services.AddSingleton<IAppUpdateService, VelopackUpdateService>();
+        services.AddSingleton<AutoUpdateCoordinator>(); // 2026-12-16: автообновление (фоновая закачка, установка при выходе / после смены)
         services.AddSingleton(_ => DatabaseService.Instance);
         services.AddSingleton<ILocalAccountsStore, LocalAccountsManager>();
         services.AddSingleton<IConnectivityService, ConnectivityService>();

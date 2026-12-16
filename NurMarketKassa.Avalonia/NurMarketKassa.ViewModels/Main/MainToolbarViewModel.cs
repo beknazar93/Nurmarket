@@ -110,6 +110,23 @@ public sealed class MainToolbarViewModel : ViewModelBase
         HasUpdateAvailable = true;
     }
 
+    private bool _isUpdateReady;
+
+    /// <summary>2026-12-16 (автообновление): пакет скачан — значок говорит «готова», нажатие предлагает «Установить сейчас?».</summary>
+    public bool IsUpdateReady
+    {
+        get => _isUpdateReady;
+        private set => SetProperty(ref _isUpdateReady, value);
+    }
+
+    public void SetUpdateReady(string version)
+    {
+        UpdateNoticeText = Tr.T($"Версия {version} готова — установить", $"{version} версиясы даяр — орнотуу",
+            $"Version {version} is ready — install", $"{version} sürümü hazır — yükle", $"{version} versiyasi tayyor — o'rnatish");
+        IsUpdateReady = true;
+        HasUpdateAvailable = true;
+    }
+
     public void RefreshUserTitle()
     {
         UserTitle = string.IsNullOrWhiteSpace(_session.PosCashboxDisplayName)

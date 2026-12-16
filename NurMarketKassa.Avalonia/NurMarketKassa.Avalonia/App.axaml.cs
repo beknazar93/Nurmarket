@@ -492,8 +492,13 @@ public partial class App : Application
                 catch { /* процесс уже завершается — логировать некуда */ }
             };
 
+            // 2026-12-16 (автообновление): вопрос «Установить сейчас?» после закрытия смены.
+            AutoUpdateUi.Install(AppHost?.Services.GetService<AutoUpdateCoordinator>());
             desktop.Exit += (_, _) =>
             {
+                // 2026-12-16 (автообновление): скачанное обновление ставится после выхода, касса сама не запускается. Не бросает.
+                try { AppHost?.Services.GetService<AutoUpdateCoordinator>()?.ScheduleInstallOnExit(); }
+                catch { /* выход не должен зависеть от обновления */ }
                 ShutdownCts.Cancel();
                 try { NurMarketKassa.Services.CartRemovalLogStore.FlushAsync().Wait(TimeSpan.FromSeconds(2)); }
                 catch { /* журнал удалений не должен мешать выходу */ }

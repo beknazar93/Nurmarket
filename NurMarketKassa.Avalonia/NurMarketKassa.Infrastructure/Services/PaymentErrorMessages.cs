@@ -72,6 +72,10 @@ public static class PaymentErrorMessages
             if (BazaarCurrencies.ServerErrorText(ServerErrorCodes.Code(api)) is { } currencyText)
                 return currencyText;
 
+            // 2026-12-16 (аудит 16.12, дыра 3): сервер отказал кодом shift_not_open — понятный текст; окно кассы по нему же предложит открыть смену и провести чек (ShiftRefusal).
+            if (ShiftRefusal.IsShiftNotOpenCode(api))
+                return ShiftRefusal.ShiftNotOpenText;
+
             if (LooksLikeDiscountError(api.Message))
                 return DiscountFailure;
 
