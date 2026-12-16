@@ -14,6 +14,7 @@ import 'core/sync/account_switch.dart';
 import 'core/sync/outbox_meta.dart';
 import 'core/tester/tester_mode.dart' show AppBuild;
 import 'core/util/audit.dart';
+import 'core/util/error_reporter.dart';
 import 'core/util/numeric_focus.dart';
 import 'core/util/photo_cache.dart';
 
@@ -25,11 +26,13 @@ Future<void> main() async {
   // необработанная ошибка Dart пишутся в журнал приложения («Журнал действий», вид «Сбой»); приложение продолжает работать.
   final defaultOnError = FlutterError.onError;
   FlutterError.onError = (details) {
-    Audit.log('error', _short('${details.exceptionAsString()} · ${details.stack?.toString().split('\n').take(3).join(' | ') ?? ''}'));
+    Audit.log('error', _short('${details.exceptionAsString()} · ${details.stack?.toString().split('\n').take(3).join(' | ') ?? ''}'), countAsMinor: false);
+    if (!details.silent) ErrorReporter.crash(details.exception, details.stack); // 2026-12-16 (аудит 16.12, дыра 12): падение уходит и на сервер
     defaultOnError?.call(details);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    Audit.log('error', _short('$error · ${stack.toString().split('\n').take(3).join(' | ')}'));
+    Audit.log('error', _short('$error · ${stack.toString().split('\n').take(3).join(' | ')}'), countAsMinor: false);
+    ErrorReporter.crash(error, stack);
     return true;
   };
   // 2026-10-30 (оптимизация): кэш декодированных картинок в памяти 60 МБ вместо 100 МБ по умолчанию — на телефонах с 2–3 ГБ ОЗУ
@@ -54,6 +57,14 @@ Future<void> main() async {
   // 2026-12-13: льгота 30 дней по тарифам — действующим считается вход, что был на телефоне до этого запуска (сохранённый вход или прошлый владелец данных)
   await TariffGrace.bootstrap(db, signedInOwners: [OutboxMeta.ownerOf(restored), (await db.getSetting(AccountSwitch.lastOwnerKey)) ?? '']);
   TariffGrace.owner = OutboxMeta.ownerOf(restored);
+  // 2026-12-16 (аудит 16.12, дыры 12–13): отчёты о падениях и суточная сводка уходят на сервер поддержки (как у кассы); вход уже восстановлен
+  final api = container.read(apiProvider);
+  ErrorReporter(
+    send: (body) => api.post(ErrorReporter.path, body: body),
+    canSend: () => api.session != null,
+    version: AppBuild.version,
+    os: ErrorReporter.osDescription(),
+  ).start();
   runApp(
     UncontrolledProviderScope(
       container: container,

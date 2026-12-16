@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/api/api_client.dart';
 import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/util/audit.dart';
 import '../../l10n/app_localizations.dart';
 import '../../core/util/ui.dart';
 import 'billing.dart';
@@ -177,8 +178,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
       final merged = fresh.copyWith(qrImage: cur.qrImage, qrLink: cur.qrLink);
       setState(() => _invoice = _keepLines(cur, merged));
       _applyStatus(_invoice!);
-    } catch (_) {
+    } catch (e) {
       // связь пропала — следующий опрос через 3 секунды; счёт остаётся
+      Audit.logThrottled('billing.poll', 'billing: SubscriptionScreen._pollOnce: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; опрос каждые 3 с — запись не чаще раза в минуту
     } finally {
       _polling = false;
     }
@@ -242,8 +244,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
       try {
         final cfg = await _repo.config(lang: _lang());
         if (mounted) setState(() => _validUntil = cfg.validUntil ?? _validUntil);
-      } catch (_) {
+      } catch (e) {
         // дата подтянется при следующем открытии экрана
+        Audit.log('error', 'billing: SubscriptionScreen.validUntil: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       }
     }
     unawaited(ref.read(marketplaceProvider.notifier).load()); // тариф и модули компании могли измениться
@@ -255,8 +258,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     _stopTimers();
     try {
       await _repo.cancel(inv.id);
-    } catch (_) {
+    } catch (e) {
       // счёт уже оплачен или обрабатывается — экран покажет результат опросом ниже
+      Audit.log('error', 'billing: SubscriptionScreen.cancel: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
     }
     if (!mounted) return;
     setState(() {

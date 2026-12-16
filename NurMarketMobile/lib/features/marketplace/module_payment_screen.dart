@@ -12,6 +12,7 @@ import '../../core/modules/func_modules.dart';
 import '../../core/providers.dart';
 import '../../core/sync/outbox_meta.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/util/audit.dart';
 import '../../core/util/ui.dart';
 import '../../l10n/app_localizations.dart';
 import 'billing.dart';
@@ -237,8 +238,9 @@ class _ModulePaymentScreenState extends ConsumerState<ModulePaymentScreen> with 
       final merged = _merge(cur, fresh);
       setState(() => _invoice = merged);
       _applyStatus(merged);
-    } catch (_) {
+    } catch (e) {
       // связь пропала — следующий опрос через 3 секунды; счёт остаётся
+      Audit.logThrottled('billing.poll', 'billing: ModulePaymentScreen._pollOnce: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; опрос каждые 3 с — запись не чаще раза в минуту
     } finally {
       _polling = false;
     }
@@ -317,8 +319,9 @@ class _ModulePaymentScreenState extends ConsumerState<ModulePaymentScreen> with 
           await _onPaid(_merge(old, fresh));
           return;
         }
-      } catch (_) {
+      } catch (e) {
         // не удалось проверить — продолжаем: сервер при создании сам не даст лишнего
+        Audit.log('error', 'billing: ModulePaymentScreen._newQr: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       }
     }
     await _forget();

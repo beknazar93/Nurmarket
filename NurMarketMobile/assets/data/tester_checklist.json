@@ -6502,6 +6502,43 @@
           "«Klassika 58×38»ni tanlab, 58×38 yorliq printerida chop eting: yorliq bitta yorliqqa to'liq sig'adi."
         ]
       }
+    },
+    {
+      "id": "1.18.33/error-reports",
+      "version": "1.18.33",
+      "area": "other",
+      "severity": "minor",
+      "title": {
+        "ru": "Сбои отправляются в техподдержку",
+        "ky": "Кыйроолор техколдоого жөнөтүлөт",
+        "en": "Crashes are sent to support",
+        "tr": "Çökmeler desteğe gönderilir",
+        "uz": "Nosozliklar qo'llab-quvvatlashga yuboriladi"
+      },
+      "changed": {
+        "ru": "Падения программы уходят в техподдержку, раз в сутки — короткая сводка ошибок (без сумм и телефонов). Ошибки в оплате и синхронизации пишутся в журнал.",
+        "ky": "Программанын кыйроолору техколдоого кетет, күнүнө бир жолу — каталардын кыскача жыйынтыгы (суммасыз жана телефонсуз). Төлөм жана шайкештирүү каталары журналга жазылат.",
+        "en": "App crashes go to support, once a day a short error summary (no amounts or phones). Payment and sync errors are written to the log.",
+        "tr": "Uygulama çökmeleri desteğe gider, günde bir kez kısa hata özeti (tutar ve telefon olmadan). Ödeme ve eşitleme hataları günlüğe yazılır.",
+        "uz": "Dastur nosozliklari qo'llab-quvvatlashga yuboriladi, kuniga bir marta qisqa xatolar xulosasi (summa va telefonsiz). To'lov va sinxronlash xatolari jurnalga yoziladi."
+      },
+      "steps": {
+        "ru": [
+          "Поработайте как обычно: продажа, оплата, синхронизация — всё работает как раньше, без новых окон."
+        ],
+        "ky": [
+          "Адаттагыдай иштеңиз: сатуу, төлөм, шайкештирүү — баары мурдагыдай, жаңы терезелерсиз иштейт."
+        ],
+        "en": [
+          "Work as usual: sale, payment, sync — everything works as before, no new windows."
+        ],
+        "tr": [
+          "Her zamanki gibi çalışın: satış, ödeme, eşitleme — her şey eskisi gibi, yeni pencere yok."
+        ],
+        "uz": [
+          "Odatdagidek ishlang: sotuv, to'lov, sinxronlash — hammasi avvalgidek, yangi oynalarsiz ishlaydi."
+        ]
+      }
     }
   ]
 }

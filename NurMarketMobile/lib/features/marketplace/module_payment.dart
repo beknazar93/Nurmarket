@@ -4,6 +4,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/server_capabilities.dart';
 import '../../core/api/session_store.dart';
 import '../../core/db/database.dart';
+import '../../core/util/audit.dart';
 import 'billing.dart';
 
 // 2026-12-13: оплата платного модуля Маркетплейса по QR ELQR. Расчёт, счёт и статус — те же вызовы billing/invoices/, что у подписки
@@ -95,7 +96,8 @@ Future<bool> canPayModules(Session? s, BillingRepository repo) async {
   if (s == null || !s.isAdmin || !ServerCapabilities.has(billingElqrFlag)) return false;
   try {
     return (await repo.config()).available;
-  } catch (_) {
+  } catch (e) {
+    Audit.log('error', 'billing: canPayModules: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
     return false;
   }
 }
@@ -123,7 +125,8 @@ class ModulePayStore {
       if (m is! Map || '${m['key'] ?? ''}'.isEmpty) return null;
       final id = '${m['invoice_id'] ?? ''}';
       return ModulePayAttempt('${m['key']}', id.isEmpty ? null : id);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'billing: ModulePayStore.load: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       return null;
     }
   }
@@ -131,8 +134,9 @@ class ModulePayStore {
   Future<void> save(String moduleId, ModulePayAttempt a) async {
     try {
       await _db?.setSetting(_k(moduleId), jsonEncode({'key': a.key, 'invoice_id': a.invoiceId ?? '', 'at': DateTime.now().toIso8601String()}));
-    } catch (_) {
+    } catch (e) {
       // память — защита от двойной оплаты; без неё работает ключ экрана
+      Audit.log('error', 'billing: ModulePayStore.save: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
     }
   }
 
@@ -140,6 +144,8 @@ class ModulePayStore {
   Future<void> clear(String moduleId) async {
     try {
       await _db?.setSetting(_k(moduleId), '');
-    } catch (_) {}
+    } catch (e) {
+      Audit.log('error', 'billing: ModulePayStore.clear: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
+    }
   }
 }

@@ -244,7 +244,8 @@ class SyncService {
       final m = jsonDecode(row.body);
       final a = m is Map ? '${m['after'] ?? ''}' : '';
       return a.isEmpty ? null : a;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'sync: bonusAfter: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       return null;
     }
   }
@@ -258,8 +259,9 @@ class SyncService {
         final m = jsonDecode(r.body);
         final p = m is Map ? m['payment'] : null;
         if (p is Map) sum += double.tryParse('${p['received'] ?? ''}') ?? 0;
-      } catch (_) {
+      } catch (e) {
         // тело не разобралось — предоплата неизвестна
+        Audit.log('error', 'sync: waitingDebtPrepayment: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       }
     }
     return sum;

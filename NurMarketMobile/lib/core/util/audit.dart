@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -43,6 +44,20 @@ class Audit {
   static const keepOnWipe = {'delete'};
   static const _max = 5000;
 
+  /// 2026-12-16: кто считает обычные ошибки для суточной сводки на сервер (ErrorReporter.start).
+  static void Function(String text)? errorObserver;
+
+  /// 2026-12-16: запись для путей денег, где ошибка может повторяться каждые несколько секунд (опрос оплаты): одна запись на [key] не чаще раза в [every].
+  static void logThrottled(String key, String text, {Duration every = const Duration(minutes: 1)}) {
+    final now = DateTime.now();
+    final last = _throttle[key];
+    if (last != null && now.difference(last) < every) return;
+    _throttle[key] = now;
+    unawaited(log('error', text));
+  }
+
+  static final Map<String, DateTime> _throttle = {};
+
   /// Только для тестов: папка вместо папки приложения.
   static Directory? testDirectory;
 
@@ -59,12 +74,21 @@ class Audit {
     _chain = Future.value();
     _sinceTrim = 1 << 30;
     _lastSync = DateTime.fromMillisecondsSinceEpoch(0);
+    _throttle.clear();
   }
 
   /// Записать действие. Ошибки записи не мешают работе кассы.
   /// 14.10, стресс-тест: раньше каждая запись открывала файл и сбрасывала его на диск — 6000 записей подряд не
   /// успевали за 30 с. Теперь записи копятся и уходят в файл пачкой (одна запись на диск на пачку).
-  static Future<void> log(String kind, String text, {double? amount}) {
+  static Future<void> log(String kind, String text, {double? amount, bool countAsMinor = true}) {
+    // 2026-12-16: обычные ошибки считает суточная сводка для сервера (только число по категории, текст не уходит); падения [countAsMinor] = false
+    if (kind == 'error' && countAsMinor) {
+      try {
+        errorObserver?.call(text);
+      } catch (_) {
+        // счётчик не должен мешать журналу
+      }
+    }
     _pending.add('${jsonEncode(AuditEntry(DateTime.now(), currentUser, kind, text, amount, owner: currentOwner).toJson())}\n');
     return _flushing ??= _serial(_flush);
   }

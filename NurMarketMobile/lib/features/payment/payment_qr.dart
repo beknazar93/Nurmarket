@@ -85,7 +85,8 @@ class Elqr {
     String decoded;
     try {
       decoded = Uri.decodeComponent(hash >= 0 ? t.substring(hash + 1) : t);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'оплата: PayQr.buildWithAmount: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       return null;
     }
     final fields = parse(decoded);
@@ -139,7 +140,8 @@ class PayQrRepository {
     if (raw == null || raw.isEmpty) return [];
     try {
       return [for (final m in jsonDecode(raw) as List) PayQr.fromJson((m as Map).cast<String, dynamic>())];
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'оплата: PayQrRepository._decode: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       return [];
     }
   }

@@ -65,7 +65,8 @@ class DebtAccessRepository {
                 if (m is Map) DebtRule.fromJson(m),
             ]
           : [];
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'оплата: DebtAccessRepository.decode: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       return [];
     }
   }
@@ -110,8 +111,9 @@ class DebtAccessRepository {
         final u = (m['users'] as Map)[userId];
         if (u is Map) return ((u['count'] as num?)?.toInt() ?? 0, (u['sum'] as num?)?.toDouble() ?? 0.0);
       }
-    } catch (_) {
+    } catch (e) {
       // испорченная запись — день с нуля
+      Audit.log('error', 'оплата: DebtAccessRepository.usedToday: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
     }
     return (0, 0.0);
   }
@@ -123,7 +125,8 @@ class DebtAccessRepository {
     try {
       final parsed = jsonDecode(await db.getSetting(_usage) ?? '{}');
       m = parsed is Map<String, dynamic> && parsed['date'] == _today() ? parsed : {'date': _today(), 'users': <String, dynamic>{}};
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'оплата: DebtAccessRepository.recordSale: $e'); // 2026-12-16 (аудит 16.12, п. 13): раньше молча; поведение прежнее
       m = {'date': _today(), 'users': <String, dynamic>{}};
     }
     final users = (m['users'] as Map).cast<String, dynamic>();
