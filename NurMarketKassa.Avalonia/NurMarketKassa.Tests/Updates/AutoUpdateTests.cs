@@ -31,6 +31,39 @@ public sealed class AutoUpdateGateTests
     }
 
     [Fact]
+    public void CanInstallNow_ReceivingInBackground_False_AndOfferWaits()
+    {
+        // 2026-12-17: приход в фоне отправляется — перезапуск оборвал бы попытку
+        AutoUpdateGate.CanInstallNow(Ctx() with { ReceivingBusy = true }).Should().BeFalse();
+        AutoUpdateGate.ShouldOfferAfterShiftClose(Ctx() with { ReceivingBusy = true }).Should().BeFalse();
+        AutoUpdateGate.CanInstallNow(Ctx() with { ReceivingBusy = false }).Should().BeTrue();
+        AutoUpdateGate.ShouldScheduleOnExit(Ctx() with { ReceivingBusy = true }).Should().BeTrue("при выходе приход всё равно остановлен, он лежит на диске");
+    }
+
+    [Theory]
+    [InlineData(25, 11, true)]    // ждёт больше суток, касса простаивает
+    [InlineData(24, 10, true)]    // ровно на границе
+    [InlineData(23, 30, false)]   // ещё не 24 часа
+    [InlineData(48, 9, false)]    // кто-то работал меньше 10 минут назад
+    public void QuietMoment_NeedsDayOfWaitingAndTenMinutesOfIdle(int waitedHours, int idleMinutes, bool expected) =>
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx(), TimeSpan.FromHours(waitedHours), TimeSpan.FromMinutes(idleMinutes)).Should().Be(expected);
+
+    [Fact]
+    public void QuietMoment_Blockers_False()
+    {
+        var wait = TimeSpan.FromHours(30);
+        var idle = TimeSpan.FromMinutes(30);
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx(cart: true), wait, idle).Should().BeFalse("в чеке есть товары");
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx(dialog: true), wait, idle).Should().BeFalse("открыто окно оплаты/приёмки");
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx(queue: 1), wait, idle).Should().BeFalse("есть неотправленные чеки");
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx() with { ReceivingBusy = true }, wait, idle).Should().BeFalse("приход отправляется");
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx(enabled: false), wait, idle).Should().BeFalse("автообновление выключено");
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx(other: true), wait, idle).Should().BeFalse("установщик закрыл бы вторую копию");
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx(downloaded: false), wait, idle).Should().BeFalse("нечего ставить");
+        AutoUpdateGate.ShouldInstallInQuietMoment(Ctx(shift: true), wait, idle).Should().BeTrue("открытая смена — не помеха: она на сервере");
+    }
+
+    [Fact]
     public void OfferAfterShiftClose_NeedsEnabled_ClosedShift_NoOtherCopy()
     {
         AutoUpdateGate.ShouldOfferAfterShiftClose(Ctx()).Should().BeTrue();
@@ -82,6 +115,10 @@ public sealed class AutoUpdateCoordinatorTests : IDisposable
 
     public void Dispose() => UserPreferences.Instance.AutoUpdateEnabled = _was;
 
+    /// <summary>2026-12-17: очередь прихода в фоне — подмена (настоящая очередь — общий синглтон, стенды других тестов её не должны задевать).</summary>
+    private static AutoUpdateCoordinator NewCoordinator(IAppUpdateService update, int activeReceivings = 0) =>
+        new(update) { ActiveReceivings = () => activeReceivings };
+
     private sealed class FakeUpdate : IAppUpdateService
     {
         public bool Supported = true;
@@ -120,7 +157,7 @@ public sealed class AutoUpdateCoordinatorTests : IDisposable
     {
         UserPreferences.Instance.AutoUpdateEnabled = true;
         var fake = new FakeUpdate();
-        var c = new AutoUpdateCoordinator(fake);
+        var c = NewCoordinator(fake);
 
         (await c.EnsureDownloadedAsync("1.18.9")).Should().BeTrue();
 
@@ -137,7 +174,7 @@ public sealed class AutoUpdateCoordinatorTests : IDisposable
     {
         UserPreferences.Instance.AutoUpdateEnabled = false;
         var fake = new FakeUpdate();
-        var c = new AutoUpdateCoordinator(fake);
+        var c = NewCoordinator(fake);
 
         (await c.EnsureDownloadedAsync("1.18.9")).Should().BeFalse();
         fake.Downloads.Should().Be(0);
@@ -151,7 +188,7 @@ public sealed class AutoUpdateCoordinatorTests : IDisposable
     {
         UserPreferences.Instance.AutoUpdateEnabled = true;
         var fake = new FakeUpdate { Fail = true };
-        var c = new AutoUpdateCoordinator(fake);
+        var c = NewCoordinator(fake);
 
         (await c.EnsureDownloadedAsync("1.18.9")).Should().BeFalse();
 
@@ -164,7 +201,7 @@ public sealed class AutoUpdateCoordinatorTests : IDisposable
     {
         UserPreferences.Instance.AutoUpdateEnabled = true;
         var fake = new FakeUpdate { Supported = false };
-        var c = new AutoUpdateCoordinator(fake);
+        var c = NewCoordinator(fake);
 
         (await c.EnsureDownloadedAsync("1.18.9")).Should().BeFalse();
         fake.Downloads.Should().Be(0);
@@ -175,7 +212,7 @@ public sealed class AutoUpdateCoordinatorTests : IDisposable
     {
         UserPreferences.Instance.AutoUpdateEnabled = true;
         var fake = new FakeUpdate();
-        var c = new AutoUpdateCoordinator(fake);
+        var c = NewCoordinator(fake);
 
         c.ScheduleInstallOnExit();
         fake.ExitSchedules.Should().Be(0, "ничего не скачано");
@@ -190,10 +227,82 @@ public sealed class AutoUpdateCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task BuildContext_ReceivingBusy_FollowsQueue_AndFailsSafe()
+    {
+        UserPreferences.Instance.AutoUpdateEnabled = true;
+        var c = NewCoordinator(new FakeUpdate(), activeReceivings: 0);
+        c.BuildContext(false).ReceivingBusy.Should().BeFalse();
+        c.ActiveReceivings = () => 2;
+        c.BuildContext(false).ReceivingBusy.Should().BeTrue("идёт отправка прихода");
+        c.ActiveReceivings = () => throw new InvalidOperationException("файл очереди недоступен");
+        c.BuildContext(false).ReceivingBusy.Should().BeTrue("не смогли прочитать — считаем «отправляется»");
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task QuietInstall_DecidedAfterDayOfWaiting_AndPostponeHoldsFourHours()
+    {
+        UserPreferences.Instance.AutoUpdateEnabled = true;
+        var now = new DateTime(2026, 12, 17, 3, 0, 0, DateTimeKind.Utc);
+        var cartBusy = false;
+        var active = 0;
+        var c = NewCoordinator(new FakeUpdate());
+        c.UtcNow = () => now;
+        c.CartBusy = () => cartBusy;
+        c.ActiveReceivings = () => active;
+        var idle = TimeSpan.FromMinutes(15);
+
+        c.IsQuietInstallMoment(false, idle).Should().BeFalse("ничего не скачано");
+        await c.EnsureDownloadedAsync("1.18.9");
+        c.DownloadedFor().Should().Be(TimeSpan.Zero);
+        c.IsQuietInstallMoment(false, idle).Should().BeFalse("только что скачано");
+
+        now = now.AddHours(23);
+        c.IsQuietInstallMoment(false, idle).Should().BeFalse("ещё нет суток");
+        now = now.AddHours(2);
+        c.DownloadedFor().Should().Be(TimeSpan.FromHours(25));
+        c.IsQuietInstallMoment(false, idle).Should().BeTrue("ждёт больше суток, касса простаивает");
+        c.IsQuietInstallMoment(false, TimeSpan.FromMinutes(3)).Should().BeFalse("кассир только что работал");
+        c.IsQuietInstallMoment(true, idle).Should().BeFalse("открыто окно");
+
+        cartBusy = true;
+        c.IsQuietInstallMoment(false, idle).Should().BeFalse("в чеке есть товары");
+        cartBusy = false;
+        active = 1;
+        c.IsQuietInstallMoment(false, idle).Should().BeFalse("приход отправляется");
+        active = 0;
+        c.IsQuietInstallMoment(false, idle).Should().BeTrue();
+
+        c.PostponeQuietInstall(); // кассир нажал «Позже»
+        c.IsQuietInstallMoment(false, idle).Should().BeFalse();
+        now = now.AddHours(3);
+        c.IsQuietInstallMoment(false, idle).Should().BeFalse("до конца четырёх часов");
+        now = now.AddHours(2);
+        c.IsQuietInstallMoment(false, idle).Should().BeTrue("пауза «Позже» прошла");
+    }
+
+    [Fact]
+    public async Task QuietInstall_NewVersionRestartsTheDayOfWaiting()
+    {
+        UserPreferences.Instance.AutoUpdateEnabled = true;
+        var now = new DateTime(2026, 12, 17, 3, 0, 0, DateTimeKind.Utc);
+        var fake = new FakeUpdate();
+        var c = NewCoordinator(fake);
+        c.UtcNow = () => now;
+        await c.EnsureDownloadedAsync("1.18.9");
+        now = now.AddHours(30);
+        c.DownloadedFor().Should().Be(TimeSpan.FromHours(30));
+
+        fake.Version = "1.18.10";
+        await c.EnsureDownloadedAsync("1.18.10"); // вышла ещё новее — скачана новая
+        c.DownloadedFor().Should().Be(TimeSpan.Zero, "сутки считаются заново для новой версии");
+    }
+
+    [Fact]
     public async Task OfferAfterShiftClose_RaisedOnlyWhenEnabledAndDownloaded()
     {
         UserPreferences.Instance.AutoUpdateEnabled = true;
-        var c = new AutoUpdateCoordinator(new FakeUpdate());
+        var c = NewCoordinator(new FakeUpdate());
         var raised = 0;
         c.OfferRequested += () => raised++;
 

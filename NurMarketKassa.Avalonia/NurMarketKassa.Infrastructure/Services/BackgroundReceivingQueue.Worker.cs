@@ -1040,7 +1040,7 @@ public sealed partial class BackgroundReceivingQueue
             _refreshPending = true;
         if (Interlocked.CompareExchange(ref _refreshRunning, 1, 0) != 0)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -1079,6 +1079,6 @@ public sealed partial class BackgroundReceivingQueue
                 if (again)
                     RequestCatalogRefresh();
             }
-        });
+        }).FireAndForget("приход в фоне: служебная задача"); // 2026-12-17: ошибка фона — в журнал
     }
 }

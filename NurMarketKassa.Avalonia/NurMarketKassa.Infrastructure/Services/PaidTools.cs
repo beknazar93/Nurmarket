@@ -332,6 +332,7 @@ public static class PaidTools
         ["esf"] = (CardRule.Base, null),
         ["ekassa"] = (CardRule.Base, null),
         ["stock_scan"] = (CardRule.Base, null),
+        ["stock_turnover"] = (CardRule.Base, null), // 2026-12-17: «Отчёт по ТМЗ» — встроенная функция владельца, без доплаты
         ["fill_base"] = (CardRule.Base, null),
     };
 

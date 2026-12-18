@@ -1541,6 +1541,9 @@ public static class MarketSpheres
     /// <summary>2026-11-20 (ТЗ «Автозапчасти», АЗ1): магазин «Автозапчасти и автотовары». Для других сфер всегда false — их поведение не меняется.</summary>
     public static bool IsAutoParts => Profile.Id == AutoPartsProfile.Id;
 
+    /// <summary>2026-12-17 (сфера «Аптека»): магазин «Аптека». Для других сфер всегда false — их поведение не меняется.</summary>
+    public static bool IsPharmacy => Profile.Id == PharmacyProfile.Id;
+
     /// <summary>2026-10-20, владелец: «добавь возможность проката во всех видах магазина» — прокат есть в любой сфере
     /// (было только «Одежда» и «Услуги»). Убрать — галочкой в «Показывать разделы» (kassa.rental / rentals).
     /// 2026-11-20, решение владельца: теперь только строймаркет, у остальных — модуль из Маркетплейса или уже имеющийся прокат (одно место — <see cref="RentalFeature.IsAvailable"/>).</summary>
@@ -1563,11 +1566,14 @@ public static class MarketSpheres
         if (prefs.MarketSphere == normalized && prefs.MarketSphereDetail == detail)
             return;
         var becameStationery = detail == StationeryProfile.Id && prefs.MarketSphereDetail != detail; // 2026-11-12: КТ1
+        var becamePharmacy = detail == PharmacyProfile.Id && prefs.MarketSphereDetail != detail; // 2026-12-17: сфера «Аптека»
         prefs.MarketSphere = normalized;
         prefs.MarketSphereDetail = detail;
         prefs.SaveToDisk();
         if (becameStationery)
             StationeryProfile.ApplyDefaultsOnSelect(); // раздел «Весы» скрыт по умолчанию только в этой сфере
+        if (becamePharmacy)
+            PharmacyProfile.ApplyDefaultsOnSelect(); // 2026-12-17: в аптеке весового товара нет — раздел «Весы» скрыт по умолчанию
         Changed?.Invoke();
     }
 

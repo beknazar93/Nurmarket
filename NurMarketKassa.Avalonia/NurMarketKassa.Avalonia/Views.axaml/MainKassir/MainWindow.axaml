@@ -361,6 +361,8 @@
                 Background="{DynamicResource BrushOrnamentBand}" IsHitTestVisible="False"/>
         <!-- 2026-12-05 (задача бэкенда): «укажите номер телефона» — полоса под шапкой (только владелец/админ), продажу не закрывает; текст и кнопки — PhoneRequestBanner. -->
         <services:PhoneRequestBanner x:Name="PhoneRequestBar" DockPanel.Dock="Bottom"/>
+        <!-- 2026-12-17 («Ваша касса устарела»): «Вышла новая версия X. Обновите кассу» — полоса под шапкой, продажу не закрывает; «×» прячет на сутки. -->
+        <services:ClientVersionBanner x:Name="ClientVersionBar" DockPanel.Dock="Bottom"/>
         <!-- 2026-10-23 (аудит П-3): плашка «Смена идёт N ч» — отдельная полоса под шапкой на всю ширину (в центре шапки
              её обрезало и прятало под значками); с 23:45 красная — и фон, и текст (раньше текст оставался жёлтым). -->
         <!-- 2026-10-23 (аудит Б-3): фон/рамка заданы стилем, а не атрибутом — локальное значение перебивало красный стиль,
@@ -548,10 +550,13 @@
                     </Border>
 
                     <!-- Срок подписки: "N дн. осталось" → в последние 3 часа тикающий ЧЧ:ММ:СС -->
+                    <!-- 2026-12-17: нажатие на отсчёт сразу открывает оплату тарифа (владельцу/админу; кассиру — «Попросите владельца оплатить тариф») -->
                     <Border Background="{DynamicResource BrushDangerFill}"
                             CornerRadius="{DynamicResource NurRadiusCard}"
                             Padding="8,3"
                             VerticalAlignment="Center"
+                            Cursor="Hand"
+                            PointerPressed="OnSubscriptionBadge_PointerPressed"
                             IsVisible="{Binding Toolbar.Status.HasSubscriptionCountdown}">
                         <TextBlock Text="{Binding Toolbar.Status.SubscriptionCountdownText}"
                                    FontSize="12"

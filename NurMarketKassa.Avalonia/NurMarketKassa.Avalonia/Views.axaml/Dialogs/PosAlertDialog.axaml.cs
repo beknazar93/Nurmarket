@@ -21,9 +21,20 @@ public partial class PosAlertDialog : Window
 
     public PosAlertDialog() => InitializeComponent();
 
-    public PosAlertDialog(string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false, bool support = false)
+    /// <param name="onMessageClick">2026-12-17 (жалоба владельца: «нажатие на сообщение сразу ведёт к оплате тарифа»): нажатие на сам текст сообщения закрывает окно и выполняет действие (оплата тарифа); null — текст обычный.</param>
+    public PosAlertDialog(string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false, bool support = false, Action? onMessageClick = null)
     {
         InitializeComponent();
+        if (onMessageClick is not null)
+        {
+            MessageText.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+            MessageText.PointerPressed += (_, e) =>
+            {
+                e.Handled = true;
+                Close(true);
+                Avalonia.Threading.Dispatcher.UIThread.Post(onMessageClick);
+            };
+        }
         Title = title;
         Shell.Title = title; // 2026-10-16: заголовок — в шапке оболочки ModalShell
         MessageText.Text = message;
@@ -50,15 +61,15 @@ public partial class PosAlertDialog : Window
             OkButton.Classes.Add("danger");
     }
 
-    public static void Show(Window? owner, string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false, bool support = false)
+    public static void Show(Window? owner, string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false, bool support = false, Action? onMessageClick = null)
     {
-        var dlg = new PosAlertDialog(title, message, kind, buttonText, info, support);
+        var dlg = new PosAlertDialog(title, message, kind, buttonText, info, support, onMessageClick);
         PosDialogHost.Show(dlg, owner);
     }
 
-    public static Task ShowAsync(Window? owner, string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false)
+    public static Task ShowAsync(Window? owner, string title, string message, PosAlertKind kind = PosAlertKind.Info, string? buttonText = null, bool info = false, Action? onMessageClick = null)
     {
-        var dlg = new PosAlertDialog(title, message, kind, buttonText, info);
+        var dlg = new PosAlertDialog(title, message, kind, buttonText, info, false, onMessageClick);
         return PosDialogHost.ShowAsync(dlg, owner);
     }
 

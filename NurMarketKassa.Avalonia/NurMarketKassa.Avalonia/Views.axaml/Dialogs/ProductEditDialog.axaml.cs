@@ -317,6 +317,7 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
         SalePriceFieldLabel.Text = Tr.T("Цена продажи *", "Сатуу баасы *", "Sale price *", "Satış fiyatı *", "Sotuv narxi *");
         InitSerialsBlock(existing); // 2026-11-13 (сервер sn1311): серийники и гарантия товара — только сфера «Электроника»
         InitAutoPartBlock(existing); // 2026-11-20 (ТЗ «Автозапчасти», АЗ5): блок «Автозапчасть» — только сфера «Автозапчасти»
+        InitPharmacyBlock(existing); // 2026-12-17 (сфера «Аптека»): блок «Лекарство» и аптечные подписи вкладки «Упаковка»
         InitNoFactoryBarcodeCheck(existing); // 2026-11-21: отметка «Без заводского штрихкода»
         InitShortForm(); // 2026-12-04 (1.18.2, задача 4): подписи кнопок короткой формы нового товара
         InitBazaarTiersBlock(existing); // 2026-11-21 («Базар», модуль «Цена по количеству»): ступени цены товара

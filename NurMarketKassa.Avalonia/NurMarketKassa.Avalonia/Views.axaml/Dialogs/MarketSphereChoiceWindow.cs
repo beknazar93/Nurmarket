@@ -167,7 +167,7 @@ public sealed class MarketSphereChoiceWindow : Window
         MarketSpheres.Services => "IconSettings",
         BazaarProfile.Id => "IconStore", // 2026-11-20: «Базар»
         HardwareProfile.StroymagId => "IconWarehouse", // 2026-11-20: у Хозмага и Строймага был один и тот же значок «коробка» — Строймагу даём «склад»
-        _ => profile.IconKey == "pencil" ? "IconPencil" : profile.IconKey == "phone" ? "IconPhone" : profile.IconKey == "car" ? "IconCar" : "IconPackage", // 2026-11-12 (ЭЛ1): значок «Электроники»; 2026-11-20 (АЗ1): «Автозапчасти»
+        _ => profile.IconKey == "pencil" ? "IconPencil" : profile.IconKey == "phone" ? "IconPhone" : profile.IconKey == "car" ? "IconCar" : profile.IconKey == "pill" ? "IconPill" : "IconPackage", // 2026-12-17: «Аптека» — «IconPill»; 2026-11-12 (ЭЛ1): значок «Электроники»; 2026-11-20 (АЗ1): «Автозапчасти»
     };
 
     /// <summary>2026-11-20: второй шаг «Базара» — розница или опт (режим внутри сферы; потом меняется в Настройках → Операции). Бывший шаг «размер магазина» у Хозмага / Строймага

@@ -383,14 +383,14 @@ public static class ServerAddons
             }
             return;
         }
-        _ = RefreshAsync(force: true);
+        RefreshAsync(force: true).FireAndForget("платные функции: обновление"); // 2026-12-17
     }
 
     /// <summary>Запуск после входа в компанию (CompanyInfoService.RefreshAsync): первая загрузка и таймер раз в 15 минут.</summary>
     public static void AfterCompanyRefresh()
     {
         StartAutoRefresh();
-        _ = RefreshAsync();
+        RefreshAsync().FireAndForget("платные функции: обновление"); // 2026-12-17
         CompanyModules.RefreshInBackground(force: true); // 2026-11-21: модули компании (GET users/company/modules/) — сразу после входа
         PublicModules.RefreshInBackground(); // 2026-11-21: цены модулей (GET public/modules/) для Маркетплейса
         FuncRights.RefreshInBackground(force: true); // 2026-12-07: новые права сотрудника (GET users/permissions/me/)
@@ -512,7 +512,7 @@ public static class ServerAddons
             // 2026-10-31 (приёмка 1.17.68): аккаунт сменился во время загрузки — функции новой компании запрашиваем сразу.
             if (Interlocked.Exchange(ref _rerunRequested, 0) == 1 && !ct.IsCancellationRequested
                 && !string.Equals(CompanyInfoService.LastCompany?.Id, companyId, StringComparison.Ordinal))
-                _ = RefreshAsync(force, ct);
+                RefreshAsync(force, ct).FireAndForget("платные функции: обновление"); // 2026-12-17
         }
     }
 

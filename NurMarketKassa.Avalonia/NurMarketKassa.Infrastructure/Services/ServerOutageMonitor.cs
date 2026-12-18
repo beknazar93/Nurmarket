@@ -619,7 +619,7 @@ public static class ServerOutageMonitor
             _probeAttempt = 0;
         var cts = new CancellationTokenSource();
         _probeCts = cts;
-        _ = Task.Run(() => ProbeLoopAsync(cts.Token));
+        Task.Run(() => ProbeLoopAsync(cts.Token)).FireAndForget("связь: проверка сервера"); // 2026-12-17
     }
 
     private static void StopProbeLoopLocked()

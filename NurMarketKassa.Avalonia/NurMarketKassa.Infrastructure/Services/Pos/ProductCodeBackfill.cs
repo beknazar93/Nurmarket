@@ -120,7 +120,7 @@ public static class ProductCodeBackfill
                 Tried.Clear();
             foreach (var row in pick)
                 Tried[row.Id] = 0;
-            _ = Task.Run(() => RunAsync(api, pick));
+            Task.Run(() => RunAsync(api, pick)).FireAndForget("товары: дозапись кодов"); // 2026-12-17
             return pick.Count;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

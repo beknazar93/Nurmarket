@@ -155,7 +155,7 @@ public sealed partial class CouponsWindow
             return;
         }
         var now = DateTimeOffset.UtcNow;
-        var (list, code, record) = CouponRegistry.Issue(CouponRegistry.Parse(prefs.CouponsJson), spec, now, usedOf: journal.UsedCount);
+        var (list, code, record) = CouponRegistry.Issue(CouponRegistry.Parse(prefs.CouponsJson), spec, now, usedOf: journal.UsedCount, salt: CouponRegistry.CompanySalt()); // 2026-12-17: хэш с солью компании
         var json = CouponRegistry.Serialize(list);
         if (!CouponRegistry.Fits(json) || list.Count > CouponRegistry.MaxRecords)
         {

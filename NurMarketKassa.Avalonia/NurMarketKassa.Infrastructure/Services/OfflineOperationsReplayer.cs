@@ -761,11 +761,11 @@ public static class OfflineOperationsReplayer
                 $"Till: {OfflineOperationsService.Title(op)} ({when}) was made without a connection and the server did not accept it.\nReason: {reason}\nThe operation is kept in the till — check it and return it to the queue or process it manually.",
                 $"Kasa: {OfflineOperationsService.Title(op)} ({when}) bağlantısız yapıldı, sunucu kabul etmedi.\nNeden: {reason}\nİşlem kasada saklı — kontrol edip kuyruğa geri alın veya elle işleyin.",
                 $"Kassa: {OfflineOperationsService.Title(op)} ({when}) aloqasiz rasmiylashtirildi, server qabul qilmadi.\nSabab: {reason}\nOperatsiya kassada saqlangan — tekshirib navbatga qaytaring yoki qo'lda o'tkazing."));
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             var error = await TelegramBotService.SendAsync(text).ConfigureAwait(false);
             if (error != null)
                 PosLogger.Log($"OFFLINE ops: оповещение владельцу не ушло ({error}).", "WARNING");
-        });
+        }).FireAndForget("операции без связи: досылка"); // 2026-12-17: ошибка фона — в журнал
     }
 }

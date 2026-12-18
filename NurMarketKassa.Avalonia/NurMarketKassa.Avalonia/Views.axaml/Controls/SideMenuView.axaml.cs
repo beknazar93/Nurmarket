@@ -204,6 +204,12 @@ public partial class SideMenuView : UserControl
         NewCaptionReports.Text = Tr.T("Отчёты", "Отчёттор", "Reports", "Raporlar", "Hisobotlar");
         NewCaptionScreen.Text = Tr.T("Экран", "Экран", "Screen", "Ekran", "Ekran");
         NewCaptionSystem.Text = Tr.T("Настройки и помощь", "Жөндөөлөр жана жардам", "Settings and help", "Ayarlar ve yardım", "Sozlamalar va yordam");
+        // 2026-12-17 (жалоба владельца: «чтобы оплатить, идти в Настройки → Аккаунт — слишком долго»): «Оплата тарифа» — сразу окно оплаты, только владельцу/админу.
+        var paymentText = NurMarketKassa.Services.Billing.BillingAccess.PayEntryTitle();
+        NewPaymentText.Text = paymentText;
+        OldPaymentText.Text = paymentText;
+        AutomationProperties.SetName(OldPaymentButton, paymentText);
+        UpdatePaymentTile();
         NewExitText.Text = Tr.T("Выйти", "Чыгуу", "Exit", "Çıkış", "Chiqish");
         // 2026-10-22 (закупки как в вебе): «Закупки» — в обоих видах меню.
         var purchases = Tr.T("Закупки", "Сатып алуулар", "Purchases", "Satın alma", "Xaridlar");
@@ -440,6 +446,7 @@ public partial class SideMenuView : UserControl
         ["NewMenuStyleButton"] = "вид меню меню старое новое menu layout style меню көрүнүш menü görünüm menyu korinish",
         ["MiHotkeys"] = "горячие клавиши сочетание hotkeys shortcuts keys ыкчам баскыч kısayol kisayol tezkor tugma",
         // 2026-11-13: «весы» ищут в меню кассы, а раздела «Весы» у кассира нет (он в программе владельца) — Настройки → Весы открывают отсюда; ключевые слова на 5 языках.
+        ["MiPayment"] = "оплата оплатить тариф подписка продлить срок абонплата payment pay plan subscription renew төлөө тариф жазылуу узартуу ödeme öde tarife abonelik yenile to'lov tarif obuna uzaytirish",
         ["MiSettings"] = "настрой настройки параметры принтер печать весы весов этикетки ронгта rongta тм-30 штрих-м settings options printer scale scales label жөндөө ayar sozlama тараза тараздар таразалар тартылар tartı tarti tartılar tarozi tarozilar yorliq",
         ["MiMarketplace"] = "маркетплейс магазин функции тема вид кассы marketplace store shop маркет mağaza dokon",
         ["MiCrm"] = "crm nurcrm срм заявки сайт",
@@ -476,6 +483,7 @@ public partial class SideMenuView : UserControl
             SetKb(null);
             UpdateDynamicRows();
             UpdateWidth();
+            UpdatePaymentTile(); // 2026-12-17: роль могла смениться (вход другого пользователя) — пункт «Оплата тарифа» только владельцу/админу
             RefreshCells();
             UpdateAutomationNames();
             NewMenuScroll.Offset = default;
@@ -976,6 +984,28 @@ public partial class SideMenuView : UserControl
     // ── пункты, которых нет в SideMenuViewModel: те же команды, что у кнопок шапки кассы и раскладок ──
 
     private void CloseMenu() => _vm?.CloseMenuCommand.Execute(null);
+
+    /// <summary>2026-12-17: «Оплата тарифа» видна владельцу/админу (не в автономном режиме); у кассира пункта нет.</summary>
+    private void UpdatePaymentTile()
+    {
+        var show = NurMarketKassa.AvaloniaHost.Services.SubscriptionPayment.CanShowEntry();
+        MiPayment.IsVisible = show;
+        OldPaymentButton.IsVisible = show;
+    }
+
+    /// <summary>2026-12-17: «Оплата тарифа» — меню закрывается, сразу окно оплаты (SubscriptionWindow).</summary>
+    private void Payment_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            CloseMenu();
+            NurMarketKassa.AvaloniaHost.Services.SubscriptionPayment.Open(TopLevel.GetTopLevel(this) as Window);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Kassa: «Оплата тарифа» из меню не открылась: {ex.Message}", "WARNING");
+        }
+    }
 
     private void RunToolbar(Func<MainWindowViewModel, System.Windows.Input.ICommand> pick)
     {

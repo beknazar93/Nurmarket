@@ -853,12 +853,12 @@ public sealed class CashShiftService : ICashShiftService
                 var alert = TelegramBotService.BuildAlert(
                     Tr.T("Смена закрыта с пометкой", "Смена белги менен жабылды", "Shift closed with a note", "Vardiya notla kapatıldı", "Smena izoh bilan yopildi"),
                     note);
-                _ = Task.Run(async () =>
+                Task.Run(async () =>
                 {
                     var error = await TelegramBotService.SendAsync(alert).ConfigureAwait(false);
                     if (error != null)
                         PosLogger.Log($"Оповещение владельцу о смене, закрытой с пометкой, не ушло ({error}).", "WARNING");
-                });
+                }).FireAndForget("смена: фоновая задача"); // 2026-12-17: ошибка фона — в журнал
             }
         }
         catch (Exception ex)

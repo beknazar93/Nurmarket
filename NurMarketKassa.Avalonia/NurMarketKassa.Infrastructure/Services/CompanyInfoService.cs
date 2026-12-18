@@ -78,7 +78,7 @@ public static class CompanyInfoService
                     {
                         ct.ThrowIfCancellationRequested();
                         PosLogger.Log($"Сервер не отдал данные компании за {StartupCompanyWait.TotalSeconds:0.#} с — открываемся с сохранённой подпиской, компания дозагрузится фоном.", "API");
-                        _ = ApplyInBackgroundAsync(call, authApi);
+                        ApplyInBackgroundAsync(call, authApi).FireAndForget("компания: дозагрузка"); // 2026-12-17
                         return GetCachedSubscriptionStatus();
                     }
 
@@ -87,7 +87,7 @@ public static class CompanyInfoService
                 catch (ServerNotAnsweringException)
                 {
                     PosLogger.Log("Сервер не отдал данные компании за 8 с — открываемся с сохранённой подпиской, компания дозагрузится фоном.", "API");
-                    _ = RefreshInBackgroundAsync(authApi);
+                    RefreshInBackgroundAsync(authApi).FireAndForget("компания: обновление"); // 2026-12-17
                     return GetCachedSubscriptionStatus();
                 }
             }
@@ -200,11 +200,11 @@ public static class CompanyInfoService
             if (previousId is null && TariffGate.PaidOnlyIfBought)
                 TariffGate.RaisePacksChanged();
             // 2026-10-05, запрос NurCRM: бонусы на сервере — процент из настройки магазина, разовая выгрузка, очередь.
-            _ = ServerLoyalty.AfterCompanyRefreshAsync(company?.Id);
+            ServerLoyalty.AfterCompanyRefreshAsync(company?.Id).FireAndForget("баллы: после обновления компании"); // 2026-12-17
             // 2026-10-31, ТЗ Умара: платные функции, включённые компании на сервере (GET users/company/addons/), — после входа и раз в 15 минут.
             ServerAddons.AfterCompanyRefresh();
             // 2026-10-05: настройки аккаунта с сервера (SettingsCloudSync) — один раз на вход в компанию.
-            _ = SettingsCloudSync.PullOnceAsync(company?.Id);
+            SettingsCloudSync.PullOnceAsync(company?.Id).FireAndForget("настройки: загрузка при входе"); // 2026-12-17
             // 2026-10-29: и затем общие настройки компании подтягиваются на лету (раз в ~45 с, ETag) — без перезапуска кассы (Н-1).
             SettingsCloudSync.StartCompanyPolling();
             // 2026-10-29: и пульс чужих продаж (один лёгкий запрос раз в ~20 с) — «Сводка», «Продажи», остатки не ждут минуту-другую.
@@ -215,7 +215,7 @@ public static class CompanyInfoService
             // 2026-11-13 (проверка денег 1.17.86, п. 2/п. 3): возвраты кассы сверяются с сервером — правка/аннулирование вне окна кассы (сайт, программа владельца, обрыв связи) попадает в журнал и смену.
             ReturnJournalSync.Start();
             // 2026-10-18: общие настройки «Оплата долга» (облако кассы, и у владельца тоже) — сразу и затем раз в 2 минуты.
-            _ = DebtPaymentSettings.RefreshAsync();
+            DebtPaymentSettings.RefreshAsync().FireAndForget("оплата долга: настройки"); // 2026-12-17
             DebtPaymentSettings.StartAutoRefresh();
             // 2026-09-28: вид магазина, заданный на сервере, — всем кассам компании (BE-18).
             // null с сервера локальный выбор не трогает (см. MarketSphereSync).
@@ -228,7 +228,7 @@ public static class CompanyInfoService
                 PosLogger.Log($"Вид магазина с сервера не применён: {sphereEx.Message}", "WARNING");
             }
             // 2026-11-03 (С-03): настройки весов — фоном, вход их не ждёт (раньше второй запрос до 55 с держал заставку).
-            _ = RefreshScaleSettingsAsync(authApi, CancellationToken.None);
+            RefreshScaleSettingsAsync(authApi, CancellationToken.None).FireAndForget("весы: настройки"); // 2026-12-17
             return ComputeSubscriptionStatus(company);
         }
     }
@@ -342,7 +342,7 @@ public static class CompanyInfoService
         if (to != ServerLinkState.Online || LastCompany is not null || _recoveryAuthApi is not { } api)
             return;
         PosLogger.Log("Связь вернулась, а компания не загружена — запрашиваем её.", "API");
-        _ = EnsureLoadedAsync(api, TimeSpan.FromSeconds(10));
+        EnsureLoadedAsync(api, TimeSpan.FromSeconds(10)).FireAndForget("компания: загрузка после возврата связи"); // 2026-12-17
     }
 
     /// <summary>Только для тестов: забыть api, итог и срок прошлой попытки.</summary>

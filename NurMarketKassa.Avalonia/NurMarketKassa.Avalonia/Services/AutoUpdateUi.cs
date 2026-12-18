@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 using NurMarketKassa.ViewModels.Main;
 
@@ -19,7 +20,74 @@ internal static class AutoUpdateUi
         if (coordinator is null)
             return;
         coordinator.OfferRequested += () => Dispatcher.UIThread.Post(() => _ = OfferAfterShiftCloseAsync(coordinator));
+        StartQuietInstallWatch(coordinator);
     }
+
+    // 2026-12-17 (клиенты не закрывают смену и не выходят из кассы — обновление до них не доходило): раз в минуту смотрим, не наступил ли тихий момент
+    // (пакет ждёт ≥ 24 ч, нет ввода ≥ 10 мин, чек пуст, окон и отправки нет). Тогда — окно с отсчётом 30 с и «Позже»; на нуле касса ставит обновление и перезапускается.
+    // Смена хранится на сервере (после запуска касса читает её оттуда), отложенные чеки и очередь неотправленного — на диске, поэтому ничего не теряется.
+    private static DispatcherTimer? _quietTimer;
+    private const int QuietCountdownSeconds = 30;
+
+    private static void StartQuietInstallWatch(AutoUpdateCoordinator c)
+    {
+        if (_quietTimer is not null || !c.Supported)
+            return;
+        _quietTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _quietTimer.Tick += (_, _) => _ = QuietInstallTickAsync(c);
+        _quietTimer.Start();
+    }
+
+    private static async Task QuietInstallTickAsync(AutoUpdateCoordinator c)
+    {
+        if (_asking)
+            return;
+        try
+        {
+            if (MainWindowOrNull() is not { } owner || !c.IsQuietInstallMoment(AnyDialogOpen(), SyncCenter.InputIdle()))
+                return;
+            _asking = true;
+            try
+            {
+                var version = c.DownloadedVersion;
+                PosLogger.Log($"Автообновление: тихий момент (пакет {version} ждёт ≥ 24 ч, касса простаивает) — показываю окно с отсчётом {QuietCountdownSeconds} с.", "UPDATE");
+                var dlg = new PosConfirmDialog(Title, ReadyText(version), Tr.T("Установить", "Орнотуу", "Install", "Yükle", "O'rnatish"),
+                    Tr.T("Позже", "Кийинчерээк", "Later", "Sonra", "Keyinroq"), PosConfirmAccent.Primary, enterCancels: true);
+                dlg.StartCountdown(QuietCountdownSeconds, s => CountdownText(version, s),
+                    s => Tr.T($"Установить ({s})", $"Орнотуу ({s})", $"Install ({s})", $"Yükle ({s})", $"O'rnatish ({s})"));
+                var yes = await PosDialogHost.ShowModalAsync(dlg, owner).ConfigureAwait(true) == true;
+                if (!yes)
+                {
+                    c.PostponeQuietInstall();
+                    PosLogger.Log("Автообновление: тихая установка отложена кассиром («Позже»).", "UPDATE");
+                    return;
+                }
+                // Пока шёл отсчёт, мог начаться приход в фоне или появиться окно — перепроверяем.
+                if (!AutoUpdateGate.CanInstallNow(c.BuildContext(dialogOpen: AnyDialogOpen())))
+                {
+                    c.PostponeQuietInstall();
+                    PosLogger.Log("Автообновление: тихая установка не состоялась — за время отсчёта появились дела (приход, окно, чек).", "UPDATE");
+                    return;
+                }
+                c.InstallNowAndRestart();
+            }
+            finally
+            {
+                _asking = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Автообновление: тихая установка не удалась: {ex.Message}", "WARNING");
+        }
+    }
+
+    private static string CountdownText(string? version, int seconds) => Tr.T(
+        $"Обновление {version} готово, касса простаивает. Установка через {seconds} с, касса перезапустится. Смена и отложенные чеки сохранятся. «Позже» — отложить.",
+        $"{version} жаңыртуусу даяр, касса бош турат. {seconds} секундадан кийин орнотулат, касса кайра ачылат. Смена жана кечиктирилген чектер сакталат. «Кийинчерээк» — кечеңдетүү.",
+        $"Update {version} is ready and the till is idle. Installing in {seconds} s, the till will restart. The shift and held receipts are kept. «Later» postpones it.",
+        $"{version} güncellemesi hazır, kasa boşta. {seconds} sn sonra kurulacak, kasa yeniden başlayacak. Vardiya ve bekletilen fişler korunur. «Sonra» — ertele.",
+        $"{version} yangilanishi tayyor, kassa bo'sh. {seconds} soniyadan keyin o'rnatiladi, kassa qayta ishga tushadi. Smena va kechiktirilgan cheklar saqlanadi. «Keyinroq» — kechiktirish.");
 
     private static Window? MainWindowOrNull() =>
         (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is { IsVisible: true } w ? w : null;

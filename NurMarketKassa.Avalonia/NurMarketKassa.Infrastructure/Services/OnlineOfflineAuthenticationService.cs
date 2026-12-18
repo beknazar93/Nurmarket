@@ -50,7 +50,7 @@ public sealed class OnlineOfflineAuthenticationService : IOnlineOfflineAuthentic
         // 2026-11-06: сервер выдал НОВЫЙ refresh-токен (ротация: вход продлевается при работе) — срок входа пересчитать по нему, даже если «Запомнить меня» выключено (auth.dat нет).
         if (!string.IsNullOrWhiteSpace(refresh) && !string.Equals(refresh, usedRefresh, StringComparison.Ordinal))
             RefreshExpiryWatcher.Current.RefreshTokenRotated(refresh);
-        _ = PersistRefreshedTokensAsync(usedRefresh, access, refresh);
+        PersistRefreshedTokensAsync(usedRefresh, access, refresh).FireAndForget("вход: сохранение токенов"); // 2026-12-17
     }
 
     /// <summary>2026-10-04, отчёт «офлайн и сбои сервера», раздел «Риски»: обновлённые посреди работы

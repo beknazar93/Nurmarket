@@ -6,6 +6,9 @@ namespace NurMarketKassa.Services.Billing;
 /// <summary>Срок подписки для шапки окна и напоминаний: Normal — больше 7 дней, Soon — 7 дней и меньше, Expired — просрочена, Unknown — даты нет.</summary>
 public enum BillingExpiry { Unknown, Normal, Soon, Expired }
 
+/// <summary>2026-12-17: что делает нажатие на сообщение о сроке подписки (см. <see cref="BillingAccess.ClickRoute"/>).</summary>
+public enum SubscriptionPayRoute { None, OpenPayment, AskOwner }
+
 /// <summary>2026-11-19 (оплата подписки ELQR): кто и когда видит экран «Подписка», учебная оплата и напоминания о конце срока. Чистая логика без окон — проверяется юнит-тестами.</summary>
 public static class BillingAccess
 {
@@ -14,6 +17,33 @@ public static class BillingAccess
 
     /// <summary>Показывать ли пункт «Подписка / Оплатить»: признак есть, роль владелец/админ. Кассир видит только «Подписка до …» (Настройки → Аккаунт).</summary>
     public static bool ShouldOffer(bool featureOn, bool isOwnerOrAdmin) => featureOn && isOwnerOrAdmin;
+
+    /// <summary>2026-12-17 (жалоба владельца: «чтобы оплатить, идти в Настройки → Аккаунт слишком долго»): пункт «Оплата тарифа» в меню виден владельцу/админу ВСЕГДА (не только при признаке billing_elqr):
+    /// если онлайн-оплаты на сервере нет, экран показывает тариф, срок и как оплатить (сайт, поддержка). Нет пункта только в автономном режиме (нет сервера) и у остальных ролей.</summary>
+    public static bool ShouldShowPayEntry(bool autonomous, bool isOwnerOrAdmin) => !autonomous && isOwnerOrAdmin;
+
+    /// <summary>2026-12-17: куда ведёт нажатие на сообщение о сроке/оплате тарифа: владельцу/админу — экран оплаты; кассиру без прав — подсказка «Попросите владельца оплатить тариф»; автономный режим — никуда.</summary>
+    public static SubscriptionPayRoute ClickRoute(bool autonomous, bool isOwnerOrAdmin) =>
+        autonomous ? SubscriptionPayRoute.None : isOwnerOrAdmin ? SubscriptionPayRoute.OpenPayment : SubscriptionPayRoute.AskOwner;
+
+    /// <summary>Название пункта меню и кнопки: «Оплата тарифа».</summary>
+    public static string PayEntryTitle() => Tr.T("Оплата тарифа", "Тарифти төлөө", "Pay for the plan", "Tarife ödemesi", "Tarif to'lovi");
+
+    /// <summary>Короткая кнопка в строке сообщения о сроке: «Оплатить ›».</summary>
+    public static string PayActionText() => Tr.T("Оплатить", "Төлөө", "Pay", "Öde", "To'lash");
+
+    /// <summary>Кассиру без прав вместо открытия оплаты.</summary>
+    public static string AskOwnerText() => Tr.T("Попросите владельца оплатить тариф", "Ээсинен тарифти төлөп берүүнү сураныңыз", "Ask the owner to pay for the plan",
+        "Sahibinden tarifeyi ödemesini isteyin", "Egasidan tarifni to'lashni so'rang");
+
+    /// <summary>Строка под сообщением о сроке подписки (окна «Скоро истекает подписка»): владельцу/админу — «нажмите на сообщение», кассиру — «Попросите владельца…», иначе пусто.</summary>
+    public static string ClickHintText(SubscriptionPayRoute route) => route switch
+    {
+        SubscriptionPayRoute.OpenPayment => Tr.T("Нажмите на это сообщение — откроется оплата тарифа.", "Бул билдирүүнү басыңыз — тарифти төлөө терезеси ачылат.",
+            "Click this message to open the plan payment.", "Ödeme penceresini açmak için bu mesaja tıklayın.", "Tarif to'lovini ochish uchun shu xabarni bosing."),
+        SubscriptionPayRoute.AskOwner => AskOwnerText(),
+        _ => "",
+    };
 
     /// <summary>Оплата возможна: признак есть и config.available == true. Иначе окно говорит «ещё не подключена для вашей компании».</summary>
     public static bool CanPay(bool featureOn, BillingConfig? config) => featureOn && config is { Available: true };

@@ -65,6 +65,7 @@ public static class CompanyStoreRegistry
         "shtrikhpc-pictures.json",                             // 2026-11-06: что уже записано в папки весов РС-200 (картинки товаров компании)
         "scale-config-backups",                                // 2026-11-06: копии Config.txt весов РС-200 перед записью настроек (ShtrikhPcConfigBackup) — настройки весов этой компании
         "salary_payouts.json", "startup-costs", "error-reports.json", "price-tag-template.json", "price-tag-template.migrated", "bonus-branch-rule.json",
+        "error-digest.json",       // 2026-12-17: суточная сводка ошибок для техподдержки (ErrorDigest) — лежит рядом с очередью error-reports.json и относится к компании; при смене компании уходит в карантин
         "profit-pay", "barcode-print-settings.json", "phone-print-settings.json", "menu-badges-seen.txt",
         "backups",                                            // копии общих настроек компании (settings-migration)
         // 2026-10-29: возврат / оплата долга без связи и кэш клиентов для «в долг» — данные компании; неотправленные операции учтены в UnsentSummary.
@@ -100,6 +101,7 @@ public static class CompanyStoreRegistry
         "shop-alerts-state.json", "shop-automation.json",
         // 2026-11-26 (отчёт «Проверка сфер», Д2): хранилища сфер и приёмки, которых не было в реестре (check-store-registry.ps1) — данные компании, иначе новая компания на этом ПК увидит чужие.
         "autopart-meta.json",                                 // «Автозапчасти»: ячейка, аналоги, атрибуты товаров (PartMetaStore)
+        "pharmacy-meta.json",                                 // 2026-12-17 «Аптека»: МНН, форма, дозировка, «по рецепту» товаров (PharmacyMetaStore)
         "volume-prices.json", "currency-rates.json",          // «Базар»: цены за объём и курсы валют (BazaarVolumePrices, BazaarCurrencies)
         "receiving-pack-sizes.json",                          // память фасовки при приёмке (ReceivingPacks) — товары компании
         "receiving-carcass-yield.json",                       // «Выход мяса» (CarcassYield) — товары и закупка компании

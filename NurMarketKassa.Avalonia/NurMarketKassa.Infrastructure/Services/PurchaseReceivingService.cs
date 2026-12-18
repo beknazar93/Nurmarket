@@ -1006,11 +1006,11 @@ public sealed class PurchaseReceivingService
     {
         if (string.IsNullOrWhiteSpace(productId) || CatalogCacheService.SharedRefreshProducts is null)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try { await CatalogCacheService.RefreshProductsAsync(new[] { productId }).ConfigureAwait(false); }
             catch (Exception ex) { PosLogger.Log($"Приёмка: товар {productId} не перечитан после перевода в упаковки: {ex.Message}", "WARNING"); }
-        });
+        }).FireAndForget("приход: фоновая задача"); // 2026-12-17: ошибка фона — в журнал
     }
 
     /// <summary>2026-11-10: товар склада → «упаковка с поштучной продажей» перед приходом. Свежая карточка с сервера: упаковка того же размера уже есть (прошлая попытка дошла) — ничего

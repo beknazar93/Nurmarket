@@ -99,6 +99,12 @@ public static class ServerCapabilities
     /// <summary>2026-11-20 (ответ Умара 19.11, «Ответы Умара 19.11 — закупка, признаки»): GET stock/balance/ — остатки по ведомости. Форма ответа и фильтр по товару Умаром не описаны
     /// (в ТЗ «Склад 10 из 10» — отчёт «остатки на дату»), поэтому касса пока признак только знает; чтение остатка оттуда включим после ответа (вопрос в отчёте «Синхронизация», волна А, С4).</summary>
     public const string StockBalance = "stock_balance";
+    /// <summary>2026-12-17: GET stock/turnover/?date_from=&amp;date_to= — оборотная ведомость (ТМЗ): остаток на начало, приход, расход, остаток на конец по товарам за период.
+    /// Ответ Умара 17.12: запрос уже есть на сервере (from/to, количество без себестоимости, complete/ledger_since), признак stock_turnover он подтвердит вместе с реализацией — поэтому окно «Отчёт по ТМЗ» за признаком НЕ прячется и запрашивает всегда; 404/405/501 — честная заглушка. Касса себестоимость не считает.</summary>
+    public const string StockTurnover = "stock_turnover";
+    /// <summary>2026-12-17 (сфера «Аптека»): справочник лекарств (Госреестр КР / ЭБД ndb.med.kg) на сервере — поиск при создании товара. Запрошен у Умара, признака пока нет:
+    /// без него касса ничего из справочника не показывает (<see cref="NurMarketKassa.Services.PharmacyProfile.DrugReferenceAvailable"/>). Имя признака — предположение, уточнить у сервера.</summary>
+    public const string DrugReference = "drug_reference";
     /// <summary>2026-11-19 (ответ Умара 19.11, п. 1): construction/shifts/?month=YYYY-MM&amp;page_size=100 — смены месяца одним запросом (~1 с). Без признака табель листает историю страницами.</summary>
     public const string ShiftsMonthFilter = "shifts_month_filter";
     /// <summary>2026-11-19: то же по датам (?date_from=&amp;date_to=), есть с 03.11.</summary>
@@ -342,6 +348,7 @@ public static class ServerCapabilities
                 Fiscal.FiscalSettings.Apply(d, set, account); // 2026-11-14 (П0-1): блок capabilities.fiscal — режим фискализации компании
                 _plan = (account, PlanInfo.Parse(d)); // 2026-11-20: блок capabilities.plan — тариф (нет плана → null, без падения)
                 CompanyModules.NoteCapabilities(d); // 2026-11-21: блок capabilities.modules {profile, version, enabled} — версия изменилась, модули перечитываются
+                ClientVersions.NoteCapabilities(d); // 2026-12-17: блок capabilities.client_versions — последняя версия программы («Вышла новая версия»); пока пусто
                 // 2026-11-19 (оплата подписки): список признаков изменился (или получен впервые) — меню программы владельца пересчитывает пункты, зависящие от признаков (billing_elqr → «Подписка»).
                 var changed = !(_cache is { Ok: true } prev && prev.Account == account && prev.Features.SetEquals(set));
                 _cache = (DateTime.UtcNow, account, set, true, false);

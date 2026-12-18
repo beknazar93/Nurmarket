@@ -119,6 +119,36 @@ public partial class PosConfirmDialog : Window
 
     private bool _scanPassed;
 
+    /// <summary>2026-12-17 (тихая установка обновления): отсчёт до автоматического «Подтвердить». Каждую секунду текст и кнопка обновляются, на нуле окно закрывается как «Подтвердить».
+    /// «Позже»/Esc останавливают отсчёт (окно закрывается с «Отмена»).</summary>
+    /// <param name="seconds">Сколько секунд ждать.</param>
+    /// <param name="message">Текст окна для оставшихся секунд.</param>
+    /// <param name="confirmLabel">Подпись главной кнопки для оставшихся секунд.</param>
+    public void StartCountdown(int seconds, Func<int, string> message, Func<int, string> confirmLabel)
+    {
+        var left = seconds;
+        void Render()
+        {
+            MessageText.Text = message(left);
+            ConfirmButton.Content = confirmLabel(left);
+        }
+        Render();
+        var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            left--;
+            if (left <= 0)
+            {
+                timer.Stop();
+                Close(true);
+                return;
+            }
+            Render();
+        };
+        Closed += (_, _) => timer.Stop();
+        Opened += (_, _) => timer.Start();
+    }
+
     private void CancelButton_Click(object? sender, RoutedEventArgs e) => Close(false);
 
     private void ConfirmButton_Click(object? sender, RoutedEventArgs e) => Close(true);

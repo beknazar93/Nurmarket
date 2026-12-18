@@ -184,10 +184,12 @@ public partial class OwnerShellWindow
                 var step = BillingAccess.ReminderStep(sub.EndDate, DateTimeOffset.Now);
                 var remind = BillingAccess.ReminderText(sub.EndDate, DateTimeOffset.Now);
                 var day = BillingAccess.Day(sub.EndDate);
+                // 2026-12-17 (жалоба владельца): нажатие на всю строку сразу открывает оплату тарифа (SubscriptionPayment: владельцу/админу — окно оплаты, иначе подсказка); кнопка «Оплатить ›» — тот же путь.
                 if (step is int s && s != 0 && remind is not null)
                     (s <= 3 ? urgent : waiting).Add(AttentionRow(s <= 3, remind,
                         Tr.T($"Подписка до {day}", $"Жазылуу {day} чейин", $"Subscription until {day}", $"Abonelik bitişi: {day}", $"Obuna {day} gacha"),
-                        Tr.T("Продлить", "Узартуу", "Renew", "Yenile", "Uzaytirish"), "subscription"));
+                        BillingAccess.PayActionText(), "subscription",
+                        SubscriptionPayment.Route() == SubscriptionPayRoute.None ? null : () => SubscriptionPayment.Open(this)));
             }
         }
         catch (Exception ex)
@@ -364,7 +366,8 @@ public partial class OwnerShellWindow
     }
 
     /// <summary>Строка блока. Действие — нажатие того же пункта меню (права и тариф проверяет он); пункта нет — строка без действия.</summary>
-    private Control AttentionRow(bool urgent, string title, string? sub, string action, string navKey)
+    /// <param name="direct">2026-12-17: своё действие вместо нажатия пункта меню (строка о сроке подписки открывает оплату, даже если пункта «Оплата тарифа» нет в меню — скрыт в «Разделах меню»).</param>
+    private Control AttentionRow(bool urgent, string title, string? sub, string action, string navKey, Action? direct = null)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 10, 0) };
@@ -384,7 +387,8 @@ public partial class OwnerShellWindow
         Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
 
-        if (!_navButtons.TryGetValue(navKey, out var navButton))
+        Button? navButton = null;
+        if (direct is null && !_navButtons.TryGetValue(navKey, out navButton))
             return new Border { Classes = { "attnRow" }, Child = grid };
 
         var go = new TextBlock
@@ -399,7 +403,13 @@ public partial class OwnerShellWindow
         Grid.SetColumn(go, 2);
         grid.Children.Add(go);
         var button = new Button { Classes = { "attnRow" }, Content = grid };
-        button.Click += (_, _) => navButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        button.Click += (_, _) =>
+        {
+            if (direct is not null)
+                direct();
+            else
+                navButton!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
         return button;
     }
 

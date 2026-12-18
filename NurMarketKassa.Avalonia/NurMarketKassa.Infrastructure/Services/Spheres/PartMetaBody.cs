@@ -16,6 +16,9 @@ internal static class PartMetaBody
             // 2026-11-20 (ответ Умара 20.11, А.4): весь массив целиком; ключ — латиница до 32, значение — строка до 64 или число (флаги 1/0, не true/false), не больше 30 — см. AutoPartAttrWire.
             body["attributes"] = NurMarketKassa.Models.Pos.AutoPartAttrWire.ToWire(attrs);
         }
+        // 2026-12-17 (сфера «Аптека»): единицы продажи «Блистер»/«Упаковка» — sale_units_input целиком (id и штрихкоды существующих единиц сохраняются — см. PharmacySaleUnits.BuildInput).
+        if (r.SaleUnitsInput is { } units)
+            body["sale_units_input"] = PharmacySaleUnits.ToWire(units);
         if (r.SendStorageLocation)
             body["storage_location"] = r.StorageLocation?.Trim() ?? "";
         if (r.RelatedInput is { } related)

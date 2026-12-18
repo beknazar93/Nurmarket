@@ -801,7 +801,7 @@ public static class ProductActionPlan
         var result = await ProductActions.UpdateFieldsAsync(id, new Dictionary<string, object?> { ["expiration_date"] = isoDate },
             T("срок годности", "жарактуулук мөөнөтү", "expiry date", "son kullanma tarihi", "yaroqlilik muddati"), who, ct).ConfigureAwait(false);
         if (result.Ok)
-            _ = ProductExpiryIndex.RefreshAsync(force: true, ct);
+            ProductExpiryIndex.RefreshAsync(force: true, ct).FireAndForget("сроки годности: обновление"); // 2026-12-17
         return result;
     }
 

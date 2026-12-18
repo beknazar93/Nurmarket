@@ -130,7 +130,7 @@ public static class ReceiptPrintService
         // процесс copy, USB-принтер может просыпаться из энергосбережения), а оплата уже прошла —
         // кассир не должен ждать ящик. Ровно по этой причине из потока оплаты вынесена и печать,
         // см. LptReceiptPrinterService (живой баг 2026-09-07: "Проводим оплату…" висело навсегда).
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -173,7 +173,7 @@ public static class ReceiptPrintService
             {
                 PosLogger.Log($"Не удалось открыть денежный ящик: {ex.Message}", "PRINTER");
             }
-        });
+        }).FireAndForget("печать: чек в фоне"); // 2026-12-17: ошибка фона — в журнал
     }
 
     public static void PrintReceipt(

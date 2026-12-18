@@ -820,6 +820,11 @@ public partial class OwnerShellWindow : Window, IMainShell
         Group("home", Tr.T("Главная", "Башкы бет", "Home", "Ana sayfa", "Bosh sahifa"));
         Add("overview", "HomeIcon", Tr.T("Сводка", "Жыйынтык", "Overview", "Özet", "Umumiy ko'rinish"), true,
             () => ShowSection(null));
+        // 2026-12-17 (жалоба владельца: «чтобы оплатить, идти в Настройки → Аккаунт — слишком долго»): «Оплата тарифа» — на виду, сразу под «Сводкой», раньше «Подписка» стояла внизу группы «Управление»
+        // и пропадала без признака сервера billing_elqr. Теперь пункт виден владельцу/админу всегда (не в автономном режиме): окно оплаты, а если онлайн-оплаты нет — тариф, срок и как оплатить (сайт, поддержка).
+        // Ключ "subscription" прежний (избранное, «Разделы меню», Нур Советник).
+        Add("subscription", "IconCard", NurMarketKassa.Services.Billing.BillingAccess.PayEntryTitle(), SubscriptionPayment.CanShowEntry(),
+            () => SubscriptionPayment.Open(this));
         // 2026-10-05, владелец: «в десктопе открой чат с ИИ для владельца, чтобы владелец советовался с ним —
         // специальную вкладку». Видит выручку и лучшие товары — права как у «Аналитики».
         // 2026-10-05, владелец: «строго соблюдай разделение тарифов» — ИИ только на «Стандарте» (TariffGate.CanUseAi).
@@ -992,9 +997,7 @@ public partial class OwnerShellWindow : Window, IMainShell
             () => { if (Authorize(PosPermissions.ViewSettings)) OpenSection("timesheet", () => new StaffTimesheetWindow()); });
         Add("crm", "CrmIcon", "NurCRM", TariffGate.CanUseService,
             () => OpenSection("crm", () => App.GetRequiredService<CrmWebViewWindow>()));
-        // 2026-11-19 (оплата подписки через ELQR): «Подписка» — тариф, «до …», оплата. Только владельцу/админу и только при признаке сервера billing_elqr; кассир видит срок в Настройках → Аккаунт.
-        Add("subscription", "IconCard", Tr.T("Подписка", "Жазылуу", "Subscription", "Abonelik", "Obuna"), SubscriptionWindow.CanOffer(),
-            () => SubscriptionWindow.ShowOrActivate(this));
+        // 2026-12-17: пункт «Оплата тарифа» переехал наверх (группа «Главная», под «Сводкой»), см. выше.
         Add("marketplace", "MarketplaceIcon", Tr.T("Маркетплейс", "Маркетплейс", "Marketplace", "Pazar yeri", "Marketpleys"), true,
             () => { if (Authorize(PosPermissions.ViewSettings)) OpenSection("marketplace", () => new MarketplaceWindow().AsSection()); });
         // 2026-11-20, владелец: «в настройках есть печать! убери из бургер!» — отдельного пункта «Печать» в меню ☰ больше нет (с 11.11 он открывал «Настройки» на вкладке «Печать»).

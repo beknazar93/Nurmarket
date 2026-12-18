@@ -75,6 +75,7 @@ public sealed partial class SyncService : IDisposable
     {
         ShiftRefusalBackoff.ClearAll();
         ShiftCloseBackoff.ClearAll();
+        ShiftQueueGate.ReleaseHold(); // 2026-12-17: общая пауза «смена закрыта» тоже не ждёт ручной отправки
     }
 
     /// <summary>2026-10-29 (Б-1): момент создания службы — отсчёт паузы автоповтора после запуска кассы.</summary>
@@ -204,12 +205,12 @@ public sealed partial class SyncService : IDisposable
                     $"Till: the server closed the shift itself; the cashier's count of {sum} did not reach the server ({when}). Check the cash in the drawer against the shift report.",
                     $"Kasa: vardiyayı sunucu kendisi kapattı; kasiyerin {sum} sayımı sunucuya ulaşmadı ({when}). Çekmecedeki parayı vardiya raporuyla karşılaştırın.",
                     $"Kassa: smenani server o'zi yopdi; kassirning {sum} hisobi serverga yetmadi ({when}). Qutidagi pulni smena hisoboti bilan solishtiring."));
-            _ = Task.Run(async () =>
+            Task.Run(async () =>
             {
                 var error = await TelegramBotService.SendAsync(text).ConfigureAwait(false);
                 if (error != null)
                     PosLogger.Log($"Оповещение владельцу о потерянном пересчёте не ушло ({error}).", "WARNING");
-            });
+            }).FireAndForget("синхронизация: оповещение о потерянном пересчёте"); // 2026-12-17: ошибка фона — в журнал
         }
         catch (Exception ex)
         {
@@ -274,7 +275,7 @@ public sealed partial class SyncService : IDisposable
     {
         if (_disposed || _autonomous.IsCurrentSessionAutonomous || string.IsNullOrWhiteSpace(entryId))
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -303,7 +304,7 @@ public sealed partial class SyncService : IDisposable
             {
                 PosLogger.Log($"Фоновая отправка чека {entryId} не завершена: {ex.Message} — досылка продолжит по циклу.", "OFFLINE");
             }
-        });
+        }).FireAndForget("синхронизация: досылка чека в фоне"); // 2026-12-17: ошибка фона — в журнал
     }
 
     /// <summary>2026-12-03: сколько подряд сетевых сбоев фоновой отправки (сбрасывается успехом). «Автономно» объявляем только при настоящей недоступности:
@@ -327,7 +328,7 @@ public sealed partial class SyncService : IDisposable
     {
         if (_disposed || _autonomous.IsCurrentSessionAutonomous || ServerOutageMonitor.IsOutage)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -343,7 +344,7 @@ public sealed partial class SyncService : IDisposable
             {
                 PosLogger.Log($"Досылка очереди после продажи не удалась: {ex.Message}", "OFFLINE");
             }
-        });
+        }).FireAndForget("синхронизация: досылка после продажи"); // 2026-12-17: ошибка фона — в журнал
     }
 
     public async Task ProbeNowAsync(CancellationToken ct = default)
@@ -384,7 +385,7 @@ public sealed partial class SyncService : IDisposable
     {
         if (_disposed || SessionExpiryMonitor.IsExpired || _autonomous.IsCurrentSessionAutonomous)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -399,7 +400,7 @@ public sealed partial class SyncService : IDisposable
             {
                 PosLogger.Log($"Досылка очереди после повторного входа не завершена: {ex.Message}", "WARNING");
             }
-        });
+        }).FireAndForget("синхронизация: досылка после повторного входа"); // 2026-12-17: ошибка фона — в журнал
     }
 
     private void OnServerRecovered()
@@ -407,7 +408,7 @@ public sealed partial class SyncService : IDisposable
         if (_disposed || _autonomous.IsCurrentSessionAutonomous)
             return;
 
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             var startCount = Volatile.Read(ref _replayedCount);
             try
@@ -427,7 +428,7 @@ public sealed partial class SyncService : IDisposable
 
             var sent = Volatile.Read(ref _replayedCount) - startCount;
             ServerOutageMonitor.NotifyQueueFlushed(Math.Max(0, sent), OfflinePendingSalesStore.PendingCount);
-        });
+        }).FireAndForget("синхронизация: досылка после восстановления связи"); // 2026-12-17: ошибка фона — в журнал
     }
 
     /// <summary>Снимает офлайн-режим, когда связь с сервером подтвердилась.
@@ -459,7 +460,7 @@ public sealed partial class SyncService : IDisposable
     public void RequestCatalogSyncNow()
     {
         _lastCatalogSyncUtc = DateTime.MinValue;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -471,7 +472,7 @@ public sealed partial class SyncService : IDisposable
             {
                 PosLogger.Log($"Каталог после смены аккаунта не загружен сразу: {ex.Message}", "CATALOG");
             }
-        });
+        }).FireAndForget("синхронизация: каталог после смены аккаунта"); // 2026-12-17: ошибка фона — в журнал
     }
 
     public async Task TriggerSyncNowAsync(CancellationToken ct = default)
@@ -556,7 +557,8 @@ public sealed partial class SyncService : IDisposable
                 catch (Exception ex) { PosLogger.Log($"OFFLINE: автоповтор отклонённых чеков не отработал: {ex.Message}", "WARNING"); }
             }
 
-            var pending = OfflinePendingSalesStore.LoadPendingForSync();
+            // 2026-12-17: чеки, ждущие открытия смены (сервер ответил «смена закрыта»), на проход не берём и в журнал каждый проход не пишем (ShiftQueueGate).
+            var pending = SkipHeldByShiftGate(OfflinePendingSalesStore.LoadPendingForSync());
 
             // Без этой записи застрявшую очередь невозможно разобрать по журналу: у чека,
             // который ни разу не пытались отправить, LastError пуст, и в окне «Некорректные
@@ -759,6 +761,7 @@ public sealed partial class SyncService : IDisposable
                 // 2026-10-29 (жалоба «чеки сами не уходят», тариф «Старт»): решение в ReplayErrorPolicy. 4xx без JSON-тела (прокси, защита
                 // шлюза, страница провайдера) — не отказ NurCRM, чек повторится; 402/403 (тариф, подписка, права) — тоже ждёт в очереди, а не
                 // «навсегда в ошибке». Отказ по существу (400/404/422 с JSON) остаётся «Ошибкой отправки»: три автоповтора и кнопка.
+                var entryShiftBeforeRefusal = entry.ShiftId; // 2026-12-17: смена чека до снятия привязки ниже (для общей паузы ShiftQueueGate)
                 var verdict = ReplayErrorPolicy.Classify(ex.StatusCode,
                     ex.Payload is { ValueKind: JsonValueKind.Object or JsonValueKind.Array });
                 // Отказ про смену («смена закрыта») идёт обычным путём ниже (привязка к смене снимается), даже если код 403.
@@ -875,6 +878,13 @@ public sealed partial class SyncService : IDisposable
                     var wait = ShiftRefusalBackoff.RecordFailure(entry.Id, DateTime.UtcNow, PosApp.ActiveShiftId);
                     stopBatch = true;
                     PosLogger.Log($"OFFLINE replay: чек {entry.Id} — сервер ответил {ex.StatusCode} «{ex.Message}» (нет открытой смены); чек остаётся в очереди, следующая попытка не раньше чем через {wait.TotalSeconds:0} с или после открытия смены.", "OFFLINE");
+                    // 2026-12-17 («Нур маркет»: 87 чеков, отказы shift_closed каждые ~90 с весь день, кассир не знал): сервер сказал «нет открытой смены» — ждут ВСЕ чеки, зависящие от смены (не по одному),
+                    // повтор не чаще раза в 15 минут или сразу после открытия смены; кассиру — одно оповещение «Смена закрыта … Откройте смену» (окно кассы помечает смену закрытой).
+                    if (ShiftRefusal.IsNoOpenShiftRefusal(ex))
+                    {
+                        var until = ShiftQueueGate.Record(entryShiftBeforeRefusal, PosApp.ActiveShiftId, ShiftRefusal.LastShiftOf(ex), OfflinePendingSalesStore.LoadPendingForSync().Count);
+                        PosLogger.Log($"OFFLINE replay: сервер сказал «смена закрыта/не открыта» — все чеки, ждущие смену, пауза до {until.ToLocalTime():HH:mm} или до открытия смены; чеки не удаляются.", "OFFLINE");
+                    }
                 }
                 if (!retryable && entry.OfflineDebt)
                     failText = Tr.T($"Требует проверки: сервер не принял продажу «в долг», оформленную без связи (лимит долга, клиент удалён или заблокирован и т. п.). Чек и товар не потеряны — проверьте клиента и долг, затем верните чек в очередь или проведите вручную. Ответ сервера: {ex.Message}",
@@ -905,6 +915,40 @@ public sealed partial class SyncService : IDisposable
     /// <summary>2026-12-10: 4xx — «отказ по существу» от сервера (не 401/408/409/423/425/429 — те ждут по своим правилам).</summary>
     internal static bool IsPlainClientRefusal(int? status) =>
         status is >= 400 and < 500 and not (401 or 408 or 409 or 423 or 425 or 429);
+
+    /// <summary>2026-12-17: общая пауза очереди после ответа «смена закрыта» (<see cref="ShiftQueueGate"/>): чеки, зависящие от смены, на проход не берутся.</summary>
+    private static IReadOnlyList<OfflineSaleEntry> SkipHeldByShiftGate(IReadOnlyList<OfflineSaleEntry> pending)
+    {
+        if (pending.Count == 0 || !ShiftQueueGate.IsActive)
+            return pending;
+        var active = PosApp.ActiveShiftId;
+        return pending.Where(e => !ShiftQueueGate.IsHeld(e, active)).ToList();
+    }
+
+    /// <summary>2026-12-17: смена открыта (или кассир нажал «Открыть смену») — паузы после отказов «нет смены» снимаются и очередь уходит сразу, а не на следующем такте (45 с).</summary>
+    public void SendQueueAfterShiftOpened()
+    {
+        ShiftQueueGate.Clear();
+        ResetRetryPauses();
+        if (_disposed || _autonomous.IsCurrentSessionAutonomous || SessionExpiryMonitor.IsExpired)
+            return;
+        Task.Run(async () =>
+        {
+            try
+            {
+                await ProbeNowAsync(_cts.Token).ConfigureAwait(false);
+                if (IsOnline)
+                    await SyncPendingAsync(_cts.Token, waitForGate: true).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Досылка очереди после открытия смены не завершена: {ex.Message}", "WARNING");
+            }
+        }).FireAndForget("синхронизация: досылка после открытия смены");
+    }
 
     /// <summary>2026-12-10: чеки, которым ещё рано повторять (ждут открытия смены или паузу после отказа «смена не открыта»); остальные идут как обычно.</summary>
     private static IReadOnlyList<OfflineSaleEntry> SkipWaitingForShift(IReadOnlyList<OfflineSaleEntry> pending)
@@ -966,12 +1010,12 @@ public sealed partial class SyncService : IDisposable
                     $"Till: the receipt from {when}{total} was not accepted by the NurCRM server, but the customer has already paid.\nReason: {why}\nOpen the till, menu ☰, “Irregular receipts”: check the receipt and return it to the queue or process it manually.",
                     $"Kasa: {when}{total} tarihli fiş NurCRM sunucusu tarafından kabul edilmedi, müşteri ise parayı ödedi.\nNeden: {why}\nKasayı açın, menü ☰, «Hatalı fişler»: fişi kontrol edin ve kuyruğa geri alın ya da elle işleyin.",
                     $"Kassa: {when}{total} dagi chek NurCRM serveri tomonidan qabul qilinmadi, xaridor esa pulni to'ladi.\nSabab: {why}\nKassani oching, menyu ☰, «Noto'g'ri cheklar»: chekni tekshiring va navbatga qaytaring yoki qo'lda o'tkazing."));
-            _ = Task.Run(async () =>
+            Task.Run(async () =>
             {
                 var error = await TelegramBotService.SendAsync(text).ConfigureAwait(false);
                 if (error != null)
                     PosLogger.Log($"OFFLINE: оповещение владельцу об отклонённом чеке не ушло ({error}).", "WARNING");
-            });
+            }).FireAndForget("синхронизация: оповещение об отклонённом чеке"); // 2026-12-17: ошибка фона — в журнал
         }
         catch (Exception ex)
         {

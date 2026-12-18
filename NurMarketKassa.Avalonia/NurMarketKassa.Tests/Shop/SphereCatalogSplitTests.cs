@@ -40,7 +40,7 @@ public sealed class SphereCatalogSplitTests : IDisposable
     public void Choice_list_has_the_owners_order()
     {
         SphereCatalog.ChoiceList().Select(p => p.Id).Should().Equal(
-            "grocery", "hozmag", "stroymag", "clothing", "electronics", "bazaar", "autoparts", "stationery", "services");
+            "grocery", "hozmag", "stroymag", "clothing", "electronics", "bazaar", "autoparts", "pharmacy", "stationery", "services"); // 2026-12-17: + «Аптека»
         SphereCatalog.ChoiceList().Take(6).Select(p => p.Title.Ru).Should().Equal(
             "Продуктовый", "Хозмаг", "Строймаг", "Магазин одежды", "Магазин электроники", "Базар");
     }

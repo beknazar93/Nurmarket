@@ -21,20 +21,26 @@ public sealed class AnalogsWindow : Window
     private readonly Action<CatalogProductTileVm> _add;
     private bool _added;
 
-    public AnalogsWindow(CatalogProductTileVm source, IReadOnlyList<CatalogProductTileVm> analogs, Action<CatalogProductTileVm> add)
+    /// <param name="byInn">2026-12-17 (сфера «Аптека»): аналоги по МНН — в подзаголовке МНН препарата, пустой список объясняет, что заполнить МНН в карточке лекарства.</param>
+    public AnalogsWindow(CatalogProductTileVm source, IReadOnlyList<CatalogProductTileVm> analogs, Action<CatalogProductTileVm> add, bool byInn = false)
     {
         _add = add;
         Title = Tr.T("Аналоги", "Аналогдор", "Analogues", "Muadiller", "Analoglar");
         SectionCards.AsModal(this, 672);
 
-        var number = !string.IsNullOrWhiteSpace(source.Article) ? source.Article!.Trim() : source.Part?.Numbers().FirstOrDefault() ?? "";
+        var number = byInn ? source.Drug?.Inn ?? "" : !string.IsNullOrWhiteSpace(source.Article) ? source.Article!.Trim() : source.Part?.Numbers().FirstOrDefault() ?? "";
         var subtitle = (number.Length > 0 ? number + " · " : "") + source.Title;
 
         var sorted = analogs.OrderBy(p => LocalCartService.ParsePrice(p.PriceLine)).ToList();
         Control body;
         if (sorted.Count == 0)
         {
-            body = SectionCards.Empty(this, Tr.T("Аналогов не найдено. Добавьте их в карточке товара: «Кросс-номера» или «Выбрать аналоги».",
+            body = SectionCards.Empty(this, byInn ? Tr.T("Аналогов по МНН не найдено. Укажите МНН у препаратов в карточке товара — тогда они сопоставятся сами.",
+                "МНН боюнча аналогдор табылган жок. Товар картасында дарылардын МНН көрсөтүңүз — алар өзү дал келет.",
+                "No analogues by INN found. Fill in the INN in the product card — matching medicines will appear by themselves.",
+                "Etken maddeye göre muadil bulunamadı. Ürün kartında etken maddeyi girin — eşleşen ilaçlar kendiliğinden görünür.",
+                "MNN bo'yicha analoglar topilmadi. Mahsulot kartasida MNN ni kiriting — mos dorilar o'zi chiqadi.")
+                : Tr.T("Аналогов не найдено. Добавьте их в карточке товара: «Кросс-номера» или «Выбрать аналоги».",
                 "Аналогдор табылган жок. Аларды товар картасына кошуңуз: «Кросс-номерлер» же «Аналогдорду тандоо».",
                 "No analogues found. Add them in the product card: “Cross numbers” or “Choose analogues”.",
                 "Muadil bulunamadı. Ürün kartında ekleyin: «Çapraz numaralar» veya «Muadil seç».",

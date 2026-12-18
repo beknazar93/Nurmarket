@@ -27,7 +27,7 @@ public static class RemoteSalesPulse
     {
         if (Interlocked.Exchange(ref _started, 1) != 0)
             return;
-        _ = Task.Run(LoopAsync);
+        Task.Run(LoopAsync).FireAndForget("продажи с других касс: опрос"); // 2026-12-17
     }
 
     private static async Task LoopAsync()

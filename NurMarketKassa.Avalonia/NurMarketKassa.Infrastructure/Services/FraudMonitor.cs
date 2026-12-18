@@ -68,7 +68,7 @@ public static class FraudMonitor
             PosLogger.Log($"ФРОД: {FraudText.Describe(e)}", "SECURITY");
             FraudEventStore.Append(e);
             if (AntiFraudSettingsStore.Current.Fraud is { Enabled: true, Telegram: true })
-                _ = NotifyAsync(new[] { e });
+                NotifyAsync(new[] { e }).FireAndForget("антифрод: Telegram"); // 2026-12-17
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -166,7 +166,7 @@ public static class FraudMonitor
             FraudEventStore.Append(e);
             // В Telegram — только если включён мониторинг и отказ (подтверждение старшего — тихая запись в журнал).
             if (!granted && AntiFraudSettingsStore.Current.Fraud is { Enabled: true, Telegram: true })
-                _ = NotifyAsync(new[] { e });
+                NotifyAsync(new[] { e }).FireAndForget("антифрод: Telegram"); // 2026-12-17
         }
         catch (Exception ex)
         {
@@ -226,7 +226,7 @@ public static class FraudMonitor
             PosLogger.Log($"ФРОД: {FraudText.Describe(e)}", "SECURITY");
             FraudEventStore.Append(e);
             if (AntiFraudSettingsStore.Current.Fraud.Telegram)
-                _ = NotifyAsync(new[] { e });
+                NotifyAsync(new[] { e }).FireAndForget("антифрод: Telegram"); // 2026-12-17
         }
         catch (Exception ex)
         {

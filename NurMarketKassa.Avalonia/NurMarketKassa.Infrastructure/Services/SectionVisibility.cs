@@ -91,7 +91,7 @@ public static class SectionVisibility
         ("repair", Tr.T("Ремонт и сервис", "Оңдоо жана тейлөө", "Repair and service", "Tamir ve servis", "Ta'mirlash va servis")), // 2026-11-13
         ("tradein", Tr.T("Trade-in / скупка", "Trade-in / сатып алуу", "Trade-in / buy-back", "Trade-in / alım", "Trade-in / sotib olish")), // 2026-11-13
         ("estimate", Tr.T("Смета", "Смета", "Estimate", "Keşif", "Smeta")), // 2026-11-19
-        ("subscription", Tr.T("Подписка", "Жазылуу", "Subscription", "Abonelik", "Obuna")), // 2026-11-19: оплата подписки через ELQR (только при признаке billing_elqr)
+        ("subscription", Tr.T("Оплата тарифа", "Тарифти төлөө", "Pay for the plan", "Tarife ödemesi", "Tarif to'lovi")), // 2026-11-19: оплата подписки через ELQR; 2026-12-17: пункт «Оплата тарифа» виден владельцу/админу всегда
         // 2026-11-20: «Печать» убрана из меню ☰ (это вкладка «Настройки → Печать», её скрыть нельзя); сохранённый ключ print в списке скрытых безвреден.
         ("crm", "NurCRM"),
         ("whatsapp", "WhatsApp"),

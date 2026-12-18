@@ -282,6 +282,7 @@ public static class CatalogCacheService
             PromotionRules.SaveIfDirty();
             ProductSerialRules.SaveIfDirty(); // 2026-11-13 (сервер sn1311): track_serials / warranty_months
             PartMetaStore.SaveIfDirty(); // 2026-11-20 (АЗ4): данные запчастей
+            PharmacyMetaStore.SaveIfDirty(); // 2026-12-17: данные лекарств (сфера «Аптека»)
             ProductSaleUnits.SaveIfDirty(); // 2026-11-13: sale_units
 
             await StockSyncService.OverlayAgentStockAsync(newList, cancellationToken).ConfigureAwait(false);

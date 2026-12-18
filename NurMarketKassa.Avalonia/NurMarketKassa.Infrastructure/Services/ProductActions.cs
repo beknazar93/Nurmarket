@@ -336,11 +336,11 @@ public static class ProductActions
         if (fields.ContainsKey("price") || fields.ContainsKey("purchase_price"))
         {
             var changedId = product.Id;
-            _ = Task.Run(async () =>
+            Task.Run(async () =>
             {
                 try { await CatalogCacheService.RefreshProductsAsync([changedId]).ConfigureAwait(false); }
                 catch (Exception ex) { PosLogger.Log($"Каталог после смены цены не обновлён: {ex.Message}", "WARNING"); }
-            });
+            }).FireAndForget("товары: действие в фоне"); // 2026-12-17: ошибка фона — в журнал
         }
         PosLogger.Log($"Действие с товаром ({actor ?? "—"}): «{product.Title}» — {what} ({string.Join(", ", fields.Keys)}).", "STOCK");
         return new Result(true, T($"«{product.Title}»: {what} — сохранено.", $"«{product.Title}»: {what} — сакталды.", $"“{product.Title}”: {what} — saved.",

@@ -624,9 +624,11 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 if (Math.Abs(serverCartTotal - expectedTotal) > 0.01 + 1e-6)
                 {
                     var diff = Math.Abs(serverCartTotal - expectedTotal);
+                    // 2026-12-17 (аудит 16–17.12, «Сумма чека на сервере другая» без причины): разбор по строкам — какая строка и на сколько разошлась (кассир видит, журнал хранит полную разбивку).
+                    var why = CheckoutTotalExplainer.Explain(fallbackCartJson, _cart.Root, (decimal)expectedTotal, (decimal)serverCartTotal);
                     PosLogger.Log(
                         $"PAY mismatch: окно оплаты {expectedTotal:0.00}, серверная корзина {serverCartTotal:0.00} " +
-                        $"(касса по корзине {total:0.00}) — продажа не проведена. Корзина: {cartJsonSnapshot}",
+                        $"(касса по корзине {total:0.00}) — продажа не проведена. Причина: {why.LogText}. Корзина: {cartJsonSnapshot}",
                         "PAYMENT");
                     if (expense)
                     {
@@ -636,14 +638,19 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
 
                     return PosCheckoutResult.Failed(Tr.T(
                         $"Сумма чека на сервере {serverCartTotal:0.00} сом, а в окне оплаты было {expectedTotal:0.00} сом (разница {diff:0.00}). "
+                        + why.CashierText + " "
                         + "Продажа НЕ проведена. Чек обновлён по данным сервера (например, акция товара) — проверьте сумму и нажмите «Оплатить» ещё раз.",
                         $"Сервердеги чектин суммасы {serverCartTotal:0.00} сом, ал эми төлөм терезесинде {expectedTotal:0.00} сом болчу (айырмасы {diff:0.00}). "
+                        + why.CashierText + " "
                         + "Сатуу ӨТКӨРҮЛГӨН ЖОК. Чек сервердин маалыматы боюнча жаңыртылды (мисалы, товардын акциясы) — сумманы текшерип, «Төлөө» баскычын кайра басыңыз.",
                         $"The receipt total on the server is {serverCartTotal:0.00} som, but the payment window showed {expectedTotal:0.00} som (difference {diff:0.00}). "
+                        + why.CashierText + " "
                         + "The sale was NOT recorded. The receipt has been updated from the server (for example, a product promotion) — check the total and click “Pay” again.",
                         $"Sunucudaki fiş tutarı {serverCartTotal:0.00} som, ödeme penceresinde ise {expectedTotal:0.00} som vardı (fark {diff:0.00}). "
+                        + why.CashierText + " "
                         + "Satış KAYDEDİLMEDİ. Fiş sunucu verilerine göre güncellendi (örneğin ürün kampanyası) — tutarı kontrol edip «Öde» düğmesine tekrar tıklayın.",
                         $"Serverdagi chek summasi {serverCartTotal:0.00} so'm, to'lov oynasida esa {expectedTotal:0.00} so'm edi (farq {diff:0.00}). "
+                        + why.CashierText + " "
                         + "Sotuv O'TKAZILMADI. Chek server ma'lumotlari bo'yicha yangilandi (masalan, mahsulot aksiyasi) — summani tekshirib, «To'lash» tugmasini yana bosing."));
                 }
             }
@@ -766,7 +773,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                         "veb-versiyada kassaning filialga bog'lanishini tekshiring."));
             }
 
-            return PosCheckoutResult.Failed(PaymentErrorMessages.ForCashier(ex));
+            return FailedFor(ex); // 2026-12-17: + данные смены (data.last_shift) при отказе shift_closed
         }
         catch (HttpRequestException ex)
         {
@@ -1206,6 +1213,20 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
 
     private UnknownCheckout? _unknownCheckout;
     private bool _unknownLoaded;
+
+    /// <summary>2026-12-17: <c>data.last_shift</c> отказа shift_closed от быстрого пути — после него касса идёт старым путём, а тот отказывает так же; данные не должны потеряться.
+    /// Сбрасывается в начале каждой попытки быстрой оплаты, используется только при отказе «смена закрыта» (<see cref="FailedFor"/>).</summary>
+    private LastShiftInfo? _quickShiftRefusal;
+
+    /// <summary>Отказ сервера для кассира: текст как раньше (<see cref="PaymentErrorMessages.ForCashier"/>) + данные «смена закрыта в … / почему» (data.last_shift), если сервер их прислал.</summary>
+    private PosCheckoutResult FailedFor(ApiException ex)
+    {
+        var text = PaymentErrorMessages.ForCashier(ex);
+        var shift = ShiftRefusal.LastShiftOf(ex);
+        if (shift is null && _quickShiftRefusal is not null && (ShiftRefusal.IsShiftClosedCode(ex) || ShiftRefusal.LooksLikeShiftNotOpen(text)))
+            shift = _quickShiftRefusal;
+        return PosCheckoutResult.Failed(text, shift);
+    }
 
     /// <summary>Жетон чека, который сейчас оплачивается (CartJsonHelper.CheckTokenField); null — у чека жетона нет.</summary>
     private string? _checkoutToken;
@@ -1950,7 +1971,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         if (request.DebtSchedule is { } debtPlan
             && string.Equals(request.PaymentMethod, "debt", StringComparison.OrdinalIgnoreCase)
             && !string.IsNullOrWhiteSpace(request.ClientId) && !string.IsNullOrWhiteSpace(saleId))
-            _ = Task.Run(() => DebtDueDateSync.ApplyAsync(request.ClientId!, saleId!, debtPlan));
+            Task.Run(() => DebtDueDateSync.ApplyAsync(request.ClientId!, saleId!, debtPlan)).FireAndForget("продажа: срок долга"); // 2026-12-17: ошибка фона — в журнал
 
         var cartSnapshot = _cart.Root.Clone();
         // 2026-12-11 (слабые моноблоки «3 в 1»; замер: на J1900-подобном ЦП между «Checkout API OK» и «stock commit published» уходило до 0,9 с, окно «Проводим оплату» всё это время
@@ -2036,7 +2057,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         // 2026-10-04, п. 8: остаток смены после продажи шапка кассы возьмёт из ответа этой же проверки смены
         // (ShiftApiService.OpenShiftsListAfterSaleAsync), а не отдельным вторым запросом.
         _shiftApi.NoteSaleRecorded();
-        _ = Task.Run(() => RefreshShiftStateInBackgroundAsync());
+        Task.Run(() => RefreshShiftStateInBackgroundAsync()).FireAndForget("продажа: обновление смены"); // 2026-12-17
 
         var info = debtPartialAmountRequested ? DebtPrepaymentTexts.Checking(debtPartialAmount) : null; // 2026-12-05
 

@@ -602,11 +602,11 @@ public sealed class PendingProductQueue
         lock (_sync)
             any = _jobs.Any(j => j.IsActive);
         if (any)
-            _ = Task.Run(async () =>
+            Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(700)).ConfigureAwait(false);
                 EnsureWorker();
-            });
+            }).FireAndForget("очередь товаров: фоновая задача"); // 2026-12-17: ошибка фона — в журнал
     }
 
     // ------------------------------------------------------------------ для прихода

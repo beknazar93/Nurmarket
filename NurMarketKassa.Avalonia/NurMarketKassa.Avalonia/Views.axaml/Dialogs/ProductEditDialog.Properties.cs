@@ -596,6 +596,7 @@ public partial class ProductEditDialog
             ApplySupplierFromDetail(el);
             ApplySerialsFromDetail(el); // 2026-11-13 (сервер sn1311): track_serials / warranty_months той же карточки
             ApplyAutoPartFromDetail(el); // 2026-11-20 (АЗ5): attributes / storage_location / related той же карточки
+            ApplyPharmacyFromDetail(el); // 2026-12-17 (сфера «Аптека»): МНН, форма, дозировка, «по рецепту» той же карточки
             ApplyVatFromDetail(el); // 2026-11-14 (П0-1): vat_rate той же карточки
             if (el.TryGetProperty("minimum_quantity", out var v) && !_minimumQuantityKnown
                 && double.TryParse(v.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var min))

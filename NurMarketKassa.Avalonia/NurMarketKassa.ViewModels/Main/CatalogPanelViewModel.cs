@@ -1609,7 +1609,7 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
     }
 
     // 2026-11-20 (ТЗ «Автозапчасти», АЗ3): у «Автозапчастей» база тоже grocery, но поиск по доп. штрихкодам нужен им (номера аналогов) — признак профиля, а не базы.
-    private static bool IsGrocerySphere => !MarketSpheres.IsClothing && !MarketSpheres.IsServices && !MarketSpheres.IsAutoParts && !MarketSpheres.IsBazaar; // 2026-11-20: «Базар» тоже на базе grocery, но «продуктовым» не считается
+    private static bool IsGrocerySphere => !MarketSpheres.IsClothing && !MarketSpheres.IsServices && !MarketSpheres.IsAutoParts && !MarketSpheres.IsBazaar && !MarketSpheres.IsPharmacy; // 2026-11-20: «Базар» тоже на базе grocery, но «продуктовым» не считается; 2026-12-17: и «Аптека» (доп. штрихкоды упаковок производителей)
 
     /// <summary>2026-11-20 (АЗ3): нормализованный запрос-номер для сферы «Автозапчасти» («0 986-452 041» → «0986452041»); пусто — не номер или другая сфера.</summary>
     private static string PartQuery(string query)
@@ -1650,6 +1650,8 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         return (fuzzy ? sq.MatchesFuzzy(product.SearchKey) : sq.Matches(product.SearchKey))
                // 2026-11-20 (АЗ3): «Автозапчасти» — номер в любом написании (пробелы, дефисы, кириллица вместо латиницы) находит артикул, OEM и кросс-номера.
                || (partQuery.Length > 0 && PartRank(product, partQuery) < NurMarketKassa.Core.Application.PartNumbers.NoMatch)
+               // 2026-12-17 (сфера «Аптека»): поиск по МНН — «парацетамол» находит все препараты с этим действующим веществом, как бы они ни назывались (вне «Аптеки» Drug = null).
+               || (q.Length >= 2 && PharmacyRules.MatchesInn(product.Drug, q))
                // 2026-10-06: и доп. штрихкоды товара — скан упаковки с другим штрихкодом в поле поиска тоже находит товар.
                // (не в «Продуктах» — владелец: «главное не трогай продуктовый»)
                || (q.Length >= 4 && !IsGrocerySphere && (product.AlternateBarcodesRaw?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))

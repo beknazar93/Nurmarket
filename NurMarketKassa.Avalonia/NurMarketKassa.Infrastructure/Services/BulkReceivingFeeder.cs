@@ -465,7 +465,7 @@ public sealed class BulkReceivingFeeder
     {
         if (Interlocked.Exchange(ref _retryScheduled, 1) == 1)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             await Task.Delay(RetryPumpDelay).ConfigureAwait(false);
             Interlocked.Exchange(ref _retryScheduled, 0);
@@ -477,7 +477,7 @@ public sealed class BulkReceivingFeeder
             {
                 PosLogger.Log($"Массовое добавление: повторная подача не удалась: {ex}", "ERROR");
             }
-        });
+        }).FireAndForget("приход: массовая загрузка"); // 2026-12-17: ошибка фона — в журнал
     }
 
     /// <summary>Под <c>_gate</c>. true — пачка изменилась (нужно записать индекс и сообщить окнам).</summary>

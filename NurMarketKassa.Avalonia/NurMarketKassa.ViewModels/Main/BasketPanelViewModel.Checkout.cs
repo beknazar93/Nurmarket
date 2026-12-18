@@ -694,7 +694,8 @@ public sealed partial class BasketPanelViewModel
             // Теперь одна кнопка: открываем смену тем же путём, что и перед оплатой (EnsureShiftBeforePayment — сверка с сервером, окно «Открыть смену» с начальной суммой),
             // и повторяем ТУ ЖЕ оплату тем же запросом (сумма и способ те же). Дубля нет: отказ по существу ничего не создаёт, а тело с новой сменой — новый ключ идемпотентности.
             // Один раз за оплату. Не открылась смена или кассир отказался — чек остаётся в корзине, дальше обычное сообщение об ошибке.
-            if (!result.IsSuccess && LooksLikeShiftNotOpenError(result.ErrorMessage) && EnsureShiftBeforePayment is { } openShiftAndRetry)
+            // 2026-12-17: отказ shift_closed с data.last_shift (сервер прислал, когда и почему закрыта смена) — это тоже «смена не открыта», даже если текст отказа непонятен по словам.
+            if (!result.IsSuccess && (LooksLikeShiftNotOpenError(result.ErrorMessage) || result.LastShift is not null) && EnsureShiftBeforePayment is { } openShiftAndRetry)
             {
                 PosLogger.Log("PAY: сервер отказал «смена не открыта» — предложено открыть смену и провести этот же чек.", "PAYMENT");
                 ShiftDesyncDetected?.Invoke(this, EventArgs.Empty); // касса приводит локальную смену в соответствие серверу (откроется заново ниже)
@@ -703,7 +704,10 @@ public sealed partial class BasketPanelViewModel
                     await _checkoutUiFlow.ClosePaymentProcessingAsync().ConfigureAwait(false);
                     paymentStatusActive = false;
                 }
+                // 2026-12-17 (ответ Умара 16–17.12): «Смена закрыта в ЧЧ:ММ (местное время) — автоматически в полночь / через 24 ч / вручную / сотрудник удалён». Нет данных — текст как раньше.
+                var shiftNote = ShiftRefusal.ClosedNote(result.LastShift);
                 var openAndPay = await _prompts.ConfirmAsync(
+                    (shiftNote is null ? "" : shiftNote + " ") +
                     Tr.T("Смена не открыта на сервере — продажа НЕ проведена, чек остался в кассе. Открыть смену и провести этот чек?",
                         "Смена серверде ачык эмес — сатуу ӨТКӨРҮЛГӨН ЖОК, чек кассада калды. Сменаны ачып, ушул чекти өткөрөлүбү?",
                         "The shift is not open on the server — the sale was NOT recorded, the receipt is kept in the till. Open the shift and record this receipt?",

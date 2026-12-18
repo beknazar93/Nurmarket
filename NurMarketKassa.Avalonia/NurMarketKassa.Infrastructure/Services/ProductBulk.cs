@@ -330,7 +330,7 @@ public static class ProductBulk
 
     private static void DefaultRefresh(IReadOnlyList<string> ids)
     {
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -344,7 +344,7 @@ public static class ProductBulk
             {
                 PosLogger.Log($"Склад, массово: каталог после изменения не обновлён ({ex.Message}) — донесёт лента.", "WARNING");
             }
-        });
+        }).FireAndForget("товары: массовая операция в фоне"); // 2026-12-17: ошибка фона — в журнал
     }
 
     private static bool IsConnection(Exception ex, CancellationToken ct) =>

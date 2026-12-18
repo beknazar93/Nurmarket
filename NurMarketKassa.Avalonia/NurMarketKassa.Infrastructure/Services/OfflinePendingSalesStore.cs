@@ -245,7 +245,7 @@ public static class OfflinePendingSalesStore
             var clientId = entry.ClientId!;
             var sale = saleId!;
             // Как и после обычной продажи в долг: график ставится отдельным запросом, ошибки — только в журнал (DebtDueDateSync).
-            _ = Task.Run(() => DebtDueDateSync.ApplyAsync(clientId, sale, plan));
+            Task.Run(() => DebtDueDateSync.ApplyAsync(clientId, sale, plan)).FireAndForget("очередь продаж: срок долга"); // 2026-12-17
         }
         catch (Exception ex)
         {

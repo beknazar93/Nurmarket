@@ -1029,7 +1029,7 @@ public sealed partial class CatalogApiService : ICatalogApiService
             try
             {
                 var card = await _client.RequestAsync(HttpMethod.Get, path, null, null, ct).ConfigureAwait(false);
-                request.Attributes = NurMarketKassa.Models.Pos.AutoPartAttrWire.Merge(own, NurMarketKassa.Models.Pos.AutoPartAttrWire.ReadServer(card));
+                request.Attributes = NurMarketKassa.Models.Pos.AutoPartAttrWire.Merge(own, NurMarketKassa.Models.Pos.AutoPartAttrWire.ReadServer(card), request.PharmacyAttributes); // 2026-12-17: + карточка лекарства
             }
             catch (ApiException ex) when (ex.StatusCode == 404)
             {

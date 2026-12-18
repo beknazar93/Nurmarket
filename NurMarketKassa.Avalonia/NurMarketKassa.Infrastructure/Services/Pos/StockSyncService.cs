@@ -440,7 +440,7 @@ public static class StockSyncService
                 return;
             _rereadLoopRunning = true;
         }
-        _ = Task.Run(RereadLoopAsync);
+        Task.Run(RereadLoopAsync).FireAndForget("остатки: перечитывание"); // 2026-12-17
     }
 
     /// <summary>Товары чека (JSON корзины) — в очередь перечитывания (после решения по чеку: «Отклонить», досылка).</summary>
@@ -554,7 +554,7 @@ public static class StockSyncService
     {
         if (string.IsNullOrWhiteSpace(cartJson))
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -573,7 +573,7 @@ public static class StockSyncService
             {
                 PosLogger.Log($"STOCK: остаток после «оплата уже прошла на сервере» не прочитан ({ex.GetType().Name}: {ex.Message}).", "STOCK");
             }
-        });
+        }).FireAndForget("остатки: фоновая задача"); // 2026-12-17: ошибка фона — в журнал
     }
 
     /// <param name="alreadyDecremented">2026-10-04: остаток уже уменьшен ApplySoldItemsDecrement — здесь только

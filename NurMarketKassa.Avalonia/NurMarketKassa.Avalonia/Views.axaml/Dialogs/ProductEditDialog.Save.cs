@@ -184,6 +184,12 @@ public partial class ProductEditDialog
             ErrorMessage = fractionalProblem;
             return;
         }
+        // 2026-12-17 (сфера «Аптека»): блистер / упаковка — целое число таблеток от 2, в блистере меньше, чем в упаковке.
+        if (PharmacyPackError() is { } pharmacyPackError)
+        {
+            ErrorMessage = pharmacyPackError;
+            return;
+        }
         // Поштучная продажа: штук — целое от 2, цена штуки больше нуля; цена штуки × штук далеко от цены упаковки — спрашиваем (как в мобилке).
         if (_enablePieceSale && _kind == "product")
         {
@@ -370,13 +376,16 @@ public partial class ProductEditDialog
             };
             request.AllowZeroPrice = zeroPriceConfirmed; // 2026-12-05
             ApplyAutoPartRequest(request); // 2026-11-20 (ТЗ «Автозапчасти», АЗ4/АЗ5): attributes / storage_location / related_input — только сфера «Автозапчасти» и только изменённое
+            ApplyPharmacyRequest(request); // 2026-12-17 (сфера «Аптека»): attributes лекарства — только сфера «Аптека» и только изменённое
 
             if (OfflineModeHelper.UseLocalOperations)
             {
                 // 2026-09-09: офлайн (обычный или автономный режим) — товар пишется прямо в
                 // локальную SQLite, минуя ICatalogApiService (реальный HTTP к NurCRM, которого
                 // сейчас нет). Никогда не попадёт на сервер — ожидаемо для автономного режима.
-                SaveAutoPartMeta(LocalProductEditor.SaveLocally(request, _existing?.Id)); // 2026-11-20: местные признаки запчасти
+                var localId = LocalProductEditor.SaveLocally(request, _existing?.Id);
+                SaveAutoPartMeta(localId); // 2026-11-20: местные признаки запчасти
+                RememberPharmacyAfterSave(localId); // 2026-12-17 (сфера «Аптека»): карточка лекарства — в местном файле, чтобы товар в этой кассе не терял МНН и значок рецепта
             }
             else if (_existing is null)
             {
@@ -454,6 +463,8 @@ public partial class ProductEditDialog
                 ApplyNoFactoryMark(updateId); // 2026-11-21
                 RememberSerialsAfterSave(updateId, request); // 2026-11-13 (сервер sn1311)
                 RememberAutoPartAfterSave(updateId, request); // 2026-11-20 (АЗ4)
+                if (request.PharmacyAttributes)
+                    RememberPharmacyAfterSave(updateId); // 2026-12-17 (сфера «Аптека»)
                 SaveAutoPartMeta(updateId); // 2026-11-20: гарантия / «Электрика» / «Установленные не принимаются»
                 if (write.Pending)
                 {
@@ -582,6 +593,7 @@ public partial class ProductEditDialog
             var realId = ProductCatalogMapper.TryId(created) ?? Guid.NewGuid().ToString("N");
             LocalProductEditor.SaveLocally(request, realId, created); // 2026-11-06 (Б-4): код товара, фото и is_weight — из ответа сервера
             SaveAutoPartMeta(realId); // 2026-11-20: местные признаки запчасти — когда известен id товара
+            RememberPharmacyAfterSave(realId); // 2026-12-17 (сфера «Аптека»)
             ApplyNoFactoryMark(realId); // 2026-11-21: отметка «Без заводского штрихкода»
             if (ProductCatalogMapper.TryId(created) is { Length: > 0 } serverId)
                 SavedProductId = serverId; // 2026-11-07: склад обновит в каталоге только этот товар
@@ -600,6 +612,7 @@ public partial class ProductEditDialog
         var tempId = LocalProductEditor.SaveLocally(request, null);
         ApplyNoFactoryMark(null, request.Barcode); // 2026-11-21: id настоящий придёт позже — отметка по штрихкоду
         SaveAutoPartMeta(tempId); // 2026-11-20: по временному id (после создания на сервере отметки запчасти придётся поставить заново)
+        RememberPharmacyAfterSave(tempId); // 2026-12-17 (сфера «Аптека»): атрибуты лекарства сами едут в очереди (ProductEditRequest.Attributes), здесь — местная копия до отправки
         try
         {
             PendingProductQueue.Instance.Enqueue(request, tempId, maybeSent);

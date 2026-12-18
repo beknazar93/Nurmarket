@@ -340,12 +340,13 @@ public sealed class ServerCeba67cTests : IDisposable
     [Fact]
     public void WeightedLine_FloorsEachLine_WhenFeatureOn_ElseSumFloor()
     {
-        // два весовых товара по 10,005: по правилу «вниз от суммы» — 20,01; сервер с weight_line_total_floor — 10,00 + 10,00
+        // два весовых товара 0,5 кг по 10,01 (по 5,005): по правилу «вниз от суммы» — 10,01; сервер с weight_line_total_floor — 5,00 + 5,00
+        // 2026-12-17: раньше было 1,0 × 10,005 — цена с тремя знаками; по правилу сервера цена округляется до 2 знаков (10,005 → 10,01), поэтому взяты числа с двумя.
         QuantityRules.WeightLineFloorEnabled = () => false;
-        Calc((1.0, 10.005, true, null), (1.0, 10.005, true, null)).Subtotal.Should().Be(20.01);
+        Calc((0.5, 10.01, true, null), (0.5, 10.01, true, null)).Subtotal.Should().Be(10.01);
         QuantityRules.WeightLineFloorEnabled = () => true;
         QuantityRules.WeightStep = () => 0.01m;
-        Calc((1.0, 10.005, true, null), (1.0, 10.005, true, null)).Subtotal.Should().Be(20.00);
+        Calc((0.5, 10.01, true, null), (0.5, 10.01, true, null)).Subtotal.Should().Be(10.00);
         // пример сервера: 0,486 × 66 = 32,076 → 32,07; плюс обычный товар 3,00 → 35,07
         Calc((0.486, 66.0, true, null), (1.0, 3.0, false, null)).TotalDue.Should().Be(35.07);
     }

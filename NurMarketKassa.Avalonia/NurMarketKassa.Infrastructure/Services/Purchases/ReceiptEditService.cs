@@ -1100,11 +1100,11 @@ public sealed class ReceiptEditService
                 $"✎ {docNumber} (“{supplier}”) corrected: {r.TotalBefore:0.00} → {r.TotalAfter:0.00} som ({r.TotalAfter - r.TotalBefore:+0.00;-0.00}). Version {r.Version}. Reason: {r.Reason}. By: {r.By}, PC: {r.Device}.",
                 $"✎ {docNumber} («{supplier}») düzeltildi: {r.TotalBefore:0.00} → {r.TotalAfter:0.00} som ({r.TotalAfter - r.TotalBefore:+0.00;-0.00}). Sürüm {r.Version}. Neden: {r.Reason}. Kim: {r.By}, PC: {r.Device}.",
                 $"✎ {docNumber} («{supplier}») tuzatildi: {r.TotalBefore:0.00} → {r.TotalAfter:0.00} so'm ({r.TotalAfter - r.TotalBefore:+0.00;-0.00}). Versiya {r.Version}. Sabab: {r.Reason}. Kim: {r.By}, PK: {r.Device}."));
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             var error = await TelegramBotService.SendAsync(text).ConfigureAwait(false);
             if (error != null)
                 PosLogger.Log($"Правка накладной: уведомление владельцу не ушло ({error}).", "WARNING");
-        });
+        }).FireAndForget("приход: правка в фоне"); // 2026-12-17: ошибка фона — в журнал
     }
 }

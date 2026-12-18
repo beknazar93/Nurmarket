@@ -109,9 +109,11 @@ public static class PlanBlockPrompt
     {
         try
         {
-            if (SubscriptionWindow.CanOffer())
+            // 2026-12-17 (жалоба владельца: «сообщение сразу ведёт к оплате тарифа»): владельцу/админу — окно оплаты всегда (без признака billing_elqr оно само покажет тариф, срок и как оплатить),
+            // кассиру без прав — «Попросите владельца оплатить тариф»; браузер — только в автономном режиме.
+            if (SubscriptionPayment.Route() != NurMarketKassa.Services.Billing.SubscriptionPayRoute.None)
             {
-                SubscriptionWindow.ShowOrActivate(owner);
+                SubscriptionPayment.Open(owner);
                 return;
             }
         }

@@ -1224,6 +1224,20 @@
                         </Grid>
                     </Button>
 
+                    <!-- 2026-12-17 (жалоба владельца: «чтобы оплатить, идти в Настройки → Аккаунт — слишком долго»): «Оплата тарифа» — сразу окно оплаты; только владельцу/админу (SubscriptionPayment.CanShowEntry). -->
+                    <Button Classes="sidebar-menu-item"
+                            x:Name="OldPaymentButton"
+                            Margin="8,2,8,2"
+                            IsVisible="False"
+                            Click="Payment_Click">
+                        <Grid ColumnDefinitions="24,12,*" HorizontalAlignment="Stretch">
+                            <PathIcon Grid.Column="0" Width="20" Height="20" Data="{StaticResource IconCard}"/>
+                            <TextBlock Grid.Column="2" x:Name="OldPaymentText"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+
                     <!-- 2026-10-19: «Вид меню» — старое / новое меню ☰ (окно с карточками, как у программы владельца). Личная
                          настройка, доступна любому кассиру. -->
                     <Button Classes="sidebar-menu-item"
@@ -1771,6 +1785,15 @@
                 <StackPanel x:Name="NewGroupSystem" Classes="km-group-box">
                     <TextBlock x:Name="NewCaptionSystem" Classes="km-caption"/>
                     <WrapPanel Classes="km-grid" Margin="-4,0">
+                        <!-- 2026-12-17: «Оплата тарифа» — первой плиткой, сразу окно оплаты; только владельцу/админу (SubscriptionPayment.CanShowEntry, см. UpdatePaymentTile) -->
+                        <Panel Classes="km-cell">
+                            <Button x:Name="MiPayment" Classes="km-tile km-act" IsVisible="False" Click="Payment_Click">
+                                <StackPanel Classes="km-tile-body">
+                                    <Border Classes="km-ic-chip"><Path Classes="km-ic big" Data="{StaticResource IconCard}"/></Border>
+                                    <TextBlock x:Name="NewPaymentText" Classes="km-tile-text"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
                         <Panel Classes="km-cell">
                             <Button x:Name="MiSettings" Classes="km-tile km-act" IsVisible="{Binding CanViewSettings}" Command="{Binding NavigateSettingsCommand}">
                                 <StackPanel Classes="km-tile-body">

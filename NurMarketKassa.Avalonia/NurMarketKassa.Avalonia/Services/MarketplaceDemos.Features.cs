@@ -377,5 +377,37 @@ public static partial class MarketplaceDemos
             Gain("sync", T("Общий счётчик", "Жалпы эсептегич", "One shared counter", "Ortak sayaç", "Umumiy hisoblagich"),
                 T("Применения считает сервер — счётчик общий для всех касс; полный возврат чека возвращает применение.", "Колдонууларды сервер эсептейт — эсептегич бардык кассалар үчүн жалпы; чек толук кайтарылса колдонуу кайтарылат.", "The server counts the uses — one counter for all tills; a full return gives the use back.", "Kullanımları sunucu sayar — tüm kasalar için tek sayaç; tam iade kullanımı geri verir.", "Qo'llanishlarni server sanaydi — hisoblagich barcha kassalar uchun umumiy; to'liq qaytarish qo'llanishni qaytaradi.")),
         ]);
+
+        // ── Отчёт по ТМЗ (2026-12-17: Builtin; пример — 2026 год, один товар) ──
+        d[MarketplaceFeatureCards.StockTurnover] = new(() =>
+        [
+            Step(T("1. Выберите период: «Этот год», «Прошлый год» или свои даты", "1. Мөөнөттү тандаңыз: «Ушул жыл», «Өткөн жыл» же өз даталарыңыз", "1. Pick a period: “This year”, “Last year” or your own dates", "1. Dönemi seçin: «Bu yıl», «Geçen yıl» veya kendi tarihleriniz", "1. Davrni tanlang: «Shu yil», «O'tgan yil» yoki o'z sanalaringiz"),
+                T("Отчёт по ТМЗ · Период", "ТМЗ боюнча отчёт · Мөөнөт", "Inventory report · Period", "Stok raporu · Dönem", "TMZ hisoboti · Davr"),
+                Input(T("С", "Башталышы", "From", "Başlangıç", "Boshlanishi"), "01.01.2026"),
+                Input(T("По", "Аягы", "To", "Bitiş", "Tugashi"), "31.12.2026", true),
+                Chips(1, T("Этот месяц", "Ушул ай", "This month", "Bu ay", "Shu oy"), T("Этот год", "Ушул жыл", "This year", "Bu yıl", "Shu yil"), T("Прошлый год", "Өткөн жыл", "Last year", "Geçen yıl", "O'tgan yil")),
+                Btn(T("Показать", "Көрсөтүү", "Show", "Göster", "Ko'rsatish"), true)),
+            Step(T("2. По каждому товару — остаток на начало, приход, расход и остаток на конец", "2. Ар бир товар боюнча — башталгыч калдык, кириш, чыгыш жана акыркы калдык", "2. For each product — opening balance, incoming, outgoing and closing balance", "2. Her ürün için — dönem başı, giriş, çıkış ve dönem sonu", "2. Har bir mahsulot bo'yicha — boshlang'ich qoldiq, kirim, chiqim va yakuniy qoldiq"),
+                T("Оборотная ведомость", "Жүгүртүү ведомосту", "Turnover statement", "Hareket çizelgesi", "Aylanma qaydnoma"),
+                Row(T("Чайник Bosch 1,7 л", "Bosch чайниги 1,7 л", "Bosch kettle 1.7 l", "Bosch çaydanlık 1,7 l", "Bosch choynak 1,7 l"), T("на конец: 18 шт", "акыры: 18 даана", "closing: 18 pcs", "dönem sonu: 18 adet", "yakuniy: 18 dona"), MockTone.Normal, true,
+                    T("начало 12 · приход 40 · расход 34", "башы 12 · кириш 40 · чыгыш 34", "opening 12 · incoming 40 · outgoing 34", "başı 12 · giriş 40 · çıkış 34", "boshi 12 · kirim 40 · chiqim 34")),
+                Row(T("Утюг Philips", "Philips үтүгү", "Philips iron", "Philips ütü", "Philips dazmol"), T("на конец: 5 шт", "акыры: 5 даана", "closing: 5 pcs", "dönem sonu: 5 adet", "yakuniy: 5 dona")),
+                Total(T("Итого, остаток на конец", "Жыйынтыгы, акыркы калдык", "Total, closing balance", "Toplam, dönem sonu", "Jami, yakuniy qoldiq"), "1 248 600", true)),
+            Step(T("3. Откройте приход и расход по видам и выгрузите ведомость в Excel", "3. Кирешени жана чыгышты түрлөрү боюнча ачып, ведомостту Excel'ге жүктөңүз", "3. Open incoming and outgoing by kind and export the statement to Excel", "3. Giriş ve çıkışı türe göre açın ve çizelgeyi Excel'e aktarın", "3. Kirim va chiqimni turlari bo'yicha oching va qaydnomani Excel'ga yuklang"),
+                T("Чайник Bosch · разбивка", "Bosch чайниги · бөлүштүрүү", "Bosch kettle · breakdown", "Bosch çaydanlık · döküm", "Bosch choynak · taqsimot"),
+                Row(T("Поступление от поставщика", "Жеткирүүчүдөн кабыл алуу", "Supplier receipt", "Tedarikçiden giriş", "Yetkazib beruvchidan kirim"), "+40"),
+                Row(T("Продажа", "Сатуу", "Sale", "Satış", "Sotuv"), "−31", MockTone.Good),
+                Row(T("Списание", "Эсептен чыгаруу", "Write-off", "Zayiat", "Hisobdan chiqarish"), "−3"),
+                Btn(T("Выгрузить в Excel", "Excel'ге жүктөө", "Export to Excel", "Excel'e aktar", "Excel'ga yuklash"), true)),
+        ],
+        () =>
+        [
+            Gain("calendar-range", T("Любой период", "Каалаган мөөнөт", "Any period", "Herhangi bir dönem", "Istalgan davr"),
+                T("Год, прошлый год, месяц или свои даты — отчёт к концу года собирается за минуты.", "Жыл, өткөн жыл, ай же өз даталарыңыз — жыл аягындагы отчёт мүнөттөрдө чогулат.", "A year, last year, a month or your own dates — the year-end report is ready in minutes.", "Yıl, geçen yıl, ay veya kendi tarihleriniz — yıl sonu raporu dakikalar içinde hazır.", "Yil, o'tgan yil, oy yoki o'z sanalaringiz — yil oxiri hisoboti daqiqalarda tayyor.")),
+            Gain("shield-check-outline", T("Суммы — от сервера", "Суммалар — серверден", "Sums come from the server", "Tutarlar sunucudan", "Summalar — serverdan"),
+                T("Себестоимость и остатки считает сервер; касса ничего не придумывает и не пересчитывает.", "Өздүк наркты жана калдыктарды сервер эсептейт; касса эч нерсе ойлоп таппайт жана кайра эсептебейт.", "The server calculates cost and balances; the till invents and recalculates nothing.", "Maliyeti ve stokları sunucu hesaplar; kasa bir şey uydurmaz ve yeniden hesaplamaz.", "Tannarx va qoldiqlarni server hisoblaydi; kassa hech narsa o'ylab topmaydi va qayta hisoblamaydi.")),
+            Gain("file-excel-outline", T("Excel для бухгалтера", "Бухгалтер үчүн Excel", "Excel for the accountant", "Muhasebeci için Excel", "Buxgalter uchun Excel"),
+                T("Готовая ведомость и разбивка по видам операций — одним файлом, можно отдать на проверку.", "Даяр ведомость жана операциялардын түрлөрү боюнча бөлүштүрүү — бир файлда, текшерүүгө берсе болот.", "A ready statement and a breakdown by operation kind — in one file, ready to hand over.", "Hazır çizelge ve işlem türüne göre döküm — tek dosyada, kontrole verilebilir.", "Tayyor qaydnoma va operatsiya turlari bo'yicha taqsimot — bitta faylda, tekshiruvga berish mumkin.")),
+        ]);
     }
 }

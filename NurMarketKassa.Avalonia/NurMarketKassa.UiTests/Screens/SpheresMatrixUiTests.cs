@@ -56,6 +56,7 @@ public sealed class SpheresMatrixUiTests : IDisposable
         ("electronics", "grocery", "electronics"),
         ("bazaar", "grocery", "bazaar"),
         ("autoparts", "grocery", "autoparts"),
+        ("pharmacy", "grocery", "pharmacy"), // 2026-12-17: «Аптека»
         ("stationery", "grocery", "stationery"),
         ("services", "services", null),
     };
@@ -111,7 +112,7 @@ public sealed class SpheresMatrixUiTests : IDisposable
     {
         await TestHost.WarmAsync();
         var list = SphereCatalog.ChoiceList();
-        list.Select(p => p.Id).Should().Equal("grocery", "hozmag", "stroymag", "clothing", "electronics", "bazaar", "autoparts", "stationery", "services");
+        list.Select(p => p.Id).Should().Equal("grocery", "hozmag", "stroymag", "clothing", "electronics", "bazaar", "autoparts", "pharmacy", "stationery", "services"); // 2026-12-17: + «Аптека»
         foreach (var p in list)
         {
             p.Title.IsComplete.Should().BeTrue($"название {p.Id}");
@@ -204,6 +205,8 @@ public sealed class SpheresMatrixUiTests : IDisposable
                 File.WriteAllBytes(Path.Combine(dir, $"sphere-matrix-card-{slug}-t{index}-{Code(lang)}-{width}x{height}.png"), data.ToArray());
                 if (index == 1)
                     UiDrive.Find<StackPanel>(dlg, "AutoPartBlock").IsVisible.Should().Be(slug == "autoparts", $"блок «Автозапчасть» только у запчастей ({slug})");
+                if (index == 1)
+                    UiDrive.Find<StackPanel>(dlg, "PharmacyBlock").IsVisible.Should().Be(slug == "pharmacy", $"блок «Лекарство» только у аптеки ({slug})"); // 2026-12-17
             }
             tabs.SelectedIndex = 0;
             UiShot.Settle();

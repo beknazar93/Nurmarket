@@ -149,6 +149,7 @@ public static class SphereCatalog
         Add(StationeryProfile.Create()); // 2026-11-12: КТ1 — «Канцтовары и книги»
         Add(ElectronicsProfile.Create()); // 2026-11-12: ЭЛ1 — «Электроника и техника»
         Add(AutoPartsProfile.Create()); // 2026-11-20: АЗ1 — «Автозапчасти и автотовары»
+        Add(PharmacyProfile.Create()); // 2026-12-17: «Аптека» (pharmacy)
         return map;
     }
 
@@ -156,7 +157,7 @@ public static class SphereCatalog
     /// потом «Другие» (<see cref="OtherIds"/>: Автозапчасти, Канцтовары, Услуги).</summary>
     public static readonly string[] MainIds =
         { MarketSpheres.Grocery, HardwareProfile.HozmagId, HardwareProfile.StroymagId, MarketSpheres.Clothing, ElectronicsProfile.Id, BazaarProfile.Id };
-    public static readonly string[] OtherIds = { AutoPartsProfile.Id, StationeryProfile.Id, MarketSpheres.Services };
+    public static readonly string[] OtherIds = { AutoPartsProfile.Id, PharmacyProfile.Id, StationeryProfile.Id, MarketSpheres.Services }; // 2026-12-17: + «Аптека» после «Автозапчастей»
 
     /// <summary>2026-11-12 (ХМ14): профили для плиток выбора (окно первого запуска и Настройки). 2026-11-20: порядок задан <see cref="MainIds"/> + <see cref="OtherIds"/>,
     /// потом (на будущее) любые другие профили с <see cref="SphereProfile.ChoiceVisible"/> по id.</summary>

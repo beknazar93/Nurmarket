@@ -45,6 +45,8 @@ public sealed partial class SubscriptionWindow : Window
     private readonly TextBlock _termNote = Txt("NurFontCaption", brush: "BrushTextSoft");
     private readonly TextBlock _extendNote = Txt("NurFontCaption", FontWeight.SemiBold, "BrushSuccess"); // «Подписка продлится на 13 мес.» в счёте
     private readonly StackPanel _history = new() { Spacing = 4 };
+    /// <summary>2026-12-17 (жалоба владельца: «пункт оплаты есть, а оплатить нельзя»): когда онлайн-оплаты на сервере нет — «Как оплатить»: пояснение, «Открыть сайт nurcrm.kg», «Написать в поддержку». Реквизитов и цен не выдумываем — их знают сайт и поддержка.</summary>
+    private readonly StackPanel _howToPay = new() { Spacing = 8, IsVisible = false };
     private readonly Control _historyBox;
 
     private readonly StackPanel _payPanel = new() { Spacing = 12, IsVisible = false };
@@ -169,7 +171,7 @@ public sealed partial class SubscriptionWindow : Window
         }
     }
 
-    private static bool IsOwnerOrAdmin()
+    internal static bool IsOwnerOrAdmin() // 2026-12-17: нужен и SubscriptionPayment (пункт «Оплата тарифа» в меню кассы и владельца)
     {
         try
         {
@@ -258,6 +260,7 @@ public sealed partial class SubscriptionWindow : Window
         _historyBox = SectionCards.Group(this, new StackPanel { Spacing = 6, Children = { historyTitle, _history } });
         _historyBox.IsVisible = false;
 
+        BuildHowToPay();
         _choosePanel.Children.Add(_planLabel);
         _choosePanel.Children.Add(_planChips);
         _choosePanel.Children.Add(_monthLabel);
@@ -305,7 +308,7 @@ public sealed partial class SubscriptionWindow : Window
         headerBox.Bind(Border.BackgroundProperty, headerBox.GetResourceObservable("BrushPanelSoft"));
 
         Content = SectionCards.Shell(Title, null,
-            new StackPanel { Spacing = 12, Children = { headerBox, _info, _errorBox, _choosePanel, _payPanel } },
+            new StackPanel { Spacing = 12, Children = { headerBox, _info, _howToPay, _errorBox, _choosePanel, _payPanel } },
             SectionCards.Buttons(_btnClose, _btnCancel, _btnBack, _btnDone, _btnPay));
 
         _poll.Tick += async (_, _) => await PollOnceAsync().ConfigureAwait(true);
@@ -313,6 +316,45 @@ public sealed partial class SubscriptionWindow : Window
         Opened += async (_, _) => await LoadAsync().ConfigureAwait(true);
         Closed += (_, _) => OnClosed();
         RenderHeader();
+    }
+
+    /// <summary>2026-12-17: блок «Как оплатить» на странице «оплата не подключена»: сайт личного кабинета (тот же адрес, что в окне «Тариф» и на экране входа) и обращение в поддержку.</summary>
+    private void BuildHowToPay()
+    {
+        var text = Txt("NurFontBody", brush: "BrushTextSoft");
+        text.Text = T("Пока оплата в приложении не подключена, продлите тариф в личном кабинете на сайте nurcrm.kg или напишите в поддержку — подскажут, как оплатить.",
+            "Колдонмодо төлөө кошулганга чейин, тарифти nurcrm.kg сайтындагы жеке кабинетте узартыңыз же колдоого жазыңыз — кантип төлөөнү айтып беришет.",
+            "Until payment in the app is connected, renew the plan in your account on nurcrm.kg or contact support — they will tell you how to pay.",
+            "Uygulamada ödeme bağlanana kadar tarifeyi nurcrm.kg sitesindeki hesabınızdan yenileyin veya destekle iletişime geçin — nasıl ödeneceğini söylerler.",
+            "Ilovada to'lov ulanmaguncha tarifni nurcrm.kg saytidagi kabinetda uzaytiring yoki yordamga yozing — qanday to'lashni aytib berishadi.");
+        var site = SectionCards.Primary(T("Открыть сайт nurcrm.kg", "nurcrm.kg сайтын ачуу", "Open nurcrm.kg", "nurcrm.kg sitesini aç", "nurcrm.kg saytini ochish"));
+        site.Click += (_, _) =>
+        {
+            if (!PlatformLauncher.OpenUrl(PlanBlockPrompt.AccountUrl))
+                ShowError(T("Не удалось открыть сайт — откройте nurcrm.kg в браузере.", "Сайтты ачуу мүмкүн болгон жок — nurcrm.kg баракчасын серепчиден ачыңыз.",
+                    "Could not open the site — open nurcrm.kg in your browser.", "Site açılamadı — nurcrm.kg adresini tarayıcıda açın.", "Saytni ochib bo'lmadi — nurcrm.kg ni brauzerda oching."));
+        };
+        var support = SectionCards.Secondary(T("Написать в поддержку", "Колдоого жазуу", "Contact support", "Destek ile iletişim", "Yordamga yozish"));
+        support.Click += async (_, _) =>
+        {
+            try
+            {
+                await SupportRequestWindow.ShowAsync(this, "оплата тарифа", T("Хочу оплатить тариф NurCRM — подскажите, как.", "NurCRM тарифин төлөгүм келет — кантип экенин айтыңыз.",
+                    "I want to pay for the NurCRM plan — please tell me how.", "NurCRM tarifesini ödemek istiyorum — nasıl yapacağımı söyleyin.", "NurCRM tarifini to'lamoqchiman — qanday qilishni ayting.")).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"Подписка: обращение в поддержку не открылось: {ex.GetType().Name}", "WARNING");
+            }
+        };
+        var buttons = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var b in new Control[] { site, support })
+        {
+            b.Margin = new Thickness(0, 0, 8, 8);
+            buttons.Children.Add(b);
+        }
+        _howToPay.Children.Add(text);
+        _howToPay.Children.Add(buttons);
     }
 
     // ── Шапка ──────────────────────────────────────────────────────────────────
@@ -397,6 +439,7 @@ public sealed partial class SubscriptionWindow : Window
         _choosePanel.IsVisible = page == Page.Choose;
         _payPanel.IsVisible = page == Page.Pay;
         _info.IsVisible = page is Page.Loading or Page.NotConnected;
+        _howToPay.IsVisible = page == Page.NotConnected && _canManage && _module is null; // 2026-12-17: «как оплатить» — владельцу/админу, когда оплата в приложении не подключена
         _btnPay.IsVisible = page == Page.Choose && _canManage;
         _btnPay.IsEnabled = !_creating;
         _btnClose.IsVisible = (page != Page.Pay || (_invoice?.Status == BillingStatus.Paid)) && !_doneActive;

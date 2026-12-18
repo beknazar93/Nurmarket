@@ -217,12 +217,12 @@ public static class ServerStock
             return;
         if (Interlocked.Exchange(ref _policiesBusy, 1) == 1)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try { await RefreshPoliciesAsync().ConfigureAwait(false); }
             catch { /* журнал пишет RefreshPoliciesAsync */ }
             finally { Volatile.Write(ref _policiesBusy, 0); }
-        });
+        }).FireAndForget("склад: фоновая задача"); // 2026-12-17: ошибка фона — в журнал
     }
 
     public static async Task<StockPolicies?> RefreshPoliciesAsync(CancellationToken ct = default)

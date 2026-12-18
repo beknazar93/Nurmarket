@@ -130,6 +130,9 @@ public sealed class ProductDetailsWindow : Window
         // 2026-11-20 (ТЗ «Автозапчасти», АЗ6): «Аналоги (N)» — только в сфере «Автозапчасти».
         if (AutoPartsProfile.IsActive && !product.IsService && _addOther is not null)
             buttons.Children.Insert(0, BuildAnalogsButton());
+        // 2026-12-17 (сфера «Аптека»): «Аналоги по МНН (N)» — тот же препарат другого производителя / названия (ProductAlternatives.FindByActiveSubstance).
+        if (PharmacyProfile.IsActive && !product.IsService && _addOther is not null)
+            buttons.Children.Insert(0, BuildInnAnalogsButton());
 
         Content = SectionCards.Shell(Tr.T("Товар", "Товар", "Product", "Ürün", "Mahsulot"), null, root, buttons);
 
@@ -149,6 +152,23 @@ public sealed class ProductDetailsWindow : Window
                 _addOther?.Invoke(other);
                 Close();
             });
+            await window.ShowDialog(this).ConfigureAwait(true);
+        };
+        return btn;
+    }
+
+    /// <summary>2026-12-17 (сфера «Аптека»): «Аналоги по МНН (N)» — список препаратов с тем же действующим веществом; добавление в чек одним нажатием.</summary>
+    private Button BuildInnAnalogsButton()
+    {
+        var analogs = ProductAlternatives.FindByActiveSubstance(_product, CatalogCacheService.Products);
+        var btn = SectionCards.Secondary(Tr.T("Аналоги по МНН", "МНН боюнча аналогдор", "Analogues by INN", "Etken maddeye göre muadiller", "MNN bo'yicha analoglar") + " (" + analogs.Count + ")");
+        btn.Click += async (_, _) =>
+        {
+            var window = new AnalogsWindow(_product, analogs, other =>
+            {
+                _addOther?.Invoke(other);
+                Close();
+            }, byInn: true);
             await window.ShowDialog(this).ConfigureAwait(true);
         };
         return btn;
@@ -282,6 +302,16 @@ public sealed class ProductDetailsWindow : Window
             Add(Tr.T("Кросс-номера", "Кросс-номерлер", "Cross numbers", "Çapraz numaralar", "Kross-raqamlar"), string.Join(", ", part.Cross));
             Add(Tr.T("Ячейка", "Уяча", "Cell", "Göz", "Yacheyka"), part.Location);
             Add(Tr.T("Подходит к", "Ылайыктуу", "Fits", "Uyumlu", "Mos keladi"), string.Join("; ", part.Fits));
+        }
+        // 2026-12-17 (сфера «Аптека»): карточка лекарства — МНН, форма, дозировка, производитель, «по рецепту» (пусто — строки нет).
+        if (product.Drug is { } drug)
+        {
+            Add(Tr.T("МНН", "МНН", "INN", "Etken madde", "MNN"), drug.Inn);
+            Add(Tr.T("Форма выпуска", "Чыгаруу формасы", "Dosage form", "İlaç formu", "Chiqarish shakli"), drug.Form);
+            Add(Tr.T("Дозировка", "Дозасы", "Dosage", "Doz", "Doza"), drug.Dose);
+            Add(Tr.T("Производитель", "Өндүрүүчү", "Manufacturer", "Üretici", "Ishlab chiqaruvchi"), drug.Maker);
+            if (drug.RxRequired)
+                Add(Tr.T("Отпуск", "Берүү", "Dispensing", "Satış şekli", "Berish"), PharmacyProfile.RxLabel);
         }
         Add(Tr.T("Код товара", "Товар коду", "Product code", "Ürün kodu", "Mahsulot kodi"), product.ProductCode);
         Add(Tr.T("Единица измерения", "Өлчөө бирдиги", "Unit", "Birim", "O'lchov birligi"), product.Unit);

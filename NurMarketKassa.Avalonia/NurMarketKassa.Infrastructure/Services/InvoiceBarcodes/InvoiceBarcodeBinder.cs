@@ -233,7 +233,7 @@ public static class InvoiceBarcodeBinder
                 if (alts is not null)
                     tile.AlternateBarcodeVariants = alts.ToList();
             }
-            _ = CatalogCacheService.RefreshProductsAsync([productId]);
+            CatalogCacheService.RefreshProductsAsync([productId]).FireAndForget("приход: обновление товара"); // 2026-12-17
         }
         catch (Exception ex)
         {

@@ -115,7 +115,7 @@ public static class AutoPartAttrWire
     /// «свои» семейства (артикул, OEM, кроссы, «подходит к», состояние) заменяются тем, что в окне (нет в окне — удалены); флаги и гарантия — только если окно их задало.
     /// Если свежего списка нет (<paramref name="server"/> == null) — пишется то, что в окне.
     /// </summary>
-    public static List<AutoPartAttr> Merge(IReadOnlyList<AutoPartAttr> own, IReadOnlyList<AutoPartAttr>? server)
+    public static List<AutoPartAttr> Merge(IReadOnlyList<AutoPartAttr> own, IReadOnlyList<AutoPartAttr>? server, bool pharmacy = false)
     {
         if (server is null)
             return Sanitize(own);
@@ -123,14 +123,15 @@ public static class AutoPartAttrWire
         var merged = new List<AutoPartAttr>();
         foreach (var s in server)
         {
-            if (IsOwnedFamily(s.Key))
+            // 2026-12-17 (сфера «Аптека»): окно лекарства владеет только своими ключами (inn, drug_form, drug_dose, drug_maker, rx_required); ключи запчастей и чужие остаются как есть.
+            if (pharmacy ? PharmacyInfo.IsOwnedKey(s.Key) : IsOwnedFamily(s.Key))
                 continue; // перенесём из окна ниже в том же порядке
-            if (IsOptionalOwned(s.Key) && ownKeys.Contains(s.Key))
+            if (!pharmacy && IsOptionalOwned(s.Key) && ownKeys.Contains(s.Key))
                 continue;
             merged.Add(s);
         }
         // Чужие ключи из окна (копия, снятая при открытии карточки) не берём: свежие с сервера главнее, иначе чужая правка, сделанная пока окно было открыто, затёрлась бы старым значением.
-        merged.AddRange(own.Where(a => IsOwnedFamily(a.Key) || IsOptionalOwned(a.Key)));
+        merged.AddRange(own.Where(a => pharmacy ? PharmacyInfo.IsOwnedKey(a.Key) : IsOwnedFamily(a.Key) || IsOptionalOwned(a.Key)));
         return Sanitize(merged);
     }
 }

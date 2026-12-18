@@ -50,7 +50,7 @@ public static class QueuedSaleRef
                 ClientLoyaltyStore.ReverseRemainingForSale(from);
         });
         Try("скидочные купоны", () => CouponUseJournal.Default.ReleaseForSale(from)); // 2026-12-10: продажи не будет — применение купона возвращается
-        _ = Task.Run(() => ServerLoyalty.FlushQueueAsync());
+        Task.Run(() => ServerLoyalty.FlushQueueAsync()).FireAndForget("баллы: отправка очереди"); // 2026-12-17
     }
 
     /// <summary>Чек очереди принят сервером — переносим всё, записанное под временной ссылкой, на номер продажи.</summary>
@@ -73,7 +73,7 @@ public static class QueuedSaleRef
         // серийники чека очереди записаны под самим id записи (PosCheckoutService, офлайн-чек)
         Try("журнал серийников", () => SerialJournal.Relink(entryId.Trim(), to));
         // баллы, ждущие номер продажи, теперь можно отправить
-        _ = Task.Run(() => ServerLoyalty.FlushQueueAsync());
+        Task.Run(() => ServerLoyalty.FlushQueueAsync()).FireAndForget("баллы: отправка очереди"); // 2026-12-17
     }
 
     /// <summary>Касса записала привязки уже после того, как фоновая отправка успела пройти, — переносим сразу.</summary>

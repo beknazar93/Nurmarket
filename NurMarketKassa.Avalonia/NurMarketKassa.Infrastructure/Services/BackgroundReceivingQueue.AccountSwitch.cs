@@ -10,10 +10,10 @@ public sealed partial class BackgroundReceivingQueue
         lock (_sync)
             any = _jobs.Any(j => j.IsActive);
         if (any) // воркер после отмены завершается не мгновенно — даём ему выйти, иначе EnsureWorker увидит «ещё работает» и не запустит новый
-            _ = Task.Run(async () =>
+            Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(700)).ConfigureAwait(false);
                 EnsureWorker();
-            });
+            }).FireAndForget("приход в фоне: смена аккаунта"); // 2026-12-17: ошибка фона — в журнал
     }
 }

@@ -88,6 +88,7 @@ public sealed partial class PosCheckoutService
         CancellationToken serverWait,
         TimeSpan answerBudget)
     {
+        _quickShiftRefusal = null; // 2026-12-17: данные «смена закрыта» от прошлой оплаты не переносятся
         if (!UserPreferences.Instance.QuickCheckoutEnabled
             || OfflineModeHelper.SellLocally
             || _salesApi is not IPosQuickCheckoutApi quickApi
@@ -419,12 +420,13 @@ public sealed partial class PosCheckoutService
                 // не создано: при уже проведённом ключе сервер ответил бы 200-повтором.
                 ForgetQuickKey();
                 ClearInFlight(key); // 2026-10-29 (В-1): исход определён — отказ по существу
+                _quickShiftRefusal = ShiftRefusal.LastShiftOf(ex); // 2026-12-17: сервер сказал, когда и почему закрыта смена — старый путь отказывает так же, данные понадобятся окну кассы
                 // 2026-12-10 (аудит 10.12, дыра 1): в чеке серверный купон (promo_code), отказ не про купон (отказ про купон разобран выше) — старый путь потерял бы promo_code и провёл бы скидку
                 // как ручную. Продажу не проводим: кассиру — понятный текст, купон остаётся.
                 if (HasServerCoupon)
                 {
                     PosLogger.Log($"PAY quick: сервер отказал ({ex.StatusCode}) при купоне в чеке — продажа не проведена, на старый путь со скидкой не уходим. {DescribeQuickError(ex)}", "WARNING");
-                    return PosCheckoutResult.Failed(PaymentErrorMessages.ForCashier(ex));
+                    return FailedFor(ex);
                 }
 
                 PosLogger.Log(

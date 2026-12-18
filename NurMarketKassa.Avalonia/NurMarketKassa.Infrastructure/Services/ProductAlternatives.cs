@@ -24,6 +24,9 @@ public static class ProductAlternatives
     /// <summary>Действующее вещество из описания (в нижнем регистре) или null.</summary>
     public static string? ActiveSubstanceOf(CatalogProductTileVm p)
     {
+        // 2026-12-17 (сфера «Аптека»): МНН из карточки лекарства (атрибут inn) точнее, чем разбор описания; вне «Аптеки» Drug = null и всё как прежде.
+        if (p.Drug is { Inn.Length: > 0 } drug)
+            return drug.Inn.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(p.Description))
             return null;
         var m = ActiveSubstance.Match(p.Description);
@@ -78,6 +81,20 @@ public static class ProductAlternatives
             scored = scored.Where(x => x.Score >= 10).ToList();
         return scored.OrderByDescending(x => x.Score).ThenByDescending(x => x.P.Quantity).Take(limit)
             .Select(x => (x.P, x.Reason)).ToList();
+    }
+
+    /// <summary>2026-12-17 (сфера «Аптека»): аналоги СТРОГО по МНН — тот же препарат другого производителя / названия; сначала в наличии, потом по цене. Без МНН у товара — пусто.
+    /// Остальные мягкие правила (похожее название, категория) здесь не используются: заменять лекарство «по похожести» нельзя.</summary>
+    public static List<CatalogProductTileVm> FindByActiveSubstance(CatalogProductTileVm current, IEnumerable<CatalogProductTileVm> catalog, int limit = 20)
+    {
+        var substance = ActiveSubstanceOf(current);
+        if (substance is null)
+            return new List<CatalogProductTileVm>();
+        return catalog
+            .Where(p => !string.Equals(p.Id, current.Id, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(p.Title)
+                        && ActiveSubstanceOf(p) is { } other
+                        && (other.Contains(substance, StringComparison.OrdinalIgnoreCase) || substance.Contains(other, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(p => p.Quantity > 1e-6).ThenBy(p => p.PriceValue).Take(limit).ToList();
     }
 
     private static HashSet<string> Words(string? title) =>

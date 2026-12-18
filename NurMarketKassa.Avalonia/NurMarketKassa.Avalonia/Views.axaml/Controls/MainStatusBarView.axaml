@@ -64,6 +64,8 @@
                 CornerRadius="{DynamicResource NurRadiusCard}"
                 Padding="8,3"
                 VerticalAlignment="Center"
+                Cursor="Hand"
+                PointerPressed="OnSubscriptionBadge_PointerPressed"
                 IsVisible="{Binding HasSubscriptionCountdown}">
             <TextBlock Text="{Binding SubscriptionCountdownText}"
                        FontSize="12"

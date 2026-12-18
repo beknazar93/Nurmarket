@@ -28,6 +28,12 @@ public partial class MarketplaceView
             FillBaseRequestWindow.Open(owner);
             return;
         }
+        // 2026-12-17: «Отчёт по ТМЗ» — окно только в программе владельца (или в кассе с разделами владельца); иначе — «Где найти».
+        if (id == MarketplaceFeatureCards.StockTurnover && (NurMarketKassa.Services.AppMode.IsOwner || NurMarketKassa.Services.AppMode.ShowOwnerSectionsInKassa))
+        {
+            StockTurnoverWindow.Open(owner);
+            return;
+        }
         var (title, body) = MarketplaceFeatureCards.OpenInfo(id);
         PosAlertDialog.Show(owner, title, body, PosAlertKind.Info);
     }

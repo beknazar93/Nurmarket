@@ -10,15 +10,33 @@ namespace NurMarketKassa.Services;
 /// <param name="OfflineQueueCount">Сколько продаж и операций ещё не ушло на сервер.</param>
 /// <param name="ShiftOpen">Смена открыта.</param>
 /// <param name="OtherCopyRunning">Запущена вторая копия того же exe (программа владельца рядом с кассой).</param>
+/// <param name="ReceivingBusy">2026-12-17: очередь «приход в фоне» сейчас отправляет приход (есть задача в попытке или ждущая повтора) — перезапуск оборвал бы попытку.</param>
 public readonly record struct AutoUpdateContext(
-    bool Enabled, bool Downloaded, bool CartBusy, bool DialogOpen, int OfflineQueueCount, bool ShiftOpen, bool OtherCopyRunning = false);
+    bool Enabled, bool Downloaded, bool CartBusy, bool DialogOpen, int OfflineQueueCount, bool ShiftOpen, bool OtherCopyRunning = false, bool ReceivingBusy = false);
 
 /// <summary>2026-12-16: чистые правила автообновления — без экрана и сети, чтобы их можно было проверить тестами.</summary>
 public static class AutoUpdateGate
 {
-    /// <summary>Можно перезапустить кассу прямо сейчас: пакет скачан, чек пуст, нет оплаты и окон, очередь неотправленного пуста. Смена открыта — не помеха: она хранится на сервере.</summary>
+    /// <summary>2026-12-17: скачанное обновление ждёт дольше этого — его ставят в тихий момент (кассу не закрывают и смену не закрывают).</summary>
+    public static readonly TimeSpan QuietInstallAfterDownloaded = TimeSpan.FromHours(24);
+
+    /// <summary>2026-12-17: сколько касса должна простоять без ввода, чтобы считаться «тихой».</summary>
+    public static readonly TimeSpan QuietInstallIdle = TimeSpan.FromMinutes(10);
+
+    /// <summary>2026-12-17: после «Позже» в окне с отсчётом тихую установку не предлагаем столько времени.</summary>
+    public static readonly TimeSpan QuietInstallPostpone = TimeSpan.FromHours(4);
+
+    /// <summary>Можно перезапустить кассу прямо сейчас: пакет скачан, чек пуст, нет оплаты и окон, очередь неотправленного пуста и приход в фоне не отправляется.
+    /// Смена открыта — не помеха: она хранится на сервере.</summary>
     public static bool CanInstallNow(AutoUpdateContext c) =>
-        c.Downloaded && !c.CartBusy && !c.DialogOpen && c.OfflineQueueCount == 0;
+        c.Downloaded && !c.CartBusy && !c.DialogOpen && c.OfflineQueueCount == 0 && !c.ReceivingBusy; // 2026-12-17: + приход в фоне
+
+    /// <summary>2026-12-17: тихий момент для установки без участия кассира. Клиенты, которые не закрывают смену и не выходят из кассы, иначе не получали бы обновлений:
+    /// автообновление включено, вторая копия не мешает, пакет скачан и ждёт ≥ 24 ч, нет ввода ≥ 10 мин, и <see cref="CanInstallNow"/> (чек пуст, окон нет, ничего не отправляется).
+    /// Смена может быть открыта: она на сервере, отложенные чеки лежат на диске.</summary>
+    public static bool ShouldInstallInQuietMoment(AutoUpdateContext c, TimeSpan downloadedFor, TimeSpan inputIdle) =>
+        c.Enabled && !c.OtherCopyRunning && CanInstallNow(c)
+        && downloadedFor >= QuietInstallAfterDownloaded && inputIdle >= QuietInstallIdle;
 
     /// <summary>Предложить «Установить сейчас?» после закрытия смены: автообновление включено, смена закрыта, вторая копия не мешает и ставить можно.</summary>
     public static bool ShouldOfferAfterShiftClose(AutoUpdateContext c) =>
@@ -75,8 +93,65 @@ public sealed class AutoUpdateCoordinator
         catch { return 1; }
     }
 
+    /// <summary>2026-12-17: сколько задач «приход в фоне» ещё не завершено (идут / ждут повтора). Для проверок можно подменить.</summary>
+    public Func<int> ActiveReceivings { get; set; } = () => BackgroundReceivingQueue.Instance.ActiveCountAll;
+
+    /// <summary>Не удалось прочитать очередь прихода — считаем «отправляется» (лучше не ставить, чем оборвать приход).</summary>
+    private bool ReceivingBusy()
+    {
+        try { return ActiveReceivings() > 0; }
+        catch { return true; }
+    }
+
     public AutoUpdateContext BuildContext(bool dialogOpen, bool shiftOpen = false) => new(
-        Enabled, IsDownloaded, CartBusy?.Invoke() ?? false, dialogOpen, QueueCount(), shiftOpen, Safe(() => _update.OtherCopyOfAppRunning));
+        Enabled, IsDownloaded, CartBusy?.Invoke() ?? false, dialogOpen, QueueCount(), shiftOpen, Safe(() => _update.OtherCopyOfAppRunning), ReceivingBusy());
+
+    // 2026-12-17 (тихая установка для касс, которые не закрывают смену и не выходят): с какого момента пакет этой версии «ждёт». Время хранится только в памяти:
+    // после перезапуска касса либо уже обновилась, либо отсчёт 24 ч начинается заново — это безопаснее, чем ставить сразу.
+    private readonly object _quietSync = new();
+    private string? _waitingVersion;
+    private DateTime _waitingSince;
+    private DateTime _postponedUntil;
+
+    /// <summary>Часы (для тестов).</summary>
+    public Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
+
+    /// <summary>Сколько скачанный пакет ждёт установки (ноль — ничего не скачано).</summary>
+    public TimeSpan DownloadedFor()
+    {
+        lock (_quietSync)
+        {
+            if (!IsDownloaded || DownloadedVersion is not { } version)
+            {
+                _waitingVersion = null;
+                return TimeSpan.Zero;
+            }
+            var now = UtcNow();
+            if (!AutoUpdateGate.SameVersion(version, _waitingVersion))
+            {
+                _waitingVersion = version;
+                _waitingSince = now;
+            }
+            return now - _waitingSince;
+        }
+    }
+
+    /// <summary>Кассир нажал «Позже» в окне с отсчётом — тихую установку не предлагаем ближайшие <see cref="AutoUpdateGate.QuietInstallPostpone"/>.</summary>
+    public void PostponeQuietInstall()
+    {
+        lock (_quietSync)
+            _postponedUntil = UtcNow() + AutoUpdateGate.QuietInstallPostpone;
+    }
+
+    /// <summary>Сейчас тихий момент: пакет ждёт ≥ 24 ч, нет ввода ≥ 10 мин, чек пуст, окон и отправки нет, «Позже» не нажимали. <paramref name="inputIdle"/> — время без ввода.</summary>
+    public bool IsQuietInstallMoment(bool dialogOpen, TimeSpan inputIdle)
+    {
+        var waited = DownloadedFor();
+        lock (_quietSync)
+            if (UtcNow() < _postponedUntil)
+                return false;
+        return AutoUpdateGate.ShouldInstallInQuietMoment(BuildContext(dialogOpen), waited, inputIdle);
+    }
 
     /// <summary>Тихо скачать пакет. <paramref name="manual"/> — нажал сам кассир (значок в шапке): качаем и при выключенной настройке. Не бросает: ошибки только в журнал.
     /// true — пакет скачан и готов.</summary>
@@ -103,6 +178,7 @@ public sealed class AutoUpdateCoordinator
                 PosLogger.Log($"Автообновление: скачиваю версию {check.LatestVersion} в фоне.", "UPDATE");
                 await Task.Run(() => _update.DownloadAsync(_ => { })).ConfigureAwait(false);
                 PosLogger.Log($"Автообновление: версия {check.LatestVersion} скачана.", "UPDATE");
+                _ = DownloadedFor(); // 2026-12-17: отсчёт «ждёт 24 ч» начинается с момента скачивания
                 return IsDownloaded;
             }
             finally

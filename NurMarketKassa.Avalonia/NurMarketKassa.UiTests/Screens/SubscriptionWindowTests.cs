@@ -522,6 +522,9 @@ public sealed class SubscriptionWindowTests
                 window.IsNotConnected.Should().BeTrue();
                 window.PayEnabled.Should().BeFalse();
                 UiDrive.AllText(window).Should().Contain("Оплата подписки через приложение ещё не подключена для вашей компании");
+                // 2026-12-17: владельцу — «как оплатить»: сайт личного кабинета и поддержка (без реквизитов и цен)
+                UiShot.Settle(3, 30); // кнопки блока появились уже после показа окна — им нужен проход разметки
+                UiDrive.AllText(window).Should().Contain("Открыть сайт nurcrm.kg").And.Contain("Написать в поддержку");
             }
             finally
             {

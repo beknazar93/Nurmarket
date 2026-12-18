@@ -202,6 +202,13 @@ public sealed class PosCheckoutResult
     public static PosCheckoutResult Failed(string error) =>
         new() { IsSuccess = false, ErrorMessage = error };
 
+    /// <summary>2026-12-17 (ответ Умара 16–17.12): отказ <c>shift_closed</c> несёт <c>data.last_shift</c> — какая смена закрылась, когда и почему. Окно «Открыть смену и провести этот чек»
+    /// показывает это кассиру. null — сервер данных не прислал (текст отказа как раньше).</summary>
+    public LastShiftInfo? LastShift { get; init; }
+
+    public static PosCheckoutResult Failed(string error, LastShiftInfo? lastShift) =>
+        new() { IsSuccess = false, ErrorMessage = error, LastShift = lastShift };
+
     /// <summary>2026-10-29: «в долг» без связи ждёт подтверждения кассира (см. <see cref="OfflineDebtConfirmRequired"/>).</summary>
     public static PosCheckoutResult OfflineDebtNeedsConfirm(string question) =>
         new() { IsSuccess = false, ErrorMessage = question, OfflineDebtConfirmRequired = true };
@@ -232,6 +239,53 @@ public sealed class PosCheckoutResult
 
     public static PosCheckoutResult CouponFailure(string error) =>
         new() { IsSuccess = false, ErrorMessage = error, CouponRejected = true };
+}
+
+/// <summary>2026-12-17 (ответ Умара 16–17.12): <c>data.last_shift</c> отказа <c>shift_closed</c> — <c>shift_id</c>, <c>closed_at</c> (UTC), <c>close_reason</c>
+/// (manual | auto_midnight | auto_24h | employee_deleted), <c>closed_by</c> (user | system). Любое поле может отсутствовать.</summary>
+public sealed record LastShiftInfo(string? ShiftId, DateTime? ClosedAtUtc, string? CloseReason, string? ClosedBy)
+{
+    public const string Manual = "manual";
+    public const string AutoMidnight = "auto_midnight";
+    public const string Auto24h = "auto_24h";
+    public const string EmployeeDeleted = "employee_deleted";
+
+    /// <summary>Есть ли хоть что-то, что можно показать кассиру (время или причина).</summary>
+    public bool HasDetails => ClosedAtUtc is not null || !string.IsNullOrWhiteSpace(CloseReason) || !string.IsNullOrWhiteSpace(ClosedBy);
+
+    /// <summary>Достать <c>last_shift</c> из тела ответа: <c>data.last_shift</c>, запасной вариант — <c>last_shift</c> в корне. null — нет блока или в нём ничего полезного.</summary>
+    public static LastShiftInfo? TryParse(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+            return null;
+        JsonElement block = default;
+        if (payload.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
+            && data.TryGetProperty("last_shift", out var nested) && nested.ValueKind == JsonValueKind.Object)
+            block = nested;
+        else if (payload.TryGetProperty("last_shift", out var root) && root.ValueKind == JsonValueKind.Object)
+            block = root;
+        if (block.ValueKind != JsonValueKind.Object)
+            return null;
+
+        static string? Text(JsonElement o, string name) =>
+            o.TryGetProperty(name, out var v)
+                ? v.ValueKind switch
+                {
+                    JsonValueKind.String => v.GetString() is { Length: > 0 } s ? s.Trim() : null,
+                    JsonValueKind.Number => v.GetRawText(),
+                    _ => null,
+                }
+                : null;
+
+        DateTime? closedAt = null;
+        if (Text(block, "closed_at") is { } raw
+            && DateTime.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var parsed))
+            closedAt = DateTime.SpecifyKind(parsed, DateTimeKind.Utc);
+
+        var info = new LastShiftInfo(Text(block, "shift_id") ?? Text(block, "id"), closedAt, Text(block, "close_reason")?.ToLowerInvariant(), Text(block, "closed_by")?.ToLowerInvariant());
+        return info.HasDetails ? info : null;
+    }
 }
 
 /// <summary>2026-10-27: строка price_mismatch сервера — позиция чека, цена которой отличается от текущей цены товара.</summary>

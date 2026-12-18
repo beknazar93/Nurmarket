@@ -650,7 +650,7 @@ public static class SettingsCloudSync
     {
         if (Interlocked.Exchange(ref _pollStarted, 1) != 0)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             while (true)
             {
@@ -673,7 +673,7 @@ public static class SettingsCloudSync
                     PosLogger.Log($"SETTINGS_SYNC: сбой цикла: {ex.GetType().Name}: {ex.Message}", "SETTINGS_SYNC");
                 }
             }
-        });
+        }).FireAndForget("настройки: опрос облака"); // 2026-12-17: ошибка фона — в журнал
     }
 
     /// <summary>Крючок для <see cref="SyncCenter.ForceSyncAllAsync"/>: проверить общие настройки сейчас (ETag не используется — «Обновить» перечитывает).</summary>
@@ -1284,7 +1284,7 @@ public static class SettingsCloudSync
 
         // 2026-10-18, П3: настройки ещё не получены (сбой) — повторить, не чаще раза в 60 с.
         if ((!_personalLoaded || !_companyLoaded) && _pulledFor is null && _lastCompanyId is { } companyId)
-            _ = PullOnceAsync(companyId);
+            PullOnceAsync(companyId).FireAndForget("настройки: повторная загрузка"); // 2026-12-17
 
         if (!ready)
             return;
@@ -1296,7 +1296,7 @@ public static class SettingsCloudSync
             cts = _debounce = new CancellationTokenSource();
             generation = _generation;
         }
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -1307,7 +1307,7 @@ public static class SettingsCloudSync
             catch (OperationCanceledException)
             {
             }
-        });
+        }).FireAndForget("настройки: запись в облако"); // 2026-12-17: ошибка фона — в журнал
     }
 
     private static async Task PushAsync()

@@ -103,6 +103,10 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         if (!TrainingMode.IsActive && !await ExpiredSaleGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm.Id, vm.Title).ConfigureAwait(true))
             return;
 
+        // 2026-12-17 (сфера «Аптека»): «Проверьте рецепт» у рецептурного препарата и плашка «срок скоро выйдет»; вне «Аптеки» сервис ничего не делает.
+        if (!TrainingMode.IsActive && !await PharmacySaleGuard.ConfirmAsync(PosDialogHost.ResolveOwner(this), vm).ConfigureAwait(true))
+            return;
+
         var cart = ResolveCartService();
         double qtyToAdd;
         decimal? weighAmount = null; // 2026-11-26: «По сумме» в окне «Взвесить» — точная сумма строки (line_total сервера)
@@ -180,6 +184,22 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
             if (withPrice is null)
                 return;
             vm = withPrice;
+        }
+
+        // 2026-12-17 (сфера «Аптека», ответ Умара: доля пачки в packages_input копит ошибку округления): у товара есть блистер / упаковка (sale_units, база — таблетка) — на нажатие плитки спрашиваем «чем продать».
+        // Скан штрихкода не спрашивает (идёт как таблетка, а штрихкод упаковки продаёт упаковку — прежняя логика). Блистер/упаковка идут тем же путём, что скан упаковки: остаток считается в таблетках (qty × factor).
+        if (!mustWeigh && PharmacyProfile.IsActive && !_viewModel.Basket.ScanInProgress
+            && PharmacySaleUnits.Choices(vm.Id, vm.Unit, (decimal)LocalCartService.ParsePrice(vm.PriceLine)) is { Count: > 0 } sellChoices)
+        {
+            var chooser = new SaleUnitChoiceWindow(vm.Title, sellChoices);
+            await PosDialogHost.ShowModalAsync(chooser, this).ConfigureAwait(true);
+            if (chooser.Result is not { } chosenUnit)
+                return;
+            if (chosenUnit.Unit is { } saleUnit)
+            {
+                await _viewModel.Basket.AddScannedSaleUnitAsync(vm, saleUnit).ConfigureAwait(true);
+                return;
+            }
         }
 
         if (vm.HasPieceOption && !mustWeigh)

@@ -25,8 +25,9 @@ public partial class ProductEditDialog
 
     public bool ShowShortFormToggle => ShortFormOffered && !IsShortForm;
 
-    /// <summary>В сфере «Автозапчасти» на этой вкладке блок «Автозапчасть» (состояние, ячейка, OEM) — основные поля сферы, в короткой форме она остаётся.</summary>
-    public bool ShowAltBarcodesTab => !IsQuickAddMode && (!IsShortForm || AutoPartsProfile.IsActive);
+    /// <summary>В сфере «Автозапчасти» на этой вкладке блок «Автозапчасть» (состояние, ячейка, OEM) — основные поля сферы, в короткой форме она остаётся.
+    /// 2026-12-17: то же в сфере «Аптека» (блок «Лекарство»: МНН, форма, дозировка, «по рецепту»).</summary>
+    public bool ShowAltBarcodesTab => !IsQuickAddMode && (!IsShortForm || AutoPartsProfile.IsActive || PharmacyProfile.IsActive);
 
     private void InitShortForm()
     {

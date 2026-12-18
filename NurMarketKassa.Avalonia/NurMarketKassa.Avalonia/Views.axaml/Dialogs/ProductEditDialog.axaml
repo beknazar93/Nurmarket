@@ -454,6 +454,8 @@
                                 </StackPanel>
                                 <!-- 2026-11-20 (ТЗ «Автозапчасти», АЗ5): блок «Автозапчасть» (состояние, ячейка, OEM, кросс-номера, «подходит к», аналоги) — видим только в сфере «Автозапчасти», наполняется в ProductEditDialog.AutoPart.cs. -->
                                 <StackPanel x:Name="AutoPartBlock" Spacing="8" HorizontalAlignment="Stretch" IsVisible="False"/>
+                                <!-- 2026-12-17 (сфера «Аптека»): блок «Лекарство» (МНН, форма, дозировка, производитель, «Только по рецепту») — видим только в сфере «Аптека», наполняется в ProductEditDialog.Pharmacy.cs. -->
+                                <StackPanel x:Name="PharmacyBlock" Spacing="8" HorizontalAlignment="Stretch" IsVisible="False"/>
                                 <!-- 2026-11-21 («Базар», модуль «Цена по количеству»): ступени «от N шт — цена»; видим при включённом модуле и только у уже сохранённого товара, наполняется в ProductEditDialog.Bazaar.cs. -->
                                 <StackPanel x:Name="BazaarTiersBlock" Spacing="8" HorizontalAlignment="Stretch" IsVisible="False"/>
 
@@ -525,7 +527,9 @@
                 <TabItem Header="{DynamicResource product.tabPackage}" IsVisible="{Binding ShowFullForm}">
                     <ScrollViewer Classes="hide-scrollbar" Padding="0,14,4,6">
                         <StackPanel Spacing="20" Margin="0,0,0,240">
-                            <StackPanel Spacing="14" IsVisible="{Binding !IsQuickAddMode}">
+                            <!-- 2026-12-17 (сфера «Аптека»): вместо «пачки и штук» — блок «Продажа блистером и упаковкой» (sale_units, база — таблетка); наполняется в ProductEditDialog.Pharmacy.cs. -->
+                            <StackPanel x:Name="PharmacyPackBlock" Spacing="10" HorizontalAlignment="Stretch" IsVisible="False"/>
+                            <StackPanel Spacing="14" IsVisible="{Binding ShowGenericPack}">
                                 <CheckBox Content="{DynamicResource product.enablePieceSale}" IsChecked="{Binding EnablePieceSale}"/>
                                 <!-- 2026-10-29, спека Fable (docs/Дизайн/Спеки 2026-10-29.md, раздел 2): карточка «Целая упаковка» (из «Основное», только чтение), «Цена за штуку»
                                      всегда заполнена авто с кнопкой «Авто» внутри поля (жёлтая — авто, Warning — правили руками), чипы шаблонов, строка расчёта,

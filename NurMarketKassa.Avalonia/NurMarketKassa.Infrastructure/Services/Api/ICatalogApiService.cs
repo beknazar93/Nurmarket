@@ -212,6 +212,18 @@ public sealed class ProductVariantDto
 /// brand_name (не id), article, barcode, alternate_barcodes, unit, is_weight, quantity
 /// (число), purchase_price/markup_percent/price (строки), hotkey_group (ЗАГЛАВНЫЕ или null),
 /// kind="product".</summary>
+/// <summary>2026-12-17: одна единица продажи в теле создания / PATCH (sale_units_input — полная замена списка). factor — сколько базовых единиц (таблеток) в единице продажи.</summary>
+public sealed class SaleUnitInput
+{
+    public string? Id { get; set; }
+    public string Name { get; set; } = "";
+    public string? UnitCode { get; set; }
+    public decimal Factor { get; set; }
+    public decimal? Price { get; set; }
+    public decimal? WholesalePrice { get; set; }
+    public string? Barcode { get; set; }
+}
+
 public sealed class ProductEditRequest
 {
     public string Name { get; set; } = "";
@@ -283,6 +295,11 @@ public sealed class ProductEditRequest
     /// <summary>2026-11-20 (ТЗ «Автозапчасти», АЗ4; ответ Умара 19.11): attributes товара целиком (каталожный номер part_no_norm, oem, cross_N, fits_N, condition, part_type + чужие без изменений).
     /// null — поле не шлём (не сфера «Автозапчасти» или блок в карточке не менялся); пустой список — очистить.</summary>
     public List<NurMarketKassa.Models.Pos.AutoPartAttr>? Attributes { get; set; }
+    /// <summary>2026-12-17 (сфера «Аптека»): <see cref="Attributes"/> — карточка лекарства (inn, drug_form, drug_dose, drug_maker, rx_required): при склейке с сервером «своими» считаются только эти ключи.</summary>
+    public bool PharmacyAttributes { get; set; }
+    /// <summary>2026-12-17 (сфера «Аптека», ответ Умара: доля пачки через packages_input округляется до 3 знаков и копит ошибку): единицы продажи товара целиком — sale_units_input
+    /// («Блистер» 10, «Упаковка» 30 при базовой единице «таблетка»). null — поле не шлём (не «Аптека» или блок «Упаковка» не менялся); пустой список — убрать единицы. packages_input для аптеки не используется.</summary>
+    public List<SaleUnitInput>? SaleUnitsInput { get; set; }
     /// <summary>2026-11-20 (АЗ4): ячейка (storage_location) — только при <see cref="SendStorageLocation"/> (пустая строка — очистить).</summary>
     public string? StorageLocation { get; set; }
     public bool SendStorageLocation { get; set; }

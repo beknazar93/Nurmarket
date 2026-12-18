@@ -574,6 +574,9 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
         RaiseCartCommands();
     }
 
+    /// <summary>2026-12-17 («Аптека»): идёт обработка отсканированного штрихкода — товар добавляется без вопросов кассиру (окно выбора единицы продажи только для нажатия на плитку).</summary>
+    public bool ScanInProgress { get; private set; }
+
     public bool IsBusy
     {
         get => _isBusy || _shiftClosing;
@@ -1498,7 +1501,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     /// <summary>2026-11-13 (ответ Умара, строймаркет): добавить товар в единице продажи (упаковка 1,44 м²). Количество — в упаковках (поле «Количество» кассы, по умолчанию 1);
     /// остаток проверяется в базовых единицах: чек + это добавление (qty × factor) не больше остатка за вычетом отложенных и других открытых чеков. Не хватает — предупреждение,
     /// строка не добавляется (на сервере продажа не пройдёт). Опт — по режиму «Оптовый» чека, если у упаковки есть оптовая цена.</summary>
-    private async Task AddScannedSaleUnitAsync(CatalogProductTileVm product, ProductSaleUnits.Unit unit)
+    public async Task AddScannedSaleUnitAsync(CatalogProductTileVm product, ProductSaleUnits.Unit unit)
     {
         // 2026-11-14 (ответ Умара 13.11 вечер): сервер знает упаковку только по id — без id не продаём, говорим понятно.
         if (!unit.HasServerId)
@@ -2000,6 +2003,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
             barcode = normalizedBarcode;
         var quantityBeforeScan = ManualQuantity;
         await RunOnUiThreadAsync(() => IsBusy = true).ConfigureAwait(false);
+        ScanInProgress = true; // 2026-12-17 («Аптека»): скан добавляет сразу, без окна «таблетка / блистер / упаковка»
         try
         {
             // 2026-12-10: скидочный купон (NMC + 10 знаков) — раньше QR клиента и поиска товара; в журнал код не пишется (только маска).
@@ -2255,6 +2259,7 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
                             "Tarozi yorlig'i: vazn shtrix-koddan olindi, «*» oldidagi miqdor qo'llanmadi.");
                 }).ConfigureAwait(false);
             }
+            ScanInProgress = false;
             await RunOnUiThreadAsync(() => IsBusy = false).ConfigureAwait(false);
         }
     }

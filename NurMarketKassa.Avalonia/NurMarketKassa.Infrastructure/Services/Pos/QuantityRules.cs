@@ -132,16 +132,24 @@ public static class QuantityRules
     /// сервера). Везде кроме «Хозтоваров» — прежний расчёт в double без изменений.</summary>
     public static double Gross(double qty, double price) =>
         // 2026-11-01: decimal для всех магазинов (раньше вне «Хозтоваров» — double: 0,1 × 41,05 давало 4,10 вместо 4,11). Это только ПОКАЗ строки.
+        // 2026-12-17: цена — 2 знака, количество — 3 знака (как у сервера), см. GrossExact.
         double.IsFinite(qty) && double.IsFinite(price) && Math.Abs(qty) < 1e9 && Math.Abs(price) < 1e9
-            ? (double)Math.Round((decimal)qty * (decimal)price, 2, MidpointRounding.AwayFromZero)
+            ? (double)RoundMoney(GrossExact(qty, price))
             : Math.Round(qty * price, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>2026-12-17 (ответ Умара 16–17.12, округление): цена в расчёте — до 2 знаков, количество — до 3 знаков, половина вверх (HALF_UP). Цена с «хвостом» (цена упаковки ÷ штук, пересчёт единиц)
+    /// сервер сначала округляет до копейки, и только потом умножает; без этого касса и сервер расходились на копейки в строках с дробными ценой/количеством.</summary>
+    public static decimal NormalizePrice(decimal price) => Math.Round(price, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>2026-12-17: количество в расчёте — до 3 знаков (грамм), половина вверх.</summary>
+    public static decimal NormalizeQuantity(decimal qty) => Math.Round(qty, 3, MidpointRounding.AwayFromZero);
 
     /// <summary>2026-11-01 (ответ Умара, округление): сумма строки как у сервера — количество × цена в decimal БЕЗ округления
     /// (полная точность). Сервер складывает такие строки и округляет только итог чека (HALF_UP до 0,01), поэтому в итог идёт
     /// это значение, а <see cref="Gross"/> (с округлением до копейки) остаётся для ПОКАЗА суммы строки.</summary>
     public static decimal GrossExact(double qty, double price) =>
         double.IsFinite(qty) && double.IsFinite(price) && Math.Abs(qty) < 1e9 && Math.Abs(price) < 1e9
-            ? (decimal)qty * (decimal)price
+            ? NormalizeQuantity((decimal)qty) * NormalizePrice((decimal)price) // 2026-12-17: цена 2 знака, количество 3 знака (правило сервера)
             : 0m;
 
     /// <summary>2026-11-01 (опыты на сервере NBS, чеки 1971–1988): подытог = ВНИЗ до 0,01 от СУММЫ всех весовых строк (товары с

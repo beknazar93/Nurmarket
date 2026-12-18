@@ -187,6 +187,9 @@ public partial class MainWindow : Window
         // за оплатой касса восстанавливала оплаченный чек). SaveDebounced с 0 отменяет и прежнюю отложенную запись.
         _viewModel.Basket.PaymentCommitted += (_, _) => _applicationStateService.SaveDebounced(CaptureApplicationState, 0);
         _viewModel.Basket.ShiftDesyncDetected += OnShiftDesyncDetected;
+        // 2026-12-17 («Нур маркет»: сервер всю ночь и день отказывал фоновой отправке «смена закрыта», кассир не знал): отказ из очереди чеков тоже помечает смену закрытой и просит открыть её.
+        ShiftQueueGate.ClosedByServer -= OnQueueShiftClosedByServer;
+        ShiftQueueGate.ClosedByServer += OnQueueShiftClosedByServer;
         _viewModel.Basket.EnsureShiftBeforePayment = EnsureShiftBeforePaymentAsync;
         // 2026-10-04: скан QR клиента NurCRM, а клиента нет в базе — окно «Новый клиент» с телефоном.
         _viewModel.Basket.OfferNewClientFromQr = OfferNewClientFromQrAsync;
@@ -535,18 +538,27 @@ public partial class MainWindow : Window
             PosLogger.Log(
                 $"Subscription near expiry: end_date={subscription.EndDate:yyyy-MM-dd}, daysRemaining={subscription.DaysRemaining}",
                 "WARNING");
+            var payRoute = NurMarketKassa.AvaloniaHost.Services.SubscriptionPayment.Route(); // 2026-12-17: нажатие на сообщение — оплата тарифа (владельцу/админу) или «Попросите владельца…» (кассиру)
             ShowSubscriptionAlertSafe(
                 Tr.T("Скоро истекает подписка", "Жазылуунун мөөнөтү жакында бүтөт", "Subscription expiring soon", "Abonelik yakında sona eriyor", "Obuna tez orada tugaydi"),
-                Tr.T(
+                WithPayHint(Tr.T(
                     $"Подписка NurCRM истекает {subscription.EndDate:dd.MM.yyyy} (осталось {subscription.DaysRemaining} дн.).\n" +
                     "Пожалуйста, оплатите абонентскую плату заранее.",
                     $"NurCRM жазылуусунун мөөнөтү {subscription.EndDate:dd.MM.yyyy} бүтөт ({subscription.DaysRemaining} күн калды).\n" +
-                    "Абоненттик төлөмдү мөөнөтүнөн мурда төлөңүз.", $"Your NurCRM subscription expires on {subscription.EndDate:dd.MM.yyyy} ({subscription.DaysRemaining} days left).\nPlease pay the subscription fee in advance.", $"NurCRM aboneliğiniz {subscription.EndDate:dd.MM.yyyy} tarihinde sona eriyor (kalan gün: {subscription.DaysRemaining}).\nLütfen abonelik ücretini önceden ödeyin.", $"NurCRM obunasi muddati tugaydi: {subscription.EndDate:dd.MM.yyyy} ({subscription.DaysRemaining} kun qoldi).\nIltimos, abonent to'lovini oldindan to'lang."),
+                    "Абоненттик төлөмдү мөөнөтүнөн мурда төлөңүз.", $"Your NurCRM subscription expires on {subscription.EndDate:dd.MM.yyyy} ({subscription.DaysRemaining} days left).\nPlease pay the subscription fee in advance.", $"NurCRM aboneliğiniz {subscription.EndDate:dd.MM.yyyy} tarihinde sona eriyor (kalan gün: {subscription.DaysRemaining}).\nLütfen abonelik ücretini önceden ödeyin.", $"NurCRM obunasi muddati tugaydi: {subscription.EndDate:dd.MM.yyyy} ({subscription.DaysRemaining} kun qoldi).\nIltimos, abonent to'lovini oldindan to'lang."), payRoute),
                 PosAlertKind.Warning,
-                buttonText: Tr.T("Пропустить", "Өткөрүп жиберүү", "Skip", "Atla", "O'tkazib yuborish"));
+                buttonText: Tr.T("Пропустить", "Өткөрүп жиберүү", "Skip", "Atla", "O'tkazib yuborish"),
+                onMessageClick: payRoute == NurMarketKassa.Services.Billing.SubscriptionPayRoute.OpenPayment ? () => NurMarketKassa.AvaloniaHost.Services.SubscriptionPayment.Open(null) : null);
         }
 
         return true;
+    }
+
+    /// <summary>2026-12-17: к сообщению о сроке подписки — строка «Нажмите на это сообщение — откроется оплата» (владельцу/админу) или «Попросите владельца оплатить тариф» (кассиру).</summary>
+    private static string WithPayHint(string message, NurMarketKassa.Services.Billing.SubscriptionPayRoute route)
+    {
+        var hint = NurMarketKassa.Services.Billing.BillingAccess.ClickHintText(route);
+        return hint.Length == 0 ? message : message + "\n\n" + hint;
     }
 
     /// <summary>owner=null (не this): на этапе InitializeApplicationAsync, вызванном ДО
@@ -555,11 +567,11 @@ public partial class MainWindow : Window
     /// с owner=null сам находит текущее видимое окно (splash/логин/касса) через
     /// desktop.MainWindow. Обёрнуто в try/catch, чтобы сбой показа диалога никогда не мешал
     /// вызывающему коду (в первую очередь — блокировке просроченного аккаунта).</summary>
-    private static void ShowSubscriptionAlertSafe(string title, string message, PosAlertKind kind, string buttonText)
+    private static void ShowSubscriptionAlertSafe(string title, string message, PosAlertKind kind, string buttonText, Action? onMessageClick = null)
     {
         try
         {
-            PosAlertDialog.Show(null, title, message, kind, buttonText);
+            PosAlertDialog.Show(null, title, message, kind, buttonText, onMessageClick: onMessageClick);
         }
         catch (Exception ex)
         {
@@ -663,16 +675,18 @@ public partial class MainWindow : Window
             _lastSubscriptionAlertAt = now;
             try
             {
+                var payRoute = NurMarketKassa.AvaloniaHost.Services.SubscriptionPayment.Route(); // 2026-12-17: нажатие на сообщение — оплата тарифа (владельцу/админу) или «Попросите владельца…» (кассиру)
                 await PosAlertDialog.ShowAsync(
                     this,
                     Tr.T("Скоро истекает подписка", "Жазылуунун мөөнөтү жакында бүтөт", "Subscription expiring soon", "Abonelik yakında sona eriyor", "Obuna tez orada tugaydi"),
-                    Tr.T(
+                    WithPayHint(Tr.T(
                         $"Подписка NurCRM истекает {status.EndDate:dd.MM.yyyy} (осталось {status.DaysRemaining} дн.).\n" +
                         "Пожалуйста, оплатите абонентскую плату.",
                         $"NurCRM жазылуусунун мөөнөтү {status.EndDate:dd.MM.yyyy} бүтөт ({status.DaysRemaining} күн калды).\n" +
-                        "Абоненттик төлөмдү төлөңүз.", $"Your NurCRM subscription expires on {status.EndDate:dd.MM.yyyy} ({status.DaysRemaining} days left).\nPlease pay the subscription fee.", $"NurCRM aboneliğiniz {status.EndDate:dd.MM.yyyy} tarihinde sona eriyor (kalan gün: {status.DaysRemaining}).\nLütfen abonelik ücretini ödeyin.", $"NurCRM obunasi muddati tugaydi: {status.EndDate:dd.MM.yyyy} ({status.DaysRemaining} kun qoldi).\nIltimos, abonent to'lovini to'lang."),
+                        "Абоненттик төлөмдү төлөңүз.", $"Your NurCRM subscription expires on {status.EndDate:dd.MM.yyyy} ({status.DaysRemaining} days left).\nPlease pay the subscription fee.", $"NurCRM aboneliğiniz {status.EndDate:dd.MM.yyyy} tarihinde sona eriyor (kalan gün: {status.DaysRemaining}).\nLütfen abonelik ücretini ödeyin.", $"NurCRM obunasi muddati tugaydi: {status.EndDate:dd.MM.yyyy} ({status.DaysRemaining} kun qoldi).\nIltimos, abonent to'lovini to'lang."), payRoute),
                     PosAlertKind.Warning,
-                    buttonText: Tr.T("Пропустить", "Өткөрүп жиберүү", "Skip", "Atla", "O'tkazib yuborish")).ConfigureAwait(true);
+                    buttonText: Tr.T("Пропустить", "Өткөрүп жиберүү", "Skip", "Atla", "O'tkazib yuborish"),
+                    onMessageClick: payRoute == NurMarketKassa.Services.Billing.SubscriptionPayRoute.OpenPayment ? () => NurMarketKassa.AvaloniaHost.Services.SubscriptionPayment.Open(this) : null).ConfigureAwait(true);
             }
             catch (Exception ex)
             {
@@ -2549,6 +2563,15 @@ public partial class MainWindow : Window
 
     /// <summary>2026-10-30: красная/жёлтая плашка в шапке («Не отправлено: N · Отклонено: M», «В очереди: N») ведёт в «Некорректные чеки» (2026-11-06: теперь в «Неотправленное»; «Некорректные чеки» — кнопкой в нём)
     /// (там же кнопки «Отправить» и «Закрыть без отправки»); если чеки в порядке, а не дошли операции без связи (возврат, оплата долга) — в их окно.</summary>
+    /// <summary>2026-12-17 (жалоба владельца): нажатие на отсчёт «Касса закроется через …» сразу ведёт к оплате тарифа (кассиру без прав — «Попросите владельца оплатить тариф»).</summary>
+    private void OnSubscriptionBadge_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+        e.Handled = true;
+        NurMarketKassa.AvaloniaHost.Services.SubscriptionPayment.Open(this);
+    }
+
     private void OnQueueBadge_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -2686,6 +2709,7 @@ public partial class MainWindow : Window
         StartOwnerShortcutWatch(); // 2026-12-04: ярлык программы владельца по тарифу (MainWindow.OwnerShortcut.cs)
         PhoneRequestBar.Released += RestoreScannerFocus; // 2026-12-05: «укажите номер телефона» — после кнопок фокус снова у сканера
         PhoneRequestBar.Start();
+        ClientVersionBar.Released += RestoreScannerFocus; // 2026-12-17: «Вышла новая версия» — после кнопок фокус снова у сканера (проверка версии сама стартует при показе окна)
         AndroidIdleWarmup.Start(this); // 2026-12-10: боковое меню ☰ на Android создаётся в простое после показа окна (раньше — при запуске)
 
         // Здесь (а не в InitializeApplicationAsync) — окно уже гарантированно видимо и может
@@ -2722,6 +2746,19 @@ public partial class MainWindow : Window
             _shiftWatchTimer = new DispatcherTimer { Interval = SyncCenter.ShiftWatchInterval };
             _shiftWatchTimer.Tick += (_, _) =>
             {
+                // 2026-12-17 («Нур маркет»: касса не заметила закрытие смены ночью): компьютер «спал» (между тактами больше 3 минут) или наступила новая дата — сверяем смену с сервером сразу, принудительно,
+                // до первой продажи; не ждём обычного такта, пауз и «тихого» режима. Сети после сна ещё может не быть — тогда сверка просто ничего не меняет, а обычные такты повторят её через 30 с.
+                var tickNowUtc = DateTime.UtcNow;
+                var woke = ShiftWatchWake.ShouldForceCheck(_lastShiftTickUtc, tickNowUtc, _lastShiftTickDate, DateTime.Now);
+                _lastShiftTickUtc = tickNowUtc;
+                _lastShiftTickDate = DateTime.Now.Date;
+                if (woke)
+                {
+                    PosLogger.Log("Сторож смены: касса «проснулась» или наступила новая дата — сверяю смену с сервером.", "SHIFT");
+                    _ = CheckShiftOnServerAsync(force: true);
+                    _ = RefreshShiftAgeAsync();
+                    return;
+                }
                 if (SyncCenter.ShouldPause())
                     return;
                 // 2026-10-30 (оптимизация кассы, Б3): окно свёрнуто / нет ввода > 10 мин — ходим на сервер в 4 раза реже (каждый 4-й такт, 120 с);
@@ -3184,6 +3221,7 @@ public partial class MainWindow : Window
         // 2026-10-18, ревью этапа 6: таймер плашки «Продажа прошла» (40 мс) не должен пережить окно.
         SaleDoneBar.Dismiss();
         ServerOutageMonitor.Recovered -= OnServerRecovered;
+        ShiftQueueGate.ClosedByServer -= OnQueueShiftClosedByServer; // 2026-12-17
         _shiftWatchTimer?.Stop(); // 2026-10-22 (П1)
         StopWorkTimeWatch(); // 2026-11-08: слежение за рабочим временем и бездействием
         StopMidnightShiftWatch(); // 2026-11-28
@@ -3257,6 +3295,8 @@ public partial class MainWindow : Window
     private DispatcherTimer? _shiftWatchTimer;
     private int _shiftQuietTicks; // 2026-10-30: счётчик тактов сторожа смены в «тихом» режиме (Б3)
     private DateTime _lastShiftWatchUtc = DateTime.MinValue;
+    private DateTime? _lastShiftTickUtc; // 2026-12-17: прошлый такт сторожа (сон / полночь, см. ShiftWatchWake)
+    private DateTime _lastShiftTickDate = DateTime.Now.Date;
     private int _shiftWatchBusy;
     private int _shiftWatchTicks;
 
@@ -4152,6 +4192,7 @@ public partial class MainWindow : Window
         DismissMidnightClosedNotice(); // 2026-12-05
         // 2026-11-08: автоотметка прихода в табеле (если включена в настройках; по умолчанию выкл) — к деньгам смены отношения не имеет.
         StaffAutoMark.OnShiftOpened();
+        SyncService.Current?.SendQueueAfterShiftOpened(); // 2026-12-17: чеки, ждавшие смену («смена закрыта» от сервера), уходят сразу, а не на следующем такте
 
         _shiftCashBalance = result.Balance ?? openingCash;
         UpdateShiftBalanceUi();
@@ -4782,6 +4823,36 @@ public partial class MainWindow : Window
 
         _ = ResyncShiftAfterDesyncAsync(rejectedShiftId);
     }
+
+    /// <summary>2026-12-17 («Нур маркет»: сервер всю ночь и день отвечал фоновой отправке «shift_closed», кассир продавал и не знал): очередь чеков получила от сервера «смена закрыта / не открыта».
+    /// Смена на кассе помечается закрытой (как после отказа оплаты — OnShiftDesyncDetected: без смены новый чек не начать, «Открыть смену» откроется при первом товаре), кассир видит заметное сообщение
+    /// с причиной и временем (last_shift) и кнопкой «Открыть смену»; чеки в очереди не теряются и уходят сразу после открытия. Раз за «эпизод» (ShiftQueueGate); без связи не вызывается — только по ответу сервера.</summary>
+    private void OnQueueShiftClosedByServer(LastShiftInfo? last, int queued) =>
+        Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                // Смену, открытую без связи («offline-…»), не сбрасываем: её сама передаёт серверу сверка смены (ShiftStateService), тут — только сообщение.
+                var wasOpen = _session.IsShiftOpen && NurMarketKassa.PosApp.ActiveShiftId?.StartsWith("offline-", StringComparison.OrdinalIgnoreCase) != true;
+                PosLogger.Log($"Очередь чеков: сервер ответил «смена закрыта/не открыта» (чеков в очереди {queued}, смена на кассе: {(_session.IsShiftOpen ? NurMarketKassa.PosApp.ActiveShiftId : "не открыта")}){(wasOpen ? " — касса переведена в «смена не открыта»" : "")}.", "SHIFT");
+                if (wasOpen)
+                    OnShiftDesyncDetected(this, EventArgs.Empty);
+                var text = ShiftRefusal.OpenShiftPrompt(last, queued);
+                // Кассир посреди оплаты — не перебиваем окном, только заметное сообщение; смена уже не «открыта», дальше всё как при её отсутствии.
+                if (!wasOpen || _viewModel.Basket.IsBusy)
+                {
+                    _prompts.ShowNotice(text, keep: true);
+                    return;
+                }
+
+                if (await _prompts.ConfirmAsync(text, ShiftRefusal.OpenShiftButton, ShiftRefusal.LaterButton).ConfigureAwait(true) && !_session.IsShiftOpen)
+                    await OpenShiftAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log($"Очередь чеков: оповещение «смена закрыта» не показано: {ex.Message}", "SHIFT");
+            }
+        });
 
     /// <summary>Сразу после отказа сервера сверяемся с ним: касса могла держать устаревший номер,
     /// а своя смена открыта — тогда следующее «Оплатить» пройдёт. Если своей смены нет, её

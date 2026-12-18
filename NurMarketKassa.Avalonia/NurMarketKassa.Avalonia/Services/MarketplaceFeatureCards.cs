@@ -20,10 +20,10 @@ public static class MarketplaceFeatureCards
 {
     public const string BotSeller = "bot_seller", BotBargain = "bot_bargain", Esf = "esf", Ekassa = "ekassa", ClientMailing = "client_mailing",
         OneCExport = "onec_export", FillBase = "fill_base", ShopQr = "shop_qr", PaymentQr = "payment_qr", ReceiptLink = "receipt_link", StockScan = "stock_scan",
-        Promotions = "promotions", Coupons = "coupons"; // 2026-12-10: «Скидочные купоны» — встроенная функция (Builtin); 2026-11-27: «Конструктор акций» — код модуля из ТЗ (раздел 6); в public/modules его на 27.11 нет, работает по признаку promotions_v2
+        Promotions = "promotions", Coupons = "coupons", StockTurnover = "stock_turnover"; // 2026-12-17: «Отчёт по ТМЗ» (оборотная ведомость) — встроенная функция владельца, цифры даёт сервер (stock/turnover/); 2026-12-10: «Скидочные купоны» — встроенная функция (Builtin); 2026-11-27: «Конструктор акций» — код модуля из ТЗ (раздел 6); в public/modules его на 27.11 нет, работает по признаку promotions_v2
 
     /// <summary>Все коды таких карточек (для тестов и проверки полноты: значок, строка, страница, демо).</summary>
-    public static readonly string[] Ids = [BotSeller, BotBargain, Esf, Ekassa, ClientMailing, OneCExport, FillBase, ShopQr, PaymentQr, ReceiptLink, StockScan, Promotions, Coupons];
+    public static readonly string[] Ids = [BotSeller, BotBargain, Esf, Ekassa, ClientMailing, OneCExport, FillBase, ShopQr, PaymentQr, ReceiptLink, StockScan, Promotions, Coupons, StockTurnover];
 
     private enum Mode { Capability, Fiscal, Builtin, Service }
 
@@ -93,6 +93,15 @@ public static class MarketplaceFeatureCards
                 "Sahip ve yönetici verir; kasanın fiş yazıcısına yazdırılır. Kullanımları sunucu sayar",
                 "Egasi va administrator beradi; kassaning chek printerida chop etiladi. Qo'llanishlarni server sanaydi"),
             Where, [Promotions]),
+        // 2026-12-17 (владелец: «для магазинов в конце года — отчёт по ТМЗ»): оборотная ведомость в программе владельца. Карточка есть всегда; пока сервер не отдаёт отчёт (признак stock_turnover), окно честно об этом пишет.
+        new(StockTurnover, Mode.Builtin, null, MarketplaceGroup.Warehouse,
+            () => T("Отчёт по ТМЗ (оборотная ведомость)", "ТМЗ боюнча отчёт (жүгүртүү ведомосту)", "Inventory turnover report", "Stok hareket raporu (ТМЗ)", "TMZ bo'yicha hisobot (aylanma qaydnoma)"),
+            () => T("Только в программе владельца; цифры и суммы считает сервер — пока он не отдаёт отчёт, окно об этом скажет",
+                "Ээсинин программасында гана; сандарды жана суммаларды сервер эсептейт — ал отчётту бербесе, терезе билдирет",
+                "Only in the owner's program; the server calculates the figures and sums — until it provides the report, the window says so",
+                "Yalnız sahibin programında; rakamları ve tutarları sunucu hesaplar — rapor gelene kadar pencere bunu söyler",
+                "Faqat egasining dasturida; raqam va summalarni server hisoblaydi — u hisobotni bermaguncha oyna bu haqda aytadi"),
+            () => T("Открыть отчёт", "Отчётту ачуу", "Open the report", "Raporu aç", "Hisobotni ochish"), []),
     ];
 
     private static readonly HashSet<string> IdSet = new(Ids, StringComparer.OrdinalIgnoreCase);

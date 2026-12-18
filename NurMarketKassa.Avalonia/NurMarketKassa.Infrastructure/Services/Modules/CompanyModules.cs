@@ -753,7 +753,7 @@ public static class CompanyModules
                 if (CompanyModulesSnapshot.Parse(data) is { } snap && HasAccount(account))
                     Apply(account, snap, data, null);
                 else
-                    _ = RefreshAsync(api, force: true, CancellationToken.None); // ответ без модулей — перечитаем
+                    RefreshAsync(api, force: true, CancellationToken.None).FireAndForget("модули: перечитать"); // ответ без модулей — перечитаем (2026-12-17: ошибка — в журнал)
                 return new ModuleChangeResult(ModuleChangeStatus.Ok);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -772,7 +772,7 @@ public static class CompanyModules
                 }
                 if (ex.StatusCode == 409 && raw.Contains("module_not_enabled", StringComparison.OrdinalIgnoreCase) && !enable)
                 {
-                    _ = RefreshAsync(api, force: true, CancellationToken.None); // уже выключен — цель достигнута
+                    RefreshAsync(api, force: true, CancellationToken.None).FireAndForget("модули: перечитать"); // уже выключен — цель достигнута (2026-12-17: ошибка — в журнал)
                     return new ModuleChangeResult(ModuleChangeStatus.Ok);
                 }
                 if (TryPaymentRequired(ex) is { } payment) // 2026-12-11: 402 payment_required — раньше уходил в PlanNotAllowed

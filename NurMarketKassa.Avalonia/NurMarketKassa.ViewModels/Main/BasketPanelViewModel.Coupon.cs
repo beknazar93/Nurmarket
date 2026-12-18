@@ -233,7 +233,7 @@ public sealed partial class BasketPanelViewModel
         else
         {
             var records = CouponRegistry.Parse(UserPreferences.Instance.CouponsJson);
-            check = CouponRegistry.Verify(code, records, DateTimeOffset.UtcNow, CouponUseJournal.Default.UsedCount, session.Client?.Id);
+            check = CouponRegistry.Verify(code, records, DateTimeOffset.UtcNow, CouponUseJournal.Default.UsedCount, session.Client?.Id, CouponRegistry.CompanySalt()); // 2026-12-17: ищем и с солью, и без (старые купоны)
             if (check.Status == CouponStatus.Unknown && serverUnreachable)
             {
                 // 2026-12-11 (аудит 11.12, блокер 7): серверного купона в локальном реестре нет и быть не может — «купон не найден» было бы неправдой

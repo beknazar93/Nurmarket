@@ -282,7 +282,7 @@ public sealed class ShiftStateService : IShiftStateService
 
         if (Interlocked.Exchange(ref _queuedCloseRunning, 1) == 1)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             try
             {
@@ -301,7 +301,7 @@ public sealed class ShiftStateService : IShiftStateService
             {
                 Interlocked.Exchange(ref _queuedCloseRunning, 0);
             }
-        });
+        }).FireAndForget("смена: обновление состояния"); // 2026-12-17: ошибка фона — в журнал
     }
 
     private async Task<bool> TryCloseQueuedShiftAsync(string shiftId, string? closingCash)

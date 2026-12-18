@@ -243,7 +243,7 @@ public static class AdvisorNavRouter
         S("crm", "crm", "NurCRM", "NurCRM", "NurCRM", "NurCRM", "NurCRM",
             "nurcrm|нурсрм|нур срм|срм|crm|nur crm|сайт нурсрм"),
         S("subscription", "subscription", "Подписка", "Жазылуу", "Subscription", "Abonelik", "Obuna",
-            "подписка|подписку|подписки|оплата подписки|продлить подписку|жазылуу|subscription|abonelik|obuna"),
+            "подписка|подписку|подписки|оплата подписки|оплата тарифа|оплатить тариф|продлить подписку|жазылуу|тарифти төлөө|subscription|pay for the plan|abonelik|tarife ödemesi|obuna|tarif to'lovi"),
         S("transfer", "transfer", "Перенос данных", "Маалыматты которуу", "Data transfer", "Veri aktarımı", "Ma'lumot ko'chirish",
             "перенос данных|импорт из других программ|импорт данных|перенести данные|маалыматты которуу|data transfer|import data|veri aktarimi|malumot kochirish"),
         S("marketplace", "marketplace", "Маркетплейс", "Маркетплейс", "Marketplace", "Pazar yeri", "Marketpleys",

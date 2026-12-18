@@ -73,6 +73,9 @@ public static class CouponRegistry
     public const int DefaultValidDays = 30;
     public const int MaxUsesLimit = 1000;
 
+    /// <summary>2026-12-17: соль хэша купонов — id компании (общий для всех касс компании). Компания ещё не загружена — пусто (прежний хэш без соли).</summary>
+    public static string? CompanySalt() => CompanyInfoService.LastCompany?.Id is { Length: > 0 } id ? id : null;
+
     // 2026-12-10: кириллица остаётся буквами (UTF-8), а не кодами «\uXXXX» — иначе имя клиента съедает втрое больше из 64 КБ.
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -133,7 +136,7 @@ public static class CouponRegistry
     /// <summary>Выдать новый купон. Перед этим из реестра убираются отработавшие: просроченные больше недели назад и полностью израсходованные
     /// (<paramref name="usedOf"/> — сколько раз купон уже применён), а также заблокированные старше 90 дней. Возвращает новый список и код для печати (показать один раз).</summary>
     public static (List<CouponRecord> Records, string Code, CouponRecord Record) Issue(
-        IEnumerable<CouponRecord> current, IssueSpec spec, DateTimeOffset now, string? issuedBy = null, Func<string, int>? usedOf = null)
+        IEnumerable<CouponRecord> current, IssueSpec spec, DateTimeOffset now, string? issuedBy = null, Func<string, int>? usedOf = null, string? salt = null)
     {
         var error = Validate(spec);
         if (error is not null)
@@ -143,7 +146,7 @@ public static class CouponRegistry
         var record = new CouponRecord
         {
             Id = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(),
-            Hash = CouponCode.Hash(code),
+            Hash = CouponCode.Hash(code, salt), // 2026-12-17: новые купоны — с солью компании (salt пусто — прежний хэш)
             Last2 = code[^2..],
             ClientId = string.IsNullOrWhiteSpace(spec.ClientId) ? null : spec.ClientId.Trim(),
             ClientName = string.IsNullOrWhiteSpace(spec.ClientId) || string.IsNullOrWhiteSpace(spec.ClientName) ? null : spec.ClientName.Trim(),
@@ -194,12 +197,13 @@ public static class CouponRegistry
 
     /// <summary>Проверка отсканированной строки по реестру. Порядок: формат → запись → блокировка → срок → остаток применений → чужой клиент.
     /// <paramref name="clientId"/> — клиент текущего чека (null — клиента нет: именной купон допустим, касса подставит его сама).</summary>
-    public static CouponCheck Verify(string? raw, IReadOnlyCollection<CouponRecord> records, DateTimeOffset now, Func<string, int> usedOf, string? clientId)
+    public static CouponCheck Verify(string? raw, IReadOnlyCollection<CouponRecord> records, DateTimeOffset now, Func<string, int> usedOf, string? clientId, string? salt = null)
     {
         if (!CouponCode.TryParse(raw, out var code))
             return new CouponCheck(CouponStatus.NotCoupon);
-        var hash = CouponCode.Hash(code);
-        var record = records.FirstOrDefault(r => CouponCode.HashEquals(r.Hash, hash));
+        // 2026-12-17: ищем и по хэшу с солью, и по старому без соли — купоны, выданные до соли, продолжают работать.
+        var hashes = CouponCode.AcceptedHashes(code, salt);
+        var record = records.FirstOrDefault(r => hashes.Any(h => CouponCode.HashEquals(r.Hash, h)));
         if (record is null)
             return new CouponCheck(CouponStatus.Unknown);
         return Check(record, now, usedOf, clientId);

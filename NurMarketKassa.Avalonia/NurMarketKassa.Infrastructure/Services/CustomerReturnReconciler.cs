@@ -193,7 +193,7 @@ public static class ReturnJournalSync
     {
         if (Interlocked.Exchange(ref _started, 1) != 0)
             return;
-        _ = Task.Run(async () =>
+        Task.Run(async () =>
         {
             while (true)
             {
@@ -208,7 +208,7 @@ public static class ReturnJournalSync
                     PosLogger.LogThrottled("return-sync-loop-" + ex.GetType().Name, $"RETURNS: сбой сверки возвратов с сервером: {ex.GetType().Name}: {ex.Message}", "WARNING");
                 }
             }
-        });
+        }).FireAndForget("возвраты: сверка в фоне"); // 2026-12-17: ошибка фона — в журнал
     }
 
     /// <summary>Сверить как можно скорее (смена открывается/закрывается, окно возвратов чека загрузилось).</summary>

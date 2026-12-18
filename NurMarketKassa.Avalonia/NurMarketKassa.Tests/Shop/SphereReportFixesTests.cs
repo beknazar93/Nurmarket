@@ -156,6 +156,7 @@ public sealed class SphereReportFixesTests : IDisposable
 
     [Theory]
     [InlineData("autopart-meta.json", CompanyStoreRegistry.StoreKind.Company)]
+    [InlineData("pharmacy-meta.json", CompanyStoreRegistry.StoreKind.Company)] // 2026-12-17: сфера «Аптека»
     [InlineData("volume-prices.json", CompanyStoreRegistry.StoreKind.Company)]
     [InlineData("currency-rates.json", CompanyStoreRegistry.StoreKind.Company)]
     [InlineData("receiving-pack-sizes.json", CompanyStoreRegistry.StoreKind.Company)]
@@ -192,6 +193,7 @@ public sealed class SphereReportFixesTests : IDisposable
 
     [Theory]
     [InlineData("autoparts", "autoparts", AutoPartsProfile.Id)]
+    [InlineData("pharmacy", "pharmacy", PharmacyProfile.Id)] // 2026-12-17: сфера «Аптека»
     [InlineData("bazaar", "bazaar", BazaarProfile.Id)]
     [InlineData("bazaar_wholesale", "bazaar_wholesale", BazaarProfile.Id)]
     public void Fresh_install_takes_detail_sphere_from_server_without_question(string server, string expectedDetail, string profileId)

@@ -58,7 +58,7 @@ public static class MarketSphereSync
 
     /// <summary>2026-11-26 (Д4): значения market_sphere, которые касса понимает как точную сферу на базе grocery (как в мобилке ShopModeX.fromDetail).</summary>
     internal static bool IsServerDetail(string? raw) =>
-        raw is "autoparts" or BazaarProfile.Id or BazaarProfile.RetailDetail or BazaarProfile.WholesaleDetail;
+        raw is "autoparts" or PharmacyProfile.Id or BazaarProfile.Id or BazaarProfile.RetailDetail or BazaarProfile.WholesaleDetail; // 2026-12-17: + «pharmacy» (Аптека)
 
     /// <summary>2026-12-04: отметка «запрос компании начат» — передаётся в <see cref="RememberFromCompanyJson"/> вместе с ответом.</summary>
     public static long CompanyReadStarted() => Interlocked.Increment(ref _clock);

@@ -49,7 +49,7 @@ public sealed class MarketplaceFeatureCardsTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
-        MarketplaceFeatureCards.Ids.Should().HaveCount(13).And.OnlyHaveUniqueItems(); // 2026-11-27: + «Конструктор акций» (promotions); 2026-12-10: + «Скидочные купоны» (coupons)
+        MarketplaceFeatureCards.Ids.Should().HaveCount(14).And.OnlyHaveUniqueItems(); // 2026-11-27: + «Конструктор акций» (promotions); 2026-12-10: + «Скидочные купоны» (coupons); 2026-12-17: + «Отчёт по ТМЗ» (stock_turnover)
         MarketplaceFeatureCards.Ids.Should().NotIntersectWith(TariffBuilderFixture.LiveIds, "это функции, которых на сервере как модулей нет; когда сервер заведёт код — переехать в TariffBuilderFixture.Live");
         foreach (var id in MarketplaceFeatureCards.Ids)
         {
@@ -125,7 +125,7 @@ public sealed class MarketplaceFeatureCardsTests : IDisposable
 
         // Постоянные функции кассы: «Входит в программу», без цены и без «+».
         foreach (var id in new[] { MarketplaceFeatureCards.Esf, MarketplaceFeatureCards.ClientMailing, MarketplaceFeatureCards.OneCExport, MarketplaceFeatureCards.ShopQr,
-                     MarketplaceFeatureCards.PaymentQr, MarketplaceFeatureCards.ReceiptLink, MarketplaceFeatureCards.StockScan })
+                     MarketplaceFeatureCards.PaymentQr, MarketplaceFeatureCards.ReceiptLink, MarketplaceFeatureCards.StockScan, MarketplaceFeatureCards.StockTurnover })
         {
             var c = Card(id);
             c.Status.Should().Be(MarketplaceStatus.Installed, id);

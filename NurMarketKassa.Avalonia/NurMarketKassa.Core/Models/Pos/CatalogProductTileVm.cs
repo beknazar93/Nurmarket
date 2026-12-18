@@ -155,8 +155,12 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
     /// <summary>Данные запчасти товара (<see cref="AutoPartHub"/>); null — не сфера «Автозапчасти» или данных нет.</summary>
     public AutoPartInfo? Part => AutoPartHub.Of(Id);
 
-    /// <summary>Значок состояния на плитке: «ОРИГ» / «OES» / «АНАЛОГ» / «Б/У» / «ВОССТ»; пусто — не задано.</summary>
-    public string PartBadgeText => Part is { State.Length: > 0 } p ? AutoPartHub.StateBadge?.Invoke(p.State) ?? "" : "";
+    // 2026-12-17 (сфера «Аптека»): данные лекарства (МНН, форма, дозировка, «по рецепту») — только в сфере «Аптека»; в остальных сферах null, плитка прежняя.
+    /// <summary>Данные лекарства (<see cref="PharmacyHub"/>); null — не сфера «Аптека» или данных нет.</summary>
+    public PharmacyInfo? Drug => PharmacyHub.Of(Id);
+
+    /// <summary>Значок состояния на плитке: «ОРИГ» / «OES» / «АНАЛОГ» / «Б/У» / «ВОССТ»; пусто — не задано. 2026-12-17: в «Аптеке» — «РЕЦЕПТ» у рецептурного препарата (тот же значок плитки).</summary>
+    public string PartBadgeText => Part is { State.Length: > 0 } p ? AutoPartHub.StateBadge?.Invoke(p.State) ?? "" : Drug is { RxRequired: true } ? PharmacyHub.RxBadge?.Invoke() ?? "Rx" : "";
 
     public bool HasPartBadge => PartBadgeText.Length > 0;
 
@@ -167,7 +171,7 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
         {
             var p = Part;
             if (p is null)
-                return "";
+                return Drug?.Line ?? ""; // 2026-12-17: «Аптека» — «парацетамол · 500 мг · таблетки»
             var parts = new List<string>(2);
             var number = !string.IsNullOrWhiteSpace(Article) ? Article!.Trim() : p.Oem.FirstOrDefault() ?? p.PartNo;
             if (!string.IsNullOrEmpty(number))
@@ -187,8 +191,8 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
         get
         {
             var line = PartLine;
-            if (line.Length == 0)
-                return "";
+            if (line.Length == 0 || Part is null)
+                return line; // 2026-12-17: у лекарства бренд к строке не добавляем (она уже «МНН · доза · форма»)
             var brand = (Brand ?? "").Trim();
             if (brand.Length == 0 && AutoPartHub.Active)
                 brand = AutoPartHub.BrandOf?.Invoke(Id)?.Trim() ?? "";

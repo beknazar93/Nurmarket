@@ -54,8 +54,21 @@ public static class CouponCode
     public static bool LooksLikeCoupon(string? raw) => TryParse(raw, out _);
 
     /// <summary>Хэш кода для реестра: первые 128 бит SHA-256, шестнадцатеричные (32 знака) — реестру на 64 КБ нужно место, а для поиска записи этого с запасом хватает.</summary>
-    public static string Hash(string code) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("NMC|v1|" + code.Trim().ToUpperInvariant())), 0, 16).ToLowerInvariant();
+    public static string Hash(string code) => Hash(code, null);
+
+    /// <summary>2026-12-17 (аудит: хэш без соли): с солью компании («NMC|v2|id|код») одинаковые коды в разных компаниях и готовые таблицы хэшей не совпадают. Соль — id компании: он один на все кассы
+    /// компании, поэтому реестр, розданный облаком, проверяется на любой кассе. Без соли (null/пусто) — прежний хэш v1, которым подписаны все уже выданные купоны.</summary>
+    public static string Hash(string code, string? salt)
+    {
+        var text = string.IsNullOrWhiteSpace(salt)
+            ? "NMC|v1|" + code.Trim().ToUpperInvariant()
+            : "NMC|v2|" + salt.Trim() + "|" + code.Trim().ToUpperInvariant();
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)), 0, 16).ToLowerInvariant();
+    }
+
+    /// <summary>Хэши, под которыми код может лежать в реестре: с солью компании (новые купоны) и без неё (выданные до 17.12.2026). Старые купоны продолжают проверяться.</summary>
+    public static IReadOnlyList<string> AcceptedHashes(string code, string? salt) =>
+        string.IsNullOrWhiteSpace(salt) ? [Hash(code, null)] : [Hash(code, salt), Hash(code, null)];
 
     /// <summary>«…XA» — две последние буквы кода для списков и журнала. В реестре и журнале — только хэш и эти две буквы; полный код лежит лишь в записи очереди чеков (promo_code в корзине чека: он нужен серверу при досылке) и исчезает вместе с записью, когда чек проведён или закрыт.</summary>
     public static string Mask(string code) => code.Length >= 2 ? "…" + code[^2..] : "…";

@@ -40,7 +40,7 @@ public sealed class SphereChoiceUiTests : IDisposable
         {
             using var shot = UiShot.Render(window);
             var expected = SphereCatalog.ChoiceList().Select(p => p.Title.Get()).ToList();
-            expected.Should().HaveCount(9);
+            expected.Should().HaveCount(10); // 2026-12-17: + «Аптека»
 
             // Плитки — настоящие кнопки с названием сферы; порядок сверху вниз как в каталоге.
             var tiles = window.GetVisualDescendants().OfType<Button>()

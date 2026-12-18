@@ -95,7 +95,9 @@ public sealed class MarketSphereLockTests : IDisposable
             .Should().Be(new MarketSphereLock.Assignment("clothing", "s1", true, "Айбек"));
         MarketSphereLock.Parse(JsonValue.Create("{\"sphere\":\"hardware\",\"allow_local_change\":\"true\"}"))
             .Should().Be(new MarketSphereLock.Assignment("hardware", "hardware", true, null), "без stamp меткой служит сама сфера");
-        MarketSphereLock.Parse(JsonNode.Parse("{\"sphere\":\"pharmacy\",\"stamp\":\"s\"}")).Should().BeNull("неизвестная каталогу сфера не применяется");
+        MarketSphereLock.Parse(JsonNode.Parse("{\"sphere\":\"spaceship\",\"stamp\":\"s\"}")).Should().BeNull("неизвестная каталогу сфера не применяется");
+        // 2026-12-17: «pharmacy» теперь есть в каталоге (сфера «Аптека») — назначение поддержкой принимается как точная сфера.
+        MarketSphereLock.Parse(JsonNode.Parse("{\"sphere\":\"pharmacy\",\"stamp\":\"s\"}")).Should().Be(new MarketSphereLock.Assignment("pharmacy", "s", false, null));
         MarketSphereLock.Parse(JsonNode.Parse("{\"stamp\":\"s\"}")).Should().BeNull();
         MarketSphereLock.Parse(JsonValue.Create("не json")).Should().BeNull();
         MarketSphereLock.Parse(null).Should().BeNull();

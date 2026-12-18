@@ -85,6 +85,8 @@ public partial class ProductEditDialog
             FillAutoPartMeta(AutoPartsProductMeta.Get(_existing.Id));
             RememberAutoPartOriginal();
         }
+        if (PharmacyVisible && diffs.Any(d => d.Key is "attributes") && _existing is not null)
+            ApplyPharmacyFresh(fresh); // 2026-12-17 (сфера «Аптека»)
         StatusMessage = Tr.T("Свежие значения подставлены. Проверьте и сохраните ещё раз.", "Жаңы маанилер коюлду. Текшерип, кайра сактаңыз.",
             "Fresh values applied. Check them and save again.", "Güncel değerler yerleştirildi. Kontrol edip tekrar kaydedin.", "Yangi qiymatlar qo'yildi. Tekshirib, qayta saqlang.");
     }

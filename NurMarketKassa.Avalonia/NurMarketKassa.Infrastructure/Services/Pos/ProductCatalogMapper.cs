@@ -64,6 +64,7 @@ namespace NurMarketKassa.Services
             // 2026-11-13 (сервер sn1311): track_serials и warranty_months карточки — по id товара в product-serials.json (колонок в базе кассы нет). Старый сервер полей не шлёт — ничего не меняется.
             ProductSerialRules.Remember(id, p);
             PartMetaStore.Remember(id, p); // 2026-11-20 (ТЗ «Автозапчасти», АЗ4): attributes / storage_location / related — для плиток и поиска по номеру
+            PharmacyMetaStore.Remember(id, p); // 2026-12-17 (сфера «Аптека»): МНН, форма, дозировка, «по рецепту» из attributes — для плиток, напоминания о рецепте и поиска по МНН
             // 2026-11-13 (ответ Умара 13.11, строймаркет): sale_units — упаковки товара (м² → упаковка 1,44), по id товара в product-sale-units.json.
             ProductSaleUnits.Remember(id, p);
 
