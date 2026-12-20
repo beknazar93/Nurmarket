@@ -30,7 +30,7 @@
 
     <!-- Отступ справа: полоса прокрутки длинного текста («Касса обновлена») не ложится на буквы. -->
     <TextBlock x:Name="MessageText" Margin="0,0,14,0"
-               FontSize="14" TextWrapping="Wrap"
+               FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"
                Foreground="{DynamicResource BrushTextSoft}"/>
   </dlg:ModalShell>
 </Window>

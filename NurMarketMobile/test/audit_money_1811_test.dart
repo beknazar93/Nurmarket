@@ -332,14 +332,9 @@ void main() {
       expect(find.byKey(const ValueKey('rev-net')), findsNothing);
       expect(find.textContaining(l.revNoCost, findRichText: true), findsNothing);
       expect(find.textContaining('сом', findRichText: true), findsNothing, reason: 'кассиру денег по расхождению не показываем');
-      // окно завершения кассира — прежнее, без денег и списка
-      await t.tap(find.widgetWithText(FilledButton, l.auditApply));
-      await t.pumpAndSettle();
-      expect(find.text(l.auditApplyAsk(3, 3)), findsOneWidget);
-      expect(find.byKey(const ValueKey('rev-list')), findsNothing);
-      expect(find.byKey(const ValueKey('rev-net')), findsNothing);
-      await t.tap(find.text(l.cancel));
-      await t.pumpAndSettle();
+      // 2026-12-19 (ответ Умара 19.12): apply на сервере роль не проверяет — кассиру кнопки «Провести ревизию» нет, вместо неё подсказка
+      expect(find.widgetWithText(FilledButton, l.auditApply), findsNothing);
+      expect(find.byKey(const Key('auditApplyOwnerOnly')), findsOneWidget);
     });
 
     testWidgets('окно завершения владельца: деньги, топ недостач со звёздочкой, переключение на все расхождения', (t) async {

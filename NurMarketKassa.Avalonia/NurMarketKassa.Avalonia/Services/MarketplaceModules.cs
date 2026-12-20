@@ -77,9 +77,7 @@ internal static class MarketplaceModules
     internal static MarketplaceAction DisableAction(string id, Action<string> run) =>
         new(T("Выключить", "Өчүрүү", "Turn off", "Kapat", "O'chirish"), () => run("module-off:" + id), OwnerOnly: true);
 
-    /// <summary>2026-11-26: «Выход мяса при приходе» — местный бесплатный модуль, пока сервер его не знает (потом станет обычным серверным).</summary>
-    // 2026-12-13 (решение владельца): модуль теперь содержит и «учёт туш» (разделка на категории, список «Туши», прибыль по туше) — плитка названа «Мясо: выход и учёт туш».
-    internal static string CarcassYieldTitle => T("Мясо: выход и учёт туш", "Эт: чыгым жана союш эсеби", "Meat: yield and carcass accounting", "Et: verim ve karkas takibi", "Go'sht: chiqish va tusha hisobi");
+    // 2026-12-19: название «Мясо: выход и учёт туш» убрано вместе с карточкой по решению владельца (неправильная).
 
     /// <summary>2026-11-26: название «Статус ремонта на витрине» (пока сервер модуль не присылает; потом название придёт с сервера).</summary>
     internal static string RepairStatusTitle => T("Статус ремонта на витрине", "Оңдоонун абалы витринада", "Repair status on the storefront", "Vitrinde tamir durumu", "Vitrinada ta'mir holati");
@@ -166,11 +164,9 @@ internal static class MarketplaceModules
     internal static void Append(IList<MarketplaceItem> items, Action<string> run, string version)
     {
         var snap = CompanyModules.Snapshot;
-        // 2026-11-26 («Выход мяса при приходе», просьба владельца): сервер модуль carcass_yield пока не знает — карточка есть всегда и работает по местному признаку (бесплатно);
-        // когда сервер модуль заведёт, он придёт в catalog[] и карточка станет обычной серверной (цена, проба, «Выключить»).
-        var catalog = snap?.Catalog.ToList() ?? [];
-        if (!catalog.Any(i => string.Equals(i.Id, ModuleIds.CarcassYield, StringComparison.OrdinalIgnoreCase)))
-            catalog.Add(new ModuleInfo(ModuleIds.CarcassYield, CarcassYieldTitle, "warehouse", []));
+        // 2026-12-19: карточка убрана по решению владельца (неправильная): «Мясо: выход и учёт туш» (carcass_yield) в Маркетплейсе больше нет — ни добавляемой всегда, ни пришедшей из catalog[] сервера.
+        // Сама функция в кассе (кнопка «Выход мяса» в приёмке, разделка, список «Туши») не тронута и работает у тех, у кого признак CarcassYieldEnabled уже включён.
+        var catalog = snap?.Catalog.Where(i => !string.Equals(i.Id, ModuleIds.CarcassYield, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
         // 2026-11-28 («PLU весовых товаров в каталоге», просьба владельца): сервер модуль plu_catalog пока не знает — карточка есть всегда, работает по местному признаку (бесплатно, по умолчанию выключена).
         if (!catalog.Any(i => string.Equals(i.Id, ModuleIds.PluCatalog, StringComparison.OrdinalIgnoreCase)))
             catalog.Add(new ModuleInfo(ModuleIds.PluCatalog, PluCatalogTitle, "sales", []));
@@ -223,6 +219,7 @@ internal static class MarketplaceModules
                 IconGlyph = "➕", // 2026-11-22: запасной глиф вместо «пазла» (виден только если значок MarketplaceIcons не найдётся)
                 IconColor = MarketplaceModuleContent.ColorOf(info.Id),
                 Price = soon || linked ? null : c.Price,
+                PriceUnknown = !soon && !linked && !on && c.Price is null && !c.InPlan && !c.Included && !IsLocalFree(info.Id, c), // 2026-12-18: цена с сервера не пришла — не «Бесплатная» в фильтре «Функции»
                 Status = soon ? MarketplaceStatus.ComingSoon : on ? MarketplaceStatus.Installed : MarketplaceStatus.Available,
                 StatusText = soon ? T("Скоро", "Жакында", "Coming soon", "Yakında", "Tez orada") : linkedOn ? T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan") : needRepair ? T("Нужен «Ремонт»", "«Оңдоо» керек", "Needs “Repair”", "«Tamir» gerekli", "«Ta'mir» kerak") : IsLocalFree(info.Id, c) ? (on ? T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan") : T("Бесплатно", "Бекер", "Free", "Ücretsiz", "Bepul")) : StatusText(c), // 2026-11-26: местный бесплатный модуль — «Бесплатно», а не «Не включено»
                 Version = version,
@@ -231,7 +228,7 @@ internal static class MarketplaceModules
                 Requirements = [T("Включает и выключает владелец или администратор компании", "Күйгүзүүнү жана өчүрүүнү компаниянын ээси же администратору жасайт", "Turned on and off by the company owner or an administrator", "Şirket sahibi veya yönetici açıp kapatır", "Kompaniya egasi yoki administrator yoqadi va o'chiradi")],
                 Note = soon ? RepairStatusSoonNote() : linkedOn ? RepairStatusLinkedNote() : needRepair ? RepairStatusNeedsRepairNote() : Terms(info.Id),
                 PriceTerms = soon ? "" : linked ? RepairStatusLinkedNote() : Terms(info.Id),
-                Primary = on || soon ? null : needRepair ? new MarketplaceAction(T("Включить «Ремонт»", "«Оңдоону» күйгүзүү", "Turn on “Repair”", "«Tamir»i aç", "«Ta'mir»ni yoqish"), () => run("module-on:" + ModuleIds.Repair), OwnerOnly: true) : new MarketplaceAction(EnableLabelOf(c), () => run("module-on:" + info.Id), OwnerOnly: true),
+                Primary = on && info.Id == ModuleIds.AiCashControl ? new MarketplaceAction(T("Открыть «Контроль кассы»", "«Касса көзөмөлүн» ачуу", "Open “Cash control”", "«Kasa kontrolü»nü aç", "«Kassa nazorati»ni ochish"), () => run("open:" + info.Id)) /* 2026-12-18: у платного ИИ-контроля после подключения есть своё окно */ : on && info.Id == ModuleIds.AiProcurement ? new MarketplaceAction(T("Открыть «ИИ-закупщик»", "«ИИ-сатып алуучуну» ачуу", "Open “AI buyer”", "«Yapay zekâ satın alma»yı aç", "«AI xaridor»ni ochish"), () => run("open:" + info.Id)) /* 2026-12-19: у платного ИИ-закупщика тоже своё окно */ : on && info.Id == ModuleIds.MeatCounter ? new MarketplaceAction(T("Открыть «Наборы»", "«Топтомдорду» ачуу", "Open “Sets”", "«Setler»i aç", "«To'plamlar»ni ochish"), () => run("open:" + info.Id)) /* 2026-12-20: у платного «Мясного отдела» после подключения открывается редактор наборов */ : on || soon ? null : needRepair ? new MarketplaceAction(T("Включить «Ремонт»", "«Оңдоону» күйгүзүү", "Turn on “Repair”", "«Tamir»i aç", "«Ta'mir»ni yoqish"), () => run("module-on:" + ModuleIds.Repair), OwnerOnly: true) : new MarketplaceAction(EnableLabelOf(c), () => run("module-on:" + info.Id), OwnerOnly: true),
                 Secondary = soon || linked ? [] : Secondary(info.Id, c, on, run) ?? [],
                 RelatedIds = info.Id == ModuleIds.RepairStatusSite ? [ModuleIds.Repair] : [],
             });

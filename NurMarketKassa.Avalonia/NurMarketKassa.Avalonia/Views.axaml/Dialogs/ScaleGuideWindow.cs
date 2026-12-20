@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using static NurMarketKassa.AvaloniaHost.Views.Dialogs.ScaleUi;
 
@@ -59,12 +60,12 @@ public sealed class ScaleGuideWindow : Window
         {
             Width = 34, Height = 34, CornerRadius = new CornerRadius(17),
             VerticalAlignment = VerticalAlignment.Top,
-            Child = Themed(new TextBlock { Text = number.ToString(), FontWeight = FontWeight.Bold, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, TextBlock.ForegroundProperty, "BrushAccentForeground"),
+            Child = Themed(new ThemedText("NurFontSubtitle") { Text = number.ToString(), FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, TextBlock.ForegroundProperty, "BrushAccentForeground"),
         };
         Themed(badge, Border.BackgroundProperty, "BrushAccent");
         var body = new StackPanel { Spacing = 8 };
         body.Children.Add(Themed(new TextBlock { Text = step.Title, FontSize = 17, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, "BrushText"));
-        body.Children.Add(Themed(new TextBlock { Text = step.Text, FontSize = 14, TextWrapping = TextWrapping.Wrap, LineHeight = 21 }, TextBlock.ForegroundProperty, "BrushText"));
+        body.Children.Add(Themed(new ThemedText("NurFontBody") { Text = step.Text, TextWrapping = TextWrapping.Wrap, LineHeight = 21 }, TextBlock.ForegroundProperty, "BrushText"));
         if (step.Image is not null && Picture(step.Image) is { } picture)
             body.Children.Add(Themed(picture, Border.BorderBrushProperty, "BrushBorder"));
 

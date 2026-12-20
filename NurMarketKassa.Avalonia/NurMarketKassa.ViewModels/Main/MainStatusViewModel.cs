@@ -49,8 +49,8 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
         _dispatcher = dispatcher;
         _autonomous = autonomous;
         RefreshFromSession();
-        QueuedCount = OfflinePendingSalesStore.PendingCount;
-        FailedCount = OfflinePendingSalesStoreSafeFailedCount();
+        // 2026-12-18 (аудит оптимизации): счётчики очереди в конструкторе разбирали JSON базы на UI-потоке (до 7,9 с при большой очереди) — теперь в пуле потоков, на UI приходит готовое число.
+        RefreshQueuedCount();
         _ = MonitorConnectivityAsync(_lifetimeCts.Token);
         _ = MonitorSubscriptionCountdownAsync(_lifetimeCts.Token);
 
@@ -103,8 +103,7 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
     private void OnBackgroundCheckoutRejected(string entryId, string text) => _dispatcher.Post(() =>
     {
         ShowToast(text, recovery: false);
-        QueuedCount = OfflinePendingSalesStoreSafeCount();
-        FailedCount = OfflinePendingSalesStoreSafeFailedCount();
+        RefreshQueuedCount(); // 2026-12-18: подсчёт очереди — в пуле потоков, не на UI (был разбор JSON на UI-потоке)
     });
 
     private void OnLanguageChanged() => _dispatcher.Post(() =>
@@ -590,15 +589,32 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
 
     private void ApplySubscriptionCountdown(SubscriptionStatus? status)
     {
-        if (status is null || status.IsExpired)
+        if (status is null)
         {
             HasSubscriptionCountdown = false;
             SubscriptionCountdownText = "";
             return;
         }
 
+        // 2026-12-19 (льгота 3 дня): после срока — постоянная заметная надпись; льгота кончилась, но смена открыта (кассу не закрываем посреди смены) — «закройте смену».
+        if (status.InGrace)
+        {
+            SubscriptionCountdownText = "⚠ " + NurMarketKassa.Services.Billing.BillingAccess.GraceText(status.EndDate, status.GraceDaysLeft);
+            HasSubscriptionCountdown = true;
+            return;
+        }
+
+        if (status.IsExpired)
+        {
+            SubscriptionCountdownText = Tr.T("⚠ Подписка закончилась — закройте смену и оплатите", "⚠ Жазылуу бүттү — сменаны жаап, төлөңүз", "⚠ Subscription ended — close the shift and pay",
+                "⚠ Abonelik bitti — vardiyayı kapatıp ödeyin", "⚠ Obuna tugadi — smenani yopib, to'lang");
+            HasSubscriptionCountdown = true;
+            return;
+        }
+
         var remaining = status.EndDate - DateTimeOffset.Now;
-        if (remaining <= TimeSpan.Zero || !status.IsNearExpiry)
+        // 2026-12-19: тикающий отсчёт — только в последние 3 дня (ступени 3 и 1 единого правила BillingAccess.ReminderStep); за 7–4 дня хватает окна-напоминания.
+        if (remaining <= TimeSpan.Zero || !status.IsNearExpiry || remaining.TotalDays > 3)
         {
             HasSubscriptionCountdown = false;
             SubscriptionCountdownText = "";

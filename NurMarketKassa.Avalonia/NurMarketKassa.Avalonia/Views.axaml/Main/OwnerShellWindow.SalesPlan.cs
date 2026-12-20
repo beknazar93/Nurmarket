@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -43,7 +44,7 @@ public partial class OwnerShellWindow
                 new Dictionary<string, string> { ["month"] = month }, _cts.Token, TimeSpan.FromSeconds(15)).ConfigureAwait(true); // 2026-11-03 (С-22): токен окна вместо CancellationToken.None — закрытие окна отменяет запрос
             var target = ReadTarget(data);
             var report = await App.SalesApi.MarketSalesReportAsync(monthStart, ServerClock.Today, _cts.Token).ConfigureAwait(true);
-            var sold = report.ValueKind == JsonValueKind.Object && report.TryGetProperty("cards", out var cards) ? Num(cards, "revenue") : 0;
+            var sold = report.ValueKind == JsonValueKind.Object && report.TryGetProperty("cards", out var cards) ? (double)Num(cards, "revenue") : 0;
             double? upsell = null;
             if (App.AppHost?.Services.GetService(typeof(RecommendationsApi)) is RecommendationsApi rec)
                 upsell = (await rec.GetStatsAsync(monthStart, ServerClock.Today).ConfigureAwait(true))?.Revenue;
@@ -154,7 +155,7 @@ public partial class OwnerShellWindow
         var box = new TextBox { Text = target > 0 ? target.ToString("0", CultureInfo.InvariantCulture) : "", Watermark = "1 500 000", Height = 40, VerticalContentAlignment = VerticalAlignment.Center };
         var save = UiKit.Primary(this, T5("Сохранить план", "Планды сактоо", "Save plan", "Planı kaydet", "Rejani saqlash"));
         save.Height = 40;
-        var status = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto") };
         row.Children.Add(box);
         Grid.SetColumn(save, 2);

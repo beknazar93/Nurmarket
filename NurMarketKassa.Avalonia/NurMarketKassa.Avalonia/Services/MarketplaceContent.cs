@@ -101,6 +101,10 @@ internal static partial class MarketplaceContent
             case "themeeditor": ThemeEditor(item); return;
         }
 
+        // 2026-12-19: готовый 3D-ролик про ИИ-агентов — Assets/marketplace/module_ai_cash_control|module_ai_procurement/demo.webp (папка = Id с «_» вместо «:»).
+        if (item.Id == "module:" + MarketplaceFeatureCards.AiCashControl || item.Id == "module:" + MarketplaceFeatureCards.AiProcurement)
+            item.Demo = Demo(T("Как ИИ-агенты работают в магазине", "ИИ-агенттер дүкөндө кандай иштейт", "How AI agents work in a shop", "Yapay zeka ajanları mağazada nasıl çalışır", "AI-agentlar do'konda qanday ishlaydi"));
+
         if (item.Id.StartsWith("pack:", StringComparison.Ordinal))
             Pack(item);
         else if (item.Id.StartsWith("layout:", StringComparison.Ordinal))

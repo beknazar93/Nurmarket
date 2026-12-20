@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -20,7 +21,7 @@ public sealed class EstimatePrintWindow : Window
     private readonly ModalShell _shell = new();
     private readonly StackPanel _pages = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly ComboBox _printers = new() { Name = "EstimatePrinter", Height = 40, MinWidth = 220 };
-    private readonly TextBlock _info = new() { Name = "EstimatePrintInfo", FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly TextBlock _info = new ThemedText("NurFontCaption") { Name = "EstimatePrintInfo", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     private int _gen;
 
     public int PageCount { get; private set; }

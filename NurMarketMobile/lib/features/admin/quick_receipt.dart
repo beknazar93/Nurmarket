@@ -198,6 +198,19 @@ class QuickReceiptRepository {
   Future<void> post(String supplierId, Map<String, Object?> body, String key) async {
     await api.post('api/main/suppliers/${Uri.encodeComponent(supplierId)}/receipt/', body: body, headers: {'Idempotency-Key': 'quick-$key'}, timeout: const Duration(seconds: 40));
   }
+
+  /// 2026-12-18 (аудит 18.12): после обрыва ответа — принял ли сервер приход. Как QuickReceiptApi.FindAsync кассы: тот же список GET suppliers/receipts/
+  /// (supplier_id, limit 100) и поиск метки `quick:…` в комментарии. true — приход есть, false — нет, null — список не получен (связи всё ещё нет).
+  Future<bool?> wasRecorded(String supplierId, String key) async {
+    try {
+      final data = await api.get('api/main/suppliers/receipts/', query: {'page': 1, 'limit': 100, 'supplier_id': supplierId}, timeout: const Duration(seconds: 20));
+      final tag = quickReceiptTag(key).toLowerCase();
+      return asList(data).any((r) => (str(r, 'comment') ?? '').toLowerCase().contains(tag));
+    } catch (e) {
+      Audit.logThrottled('quickreceipt.find', 'быстрая приёмка: проверка прихода после обрыва не удалась: $e');
+      return null;
+    }
+  }
 }
 
 final quickReceiptRepoProvider = Provider((ref) => QuickReceiptRepository(ref.watch(apiProvider), ref.watch(databaseProvider)));
@@ -220,6 +233,10 @@ class _QuickReceiptScreenState extends ConsumerState<QuickReceiptScreen> {
   bool _busy = false;
   bool _done = false;
   String? _error;
+
+  /// 2026-12-18: ключ последней отправки и ключ, исход которого неизвестен (обрыв) — повтор с ним сначала ищет приход по метке.
+  String? _attemptKey;
+  String? _unknownKey;
 
   /// 2026-12-16: перерисовка экрана без setState (храповик кода не растёт): поля меняются, затем [_ping]; тело строится в ListenableBuilder.
   final _r = _Ping();
@@ -329,13 +346,19 @@ class _QuickReceiptScreenState extends ConsumerState<QuickReceiptScreen> {
       final sig = '$_supplierId|${_pay.name}|${total.toStringAsFixed(2)}|${plan.paid.toStringAsFixed(2)}|$_days|${_docNumber.text.trim()}|${_comment.text.trim()}';
       final key = await repo.keyFor(sig);
       final body = quickReceiptBody(pay: _pay, total: total, paid: plan.paid, key: key, today: DateTime.now(), dueDays: _days, docNumber: _docNumber.text, comment: _comment.text);
-      try {
-        await repo.post(_supplierId!, body, key);
-      } on ApiException catch (e) {
-        // отказ по существу — следующая попытка будет новым документом; без ответа — ключ остаётся для повтора
-        if (!AdminReceiveRepository.outcomeUnknown(e)) await repo.forgetKey();
-        rethrow;
+      // 2026-12-18 (аудит 18.12): повтор после обрыва — сначала ищем уже принятый приход по метке в комментарии (как QuickReceiptApi.FindAsync кассы).
+      final adopted = _unknownKey == key && await repo.wasRecorded(_supplierId!, key) == true;
+      if (!adopted) {
+        _attemptKey = key;
+        try {
+          await repo.post(_supplierId!, body, key);
+        } on ApiException catch (e) {
+          // отказ по существу — следующая попытка будет новым документом; без ответа — ключ остаётся для повтора
+          if (!AdminReceiveRepository.outcomeUnknown(e)) await repo.forgetKey();
+          rethrow;
+        }
       }
+      _unknownKey = null;
       await repo.forgetKey();
       unawaited(Audit.log('receive', 'Быстрая приёмка: $_supplierName · ${_pay.serverType}', amount: total));
       if (!mounted) return;
@@ -344,11 +367,36 @@ class _QuickReceiptScreenState extends ConsumerState<QuickReceiptScreen> {
       toast(context, context.t5('Приход записан: ${money(total)} сом', 'Кирүү жазылды: ${money(total)} сом', 'Kirim yozildi: ${money(total)} so‘m', 'Delivery recorded: ${money(total)} som', 'Giriş kaydedildi: ${money(total)} som'));
     } on ApiException catch (e) {
       unawaited(Audit.log('error', 'Быстрая приёмка не записана: ${e.status} ${e.message}'));
-      if (!mounted) return;
       final unknown = AdminReceiveRepository.outcomeUnknown(e);
+      // 2026-12-18 (аудит 18.12): ответа нет — спрашиваем сервер, записан ли приход (метка `quick:…` в комментарии), и говорим человеку прямо.
+      bool? recorded;
+      if (unknown && _attemptKey != null && _supplierId != null) {
+        _unknownKey = _attemptKey;
+        recorded = await repo.wasRecorded(_supplierId!, _attemptKey!);
+        if (recorded == true) {
+          _unknownKey = null;
+          await repo.forgetKey();
+        }
+      }
+      if (!mounted) return;
+      if (recorded == true) {
+        unawaited(Audit.log('receive', 'Быстрая приёмка (найден после обрыва): $_supplierName · ${_pay.serverType}', amount: total));
+        _done = true;
+        _ping();
+        toast(context, context.t5('Приход записан: ${money(total)} сом', 'Кирүү жазылды: ${money(total)} сом', 'Kirim yozildi: ${money(total)} so‘m', 'Delivery recorded: ${money(total)} som', 'Giriş kaydedildi: ${money(total)} som'));
+        return;
+      }
       final unsupported = e.status == 404 || e.status == 405;
       _setError(
-        unknown
+        recorded == false
+            ? context.t5(
+                'Не записан: сервер приход не принял. Можно повторить — документ не задвоится.',
+                'Жазылган жок: сервер кирүүнү кабыл алган жок. Кайра аракет кылса болот — документ эки эсе болбойт.',
+                'Yozilmadi: server kirimni qabul qilmadi. Qayta urinish mumkin — hujjat ikkilanmaydi.',
+                'Not recorded: the server did not accept the delivery. You can retry — the document will not be duplicated.',
+                'Kaydedilmedi: sunucu girişi kabul etmedi. Tekrar denenebilir — belge çoğalmaz.',
+              )
+            : unknown
             ? context.t5(
                 'Нет связи или сервер не ответил. Приход мог записаться: загляните в «Журнал закупок». Повторное нажатие не задвоит документ.',
                 'Байланыш жок же сервер жооп берген жок. Кирүү жазылып калышы мүмкүн: «Сатып алуу журналын» караңыз. Кайра басуу документти эки эсе кылбайт.',

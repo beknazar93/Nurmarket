@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -17,7 +18,7 @@ public sealed class ProductBatchesWindow : Window
     private const string Columns = "1.1*,1.1*,0.95*,0.95*,1.2*,1.2*,1.4*,1.2*";
 
     private readonly StackPanel _rows = new() { Spacing = 0 };
-    private readonly TextBlock _state = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _state = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap };
     private readonly string _unit;
     private readonly bool _showCost;
     private readonly DateTime _today = DateTime.Today;

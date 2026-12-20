@@ -35,7 +35,8 @@ public sealed class MarketplaceModuleLinesTests : IDisposable
 
     private static IEnumerable<string> ModuleIdConstants() =>
         typeof(ModuleIds).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
-            .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!);
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!)
+            .Where(id => id != ModuleIds.CarcassYield); // 2026-12-19: карточка «Мясо: выход и учёт туш» убрана из Маркетплейса по решению владельца (неправильная) — строки «что делает» у неё больше нет
 
     public static IEnumerable<object[]> Languages() =>
         new[] { AppLanguage.Russian, AppLanguage.Kyrgyz, AppLanguage.English, AppLanguage.Turkish, AppLanguage.Uzbek }.Select(l => new object[] { l });

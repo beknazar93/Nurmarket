@@ -60,7 +60,7 @@
                        Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
 
             <Border Background="White" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                    CornerRadius="10" Padding="8" Height="190">
+                    CornerRadius="{DynamicResource NurRadiusControl}" Padding="8" Height="190">
                 <Grid>
                     <Image Source="{Binding Preview}" Stretch="Uniform" IsVisible="{Binding CanPrint}"/>
                     <TextBlock IsVisible="{Binding !CanPrint}"
@@ -85,7 +85,7 @@
                 </StackPanel>
             </Grid>
 
-            <TextBlock Text="{Binding StatusMessage}" FontSize="12.5"
+            <TextBlock Text="{Binding StatusMessage}" FontSize="{DynamicResource NurFontCaption}"
                        Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
         </StackPanel>
     </dialogs:ModalShell>

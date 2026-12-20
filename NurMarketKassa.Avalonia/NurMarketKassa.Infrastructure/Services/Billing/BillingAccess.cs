@@ -55,14 +55,43 @@ public static class BillingAccess
     public static int? DaysLeft(DateTimeOffset? validUntil, DateTimeOffset now) =>
         validUntil is { } v ? (int)(v.ToLocalTime().Date - now.ToLocalTime().Date).TotalDays : null;
 
+    // 2026-12-19 (аудит тарифов): одно правило напоминаний — ступени ReminderStep (7/3/1); касса (CompanyInfoService, было 3 дня) и программа владельца берут отсюда.
     public static BillingExpiry ExpiryState(DateTimeOffset? validUntil, DateTimeOffset now) =>
-        DaysLeft(validUntil, now) switch
+        ReminderStep(validUntil, now) switch
         {
             null => BillingExpiry.Unknown,
-            < 0 => BillingExpiry.Expired,
-            <= 7 => BillingExpiry.Soon,
-            _ => BillingExpiry.Normal,
+            -1 => BillingExpiry.Expired,
+            0 => BillingExpiry.Normal,
+            _ => BillingExpiry.Soon,
         };
+
+    /// <summary>2026-12-19: как часто повторять окно-напоминание в кассе: за 7–4 дня — раз в 12 часов, за 3–2 — раз в 4 часа, в последний день и после срока — раз в 15 минут.</summary>
+    public static TimeSpan ReminderInterval(int? step) => step switch
+    {
+        7 => TimeSpan.FromHours(12),
+        3 => TimeSpan.FromHours(4),
+        _ => TimeSpan.FromMinutes(15),
+    };
+
+    /// <summary>2026-12-19 (льгота 3 дня): «Подписка закончилась 19.12 — оплатите, осталось 2 дн.» — предупреждение, пока касса работает после окончания срока.</summary>
+    public static string GraceText(DateTimeOffset end, int daysLeft)
+    {
+        var d = end.ToOffset(SubscriptionTerm.Bishkek).ToString("dd.MM", CultureInfo.InvariantCulture);
+        return Tr.T($"Подписка закончилась {d} — оплатите, осталось {daysLeft} дн.", $"Жазылуу {d} бүттү — төлөңүз, {daysLeft} күн калды.",
+            $"Subscription ended on {d} — please pay, {daysLeft} days left.", $"Abonelik {d} tarihinde bitti — lütfen ödeyin, {daysLeft} gün kaldı.",
+            $"Obuna {d} sanasida tugadi — to'lang, {daysLeft} kun qoldi.");
+    }
+
+    /// <summary>2026-12-19: срок и льгота кончились, но смена открыта — кассу не закрываем посреди смены; закройте смену и оплатите.</summary>
+    public static string ExpiredOpenShiftText(DateTimeOffset end)
+    {
+        var d = end.ToOffset(SubscriptionTerm.Bishkek).ToString("dd.MM", CultureInfo.InvariantCulture);
+        return Tr.T($"Подписка закончилась {d}, льготные дни вышли — закройте смену и оплатите, после этого вход в кассу закроется.",
+            $"Жазылуу {d} бүттү, жеңилдик күндөрү өттү — сменаны жаап, төлөңүз, андан кийин кассага кирүү жабылат.",
+            $"Subscription ended on {d} and the grace days are over — close the shift and pay; after that sign-in will be closed.",
+            $"Abonelik {d} tarihinde bitti, ek günler doldu — vardiyayı kapatıp ödeyin, bundan sonra kasa girişi kapanacak.",
+            $"Obuna {d} sanasida tugadi, imtiyoz kunlari tugadi — smenani yopib, to'lang, shundan keyin kassaga kirish yopiladi.");
+    }
 
     /// <summary>Ступень напоминания: 7 (от 7 до 4 дней), 3 (3–2 дня), 1 (последний день и сегодня), 0 — напоминать рано, −1 — подписка просрочена, null — даты нет.</summary>
     public static int? ReminderStep(DateTimeOffset? validUntil, DateTimeOffset now) =>

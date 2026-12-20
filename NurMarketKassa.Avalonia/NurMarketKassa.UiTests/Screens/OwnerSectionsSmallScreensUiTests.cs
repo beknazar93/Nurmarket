@@ -77,7 +77,7 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
 
     public static IEnumerable<object[]> Cases()
     {
-        foreach (var (w, h) in new[] { (1024, 768), (1280, 1024), (800, 800), (1000, 1000), (1024, 600), (800, 600) })
+        foreach (var (w, h) in new[] { (1024, 768), (1280, 1024), (800, 800), (1000, 1000), (1024, 600), (800, 600), (1280, 720) }) // 2026-12-19: (1280, 720) — FHD при 150 %
             yield return [w, h, AppLanguage.Russian];
         yield return [1024, 768, AppLanguage.Kyrgyz];
         yield return [800, 800, AppLanguage.Kyrgyz];
@@ -151,6 +151,10 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
         yield return ("telegrambot", () => new TelegramBotAnalyticsWindow());
         yield return ("funnel", () => new FunnelWindow());
         yield return ("mailing", () => new ClientMailingWindow()); // 2026-11-26
+        // 2026-12-19 (аудит, дыра №8): «Отчёт по ТМЗ», «Контроль кассы», «Скидочные купоны». «Акции» (PromotionsWindow) добавить сюда после правки цветов 19.12 — см. Owner_Promotions_FitSmallScreen.
+        yield return ("stockturnover", () => new StockTurnoverWindow());
+        yield return ("cashcontrol", () => new CashControlWindow());
+        yield return ("coupons", () => new CouponsWindow());
         yield return ("salary", () => new SalaryWindow());
         yield return ("timesheet", () => new StaffTimesheetWindow()); // ведёт другой исполнитель — замечания только в отчёт
         yield return ("marketplace", () => new MarketplaceWindow().AsSection());
@@ -391,5 +395,37 @@ public sealed class OwnerSectionsSmallScreensUiTests : IDisposable
         {
         }
         Assert.True(fresh.Count == 0, $"Проблемы на {size} ({langCode}):\n" + string.Join("\n", fresh.Select(x => "  " + x)));
+    }
+
+    /// <summary>2026-12-19 (аудит, дыра №8): «Акции» на малых экранах и 1280×720. Пропущено: другой исполнитель меняет цвета в «Акциях» —
+    /// включить (убрать Skip) после правки цветов 19.12 и сразу посмотреть, не нужно ли добавить исключения в <see cref="Known"/>.</summary>
+    [AvaloniaTheory(Skip = "эталон после правки цветов 19.12")]
+    [InlineData(1024, 768)]
+    [InlineData(1280, 720)]
+    public async Task Owner_Promotions_FitSmallScreen(int w, int h)
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        await LoginOwnerAsync();
+        IsOwnerProp.SetValue(null, true);
+        var shell = new OwnerShellWindow { Width = w, Height = h };
+        var open = typeof(OwnerShellWindow).GetMethod("OpenSection", Flags, null, [typeof(string), typeof(Func<Window>)], null)!;
+        Window? section = null;
+        try
+        {
+            shell.Show();
+            UiShot.Settle(3, 30);
+            open.Invoke(shell, ["promotions", (Func<Window>)(() => section = Harness.PromotionsFixture.CreateWindow())]);
+            UiShot.Settle(8, 30);
+            Assert.NotNull(section);
+            var bad = Analyze(section!, "promotions", "ru").Where(f => !Known.Contains($"promotions|{f.Kind}")).ToList();
+            Assert.True(bad.Count == 0, $"Акции на {w}x{h}:\n" + string.Join("\n", bad.Select(f => $"  {f.Kind}: {f.Detail}")));
+        }
+        finally
+        {
+            section?.Close();
+            shell.Close();
+            UiShot.Pump();
+        }
     }
 }

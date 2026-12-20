@@ -4,6 +4,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -49,7 +50,7 @@ public sealed partial class PrinterSetupWizardWindow : Window
 
     private readonly ModalShell _shell;
     private readonly ContentControl _body = new();
-    private readonly TextBlock _stepText = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold };
+    private readonly TextBlock _stepText = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold };
     private readonly Button _back, _next, _cancel;
 
     public PrinterSetupWizardWindow(PrinterRole role, IPrinterSystem? system = null)

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Models.Pos;
@@ -192,14 +193,14 @@ public sealed class BarcodeConflictDialog : Window
     {
         Title = T("Штрихкод уже занят", "Штрихкод ээленген", "Barcode is taken", "Barkod kullanımda", "Shtrix-kod band");
         SectionCards.AsModal(this, 640);
-        var text = new TextBlock
+        var text = new ThemedText("NurFontBody")
         {
             Text = T($"Штрихкод {code} уже есть у товара «{ownerTitle}». Один код не может быть у двух товаров.\n\n«Выбрать этот товар» — строка станет им (новый товар не создаётся). «Оставить как есть» — код остаётся у него, у строки кода не будет. «Отмена» — отсканировать другой.",
                 $"{code} штрихкоду «{ownerTitle}» товарында мурунтан бар. Бир код эки товарда болушу мүмкүн эмес.\n\n«Ушул товарды тандоо» — сап ошол товар болот (жаңы товар түзүлбөйт). «Калтыруу» — код ошондо калат, сапта код болбойт. «Жокко чыгаруу» — башкасын сканерлөө.",
                 $"Barcode {code} already belongs to “{ownerTitle}”. One code cannot be on two products.\n\n“Choose this product” — the line becomes it (no new product). “Keep as is” — the code stays with it, the line has no code. “Cancel” — scan another one.",
                 $"{code} barkodu zaten «{ownerTitle}» ürününde var. Bir kod iki üründe olamaz.\n\n«Bu ürünü seç» — satır o ürün olur (yeni ürün oluşmaz). «Olduğu gibi bırak» — kod onda kalır, satırın kodu olmaz. «İptal» — başkasını okutun.",
                 $"{code} shtrix-kodi «{ownerTitle}» mahsulotida allaqachon bor. Bitta kod ikki mahsulotda bo'lishi mumkin emas.\n\n«Shu mahsulotni tanlash» — qator shu mahsulot bo'ladi (yangi mahsulot yaratilmaydi). «Shunday qoldirish» — kod unda qoladi, qatorda kod bo'lmaydi. «Bekor qilish» — boshqasini skanerlang."),
-            FontSize = 14, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         InvoiceBarcodeKit.BindBrush(text, TextBlock.ForegroundProperty, "BrushText");
         var cancel = SectionCards.Cancel(T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish"));
@@ -259,7 +260,7 @@ public sealed class BarcodeExtrasDialog : Window
         }
         TextBlock Caption(string text)
         {
-            var t = new TextBlock { Text = text, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 4), TextTrimming = TextTrimming.CharacterEllipsis };
+            var t = new ThemedText("NurFontCaption") { Text = text, Margin = new Thickness(0, 0, 0, 4), TextTrimming = TextTrimming.CharacterEllipsis };
             InvoiceBarcodeKit.BindBrush(t, TextBlock.ForegroundProperty, "BrushTextSoft");
             return t;
         }
@@ -311,14 +312,14 @@ public sealed class BarcodeExtrasDialog : Window
         Put(_qty, 2, 1);
         Put(add, 3, 1);
 
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = T("«Штук в упаковке» — сколько штук в этой упаковке: при приходе скан такой упаковки сам поставит это количество («пачка = N шт.»). Пусто — обычный второй штрихкод того же товара.",
                 "«Таңгактагы даана» — бул таңгакта канча даана бар: кирүүдө мындай таңгакты сканерлегенде ушунча даана өзү коюлат («пачка = N даана»). Бош — ошол эле товардын кадимки экинчи штрихкоду.",
                 "“Pieces per pack” — how many pieces are in this pack: when receiving, scanning such a pack sets that quantity itself (“pack = N pcs”). Empty — an ordinary second barcode of the same product.",
                 "«Paketteki adet» — bu pakette kaç adet var: girişte böyle bir paketi okutunca miktar kendiliğinden yazılır («paket = N adet»). Boş — aynı ürünün normal ikinci barkodu.",
                 "«Qadoqdagi dona» — bu qadoqda nechta dona bor: kirimda bunday qadoqni skanerlasangiz, miqdor o'zi qo'yiladi («pachka = N dona»). Bo'sh — o'sha mahsulotning oddiy ikkinchi shtrix-kodi."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
         };
         InvoiceBarcodeKit.BindBrush(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
 
@@ -353,7 +354,7 @@ public sealed class BarcodeExtrasDialog : Window
             HorizontalContentAlignment = HorizontalAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
         });
         Avalonia.Automation.AutomationProperties.SetName(row.Qty, T("Штук в упаковке", "Таңгактагы даана", "Pieces per pack", "Paketteki adet", "Qadoqdagi dona") + " " + code);
-        var codeText = new TextBlock { Text = code, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        var codeText = new ThemedText("NurFontBody") { Text = code, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         InvoiceBarcodeKit.BindBrush(codeText, TextBlock.ForegroundProperty, "BrushText");
         var remove = UiKit.Ghost(this, "✕");
         remove.Classes.Add("danger");

@@ -85,7 +85,7 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="pill" Background="{DynamicResource BrushPanel}"
                             BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1.5"
-                            CornerRadius="8" Padding="18,6" MinHeight="40" MinWidth="84">
+                            CornerRadius="{DynamicResource NurRadiusItem}" Padding="18,6" MinHeight="40" MinWidth="84">
                         <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Border>
@@ -161,7 +161,7 @@
                 <TextBlock Text="{DynamicResource scaleSetup.wizard.desc}" Classes="SettingsCardBody"/>
 
                 <Grid ColumnDefinitions="*,10,Auto">
-                    <TextBox x:Name="LabelCodeBox" Classes="ModernTextBox" Height="44" FontSize="20"
+                    <TextBox x:Name="LabelCodeBox" Classes="ModernTextBox" Height="44" FontSize="{DynamicResource NurFontTitle}"
                              FontFamily="Consolas, Segoe UI" MaxLength="20" Watermark="2110007035207"
                              KeyDown="LabelCodeBox_KeyDown" TextChanged="LabelCodeBox_TextChanged"/>
                     <Button Grid.Column="2" x:Name="ParseButton" Classes="ScalePrimary"
@@ -173,7 +173,7 @@
                            Foreground="{DynamicResource BrushText}"/>
 
                 <StackPanel x:Name="WizardChoice" Spacing="6" IsVisible="False">
-                    <TextBlock x:Name="WizardQuestion" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                    <TextBlock x:Name="WizardQuestion" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" TextWrapping="Wrap"
                                Foreground="{DynamicResource BrushText}"/>
                     <UniformGrid x:Name="WizardOptions" Columns="2" Margin="0,0,-10,-10">
                         <Button x:Name="WeightOptionButton" Classes="ReadOption" Click="WeightOption_Click">

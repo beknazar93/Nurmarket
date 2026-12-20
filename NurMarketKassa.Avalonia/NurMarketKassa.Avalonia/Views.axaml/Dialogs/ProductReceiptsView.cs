@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.Services;
@@ -42,7 +43,7 @@ internal sealed class ProductReceiptsView : UserControl
     private readonly TextBlock _kpiLine = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6), IsVisible = false };
     private readonly TextBox _search;
     private readonly StackPanel _periods = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6) };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6) };
     private readonly ListBox _list = new() { Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     private readonly TextBlock _empty;
     private readonly Button _showAll; // 2026-10-30: «Показать за всё время» — когда за выбранный период пусто, а за всё время есть
@@ -143,9 +144,9 @@ internal sealed class ProductReceiptsView : UserControl
         // Шапка столбцов — закреплена над списком.
         _head = BuildHead();
 
-        _empty = new TextBlock
+        _empty = new ThemedText("NurFontBody")
         {
-            FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Center,
         };
         Use(_empty, TextBlock.ForegroundProperty, "BrushTextSoft");
         _showAll = UiKit.Ghost(this, T("Показать за всё время", "Бардык убакытка көрсөтүү", "Show all time", "Tüm zamanları göster", "Butun davr uchun ko'rsatish"));

@@ -1,3 +1,4 @@
+import 'dart:async' show TimeoutException;
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' hide Column;
@@ -7,7 +8,10 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/api/session_store.dart' show Session;
 import '../../core/db/database.dart';
+import '../../core/api/api_client.dart' show ApiException;
 import '../../core/providers.dart';
+import '../../core/ui/link_banner.dart';
+import '../../core/util/audit.dart';
 import '../../core/util/ui.dart';
 
 // 2026-12-16 (аудит 16.12, склад 07.12): «Заказ по минимуму» — товары, у которых остаток ниже «Минимального остатка» карточки, и сколько заказать, чтобы
@@ -82,6 +86,9 @@ class MinOrderScreen extends ConsumerStatefulWidget {
 class _MinOrderScreenState extends ConsumerState<MinOrderScreen> {
   List<MinOrderLine>? _lines;
 
+  /// 2026-12-18 (аудит 18.12): когда каталог телефона в последний раз сверялся с сервером — подпись «Остатки на ЧЧ:ММ» (null — ни разу).
+  DateTime? _at;
+
   /// 2026-12-16: перерисовка без setState (храповик кода не растёт): список меняется, затем _r.ping().
   final _r = _Ping();
 
@@ -97,10 +104,27 @@ class _MinOrderScreenState extends ConsumerState<MinOrderScreen> {
     super.dispose();
   }
 
+  /// Сколько ждём свежих остатков: нет связи — ApiException сразу, медленная сеть — не держим экран дольше.
+  static const _syncWait = Duration(seconds: 8);
+
   Future<void> _load() async {
+    // 2026-12-18 (аудит 18.12): раньше остатки брались из базы телефона без сверки — заказ мог уйти по старым цифрам. Теперь перед списком
+    // быстро сверяем каталог (лента изменений); без связи или при долгой загрузке — показываем, что есть, с временем последней сверки.
+    try {
+      await ref.read(catalogRepoProvider).sync().timeout(_syncWait);
+    } on ApiException {
+      // нет связи — остатки с телефона, время сверки покажет подпись
+    } on TimeoutException {
+      // долго — загрузка идёт в фоне, список строим из того, что есть
+    } catch (e) {
+      Audit.log('error', 'min_order: sync: $e');
+    }
+    if (!mounted) return;
     final rows = await loadMinOrderLines(ref.read(databaseProvider));
+    final at = await LinkBanner.catalogAt(ref);
     if (!mounted) return;
     _lines = rows;
+    _at = at;
     _r.ping();
   }
 
@@ -127,7 +151,7 @@ class _MinOrderScreenState extends ConsumerState<MinOrderScreen> {
     final seePrices = s?.canSeePurchase ?? false;
     final total = seePrices && lines != null ? minOrderTotal(lines) : null;
     return Scaffold(
-      appBar: ScreenTitle(context.t5('Заказ по минимуму', 'Минимум боюнча заказ', 'Minimum bo‘yicha buyurtma', 'Order to minimum', 'Asgariye göre sipariş')),
+      appBar: ScreenTitle(context.t5('Заказ по минимуму', 'Минимум боюнча заказ', 'Minimum bo‘yicha buyurtma', 'Order to minimum', 'Asgariye göre sipariş'), subtitle: _at == null ? null : l.stockAsOf(TimeOfDay.fromDateTime(_at!).format(context))), // 2026-12-18: «Остатки на ЧЧ:ММ» — время последней сверки каталога
       body: SafeArea(
         child: lines == null
             ? const Center(child: CircularProgressIndicator())

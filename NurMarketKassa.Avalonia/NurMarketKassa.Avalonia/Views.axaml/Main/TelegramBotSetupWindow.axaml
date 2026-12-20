@@ -1,4 +1,4 @@
-﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.TelegramBotSetupWindow"
+<Window x:Class="NurMarketKassa.AvaloniaHost.Views.TelegramBotSetupWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:sec="using:NurMarketKassa.AvaloniaHost.Views.Controls"
@@ -97,7 +97,7 @@
 
   <Grid RowDefinitions="Auto,*,Auto" Margin="18">
     <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,14">
-      <TextBlock Text="{DynamicResource loc.owner.tgSetup.title}" FontSize="20" FontWeight="Bold"
+      <TextBlock Text="{DynamicResource loc.owner.tgSetup.title}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                  Foreground="{DynamicResource BrushText}"/>
       <TextBlock Classes="StepBody"
                  Text="{DynamicResource loc.owner.tgSetup.intro}"/>

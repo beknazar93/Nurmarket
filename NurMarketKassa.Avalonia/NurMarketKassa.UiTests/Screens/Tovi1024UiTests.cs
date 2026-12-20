@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -276,9 +276,9 @@ public sealed class Tovi1024UiTests
         {
             Assert.False(TouchFit.IsActive(main), "1366×768 и больше без касания — режим не включается");
             TouchFit.Walk(main);
-            var baseline = main.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("lx-step") && b.Width == 40 && b.IsEffectivelyVisible).ToList();
+            var baseline = main.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("lx-step") && b.Width == 44 && b.IsEffectivelyVisible).ToList(); // 2026-12-19: волна 1 аудита 18.12 — кнопки ± во всех видах 44×44 (цель касания), на большом мониторе сверх 44 не растут
             Assert.NotEmpty(baseline);
-            Assert.All(baseline, b => Assert.True(b.Bounds.Height < MinTarget, $"плотный вид на большом мониторе не меняется: {b.Bounds}"));
+            Assert.All(baseline, b => Assert.True(b.Bounds.Height <= MinTarget + 0.5, $"плотный вид на большом мониторе не меняется: {b.Bounds}"));
             return Task.CompletedTask;
         });
     }

@@ -42,7 +42,7 @@
     </dlg:ModalShell.Footer>
 
     <TextBlock x:Name="MessageText"
-               FontSize="14" TextWrapping="Wrap"
+               FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"
                Foreground="{DynamicResource BrushTextSoft}"/>
   </dlg:ModalShell>
 </Window>

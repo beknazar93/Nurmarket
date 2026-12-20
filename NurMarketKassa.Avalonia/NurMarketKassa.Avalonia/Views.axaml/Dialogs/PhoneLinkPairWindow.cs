@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.PhoneLink;
@@ -151,7 +152,7 @@ internal sealed class PhoneLinkPairWindow : Window
         top.Children.Add(qrColumn);
         top.Children.Add(steps);
 
-        var listTitle = new TextBlock { Text = T("Подключённые телефоны", "Туташтырылган телефондор", "Connected phones", "Bağlı telefonlar", "Ulangan telefonlar"), FontSize = 14, FontWeight = FontWeight.SemiBold };
+        var listTitle = new ThemedText("NurFontBody") { Text = T("Подключённые телефоны", "Туташтырылган телефондор", "Connected phones", "Bağlı telefonlar", "Ulangan telefonlar"), FontWeight = FontWeight.SemiBold };
         listTitle.Bind(TextBlock.ForegroundProperty, listTitle.GetResourceObservable("BrushText"));
 
         var firewall = new TextBlock
@@ -206,11 +207,11 @@ internal sealed class PhoneLinkPairWindow : Window
         var badge = new Border
         {
             Width = 28, Height = 28, CornerRadius = new CornerRadius(14), VerticalAlignment = VerticalAlignment.Top,
-            Child = new TextBlock { Text = number, FontWeight = FontWeight.Bold, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            Child = new ThemedText("NurFontBody") { Text = number, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
         badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable("BrushPanelSoft"));
         ((TextBlock)badge.Child!).Bind(TextBlock.ForegroundProperty, ((TextBlock)badge.Child!).GetResourceObservable("BrushText"));
-        var label = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var label = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("BrushText"));
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,10,*") };
         Grid.SetColumn(label, 2);
@@ -434,7 +435,7 @@ internal sealed class PhoneLinkPairWindow : Window
         foreach (var phone in list)
         {
             var seen = phone.LastSeenUtc ?? phone.PairedUtc;
-            var name = new TextBlock { Text = phone.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var name = new ThemedText("NurFontBody") { Text = phone.Name, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             name.Bind(TextBlock.ForegroundProperty, name.GetResourceObservable("BrushText"));
             var when = new TextBlock
             {

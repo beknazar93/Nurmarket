@@ -80,7 +80,7 @@
             <Setter Property="Margin" Value="2"/>
             <Setter Property="Template">
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="seg" Background="Transparent" CornerRadius="8" Padding="8,8" MinHeight="44">
+                    <Border x:Name="seg" Background="Transparent" CornerRadius="{DynamicResource NurRadiusItem}" Padding="8,8" MinHeight="44">
                         <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Border>
@@ -121,13 +121,13 @@
                      прыгало из стороны в сторону вслед за длиной строки. -->
                 <Border x:Name="HeaderCard" Classes="SettingsHeaderCard">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Spacing="12">
-                        <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource BrushWarningSoft}"
+                        <Border Width="36" Height="36" CornerRadius="{DynamicResource NurRadiusItem}" Background="{DynamicResource BrushWarningSoft}"
                                 BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1">
-                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontSubtitle}"
                                        Foreground="{DynamicResource BrushWarning}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource posSettings.navScales}" Classes="SettingsPageTitle" FontSize="16" FontWeight="Bold" HorizontalAlignment="Left"/>
+                            <TextBlock Text="{DynamicResource posSettings.navScales}" Classes="SettingsPageTitle" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" HorizontalAlignment="Left"/>
                             <TextBlock Text="{DynamicResource posSettings.scale.subtitle}" Classes="SettingsPageSubtitle" FontSize="12" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </StackPanel>
@@ -177,7 +177,7 @@
                         <!-- Включить опрос отдельно слева -->
                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Left" VerticalAlignment="Center">
                             <CheckBox x:Name="ScaleEnabledCheck" x:FieldModifier="public" Classes="ToggleSwitch"/>
-                            <TextBlock Text="{DynamicResource posSettings.scale.enablePolling}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
+                            <TextBlock Text="{DynamicResource posSettings.scale.enablePolling}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
                         </StackPanel>
 
                         <!-- Скрывается целиком, а не просто блокируется, когда опрос весов
@@ -198,7 +198,7 @@
                                           Classes="TouchComboBox" HorizontalAlignment="Stretch"
                                           IsEnabled="{Binding IsChecked, ElementName=ScaleEnabledCheck}"/>
                                 <TextBlock x:Name="StatusScalePortText" x:FieldModifier="public"
-                                           Text="{DynamicResource scaleSettings.comNotFound}" FontSize="12.5"
+                                           Text="{DynamicResource scaleSettings.comNotFound}" FontSize="{DynamicResource NurFontCaption}"
                                            Foreground="{DynamicResource BrushDanger}" Margin="2,2,0,0"/>
                             </StackPanel>
 
@@ -240,7 +240,7 @@
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"/>
 
-                            <Border x:Name="ScaleAlert" x:FieldModifier="public" Classes="AlertBlock" IsVisible="False" Margin="0" Padding="10" CornerRadius="6">
+                            <Border x:Name="ScaleAlert" x:FieldModifier="public" Classes="AlertBlock" IsVisible="False" Margin="0" Padding="10" CornerRadius="{DynamicResource NurRadiusSmall}">
                                 <TextBlock x:Name="ScaleAlertText" x:FieldModifier="public"
                                            TextWrapping="Wrap" FontSize="13.5" Foreground="{DynamicResource BrushText}"/>
                             </Border>
@@ -256,8 +256,8 @@
                 <Border x:Name="ExtraScalesCard" x:FieldModifier="public" Classes="SettingsCard" Padding="16" IsVisible="False">
                     <StackPanel Spacing="12">
                         <TextBlock x:Name="ExtraScalesTitle" x:FieldModifier="public" Text="{DynamicResource scaleSetup.extraScalesTitle}"
-                                   FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
-                        <TextBlock x:Name="ExtraScalesDesc" x:FieldModifier="public" FontSize="12.5"
+                                   FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock x:Name="ExtraScalesDesc" x:FieldModifier="public" FontSize="{DynamicResource NurFontCaption}"
                                    Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                         <Grid ColumnDefinitions="Auto,10,80,*,16,120" RowDefinitions="Auto,10,Auto">
                             <CheckBox Grid.Row="0" Grid.Column="0" x:Name="Scale2EnabledCheck" x:FieldModifier="public"
@@ -331,7 +331,7 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Left" VerticalAlignment="Center">
                             <CheckBox x:Name="PoleDisplayEnabledCheck" x:FieldModifier="public" Classes="ToggleSwitch"/>
-                            <TextBlock Text="{DynamicResource posSettings.scale.poleDisplayTitle}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
+                            <TextBlock Text="{DynamicResource posSettings.scale.poleDisplayTitle}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
                         </StackPanel>
                         <TextBlock x:Name="PoleDisplayDescText" x:FieldModifier="public" Text="{DynamicResource posSettings.scale.poleDisplayDesc}"
                                    Classes="SettingsCardBody"/>
@@ -385,7 +385,7 @@
 
                             <WrapPanel x:Name="PoleDisplayProbePanel" x:FieldModifier="public" IsVisible="False" Orientation="Horizontal"/>
 
-                            <Border x:Name="PoleDisplayAlert" x:FieldModifier="public" Classes="AlertBlock" IsVisible="False" Margin="0" Padding="10" CornerRadius="6">
+                            <Border x:Name="PoleDisplayAlert" x:FieldModifier="public" Classes="AlertBlock" IsVisible="False" Margin="0" Padding="10" CornerRadius="{DynamicResource NurRadiusSmall}">
                                 <TextBlock x:Name="PoleDisplayAlertText" x:FieldModifier="public"
                                            TextWrapping="Wrap" FontSize="13.5" Foreground="{DynamicResource BrushText}"/>
                             </Border>
@@ -409,7 +409,7 @@
                                 Classes="btn-primary"
                                 MinWidth="150"
                                 Margin="12,0,0,0"
-                                CornerRadius="8"
+                                CornerRadius="{DynamicResource NurRadiusItem}"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center"
                                 Click="Save_Click"/>

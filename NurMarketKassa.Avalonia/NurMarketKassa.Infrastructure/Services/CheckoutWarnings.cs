@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace NurMarketKassa.Services;
 
 /// <summary>Одно предупреждение сервера из ответа pos/checkout: <c>warnings: [{code, index, ...}]</c>.</summary>
-public sealed record CheckoutWarning(string Code, int? Index, string? ProductId, decimal? Price, decimal? PurchasePrice, int? Into);
+/// 2026-12-19: CarcassId — carcass_id предупреждения carcass_fallback (туша, которую выбрал кассир).
+public sealed record CheckoutWarning(string Code, int? Index, string? ProductId, decimal? Price, decimal? PurchasePrice, int? Into, decimal? Expected = null, decimal? Server = null, string? CarcassId = null);
 
 /// <summary>2026-11-05 (сервер ceba67c): ответ pos/checkout может нести <c>warnings</c> — продажа при этом проведена (201/200).
 /// lines_merged {index, into} — одинаковые строки сервер сложил в одну; below_cost {index, product_id, price, purchase_price} — позиция из очереди продана ниже закупки;
@@ -14,6 +15,10 @@ public static class CheckoutWarnings
     public const string LinesMerged = "lines_merged";
     public const string BelowCost = "below_cost";
     public const string NegativeStock = "negative_stock";
+    /// <summary>2026-12-18 (ответ сервера 18.12): досылка из очереди теперь отвечает 201 + warnings[{code:"total_mismatch", expected, server}] вместо отказа.</summary>
+    public const string TotalMismatch = "total_mismatch";
+    /// <summary>2026-12-19 (ответ Умара 18–19.12, «Учёт мяса по тушам»): warnings[{code:"carcass_fallback", index, carcass_id}] — на выбранной туше не хватило, строка целиком списана по FIFO (количества в предупреждении нет). Продажа проведена.</summary>
+    public const string CarcassFallback = "carcass_fallback";
 
     public static IReadOnlyList<CheckoutWarning> Parse(JsonElement response)
     {
@@ -33,7 +38,7 @@ public static class CheckoutWarnings
             if (code == "stock_negative")
                 code = NegativeStock; // 2026-11-19 (ответ Умара 19.11, п. 8): сервер шлёт negative_stock; stock_negative — старое имя, принимаем оба
             list.Add(w.ValueKind == JsonValueKind.Object
-                ? new CheckoutWarning(code, Int(w, "index"), Str(w, "product_id"), ServerErrorCodes.Number(w, "price"), ServerErrorCodes.Number(w, "purchase_price"), Int(w, "into"))
+                ? new CheckoutWarning(code, Int(w, "index"), Str(w, "product_id"), ServerErrorCodes.Number(w, "price"), ServerErrorCodes.Number(w, "purchase_price"), Int(w, "into"), ServerErrorCodes.Number(w, "expected"), ServerErrorCodes.Number(w, "server"), Str(w, "carcass_id"))
                 : new CheckoutWarning(code.Trim().ToLowerInvariant(), null, null, null, null, null));
         }
         return list;
@@ -49,7 +54,27 @@ public static class CheckoutWarnings
 
     /// <summary>Короткий текст для журнала: «lines_merged(1→0), below_cost(2)».</summary>
     public static string Describe(IReadOnlyList<CheckoutWarning> warnings) =>
-        string.Join(", ", warnings.Select(w => w.Code + (w.Index is { } i ? "(" + i + (w.Into is { } into ? "→" + into : "") + ")" : "")));
+        string.Join(", ", warnings.Select(w => w.Code + (w.Index is { } i ? "(" + i + (w.Into is { } into ? "→" + into : "") + (w.CarcassId is { } carcass ? ", туша " + carcass : "") + ")" : "")));
+
+    /// <summary>2026-12-19: текст для кассира по carcass_fallback — «Туша №12: строка 2 списана по FIFO (на туше не хватило)»; до трёх предупреждений через пробел. null — таких предупреждений нет.</summary>
+    public static string? CarcassFallbackNote(IReadOnlyList<CheckoutWarning> warnings)
+    {
+        var rows = warnings.Where(w => w.Code == CarcassFallback).ToList();
+        if (rows.Count == 0)
+            return null;
+        var parts = rows.Take(3).Select(w =>
+        {
+            var number = ServerCarcasses.NumberOf(w.CarcassId);
+            var line = (w.Index ?? 0) + 1;
+            return Tr.T(
+                $"Туша №{number}: строка {line} списана по FIFO (на туше не хватило).",
+                $"Союш №{number}: {line}-сап FIFO боюнча чыгарылды (союшта жетишпеди).",
+                $"Carcass No. {number}: line {line} was written off by FIFO (the carcass had not enough).",
+                $"Karkas no. {number}: {line}. satır FIFO ile düşüldü (karkasta yetmedi).",
+                $"Tusha №{number}: {line}-qator FIFO bo'yicha chiqarildi (tushada yetmadi).");
+        });
+        return string.Join(" ", parts) + (rows.Count > 3 ? " …" : "");
+    }
 
     private static string Num(decimal? v) => v?.ToString("0.##", CultureInfo.InvariantCulture) ?? "?";
 
@@ -77,11 +102,50 @@ public static class CheckoutWarnings
     }
 
     /// <summary>Досылка из очереди: ответ сервера с предупреждениями — в журнал; «ниже закупки» — ещё и в «Некорректные чеки» (владелец видит). Сбой записи досылку не ломает.</summary>
-    public static void HandleReplayResponse(string entryId, string? saleId, JsonElement response)
+    /// <summary>2026-12-18 (аудит 18.12): итог продажи из ответа сервера (<c>total</c> в корне, в <c>sale</c> или <c>data</c>); нет поля — null.</summary>
+    public static decimal? ServerTotal(JsonElement response)
     {
+        if (response.ValueKind != JsonValueKind.Object)
+            return null;
+        if (ServerErrorCodes.Number(response, "total") is { } total)
+            return total;
+        foreach (var nest in new[] { "sale", "data" })
+            if (response.TryGetProperty(nest, out var n) && n.ValueKind == JsonValueKind.Object && ServerErrorCodes.Number(n, "total") is { } inner)
+                return inner;
+        return null;
+    }
+
+    /// <summary>2026-12-18 (аудит 18.12): допуск сверки итога кассы и сервера, сом (как у expected_total сервера).</summary>
+    public const decimal TotalTolerance = 0.01m;
+
+    /// <summary>2026-12-18: итог сервера после досылки отличается от суммы, взятой кассой, — текст для журнала; null — совпало или сервер итог не прислал.</summary>
+    public static string? TotalDifferenceNote(string entryId, string? saleId, decimal? serverTotal, double sentTotal)
+    {
+        if (serverTotal is not { } server)
+            return null;
+        var sent = (decimal)sentTotal;
+        if (Math.Abs(server - sent) <= TotalTolerance)
+            return null;
+        return $"OFFLINE replay: чек {entryId}, продажа {saleId ?? "—"} — итог сервера {server.ToString("0.00", CultureInfo.InvariantCulture)} ≠ итог кассы {sent.ToString("0.00", CultureInfo.InvariantCulture)} "
+               + $"(разница {(server - sent).ToString("+0.00;-0.00", CultureInfo.InvariantCulture)}): цена/акция на сайте поменялась, пока чек ждал связи. Чек проведён по ответу сервера; сверьте Z-отчёт смены.";
+    }
+
+    /// <summary>2026-12-18 (ответ сервера 18.12): досылка отвечает 201 + warnings[total_mismatch {expected, server}] — цифры сервера важнее нашего локального расчёта (<paramref name="sentTotal"/>); без такого предупреждения — прежняя сверка по <c>total</c>.</summary>
+    public static string? ReplayDifferenceNote(string entryId, string? saleId, JsonElement response, double? sentTotal)
+    {
+        if (Parse(response).FirstOrDefault(w => w.Code == TotalMismatch && w.Expected is not null && w.Server is not null) is { } mismatch)
+            return TotalDifferenceNote(entryId, saleId, mismatch.Server, (double)mismatch.Expected!.Value);
+        return sentTotal is { } sent ? TotalDifferenceNote(entryId, saleId, ServerTotal(response), sent) : null;
+    }
+
+    public static void HandleReplayResponse(string entryId, string? saleId, JsonElement response, double? sentTotal = null)
+    {
+        // 2026-12-18 (аудит 18.12): досылка идёт без expected_total — отказа 409 нет, но если сервер записал другой итог, чем взяла касса, пишем в журнал (WARNING), чтобы владелец увидел разницу в Z-отчёте.
+        if (ReplayDifferenceNote(entryId, saleId, response, sentTotal) is { } difference)
+            PosLogger.Log(difference, "WARNING");
+        var warnings = Parse(response);
         // 2026-11-19 (ответ Умара 19.11, п. 4): below_cost / negative_stock / stock_negative — пометка «Отправлено, но…» в «Неотправленном» (только показ, ничего не блокируется).
         OutboxSentNotes.Record(entryId, saleId, response);
-        var warnings = Parse(response);
         if (warnings.Count == 0)
             return;
         PosLogger.Log($"OFFLINE replay: чек {entryId}, продажа {saleId ?? "—"} — предупреждения сервера: {Describe(warnings)}.", "OFFLINE");

@@ -11,7 +11,7 @@ public class PaymentMethodRowsTests
     [Fact]
     public void TwoDebtRows_CreditSalesRowDropped_SumEqualsRevenue()
     {
-        var rows = new List<(string Method, double Count, double Total)>
+        var rows = new List<(string Method, decimal Count, decimal Total)>
         {
             ("cash", 3, 263), ("transfer", 1, 85), ("debt", 1, 65), ("debt", 1, 65),
         };
@@ -25,9 +25,9 @@ public class PaymentMethodRowsTests
     [Fact]
     public void DifferentDebtRows_DropsOnlyTheCreditSalesOne()
     {
-        var rows = new List<(string Method, double Count, double Total)>
+        var rows = new List<(string Method, decimal Count, decimal Total)>
         {
-            ("cash", 55, 206718.98), ("debt", 8, 1095), ("offset", 2, 3), ("debt", 12, 7637),
+            ("cash", 55, 206718.98m), ("debt", 8, 1095), ("offset", 2, 3), ("debt", 12, 7637),
         };
 
         var result = PaymentMethodRows.DropCreditSalesDuplicate(rows, 7637);
@@ -112,7 +112,7 @@ public class PaymentMethodRowsTests
     [Fact]
     public void SingleDebtRow_IsKept()
     {
-        var rows = new List<(string Method, double Count, double Total)> { ("cash", 1, 100), ("debt", 1, 65) };
+        var rows = new List<(string Method, decimal Count, decimal Total)> { ("cash", 1, 100), ("debt", 1, 65) };
 
         PaymentMethodRows.DropCreditSalesDuplicate(rows, 65).Should().HaveCount(2);
     }

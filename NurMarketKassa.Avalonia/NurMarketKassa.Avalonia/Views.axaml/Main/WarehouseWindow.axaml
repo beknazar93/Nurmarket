@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:cam="using:NurMarketKassa.AvaloniaHost.Services"
         xmlns:vm="using:NurMarketKassa.AvaloniaHost.ViewModels"
@@ -134,7 +134,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
             <Setter Property="Padding" Value="20"/>
         </Style>
 
@@ -194,7 +194,7 @@
             <Setter Property="Padding" Value="4,0"/>
             <Setter Property="MinHeight" Value="44"/>
             <Setter Property="MinWidth" Value="64"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -215,7 +215,7 @@
 
         <!-- Единый стиль полей ввода TextBox / ComboBox -->
         <Style Selector="TextBox">
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="MinHeight" Value="44"/> <!-- 2026-10-27, аудит владельца С-5: было 42 -->
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushInputBorder}"/>
@@ -229,7 +229,7 @@
         </Style>
 
         <Style Selector="ComboBox">
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="MinHeight" Value="42"/>
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushInputBorder}"/>
@@ -280,7 +280,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="MinHeight" Value="40"/>
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -327,7 +327,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
             <Setter Property="GridLinesVisibility" Value="Horizontal"/>
             <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource BrushBorder}"/>
         </Style>
@@ -507,7 +507,7 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="Border.rcv-tag">
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusSmall}"/>
             <Setter Property="Padding" Value="6,0"/>
             <Setter Property="Height" Value="22"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
@@ -531,7 +531,7 @@
             <Setter Property="Foreground" Value="{DynamicResource BrushDangerOnSoft}"/>
         </Style>
         <Style Selector="Border.rcv-newbadge">
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusSmall}"/>
             <Setter Property="Padding" Value="7,1"/>
             <Setter Property="Background" Value="{DynamicResource BrushAccentSoft}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -571,7 +571,7 @@
             <Setter Property="Foreground" Value="{DynamicResource BrushDangerOnSoft}"/>
         </Style>
         <Style Selector="Border.sum-flag">
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Padding" Value="10,0"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
@@ -625,7 +625,7 @@
             <Setter Property="Margin" Value="0"/>
         </Style>
         <Style Selector="DataGridRow">
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusSmall}"/>
             <Setter Property="Margin" Value="2,1"/>
         </Style>
         <Style Selector="DataGridRow:pointerover">
@@ -810,7 +810,7 @@
                 <!-- Левый блок: Иконка и заголовок (для перемещения окна) -->
                 <StackPanel x:Name="WindowTitlePanel" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="8">
-                        <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" Width="22" TextAlignment="Center" FontSize="16"
+                        <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" Width="22" TextAlignment="Center" FontSize="{DynamicResource NurFontSubtitle}"
                                    Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{DynamicResource warehouse.header}" FontSize="18" FontWeight="Bold"
@@ -969,7 +969,7 @@
                                                 </Grid>
                                                 <!-- 2026-10-06, редизайн склада: под названием — «категория · бренд» и метка срока годности. -->
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="{ReflectionBinding Title}" FontSize="14" FontWeight="SemiBold"
+                                                    <TextBlock Text="{ReflectionBinding Title}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                                                                TextTrimming="CharacterEllipsis"
                                                                ToolTip.Tip="{ReflectionBinding Title}"/>
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -1033,7 +1033,7 @@
                                             <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,6,0">
                                                 <!-- 2026-10-06: с разрядами, как закупка («1 800,00 сом»). -->
                                                 <TextBlock Text="{ReflectionBinding PriceLineDisplay}"
-                                                           FontSize="14" FontWeight="Bold"
+                                                           FontSize="{DynamicResource NurFontBody}" FontWeight="Bold"
                                                            Foreground="{DynamicResource BrushText}"
                                                            HorizontalAlignment="Right"/>
                                                 <!-- Скидка переехала под цену: своей колонкой она стояла пустым
@@ -1250,7 +1250,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,26,0" Spacing="7">
-                                            <TextBlock Text="{Binding Label}" FontSize="12.5"
+                                            <TextBlock Text="{Binding Label}" FontSize="{DynamicResource NurFontCaption}"
                                                        VerticalAlignment="Center"
                                                        Foreground="{DynamicResource BrushTextSoft}"/>
                                             <TextBlock Text="{Binding Value}" FontSize="13.5" FontWeight="Bold"
@@ -1290,16 +1290,16 @@
                     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
                         <!-- 2026-10-29, спека Fable (Specs-1029/01): над таблицей одна панель — «Наценка для всех, %» (поле 88×44, число жирное 16) · «Сразу к скану» · подсказка в одну строку. -->
                         <!-- 2026-12-11: панель «Наценка для всех / Сразу к скану» больше не показывается сама — её элементы лежат в раскрывающейся панели «Параметры ▾» (WarehouseWindow.ReceivingParams.cs); сама рамка оставлена скрытой (на неё ссылается прежний код). -->
-                        <Border Grid.Row="1" x:Name="ReceivingCtlPanel" IsVisible="False" Margin="0,0,0,10" Padding="12,8" CornerRadius="12" BorderThickness="1" MinHeight="60"
+                        <Border Grid.Row="1" x:Name="ReceivingCtlPanel" IsVisible="False" Margin="0,0,0,10" Padding="12,8" CornerRadius="{DynamicResource NurRadiusCard}" BorderThickness="1" MinHeight="60"
                                 Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}">
                             <Grid x:Name="ReceivingCtlGrid" ColumnDefinitions="Auto,Auto,*">
                                 <StackPanel x:Name="ReceivingMarkupGroup" Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock x:Name="ReceivingMarkupLabel" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                    <TextBox Classes="digits" x:Name="ReceivingMarkupBox" Width="88" Height="44" FontSize="16" FontWeight="Bold" HorizontalContentAlignment="Right"/>
+                                    <TextBox Classes="digits" x:Name="ReceivingMarkupBox" Width="88" Height="44" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" HorizontalContentAlignment="Right"/>
                                 </StackPanel>
                                 <CheckBox Grid.Column="1" x:Name="ReceivingFastNextCheck" Margin="14,0,0,0" MinHeight="44" VerticalAlignment="Center" Focusable="False"/>
                                 <TextBlock Grid.Column="2" x:Name="ReceivingHintText" Margin="14,0,0,0" VerticalAlignment="Center"
-                                           FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                           FontSize="{DynamicResource NurFontCaption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource BrushTextSoft}"/>
                             </Grid>
                         </Border>
@@ -1410,7 +1410,7 @@
                                 <!-- 2026-10-24, ТЗ «Склад» (пакет В): «＋» — создать поставщика прямо в приёмке (WarehouseWindow.ReceivingScan.cs → SupplierQuickCreate). -->
                                 <Button x:Name="ReceivingNewSupplierButton" Classes="SecondaryButton" Width="44" Height="44" Padding="0"
                                         HorizontalContentAlignment="Center" Click="ReceivingNewSupplier_Click">
-                                    <TextBlock Text="＋" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Text="＋" FontSize="{DynamicResource NurFontTitle}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Button>
                                 <Border Classes="sec-segment" IsVisible="{Binding HasReceivingSupplier}">
                                     <StackPanel Orientation="Horizontal" Spacing="2">
@@ -1451,7 +1451,7 @@
                                     Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                                 <StackPanel Spacing="6">
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock x:Name="ReceivingSupplierProductsTitle" FontSize="12.5" FontWeight="SemiBold"
+                                        <TextBlock x:Name="ReceivingSupplierProductsTitle" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource BrushText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                         <Button Grid.Column="1" Content="✕" Classes="SecondaryButton row-x" Padding="10,2" Margin="8,0,0,0"
                                                 Click="ReceivingSupplierProductsClose_Click"/>
@@ -1471,7 +1471,7 @@
                                                                    TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Grid.Column="1" Text="{ReflectionBinding Info}" Margin="12,0" VerticalAlignment="Center"
                                                                    FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
-                                                        <TextBlock Grid.Column="2" Text="＋" FontSize="16" VerticalAlignment="Center"
+                                                        <TextBlock Grid.Column="2" Text="＋" FontSize="{DynamicResource NurFontSubtitle}" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource BrushAccent}"/>
                                                     </Grid>
                                                 </Button>
@@ -1528,7 +1528,7 @@
                                                 <!-- 2026-11-07: Grid вместо горизонтальной панели — длинное название обрезается многоточием, а не уходит под край ячейки; значок «новый» справа. -->
                                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                                                     <Grid Grid.Column="0" VerticalAlignment="Center">
-                                                        <TextBlock Text="{ReflectionBinding ProductName}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                        <TextBlock Text="{ReflectionBinding ProductName}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" Classes.rcv-renamed="{ReflectionBinding NameRenamed}"
                                                                    ToolTip.Tip="{ReflectionBinding NameTip}"/>
                                                         <TextBlock Classes="rcv-namehint" Text="{x:Static views:WarehouseWindow.NewNameHintText}"
@@ -1577,7 +1577,7 @@
                                                 <!-- 2026-11-11 (Б-5, видео 11.34.58): в узком виде поле было ~22 px при общих отступах 10,8 — текст не виден. Теперь отступы 8,2, шрифт 14, подсказка;
                                                      строка нового товара на время правки названия выше (WarehouseWindow.axaml.cs, ReceivingNameEditRowHeight). -->
                                                 <TextBox Grid.Row="0" Text="{ReflectionBinding ProductName, Mode=TwoWay}" VerticalContentAlignment="Center" MinHeight="0"
-                                                         Padding="8,2" FontSize="14" Watermark="{x:Static views:WarehouseWindow.NewNameWatermarkText}"
+                                                         Padding="8,2" FontSize="{DynamicResource NurFontBody}" Watermark="{x:Static views:WarehouseWindow.NewNameWatermarkText}"
                                                          ToolTip.Tip="{ReflectionBinding NameTip}"/>
                                                 <!-- 2026-11-10: рядом с полем штрихкода (узкий вид) — та же кнопка «Сгенерировать штрихкод». -->
                                                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Classes="rcv-baredit-row">
@@ -1621,7 +1621,7 @@
                                                 <TextBlock FontSize="12" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushTextSoft}" Text="{ReflectionBinding PackShortNote}" ToolTip.Tip="{ReflectionBinding PackNote}"
                                                            IsVisible="{ReflectionBinding PackMode}"/>
-                                                <TextBlock FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Right" TextAlignment="Right" TextTrimming="CharacterEllipsis" Cursor="Hand" TextDecorations="Underline"
+                                                <TextBlock FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" HorizontalAlignment="Right" TextAlignment="Right" TextTrimming="CharacterEllipsis" Cursor="Hand" TextDecorations="Underline"
                                                            Foreground="{DynamicResource BrushAccent}" Text="{ReflectionBinding PackLinkShort}" ToolTip.Tip="{ReflectionBinding PackLinkHint}" Tag="rcv-packlink" PointerPressed="ReceivingPackLink_PointerPressed"/>
                                             </StackPanel>
                                         </DataTemplate>
@@ -1630,7 +1630,7 @@
                                         <DataTemplate>
                                             <StackPanel Classes="rcv-edit-stack" Spacing="2" Classes.rcv-pack-edit="{ReflectionBinding PackMode}">
                                                 <TextBox Classes="digits" Text="{ReflectionBinding QtyInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0"
-                                                         VerticalContentAlignment="Center" HorizontalContentAlignment="Right" FontSize="14"/>
+                                                         VerticalContentAlignment="Center" HorizontalContentAlignment="Right" FontSize="{DynamicResource NurFontBody}"/>
                                                 <TextBox Classes="rcv-pieces digits" IsVisible="{ReflectionBinding PackMode}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0" FontSize="13"
                                                          VerticalContentAlignment="Center" HorizontalContentAlignment="Right" Watermark="{x:Static views:WarehouseWindow.PackPiecesHintText}"
                                                          Text="{ReflectionBinding PiecesInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}"/>
@@ -1661,7 +1661,7 @@
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                                 <TextBox Classes="digits" Text="{ReflectionBinding PurchaseInputText, Mode=TwoWay, Converter={x:Static views:WarehouseWindow.CommaDecimal}}" Height="{DynamicResource ReceivingCellHeight}" MinHeight="0" Padding="6,0"
-                                                         VerticalContentAlignment="Center" HorizontalContentAlignment="Right" FontSize="14"/>
+                                                         VerticalContentAlignment="Center" HorizontalContentAlignment="Right" FontSize="{DynamicResource NurFontBody}"/>
                                                 <TextBlock FontSize="12" FontWeight="Normal" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushTextSoft}" Text="{ReflectionBinding PackPriceNote}" IsVisible="{ReflectionBinding PackMode}"/>
                                             </StackPanel>
@@ -1730,7 +1730,7 @@
                                         <DataTemplate>
                                             <TextBlock Text="{ReflectionBinding VariantSummary}" ToolTip.Tip="{ReflectionBinding VariantSummary}"
                                                        TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                                       FontSize="12.5" LineHeight="16" VerticalAlignment="Center" Margin="10,0"/>
+                                                       FontSize="{DynamicResource NurFontCaption}" LineHeight="16" VerticalAlignment="Center" Margin="10,0"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -1762,7 +1762,7 @@
 
                         <!-- 2026-10-29, спека Fable: итоговая панель — Позиций · Штук · Сумма закупки · Выручка · Прибыль · Средняя наценка · флаги · «Провести» (Accent, 48).
                              На 1024 «Выручка» и «Средняя наценка» прячутся (WarehouseWindow.O9.cs). Подписи — в коде (WarehouseWindow.ReceivingScan.cs). -->
-                        <Border Grid.Row="5" Margin="0,12,0,0" Padding="14,10" CornerRadius="12" BorderThickness="1"
+                        <Border Grid.Row="5" Margin="0,12,0,0" Padding="14,10" CornerRadius="{DynamicResource NurRadiusCard}" BorderThickness="1"
                                 Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}">
                             <!-- 2026-11-21 (фото владельца: итоги мелкие и «Оприходовать» уходило за край на 1024): левая часть — WrapPanel в колонке «*», кнопка всегда видна. -->
                             <Grid ColumnDefinitions="*,Auto,Auto,Auto">
@@ -1843,7 +1843,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <Border Classes="wh-card" MaxWidth="560" HorizontalAlignment="Stretch" VerticalAlignment="Top">
                             <StackPanel Spacing="18">
-                                <TextBlock Text="{DynamicResource warehouse.writeOffTitle}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                                <TextBlock Text="{DynamicResource warehouse.writeOffTitle}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
 
                                 <!-- Поиск товара -->
                                 <StackPanel Spacing="6">
@@ -1884,7 +1884,7 @@
                                                 AutomationProperties.AutomationId="writeoff-clear"
                                                 Width="44" Height="44" MinWidth="44" Padding="0" Margin="6,0,0,0"
                                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                                Content="✕" FontSize="16"
+                                                Content="✕" FontSize="{DynamicResource NurFontSubtitle}"
                                                 Command="{Binding WriteOffClearCommand}"/>
                                         <Button x:Name="WriteOffUndoButton" Grid.Column="2" Classes="SecondaryButton"
                                                 AutomationProperties.AutomationId="writeoff-undo"
@@ -1908,7 +1908,7 @@
                                     <TextBlock Text="{DynamicResource warehouse.qtyForWriteOffLabel}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextMuted}" FontSize="13" />
                                     <TextBox Classes="digits" x:Name="WriteOffQuantityBox"
                                              Text="{Binding WriteOffQuantity}"
-                                             FontSize="16"
+                                             FontSize="{DynamicResource NurFontSubtitle}"
                                              FontWeight="Bold"/>
                                 </StackPanel>
 
@@ -1958,7 +1958,7 @@
                     <Grid RowDefinitions="Auto,*">
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                             <TextBlock Grid.Column="0" Text="{DynamicResource warehouse.writeOffHistoryTitle}"
-                                       FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
+                                       FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
                                        VerticalAlignment="Center"/>
                             <Button Grid.Column="1" Classes="SecondaryButton" FontSize="13" Padding="12,6"
                                     Content="{DynamicResource warehouse.writeOffHistoryExpandButton}"
@@ -2061,7 +2061,7 @@
                             </Border>
                             <TextBlock x:Name="MovementsSummaryText" Margin="12,0,0,4" VerticalAlignment="Center"
                                        TextWrapping="Wrap"
-                                       FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"/>
+                                       FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
                         </WrapPanel>
 
                         <DataGrid Grid.Row="2" x:Name="TransfersGrid"
@@ -2250,7 +2250,7 @@
                 Background="#60000000"
                 ZIndex="10"
                 IsVisible="{Binding IsBusy}"
-                CornerRadius="12">
+                CornerRadius="{DynamicResource NurRadiusCard}">
             <Border Background="{DynamicResource BrushPanel}"
                     CornerRadius="16"
                     Padding="32,24"
@@ -2259,7 +2259,7 @@
                     BoxShadow="0 20 25 -5 #20000000">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
                     <ProgressBar IsIndeterminate="True" Width="220" Height="6" CornerRadius="3" Foreground="{DynamicResource BrushAccent}"/>
-                    <TextBlock Text="{DynamicResource warehouse.savingData}" Foreground="{DynamicResource BrushText}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{DynamicResource warehouse.savingData}" Foreground="{DynamicResource BrushText}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Border>
         </Border>

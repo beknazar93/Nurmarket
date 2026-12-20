@@ -118,7 +118,7 @@ public static class CompanyStoreRegistry
     ];
 
     /// <summary>Шаблоны имён в папке данных (флаги «бонусы импортированы» по компаниям, резервные копии настроек с ключами).</summary>
-    public static readonly string[] CompanyPatterns = ["loyalty-imported-*.flag", "user-settings.json.bak*", "telegram-updates-*.json", "bulk-journal-*.json",
+    public static readonly string[] CompanyPatterns = ["meat-sets.*.json", "meat-settings.*.json", /* 2026-12-20: «Мясной отдел» — наборы и настройки по компании */ "loyalty-imported-*.flag", "user-settings.json.bak*", "telegram-updates-*.json", "bulk-journal-*.json",
         "label-scales.before-owner-copy-*.json", // 2026-12-04: запасной список весов кассы перед копией из программы владельца
         // 2026-11-06 (аудит №5, Л5-03): запасные файлы отложенной записи (AtomicFile) — иначе при следующем запуске RecoverPending вернёт состояние прежней компании на место рабочего файла.
         "*.pending", "*.pending.old"];

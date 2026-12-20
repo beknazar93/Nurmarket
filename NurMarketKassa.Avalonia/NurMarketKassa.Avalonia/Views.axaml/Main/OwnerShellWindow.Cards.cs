@@ -20,6 +20,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Analytics;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -45,7 +46,7 @@ public partial class OwnerShellWindow
         ChartBars.RowDefinitions = new RowDefinitions("*,Auto");
         ChartLegend.Children.Clear();
 
-        var byDay = new Dictionary<DateTime, double>();
+        var byDay = new Dictionary<DateTime, decimal>(); // 2026-12-19: деньги — decimal (аудит 19.12: double копил копейки)
         if (report.ValueKind == JsonValueKind.Object
             && report.TryGetProperty("charts", out var charts)
             && charts.TryGetProperty("sales_dynamics", out var dynamics)
@@ -62,13 +63,14 @@ public partial class OwnerShellWindow
         for (var d = from.Date; d <= to.Date; d = d.AddDays(1))
             days.Add(d);
 
-        var values = days.Select(d => byDay.TryGetValue(d, out var v) ? v : 0).ToList();
+        var moneyValues = days.Select(d => byDay.TryGetValue(d, out var v) ? v : 0m).ToList();
+        var values = moneyValues.Select(v => (double)v).ToList(); // 2026-12-19: double только для высоты столбцов и выбросов; суммы и подписи — из moneyValues
         var max = values.Count == 0 ? 0 : values.Max();
-        var total = values.Sum();
+        var total = moneyValues.Sum();
         // 2026-10-05: выручка по дням — «ИИ-советнику» (OwnerOverviewSnapshot).
         OwnerOverviewSnapshot.Set("2-chart",
             $"Выручка по дням с {from:dd.MM} по {to:dd.MM} (сервер NurCRM): " +
-            string.Join(", ", days.Select((d, i) => $"{d:dd.MM} — {values[i]:0.##}")) + $"; итого {total:0.##} сом.");
+            string.Join(", ", days.Select((d, i) => $"{d:dd.MM} — {moneyValues[i]:0.##}")) + $"; итого {total:0.##} сом.");
         ChartTotalText.Text = Tr.T($"Итого: {Whole(total)} {Som()}", $"Жыйынтык: {Whole(total)} {Som()}", $"Total: {Whole(total)} {Som()}",
             $"Toplam: {Whole(total)} {Som()}", $"Jami: {Whole(total)} {Som()}");
         ChartEmptyText.IsVisible = max <= 0;
@@ -114,11 +116,10 @@ public partial class OwnerShellWindow
             var column = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
             if (few && value > 0)
             {
-                var valueText = new TextBlock
+                var valueText = new ThemedText("NurFontCaption")
                 {
                     // 2026-10-18, ревью О1: меньше 100 сом — «<0,1», а не «0,0».
                     Text = value < 100 ? "<" + 0.1.ToString("N1", culture) : (value / 1000).ToString("N1", culture),
-                    FontSize = 12.5,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 0, 0, 5),
                     FontWeight = FontWeight.SemiBold,
@@ -139,7 +140,7 @@ public partial class OwnerShellWindow
             };
             if (value <= 0)
                 UseBrush(bar, Border.BackgroundProperty, "BrushBorder");
-            ToolTip.SetTip(bar, $"{day.ToString("ddd, d MMMM", culture)} — {Amount(value)} {Som()}"
+            ToolTip.SetTip(bar, $"{day.ToString("ddd, d MMMM", culture)} — {Amount(moneyValues[i])} {Som()}"
                 + (bestDays.Contains(i) ? " · " + Tr.T("лучший день", "эң мыкты күн", "best day", "en iyi gün", "eng yaxshi kun")
                     : worstDays.Contains(i) ? " · " + Tr.T("самый слабый день", "эң начар күн", "weakest day", "en zayıf gün", "eng sust kun") : ""));
             Control barView = value > 0 ? BarChartRenderer.StyleSeriesBar(bar, this, bestDays.Contains(i), worstDays.Contains(i), isToday) : bar;
@@ -187,9 +188,9 @@ public partial class OwnerShellWindow
     }
 
     /// <summary>Строки «Способов оплаты» из отчёта сервера — одни для «Сводки» и «Итога дня» кассы (2026-12-04), по убыванию суммы.</summary>
-    internal static List<(string Method, double Count, double Total)> PaymentRows(JsonElement report)
+    internal static List<(string Method, decimal Count, decimal Total)> PaymentRows(JsonElement report)
     {
-        var methods = new List<(string Method, double Count, double Total)>();
+        var methods = new List<(string Method, decimal Count, decimal Total)>();
         if (report.ValueKind == JsonValueKind.Object
             && report.TryGetProperty("charts", out var charts)
             && charts.TryGetProperty("payment_methods", out var list)
@@ -207,7 +208,7 @@ public partial class OwnerShellWindow
         // и «продано в долг целиком» (= cards.credit_sales_total, в выручку «без долга» не входит). В «Сводке» было
         // «В долг 65 · В долг 65», итог 478 при выручке 413. Вторую строку убираем — долги показаны в карточке «Долги клиентов».
         var creditSales = report.ValueKind == JsonValueKind.Object && report.TryGetProperty("cards", out var cardsEl)
-            ? Num(cardsEl, "credit_sales_total") : 0;
+            ? Num(cardsEl, "credit_sales_total") : 0m;
         methods = NurMarketKassa.Services.PaymentMethodRows.DropCreditSalesDuplicate(methods, creditSales);
         methods = NurMarketKassa.Services.PaymentMethodRows.MergeCardQrTransfer(methods); // 2026-11-29: card, qr и transfer — одна строка «Безналичные»
 
@@ -232,7 +233,7 @@ public partial class OwnerShellWindow
         for (var i = 0; i < methods.Count; i++)
         {
             var (method, count, total) = methods[i];
-            var share = sum > 0 ? total / sum : 0;
+            var share = sum > 0 ? (double)(total / sum) : 0.0; // 2026-12-19: доля — геометрия, double
 
             PaymentsBar.ColumnDefinitions.Add(new ColumnDefinition(Math.Max(share, 0.004), GridUnitType.Star));
             var segment = new Border
@@ -257,15 +258,14 @@ public partial class OwnerShellWindow
             Grid.SetColumn(name, 1);
             row.Children.Add(name);
 
-            var amount = new TextBlock { Text = $"{Whole(total)} {Som()}", FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Classes = { "num" } };
+            var amount = new ThemedText("NurFontBody") { Text = $"{Whole(total)} {Som()}", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Classes = { "num" } };
             UseBrush(amount, TextBlock.ForegroundProperty, "BrushText");
             Grid.SetColumn(amount, 2);
             row.Children.Add(amount);
 
-            var percent = new TextBlock
+            var percent = new ThemedText("NurFontCaption")
             {
                 Text = Percent(Math.Round(share * 100), (share * 100).ToString("0", CultureInfo.InvariantCulture)),
-                FontSize = 13,
                 MinWidth = 52,
                 TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -289,7 +289,7 @@ public partial class OwnerShellWindow
         }
 
         // Возвраты — как на сайте: «Документы» → «Возврат продажи».
-        double returnsCount = 0, returnsSum = 0;
+        decimal returnsCount = 0, returnsSum = 0;
         if (report.ValueKind == JsonValueKind.Object
             && report.TryGetProperty("tables", out var tables)
             && tables.TryGetProperty("documents", out var docs)
@@ -310,7 +310,7 @@ public partial class OwnerShellWindow
         if (_lastReturns is { } listed && _lastReturnsKey == RangeKey(rangeFrom, rangeTo))
         {
             returnsCount = listed.Count;
-            returnsSum = (double)listed.Sum;
+            returnsSum = listed.Sum;
         }
 
         // 2026-10-18, этап О1: «2 чека на 450 сом» вместо склейки «2 · 450 сом».
@@ -324,7 +324,7 @@ public partial class OwnerShellWindow
     private void ApplyTopProducts(JsonElement report)
     {
         TopList.Children.Clear();
-        var items = new List<(string Name, double Sold, double Revenue)>();
+        var items = new List<(string Name, decimal Sold, decimal Revenue)>();
         if (report.ValueKind == JsonValueKind.Object
             && report.TryGetProperty("tables", out var tables)
             && tables.TryGetProperty("top_products", out var top)
@@ -340,7 +340,7 @@ public partial class OwnerShellWindow
             $"Лучшие товары за период «{PeriodNameForAi()}» (сервер NurCRM): " +
             (items.Count == 0 ? "продаж нет" : string.Join("; ", items.Select(i => $"{i.Name} — продано {i.Sold:0.###}, выручка {i.Revenue:0.##} сом"))) + ".");
         TopEmptyText.IsVisible = items.Count == 0;
-        var max = items.Count == 0 ? 0 : items.Max(i => i.Revenue);
+        var max = items.Count == 0 ? 0m : items.Max(i => i.Revenue);
         // 2026-10-26, владелец: «РАЗНЫЕ ЦВЕТА в диаграммах» — у каждого товара свой цвет по названию (ChartPalette): плашка места и полоса доли
         // (раньше — нейтральные); цвет товара тот же на других экранах и в мобилке.
         var productColors = ChartPalette.Assign(items.Select(i => (string?)i.Name).ToList());
@@ -352,10 +352,9 @@ public partial class OwnerShellWindow
 
             // 2026-10-18, этап О1: место — нейтральной плашкой у всех (жёлтый — только у «сегодня» и главной кнопки).
             var rank = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center, Background = Brush.Parse(productColors[i]) };
-            var rankText = new TextBlock
+            var rankText = new ThemedText("NurFontCaption")
             {
                 Text = (i + 1).ToString(CultureInfo.InvariantCulture),
-                FontSize = 12.5,
                 FontWeight = FontWeight.Bold,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -365,11 +364,11 @@ public partial class OwnerShellWindow
             row.Children.Add(rank);
 
             var middle = new StackPanel { Margin = new Thickness(12, 0, 12, 0), Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            var title = new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            var title = new ThemedText("NurFontBody") { Text = name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             UseBrush(title, TextBlock.ForegroundProperty, "BrushText");
             middle.Children.Add(title);
 
-            var share = max > 0 ? revenue / max : 0;
+            var share = max > 0 ? (double)(revenue / max) : 0.0;
             var track = new Border { Height = 5, CornerRadius = new CornerRadius(3), ClipToBounds = true };
             UseBrush(track, Border.BackgroundProperty, "BrushInputAlt");
             var fillGrid = new Grid
@@ -388,12 +387,11 @@ public partial class OwnerShellWindow
             row.Children.Add(middle);
 
             var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
-            var revenueText = new TextBlock { Text = $"{Whole(revenue)} {Som()}", FontSize = 14, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, Classes = { "num" } };
+            var revenueText = new ThemedText("NurFontBody") { Text = $"{Whole(revenue)} {Som()}", FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, Classes = { "num" } };
             UseBrush(revenueText, TextBlock.ForegroundProperty, "BrushText");
-            var soldText = new TextBlock
+            var soldText = new ThemedText("NurFontCaption")
             {
                 Text = Tr.T($"продано {Qty(sold)}", $"{Qty(sold)} сатылды", $"sold {Qty(sold)}", $"satılan: {Qty(sold)}", $"sotildi {Qty(sold)}"),
-                FontSize = 12,
                 HorizontalAlignment = HorizontalAlignment.Right,
             };
             UseBrush(soldText, TextBlock.ForegroundProperty, "BrushTextSoft");
@@ -574,15 +572,14 @@ public partial class OwnerShellWindow
             var time = DateTimeOffset.TryParse(created, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto)
                 ? dto.LocalDateTime.ToString(dto.LocalDateTime.Date == ServerClock.Today ? "HH:mm" : "dd.MM", CultureInfo.InvariantCulture)
                 : "";
-            var timeText = new TextBlock { Text = time, FontSize = 13, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0), Classes = { "num" } };
+            var timeText = new ThemedText("NurFontCaption") { Text = time, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0), Classes = { "num" } };
             UseBrush(timeText, TextBlock.ForegroundProperty, "BrushTextSoft");
             row.Children.Add(timeText);
 
             var middle = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Margin = new Thickness(0, 0, 12, 0) };
             var itemName = Str(sale, "first_item_name");
-            var title = new TextBlock
+            var title = new ThemedText("NurFontBody")
             {
-                FontSize = 14,
                 FontWeight = FontWeight.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
@@ -609,7 +606,7 @@ public partial class OwnerShellWindow
             var who = string.Join(" · ", new[] { Str(sale, "user_display"), Str(sale, "cashbox_name") }.Where(s => !string.IsNullOrWhiteSpace(s)));
             if (who.Length > 0)
             {
-                var sub = new TextBlock { Text = who, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+                var sub = new ThemedText("NurFontCaption") { Text = who, TextTrimming = TextTrimming.CharacterEllipsis };
                 UseBrush(sub, TextBlock.ForegroundProperty, "BrushTextSoft");
                 middle.Children.Add(sub);
             }
@@ -617,10 +614,9 @@ public partial class OwnerShellWindow
             row.Children.Add(middle);
 
             var right = new StackPanel { Spacing = 2, MinWidth = 110, VerticalAlignment = VerticalAlignment.Top };
-            var amount = new TextBlock
+            var amount = new ThemedText("NurFontBody")
             {
                 Text = $"{Amount(Num(sale, "total"))} {Som()}",
-                FontSize = 14,
                 FontWeight = FontWeight.SemiBold,
                 TextAlignment = TextAlignment.Right,
                 HorizontalAlignment = HorizontalAlignment.Right,
@@ -629,10 +625,9 @@ public partial class OwnerShellWindow
             };
             UseBrush(amount, TextBlock.ForegroundProperty, canceled ? "BrushTextSoft" : "BrushText");
             right.Children.Add(amount);
-            var methodText = new TextBlock
+            var methodText = new ThemedText("NurFontCaption")
             {
                 Text = canceled ? Tr.T("Возврат", "Кайтаруу", "Returned", "İade", "Qaytarilgan") : PaymentLabel(method),
-                FontSize = 13,
                 TextAlignment = TextAlignment.Right,
                 HorizontalAlignment = HorizontalAlignment.Right,
             };
@@ -736,7 +731,7 @@ public partial class OwnerShellWindow
         var other => other,
     };
 
-    internal static string ChecksWord(double count)
+    internal static string ChecksWord(decimal count)
     {
         var n = (long)Math.Round(count);
         var ru = (n % 10 == 1 && n % 100 != 11) ? "чек"
@@ -748,11 +743,16 @@ public partial class OwnerShellWindow
     private static string Som() => Tr.T("сом", "сом", "som", "som", "so'm");
 
     /// <summary>Сумма без «,00» у целых: 414 634 и 414 634,07.</summary>
-    private static string Amount(double value)
+    private static string Amount(decimal value)
     {
         var ru = CultureInfo.GetCultureInfo("ru-RU");
-        return Math.Abs(value - Math.Round(value)) < 0.005 ? value.ToString("N0", ru) : value.ToString("N2", ru);
+        return Math.Abs(value - Math.Round(value)) < 0.005m ? value.ToString("N0", ru) : value.ToString("N2", ru);
     }
+
+    private static string Qty(decimal value) =>
+        Math.Abs(value - Math.Round(value)) < 0.0005m
+            ? value.ToString("N0", CultureInfo.GetCultureInfo("ru-RU"))
+            : value.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"));
 
     private static string Qty(double value) =>
         Math.Abs(value - Math.Round(value)) < 0.0005
@@ -773,17 +773,8 @@ public partial class OwnerShellWindow
         }
     }
 
-    private static double Num(JsonElement obj, string name)
-    {
-        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(name, out var v))
-            return 0;
-        return v.ValueKind switch
-        {
-            JsonValueKind.Number => v.GetDouble(),
-            JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) => d,
-            _ => 0,
-        };
-    }
+    /// <summary>2026-12-19 (аудит программы владельца): число из ответа сервера — decimal, а не double (сложение 0,1+0,2 и больших сумм без «хвостов»); разбор — OwnerJsonMoney.</summary>
+    private static decimal Num(JsonElement obj, string name) => NurMarketKassa.Services.OwnerJsonMoney.Num(obj, name);
 
     private static string Str(JsonElement obj, string name) =>
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String

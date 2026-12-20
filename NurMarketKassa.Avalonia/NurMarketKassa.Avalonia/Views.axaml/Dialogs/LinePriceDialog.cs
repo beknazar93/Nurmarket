@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -16,7 +17,7 @@ public sealed class LinePriceDialog : Window
 
     private readonly TextBox _box;
     private readonly Button _ok;
-    private readonly TextBlock _error = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly double _current;
 
     /// <summary>Новая цена (после «Изменить»).</summary>

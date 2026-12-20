@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -447,7 +448,7 @@ public sealed partial class LabelDesignerView
 
     private TextBlock Hint(string text)
     {
-        var h = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var h = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(h, TextBlock.ForegroundProperty, "BrushTextSoft");
         return h;
     }
@@ -660,7 +661,7 @@ public sealed partial class LabelDesignerView
                     "Do'kon vitrinasiga (market.nurcrm.kg) «Onlayn buyurtma» yozuvli QR. Manzil do'kondan olinadi; vitrina yo'q bo'lsa QR chop etilmaydi. Blok kamida 14×14 mm bo'lishi kerak.")));
                 break;
             case LabelExtraKind.Logo:
-                var path = new TextBlock { Text = string.IsNullOrWhiteSpace(x.ImagePath) ? T("Файл не выбран", "Файл тандалган жок", "No file chosen", "Dosya seçilmedi", "Fayl tanlanmagan") : System.IO.Path.GetFileName(x.ImagePath), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
+                var path = new ThemedText("NurFontCaption") { Text = string.IsNullOrWhiteSpace(x.ImagePath) ? T("Файл не выбран", "Файл тандалган жок", "No file chosen", "Dosya seçilmedi", "Fayl tanlanmagan") : System.IO.Path.GetFileName(x.ImagePath), TextTrimming = TextTrimming.CharacterEllipsis };
                 Use(path, TextBlock.ForegroundProperty, "BrushTextSoft");
                 _props.Children.Add(path);
                 var pick = Small(T("Выбрать файл…", "Файлды тандоо…", "Choose file…", "Dosya seç…", "Fayl tanlash…"), async (_, _) =>

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using static NurMarketKassa.AvaloniaHost.Views.BotSellerUi;
@@ -19,7 +20,7 @@ public sealed class BotSalesStatsWindow : Window
     private readonly Button _apply = Btn(T("Показать", "Көрсөтүү", "Show", "Göster", "Ko'rsatish"), primary: true);
     private readonly WrapPanel _tiles = new() { Orientation = Orientation.Horizontal };
     private readonly StackPanel _details = new() { Spacing = 12 };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private bool _loading;
 
     public BotSalesStatsWindow() : this(Api())
@@ -110,7 +111,7 @@ public sealed class BotSalesStatsWindow : Window
     private static Border Tile(string caption, string value, string? sub = null)
     {
         var box = new StackPanel { Spacing = 3 };
-        var c = new TextBlock { Text = caption, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var c = new ThemedText("NurFontCaption") { Text = caption, TextWrapping = TextWrapping.Wrap };
         Theme(c, TextBlock.ForegroundProperty, "BrushTextSoft");
         var v = new TextBlock { Text = value, FontSize = 22, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
         Theme(v, TextBlock.ForegroundProperty, "BrushText");

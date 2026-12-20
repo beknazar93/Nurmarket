@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Globalization;
 using Avalonia;
@@ -38,7 +39,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
     private readonly Panel _host = new();
     private readonly Grid _main = new() { Margin = new Thickness(24, 16, 24, 20), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto,*") };
     private readonly TextBlock _title = new() { FontSize = 22, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
-    private readonly TextBlock _hint = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
+    private readonly TextBlock _hint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal };
     private readonly NurMarketKassa.AvaloniaHost.Views.Controls.KpiTileGrid _kpi = new() { MinTileWidth = 170, Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
     private readonly PurchasesSupplierPicker _filterSupplier;
@@ -461,7 +462,7 @@ public sealed partial class PurchasesWindow : Window, IOwnerSection, IOwnerSecti
     {
         var fromPicker = new CalendarDatePicker { SelectedDate = _customFrom ?? DateTime.Today.AddDays(-30), HorizontalAlignment = HorizontalAlignment.Stretch, Height = 42, SelectedDateFormat = CalendarDatePickerFormat.Short };
         var toPicker = new CalendarDatePicker { SelectedDate = _customTo ?? DateTime.Today, HorizontalAlignment = HorizontalAlignment.Stretch, Height = 42, SelectedDateFormat = CalendarDatePickerFormat.Short };
-        var error = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Use(error, TextBlock.ForegroundProperty, "BrushDanger");
         var apply = UiKit.Ghost(this, T("Применить", "Колдонуу", "Apply", "Uygula", "Qo'llash"));
         apply.HorizontalAlignment = HorizontalAlignment.Stretch;

@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NurMarketKassa.AvaloniaHost.Views.Settings.EmployeesSettingsView"
              x:CompileBindings="False"
@@ -51,8 +51,8 @@
 
         <Border Classes="SettingsHeaderCard" HorizontalAlignment="Stretch">
           <StackPanel Orientation="Horizontal" Spacing="12">
-            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource BrushAccentSoft}" VerticalAlignment="Center">
-              <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/> <!-- 2026-09-28: было Left — значок прилипал к краю плашки -->
+            <Border Width="40" Height="40" CornerRadius="{DynamicResource NurRadiusControl}" Background="{DynamicResource BrushAccentSoft}" VerticalAlignment="Center">
+              <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontSubtitle}" HorizontalAlignment="Center" VerticalAlignment="Center"/> <!-- 2026-09-28: было Left — значок прилипал к краю плашки -->
             </Border>
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{DynamicResource posSettings.navEmployees}" Classes="SettingsPageTitle"/>
@@ -91,7 +91,7 @@
              (UserPreferences.IdleLogoutMinutes, облако), действует только на кассиров с включённым рабочим временем. Тексты — в коде. -->
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock x:Name="IdleTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
+            <TextBlock x:Name="IdleTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBox Classes="digits" x:Name="IdleMinutesBox" Width="110" MinHeight="40" VerticalContentAlignment="Center" MaxLength="4"
                        LostFocus="IdleMinutes_LostFocus" KeyDown="IdleMinutes_KeyDown"/>
@@ -116,7 +116,7 @@
         <StackPanel x:Name="RolesCard" Spacing="0">
           <ToggleButton x:Name="RolesToggle" Classes="SettingsGroupHeader" IsChecked="False">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock x:Name="RolesHeaderText" Text="{DynamicResource employees.rolesTitle}" FontSize="14" FontWeight="SemiBold"
+              <TextBlock x:Name="RolesHeaderText" Text="{DynamicResource employees.rolesTitle}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                          Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="1" Classes="SettingsGroupChevron" Text="&#x25BE;" IsVisible="{Binding #RolesToggle.IsChecked}"/>
               <TextBlock Grid.Column="1" Classes="SettingsGroupChevron" Text="&#x25B8;" IsVisible="{Binding !#RolesToggle.IsChecked}"/>

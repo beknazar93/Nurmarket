@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -30,10 +31,10 @@ public sealed class QuickReceiptDialog : Window
     private readonly StackPanel _termSegs = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _due = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _drawer = new() { MinHeight = 44, VerticalContentAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _cashHint = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _cashHint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox _cashbox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 44 };
     private readonly StackPanel _cashboxPanel = new() { Spacing = 4, IsVisible = false };
-    private readonly TextBlock _summary = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _summary = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly StackPanel _results = new() { Spacing = 4, IsVisible = false };
     // 2026-12-06 (ревью денег, пп. 7–8): галочка «Подтверждаю» — повторный ввод той же накладной и очень большая сумма; Enter без галочки не проводит.

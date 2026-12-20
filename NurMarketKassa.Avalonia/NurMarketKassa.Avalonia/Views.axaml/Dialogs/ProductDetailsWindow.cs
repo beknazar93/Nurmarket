@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Converters;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -326,9 +327,9 @@ public sealed class ProductDetailsWindow : Window
         for (var i = 0; i < rows.Count; i++)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var l = new TextBlock { Text = rows[i].Label, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 11, 8, 11) };
+            var l = new ThemedText("NurFontBody") { Text = rows[i].Label, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 11, 8, 11) };
             Use(l, TextBlock.ForegroundProperty, "BrushTextSoft");
-            var v = new TextBlock { Text = rows[i].Value, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 11, 16, 11) };
+            var v = new ThemedText("NurFontBody") { Text = rows[i].Value, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 11, 16, 11) };
             Use(v, TextBlock.ForegroundProperty, "BrushText");
             Grid.SetRow(l, i);
             Grid.SetRow(v, i);
@@ -352,7 +353,7 @@ public sealed class ProductDetailsWindow : Window
 
     private TextBlock Heading(string text)
     {
-        var head = new TextBlock { Text = text, FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 2, 0, -6) };
+        var head = new ThemedText("NurFontSubtitle") { Text = text, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 2, 0, -6) };
         Use(head, TextBlock.ForegroundProperty, "BrushText");
         return head;
     }
@@ -406,12 +407,11 @@ public sealed class ProductDetailsWindow : Window
         var collapsed = _toggle.IsVisible && !_expanded;
         _description.MaxLines = collapsed ? CollapsedLines : 0;
         _description.TextTrimming = collapsed ? TextTrimming.CharacterEllipsis : TextTrimming.None;
-        var label = new TextBlock
+        var label = new ThemedText("NurFontBody")
         {
             Text = _expanded
                 ? Tr.T("Свернуть", "Жыйыштыруу", "Collapse", "Daralt", "Yig'ish")
                 : Tr.T("Показать полностью", "Толугу менен көрсөтүү", "Show all", "Tamamını göster", "To'liq ko'rsatish"),
-            FontSize = 14,
             FontWeight = FontWeight.SemiBold,
         };
         Use(label, TextBlock.ForegroundProperty, "BrushAccentStrong");

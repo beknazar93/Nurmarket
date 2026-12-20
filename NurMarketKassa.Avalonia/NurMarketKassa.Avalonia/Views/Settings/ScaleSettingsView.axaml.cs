@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -347,10 +348,9 @@ public partial class ScaleSettingsView : UserControl
         };
 
         var texts = new StackPanel { Spacing = 2 };
-        texts.Children.Add(new TextBlock
+        texts.Children.Add(new ThemedText("NurFontBody")
         {
             Text = profile.Name + "  ·  " + ScaleUi.LabelBrandTitle(profile.Brand),
-            FontSize = 14,
             FontWeight = FontWeight.SemiBold,
             Foreground = Brush("BrushText", Brushes.Black),
             TextWrapping = TextWrapping.Wrap,

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -29,7 +30,7 @@ internal sealed class InvoiceEditPreviewDialog : Window
     private readonly ComboBox _comp = new() { MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Button _save;
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Func<string, Task<bool?>> _verify;
     private bool _offlineMode;
     private readonly ReceiptEditPlan _plan;
@@ -304,7 +305,7 @@ internal sealed class OwnerPasswordDialog : Window
 
     private readonly TextBox _password = new() { MinHeight = 44, PasswordChar = '•', MaxLength = 128 };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _progressText = new() { FontSize = 12.5, IsVisible = false };
+    private readonly TextBlock _progressText = new ThemedText("NurFontCaption") { IsVisible = false };
     private readonly ProgressBar _progress = new() { IsIndeterminate = true, IsVisible = false, Height = 4 };
     private readonly Button _ok;
     private readonly Func<string, Task<bool?>> _verify;
@@ -495,7 +496,7 @@ internal sealed class LineHistoryDialog : Window
             var card = new StackPanel { Spacing = 2 };
             var head = new TextBlock { Text = ReceiptEditLineHistory.Mark(e), FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
             head.Bind(TextBlock.ForegroundProperty, head.GetResourceObservable("BrushText"));
-            var why = new TextBlock { Text = T("Причина: ", "Себеби: ", "Reason: ", "Neden: ", "Sabab: ") + e.Reason + $"  ·  v{e.Version}", FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+            var why = new ThemedText("NurFontCaption") { Text = T("Причина: ", "Себеби: ", "Reason: ", "Neden: ", "Sabab: ") + e.Reason + $"  ·  v{e.Version}", TextWrapping = TextWrapping.Wrap };
             why.Bind(TextBlock.ForegroundProperty, why.GetResourceObservable("BrushTextSoft"));
             card.Children.Add(head);
             card.Children.Add(why);

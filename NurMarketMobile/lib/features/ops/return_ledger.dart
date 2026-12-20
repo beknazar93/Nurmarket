@@ -34,7 +34,11 @@ class LedgerRefund {
   final double debtReduced;
   final double? serverAmount;
   final String? serverDocId;
-  const LedgerRefund({required this.at, required this.amount, this.cash = 0, this.nonCash = 0, this.debtReduced = 0, this.serverAmount, this.serverDocId});
+
+  /// 2026-12-18 (аудит 18.12, волна 2): возврат без связи лежит в очереди (kind 'return') — это его ключ идемпотентности. Деньги по нему уже выданы,
+  /// поэтому он занимает остаток чека сразу; пока сервер не ответил — ни суммы документа, ни его id нет. null — обычный (проведённый) возврат.
+  final String? queueKey;
+  const LedgerRefund({required this.at, required this.amount, this.cash = 0, this.nonCash = 0, this.debtReduced = 0, this.serverAmount, this.serverDocId, this.queueKey});
 
   Map<String, dynamic> toJson() => {
     'at': at.toIso8601String(),
@@ -44,6 +48,7 @@ class LedgerRefund {
     'd': debtReduced,
     if (serverAmount != null) 'sa': serverAmount,
     if (serverDocId != null) 'sd': serverDocId,
+    if (queueKey != null) 'qk': queueKey,
   };
   static LedgerRefund fromJson(Map<String, dynamic> m) => LedgerRefund(
     at: DateTime.tryParse(m['at'] as String? ?? '') ?? DateTime.now(),
@@ -53,6 +58,7 @@ class LedgerRefund {
     debtReduced: (m['d'] as num?)?.toDouble() ?? 0,
     serverAmount: (m['sa'] as num?)?.toDouble(),
     serverDocId: m['sd'] as String?,
+    queueKey: m['qk'] as String?,
   );
 }
 
@@ -334,5 +340,35 @@ class ReturnLedger {
     if (e == null) return;
     e.refunds.add(r);
     await _save(all);
+  }
+
+  /// 2026-12-18: возврат из очереди принят сервером — дописываем сумму и id документа сервера (запись остаётся, остаток чека не меняется).
+  Future<void> settleQueued(String saleId, String queueKey, {double? serverAmount, String? serverDocId}) async {
+    final all = await _load();
+    final e = all[saleId];
+    if (e == null) return;
+    final i = e.refunds.indexWhere((r) => r.queueKey == queueKey);
+    if (i < 0) return;
+    final r = e.refunds[i];
+    e.refunds[i] = LedgerRefund(
+      at: r.at,
+      amount: r.amount,
+      cash: r.cash,
+      nonCash: r.nonCash,
+      debtReduced: r.debtReduced,
+      serverAmount: serverAmount ?? r.serverAmount,
+      serverDocId: serverDocId ?? r.serverDocId,
+    );
+    await _save(all);
+  }
+
+  /// 2026-12-18: возврат из очереди снят кассиром — он больше не занимает остаток чека.
+  Future<void> removeQueued(String saleId, String queueKey) async {
+    final all = await _load();
+    final e = all[saleId];
+    if (e == null) return;
+    final before = e.refunds.length;
+    e.refunds.removeWhere((r) => r.queueKey == queueKey);
+    if (e.refunds.length != before) await _save(all);
   }
 }

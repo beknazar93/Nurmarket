@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -765,10 +766,10 @@ public static class ReturnEditFlows
                         : T($"Возврат {returns.IndexOf(r) + 1} из {returns.Count}", $"Кайтаруу {returns.IndexOf(r) + 1}/{returns.Count}", $"Return {returns.IndexOf(r) + 1} of {returns.Count}",
                             $"İade {returns.IndexOf(r) + 1}/{returns.Count}", $"Qaytarish {returns.IndexOf(r) + 1}/{returns.Count}")) + " · "
                     : "";
-                var caption = new TextBlock
+                var caption = new ThemedText("NurFontBody")
                 {
                     Text = ordinal + (r.CreatedAt?.LocalDateTime.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "—") + " · " + MoneyText.Som(r.Amount),
-                    FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), TextWrapping = TextWrapping.Wrap,
+                    FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), TextWrapping = TextWrapping.Wrap,
                 };
                 caption.Bind(TextBlock.ForegroundProperty, caption.GetResourceObservable("BrushText"));
                 head.Children.Add(caption);
@@ -786,7 +787,7 @@ public static class ReturnEditFlows
                     what += (what.Length > 0 ? " · " : "") + EditedTimesText(doc.State.EditCount);
                 if (what.Length > 0)
                 {
-                    var t = new TextBlock { Text = what, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+                    var t = new ThemedText("NurFontCaption") { Text = what, TextWrapping = TextWrapping.Wrap };
                     t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
                     box.Children.Add(t);
                 }

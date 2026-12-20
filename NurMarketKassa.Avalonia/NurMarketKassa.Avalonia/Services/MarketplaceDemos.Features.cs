@@ -409,5 +409,95 @@ public static partial class MarketplaceDemos
             Gain("file-excel-outline", T("Excel для бухгалтера", "Бухгалтер үчүн Excel", "Excel for the accountant", "Muhasebeci için Excel", "Buxgalter uchun Excel"),
                 T("Готовая ведомость и разбивка по видам операций — одним файлом, можно отдать на проверку.", "Даяр ведомость жана операциялардын түрлөрү боюнча бөлүштүрүү — бир файлда, текшерүүгө берсе болот.", "A ready statement and a breakdown by operation kind — in one file, ready to hand over.", "Hazır çizelge ve işlem türüne göre döküm — tek dosyada, kontrole verilebilir.", "Tayyor qaydnoma va operatsiya turlari bo'yicha taqsimot — bitta faylda, tekshiruvga berish mumkin.")),
         ]);
+
+        // ── ИИ-контроль кассы (2026-12-18: платный модуль; примеры — один кассир, цифры условные) ──
+        d[MarketplaceFeatureCards.AiCashControl] = new(() =>
+        [
+            Step(T("1. Каждое утро — короткая сводка за вчера", "1. Күн сайын эртең менен — кечээги кыскача жыйынтык", "1. Every morning — a short summary for yesterday", "1. Her sabah — dünün kısa özeti", "1. Har ertalab — kechagi qisqa xulosa"),
+                T("Сводка · вчера", "Жыйынтык · кечээ", "Summary · yesterday", "Özet · dün", "Xulosa · kecha"),
+                Row(T("Кассир Айгуль: удаления после пробития", "Кассир Айгүл: чек сызылгандан кийин өчүрүүлөр", "Cashier Aigul: removals after ringing up", "Kasiyer Aygül: fişten sonra silmeler", "Kassir Aygul: chek urilgandan keyin o'chirishlar"), T("6 за неделю", "жумада 6", "6 in a week", "haftada 6", "haftada 6"), MockTone.Warn, true,
+                    T("необычно: обычно 1 на 100 чеков", "адаттан тыш: адатта 100 чекке 1", "unusual: usually 1 per 100 receipts", "alışılmadık: genelde 100 fişte 1", "odatiy emas: odatda 100 chekka 1")),
+                Row(T("Остальное", "Калганы", "Everything else", "Geri kalan", "Qolgani"), T("спокойно", "тынч", "calm", "sakin", "tinch"), MockTone.Good)),
+            Step(T("2. В окне «Контроль кассы» — светофор по кассирам", "2. «Касса көзөмөлү» терезесинде — кассирлер боюнча светофор", "2. In the “Cash control” window — a traffic light per cashier", "2. «Kasa kontrolü» penceresinde — kasiyer başına trafik ışığı", "2. «Kassa nazorati» oynasida — kassirlar bo'yicha svetofor"),
+                T("Контроль кассы · 7 дней", "Касса көзөмөлү · 7 күн", "Cash control · 7 days", "Kasa kontrolü · 7 gün", "Kassa nazorati · 7 kun"),
+                Chips(1, T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun"), T("7 дней", "7 күн", "7 days", "7 gün", "7 kun"), T("30 дней", "30 күн", "30 days", "30 gün", "30 kun")),
+                Row(T("Айгуль", "Айгүл", "Aigul", "Aygül", "Aygul"), T("проверьте", "текшериңиз", "check", "kontrol edin", "tekshiring"), MockTone.Bad),
+                Row(T("Бакыт", "Бакыт", "Bakyt", "Bakıt", "Baqit"), T("обратите внимание", "көңүл буруңуз", "attention", "dikkat", "e'tibor bering"), MockTone.Warn),
+                Row(T("Нурлан", "Нурлан", "Nurlan", "Nurlan", "Nurlan"), T("в норме", "нормада", "normal", "normal", "me'yorda"), MockTone.Good)),
+            Step(T("3. Откройте чеки и решите сами", "3. Чектерди ачып, өзүңүз чечиңиз", "3. Open the receipts and decide yourself", "3. Fişleri açın ve kendiniz karar verin", "3. Cheklarni oching va o'zingiz hal qiling"),
+                T("Айгуль · необычные чеки", "Айгүл · адаттан тыш чектер", "Aigul · unusual receipts", "Aygül · alışılmadık fişler", "Aygul · odatiy bo'lmagan cheklar"),
+                Row(T("Чек 1043 · удаление позиции", "Чек 1043 · позицияны өчүрүү", "Receipt 1043 · line removed", "Fiş 1043 · satır silindi", "Chek 1043 · qator o'chirildi"), "1 250", MockTone.Warn),
+                Row(T("Чек 1051 · удаление позиции", "Чек 1051 · позицияны өчүрүү", "Receipt 1051 · line removed", "Fiş 1051 · satır silindi", "Chek 1051 · qator o'chirildi"), "840", MockTone.Warn),
+                Btn(T("Открыть чеки", "Чектерди ачуу", "Open receipts", "Fişleri aç", "Cheklarni ochish"), true),
+                Btn(T("Всё в порядке", "Баары иретинде", "All fine", "Sorun yok", "Hammasi joyida"), false, false)),
+        ],
+        () =>
+        [
+            Gain("eye-check-outline", T("Сравнение с самим собой", "Өзү менен салыштыруу", "Compared with their own norm", "Kendi normuyla kıyas", "O'zining me'yori bilan solishtirish"),
+                T("Каждый кассир сравнивается со своими цифрами за 28 дней и с остальными — шумная смена не станет «красной» зря.", "Ар бир кассир 28 күндөгү өз сандары жана башкалар менен салыштырылат — ызы-чуу смена жөн эле «кызыл» болбойт.", "Each cashier is compared with their own 28-day figures and with the others — a busy shift will not turn “red” for nothing.", "Her kasiyer 28 günlük kendi rakamlarıyla ve diğerleriyle kıyaslanır — yoğun vardiya boşuna «kırmızı» olmaz.", "Har kassir 28 kunlik o'z raqamlari va boshqalar bilan solishtiriladi — gavjum smena bekorga «qizil» bo'lmaydi.")),
+            Gain("shield-check-outline", T("Без обвинений", "Айыптоосуз", "No accusations", "Suçlama yok", "Ayblovsiz"),
+                T("Касса пишет «необычно, проверьте» и показывает чеки — выводы делаете вы; «Всё в порядке» снижает вес похожих случаев на 30 дней.", "«Адаттан тыш, текшериңиз» деп чектерди көрсөтөт — жыйынтыкты сиз чыгарасыз; «Баары иретинде» окшош учурларды 30 күнгө жеңилдетет.", "The till says “unusual, please check” and shows receipts — you decide; “All fine” halves the weight of similar cases for 30 days.", "«Alışılmadık, kontrol edin» der, fişleri gösterir — karar sizin; «Sorun yok» benzer durumları 30 gün hafifletir.", "«Odatiy emas, tekshiring» deydi, cheklarni ko'rsatadi — qaror sizniki; «Hammasi joyida» o'xshash holatlarni 30 kunga yengillatadi.")),
+            Gain("file-excel-outline", T("Цифры из журнала", "Сандар журналдан", "Figures from the journal", "Rakamlar günlükten", "Raqamlar jurnaldan"),
+                T("Все числа берутся из журнала кассы, данные покупателей ИИ не передаются; список можно выгрузить в Excel.", "Сандар кассанын журналынан алынат, сатып алуучулардын маалыматы ИИге берилбейт; тизмени Excelге жүктөөгө болот.", "All numbers come from the till's journal, no customer data goes to the AI; the list can be exported to Excel.", "Tüm sayılar kasa günlüğünden alınır, müşteri verisi yapay zekâya verilmez; liste Excel'e aktarılabilir.", "Raqamlar kassa jurnalidan olinadi, xaridorlar ma'lumoti AIga berilmaydi; ro'yxatni Excelga yuklash mumkin.")),
+        ]);
+
+        // 2026-12-19: «ИИ-закупщик» — карточки поставщиков, «Почему столько?» и отправка в WhatsApp (запись реестра ключом id карточки).
+        d[MarketplaceFeatureCards.AiProcurement] = new(
+            () =>
+            [
+                Step(T("1. Касса собирает заказы по поставщикам", "1. Касса жеткирүүчүлөр боюнча буйрутмаларды чогултат", "1. The till collects orders per supplier", "1. Kasa tedarikçi başına siparişleri toplar", "1. Kassa yetkazib beruvchilar bo'yicha buyurtmalarni yig'adi"),
+                    T("ИИ-закупщик · Заказы", "ИИ-сатып алуучу · Буйрутмалар", "AI buyer · Orders", "Yapay zekâ satın alma · Siparişler", "AI xaridor · Buyurtmalar"),
+                    Row(T("Сахар, 24 шт.", "Кант, 24 дан.", "Sugar, 24 pcs", "Şeker, 24 adet", "Shakar, 24 dona"), "7 440", MockTone.Normal, false, T("скоро кончится", "жакында бүтөт", "running out soon", "yakında biter", "tez orada tugaydi")),
+                    Row(T("Мука, 12 шт.", "Ун, 12 дан.", "Flour, 12 pcs", "Un, 12 adet", "Un, 12 dona"), "3 600"),
+                    Btn(T("Почему столько?", "Эмне үчүн ушунча?", "Why this much?", "Neden bu kadar?", "Nega shuncha?"), true)),
+                Step(T("2. «Почему столько?» — расчёт на ладони", "2. «Эмне үчүн ушунча?» — эсептөө алаканда", "2. “Why this much?” — the calculation at a glance", "2. «Neden bu kadar?» — hesap bir bakışta", "2. «Nega shuncha?» — hisob bir qarashda"),
+                    T("Сахар · расчёт", "Кант · эсептөө", "Sugar · calculation", "Şeker · hesap", "Shakar · hisob"),
+                    Row(T("Продаётся в день", "Күнүнө сатылат", "Sold per day", "Günlük satış", "Kuniga sotiladi"), "3"),
+                    Row(T("Остаток", "Калдык", "Stock", "Stok", "Qoldiq"), "10"),
+                    Row(T("Заказать (кратно 12)", "Буйрутма (12ге каратып)", "Order (in packs of 12)", "Sipariş (12'lik)", "Buyurtma (12 talik)"), "24", MockTone.Good)),
+                Step(T("3. Черновик и отправка в WhatsApp", "3. Долбоор жана WhatsApp'ка жөнөтүү", "3. Draft and send to WhatsApp", "3. Taslak ve WhatsApp'a gönderme", "3. Qoralama va WhatsApp'ga yuborish"),
+                    T("ИИ-закупщик · Отправка", "ИИ-сатып алуучу · Жөнөтүү", "AI buyer · Sending", "Yapay zekâ satın alma · Gönderme", "AI xaridor · Yuborish"),
+                    Btn(T("Создать черновик заказа", "Буйрутманын долбоорун түзүү", "Create an order draft", "Sipariş taslağı oluştur", "Buyurtma qoralamasini yaratish")),
+                    Btn(T("Отправить заказ", "Буйрутманы жөнөтүү", "Send order", "Siparişi gönder", "Buyurtmani yuborish"), true)),
+            ],
+            () =>
+            [
+                Gain("truck-check-outline", T("Заказ без калькулятора", "Калькуляторсуз буйрутма", "An order without a calculator", "Hesap makinesiz sipariş", "Kalkulyatorsiz buyurtma"),
+                    T("Касса сама считает по продажам, остаткам, сроку доставки и товару в пути; вы только поправляете и подтверждаете.", "Касса сатуу, калдык, жеткирүү мөөнөтү жана жолдогу товар боюнча өзү эсептейт; сиз оңдоп, ырастайсыз.", "The till calculates from sales, stock, delivery time and goods on the way; you only adjust and confirm.", "Kasa satış, stok, teslim süresi ve yoldaki mala göre kendisi hesaplar; siz yalnızca düzeltir ve onaylarsınız.", "Kassa sotuv, qoldiq, yetkazish muddati va yo'ldagi tovar bo'yicha o'zi hisoblaydi; siz faqat to'g'rilab tasdiqlaysiz.")),
+                Gain("tag-text-outline", T("Видно, где дешевле", "Кайда арзан экени көрүнөт", "See where it is cheaper", "Nerede ucuz olduğu görünür", "Qayerda arzonligi ko'rinadi"),
+                    T("Если тот же товар у другого поставщика дешевле, касса покажет разницу и предложит перенести позицию.", "Ошол эле товар башка жеткирүүчүдө арзаныраак болсо, касса айырманы көрсөтүп, позицияны өткөрүүнү сунуштайт.", "If the same product is cheaper at another supplier, the till shows the difference and offers to move the line.", "Aynı ürün başka tedarikçide daha ucuzsa kasa farkı gösterir ve satırı taşımayı önerir.", "Xuddi shu tovar boshqa yetkazib beruvchida arzonroq bo'lsa, kassa farqni ko'rsatadi va qatorni ko'chirishni taklif qiladi.")),
+                Gain("shield-check-outline", T("Сами ничего не отправляем", "Өзүбүз эч нерсе жөнөтпөйбүз", "Nothing is sent by itself", "Kendiliğinden hiçbir şey gönderilmez", "O'zimiz hech narsa yubormaymiz"),
+                    T("Черновик создаётся только по кнопке, а в WhatsApp заказ уходит после вашего подтверждения.", "Долбоор баскыч менен гана түзүлөт, ал эми WhatsApp'ка буйрутма ырастаганыңыздан кийин кетет.", "A draft is created only on the button, and the order goes to WhatsApp after your confirmation.", "Taslak yalnızca düğmeyle oluşturulur, sipariş WhatsApp'a onayınızdan sonra gider.", "Qoralama faqat tugma bilan yaratiladi, buyurtma esa WhatsApp'ga tasdiqlaganingizdan keyin ketadi.")),
+            ]);
+        // 2026-12-20 («Мясной отдел»): наборы «для плова», кнопки суммы при взвешивании и строка «Окупаемость» (запись реестра ключом id карточки).
+        d[MarketplaceFeatureCards.MeatCounter] = new(
+            () =>
+            [
+                Step(T("1. Набор «Для плова» — одним нажатием", "1. «Палоо үчүн» топтому — бир басуу менен", "1. The “For pilaf” set — in one tap", "1. «Pilav için» seti — tek dokunuşla", "1. «Palov uchun» to'plami — bir bosishda"),
+                    T("Набор · Для плова", "Топтом · Палоо үчүн", "Set · For pilaf", "Set · Pilav için", "To'plam · Palov uchun"),
+                    Row(T("Баранина, 1,0 кг", "Кой эти, 1,0 кг", "Lamb, 1.0 kg", "Kuzu eti, 1,0 kg", "Qo'y go'shti, 1,0 kg"), "650", MockTone.Normal),
+                    Row(T("Курдюк, 0,2 кг", "Куйрук май, 0,2 кг", "Tail fat, 0.2 kg", "Kuyruk yağı, 0,2 kg", "Dumba yog'i, 0,2 kg"), "60", MockTone.Normal),
+                    Row(T("Зира, 2 шт.", "Зире, 2 даана", "Cumin, 2 pcs", "Kimyon, 2 adet", "Zira, 2 dona"), "90", MockTone.Normal),
+                    Btn(T("В корзину", "Корзинага", "To cart", "Sepete", "Savatga"), true)),
+                Step(T("2. Сумма — одной кнопкой", "2. Сумма — бир баскыч менен", "2. An amount — with one button", "2. Tutar — tek düğmeyle", "2. Summa — bir tugma bilan"),
+                    T("Взвесить · По сумме", "Тартуу · Сумма боюнча", "Weigh · By amount", "Tart · Tutara göre", "Tortish · Summa bo'yicha"),
+                    Row(T("Кнопки суммы", "Сумма баскычтары", "Amount buttons", "Tutar düğmeleri", "Summa tugmalari"), "100 · 300 · 500 · 1000"),
+                    Row(T("Отрезать", "Кесүү", "Cut", "Kes", "Kesish"), "≈ 0,46 кг", MockTone.Good),
+                    Btn(T("В чек", "Чекке", "Add to receipt", "Fişe ekle", "Chekka"), true)),
+                Step(T("3. «Окупаемость» над каталогом", "3. Каталогдун үстүндө «Өзүн актоо»", "3. “Payback” above the catalog", "3. Katalogun üstünde «Geri dönüş»", "3. Katalog ustida «Qoplanish»"),
+                    T("Касса · над каталогом", "Касса · каталогдун үстүндө", "Till · above the catalog", "Kasa · katalogun üstünde", "Kassa · katalog ustida"),
+                    Row(T("На складе", "Кампада", "In stock", "Stokta", "Omborda"), "38,5 кг"),
+                    Row(T("Закуплено", "Сатылып алынды", "Bought", "Alınan", "Sotib olingan"), "52 000"),
+                    Row(T("Продано", "Сатылды", "Sold", "Satılan", "Sotilgan"), "31 200", MockTone.Good)),
+            ],
+            () =>
+            [
+                Gain("meat-cut", T("Плов, суп, шашлык — наборами", "Палоо, шорпо, шашлык — топтомдор менен", "Pilaf, soup, shashlik — in sets", "Pilav, çorba, şiş — setlerle", "Palov, sho'rva, shashlik — to'plamlarda"),
+                    T("Каждая позиция набора ложится в чек отдельной строкой со своей ценой и остатком — не комплектом; вес правится кнопками − / +.", "Топтомдун ар бир позициясы чекке өз баасы жана калдыгы менен өзүнчө сап болуп түшөт — комплект эмес; салмак − / + баскычтары менен оңдолот.", "Each item of a set goes into the receipt as its own line with its own price and stock — not a bundle; the weight is adjusted with − / +.", "Setin her kalemi fişe kendi fiyatı ve stoğuyla ayrı satır olarak girer — paket değil; ağırlık − / + ile ayarlanır.", "To'plamning har bir pozitsiyasi chekka o'z narxi va qoldig'i bilan alohida qator bo'lib tushadi — komplekt emas; og'irlik − / + bilan to'g'rilanadi.")),
+                Gain("tag-text-outline", T("Чек ровно на названную сумму", "Чек так аталган сумма боюнча", "A receipt for exactly the named amount", "Tam söylenen tutara fiş", "Aynan aytilgan summaga chek"),
+                    T("Кнопки 100 / 300 / 500 / 1000 / 2000 сом просто подставляют сумму; расчёт «отрезать N кг» и точная сумма чека — как раньше.", "100 / 300 / 500 / 1000 / 2000 сом баскычтары сумманы гана коёт; «N кг кесүү» эсеби жана чектин так суммасы — мурдагыдай.", "The 100 / 300 / 500 / 1000 / 2000 som buttons just fill in the amount; the “cut N kg” calculation and the exact receipt sum work as before.", "100 / 300 / 500 / 1000 / 2000 som düğmeleri yalnızca tutarı yazar; «N kg kes» hesabı ve tam fiş tutarı eskisi gibidir.", "100 / 300 / 500 / 1000 / 2000 so'm tugmalari faqat summani qo'yadi; «N kg kesish» hisobi va chekning aniq summasi — avvalgidek.")),
+                Gain("shield-check-outline", T("Закупку видит только владелец", "Сатып алууну ээси гана көрөт", "Only the owner sees the purchase", "Alışı yalnızca sahip görür", "Xaridni faqat egasi ko'radi"),
+                    T("Строка «Окупаемость» показывает суммы закупки только владельцу и администратору, остальным — килограммы; её можно скрыть кнопкой ✕.", "«Өзүн актоо» сабы сатып алуу суммаларын ээси жана администраторго гана көрсөтөт, калгандарга — килограммдар; аны ✕ баскычы менен жашырууга болот.", "The “Payback” line shows purchase sums only to the owner and administrator, others see kilograms; it can be hidden with ✕.", "«Geri dönüş» satırı alış tutarlarını yalnızca sahip ve yöneticiye gösterir, diğerleri kilogramları görür; ✕ ile gizlenebilir.", "«Qoplanish» qatori xarid summalarini faqat egasi va administratorga ko'rsatadi, boshqalarga — kilogrammlar; uni ✕ bilan yashirish mumkin.")),
+            ]);
     }
 }

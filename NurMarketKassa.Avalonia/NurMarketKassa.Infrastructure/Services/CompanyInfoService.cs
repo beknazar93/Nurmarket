@@ -3,9 +3,13 @@
 using System.Globalization;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services.Api;
+using NurMarketKassa.Services.Billing;
 
 /// <summary>Статус оплаты подписки NurCRM для текущей компании.</summary>
-public sealed record SubscriptionStatus(bool IsExpired, bool IsNearExpiry, int DaysRemaining, DateTimeOffset EndDate);
+/// <param name="IsExpired">Срок кончился И льгота после него (<see cref="Billing.SubscriptionTerm.GraceDays"/> дня) кончилась — вход закрыт.</param>
+/// <param name="InGrace">2026-12-19: срок кончился, но льгота идёт — касса работает с предупреждением.</param>
+/// <param name="GraceDaysLeft">Сколько дней льготы осталось (считая сегодняшний).</param>
+public sealed record SubscriptionStatus(bool IsExpired, bool IsNearExpiry, int DaysRemaining, DateTimeOffset EndDate, bool InGrace = false, int GraceDaysLeft = 0);
 
 /// <summary>Данные компании для чека (GET /api/users/company/).</summary>
 public static class CompanyInfoService
@@ -197,7 +201,8 @@ public static class CompanyInfoService
                 RaiseCompanyChanged(company?.Id);
             ApplyCompanyToPreferences(company);
             // 2026-12-04: «Мини»/«Своё» — после первой загрузки компании непокупленное закрывается (даже если список функций пуст и «не изменился»).
-            if (previousId is null && TariffGate.PaidOnlyIfBought)
+            // 2026-12-19: до первой загрузки платное могло быть закрыто по кэшу (или открыто, если дополнения не получены) — меню пересобираем в любом случае.
+            if (previousId is null)
                 TariffGate.RaisePacksChanged();
             // 2026-10-05, запрос NurCRM: бонусы на сервере — процент из настройки магазина, разовая выгрузка, очередь.
             ServerLoyalty.AfterCompanyRefreshAsync(company?.Id).FireAndForget("баллы: после обновления компании"); // 2026-12-17
@@ -453,18 +458,11 @@ public static class CompanyInfoService
 
     private static SubscriptionStatus? ComputeSubscriptionStatusFromRaw(string? endDateRaw)
     {
-        if (string.IsNullOrWhiteSpace(endDateRaw))
+        // 2026-12-19 (аудит тарифов): дата без времени — до конца дня по Бишкеку; «сейчас» не меньше последнего серверного времени (часы назад не продлевают);
+        // IsNearExpiry — по единому правилу напоминаний BillingAccess.ReminderStep (7/3/1, было 3 дня); после срока — льгота 3 дня (SubscriptionTerm).
+        if (SubscriptionTerm.ParseEnd(endDateRaw) is not { } endDate)
             return null;
-        if (!DateTimeOffset.TryParse(endDateRaw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var endDate))
-            return null;
-
-        var remaining = endDate - DateTimeOffset.Now;
-        var daysRemaining = (int)Math.Ceiling(remaining.TotalDays);
-        return new SubscriptionStatus(
-            IsExpired: remaining <= TimeSpan.Zero,
-            IsNearExpiry: remaining > TimeSpan.Zero && remaining.TotalDays <= 3,
-            DaysRemaining: daysRemaining,
-            EndDate: endDate);
+        return SubscriptionTerm.Compute(endDate, SubscriptionTerm.Now());
     }
 
     public static void RestoreFromOfflineSession()
@@ -489,6 +487,21 @@ public static class CompanyInfoService
         UserPreferences.Instance.StoreInn = string.Empty;
     }
 
+    /// <summary>2026-12-19: признаки компании — в настройки (на диск при SaveToDisk), только при изменении.</summary>
+    internal static void RememberFeatures(UserPreferences prefs, CompanyDto company)
+    {
+        if (string.IsNullOrWhiteSpace(company.Id))
+            return;
+        var key = AppPaths.CompanyKey(company.Id);
+        if (prefs.LastKnownFeaturesCompanyKey == key && FeaturesEqual(prefs.LastKnownFeatures, company.Features))
+            return;
+        prefs.LastKnownFeatures = company.Features is null ? null : new List<string>(company.Features);
+        prefs.LastKnownFeaturesCompanyKey = key;
+    }
+
+    private static bool FeaturesEqual(List<string>? a, List<string>? b) =>
+        a is null || b is null ? a is null && b is null : a.SequenceEqual(b, StringComparer.Ordinal);
+
     private static void ApplyCompanyToPreferences(CompanyDto? company)
     {
         var prefs = UserPreferences.Instance;
@@ -508,6 +521,8 @@ public static class CompanyInfoService
         if (!string.IsNullOrWhiteSpace(company.EndDate))
             prefs.SubscriptionEndDateRaw = company.EndDate;
         _ = TariffGate.AllIncludedInPlan; // 2026-12-03: запомнить тариф «Стандарт» этой компании до записи настроек
+        // 2026-12-19 (аудит тарифов): признаки компании — на диск, чтобы без связи «Мини»/«Своё» не открывали всё платное (TariffGate.KnownFeatures). Нет поля features — кэш очищается.
+        RememberFeatures(prefs, company);
 
         prefs.SaveToDisk();
         OfflineAuthSessionStore.UpdateCompanyData(prefs.StoreInn, company.Address);

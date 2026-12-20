@@ -139,13 +139,13 @@ public sealed class CardQrNonCashTests : IDisposable
     [Fact]
     public void PaymentRows_MergeCardQrTransfer_OneRow_TotalUnchanged()
     {
-        var rows = new List<(string Method, double Count, double Total)> { ("cash", 3, 263), ("card", 1, 85), ("qr", 2, 40), ("transfer", 1, 10), ("mbank", 1, 5) };
+        var rows = new List<(string Method, decimal Count, decimal Total)> { ("cash", 3, 263), ("card", 1, 85), ("qr", 2, 40), ("transfer", 1, 10), ("mbank", 1, 5) };
 
         var merged = PaymentMethodRows.MergeCardQrTransfer(rows);
 
-        merged.Should().Equal(("cash", 3d, 263d), ("transfer", 4d, 135d), ("mbank", 1d, 5d));
+        merged.Should().Equal(("cash", 3m, 263m), ("transfer", 4m, 135m), ("mbank", 1m, 5m));
         merged.Sum(m => m.Total).Should().Be(rows.Sum(m => m.Total));
-        PaymentMethodRows.MergeCardQrTransfer(new List<(string, double, double)> { ("cash", 1, 1), ("card", 1, 2) }).Should().HaveCount(2, "одна строка безнала — без изменений");
+        PaymentMethodRows.MergeCardQrTransfer(new List<(string, decimal, decimal)> { ("cash", 1, 1), ("card", 1, 2) }).Should().HaveCount(2, "одна строка безнала — без изменений");
     }
 
     [Theory]

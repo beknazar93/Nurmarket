@@ -25,6 +25,7 @@ import 'ops_repository.dart';
 import 'return_ledger.dart';
 import 'tape_doc.dart';
 import '../../core/util/audit.dart';
+import '../../l10n/app_localizations.dart' show AppLocalizations;
 import '../../core/ai/assistant/ai_handles.dart';
 import '../../core/ai/assistant/screen_registry.dart' show productNameMatchesQuery;
 import '../../core/ai/assistant/tool_registry.dart' show ToolStatus;
@@ -47,6 +48,13 @@ class _CashOpScreenState extends ConsumerState<CashOpScreen> {
   void initState() {
     super.initState();
     _loadJournal();
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose(); // 2026-12-18 (аудит): утечка контроллеров экрана «Внесение/изъятие»
+    _reason.dispose();
+    super.dispose();
   }
 
   /// 13.10, макет Т25: внесения и изъятия этой смены — под формой.
@@ -196,6 +204,12 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _q.dispose(); // 2026-12-18 (аудит): утечка контроллера поиска должников
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -801,8 +815,11 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
     // 2026-11-02 (аудит №2, М3-06): то, что нужно после ответа сервера, берём до первого await — после закрытия экрана ref недоступен
     final ops = ref.read(opsRepoProvider);
     final shiftNotifier = ref.read(shiftProvider.notifier);
+    final openShiftId = ref.read(shiftProvider).shift?.id; // 2026-12-18 (ответ сервера 18.12): возврат пишется в открытую смену кассира
     final api = ref.read(apiProvider);
     final session = ref.read(sessionProvider);
+    final journal = _journal; // 2026-12-18 (ревью волны 2, п. 6): журнал и причина — до первого await (после закрытия экрана ref и поле недоступны)
+    final reasonText = _reason.text.trim();
     final picks = _picked(whole: whole);
     if (picks.isEmpty) {
       if (whole) toast(context, l.returnNothingLeft, error: true);
@@ -814,6 +831,21 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
     if (led != null && led.total > 0 && led.remaining <= 0.004) {
       toast(context, l.returnNothingLeft, error: true);
       _aiSink.report(HandleOutcome.errorKey('h.retNothing'));
+      return;
+    }
+    // 2026-12-18 (ревью волны 2, п. 5): по этому чеку уже есть возврат без связи, который ждёт отправки или не принят, — новый возврат по чеку не оформляем
+    // (любой состав): сервер ещё не подтвердил прошлый, остаток чека неизвестен, деньги могли бы уйти дважды
+    if (await ops.queuedReturnForSale(widget.saleId) != null) {
+      if (!mounted) return;
+      final msg = context.t5(
+        'По этому чеку уже есть возврат, который ждёт отправки (или не принят). Новый возврат по чеку — после отправки: смотрите «Синхронизация». Деньги второй раз не выдавайте.',
+        'Бул чек боюнча жөнөтүүнү күтүп жаткан (же кабыл алынбаган) кайтаруу бар. Жаңы кайтаруу — жөнөтүлгөндөн кийин: «Синхрондоштурууну» караңыз. Акчаны экинчи жолу бербеңиз.',
+        'Bu chek bo\'yicha yuborilishini kutayotgan (yoki qabul qilinmagan) qaytarish bor. Yangi qaytarish — yuborilgandan keyin: «Sinxronlash» bo\'limiga qarang. Pulni ikkinchi marta bermang.',
+        'This receipt already has a return waiting to be sent (or not accepted). A new return on it is possible after it is sent: see Sync. Do not pay the money out twice.',
+        'Bu fişte gönderilmeyi bekleyen (veya kabul edilmeyen) bir iade var. Yeni iade, gönderildikten sonra: Eşitleme bölümüne bakın. Parayı iki kez vermeyin.',
+      );
+      toast(context, msg, error: true);
+      _aiSink.report(HandleOutcome.error(msg));
       return;
     }
     final debtLeft = await _debtLeft;
@@ -840,7 +872,7 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
     final Map<String, dynamic> resp;
     try {
       // 2026-11-26 (проверка сфер, autoparts): «Подтверждать PIN» у компании — сервер отвечает 403 pin_required; PIN владельца/админа → повтор с X-Confirm-Token
-      resp = await ops.returnSale(widget.saleId, send, askPin: () async => mounted ? ConfirmPin.ask(context, api) : null);
+      resp = await ops.returnSale(widget.saleId, send, askPin: () async => mounted ? ConfirmPin.ask(context, api) : null, shiftId: openShiftId);
       _aiPosted = amount;
     } on ReturnMaybeDone catch (d) {
       // 2026-11-06 (аудит №5, М7-05): по чеку уже есть возврат после прошлой попытки — новый НЕ отправлен, просим проверить возвраты
@@ -859,7 +891,29 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
       if (mounted) context.pop(false);
       return;
     } on ApiException catch (e) {
-      if (mounted) toast(context, e.isPinRequired ? l.pinRequiredText : e.message, error: true);
+      // 2026-12-18 (аудит 18.12, волна 2): сервер не ответил — возврат сохраняется в очередь и уйдёт сам (тот же ключ идемпотентности)
+      if (OpsRepository.returnQueueable(e)) {
+        // 2026-12-18 (ревью волны 2, п. 3): у компании возврат с PIN — досылка из очереди без PIN всегда отказывает, без связи такой возврат не сохраняем
+        if (await ops.returnNeedsPin()) {
+          if (!mounted) {
+            _aiSink.report(const HandleOutcome(ToolStatus.error, unknown: true));
+            return;
+          }
+          final msg = context.t5(
+            'Без связи возврат не оформить: у компании он подтверждается PIN. Дождитесь связи и повторите — деньги покупателю не выдавайте.',
+            'Байланышсыз кайтарууну өткөрүү мүмкүн эмес: компанияда ал PIN менен ырасталат. Байланышты күтүп, кайра аракет кылыңыз — акчаны бербеңиз.',
+            'Aloqasiz qaytarishni rasmiylashtirib bo\'lmaydi: kompaniyada u PIN bilan tasdiqlanadi. Aloqani kutib, qayta urining — pulni bermang.',
+            'A return cannot be made without a connection: the company confirms returns with a PIN. Wait for the connection and try again — do not pay the money out.',
+            'Bağlantı olmadan iade yapılamaz: şirkette iade PIN ile onaylanır. Bağlantıyı bekleyip tekrar deneyin — parayı vermeyin.',
+          );
+          toast(context, msg, error: true);
+          _aiSink.report(HandleOutcome(ToolStatus.error, ask: msg, unknown: true));
+          return;
+        }
+        await _saveOffline(ops, journal, l, reasonText, send, amount, preview, led, whole: whole, dialog: ask, shiftId: openShiftId);
+        return;
+      }
+      if (mounted) toast(context, e.isPinRequired ? l.pinRequiredText : (e.isShiftClosedRefusal ? OpsRepository.shiftClosedText : e.message), error: true); // 2026-12-18 (ответ сервера 18.12): shift_closed — понятный текст
       // ответ не дошёл — возврат мог пройти; повтор пойдёт тем же ключом (OpsRepository._withKey) и второй раз не проведётся
       _aiSink.report(OpsRepository.outcomeUnknown(e) ? const HandleOutcome(ToolStatus.error, unknown: true) : HandleOutcome.error(e.message));
       return;
@@ -912,6 +966,77 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
       reason: reason,
     );
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TapeDocScreen(doc: doc, title: l.returnDone, subtitle: '${l.check} №${widget.number}')));
+    if (mounted) context.pop(true);
+  }
+
+  /// 2026-12-18 (аудит 18.12, волна 2): сервер не ответил — возврат кладётся в очередь (kind 'return') с тем же ключом идемпотентности, что у онлайн-попытки,
+  /// и уходит сам при связи (SyncService). Деньги покупателю кассир выдаёт по подсказке на экране; журнал возвратов чека сразу учитывает сумму,
+  /// чтобы тот же чек не вернули сверх оплаченного. 4xx при досылке — запись «Не принято» на экране «Синхронизация».
+  /// 2026-12-18 (ревью волны 2, пп. 6–7): всё нужное ([journal], [l], [reason]) передано снаружи, до первого await, — экран мог закрыться, а возврат
+  /// всё равно ставится в очередь, не теряется молча. Сначала журнал чека (ключ известен заранее), потом очередь: не записалась очередь — журнал откатывается,
+  /// и «в очереди, но деньги не выданы» не бывает.
+  Future<void> _saveOffline(
+    OpsRepository ops,
+    ReturnLedger journal,
+    AppLocalizations l,
+    String reason,
+    List<(String, double)> send,
+    double amount,
+    RefundSplit preview,
+    LedgerEntry? led, {
+    required bool whole,
+    required bool dialog,
+    String? shiftId,
+  }) async {
+    final saleId = widget.saleId;
+    final number = widget.number;
+    final key = await ops.pendingKey('return', OpsRepository.returnSig(saleId, send));
+    var ledgered = false;
+    try {
+      if (led != null) {
+        await journal.addRefund(saleId, LedgerRefund(at: DateTime.now(), amount: amount, cash: preview.cash, nonCash: preview.nonCash, debtReduced: preview.debtReduced, queueKey: key));
+        ledgered = true;
+      }
+      await ops.queueReturn(saleId, send, number: number, amount: amount, reason: reason, shiftId: shiftId);
+    } catch (e) {
+      // возврат НЕ сохранён (ошибка базы): кассир видит это и деньги не выдаёт; запись журнала чека, если успела появиться, снимается
+      Audit.log('error', 'возврат без связи не сохранён: $e');
+      if (ledgered) await journal.removeQueued(saleId, key);
+      if (mounted) toast(context, e is ApiException ? e.message : '$e', error: true);
+      _aiSink.report(const HandleOutcome(ToolStatus.error, unknown: true));
+      return;
+    }
+    Audit.log('return', '${l.auditReturn} №$number · ${whole ? l.returnAll : l.returnSelected}${reason.isEmpty ? '' : ' · $reason'} · offline', amount: -preview.money);
+    _aiSink.report(HandleOutcome.ok({'amount': amount, 'queued': true}));
+    if (!mounted) return;
+    // по просьбе в звонке (Нур Советник, `ask` = false) диалога нет — ответ уже в итоге ручки, экран просто закрывается
+    if (dialog) {
+      await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: Text(
+          c.t5(
+            'Возврат сохранён, отправится при связи',
+            'Кайтаруу сакталды, байланыш болгондо жөнөтүлөт',
+            'Qaytarish saqlandi, aloqa paydo bo\'lganda yuboriladi',
+            'Return saved, it will be sent when the connection is back',
+            'İade kaydedildi, bağlantı gelince gönderilecek',
+          ),
+        ),
+        content: Text(
+          '${c.t5(
+            'Нет связи с сервером. Возврат уйдёт сам — следите в разделе «Синхронизация».',
+            'Серверге байланыш жок. Кайтаруу өзү жөнөтүлөт — «Синхрондоштуруу» бөлүмүн көзөмөлдөңүз.',
+            'Server bilan aloqa yo\'q. Qaytarish o\'zi yuboriladi — «Sinxronlash» bo\'limini kuzating.',
+            'No connection to the server. The return will go out by itself — follow it in the Sync section.',
+            'Sunucuya bağlantı yok. İade kendiliğinden gönderilir — Eşitleme bölümünden izleyin.',
+          )}\n\n${_splitText(c, amount, preview)}',
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(c.l.done))],
+      ),
+      );
+    }
     if (mounted) context.pop(true);
   }
 

@@ -72,7 +72,7 @@
       </DataGrid>
       <TextBlock x:Name="EmptyHint"
                  Text="{DynamicResource cashHistory.empty}"
-                 FontSize="14" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
+                 FontSize="{DynamicResource NurFontBody}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
                  Foreground="{DynamicResource BrushTextSoft}"
                  HorizontalAlignment="Center" VerticalAlignment="Center"
                  IsVisible="False"/>

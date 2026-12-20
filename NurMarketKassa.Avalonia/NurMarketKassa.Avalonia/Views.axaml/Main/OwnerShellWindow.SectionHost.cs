@@ -20,6 +20,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Analytics;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -89,6 +90,7 @@ public partial class OwnerShellWindow
     private static readonly Dictionary<string, string> SectionRights = new(StringComparer.Ordinal)
     {
         ["timesheet"] = NurMarketKassa.Services.FuncRights.ViewTimesheet,
+        ["procurement"] = NurMarketKassa.Services.FuncRights.PurchaseOrders, // 2026-12-19: «ИИ-закупщик» — право «Заказ поставщику»
         ["aiadvisor"] = NurMarketKassa.Services.FuncRights.UseAi,
         ["siteeditor"] = NurMarketKassa.Services.FuncRights.ManageSite,
         ["sitesettings"] = NurMarketKassa.Services.FuncRights.ManageSite,
@@ -769,14 +771,14 @@ public partial class OwnerShellWindow
         var tcs = new TaskCompletionSource<int>(); // 0 — остаться, 1 — выйти без сохранения, 2 — сохранить и выйти
         var dialog = new Window { Title = Title };
         SectionCards.AsModal(dialog, 512);
-        var label = new TextBlock
+        var label = new ThemedText("NurFontBody")
         {
             Text = Tr.T($"В разделах есть несохранённые правки: {names}. Если выйти сейчас, они пропадут.",
                 $"Бөлүмдөрдө сакталбаган оңдоолор бар: {names}. Азыр чыксаңыз, алар жоголот.",
                 $"There are unsaved changes in: {names}. If you leave now, they will be lost.",
                 $"Şu bölümlerde kaydedilmemiş değişiklikler var: {names}. Şimdi çıkarsanız kaybolur.",
                 $"Bo'limlarda saqlanmagan o'zgarishlar bor: {names}. Hozir chiqsangiz, ular yo'qoladi.") + manualNote,
-            TextWrapping = TextWrapping.Wrap, FontSize = 14,
+            TextWrapping = TextWrapping.Wrap, 
         };
         UseBrush(label, TextBlock.ForegroundProperty, "BrushText");
         var stay = SectionCards.Cancel(Tr.T("Остаться", "Калуу", "Stay", "Kal", "Qolish"));

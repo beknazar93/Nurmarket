@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.CustomServiceDialog"
@@ -75,9 +75,9 @@
                            Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                 <!-- 2026-10-21 (пакет 6, п. 43): «Расход» при пустом чеке — это изъятие наличных из кассы; говорим об этом
                      прямо в окне (текст — в коде, CustomServiceDialog.UpdateExpenseNote). -->
-                <Border x:Name="ExpenseNoteBorder" IsVisible="False" Margin="0,8,0,0" Padding="10,8" CornerRadius="8"
+                <Border x:Name="ExpenseNoteBorder" IsVisible="False" Margin="0,8,0,0" Padding="10,8" CornerRadius="{DynamicResource NurRadiusItem}"
                         Background="{DynamicResource BrushWarningSoft}">
-                    <TextBlock x:Name="ExpenseNoteText" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                    <TextBlock x:Name="ExpenseNoteText" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap"
                                Foreground="{DynamicResource BrushText}"/>
                 </Border>
             </StackPanel>

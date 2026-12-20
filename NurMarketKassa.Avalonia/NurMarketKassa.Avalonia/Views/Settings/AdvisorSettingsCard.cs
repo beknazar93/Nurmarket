@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Settings;
@@ -184,7 +185,7 @@ public sealed class AdvisorSettingsCard : Border
             IsVisible = TariffGate.CanUseAi;
             var editable = CanEdit;
             var masterOn = AdvisorCapabilities.MasterOn;
-            _body.Children.Add(new TextBlock { Text = T("Нур Советник", "Нур Кеңешчи", "Nur Advisor", "Nur Danışman", "Nur Maslahatchi"), Classes = { "SettingsCardTitle" }, FontSize = 14 });
+            _body.Children.Add(new ThemedText("NurFontBody") { Text = T("Нур Советник", "Нур Кеңешчи", "Nur Advisor", "Nur Danışman", "Nur Maslahatchi"), Classes = { "SettingsCardTitle" } });
             _body.Children.Add(Soft(editable
                 ? T("Здесь вы решаете, что умеет Нур Советник. Выключенное не показывается в окне, не попадает в запросы к ИИ и не выполняется. Настройки общие для всех касс магазина (меняет владелец или администратор). "
                     + "Имена и телефоны клиентов и сотрудников в ИИ не уходят никогда — только коды. Пометка под названием: что делает возможность — читает, меняет данные (только после вашего подтверждения) или отправляет что-то наружу.",

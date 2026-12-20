@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Converters;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -117,7 +118,7 @@ public sealed class ProductPhotoViewerWindow : Window
     private readonly TextBlock _hint = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _statusPill = new() { CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 6), Margin = new Thickness(16, 16, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Background = new SolidColorBrush(Color.FromArgb(0xCC, 0, 0, 0)), IsVisible = false, IsHitTestVisible = false };
-    private readonly TextBlock _statusText = new() { Foreground = Brushes.White, FontSize = 14, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 };
+    private readonly TextBlock _statusText = new ThemedText("NurFontBody") { Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 };
     private readonly TextBlock _errorText = new() { FontSize = 18, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24), IsVisible = false, IsHitTestVisible = false };
     private readonly PhotoOverlayButton _prev = new(52);
     private readonly PhotoOverlayButton _next = new(52);

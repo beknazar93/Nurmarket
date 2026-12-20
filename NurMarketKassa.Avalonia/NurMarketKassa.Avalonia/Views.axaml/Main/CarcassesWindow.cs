@@ -175,7 +175,7 @@ public sealed class CarcassesWindow : Window
         var onSale = Report.Stats.Count(s => !s.SoldOut);
         _status.Text = T($"Туш: {Report.Stats.Count} · в продаже: {onSale} · распродано: {Report.Stats.Count - onSale}", $"Союш: {Report.Stats.Count} · сатууда: {onSale} · сатылып бүттү: {Report.Stats.Count - onSale}",
             $"Carcasses: {Report.Stats.Count} · on sale: {onSale} · sold out: {Report.Stats.Count - onSale}", $"Karkas: {Report.Stats.Count} · satışta: {onSale} · satıldı: {Report.Stats.Count - onSale}", $"Tusha: {Report.Stats.Count} · sotuvda: {onSale} · sotilib bo'lgan: {Report.Stats.Count - onSale}");
-        foreach (var stat in Report.Stats.OrderByDescending(s => s.Doc.At).ThenByDescending(s => s.Doc.Number))
+        foreach (var stat in Report.Stats.OrderByDescending(s => s.Doc.Arrived).ThenByDescending(s => s.Doc.Number))
             _list.Children.Add(BuildCard(stat));
     }
 
@@ -194,7 +194,7 @@ public sealed class CarcassesWindow : Window
         head.Children.Add(pill);
 
         var meta = CarcassUi.Text(12.5, brush: "BrushTextSoft");
-        meta.Text = doc.At.ToString("dd.MM.yyyy HH:mm") + (string.IsNullOrWhiteSpace(doc.SupplierName) ? "" : " · " + doc.SupplierName) + (string.IsNullOrWhiteSpace(doc.ReceiptNumber) ? "" : " · " + doc.ReceiptNumber);
+        meta.Text = CarcassTexts.ArrivedText(doc) + (string.IsNullOrWhiteSpace(doc.SupplierName) ? "" : " · " + doc.SupplierName) + (string.IsNullOrWhiteSpace(doc.ReceiptNumber) ? "" : " · " + doc.ReceiptNumber);
         var balance = CarcassUi.Text();
         balance.Text = CarcassTexts.Balance(doc.Gross, stat.Divided, stat.Waste, CarcassCalc.WastePercent(doc.Gross, stat.Waste));
         var sold = CarcassUi.Text(13.5, bold: true);

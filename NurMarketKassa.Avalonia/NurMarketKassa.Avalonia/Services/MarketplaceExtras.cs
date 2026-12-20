@@ -44,14 +44,14 @@ public static partial class MarketplaceExtras
     public static MarketplaceExtra? For(string id) => id switch
     {
         "scales" => Scales(),
-        "module:carcass_yield" => CarcassYield(),
         "module:plu_catalog" => PluCatalog(),
         "estimate" => Estimate(),
         _ => null,
     };
 
     /// <summary>Id карточек, у которых есть дополнения (для теста полноты).</summary>
-    public static readonly string[] Ids = ["scales", "module:carcass_yield", "module:plu_catalog", "estimate"];
+    // 2026-12-19: карточка убрана по решению владельца (неправильная): «module:carcass_yield» из дополнений удалена.
+    public static readonly string[] Ids = ["scales", "module:plu_catalog", "estimate"];
 
     /// <summary>Применить дополнения к собранной карточке (вызывает MarketplaceContent.Enrich в конце сборки каталога).</summary>
     public static void Apply(MarketplaceItem item)

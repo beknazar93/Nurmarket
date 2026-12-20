@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -25,7 +26,7 @@ public sealed partial class PromotionsWindow
     private readonly List<SampleRow> _sample = new();
     private readonly StackPanel _sampleHost = new() { Spacing = 6 };
     private readonly StackPanel _previewResult = new() { Spacing = 4, Margin = new Thickness(0, 10, 0, 0) };
-    private readonly TextBlock _summary = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _summary = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap };
     private ProductPicker _samplePicker = null!;
     private Button _calc = null!;
     private int _previewGen;
@@ -146,7 +147,7 @@ public sealed partial class PromotionsWindow
         {
             var row = r;
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(cols) };
-            var name = new TextBlock { Text = r.Name, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var name = new ThemedText("NurFontBody") { Text = r.Name, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             Use(name, TextBlock.ForegroundProperty, "BrushText");
             grid.Children.Add(name);
             r.Qty.Margin = new Thickness(8, 0, 0, 0);
@@ -267,7 +268,7 @@ public sealed partial class PromotionsWindow
 
     private TextBlock Line(string text, string brush, FontWeight weight)
     {
-        var t = new TextBlock { Text = text, FontSize = 14, FontWeight = weight, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontBody") { Text = text, FontWeight = weight, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, brush);
         return t;
     }

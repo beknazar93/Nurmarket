@@ -244,7 +244,7 @@ public sealed class DiscountReportTests
             asked++;
             return Task.FromResult<IReadOnlyList<JsonElement>>(page);
         }, Day, Day, CancellationToken.None);
-        asked.Should().Be(2, "повтор последней страницы — конец списка");
+        asked.Should().BeInRange(2, 1 + SalesListPager.MaxParallel, "повтор последней страницы — конец списка (2026-12-19: страницы идут волнами, лишние запросы за концом допустимы)");
         result.Checked.Should().Be(ListPageSize);
         result.Receipts.Should().HaveCount(ListPageSize / 4);
         result.Truncated.Should().BeFalse();

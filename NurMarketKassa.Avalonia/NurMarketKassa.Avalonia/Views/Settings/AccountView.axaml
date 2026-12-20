@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NurMarketKassa.AvaloniaHost.Views.Settings.AccountView"
              x:CompileBindings="False"
@@ -37,12 +37,12 @@
         <Border Classes="SettingsHeaderCard">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12">
-              <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource BrushAccentSoft}"
+              <Border Width="36" Height="36" CornerRadius="{DynamicResource NurRadiusItem}" Background="{DynamicResource BrushAccentSoft}"
                       BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1">
-                <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/> <!-- 2026-09-28: было Left — значок прилипал к краю плашки -->
+                <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontSubtitle}" HorizontalAlignment="Center" VerticalAlignment="Center"/> <!-- 2026-09-28: было Left — значок прилипал к краю плашки -->
               </Border>
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="{DynamicResource account.title}" Classes="SettingsPageTitle" FontSize="16" FontWeight="Bold"/>
+                <TextBlock Text="{DynamicResource account.title}" Classes="SettingsPageTitle" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold"/>
                 <TextBlock Text="{DynamicResource account.subtitle}" Classes="SettingsPageSubtitle" FontSize="12"/>
               </StackPanel>
             </StackPanel>
@@ -62,7 +62,7 @@
              касса не хранит намеренно — его видел бы любой за кассой, см. PurgeLegacySavedPasswords. -->
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock Text="{DynamicResource account.loginCard}" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock Text="{DynamicResource account.loginCard}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <!-- 2026-10-21: «Компания» — первой строкой этой карточки, а не отдельной карточкой с одним словом (пакет 3, п. 141). -->
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
               <Grid.Styles>
@@ -95,7 +95,7 @@
               <TextBlock Grid.Row="5" Grid.Column="0" Classes="k" Text="{DynamicResource account.shiftLabel}"/>
               <TextBlock Grid.Row="5" Grid.Column="1" Classes="v" x:Name="ShiftText"/>
               <TextBlock Grid.Row="6" Grid.Column="0" Classes="k" Text="{DynamicResource account.passwordLabel}"/>
-              <TextBlock Grid.Row="6" Grid.Column="1" Classes="v" FontWeight="Normal" FontSize="12.5"
+              <TextBlock Grid.Row="6" Grid.Column="1" Classes="v" FontWeight="Normal" FontSize="{DynamicResource NurFontCaption}"
                          Foreground="{DynamicResource BrushTextSoft}"
                          Text="{DynamicResource account.passwordHint}"/>
             </Grid>
@@ -105,7 +105,7 @@
         <!-- Тарифный план -->
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource account.planLabel}" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock Text="{DynamicResource account.planLabel}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <TextBlock x:Name="PlanNameText" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
             <TextBlock x:Name="PlanPriceText" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
           </StackPanel>
@@ -119,9 +119,9 @@
         <!-- Срок действия -->
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock Text="{DynamicResource account.expiryLabel}" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock Text="{DynamicResource account.expiryLabel}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <TextBlock x:Name="ExpiryDatesText" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
-            <Border x:Name="ExpiryStatusBadge" HorizontalAlignment="Left" CornerRadius="8" Padding="10,5" BorderThickness="1">
+            <Border x:Name="ExpiryStatusBadge" HorizontalAlignment="Left" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,5" BorderThickness="1">
               <TextBlock x:Name="ExpiryStatusText" FontSize="12" FontWeight="SemiBold"/>
             </Border>
           </StackPanel>
@@ -130,7 +130,7 @@
         <!-- Доп. услуги -->
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="12">
-            <TextBlock Text="{DynamicResource account.servicesLabel}" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock Text="{DynamicResource account.servicesLabel}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <ItemsControl x:Name="ServicesList">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -149,7 +149,7 @@
         <Border Classes="SettingsCard" Padding="16">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center" Margin="0,0,12,0">
-              <TextBlock Text="{DynamicResource migrateOffline.cardLabel}" Classes="SettingsCardTitle" FontSize="14"/>
+              <TextBlock Text="{DynamicResource migrateOffline.cardLabel}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
               <TextBlock Text="{DynamicResource migrateOffline.cardHint}" FontSize="12" TextWrapping="Wrap"
                          Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
@@ -164,7 +164,7 @@
         <Border Classes="SettingsCard" Padding="16">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-              <TextBlock Text="{DynamicResource account.logoutLabel}" Classes="SettingsCardTitle" FontSize="14"/>
+              <TextBlock Text="{DynamicResource account.logoutLabel}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
               <TextBlock Text="{DynamicResource account.logoutHint}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
             <Button Grid.Column="1" x:Name="LogoutButton" Classes="btn-danger" Content="{DynamicResource account.logout}"

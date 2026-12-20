@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.Services;
 
@@ -22,7 +23,7 @@ public sealed class RememberSearchSettingsCard : Border
         Classes.Add("SettingsCard");
         Padding = new Thickness(16);
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock { Text = T("Поиск на кассе", "Кассадагы издөө", "Search at the till", "Kasada arama", "Kassadagi qidiruv"), Classes = { "SettingsCardTitle" }, FontSize = 14 });
+        stack.Children.Add(new ThemedText("NurFontBody") { Text = T("Поиск на кассе", "Кассадагы издөө", "Search at the till", "Kasada arama", "Kassadagi qidiruv"), Classes = { "SettingsCardTitle" } });
 
         var label = new TextBlock
         {

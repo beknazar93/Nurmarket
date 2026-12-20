@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -105,7 +106,7 @@ public partial class OwnerShellWindow
     {
         if (_navFavoritesToggle is null)
         {
-            _navFavoritesToggleText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+            _navFavoritesToggleText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             _navFavoritesToggle = new Button
             {
                 Name = "NavFavoritesToggle", Content = _navFavoritesToggleText, MinHeight = 40, Padding = new Thickness(12, 6), Margin = new Thickness(0, 8, 0, 4),
@@ -150,7 +151,7 @@ public partial class OwnerShellWindow
         void Caption(string text) => _navFavoritesPanel.Children.Add(new TextBlock { Text = text, Classes = { "navCaption" }, Margin = new Thickness(12, 8, 0, 4) });
         void Hint(string text)
         {
-            var hint = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 2, 8, 6) };
+            var hint = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 2, 8, 6) };
             UseBrush(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
             _navFavoritesPanel.Children.Add(hint);
         }

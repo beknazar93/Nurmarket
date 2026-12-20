@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Globalization;
 using Avalonia;
@@ -31,8 +32,8 @@ public sealed class SupplierCardView : UserControl
     private SupplierInfo _info;
     private SupplierSummary? _summary;
 
-    private readonly TextBlock _name = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _sub = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+    private readonly TextBlock _name = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _sub = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal };
     // Справа — место под полосу прокрутки (на 1024 плитки уходили под неё).
     private readonly StackPanel _body = new() { Spacing = 10, Margin = new Thickness(0, 0, 14, 4) };
@@ -295,7 +296,7 @@ public sealed class SupplierCardView : UserControl
     {
         var unknown = CheckOf(g) == ConsignmentRules.PurchaseCheck.Unknown;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var t = new TextBlock { Text = "⚠ " + (unknown ? UnknownText(g) : text ?? UnrecordedText(g)), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var t = new ThemedText("NurFontCaption") { Text = "⚠ " + (unknown ? UnknownText(g) : text ?? UnrecordedText(g)), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Use(t, TextBlock.ForegroundProperty, "BrushText");
         grid.Children.Add(t);
         if (SupplierDebtUi.CanRecordDebts && !unknown)
@@ -758,7 +759,7 @@ public sealed class SupplierCardView : UserControl
 
         // Ближайший платёж по графику.
         var next = NextInstallment;
-        var line = new TextBlock { FontSize = 14, TextWrapping = TextWrapping.Wrap };
+        var line = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap };
         Use(line, TextBlock.ForegroundProperty, "BrushText");
         if (next?.DueDate is { } due)
         {
@@ -818,7 +819,7 @@ public sealed class SupplierCardView : UserControl
             var col = i % 2 * 2;
             if (reqs.RowDefinitions.Count <= row)
                 reqs.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var label = new TextBlock { Text = items[i].Label, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Margin = new Thickness(col == 0 ? 0 : 24, 4, 12, 4), VerticalAlignment = VerticalAlignment.Top };
+            var label = new ThemedText("NurFontCaption") { Text = items[i].Label, FontWeight = FontWeight.SemiBold, Margin = new Thickness(col == 0 ? 0 : 24, 4, 12, 4), VerticalAlignment = VerticalAlignment.Top };
             Use(label, TextBlock.ForegroundProperty, "BrushTextSoft");
             var value = new TextBlock { Text = items[i].Value.Length > 0 ? items[i].Value : "—", FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) };
             Use(value, TextBlock.ForegroundProperty, items[i].Value.Length > 0 ? "BrushText" : "BrushTextSoft");
@@ -1067,7 +1068,7 @@ public sealed class SupplierCardView : UserControl
     {
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var who = new StackPanel { Spacing = 2 };
-        var title = new TextBlock { Text = d.Title.Length > 0 ? d.Title : "—", FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var title = new ThemedText("NurFontBody") { Text = d.Title.Length > 0 ? d.Title : "—", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         who.Children.Add(title);
         who.Children.Add(Soft(string.Join(" · ", new[] { d.CreatedAt is { } c ? c.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : "", detail }.Where(x => x.Length > 0))));
@@ -1210,7 +1211,7 @@ public sealed class SupplierCardView : UserControl
             _body.Children.Add(search);
         }
         var stock = _products.Sum(p => Math.Max(0, p.Quantity) * p.PurchasePrice);
-        var line = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
+        var line = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
             Text = T($"Товаров: {_products.Count} · на складе по закупке на {MoneyText.Som(stock)}", $"Товарлар: {_products.Count} · кампада сатып алуу баасы менен {MoneyText.Som(stock)}",
                 $"Products: {_products.Count} · in stock at purchase price {MoneyText.Som(stock)}", $"Ürün: {_products.Count} · alış fiyatıyla stokta {MoneyText.Som(stock)}",
                 $"Mahsulotlar: {_products.Count} · omborda xarid narxida {MoneyText.Som(stock)}") };
@@ -1445,7 +1446,7 @@ public sealed class SupplierCardView : UserControl
         var panel = new StackPanel { Spacing = 4 };
         foreach (var l in lines)
         {
-            var t = new TextBlock { Text = "⚠ " + l, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+            var t = new ThemedText("NurFontCaption") { Text = "⚠ " + l, TextWrapping = TextWrapping.Wrap };
             Use(t, TextBlock.ForegroundProperty, "BrushText");
             panel.Children.Add(t);
         }
@@ -1487,14 +1488,14 @@ public sealed class SupplierCardView : UserControl
 
     private TextBlock Soft(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }
 
     private TextBlock Caption(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 14, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
+        var t = new ThemedText("NurFontBody") { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
         Use(t, TextBlock.ForegroundProperty, "BrushText");
         return t;
     }

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -80,7 +81,7 @@ public sealed partial class AiAdvisorWindow
         top.Children.Add(_variantCommandToggle);
         top.Children.Add(reset);
 
-        var caption = new TextBlock { Text = T("Своя команда ИИ", "ЖИ үчүн өз буйругуңуз", "Your AI command", "Kendi YZ komutunuz", "SI uchun o'z buyrug'ingiz"), FontSize = 12.5, Margin = new Thickness(0, 0, 0, 4) };
+        var caption = new ThemedText("NurFontCaption") { Text = T("Своя команда ИИ", "ЖИ үчүн өз буйругуңуз", "Your AI command", "Kendi YZ komutunuz", "SI uchun o'z buyrug'ingiz"), Margin = new Thickness(0, 0, 0, 4) };
         Use(caption, TextBlock.ForegroundProperty, "BrushTextSoft");
         _variantCommand = UiKit.Input(this, T("например: не объединяй · бренд — Асу", "мисалы: бириктирбе · бренд — Асу", "for example: don't merge · brand — Asu", "örneğin: birleştirme · marka — Asu", "masalan: birlashtirma · brend — Asu"), 36);
         _variantCommand.MaxLength = InvoiceVariantPrefs.MaxCommandLength;
@@ -102,7 +103,7 @@ public sealed partial class AiAdvisorWindow
                 e.Handled = true;
             }
         };
-        _variantNote = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), IsVisible = false };
+        _variantNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), IsVisible = false };
         Use(_variantNote, TextBlock.ForegroundProperty, "BrushWarning");
         _variantCommandHost = new StackPanel { IsVisible = false, Margin = new Thickness(0, 6, 0, 0), Children = { caption, _variantCommand, _variantNote } };
 

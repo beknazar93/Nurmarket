@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:NurMarketKassa.ViewModels.Settings"
              xmlns:conv="using:NurMarketKassa.AvaloniaHost.Converters"
@@ -29,12 +29,12 @@
         <!-- Заголовок страницы и главный переключатель прижаты влево -->
         <Border Classes="SettingsHeaderCard">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Spacing="12">
-            <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource BrushAccentSoft}"
+            <Border Width="36" Height="36" CornerRadius="{DynamicResource NurRadiusItem}" Background="{DynamicResource BrushAccentSoft}"
                     BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1">
-              <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/> <!-- 2026-09-28: было Left — значок прилипал к краю плашки -->
+              <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontSubtitle}" HorizontalAlignment="Center" VerticalAlignment="Center"/> <!-- 2026-09-28: было Left — значок прилипал к краю плашки -->
             </Border>
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{DynamicResource posSettings.navCustomization}" Classes="SettingsPageTitle" FontSize="16" FontWeight="Bold" HorizontalAlignment="Left"/>
+              <TextBlock Text="{DynamicResource posSettings.navCustomization}" Classes="SettingsPageTitle" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" HorizontalAlignment="Left"/>
               <TextBlock Text="{DynamicResource posSettings.customization.subtitle}" Classes="SettingsPageSubtitle" FontSize="12" HorizontalAlignment="Left"/>
             </StackPanel>
           </StackPanel>
@@ -45,7 +45,7 @@
           <StackPanel Spacing="12">
             <!-- Секция 1: Обои -->
             <StackPanel Spacing="6">
-              <TextBlock Text="{DynamicResource posSettings.customization.wallpaperTitle}" Classes="SettingsCardTitle" FontSize="14"/>
+              <TextBlock Text="{DynamicResource posSettings.customization.wallpaperTitle}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
               <TextBlock Text="{DynamicResource posSettings.customization.wallpaperDesc}"
                          Classes="SettingsCardBody" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
 
@@ -79,7 +79,7 @@
 
             <!-- Секция 2: Прозрачность и размытие -->
             <StackPanel Spacing="6">
-              <TextBlock Text="{DynamicResource posSettings.customization.transparencyTitle}" Classes="SettingsCardTitle" FontSize="14"/>
+              <TextBlock Text="{DynamicResource posSettings.customization.transparencyTitle}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
 
               <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                 <TextBlock Text="{DynamicResource posSettings.customization.blurTitle}" FontSize="13" VerticalAlignment="Center"/>

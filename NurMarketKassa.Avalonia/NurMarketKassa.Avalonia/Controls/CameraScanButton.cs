@@ -62,7 +62,7 @@ public sealed class CameraScanButton : Button
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children =
             {
                 new TextBlock { Classes = { "mdl2" }, FontFamily = IconFont, Text = "\uE722", FontSize = 18, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = "+", FontSize = 16, FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center },
+                new ThemedText("NurFontSubtitle") { Text = "+", FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center },
             } };
         }
         ToolTip.SetTip(this, title);

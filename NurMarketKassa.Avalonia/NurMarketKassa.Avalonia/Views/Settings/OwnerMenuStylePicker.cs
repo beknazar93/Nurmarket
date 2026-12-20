@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -352,7 +353,7 @@ public sealed class OwnerMenuStylePicker : UserControl
         foreach (var id in Catalog.All)
         {
             var isActive = id == current;
-            var title = new TextBlock { Text = Catalog.Label(id), FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var title = new ThemedText("NurFontBody") { Text = Catalog.Label(id), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             // 2026-10-23: подписка на сам элемент, а не на страницу — иначе снятые карточки не собираются GC (утечка при пересборке)
             title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
             var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 10, 0, 4) };

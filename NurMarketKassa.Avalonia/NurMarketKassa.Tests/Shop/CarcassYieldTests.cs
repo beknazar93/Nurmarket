@@ -13,12 +13,14 @@ public sealed class CarcassYieldTests : IDisposable
 {
     private readonly AppLanguage _lang = UserPreferences.Instance.Language;
     private readonly bool _flag = UserPreferences.Instance.CarcassYieldEnabled;
+    private readonly bool _legacy = CarcassYieldFeature.LegacyVisible; // 2026-12-19: старая модель скрыта у всех, тесты её кода включают явно
     private readonly string? _account = UserPreferences.Instance.LastDataAccountKey;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "carcass-" + Guid.NewGuid().ToString("N")[..8]);
 
     public CarcassYieldTests()
     {
         UserPreferences.Instance.Language = AppLanguage.Russian;
+        CarcassYieldFeature.LegacyVisible = true;
         UserPreferences.Instance.CarcassYieldEnabled = true;
         UserPreferences.Instance.LastDataAccountKey = null; // без компании модули сервера не читаются — решает местный признак
         CompanyModules.ResetForTests();
@@ -31,6 +33,7 @@ public sealed class CarcassYieldTests : IDisposable
     {
         UserPreferences.Instance.Language = _lang;
         UserPreferences.Instance.CarcassYieldEnabled = _flag;
+        CarcassYieldFeature.LegacyVisible = _legacy;
         UserPreferences.Instance.LastDataAccountKey = _account;
         CompanyModules.ResetForTests();
         CarcassYieldMemory.DataDirOverride = null;
@@ -524,6 +527,19 @@ public sealed class CarcassYieldTests : IDisposable
         using var on = JsonDocument.Parse("""{"profile":"grocery","version":"2","modules":["carcass_yield"],"items":[{"id":"carcass_yield","enabled":true,"source":"added"}],"catalog":[],"profiles":[]}""");
         CompanyModules.Decide(CompanyModulesSnapshot.Parse(off.RootElement)!, ModuleIds.CarcassYield, false, true, true).Should().BeFalse("сервер знает модуль и говорит «выкл»");
         CompanyModules.Decide(CompanyModulesSnapshot.Parse(on.RootElement)!, ModuleIds.CarcassYield, false, false, true).Should().BeTrue();
+    }
+
+    [Fact]
+    public void LegacyModel_IsHiddenForEveryone_EvenWhenTheLocalFlagIsOn()
+    {
+        // 2026-12-19: решение владельца — старая локальная модель мяса скрыта у всех; признак в настройках её больше не включает
+        CarcassYieldFeature.LegacyVisible = false;
+        UserPreferences.Instance.CarcassYieldEnabled = true;
+        CarcassYieldFeature.IsAvailable.Should().BeFalse("старая модель скрыта у всех клиентов");
+        var line = Meat();
+        line.CarcassAllowed.Should().BeFalse("кнопки «Выход мяса» в приёмке нет");
+        line.SetCarcass(true);
+        line.CarcassOn.Should().BeFalse();
     }
 
     [Fact]

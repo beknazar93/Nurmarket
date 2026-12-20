@@ -18,12 +18,14 @@ public sealed class ServerBarcodesTests : IDisposable
     {
         ServerBarcodes.ResetForTests();
         ServerBarcodes.NextOverride = null;
+        BarcodeGenerator.ResetServerBusyForTests(); // 2026-12-20: генератор помнит выданные коды 30 минут — не тащим их из других тестов
     }
 
     public void Dispose()
     {
         ServerBarcodes.NextOverride = null;
         ServerBarcodes.ResetForTests();
+        BarcodeGenerator.ResetServerBusyForTests();
         NoFactoryBarcodes.ResetForTests(); // 2026-11-21: server codes are remembered as ours (NoFactoryBarcodes) - do not leave them to other tests
         _server.Dispose();
     }

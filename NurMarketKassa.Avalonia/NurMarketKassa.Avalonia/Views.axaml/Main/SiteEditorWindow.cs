@@ -38,7 +38,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
     private readonly NurMarketApiClient _api;
     private readonly Grid _root = new() { Margin = new Thickness(24, 16, 24, 20), RowDefinitions = new RowDefinitions("Auto,Auto,*") };
     private readonly TextBlock _title = new() { FontSize = 22, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _banner = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 12), IsVisible = false };
     private readonly TextBlock _bannerText = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _editor = new() { Spacing = 10, Margin = new Thickness(0, 0, 12, 12) };
@@ -119,7 +119,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
         titles.Children.Add(_status);
         // 2026-10-07, владелец: «добавь смотреть сайт, адрес https://market.nurcrm.kg/catalog/nurmarket» — адрес витрины с оформлением
         // под строкой состояния, нажатие открывает сайт в браузере.
-        _siteLinkText = new TextBlock { FontSize = 12.5, TextDecorations = TextDecorations.Underline };
+        _siteLinkText = new ThemedText("NurFontCaption") { TextDecorations = TextDecorations.Underline };
         // 2026-10-19, этап О10 (аудит: ссылка жёлтым текстом по светлому плохо читается; «Смотреть сайт» дважды): адрес — цветом
         // текста с подчёркиванием, без второго «Смотреть сайт:» (кнопка с этим словом справа).
         Use(_siteLinkText, TextBlock.ForegroundProperty, "BrushText");
@@ -956,7 +956,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
         var tcs = new TaskCompletionSource<bool>();
         var dialog = new Window { Title = Title };
         SectionCards.AsModal(dialog, 512);
-        var label = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 14 };
+        var label = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(label, TextBlock.ForegroundProperty, "BrushText");
         var yes = danger ? SectionCards.Danger(confirmText) : SectionCards.Primary(confirmText, isDefault: true);
         var no = SectionCards.Cancel(cancelText);
@@ -1458,7 +1458,7 @@ public sealed partial class SiteEditorWindow : Window, IOwnerSection, IOwnerSect
     private Border Card(string title, StackPanel body, bool open)
     {
         body.IsVisible = open;
-        var arrow = new TextBlock { Text = open ? "▾" : "▸", FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+        var arrow = new ThemedText("NurFontBody") { Text = open ? "▾" : "▸", VerticalAlignment = VerticalAlignment.Center };
         Use(arrow, TextBlock.ForegroundProperty, "BrushTextSoft");
         var caption = new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         Use(caption, TextBlock.ForegroundProperty, "BrushText");

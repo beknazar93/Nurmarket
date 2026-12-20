@@ -44,7 +44,7 @@
                         <TextBlock Text="{DynamicResource common.refresh}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <TextBlock Grid.Column="3" x:Name="AddressLabel" Text="NurCRM — app.nurcrm.kg" FontSize="14" FontWeight="SemiBold"
+                <TextBlock Grid.Column="3" x:Name="AddressLabel" Text="NurCRM — app.nurcrm.kg" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                            VerticalAlignment="Center" Margin="14,0,0,0" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource BrushTextMuted}"/>
                 <Button Grid.Column="4" x:Name="OpenInBrowserButton" Classes="sec-outline" Height="36" MinHeight="36" Padding="12,0"
@@ -56,7 +56,7 @@
                     <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13"/>
                 </Button>
                 <TextBlock Grid.Row="1" Grid.ColumnSpan="6" x:Name="PurposeText" IsVisible="False" Margin="2,8,0,0"
-                           FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                           FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
             </Grid>
         </Border>
 
@@ -67,7 +67,7 @@
                     Background="{DynamicResource BrushWindowBackdrop}"
                     IsVisible="True">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                    <TextBlock x:Name="LoadingText" Text="{DynamicResource crmWebView.loading}" FontSize="16"
+                    <TextBlock x:Name="LoadingText" Text="{DynamicResource crmWebView.loading}" FontSize="{DynamicResource NurFontSubtitle}"
                                Foreground="{DynamicResource BrushTextMuted}"
                                HorizontalAlignment="Center"/>
                 </StackPanel>
@@ -85,11 +85,11 @@
                                Foreground="{DynamicResource BrushTextSoft}"/>
                     <!-- 2026-11-19: «Нет интернета» — «Повторить» рядом с «Открыть в браузере». -->
                     <Button x:Name="ErrorRetryButton" HorizontalAlignment="Center" Click="Retry_Click" Classes="sec-primary"
-                            Padding="16,10" CornerRadius="10" Cursor="Hand" IsVisible="False"/>
+                            Padding="16,10" CornerRadius="{DynamicResource NurRadiusControl}" Cursor="Hand" IsVisible="False"/>
                     <!-- 2026-10-21: главная кнопка — общим классом sec-primary (цвет и наведение по теме) (пакет 4, п. 130). -->
                     <Button x:Name="ErrorOpenButton" Content="{DynamicResource crmWebView.openInBrowser}" HorizontalAlignment="Center"
                             Click="OpenInBrowser_Click" Classes="sec-primary"
-                            Padding="16,10" CornerRadius="10" Cursor="Hand"/>
+                            Padding="16,10" CornerRadius="{DynamicResource NurRadiusControl}" Cursor="Hand"/>
                 </StackPanel>
             </Border>
         </Grid>

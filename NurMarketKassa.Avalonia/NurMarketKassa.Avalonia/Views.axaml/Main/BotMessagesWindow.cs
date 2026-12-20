@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -21,7 +22,7 @@ public sealed class BotMessagesWindow : Window
     private readonly TextBox _to = new() { Width = 78, MaxLength = 5, TextAlignment = TextAlignment.Center };
     private readonly ComboBox _tz = new() { MinWidth = 180 };
     private readonly Button _saveQuiet = new() { Classes = { "sec-outline" } };
-    private readonly TextBlock _quietStatus = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _quietStatus = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBox _client = new() { Width = 200, Watermark = T("Клиент", "Кардар", "Client", "Müşteri", "Mijoz") };
     private readonly TextBox _status = new() { Width = 130, Watermark = T("Статус", "Статус", "Status", "Durum", "Holat") };
     private readonly TextBox _kind = new() { Width = 130, Watermark = T("Вид", "Түрү", "Kind", "Tür", "Turi") };
@@ -29,8 +30,8 @@ public sealed class BotMessagesWindow : Window
     private readonly Button _prev = new() { Classes = { "sec-outline" } };
     private readonly Button _next = new() { Classes = { "sec-outline" } };
     private readonly StackPanel _rows = new() { Spacing = 4 };
-    private readonly TextBlock _info = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _pageText = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _info = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _pageText = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center };
     private int _page = 1;
     private bool _loading;
     private QuietHours _quiet = QuietHours.Default;
@@ -75,7 +76,7 @@ public sealed class BotMessagesWindow : Window
             };
 
         var root = new Grid { Margin = new Thickness(20, 14, 20, 16), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
-        var title = new TextBlock { Text = Title, FontSize = 20, FontWeight = FontWeight.Bold };
+        var title = new ThemedText("NurFontTitle") { Text = Title, FontWeight = FontWeight.Bold };
         Bind(title, TextBlock.ForegroundProperty, "BrushText");
         root.Children.Add(title);
 
@@ -149,7 +150,7 @@ public sealed class BotMessagesWindow : Window
 
     private static TextBlock Soft(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+        var t = new ThemedText("NurFontCaption") { Text = text, VerticalAlignment = VerticalAlignment.Center };
         Bind(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }
@@ -344,7 +345,7 @@ public sealed class BotMessagesWindow : Window
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Cols) };
         for (var i = 0; i < cells.Length; i++)
         {
-            var t = new TextBlock { Text = cells[i], FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) };
+            var t = new ThemedText("NurFontCaption") { Text = cells[i], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) };
             Bind(t, TextBlock.ForegroundProperty, i == 4 ? "BrushText" : "BrushTextSoft");
             Grid.SetColumn(t, i);
             g.Children.Add(t);

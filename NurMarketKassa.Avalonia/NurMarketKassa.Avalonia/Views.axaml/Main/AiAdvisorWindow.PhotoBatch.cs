@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -398,7 +399,7 @@ public sealed partial class AiAdvisorWindow
         {
             var image = new Image { Width = 96, Height = 96, Stretch = Stretch.UniformToFill };
             _ = LoadPreviewAsync(image, candidate.ImageUrl, LifetimeToken); // 2026-11-06 (Л4-26): не живёт дольше окна
-            var caption = new TextBlock { Text = candidate.Product.Title, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+            var caption = new ThemedText("NurFontCaption") { Text = candidate.Product.Title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
             Use(caption, TextBlock.ForegroundProperty, "BrushText");
             var sourceText = (candidate.Doubtful ? "⚠ " + T("проверьте", "текшериңиз", "check", "kontrol edin", "tekshiring") + " · " : "") + candidate.Source;
             var source = new TextBlock { Text = sourceText, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };

@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -29,7 +30,7 @@ public sealed class ProfitPayWindow : Window
     private ProfitPayData? _data;
     private CancellationTokenSource? _cts;
     private readonly StackPanel _body = new() { Spacing = 14 };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
     private readonly Border _errorBox = new() { IsVisible = false, Padding = new Thickness(12, 10), CornerRadius = new CornerRadius(10) };
     private readonly ProgressBar _loading = new() { IsIndeterminate = true, Height = 3, MinHeight = 3, IsVisible = false, VerticalAlignment = VerticalAlignment.Top };
@@ -49,7 +50,7 @@ public sealed class ProfitPayWindow : Window
         Use(this, BackgroundProperty, "BrushWindowBackdrop");
         EscapeKey.Attach(this);
 
-        var title = new TextBlock { Text = Title, FontSize = 26, FontWeight = FontWeight.Bold };
+        var title = new ThemedText("NurFontDisplay") { Text = Title, FontWeight = FontWeight.Bold };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         Use(_status, TextBlock.ForegroundProperty, "BrushTextSoft");
         var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, _status } };
@@ -191,7 +192,7 @@ public sealed class ProfitPayWindow : Window
         _body.Children.Add(ShopCard(res, d));
 
         var list = new StackPanel { Spacing = 0 };
-        var head = new TextBlock { Text = T("Сотрудники", "Кызматкерлер", "Employees", "Çalışanlar", "Xodimlar"), FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
+        var head = new ThemedText("NurFontSubtitle") { Text = T("Сотрудники", "Кызматкерлер", "Employees", "Çalışanlar", "Xodimlar"), FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
         Use(head, TextBlock.ForegroundProperty, "BrushText");
         list.Children.Add(head);
         if (d.Rows.Count == 0)
@@ -232,7 +233,7 @@ public sealed class ProfitPayWindow : Window
 
     private TextBlock SoftText(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }
@@ -265,7 +266,7 @@ public sealed class ProfitPayWindow : Window
     private Control ShopCard(ProfitPayResult res, ProfitPayData d)
     {
         var p = new StackPanel { Spacing = 2 };
-        var head = new TextBlock { Text = T("Результат магазина за период", "Мезгилдеги дүкөндүн жыйынтыгы", "Shop result for the period", "Dönem mağaza sonucu", "Davr uchun do'kon natijasi"), FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 6) };
+        var head = new ThemedText("NurFontSubtitle") { Text = T("Результат магазина за период", "Мезгилдеги дүкөндүн жыйынтыгы", "Shop result for the period", "Dönem mağaza sonucu", "Davr uchun do'kon natijasi"), FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 6) };
         Use(head, TextBlock.ForegroundProperty, "BrushText");
         p.Children.Add(head);
         p.Children.Add(KeyValue(T("Выручка", "Түшүм", "Revenue", "Ciro", "Tushum"), M(res.Revenue)));
@@ -331,7 +332,7 @@ public sealed class ProfitPayWindow : Window
 
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions(Cols), Margin = new Thickness(0, 8, 0, 0) };
         var name = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 12, 0) };
-        var n = new TextBlock { Text = r.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var n = new ThemedText("NurFontBody") { Text = r.Name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Use(n, TextBlock.ForegroundProperty, "BrushText");
         name.Children.Add(n);
         name.Children.Add(SoftText(r.SchemeText.Length > 0 ? r.SchemeText : T("схема сервера не настроена", "сервер схемасы жөндөлгөн эмес", "no server scheme", "sunucu şeması yok", "server sxemasi yo'q")));
@@ -340,7 +341,7 @@ public sealed class ProfitPayWindow : Window
 
         void Cell(string text, int col, bool bold = false, bool soft = false)
         {
-            var tb = new TextBlock { Text = text, FontSize = 14, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, VerticalAlignment = VerticalAlignment.Top, TextWrapping = TextWrapping.Wrap };
+            var tb = new ThemedText("NurFontBody") { Text = text, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, VerticalAlignment = VerticalAlignment.Top, TextWrapping = TextWrapping.Wrap };
             tb.FontFeatures = Tabular;
             Use(tb, TextBlock.ForegroundProperty, soft ? "BrushTextSoft" : "BrushText");
             Grid.SetColumn(tb, col);
@@ -362,7 +363,7 @@ public sealed class ProfitPayWindow : Window
         box.Children.Add(g);
         if (r.Note.Length > 0)
         {
-            var note = new TextBlock { Text = "⚠ " + r.Note, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+            var note = new ThemedText("NurFontCaption") { Text = "⚠ " + r.Note, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
             Use(note, TextBlock.ForegroundProperty, "BrushWarning");
             box.Children.Add(note);
         }

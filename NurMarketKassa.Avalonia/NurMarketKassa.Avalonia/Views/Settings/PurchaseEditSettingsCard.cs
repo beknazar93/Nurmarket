@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.Services;
 
@@ -23,7 +24,7 @@ public sealed class PurchaseEditSettingsCard : Border
         Classes.Add("SettingsCard");
         Padding = new Thickness(16); // 2026-11-19: как у всех карточек настроек (SettingsCard — 16), было 14
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock { Text = T("Редактирование накладных закупок", "Сатып алуу накладнойлорун оңдоо", "Editing purchase invoices", "Alım faturalarını düzenleme", "Xarid yuk xatlarini tahrirlash"), Classes = { "SettingsCardTitle" }, FontSize = 14 });
+        stack.Children.Add(new ThemedText("NurFontBody") { Text = T("Редактирование накладных закупок", "Сатып алуу накладнойлорун оңдоо", "Editing purchase invoices", "Alım faturalarını düzenleme", "Xarid yuk xatlarini tahrirlash"), Classes = { "SettingsCardTitle" } });
         stack.Children.Add(Hint(T("Правка: всегда открыта. Владелец может исправить количество в проведённой накладной в любое время (Закупки → приход → «Изменить»), без ограничения по сроку.",
             "Оңдоо: дайыма ачык. Ээси өткөрүлгөн накладнойдогу санды каалаган убакта оңдой алат (Сатып алуулар → кирүү → «Өзгөртүү»), мөөнөт чектөөсүз.",
             "Editing: always open. The owner can correct the quantity in a posted invoice at any time (Purchases → receipt → “Edit”), with no time limit.",

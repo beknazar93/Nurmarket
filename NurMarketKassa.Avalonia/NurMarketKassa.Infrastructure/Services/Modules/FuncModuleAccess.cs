@@ -62,6 +62,9 @@ public static class FuncModuleAccess
         var item = func?.Item(moduleId);
         if (item is not null && !item.MeetsMinAppVersion(app))
             return false;
+        // 2026-12-19 (аудит тарифов): срок модуля по users/func-modules/ вышел — модуль закрыт, даже если company/modules ещё отдаёт его включённым без trial_until.
+        if (item is { Until: { } itemUntil } && !NotExpired(itemUntil, today))
+            return false;
         // 2026-12-11 (решения владельца 11.12): на «Старте», «Мини» и «Своё» льгота «по старым условиям» не действует, а на «Старте» ещё и «бесплатно» с сервера (free_on_plan, default) — см. StartPlanPolicy.
         var ignored = item is not null && StartPlanPolicy.IsIgnored(item, ignoreLegacy, ignoreServerFree);
         if (item is not null && item.Enabled && !ignored && NotExpired(item.Until, today) && (!explicitOnly || item.Source is "added" or "purchased" or "trial"))

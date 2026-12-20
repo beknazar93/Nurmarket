@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -144,7 +145,7 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
 
     private Control StandaloneHeader()
     {
-        var title = new TextBlock { Text = TitleText, FontSize = 20, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var title = new ThemedText("NurFontTitle") { Text = TitleText, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         var excel = Touch(UiKit.Ghost(this, Tr.T("Выгрузить в Excel", "Excel'ге чыгаруу", "Export to Excel", "Excel'e aktar", "Excel'ga chiqarish")));
         excel.Name = "ExcelButton";
@@ -263,14 +264,18 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
 
     // ── Загрузка ──
 
-    public void ReloadNow() => _ = LoadAsync();
+    /// <summary>«Обновить» — перечитать список чеков с сервера (2026-12-19: готовый список иначе берётся из памяти на 10 минут).</summary>
+    public void ReloadNow() => LoadAsync(fresh: true).FireAndForget("Скидки: обновить");
+
+    /// <summary>Повтор чтения составов: список чеков берётся из памяти, составы прочитанных тоже — дочитываются только остальные.</summary>
+    private void RetryLines() => LoadAsync().FireAndForget("Скидки: дочитать составы");
 
     public DateTime? RefreshOnShow()
     {
         if (_loading || DateTime.UtcNow - _loadedUtc <= TimeSpan.FromSeconds(60))
             return null;
         var dataAt = _loadedUtc.ToLocalTime();
-        _ = LoadAsync();
+        LoadAsync(fresh: true).FireAndForget("Скидки: обновить при показе");
         return dataAt;
     }
 
@@ -290,7 +295,7 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
 
     public DiscountReport.View? CurrentView => _data is null ? null : BuildView(_data);
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool fresh = false)
     {
         if (_preview)
         {
@@ -310,9 +315,9 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
             "Fiş listesi NurCRM sunucusundan yükleniyor…", "Cheklar ro'yxati NurCRM serveridan yuklanmoqda…");
         try
         {
-            var list = await DiscountReport.LoadReceiptsAsync(
+            var list = await DiscountReport.LoadReceiptsCachedAsync(
                 async (page, ct) => await App.SalesApi.PosSalesListAsync(page, DiscountReport.ListPageSize, null, ct, dateFrom: from, dateToExclusive: to.AddDays(1)).ConfigureAwait(false),
-                from, to, cts.Token).ConfigureAwait(true);
+                from, to, cts.Token, fresh).ConfigureAwait(true);
             if (!ReferenceEquals(cts, _cts))
                 return;
             _data = new Data(list.Receipts, list.Checked, list.Truncated, from, to, null);
@@ -470,13 +475,8 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
         return tiles;
     }
 
-    private static string TruncatedText()
-    {
-        var n = DiscountReport.MaxListPages * DiscountReport.ListPageSize;
-        return Tr.T($"Показано не всё: чеков за период больше {n} — посчитаны не все. Выберите период короче.", $"Баары көрсөтүлгөн жок: мезгилдеги чектер {n}дөн ашык — баары эсептелген жок. Мезгилди кыскартыңыз.",
-            $"Not everything is shown: more than {n} receipts in the period — not all were counted. Choose a shorter period.", $"Hepsi gösterilmiyor: dönemde {n} fişten fazla — hepsi sayılmadı. Daha kısa dönem seçin.",
-            $"Hammasi ko'rsatilmagan: davrda {n} tadan ko'p chek — hammasi hisoblanmadi. Qisqaroq davr tanlang.");
-    }
+    // 2026-12-19: явная надпись «показаны первые N чеков» (5 языков, общий текст отчётов владельца) вместо «чеков больше N».
+    private static string TruncatedText() => SalesListPager.TruncatedNote(DiscountReport.MaxListPages * DiscountReport.ListPageSize);
 
     private static string UnreadReason(DiscountReport.LinesLoad load) =>
         load.Cancelled ? Tr.T("Чтение отменено.", "Окуу токтотулду.", "Reading was cancelled.", "Okuma iptal edildi.", "O'qish bekor qilindi.")
@@ -498,7 +498,7 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
         var retry = Touch(UiKit.Ghost(this, StateBlock.RetryText));
         retry.Name = "RetryLinesButton";
         retry.HorizontalAlignment = HorizontalAlignment.Left;
-        retry.Click += (_, _) => ReloadNow(); // прочитанные чеки берутся из памяти — дочитываются только остальные
+        retry.Click += (_, _) => RetryLines(); // прочитанные чеки берутся из памяти — дочитываются только остальные
         return new StackPanel { Spacing = 6, Children = { text, retry } };
     }
 
@@ -559,9 +559,9 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
         };
         for (var i = 0; i < heads.Length; i++)
         {
-            var t = new TextBlock
+            var t = new ThemedText("NurFontCaption")
             {
-                Text = heads[i], FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Bottom,
+                Text = heads[i], FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Bottom,
                 TextAlignment = i is 2 or 3 ? TextAlignment.Right : TextAlignment.Left,
                 Margin = new Thickness(0, 0, i < 4 ? Gap : 0, 0),
             };

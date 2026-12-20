@@ -15,7 +15,7 @@ public static class CompanyScopedSettings
     /// интерфейса (до загрузки облачных настроек экран входа не должен «прыгать» на русский).</summary>
     private static readonly HashSet<string> Keep = new(StringComparer.Ordinal)
     {
-        "LastLoginEmail", "LastLoginPassword", "LastCatalogUserKey", "LastDataAccountKey", "LastOnlineContactAtUtc",
+        "LastLoginEmail", "LastLoginPassword", "LastCatalogUserKey", "LastDataAccountKey", "LastOnlineContactAtUtc", "LastServerTimeUtc" /* 2026-12-19: время сервера — свойство этого ПК (защита от перевода часов) */,
         "LastUpdateCheckUtc", "AppliedPublishDefaultsVersion", "LastSeenAppVersion", "UpdateTesterCode", "LanDeviceId",
         "Autostart", "Fullscreen", "TrueFullscreen", "LowPerformanceMode", "UiScalePercent", "CompactLayoutMode",
         "TouchQuestionState", // 2026-12-02: ответ на «Это сенсорный экран?» — свойство этого ПК

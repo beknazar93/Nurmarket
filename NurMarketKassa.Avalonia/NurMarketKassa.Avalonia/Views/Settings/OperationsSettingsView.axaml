@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sec="using:NurMarketKassa.AvaloniaHost.Views.Controls"
              xmlns:models="using:NurMarketKassa.Models"
@@ -39,7 +39,7 @@
         <!-- Шапка -->
         <Border Classes="SettingsHeaderCard" HorizontalAlignment="Stretch">
           <StackPanel Orientation="Horizontal" Spacing="12">
-            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource BrushAccentSoft}" VerticalAlignment="Center">
+            <Border Width="40" Height="40" CornerRadius="{DynamicResource NurRadiusControl}" Background="{DynamicResource BrushAccentSoft}" VerticalAlignment="Center">
               <TextBlock Text="&#xE825;" FontFamily="Segoe MDL2 Assets" FontSize="18"
                          Foreground="{DynamicResource BrushText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
@@ -54,21 +54,21 @@
              услуги — каталог открывается на услугах. Тексты — в коде (RefreshSphereUi). -->
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="SphereTitle" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock x:Name="SphereTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <TextBlock x:Name="SphereHint" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
             <!-- 2026-11-08, владелец: «Вид магазина меняется только через техподдержку» — плашка с замком над серыми кнопками
                  (MarketSphereLock). Тексты — в коде (RefreshSphereUi). -->
             <Border x:Name="SphereLockBanner" Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}"
-                    BorderThickness="1" CornerRadius="10" Padding="12,10">
+                    BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10">
               <Grid ColumnDefinitions="Auto,*">
-                <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="16" Margin="0,1,10,0" VerticalAlignment="Top"
+                <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontSubtitle}" Margin="0,1,10,0" VerticalAlignment="Top"
                            Foreground="{DynamicResource BrushTextSoft}"/>
                 <StackPanel Grid.Column="1" Spacing="6">
                   <TextBlock x:Name="SphereLockText" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
-                  <TextBlock x:Name="SphereCurrentText" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
+                  <TextBlock x:Name="SphereCurrentText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
                   <WrapPanel x:Name="SphereSupportRow" Orientation="Horizontal">
                     <Button x:Name="SphereSupportButton" Classes="btn-secondary" Margin="0,0,10,0" Click="SphereSupport_Click"/>
-                    <SelectableTextBlock x:Name="SphereSupportPhone" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
+                    <SelectableTextBlock x:Name="SphereSupportPhone" FontSize="{DynamicResource NurFontCaption}" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
                   </WrapPanel>
                 </StackPanel>
               </Grid>
@@ -78,7 +78,7 @@
               <RadioButton x:Name="SphereClothingRadio" GroupName="MarketSphere" Classes="DatePill SphereLockable" Margin="0,0,8,8" Click="Sphere_Click"/>
               <RadioButton x:Name="SphereServicesRadio" GroupName="MarketSphere" Classes="DatePill SphereLockable" Margin="0,0,8,8" Click="Sphere_Click"/>
             </WrapPanel>
-            <TextBlock x:Name="SphereDescription" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
+            <TextBlock x:Name="SphereDescription" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
             <!-- 2026-11-12 (ХМ14, ТЗ хозмаг): размер магазина «Хозтовары» (хозмаг у дома / строительный маркет), галочка «скан коробки» и
                  «что изменится». Видно только при сфере hardware. Размер — не смена сферы: замок вида магазина его не блокирует. Тексты — в коде. -->
             <StackPanel x:Name="HardwarePanel" Spacing="8" IsVisible="False">
@@ -93,7 +93,7 @@
                 <CheckBox Grid.Column="1" x:Name="HardwarePackScanCheck" Classes="ToggleSwitch" VerticalAlignment="Center" IsCheckedChanged="HardwarePackScan_Changed"/>
               </Grid>
               <Button x:Name="HardwareNormsButton" Classes="btn-secondary" HorizontalAlignment="Left" Click="HardwareNorms_Click"/>
-              <TextBlock x:Name="HardwareChangesText" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+              <TextBlock x:Name="HardwareChangesText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
             <!-- 2026-11-20: сфера «Базар» — режим «Розница / Опт» (SphereSettings, раздел bazaar). Только каркас: функции режимов делаются отдельной работой. Режим — не смена сферы: замок вида магазина его не блокирует. -->
             <StackPanel x:Name="BazaarPanel" Spacing="8" IsVisible="False">
@@ -114,7 +114,7 @@
              CloseShiftDialog). Тексты — в коде (RefreshShiftCloseUi). -->
         <Border x:Name="ShiftCloseCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock x:Name="ShiftCloseTitle" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock x:Name="ShiftCloseTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <CheckBox x:Name="BlindCashCountCheck" Classes="ToggleSwitch" IsCheckedChanged="BlindCashCount_Changed"/>
             <TextBlock x:Name="BlindCashCountDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
             <!-- 2026-11-28 (владелец): автозакрытие смены в 23:59 — только сфера «Продуктовый» (UserPreferences.ShiftAutoCloseMidnight, MidnightShiftRule). Тексты — в коде (RefreshShiftCloseUi). -->
@@ -128,7 +128,7 @@
         <!-- 2026-12-06 (ТЗ «Склад лучше UMAG», волна 1): «Ревизия вслепую» (UserPreferences.RevisionBlind, WarehouseWindow.Revision*.cs, RevisionBlindRules). Тексты — в коде (RefreshShiftCloseUi). -->
         <Border x:Name="RevisionBlindCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock x:Name="RevisionBlindTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
+            <TextBlock x:Name="RevisionBlindTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"/>
             <CheckBox x:Name="RevisionBlindCheck" Classes="ToggleSwitch" IsCheckedChanged="RevisionBlind_Changed"/>
             <TextBlock x:Name="RevisionBlindDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
           </StackPanel>
@@ -137,7 +137,7 @@
         <!-- 2026-11-08 (запрос владельца): автоотметка сотрудника в табеле (UserPreferences.StaffAutoMarkMode, StaffAutoMark). Тексты — в коде (RefreshAutoMarkUi). -->
         <Border x:Name="AutoMarkCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock x:Name="AutoMarkTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
+            <TextBlock x:Name="AutoMarkTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"/>
             <ComboBox x:Name="AutoMarkCombo" Classes="TouchComboBox" HorizontalAlignment="Left" MinWidth="280" SelectionChanged="AutoMark_Changed"/>
             <TextBlock x:Name="AutoMarkDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
           </StackPanel>
@@ -148,7 +148,7 @@
              «Удалено из чека» пишется всегда. Тексты — в коде (RefreshCartRemovalUi). -->
         <Border x:Name="CartRemovalCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock x:Name="CartRemovalTitle" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock x:Name="CartRemovalTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <CheckBox x:Name="AskRemovalReasonCheck" Classes="ToggleSwitch" IsCheckedChanged="AskRemovalReason_Changed"/>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock x:Name="RemovalThresholdLabel" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
@@ -192,7 +192,7 @@
              карточка «Оплата долга» (DebtPaymentSettingsCard) вставляется следом из кода — всё про долги в «Операциях». -->
         <Border x:Name="DebtSaleCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="8">
-            <TextBlock x:Name="DebtSaleTitle" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock x:Name="DebtSaleTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
               <!-- 2026-10-03, клиент: «предоплата куда падает? Надо выбор, как он даёт предоплату; включать в настройках». -->
               <!-- 2026-12-01: выбор способа предоплаты долга теперь всегда виден в окне оплаты — строка настройки скрыта (код ссылается на галочку, поэтому не удалена). -->
               <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0" IsVisible="False">
@@ -221,7 +221,7 @@
         <!-- Телеграм-бот владельца. 2026-10-05: на «Старте» — только если куплен в Маркетплейсе (TelegramCard, код). -->
         <Border x:Name="TelegramCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock Text="{DynamicResource loc.settings.telegram.title}" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock Text="{DynamicResource loc.settings.telegram.title}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"
                        Text="{DynamicResource loc.settings.telegram.desc}"/>
 
@@ -276,7 +276,7 @@
              (OperationsSettingsView.DetachAiCards → AiSettingsView). Поля и обработчики те же, их имена не менялись. -->
         <Border x:Name="AiKeysCard" Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="AiKeysCardTitle" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock x:Name="AiKeysCardTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <!-- 2026-09-30, «добавь ИИ, чтобы бот отвечал и общался»: бесплатный ключ Google Gemini.
                  Есть ключ — на разговорные вопросы отвечает нейросеть (TelegramAiChat). -->
             <!-- 2026-10-05: ключи ИИ — только на «Стандарте» (TariffGate.CanUseAi), на «Старте» — строка о тарифе. -->
@@ -330,7 +330,7 @@
              и внутри одного компьютера. Тексты — в коде (RefreshLanUi). -->
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="LanTitle" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock x:Name="LanTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <TextBlock x:Name="LanDesc" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
             <CheckBox x:Name="LanEnabledCheck" Classes="ToggleSwitch" IsCheckedChanged="LanEnabled_Changed"/>
             <TextBlock x:Name="LanCodeLabel" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
@@ -342,7 +342,7 @@
                       Click="LanNewCode_Click"/>
             </Grid>
             <TextBlock x:Name="LanFirewallHint" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushWarning}"/>
-            <TextBlock x:Name="LanStatusText" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
+            <TextBlock x:Name="LanStatusText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
           </StackPanel>
         </Border>
 
@@ -360,7 +360,7 @@
                        Foreground="{DynamicResource BrushWarning}"
                        Text="{DynamicResource loc.settings.dynamicQr.warning}"/>
             <!-- 2026-11-26 (отчёт «Конкуренты», п. 1): какие из загруженных QR банков подходят для QR с суммой (самопроверка), текст — в коде (RefreshDynamicQrStatus) -->
-            <TextBlock x:Name="DynamicQrStatusText" x:FieldModifier="public" FontSize="12.5" TextWrapping="Wrap"
+            <TextBlock x:Name="DynamicQrStatusText" x:FieldModifier="public" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                        Foreground="{DynamicResource BrushText}"/>
           </StackPanel>
         </Border>
@@ -385,7 +385,7 @@
                   <Button Grid.Column="0" Tag="{Binding}" Click="ChangeLogo_Click"
                           Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0"
                           ToolTip.Tip="{DynamicResource posSettings.operations.addBank}">
-                    <Border Width="48" Height="48" CornerRadius="10"
+                    <Border Width="48" Height="48" CornerRadius="{DynamicResource NurRadiusControl}"
                             Background="{DynamicResource BrushPanelSoft}"
                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                       <Panel>
@@ -478,7 +478,7 @@
         <Border Classes="SettingsCard" Padding="16" Margin="0,6,0,0"
                 x:Name="LoyaltyCard" x:FieldModifier="public">
           <StackPanel Spacing="10">
-            <TextBlock Text="{DynamicResource posSettings.operations.loyaltyTitle}" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock Text="{DynamicResource posSettings.operations.loyaltyTitle}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <Grid ColumnDefinitions="Auto,12,110">
               <TextBlock Grid.Column="0"
                          Text="{DynamicResource posSettings.operations.loyaltyEarnPercent}"

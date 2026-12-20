@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -24,7 +25,7 @@ public sealed class ClientsImportWindow : Window
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
     private readonly TextBlock _status = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
-    private readonly TextBlock _debtNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _debtNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly StackPanel _rows = new() { Spacing = 0 };
     private readonly ScrollViewer _scroll;
     private readonly Button _pick, _paste, _go;
@@ -234,9 +235,9 @@ public sealed class ClientsImportWindow : Window
         foreach (var r in plan.Rows.Take(300))
         {
             var state = r.Problem ?? (r.Done ? T("заведён", "түзүлдү", "created", "oluşturuldu", "yaratildi") : r.AlreadyExists ? T("уже есть — пропущу", "бар — өткөрөм", "exists — will skip", "var — atlanacak", "bor — o'tkazaman") : "✓");
-            var line = new TextBlock
+            var line = new ThemedText("NurFontCaption")
             {
-                FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2),
+                TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2),
                 Text = $"{r.FileRow}. {r.Name} · {r.Phone}" + (r.Address.Length > 0 ? " · " + r.Address : "") + (r.Debt > 0 ? $" · {T("долг", "карыз", "debt", "borç", "qarz")} {r.Debt:0.##}" : "") + " — " + state,
             };
             line.Bind(TextBlock.ForegroundProperty, line.GetResourceObservable(r.Problem is not null ? "BrushDanger" : r.AlreadyExists || r.Done ? "BrushTextSoft" : "BrushText"));

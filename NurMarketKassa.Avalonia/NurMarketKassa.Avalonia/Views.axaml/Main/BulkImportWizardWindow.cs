@@ -17,6 +17,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NurMarketKassa.AvaloniaHost.Services; // 2026-10-29: PosDialogs (без этого сборка падала)
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Models;
@@ -111,8 +112,8 @@ public sealed partial class BulkImportWizardWindow : Window
     private CancellationTokenSource? _cts;
 
     private readonly Button _pickFile, _paste, _tplXlsx, _tplCsv, _oldImport;
-    private readonly TextBlock _fileInfo = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _fileWarn = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _fileInfo = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _fileWarn = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Border _mapPanel = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1) };
     private readonly WrapPanel _mapWrap = new() { Orientation = Orientation.Horizontal };
     private readonly Dictionary<ProductImportField, ColumnChoice> _choices = new();
@@ -134,7 +135,7 @@ public sealed partial class BulkImportWizardWindow : Window
     private readonly WrapPanel _errGroups = new() { Orientation = Orientation.Horizontal, IsVisible = false };
     private readonly Border _hintPanel = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1) };
     private readonly Button _hintToggle;
-    private readonly TextBlock _modeNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _modeNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private Avalonia.Threading.DispatcherTimer? _recheckTimer;
     private string? _errorGroup;
     private string _searchText = "";
@@ -144,7 +145,7 @@ public sealed partial class BulkImportWizardWindow : Window
     private readonly WrapPanel _tiles = new() { Orientation = Orientation.Horizontal, IsVisible = false };
     private readonly Dictionary<Filter, Button> _tileButtons = new();
     private readonly Border _opsPanel = new() { IsVisible = false, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1) };
-    private readonly TextBlock _opsInfo = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _opsInfo = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly DataGrid _grid = new();
     private readonly TextBlock _summary = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
     private readonly Button _errorsBtn, _loadBtn, _mapToggle, _opsToggle;

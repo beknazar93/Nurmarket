@@ -126,8 +126,20 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   List<StaffTask>? _all;
   Map<String, StaffPerson> _people = {};
   TaskFilter _filter = TaskFilter.all;
-  bool _failed = false;
-  bool _busy = false;
+  // 2026-12-19 (аудит 19.12, оптимизация): флаги — ValueNotifier; экран перерисовывается через ListenableBuilder, а не setState.
+  final _failedSel = ValueNotifier<bool>(false);
+  bool get _failed => _failedSel.value;
+  set _failed(bool v) => _failedSel.value = v;
+  final _busySel = ValueNotifier<bool>(false);
+  bool get _busy => _busySel.value;
+  set _busy(bool v) => _busySel.value = v;
+
+  @override
+  void dispose() {
+    _failedSel.dispose();
+    _busySel.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -136,7 +148,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   Future<void> _load({bool force = false}) async {
-    setState(() => _failed = false);
+    _failed = false;
     try {
       final tasks = await ref.read(tasksRepoProvider).list(force: force);
       List<StaffPerson> people = const [];
@@ -151,21 +163,21 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         _people = {for (final p in people) p.id: p};
       });
     } on ApiException {
-      if (mounted) setState(() => _failed = _all == null);
+      if (mounted) _failed = _all == null;
       if (mounted && _all != null) toast(context, context.l.stfLoadFail, error: true);
     }
   }
 
   Future<void> _run(Future<void> Function() f) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    _busy = true;
     try {
       await f();
       await _load(force: true);
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
@@ -232,7 +244,12 @@ builder: (_) => _PeoplePicker(people: _people.values.where((p) => p.active || p.
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_failedSel, _busySel]),
+    builder: (context, child) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final l = context.l;
     final p = context.pal;
     final me = ref.watch(sessionProvider)?.userId ?? '';
@@ -401,7 +418,16 @@ class _TaskFormState extends State<_TaskForm> {
   DateTime? _due;
   DateTime? _remind;
   bool _urgent = false;
-  String? _err;
+  // 2026-12-19 (аудит 19.12, оптимизация): текст ошибки формы — ValueNotifier; перерисовывается только строка ошибки.
+  final _errSel = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    _errSel.dispose();
+    _title.dispose(); // 2026-12-18 (аудит): утечка контроллеров формы задачи
+    _note.dispose();
+    super.dispose();
+  }
 
   Future<void> _pickDue() async {
     final d = await showDatePicker(
@@ -427,8 +453,14 @@ class _TaskFormState extends State<_TaskForm> {
 
   void _submit() {
     final l = context.l;
-    if (_title.text.trim().isEmpty) return setState(() => _err = l.stfNeedTitle);
-    if (_who == null) return setState(() => _err = l.stfNeedAssignee);
+    if (_title.text.trim().isEmpty) {
+      _errSel.value = l.stfNeedTitle;
+      return;
+    }
+    if (_who == null) {
+      _errSel.value = l.stfNeedAssignee;
+      return;
+    }
     Navigator.pop(
       context,
       StaffTask(
@@ -494,7 +526,10 @@ class _TaskFormState extends State<_TaskForm> {
               value: _urgent,
               onChanged: (v) => setState(() => _urgent = v),
             ),
-            if (_err != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_err!, style: TextStyle(color: p.danger))),
+            ValueListenableBuilder<String?>(
+              valueListenable: _errSel,
+              builder: (context, err, child) => err == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(err, style: TextStyle(color: p.danger))),
+            ),
             FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(T.ctaHeight)), onPressed: _submit, child: Text(l.stfCreate)),
           ],
         ),
@@ -515,8 +550,20 @@ class MyTasksScreen extends ConsumerStatefulWidget {
 
 class _MyTasksScreenState extends ConsumerState<MyTasksScreen> {
   List<StaffTask>? _mine;
-  bool _failed = false;
-  bool _busy = false;
+  // 2026-12-19 (аудит 19.12, оптимизация): флаги — ValueNotifier; экран перерисовывается через ListenableBuilder, а не setState.
+  final _failedSel = ValueNotifier<bool>(false);
+  bool get _failed => _failedSel.value;
+  set _failed(bool v) => _failedSel.value = v;
+  final _busySel = ValueNotifier<bool>(false);
+  bool get _busy => _busySel.value;
+  set _busy(bool v) => _busySel.value = v;
+
+  @override
+  void dispose() {
+    _failedSel.dispose();
+    _busySel.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -535,14 +582,14 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> {
         });
       }
     } on ApiException {
-      if (mounted) setState(() => _failed = _mine == null);
+      if (mounted) _failed = _mine == null;
     }
   }
 
   /// Исполнитель меняет только статус своей задачи (Б-62: остальное — 403).
   Future<void> _set(StaffTask t, TaskState st) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    _busy = true;
     try {
       await ref.read(tasksRepoProvider).update(t.copyWith(status: st), statusOnly: true);
       ref.invalidate(myTasksProvider);
@@ -550,12 +597,17 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> {
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message, error: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_failedSel, _busySel]),
+    builder: (context, child) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final l = context.l;
     final p = context.pal;
     final s = ref.watch(sessionProvider);

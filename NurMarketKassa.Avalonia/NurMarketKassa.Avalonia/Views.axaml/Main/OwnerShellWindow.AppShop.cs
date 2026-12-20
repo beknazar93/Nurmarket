@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -46,7 +47,7 @@ public partial class OwnerShellWindow
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            var title = new TextBlock { Text = "★ " + AppShopWindow.FreeNote, FontSize = 16, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+            var title = new ThemedText("NurFontSubtitle") { Text = "★ " + AppShopWindow.FreeNote, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
             title.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushText"));
             var hint = new TextBlock
             {

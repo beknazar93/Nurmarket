@@ -30,7 +30,7 @@
       <ScrollViewer MaxHeight="360" Margin="0,0,0,24">
         <TextBlock x:Name="BodyText"
                    TextWrapping="Wrap"
-                   FontSize="14"
+                   FontSize="{DynamicResource NurFontBody}"
                    Foreground="{DynamicResource BrushTextSoft}"
                    HorizontalAlignment="Center"
                    TextAlignment="Center"/>
@@ -46,7 +46,7 @@
               Foreground="{DynamicResource BrushAccentForeground}"
               FontWeight="SemiBold"
               FontSize="15"
-              CornerRadius="10"
+              CornerRadius="{DynamicResource NurRadiusControl}"
               Cursor="Hand"
               Click="Ok_Click"/>
 

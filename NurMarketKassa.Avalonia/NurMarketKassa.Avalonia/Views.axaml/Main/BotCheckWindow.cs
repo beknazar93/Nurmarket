@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using static NurMarketKassa.AvaloniaHost.Views.BotSellerUi;
@@ -17,7 +18,7 @@ public sealed class BotCheckWindow : Window
     private readonly TextBox _question = new() { MaxLength = 500, Watermark = T("Вопрос покупателя", "Сатып алуучунун суроосу", "Customer's question", "Müşterinin sorusu", "Xaridorning savoli") };
     private readonly Button _ask = Btn(T("Спросить", "Суроо", "Ask", "Sor", "So'rash"), primary: true);
     private readonly TextBlock _answer = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _notes = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _notes = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private bool _busy;
 
     public BotCheckWindow() : this(Api())

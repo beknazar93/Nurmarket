@@ -22,7 +22,7 @@
     </Grid>
 
     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-      <Border x:Name="ColorSwatch" Width="42" Height="42" CornerRadius="8"
+      <Border x:Name="ColorSwatch" Width="42" Height="42" CornerRadius="{DynamicResource NurRadiusItem}"
               BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"/>
       <TextBox x:Name="HexBox" Width="160" Height="42" VerticalContentAlignment="Center"
                Watermark="#FF6B00" MaxLength="9" TextChanged="HexBox_TextChanged"/>

@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -209,7 +210,7 @@ public sealed class SizesReportWindow : Window
         Use(card, Border.BorderBrushProperty, "BrushBorder");
         Use(card, Border.CornerRadiusProperty, "SettingsCardRadius");
         var stack = new StackPanel { Spacing = 6 };
-        var head = new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 4) };
+        var head = new ThemedText("NurFontSubtitle") { Text = title, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 4) };
         Use(head, TextBlock.ForegroundProperty, "BrushText");
         stack.Children.Add(head);
         stack.Children.Add(Row(firstHeader, Tr.T("Продано", "Сатылды", "Sold", "Satılan", "Sotildi"), Tr.T("Выручка", "Түшүү", "Revenue", "Ciro", "Tushum"),

@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Diagnostics;
 using System.Globalization;
@@ -841,7 +842,7 @@ public sealed partial class ClientDocEditorWindow
 
     private TextBlock Label(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Res(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

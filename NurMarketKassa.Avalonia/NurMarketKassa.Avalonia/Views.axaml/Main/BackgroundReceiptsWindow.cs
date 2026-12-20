@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.ViewModels;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -65,7 +66,7 @@ public sealed class BackgroundReceiptsWindow : Window
 
     private readonly Dictionary<string, Row> _rows = new();
     private readonly StackPanel _list = new() { Spacing = 10 };
-    private readonly TextBlock _empty = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 24) };
+    private readonly TextBlock _empty = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 24) };
     private readonly TextBlock _closedNote = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly ModalShell _shell;
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };

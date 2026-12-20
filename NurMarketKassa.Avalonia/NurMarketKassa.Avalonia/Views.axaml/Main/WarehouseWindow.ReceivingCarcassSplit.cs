@@ -73,10 +73,11 @@ public partial class WarehouseWindow
         var on = CarcassYieldFeature.IsAvailable;
         split.IsVisible = on;
         var tagged = _viewModel.ReceivingLines.Where(l => l.CarcassSplit is not null).ToList();
+        // 2026-12-18: в названии кнопки — номер и вид («Туша №3 · Корова»); длинное название туши в узкую панель не кладём (оно в окне разделения и в списке туш)
+        var head = tagged.Count == 0 ? "" : CarcassTexts.Title(tagged[0].CarcassSplit!.Number, tagged[0].CarcassSplit!.Kind, tagged[0].CarcassSplit!.KindText, "");
         var text = tagged.Count == 0
             ? Tr.T("Туша", "Союш", "Carcass", "Karkas", "Tusha")
-            : Tr.T($"{CarcassTexts.Title(tagged[0].CarcassSplit!.Number)} · категорий: {tagged.Count}", $"{CarcassTexts.Title(tagged[0].CarcassSplit!.Number)} · категория: {tagged.Count}",
-                $"{CarcassTexts.Title(tagged[0].CarcassSplit!.Number)} · categories: {tagged.Count}", $"{CarcassTexts.Title(tagged[0].CarcassSplit!.Number)} · kategori: {tagged.Count}", $"{CarcassTexts.Title(tagged[0].CarcassSplit!.Number)} · kategoriya: {tagged.Count}");
+            : Tr.T($"{head} · категорий: {tagged.Count}", $"{head} · категория: {tagged.Count}", $"{head} · categories: {tagged.Count}", $"{head} · kategori: {tagged.Count}", $"{head} · kategoriya: {tagged.Count}");
         split.Content = text;
         Avalonia.Automation.AutomationProperties.SetName(split, text);
     }

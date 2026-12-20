@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Application;
 using NurMarketKassa.Services;
@@ -25,7 +26,7 @@ public sealed partial class AiAdvisorWindow
         Use(_sidebar, Border.BorderBrushProperty, "BrushBorder");
         _sidebar.Padding = new Thickness(12, 12);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 6) };
-        var label = new TextBlock { Text = T("История разговоров", "Маектердин тарыхы", "Chat history", "Sohbet geçmişi", "Suhbatlar tarixi"), FontSize = 14, FontWeight = FontWeight.Bold, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var label = new ThemedText("NurFontBody") { Text = T("История разговоров", "Маектердин тарыхы", "Chat history", "Sohbet geçmişi", "Suhbatlar tarixi"), FontWeight = FontWeight.Bold, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         Use(label, TextBlock.ForegroundProperty, "BrushText");
         head.Children.Add(label);
         var close = RoundButton(new TextBlock { Text = "✕", FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, accent: false);
@@ -188,7 +189,7 @@ public sealed partial class AiAdvisorWindow
         };
         Use(hello, TextBlock.ForegroundProperty, "BrushText");
         panel.Children.Add(hello);
-        var intro = new TextBlock
+        var intro = new ThemedText("NurFontBody")
         {
             // 2026-10-21 («дизайн 10»): вступление — одна-две строки (было 3–4).
             Text = T("Отвечаю по цифрам вашего магазина и показываю, откуда они. Можно голосом — 🎤 или «Разговор».",
@@ -196,7 +197,7 @@ public sealed partial class AiAdvisorWindow
                 "I answer from your shop's numbers and show where they come from. Voice works too — 🎤 or “Talk”.",
                 "Mağazanızın rakamlarıyla yanıtlar ve kaynağını gösteririm. Sesle de olur — 🎤 veya «Sohbet».",
                 "Do'koningiz raqamlari bo'yicha javob beraman va manbasini ko'rsataman. Ovoz bilan ham — 🎤 yoki «Suhbat»."),
-            FontSize = 14, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, MaxWidth = 620,
+            TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, MaxWidth = 620,
         };
         // 2026-10-30: голос выключен тумблерами — про микрофон и «Разговор» в приветствии не пишем.
         if (!Cap("voice.ask") && !Cap("voice.live") && intro.Text is { } introText)
@@ -616,12 +617,12 @@ public sealed partial class AiAdvisorWindow
         var title = new TextBlock { Text = T("Напомнить о долге в WhatsApp", "WhatsApp'та карызды эскертүү", "Debt reminder on WhatsApp", "WhatsApp'tan borç hatırlatma", "WhatsApp'da qarzni eslatish"),
             FontWeight = FontWeight.Bold, FontSize = 14.5 };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var hint = new TextBlock { Text = T("Откроется чат с готовым текстом — проверьте и нажмите «Отправить» в WhatsApp.",
+        var hint = new ThemedText("NurFontCaption") { Text = T("Откроется чат с готовым текстом — проверьте и нажмите «Отправить» в WhatsApp.",
                 "Даяр текст менен чат ачылат — текшерип, WhatsApp'та «Жөнөтүү» басыңыз.",
                 "A chat opens with the message ready — check it and press Send in WhatsApp.",
                 "Hazır metinle sohbet açılır — kontrol edip WhatsApp'ta Gönder'e basın.",
                 "Tayyor matn bilan chat ochiladi — tekshirib, WhatsApp'da «Yuborish»ni bosing."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+            TextWrapping = TextWrapping.Wrap };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
         var rows = new StackPanel { Spacing = 6 };
         var withPhone = debtors.Where(d => WhatsAppDigits(d.Phone) is not null).ToList();
@@ -1281,7 +1282,7 @@ public sealed partial class AiAdvisorWindow
             more.Click += async (_, _) => await PickPhotoAsync().ConfigureAwait(true);
             _attachRow.Children.Add(more);
         }
-        var label = new TextBlock
+        var label = new ThemedText("NurFontCaption")
         {
             // 2026-11-06 (жалоба «Орук маркет»): подсказка больше не обещает «наценку не меньше 20 %» — цену продажи программа сама не придумывает.
             Text = T("Напишите, что сделать (или просто отправьте: накладная, наценка 25 % — если нужна)",
@@ -1289,7 +1290,7 @@ public sealed partial class AiAdvisorWindow
                 "Type what to do (or just send: invoice, markup 25% — if needed)",
                 "Ne yapılacağını yazın (veya sadece gönderin: fatura, gerekirse kâr payı %25)",
                 "Nima qilishni yozing (yoki shunchaki yuboring: yuk xati, kerak bo'lsa ustama 25 %)"),
-            VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(6, 0, 0, 0),
         };
         Use(label, TextBlock.ForegroundProperty, "BrushTextSoft");
         _attachRow.Children.Add(label);

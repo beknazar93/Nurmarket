@@ -587,7 +587,9 @@ public partial class WarehouseWindow
         }
 
         // 2026-12-06 (слепая ревизия): кассиру — только «посчитано / не посчитано» и «Передать на проверку»; расхождения и «Применить» — после PIN владельца или бейджа старшего.
-        if (RevisionBlindNow)
+        // 2026-12-19 (ответ Умара 19.12): сервер inventory/sessions/<id>/apply/ роль НЕ проверяет — «Применить» показываем только владельцу и администратору (или после PIN/бейджа старшего).
+        // Остальным — тот же экран «Передать на проверку» / «Показать расхождения (PIN)», что и у слепой ревизии.
+        if (RevisionBlindNow || !RevisionCanApply())
         {
             var blindDialog = new RevisionBlindFinishDialog(s.GetTotals());
             await PosDialogHost.ShowAsync(blindDialog, this).ConfigureAwait(true);

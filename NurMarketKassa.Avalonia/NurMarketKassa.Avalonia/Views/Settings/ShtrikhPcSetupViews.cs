@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Core.Domain;
@@ -376,7 +377,7 @@ internal sealed class ShtrikhPcBarcodeCard : Border
     private readonly ComboBox _piecePrefix = new() { Height = 36, Width = 90 };
     private readonly ComboBox _pieceFormat = new() { Height = 36, MinWidth = 200 };
     private readonly TextBlock _example = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 13 };
-    private readonly TextBlock _warn = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 12.5, FontWeight = Avalonia.Media.FontWeight.SemiBold };
+    private readonly TextBlock _warn = new ThemedText("NurFontCaption") { TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontWeight = Avalonia.Media.FontWeight.SemiBold };
     private bool _loading;
 
     public ShtrikhPcBarcodeCard()
@@ -384,11 +385,10 @@ internal sealed class ShtrikhPcBarcodeCard : Border
         Classes.Add("SettingsCard");
         Padding = new Thickness(16); // 2026-11-19: как у всех карточек настроек (SettingsCard — 16), было 14
         var root = new StackPanel { Spacing = 10 };
-        root.Children.Add(new TextBlock
+        root.Children.Add(new ThemedText("NurFontBody")
         {
             Text = Tr.T("Весы «Штрих РС-200»: раскладка этикетки", "«Штрих РС-200» таразасы: этикетка жайгашуусу", "Shtrih RS-200 scale: label layout", "Shtrih RS-200 tartı: etiket düzeni", "Shtrix RS-200 tarozisi: yorliq tartibi"),
             Classes = { "SettingsCardTitle" },
-            FontSize = 14,
         });
         _enabled.Content = Tr.T("Читать этикетки по раскладке РС-200", "Этикеткаларды РС-200 жайгашуусу боюнча окуу", "Read labels by the RS-200 layout", "Etiketleri RS-200 düzenine göre oku", "Yorliqlarni RS-200 tartibi bo‘yicha o‘qish");
         root.Children.Add(_enabled);

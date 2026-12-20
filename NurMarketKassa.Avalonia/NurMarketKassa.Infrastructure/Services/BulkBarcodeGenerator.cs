@@ -135,6 +135,19 @@ public static class BulkBarcodeGenerator
         var pool = new Queue<string>();
         var serverDown = false;
         var left = items.Count;
+        // 2026-12-20 (жалоба «коды повторяют штрихкоды других товаров»): код годится, если он не занят ни в каталоге кассы, ни по записям кода, которые находит скан (GTIN-14/UPC-A/артикул),
+        // не весовой, не выдан недавно и сервер (только чтение) не знает товара с таким кодом — архивного/из другого филиала/заведённого с телефона. Занятый код — в busy и берём следующий.
+        async Task<bool> IsFreeAsync(string code)
+        {
+            if (busy.Contains(code) || BarcodeGenerator.IsUnsafeLocally(code, busy))
+                return false;
+            if (await BarcodeGenerator.IsBusyOnServerAsync(code, ct).ConfigureAwait(false))
+            {
+                busy.Add(code);
+                return false;
+            }
+            return true;
+        }
         async Task<string> NextCodeAsync()
         {
             while (true)
@@ -142,8 +155,11 @@ public static class BulkBarcodeGenerator
                 while (pool.Count > 0)
                 {
                     var next = pool.Dequeue();
-                    if (!busy.Contains(next) && !SafeVariantContains(next))
+                    if (await IsFreeAsync(next).ConfigureAwait(false))
+                    {
+                        BarcodeGenerator.NoteIssued(next);
                         return next;
+                    }
                 }
                 if (serverDown)
                     break;
@@ -159,7 +175,15 @@ public static class BulkBarcodeGenerator
                 if (!any)
                     serverDown = true; // сервер не дал годных кодов — до конца прохода берём запасной путь
             }
-            return BarcodeGenerator.Generate(null, c => busy.Contains(c) || SafeVariantContains(c), note: false); // 2026-11-21: отметку «Без заводского штрихкода» ставим сами, по id (см. ниже)
+            for (var attempt = 0; ; attempt++)
+            {
+                var local = BarcodeGenerator.Generate(null, c => busy.Contains(c) || BarcodeGenerator.IsUnsafeLocally(c, busy), note: false); // 2026-11-21: отметку «Без заводского штрихкода» ставим сами, по id (см. ниже)
+                if (attempt >= 5 || await IsFreeAsync(local).ConfigureAwait(false))
+                {
+                    BarcodeGenerator.NoteIssued(local);
+                    return local;
+                }
+            }
         }
         var batch = new List<string>();
         var marked = new List<string>(); // 2026-11-21: товарам с созданным нами кодом — отметка «Без заводского штрихкода»

@@ -116,7 +116,7 @@ public sealed class SubscriptionLoginGateTests : IDisposable
     [Fact]
     public async Task ExpiredAfterServerCheck_ServerSaysPaid_DoesNotKickOut()
     {
-        UserPreferences.Instance.SubscriptionEndDateRaw = DateTimeOffset.Now.AddDays(-1).ToString("O");
+        UserPreferences.Instance.SubscriptionEndDateRaw = DateTimeOffset.Now.AddDays(-5).ToString("O");
         UseServerAnswer(DateTimeOffset.Now.AddDays(30).ToString("O")); // оплатили — сервер отдаёт новую дату
         var auth = DispatchProxy.Create<IAuthApiService, GateAuthProxy>();
 
@@ -129,7 +129,7 @@ public sealed class SubscriptionLoginGateTests : IDisposable
     [Fact]
     public async Task ExpiredAfterServerCheck_ServerConfirmsExpired_ReturnsStatus()
     {
-        var past = DateTimeOffset.Now.AddDays(-3);
+        var past = DateTimeOffset.Now.AddDays(-6);
         UserPreferences.Instance.SubscriptionEndDateRaw = past.ToString("O");
         UseServerAnswer(past.ToString("O"));
         var auth = DispatchProxy.Create<IAuthApiService, GateAuthProxy>();
@@ -144,7 +144,7 @@ public sealed class SubscriptionLoginGateTests : IDisposable
     [Fact]
     public async Task ExpiredAfterServerCheck_ServerUnreachable_DecidesBySavedDate()
     {
-        UserPreferences.Instance.SubscriptionEndDateRaw = DateTimeOffset.Now.AddDays(-1).ToString("O");
+        UserPreferences.Instance.SubscriptionEndDateRaw = DateTimeOffset.Now.AddDays(-5).ToString("O");
         UseServerAnswer(null);
         GateAuthProxy.ServerFails = true;
         var auth = DispatchProxy.Create<IAuthApiService, GateAuthProxy>();

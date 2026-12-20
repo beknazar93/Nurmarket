@@ -673,6 +673,17 @@ public partial class SimpleKassaView : KassaLayoutBase
             return;
         }
 
+        // 2026-12-20 (ТЗ «Мясной отдел», М1): плитки «Наборы» — первыми на странице «Быстрые товары»; нажатие открывает окно набора. Без модуля плиток нет.
+        if (MeatCounterFeature.IsAvailable && MeatSets.Load().Where(s => s.Lines.Count > 0).ToList() is { Count: > 0 } meatSets)
+        {
+            results.Children.Add(Caption(T("Наборы", "Топтомдор", "Sets", "Setler", "To'plamlar")));
+            results.Children.Add(Tiles(meatSets.Select(s => (Control)Tile(s.Name, () =>
+            {
+                ClosePage();
+                MeatSetLauncher.OpenSetAsync(this, Vm?.Basket, s.Id).FireAndForget("Мясной отдел: набор (простая касса)");
+            }))));
+        }
+
         var groups = Enumerable.Range(1, 12).Select(i => "F" + i).Where(TakenByGroup).ToList();
         if (groups.Count > 0)
         {
@@ -722,6 +733,8 @@ public partial class SimpleKassaView : KassaLayoutBase
             tiles.Add(Tile(line.WholesaleButtonText, () => Leave(wholesale, line)));
         if (line.ShowHaggle && line.HaggleCommand is { } haggle)
             tiles.Add(Tile(T("Торг", "Соодалашуу", "Haggle", "Pazarlık", "Savdolashish"), () => Leave(haggle, line)));
+        if (line.CanPickCarcass && line.CarcassCommand is { } carcass) // 2026-12-19 («Учёт мяса по тушам»): выбор туши для списания
+            tiles.Add(Tile(line.CarcassButtonText, () => Leave(carcass, line)));
         if (line.IsWeight && line.WeighCommand is { } weigh)
             tiles.Add(Tile(T("Взвесить", "Таразага тартуу", "Weigh", "Tart", "Tortish"), () => Leave(weigh, line)));
         if (line.CanChangeVariant && line.ChangeVariantCommand is { } variant)

@@ -346,7 +346,10 @@ public static class ServerCapabilities
                 var d = await api.RequestAsync(HttpMethod.Get, "api/main/capabilities/", null, null, ct).ConfigureAwait(false);
                 var set = Parse(d);
                 Fiscal.FiscalSettings.Apply(d, set, account); // 2026-11-14 (П0-1): блок capabilities.fiscal — режим фискализации компании
-                _plan = (account, PlanInfo.Parse(d)); // 2026-11-20: блок capabilities.plan — тариф (нет плана → null, без падения)
+                var parsedPlan = PlanInfo.Parse(d);
+                _plan = (account, parsedPlan); // 2026-11-20: блок capabilities.plan — тариф (нет плана → null, без падения)
+                if (parsedPlan is not null)
+                    OfflineAuthSessionStore.NoteServerOfflineMaxDays(parsedPlan.OfflineMaxDays); // 2026-12-19: предел работы без интернета по тарифу
                 CompanyModules.NoteCapabilities(d); // 2026-11-21: блок capabilities.modules {profile, version, enabled} — версия изменилась, модули перечитываются
                 ClientVersions.NoteCapabilities(d); // 2026-12-17: блок capabilities.client_versions — последняя версия программы («Вышла новая версия»); пока пусто
                 // 2026-11-19 (оплата подписки): список признаков изменился (или получен впервые) — меню программы владельца пересчитывает пункты, зависящие от признаков (billing_elqr → «Подписка»).

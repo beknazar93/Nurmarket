@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -23,7 +24,7 @@ internal sealed class ReceiptActionBar : Border
     // Правый отступ последней кнопки (4) компенсируется, чтобы ряд лежал ровно по краям чека.
     private readonly UniformGrid _grid = new() { Rows = 0, Margin = new Thickness(0, 0, -4, 0) };
     private readonly Button _print, _qr, _pdf, _send, _return;
-    private readonly TextBlock _message = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsVisible = false, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly TextBlock _message = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsVisible = false, Margin = new Thickness(0, 6, 0, 0) };
 
     /// <summary>Что сейчас на экране (null — чек ещё не загружен: кнопки выключены).</summary>
     public Func<SaleReceiptCardData?> GetData { get; set; } = () => null;

@@ -7,8 +7,12 @@ public static class ActionGuardPolicy
 {
     /// <summary>true — для действия нужен PIN старшего. value: процент скидки (Discount), сумма в сомах (Return, RemovalAfterRing, ShiftShortage); для остальных не используется.
     /// Выключено или действие не отмечено — false (поведение как раньше).</summary>
-    public static bool NeedsPin(GuardAction action, double value, ActionGuardRules g)
+    public static bool NeedsPin(GuardAction action, double value, ActionGuardRules g, string? cashier = null)
     {
+        // 2026-12-18 (ТЗ «ИИ-контроль кассы», п. 3.4.3): PIN «этому кассиру» — точечно на возврат, удаление после пробития и скидку, даже если общая защита выключена; пороги суммы не действуют.
+        if (cashier is { Length: > 0 } && g.PinCashiers.Any(c => FraudAnalyzer.SameCashier(c, cashier))
+            && (action is GuardAction.Return or GuardAction.RemovalAfterRing || action == GuardAction.Discount && value > 0))
+            return true;
         if (!g.Enabled)
             return false;
         return action switch

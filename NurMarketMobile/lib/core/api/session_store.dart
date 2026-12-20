@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../util/audit.dart';
+
 /// Сессия кассира: токены и выбранная касса — в защищённом хранилище (ТЗ, раздел 1: flutter_secure_storage).
 class Session {
   final String email;
@@ -113,7 +115,7 @@ class Session {
   bool get canEditStaff => isAdmin || can(editEmployees);
 
   /// Разделы, которым кроме [routePermission] нужны закупки (см. [canProcure]).
-  static const _procureRoutes = {'/admin/receive', '/admin/purchase', '/admin/invoice', '/admin/purchases', '/admin/quick-receipt', '/admin/min-order'};
+  static const _procureRoutes = {'/admin/receive', '/admin/purchase', '/admin/invoice', '/admin/purchases', '/admin/quick-receipt', '/admin/min-order', '/admin/ai-procurement'}; // 2026-12-19: «ИИ-закупщик» — закупки, как «Заказ по минимуму»
 
   /// Какой доступ нужен для раздела (как разделы десктопа: AdminWindow, меню кассы). null — открыт всем.
   static String? routePermission(String loc) {
@@ -128,6 +130,7 @@ class Session {
       case '/admin/purchases': // 2026-12-13: хаб «Закупки» — те же права, что у приёмки
       case '/admin/quick-receipt': // 2026-12-16 (аудит 16.12): «Быстрая приёмка» и «Заказ по минимуму» — как приёмка кассы: «Склад» + закупки
       case '/admin/min-order':
+      case '/admin/ai-procurement': // 2026-12-19 (ТЗ «ИИ-закупщик»): «Склад» + закупки, как «Заказ по минимуму»
         return viewProducts;
       case '/admin/shifts':
         return viewShifts;
@@ -169,7 +172,8 @@ class Session {
     // 2026-12-13: журнал закупок показывает закупочные цены и долги — закупки и право видеть закупку
     if (loc == '/admin/purchases/journal') return canProcure && canSeePurchase && can(viewProducts);
     // 2026-11-27 (Маркетплейс мобилки): функции и тарифы меняют владелец и администратор (как в кассе); кассиру и сотруднику раздел закрыт
-    if (loc == '/admin/marketplace') return isAdmin;
+    // 2026-12-19: пункт меню «Оплата тарифа» (условный адрес, экран открывается напрямую) — тоже только владелец и администратор
+    if (loc == '/admin/marketplace' || loc == '/admin/subscription') return isAdmin;
     // 2026-10-28 (сотрудники): список сотрудников сервер отдаёт по can_view_employees (Б-16), а права правят с «Настройками».
     if (loc == '/admin/staff') return isAdmin || can(viewSettings) || can(viewEmployees);
     final p = routePermission(loc);
@@ -297,7 +301,8 @@ class SessionStore {
       final raw = await _storage.read(key: _key);
       if (raw == null || raw.isEmpty) return null;
       return Session.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
+    } catch (e) {
+      Audit.logThrottled('session.load', 'вход: сохранённая сессия не прочитана: $e'); // 2026-12-18 (аудит 18.12): раньше молча — человека просто выкидывало на экран входа
       return null;
     }
   }

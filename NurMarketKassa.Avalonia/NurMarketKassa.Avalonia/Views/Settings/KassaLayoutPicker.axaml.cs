@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -52,10 +53,9 @@ public partial class KassaLayoutPicker : UserControl
         foreach (var option in KassaLayouts.All)
         {
             var isActive = option.Id == current;
-            var title = new TextBlock
+            var title = new ThemedText("NurFontBody")
             {
                 Text = option.Label(),
-                FontSize = 14,
                 FontWeight = FontWeight.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center,
             };

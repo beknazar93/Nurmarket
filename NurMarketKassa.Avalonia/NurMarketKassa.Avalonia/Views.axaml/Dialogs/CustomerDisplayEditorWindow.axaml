@@ -108,12 +108,12 @@
             <Border Grid.Row="0" Padding="24,18,16,14" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,0,1"
                     PointerPressed="Header_PointerPressed" Background="Transparent">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                    <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource BrushAccentSoft}" Margin="0,0,14,0">
+                    <Border Width="40" Height="40" CornerRadius="{DynamicResource NurRadiusControl}" Background="{DynamicResource BrushAccentSoft}" Margin="0,0,14,0">
                         <PathIcon Data="{StaticResource IconMonitor}" Width="20" Height="20" Foreground="{DynamicResource BrushText}"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock x:Name="TitleText" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
-                        <TextBlock x:Name="SubtitleText" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                        <TextBlock x:Name="TitleText" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock x:Name="SubtitleText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                     </StackPanel>
                     <Button Grid.Column="2" Classes="lx-ghost" Width="44" Height="44" Padding="0" VerticalAlignment="Top" Click="Cancel_Click">
                         <PathIcon Data="{StaticResource IconClose}" Width="16" Height="16"/>

@@ -20,12 +20,13 @@ public static class MarketplaceFeatureCards
 {
     public const string BotSeller = "bot_seller", BotBargain = "bot_bargain", Esf = "esf", Ekassa = "ekassa", ClientMailing = "client_mailing",
         OneCExport = "onec_export", FillBase = "fill_base", ShopQr = "shop_qr", PaymentQr = "payment_qr", ReceiptLink = "receipt_link", StockScan = "stock_scan",
-        Promotions = "promotions", Coupons = "coupons", StockTurnover = "stock_turnover"; // 2026-12-17: «Отчёт по ТМЗ» (оборотная ведомость) — встроенная функция владельца, цифры даёт сервер (stock/turnover/); 2026-12-10: «Скидочные купоны» — встроенная функция (Builtin); 2026-11-27: «Конструктор акций» — код модуля из ТЗ (раздел 6); в public/modules его на 27.11 нет, работает по признаку promotions_v2
+        Promotions = "promotions", Coupons = "coupons", StockTurnover = "stock_turnover", // 2026-12-17: «Отчёт по ТМЗ» (оборотная ведомость) — встроенная функция владельца
+        AiCashControl = ModuleIds.AiCashControl, AiProcurement = ModuleIds.AiProcurement, MeatCounter = ModuleIds.MeatCounter; // 2026-12-20: «Мясной отдел» — платный модуль meat_counter (наборы, кнопки суммы, окупаемость; цена только серверная, «Цена уточняется»); 2026-12-19: «ИИ-закупщик» — платный модуль ai_procurement (цена только серверная, «Цена уточняется», пока сервер его не знает); // 2026-12-18: «ИИ-контроль кассы» — платный модуль; цена только серверная, пока сервер его не знает — «Цена уточняется», цифры даёт сервер (stock/turnover/); 2026-12-10: «Скидочные купоны» — встроенная функция (Builtin); 2026-11-27: «Конструктор акций» — код модуля из ТЗ (раздел 6); в public/modules его на 27.11 нет, работает по признаку promotions_v2
 
     /// <summary>Все коды таких карточек (для тестов и проверки полноты: значок, строка, страница, демо).</summary>
-    public static readonly string[] Ids = [BotSeller, BotBargain, Esf, Ekassa, ClientMailing, OneCExport, FillBase, ShopQr, PaymentQr, ReceiptLink, StockScan, Promotions, Coupons, StockTurnover];
+    public static readonly string[] Ids = [BotSeller, BotBargain, Esf, Ekassa, ClientMailing, OneCExport, FillBase, ShopQr, PaymentQr, ReceiptLink, StockScan, Promotions, Coupons, StockTurnover, AiCashControl, AiProcurement, MeatCounter];
 
-    private enum Mode { Capability, Fiscal, Builtin, Service }
+    private enum Mode { Capability, Fiscal, Builtin, Service, Paid } // 2026-12-18: Paid — платный модуль, который сервер заведёт позже
 
     private sealed record Def(string Id, Mode Mode, string? Flag, MarketplaceGroup Group, Func<string> Title, Func<string> Requirement, Func<string> OpenLabel, string[] Related);
 
@@ -102,6 +103,33 @@ public static class MarketplaceFeatureCards
                 "Yalnız sahibin programında; rakamları ve tutarları sunucu hesaplar — rapor gelene kadar pencere bunu söyler",
                 "Faqat egasining dasturida; raqam va summalarni server hisoblaydi — u hisobotni bermaguncha oyna bu haqda aytadi"),
             () => T("Открыть отчёт", "Отчётту ачуу", "Open the report", "Raporu aç", "Hisobotni ochish"), []),
+        // 2026-12-18 (ТЗ «ИИ-контроль кассы», решение владельца: платный модуль): окно «Контроль кассы» в программе владельца. Код ai_cash_control — предлагаемый; цена приходит только с сервера.
+        new(AiCashControl, Mode.Paid, null, MarketplaceGroup.Owner,
+            () => T("ИИ-контроль кассы", "Кассаны ИИ менен көзөмөлдөө", "AI cash control", "Yapay zekâ kasa kontrolü", "Kassani AI nazorati"),
+            () => T("Только в программе владельца; цифры берутся из журнала этой кассы, ничего не обвиняет — пишет «необычно, проверьте»",
+                "Ээсинин программасында гана; сандар ушул кассанын журналынан алынат, эч кимди айыптабайт — «адаттан тыш, текшериңиз» деп жазат",
+                "Only in the owner's program; the figures come from this till's journal, nothing is blamed — it only says “unusual, please check”",
+                "Yalnız sahibin programında; rakamlar bu kasanın günlüğünden gelir, kimseyi suçlamaz — yalnızca «alışılmadık, kontrol edin» der",
+                "Faqat egasining dasturida; raqamlar shu kassa jurnalidan olinadi, hech kimni ayblamaydi — faqat «odatiy emas, tekshiring» deb yozadi"),
+            () => T("Открыть «Контроль кассы»", "«Касса көзөмөлүн» ачуу", "Open “Cash control”", "«Kasa kontrolü»nü aç", "«Kassa nazorati»ni ochish"), []),
+        // 2026-12-19 (ТЗ «ИИ-закупщик», этап 1): окно «ИИ-закупщик» в программе владельца — платный модуль. Код ai_procurement — предлагаемый; цена приходит только с сервера.
+        new(AiProcurement, Mode.Paid, null, MarketplaceGroup.Warehouse,
+            () => T("ИИ-закупщик", "ИИ-сатып алуучу", "AI buyer", "Yapay zekâ satın almacı", "AI xaridor"),
+            () => T("Только в программе владельца; нужны остатки, продажи и поставщики в кассе; расчёт — из данных этого компьютера, заказы уходят только после вашей кнопки",
+                "Ээсинин программасында гана; кассада калдыктар, сатуулар жана жеткирүүчүлөр керек; эсептөө ушул компьютердин маалыматынан, заказдар сиздин баскычыңыздан кийин гана кетет",
+                "Only in the owner's program; needs stock, sales and suppliers in the till; the calculation uses this computer's data, orders go out only after your button",
+                "Yalnız sahibin programında; kasada stok, satış ve tedarikçiler gerekir; hesap bu bilgisayarın verisinden yapılır, siparişler yalnızca düğmenize basınca gider",
+                "Faqat egasining dasturida; kassada qoldiq, sotuv va yetkazib beruvchilar kerak; hisob shu kompyuter ma'lumotidan, buyurtmalar faqat sizning tugmangizdan keyin ketadi"),
+            () => T("Открыть «ИИ-закупщик»", "«ИИ-сатып алуучуну» ачуу", "Open “AI buyer”", "«Yapay zekâ satın almacı»nı aç", "«AI xaridor»ni ochish"), []),
+        // 2026-12-20 (ТЗ «Мясной отдел», решение владельца 20.12): платный модуль — наборы («для плова»), кнопки суммы при взвешивании, строка «Окупаемость» над каталогом, отчёт «Мясо» у владельца. Код meat_counter — предлагаемый; цена приходит только с сервера.
+        new(MeatCounter, Mode.Paid, null, MarketplaceGroup.Sales,
+            () => T("Мясной отдел", "Эт бөлүмү", "Meat counter", "Et reyonu", "Go'sht bo'limi"),
+            () => T("Нужны весовые товары мяса в каталоге; «Окупаемость» — при включённом «Учёте мяса по тушам»; закупку видит только владелец и администратор",
+                "Каталогдо эттин салмактуу товарлары керек; «Өзүн актоо» — «Союш боюнча эт эсеби» күйгүзүлгөндө; сатып алууну ээси жана администратор гана көрөт",
+                "Needs weighed meat products in the catalog; “Payback” works with “Meat carcass tracking” on; only the owner and administrator see purchase prices",
+                "Katalogda tartılan et ürünleri gerekir; «Geri dönüş» «Karkas bazlı et takibi» açıkken çalışır; alış fiyatını yalnızca sahip ve yönetici görür",
+                "Katalogda tortiladigan go'sht mahsulotlari kerak; «Qoplanish» «Tusha bo'yicha go'sht hisobi» yoqilganda ishlaydi; xarid narxini faqat egasi va administrator ko'radi"),
+            () => T("Открыть «Наборы»", "«Топтомдорду» ачуу", "Open “Sets”", "«Setler»i aç", "«To'plamlar»ni ochish"), []),
     ];
 
     private static readonly HashSet<string> IdSet = new(Ids, StringComparer.OrdinalIgnoreCase);
@@ -130,6 +158,11 @@ public static class MarketplaceFeatureCards
         return (Where(), string.Join("\n", steps.Select((s, i) => $"{i + 1}. {s}")));
     }
 
+    /// <summary>2026-12-18: кнопки бесплатной устанавливаемой функции («Отчёт по ТМЗ»).</summary>
+    internal static string InstallLabel() => T("Установить", "Орнотуу", "Install", "Yükle", "O'rnatish");
+
+    internal static string RemoveLabel() => T("Удалить", "Өчүрүү", "Remove", "Kaldır", "O'chirish");
+
     private static string Free() => T("Бесплатно", "Акысыз", "Free", "Ücretsiz", "Bepul");
 
     private static string Included() => T("Входит в программу", "Программага кирет", "Included in the program", "Programa dahil", "Dasturga kiradi");
@@ -153,27 +186,36 @@ public static class MarketplaceFeatureCards
             var active = def.Mode switch
             {
                 Mode.Capability => ServerCapabilities.Has(def.Flag!),
+                Mode.Paid => id == MeatCounter ? MeatCounterFeature.IsAvailable : id == AiProcurement ? AiProcurementFeature.IsAvailable : AiCashControlFeature.IsAvailable, // 2026-12-20: + «Мясной отдел» // 2026-12-19: у каждого платного модуля свой признак
                 Mode.Fiscal => FiscalSettings.ShowsFiscalUi,
                 _ => true,
             };
             var soon = def.Mode == Mode.Capability && !active;
             var monthly = PublicModules.PriceOf(id);
             var inPlan = def.Mode is Mode.Capability or Mode.Fiscal && TariffGate.AllIncludedInPlan; // 2026-12-03: на «Стандарте» цены нет — входит в тариф (открывает по-прежнему сервер)
-            var price = !inPlan && monthly is { } m && def.Mode is Mode.Capability or Mode.Fiscal ? new MarketplacePrice(m, MarketplacePricePeriod.PerMonth) : null;
+            var price = !inPlan && monthly is { } m && def.Mode is Mode.Capability or Mode.Fiscal or Mode.Paid ? new MarketplacePrice(m, MarketplacePricePeriod.PerMonth) : null;
             var text = MarketplaceModuleContent.TextOf(id);
+            var tmz = id == StockTurnover;
+            var tmzOn = tmz && StockTurnoverFeature.IsInstalled;
+            // 2026-12-18: неустановленный «Отчёт по ТМЗ» бесплатен, установленный отображается как установленный.
             var statusText = soon ? T("Скоро", "Жакында", "Coming soon", "Yakında", "Tez orada")
+                : tmz ? tmzOn ? T("Установлено", "Орнотулган", "Installed", "Yüklendi", "O'rnatilgan") : Free()
                 : inPlan ? TariffGate.IncludedInPlanText
                 : def.Mode switch
                 {
                     Mode.Builtin => id == Coupons ? Free() : Included(), // 2026-12-10 (решение владельца): «Скидочные купоны» — бесплатно, без окна оплаты
                     Mode.Service => SupportPrice(),
-                    Mode.Fiscal => active ? T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan") : price?.Label ?? PriceTbd(),
+                    Mode.Fiscal or Mode.Paid => active ? T("Включено", "Күйгүзүлгөн", "Enabled", "Etkin", "Yoqilgan") : price?.Label ?? PriceTbd(),
                     _ => T("Доступно", "Жеткиликтүү", "Available", "Kullanılabilir", "Mavjud"),
                 };
-            var installed = !soon && (def.Mode == Mode.Builtin || (def.Mode is Mode.Capability or Mode.Fiscal && active)); // услуга поддержки — не «включена», а «Доступна»
+            // 2026-12-18 (владелец: «Отчёт по ТМЗ» в «Отчётах» — только если установил из Маркетплейса): бесплатная функция ставится и убирается кнопками «Установить» / «Удалить», по умолчанию не установлена.
+            var installed = !soon && (tmz ? tmzOn : def.Mode == Mode.Builtin || (def.Mode is Mode.Capability or Mode.Fiscal or Mode.Paid && active)); // услуга поддержки — не «включена», а «Доступна»
+            // 2026-12-18: до установки объясняем владельцу, как бесплатно добавить отчёт в раздел «Отчёты».
             var priceTerms = inPlan ? MarketplaceModules.PlanTerms() : def.Mode switch
             {
-                Mode.Builtin => T("Входит в программу без доплаты.", "Программага кошумча төлөмсүз кирет.", "Included in the program at no extra charge.", "Programa ek ücretsiz dahildir.", "Dasturga qo'shimcha to'lovsiz kiradi."),
+                Mode.Builtin => tmz && !tmzOn
+                    ? T("Бесплатно. Нажмите «Установить» — пункт появится в «Отчётах».", "Акысыз. «Орнотуу» басыңыз — пункт «Отчеттордо» пайда болот.", "Free. Press «Install» — the item appears in «Reports».", "Ücretsiz. «Yükle»ye basın — öğe «Raporlar»da görünür.", "Bepul. «O'rnatish»ni bosing — band «Hisobotlar»da paydo bo'ladi.")
+                    : T("Входит в программу без доплаты.", "Программага кошумча төлөмсүз кирет.", "Included in the program at no extra charge.", "Programa ek ücretsiz dahildir.", "Dasturga qo'shimcha to'lovsiz kiradi."),
                 Mode.Service => T("Цену и срок называет поддержка до начала работы.", "Баасын жана мөөнөтүн колдоо иш башталганга чейин айтат.", "Support names the price and the time before the work starts.", "Fiyatı ve süreyi destek iş başlamadan söyler.", "Narx va muddatni qo'llab-quvvatlash ish boshlanishidan oldin aytadi."),
                 _ => price is not null
                     ? T($"{price.Label}, цена с сервера.", $"{price.Label}, баа серверден.", $"{price.Label}, the price comes from the server.", $"{price.Label}, fiyat sunucudan gelir.", $"{price.Label}, narx serverdan.")
@@ -198,6 +240,7 @@ public static class MarketplaceFeatureCards
                 IconGlyph = "➕",
                 IconColor = MarketplaceModuleContent.ColorOf(id),
                 Price = soon ? null : price,
+                PriceUnknown = !soon && !inPlan && price is null && (def.Mode == Mode.Capability || def.Mode is Mode.Fiscal or Mode.Paid && !active), // 2026-12-18: «Цена уточняется» — не «Бесплатная» в фильтре «Функции»
                 Status = soon ? MarketplaceStatus.ComingSoon : installed ? MarketplaceStatus.Installed : MarketplaceStatus.Available,
                 StatusText = statusText,
                 Version = version,
@@ -206,8 +249,10 @@ public static class MarketplaceFeatureCards
                 Requirements = [def.Requirement()],
                 Note = note,
                 PriceTerms = soon ? "" : priceTerms,
-                Primary = soon ? null : new MarketplaceAction(def.Mode == Mode.Fiscal && !active ? T("Как подключить", "Кантип туташтыруу", "How to connect", "Nasıl bağlanır", "Qanday ulash") : def.OpenLabel(), () => run("open:" + id)),
-                Secondary = [],
+                Primary = soon ? null
+                    : tmz && !tmzOn ? new MarketplaceAction(InstallLabel(), () => run("feature-install:" + id), OwnerOnly: true)
+                    : new MarketplaceAction(def.Mode == Mode.Fiscal && !active ? T("Как подключить", "Кантип туташтыруу", "How to connect", "Nasıl bağlanır", "Qanday ulash") : def.OpenLabel(), () => run("open:" + id)),
+                Secondary = tmzOn ? [new MarketplaceAction(RemoveLabel(), () => run("feature-remove:" + id), OwnerOnly: true)] : [],
                 RelatedIds = def.Related.Select(r => r == "telegram" ? r : "module:" + r).ToList(),
             });
         }

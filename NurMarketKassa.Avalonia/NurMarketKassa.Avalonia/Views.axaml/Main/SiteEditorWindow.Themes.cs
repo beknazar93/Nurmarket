@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.Services;
@@ -105,7 +106,7 @@ public sealed partial class SiteEditorWindow
             // нет превью — только название
         }
         var info = new StackPanel { Spacing = 3, Margin = new Thickness(10, 8, 10, 10) };
-        var name = new TextBlock { Text = theme.Name + (current ? "  ✓" : ""), FontSize = 14, FontWeight = FontWeight.Bold };
+        var name = new ThemedText("NurFontBody") { Text = theme.Name + (current ? "  ✓" : ""), FontWeight = FontWeight.Bold };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         info.Children.Add(name);
         // 2026-10-27 (Н-2): у темы одежды видно, для чего она; не подходящая сфере магазина — предупреждающей плашкой.
@@ -241,9 +242,9 @@ public sealed partial class SiteEditorWindow
         SectionCards.AsModal(dialog, 700); // три кнопки с длинными подписями в один ряд (подвал оболочки не переносит строки)
         var shop = MarketSpheres.Profile.ShortTitle.Get();
         var forWhom = SiteThemeCatalog.ThemeSphereTitle(theme);
-        var label = new TextBlock
+        var label = new ThemedText("NurFontBody")
         {
-            TextWrapping = TextWrapping.Wrap, FontSize = 14,
+            TextWrapping = TextWrapping.Wrap, 
             Text = T($"Тема «{theme.Name}» создана для сферы «{forWhom}», а у вас — «{shop}». Баннер и картинки (заглушки у товаров без фото) могут не подойти. "
                      + "«Без картинок» — поменяются только цвета и шрифт; баннер и картинки товаров останутся как есть.",
                 $"«{theme.Name}» темасы «{forWhom}» тармагы үчүн жасалган, ал эми сизде — «{shop}». Баннер жана сүрөттөр (сүрөтү жок товарлардагы толтургучтар) ылайыксыз болушу мүмкүн. "

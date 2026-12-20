@@ -9,6 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -186,7 +187,7 @@ public partial class BarcodePrintView
         Cell(5, T("Остаток", "Калдык", "Stock", "Stok", "Qoldiq"));
         Cell(6, T("Копий", "Көчүрмө", "Copies", "Kopya", "Nusxa"));
         // колонка 0 — «В печать» (подпись в подсказке: колонка 44 px слишком узка для слова)
-        var print = new TextBlock { Text = "✓", FontSize = 14, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var print = new ThemedText("NurFontBody") { Text = "✓", FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Use(print, TextBlock.ForegroundProperty, "BrushTextSoft");
         ToolTip.SetTip(print, T("В печать", "Басууга", "Print", "Yazdır", "Chopga"));
         grid.Children.Add(print);
@@ -263,7 +264,7 @@ public partial class BarcodePrintView
             v.Use(_name, TextBlock.ForegroundProperty, "BrushText");
             Place(_name, 1);
 
-            _codeText = new TextBlock { FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            _codeText = new ThemedText("NurFontBody") { FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             _warn = new TextBlock { Text = "⚠", FontSize = 17, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), IsVisible = false };
             v.Use(_warn, TextBlock.ForegroundProperty, "BrushWarning");
             _codeHost.Children.Add(_codeText);
@@ -277,7 +278,7 @@ public partial class BarcodePrintView
             _stock = Soft(); Place(_stock, 5);
 
             // Поле «Копий»: до выбора строки — лёгкая «коробка» с числом (NumericUpDown тяжёлый), настоящее поле — при выборе, наведении или нажатии (как в карточке).
-            _copiesText = new TextBlock { FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            _copiesText = new ThemedText("NurFontBody") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
             _copiesBox = new Border { MinHeight = 44, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5), Child = _copiesText, Focusable = true, IsTabStop = true };
             v.Use(_copiesBox, BackgroundProperty, "BrushPanel");
             v.Use(_copiesBox, BorderBrushProperty, "BrushInputBorder");

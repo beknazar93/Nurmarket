@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using ChartPalette = NurMarketKassa.Core.Application.ChartPalette;
@@ -135,7 +136,7 @@ public sealed partial class InvestmentsWindow
         void Cell(int col, string text, bool left = false, bool bold = false, string brush = "BrushText", string? sub = null)
         {
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
-            var t = new TextBlock { Text = text, FontSize = 13.5, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right, TextWrapping = TextWrapping.Wrap };
+            var t = new ThemedText("NurFontBody") { Text = text, FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right, TextWrapping = TextWrapping.Wrap };
             Use(t, TextBlock.ForegroundProperty, brush);
             stack.Children.Add(t);
             if (sub != null)

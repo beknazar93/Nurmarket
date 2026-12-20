@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -250,7 +251,7 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
                  })
         {
             var chip = UiKit.Chip(this, q, false);
-            var qText = new TextBlock { Text = q, TextWrapping = TextWrapping.Wrap, FontSize = 14, FontWeight = FontWeight.SemiBold };
+            var qText = new ThemedText("NurFontBody") { Text = q, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
             Use(qText, TextBlock.ForegroundProperty, "BrushText");
             var hText = new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 3, 0, 0) };
             Use(hText, TextBlock.ForegroundProperty, "BrushTextSoft");
@@ -574,14 +575,13 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
         var title = T("Изображение без подписи", "Сүрөттүн максаты", "Image intent", "Görüntü amacı", "Rasm maqsadi");
         var dlg = new Window { Title = title };
         SectionCards.AsModal(dlg, 512);
-        var text = new TextBlock
+        var text = new ThemedText("NurFontBody")
         {
             Text = T("«Как накладную» — распознать строки и подготовить приход на склад (ничего не проводится без вашего подтверждения).\n«Описать товар» — только описание, склад и цены не меняются.",
                 "«Накладной катары» — саптарды таанып, кампага киришти даярдоо (сиз ырастамайынча эч нерсе өткөрүлбөйт).\n«Товарды сүрөттөө» — сүрөттөө гана, кампа жана баалар өзгөрбөйт.",
                 "“As an invoice” — recognize the lines and prepare a stock receipt (nothing is posted without your confirmation).\n“Describe product” — only a description, stock and prices stay unchanged.",
                 "«Fatura olarak» — satırları tanı ve stok girişini hazırla (onayınız olmadan hiçbir şey kaydedilmez).\n«Ürünü açıkla» — yalnızca açıklama, stok ve fiyatlar değişmez.",
                 "«Yuk xati sifatida» — qatorlarni tanib, omborga kirim tayyorlash (tasdig'ingizsiz hech narsa o'tkazilmaydi).\n«Mahsulotni tasvirlash» — faqat tavsif, ombor va narxlar o'zgarmaydi."),
-            FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
         };
         text.Bind(TextBlock.ForegroundProperty, dlg.GetResourceObservable("BrushText"));
@@ -1237,14 +1237,14 @@ public sealed partial class AiAdvisorWindow : Window, IOwnerSection, IOwnerSecti
                                            || c.Lines.Any(l => SearchMatch.Matches(query, l.Text))).ToList();
         if (chats.Count == 0)
         {
-            var empty = new TextBlock
+            var empty = new ThemedText("NurFontCaption")
             {
                 Text = T("Здесь появятся ваши разговоры — каждый сохраняется сам после ответа.",
                     "Бул жерде маектериңиз чыгат — ар бири жооптон кийин өзү сакталат.",
                     "Your chats will appear here — each one is saved automatically after an answer.",
                     "Sohbetleriniz burada görünecek — her biri yanıttan sonra otomatik kaydedilir.",
                     "Suhbatlaringiz shu yerda chiqadi — har biri javobdan keyin o'zi saqlanadi."),
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 4, 6, 0),
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 4, 6, 0),
             };
             Use(empty, TextBlock.ForegroundProperty, "BrushTextSoft");
             _historyList.Children.Add(empty);

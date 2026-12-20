@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Hardware;
@@ -25,7 +26,7 @@ internal sealed class QuantityPadDialog : Window
     private readonly TextBox _qty = new() { Classes = { "digits" } };
     private readonly TextBox _length = new() { Classes = { "digits" } };
     private readonly TextBox _width = new() { Classes = { "digits" } };
-    private readonly TextBlock _total = new() { FontSize = 20, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _total = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold };
     private readonly TextBlock _error = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _ok;
     private bool _suspend;

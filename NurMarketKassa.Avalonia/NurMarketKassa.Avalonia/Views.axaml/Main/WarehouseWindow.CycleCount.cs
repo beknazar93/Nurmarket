@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -112,20 +112,13 @@ public partial class WarehouseWindow
     private static async Task<List<CycleCandidate>> CycleBuildCandidatesAsync(RevisionSession s)
     {
         var rows = s.Rows.Where(r => !r.IsReadOnly && r.InCatalog && !r.IsCounted).Select(r => (r.ProductId, r.Name, r.Expected)).ToList();
-        return await Task.Run(() =>
+        return await Task.Run(async () =>
         {
-            var today = DateTime.Today;
-            var abc = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                var lines = SoldLineItemsStore.LoadWithPriceSince(today.AddDays(-83).ToUniversalTime());
-                foreach (var it in AbcXyz.Compute(lines.Select(l => (l.ProductId, l.ProductName, l.Quantity, l.Quantity * l.UnitPrice, l.SoldAt.ToLocalTime())), today).Items)
-                    abc[it.Key] = it.Abc;
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                PosLogger.Log($"Склад: «Пересчёт дня» — ABC не посчитан ({ex.GetType().Name}); выбор без классов.", "WARNING");
-            }
+            // 2026-12-19 (аудит 19.12): ABC — из отчёта «Товары» сервера в программе владельца (своих продаж там нет), локальные продажи — запасной путь.
+            // Тяжёлое чтение и сеть — здесь, в фоне (метод целиком под Task.Run).
+            var abc = await OwnerProductSales.LoadAbcClassesAsync(AppMode.IsOwner, DateTime.Today,
+                (f, t, c) => OwnerProductSales.LoadServerAsync(App.SalesApi, f, t, c),
+                sinceUtc => SoldLineItemsStore.LoadWithPriceSince(sinceUtc), CancellationToken.None).ConfigureAwait(false);
             var deletions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             try
             {

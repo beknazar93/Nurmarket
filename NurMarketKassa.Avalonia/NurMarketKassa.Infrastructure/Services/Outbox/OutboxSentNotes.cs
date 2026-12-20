@@ -117,7 +117,12 @@ public static class OutboxSentNotes
                     AddUnique(minus, label);
                 }
         }
-        if (below.Count == 0 && minus.Count == 0 && !CheckoutWarnings.Has(warnings, CheckoutWarnings.BelowCost) && !CheckoutWarnings.Has(warnings, CheckoutWarnings.NegativeStock) && !hasStockNegative)
+        // 2026-12-19 («Учёт мяса по тушам»): на выбранной туше не хватило — строка списана по FIFO; названия товаров — как у «ниже закупки»
+        var fallback = new List<string>();
+        foreach (var w in warnings.Where(w => w.Code == CheckoutWarnings.CarcassFallback))
+            AddUnique(fallback, NameOf(cartJson, w.Index, w.ProductId));
+        var hasFallback = CheckoutWarnings.Has(warnings, CheckoutWarnings.CarcassFallback);
+        if (below.Count == 0 && minus.Count == 0 && !hasFallback && !CheckoutWarnings.Has(warnings, CheckoutWarnings.BelowCost) && !CheckoutWarnings.Has(warnings, CheckoutWarnings.NegativeStock) && !hasStockNegative)
             return null;
 
         var parts = new List<string>();
@@ -125,6 +130,8 @@ public static class OutboxSentNotes
             parts.Add(Tr.T("продано ниже закупки", "сатып алуу баасынан төмөн сатылды", "sold below the purchase price", "alış fiyatının altında satıldı", "xarid narxidan past sotildi") + Names(below));
         if (minus.Count > 0 || CheckoutWarnings.Has(warnings, CheckoutWarnings.NegativeStock) || hasStockNegative)
             parts.Add(Tr.T("ушло в минус по остатку", "калдык боюнча минуска кетти", "went negative on stock", "stokta eksiye düştü", "qoldiq bo'yicha minusga ketdi") + Names(minus));
+        if (hasFallback)
+            parts.Add(Tr.T("на выбранной туше не хватило — списано по FIFO", "тандалган союшта жетишпеди — FIFO боюнча чыгарылды", "the chosen carcass had not enough — written off by FIFO", "seçilen karkasta yetmedi — FIFO ile düşüldü", "tanlangan tushada yetmadi — FIFO bo'yicha chiqarildi") + Names(fallback));
         var reference = ReadableNames.NoNumber(soldAtLocal); // 2026-12-05: вместо обрезка служебного кода чека
         var list = string.Join("; ", parts);
         return Tr.T($"Чек {reference} отправлен, но: {list}.", $"Чек {reference} жөнөтүлдү, бирок: {list}.", $"Receipt {reference} was sent, but: {list}.", $"Fiş {reference} gönderildi, ancak: {list}.", $"Chek {reference} yuborildi, lekin: {list}.");

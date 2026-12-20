@@ -27,6 +27,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     Audit.read().then((v) => mounted ? setState(() => _all = v) : null);
   }
 
+  @override
+  void dispose() {
+    _q.dispose(); // 2026-12-18 (аудит): утечка контроллера поиска журнала
+    super.dispose();
+  }
+
   String _kindName(BuildContext c, String k) {
     final l = c.l;
     return switch (k) {

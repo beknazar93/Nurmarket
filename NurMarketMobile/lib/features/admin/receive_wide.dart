@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/util/ui.dart';
 import '../stock/receive_units.dart' show qtyWithUnit;
 import 'admin_receive.dart' show ReceiveLine;
+import 'ai_procurement_logic.dart' show priceRiseLabel, priceRisePercent;
 
 /// 2026-12-13 (режим кассы для терминалов, закупки): широкая раскладка приёмки — таблица на всю ширину
 /// (название, штрихкод, количество, закупка, наценка %, продажа, сумма). Включается от 900 dp ([kReceiveWideWidth]);
@@ -92,10 +93,11 @@ class ReceiveWideRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = context.pal;
     final costUp = !line.isNew && line.oldCost > 0 && (line.cost - line.oldCost).abs() > 0.004;
+    final rise = line.isNew ? null : priceRisePercent(line.oldCost, line.cost);
     final sub = line.isNew
         ? context.t5('Новый товар', 'Жаңы товар', 'Yangi tovar', 'New product', 'Yeni ürün')
         : costUp
-        ? '${money(line.oldCost)} → ${money(line.cost)}'
+        ? '${money(line.oldCost)} → ${money(line.cost)}${rise == null ? '' : ' · ${priceRiseLabel(context.t5, rise)}'}' // 2026-12-19 (ТЗ «ИИ-закупщик»): метка «подорожал» от 10 %
         : '${context.t5('На складе', 'Кампада', 'Omborda', 'In stock', 'Stokta')}: ${qtyText(line.before)} ${line.unit}';
     return Container(
       key: ValueKey('recvWideRow_${identityHashCode(line)}'),

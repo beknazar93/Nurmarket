@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using static NurMarketKassa.AvaloniaHost.Views.BotSellerUi;
@@ -21,8 +22,8 @@ public sealed class BotDialogsWindow : Window
     private readonly Button _prev = Btn("‹ " + T("Назад", "Артка", "Back", "Geri", "Orqaga"));
     private readonly Button _next = Btn(T("Дальше", "Кийинки", "Next", "İleri", "Keyingi") + " ›");
     private readonly StackPanel _rows = new() { Spacing = 8 };
-    private readonly TextBlock _info = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _pageText = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _info = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _pageText = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center };
     private int _page = 1;
     private bool _loading;
 
@@ -174,7 +175,7 @@ public sealed class BotDialogsWindow : Window
         var who = new TextBlock { Text = Person(d), FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         ToolTip.SetTip(who, who.Text); // 2026-11-26 (стресс-тест): полное имя во всплывающей подсказке
         Theme(who, TextBlock.ForegroundProperty, "BrushText");
-        var state = new TextBlock { Text = StatusText(d.Status) + (d.LastAt is null ? "" : " · " + When(d.LastAt)), FontSize = 12.5, Margin = new Thickness(12, 0, 0, 0), FontWeight = d.Status is "needs_human" or "callback" ? FontWeight.SemiBold : FontWeight.Normal };
+        var state = new ThemedText("NurFontCaption") { Text = StatusText(d.Status) + (d.LastAt is null ? "" : " · " + When(d.LastAt)), Margin = new Thickness(12, 0, 0, 0), FontWeight = d.Status is "needs_human" or "callback" ? FontWeight.SemiBold : FontWeight.Normal };
         Theme(state, TextBlock.ForegroundProperty, d.Status is "needs_human" or "callback" ? "BrushText" : "BrushTextSoft");
         Grid.SetColumn(state, 1);
         top.Children.Add(who);
@@ -350,7 +351,7 @@ public sealed class BotDialogsWindow : Window
             var lines = new StackPanel { Spacing = 6 };
             foreach (var m in detail.Messages.TakeLast(30))
             {
-                var buyer = new TextBlock { Text = When(m.At) + " · " + (m.IsVoice ? "🎤 " : "") + m.Text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+                var buyer = new ThemedText("NurFontCaption") { Text = When(m.At) + " · " + (m.IsVoice ? "🎤 " : "") + m.Text, TextWrapping = TextWrapping.Wrap };
                 Theme(buyer, TextBlock.ForegroundProperty, "BrushText");
                 lines.Children.Add(buyer);
                 if (!string.IsNullOrWhiteSpace(m.Reply))

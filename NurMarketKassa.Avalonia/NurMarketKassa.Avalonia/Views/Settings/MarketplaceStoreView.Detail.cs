@@ -16,7 +16,7 @@ namespace NurMarketKassa.AvaloniaHost.Views.Settings;
 
 // 2026-10-23: страница «подробно» — часть MarketplaceStoreView.
 // 2026-10-23, ТЗ «Маркетплейс — редизайн и медиа» (П-3, 3.5–3.8, 3.10): шапка с кнопкой действия, лента слайдов, анимация,
-// блоки «Чем поможет», «Как включить», «Для кого», правая колонка с ценой, липкая нижняя панель; две колонки при ширине ≥ 1180.
+// блоки «Чем поможет», «Как пользоваться» (бывш. «Как включить»: шаги от включения до результата), «Для кого», правая колонка с ценой, липкая нижняя панель; две колонки при ширине ≥ 1180.
 public sealed partial class MarketplaceStoreView
 {
     private ScrollViewer? _detailScroll;
@@ -651,7 +651,7 @@ public sealed partial class MarketplaceStoreView
         }
 
         if (item.HowTo.Count > 0)
-            left.Children.Add(DetailSection(Tr.T("Как включить", "Кантип күйгүзүү", "How to turn it on", "Nasıl açılır", "Qanday yoqiladi"), BuildHowTo(item.HowTo)));
+            left.Children.Add(DetailSection(Tr.T("Как пользоваться", "Кантип колдонуу", "How to use it", "Nasıl kullanılır", "Qanday foydalaniladi"), BuildHowTo(item.HowTo)));
 
         if (item.Audience.Count > 0)
         {

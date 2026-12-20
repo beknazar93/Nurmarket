@@ -46,6 +46,13 @@ enum PaidTool {
 
   /// «Сотрудники и доступы»: права, роли, коды существующих сотрудников. Добавить сотрудника (до [PaidTools.staffFree] всего) — бесплатно.
   employees,
+
+  /// 2026-12-19 (аудит тарифов 19.12, п. 2; как `MenuShowcase` кассы): «Заказы с сайта» (`/admin/orders`) — модуль «Онлайн-магазин».
+  menuShowcase,
+
+  /// 2026-12-19 (аудит тарифов 19.12, п. 2; как `CustomerDisplay` кассы): «Экран покупателя» Sunmi — модуль «Касса Плюс». Сохранённая настройка не меняется,
+  /// пока закрыто — табло просто пустое.
+  customerDisplay,
 }
 
 class PaidTools {
@@ -59,7 +66,8 @@ class PaidTools {
 
   /// Модуль, который открывает инструмент (как `PaidTools.ModuleOf` кассы ПК).
   static String moduleOf(PaidTool t) => switch (t) {
-    PaidTool.priceCheck => FuncModuleIds.kassaPlus,
+    PaidTool.priceCheck || PaidTool.customerDisplay => FuncModuleIds.kassaPlus, // 2026-12-19: экран покупателя — тот же модуль, что у проверки цены (как в кассе)
+    PaidTool.menuShowcase => FuncModuleIds.onlineStore, // 2026-12-19: «Заказы с сайта» — «Онлайн-магазин» (как OnlineStore в PaidTools.ModuleOf кассы)
     PaidTool.employees => staffAccessModule,
     PaidTool.menuRestock || PaidTool.menuQuickReceipt || PaidTool.menuMinOrder => FuncModuleIds.purchasing,
     PaidTool.menuAbc => FuncModuleIds.analyticsPro,
@@ -119,6 +127,8 @@ class PaidTools {
         return PaidTool.menuAbc;
       case '/admin/salary':
         return PaidTool.menuSalary;
+      case '/admin/orders':
+        return PaidTool.menuShowcase; // 2026-12-19: «Заказы с сайта»
       case '/admin/purchase':
         return PaidTool.menuRestock;
       case '/admin/quick-receipt':

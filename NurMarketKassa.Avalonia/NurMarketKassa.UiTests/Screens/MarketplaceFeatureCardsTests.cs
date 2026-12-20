@@ -43,13 +43,36 @@ public sealed class MarketplaceFeatureCardsTests : IDisposable
 
     private static MarketplaceItem Card(string id) => new LocalMarketplaceCatalogSource(_ => { }).GetItems().Single(i => i.Id == "module:" + id);
 
+    /// <summary>2026-12-19: готовый ролик «Как ИИ-агенты работают в магазине» лежит в Assets/marketplace/module_ai_*/demo.webp (папка карточки = Id с «_» вместо «:»); обе карточки его находят, подпись есть на 5 языках.
+    /// Лишних копий нет: у кассы нет карточки «ИИ-склад», папка module_ai_warehouse не нужна.</summary>
+    [AvaloniaTheory]
+    [InlineData(MarketplaceFeatureCards.AiCashControl)]
+    [InlineData(MarketplaceFeatureCards.AiProcurement)]
+    public void Ai_cards_find_the_shared_clip(string id)
+    {
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var card = Card(id);
+        card.MediaFolder.Should().Be("module_" + id);
+        card.Demo.Should().NotBeNull();
+        card.Demo!.Caption.Should().Be("Как ИИ-агенты работают в магазине");
+        MarketplaceMedia.ResolveDemo(card).Should().EndWith("/module_" + id + "/demo.webp");
+        foreach (var lang in new[] { AppLanguage.Kyrgyz, AppLanguage.English, AppLanguage.Turkish, AppLanguage.Uzbek })
+        {
+            UiShot.Setup(UiTheme.Light, lang);
+            Card(id).Demo!.Caption.Should().NotBe("Как ИИ-агенты работают в магазине", lang.ToString());
+        }
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        Directory.Exists(Path.Combine(MarketplaceShots.Root, "module_ai_warehouse")).Should().BeFalse("ролик для «ИИ-склада» не нужен — такой карточки в кассе нет");
+    }
+
+
     [AvaloniaTheory]
     [MemberData(nameof(Languages))]
     public async Task Every_feature_card_has_icon_color_line_page_text_and_demo(AppLanguage lang)
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
-        MarketplaceFeatureCards.Ids.Should().HaveCount(14).And.OnlyHaveUniqueItems(); // 2026-11-27: + «Конструктор акций» (promotions); 2026-12-10: + «Скидочные купоны» (coupons); 2026-12-17: + «Отчёт по ТМЗ» (stock_turnover)
+        MarketplaceFeatureCards.Ids.Should().HaveCount(17).And.OnlyHaveUniqueItems(); // 2026-12-20: + «Мясной отдел» (meat_counter); 2026-11-27: + «Конструктор акций» (promotions); 2026-12-10: + «Скидочные купоны» (coupons); 2026-12-17: + «Отчёт по ТМЗ» (stock_turnover); 2026-12-18: + «ИИ-контроль кассы» (ai_cash_control); 2026-12-19: + «ИИ-закупщик» (ai_procurement)
         MarketplaceFeatureCards.Ids.Should().NotIntersectWith(TariffBuilderFixture.LiveIds, "это функции, которых на сервере как модулей нет; когда сервер заведёт код — переехать в TariffBuilderFixture.Live");
         foreach (var id in MarketplaceFeatureCards.Ids)
         {
@@ -125,7 +148,7 @@ public sealed class MarketplaceFeatureCardsTests : IDisposable
 
         // Постоянные функции кассы: «Входит в программу», без цены и без «+».
         foreach (var id in new[] { MarketplaceFeatureCards.Esf, MarketplaceFeatureCards.ClientMailing, MarketplaceFeatureCards.OneCExport, MarketplaceFeatureCards.ShopQr,
-                     MarketplaceFeatureCards.PaymentQr, MarketplaceFeatureCards.ReceiptLink, MarketplaceFeatureCards.StockScan, MarketplaceFeatureCards.StockTurnover })
+                     MarketplaceFeatureCards.PaymentQr, MarketplaceFeatureCards.ReceiptLink, MarketplaceFeatureCards.StockScan }) // 2026-12-18: «Отчёт по ТМЗ» — устанавливаемая функция (StockTurnoverInstallUiTests): по умолчанию «Доступно», а не «Установлено»
         {
             var c = Card(id);
             c.Status.Should().Be(MarketplaceStatus.Installed, id);
@@ -279,7 +302,8 @@ public sealed class MarketplaceFeatureCardsTests : IDisposable
             var store = window.GetVisualDescendants().OfType<MarketplaceStoreView>().First();
             store.SetFilter(MarketplaceFilter.Features);
             UiShot.Settle(6);
-            var all = UiDrive.AllText(window);
+            // 2026-12-18: в названии плитки после дефиса стоит невидимая точка переноса U+200B (Storefront.BuildTile) — для сравнения текста убираем её.
+            var all = UiDrive.AllText(window).Replace("​", "");
             foreach (var id in MarketplaceFeatureCards.Ids)
             {
                 all.Should().Contain(MarketplaceModuleContent.LineOf(id)!, $"плитка «{id}» показывает строку «что делает» ({lang} {width}×{height})");

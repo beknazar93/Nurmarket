@@ -492,7 +492,8 @@ class CatalogRepository {
       version = await _readVersion();
     } on ApiException catch (e) {
       if (e.status == null) rethrow; // нет связи — полная загрузка всё равно не пройдёт
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'catalog_repository: _fullSync: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       // версия — только запасной путь
     }
     final n = await _fullDownload(fresh: fresh);
@@ -507,7 +508,8 @@ class CatalogRepository {
         await db.setSetting(feedScopeKey, _scope());
         try {
           await _walkFeed();
-        } catch (_) {
+        } catch (e) {
+          Audit.log('error', 'catalog_repository: _fullSync: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
           // лента подождёт следующего опроса
         }
       }
@@ -748,7 +750,8 @@ class CatalogRepository {
             if (id != null && q > 0 && l['done'] != true && (only == null || only.contains(id))) await db.adjustStock(id, q);
           }
         }
-      } catch (_) {
+      } catch (e) {
+        Audit.log('error', 'catalog_repository: _reapplyPending: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
         // повреждённая запись — без поправки остатка
       }
     }

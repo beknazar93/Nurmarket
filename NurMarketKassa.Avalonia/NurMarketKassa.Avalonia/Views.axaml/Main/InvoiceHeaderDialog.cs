@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -43,11 +44,11 @@ internal sealed class InvoiceHeaderDialog : Window
         var panel = new StackPanel { Spacing = 8 };
         TextBlock Label(string text)
         {
-            var t = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeight.SemiBold };
+            var t = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.SemiBold };
             t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
             return t;
         }
-        var note = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Text = T("Меняйте только нужное: всё, что вы оставите как есть, не отправляется. Правка уйдёт одним запросом вместе с количеством и ценами, с причиной и записью в журнал.",
+        var note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Text = T("Меняйте только нужное: всё, что вы оставите как есть, не отправляется. Правка уйдёт одним запросом вместе с количеством и ценами, с причиной и записью в журнал.",
             "Керектүүсүн гана өзгөртүңүз: калтырганыңыз жөнөтүлбөйт. Оңдоо санды жана бааны кошо бир суроо менен кетет, себеби жана журналга жазуу менен.",
             "Change only what you need: anything left as is is not sent. The edit goes in one request together with quantities and prices, with a reason and a journal entry.",
             "Yalnızca gerekeni değiştirin: olduğu gibi bıraktıklarınız gönderilmez. Düzenleme miktar ve fiyatlarla birlikte tek istekle, nedenle ve günlük kaydıyla gider.",

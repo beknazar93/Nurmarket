@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Services;
@@ -47,11 +48,11 @@ public sealed partial class AiAdvisorWindow
         if (categories.Count == 0)
             return null;
         var panel = new StackPanel { Name = "AdvisorPromptCatalog", Spacing = 6, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
-        var caption = new TextBlock
+        var caption = new ThemedText("NurFontCaption")
         {
             Text = T("Готовые запросы — встанут в поле, отправите сами", "Даяр суроолор — талаага коюлат, өзүңүз жөнөтөсүз", "Ready prompts — they go into the box, you send them",
                 "Hazır istekler — kutuya yazılır, siz gönderirsiniz", "Tayyor so'rovlar — maydonga yoziladi, o'zingiz yuborasiz"),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
         };
         Use(caption, TextBlock.ForegroundProperty, "BrushTextSoft");
         panel.Children.Add(caption);

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -38,7 +39,7 @@ public partial class ProductEditDialog
         CodeFieldLabel.Text = Tr.T("Каталожный номер", "Каталог номери", "Part number", "Katalog numarası", "Katalog raqami");
 
         var panel = AutoPartBlock;
-        var head = new TextBlock { Text = Tr.T("Автозапчасть", "Автозапчасть", "Auto part", "Oto yedek parça", "Avtoehtiyot qism"), FontSize = 16, FontWeight = FontWeight.Bold };
+        var head = new ThemedText("NurFontSubtitle") { Text = Tr.T("Автозапчасть", "Автозапчасть", "Auto part", "Oto yedek parça", "Avtoehtiyot qism"), FontWeight = FontWeight.Bold };
         head.Bind(TextBlock.ForegroundProperty, head.GetResourceObservable("BrushText"));
         panel.Children.Add(head);
 

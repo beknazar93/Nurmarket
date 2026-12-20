@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:cam="using:NurMarketKassa.AvaloniaHost.Services"
              xmlns:vm="using:NurMarketKassa.ViewModels.Main"
@@ -125,13 +125,13 @@
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
             <!-- Курсор рисует рамка ниже; стандартная пунктирная рамка фокуса Fluent легла бы второй.
                  2026-11-06, А-2: рамка — сам FocusAdorner (рисуется поверх плитки, размер не меняет). Раньше :focus-visible ставил
                  плитке BorderThickness 0 → 2 — каждая плитка с курсором вырастала на 4×4 px, ряд «дышал», соседи съезжали. -->
             <Setter Property="FocusAdorner">
                 <FocusAdornerTemplate>
-                    <Border BorderThickness="2" BorderBrush="{DynamicResource BrushFocusRing}" CornerRadius="12"/>
+                    <Border BorderThickness="2" BorderBrush="{DynamicResource BrushFocusRing}" CornerRadius="{DynamicResource NurRadiusCard}"/>
                 </FocusAdornerTemplate>
             </Setter>
         </Style>
@@ -468,7 +468,7 @@
                         Background="{DynamicResource BrushInput}"
                         BorderBrush="{DynamicResource BrushBorder}"
                         BorderThickness="1"
-                        CornerRadius="12"
+                        CornerRadius="{DynamicResource NurRadiusCard}"
                         Padding="10,0">
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" HorizontalAlignment="Stretch">
                         <PathIcon Data="{StaticResource IconSearch}"
@@ -483,7 +483,7 @@
                                  Watermark="{DynamicResource csh.catalog.searchWatermark}"
                                  BorderThickness="0"
                                  Background="Transparent"
-                                 FontSize="14"
+                                 FontSize="{DynamicResource NurFontBody}"
                                  MinWidth="0"
                                  MinHeight="42"
                                  VerticalContentAlignment="Center"
@@ -498,7 +498,7 @@
                                 Background="Transparent" BorderThickness="0"
                                 ToolTip.Tip="{DynamicResource csh.catalog.clearSearch}"
                                 AutomationProperties.Name="{DynamicResource csh.catalog.clearSearch}">
-                            <TextBlock Classes="mdl2" Text="&#xE711;" FontSize="14"
+                            <TextBlock Classes="mdl2" Text="&#xE711;" FontSize="{DynamicResource NurFontBody}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
                         <!-- 2026-10-05, владелец (Android): «добавь сканер при поиске товара» — код с камеры уходит в поиск. -->
@@ -511,7 +511,7 @@
                                 Background="Transparent" BorderThickness="0"
                                 ToolTip.Tip="{DynamicResource csh.cart.cameraScan}"
                                 AutomationProperties.Name="{DynamicResource csh.cart.cameraScan}">
-                            <TextBlock Classes="mdl2" Text="&#xE722;" FontSize="20"
+                            <TextBlock Classes="mdl2" Text="&#xE722;" FontSize="{DynamicResource NurFontTitle}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
                     </Grid>
@@ -529,7 +529,7 @@
                             <Border Background="{DynamicResource BrushPanelElevated}"
                                     BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1"
-                                    CornerRadius="12"
+                                    CornerRadius="{DynamicResource NurRadiusCard}"
                                     Padding="8" MinWidth="210">
                                 <StackPanel Spacing="4">
                                     <TextBlock Text="{DynamicResource csh.catalog.viewTitle}" FontSize="12" FontWeight="Bold"
@@ -616,11 +616,13 @@
             </Grid>
 
             <StackPanel Grid.Row="2" Margin="0,0,0,6" Spacing="4">
+                <!-- 2026-12-20 (ТЗ «Мясной отдел», М1+М3): плитки «Наборы» и строка «Окупаемость»; без модуля «Мясной отдел» контрол свёрнут. -->
+                <ctl:MeatCounterStrip/>
                 <Border IsVisible="{Binding IsOfflineBannerVisible}"
                         Background="{DynamicResource BrushWarningSoft}"
                         BorderBrush="{DynamicResource BrushWarning}"
                         BorderThickness="1"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource NurRadiusItem}"
                         Padding="10,6">
                     <TextBlock Text="{DynamicResource csh.catalog.offlineBanner}"
                                FontSize="12"
@@ -637,7 +639,7 @@
                            TextWrapping="Wrap"/>
                 <Border IsVisible="{Binding HasHotkeyGroupFilter}"
                         Background="{DynamicResource BrushAccentSoft}"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource NurRadiusSmall}"
                         Padding="8,4"
                         HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -657,7 +659,7 @@
                 <Grid IsVisible="{Binding InBazaarCategory}" ColumnDefinitions="Auto,12,*" Margin="0,0,0,2">
                     <Button Grid.Column="0" Classes="main-outline" MinHeight="44" Padding="14,0" Focusable="False"
                             Content="{Binding BackToCategoriesText}" Command="{Binding BackToCategoriesCommand}"/>
-                    <TextBlock Grid.Column="2" Text="{Binding BazaarCategoryTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
+                    <TextBlock Grid.Column="2" Text="{Binding BazaarCategoryTitle}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" VerticalAlignment="Center"
                                Foreground="{DynamicResource BrushText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 </Grid>
             </StackPanel>
@@ -670,13 +672,13 @@
                     Background="{DynamicResource BrushWindowAlt}"
                     BorderBrush="{DynamicResource BrushBorder}"
                     BorderThickness="1"
-                    CornerRadius="12">
+                    CornerRadius="{DynamicResource NurRadiusCard}">
                 <Grid>
                     <!-- 2026-09-30: своя кисть каталога (= BrushPanel; у темы «Кыргыз» — узор суу). -->
                     <Border Background="{DynamicResource BrushCatalogSurface}"
                             BorderBrush="{DynamicResource BrushBorder}"
                             BorderThickness="1"
-                            CornerRadius="12"
+                            CornerRadius="{DynamicResource NurRadiusCard}"
                             Padding="24,20"
                             MaxWidth="360"
                             HorizontalAlignment="Center"
@@ -689,7 +691,7 @@
                                       Foreground="{DynamicResource BrushTextSoft}"
                                       Opacity="0.7"/>
                             <TextBlock Text="{DynamicResource csh.catalog.emptyLoading}"
-                                       FontSize="14"
+                                       FontSize="{DynamicResource NurFontBody}"
                                        Foreground="{DynamicResource BrushTextSoft}"
                                        TextAlignment="Center"
                                        TextWrapping="Wrap"
@@ -697,7 +699,7 @@
                             <!-- 2026-10-20 (живой аудит кассы, К9): «проверьте подключение» — только при пустом каталоге;
                                  поиск без результата, пустая вкладка «Комплекты», фильтр — свой текст (EmptyStateText). -->
                             <TextBlock Text="{Binding EmptyStateText}"
-                                       FontSize="14"
+                                       FontSize="{DynamicResource NurFontBody}"
                                        Foreground="{DynamicResource BrushTextSoft}"
                                        TextAlignment="Center"
                                        TextWrapping="Wrap"
@@ -978,7 +980,7 @@
                         <Grid x:Name="TableGrid" IsVisible="False" RowDefinitions="Auto,*">
                             <Border Background="{DynamicResource BrushPanelSoft}"
                                     BorderBrush="{DynamicResource BrushBorder}"
-                                    BorderThickness="1" CornerRadius="10"
+                                    BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"
                                     Classes="tbl-head">
                                 <!-- 2026-11-07: колонки те же, что в строках (56, название, штрихкод 130, остаток 96, цена, 96) — заголовки стоят над своими значениями. -->
                                 <Grid ColumnDefinitions="56,*,Auto,Auto,Auto,Auto">
@@ -1016,7 +1018,7 @@
                                     <DataTemplate x:DataType="pos:CatalogProductTileVm">
                                         <Border Background="{DynamicResource BrushPanel}"
                                                 BorderBrush="{DynamicResource BrushBorder}"
-                                                BorderThickness="1" CornerRadius="10"
+                                                BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"
                                                 Margin="0,0,0,6" ClipToBounds="True"
                                                 HorizontalAlignment="Stretch">
                                             <!-- 2026-10-21: строка «Табличного» вида была ~130 px (на 1080 — 4,5 товара); теперь 64 px,
@@ -1057,7 +1059,7 @@
                                                         CommandParameter="{Binding}">
                                                     <Grid ColumnDefinitions="56,*,Auto,Auto,Auto">
                                                         <StackPanel Grid.Column="1" Classes="tbl-name" VerticalAlignment="Center">
-                                                            <TextBlock Classes="tbl-title" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                                            <TextBlock Classes="tbl-title" Text="{Binding Title}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold"
                                                                        Foreground="{DynamicResource BrushText}"
                                                                        TextTrimming="CharacterEllipsis"/>
                                                             <!-- Здесь цвет типа товара — это ЦВЕТ ТЕКСТА, поэтому берём
@@ -1195,7 +1197,7 @@
                                                            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0"/>
                                                 <Border VerticalAlignment="Bottom" Padding="10,6" Background="{DynamicResource BrushCatalogTileBg}" Opacity="0.96">
                                                     <StackPanel Spacing="1">
-                                                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
+                                                        <TextBlock Text="{Binding Title}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
                                                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Text="{Binding CountText}" FontSize="12" Foreground="{DynamicResource BrushCatalogMeta}"
                                                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>

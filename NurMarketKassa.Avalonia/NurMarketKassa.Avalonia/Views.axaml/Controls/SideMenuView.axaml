@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:NurMarketKassa.ViewModels.Main"
              xmlns:brand="using:NurMarketKassa.AvaloniaHost.Controls"
@@ -73,7 +73,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushAccentSoft}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Padding" Value="6,1"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
@@ -148,7 +148,7 @@
         <Style Selector="Border.km-ic-chip">
             <Setter Property="Width" Value="40"/>
             <Setter Property="Height" Value="40"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
@@ -254,7 +254,7 @@
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1.5"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Button.km-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -281,7 +281,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusSmall}"/>
             <Setter Property="Padding" Value="6,2"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
@@ -294,7 +294,7 @@
             <Setter Property="MinWidth" Value="24"/>
             <Setter Property="Height" Value="24"/>
             <Setter Property="Padding" Value="7,0"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
             <Setter Property="Background" Value="{DynamicResource BrushText}"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
             <Setter Property="VerticalAlignment" Value="Top"/>
@@ -341,7 +341,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1.5"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -371,7 +371,7 @@
         </Style>
         <Style Selector="Button.km-hero Border.km-hl">
             <Setter Property="Opacity" Value="0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="Margin" Value="-6"/>
         </Style>
         <Style Selector="Button.km-hero:pointerover Border.km-hl">
@@ -407,7 +407,7 @@
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -478,7 +478,7 @@
                 <StackPanel Margin="0,8,0,16" Spacing="2">
                     <Border Margin="12,0,12,10"
                             Padding="14"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource NurRadiusControl}"
                             Background="{DynamicResource BrushPanel}"
                             BorderBrush="{DynamicResource BrushBorder}"
                             BorderThickness="1">
@@ -543,7 +543,7 @@
                     <Button Classes="sidebar-section-header" Command="{Binding ToggleWorkSectionCommand}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0" Text="{DynamicResource sideMenu.sectionWork}"
-                                       FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource BrushTextSoft}"/>
+                                       FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" Foreground="{DynamicResource BrushTextSoft}"/>
                             <TextBlock Grid.Column="1" Text="&#xE70E;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                        Foreground="{DynamicResource BrushTextSoft}" IsVisible="{Binding IsWorkSectionExpanded}"/>
                             <TextBlock Grid.Column="1" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12"
@@ -788,7 +788,7 @@
                     <Button Classes="sidebar-section-header" Command="{Binding ToggleInfoSectionCommand}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0" Text="{DynamicResource sideMenu.sectionInfoClients}"
-                                       FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource BrushTextSoft}"/>
+                                       FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" Foreground="{DynamicResource BrushTextSoft}"/>
                             <TextBlock Grid.Column="1" Text="&#xE70E;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                        Foreground="{DynamicResource BrushTextSoft}" IsVisible="{Binding IsInfoSectionExpanded}"/>
                             <TextBlock Grid.Column="1" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12"
@@ -1020,7 +1020,7 @@
                     <Button Classes="sidebar-section-header" Command="{Binding ToggleSystemSectionCommand}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0" Text="{DynamicResource sideMenu.sectionSystem}"
-                                       FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource BrushTextSoft}"/>
+                                       FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" Foreground="{DynamicResource BrushTextSoft}"/>
                             <TextBlock Grid.Column="1" Text="&#xE70E;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                        Foreground="{DynamicResource BrushTextSoft}" IsVisible="{Binding IsSystemSectionExpanded}"/>
                             <TextBlock Grid.Column="1" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12"
@@ -1334,13 +1334,13 @@
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Panel Width="44" Height="44" VerticalAlignment="Center">
                                 <Border Classes="hero-fill" CornerRadius="22" Opacity="0.16"/>
-                                <TextBlock x:Name="NewInitials" FontSize="16" FontWeight="Bold"
+                                <TextBlock x:Name="NewInitials" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Panel>
                             <StackPanel Grid.Column="1" Margin="12,0,8,0" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding CashierName}" FontSize="16" FontWeight="SemiBold"
+                                <TextBlock Text="{Binding CashierName}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="NewMenuTitle" FontSize="12.5" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="NewMenuTitle" FontSize="{DynamicResource NurFontCaption}" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                             <Button Grid.Column="2" x:Name="NewMenuCloseButton" Classes="km-hero km-close"
                                     Margin="0,-4,0,0" Command="{Binding CloseMenuCommand}"
@@ -1430,7 +1430,7 @@
                         <Path Classes="km-ic" Width="12" Height="12" StrokeThickness="2" Data="M6,6 L18,18 M18,6 L6,18"/>
                     </Button>
                 </Panel>
-                <TextBlock x:Name="NewNothingFound" IsVisible="False" Margin="8,20,8,8" FontSize="14" TextWrapping="Wrap"
+                <TextBlock x:Name="NewNothingFound" IsVisible="False" Margin="8,20,8,8" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushTextSoft}"/>
 
                 <!-- Только в поиске: действия шапки тоже находятся по названию. -->

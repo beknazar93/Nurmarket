@@ -26,7 +26,7 @@
     </dlg:ModalShell.Footer>
 
     <StackPanel Spacing="12" Margin="0,0,14,0">
-      <TextBlock x:Name="MessageText" FontSize="14" TextWrapping="Wrap"
+      <TextBlock x:Name="MessageText" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"
                  Foreground="{DynamicResource BrushTextSoft}"/>
       <TextBlock x:Name="MethodTitleText" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
       <Grid x:Name="MethodGrid" ColumnDefinitions="*,*,*">
@@ -46,10 +46,10 @@
                    FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" Margin="0,0,10,0"/>
         <TextBox Classes="digits" Grid.Column="1" x:Name="NonCashBox" FontWeight="Bold" MinHeight="44"
                  TextChanged="NonCash_Changed"/>
-        <TextBlock Grid.Column="2" x:Name="MixedHintText" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"
+        <TextBlock Grid.Column="2" x:Name="MixedHintText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" VerticalAlignment="Center"
                    Margin="12,0,0,0" Foreground="{DynamicResource BrushTextSoft}"/>
       </Grid>
-      <TextBlock x:Name="OffHintText" FontSize="12.5" TextWrapping="Wrap" IsVisible="False"
+      <TextBlock x:Name="OffHintText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" IsVisible="False"
                  Foreground="{DynamicResource BrushTextSoft}"/>
       <TextBlock x:Name="ErrorText" FontSize="13" TextWrapping="Wrap" IsVisible="False"
                  Foreground="{DynamicResource BrushDanger}"/>

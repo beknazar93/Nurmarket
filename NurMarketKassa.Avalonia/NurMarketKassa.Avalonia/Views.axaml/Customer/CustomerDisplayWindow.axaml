@@ -32,7 +32,7 @@
             Classes="customer-display-close"
             Command="{Binding CloseCustomerDisplayCommand}"
             IsVisible="{Binding IsPreviewMode}">
-      <TextBlock Text="&#xE106;" FontFamily="Segoe MDL2 Assets" FontSize="16"/>
+      <TextBlock Text="&#xE106;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontSubtitle}"/>
     </Button>
   </Grid>
 </Window>

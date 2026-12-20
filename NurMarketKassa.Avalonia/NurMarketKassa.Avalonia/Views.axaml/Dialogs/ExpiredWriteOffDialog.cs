@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -15,7 +16,7 @@ public sealed class ExpiredWriteOffDialog : Window
     private readonly IReadOnlyList<ExpiredWriteOffItem> _items;
     private readonly HashSet<string> _selected;
     private readonly Dictionary<string, CheckBox> _boxes = new(StringComparer.OrdinalIgnoreCase);
-    private readonly TextBlock _note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Button _ok;
     private bool _setting;
 

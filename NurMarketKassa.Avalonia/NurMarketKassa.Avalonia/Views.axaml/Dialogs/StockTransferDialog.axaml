@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.StockTransferDialog"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
@@ -59,7 +59,7 @@
                   Title="{DynamicResource warehouse.transferCardTitle}"
                   ContentScroll="Disabled">
     <dlg:ModalShell.Hint>
-      <TextBlock x:Name="SummaryText" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+      <TextBlock x:Name="SummaryText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
     </dlg:ModalShell.Hint>
     <dlg:ModalShell.Footer>
       <StackPanel Orientation="Horizontal" Spacing="10">
@@ -79,13 +79,13 @@
       <!-- Номер, статус, дата и выгрузка списка -->
       <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
         <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-          <TextBlock x:Name="NumberText" FontSize="16" FontWeight="Bold"
+          <TextBlock x:Name="NumberText" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold"
                      Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
           <Border x:Name="StatusBadge" Classes="status" VerticalAlignment="Center"
                   IsVisible="{Binding Text, ElementName=StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"> <!-- 2026-11-12 (Д-4): пустая плашка статуса не рисуется -->
-            <TextBlock x:Name="StatusText" FontSize="12.5" FontWeight="SemiBold"/>
+            <TextBlock x:Name="StatusText" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"/>
           </Border>
-          <TextBlock x:Name="CreatedText" FontSize="12.5" VerticalAlignment="Center"
+          <TextBlock x:Name="CreatedText" FontSize="{DynamicResource NurFontCaption}" VerticalAlignment="Center"
                      Foreground="{DynamicResource BrushTextSoft}"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
@@ -138,7 +138,7 @@
             <TextBox Classes="digits" x:Name="WeightBox" LostFocus="Field_Changed" Watermark="{DynamicResource loc.kassa.transfer.weightWatermark}"/>
           </StackPanel>
 
-          <TextBlock x:Name="BranchHint" Grid.Row="2" Grid.ColumnSpan="5" Margin="0,10,0,0" FontSize="12.5"
+          <TextBlock x:Name="BranchHint" Grid.Row="2" Grid.ColumnSpan="5" Margin="0,10,0,0" FontSize="{DynamicResource NurFontCaption}"
                      TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource BrushTextSoft}"/>
         </Grid>
       </Border>
@@ -176,7 +176,7 @@
                     Margin="0,0,0,8" Padding="4"
                     Background="{DynamicResource BrushPanelSoft}"
                     BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                    CornerRadius="8">
+                    CornerRadius="{DynamicResource NurRadiusItem}">
               <ItemsControl x:Name="SuggestionsPanel">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
@@ -262,7 +262,7 @@
       <!-- 2026-10-22 (модалки, пакет 3): предупреждения («добавьте товары», «чего не хватает на складе») — текстом над
            кнопками, а не всплывающим окном. -->
       <Border Grid.Row="3" x:Name="WarningBox" IsVisible="False" Margin="0,12,0,0" Padding="12,10"
-              CornerRadius="10" Background="{DynamicResource BrushDangerSoft}">
+              CornerRadius="{DynamicResource NurRadiusControl}" Background="{DynamicResource BrushDangerSoft}">
         <ScrollViewer MaxHeight="120" HorizontalScrollBarVisibility="Disabled">
           <TextBlock x:Name="WarningText" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource BrushDangerOnSoft}"/>
         </ScrollViewer>

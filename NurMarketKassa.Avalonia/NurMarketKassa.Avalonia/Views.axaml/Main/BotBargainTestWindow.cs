@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using static NurMarketKassa.AvaloniaHost.Views.BotSellerUi;
@@ -22,7 +23,7 @@ public sealed class BotBargainTestWindow : Window
     private readonly TextBlock _decision = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _numbers = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _text = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _notes = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _notes = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private bool _busy;
 
     public BotBargainTestWindow(IBotBargainApi? api, string productId, string productName, decimal listPrice)

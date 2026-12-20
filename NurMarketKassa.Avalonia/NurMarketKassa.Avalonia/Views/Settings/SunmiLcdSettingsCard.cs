@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Hardware;
 
@@ -40,7 +41,7 @@ public sealed class SunmiLcdSettingsCard : Border
         Classes.Add("SettingsCard");
         Padding = new Thickness(16);
 
-        _title = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        _title = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         _title.Bind(TextBlock.ForegroundProperty, _title.GetResourceObservable("BrushText"));
         Toggle = new CheckBox { Name = "SunmiLcdToggle", Classes = { "ToggleSwitch" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -48,7 +49,7 @@ public sealed class SunmiLcdSettingsCard : Border
         header.Children.Add(Toggle);
         header.Children.Add(_title);
 
-        StatusText = new TextBlock { Name = "SunmiLcdStatus", FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        StatusText = new ThemedText("NurFontBody") { Name = "SunmiLcdStatus", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         _hint = new TextBlock { FontSize = 13.5, TextWrapping = TextWrapping.Wrap };
         _hint.Bind(TextBlock.ForegroundProperty, _hint.GetResourceObservable("BrushTextSoft"));
 

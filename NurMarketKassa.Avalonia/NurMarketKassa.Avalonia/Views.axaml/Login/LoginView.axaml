@@ -63,7 +63,7 @@
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushText}"/>
                     <TextBlock Text="{DynamicResource login.enterCredentials}"
-                               FontSize="14"
+                               FontSize="{DynamicResource NurFontBody}"
                                Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>
 
@@ -73,12 +73,12 @@
                                Foreground="{DynamicResource BrushTextMuted}"/>
                     <TextBox Text="{Binding Username}"
                              Watermark="{DynamicResource csh.login.email}"
-                             FontSize="14"
+                             FontSize="{DynamicResource NurFontBody}"
                              Padding="14,12"
                              Background="{DynamicResource BrushInput}"
                              BorderBrush="{DynamicResource BrushBorder}"
                              BorderThickness="1"
-                             CornerRadius="10"
+                             CornerRadius="{DynamicResource NurRadiusControl}"
                              Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
 
@@ -89,19 +89,19 @@
                     <sec:SecretTextBox Text="{Binding Password}"
                              PasswordChar="*"
                              Watermark="{DynamicResource csh.login.passwordWatermark}"
-                             FontSize="14"
+                             FontSize="{DynamicResource NurFontBody}"
                              Padding="14,12"
                              Background="{DynamicResource BrushInput}"
                              BorderBrush="{DynamicResource BrushBorder}"
                              BorderThickness="1"
-                             CornerRadius="10"
+                             CornerRadius="{DynamicResource NurRadiusControl}"
                              Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
 
                 <Border Background="{DynamicResource BrushDangerSoft}"
                         BorderBrush="{DynamicResource BrushDanger}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource NurRadiusControl}"
                         Padding="12,10"
                         IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding ErrorMessage}"
@@ -137,21 +137,21 @@
                     <TextBlock Text="{DynamicResource login.autonomous.activateTitle}"
                                FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
                     <TextBlock Text="{DynamicResource login.autonomous.activateHint}"
-                               FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                               FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="{DynamicResource login.autonomous.keyLabel}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"/>
                     <TextBox Text="{Binding ActivationKey}"
                              Watermark="{DynamicResource login.autonomous.keyWatermark}"
-                             FontSize="14" Padding="14,12"
+                             FontSize="{DynamicResource NurFontBody}" Padding="14,12"
                              Background="{DynamicResource BrushInput}"
-                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10"
+                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"
                              Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
 
                 <Border Background="{DynamicResource BrushDangerSoft}" BorderBrush="{DynamicResource BrushDanger}"
-                        BorderThickness="1" CornerRadius="10" Padding="12,10" IsVisible="{Binding HasError}">
+                        BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10" IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushDanger}"/>
                 </Border>
@@ -173,38 +173,38 @@
                     <TextBlock Text="{DynamicResource login.autonomous.createAccountTitle}"
                                FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
                     <TextBlock Text="{DynamicResource login.autonomous.createAccountHint}"
-                               FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                               FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="{DynamicResource login.autonomous.emailLabel}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"/>
                     <TextBox Text="{Binding LocalEmail}" Watermark="owner@example.com"
-                             FontSize="14" Padding="14,12"
+                             FontSize="{DynamicResource NurFontBody}" Padding="14,12"
                              Background="{DynamicResource BrushInput}"
-                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10"
+                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"
                              Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="{DynamicResource login.autonomous.displayNameLabel}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"/>
                     <TextBox Text="{Binding LocalDisplayName}"
-                             FontSize="14" Padding="14,12"
+                             FontSize="{DynamicResource NurFontBody}" Padding="14,12"
                              Background="{DynamicResource BrushInput}"
-                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10"
+                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"
                              Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="{DynamicResource csh.login.password}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"/>
                     <sec:SecretTextBox Text="{Binding LocalPassword}" PasswordChar="*"
-                             FontSize="14" Padding="14,12"
+                             FontSize="{DynamicResource NurFontBody}" Padding="14,12"
                              Background="{DynamicResource BrushInput}"
-                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10"
+                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"
                              Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
 
                 <Border Background="{DynamicResource BrushDangerSoft}" BorderBrush="{DynamicResource BrushDanger}"
-                        BorderThickness="1" CornerRadius="10" Padding="12,10" IsVisible="{Binding HasError}">
+                        BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10" IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushDanger}"/>
                 </Border>
@@ -219,29 +219,29 @@
                     <TextBlock Text="{DynamicResource login.autonomous.loginTitle}"
                                FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
                     <TextBlock Text="{DynamicResource login.autonomous.loginHint}"
-                               FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                               FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="{DynamicResource login.autonomous.emailLabel}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"/>
                     <TextBox Text="{Binding LocalEmail}"
-                             FontSize="14" Padding="14,12"
+                             FontSize="{DynamicResource NurFontBody}" Padding="14,12"
                              Background="{DynamicResource BrushInput}"
-                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10"
+                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"
                              Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="{DynamicResource csh.login.password}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"/>
                     <sec:SecretTextBox Text="{Binding LocalPassword}" PasswordChar="*"
-                             FontSize="14" Padding="14,12"
+                             FontSize="{DynamicResource NurFontBody}" Padding="14,12"
                              Background="{DynamicResource BrushInput}"
-                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10"
+                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"
                              Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
 
                 <Border Background="{DynamicResource BrushDangerSoft}" BorderBrush="{DynamicResource BrushDanger}"
-                        BorderThickness="1" CornerRadius="10" Padding="12,10" IsVisible="{Binding HasError}">
+                        BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10" IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushDanger}"/>
                 </Border>

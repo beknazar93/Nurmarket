@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Services;
@@ -65,7 +66,7 @@ public partial class OwnerShellWindow
             IsVisible = false,
         };
         UseBrush(_bellBadge, Border.BackgroundProperty, "BrushDanger");
-        _noticeTitle = new TextBlock { FontSize = 16, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        _noticeTitle = new ThemedText("NurFontSubtitle") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         UseBrush(_noticeTitle, TextBlock.ForegroundProperty, "BrushText", this);
         _bellFlyout = new Flyout { Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedRight };
         _bellFlyout.Opening += (_, _) =>
@@ -264,7 +265,7 @@ public partial class OwnerShellWindow
         head.Children.Add(_noticeTitle);
         Grid.SetColumn(_noticeReadAll, 1);
         head.Children.Add(_noticeReadAll);
-        _noticeStatus = new TextBlock { Name = "NotificationsStatus", FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8) };
+        _noticeStatus = new ThemedText("NurFontCaption") { Name = "NotificationsStatus", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8) };
         UseBrush(_noticeStatus, TextBlock.ForegroundProperty, "BrushTextSoft", this);
         _noticeList = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 4, 0) };
         _noticePanel = new DockPanel { Name = "NotificationsPanel" };
@@ -335,7 +336,7 @@ public partial class OwnerShellWindow
     private Control NoticeGroupHeader(StockNoticeKind kind, int count)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 6, 0, 0) };
-        var title = new TextBlock { Text = $"{StockNotifications.KindTitle(kind)} · {count.ToString("N0", UiCulture)}", FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var title = new ThemedText("NurFontBody") { Text = $"{StockNotifications.KindTitle(kind)} · {count.ToString("N0", UiCulture)}", FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         UseBrush(title, TextBlock.ForegroundProperty, "BrushText");
         grid.Children.Add(title);
         var open = new Button { Name = "NoticeGroupOpen", Classes = { "link" }, MinHeight = 40, Margin = new Thickness(8, 0, 0, 0), Tag = kind, Content = Tr.T("Открыть ›", "Ачуу ›", "Open ›", "Aç ›", "Ochish ›") };
@@ -353,9 +354,9 @@ public partial class OwnerShellWindow
         UseBrush(dot, Shape.FillProperty, notice.Kind is StockNoticeKind.Expired or StockNoticeKind.Negative or StockNoticeKind.OutOfStock ? "BrushDanger" : "BrushWarning");
         grid.Children.Add(dot);
         var texts = new StackPanel { Spacing = 2 };
-        var head = new TextBlock { Text = notice.Title, FontSize = 14, FontWeight = read ? FontWeight.Normal : FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+        var head = new ThemedText("NurFontBody") { Text = notice.Title, FontWeight = read ? FontWeight.Normal : FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
         UseBrush(head, TextBlock.ForegroundProperty, "BrushText");
-        var sub = new TextBlock { Text = StockNotifications.Details(notice), FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var sub = new ThemedText("NurFontCaption") { Text = StockNotifications.Details(notice), TextWrapping = TextWrapping.Wrap };
         UseBrush(sub, TextBlock.ForegroundProperty, "BrushTextSoft");
         texts.Children.Add(head);
         texts.Children.Add(sub);

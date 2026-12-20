@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Automation;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -23,7 +24,7 @@ public sealed class LabelTemplatesView : UserControl
     private readonly WrapPanel _mine = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _mineTitle = new() { FontSize = 15, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 12, 0, 6) };
     private readonly TextBlock _mineEmpty = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly List<Bitmap> _bitmaps = new();
     private readonly Action<LabelTemplate, string> _edit;
     private readonly Action<LabelTemplate> _usePrint;

@@ -45,6 +45,43 @@ public sealed class FraudRules
     /// <summary>Тихие часы для сообщений в Telegram: с этого часа до другого (через полночь тоже).</summary>
     public int QuietFromHour { get; set; } = 22;
     public int QuietToHour { get; set; } = 8;
+
+    // ───── 2026-12-18 (ТЗ «ИИ-контроль кассы», п. 3.1 и решения владельца 18.12): правила модуля «ИИ-контроль кассы». Работают только при подключённом модуле (AiCashControlFeature).
+
+    /// <summary>В Telegram сразу уходит только важное (недостача, возврат без чека от порога); остальное — одной утренней сводкой. У новой установки включено (мягкие пороги), у прежних клиентов — нет.</summary>
+    public bool InstantCriticalOnly { get; set; }
+
+    /// <summary>Чек отменён после оплаты (закрыт без отправки на сервер) — любой.</summary>
+    public bool VoidAfterPay { get; set; } = true;
+
+    /// <summary>Возврат того же чека не позже N минут после продажи.</summary>
+    public bool ReturnSoon { get; set; } = true;
+    public int ReturnSoonMinutes { get; set; } = 30;
+
+    /// <summary>Возврат наличными по чеку, оплаченному картой/QR.</summary>
+    public bool ReturnCashForCard { get; set; } = true;
+
+    /// <summary>Ящик открыт без продажи больше N раз за смену.</summary>
+    public bool DrawerNoSale { get; set; } = true;
+    public int DrawerPerShift { get; set; } = 3;
+
+    /// <summary>Ручных цен за смену больше N.</summary>
+    public bool ManualPriceOften { get; set; } = true;
+    public int ManualPricePerShift { get; set; } = 5;
+
+    /// <summary>Скидки/бонусы одному клиенту больше N раз за неделю у одного кассира.</summary>
+    public bool SameClientDiscount { get; set; } = true;
+    public int SameClientPerWeek { get; set; } = 3;
+
+    /// <summary>Продажа вне рабочего времени магазина: с часа WorkFromHour до WorkToHour (через полночь тоже). По умолчанию выключено — часы работы магазина касса не знает.</summary>
+    public bool OffHoursSale { get; set; }
+    public int WorkFromHour { get; set; } = 8;
+    public int WorkToHour { get; set; } = 22;
+
+    /// <summary>Наличные не сошлись (расхождение не меньше CashMismatchAmount) N смен подряд — тревога.</summary>
+    public bool CashMismatch { get; set; } = true;
+    public double CashMismatchAmount { get; set; } = 300;
+    public int CashMismatchSeries { get; set; } = 3;
 }
 
 /// <summary>Действия кассира, которые можно закрыть PIN-кодом владельца/старшего.</summary>
@@ -78,6 +115,10 @@ public sealed class ActionGuardRules
     public double RemovalAmount { get; set; } = 500;
 
     public bool OpenDrawer { get; set; }
+
+    /// <summary>2026-12-18 (ТЗ «ИИ-контроль кассы», п. 3.4.3): кассиры, которым PIN старшего нужен на возврат, удаление после пробития и скидку — точечно, даже когда общая защита выключена.
+    /// Владелец включает кнопкой «Включить PIN этому кассиру» в окне «Контроль кассы» (имя как у кассира в журнале).</summary>
+    public List<string> PinCashiers { get; set; } = new();
 
     public bool ShiftShortage { get; set; } = true;
     /// <summary>Закрытие смены с недостачей от N сом — спросить PIN.</summary>
@@ -116,11 +157,39 @@ public sealed class AntiFraudData
         f.RemovalPerShift = Math.Clamp(f.RemovalPerShift, 1, 1000);
         f.QuietFromHour = Math.Clamp(f.QuietFromHour, 0, 23);
         f.QuietToHour = Math.Clamp(f.QuietToHour, 0, 23);
+        f.ReturnSoonMinutes = Math.Clamp(f.ReturnSoonMinutes, 1, 24 * 60);
+        f.DrawerPerShift = Math.Clamp(f.DrawerPerShift, 1, 1000);
+        f.ManualPricePerShift = Math.Clamp(f.ManualPricePerShift, 1, 1000);
+        f.SameClientPerWeek = Math.Clamp(f.SameClientPerWeek, 1, 1000);
+        f.WorkFromHour = Math.Clamp(f.WorkFromHour, 0, 23);
+        f.WorkToHour = Math.Clamp(f.WorkToHour, 0, 23);
+        f.CashMismatchAmount = Clean(f.CashMismatchAmount, 300);
+        f.CashMismatchSeries = Math.Clamp(f.CashMismatchSeries, 2, 30);
         var g = Guard;
         g.DiscountPercent = Math.Clamp(double.IsFinite(g.DiscountPercent) ? g.DiscountPercent : 10, 0, 100);
         g.ReturnAmount = Clean(g.ReturnAmount, 0);
         g.RemovalAmount = Clean(g.RemovalAmount, 500);
         g.ShortageAmount = Clean(g.ShortageAmount, 300);
+        g.PinCashiers = (g.PinCashiers ?? new()).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>2026-12-18 (решение владельца 18.12: «включать сразу с мягкими порогами»): настройки новой установки — журнал и Telegram включены, пороги мягкие, сообщение сразу только про важное
+    /// (недостача, возврат без чека от порога), остальное — утренней сводкой. PIN-блокировки не включаются. Существующим клиентам не применяется (см. <see cref="AntiFraudSettingsStore.SeedForFreshInstall"/>).</summary>
+    public static AntiFraudData SoftDefaults()
+    {
+        var d = new AntiFraudData();
+        var f = d.Fraud;
+        f.Enabled = true;
+        f.Telegram = true;
+        f.InstantCriticalOnly = true;
+        f.RemovalAmount = 1000;
+        f.RemovalPerShift = 15;
+        f.ReturnAmount = 3000;
+        f.DiscountPercent = 30;
+        f.ShortageAmount = 500;
+        f.CashMismatchAmount = 500;
+        d.Normalize();
+        return d;
     }
 
     private static double Clean(double value, double fallback) => double.IsFinite(value) ? Math.Max(0, value) : fallback;
@@ -200,6 +269,37 @@ public static class AntiFraudSettingsStore
         foreach (var protection in switchedOff)
             FraudMonitor.OnProtectionOff(protection);
         try { Changed?.Invoke(); } catch { /* подписчик окна — не повод ломать запись */ }
+    }
+
+    /// <summary>2026-12-18 (решение владельца 18.12): новая установка — файла настроек антифрода нет и программа запущена впервые (нет user-settings.json) — записывает мягкие пороги с включённым контролем.
+    /// Обновление прежнего клиента (настройки программы уже были) и любой существующий файл антифрода не трогаются: «обновление не трогает настройки клиентов». true — записано.
+    /// <paramref name="freshInstall"/> — <c>!UserPreferences.SettingsFileExistedAtLoad</c>; <paramref name="settingsUnread"/> — файл настроек не прочитался (тогда не угадываем).</summary>
+    public static bool SeedForFreshInstall(bool freshInstall, bool settingsUnread)
+    {
+        try
+        {
+            if (!freshInstall || settingsUnread || File.Exists(FilePath))
+                return false;
+            // Программа владельца ставится на ПК с уже работающей кассой — у такого клиента настроек антифрода не было, и включать ему контроль нельзя.
+            if (AppMode.IsOwner && File.Exists(Path.Combine(AppPaths.Roaming, "NurMarketKassa", "user-settings.json")))
+                return false;
+            lock (Gate)
+            {
+                if (File.Exists(FilePath))
+                    return false;
+                Directory.CreateDirectory(Folder);
+                AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(AntiFraudData.SoftDefaults(), Json));
+                _current = null;
+                _readStamp = default;
+            }
+            PosLogger.Log("Антифрод: новая установка — контроль включён с мягкими порогами (удаление от 1000 сом, возврат от 3000, скидка от 30 %, недостача от 500), PIN не включён.", "INFO");
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Антифрод: мягкие пороги новой установки не записаны ({ex.GetType().Name}).", "WARNING");
+            return false;
+        }
     }
 
     /// <summary>Тесты: сбросить кеш.</summary>

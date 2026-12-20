@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dialogs="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
              x:Class="NurMarketKassa.AvaloniaHost.Views.Settings.KeyBindingsSettingsView"
@@ -27,8 +27,8 @@
 
         <Border Classes="SettingsHeaderCard" HorizontalAlignment="Stretch">
           <StackPanel Orientation="Horizontal" Spacing="12">
-            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource BrushAccentSoft}" VerticalAlignment="Center">
-              <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Width="40" Height="40" CornerRadius="{DynamicResource NurRadiusControl}" Background="{DynamicResource BrushAccentSoft}" VerticalAlignment="Center">
+              <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontSubtitle}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{DynamicResource posSettings.navKeys}" Classes="SettingsPageTitle"/>
@@ -39,7 +39,7 @@
 
         <Border Classes="SettingsCard" Padding="16">
           <StackPanel Spacing="12">
-            <TextBlock Text="{DynamicResource hotkeys.instructions}" FontSize="12.5" TextWrapping="Wrap"
+            <TextBlock Text="{DynamicResource hotkeys.instructions}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                        Foreground="{DynamicResource BrushTextSoft}"/>
             <ItemsControl x:Name="RowsList">
               <ItemsControl.ItemTemplate>
@@ -58,9 +58,9 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock x:Name="ErrorText" FontSize="12.5" TextWrapping="Wrap" IsVisible="False"
+            <TextBlock x:Name="ErrorText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" IsVisible="False"
                        Foreground="{DynamicResource BrushDanger}"/>
-            <TextBlock x:Name="SavedText" FontSize="12.5" TextWrapping="Wrap" IsVisible="False"
+            <TextBlock x:Name="SavedText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" IsVisible="False"
                        Foreground="{DynamicResource BrushUiStatusOk}"/>
 
             <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">

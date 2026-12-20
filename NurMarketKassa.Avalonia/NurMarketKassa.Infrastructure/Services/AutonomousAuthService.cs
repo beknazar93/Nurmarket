@@ -24,13 +24,17 @@ public sealed class AutonomousAuthService : IAutonomousAuthService
     private const string AutonomousCatalogTaintKey = "__autonomous__";
 
     /// <summary>2026-09-12: тестовый мастер-ключ для автономного режима — по тому же принципу,
-    /// что LicenseKeys.MasterTestSerial для остальных платных фич (голос/лояльность/табель и
-    /// т.д.): не трогает реестр GitHub вообще (там реальные одноразовые ключи покупателей),
-    /// просто активирует режим локально на этой машине. Нужен, потому что у автономного режима
-    /// нет отдельного сервера — единственный "настоящий" способ получить ключ — вручную
-    /// добавить запись в licenses/standalone-keys.json в репозитории, а это прямая запись в
-    /// прод-реестр лицензий и должно делаться владельцем сознательно, а не в фоне агентом.</summary>
-    public const string MasterTestActivationKey = "NMK-AUTO-TEST-MASTER";
+    /// что тестовый мастер-ключ платных фич (<see cref="LicenseKeys"/>): не трогает реестр GitHub вообще (там реальные одноразовые ключи
+    /// покупателей), просто активирует режим локально на этой машине. Нужен, потому что у автономного режима нет отдельного сервера.
+    /// 2026-12-19: репозиторий публичный — ключ в коде только отпечатком SHA-256 (заглавными, без краёв), прежний открытый ключ
+    /// перевыпущен (новый — в docs/paid-serial-keys.md, в git не попадает). Принимается только в отладочной сборке и у тестировщика
+    /// (<see cref="LicenseKeys.IsMasterAllowedInThisBuild"/>): клиентам автономный режим включают ключи из реестра лицензий.</summary>
+    private const string MasterTestActivationKeySha256 = "dd9dbf160974c036f562ff6e826c0e2472232451fb20071bcfd76b46672736ea";
+
+    /// <summary>Чистая проверка (для тестов с подменным отпечатком): ключ верный и мастер-ключ разрешён в этой сборке.</summary>
+    internal static bool IsMasterTestKey(string? key, bool allowed, string sha256) =>
+        allowed && !string.IsNullOrWhiteSpace(key) &&
+        string.Equals(LicenseKeys.Fingerprint(key), sha256, StringComparison.Ordinal);
 
     private readonly GithubLicenseRegistryClient _registry = new();
     private DatabaseService Db => DatabaseService.Instance;
@@ -44,7 +48,7 @@ public sealed class AutonomousAuthService : IAutonomousAuthService
     public async Task<(bool Success, string? Error)> ActivateAsync(string activationKey, CancellationToken ct = default)
     {
         var trimmedKey = activationKey.Trim();
-        var isMasterTestKey = string.Equals(trimmedKey, MasterTestActivationKey, StringComparison.OrdinalIgnoreCase);
+        var isMasterTestKey = IsMasterTestKey(trimmedKey, LicenseKeys.IsMasterAllowedInThisBuild, MasterTestActivationKeySha256);
 
         if (!isMasterTestKey)
         {

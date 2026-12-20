@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -101,7 +102,7 @@ public partial class PurchasesWindow
         var supplier = string.IsNullOrWhiteSpace(file.SupplierName)
             ? T("Без поставщика", "Жеткирүүчүсүз", "No supplier", "Tedarikçisiz", "Yetkazib beruvchisiz")
             : file.SupplierName!;
-        var title = new TextBlock { Text = supplier + " · " + ReceivingDraftTexts.Positions(active.Count), FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var title = new ThemedText("NurFontBody") { Text = supplier + " · " + ReceivingDraftTexts.Positions(active.Count), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         var details = MoneyText.Som(active.Sum(l => ReceivingPricing.LineTotal(l.Quantity, l.PurchasePrice))) + " · " + file.SavedAt.ToString("dd.MM HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         if (!string.IsNullOrWhiteSpace(file.DocNumber))

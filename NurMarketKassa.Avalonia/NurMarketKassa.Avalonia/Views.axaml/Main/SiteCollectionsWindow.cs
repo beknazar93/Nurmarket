@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Application;
 using NurMarketKassa.Models.Pos;
@@ -192,7 +193,7 @@ public sealed class SiteCollectionsWindow : Window, IOwnerSection
         card.Bind(Border.BackgroundProperty, this.GetResourceObservable("BrushPanel"));
         card.Bind(Border.BorderBrushProperty, this.GetResourceObservable("BrushBorder"));
         var stack = new StackPanel { Spacing = 4 };
-        var title = new TextBlock { Text = c.TitleFor(Lang), FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var title = new ThemedText("NurFontSubtitle") { Text = c.TitleFor(Lang), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         title.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushText"));
         stack.Children.Add(title);
         var meta = string.Join(" · ", new[]
@@ -309,10 +310,10 @@ public sealed class SiteCollectionsWindow : Window, IOwnerSection
         _status.Text = "";
         _body.Children.Clear();
 
-        var head = new TextBlock
+        var head = new ThemedText("NurFontTitle")
         {
             Text = _isNew ? Tr.T("Новая коллекция", "Жаңы коллекция", "New collection", "Yeni koleksiyon", "Yangi kolleksiya") : Tr.T("Коллекция", "Коллекция", "Collection", "Koleksiyon", "Kolleksiya"),
-            FontSize = 20, FontWeight = FontWeight.Bold,
+            FontWeight = FontWeight.Bold,
         };
         head.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushText"));
         _body.Children.Add(head);

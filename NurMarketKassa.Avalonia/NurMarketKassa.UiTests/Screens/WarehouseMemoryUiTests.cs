@@ -162,6 +162,7 @@ public sealed class WarehouseMemoryUiTests(ITestOutputHelper output)
             finally
             {
                 typeof(WarehouseWindow).GetProperty("RevisionSyncOverride", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.SetValue(null, null);
+                RevisionDraftStore.Delete(); // 2026-12-20: черновик ревизии остаётся на диске после теста и показывал вкладку «Ревизия» в WarehouseToolsLockUiTests (сборный прогон)
                 window.Close();
                 UiShot.Pump();
             }

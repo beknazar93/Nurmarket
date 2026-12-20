@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -39,23 +40,23 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
     private readonly StackPanel _paramBox = new() { Spacing = 4, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
     private readonly TextBlock _paramLabel;
     private readonly TextBox _paramInput;
-    private readonly TextBlock _segmentHint = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _segmentHint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _gapBox, _limitBox;
-    private readonly TextBlock _settingsNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _settingsNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
 
     // Правая карточка: язык, текст, подстановки, предпросмотр, карточка клиента.
     // 2026-11-27: WrapPanel вместо StackPanel — на экране 800 px кнопка «O'zbekcha» уходила за край карточки (OwnerSectionsSmallScreens).
     private readonly WrapPanel _langs = new() { Orientation = Orientation.Horizontal };
     private readonly TextBox _templateBox;
-    private readonly TextBlock _templateCount = new() { FontSize = 12.5 };
+    private readonly TextBlock _templateCount = new ThemedText("NurFontCaption") { };
     private readonly SelectableTextBlock _previewText = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
     private readonly Border _previewBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), BorderThickness = new Thickness(1) };
     private readonly TextBlock _previewTitle = new() { FontSize = 14.5, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _previewInfo = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _previewInfo = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _clientTools = new() { Spacing = 6 };
     private readonly TextBox _birthdayBox;
     private readonly Button _dndButton;
-    private readonly TextBlock _clientToolsNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _clientToolsNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
 
     private ClientMailing.Segment _segment = ClientMailing.Segment.Debtors;
     private string _lang = ClientMailing.DefaultLanguage();
@@ -398,10 +399,10 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
             return;
         if (_plan.Items.Count == 0)
         {
-            var empty = new TextBlock
+            var empty = new ThemedText("NurFontBody")
             {
                 Text = T("В этом сегменте сейчас никого нет.", "Бул сегментте азыр эч ким жок.", "Nobody in this segment right now.", "Bu segmentte şu an kimse yok.", "Bu segmentda hozir hech kim yo'q."),
-                FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 40, 16, 0),
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 40, 16, 0),
             };
             Use(empty, TextBlock.ForegroundProperty, "BrushTextSoft");
             _list.Children.Add(empty);
@@ -416,12 +417,12 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
         }
         if (shown < _plan.Items.Count)
         {
-            var more = new TextBlock
+            var more = new ThemedText("NurFontCaption")
             {
                 Text = T($"…и ещё {_plan.Items.Count - shown} недоступных клиентов (не показаны).", $"…жана дагы {_plan.Items.Count - shown} жеткиликсиз кардар (көрсөтүлгөн жок).",
                     $"…and {_plan.Items.Count - shown} more unavailable customers (not shown).", $"…ve {_plan.Items.Count - shown} kullanılamayan müşteri daha (gösterilmedi).",
                     $"…va yana {_plan.Items.Count - shown} mavjud bo'lmagan mijoz (ko'rsatilmadi)."),
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                TextWrapping = TextWrapping.Wrap,
             };
             Use(more, TextBlock.ForegroundProperty, "BrushTextSoft");
             _list.Children.Add(more);
@@ -456,7 +457,7 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
         grid.Children.Add(check);
 
         var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        var nameText = new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var nameText = new ThemedText("NurFontBody") { Text = name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(nameText, TextBlock.ForegroundProperty, "BrushText");
         info.Children.Add(nameText);
         var parts = new List<string> { c.Phone };
@@ -466,18 +467,18 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
             parts.Add(T($"писали {mailed:dd.MM}", $"жазылган {mailed:dd.MM}", $"messaged {mailed:dd.MM}", $"yazıldı {mailed:dd.MM}", $"yozilgan {mailed:dd.MM}"));
         if (_openedNow.Contains(c.ClientId))
             parts.Add(T("чат открыт", "чат ачылды", "chat opened", "sohbet açıldı", "chat ochildi"));
-        var line = new TextBlock { Text = string.Join(" · ", parts), FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var line = new ThemedText("NurFontCaption") { Text = string.Join(" · ", parts), TextWrapping = TextWrapping.Wrap };
         Use(line, TextBlock.ForegroundProperty, "BrushTextSoft");
         info.Children.Add(line);
         if (!r.IsDue || _refused.Contains(c.ClientId))
         {
-            var reason = new TextBlock
+            var reason = new ThemedText("NurFontCaption")
             {
                 Text = _refused.Contains(c.ClientId)
                     ? T("клиент отказался от сообщений (по данным сервера)", "кардар билдирүүдөн баш тарткан (сервердин маалыматы боюнча)", "the customer declined messages (per the server)",
                         "müşteri mesajları reddetti (sunucu verisine göre)", "mijoz xabarlardan voz kechgan (server ma'lumoti bo'yicha)")
                     : ClientMailing.SkipText(r.Skip, ClientMailing.GetSettings().MinGapDays, ClientMailing.GetSettings().DailyLimit),
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                TextWrapping = TextWrapping.Wrap,
             };
             Use(reason, TextBlock.ForegroundProperty, "BrushWarning");
             info.Children.Add(reason);
@@ -488,7 +489,7 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
         var metric = MetricText(r);
         if (metric.Length > 0)
         {
-            var m = new TextBlock { Text = metric, FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            var m = new ThemedText("NurFontBody") { Text = metric, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
             Use(m, TextBlock.ForegroundProperty, _segment == ClientMailing.Segment.Debtors ? "BrushDanger" : "BrushText");
             Grid.SetColumn(m, 2);
             grid.Children.Add(m);
@@ -1017,7 +1018,7 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
         {
             var clientId = id;
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 2) };
-            var title = new TextBlock { Text = name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var title = new ThemedText("NurFontBody") { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             Use(title, TextBlock.ForegroundProperty, "BrushText");
             row.Children.Add(title);
             var back = Small(UiKit.Ghost(this, T("Вернуть в рассылки", "Жөнөтмөлөргө кайтаруу", "Return to mailings", "Toplu mesajlara geri al", "Xabarnomalarga qaytarish")));
@@ -1036,7 +1037,7 @@ public sealed class ClientMailingWindow : Window, IOwnerSection
 
     private TextBlock EmptyNote(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 40, 16, 0) };
+        var t = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 40, 16, 0) };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

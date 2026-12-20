@@ -43,7 +43,7 @@
 
         <StackPanel Spacing="12">
             <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,4">
-                <Border Width="48" Height="48" CornerRadius="8" ClipToBounds="True">
+                <Border Width="48" Height="48" CornerRadius="{DynamicResource NurRadiusItem}" ClipToBounds="True">
                     <Image Source="/Assets/app-logo.png" Stretch="UniformToFill" />
                 </Border>
                 <TextBlock Text="NurCRM" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"
@@ -51,9 +51,9 @@
             </StackPanel>
                 <Button Classes="support-contact" Click="Phone_Click">
                     <Grid ColumnDefinitions="Auto,*">
-                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
+                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="{DynamicResource NurRadiusItem}"
                                 Background="{DynamicResource BrushWarningSoft}">
-                            <TextBlock Text="☎" FontSize="16" HorizontalAlignment="Center"
+                            <TextBlock Text="☎" FontSize="{DynamicResource NurFontSubtitle}" HorizontalAlignment="Center"
                                        VerticalAlignment="Center" Foreground="{DynamicResource BrushWarning}" />
                         </Border>
                         <TextBlock Grid.Column="1" Text="+996 221068796" FontSize="15" FontWeight="SemiBold"
@@ -63,9 +63,9 @@
                 </Button>
                 <Button Classes="support-contact" Click="WhatsApp_Click">
                     <Grid ColumnDefinitions="Auto,*">
-                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
+                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="{DynamicResource NurRadiusItem}"
                                 Background="{DynamicResource BrushWarningSoft}">
-                            <TextBlock Text="💬" FontSize="16" HorizontalAlignment="Center"
+                            <TextBlock Text="💬" FontSize="{DynamicResource NurFontSubtitle}" HorizontalAlignment="Center"
                                        VerticalAlignment="Center" Foreground="{DynamicResource BrushWarning}" />
                         </Border>
                         <TextBlock Grid.Column="1" Text="+996 221068796 (WhatsApp)" FontSize="15" FontWeight="SemiBold"
@@ -75,9 +75,9 @@
                 </Button>
                 <Button Classes="support-contact" Click="Website_Click">
                     <Grid ColumnDefinitions="Auto,*">
-                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
+                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="{DynamicResource NurRadiusItem}"
                                 Background="{DynamicResource BrushWarningSoft}">
-                            <TextBlock Text="🌐" FontSize="16" HorizontalAlignment="Center"
+                            <TextBlock Text="🌐" FontSize="{DynamicResource NurFontSubtitle}" HorizontalAlignment="Center"
                                        VerticalAlignment="Center" Foreground="{DynamicResource BrushWarning}" />
                         </Border>
                         <TextBlock Grid.Column="1" Text="https://nurcrm.kg/" FontSize="15" FontWeight="SemiBold"

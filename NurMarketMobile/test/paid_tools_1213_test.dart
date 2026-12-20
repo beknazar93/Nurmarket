@@ -101,7 +101,7 @@ void main() {
           // сервер модуль НЕ прислал (нет ответа / старый сервер) — открыто на любом тарифе
           expect(PaidTools.isLocked(tool, plan: plan, modules: null), isFalse, reason: 'нет данных — не закрываем');
           // список есть, а записи этого модуля в нём нет — тоже открыто
-          expect(PaidTools.isLocked(tool, plan: plan, modules: _snap(off: ['online_store'])), isFalse, reason: 'модуль не прислан — не закрываем');
+          expect(PaidTools.isLocked(tool, plan: plan, modules: _snap(off: ['ai_nur'])), isFalse, reason: 'модуль не прислан — не закрываем'); // 2026-12-19: был online_store — теперь его закрывает «Заказы с сайта»; ai_nur платных инструментов не открывает
           // модуль предлагается, но не подключён — закрыто только на платных тарифах (отложенные чеки — только на «Старте», как на кассе)
           final closes = e.value && !(tool == PaidTool.parkedReceipts && e.key != 'start');
           expect(PaidTools.isLocked(tool, plan: plan, modules: _snap(off: [id])), closes, reason: 'есть модуль, не подключён');
@@ -188,7 +188,7 @@ void main() {
 
   group('льгота 30 дней', () {
     final start = _plan('start');
-    final off = _snap(off: ['stock_pro', 'kassa_plus', 'debts_pro', 'purchasing', 'analytics_pro', 'staff_pay', 'staff_access']);
+    final off = _snap(off: ['stock_pro', 'kassa_plus', 'debts_pro', 'purchasing', 'analytics_pro', 'staff_pay', 'staff_access', 'online_store']); // 2026-12-19: online_store — «Заказы с сайта»
 
     bool open(PaidTool t) => PaidTools.isOpen(t, plan: start, modules: off);
 

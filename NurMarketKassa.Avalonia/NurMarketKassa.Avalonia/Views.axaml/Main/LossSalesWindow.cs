@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
@@ -28,7 +29,7 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
     private readonly KpiTileGrid _totals = new() { MinTileWidth = 200, MaxWidth = 960, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), IsVisible = false };
     private readonly TextBlock _summary = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _list = new() { Spacing = 10 };
-    private readonly TextBlock _hint = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) };
+    private readonly TextBlock _hint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) };
     private string _period = "month";
     private int _renderGen;
 
@@ -326,14 +327,14 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
             row.Children.Add(sum);
             body.Children.Add(row);
         }
-        var advice = new TextBlock
+        var advice = new ThemedText("NurFontCaption")
         {
             Text = Tr.T("Что сделать: проверьте цену продажи и скидку на эти товары — со скидкой они уходят дешевле закупки. Поднимите цену или ограничьте скидку.",
                 "Эмне кылуу керек: бул товарлардын сатуу баасын жана арзандатуусун текшериңиз — арзандатуу менен алар сатып алуу баасынан арзан кетет. Бааны көтөрүңүз же арзандатууну чектеңиз.",
                 "What to do: check the selling price and discount of these products — with the discount they sell below cost. Raise the price or limit the discount.",
                 "Ne yapmalı: bu ürünlerin satış fiyatını ve indirimini kontrol edin — indirimle alış fiyatının altında satılıyorlar. Fiyatı yükseltin veya indirimi sınırlayın.",
                 "Nima qilish kerak: bu mahsulotlarning sotuv narxi va chegirmasini tekshiring — chegirma bilan ular xarid narxidan arzon ketadi. Narxni oshiring yoki chegirmani cheklang."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
         };
         Use(advice, TextBlock.ForegroundProperty, "BrushTextSoft");
         body.Children.Add(advice);
@@ -349,7 +350,7 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         Use(card, Border.CornerRadiusProperty, "SettingsCardRadius");
         var body = new StackPanel { Spacing = 4 };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var when = new TextBlock { Text = headText, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var when = new ThemedText("NurFontBody") { Text = headText, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Use(when, TextBlock.ForegroundProperty, "BrushText");
         var loss = new TextBlock { Text = "−" + Money(lossTotal), FontSize = 15, FontWeight = FontWeight.Bold, Margin = new Thickness(12, 0, 0, 0) };
         Use(loss, TextBlock.ForegroundProperty, "BrushDanger");

@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -26,7 +27,7 @@ public sealed class DebtReminderWindow : Window
     private readonly StackPanel _list = new() { Spacing = 6 };
     private readonly StackPanel _journal = new() { Spacing = 4 };
     private readonly TextBlock _previewTitle = new() { FontSize = 14.5, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _previewInfo = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _previewInfo = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly SelectableTextBlock _previewText = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _previewLangs = new() { Orientation = Orientation.Horizontal };
     private readonly Border _previewTextBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), BorderThickness = new Thickness(1) };
@@ -48,10 +49,10 @@ public sealed class DebtReminderWindow : Window
     private readonly TextBox _everyBox, _minDaysBox, _perClientBox;
     // 2026-10-21: тихие часы — меняются здесь же (раньше только показывались) (пакет 7, хвост Советника И9).
     private readonly TextBox _quietFromBox, _quietToBox;
-    private readonly TextBlock _quietText = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _quietText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBox _templateRu, _templateKy, _templateUz;
     private readonly StackPanel _defaultLangs = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _settingsStatus = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _settingsStatus = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private string _defaultLang = "ru";
 
     private List<DebtReminderPlanner.Candidate> _candidates = new();
@@ -102,16 +103,16 @@ public sealed class DebtReminderWindow : Window
         var settings = DebtReminderPlanner.GetSettings();
 
         // ── Шапка ──
-        var title = new TextBlock { Text = Title, FontSize = 20, FontWeight = FontWeight.Bold };
+        var title = new ThemedText("NurFontTitle") { Text = Title, FontWeight = FontWeight.Bold };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = T("Программа сама ничего не отправляет: отметьте, кому напомнить. WhatsApp откроет чат с готовым текстом — «Отправить» нажимаете вы. В Telegram — только подписанным на бота и после подтверждения.",
                 "Программа өзү эч нерсе жөнөтпөйт: кимге эскертүүнү белгилеңиз. WhatsApp даяр текст менен чатты ачат — «Жөнөтүү» баскычын өзүңүз басасыз. Telegram'га — ботко жазылгандарга гана жана ырастагандан кийин.",
                 "The program never sends anything by itself: tick who to remind. WhatsApp opens a chat with the text ready — you press Send. Telegram — only to bot subscribers and after you confirm.",
                 "Program kendiliğinden hiçbir şey göndermez: kime hatırlatılacağını işaretleyin. WhatsApp hazır metinle sohbeti açar — Gönder'e siz basarsınız. Telegram — yalnızca bota abone olanlara ve onayınızdan sonra.",
                 "Dastur o'zi hech narsa yubormaydi: kimga eslatishni belgilang. WhatsApp tayyor matn bilan chatni ochadi — «Yuborish»ni o'zingiz bosasiz. Telegram — faqat botga obuna bo'lganlarga va tasdiqlagandan keyin."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10),
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
 
@@ -328,11 +329,11 @@ public sealed class DebtReminderWindow : Window
         _list.Children.Clear();
         if (_candidates.Count == 0)
         {
-            var empty = new TextBlock
+            var empty = new ThemedText("NurFontBody")
             {
                 Text = T("Напоминать некому: должников с просрочкой нет.", "Эскертүүгө эч ким жок: мөөнөтү өткөн карыздар жок.", "Nobody to remind: no overdue debtors.",
                     "Hatırlatılacak kimse yok: gecikmiş borçlu yok.", "Eslatishga hech kim yo'q: muddati o'tgan qarzdorlar yo'q."),
-                FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 40, 16, 0),
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 40, 16, 0),
             };
             Use(empty, TextBlock.ForegroundProperty, "BrushTextSoft");
             _list.Children.Add(empty);
@@ -370,7 +371,7 @@ public sealed class DebtReminderWindow : Window
         grid.Children.Add(check);
 
         var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { Text = c.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new ThemedText("NurFontBody") { Text = c.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         info.Children.Add(name);
         var parts = new List<string>
@@ -384,19 +385,19 @@ public sealed class DebtReminderWindow : Window
             ? T($"напоминали {at:dd.MM} ({ChannelTitle(c.LastChannel)})", $"{at:dd.MM} эскертилген ({ChannelTitle(c.LastChannel)})", $"reminded {at:dd.MM} ({ChannelTitle(c.LastChannel)})",
                 $"{at:dd.MM} hatırlatıldı ({ChannelTitle(c.LastChannel)})", $"{at:dd.MM} eslatilgan ({ChannelTitle(c.LastChannel)})")
             : T("ещё не напоминали", "али эскертиле элек", "not reminded yet", "henüz hatırlatılmadı", "hali eslatilmagan"));
-        var line = new TextBlock { Text = string.Join(" · ", parts), FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var line = new ThemedText("NurFontCaption") { Text = string.Join(" · ", parts), TextWrapping = TextWrapping.Wrap };
         Use(line, TextBlock.ForegroundProperty, "BrushTextSoft");
         info.Children.Add(line);
         if (!c.IsDue)
         {
-            var reason = new TextBlock { Text = SkipText(c), FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+            var reason = new ThemedText("NurFontCaption") { Text = SkipText(c), TextWrapping = TextWrapping.Wrap };
             Use(reason, TextBlock.ForegroundProperty, c.Skip == DebtReminderPlanner.SkipReason.NoContact ? "BrushWarning" : "BrushTextSoft");
             info.Children.Add(reason);
         }
         else if (!c.Confirmed && DebtReminderPlanner.GetSettings().ListConfirmed)
         {
-            var fresh = new TextBlock { Text = T("новый в списке — проверьте", "тизмеде жаңы — текшериңиз", "new in the list — check", "listede yeni — kontrol edin", "ro'yxatda yangi — tekshiring"),
-                FontSize = 12.5 };
+            var fresh = new ThemedText("NurFontCaption") { Text = T("новый в списке — проверьте", "тизмеде жаңы — текшериңиз", "new in the list — check", "listede yeni — kontrol edin", "ro'yxatda yangi — tekshiring"),
+                };
             Use(fresh, TextBlock.ForegroundProperty, "BrushWarning");
             info.Children.Add(fresh);
         }
@@ -404,7 +405,7 @@ public sealed class DebtReminderWindow : Window
         grid.Children.Add(info);
 
         // Сумма долга — целиком, без «…» (правило редизайна 3); красным — это долг.
-        var sum = new TextBlock { Text = Money(c.Amount) + (c.Exact ? "" : " ≈"), FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        var sum = new ThemedText("NurFontBody") { Text = Money(c.Amount) + (c.Exact ? "" : " ≈"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         Use(sum, TextBlock.ForegroundProperty, "BrushDanger");
         Grid.SetColumn(sum, 2);
         grid.Children.Add(sum);
@@ -761,9 +762,9 @@ public sealed class DebtReminderWindow : Window
         var entries = DebtReminderPlanner.Journal(300);
         if (entries.Count == 0)
         {
-            var empty = new TextBlock { Text = T("Журнал пуст: напоминаний ещё не было.", "Журнал бош: эскертүүлөр али болгон эмес.", "The log is empty: no reminders yet.",
+            var empty = new ThemedText("NurFontBody") { Text = T("Журнал пуст: напоминаний ещё не было.", "Журнал бош: эскертүүлөр али болгон эмес.", "The log is empty: no reminders yet.",
                     "Kayıt boş: henüz hatırlatma yok.", "Jurnal bo'sh: hali eslatmalar bo'lmagan."),
-                FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 40, 16, 0) };
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 40, 16, 0) };
             Use(empty, TextBlock.ForegroundProperty, "BrushTextSoft");
             _journal.Children.Add(empty);
             return;
@@ -835,14 +836,14 @@ public sealed class DebtReminderWindow : Window
         AutomationProperties.SetName(_quietToBox, T("Тихие часы: до какого часа", "Тынч сааттар: кайсы саатка чейин", "Quiet hours: to hour", "Sessiz saatler: bitiş saati", "Tinch soatlar: qaysi soatgacha"));
 
         RenderDefaultLangs();
-        var placeholders = new TextBlock
+        var placeholders = new ThemedText("NurFontCaption")
         {
             Text = T("В тексте можно использовать: {name} — имя, {amount} — сумма долга, {shop} — название магазина, {days} — дней просрочки.",
                 "Текстте колдонсо болот: {name} — аты, {amount} — карыздын суммасы, {shop} — дүкөндүн аты, {days} — мөөнөтү өткөн күндөр.",
                 "You can use in the text: {name} — name, {amount} — debt amount, {shop} — shop name, {days} — days overdue.",
                 "Metinde kullanılabilir: {name} — ad, {amount} — borç tutarı, {shop} — mağaza adı, {days} — gecikme günü.",
                 "Matnda ishlatish mumkin: {name} — ism, {amount} — qarz summasi, {shop} — do'kon nomi, {days} — kechikkan kunlar."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         Use(placeholders, TextBlock.ForegroundProperty, "BrushTextSoft");
         var quiet = _quietText;

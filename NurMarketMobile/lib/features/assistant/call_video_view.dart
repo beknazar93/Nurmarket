@@ -69,6 +69,7 @@ class CallCamView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l;
     final v = c.video!;
+    final pal = context.pal; // 2026-12-18: цвета точек — из палитры
     final st = v.state.value;
     final phase = st.phase;
     final live = phase == VideoPhase.live || phase == VideoPhase.pausedSilence || phase == VideoPhase.pausedSystem || phase == VideoPhase.shooting || phase == VideoPhase.switching;
@@ -110,13 +111,13 @@ class CallCamView extends StatelessWidget {
                   builder: (_, o, _) => ColoredBox(color: Colors.white.withValues(alpha: o)),
                 ),
               ),
-            Positioned(left: 12, top: 12, child: _CamPill(l.vcRecording, dot: const Color(0xFFFB2C36))),
+            Positioned(left: 12, top: 12, child: _CamPill(l.vcRecording, dot: pal.callRec)),
             Positioned(
               left: 12,
               top: 48,
               child: sees && phase == VideoPhase.live
-                  ? _CamPill(l.vcAiSees, dot: const Color(0xFF4ADE80))
-                  : _CamPill(videoMsg('paused', lang), dot: const Color(0xFFAAAAAA)),
+                  ? _CamPill(l.vcAiSees, dot: pal.callLive)
+                  : _CamPill(videoMsg('paused', lang), dot: pal.callIdle),
             ),
             if (live) ...[
               if (v.canSwitch) Positioned(right: 12, top: 12, child: _RoundCamBtn(icon: Icons.flip_camera_android_rounded, label: l.vcSwitchCamera, onTap: c.switchCamera)),

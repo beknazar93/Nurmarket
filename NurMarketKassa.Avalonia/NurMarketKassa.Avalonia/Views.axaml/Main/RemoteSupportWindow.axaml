@@ -24,11 +24,11 @@
          StatusText; строка 2 прижата к верху — без пустого места между вступлением и блоком. -->
     <Grid x:Name="RootGrid" Margin="28" Background="{DynamicResource BrushPanel}" RowDefinitions="Auto,Auto,*,Auto">
         <StackPanel Grid.Row="0" x:Name="TitlePanel" Orientation="Horizontal" Spacing="14">
-            <Border Width="44" Height="44" CornerRadius="12" Background="{DynamicResource BrushAccentSoft}"
+            <Border Width="44" Height="44" CornerRadius="{DynamicResource NurRadiusCard}" Background="{DynamicResource BrushAccentSoft}"
                     BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1">
-                <TextBlock Text="🖥" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock Text="🖥" FontSize="{DynamicResource NurFontTitle}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <TextBlock Text="{DynamicResource csh.menu.remoteSupport}" FontSize="20" FontWeight="Bold"
+            <TextBlock Text="{DynamicResource csh.menu.remoteSupport}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                        VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
         </StackPanel>
 

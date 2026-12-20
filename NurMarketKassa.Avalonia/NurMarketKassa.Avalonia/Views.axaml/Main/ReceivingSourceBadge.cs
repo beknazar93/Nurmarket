@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -56,7 +57,7 @@ public sealed class ReceivingSourceBadge : Border
         Control icon;
         if (Source == ReceivingSource.Unknown)
         {
-            var q = new TextBlock { Text = "?", FontSize = 16, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var q = new ThemedText("NurFontSubtitle") { Text = "?", FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             q.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable(strong));
             icon = q;
         }

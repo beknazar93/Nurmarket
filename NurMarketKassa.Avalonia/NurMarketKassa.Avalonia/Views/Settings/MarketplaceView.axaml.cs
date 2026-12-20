@@ -183,6 +183,14 @@ public partial class MarketplaceView : UserControl
                 case "open":
                     OpenFeature(id);
                     break;
+                case "feature-install": // 2026-12-18: бесплатная функция «Отчёт по ТМЗ» — установить / удалить (пункт в «Отчётах» программы владельца); меню перечитывается само
+                case "feature-remove":
+                    if (id == MarketplaceFeatureCards.StockTurnover)
+                    {
+                        StockTurnoverFeature.SetInstalled(verb == "feature-install");
+                        ScheduleStoreReload();
+                    }
+                    break;
                 case "tariff": // 2026-12-11: «Сменить тариф» у функций, которые на «Старте» есть только в «Стандарте» (SubscriptionWindow — подписка и смена тарифа)
                     SubscriptionWindow.ShowOrActivate(TopLevel.GetTopLevel(this) as Window);
                     break;

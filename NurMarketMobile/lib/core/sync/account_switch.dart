@@ -130,7 +130,8 @@ class AccountSwitch {
         final dirs = await getExternalStorageDirectories(type: StorageDirectory.documents);
         if (dirs != null && dirs.isNotEmpty) return dirs.first;
       }
-    } catch (_) {
+    } catch (e) {
+      Audit.logThrottled('acct.exportDir', 'смена аккаунта: внешняя папка выгрузки недоступна: $e'); // 2026-12-18 (аудит 18.12): раньше молча
       // внешнего хранилища нет — документы приложения
     }
     return getApplicationDocumentsDirectory();
@@ -158,13 +159,16 @@ class AccountSwitch {
     for (final k in secretKeys) {
       try {
         await (deleteSecret != null ? deleteSecret(k) : storage.delete(key: k));
-      } catch (_) {
+      } catch (e) {
+        Audit.logThrottled('acct.secret', 'смена аккаунта: секрет $k не стёрт: $e'); // 2026-12-18 (аудит 18.12)
         // хранилище недоступно (в тесте без платформы) — запись и так не прочитается
       }
     }
     try {
       if (deleteSecret == null) await storage.deleteAll(); // и всё остальное в защищённом хранилище приложения
-    } catch (_) {}
+    } catch (e) {
+      Audit.logThrottled('acct.secretAll', 'смена аккаунта: защищённое хранилище не очищено: $e'); // 2026-12-18 (аудит 18.12)
+    }
   }
 
   /// Файлы приложения: «Действия ИИ», последняя ошибка и замеры ИИ, эталонные снимки камеры, журнал аудита, временные PDF/CSV/фото.
@@ -178,7 +182,8 @@ class AccountSwitch {
       final refs = Directory('${dir.path}/refs');
       if (await refs.exists()) await refs.delete(recursive: true);
       await Audit.wipeAll(directory: dir);
-    } catch (_) {
+    } catch (e) {
+      Audit.logThrottled('acct.files', 'смена аккаунта: файлы прошлого аккаунта не стёрты: $e'); // 2026-12-18 (аудит 18.12)
       // файл занят — старое содержимое перезапишется новыми записями
     }
     if (directory == null && testDirectory == null) {
@@ -188,13 +193,17 @@ class AccountSwitch {
           final n = e.path.toLowerCase();
           if (e is File && (n.endsWith('.pdf') || n.endsWith('.csv') || n.endsWith('.jpg') || n.endsWith('.png'))) await e.delete();
         }
-      } catch (_) {}
+      } catch (e) {
+        Audit.logThrottled('acct.tmp', 'смена аккаунта: временные файлы не стёрты: $e'); // 2026-12-18 (аудит 18.12)
+      }
       await PhotoCache.wipe(); // 2026-10-30 (оптимизация, п. 12): дисковый кэш фото товаров прошлого аккаунта
       try {
         final support = await getApplicationSupportDirectory();
         final shots = Directory('${support.path}/tester_shots'); // снимки экрана режима тестировщика
         if (await shots.exists()) await shots.delete(recursive: true);
-      } catch (_) {}
+      } catch (e) {
+        Audit.logThrottled('acct.shots', 'смена аккаунта: снимки тестировщика не стёрты: $e'); // 2026-12-18 (аудит 18.12)
+      }
     }
   }
 
@@ -206,13 +215,19 @@ class AccountSwitch {
     ScaleRulesLoader.forgetAccount();
     try {
       await KassaLink.instance.forgetAccount();
-    } catch (_) {}
+    } catch (e) {
+      Audit.logThrottled('acct.kassaLink', 'смена аккаунта: связь с кассой не сброшена: $e'); // 2026-12-18 (аудит 18.12)
+    }
     try {
       await PcProductTracker.instance.forgetAccount(); // 2026-12-13: операции «товар через ПК» прошлого аккаунта
-    } catch (_) {}
+    } catch (e) {
+      Audit.logThrottled('acct.pcProducts', 'смена аккаунта: операции «товар через ПК» не сброшены: $e'); // 2026-12-18 (аудит 18.12)
+    }
     try {
       await PhoneScannerHost.instance.forgetAccount(); // 2026-12-13: «Телефон как сканер» — порт закрыт, ключи и телефоны прошлого аккаунта стёрты
-    } catch (_) {}
+    } catch (e) {
+      Audit.logThrottled('acct.phoneScanner', 'смена аккаунта: «Телефон как сканер» не сброшен: $e'); // 2026-12-18 (аудит 18.12)
+    }
   }
 }
 

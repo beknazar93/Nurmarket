@@ -237,7 +237,7 @@
                         <TextBlock Text="{Binding Basket.PendingQuantityText}" IsVisible="{Binding Basket.HasPendingQuantity}"
                                    FontSize="13" FontWeight="Bold" Margin="0,6,0,0" Foreground="{DynamicResource BrushText}"/>
                         <TextBlock Text="{Binding Basket.PromoNoticeText}" IsVisible="{Binding Basket.HasPromoNotice}"
-                                   FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" Margin="0,6,0,0" Foreground="{DynamicResource BrushText}"/>
+                                   FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" Margin="0,6,0,0" Foreground="{DynamicResource BrushText}"/>
                         <TextBlock x:Name="CartMessageText" Text="{Binding Basket.CartMessage}" IsVisible="{Binding Basket.HasCartMessage}"
                                    FontSize="13" TextWrapping="Wrap" MaxLines="3" Margin="0,6,0,0" Foreground="{DynamicResource BrushText}"/>
                         <ctl:UpsellBannerView DataContext="{Binding Basket}"/>
@@ -282,7 +282,7 @@
                     <Grid RowDefinitions="*,Auto,Auto,Auto">
                         <!-- Подпись над суммой: рядом с длинной подписью («ЖЫЙЫНТЫГЫ») сумма ужималась до мелкой. -->
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="TotalLabel" Classes="sk-total-label" FontSize="16"/>
+                            <TextBlock x:Name="TotalLabel" Classes="sk-total-label" FontSize="{DynamicResource NurFontSubtitle}"/>
                             <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
                                 <TextBlock x:Name="TotalValue" FontSize="36" FontWeight="Bold" FontFeatures="{DynamicResource TabularNumbers}"
                                            Foreground="{DynamicResource BrushMoney}"/>

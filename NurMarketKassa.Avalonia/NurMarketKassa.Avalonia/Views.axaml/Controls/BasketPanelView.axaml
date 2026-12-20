@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:cam="using:NurMarketKassa.AvaloniaHost.Services"
              xmlns:vm="using:NurMarketKassa.ViewModels.Main"
@@ -787,6 +787,14 @@
                         CommandParameter="{Binding}">
                     <TextBlock Classes="cart-action-text" Text="{Binding HaggleText}"/>
                 </Button>
+                <!-- 2026-12-19 («Учёт мяса по тушам»): выбор туши для списания; видна, если модуль включён и у товара есть туши. -->
+                <Button Classes="cart-action"
+                        IsVisible="{Binding CanPickCarcass}"
+                        Click="LineMenuAction_Click"
+                        Command="{Binding CarcassCommand}"
+                        CommandParameter="{Binding}">
+                    <TextBlock Classes="cart-action-text" Text="{Binding CarcassButtonText}"/>
+                </Button>
                 <Button Classes="cart-action"
                         IsVisible="{Binding CanChangeVariant}"
                         Click="LineMenuAction_Click"
@@ -999,14 +1007,14 @@
                         VerticalAlignment="Top"
                         Margin="0,0,0,0"
                         Padding="14,4,6,4"
-                        CornerRadius="10"
+                        CornerRadius="{DynamicResource NurRadiusControl}"
                         BorderThickness="1"
                         AutomationProperties.LiveSetting="Polite"
                         IsVisible="{Binding IsClearUndoVisible}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Grid.Column="0"
                                    Text="{Binding ClearUndoText}"
-                                   FontSize="14"
+                                   FontSize="{DynamicResource NurFontBody}"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource BrushText}"
                                    VerticalAlignment="Center"/>
@@ -1016,7 +1024,7 @@
                                 HorizontalAlignment="Right"
                                 MinWidth="132"
                                 Padding="14,4"
-                                FontSize="14"
+                                FontSize="{DynamicResource NurFontBody}"
                                 AutomationProperties.Name="{Binding UndoClearText}"
                                 Command="{Binding UndoClearCommand}">
                             <TextBlock x:Name="ClearUndoLabel" Text="{Binding UndoClearText}" VerticalAlignment="Center"/>
@@ -1056,12 +1064,12 @@
                                         <!-- 2026-10-03, владелец: «при скидке, если в убыток продаёт, — рядом с товаром показывать, сколько убытка». -->
                                         <StackPanel Classes="line-badges" Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6"
                                                     HorizontalAlignment="Right">
-                                            <Border IsVisible="{Binding HasLoss}" Background="#7F1D1D" CornerRadius="6" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="12" FontWeight="Bold"/></Border>
+                                            <Border IsVisible="{Binding HasLoss}" Background="#7F1D1D" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="12" FontWeight="Bold"/></Border>
                                             <!-- 2026-10-19, К1 (правило 4): скидка — не убыток, плашка тёмно-синяя, а не красная. -->
                                             <!-- 2026-11-27: видна по тексту (меньше копейки текста нет) — пустой тёмной плашки не бывает. -->
                                             <Border IsVisible="{Binding DiscountDisplayText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                     Background="{DynamicResource BrushText}"
-                                                    CornerRadius="6"
+                                                    CornerRadius="{DynamicResource NurRadiusSmall}"
                                                     Padding="9,4">
                                                 <TextBlock Text="{Binding DiscountDisplayText}"
                                                            Foreground="{DynamicResource BrushPanel}"
@@ -1143,6 +1151,17 @@
                                                         CommandParameter="{Binding}">
                                                     <TextBlock Text="{Binding HaggleText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </Button>
+                                                <!-- 2026-12-19 («Учёт мяса по тушам»): «Туша…» — выбрать тушу для списания (по умолчанию FIFO); видна, если модуль включён и у товара есть туши. -->
+                                                <Button Classes="cart-qty"
+                                                        Focusable="False"
+                                                        IsVisible="{Binding CanPickCarcass}"
+                                                        Width="NaN" MinWidth="44" Padding="10,0"
+                                                        ToolTip.Tip="{Binding CarcassTooltip}"
+                                                        AutomationProperties.Name="{Binding CarcassButtonText}"
+                                                        Command="{Binding CarcassCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <TextBlock Text="{Binding CarcassButtonText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </Button>
                                                 <!-- 2026-10-06 (О-03, магазин одежды): «Размер» — сменить размер/цвет строки. Видна у строк с вариантом. -->
                                                 <Button Classes="cart-qty"
                                                         Focusable="False"
@@ -1183,7 +1202,7 @@
                                                          Background="{DynamicResource BrushInputAlt}"
                                                          BorderBrush="{DynamicResource BrushInputBorder}"
                                                          BorderThickness="1"
-                                                         CornerRadius="6"
+                                                         CornerRadius="{DynamicResource NurRadiusSmall}"
                                                          Padding="6,0"
                                                          MinHeight="0"
                                                          FontSize="15"
@@ -1249,7 +1268,7 @@
                             Background="{DynamicResource BrushInput}"
                             BorderBrush="{DynamicResource BrushBorder}"
                             BorderThickness="1"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource NurRadiusControl}"
                             Padding="10,0">
                         <DockPanel>
                         <!-- 2026-10-04, Android: камера аппарата как сканер (CameraScan) — код уходит в чек как скан. -->
@@ -1262,7 +1281,7 @@
                                 Background="Transparent" BorderThickness="0"
                                 ToolTip.Tip="{DynamicResource csh.cart.cameraScan}"
                         AutomationProperties.Name="{DynamicResource csh.cart.cameraScan}">
-                            <TextBlock Classes="mdl2" Text="&#xE722;" FontSize="20"
+                            <TextBlock Classes="mdl2" Text="&#xE722;" FontSize="{DynamicResource NurFontTitle}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Button>
                         <!-- 2026-10-20: подсказка поля короче («Код или название товара», BasketPanelView.axaml.cs) — длинная обрезалась. -->
@@ -1286,7 +1305,7 @@
                             Background="{DynamicResource BrushInputAlt}"
                             BorderBrush="{DynamicResource BrushBorder}"
                             BorderThickness="1"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource NurRadiusControl}"
                             Padding="2,0">
                         <Grid ColumnDefinitions="44,40,44" VerticalAlignment="Center">
                             <RepeatButton Grid.Column="0"
@@ -1294,7 +1313,7 @@
                                           Padding="0"
                                           Background="Transparent"
                                           BorderThickness="0"
-                                          FontSize="16"
+                                          FontSize="{DynamicResource NurFontSubtitle}"
                                           FontWeight="Bold"
                                           Foreground="{DynamicResource BrushText}"
                                           HorizontalContentAlignment="Center"
@@ -1317,7 +1336,7 @@
                                           Padding="0"
                                           Background="Transparent"
                                           BorderThickness="0"
-                                          FontSize="16"
+                                          FontSize="{DynamicResource NurFontSubtitle}"
                                           FontWeight="Bold"
                                           Foreground="{DynamicResource BrushText}"
                                           HorizontalContentAlignment="Center"
@@ -1459,7 +1478,7 @@
                           Background="{DynamicResource BrushPanel}"
                           BorderBrush="{DynamicResource BrushBorder}"
                           BorderThickness="1"
-                          CornerRadius="12"
+                          CornerRadius="{DynamicResource NurRadiusCard}"
                           Padding="8,8,8,2"
                           BoxShadow="0 6 18 0 #33101828">
                   <StackPanel>
@@ -1550,7 +1569,7 @@
                     </Border>
                     <!-- 2026-11-27 (акции v2): подсказки акций («Добавьте ещё 1 — будет бесплатно»), урезание до закупки, итог сервера (pos/quote/). -->
                     <TextBlock Text="{Binding PromoNoticeText}" IsVisible="{Binding HasPromoNotice}"
-                               FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                               FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap"
                                Foreground="{DynamicResource BrushAccent}"/>
                     <TextBlock Text="{Binding CartMessage}"
                                FontSize="12"
@@ -1613,7 +1632,7 @@
                                    FontWeight="Bold"
                                    Foreground="{DynamicResource BrushMoney}"/>
                         <TextBlock Text="{DynamicResource csh.catalog.currency}"
-                                   FontSize="16"
+                                   FontSize="{DynamicResource NurFontSubtitle}"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource BrushTextSoft}"
                                    VerticalAlignment="Bottom"

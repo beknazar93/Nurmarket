@@ -60,7 +60,8 @@ public sealed class MarketplaceModuleIconsTests : IDisposable
 
     private static IEnumerable<string> ServerModuleIds() =>
         typeof(ModuleIds).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
-            .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!);
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!)
+            .Where(id => id != ModuleIds.CarcassYield); // 2026-12-19: карточка «Мясо: выход и учёт туш» убрана из Маркетплейса по решению владельца (неправильная)
 
     [AvaloniaFact]
     public async Task Every_known_module_id_has_its_own_icon_color_and_text()

@@ -93,7 +93,8 @@ public sealed class MarketplaceItem
     /// <summary>Пояснение на странице (отдельным блоком под описанием).</summary>
     public string Note { get; set; } = "";
     public bool IsFeatured { get; init; }
-    public bool IsNew { get; init; }
+    // 2026-12-18: set — витрина оставляет метку «НОВОЕ» только у самых свежих (LimitNewBadges), остальным сбрасывает.
+    public bool IsNew { get; set; }
     /// <summary>Главное действие (Установить/Активировать/Открыть/Применить). null — кнопки нет.</summary>
     public MarketplaceAction? Primary { get; set; }
     public IReadOnlyList<MarketplaceAction> Secondary { get; set; } = [];
@@ -140,6 +141,9 @@ public sealed class MarketplaceItem
     public bool IsModule { get; set; }
     /// <summary>2026-10-31: пояснение под кнопками действий («Оплата пока через поддержку…»).</summary>
     public string ActionHint { get; set; } = "";
+
+    /// <summary>2026-12-18: цена ещё не известна («Цена уточняется» — сервер не прислал) — такая плитка не «Бесплатная» и не «Платная» в фильтре «Функции».</summary>
+    public bool PriceUnknown { get; set; }
 
     public bool IsComingSoon => Status == MarketplaceStatus.ComingSoon;
 
@@ -775,7 +779,32 @@ public sealed class LocalMarketplaceCatalogSource : IMarketplaceCatalogSource
         MarketplaceContent.Enrich(items); // 2026-10-23: группы и (позже) контент страницы «подробно» — отдельным файлом
         MarketplaceStartPlan.Apply(items, _run); // 2026-12-11: «Старт», «Мини», «Своё»: без «Бесплатно / Входит в программу / Доступно / Входит в тариф» у небазовых, цена только с сервера
         MarketplaceStartPlan.ForCashier(items); // 2026-12-13 (аудит 13.12, С-8): кассиру вместо «Подключить» — «Обратитесь к владельцу»
+        LimitNewBadges(items);
         return items;
+    }
+
+    /// <summary>2026-12-18 («бейдж НОВОЕ почти на каждой плитке — шум»): признак IsNew ставили вручную при создании карточек, и «новым» стали почти все виды кассы, темы сайта и десяток функций.
+    /// Теперь метка остаётся не более чем у <see cref="MaxNewBadges"/> самых свежих: по дате из «В Маркетплейсе с дд.мм.гггг» (свежее — раньше), без даты — по порядку каталога (позже — свежее); остальным IsNew = false.</summary>
+    internal const int MaxNewBadges = 6;
+
+    internal static void LimitNewBadges(IList<MarketplaceItem> items)
+    {
+        var fresh = new List<(MarketplaceItem Item, DateTime Date, int Index)>();
+        for (var i = 0; i < items.Count; i++)
+            if (items[i].IsNew)
+                fresh.Add((items[i], WhatsNewDate(items[i].WhatsNew), i));
+        if (fresh.Count <= MaxNewBadges)
+            return;
+        var keep = fresh.OrderByDescending(f => f.Date).ThenByDescending(f => f.Index).Take(MaxNewBadges).Select(f => f.Item).ToHashSet();
+        foreach (var f in fresh)
+            if (!keep.Contains(f.Item))
+                f.Item.IsNew = false;
+    }
+
+    private static DateTime WhatsNewDate(string whatsNew)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(whatsNew ?? "", @"\b(\d{2})\.(\d{2})\.(\d{4})\b");
+        return m.Success && DateTime.TryParseExact(m.Value, "dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : DateTime.MinValue;
     }
 
     // ------------------------------------------------------------------ сборка элементов

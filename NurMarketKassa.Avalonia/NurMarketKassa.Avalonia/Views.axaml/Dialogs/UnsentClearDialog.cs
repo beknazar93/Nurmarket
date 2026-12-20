@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -20,7 +21,7 @@ public sealed class UnsentClearDialog : Window
     private readonly UnsentClearPlan _selected;
     private readonly RadioButton _scopeSelected;
     private readonly RadioButton _scopeAll;
-    private readonly TextBlock _summary = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _summary = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _warnings = new() { Spacing = 8 };
     private readonly CheckBox _understand;
     private readonly Button _ok;
@@ -58,9 +59,9 @@ public sealed class UnsentClearDialog : Window
         panel.Children.Add(_summary);
         panel.Children.Add(_warnings);
 
-        var backup = new TextBlock
+        var backup = new ThemedText("NurFontCaption")
         {
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
             Text = T("Перед очисткой касса сохранит копию этих чеков (JSON и CSV) в папку: ", "Тазалоодон мурун касса бул чектердин көчүрмөсүн (JSON жана CSV) папкага сактайт: ",
                 "Before clearing, the till saves a copy of these receipts (JSON and CSV) to the folder: ", "Temizlemeden önce kasa bu fişlerin bir kopyasını (JSON ve CSV) şu klasöre kaydeder: ",
                 "Tozalashdan oldin kassa bu cheklarning nusxasini (JSON va CSV) papkaga saqlaydi: ") + System.IO.Path.Combine(backupRoot, "<" + T("дата-время", "күн-убакыт", "date-time", "tarih-saat", "sana-vaqt") + ">"),

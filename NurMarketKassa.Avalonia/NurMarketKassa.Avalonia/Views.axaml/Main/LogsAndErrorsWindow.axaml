@@ -53,7 +53,7 @@
     <Grid x:Name="RootGrid" Margin="16" Background="{DynamicResource BrushPanel}" RowDefinitions="Auto,Auto,*">
         <Grid Grid.Row="0" x:Name="HeaderGrid" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
             <TextBlock Grid.Column="0" x:Name="TitleText" Text="{DynamicResource csh.menu.errorLogs}"
-                       FontSize="26" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                       FontSize="{DynamicResource NurFontDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <!-- 2026-11-06: В6 Д4-25 — «Обновить» не главное действие: значок 40×40 с подсказкой, без жёлтой заливки. -->
                 <Button x:Name="RefreshButton" Classes="SecondaryActionButton" Width="40" Height="40" Padding="0"
@@ -105,7 +105,7 @@
             </DataGrid>
 
             <TextBlock x:Name="EmptyText" IsVisible="False" Text="{DynamicResource logs.empty}"
-                       Foreground="{DynamicResource BrushTextSoft}" FontSize="14"
+                       Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontBody}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Grid>
     </Grid>

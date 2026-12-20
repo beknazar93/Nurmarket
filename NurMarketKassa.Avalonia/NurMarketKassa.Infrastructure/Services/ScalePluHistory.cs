@@ -159,6 +159,17 @@ public static class ScalePluHistory
         }
     }
 
+    /// <summary>2026-12-20 (фото с кассы клиента: «PLU 26 раньше был у товара «Бука щея 2», а теперь у «Колбасса сосиска»»): номера, которые недавно (<see cref="Keep"/>) были у
+    /// других товаров. Этикетки на полках и ячейки весов с ними ещё живы, поэтому касса не выдаёт такие номера новым товарам (окно «Весы», «PLU как на сайте»).</summary>
+    public static HashSet<int> RecentlyRetiredPlus()
+    {
+        lock (Gate)
+        {
+            var now = NowUtc;
+            return List().Where(e => e.Plu > 0 && now - e.AtUtc <= Keep).Select(e => e.Plu).ToHashSet();
+        }
+    }
+
     /// <summary>У товара PLU менялся недавно — на весы его нужно отправить заново (если он там уже был).</summary>
     public static bool HasChange(string productId)
     {
@@ -190,7 +201,10 @@ public static class ScalePluHistory
     }
 
     /// <param name="Message">Текст для кассира (5 языков).</param>
-    public sealed record LabelProblem(LabelProblemKind Kind, string Message, string AcceptKey);
+    /// <param name="OldProductId">2026-12-20: товар, которому номер принадлежал раньше (этикетку со старым номером печатали весы со старым списком — скорее всего это он).</param>
+    /// <param name="OldName">Его название.</param>
+    /// <param name="FoundName">Товар, у которого номер сейчас.</param>
+    public sealed record LabelProblem(LabelProblemKind Kind, string Message, string AcceptKey, string? OldProductId = null, string OldName = "", string FoundName = "");
 
     /// <summary>Проверка скана весовой этикетки (<paramref name="embeddedCode"/> — код из штрихкода, <paramref name="found"/> — что нашла касса).
     /// null — всё в порядке (PLU не менялся, найден тот же товар, либо кассир уже подтвердил этот товар для этого номера).</summary>
@@ -211,7 +225,16 @@ public static class ScalePluHistory
             if (Accepted.Contains(key))
                 return null;
         }
-        return new LabelProblem(LabelProblemKind.TakenByOther, TakenText(plu, was, found.Title, retired.NewPlu), key);
+        return new LabelProblem(LabelProblemKind.TakenByOther, TakenText(plu, was, found.Title, retired.NewPlu), key, retired.ProductId, was, found.Title);
+    }
+
+    /// <summary>2026-12-20: подпись кнопки «Добавить «товар»» в окне выбора (5 языков). Длинное название укорачивается, чтобы кнопки не налезали.</summary>
+    public static string AddButtonText(string name)
+    {
+        var shown = (name ?? "").Trim();
+        if (shown.Length > 28)
+            shown = shown[..27].TrimEnd() + "…";
+        return Tr.T($"Добавить «{shown}»", $"«{shown}» кошуу", $"Add “{shown}”", $"«{shown}» ekle", $"«{shown}» qo'shish");
     }
 
     /// <summary>Кассир подтвердил: этикетка с этим номером — именно найденный товар (до перезапуска не спрашивать снова).</summary>
@@ -221,24 +244,34 @@ public static class ScalePluHistory
             Accepted.Add(problem.AcceptKey);
     }
 
-    private static string NewPluPart(int? newPlu) => newPlu is > 0
-        ? Tr.T($" Теперь у него PLU {newPlu}.", $" Эми анын PLU коду {newPlu}.", $" It now has PLU {newPlu}.", $" Şimdi PLU kodu {newPlu}.", $" Endi uning PLU kodi {newPlu}.")
-        : Tr.T(" Сейчас PLU у него нет (товар в архиве или удалён).", " Азыр анын PLU коду жок (товар архивде же өчүрүлгөн).",
-            " It has no PLU now (the product is archived or deleted).", " Şu an PLU kodu yok (ürün arşivde veya silinmiş).", " Hozir uning PLU kodi yo'q (mahsulot arxivda yoki o'chirilgan).");
+    // 2026-12-20: «у него» было непонятно, о каком товаре речь, — называем товар прямо.
+    private static string NewPluPart(string was, int? newPlu) => newPlu is > 0
+        ? Tr.T($" Теперь у «{was}» PLU {newPlu}.", $" Эми «{was}» товарынын PLU коду {newPlu}.", $" “{was}” now has PLU {newPlu}.", $" «{was}» ürününün PLU kodu artık {newPlu}.", $" Endi «{was}» ning PLU kodi {newPlu}.")
+        : Tr.T($" Сейчас у «{was}» PLU нет (товар в архиве или удалён).", $" Азыр «{was}» товарынын PLU коду жок (товар архивде же өчүрүлгөн).",
+            $" “{was}” has no PLU now (the product is archived or deleted).", $" «{was}» ürününün şu an PLU kodu yok (ürün arşivde veya silinmiş).", $" Hozir «{was}» ning PLU kodi yo'q (mahsulot arxivda yoki o'chirilgan).");
 
     private static string FreedText(string plu, string was, int? newPlu) => Tr.T(
-        $"Этикетка со старым PLU {plu}: так был помечен товар «{was}».{NewPluPart(newPlu)} Товар не добавлен. Отправьте товар на весы заново («Весы» → «Отправить») и напечатайте новую этикетку.",
-        $"PLU {plu} эски этикетка: «{was}» товары ушундай белгиленген.{NewPluPart(newPlu)} Товар кошулган жок. Товарды таразага кайра жөнөтүңүз («Тараза» → «Жөнөтүү») жана жаңы этикетка басыңыз.",
-        $"A label with the old PLU {plu}: it marked “{was}”.{NewPluPart(newPlu)} The product was not added. Send the product to the scale again (Scales → Send) and print a new label.",
-        $"Eski PLU {plu} etiketi: «{was}» ürününü işaretliyordu.{NewPluPart(newPlu)} Ürün eklenmedi. Ürünü teraziye yeniden gönderin (Teraziler → Gönder) ve yeni etiket yazdırın.",
-        $"Eski PLU {plu} yorlig'i: «{was}» mahsulotini belgilagan.{NewPluPart(newPlu)} Mahsulot qo'shilmadi. Mahsulotni taroziga qayta yuboring (Tarozilar → Yuborish) va yangi yorliq chop eting.");
+        $"Этикетка со старым PLU {plu}: так был помечен товар «{was}».{NewPluPart(was, newPlu)} Товар не добавлен. Отправьте товар на весы заново («Весы» → «Отправить») и напечатайте новую этикетку.",
+        $"PLU {plu} эски этикетка: «{was}» товары ушундай белгиленген.{NewPluPart(was, newPlu)} Товар кошулган жок. Товарды таразага кайра жөнөтүңүз («Тараза» → «Жөнөтүү») жана жаңы этикетка басыңыз.",
+        $"A label with the old PLU {plu}: it marked “{was}”.{NewPluPart(was, newPlu)} The product was not added. Send the product to the scale again (Scales → Send) and print a new label.",
+        $"Eski PLU {plu} etiketi: «{was}» ürününü işaretliyordu.{NewPluPart(was, newPlu)} Ürün eklenmedi. Ürünü teraziye yeniden gönderin (Teraziler → Gönder) ve yeni etiket yazdırın.",
+        $"Eski PLU {plu} yorlig'i: «{was}» mahsulotini belgilagan.{NewPluPart(was, newPlu)} Mahsulot qo'shilmadi. Mahsulotni taroziga qayta yuboring (Tarozilar → Yuborish) va yangi yorliq chop eting.");
 
-    private static string TakenText(string plu, string was, string now, int? newPlu) => Tr.T(
-        $"PLU {plu} раньше был у товара «{was}», а теперь у «{now}».{NewPluPart(newPlu)} Если этикетка старая, это «{was}», а не «{now}». Добавить «{now}»?",
-        $"PLU {plu} мурда «{was}» товарында болгон, азыр «{now}» товарында.{NewPluPart(newPlu)} Этикетка эски болсо, бул «{was}», «{now}» эмес. «{now}» кошулсунбу?",
-        $"PLU {plu} used to belong to “{was}” and now belongs to “{now}”.{NewPluPart(newPlu)} If the label is old, it is “{was}”, not “{now}”. Add “{now}”?",
-        $"PLU {plu} eskiden «{was}» ürününündü, şimdi «{now}» ürününde.{NewPluPart(newPlu)} Etiket eskiyse bu «{was}», «{now}» değil. «{now}» eklensin mi?",
-        $"PLU {plu} avval «{was}» mahsulotida edi, endi «{now}» da.{NewPluPart(newPlu)} Yorliq eski bo'lsa, bu «{was}», «{now}» emas. «{now}» qo'shilsinmi?");
+    // 2026-12-20 (фото с кассы клиента 1.18.12): прежний текст «PLU 26 раньше был у товара «А», а теперь у «Б». Теперь у него PLU 4. … Добавить «Б»?» путал — непонятно, у кого «у него»,
+    // и единственная кнопка «Добавить» добавляла НОВЫЙ товар, хотя этикетку со старым номером печатали весы со старым списком. Теперь каждый товар назван прямо, а выбор — две кнопки с названиями и «Отмена».
+    private static string TakenText(string plu, string was, string now, int? newPlu)
+    {
+        var wasNow = newPlu is > 0
+            ? Tr.T($"а у «{was}» — PLU {newPlu}", $"ал эми «{was}» товарында — PLU {newPlu}", $"and “{was}” now has PLU {newPlu}", $"«{was}» ise şimdi PLU {newPlu}", $"«{was}» da esa — PLU {newPlu}")
+            : Tr.T($"а «{was}» сейчас без PLU (в архиве или удалён)", $"ал эми «{was}» азыр PLU'суз (архивде же өчүрүлгөн)", $"and “{was}” has no PLU now (archived or deleted)",
+                $"«{was}» ise şu an PLU'suz (arşivde veya silinmiş)", $"«{was}» esa hozir PLU'siz (arxivda yoki o'chirilgan)");
+        return Tr.T(
+            $"На этикетке PLU {plu}. Раньше это был «{was}» — так печатают весы, на которые товары ещё не отправлены заново. Сейчас PLU {plu} у «{now}», {wasNow}. Какой товар добавить?",
+            $"Этикеткада PLU {plu}. Мурда бул «{was}» болчу — товарлар кайра жөнөтүлө элек тараза ушинтип басат. Азыр PLU {plu} «{now}» товарында, {wasNow}. Кайсы товарды кошобуз?",
+            $"The label has PLU {plu}. It used to be “{was}” — a scale that has not been re-sent the goods prints it this way. Now PLU {plu} belongs to “{now}”, {wasNow}. Which product to add?",
+            $"Etikette PLU {plu} var. Eskiden bu «{was}» idi — ürünleri yeniden gönderilmemiş tartı böyle basar. Şimdi PLU {plu} «{now}» ürününde, {wasNow}. Hangi ürün eklensin?",
+            $"Yorliqda PLU {plu}. Avval bu «{was}» edi — tovarlar qayta yuborilmagan tarozi shunday chop etadi. Hozir PLU {plu} «{now}» da, {wasNow}. Qaysi mahsulot qo'shilsin?");
+    }
 
     /// <summary>Только для тестов: забыть всё в памяти (файл остаётся).</summary>
     internal static void ResetForTests()

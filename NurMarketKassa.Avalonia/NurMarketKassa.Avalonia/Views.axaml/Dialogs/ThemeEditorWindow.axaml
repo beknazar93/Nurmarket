@@ -112,8 +112,8 @@
                         <PathIcon Data="{StaticResource IconPalette}" Width="20" Height="20" Foreground="{DynamicResource BrushText}"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock x:Name="TitleText" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
-                        <TextBlock x:Name="SubtitleText" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                        <TextBlock x:Name="TitleText" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock x:Name="SubtitleText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                     </StackPanel>
                     <Button Grid.Column="2" Classes="lx-ghost" Width="44" Height="44" Padding="0" VerticalAlignment="Top" Click="Close_Click">
                         <PathIcon Data="{StaticResource IconClose}" Width="16" Height="16"/>
@@ -125,7 +125,7 @@
                  Само окно редактора остаётся в прежней теме кассы (снимок ресурсов), поэтому плашка читается при любых цветах темы. -->
             <Border x:Name="ContrastBanner" Grid.Row="1" IsVisible="False" Margin="24,10,24,0" Padding="12,8" CornerRadius="8"
                     Background="{DynamicResource BrushWarningSoft}" BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1">
-                <TextBlock x:Name="ContrastText" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
+                <TextBlock x:Name="ContrastText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
             </Border>
 
             <!-- ============ содержимое ============ -->
@@ -169,7 +169,7 @@
                     <StackPanel Spacing="12" Margin="0,0,12,0">
                         <StackPanel Spacing="4">
                             <TextBlock x:Name="NameLabel" Classes="te-section" Margin="0"/>
-                            <TextBox x:Name="NameBox" Height="44" Padding="10,0" VerticalContentAlignment="Center" FontSize="14"
+                            <TextBox x:Name="NameBox" Height="44" Padding="10,0" VerticalContentAlignment="Center" FontSize="{DynamicResource NurFontBody}"
                                      MaxLength="40" TextChanged="NameBox_TextChanged"/>
                             <TextBlock x:Name="BaseInfoText" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
                         </StackPanel>
@@ -254,7 +254,7 @@
                                             BorderThickness="1" CornerRadius="{DynamicResource SettingsCardRadius}" Padding="8" Margin="0,0,6,6">
                                         <StackPanel Spacing="2">
                                             <TextBlock x:Name="PreviewProduct1" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="95,00" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushCatalogPrice}"/>
+                                            <TextBlock Text="95,00" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushCatalogPrice}"/>
                                             <TextBlock x:Name="PreviewStock1" Text="24" FontSize="10" Foreground="{DynamicResource BrushCatalogStock}"/>
                                         </StackPanel>
                                     </Border>
@@ -262,7 +262,7 @@
                                             BorderThickness="1" CornerRadius="{DynamicResource SettingsCardRadius}" Padding="8" Margin="0,0,6,6">
                                         <StackPanel Spacing="2">
                                             <TextBlock x:Name="PreviewProduct2" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="35,00" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushCatalogPrice}"/>
+                                            <TextBlock Text="35,00" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushCatalogPrice}"/>
                                             <TextBlock x:Name="PreviewStock2" Text="30" FontSize="10" Foreground="{DynamicResource BrushCatalogStockLow}"/>
                                         </StackPanel>
                                     </Border>
@@ -300,7 +300,7 @@
                                         <Border Height="1" Background="{DynamicResource BrushBorder}"/>
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock x:Name="PreviewTotalLabel" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="1" Text="225,00" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushMoney}"/>
+                                            <TextBlock Grid.Column="1" Text="225,00" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" Foreground="{DynamicResource BrushMoney}"/>
                                         </Grid>
                                         <Border Background="{DynamicResource BrushAccent}" CornerRadius="{DynamicResource SettingsButtonRadius}" Padding="0,8">
                                             <TextBlock x:Name="PreviewPayText" HorizontalAlignment="Center" FontSize="13" FontWeight="Bold"

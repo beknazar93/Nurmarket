@@ -116,7 +116,7 @@ public sealed class DiscountsReportUiTests
             var names = window.GetVisualDescendants().OfType<Button>().Select(b => b.Name).ToList();
             names.Should().Contain(new[] { "ExcelButton", "CloseButton", "RetryLinesButton", "MoreButton" });
             Texts(window).Should().Contain(t => t.StartsWith("Показано не всё: нет строк по чекам — 1"));
-            Texts(window).Should().Contain(t => t.StartsWith("Показано не всё: чеков за период больше"));
+            Texts(window).Should().Contain(t => t.StartsWith("Показаны первые 12") && t.Contains("000 чеков периода")); // 2026-12-19: явная надпись «показаны первые N чеков»
             CheckLayout(window, "kassa", "Russian");
             var table = ((IOwnerSectionExcel)window).BuildExportTable()!;
             table.Rows.Count.Should().Be(window.CurrentView!.Rows.Count, "в Excel — все строки, а не только показанные на экране");

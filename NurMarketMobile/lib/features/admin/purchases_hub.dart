@@ -9,6 +9,7 @@ import '../../core/providers.dart';
 import '../../core/util/ui.dart';
 import '../marketplace/paid_tool_ui.dart';
 import '../stock/product_batches.dart' show parseBatchDate;
+import 'ai_procurement.dart' show AiProcurementLockLabel;
 import 'admin_receive.dart' show adminReceiveRepoProvider;
 
 /// 2026-12-13 (режим кассы для терминалов, «Закупки»): раздел «Закупки» — хаб с крупными кнопками (Принять товар, Накладная из файла,
@@ -37,6 +38,7 @@ class PurchasesHubScreen extends ConsumerWidget {
       _HubItem('/admin/purchase', Icons.local_shipping_outlined, context.t5('Заказ поставщику', 'Жеткирүүчүгө заказ', 'Yetkazib beruvchiga buyurtma', 'Supplier order', 'Tedarikçi siparişi'), context.t5('Что заканчивается и сколько заказать', 'Эмне бүтүп баратат, канча заказ кылуу', 'Nima tugayapti va qancha buyurtma qilish', 'What is running out and how much to order', 'Neyin bittiği ve ne kadar sipariş edileceği')),
       _HubItem('/admin/quick-receipt', Icons.bolt_rounded, context.t5('Быстрая приёмка', 'Тез кабыл алуу', 'Tezkor qabul', 'Quick receiving', 'Hızlı mal kabul'), context.t5('Приход одной суммой, без товаров', 'Бир сумма менен кирүү, товарсыз', 'Bitta summadagi kirim, tovarsiz', 'A delivery as one amount, no goods', 'Ürünsüz tek tutarlık giriş')), // 2026-12-16 (аудит 16.12)
       _HubItem('/admin/min-order', Icons.low_priority_rounded, context.t5('Заказ по минимуму', 'Минимум боюнча заказ', 'Minimum bo‘yicha buyurtma', 'Order to minimum', 'Asgariye göre sipariş'), context.t5('Что ниже минимума и сколько заказать', 'Минимумдан эмне төмөн жана канча заказ кылуу', 'Nima minimumdan past va qancha buyurtma qilish', 'What is below the minimum and how much to order', 'Neyin asgarinin altında ve ne kadar sipariş edileceği')),
+      _HubItem('/admin/ai-procurement', Icons.auto_awesome_rounded, context.t5('ИИ-закупщик', 'ЖИ-сатып алуучу', 'AI xaridchi', 'AI Buyer', 'YZ Satın Alma'), context.t5('Что и сколько заказать у каждого поставщика', 'Ар бир жеткирүүчүдөн эмнени жана канча заказ кылуу', 'Har bir yetkazib beruvchidan nima va qancha buyurtma qilish', 'What and how much to order from each supplier', 'Her tedarikçiden ne kadar sipariş edileceği')), // 2026-12-19 (ТЗ «ИИ-закупщик»): платный модуль ai_procurement
       _HubItem('/admin/purchases/journal', Icons.receipt_long_outlined, context.t5('Журнал закупок', 'Сатып алуу журналы', 'Xaridlar jurnali', 'Purchase journal', 'Alış günlüğü'), context.t5('Приходы по датам и поставщикам', 'Күн жана жеткирүүчү боюнча кирешелер', "Sana va yetkazib beruvchi bo'yicha kirimlar", 'Receipts by date and supplier', 'Tarihe ve tedarikçiye göre girişler')),
     ].where((i) => s == null || s.canRoute(i.route)).toList();
     return Scaffold(
@@ -66,7 +68,9 @@ class PurchasesHubScreen extends ConsumerWidget {
                           children: [
                             Icon(i.icon, size: 32, color: context.pal.action),
                             const SizedBox(height: 10),
-                            PaidLockLabel(route: i.route, child: Text(i.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+                            i.route == '/admin/ai-procurement'
+                                ? AiProcurementLockLabel(child: Text(i.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)))
+                                : PaidLockLabel(route: i.route, child: Text(i.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
                             const SizedBox(height: 2),
                             Text(i.sub, style: TextStyle(color: context.pal.textSoft, fontSize: 12.5)),
                           ],

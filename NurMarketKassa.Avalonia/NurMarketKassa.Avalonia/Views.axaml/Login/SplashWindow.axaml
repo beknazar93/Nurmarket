@@ -54,7 +54,7 @@
 
             <TextBlock Text="{DynamicResource splash.checkingSession}"
                        HorizontalAlignment="Center"
-                       FontSize="14"
+                       FontSize="{DynamicResource NurFontBody}"
                        Foreground="{DynamicResource SplashSubtitleBrush}" />
 
             <ProgressBar Height="5"

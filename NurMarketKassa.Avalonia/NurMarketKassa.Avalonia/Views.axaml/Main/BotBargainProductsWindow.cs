@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using static NurMarketKassa.AvaloniaHost.Views.BotSellerUi;
@@ -24,8 +25,8 @@ public sealed class BotBargainProductsWindow : Window
     private readonly Button _prev = Btn("‹ " + T("Назад", "Артка", "Back", "Geri", "Orqaga"));
     private readonly Button _next = Btn(T("Дальше", "Кийинки", "Next", "İleri", "Keyingi") + " ›");
     private readonly StackPanel _rows = new() { Spacing = 8 };
-    private readonly TextBlock _info = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _pageText = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _info = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _pageText = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center };
     private int _page = 1;
     private bool _loading;
 
@@ -204,7 +205,7 @@ public sealed class BotBargainProductsWindow : Window
         var name = new TextBlock { Text = p.Name, FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         ToolTip.SetTip(name, p.Name); // 2026-11-26 (стресс-тест): длинное название обрезано «…» — полностью во всплывающей подсказке
         Theme(name, TextBlock.ForegroundProperty, "BrushText");
-        var state = new TextBlock { Text = AllowedText(p), FontSize = 12.5, Margin = new Thickness(12, 0, 0, 0), FontWeight = p.EffectiveAllowed ? FontWeight.SemiBold : FontWeight.Normal };
+        var state = new ThemedText("NurFontCaption") { Text = AllowedText(p), Margin = new Thickness(12, 0, 0, 0), FontWeight = p.EffectiveAllowed ? FontWeight.SemiBold : FontWeight.Normal };
         Theme(state, TextBlock.ForegroundProperty, p.EffectiveAllowed ? "BrushText" : "BrushTextSoft");
         Grid.SetColumn(state, 1);
         top.Children.Add(name);

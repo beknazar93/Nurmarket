@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System;
 using System.Collections.Generic;
@@ -246,10 +247,9 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
                 if (article.Images.Count > 0)
                 {
                     var hasVideo = article.Images.Any(i => IsAnimationFile(i.File));
-                    var mark = new TextBlock
+                    var mark = new ThemedText("NurFontSubtitle")
                     {
                         Text = hasVideo ? "🎬" : "📷",
-                        FontSize = 16,
                         Margin = new Thickness(8, 0, 0, 0),
                         VerticalAlignment = VerticalAlignment.Top,
                     };
@@ -298,10 +298,9 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
 
         var panel = ArticlePanel;
         panel.Children.Clear();
-        panel.Children.Add(new TextBlock
+        panel.Children.Add(new ThemedText("NurFontCaption")
         {
             Text = article.Group.Length > 0 ? $"{article.Section} · {article.Group}" : article.Section,
-            FontSize = 12.5,
             Foreground = Brush("BrushTextSoft"),
         });
         panel.Children.Add(new TextBlock
@@ -389,10 +388,9 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14, 10),
             Margin = new Thickness(0, 4, 0, 4),
-            Child = new TextBlock
+            Child = new ThemedText("NurFontBody")
             {
                 Text = (mark == "!" ? Tr.T("Важно: ", "Маанилүү: ", "Important: ", "Önemli: ", "Muhim: ") : "") + text,
-                FontSize = 14,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = Brush("BrushText"),
             },
@@ -537,7 +535,7 @@ public partial class KnowledgeBaseWindow : Window, IOwnerSection
         var stack = new StackPanel { Spacing = 6, Margin = new Thickness(0, 10, 0, 6) };
         stack.Children.Add(frame);
         if (image.Caption.Length > 0)
-            stack.Children.Add(new TextBlock { Text = image.Caption, FontSize = 12.5, Foreground = Brush("BrushTextSoft"), TextWrapping = TextWrapping.Wrap });
+            stack.Children.Add(new ThemedText("NurFontCaption") { Text = image.Caption, Foreground = Brush("BrushTextSoft"), TextWrapping = TextWrapping.Wrap });
         return stack;
     }
 

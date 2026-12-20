@@ -35,9 +35,19 @@ public static class ServerClock
         get
         {
             lock (Sync)
-                return _skew;
+                return _testSkew ?? _skew;
         }
     }
+
+    /// <summary>2026-12-20: только для тестов снимков — «закрепить» сегодняшнюю дату (поправка к часам ПК). Эталоны с датой и подписями дней недели
+    /// (owner-summary-*) иначе краснели каждый новый день. После теста вернуть null.</summary>
+    internal static void SetSkewForTests(TimeSpan? skew)
+    {
+        lock (Sync)
+            _testSkew = skew; // отдельное поле: замеры Observe от заглушки сервера его не затирают
+    }
+
+    private static TimeSpan? _testSkew;
 
     /// <summary>Время сервера по часам ПК с поправкой.</summary>
     public static DateTimeOffset Now => DateTimeOffset.Now + Skew;

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 
@@ -92,7 +93,7 @@ public partial class OperationsSettingsView
 
     private static TextBlock SmallLabel(string text)
     {
-        var l = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var l = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         l.Bind(TextBlock.ForegroundProperty, l.GetResourceObservable("BrushTextSoft"));
         return l;
     }

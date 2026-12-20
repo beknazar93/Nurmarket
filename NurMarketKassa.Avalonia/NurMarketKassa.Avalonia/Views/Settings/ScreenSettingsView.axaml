@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:NurMarketKassa.AvaloniaHost.Views.Settings"
              x:Class="NurMarketKassa.AvaloniaHost.Views.Settings.ScreenSettingsView"
@@ -23,7 +23,7 @@
         <ControlTemplate TargetType="RadioButton">
           <Border Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="1" CornerRadius="6"
+                  BorderThickness="1" CornerRadius="{DynamicResource NurRadiusSmall}"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"
                               TextElement.Foreground="{TemplateBinding Foreground}"/>
@@ -52,13 +52,13 @@
         <!-- Заголовок страницы и главный переключатель прижаты влево -->
         <Border Classes="SettingsHeaderCard">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Spacing="12">
-            <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource BrushAccentSoft}"
+            <Border Width="36" Height="36" CornerRadius="{DynamicResource NurRadiusItem}" Background="{DynamicResource BrushAccentSoft}"
                     BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1">
-              <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+              <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontSubtitle}"
                          Foreground="{DynamicResource BrushText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{DynamicResource posSettings.screen.title}" Classes="SettingsPageTitle" FontSize="16" FontWeight="Bold" HorizontalAlignment="Left"/>
+              <TextBlock Text="{DynamicResource posSettings.screen.title}" Classes="SettingsPageTitle" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" HorizontalAlignment="Left"/>
               <TextBlock Text="{DynamicResource posSettings.screen.subtitle}" Classes="SettingsPageSubtitle" FontSize="12" HorizontalAlignment="Left"/>
             </StackPanel>
           </StackPanel>
@@ -72,7 +72,7 @@
              карточка скрыта, выбор вида — только Маркетплейс → «Виды кассы». -->
         <Border Classes="SettingsCard" Padding="16" IsVisible="False">
           <StackPanel Spacing="4">
-            <TextBlock Text="{DynamicResource posSettings.screen.layoutMode}" Classes="SettingsCardTitle" FontSize="14"/>
+            <TextBlock Text="{DynamicResource posSettings.screen.layoutMode}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
             <TextBlock Text="{DynamicResource posSettings.screen.layoutModeDesc}"
                        FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" HorizontalAlignment="Left"/>
             <local:KassaLayoutPicker x:Name="LayoutPicker" Margin="0,8,0,0"/>
@@ -90,9 +90,9 @@
         <StackPanel Spacing="0">
           <ToggleButton x:Name="DisplayGroupToggle" Classes="SettingsGroupHeader" IsChecked="True">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" Width="20" TextAlignment="Center" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource BrushTextSoft}"/>
+              <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" Width="20" TextAlignment="Center" FontSize="{DynamicResource NurFontBody}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource BrushTextSoft}"/>
               <TextBlock Grid.Column="1" Text="{DynamicResource posSettings.screen.groupDisplay}"
-                         FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
+                         FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="2" Classes="SettingsGroupChevron" Text="&#x25BE;" IsVisible="{Binding #DisplayGroupToggle.IsChecked}"/>
               <TextBlock Grid.Column="2" Classes="SettingsGroupChevron" Text="&#x25B8;" IsVisible="{Binding !#DisplayGroupToggle.IsChecked}"/>
             </Grid>
@@ -162,9 +162,9 @@
         <StackPanel Spacing="0">
           <ToggleButton x:Name="PerfGroupToggle" Classes="SettingsGroupHeader" IsChecked="False">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" Width="20" TextAlignment="Center" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource BrushTextSoft}"/>
+              <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" Width="20" TextAlignment="Center" FontSize="{DynamicResource NurFontBody}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource BrushTextSoft}"/>
               <TextBlock Grid.Column="1" Text="{DynamicResource posSettings.screen.groupPerformance}"
-                         FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
+                         FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="2" Classes="SettingsGroupChevron" Text="&#x25BE;" IsVisible="{Binding #PerfGroupToggle.IsChecked}"/>
               <TextBlock Grid.Column="2" Classes="SettingsGroupChevron" Text="&#x25B8;" IsVisible="{Binding !#PerfGroupToggle.IsChecked}"/>
             </Grid>
@@ -231,9 +231,9 @@
         <StackPanel Spacing="0">
           <ToggleButton x:Name="CashierGroupToggle" Classes="SettingsGroupHeader" IsChecked="False">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <TextBlock Text="&#xE719;" FontFamily="Segoe MDL2 Assets" Width="20" TextAlignment="Center" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource BrushTextSoft}"/>
+              <TextBlock Text="&#xE719;" FontFamily="Segoe MDL2 Assets" Width="20" TextAlignment="Center" FontSize="{DynamicResource NurFontBody}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource BrushTextSoft}"/>
               <TextBlock Grid.Column="1" Text="{DynamicResource posSettings.screen.groupCashierLang}"
-                         FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
+                         FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="2" Classes="SettingsGroupChevron" Text="&#x25BE;" IsVisible="{Binding #CashierGroupToggle.IsChecked}"/>
               <TextBlock Grid.Column="2" Classes="SettingsGroupChevron" Text="&#x25B8;" IsVisible="{Binding !#CashierGroupToggle.IsChecked}"/>
             </Grid>
@@ -283,9 +283,9 @@
           <ToggleButton x:Name="LayoutGroupToggle" Classes="SettingsGroupHeader" IsChecked="False">
             <Grid ColumnDefinitions="Auto,*,Auto">
               <!-- 2026-11-06: В6 Д4-29 — значок группы «Масштаб и раскладка» по смыслу («Аа»), а не лупа (E71E). -->
-              <TextBlock Text="&#xE8D2;" FontFamily="Segoe MDL2 Assets" Width="20" TextAlignment="Center" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource BrushTextSoft}"/>
+              <TextBlock Text="&#xE8D2;" FontFamily="Segoe MDL2 Assets" Width="20" TextAlignment="Center" FontSize="{DynamicResource NurFontBody}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource BrushTextSoft}"/>
               <TextBlock Grid.Column="1" Text="{DynamicResource posSettings.screen.groupScaleLayout}"
-                         FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
+                         FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
               <TextBlock Grid.Column="2" Classes="SettingsGroupChevron" Text="&#x25BE;" IsVisible="{Binding #LayoutGroupToggle.IsChecked}"/>
               <TextBlock Grid.Column="2" Classes="SettingsGroupChevron" Text="&#x25B8;" IsVisible="{Binding !#LayoutGroupToggle.IsChecked}"/>
             </Grid>
@@ -294,7 +294,7 @@
             <StackPanel Spacing="12">
               <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{DynamicResource posSettings.screen.uiScale}" Classes="SettingsCardTitle" FontSize="14"/>
+                  <TextBlock Text="{DynamicResource posSettings.screen.uiScale}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
                   <TextBlock x:Name="UiScaleValueText" Grid.Column="1" FontSize="13" FontWeight="Bold"
                              Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
                 </Grid>
@@ -310,7 +310,7 @@
               <!-- 2026-10-04: компактный вид «Классики» для маленьких экранов и сенсорных моноблоков
                    (UserPreferences.CompactLayoutMode). «Авто» — по умолчанию, применяется сразу. -->
               <StackPanel Spacing="4">
-                <TextBlock Text="{DynamicResource posSettings.screen.compactLayout}" Classes="SettingsCardTitle" FontSize="14"/>
+                <TextBlock Text="{DynamicResource posSettings.screen.compactLayout}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
                 <TextBlock Text="{DynamicResource posSettings.screen.compactLayoutDesc}"
                            FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left"/>
                 <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
@@ -328,7 +328,7 @@
               <!-- 2026-11-29 (владелец: «Windows иногда видит сенсорный экран/моноблок как мышь»): «Сенсорный режим» — Авто / Включён / Выключен (UserPreferences.TouchMode).
                    «Авто» — по умолчанию, как раньше; выбор применяется сразу. Подписи на 5 языках ставит код (Tr.T). -->
               <StackPanel x:Name="TouchModeRow" Spacing="4">
-                <TextBlock x:Name="TouchModeTitle" Classes="SettingsCardTitle" FontSize="14" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TouchModeTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"/>
                 <TextBlock x:Name="TouchModeDesc"
                            FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left"/>
                 <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
@@ -346,7 +346,7 @@
               <!-- Размер карточек каталога (2026-09-24): отдельно от общего масштаба. -->
               <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{DynamicResource posSettings.screen.tileSize}" Classes="SettingsCardTitle" FontSize="14"/>
+                  <TextBlock Text="{DynamicResource posSettings.screen.tileSize}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
                   <TextBlock x:Name="TileSizeValueText" Grid.Column="1" FontSize="13" FontWeight="Bold"
                              Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
                 </Grid>

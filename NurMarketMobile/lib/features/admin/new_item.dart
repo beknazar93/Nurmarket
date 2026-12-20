@@ -459,7 +459,9 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
       if (ok != true || !mounted) return;
     }
     final db = ref.read(databaseProvider);
-    final code = await BarcodeGenerator.createFree((c) async => await db.productByBarcode(c) != null);
+    final api = ref.read(apiProvider);
+    // 2026-12-20: занят — по любой записи кода (GTIN-14, UPC-A, артикул, доп. штрихкод) и по серверу, а не только по основному коду в базе телефона
+    final code = await BarcodeGenerator.createFree((c) => BarcodeGenerator.isBusy(db, api, c));
     if (!mounted) return;
     setState(() {
       _barcode.text = code;
@@ -475,7 +477,8 @@ class _NewItemScreenState extends ConsumerState<NewItemScreen> {
     final owner = await serverBarcodeOwner(ref.read(apiProvider), code);
     if (owner == null || !mounted || _barcode.text.trim() != code) return;
     final db = ref.read(databaseProvider);
-    final fresh = await BarcodeGenerator.createFree((c) async => await db.productByBarcode(c) != null);
+    final api = ref.read(apiProvider);
+    final fresh = await BarcodeGenerator.createFree((c) => BarcodeGenerator.isBusy(db, api, c));
     if (!mounted || _barcode.text.trim() != code) return;
     setState(() {
       _barcode.text = fresh;

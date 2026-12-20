@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -491,7 +492,7 @@ public sealed partial class BarcodePrintView : UserControl
         _settingsToggle = new Button { MinHeight = 44, Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), FontSize = 13.5, FontWeight = FontWeight.SemiBold, Focusable = false };
         _settingsToggle.Classes.Add("sec-outline");
         _settingsToggle.Click += (_, _) => { SetSettingsOpen(!_settingsBody.IsVisible); _settings.SettingsOpen = _settingsBody.IsVisible; _settingsUserOpen = _settingsBody.IsVisible; };
-        _settingsSummary = new TextBlock { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 0, 0) };
+        _settingsSummary = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 0, 0) };
         Use(_settingsSummary, TextBlock.ForegroundProperty, "BrushTextSoft");
 
         _sizeCombo = new ComboBox { MinWidth = 150, HorizontalAlignment = HorizontalAlignment.Left };
@@ -604,7 +605,7 @@ public sealed partial class BarcodePrintView : UserControl
         rowA.Children.Add(Inline(T("Формат кода (размеры)", "Код форматы (өлчөмдөр)", "Code format (sizes)", "Kod biçimi (bedenler)", "Kod formati (o'lchamlar)"), _codeModeCombo));
 
         var rowB = new WrapPanel { Orientation = Orientation.Horizontal };
-        var showCaption = new TextBlock { Text = T("Отображать на этикетке:", "Этикеткада көрсөтүү:", "Show on the label:", "Etikette göster:", "Yorliqda ko'rsatish:"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        var showCaption = new ThemedText("NurFontCaption") { Text = T("Отображать на этикетке:", "Этикеткада көрсөтүү:", "Show on the label:", "Etikette göster:", "Yorliqda ko'rsatish:"), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         Use(showCaption, TextBlock.ForegroundProperty, "BrushTextSoft");
         rowB.Children.Add(showCaption);
         foreach (var c in new[] { _showName, _showPrice, _showBarcode, _showDigits, _showSku, _showUnit, _showStore, _showPlu, _pluBarcode })
@@ -653,7 +654,7 @@ public sealed partial class BarcodePrintView : UserControl
         Use(_settingsCard, Border.BorderBrushProperty, "BrushBorder");
 
         // ---- полоса выбора
-        _selectionText = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        _selectionText = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
         Use(_selectionText, TextBlock.ForegroundProperty, "BrushText");
         _selectPageButton = Ghost("");
         _selectPageButton.Click += (_, _) => SelectPage();
@@ -712,7 +713,7 @@ public sealed partial class BarcodePrintView : UserControl
         _scroll.LayoutUpdated += firstLayout;
         // 2026-11-11: после смены ширины самой вкладки (до или без смены ширины списка) колонки пересчитываются по ней же
         SizeChanged += (_, e) => { if (e.WidthChanged) LayoutCards(_scroll.Bounds.Width > 0 ? _scroll.Bounds.Width : e.NewSize.Width); };
-        _emptyText = new TextBlock { FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(24, 60, 24, 0), IsVisible = false, IsHitTestVisible = false };
+        _emptyText = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(24, 60, 24, 0), IsVisible = false, IsHitTestVisible = false };
         Use(_emptyText, TextBlock.ForegroundProperty, "BrushTextSoft");
         // 2026-11-11: список карточек не даёт родителю желаемой ширины (WidthFreeHost) — раньше ширина ряда карточек (колонки × ширина) становилась желаемой шириной вкладки,
         // и обёртка масштаба раздела (LayoutTransformControl) сужала/раздувала всю область ступенями (видео «у.mp4»).
@@ -736,7 +737,7 @@ public sealed partial class BarcodePrintView : UserControl
         Avalonia.Automation.AutomationProperties.SetName(_nextButton, T("Вперёд", "Алга", "Next", "İleri", "Oldinga"));
         _pagerText = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0) };
         Use(_pagerText, TextBlock.ForegroundProperty, "BrushTextSoft");
-        _status = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520 };
+        _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520 };
         Use(_status, TextBlock.ForegroundProperty, "BrushTextSoft");
         _progress = new ProgressBar { Width = 140, Height = 8, IsVisible = false, Minimum = 0, Maximum = 1, VerticalAlignment = VerticalAlignment.Center };
         _cancelPrintButton = Ghost(T("Отмена печати", "Басууну токтотуу", "Cancel printing", "Yazdırmayı iptal et", "Chop etishni bekor qilish"));

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -245,12 +246,12 @@ public partial class ProductEditDialog
         _apTouched = true;
 
         _apSuggestHost.Children.Clear();
-        var done = new TextBlock
+        var done = new ThemedText("NurFontCaption")
         {
             Text = "✓ " + Tr.T("Подставлено: ", "Коюлду: ", "Filled in: ", "Uygulandı: ", "Qo'yildi: ")
                    + (filled.Count == 0 ? Tr.T("ничего нового — всё уже заполнено", "жаңы эч нерсе жок — баары толтурулган", "nothing new — everything is already filled", "yeni bir şey yok — hepsi dolu", "yangi narsa yo'q — hammasi to'ldirilgan") : string.Join(", ", filled))
                    + Tr.T(". Можно поправить.", ". Оңдосоңуз болот.", ". You can edit it.", ". Düzenleyebilirsiniz.", ". Tahrirlash mumkin."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         done.Bind(TextBlock.ForegroundProperty, done.GetResourceObservable("BrushTextSoft"));
         _apSuggestHost.Children.Add(done);

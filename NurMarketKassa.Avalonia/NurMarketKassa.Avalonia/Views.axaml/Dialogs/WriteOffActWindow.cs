@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.ViewModels;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Models.Pos;
@@ -43,7 +44,7 @@ public sealed class WriteOffActWindow : Window
     private readonly StackPanel _rows = new() { Spacing = 6 };
     private readonly List<RadioButton> _reasons = [];
     private readonly TextBox _comment;
-    private readonly TextBlock _total = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _total = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _error;
     private readonly Button _post;
     private bool _posted;
@@ -259,7 +260,7 @@ public sealed class WriteOffActWindow : Window
     private Control Row(Line line)
     {
         var product = line.Product;
-        var name = new TextBlock { Text = product.Title, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new ThemedText("NurFontBody") { Text = product.Title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
         name.Bind(TextBlock.ForegroundProperty, name.GetResourceObservable("BrushText"));
         var stock = new TextBlock
         {

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.Services;
@@ -36,7 +37,7 @@ public sealed class SalaryPayoutDialog : Window
     private bool _sure;
 
     /// <summary>«Уже выплачено · Остаток» в карточке.</summary>
-    private readonly TextBlock _paidLine = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _paidLine = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     /// <summary>Жёлтая плашка «не уверены» (правило Trust).</summary>
     private readonly TextBlock _trustText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly Border _trustBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), BorderThickness = new Thickness(1), IsVisible = false };
@@ -50,10 +51,10 @@ public sealed class SalaryPayoutDialog : Window
     private readonly TextBox _amount;
     private readonly ComboBox _cashbox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 44, FontSize = 15 };
     private readonly TextBox _comment;
-    private readonly TextBlock _amountError = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _amountError = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     // 2026-10-19, главная сессия: выбрана касса продаж (pos_*) — предупреждение под выбором кассы.
-    private readonly TextBlock _cashboxWarning = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _cashboxWarning = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _message = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly Border _messageBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), IsVisible = false };
     private readonly Button _cancel;
@@ -63,7 +64,7 @@ public sealed class SalaryPayoutDialog : Window
     // 2026-10-22 (зарплата: источник, статьи): пункты выбора источника — ящик открытой смены, кассы компании, карман владельца.
     private List<SalaryPayoutService.PayoutSource> _sources = new();
     /// <summary>Подпись под выбором: остаток источника, предупреждение «в кассе меньше выплаты», пояснение про карман владельца.</summary>
-    private readonly TextBlock _sourceInfo = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _sourceInfo = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private bool _loaded;
     private bool _running;
 
@@ -684,7 +685,7 @@ public sealed class SalaryPayoutDialog : Window
     private Border Block(string title, params Control[] content)
     {
         var stack = new StackPanel { Spacing = 8 };
-        var t = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold };
+        var t = new ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.SemiBold };
         Use(t, TextBlock.ForegroundProperty, "BrushText");
         stack.Children.Add(t);
         foreach (var c in content)
@@ -694,7 +695,7 @@ public sealed class SalaryPayoutDialog : Window
 
     private TextBlock Small(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

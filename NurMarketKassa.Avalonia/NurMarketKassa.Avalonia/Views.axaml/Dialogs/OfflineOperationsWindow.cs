@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Application;
 using NurMarketKassa.Services;
@@ -21,7 +22,7 @@ internal sealed class OfflineOperationsWindow : Window
     private readonly Mode _mode;
     private readonly string? _preselect;
     private readonly ModalShell _shell;
-    private readonly TextBlock _error = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _summary = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _queuePanel = new() { Spacing = 4 };
     private readonly Button _ok;
@@ -111,7 +112,7 @@ internal sealed class OfflineOperationsWindow : Window
 
     private TextBlock Soft(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
         return t;
     }
@@ -538,7 +539,7 @@ internal sealed class OfflineOperationsWindow : Window
         _queuePanel.Children.Clear();
         if (OfflineOperationsStore.IsCorrupt)
         {
-            var warn = new TextBlock { Text = OfflineOperationsStore.CorruptText, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+            var warn = new ThemedText("NurFontCaption") { Text = OfflineOperationsStore.CorruptText, TextWrapping = TextWrapping.Wrap };
             warn.Bind(TextBlock.ForegroundProperty, warn.GetResourceObservable("BrushDanger"));
             var accept = new Button { Content = T("Я проверил операции, продолжить работу", "Операцияларды текшердим, улантуу", "I checked the operations, continue", "İşlemleri kontrol ettim, devam et", "Operatsiyalarni tekshirdim, davom etish"), HorizontalAlignment = HorizontalAlignment.Left };
             accept.Click += (_, _) =>
@@ -573,11 +574,10 @@ internal sealed class OfflineOperationsWindow : Window
         foreach (var op in ops)
         {
             var failed = op.Status == OfflineOperationEntry.Failed;
-            var line = new TextBlock
+            var line = new ThemedText("NurFontCaption")
             {
                 Text = $"{op.CreatedAt.ToLocalTime():dd.MM HH:mm} · {OfflineOperationsService.Title(op)} · {OfflineOperationsService.StatusLabel(op)}"
                        + (string.IsNullOrWhiteSpace(op.LastError) ? "" : "\n" + op.LastError),
-                FontSize = 12.5,
                 TextWrapping = TextWrapping.Wrap,
             };
             line.Bind(TextBlock.ForegroundProperty, line.GetResourceObservable(failed ? "BrushDanger" : "BrushText"));

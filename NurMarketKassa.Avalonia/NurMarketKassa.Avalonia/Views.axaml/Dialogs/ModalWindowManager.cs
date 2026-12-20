@@ -75,9 +75,28 @@ internal static class ModalWindowManager
                 NurMarketKassa.Services.PosLogger.Log($"ModalWindowManager: раннее затемнение для {window.GetType().Name}: {ex.Message}", "WARNING");
             }
         });
+        // 2026-12-18 (аудит оптимизации): сторож больше не тикает всю работу кассы — запускается, когда появляется модалка/затемнение/Track, и сам останавливается после простоя (см. Watch).
         _watchTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _watchTimer.Tick += (_, _) => Watch();
+        // 2026-12-18 (проверка Opus): совсем не останавливаем — без модалок проверяем раз в 5 с, чтобы окно, застрявшее заблокированным без модалки (сбой системного диалога), всё равно разблокировалось.
         _watchTimer.Start();
+    }
+
+    private static readonly TimeSpan WatchFast = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan WatchSlow = TimeSpan.FromSeconds(5);
+
+    private static int _watchIdleTicks;
+
+    /// <summary>2026-12-18: запустить сторожа (если ещё не идёт) и сбросить счётчик простоя.</summary>
+    private static void EnsureWatch()
+    {
+        _watchIdleTicks = 0;
+        if (_watchTimer is null)
+            return;
+        if (_watchTimer.Interval != WatchFast)
+            _watchTimer.Interval = WatchFast;
+        if (!_watchTimer.IsEnabled)
+            _watchTimer.Start();
     }
 
     /// <summary>Окно для нового диалога: верхняя открытая модалка, иначе активное окно кассы, иначе null (вызывающий возьмёт главное).</summary>
@@ -114,6 +133,7 @@ internal static class ModalWindowManager
         {
             if (owner is null || !owner.IsVisible || owner.WindowState == WindowState.Minimized || IsExempt(owner))
                 return;
+            EnsureWatch();
             PreDimmed.Add(owner);
             _preDimDeadline = System.Diagnostics.Stopwatch.GetTimestamp() + 2 * System.Diagnostics.Stopwatch.Frequency;
             if (!Backdrops.TryGetValue(owner, out var b))
@@ -221,6 +241,7 @@ internal static class ModalWindowManager
     public static void Track(Window w, bool suspended = false)
     {
         Tracked.Add(w);
+        EnsureWatch();
         // 2026-10-31 (приёмка 1.17.68, п. 3): окно «Тех поддержка» открывается НЕ модальным (иначе до сеанса касса размыта и не нажимается);
         // модальным оно становится только на время вопроса «Разрешить доступ?» (см. SetSuspended).
         if (suspended)
@@ -305,6 +326,7 @@ internal static class ModalWindowManager
         if (IsModal(window) || IsOverlay(window))
         {
             Modals.Add(window);
+            EnsureWatch();
             PreDimmed.Clear(); // 2026-11-11: модалка зарегистрирована — дальше фон ведёт обычный Refresh
             if (early)
             {
@@ -750,12 +772,23 @@ internal static class ModalWindowManager
                 // Наше окно активно, а модалка нет — поднимаем (чужое приложение на переднем плане не трогаем).
                 if (appActive && !top.IsActive)
                     Raise(top, pulse: false);
+                _watchIdleTicks = 0;
                 return;
             }
             if (Backdrops.Count > 0)
                 Refresh();
             if (OperatingSystem.IsWindows())
                 UnlockStuckWindows();
+            // 2026-12-18: модалок и затемнения нет, заблокированных окон не замечено 10 проверок подряд — сторож переходит на редкий шаг (5 с) до следующей модалки.
+            if (Backdrops.Count == 0 && DisabledSeen.Count == 0 && PreDimmed.Count == 0)
+            {
+                if (++_watchIdleTicks >= 10 && _watchTimer is not null && _watchTimer.Interval != WatchSlow)
+                    _watchTimer.Interval = WatchSlow;
+            }
+            else
+            {
+                _watchIdleTicks = 0;
+            }
         }
         catch
         {

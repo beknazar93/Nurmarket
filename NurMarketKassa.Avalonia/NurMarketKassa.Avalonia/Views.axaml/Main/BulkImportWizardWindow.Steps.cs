@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -46,10 +47,10 @@ public partial class BulkImportWizardWindow
     private bool _notProductsBlock;
     private readonly ScrollViewer _advCol = new() { IsVisible = false, Width = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(12, 0, 0, 0) };
     // 2026-11-27: шрифт итога 16 → 14 — на 1024×600 итог занимал три строки, таблица проверки была ниже 45 % окна (260 из 270 px).
-    private readonly TextBlock _bigSummary = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _bigSummary = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly Border _apSkippedBox = new() { IsVisible = false, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(10, 8) };
     private readonly TextBlock _filePageTitle = new() { Margin = new Thickness(0, 6, 0, 0), FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _fileTitle = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _fileTitle = new ThemedText("NurFontSubtitle") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _badgeText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _fileCard = new() { IsVisible = false, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(14, 10) };
     private readonly Border _dropZone = new() { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(2), Padding = new Thickness(16, 10) };
@@ -220,7 +221,7 @@ public partial class BulkImportWizardWindow
 
     private void BuildSourcePage()
     {
-        var title = new TextBlock { Text = T("Откуда у вас данные?", "Маалыматтар кайдан?", "Where is your data from?", "Verileriniz nereden?", "Ma'lumotlar qayerdan?"), FontSize = 20, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var title = new ThemedText("NurFontTitle") { Text = T("Откуда у вас данные?", "Маалыматтар кайдан?", "Where is your data from?", "Verileriniz nereden?", "Ma'lumotlar qayerdan?"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Bind(title, TextBlock.ForegroundProperty, "BrushText");
         var sub = _sourceSub = Soft(T("Выберите программу — подскажем, какой файл выгрузить, и сами подберём столбцы.",
             "Программаны тандаңыз — кайсы файлды чыгарууну айтабыз жана мамычаларды өзүбүз тандайбыз.",
@@ -668,7 +669,7 @@ public partial class BulkImportWizardWindow
 
     private void BuildLoadPage()
     {
-        var title = new TextBlock { Text = T("Загрузка товаров", "Товарларды жүктөө", "Loading products", "Ürünler yükleniyor", "Mahsulotlarni yuklash"), FontSize = 20, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
+        var title = new ThemedText("NurFontTitle") { Text = T("Загрузка товаров", "Товарларды жүктөө", "Loading products", "Ürünler yükleniyor", "Mahsulotlarni yuklash"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
         Bind(title, TextBlock.ForegroundProperty, "BrushText");
         _summary.FontSize = 16;
         _summary.Margin = new Thickness(0, 4, 0, 0);

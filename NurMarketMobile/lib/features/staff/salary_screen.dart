@@ -484,8 +484,20 @@ class _RowSheet extends ConsumerStatefulWidget {
 class _RowSheetState extends ConsumerState<_RowSheet> {
   SalaryPayoutRecord? _lock;
   List<SalaryPayoutRecord> _recent = [];
-  bool _busy = false;
-  String? _msg;
+  // 2026-12-19 (аудит 19.12, оптимизация): «идёт операция» и сообщение — ValueNotifier; лист перерисовывается через ListenableBuilder, без setState.
+  final _busySel = ValueNotifier<bool>(false);
+  bool get _busy => _busySel.value;
+  set _busy(bool v) => _busySel.value = v;
+  final _msgSel = ValueNotifier<String?>(null);
+  String? get _msg => _msgSel.value;
+  set _msg(String? v) => _msgSel.value = v;
+
+  @override
+  void dispose() {
+    _busySel.dispose();
+    _msgSel.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -507,16 +519,14 @@ class _RowSheetState extends ConsumerState<_RowSheet> {
 
   Future<void> _guard(Future<void> Function() f) async {
     if (_busy) return;
-    setState(() {
-      _busy = true;
-      _msg = null;
-    });
+    _busy = true;
+    _msg = null;
     try {
       await f();
     } on ApiException catch (e) {
-      if (mounted) setState(() => _msg = e.message);
+      if (mounted) _msg = e.message;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
@@ -524,7 +534,7 @@ class _RowSheetState extends ConsumerState<_RowSheet> {
     final found = await ref.read(salaryPayoutProvider).checkUnknown(_lock!.key);
     widget.onChanged();
     await _refresh();
-    if (mounted) setState(() => _msg = found ? context.l.stfLockFound : context.l.stfLockNotFound);
+    if (mounted) _msg = found ? context.l.stfLockFound : context.l.stfLockNotFound;
   });
 
   Future<void> _resolve(bool onSite) => _guard(() async {
@@ -559,7 +569,7 @@ class _RowSheetState extends ConsumerState<_RowSheet> {
     );
     if (ok != true || r.flowId == null) return;
     await ref.read(salaryPayoutProvider).requestCancel(r.flowId!);
-    if (mounted) setState(() => _msg = context.l.stfCancelSent);
+    if (mounted) _msg = context.l.stfCancelSent;
   });
 
   Future<void> _scheme() async {
@@ -576,7 +586,12 @@ class _RowSheetState extends ConsumerState<_RowSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_busySel, _msgSel]),
+    builder: (context, child) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final l = context.l;
     final p = context.pal;
     final vm = widget.vm;
@@ -690,9 +705,23 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
   List<PayoutCashbox>? _boxes;
   PayoutCashbox? _box;
   String _kind = 'salary';
-  bool _busy = false;
-  String? _msg;
+  // 2026-12-19 (аудит 19.12, оптимизация): «идёт операция» и сообщение — ValueNotifier; лист перерисовывается через ListenableBuilder, без setState.
+  final _busySel = ValueNotifier<bool>(false);
+  bool get _busy => _busySel.value;
+  set _busy(bool v) => _busySel.value = v;
+  final _msgSel = ValueNotifier<String?>(null);
+  String? get _msg => _msgSel.value;
+  set _msg(String? v) => _msgSel.value = v;
   bool _warn = true;
+
+  @override
+  void dispose() {
+    _busySel.dispose();
+    _msgSel.dispose();
+    _amount.dispose(); // 2026-12-18 (аудит): утечка контроллеров листа выплаты
+    _comment.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -731,7 +760,7 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
     if (_busy || amount == null || amount <= 0 || box == null) {
       // 2026-10-26 (приёмка 1.18.6, С-4н): касса не выбрана — просим выбрать, а не пугаем «не нашла кассу… выплатите на сайте»
       // (так говорим только когда у компании касс нет совсем)
-      setState(() => _msg = box == null ? ((_boxes?.isNotEmpty ?? false) ? l.chooseCashbox : l.stfPayNoCash) : l.stfPayNeedAmount);
+      _msg = box == null ? ((_boxes?.isNotEmpty ?? false) ? l.chooseCashbox : l.stfPayNoCash) : l.stfPayNeedAmount;
       return;
     }
     final ok = await showDialog<bool>(
@@ -746,10 +775,8 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
       ),
     );
     if (ok != true || !mounted) return;
-    setState(() {
-      _busy = true;
-      _msg = null;
-    });
+    _busy = true;
+    _msg = null;
     final svc = ref.read(salaryPayoutProvider);
     try {
       final res = await svc.pay(
@@ -777,18 +804,23 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
           return;
         case PayoutVerdict.unknown:
           // ответ не дошёл — выплата могла пройти: повтор закрыт замком, решает проверка в карточке сотрудника
-          setState(() => _msg = l.stfPayUnknown(money(amount), box.name));
+          _msg = l.stfPayUnknown(money(amount), box.name);
           return;
         case PayoutVerdict.rejected:
-          setState(() => _msg = payErrorText(context, res.error, lock: res.lockRecord));
+          _msg = payErrorText(context, res.error, lock: res.lockRecord);
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_busySel, _msgSel]),
+    builder: (context, child) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final l = context.l;
     final p = context.pal;
     final vm = widget.vm;
@@ -877,8 +909,23 @@ class _SchemeSheetState extends ConsumerState<_SchemeSheet> {
   final _percent = TextEditingController();
   final _item = TextEditingController();
   bool _loading = true;
-  bool _busy = false;
-  String? _msg;
+  // 2026-12-19 (аудит 19.12, оптимизация): «идёт операция» и сообщение — ValueNotifier; лист перерисовывается через ListenableBuilder, без setState.
+  final _busySel = ValueNotifier<bool>(false);
+  bool get _busy => _busySel.value;
+  set _busy(bool v) => _busySel.value = v;
+  final _msgSel = ValueNotifier<String?>(null);
+  String? get _msg => _msgSel.value;
+  set _msg(String? v) => _msgSel.value = v;
+
+  @override
+  void dispose() {
+    _busySel.dispose();
+    _msgSel.dispose();
+    _base.dispose(); // 2026-12-18 (аудит): утечка контроллеров листа схемы оплаты
+    _percent.dispose();
+    _item.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -912,10 +959,8 @@ class _SchemeSheetState extends ConsumerState<_SchemeSheet> {
 
   Future<void> _save() async {
     if (_busy) return;
-    setState(() {
-      _busy = true;
-      _msg = null;
-    });
+    _busy = true;
+    _msg = null;
     try {
       await ref.read(salaryRepoProvider).setScheme(
         widget.row.employeeId,
@@ -925,14 +970,19 @@ class _SchemeSheetState extends ConsumerState<_SchemeSheet> {
       toast(context, context.l.stfSchemeSaved);
       Navigator.pop(context, true);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _msg = e.message);
+      if (mounted) _msg = e.message;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_busySel, _msgSel]),
+    builder: (context, child) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final l = context.l;
     final p = context.pal;
     return Padding(

@@ -433,6 +433,7 @@ public static class OfflinePendingSalesStore
         PosLogger.Log($"OFFLINE: чек {id} закрыт без отправки на сервер; причина: {reason}; последняя ошибка: {entry.LastError}", "OFFLINE");
         StockSyncService.ScheduleStockRereadForCart(entry.CartJson, TimeSpan.Zero); // 2026-11-01 (приёмка С-5): решение по чеку принято — остаток его товаров перечитывается с сервера
         QueuedSaleRef.Discard(id); // 2026-12-06: баллы по закрытому без отправки чеку не начисляются (аудит 06.12)
+        FraudMonitor.OnVoidAfterPay(id, reason); // 2026-12-18: чек оплачен и закрыт без продажи — «ИИ-контроль кассы» (правило void_after_pay)
         return true;
     }
 
@@ -506,6 +507,7 @@ public static class OfflinePendingSalesStore
         PosLogger.Log($"OFFLINE: чек {id} очищен из неотправленных без отправки; причина: {reason}; последняя ошибка: {entry.LastError}", "OFFLINE");
         StockSyncService.ScheduleStockRereadForCart(entry.CartJson, TimeSpan.Zero); // как в CloseWithoutSending: остаток товаров чека перечитывается с сервера
         QueuedSaleRef.Discard(id); // 2026-12-06: баллы по закрытому без отправки чеку не начисляются (аудит 06.12)
+        FraudMonitor.OnVoidAfterPay(id, reason); // 2026-12-18: см. CloseWithoutSending
         return true;
     }
 

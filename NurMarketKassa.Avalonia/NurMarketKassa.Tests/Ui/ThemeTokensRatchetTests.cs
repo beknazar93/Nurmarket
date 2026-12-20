@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using FluentAssertions;
 
 namespace NurMarketKassa.Tests.Ui;
@@ -8,8 +8,10 @@ namespace NurMarketKassa.Tests.Ui;
 /// NurRadiusTabPanel), цвета — кисти темы (BrushPanel, BrushAccent… через DynamicResource). Число — предел «как сейчас»; перевели ещё часть на токены — уменьшите и предел.</summary>
 public sealed class ThemeTokensRatchetTests
 {
+    // 2026-12-18: главное окно кассы, оплата, меню, владелец, склад, финансы — радиусы 6/8/10/12 переведены на токены (364 → 292).
     // 07.12.2026: было 388 радиусов и 272 цвета; волна B перевела «Склад» (WarehouseWindow.axaml: 24 радиуса) на токены NurRadiusSmall / NurRadiusItem / NurRadiusTabPanel.
-    private const int RadiusBaseline = 364;
+    // 2026-12-18 (волна 2): остальные окна, диалоги и настройки — ещё 187 радиусов на токены (292 → 105).
+    private const int RadiusBaseline = 105;
 
     // Цвета: основная масса — сами файлы тем (AppTheme*.axaml, где кисти и объявляются), заставки и значки (SplashWindow, Marketplace); новых — не добавлять.
     private const int HexBaseline = 272;

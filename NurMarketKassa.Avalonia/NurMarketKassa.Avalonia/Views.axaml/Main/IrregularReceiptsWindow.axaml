@@ -1,4 +1,4 @@
-﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.IrregularReceiptsWindow"
+<Window x:Class="NurMarketKassa.AvaloniaHost.Views.IrregularReceiptsWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
@@ -73,7 +73,7 @@
     <Grid RowDefinitions="Auto,Auto,Auto,*">
         <!-- 2026-10-30: пояснение (спокойным цветом): что в списке и что можно сделать; фильтры по причине; красная строка — только ошибка действия. -->
         <TextBlock Grid.Row="0" x:Name="HintText" IsVisible="False" Foreground="{DynamicResource BrushTextSoft}"
-                   FontSize="12.5" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                   FontSize="{DynamicResource NurFontCaption}" Margin="0,0,0,8" TextWrapping="Wrap"/>
         <WrapPanel Grid.Row="1" x:Name="FilterPanel" Margin="0,0,0,8" IsVisible="False"/>
         <TextBlock Grid.Row="2" x:Name="ErrorText" IsVisible="False" Foreground="{DynamicResource BrushDanger}"
                    FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap"/>
@@ -128,13 +128,13 @@
             </DataGrid>
 
             <TextBlock x:Name="EmptyText" IsVisible="False" Text="{DynamicResource irregular.empty}"
-                       Foreground="{DynamicResource BrushTextSoft}" FontSize="14"
+                       Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontBody}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Grid>
 
         <!-- Popup с деталями офлайн-чека: печать чисто локальна (ReceiptPrintService), сеть не нужна -->
         <Popup x:Name="ReceiptDetailsPopup" Placement="Center">
-            <Border Background="{DynamicResource BrushPanel}" CornerRadius="12" Padding="16"
+            <Border Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusCard}" Padding="16"
                     BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" MinWidth="400" MaxWidth="600">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -143,7 +143,7 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" x:Name="PopupTitle" FontWeight="Bold" FontSize="16"
+                    <TextBlock Grid.Row="0" x:Name="PopupTitle" FontWeight="Bold" FontSize="{DynamicResource NurFontSubtitle}"
                                Foreground="{DynamicResource BrushText}" Margin="0,0,0,10" />
 
                     <ScrollViewer Grid.Row="1" MaxHeight="400">

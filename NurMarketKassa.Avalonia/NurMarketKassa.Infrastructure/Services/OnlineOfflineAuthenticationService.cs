@@ -640,14 +640,18 @@ public sealed class OnlineOfflineAuthenticationService : IOnlineOfflineAuthentic
         // была на срок жизни JWT, который может быть куда длиннее). Автономный режим
         // (LocalAuthApiService) этой проверке не подчиняется — там офлайн-работа без лимита,
         // это его смысл.
+        // 2026-12-19: предел — по тарифу сервера (offline_max_days), нет значения — 60 часов; число в тексте берётся из того же предела.
         if (!IsWithinOfflineGracePeriod(session))
+        {
+            var hours = (int)Math.Round(OfflineAuthSessionStore.MaxOfflineDuration.TotalHours);
             return AuthenticationResult.Failed(
                 AuthenticationFailure.NetworkUnavailable,
-                Tr.T("Автономная работа без интернета ограничена 60 часами. Подключитесь к интернету, чтобы продолжить.",
-                    "Интернетсиз автономдук иштөө 60 саат менен чектелген. Улантуу үчүн интернетке туташыңыз.",
-                    "Offline work is limited to 60 hours. Connect to the internet to continue.",
-                    "İnternetsiz çalışma 60 saatle sınırlıdır. Devam etmek için internete bağlanın.",
-                    "Internetsiz oflayn ishlash 60 soat bilan cheklangan. Davom etish uchun internetga ulaning."));
+                Tr.T($"Автономная работа без интернета ограничена {hours} часами. Подключитесь к интернету, чтобы продолжить.",
+                    $"Интернетсиз автономдук иштөө {hours} саат менен чектелген. Улантуу үчүн интернетке туташыңыз.",
+                    $"Offline work is limited to {hours} hours. Connect to the internet to continue.",
+                    $"İnternetsiz çalışma {hours} saatle sınırlıdır. Devam etmek için internete bağlanın.",
+                    $"Internetsiz oflayn ishlash {hours} soat bilan cheklangan. Davom etish uchun internetga ulaning."));
+        }
 
         _api.RestoreOfflineSession(ToLegacySession(session));
         TrackRefreshExpiry(session);

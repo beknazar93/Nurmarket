@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -21,7 +22,7 @@ public sealed class AbcXyzView : UserControl
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
     private readonly StackPanel _root = new() { Margin = new Thickness(10), Spacing = 8 };
-    private readonly TextBlock _note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Grid _matrix = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly TextBlock _hint = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
     private readonly StackPanel _list = new() { Spacing = 2 };
@@ -187,7 +188,7 @@ public sealed class AbcXyzView : UserControl
         var share = r.Items.Sum(i => i.Revenue) is var total && total > 0 ? r.Revenue(cell) / total * 100 : 0;
         var body = new StackPanel { Spacing = 2 };
         body.Children.Add(new TextBlock { Text = cell, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = ThemeInk.Soft });
-        body.Children.Add(new TextBlock { Text = count.ToString("N0"), FontSize = 20, FontWeight = FontWeight.Bold });
+        body.Children.Add(new ThemedText("NurFontTitle") { Text = count.ToString("N0"), FontWeight = FontWeight.Bold });
         body.Children.Add(new TextBlock { Text = T($"{share:0.#} % выручки", $"түшүмдүн {share:0.#} %", $"{share:0.#} % of revenue", $"cironun %{share:0.#}'i", $"tushumning {share:0.#} %"), FontSize = 12, Foreground = ThemeInk.Soft });
         var border = new Border
         {
@@ -225,6 +226,6 @@ public sealed class AbcXyzView : UserControl
         }
         var total = r.Items.Count(i => _cell == "?" ? i.Xyz is null : i.Cell == _cell);
         if (total > items.Count)
-            _list.Children.Add(new TextBlock { Text = T($"… и ещё {total - items.Count}", $"… дагы {total - items.Count}", $"… and {total - items.Count} more", $"… ve {total - items.Count} tane daha", $"… yana {total - items.Count} ta"), FontSize = 12.5, Foreground = ThemeInk.Soft });
+            _list.Children.Add(new ThemedText("NurFontCaption") { Text = T($"… и ещё {total - items.Count}", $"… дагы {total - items.Count}", $"… and {total - items.Count} more", $"… ve {total - items.Count} tane daha", $"… yana {total - items.Count} ta"), Foreground = ThemeInk.Soft });
     }
 }

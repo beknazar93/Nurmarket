@@ -11,6 +11,7 @@ import '../api/api_client.dart';
 import '../api/server_capabilities.dart';
 import '../db/database.dart';
 import '../util/audit.dart';
+import 'outbox_handlers.dart';
 import 'outbox_meta.dart';
 
 /// Досылка очереди по порядку при связи и обновление каталога раз в 5 минут (ТЗ, раздел 8).
@@ -143,6 +144,24 @@ class SyncService {
     return now.isBefore(w.until);
   }
 
+  /// 2026-12-19 (аудит 19.12, п. 2): то же ожидание смены для ВОЗВРАТОВ из очереди (отдельно от чеков: в счёт «ждущих чеков» и в «Отправить в текущую смену»
+  /// не входят — у возврата смены в теле нет, он берёт открытую на момент досылки). Ключ — id записи; в памяти, после перезапуска первая попытка идёт сразу.
+  final Map<String, ({int failures, DateTime until, String? ctx})> _returnWait = {};
+
+  /// Идёт ли пауза у возврата [rowId] при открытой смене [ctx] (смену открыли/сменили — пауза снимается, возврат пробуется сразу).
+  bool returnShiftWaitActive(String rowId, String? ctx, DateTime now) {
+    final w = _returnWait[rowId];
+    if (w == null) return false;
+    if (w.ctx != ctx) {
+      _returnWait.remove(rowId);
+      return false;
+    }
+    return now.isBefore(w.until);
+  }
+
+  /// Сколько возвратов сейчас ждут открытия смены (для проверок и экрана).
+  int get returnsWaitingCount => _returnWait.length;
+
   /// Записать очередной отказ «смена закрыта» по чеку; возвращает паузу до следующей попытки.
   Duration noteRowShiftRefusal(String rowId, String? ctx, DateTime now) {
     final failures = (_rowWait[rowId]?.failures ?? 0) + 1;
@@ -201,6 +220,7 @@ class SyncService {
   /// 2026-12-11: пауза у ждущих чеков снимается, очередь идёт сразу (кассир перечитал смену или нажал «обновить») — чек пробуется с исходной сменой ещё раз.
   Future<void> retryShiftWaitingNow() async {
     _rowWait.clear();
+    _returnWait.clear(); // 2026-12-19: и возвраты, ждущие смену
     shiftWaiting.value = 0;
     await runQueue();
   }
@@ -549,6 +569,7 @@ class SyncService {
     final refusedShifts = <String>{}; // смены, на которые сервер уже ответил «закрыта» в этом проходе (остальные чеки с ними не шлём)
     final rows = await db.pending();
     _rowWait.removeWhere((id, _) => !rows.any((r) => r.id == id)); // чек ушёл или снят — пауза не нужна
+    _returnWait.removeWhere((id, _) => !rows.any((r) => r.id == id));
     _debtWait.removeWhere((id) => !rows.any((r) => r.id == id));
     for (var row in rows) {
       // К-6: чек другого аккаунта (вход сменили) — не отправляем под этим токеном, ждёт входа своим логином.
@@ -561,6 +582,8 @@ class SyncService {
       }
       // 2026-12-11 (блокер №2): чек, на который сервер уже ответил «смена закрыта», ждёт паузу (с исходной сменой в теле) или решения кассира
       if (row.kind == 'sale' && rowShiftWaitActive(row.id, shiftCtx, DateTime.now())) continue;
+      // 2026-12-19 (аудит 19.12, п. 2): возврат, на который сервер ответил «смена закрыта», ждёт открытия смены (та же растущая пауза, что у чека)
+      if (row.kind == 'return' && returnShiftWaitActive(row.id, shiftCtx, DateTime.now())) continue;
       if (row.kind == 'sale' && refusedShifts.isNotEmpty) {
         final sid = _shiftOf(row.body);
         if (sid != null && refusedShifts.contains(sid)) {
@@ -591,6 +614,9 @@ class SyncService {
             await stock.replayAudit(row, fromQueue: true); // 2026-10-29: из очереди ревизия не проводится (см. replayAudit)
           case 'barcode':
             await stock.replayBarcodeBind(row); // 2026-11-20: штрихкод, привязанный к товару накладной умной камеры
+          case 'return':
+            await OutboxHandlers.requireReturns().replay(sales.api, db, row); // 2026-12-18 (аудит 18.12, волна 2): возврат, сохранённый без связи, — тем же ключом
+            _returnWait.remove(row.id);
         }
         lastError = null;
         await _clearTally(row.id);
@@ -606,6 +632,36 @@ class SyncService {
           // нет связи — порядок не нарушаем, ждём (2026-11-06, М7-09: попытку не тратим)
           await db.markAttempt(row.id, e.message, failed: false, count: false);
           break;
+        }
+        // 2026-12-18 (ревью волны 2, п. 2): возврат без связи — деньги покупателю уже выданы. «Не принято» (и «Снять») — ТОЛЬКО когда сервер отказал по существу
+        // (4xx). Исход неизвестен (5xx, 408, 429, 423/425, 409 без «ключ уже проведён») — запись ждёт и досылается тем же ключом сколько нужно: иначе «Снять» и
+        // повторный возврат дали бы двойную выдачу. 409 idempotency_conflict — сервер уже провёл возврат с этим ключом: «отправлено», как у чека.
+        if (row.kind == 'return') {
+          if (e.status == 409 && SalesRepository.isKeyConflict(e.payload)) {
+            await OutboxHandlers.requireReturns().alreadyDone(sales.api, db, row);
+            lastError = null;
+            continue;
+          }
+          // 2026-12-19 (аудит 19.12, п. 2): 400 shift_closed / shift_not_found на досылке возврата — деньги покупателю уже выданы, смены для записи нет.
+          // Не «Не принято» (иначе «Снять» вернуло бы остаток чека, хотя деньги выданы): возврат остаётся в очереди, тем же ключом и телом, и уходит сам,
+          // когда кассир откроет смену. Пауза растёт 30 с → 10 мин, как у чека; открыли смену — пауза снимается.
+          if (e.isShiftClosedRefusal) {
+            final failures = (_returnWait[row.id]?.failures ?? 0) + 1;
+            final pause = shiftWaitPause(failures);
+            _returnWait[row.id] = (failures: failures, until: DateTime.now().add(pause), ctx: shiftCtx);
+            Audit.log('sync', 'Возврат ${row.id}: смена закрыта сервером (${e.code}) — возврат ждёт открытия смены, следующая попытка через ${pause.inSeconds} с или после открытия смены');
+            await db.markAttempt(row.id, e.message, failed: false, count: false);
+            continue;
+          }
+          if (isServerDown(e) || e.isTransient) {
+            await db.markAttempt(row.id, e.message, failed: false, count: false);
+            if (isServerDown(e)) {
+              downThisPass = true;
+              waiting = await db.pendingCountFor(me, legacyOwner: legacy);
+              break;
+            }
+            continue;
+          }
         }
         // 2026-12-11 (коды смены сервера, блокер №2): 400 `shift_closed` / `shift_not_found` на досылке чека — не «Не принято»: деньги взяты.
         // Тело чека НЕ меняется (смену не убираем): повтор с исходной сменой через растущую паузу, см. [releaseShiftWaiting].
@@ -679,6 +735,12 @@ class SyncService {
       } catch (e) {
         // 2026-10-22: любая другая ошибка (ответ не того вида и т. п.) больше не ломает очередь.
         lastError = '$e';
+        if (row.kind == 'return') {
+          // 2026-12-18 (ревью волны 2, п. 2): сбой разбора/базы после ответа сервера не доказывает, что возврат не проведён — в «Не принято» не уходит
+          Audit.log('error', 'sync: возврат ${row.id}: $e');
+          await db.markAttempt(row.id, '$e', failed: false, count: false);
+          break;
+        }
         final giveUp = row.attempts + 1 >= maxServerAttempts;
         await db.markAttempt(row.id, '$e', failed: giveUp);
         if (!giveUp) break;

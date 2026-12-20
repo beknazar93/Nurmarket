@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Settings;
@@ -34,7 +35,7 @@ public sealed class PurchaseNumberingSettingsCard : Border
         Classes.Add("SettingsCard");
         Padding = new Thickness(16); // 2026-11-19: как у всех карточек настроек (SettingsCard — 16), было 14
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock { Text = T("Нумерация закупок", "Сатып алуулардын номерлери", "Purchase numbering", "Alım numaralandırma", "Xaridlar raqamlanishi"), Classes = { "SettingsCardTitle" }, FontSize = 14 });
+        stack.Children.Add(new ThemedText("NurFontBody") { Text = T("Нумерация закупок", "Сатып алуулардын номерлери", "Purchase numbering", "Alım numaralandırma", "Xaridlar raqamlanishi"), Classes = { "SettingsCardTitle" } });
         stack.Children.Add(Hint(T("Номер документа: тип-год-порядок, например ПР-2026-000123. Порядок считается по истории сервера (по дате создания), поэтому на всех кассах номер один и тот же. Временная нумерация — пока NurCRM не присвоит номера сам.",
             "Документтин номери: түрү-жыл-тартиби, мисалы ПР-2026-000123. Тартиби сервердин тарыхы боюнча (түзүлгөн күнү) эсептелет, ошондуктан бардык кассада номер бирдей. Убактылуу номерлөө — NurCRM өзү номер бергенге чейин.",
             "Document number: type-year-sequence, e.g. ПР-2026-000123. The sequence is counted from the server history (by creation date), so every till shows the same number. Temporary numbering until NurCRM assigns numbers itself.",

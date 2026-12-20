@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -260,10 +261,10 @@ public sealed class MinStockOrderDialog : Window
         var name = new TextBlock { FontSize = 15, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         who.Children.Add(name);
-        gs.Total = new TextBlock { FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
+        gs.Total = new ThemedText("NurFontCaption") { TextTrimming = TextTrimming.CharacterEllipsis };
         Use(gs.Total, TextBlock.ForegroundProperty, "BrushTextSoft");
         who.Children.Add(gs.Total);
-        gs.Status = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        gs.Status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Use(gs.Status, TextBlock.ForegroundProperty, "BrushSuccess");
         who.Children.Add(gs.Status);
         if (g.SupplierId.Length == 0)
@@ -325,7 +326,7 @@ public sealed class MinStockOrderDialog : Window
         var p = line.Product;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Margin = new Thickness(12, 4, 8, 4), MinHeight = 52 };
         var who = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-        var title = new TextBlock { Text = p.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+        var title = new ThemedText("NurFontBody") { Text = p.Name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         who.Children.Add(title);
         var code = string.Join(" · ", new[] { p.Barcode, p.Code }.Where(x => x.Length > 0));

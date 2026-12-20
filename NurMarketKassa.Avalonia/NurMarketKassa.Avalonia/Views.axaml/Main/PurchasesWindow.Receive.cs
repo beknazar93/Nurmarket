@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -56,7 +57,7 @@ public sealed partial class PurchasesWindow
         public Border SuggestBox = null!;
         public readonly TextBlock Message = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         public Button Post = null!;
-        public readonly TextBlock Footer = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        public readonly TextBlock Footer = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         public Grid Head = null!;
         public string? OrderId;
         public string? OrderNumber;
@@ -80,7 +81,7 @@ public sealed partial class PurchasesWindow
         public Border GoodsPanel = null!;
         public TextBox GoodsSearch = null!;
         public ListBox GoodsList = null!;
-        public readonly TextBlock GoodsTitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        public readonly TextBlock GoodsTitle = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         public List<SupplierGoodsRow> GoodsRows = new();
         // 2026-12-04 (видео клиента Umag, В7): отмеченные товары поставщика — добавляются в приём все сразу.
         public readonly HashSet<string> GoodsChecked = new(StringComparer.OrdinalIgnoreCase);
@@ -164,10 +165,10 @@ public sealed partial class PurchasesWindow
                 return;
             CloseSub();
         };
-        var title = new TextBlock
+        var title = new ThemedText("NurFontTitle")
         {
             Text = T("Приём товара", "Товар кабыл алуу", "Receive goods", "Mal kabul", "Tovar qabul qilish") + (s.OrderNumber is { } num ? T($" по заказу {num}", $" — {num} буйрутмасы боюнча", $" for order {num}", $" — {num} siparişi", $" — {num} buyurtma bo'yicha") : ""),
-            FontSize = 20, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 14, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 14, 0), TextTrimming = TextTrimming.CharacterEllipsis,
         };
         s.Title = title;
         Use(title, TextBlock.ForegroundProperty, "BrushText");
@@ -953,7 +954,7 @@ public sealed partial class PurchasesWindow
         var matches = forced?.ToList() ?? (digitsOnly && text.Length >= 8 ? new List<CatalogProductTileVm>() : ReceiveMatches(text, s.SupplierIds).ToList()); // 2026-11-06 (Б-12): forced — «похожие» из умного сопоставления
         foreach (var p in matches)
         {
-            var name = new TextBlock { Text = p.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
+            var name = new ThemedText("NurFontBody") { Text = p.Title, TextTrimming = TextTrimming.CharacterEllipsis };
             Use(name, TextBlock.ForegroundProperty, "BrushText");
             var meta = new TextBlock { Text = $"{(string.IsNullOrWhiteSpace(p.Barcode) ? "" : p.Barcode + " · ")}{T("остаток", "калдык", "stock", "stok", "qoldiq")} {Q(p.Quantity)}", FontSize = 12 };
             Use(meta, TextBlock.ForegroundProperty, "BrushTextSoft");

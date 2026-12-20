@@ -146,7 +146,7 @@ public sealed class MarketplaceFullPageTests : IDisposable
                 store.OpenItem(id);
                 UiShot.Settle(4);
                 var all = UiDrive.AllText(window);
-                foreach (var title in new[] { Tr.T("Что делает", "Эмне кылат", "What it does", "Ne yapar", "Nima qiladi"), Tr.T("Как включить", "Кантип күйгүзүү", "How to turn it on", "Nasıl açılır", "Qanday yoqiladi") })
+                foreach (var title in new[] { Tr.T("Что делает", "Эмне кылат", "What it does", "Ne yapar", "Nima qiladi"), Tr.T("Как пользоваться", "Кантип колдонуу", "How to use it", "Nasıl kullanılır", "Qanday foydalaniladi") })
                     if (id.StartsWith("func:", StringComparison.Ordinal))
                         all.Should().Contain(title, $"{id} {width}×{height} {theme} {lang}: раздел «{title}» на странице");
                 if (id.StartsWith("func:", StringComparison.Ordinal))

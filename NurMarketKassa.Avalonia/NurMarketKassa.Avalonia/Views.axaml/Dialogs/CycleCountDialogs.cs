@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -14,7 +15,7 @@ public sealed class CycleCountDialog : Window
     private readonly TextBox _count;
     private readonly TextBox _threshold;
     private readonly StackPanel _rows = new() { Spacing = 2 };
-    private readonly TextBlock _note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Button _start;
     private List<CycleCountPick> _picks = new();
 
@@ -189,7 +190,7 @@ public sealed class CycleCountReasonsDialog : Window
             grid.Children.Add(box);
             rows.Children.Add(grid);
         }
-        var more = new TextBlock { FontSize = 12.5, IsVisible = diffRows.Count > 60, TextWrapping = TextWrapping.Wrap };
+        var more = new ThemedText("NurFontCaption") { IsVisible = diffRows.Count > 60, TextWrapping = TextWrapping.Wrap };
         more.Text = T($"Показаны первые 60 из {diffRows.Count} расхождений; у остальных причина не указывается.", $"{diffRows.Count} айырмадан алгачкы 60 көрсөтүлдү; калгандарына себеп көрсөтүлбөйт.",
             $"First 60 of {diffRows.Count} differences are shown; the rest get no reason.", $"{diffRows.Count} farktan ilk 60'ı gösteriliyor; kalanlara neden yazılmaz.", $"{diffRows.Count} ta farqdan dastlabki 60 tasi ko'rsatilgan; qolganlariga sabab yozilmaydi.");
         more.Bind(TextBlock.ForegroundProperty, more.GetResourceObservable("BrushTextSoft"));

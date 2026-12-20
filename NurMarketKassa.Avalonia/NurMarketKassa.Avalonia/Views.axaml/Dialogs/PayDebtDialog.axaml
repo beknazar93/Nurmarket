@@ -100,7 +100,7 @@
                             Background="{DynamicResource BrushPanelSoft}"
                             BorderBrush="{DynamicResource BrushBorder}"
                             BorderThickness="1"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource NurRadiusControl}"
                             Padding="12,10">
                         <!-- 2026-11-26 (живая проверка, 1024×600): «Итого к оплате» переехал на плашку клиента (справа от имени) — отдельная строка съедала высоту верхнего блока. -->
                         <Grid x:Name="ClientPlateGrid" ColumnDefinitions="*,Auto">
@@ -128,7 +128,7 @@
                     <Border Background="{DynamicResource BrushPanel}"
                             BorderBrush="{DynamicResource BrushBorder}"
                             BorderThickness="1"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource NurRadiusItem}"
                             IsVisible="{Binding HasClientSearchResults}">
                         <!-- 2026-10-22 (аудит 1.17.59, П-Б): список клиентов выше (было 220 — 5 строк, ниже пусто). -->
                         <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
@@ -195,13 +195,13 @@
                                    FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" Margin="0,0,10,0"/>
                         <TextBox Classes="digits" Grid.Column="1" x:Name="MixedNonCashBox" Text="{Binding MixedNonCashText, Mode=TwoWay}"
                                  FontWeight="Bold" MinHeight="44"/>
-                        <TextBlock Grid.Column="2" Text="{Binding MixedHint}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"
+                        <TextBlock Grid.Column="2" Text="{Binding MixedHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    Margin="12,0,0,0" Foreground="{DynamicResource BrushTextSoft}"/>
                     </Grid>
                 </StackPanel>
-                <TextBlock Text="{Binding MethodOffHint}" FontSize="12.5" TextWrapping="Wrap"
+                <TextBlock Text="{Binding MethodOffHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                            IsVisible="{Binding ShowMethodOffHint}" Foreground="{DynamicResource BrushTextSoft}"/>
-                <TextBlock Text="{Binding TransferHint}" FontSize="12.5" TextWrapping="Wrap"
+                <TextBlock Text="{Binding TransferHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                            IsVisible="{Binding ShowTransferHint}" Foreground="{DynamicResource BrushTextSoft}"/>
 
                 <!-- 2026-09-28: погашение одной суммой (POST clients/{id}/pay-debt/, BE-12) — сервер
@@ -218,7 +218,7 @@
                                 IsEnabled="{Binding CanPayAll}"/>
                     </Grid>
                     <!-- 2026-10-30, владелец: «при оплате долга система зависает» — полоса и секунды, пока сервер гасит взносы одним ответом. -->
-                    <Border IsVisible="{Binding ShowPayingBanner}" CornerRadius="10" Padding="12,10" Background="{DynamicResource BrushAccentSoft}">
+                    <Border IsVisible="{Binding ShowPayingBanner}" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10" Background="{DynamicResource BrushAccentSoft}">
                         <StackPanel Spacing="8">
                             <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" CornerRadius="2" Foreground="{DynamicResource BrushAccent}"/>
                             <TextBlock Text="{Binding PayingBannerText}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
@@ -226,17 +226,17 @@
                         </StackPanel>
                     </Border>
                     <!-- 2026-10-18, девятый круг: по части чеков точный остаток не получен — «одной суммой» закрыта. -->
-                    <TextBlock Text="{Binding RemainingUnknownHint}" FontSize="12.5" TextWrapping="Wrap" FontWeight="SemiBold"
+                    <TextBlock Text="{Binding RemainingUnknownHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" FontWeight="SemiBold"
                                IsVisible="{Binding HasRemainingUnknown}" Foreground="{DynamicResource BrushDanger}"/>
                     <!-- 2026-11-26 (живая проверка, 1024×600): при «Смешанно» пояснение скрыто — у поля безнала своя подсказка, а высота верхнего блока ограничена. -->
-                    <TextBlock Text="{Binding PayAllHint}" FontSize="12.5" TextWrapping="Wrap"
+                    <TextBlock Text="{Binding PayAllHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                IsVisible="{Binding !ShowMixedInput}" Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>
 
                 <!-- 2026-10-18, ревью (деньги): ответ на оплату не дошёл — сумма, способ, чек и смена клиента закрыты; выход —
                      «Повторить» (тот же ключ, сервер не проведёт дважды) или «Оплата есть / нет на сайте» после проверки (пятый круг ревью). -->
                 <Border IsVisible="{Binding HasUnknownPayment}" Background="{DynamicResource BrushDangerSoft}"
-                        CornerRadius="10" Padding="12,10">
+                        CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10">
                     <StackPanel Spacing="8">
                         <TextBlock Text="{Binding UnknownPaymentText}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource BrushDangerOnSoft}"/>
@@ -258,7 +258,7 @@
                 <!-- 2026-10-18, девятый круг (п.7): предупреждение к успеху (другая смена, не записано в смену) — жёлтая плашка,
                      не стирается следующим действием; закрывает кассир («Понятно») или закрытие окна. -->
                 <Border IsVisible="{Binding HasWarning}" Background="{DynamicResource BrushWarningSoft}"
-                        BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                        BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{Binding WarningMessage}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
                                    VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
@@ -287,7 +287,7 @@
             </ScrollViewer>
 
             <!-- 2026-11-12 (Д-4): пока клиент не выбран, нижняя часть была пустой — пояснение, что здесь появится. -->
-            <TextBlock Grid.Row="2" Text="{DynamicResource payDebt.pickHint}" FontSize="14" TextWrapping="Wrap" MaxWidth="420"
+            <TextBlock Grid.Row="2" Text="{DynamicResource payDebt.pickHint}" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" MaxWidth="420"
                        TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="{DynamicResource BrushTextSoft}" IsVisible="{Binding !HasSelectedClient}"/>
 

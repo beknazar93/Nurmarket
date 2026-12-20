@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -143,7 +144,7 @@ public partial class PurchasesWindow
             ok = true;
             w.Close();
         };
-        var body = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap };
+        var body = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(body, TextBlock.ForegroundProperty, "BrushText");
         w.Content = SectionCards.Shell(TitleText, null, body, SectionCards.Buttons(no, go));
         await w.ShowDialog(this).ConfigureAwait(true);

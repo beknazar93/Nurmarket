@@ -36,6 +36,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         _hostBridge.ApplyLineDiscount = ApplyLineDiscountAsync;
         _hostBridge.ReplenishStockForProduct = ReplenishStockForProductAsync;
         WireBazaarHooks(); // 2026-11-21 («Базар»): торг по строке и по чеку
+        WireCarcassHooks(); // 2026-12-19 («Учёт мяса по тушам»): кнопка «Туша…» в строке чека
     }
 
     /// <summary>
@@ -537,7 +538,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
             Reason = reason,
             Comment = reason,
         };
-        _ = RecordCashOperationAsync(op);
+        RecordCashOperationAsync(op).FireAndForget("касса: внесение/изъятие");
     }
 
     /// <summary>«Внесение / изъятие» из бокового меню (2026-09-25, по замечанию владельца: окно
@@ -595,7 +596,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
 
         UpdateShiftBalanceUi();
         // На сервер — в движения денег смены (ShiftCashFlowSync), затем свежий остаток смены.
-        _ = RefreshShiftBalanceQuietAsync();
+        RefreshShiftBalanceQuietAsync().FireAndForget("смена: обновление баланса");
 
         // Приходный/расходный чек обязателен: по нему деньги в ящике сходятся при пересчёте
         // кассы. Раньше изъятие проходило молча — подтвердить его было нечем.
@@ -710,7 +711,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         catch (ServerNotAnsweringException)
         {
             PosLogger.Log("Новый товар сохранён, но каталог не обновился за 8 с — дозагрузка фоном.", "CATALOG");
-            _ = CatalogCacheService.RefreshProductsAsync([dialog.SavedProductId]);
+            CatalogCacheService.RefreshProductsAsync([dialog.SavedProductId]).FireAndForget("приход: обновление товара в кэше");
             _prompts.ShowToast(Tr.T("Товар добавлен на склад. Сервер отвечает медленно — в чек добавьте его чуть позже.",
                 "Товар кампага кошулду. Сервер жай жооп берип жатат — чекке бир аздан кийин кошуңуз.",
                 "Product added to the warehouse. The server is slow — add it to the receipt a little later.",

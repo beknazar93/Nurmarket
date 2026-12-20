@@ -1,3 +1,4 @@
+import 'dart:async' show TimeoutException;
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
@@ -5,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/checkout_device.dart';
+import '../../core/api/server_capabilities.dart';
 import '../../core/db/database.dart';
 import '../../core/sync/outbox_meta.dart';
 import '../../core/util/audit.dart';
@@ -130,6 +132,30 @@ class PriceCheck {
   /// 2026-11-01 (аудит 10 из 10, М-11): товаров, по которым сервер не ответил за отведённое время (остальные сверены).
   final int unchecked;
   const PriceCheck(this.changes, {this.offline = false, this.unchecked = 0});
+}
+
+/// 2026-12-18 (аудит 18.12, волна 2): строка ответа pos/quote — название, сумма строки после скидок, скидка.
+class PosQuoteLine {
+  final String name;
+  final double amount;
+  final double discount;
+  const PosQuoteLine(this.name, this.amount, this.discount);
+}
+
+/// 2026-12-18: исход сверки итога с сервером перед оплатой (pos/quote, как PosQuoteService кассы).
+/// [skipped] — запрос не нужен (у сервера нет признака pos_quote, чек пуст); [unavailable] — нет связи, тайм-аут, ошибка или ответ не того вида:
+/// оплата идёт как раньше. [match] — итоги сошлись (до 0,01). [mismatch] — итог сервера другой: [serverTotal] и [lines] — что он вернул.
+enum PosQuoteStatus { match, mismatch, skipped, unavailable }
+
+class PosQuoteResult {
+  final PosQuoteStatus status;
+  final double localTotal;
+  final double? serverTotal;
+  final List<PosQuoteLine> lines;
+
+  /// Тело запроса (JSON) — подпись состава чека: подтверждённый итог действует, пока она та же.
+  final String sig;
+  const PosQuoteResult(this.status, this.localTotal, {this.serverTotal, this.lines = const [], this.sig = ''});
 }
 
 /// 2026-10-27 (ревью М-6): расхождение остатка после продажи штуки из упаковки.
@@ -555,6 +581,80 @@ class SalesRepository {
       changes.add(PriceChange(l.productId, l.name, l.price, now, retail: retail > 0 ? retail : null, wholesale: wholesale));
     }
     return PriceCheck(changes, unchecked: ids.where((id) => !fresh.containsKey(id)).length);
+  }
+
+  /// 2026-12-18 (аудит 18.12, волна 2): тело pos/quote — то же, что у pos/checkout/ (клиент, купон/скидка на чек, позиции как уйдут на сервер), без оплаты,
+  /// смены и печати. Сервер ничего не пишет; `total` ответа — ровно то число, которое он проведёт.
+  static Map<String, dynamic> quoteBody(Cart cart, {String? clientId, String? promoCode}) {
+    final b = buildBody(cart: cart, shiftId: '', method: PayMethod.cash, clientId: clientId, promoCode: promoCode);
+    b
+      ..remove('payment')
+      ..remove('shift')
+      ..remove('print_receipt');
+    return b;
+  }
+
+  /// 2026-12-18 (аудит 18.12, волна 2; как PosQuoteService кассы): перед оплатой спрашиваем итог у сервера (pos/quote, признак `pos_quote`) и сверяем
+  /// с итогом телефона. Не блокирует продажу: нет признака, нет связи, тайм-аут ([timeout], по умолчанию 3 с), любой отказ или странный ответ —
+  /// [PosQuoteStatus.skipped] / [PosQuoteStatus.unavailable], причина — в журнал действий, оплата идёт как раньше. Расхождение — больше 0,01.
+  Future<PosQuoteResult> quote(Cart cart, {String? clientId, String? promoCode, Duration timeout = const Duration(seconds: 3)}) async {
+    final local = cart.total;
+    if (cart.isEmpty || !ServerCapabilities.has(ServerCapabilities.posQuote)) return PosQuoteResult(PosQuoteStatus.skipped, local);
+    if (api.link.value.offline) {
+      Audit.log('sale', 'quote: нет связи — итог не сверен с сервером (телефон ${local.toStringAsFixed(2)})');
+      return PosQuoteResult(PosQuoteStatus.unavailable, local);
+    }
+    final body = quoteBody(cart, clientId: clientId, promoCode: promoCode);
+    final sig = jsonEncode(body);
+    try {
+      final resp = await api.post('api/main/pos/quote/', body: body, timeout: timeout).timeout(timeout);
+      if (resp is! Map || resp['total'] == null) {
+        Audit.log('error', 'quote: ответ без итога — итог не сверен');
+        return PosQuoteResult(PosQuoteStatus.unavailable, local, sig: sig);
+      }
+      final map = resp.cast<String, dynamic>();
+      final server = roundMoney(num0(map, 'total'));
+      final names = _quoteNames(cart, body);
+      final lines = <PosQuoteLine>[];
+      if (map['lines'] is List) {
+        final raw = map['lines'] as List;
+        for (var i = 0; i < raw.length; i++) {
+          final m = raw[i];
+          if (m is! Map) continue;
+          final row = m.cast<String, dynamic>();
+          final idx = row['index'] is num ? (row['index'] as num).toInt() : i;
+          final amount = row['amount'] != null ? num0(row, 'amount') : (row['line_total'] != null ? num0(row, 'line_total') : num0(row, 'total'));
+          lines.add(PosQuoteLine(str(row, 'name') ?? (idx >= 0 && idx < names.length ? names[idx] : '—'), amount, num0(row, 'discount')));
+        }
+      }
+      if (((server - local).abs() * 100).round() <= 1) return PosQuoteResult(PosQuoteStatus.match, local, serverTotal: server, lines: lines, sig: sig);
+      Audit.log('sale', 'quote: итог сервера ${server.toStringAsFixed(2)} ≠ итог телефона ${local.toStringAsFixed(2)}');
+      return PosQuoteResult(PosQuoteStatus.mismatch, local, serverTotal: server, lines: lines, sig: sig);
+    } on TimeoutException {
+      Audit.log('sale', 'quote: сервер не ответил за ${timeout.inSeconds} с — итог не сверен');
+      return PosQuoteResult(PosQuoteStatus.unavailable, local, sig: sig);
+    } on ApiException catch (e) {
+      Audit.log(e.status == null ? 'sale' : 'error', 'quote: ${e.status ?? 'нет связи'} — итог не сверен: ${e.message}');
+      return PosQuoteResult(PosQuoteStatus.unavailable, local, sig: sig);
+    } catch (e) {
+      Audit.log('error', 'quote: $e');
+      return PosQuoteResult(PosQuoteStatus.unavailable, local, sig: sig);
+    }
+  }
+
+  /// Названия позиций тела quote по порядку (для строк ответа без `name`).
+  static List<String> _quoteNames(Cart cart, Map<String, dynamic> body) {
+    final out = <String>[];
+    for (final it in (body['items'] as List? ?? const [])) {
+      if (it is! Map) continue;
+      if (it['custom'] == true) {
+        out.add('${it['name'] ?? '—'}');
+        continue;
+      }
+      final line = cart.lines.where((l) => l.productId == '${it['product']}' && (it['variant'] == null || l.variantId == '${it['variant']}')).firstOrNull;
+      out.add(line?.name ?? '—');
+    }
+    return out;
   }
 
   /// Провести чек. Без связи (или сервер не ответил) — в очередь с тем же ключом; отказ по существу — исключение.

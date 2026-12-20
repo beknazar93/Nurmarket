@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -239,11 +240,11 @@ public partial class PurchasesWindow
 
     private Control ReceiveGoodsRowView(ReceiveState s, SupplierGoodsRow r)
     {
-        var name = new TextBlock { Text = r.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new ThemedText("NurFontBody") { Text = r.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         var info = new TextBlock { Text = r.Info, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(info, TextBlock.ForegroundProperty, "BrushTextSoft");
-        var plus = new TextBlock { Text = "＋", FontSize = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 4, 0) };
+        var plus = new ThemedText("NurFontTitle") { Text = "＋", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 4, 0) };
         Use(plus, TextBlock.ForegroundProperty, "BrushText");
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), MinHeight = 40 };
         g.Children.Add(ReceiveGoodsCheck(s, r)); // 2026-12-04 (В7): флажок — отметить несколько; нажатие по самой строке добавляет один товар, как раньше

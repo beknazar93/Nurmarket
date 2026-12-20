@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
 
@@ -126,7 +127,7 @@ public partial class WarehouseWindow
         {
             if (!compact)
                 return StateBlock.Empty(title, hint);
-            var text = new TextBlock { Text = title + ". " + hint, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
+            var text = new ThemedText("NurFontBody") { Text = title + ". " + hint, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
             text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("BrushText"));
             return text;
         }

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -29,10 +30,10 @@ public sealed class VariantEditorWindow : Window
     private readonly string _productTitle;
     private readonly double _basePrice;
     private readonly StackPanel _rows = new() { Spacing = 6 };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     // 2026-10-22 (витрина одежды): «остаток товара ≠ сумма по размерам» — касса, бот и витрина NurCRM показывают наличие по-разному
     // (NBS: Nike — товар 53, размеры 89). Только подсказка: остаток товара отсюда не меняем (PATCH quantity может создать движение денег).
-    private readonly TextBlock _stockNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _stockNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private double? _productStock;
     // 2026-10-22 (модалки, пакет 3): поля 44 px (класс modal-field), пример цвета — на языке программы.
     private readonly TextBox _quickSizes = new() { Watermark = "S, M, L, XL", MinWidth = 180, Classes = { "modal-field" } };
@@ -1167,7 +1168,7 @@ public sealed class VariantEditorWindow : Window
 
     private TextBlock Soft(string text, bool center = false)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = center ? VerticalAlignment.Center : VerticalAlignment.Top };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = center ? VerticalAlignment.Center : VerticalAlignment.Top };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

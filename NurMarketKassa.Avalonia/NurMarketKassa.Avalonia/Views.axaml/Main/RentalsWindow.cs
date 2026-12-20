@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -730,9 +731,9 @@ internal static class UiKit
     /// её нет. Таблицу переносят в другое место (встроенные «Продажи») — подсказка переезжает следом.</summary>
     public static void EmptyHint(DataGrid grid, string text)
     {
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontBody")
         {
-            Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 460,
+            Text = text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 460,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(24, 72, 24, 0),
             IsVisible = false, IsHitTestVisible = false,
         };

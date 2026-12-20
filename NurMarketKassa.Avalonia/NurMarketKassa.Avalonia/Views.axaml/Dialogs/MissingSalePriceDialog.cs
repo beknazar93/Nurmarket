@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 
@@ -37,7 +38,7 @@ public sealed class MissingSalePriceDialog : Window
     }
 
     private readonly List<Entry> _entries = new();
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
 
     public Choice Result { get; private set; } = Choice.Cancel;
 

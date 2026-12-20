@@ -147,7 +147,7 @@ public partial class MainWindow
                     if (_viewModel.Basket.IsBusy || (WorkTimeBusy() && now - _midnightWaitSince.Value < MidnightBusyWait))
                         break;
                     if (Interlocked.CompareExchange(ref _midnightClosing, 1, 0) == 0)
-                        _ = MidnightAutoCloseAsync(id, openedAt);
+                        MidnightAutoCloseAsync(id, openedAt).FireAndForget("смена: автозакрытие в полночь");
                     break;
             }
         }

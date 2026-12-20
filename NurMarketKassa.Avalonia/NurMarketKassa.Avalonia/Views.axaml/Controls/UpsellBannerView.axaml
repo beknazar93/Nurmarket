@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:NurMarketKassa.ViewModels.Main"
              x:Class="NurMarketKassa.AvaloniaHost.Views.Main.Controls.UpsellBannerView"
@@ -12,7 +12,7 @@
     <Border Background="{DynamicResource BrushAccentSoft}"
             BorderBrush="{DynamicResource BrushAccent}"
             BorderThickness="1"
-            CornerRadius="12"
+            CornerRadius="{DynamicResource NurRadiusCard}"
             Padding="8,4"
             Margin="0,4,0,0"> <!-- 2026-10-23 (аудит круг 3, Б-6): плотнее на низком экране 1024×600 -->
         <!-- 2026-10-20, живая проверка: в узкой колонке («1С») кнопки сжимали текст до «С …» — при ширине
@@ -29,7 +29,7 @@
                            FontSize="12"
                            Foreground="{DynamicResource BrushTextSoft}"/>
                 <TextBlock Text="{Binding UpsellProductText}"
-                           FontSize="14"
+                           FontSize="{DynamicResource NurFontBody}"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource BrushText}"
                            TextTrimming="CharacterEllipsis"/>
@@ -41,7 +41,7 @@
             <!-- 2026-10-20, живая проверка: «рядом две жёлтые кнопки» (эта и «Оплатить») — «Добавить» обводкой,
                  жёлтая на экране одна — «Оплатить». -->
             <!-- 2026-11-06: В6 Д4-39 — «Добавить · цена» теперь с жёлтой заливкой (главное действие допродажи — деньги магазина); цена подставляется в коде (UpsellBannerView.axaml.cs). -->
-            <Button x:Name="AcceptButton" Grid.Column="2" Margin="6,0,0,0" CornerRadius="10" FontWeight="Bold"
+            <Button x:Name="AcceptButton" Grid.Column="2" Margin="6,0,0,0" CornerRadius="{DynamicResource NurRadiusControl}" FontWeight="Bold"
                     Focusable="False"
                     MinHeight="40"
                     Padding="14,4"
@@ -53,7 +53,7 @@
                     Command="{Binding AcceptUpsellCommand}"
                     Content="{DynamicResource csh.upsell.add}"/>
             <!-- 2026-11-05 (аудит №4, Д4-39): «Пропустить» — текстовая кнопка без заливки (отказ не должен выглядеть главным действием), «Добавить» — с жирной рамкой. -->
-            <Button x:Name="SkipButton" Grid.Column="3" Margin="6,0,0,0" CornerRadius="10"
+            <Button x:Name="SkipButton" Grid.Column="3" Margin="6,0,0,0" CornerRadius="{DynamicResource NurRadiusControl}"
                     Focusable="False"
                     MinHeight="40"
                     Padding="10,4"

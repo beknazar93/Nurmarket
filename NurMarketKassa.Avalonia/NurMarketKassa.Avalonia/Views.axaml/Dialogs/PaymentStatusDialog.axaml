@@ -83,7 +83,7 @@
 
       <TextBlock x:Name="StatusMessage"
                  Text="{DynamicResource paymentStatus.pleaseWait}"
-                 FontSize="14"
+                 FontSize="{DynamicResource NurFontBody}"
                  Foreground="{DynamicResource BrushTextSoft}"
                  TextAlignment="Center"
                  TextWrapping="Wrap"

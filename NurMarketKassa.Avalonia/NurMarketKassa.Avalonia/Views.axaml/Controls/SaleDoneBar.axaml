@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NurMarketKassa.AvaloniaHost.Views.Main.Controls.SaleDoneBar"
              IsVisible="False">
@@ -24,17 +24,17 @@
                               Foreground="{DynamicResource BrushUiStatusOk}"/>
                 </Border>
                 <StackPanel Grid.Column="1" Margin="12,0,10,0" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock x:Name="TitleText" FontSize="16" FontWeight="Bold"
+                    <TextBlock x:Name="TitleText" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold"
                                Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="DetailsText" FontSize="12.5"
+                    <TextBlock x:Name="DetailsText" FontSize="{DynamicResource NurFontCaption}"
                                Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="NoteText" FontSize="12.5" FontWeight="SemiBold" IsVisible="False"
+                    <TextBlock x:Name="NoteText" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" IsVisible="False"
                                Foreground="{DynamicResource BrushText}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                 </StackPanel>
                 <!-- Сдача — крупно и без переноса. Фирменные цвета во всех темах, как итог в окне оплаты:
                      жёлтый по #0B2A3C — 11:1. На узкой плашке (телефон) — строкой ниже текста (ApplyNarrow). -->
                 <Border x:Name="ChangeBlock" Grid.Column="2" IsVisible="False" VerticalAlignment="Center"
-                        CornerRadius="12" Background="#0B2A3C" Padding="12,6">
+                        CornerRadius="{DynamicResource NurRadiusCard}" Background="#0B2A3C" Padding="12,6">
                     <StackPanel>
                         <TextBlock x:Name="ChangeLabel" FontSize="12" Foreground="#C9D6DF"
                                    HorizontalAlignment="Right"/>

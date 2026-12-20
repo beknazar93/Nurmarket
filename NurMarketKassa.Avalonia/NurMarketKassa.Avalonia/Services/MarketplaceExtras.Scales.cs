@@ -71,7 +71,7 @@ public static partial class MarketplaceExtras
                 "Tartılı üründe PLU ve sıfırdan büyük fiyat var — göndermeden önceki kontrol hataları gösterir",
                 "Vaznli tovarda PLU va noldan katta narx bor — yuborishdan oldingi tekshiruv xatolarni ko'rsatadi"),
         ],
-        Related = ["module:scales_labels", "module:plu_catalog", "module:carcass_yield"],
+        Related = ["module:scales_labels", "module:plu_catalog", "module:fractional_qty"], // 2026-12-19: «Мясо: выход и учёт туш» убрано из Маркетплейса
         Inside =
         [
             T("Список весов магазина: у каждых своя марка, адрес, категории и кнопка «Отправить товары»",

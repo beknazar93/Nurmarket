@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -16,7 +17,7 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 public partial class BulkImportWizardWindow
 {
     private readonly Border _apBox = new() { IsVisible = false, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBlock _apInfo = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _apInfo = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _apSummary = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
     private readonly WrapPanel _apNameWrap = new() { Orientation = Orientation.Horizontal };
     private readonly StackPanel _apPreviewRows = new() { Spacing = 2 };
@@ -160,7 +161,7 @@ public partial class BulkImportWizardWindow
             if (skipped)
             {
                 // 2026-11-20: тот же текст — в список «Показать только пропущенные» шага «Проверьте» (группы и строки без цены в таблицу плана не попадают)
-                var tb2 = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+                var tb2 = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
                 tb2.Bind(TextBlock.ForegroundProperty, tb2.GetResourceObservable("BrushTextSoft"));
                 _apSkippedRows.Children.Add(tb2);
             }

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -17,7 +18,7 @@ internal sealed class ReceiptEditJournalDialog : Window
     private readonly StackPanel _list = new() { Spacing = 6 };
     private readonly StackPanel _periodSeg = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox _user = new() { MinHeight = 44, MinWidth = 220 };
-    private readonly TextBlock _count = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+    private readonly TextBlock _count = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
     private string _period = "month";
 
     public ReceiptEditJournalDialog()

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -19,7 +20,7 @@ public sealed class SupplierDebtPayDialog : Window
 
     private readonly double _max;
     private readonly TextBox _amount;
-    private readonly TextBlock _preview = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MinHeight = 22 };
+    private readonly TextBlock _preview = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MinHeight = 22 };
     private readonly StackPanel _methodSeg = new() { Orientation = Orientation.Horizontal, Spacing = 0 };
     private readonly Button _pay;
     private string _method = "cash";
@@ -125,7 +126,7 @@ public sealed class SupplierDebtPayDialog : Window
 
     private static TextBlock Label(string text)
     {
-        var l = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
+        var l = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
         l.Bind(TextBlock.ForegroundProperty, l.GetResourceObservable("BrushTextSoft"));
         return l;
     }

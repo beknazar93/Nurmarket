@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
              xmlns:vm="using:NurMarketKassa.ViewModels.Main"
@@ -96,7 +96,7 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="MinHeight" Value="40"/> <!-- 2026-11-06: В6 цель нажатия 40 -->
             <Setter Property="Cursor" Value="Hand"/>
@@ -112,7 +112,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -127,7 +127,7 @@
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="Padding" Value="10,14"/>
@@ -136,7 +136,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
         </Style>
     </UserControl.Styles>
 
@@ -149,7 +149,7 @@
 
         <!-- Строка сканера -->
         <Border Grid.Row="0" Background="{DynamicResource BrushWarningSoft}" BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1"
-                CornerRadius="10" Padding="10" Margin="0,0,0,10">
+                CornerRadius="{DynamicResource NurRadiusControl}" Padding="10" Margin="0,0,0,10">
             <Grid ColumnDefinitions="*,Auto,64,Auto,Auto">
                 <TextBox x:Name="ScannerBox" Grid.Column="0" Text="{Binding Basket.BarcodeInput, Mode=TwoWay}"
                          Watermark="{DynamicResource csh.cart.barcodeWatermark}" FontSize="15" Height="40">
@@ -162,7 +162,7 @@
                 <!-- 2026-10-20 (живой аудит кассы, К18): фон количества — кисть поля ввода темы; белый фон в тёмной теме прятал цифру. -->
                 <Border Grid.Column="2" Background="{DynamicResource BrushInput}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                         CornerRadius="7" Margin="6,0">
-                    <TextBlock Text="{Binding Basket.ManualQuantity}" FontSize="16" FontWeight="Bold"
+                    <TextBlock Text="{Binding Basket.ManualQuantity}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <Button Grid.Column="3" Content="+" Classes="onec-step"
@@ -248,21 +248,21 @@
                     <!-- Активная строка / подсказка для пустого чека -->
                     <Grid Grid.Row="1" Margin="12,12,12,10">
                         <Border Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}"
-                                BorderThickness="1" CornerRadius="10" Padding="16"
+                                BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" Padding="16"
                                 IsVisible="{Binding Basket.IsEmpty}">
-                            <TextBlock Text="{DynamicResource onecLayout.emptyHint}" FontSize="16"
+                            <TextBlock Text="{DynamicResource onecLayout.emptyHint}" FontSize="{DynamicResource NurFontSubtitle}"
                                        Foreground="{DynamicResource BrushTextSoft}" HorizontalAlignment="Center"
                                        TextWrapping="Wrap" TextAlignment="Center"/>
                         </Border>
                         <!-- 2026-10-22 (аудит новой сборки, П3): позиция показывалась дважды — крупной зелёной карточкой (название, количество × цена,
                              сумма) и той же строкой таблицы ниже. Теперь это нейтральная полоса действий над строкой, выбранной в таблице:
                              название, скидка по строке, «Скидка» и удаление; количество, цена и сумма — только в таблице. -->
-                        <Border Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="16,10"
+                        <Border Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" Padding="16,10"
                                 x:CompileBindings="False" DataContext="{Binding #ReceiptList.SelectedItem}"
                                 IsVisible="{Binding #ReceiptList.DataContext.Basket.HasItems}">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                    <TextBlock Text="{Binding Title}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold"
                                                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <TextBlock Text="{Binding Code}" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
@@ -310,23 +310,23 @@
                                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="19"
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                Foreground="{DynamicResource BrushText}"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding UnitPriceDisplay}" FontSize="14" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding UnitPriceDisplay}" FontSize="{DynamicResource NurFontBody}" VerticalAlignment="Center"/>
                                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
-                                        <Button Content="−" Classes="onec-step" Width="40" Height="40" FontSize="12"
+                                        <Button Content="−" Classes="onec-step" Width="44" Height="44" FontSize="12"
                                                 AutomationProperties.Name="{Binding DecreaseName}" Command="{Binding DecreaseCommand}" CommandParameter="{Binding}"/>
                                         <!-- 2026-09-28: количество вводится с клавиатуры, как в «Классике» (раньше здесь был
                                              только текст — точное количество в этом виде кассы ввести было нельзя). -->
                                         <TextBox Classes="digits" Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5" MinWidth="46" Height="40" MinHeight="0"
-                                                 Padding="4,0" FontSize="14" FontWeight="Normal" TextAlignment="Center" VerticalContentAlignment="Center"
+                                                 Padding="4,0" FontSize="{DynamicResource NurFontBody}" FontWeight="Normal" TextAlignment="Center" VerticalContentAlignment="Center"
                                                  VerticalAlignment="Center"
                                                  Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushInputBorder}"
-                                                 BorderThickness="1" CornerRadius="6" Foreground="{DynamicResource BrushText}"
+                                                 BorderThickness="1" CornerRadius="{DynamicResource NurRadiusSmall}" Foreground="{DynamicResource BrushText}"
                                                  ToolTip.Tip="{DynamicResource csh.cart.typeQuantityTooltip}" LostFocus="QuantityInput_LostFocus">
                                             <TextBox.KeyBindings>
                                                 <KeyBinding Gesture="Enter" Command="{Binding SetQuantityCommand}" CommandParameter="{Binding}"/>
                                             </TextBox.KeyBindings>
                                         </TextBox>
-                                        <Button Content="+" Classes="onec-step" Width="40" Height="40" FontSize="12"
+                                        <Button Content="+" Classes="onec-step" Width="44" Height="44" FontSize="12"
                                                 IsEnabled="{Binding CanIncrease}"
                                                 AutomationProperties.Name="{Binding IncreaseName}" Command="{Binding IncreaseCommand}" CommandParameter="{Binding}"/>
                                     </StackPanel>
@@ -345,8 +345,8 @@
                 <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                     <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="{DynamicResource csh.cart.subtotal}" FontSize="14" Foreground="{DynamicResource BrushTextSoft}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Basket.SubtotalDisplay}" FontSize="14"/>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource csh.cart.subtotal}" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushTextSoft}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Basket.SubtotalDisplay}" FontSize="{DynamicResource NurFontBody}"/>
                         </Grid>
                         <!-- 2026-11-02 (К3-07): сумма строк + округление = подытог; видно только при разности. -->
                         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Basket.HasRoundingAdjustment}">
@@ -355,14 +355,14 @@
                         </Grid>
                     </StackPanel>
                     <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Text="{DynamicResource onecLayout.discountLabel}" FontSize="14" Foreground="{DynamicResource BrushTextSoft}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Basket.DiscountDisplay}" FontSize="14"/>
+                        <TextBlock Grid.Column="0" Text="{DynamicResource onecLayout.discountLabel}" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushTextSoft}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Basket.DiscountDisplay}" FontSize="{DynamicResource NurFontBody}"/>
                     </Grid>
                     <Border Grid.Row="2" Height="1" Background="{DynamicResource BrushBorder}" Margin="0,12"/>
                     <!-- 2026-10-19, К1: подпись «Итого» строкой выше суммы — «1 332,96 сом» налезала на «Жыйынтык» в узкой колонке. -->
                     <StackPanel Grid.Row="3" Spacing="2">
                         <TextBlock Text="{DynamicResource onecLayout.totalLabel}" FontSize="18" FontWeight="Bold"/>
-                        <TextBlock Text="{Binding Basket.TotalDisplay}" FontSize="26" FontWeight="Bold" HorizontalAlignment="Right"
+                        <TextBlock Text="{Binding Basket.TotalDisplay}" FontSize="{DynamicResource NurFontDisplay}" FontWeight="Bold" HorizontalAlignment="Right"
                                    TextWrapping="Wrap" TextAlignment="Right"
                                    Foreground="{DynamicResource BrushCatalogPrice}"/>
                     </StackPanel>
@@ -370,7 +370,7 @@
                     <ctl:UpsellBannerView Grid.Row="4" DataContext="{Binding Basket}" VerticalAlignment="Bottom" Margin="0,0,0,10"/>
                     <Button Grid.Row="5" Content="{Binding Basket.PayButtonText}" FontSize="18" FontWeight="Bold"
                             Background="{DynamicResource BrushAccent}" Foreground="{DynamicResource BrushAccentForeground}"
-                            CornerRadius="10" Padding="0,16" HorizontalContentAlignment="Center"
+                            CornerRadius="{DynamicResource NurRadiusControl}" Padding="0,16" HorizontalContentAlignment="Center"
                             HorizontalAlignment="Stretch" Command="{Binding Basket.PayCommand}"/>
                 </Grid>
             </Border>

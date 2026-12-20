@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -26,7 +27,7 @@ public sealed class ProductPhotosWindow : Window
     private readonly string? _apiBaseUrl;
     private readonly ModalShell _shell;
     private readonly WrapPanel _cards = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _status = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap };
     private readonly Button _add;
     private bool _busy;
 

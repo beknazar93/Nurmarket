@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -43,7 +44,7 @@ public sealed partial class PromotionsWindow : Window, IOwnerSection
     private readonly WrapPanel _tabsPanel = new() { Orientation = Orientation.Horizontal };
     private readonly Dictionary<Tab, Button> _tabButtons = new();
     private readonly StackPanel _list = new() { Spacing = 8 };
-    private readonly TextBlock _status = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8) };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 8) };
     private readonly Button _refresh;
     private readonly Button _newButton;
 
@@ -74,14 +75,14 @@ public sealed partial class PromotionsWindow : Window, IOwnerSection
         _newButton = Small(UiKit.Primary(this, T("Новая акция", "Жаңы акция", "New promotion", "Yeni kampanya", "Yangi aksiya")));
         AutomationProperties.SetName(_newButton, (string)_newButton.Content!);
         _newButton.Click += (_, _) => OpenWizard(null);
-        var intro = new TextBlock
+        var intro = new ThemedText("NurFontCaption")
         {
             Text = T("Скидки, которые касса считает сама: «Купи 2 — получи 1», процент, сумма или цена по акции — на товары, категории и бренды, по дням и часам.",
                 "Касса өзү эсептеген арзандатуулар: «2 сатып ал — 1 ал», пайыз, сумма же акциялык баа — товарларга, категорияларга жана бренддерге, күн жана саат боюнча.",
                 "Discounts the till calculates itself: “Buy 2, get 1”, percent, amount or promo price — on products, categories and brands, by days and hours.",
                 "Kasanın kendisi hesapladığı indirimler: «2 al 1 kazan», yüzde, tutar veya kampanya fiyatı — ürünlere, kategorilere ve markalara, günlere ve saatlere göre.",
                 "Kassa o'zi hisoblaydigan chegirmalar: «2 ta ol — 1 ta ol», foiz, summa yoki aksiya narxi — mahsulotlar, toifalar va brendlarga, kun va soat bo'yicha."),
-            FontSize = 13, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
         };
         Use(intro, TextBlock.ForegroundProperty, "BrushTextSoft");
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 0, 0, 0) };
@@ -307,10 +308,10 @@ public sealed partial class PromotionsWindow : Window, IOwnerSection
 
     private Control EmptyState()
     {
-        var title = new TextBlock
+        var title = new ThemedText("NurFontSubtitle")
         {
             Text = T("Акций пока нет", "Азырынча акциялар жок", "No promotions yet", "Henüz kampanya yok", "Hozircha aksiyalar yo'q"),
-            FontSize = 17, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+            FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
         };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         var text = Note(T("Создайте первую: например, «Купи 2 — получи 1» на воду или −15 % на молочку по утрам. Касса посчитает скидку сама, а здесь будет видно, сколько чеков она дала.",
@@ -328,9 +329,9 @@ public sealed partial class PromotionsWindow : Window, IOwnerSection
 
     private Control Row(Promotion p, DateTimeOffset now)
     {
-        var title = new TextBlock { Text = p.Title.Length > 0 ? p.Title : T("(без названия)", "(аталышы жок)", "(untitled)", "(adsız)", "(nomsiz)"), FontSize = 15.5, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+        var title = new ThemedText("NurFontSubtitle") { Text = p.Title.Length > 0 ? p.Title : T("(без названия)", "(аталышы жок)", "(untitled)", "(adsız)", "(nomsiz)"), FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var kind = new TextBlock { Text = PromotionText.KindLabel(p), FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        var kind = new ThemedText("NurFontBody") { Text = PromotionText.KindLabel(p), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
         Use(kind, TextBlock.ForegroundProperty, "BrushAccentText");
         var when = Note2(PromotionText.Period(p) + " · " + PromotionText.DaysHours(p));
         var usage = Note2(_report.TryGetValue(p.Id, out var r) ? PromotionText.Usage(r) : p.IsDraft ? "" : PromotionText.Usage(null));
@@ -340,7 +341,7 @@ public sealed partial class PromotionsWindow : Window, IOwnerSection
             left.Children.Insert(1, Note2(p.Description));
 
         var pill = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 4), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 0, 0, 0) };
-        var pillText = new TextBlock { Text = PromotionText.StatusLabel(p, now), FontSize = 12.5, FontWeight = FontWeight.SemiBold };
+        var pillText = new ThemedText("NurFontCaption") { Text = PromotionText.StatusLabel(p, now), FontWeight = FontWeight.SemiBold };
         var (bg, fg) = p.Status switch
         {
             Promotion.StatusActive when p.IsScheduled(now) => ("BrushAccentSoft", "BrushAccentText"),
@@ -501,14 +502,14 @@ public sealed partial class PromotionsWindow : Window, IOwnerSection
 
     private TextBlock Note(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 24, 16, 0) };
+        var t = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(16, 24, 16, 0) };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }
 
     private TextBlock Note2(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

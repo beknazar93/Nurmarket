@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Globalization;
 using Avalonia;
@@ -26,7 +27,7 @@ public sealed partial class PurchasesWindow
         public readonly StackPanel PeriodSegs = new() { Orientation = Orientation.Horizontal };
         public readonly StackPanel CoverSegs = new() { Orientation = Orientation.Horizontal };
         public readonly StackPanel SafetySegs = new() { Orientation = Orientation.Horizontal };
-        public readonly TextBlock Note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+        public readonly TextBlock Note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         public Button Make = null!;
         public readonly Dictionary<string, double> Order = new(StringComparer.OrdinalIgnoreCase);
         public List<PlannerRow> Rows0 = new();
@@ -60,18 +61,18 @@ public sealed partial class PurchasesWindow
         Avalonia.Automation.AutomationProperties.SetName(back, T("Назад к закупкам", "Сатып алууларга кайтуу", "Back to purchases", "Satın almalara dön", "Xaridlarga qaytish"));
         back.Click += (_, _) => CloseSub();
         var titleBox = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
-        var title = new TextBlock
+        var title = new ThemedText("NurFontTitle")
         {
             Text = order is null ? T("Рекомендуемый заказ", "Сунушталган буйрутма", "Recommended order", "Önerilen sipariş", "Tavsiya etilgan buyurtma")
                 : T($"Заказ {order.Number}", $"Буйрутма {order.Number}", $"Order {order.Number}", $"Sipariş {order.Number}", $"Buyurtma {order.Number}"),
-            FontSize = 20, FontWeight = FontWeight.Bold,
+            FontWeight = FontWeight.Bold,
         };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var subtitle = new TextBlock
+        var subtitle = new ThemedText("NurFontCaption")
         {
             Text = T("Анализ остатков и продаж поставщика перед закупкой", "Сатып алуудан мурун жеткирүүчүнүн калдыктарын жана сатууларын талдоо",
                 "Supplier stock and sales analysis before purchasing", "Satın almadan önce tedarikçi stok ve satış analizi", "Xariddan oldin qoldiq va sotuvlar tahlili"),
-            FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis,
+            TextTrimming = TextTrimming.CharacterEllipsis,
         };
         Use(subtitle, TextBlock.ForegroundProperty, "BrushTextSoft");
         titleBox.Children.Add(title);
@@ -177,14 +178,14 @@ public sealed partial class PurchasesWindow
         page.Children.Add(tools);
 
         // Настройки расчёта и формула (как у сайта), скрыты по умолчанию.
-        var formula = new TextBlock
+        var formula = new ThemedText("NurFontCaption")
         {
             Text = T("Рекомендация = продажи в день × (запас до закупки + страховой запас) − текущий остаток. Формула не заменяет проверку закупщика.",
                 "Сунуш = күнүнө сатуу × (сатып алууга чейинки запас + камдык запас) − учурдагы калдык. Формула сатып алуучунун текшерүүсүн алмаштырбайт.",
                 "Recommendation = sales per day × (stock until next purchase + safety stock) − current stock. The formula doesn't replace the buyer's check.",
                 "Öneri = günlük satış × (sonraki alıma kadar stok + güvenlik stoğu) − mevcut stok. Formül alıcının kontrolünün yerini tutmaz.",
                 "Tavsiya = kunlik sotuv × (keyingi xaridgacha zaxira + xavfsizlik zaxirasi) − joriy qoldiq. Formula xaridor tekshiruvini almashtirmaydi."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
         };
         Use(formula, TextBlock.ForegroundProperty, "BrushTextSoft");
         var settingsGrid = new WrapPanel { Orientation = Orientation.Horizontal };

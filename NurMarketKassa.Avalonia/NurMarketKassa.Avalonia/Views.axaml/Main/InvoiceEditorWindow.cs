@@ -1,4 +1,5 @@
-﻿using NurMarketKassa.Core.Application;
+﻿using NurMarketKassa.AvaloniaHost.Controls;
+using NurMarketKassa.Core.Application;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -390,7 +391,7 @@ public sealed class InvoiceEditorWindow : Window
     private IDisposable? _reconcileBrush;
     private string? _totalConfirmedFor;
     private readonly TextBlock _supplierSelected = new() { FontSize = 15, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _supplierStatus = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _supplierStatus = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _needSupplier = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     private readonly DockPanel _matchPanel = new() { IsVisible = false };
     private readonly TextBox _supplierSearch;
@@ -516,7 +517,7 @@ public sealed class InvoiceEditorWindow : Window
             else if (_supplierList.SelectedItem is ListBoxItem { Tag: PurchaseReceivingService.Supplier selected })
                 SelectSupplier(selected);
         };
-        var notFound = new TextBlock
+        var notFound = new ThemedText("NurFontCaption")
         {
             // 2026-10-30: «＋ Новый поставщик» создаёт поставщика на месте (было: «добавьте в NurCRM»); без права — «Попросите владельца».
             Text = SupplierResolve.CanCreate()
@@ -526,7 +527,7 @@ public sealed class InvoiceEditorWindow : Window
                     "Tedarikçi listede yok mu? «＋ Yeni tedarikçi»ye basın — burada oluşturulur ve hemen seçilir.",
                     "Kerakli yetkazib beruvchi yo'qmi? «＋ Yangi yetkazib beruvchi»ni bosing — u shu yerning o'zida yaratilib, darhol tanlanadi.")
                 : SupplierResolve.AskOwnerText,
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         Res(notFound, TextBlock.ForegroundProperty, "BrushTextSoft");
         Res(_supplierStatus, TextBlock.ForegroundProperty, "BrushTextSoft");
@@ -626,11 +627,11 @@ public sealed class InvoiceEditorWindow : Window
         var rowsPanel = new StackPanel { Margin = new Thickness(0, 0, 14, 0), Children = { _grid, rowButtons } };
         if (draft.MergeNotes.Count > 0)
         {
-            var merged = new TextBlock
+            var merged = new ThemedText("NurFontCaption")
             {
                 Text = T("Повторяющиеся строки накладной объединены: ", "Накладнойдун кайталанган саптары бириктирилди: ", "Repeated invoice lines were merged: ",
                     "Faturadaki yinelenen satırlar birleştirildi: ", "Yuk xatidagi takroriy qatorlar birlashtirildi: ") + string.Join(", ", draft.MergeNotes),
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 6, 4, 0),
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 6, 4, 0),
             };
             Res(merged, TextBlock.ForegroundProperty, "BrushWarning");
             rowsPanel.Children.Add(merged);
@@ -863,14 +864,14 @@ public sealed class InvoiceEditorWindow : Window
         _matchPanel.IsVisible = false;
         if (none)
         {
-            var warn = new TextBlock
+            var warn = new ThemedText("NurFontCaption")
             {
                 Text = T("Без поставщика: остаток и цены запишутся прямо в товары; долг поставщику, расход из кассы и история закупок по поставщику не создаются.",
                     "Жеткирүүчүсүз: калдык жана баалар түз эле товарларга жазылат; жеткирүүчүгө карыз, кассадан чыгым жана жеткирүүчү боюнча сатып алуу тарыхы түзүлбөйт.",
                     "No supplier: stock and prices are written straight to the products; no supplier debt, cash expense or supplier purchase history.",
                     "Tedarikçisiz: stok ve fiyatlar doğrudan ürünlere yazılır; tedarikçi borcu, kasa gideri ve tedarikçi alım geçmişi oluşmaz.",
                     "Yetkazib beruvchisiz: qoldiq va narxlar to'g'ridan-to'g'ri mahsulotlarga yoziladi; yetkazib beruvchiga qarz, kassadan xarajat va xarid tarixi yaratilmaydi."),
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                TextWrapping = TextWrapping.Wrap,
             };
             Res(warn, TextBlock.ForegroundProperty, "BrushWarning");
             _matchPanel.Children.Add(warn);
@@ -903,11 +904,11 @@ public sealed class InvoiceEditorWindow : Window
                     FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
                 };
                 Res(title, TextBlock.ForegroundProperty, "BrushText");
-                var sub = new TextBlock
+                var sub = new ThemedText("NurFontCaption")
                 {
                     Text = T("Новый поставщик: ", "Жаңы жеткирүүчү: ", "New supplier: ", "Yeni tedarikçi: ", "Yangi yetkazib beruvchi: ") + string.Join(" · ", details)
                            + (SupplierResolve.CanCreate() ? "" : "\n" + SupplierResolve.AskOwnerText),
-                    FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                    TextWrapping = TextWrapping.Wrap,
                 };
                 Res(sub, TextBlock.ForegroundProperty, "BrushTextSoft");
                 var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
@@ -986,7 +987,7 @@ public sealed class InvoiceEditorWindow : Window
         _grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         for (var c = 0; c < headers.Length; c++)
         {
-            var h = new TextBlock { Text = headers[c], FontWeight = FontWeight.Bold, FontSize = 12.5, Margin = new Thickness(4, 0, 4, 8), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Bottom };
+            var h = new ThemedText("NurFontCaption") { Text = headers[c], FontWeight = FontWeight.Bold, Margin = new Thickness(4, 0, 4, 8), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Bottom };
             if (c >= 5 && c <= 8)
                 h.TextAlignment = TextAlignment.Right;
             Res(h, TextBlock.ForegroundProperty, "BrushTextSoft");
@@ -1086,12 +1087,12 @@ public sealed class InvoiceEditorWindow : Window
                 RebuildRows();
                 UpdateTotal();
             };
-            var action = new TextBlock
+            var action = new ThemedText("NurFontCaption")
             {
                 Text = existing ? T("Приход", "Кириш", "Receipt", "Giriş", "Kirim")
                     : row.CreatedEarlier ? T("Создан, ждёт прихода", "Түзүлдү, кириш күтүүдө", "Created, awaiting receipt", "Oluşturuldu, giriş bekliyor", "Yaratildi, kirim kutilmoqda")
                     : T("Новый товар", "Жаңы товар", "New product", "Yeni ürün", "Yangi mahsulot"),
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0), TextWrapping = TextWrapping.Wrap, FontSize = 12.5,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0), TextWrapping = TextWrapping.Wrap, 
             };
             Res(action, TextBlock.ForegroundProperty, row.PostedBefore is null ? "BrushText" : "BrushWarning");
             if (!existing)

@@ -132,6 +132,8 @@ public sealed partial class MarketplaceStoreView : UserControl
     public void SetFilter(MarketplaceFilter filter)
     {
         _filter = filter;
+        // 2026-12-18: состояние (_featStatus) не сбрасываем — помнится на время сеанса; раздел сбрасываем как раньше
+        _featGroup = null;
         _query = "";
         _search.Text = "";
         _history.Clear();

@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -303,7 +304,7 @@ public partial class LabelTemplateEditorDialog : Window
             if (kind == LabelElementKind.Variant && !MarketSpheres.IsClothing && !_template.Variant.Enabled)
                 continue;
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            content.Children.Add(new TextBlock { Text = icon, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(new ThemedText("NurFontBody") { Text = icon, VerticalAlignment = VerticalAlignment.Center });
             content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
             var button = new Button { Content = content, Classes = { "tool-item" } };
             Avalonia.Automation.AutomationProperties.SetName(button, label); // 2026-10-20, этап О9б: имя кнопки для доступности

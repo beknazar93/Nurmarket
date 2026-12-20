@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery, Value, Var
 import '../api/session_store.dart';
 import '../db/database.dart';
 import '../util/audit.dart';
+import 'outbox_handlers.dart';
 
 /// 2026-10-22 (мобилка, деньги): служебные поля записи очереди — кто её создал (аккаунт), на какой кассе и когда.
 /// Хранятся в теле записи под ключом `_meta` (схема базы не меняется) и серверу не отправляются (stripMeta).
@@ -87,6 +88,17 @@ class OutboxMeta {
       } catch (e) {
         Audit.log('error', 'outbox: остаток после снятия чека не поправлен: $e'); // 2026-12-16 (аудит 16.12): раньше молча; поведение прежнее
         // без поправки остатка
+      }
+    }
+    // 2026-12-18 (ревью волны 2, п. 2): возврат, который ещё ждёт отправки (исход у сервера неизвестен), снять нельзя — только «Не принято» (сервер отказал по существу)
+    if (row.kind == 'return' && row.status == 'pending') return;
+    // 2026-12-18 (аудит 18.12, волна 2): снятый возврат без связи больше не занимает остаток чека в журнале возвратов, его ключ повтора забыт
+    if (row.kind == 'return' && row.status != 'sent') {
+      final h = OutboxHandlers.returns;
+      if (h != null) {
+        await h.release(db, row);
+      } else {
+        Audit.log('error', 'outbox: обработчик возвратов не зарегистрирован — возврат ${row.id} остался в журнале возвратов чека'); // 2026-12-19: не молча
       }
     }
     await (db.update(db.outbox)..where((o) => o.id.equals(row.id))).write(const OutboxCompanion(status: Value(dropped)));

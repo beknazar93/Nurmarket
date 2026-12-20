@@ -12,7 +12,7 @@ namespace NurMarketKassa.Services;
 public static class DiscountReport
 {
     public const int ListPageSize = 200;
-    /// <summary>Как у отчётов владельца (<c>OwnerSalesReportData</c>): 12 000 чеков.</summary>
+    /// <summary>Как у отчётов владельца (<c>OwnerSalesReportData</c>): 12 000 чеков; дальше — надпись «показаны первые N чеков» (<see cref="SalesListPager.TruncatedNote"/>).</summary>
     public const int MaxListPages = 60;
     /// <summary>Состав чека сервер отдаёт только по одному — читаем не больше стольких чеков со скидкой (самые новые).</summary>
     public const int MaxDetailReceipts = 600;
@@ -87,39 +87,45 @@ public static class DiscountReport
     }
 
     /// <summary>Чеки периода (оба дня включительно), только со скидкой; Checked — сколько чеков периода просмотрено.
-    /// <paramref name="page"/> — страница списка продаж сервера (с 1). Truncated — список оборван пределом страниц.</summary>
+    /// <paramref name="page"/> — страница списка продаж сервера (с 1). Truncated — список оборван пределом страниц.
+    /// 2026-12-19 (аудит 19.12): страницы читаются по 3 сразу (<see cref="SalesListPager"/>), а не по 60 одна за другой; повторы чеков отбрасываются по id.</summary>
     public static async Task<(IReadOnlyList<Receipt> Receipts, int Checked, bool Truncated)> LoadReceiptsAsync(
         Func<int, CancellationToken, Task<IReadOnlyList<JsonElement>>> page, DateTime from, DateTime to, CancellationToken ct, IProgress<int>? progress = null)
     {
         var fromDay = from.Date;
         var toExclusive = to.Date.AddDays(1);
         var result = new List<Receipt>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var viewed = 0;
-        for (var number = 1; ; number++)
+        var loaded = await SalesListPager.LoadAsync(page, ListPageSize, MaxListPages, ct,
+            wavePassed: progress is null ? null : n => progress.Report(n)).ConfigureAwait(false); // прогресс — сколько чеков прочитано волнами
+        foreach (var row in loaded.Rows)
         {
-            if (number > MaxListPages)
-                return (result, viewed, true);
-            ct.ThrowIfCancellationRequested();
-            var items = await page(number, ct).ConfigureAwait(false);
-            // Страницу за последней сервер отдаёт повтором последней — останавливаемся, когда нового нет.
-            var added = 0;
-            foreach (var row in items)
-            {
-                var id = PosSaleRowFormatter.TrySaleId(row);
-                if (string.IsNullOrEmpty(id) || !seen.Add(id))
-                    continue;
-                added++;
-                if (Parse(row, fromDay, toExclusive) is not { } receipt)
-                    continue;
-                viewed++;
-                if (receipt.HasDiscount)
-                    result.Add(receipt);
-            }
-            progress?.Report(viewed);
-            if (added == 0 || items.Count < ListPageSize)
-                return (result, viewed, false);
+            if (Parse(row, fromDay, toExclusive) is not { } receipt)
+                continue;
+            viewed++;
+            if (receipt.HasDiscount)
+                result.Add(receipt);
         }
+        progress?.Report(viewed);
+        return (result, viewed, loaded.Truncated);
+    }
+
+    private static readonly ReportCache<(IReadOnlyList<Receipt> Receipts, int Checked, bool Truncated)> ReceiptsCache = new(TimeSpan.FromMinutes(10));
+
+    /// <summary>То же, но готовый список по компании и периоду берётся из памяти (10 минут): смена фильтров и повторное открытие не листают сервер заново.
+    /// <paramref name="fresh"/> — «Обновить»: читать с сервера. Ошибка и обрыв по отмене в память не попадают.</summary>
+    public static async Task<(IReadOnlyList<Receipt> Receipts, int Checked, bool Truncated)> LoadReceiptsCachedAsync(
+        Func<int, CancellationToken, Task<IReadOnlyList<JsonElement>>> page, DateTime from, DateTime to, CancellationToken ct, bool fresh = false, IProgress<int>? progress = null)
+    {
+        var key = $"{CompanyInfoService.LastCompany?.Id}|{from.Date:yyyyMMdd}|{to.Date:yyyyMMdd}";
+        if (!fresh && ReceiptsCache.TryGet(key, out var cached))
+        {
+            progress?.Report(cached.Checked);
+            return cached;
+        }
+        var list = await LoadReceiptsAsync(page, from, to, ct, progress).ConfigureAwait(false);
+        ReceiptsCache.Set(key, list);
+        return list;
     }
 
     // ── Строки чека ──

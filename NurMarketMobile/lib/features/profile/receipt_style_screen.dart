@@ -137,7 +137,8 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
   ReceiptStyle _draft = ReceiptStyle.standard;
   PrinterConfig _cfg = const PrinterConfig();
   bool _loaded = false;
-  bool _busy = false;
+  // 2026-12-19 (аудит 19.12, оптимизация): «идёт операция» — ValueNotifier; блокируются только кнопки, предпросмотр чека не перерисовывается.
+  final _busySel = ValueNotifier<bool>(false);
   int _previewMm = 58;
   final _phone = TextEditingController();
   final _header = TextEditingController();
@@ -168,6 +169,7 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
 
   @override
   void dispose() {
+    _busySel.dispose();
     _phone.dispose();
     _header.dispose();
     _footer.dispose();
@@ -253,7 +255,7 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
       danger: false,
     );
     if (!ok || !mounted) return;
-    setState(() => _busy = true);
+    _busySel.value = true;
     try {
       if (!_serverRead) {
         await _readServer();
@@ -280,7 +282,7 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
           toast(context, context.t5('Не удалось сохранить на сервере', 'Серверге сактоо мүмкүн болгон жок', 'Serverga saqlab bo‘lmadi', 'Could not save on the server', 'Sunucuya kaydedilemedi'), error: true);
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busySel.value = false;
     }
   }
 
@@ -310,7 +312,7 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
   }
 
   Future<void> _fromKassa() async {
-    setState(() => _busy = true);
+    _busySel.value = true;
     try {
       final settings = await KassaSettings.fetch(ref.read(apiProvider));
       if (settings != null) {
@@ -346,7 +348,7 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busySel.value = false;
     }
   }
 
@@ -356,7 +358,7 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
       toast(context, l.prnErrNotConfigured, error: true);
       return;
     }
-    setState(() => _busy = true);
+    _busySel.value = true;
     try {
       if (_cfg.kind == PrinterKind.bluetooth && !_cfg.sunmi) await _service.ensureBluetooth();
       final r = sampleReceipt(ref.read(sessionProvider));
@@ -387,7 +389,7 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
     } on PrinterException catch (e) {
       if (mounted) toast(context, printerProblemText(l, e), error: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busySel.value = false;
     }
   }
 
@@ -422,21 +424,27 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
           child: Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  key: const Key('rsTest'),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  onPressed: _busy ? null : _test,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l.prnTest, maxLines: 1)),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _busySel,
+                  builder: (context, busy, child) => OutlinedButton(
+                    key: const Key('rsTest'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                    onPressed: busy ? null : _test,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l.prnTest, maxLines: 1)),
+                  ),
                 ),
               ),
               if (can) ...[
                 const SizedBox(width: 10),
                 Expanded(
-                  child: FilledButton(
-                    key: const Key('rsSave'),
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                    onPressed: _busy || !_dirty ? null : _save,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.t5('Сохранить', 'Сактоо', 'Saqlash', 'Save', 'Kaydet'), maxLines: 1)),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _busySel,
+                    builder: (context, busy, child) => FilledButton(
+                      key: const Key('rsSave'),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                      onPressed: busy || !_dirty ? null : _save,
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.t5('Сохранить', 'Сактоо', 'Saqlash', 'Save', 'Kaydet'), maxLines: 1)),
+                    ),
                   ),
                 ),
               ],
@@ -853,24 +861,33 @@ class _ReceiptStyleScreenState extends ConsumerState<ReceiptStyleScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
-              key: const Key('rsFromKassa'),
-              onPressed: _busy ? null : _fromKassa,
-              icon: const Icon(Icons.desktop_windows_outlined, size: 18),
-              label: Text(t('Подхватить с кассы ПК', 'ПК кассасынан алуу', 'Kassadan olish', 'Take from the PC till', 'PC kasadan al')),
+            ValueListenableBuilder<bool>(
+              valueListenable: _busySel,
+              builder: (context, busy, child) => OutlinedButton.icon(
+                key: const Key('rsFromKassa'),
+                onPressed: busy ? null : _fromKassa,
+                icon: const Icon(Icons.desktop_windows_outlined, size: 18),
+                label: Text(t('Подхватить с кассы ПК', 'ПК кассасынан алуу', 'Kassadan olish', 'Take from the PC till', 'PC kasadan al')),
+              ),
             ),
             if (session != null && (session.isOwner || session.isAdmin))
-              OutlinedButton.icon(
-                key: const Key('rsPushAll'),
-                onPressed: _busy ? null : _pushAll,
-                icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-                label: Text(t('Сохранить для всех касс', 'Бардык кассалар үчүн сактоо', 'Barcha kassalar uchun saqlash', 'Save for all tills', 'Tüm kasalar için kaydet')),
+              ValueListenableBuilder<bool>(
+                valueListenable: _busySel,
+                builder: (context, busy, child) => OutlinedButton.icon(
+                  key: const Key('rsPushAll'),
+                  onPressed: busy ? null : _pushAll,
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                  label: Text(t('Сохранить для всех касс', 'Бардык кассалар үчүн сактоо', 'Barcha kassalar uchun saqlash', 'Save for all tills', 'Tüm kasalar için kaydet')),
+                ),
               ),
-            TextButton.icon(
-              key: const Key('rsReset'),
-              onPressed: _busy || (_saved.isStandard && _draft.isStandard) ? null : _reset,
-              icon: const Icon(Icons.restore_rounded, size: 18),
-              label: Text(t('Вернуть как было', 'Мурункудай кылуу', 'Avvalgidek qilish', 'Restore the original', 'Eski haline getir')),
+            ValueListenableBuilder<bool>(
+              valueListenable: _busySel,
+              builder: (context, busy, child) => TextButton.icon(
+                key: const Key('rsReset'),
+                onPressed: busy || (_saved.isStandard && _draft.isStandard) ? null : _reset,
+                icon: const Icon(Icons.restore_rounded, size: 18),
+                label: Text(t('Вернуть как было', 'Мурункудай кылуу', 'Avvalgidek qilish', 'Restore the original', 'Eski haline getir')),
+              ),
             ),
           ],
         ),

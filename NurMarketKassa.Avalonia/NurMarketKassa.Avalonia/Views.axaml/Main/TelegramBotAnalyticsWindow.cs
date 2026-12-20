@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -22,7 +23,7 @@ public sealed class TelegramBotAnalyticsWindow : Window
     private readonly StackPanel _tiles = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
     private readonly StackPanel _customers = new() { Spacing = 6 };
     private readonly StackPanel _feed = new() { Spacing = 6 };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     // 2026-10-03, владелец: «индикатор ИИ на сервере добавь у клиентов» — бот на сервере, ИИ, связь, получатель.
     private readonly WrapPanel _chips = new() { Margin = new Thickness(0, 0, 0, 8) };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
@@ -294,15 +295,14 @@ public sealed class TelegramBotAnalyticsWindow : Window
     {
         var people = list.Select(e => e.ChatId).Distinct().Count();
         var orders = list.Count(e => e.OrderNumber != null);
-        var caption = new TextBlock { Text = period, FontSize = 12.5 };
+        var caption = new ThemedText("NurFontCaption") { Text = period };
         Use(caption, TextBlock.ForegroundProperty, "BrushTextSoft");
-        var value = new TextBlock { Text = list.Count.ToString(Ru), FontSize = 26, FontWeight = FontWeight.Bold };
+        var value = new ThemedText("NurFontDisplay") { Text = list.Count.ToString(Ru), FontWeight = FontWeight.Bold };
         Use(value, TextBlock.ForegroundProperty, "BrushText");
-        var sub = new TextBlock
+        var sub = new ThemedText("NurFontCaption")
         {
             Text = Tr.T($"обращений · {people} чел. · заказов {orders}", $"кайрылуу · {people} адам · заказ {orders}",
                 $"inquiries · {people} people · orders {orders}", $"başvuru · {people} kişi · sipariş {orders}", $"murojaat · {people} kishi · buyurtma {orders}"),
-            FontSize = 12.5,
         };
         Use(sub, TextBlock.ForegroundProperty, "BrushTextSoft");
         var tile = new Border
@@ -322,7 +322,7 @@ public sealed class TelegramBotAnalyticsWindow : Window
     {
         var a = new TextBlock { Text = left, FontSize = 13, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(a, TextBlock.ForegroundProperty, "BrushText");
-        var b = new TextBlock { Text = right, FontSize = 12.5, TextWrapping = stacked ? TextWrapping.Wrap : TextWrapping.NoWrap };
+        var b = new ThemedText("NurFontCaption") { Text = right, TextWrapping = stacked ? TextWrapping.Wrap : TextWrapping.NoWrap };
         Use(b, TextBlock.ForegroundProperty, stacked ? "BrushText" : "BrushTextSoft");
         Control content;
         if (stacked)

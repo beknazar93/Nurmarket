@@ -1,4 +1,4 @@
-﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.AbcAnalysisWindow"
+<Window x:Class="NurMarketKassa.AvaloniaHost.Views.AbcAnalysisWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:analytics="using:NurMarketKassa.AvaloniaHost.Views.Analytics"
@@ -21,7 +21,7 @@
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
             <StackPanel Grid.Column="0">
                 <TextBlock x:Name="TitleText"
-                           FontSize="26" FontWeight="Bold"
+                           FontSize="{DynamicResource NurFontDisplay}" FontWeight="Bold"
                            Foreground="{DynamicResource BrushText}"/>
                 <TextBlock x:Name="SubtitleText" TextWrapping="Wrap"
                            FontSize="12" Margin="0,2,0,0"
@@ -58,7 +58,7 @@
         <analytics:AbcSectionView Grid.Row="3" x:Name="AbcSection"/>
 
         <Border Grid.Row="4" Margin="0,10,0,0" Padding="10"
-                Background="{DynamicResource BrushDangerSoft}" CornerRadius="8"
+                Background="{DynamicResource BrushDangerSoft}" CornerRadius="{DynamicResource NurRadiusItem}"
                 IsVisible="False" x:Name="ErrorBox">
             <TextBlock x:Name="ErrorText" Foreground="{DynamicResource BrushDanger}" TextWrapping="Wrap"/>
         </Border>

@@ -14,7 +14,7 @@
     <!-- Узкая полоса -->
     <Border Grid.Column="0" Background="{DynamicResource CustomerDisplayHeaderBrush}">
       <Grid RowDefinitions="Auto,*,Auto" Margin="0,20">
-        <Border Width="48" Height="48" CornerRadius="12" HorizontalAlignment="Center"
+        <Border Width="48" Height="48" CornerRadius="{DynamicResource NurRadiusCard}" HorizontalAlignment="Center"
                 Background="{DynamicResource CustomerDisplayAccentBrush}">
           <TextBlock Text="{Binding HeaderMonogram}" FontSize="{DynamicResource CdFont18}" FontWeight="Bold"
                      Foreground="{DynamicResource CustomerDisplayAccentForegroundBrush}"
@@ -56,11 +56,11 @@
                 <DataTemplate x:DataType="vm:CustomerDisplayItemViewModel">
                   <Border BorderBrush="{DynamicResource CustomerDisplayBorderBrush}" BorderThickness="0,0,0,1" Padding="18,12">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Border Width="46" Height="46" CornerRadius="10" ClipToBounds="True" Margin="0,0,16,0" VerticalAlignment="Center"
+                      <Border Width="46" Height="46" CornerRadius="{DynamicResource NurRadiusControl}" ClipToBounds="True" Margin="0,0,16,0" VerticalAlignment="Center"
                               Background="{Binding Title, Converter={x:Static aconv:TileColorConverter.Instance}}">
                         <Panel>
                           <TextBlock Text="{Binding Title, Converter={x:Static aconv:MonogramConverter.Instance}}"
-                                     FontSize="16" FontWeight="Bold" Foreground="White"
+                                     FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="White"
                                      HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasNoPhoto}"/>
                           <Image Stretch="UniformToFill" IsVisible="{Binding HasPhoto}"
                                  Source="{Binding ImagePath, Converter={x:Static aconv:AssetPathToBitmapConverter.Instance}, ConverterParameter=thumb}"/>

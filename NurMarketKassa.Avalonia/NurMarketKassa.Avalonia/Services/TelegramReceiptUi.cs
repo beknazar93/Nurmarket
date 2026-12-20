@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -24,12 +25,12 @@ internal static class TelegramReceiptUi
         var body = new StackPanel { Spacing = 12 };
         if (link is null)
         {
-            body.Children.Add(new TextBlock
+            body.Children.Add(new ThemedText("NurFontBody")
             {
                 Text = Tr.T("Имя Telegram-бота магазина не сохранено: откройте «Настройки → Telegram-бот» и подключите бота.", "Дүкөндүн Telegram-ботунун аты сакталган эмес: «Жөндөөлөр → Telegram-бот» бөлүмүндө ботту туташтырыңыз.",
                     "The shop's Telegram bot name isn't saved: open “Settings → Telegram bot” and connect the bot.", "Mağaza Telegram botunun adı kayıtlı değil: «Ayarlar → Telegram botu» bölümünden botu bağlayın.",
                     "Do'konning Telegram-bot nomi saqlanmagan: «Sozlamalar → Telegram-bot» bo'limida botni ulang."),
-                TextWrapping = TextWrapping.Wrap, FontSize = 14,
+                TextWrapping = TextWrapping.Wrap, 
             });
         }
         else

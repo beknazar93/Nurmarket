@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -27,10 +28,10 @@ public sealed class PurchasePaymentDialog : Window
     private readonly TextBox _days;
     private readonly TextBlock _due = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _drawer = new() { MinHeight = 44, VerticalContentAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _cashHint = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _cashHint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox _cashbox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 44 };
     private readonly StackPanel _cashboxPanel = new() { Spacing = 4, IsVisible = false };
-    private readonly TextBlock _summary = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _summary = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private List<SalaryPayoutService.PayoutCashbox> _cashboxes = new();
     private PurchasePayKind _kind = PurchasePayKind.Cash;
@@ -46,7 +47,7 @@ public sealed class PurchasePaymentDialog : Window
         var panel = new StackPanel { Spacing = 8 };
 
         // Поставщик — строкой (в плитке длинное название уменьшалось до нечитаемого), позиции и сумма — плитками.
-        var who = new TextBlock { Text = supplier, FontSize = 16, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+        var who = new ThemedText("NurFontSubtitle") { Text = supplier, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
         Use(who, TextBlock.ForegroundProperty, "BrushText");
         panel.Children.Add(who);
         var tiles = new NurMarketKassa.AvaloniaHost.Views.Controls.KpiTileGrid { MinTileWidth = 150, Spacing = 8 };
@@ -319,9 +320,9 @@ public sealed class PurchaseNoSupplierDialog : Window
     {
         Title = T("Поставщик не выбран", "Жеткирүүчү тандалган жок", "No supplier selected", "Tedarikçi seçilmedi", "Yetkazib beruvchi tanlanmagan");
         SectionCards.AsModal(this, 560);
-        var text = new TextBlock
+        var text = new ThemedText("NurFontBody")
         {
-            FontSize = 14, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
             Text = T($"Вы не выбрали поставщика ({lines} {Tr.Plural(lines, "позиция", "позиции", "позиций")}). Выберите его — тогда приход пойдёт накладной, а оплату или долг можно оформить. ",
                     $"Жеткирүүчү тандалган жок ({lines} позиция). Аны тандаңыз — ошондо кирүү накладной менен өтөт, төлөмдү же карызды жасоого болот. ",
                     $"No supplier is selected ({lines} {Tr.PluralEn(lines, "item", "items")}). Choose one — then the delivery is posted as an invoice and you can record the payment or debt. ",
@@ -387,7 +388,7 @@ public sealed class PurchaseDoneDialog : Window
             var errors = new TextBlock { Text = string.Join("\n", outcome.Result.Errors.Take(8)), FontSize = 13, TextWrapping = TextWrapping.Wrap };
             panel.Children.Add(SectionCards.ErrorBox(this, errors));
         }
-        var message = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var message = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Use(message, TextBlock.ForegroundProperty, "BrushTextSoft");
         panel.Children.Add(message);
 
@@ -400,9 +401,9 @@ public sealed class PurchaseDoneDialog : Window
         var shownNumber = DocumentNumbering.Shown(number, outcome.Result.ReceiptId); // 2026-12-05: на экране и в печати — без обрезка служебного кода (имя файла — прежнее)
         if (reserved is not null || serverNumber is not null)
         {
-            var numberText = new TextBlock
+            var numberText = new ThemedText("NurFontBody")
             {
-                FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
+                FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
                 Text = T("Номер прихода: ", "Кирүүнүн номери: ", "Delivery number: ", "Giriş numarası: ", "Kirim raqami: ") + shownNumber
                        + (serverNumber is not null ? "" : reserved!.Draft ? T(" (временный — станет постоянным после сверки с сервером)", " (убактылуу — сервер менен тактоодон кийин туруктуу болот)", " (temporary — becomes permanent after syncing with the server)",
                            " (geçici — sunucuyla eşitlenince kalıcı olur)", " (vaqtincha — server bilan solishtirilgach doimiy bo'ladi)")
@@ -490,7 +491,7 @@ public sealed class PurchaseReceiptDialog : Window
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("150,*") };
             var a = new TextBlock { Text = T("Номер", "Номер", "Number", "Numara", "Raqam"), FontSize = 13 };
             Use(a, TextBlock.ForegroundProperty, "BrushTextSoft");
-            var b = new TextBlock { Text = shownNumber, FontSize = 14, FontWeight = FontWeight.SemiBold, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+            var b = new ThemedText("NurFontBody") { Text = shownNumber, FontWeight = FontWeight.SemiBold, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
             b.Classes.Add("num");
             Use(b, TextBlock.ForegroundProperty, "BrushText");
             ToolTip.SetTip(b, PurchaseNumberUi.CopyHint);
@@ -544,7 +545,7 @@ public sealed class PurchaseReceiptDialog : Window
                 context is null ? null : r.Lines.Select((l, i) => (l, i)).Where(x => string.Equals(x.l.ProductId, context.HighlightProductId, StringComparison.OrdinalIgnoreCase)).Select(x => x.i).ToHashSet()));
         else
             panel.Children.Add(SectionCards.Empty(this, T("Позиции не загрузились — проверьте связь.", "Позициялар жүктөлгөн жок — байланышты текшериңиз.", "Items didn't load — check the connection.", "Kalemler yüklenmedi — bağlantıyı kontrol edin.", "Pozitsiyalar yuklanmadi — aloqani tekshiring.")));
-        var message = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var message = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Use(message, TextBlock.ForegroundProperty, "BrushTextSoft");
         panel.Children.Add(message);
         // 2026-10-30: исходный файл накладной (копия, которую касса оставила при загрузке накладной) — открыть; нет — честно сказать.
@@ -653,12 +654,12 @@ public sealed class PurchaseOrderDialog : Window
         var (state, bg, fg) = PurchasesWindow.OrderState(o);
         var stateRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         stateRow.Children.Add(SectionCards.Pill(this, state, bg, fg));
-        var when = new TextBlock
+        var when = new ThemedText("NurFontCaption")
         {
             Text = T($"создан {o.CreatedAt:dd.MM.yyyy HH:mm}", $"түзүлдү {o.CreatedAt:dd.MM.yyyy HH:mm}", $"created {o.CreatedAt:dd.MM.yyyy HH:mm}", $"oluşturuldu {o.CreatedAt:dd.MM.yyyy HH:mm}", $"yaratildi {o.CreatedAt:dd.MM.yyyy HH:mm}")
                    + (o.SentAt is { } sent ? T($" · отправлен {sent:dd.MM.yyyy}", $" · жөнөтүлдү {sent:dd.MM.yyyy}", $" · sent {sent:dd.MM.yyyy}", $" · gönderildi {sent:dd.MM.yyyy}", $" · yuborildi {sent:dd.MM.yyyy}") : "")
                    + (o.Author.Length > 0 ? " · " + o.Author : ""),
-            FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         Use(when, TextBlock.ForegroundProperty, "BrushTextSoft");
         stateRow.Children.Add(when);
@@ -674,7 +675,7 @@ public sealed class PurchaseOrderDialog : Window
             Use(note, TextBlock.ForegroundProperty, "BrushTextSoft");
             panel.Children.Add(note);
         }
-        var message = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var message = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Use(message, TextBlock.ForegroundProperty, "BrushTextSoft");
         panel.Children.Add(message);
 

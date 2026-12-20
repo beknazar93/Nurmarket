@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.AddStockQuantityDialog"
@@ -44,7 +44,7 @@
                        Margin="0,0,0,8"/>
 
             <TextBox Classes="digits" x:Name="QuantityBox"
-                     Height="48" FontSize="20" FontWeight="Bold"
+                     Height="48" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                      CornerRadius="{DynamicResource SettingsButtonRadius}"
                      VerticalContentAlignment="Center"
                      Background="{DynamicResource BrushInput}"
@@ -53,7 +53,7 @@
 
             <TextBlock x:Name="ErrorText"
                        Foreground="{DynamicResource BrushDanger}"
-                       FontSize="12.5" TextWrapping="Wrap"
+                       FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                        IsVisible="False"/>
         </StackPanel>
     </dlg:ModalShell>

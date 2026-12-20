@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
@@ -23,7 +24,7 @@ public sealed class ReceivingRepeatQtyDialog : Window
     private readonly bool _fractional;
     private readonly TextBox _box;
     private readonly Button _ok;
-    private readonly TextBlock _error = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private bool _closed;
     private bool _restoring;
     private string _prevText = "";
@@ -50,7 +51,7 @@ public sealed class ReceivingRepeatQtyDialog : Window
         Bind(BackgroundProperty, this.GetResourceObservable("DialogWindowBackground"));
         Bind(TransparencyLevelHintProperty, this.GetResourceObservable("DialogTransparencyHint"));
 
-        var message = new TextBlock { Text = ReceivingRepeatScan.Message(line), FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var message = new ThemedText("NurFontBody") { Text = ReceivingRepeatScan.Message(line), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         message.Bind(TextBlock.ForegroundProperty, message.GetResourceObservable("BrushText"));
 
         var start = initial > 0 ? ReceivingRepeatScan.Format(initial) : "1";
@@ -65,7 +66,7 @@ public sealed class ReceivingRepeatQtyDialog : Window
         _prevText = _stableText = start;
         _box.TextChanged += (_, _) => OnTextChanged();
 
-        var unit = new TextBlock { Text = ReceivingRepeatScan.UnitLabel(line), FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
+        var unit = new ThemedText("NurFontSubtitle") { Text = ReceivingRepeatScan.UnitLabel(line), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
         unit.Bind(TextBlock.ForegroundProperty, unit.GetResourceObservable("BrushTextSoft"));
         var minus = Step("RepeatQtyMinus", "−", T("Меньше", "Азыраак", "Less", "Daha az", "Kamroq"), -ReceivingRepeatScan.Step(_fractional));
         var plus = Step("RepeatQtyPlus", "+", T("Больше", "Көбүрөөк", "More", "Daha çok", "Ko'proq"), ReceivingRepeatScan.Step(_fractional));

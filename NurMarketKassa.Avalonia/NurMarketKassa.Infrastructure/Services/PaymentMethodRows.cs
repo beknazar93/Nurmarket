@@ -10,17 +10,17 @@ public static class PaymentMethodRows
     /// и «продано в долг целиком» (= cards.credit_sales_total, в выручку не входит). Пока строк «debt» больше одной,
     /// убираем ту, что равна credit_sales_total (одну) — иначе «Способы оплаты» показывают «В долг» дважды и итог больше выручки.
     /// Одна строка «debt» не трогается.</summary>
-    public static List<(string Method, double Count, double Total)> DropCreditSalesDuplicate(
-        List<(string Method, double Count, double Total)> methods, double creditSalesTotal)
+    public static List<(string Method, decimal Count, decimal Total)> DropCreditSalesDuplicate(
+        List<(string Method, decimal Count, decimal Total)> methods, decimal creditSalesTotal) // 2026-12-19: decimal вместо double (аудит владельца)
     {
         static bool IsDebt(string? m) => string.Equals(m?.Trim(), "debt", StringComparison.OrdinalIgnoreCase);
         if (creditSalesTotal <= 0 || methods.Count(m => IsDebt(m.Method)) < 2)
             return methods;
         // последняя подходящая: сервер ставит строку «в долг целиком» после остальных способов
-        var idx = methods.FindLastIndex(m => IsDebt(m.Method) && Math.Abs(m.Total - creditSalesTotal) < 0.005);
+        var idx = methods.FindLastIndex(m => IsDebt(m.Method) && Math.Abs(m.Total - creditSalesTotal) < 0.005m);
         if (idx < 0)
             return methods;
-        var copy = new List<(string Method, double Count, double Total)>(methods);
+        var copy = new List<(string Method, decimal Count, decimal Total)>(methods);
         copy.RemoveAt(idx);
         return copy;
     }
@@ -28,11 +28,11 @@ public static class PaymentMethodRows
     /// <summary>2026-11-29 (сервер принимает способы «card» и «qr» и присылает их отдельными строками; владелец: «В безнал входит оплата по QR и переводом — не разделяй!»):
     /// строки card, qr и transfer — одной строкой «transfer» (число чеков и суммы складываются, место — первой из них); банки и прочие способы не трогаются.
     /// Сумма всех строк не меняется.</summary>
-    public static List<(string Method, double Count, double Total)> MergeCardQrTransfer(List<(string Method, double Count, double Total)> methods)
+    public static List<(string Method, decimal Count, decimal Total)> MergeCardQrTransfer(List<(string Method, decimal Count, decimal Total)> methods)
     {
         if (methods.Count(m => NurMarketKassa.Core.Application.PaymentMethodKinds.IsCardQrOrTransfer(m.Method)) < 2)
             return methods;
-        var result = new List<(string Method, double Count, double Total)>();
+        var result = new List<(string Method, decimal Count, decimal Total)>();
         var at = -1;
         foreach (var m in methods)
         {

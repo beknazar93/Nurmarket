@@ -28,7 +28,7 @@
 - AnyDesk убран из кассы 16.10.2026 — удалённая помощь только своя: касса `Services/RemoteSupport/RemoteSupportHost.cs` → сервер `NurRemoteSupport/` (по умолчанию `wss://support.nurcrm.kg/ws/host`, для проверки — `%LOCALAPPDATA%\NurMarketKassa\remote-relay.txt`).
 - Выпуск: AI_HANDOFF.md 4.3; команды `tools/...` запускать из корня репозитория; `tools/release/gh_release.py` — release / resume / update / push / check (нужен `token.txt` в корне).
 - Установка на этот ПК: `powershell -ExecutionPolicy Bypass -File tools/qa/deploy_both.ps1`.
-- Памяти ПК 7,8 ГБ: при OutOfMemory в XAML — `dotnet build-server shutdown` и повтор.
+- Памяти ПК 16 ГБ (с 20.12.2026; было 7,8), подкачка 21 ГБ: при OutOfMemory в XAML — `dotnet build-server shutdown` и повтор.
 
 ## Состояние
 - Последний выпуск 1.17.58 (11.10.2026). Что сделано/осталось по аудиту 15.10 — память проекта (`audit-2026-10-15-fixes`) и `git status`.

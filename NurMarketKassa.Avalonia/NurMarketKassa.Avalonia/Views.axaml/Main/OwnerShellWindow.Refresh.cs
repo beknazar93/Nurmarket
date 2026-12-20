@@ -576,14 +576,11 @@ public partial class OwnerShellWindow
         return day >= from.Date && day <= to.Date;
     }
 
-    private static double NodeNum(JsonNode? node)
-    {
-        if (node is not JsonValue v)
-            return 0;
-        if (v.TryGetValue<double>(out var d))
-            return d;
-        return v.TryGetValue<string>(out var s) && double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var p) ? p : 0;
-    }
+    /// <summary>2026-12-19: decimal вместо double — сложение с продажами касс по локальной сети без ошибок округления.</summary>
+    private static decimal NodeNum(JsonNode? node) => NurMarketKassa.Services.OwnerJsonMoney.NodeNum(node);
+
+    /// <summary>Продажа кассы приходит по сети как double — в деньги переводим сразу (OwnerJsonMoney.FromDouble).</summary>
+    private static decimal LanMoney(double value) => NurMarketKassa.Services.OwnerJsonMoney.FromDouble(value);
 
     private static JsonObject Obj(JsonObject parent, string name)
     {
@@ -611,11 +608,11 @@ public partial class OwnerShellWindow
             : new JsonObject();
 
         var cards = Obj(root, "cards");
-        var revenue = NodeNum(cards["revenue"]) + sales.Sum(s => s.Sale.Total);
+        var revenue = NodeNum(cards["revenue"]) + sales.Sum(s => LanMoney(s.Sale.Total));
         var checks = NodeNum(cards["transactions"]) + sales.Count;
         cards["revenue"] = revenue;
         cards["transactions"] = checks;
-        cards["avg_check"] = checks > 0 ? revenue / checks : 0;
+        cards["avg_check"] = checks > 0 ? revenue / checks : 0m;
 
         var methods = Arr(Obj(root, "charts"), "payment_methods");
         foreach (var group in sales.GroupBy(s => string.IsNullOrWhiteSpace(s.Sale.PaymentMethod) ? "cash" : s.Sale.PaymentMethod))
@@ -624,11 +621,11 @@ public partial class OwnerShellWindow
                 string.Equals(m["method"]?.ToString(), group.Key, StringComparison.OrdinalIgnoreCase));
             if (row == null)
             {
-                row = new JsonObject { ["method"] = group.Key, ["count"] = 0.0, ["total"] = 0.0 };
+                row = new JsonObject { ["method"] = group.Key, ["count"] = 0m, ["total"] = 0m };
                 methods.Add(row);
             }
             row["count"] = NodeNum(row["count"]) + group.Count();
-            row["total"] = NodeNum(row["total"]) + group.Sum(s => s.Sale.Total);
+            row["total"] = NodeNum(row["total"]) + group.Sum(s => LanMoney(s.Sale.Total));
         }
 
         var top = Arr(Obj(root, "tables"), "top_products");
@@ -637,11 +634,11 @@ public partial class OwnerShellWindow
             var row = top.OfType<JsonObject>().FirstOrDefault(p => string.Equals(p["name"]?.ToString(), group.Key, StringComparison.Ordinal));
             if (row == null)
             {
-                row = new JsonObject { ["name"] = group.Key, ["sold"] = 0.0, ["revenue"] = 0.0 };
+                row = new JsonObject { ["name"] = group.Key, ["sold"] = 0m, ["revenue"] = 0m };
                 top.Add(row);
             }
-            row["sold"] = NodeNum(row["sold"]) + group.Sum(i => i.Qty);
-            row["revenue"] = NodeNum(row["revenue"]) + group.Sum(i => i.LineTotal);
+            row["sold"] = NodeNum(row["sold"]) + group.Sum(i => LanMoney(i.Qty));
+            row["revenue"] = NodeNum(row["revenue"]) + group.Sum(i => LanMoney(i.LineTotal));
         }
 
         return JsonSerializer.SerializeToElement(root);
@@ -660,10 +657,10 @@ public partial class OwnerShellWindow
             var point = points.OfType<JsonObject>().FirstOrDefault(p => p["date"]?.ToString() == date);
             if (point == null)
             {
-                point = new JsonObject { ["date"] = date, ["value"] = 0.0 };
+                point = new JsonObject { ["date"] = date, ["value"] = 0m };
                 points.Add(point);
             }
-            point["value"] = NodeNum(point["value"]) + group.Sum(s => s.Sale.Total);
+            point["value"] = NodeNum(point["value"]) + group.Sum(s => LanMoney(s.Sale.Total));
         }
 
         return JsonSerializer.SerializeToElement(root);
@@ -679,7 +676,7 @@ public partial class OwnerShellWindow
         {
             ["status"] = "paid",
             ["payment_method"] = s.Sale.PaymentMethod,
-            ["total"] = s.Sale.Total,
+            ["total"] = LanMoney(s.Sale.Total),
             ["created_at"] = s.Sale.CreatedAtUtc.ToString("o", CultureInfo.InvariantCulture),
             ["first_item_name"] = s.Sale.Items.FirstOrDefault()?.Name ?? "",
             // Для «+ ещё N» в «Последних продажах» (2026-09-28): состав чека кассы уже известен.
@@ -697,18 +694,18 @@ public partial class OwnerShellWindow
 
         var prev = _compareCards;
         var hint = CompareHint();
-        double? prevRevenue = prev is { } p1 ? Num(p1, "revenue") : null;
-        double? prevChecks = prev is { } p2 ? Num(p2, "transactions") : null;
-        double? prevAvg = prev is { } p3 ? Num(p3, "avg_check") : null;
-        double? prevProfit = prev is { } p4 ? Num(p4, "gross_profit") : null;
+        decimal? prevRevenue = prev is { } p1 ? Num(p1, "revenue") : null;
+        decimal? prevChecks = prev is { } p2 ? Num(p2, "transactions") : null;
+        decimal? prevAvg = prev is { } p3 ? Num(p3, "avg_check") : null;
+        decimal? prevProfit = prev is { } p4 ? Num(p4, "gross_profit") : null;
         // 2026-10-06: «Сегодня» — со вчера до того же часа, а не с целым вчерашним днём (OwnerShellWindow.SameTime.cs).
         var sameTime = false;
         if (prev != null && !_compareYear && YesterdayShareNow() is { } share)
         {
-            prevRevenue *= share.Revenue;
-            prevChecks *= share.Checks;
+            prevRevenue *= (decimal)share.Revenue; // 2026-12-19: доля вчерашнего дня — коэффициент (double), деньги остаются decimal
+            prevChecks *= (decimal)share.Checks;
             prevAvg = prevChecks is > 0 ? prevRevenue / prevChecks : null;
-            prevProfit *= share.Revenue;
+            prevProfit *= (decimal)share.Revenue;
             hint = Tr.T("к вчера на это время", "кечээки ушул убакытка карата", "vs yesterday at this time", "dünün aynı saatine göre", "kechaning shu vaqtiga nisbatan");
             sameTime = true;
         }
@@ -734,7 +731,7 @@ public partial class OwnerShellWindow
         SetDelta(AvgDelta, Num(cards, "avg_check"), prevAvg, hint, noneBefore);
 
         SetMoney(ProfitValue, Num(cards, "gross_profit"));
-        var margin = Num(cards, "margin_percent");
+        var margin = (double)Num(cards, "margin_percent"); // 2026-12-19: процент — не деньги, double
         _lastMargin = margin;
         // 2026-10-18, этап О1: маржа — в названии («Валовая прибыль · 21,2 %», макет Owner), а строка под числом —
         // сравнение, как у остальных показателей (раньше при марже сравнения у прибыли не было).
@@ -772,7 +769,7 @@ public partial class OwnerShellWindow
     }
 
     /// <summary>Сумма крупно, «сом» мелко и приглушённо. 2026-10-18, этап О1: без копеек (точная сумма — в «Продажах»).</summary>
-    private void SetMoney(TextBlock target, double value)
+    private void SetMoney(TextBlock target, decimal value)
     {
         var currency = new Run(" " + Som()) { FontSize = 17, FontWeight = FontWeight.Medium };
         UseRunBrush(currency, "BrushTextSoft", target);
@@ -782,7 +779,7 @@ public partial class OwnerShellWindow
 
     /// <summary>2026-10-18, этап О1: строка сравнения «▲ 10 % к вчера на это время (3 900)» — стрелка и процент красным/зелёным,
     /// остальное серым; прошлое значение — в скобках. Нет прошлого периода — «—»; в нём не было продаж — noneBefore.</summary>
-    private void SetDelta(TextBlock line, double current, double? previous, string hintText, string? noneBefore)
+    private void SetDelta(TextBlock line, decimal current, decimal? previous, string hintText, string? noneBefore)
     {
         line.Inlines = null;
         if (_runBrushSubs.Remove(line, out var oldSub))
@@ -795,10 +792,10 @@ public partial class OwnerShellWindow
 
         var change = (current - prev) / prev * 100;
         var abs = Math.Abs(change);
-        var flat = abs < 0.5;
+        var flat = abs < 0.5m;
         var up = change > 0;
         var number = abs >= 100 ? abs.ToString("0", CultureInfo.InvariantCulture) : abs.ToString("0.#", UiCulture);
-        var head = new Run((flat ? "" : up ? "▲ " : "▼ ") + Percent(flat ? 0 : abs, flat ? "0" : number)) { FontWeight = FontWeight.SemiBold };
+        var head = new Run((flat ? "" : up ? "▲ " : "▼ ") + Percent(flat ? 0 : (double)abs, flat ? "0" : number)) { FontWeight = FontWeight.SemiBold };
         UseRunBrush(head, flat ? "BrushText" : up ? "BrushSuccess" : "BrushDanger", line);
         line.Text = null;
         line.Inlines = new InlineCollection { head, new Run($" {hintText} ({Whole(prev)})") };
@@ -812,7 +809,7 @@ public partial class OwnerShellWindow
     }
 
     /// <summary>Сумма без копеек: 4 300.</summary>
-    private static string Whole(double value)
+    private static string Whole(decimal value)
     {
         var r = Math.Round(value);
         if (r == 0)

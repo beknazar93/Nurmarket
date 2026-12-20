@@ -31,6 +31,8 @@ String paidToolName(BuildContext c, PaidTool t) => switch (t) {
   PaidTool.menuAbc => c.t5('ABC-анализ', 'ABC-талдоо', 'ABC-tahlil', 'ABC analysis', 'ABC analizi'),
   PaidTool.menuSalary => c.t5('Зарплата и табель', 'Айлык жана табель', 'Maosh va tabel', 'Payroll and timesheet', 'Maaş ve çizelge'),
   PaidTool.employees => c.t5('Сотрудники и доступы', 'Кызматкерлер жана жеткиликтүүлүк', 'Xodimlar va ruxsatlar', 'Staff and access', 'Personel ve erişim'),
+  PaidTool.menuShowcase => c.t5('Заказы с сайта', 'Сайттан заказдар', 'Saytdan buyurtmalar', 'Website orders', 'Siteden siparişler'), // 2026-12-19
+  PaidTool.customerDisplay => c.t5('Экран покупателя', 'Сатып алуучунун экраны', 'Xaridor ekrani', 'Customer display', 'Müşteri ekranı'), // 2026-12-19
 };
 
 String _priceLine(BuildContext c, double? price) {

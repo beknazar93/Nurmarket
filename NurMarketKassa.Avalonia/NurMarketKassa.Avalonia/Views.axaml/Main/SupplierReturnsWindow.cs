@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -63,14 +64,14 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
 
         _title.Text = Title;
         Use(_title, TextBlock.ForegroundProperty, "BrushText");
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = T("Брак, излишек, ошибка поставки — товар уходит поставщику, остаток на складе уменьшается, деньги — в кассу или в счёт долга поставщику. Возвраты общие с сайтом NurCRM.",
                 "Бузук, ашыкча, жеткирүүдөгү ката — товар жеткирүүчүгө кетет, кампадагы калдык азаят, акча — кассага же жеткирүүчүнүн карызынын эсебине. Кайтаруулар NurCRM сайты менен жалпы.",
                 "Defects, surplus, wrong deliveries — goods go back to the supplier, stock goes down, money goes to the till or against the debt to the supplier. Returns are shared with the NurCRM website.",
                 "Kusur, fazlalık, yanlış teslimat — ürün tedarikçiye gider, stok azalır, para kasaya ya da tedarikçi borcuna sayılır. İadeler NurCRM sitesiyle ortaktır.",
                 "Brak, ortiqcha, yetkazishdagi xato — mahsulot yetkazib beruvchiga qaytadi, ombordagi qoldiq kamayadi, pul — kassaga yoki yetkazib beruvchi qarzi hisobiga. Qaytarishlar NurCRM sayti bilan umumiy."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12),
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
 
@@ -364,7 +365,7 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
         }
         who.Children.Add(nameRow);
         DateTime.TryParse(Str(row, "created_at"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var at);
-        var meta = new TextBlock
+        var meta = new ThemedText("NurFontCaption")
         {
             Text = string.Join(" · ", new[]
             {
@@ -373,13 +374,13 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
                 CompensationName(Str(row, "compensation") is { Length: > 0 } comp ? comp : Str(row, "compensation_type")),
                 Str(row, "created_by_name"),
             }.Where(x => x.Length > 0)),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         Use(meta, TextBlock.ForegroundProperty, "BrushTextSoft");
         who.Children.Add(meta);
         if (Str(row, "comment") is { Length: > 0 } comment)
         {
-            var note = new TextBlock { Text = "«" + comment + "»", FontSize = 12.5, TextWrapping = TextWrapping.Wrap, FontStyle = FontStyle.Italic };
+            var note = new ThemedText("NurFontCaption") { Text = "«" + comment + "»", TextWrapping = TextWrapping.Wrap, FontStyle = FontStyle.Italic };
             Use(note, TextBlock.ForegroundProperty, "BrushTextSoft");
             who.Children.Add(note);
         }
@@ -475,11 +476,11 @@ public sealed class SupplierReturnDialog : Window
     private readonly StackPanel _compChips = new() { Spacing = 6 };
     private readonly StackPanel _lines = new() { Spacing = 6 };
     private readonly TextBox _comment = new() { MinHeight = 44, Watermark = T("Комментарий (необязательно)", "Комментарий (милдеттүү эмес)", "Comment (optional)", "Yorum (isteğe bağlı)", "Izoh (ixtiyoriy)") };
-    private readonly TextBlock _total = new() { FontSize = 16, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _total = new ThemedText("NurFontSubtitle") { FontWeight = FontWeight.Bold };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     // 2026-11-20 («при создании накладных штрихкоды тоже добавь»): поле скана — сканер находит строку возврата и прибавляет 1 к количеству (не больше «можно вернуть»).
     private readonly TextBox _scan = new() { MinHeight = 44, MaxLength = InvoiceBarcodeRules.MaxLength, Tag = "ret-scan" };
-    private readonly TextBlock _scanNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _scanNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private StackPanel? _scanBox;
     private readonly Button _save;
     private readonly Button _cancel;
@@ -507,8 +508,8 @@ public sealed class SupplierReturnDialog : Window
     private bool _compPicked;
     private int _debtToken;
     private string? _debtNoteBrush;
-    private readonly TextBlock _debtNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _debtResult = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _debtNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _debtResult = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private Panel? _cashboxPanel;
     // 2026-10-22 (закупки как в вебе): «Вернуть» в строке «Истории закупок» — окно сразу с этим поставщиком и приходом.
     private string? _preSupplierId;

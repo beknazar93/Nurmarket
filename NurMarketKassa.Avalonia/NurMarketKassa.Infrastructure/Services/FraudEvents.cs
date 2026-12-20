@@ -29,7 +29,28 @@ public static class FraudKinds
     /// <summary>2026-12-03: кассир изменил цену товара в чеке. Subject — товар, Value — цена была, Amount — стала.</summary>
     public const string PriceChange = "price_change";
 
-    public static readonly string[] All = { Removal, RemovalMany, Return, ReturnNoReceipt, Discount, BelowCost, Shortage, PinOk, PinDenied, Irregular, ProtectionOff, RevisionNoPin, PriceChange };
+    // 2026-12-18 (ТЗ «ИИ-контроль кассы», п. 3.1): новые правила модуля «ИИ-контроль кассы». Пишутся только при подключённом модуле (AiCashControlFeature).
+    /// <summary>Чек оплачен и отменён (закрыт без отправки на сервер): деньги взяты, продажи нет. Receipt — номер/метка чека.</summary>
+    public const string VoidAfterPay = "void_after_pay";
+    /// <summary>Возврат через N минут после продажи. Value — минут прошло, Amount — сумма возврата.</summary>
+    public const string ReturnSoon = "return_soon";
+    /// <summary>Возврат наличными по чеку, оплаченному картой/QR. Amount — сумма наличных.</summary>
+    public const string ReturnCashForCard = "return_cash_for_card";
+    /// <summary>Ящик открыт без продажи больше N раз за смену. Value — сколько раз.</summary>
+    public const string DrawerNoSale = "drawer_no_sale";
+    /// <summary>Ручных цен за смену больше N. Value — сколько.</summary>
+    public const string ManualPriceOften = "manual_price_often";
+    /// <summary>Скидки/бонусы одному клиенту больше N раз за неделю у одного кассира. Value — сколько, GroupKey — клиент (хэш, имя не хранится).</summary>
+    public const string SameClientDiscount = "same_client_discount";
+    /// <summary>Продажа вне рабочих часов магазина (часы — в настройке).</summary>
+    public const string OffHoursSale = "off_hours_sale";
+    /// <summary>Продажа под чужим входом (acting_employee) — только информация, баллов нет. Источник появится вместе с входом «за другого» (сервер).</summary>
+    public const string ActingLogin = "acting_login";
+    /// <summary>Наличные в ящике не сошлись N смен подряд. Value — серия, Amount — расхождение последней смены.</summary>
+    public const string CashMismatch = "cash_mismatch";
+
+    public static readonly string[] All = { Removal, RemovalMany, Return, ReturnNoReceipt, Discount, BelowCost, Shortage, PinOk, PinDenied, Irregular, ProtectionOff, RevisionNoPin, PriceChange,
+        VoidAfterPay, ReturnSoon, ReturnCashForCard, DrawerNoSale, ManualPriceOften, SameClientDiscount, OffHoursSale, ActingLogin, CashMismatch };
 
     /// <summary>Баллы подозрительности за одно событие. Подтверждённое PIN-ом (pin_ok) баллов не даёт: старший всё видел.</summary>
     public static int Weight(string kind) => kind switch
@@ -46,8 +67,19 @@ public static class FraudKinds
         ProtectionOff => 3,
         RevisionNoPin => 3,
         PriceChange => 1,
-        _ => 0,
+        VoidAfterPay => 4,
+        ReturnSoon => 3,
+        ReturnCashForCard => 4,
+        DrawerNoSale => 2,
+        ManualPriceOften => 2,
+        SameClientDiscount => 2,
+        OffHoursSale => 2,
+        CashMismatch => 4,
+        _ => 0, // ActingLogin — информация, без баллов
     };
+
+    /// <summary>2026-12-18: виды, которые пишет только модуль «ИИ-контроль кассы» (базовый контроль без модуля их не знает).</summary>
+    public static bool IsModuleKind(string kind) => kind is VoidAfterPay or ReturnSoon or ReturnCashForCard or DrawerNoSale or ManualPriceOften or SameClientDiscount or OffHoursSale or ActingLogin or CashMismatch;
 }
 
 /// <summary>Одно подозрительное (или подтверждённое PIN-ом) действие. Текст не хранится — строится на языке программы из полей (<see cref="FraudText"/>).</summary>
@@ -73,6 +105,15 @@ public sealed class FraudEvent
     public string? SaleId { get; set; }
 
     public string? Note { get; set; }
+
+    /// <summary>2026-12-18: номер чека для показа («№1182»), если известен; чек открывается по <see cref="SaleId"/>.</summary>
+    public string? Receipt { get; set; }
+
+    /// <summary>2026-12-18: все чеки отклонения (кнопка «Открыть чеки»): у события «скидки одному клиенту» их несколько.</summary>
+    public List<string>? SaleIds { get; set; }
+
+    /// <summary>2026-12-18: ключ группировки (клиент — только хэш, имя и телефон покупателя в журнал и в ИИ не попадают).</summary>
+    public string? GroupKey { get; set; }
 }
 
 /// <summary>Строка таблицы «балл кассира за неделю».</summary>
@@ -200,6 +241,11 @@ public static class FraudAnalyzer
 
     public static bool IsShortageSuspicious(double shortage, FraudRules r) => r.Shortage && shortage > 0 && shortage >= r.ShortageAmount;
 
+    /// <summary>2026-12-18: единый ключ кассира для сравнений и счётчиков (как в <see cref="Score"/>: без пробелов по краям, регистр не важен). Пусто — «—».</summary>
+    public static string CashierKey(string? cashier) => string.IsNullOrWhiteSpace(cashier) ? "—" : cashier.Trim();
+
+    public static bool SameCashier(string? a, string? b) => string.Equals(CashierKey(a), CashierKey(b), StringComparison.CurrentCultureIgnoreCase);
+
     /// <summary>Процент скидки по введённым данным окна скидки. mode: "percent" — значение уже в процентах; иначе сумма в сомах от базы.</summary>
     public static double DiscountPercentOf(string? mode, double value, double baseAmount)
     {
@@ -306,6 +352,15 @@ public static class FraudText
         FraudKinds.PriceChange => Tr.T("Изменена цена в чеке", "Чектеги баа өзгөртүлдү", "Price changed on a receipt", "Fişte fiyat değiştirildi", "Chekda narx o'zgartirildi"),
         FraudKinds.Irregular => Tr.T("Некорректный чек", "Туура эмес чек", "Irregular receipt", "Düzensiz fiş", "Noto'g'ri chek"),
         FraudKinds.ProtectionOff => Tr.T("Защита выключена", "Коргоо өчүрүлдү", "Protection switched off", "Koruma kapatıldı", "Himoya o'chirildi"),
+        FraudKinds.VoidAfterPay => Tr.T("Чек отменён после оплаты", "Чек төлөмдөн кийин жокко чыгарылды", "Receipt cancelled after payment", "Fiş ödemeden sonra iptal edildi", "Chek to'lovdan keyin bekor qilindi"),
+        FraudKinds.ReturnSoon => Tr.T("Возврат сразу после продажи", "Сатуудан дароо кийин кайтаруу", "Return right after the sale", "Satıştan hemen sonra iade", "Sotuvdan so'ng darhol qaytarish"),
+        FraudKinds.ReturnCashForCard => Tr.T("Возврат наличными по чеку с оплатой картой", "Карта менен төлөнгөн чек боюнча накталай кайтаруу", "Cash refund on a card-paid receipt", "Kartla ödenen fişe nakit iade", "Karta bilan to'langan chek bo'yicha naqd qaytarish"),
+        FraudKinds.DrawerNoSale => Tr.T("Ящик открыт без продажи", "Кутуча сатуусуз ачылды", "Drawer opened without a sale", "Çekmece satışsız açıldı", "Tortma sotuvsiz ochildi"),
+        FraudKinds.ManualPriceOften => Tr.T("Много ручных цен за смену", "Сменада кол менен коюлган баа көп", "Many manual prices in a shift", "Vardiyada çok elle fiyat", "Smenada qo'lda narxlar ko'p"),
+        FraudKinds.SameClientDiscount => Tr.T("Скидки одному клиенту", "Бир кардарга арзандатуулар", "Discounts to the same customer", "Aynı müşteriye indirimler", "Bitta mijozga chegirmalar"),
+        FraudKinds.OffHoursSale => Tr.T("Продажа вне рабочего времени", "Иш убактысынан тышкары сатуу", "Sale outside working hours", "Çalışma saatleri dışında satış", "Ish vaqtidan tashqari sotuv"),
+        FraudKinds.ActingLogin => Tr.T("Продажа под чужим входом", "Башка кирүү менен сатуу", "Sale under another login", "Başkasının girişiyle satış", "Boshqa kirish ostida sotuv"),
+        FraudKinds.CashMismatch => Tr.T("Наличные в ящике не сходятся", "Кутудагы накталай дал келбейт", "Cash in the drawer does not match", "Çekmecedeki nakit tutmuyor", "Tortmadagi naqd pul mos kelmaydi"),
         FraudKinds.RevisionNoPin => Tr.T("Ревизия без проверки PIN (нет связи)", "PIN текшерилбей ревизия (байланыш жок)", "Stocktake without a PIN check (offline)", "PIN doğrulanmadan sayım (bağlantı yok)", "PIN tekshirilmagan inventarizatsiya (aloqa yo'q)"),
         _ => kind,
     };
@@ -364,6 +419,34 @@ public static class FraudText
                 return who + Tr.T($"цена в чеке{subj}: было {was}, стало {sum}", $"чектеги баа{subj}: {was} болчу, {sum} болду", $"receipt price{subj}: was {was}, now {sum}",
                     $"fişteki fiyat{subj}: önceki {was}, yeni {sum}", $"chekdagi narx{subj}: avval {was}, endi {sum}") + (string.IsNullOrWhiteSpace(e.Note) ? "" : " (" + e.Note + ")");
             }
+            case FraudKinds.VoidAfterPay:
+            {
+                var rc = string.IsNullOrWhiteSpace(e.Receipt) ? "" : " " + e.Receipt!.Trim();
+                var amt = e.Amount > 0 ? " " + sum : "";
+                return who + Tr.T($"чек{rc}{amt} отменён после оплаты", $"чек{rc}{amt} төлөмдөн кийин жокко чыгарылды", $"receipt{rc}{amt} cancelled after payment", $"fiş{rc}{amt} ödemeden sonra iptal edildi", $"chek{rc}{amt} to'lovdan keyin bekor qilindi");
+            }
+            case FraudKinds.ReturnSoon:
+                return who + Tr.T($"возврат {sum} через {e.Value:0} мин после продажи{subj}", $"сатуудан {e.Value:0} мүнөттөн кийин кайтаруу {sum}{subj}", $"return of {sum} {e.Value:0} min after the sale{subj}",
+                    $"satıştan {e.Value:0} dk sonra {sum} iade{subj}", $"sotuvdan {e.Value:0} daqiqa o'tib {sum} qaytarish{subj}");
+            case FraudKinds.ReturnCashForCard:
+                return who + Tr.T($"возврат наличными {sum} по чеку, оплаченному картой{subj}", $"карта менен төлөнгөн чек боюнча накталай кайтаруу {sum}{subj}", $"cash refund of {sum} on a card-paid receipt{subj}",
+                    $"kartla ödenen fişe {sum} nakit iade{subj}", $"karta bilan to'langan chek bo'yicha {sum} naqd qaytarish{subj}");
+            case FraudKinds.DrawerNoSale:
+                return who + Tr.T($"ящик открыт без продажи за смену: {e.Value:0} раз", $"сменада кутуча сатуусуз {e.Value:0} жолу ачылды", $"drawer opened without a sale in the shift: {e.Value:0} times",
+                    $"vardiyada çekmece satışsız {e.Value:0} kez açıldı", $"smenada tortma sotuvsiz {e.Value:0} marta ochildi");
+            case FraudKinds.ManualPriceOften:
+                return who + Tr.T($"ручных цен за смену: {e.Value:0}", $"сменада кол менен коюлган баа: {e.Value:0}", $"manual prices in the shift: {e.Value:0}", $"vardiyada elle fiyat: {e.Value:0}", $"smenada qo'lda narx: {e.Value:0}");
+            case FraudKinds.SameClientDiscount:
+                return who + Tr.T($"скидки одному клиенту за неделю: {e.Value:0} раз (на {sum})", $"бир кардарга жумада арзандатуу: {e.Value:0} жолу ({sum})", $"discounts to one customer in a week: {e.Value:0} times ({sum})",
+                    $"bir müşteriye haftada indirim: {e.Value:0} kez ({sum})", $"bitta mijozga haftada chegirma: {e.Value:0} marta ({sum})");
+            case FraudKinds.OffHoursSale:
+                return who + Tr.T($"продажа вне рабочего времени{(e.Amount > 0 ? " на " + sum : "")}", $"иш убактысынан тышкары сатуу{(e.Amount > 0 ? ": " + sum : "")}", $"sale outside working hours{(e.Amount > 0 ? ": " + sum : "")}",
+                    $"çalışma saatleri dışında satış{(e.Amount > 0 ? ": " + sum : "")}", $"ish vaqtidan tashqari sotuv{(e.Amount > 0 ? ": " + sum : "")}");
+            case FraudKinds.ActingLogin:
+                return who + Tr.T("продажа под чужим входом", "башка кирүү менен сатуу", "sale under another login", "başkasının girişiyle satış", "boshqa kirish ostida sotuv");
+            case FraudKinds.CashMismatch:
+                return who + Tr.T($"наличные не сошлись {e.Value:0} смен подряд (последнее расхождение {sum})", $"накталай {e.Value:0} смена удаа дал келген жок (акыркы айырма {sum})", $"cash did not match {e.Value:0} shifts in a row (last difference {sum})",
+                    $"nakit art arda {e.Value:0} vardiyada tutmadı (son fark {sum})", $"naqd pul ketma-ket {e.Value:0} smenada mos kelmadi (oxirgi farq {sum})");
             case FraudKinds.ProtectionOff:
                 return who + Tr.T($"выключил защиту: {ProtectionName(e.Subject)}", $"коргоону өчүрдү: {ProtectionName(e.Subject)}", $"switched off protection: {ProtectionName(e.Subject)}",
                     $"korumayı kapattı: {ProtectionName(e.Subject)}", $"himoyani o'chirdi: {ProtectionName(e.Subject)}");

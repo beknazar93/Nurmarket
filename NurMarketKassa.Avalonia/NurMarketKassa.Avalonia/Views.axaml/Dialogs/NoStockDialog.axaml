@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.NoStockDialog"
@@ -41,10 +41,10 @@
 
             <TextBlock x:Name="MessageText"
                        TextWrapping="Wrap"
-                       FontSize="14" Foreground="{DynamicResource BrushTextSoft}"/>
+                       FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushTextSoft}"/>
 
             <TextBlock x:Name="AvailableText"
-                       FontSize="14" TextWrapping="Wrap"
+                       FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"
                        FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}"/>
 
             <Button x:Name="BtnAlternatives"

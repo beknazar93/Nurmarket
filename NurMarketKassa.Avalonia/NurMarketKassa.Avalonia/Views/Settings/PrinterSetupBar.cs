@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.PrinterSetup;
 
@@ -35,7 +36,7 @@ public sealed class PrinterSetupBar : StackPanel
         Margin = new Thickness(0, 4, 0, 4);
         IsVisible = !OperatingSystem.IsAndroid();
 
-        _hintText = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        _hintText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
         _hintText.Bind(TextBlock.ForegroundProperty, _hintText.GetResourceObservable("BrushText"));
         _hint = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 6), Child = _hintText, IsVisible = false };
         _hint.Bind(Border.BackgroundProperty, _hint.GetResourceObservable("BrushWarningSoft"));

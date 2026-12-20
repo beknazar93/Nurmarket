@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Converters;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -51,7 +52,7 @@ public sealed class VariantPickerWindow : Window
     private readonly TextBlock _sizeValue = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom };
     private readonly TextBlock _colorValue = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom };
     private readonly TextBlock _price = new() { FontSize = 30, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _oldPrice = new() { FontSize = 16, TextDecorations = TextDecorations.Strikethrough, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 4, 0, 0) };
+    private readonly TextBlock _oldPrice = new ThemedText("NurFontSubtitle") { TextDecorations = TextDecorations.Strikethrough, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 4, 0, 0) };
     private readonly Border _badge = new() { CornerRadius = new CornerRadius(20), Padding = new Thickness(10, 4), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _stockDot = new() { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _stock = new() { FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center };
@@ -314,10 +315,9 @@ public sealed class VariantPickerWindow : Window
         {
             _oldPrice.Text = _basePrice.ToString("N2", Ru);
             var pct = (int)Math.Round((1 - price / _basePrice) * 100);
-            _badge.Child = new TextBlock
+            _badge.Child = new ThemedText("NurFontCaption")
             {
                 Text = Tr.T($"Скидка −{pct}%", $"Арзандатуу −{pct}%", $"Sale −{pct}%", $"İndirim −{pct}%", $"Chegirma −{pct}%"),
-                FontSize = 12.5,
                 FontWeight = FontWeight.Bold,
             };
             Use((TextBlock)_badge.Child, TextBlock.ForegroundProperty, "BrushDangerOnSoft");

@@ -554,6 +554,7 @@ public partial class ScalesPluWindow : Window
         WebPluButton.IsVisible = KassaNumbering;
         KeysButton.IsVisible = KassaNumbering && !IsShtrikhPc; // 2026-11-06: кнопки экрана РС-200 настраиваются на самих весах
         UpdateEraseSlotsButton(); // 2026-11-21: «Стереть старые ячейки…» — только Rongta напрямую
+        UpdateRongtaEditorButton(); // 2026-12-19: «Редактор весов Rongta (новые весы RLS1100C)» — только Rongta
         ApplyDirectLanVisibility();
         UpdateShtrikhPcExtras(); // 2026-11-06: «Полная выгрузка (с очисткой)» вместо «Листа кнопок» у весов РС-200
         UpdateHeader();
@@ -1401,16 +1402,36 @@ public partial class ScalesPluWindow : Window
         _tmRecordIds.Clear();
         var priceSkipped = new List<string>();
         _tmPriceNote = "";
+        _tmSkipped.Clear(); // 2026-12-20: все не ушедшие товары с причиной — для итога «N из M» и журнала
         // 2026-09-29: закреплённые номера и проверка номеров/кодов — общие со Штрих-ПРИНТ
         // (ScalesPluWindow.PinnedPlu.cs); pluStart — только начало для новых товаров (PluStart).
         var numbers = PinNumbersForSend(selectedIds);
         var (codes, batchProblems) = CheckSendBatch(selectedIds, numbers, maxCode: 9_999_999);
         foreach (var (id, text) in batchProblems)
+        {
             problems.Add($"«{(rowsById.TryGetValue(id, out var r) ? r.Name : id)}»: {text}");
+            _tmSkipped.Add(new ScaleSendReport.Skipped(rowsById.TryGetValue(id, out var sr) ? sr.Name : id, text));
+        }
         foreach (var id in selectedIds)
         {
-            if (!byId.TryGetValue(id, out var product) || batchProblems.ContainsKey(id) || !numbers.TryGetValue(id, out var plu))
+            if (batchProblems.ContainsKey(id))
                 continue;
+            // 2026-12-20 (жалоба клиента «товары не передаются на весы»): товар, которого нет в каталоге кассы, раньше молча выпадал из отправки — теперь он в итоге с причиной.
+            if (!byId.TryGetValue(id, out var product))
+            {
+                var missingName = rowsById.TryGetValue(id, out var mr) ? mr.Name : id;
+                problems.Add($"«{missingName}»: {ScaleSendReport.NotInCatalogReason()}");
+                _tmSkipped.Add(new ScaleSendReport.Skipped(missingName, ScaleSendReport.NotInCatalogReason()));
+                if (mr is not null)
+                    mr.SetStatus("⚠ " + ScaleSendReport.NotInCatalogReason(), RowState.Warning);
+                continue;
+            }
+            if (!numbers.TryGetValue(id, out var plu))
+            {
+                problems.Add($"«{product.Title}»: {ScaleSendReport.NoRoomReason(MaxPlu)}");
+                _tmSkipped.Add(new ScaleSendReport.Skipped(product.Title, ScaleSendReport.NoRoomReason(MaxPlu)));
+                continue;
+            }
 
             var productCode = codes[id];
 
@@ -1431,6 +1452,7 @@ public partial class ScalesPluWindow : Window
                 // не загружаем его, называем в итоге с пределом весов. Номера PLU закреплены, сдвига клавиш нет.
                 var priceText = ScalePriceLimits.DoesNotFitText(record.Price, ScalePriceLimits.DahuaMaxUnits, decimals, TmPriceHint());
                 priceSkipped.Add($"«{product.Title}» (PLU {plu}): {priceText}");
+                _tmSkipped.Add(new ScaleSendReport.Skipped(product.Title, priceText));
                 if (rowsById.TryGetValue(id, out var priceRow))
                     priceRow.SetStatus("⚠ " + priceText, RowState.Warning);
                 continue;
@@ -1438,6 +1460,7 @@ public partial class ScalesPluWindow : Window
             if (problem != DahuaTmPluProblem.None)
             {
                 problems.Add($"«{product.Title}» (PLU {plu}): {TmProblemText(problem)}");
+                _tmSkipped.Add(new ScaleSendReport.Skipped(product.Title, $"PLU {plu}: {TmProblemText(problem)}"));
                 // 2026-09-28: что не так — прямо в строке таблицы.
                 if (rowsById.TryGetValue(id, out var badRow))
                     badRow.SetStatus("⚠ " + TmProblemText(problem), RowState.Warning);
@@ -1455,6 +1478,9 @@ public partial class ScalesPluWindow : Window
 
     /// <summary>2026-11-06: итоговая строка про товары, не загруженные из-за цены выше предела весов (Rongta напрямую / TM-30F).</summary>
     private string _tmPriceNote = "";
+
+    /// <summary>2026-12-20: товары последнего BuildTmRecords, которые не уйдут на весы, и почему (итог «Отправлено N из M», журнал).</summary>
+    private readonly List<ScaleSendReport.Skipped> _tmSkipped = new();
 
     /// <summary>Что менять, когда цена не помещается в 6 цифр поля цены весов «!0V».</summary>
     private static string TmPriceHint() => ScalePriceLimits.FewerDecimalsHint("Price point", "Price point", "Price point", "Price point", "Price point");
@@ -1538,18 +1564,16 @@ public partial class ScalesPluWindow : Window
             pluStart = 1;
 
         var (records, problems, keyMap) = BuildTmRecords(selectedIds, pluStart);
-        if (problems.Count > 0 && !_silent) // 2026-11-13: автоотправка (_silent) пропускает ошибочные строки и отправляет остальные — иначе одна ошибка держала бы все изменения
-        {
-            // Частичную выгрузку не делаем: иначе на весах окажется «половина» списка и сдвиг клавиш.
-            StatusText.Text = Tr.T("Не отправлено — исправьте: ", "Жөнөтүлгөн жок — оңдоңуз: ", "Not sent — fix: ", "Gönderilmedi — düzeltin: ", "Yuborilmadi — tuzating: ")
-                              + string.Join(" · ", problems.Take(3)) + (problems.Count > 3 ? $" (+{problems.Count - 3})" : "");
-            return;
-        }
+        // 2026-12-20 (жалоба клиента на весы Rongta «товары не передаются на весы»): одна ошибочная строка (нет номера, код у чужого товара, PLU вне таблицы)
+        // останавливала ВСЮ ручную отправку, а в окне было видно только «Не отправлено — исправьте» с тремя строками. Номера PLU закреплены за товарами
+        // (2026-09-29), сдвига клавиш больше нет — поэтому исправные товары уходят, а итог говорит «Отправлено N из M» и почему не ушли остальные.
+        var brandLogEarly = rongta ? "Rongta (напрямую)" : "TM-30F (Dahua)";
+        var capacityNote = selectedIds.Count > MaxPlu ? " ⚠ " + ScaleSendReport.CapacityText(selectedIds.Count, MaxPlu) : "";
+        if (_tmSkipped.Count > 0)
+            PosLogger.Log(ScaleSendReport.LogLine(brandLogEarly + ", проверка перед отправкой", selectedIds.Count, records.Count, _tmSkipped), "SCALES");
         if (records.Count == 0)
         {
-            StatusText.Text = _tmPriceNote.Length > 0
-                ? _tmPriceNote
-                : Tr.T("Не удалось собрать данные для выгрузки — обновите каталог.", "Жүктөө үчүн маалыматтарды чогултуу мүмкүн болгон жок — каталогду жаңыртыңыз.", "Could not prepare the data for upload — refresh the catalog.", "Tartıya gönderilecek veriler hazırlanamadı — kataloğu güncelleyin.", "Yuklash uchun ma'lumotlarni to'plab bo'lmadi — katalogni yangilang.");
+            StatusText.Text = ScaleSendReport.Summary(selectedIds.Count, 0, _tmSkipped) + capacityNote;
             return;
         }
 
@@ -1578,6 +1602,7 @@ public partial class ScalesPluWindow : Window
             // 2026-11-12: в журнал явно, что товары переотправлены по кнопке. 2026-11-13: теперь бывает и автоотправка.
             PosLogger.Log($"{brandLog}: товары переотправлены на весы " + (_silent ? "автоматически (изменения каталога)" : "вручную (кнопка «Отправить на весы»)"), "SCALES");
             PosLogger.Log($"{brandLog}: выгрузка PLU {scale.Host}:{scale.Port}: всего {result.Total}, отправлено {result.Sent}, ответов {result.Acknowledged}, без маркера {result.UnframedReplies}, повторов {result.Retries}, ошибка {result.Error} {result.Detail}", "SCALES");
+            PosLogger.Log(ScaleSendReport.LogLine(brandLog, selectedIds.Count, result.Ok ? records.Count : result.Acknowledged + result.UnframedReplies, _tmSkipped), "SCALES"); // 2026-12-20
 
             // Результат по строкам: принятые — ✓, строка, на которой остановились, — ✗, остальные — не отправлены.
             var accepted = result.Ok ? records.Count : result.Acknowledged + result.UnframedReplies;
@@ -1661,11 +1686,14 @@ public partial class ScalesPluWindow : Window
             if (result.Ok)
             {
                 // 2026-09-29: номера закреплены за товарами — «далее по порядку списка» больше не так.
-                StatusText.Text = Tr.T($"Отправлено на весы: {result.Total}. У каждого товара свой постоянный номер PLU — см. колонку PLU. Проверьте товар на весах.",
-                                       $"Таразага жөнөтүлдү: {result.Total}. Ар бир товардын өз туруктуу PLU номери бар — PLU тилкесин караңыз. Товарды таразадан текшериңиз.",
-                                       $"Sent to the scale: {result.Total}. Every product keeps its own fixed PLU number — see the PLU column. Check the item on the scale.",
-                                       $"Tartıya gönderildi: {result.Total}. Her ürünün kendi sabit PLU numarası var — PLU sütununa bakın. Ürünü tartıda kontrol edin.",
-                                       $"Taroziga yuborildi: {result.Total}. Har bir tovarning o‘z doimiy PLU raqami bor — PLU ustuniga qarang. Tovarni tarozida tekshiring.")
+                // 2026-12-20: «Отправлено на весы: N из M» и почему не ушли остальные (ScaleSendReport).
+                StatusText.Text = ScaleSendReport.Summary(selectedIds.Count, result.Total, _tmSkipped)
+                                  + Tr.T(" У каждого товара свой постоянный номер PLU — см. колонку PLU. Проверьте товар на весах.",
+                                       " Ар бир товардын өз туруктуу PLU номери бар — PLU тилкесин караңыз. Товарды таразадан текшериңиз.",
+                                       " Every product keeps its own fixed PLU number — see the PLU column. Check the item on the scale.",
+                                       " Her ürünün kendi sabit PLU numarası var — PLU sütununa bakın. Ürünü tartıda kontrol edin.",
+                                       " Har bir tovarning o‘z doimiy PLU raqami bor — PLU ustuniga qarang. Tovarni tarozida tekshiring.")
+                                  + capacityNote
                                   + (result.UnframedReplies > 0
                                       ? Tr.T($" Внимание: {result.UnframedReplies} ответ(ов) весов не по ожидаемой форме — см. журнал обмена.", $" Көңүл буруңуз: таразанын {result.UnframedReplies} жообу күтүлгөн формада эмес — алмашуу журналын караңыз.", $" Note: {result.UnframedReplies} scale reply(ies) not in the expected form — see the exchange log.", $" Dikkat: tartının {result.UnframedReplies} yanıtı beklenen biçimde değil — iletişim günlüğüne bakın.", $" Diqqat: tarozining {result.UnframedReplies} javobi kutilgan shaklda emas — almashuv jurnaliga qarang.")
                                       : "")
@@ -1717,14 +1745,16 @@ public partial class ScalesPluWindow : Window
                                        $"Gönderim tamamlanmadı: {errorText}. Tartının kabul ettiği: {result.Acknowledged + result.UnframedReplies} / {result.Total}",
                                        $"Yuborish tugamadi: {errorText}. Tarozi qabul qildi: {result.Total} dan {result.Acknowledged + result.UnframedReplies}")
                                   + (result.FailedPlu > 0 ? $" (PLU {result.FailedPlu})" : "")
+                                  // 2026-12-20: и сколько из всех отмеченных, и почему не ушли непроверенные; у Rongta без связи — подсказка про новые весы RLS1100C
+                                  + Tr.T($", отмечено {selectedIds.Count}", $", белгиленди {selectedIds.Count}", $", ticked {selectedIds.Count}", $", işaretli {selectedIds.Count}", $", belgilangan {selectedIds.Count}")
                                   + Tr.T(". Журнал обмена: ", ". Алмашуу журналы: ", ". Exchange log: ", ". İletişim günlüğü: ", ". Almashuv jurnali: ") + DahuaTmScaleService.ExchangeLogPath
+                                  + (_tmSkipped.Count > 0 ? " " + ScaleSendReport.NotSentText(_tmSkipped) : "")
+                                  + (rongta && result.Error == DahuaTmError.ConnectFailed ? " " + ScaleSendReport.RongtaNewModelHint() : "")
+                                  + capacityNote
                                   + autoRuleNote;
             }
             if (_tmPriceNote.Length > 0)
-            {
-                StatusText.Text += " ⚠ " + _tmPriceNote;
-                PosLogger.Log($"{brandLog}: {_tmPriceNote}", "SCALES");
-            }
+                PosLogger.Log($"{brandLog}: {_tmPriceNote}", "SCALES"); // 2026-12-20: в окне — в итоге «Не отправлено …» (ScaleSendReport), здесь только журнал
         }
         catch (Exception ex)
         {

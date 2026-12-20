@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -105,7 +106,7 @@ public sealed class SalarySchemeDialog : Window
         _percentPanel.Children.Add(Label(Tr.T("Процент от личных продаж, %", "Жеке сатуудан пайыз, %", "Percentage of own sales, %",
             "Kişisel satış yüzdesi, %", "Shaxsiy sotuvdan foiz, %")));
         _percentPanel.Children.Add(_percentBox);
-        _percentPanel.Children.Add(SoftHint(new TextBlock
+        _percentPanel.Children.Add(SoftHint(new ThemedText("NurFontCaption")
         {
             Text = Tr.T(
                 "Этот же процент подставляется консультанту в окне оплаты.",
@@ -113,7 +114,6 @@ public sealed class SalarySchemeDialog : Window
                 "The same percentage is suggested for the consultant in the payment window.",
                 "Aynı yüzde ödeme penceresinde danışmana otomatik olarak girilir.",
                 "Xuddi shu foiz to'lov oynasida maslahatchiga qo'yiladi."),
-            FontSize = 12.5,
             TextWrapping = TextWrapping.Wrap,
         }));
         panel.Children.Add(_percentPanel);
@@ -122,7 +122,7 @@ public sealed class SalarySchemeDialog : Window
         _perItemPanel = new StackPanel { Spacing = 4 };
         _perItemPanel.Children.Add(Label(Tr.T("За каждый проданный товар, сом", "Ар бир сатылган товар үчүн, сом", "Per item sold, som", "Satılan her ürün için, som", "Har bir sotilgan mahsulot uchun, so'm")));
         _perItemPanel.Children.Add(_perItemBox);
-        _perItemPanel.Children.Add(SoftHint(new TextBlock
+        _perItemPanel.Children.Add(SoftHint(new ThemedText("NurFontCaption")
         {
             Text = Tr.T(
                 "Штучный товар — за каждую штуку в чеке, весовой — за строку чека. Возврат уменьшает начисление.",
@@ -130,7 +130,6 @@ public sealed class SalarySchemeDialog : Window
                 "Piece goods — per unit on the receipt, weighed goods — per receipt line. Returns reduce the amount.",
                 "Adetli ürün — fişteki her adet için, tartılı ürün — fiş satırı için. İade tutarı azaltır.",
                 "Donali mahsulot — chekdagi har bir dona uchun, tortiladigan — chek qatori uchun. Qaytarish hisobni kamaytiradi."),
-            FontSize = 12.5,
             TextWrapping = TextWrapping.Wrap,
         }));
         panel.Children.Add(_perItemPanel);

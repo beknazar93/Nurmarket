@@ -59,6 +59,59 @@ internal static class CarcassUi
     public static decimal? Parse(string? text) => CarcassYield.TryParseNumber(text, out var v) ? v : null;
 }
 
+/// <summary>2026-12-18 (ТЗ владельца «Вид животного, название, дата поступления»): общие поля окна разделения и карточки туши. Вид — список (бык, корова, телёнок, як, лошадь, баран, коза, «Другое» + свой текст),
+/// название — до <see cref="CarcassKinds.NameMax"/> знаков, дата поступления — календарь. Поля переносятся строками (WrapPanel), подписи над полями, высота ≥ 44 — не налезают и не режутся на 1024 px.</summary>
+internal sealed class CarcassInfoFields
+{
+    public ComboBox Kind { get; }
+    public TextBox KindText { get; }
+    public TextBox Name { get; }
+    public CalendarDatePicker Date { get; }
+    public WrapPanel Panel { get; } = new() { Orientation = Orientation.Horizontal };
+    private readonly StackPanel _kindTextHost;
+
+    public CarcassInfoFields(string idPrefix)
+    {
+        Kind = SectionCards.Field(new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch });
+        Kind.Items.Add(new ComboBoxItem { Tag = "", Content = CarcassUi.T("Не указан", "Белгисиз", "Not set", "Belirsiz", "Noma'lum") });
+        foreach (var code in CarcassKinds.Codes)
+            Kind.Items.Add(new ComboBoxItem { Tag = code, Content = CarcassTexts.KindLabel(code) });
+        Kind.SelectedIndex = 0;
+        AutomationProperties.SetName(Kind, CarcassUi.T("Вид животного", "Жаныбардын түрү", "Animal kind", "Hayvan türü", "Hayvon turi"));
+        AutomationProperties.SetAutomationId(Kind, idPrefix + "-kind");
+        KindText = SectionCards.Field(CarcassUi.Box(CarcassUi.T("Свой вид животного", "Жаныбардын өз түрү", "Own animal kind", "Kendi hayvan türü", "Hayvonning o'z turi"), idPrefix + "-kind-text", right: false));
+        KindText.MaxLength = CarcassKinds.NameMax;
+        Name = SectionCards.Field(CarcassUi.Box(CarcassUi.T("Название туши", "Союштун аталышы", "Carcass name", "Karkas adı", "Tusha nomi"), idPrefix + "-name", right: false));
+        Name.MaxLength = CarcassKinds.NameMax;
+        Date = SectionCards.Field(new CalendarDatePicker { HorizontalAlignment = HorizontalAlignment.Stretch, SelectedDateFormat = CalendarDatePickerFormat.Short });
+        AutomationProperties.SetName(Date, CarcassUi.T("Дата поступления", "Келген күнү", "Arrival date", "Geliş tarihi", "Kelgan sana"));
+        AutomationProperties.SetAutomationId(Date, idPrefix + "-date");
+
+        Panel.Children.Add(CarcassUi.Labeled(CarcassUi.T("Вид животного", "Жаныбардын түрү", "Animal kind", "Hayvan türü", "Hayvon turi"), Kind, 210));
+        _kindTextHost = CarcassUi.Labeled(CarcassUi.T("Свой вид", "Өз түрү", "Own kind", "Kendi türü", "O'z turi"), KindText, 220);
+        _kindTextHost.IsVisible = false;
+        Panel.Children.Add(_kindTextHost);
+        Panel.Children.Add(CarcassUi.Labeled(CarcassUi.T("Название туши (необязательно)", "Союштун аталышы (милдеттүү эмес)", "Carcass name (optional)", "Karkas adı (isteğe bağlı)", "Tusha nomi (ixtiyoriy)"), Name, 280));
+        Panel.Children.Add(CarcassUi.Labeled(CarcassUi.T("Дата поступления", "Келген күнү", "Arrival date", "Geliş tarihi", "Kelgan sana"), Date, 190));
+        Kind.SelectionChanged += (_, _) => _kindTextHost.IsVisible = Code == CarcassKinds.Other;
+    }
+
+    public string Code => (Kind.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+
+    public void Set(string kind, string kindText, string name, DateTime? date)
+    {
+        var index = Array.IndexOf(CarcassKinds.Codes, kind) + 1; // 0 — «Не указан»; неизвестный код (из будущего) тоже показывается как «Не указан»
+        Kind.SelectedIndex = Math.Max(0, index);
+        KindText.Text = kindText;
+        Name.Text = name;
+        Date.SelectedDate = date?.Date;
+    }
+
+    /// <summary>Что вписано: код вида, свой текст (только у «Другое»), название и дата поступления.</summary>
+    public (string Kind, string KindText, string Name, DateTime? Arrived) Read() =>
+        (Code, CarcassKinds.CleanKindText(Code, KindText.Text), CarcassKinds.CleanName(Name.Text), Date.SelectedDate?.Date);
+}
+
 /// <summary>2026-12-12 (ТЗ владельца «Учёт мяса», п. 1–2): «Туша → разделить на категории» в «Склад → Приёмка». Категории — это обычные весовые (или штучные с весом штуки) товары, уже добавленные в приёмку
 /// (сканом, поиском, «＋ Новый товар»): в окне отмечаются строки приёмки, у каждой — её вес в туше (кг); у штучного товара — ещё вес одной штуки (в схеме базы такого поля нет, он хранится в журнале туши).
 /// Шапка: вес туши, цена закупки за кг (сумма = вес × цена). Себестоимость всех категорий равная — цена туши за кг. Куплено 250, разделено 210 — разница «отходы / кости» показывается отдельной строкой.
@@ -81,6 +134,7 @@ public sealed class CarcassSplitDialog : Window
     private readonly List<Row> _rows = new();
     private readonly TextBox _gross = CarcassUi.Box(T("Вес туши, кг", "Союштун салмагы, кг", "Carcass weight, kg", "Karkas ağırlığı, kg", "Tusha vazni, kg"), "carcass-split-gross", right: true);
     private readonly TextBox _price = CarcassUi.Box(T("Цена закупки за кг, сом", "1 кг сатып алуу баасы, сом", "Purchase price per kg, som", "Kilo alış fiyatı, som", "1 kg xarid narxi, so'm"), "carcass-split-price", right: true);
+    private readonly CarcassInfoFields _info = new("carcass-split"); // 2026-12-18: вид, название, дата поступления
     private readonly TextBlock _total = CarcassUi.Text(16, bold: true);
     private readonly CheckBox _wasteInPrice = new() { MinHeight = 44, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly TextBlock _balance = CarcassUi.Text(14, bold: true);
@@ -129,6 +183,7 @@ public sealed class CarcassSplitDialog : Window
         totalHost.Children.Add(_total);
         fields.Children.Add(totalHost);
         panel.Children.Add(fields);
+        panel.Children.Add(_info.Panel);
 
         _wasteInPrice.Content = CarcassUi.Text(13.5);
         ((TextBlock)_wasteInPrice.Content).Text = T("Отходы входят в цену категорий (приход ровно на сумму закупки)", "Калдык категориялардын баасына кирет (кирүү так сатып алуу суммасына)",
@@ -205,9 +260,13 @@ public sealed class CarcassSplitDialog : Window
             _gross.Text = CarcassYield.FormatNumber(tag.Gross, 3);
             _price.Text = CarcassYield.FormatNumber(tag.PricePerKg, 4);
             _wasteInPrice.IsChecked = tag.WasteInPrice;
+            _info.Set(tag.Kind, tag.KindText, tag.Name, tag.ArrivedAt ?? DateTime.Today);
         }
         else
+        {
+            _info.Set("", "", "", DateTime.Today); // 2026-12-18: дата поступления по умолчанию — день прихода (сегодня), правится
             _wasteInPrice.IsChecked = true; // 2026-12-13, решение владельца: по умолчанию приход = вся сумма закупки туши (долг поставщику верный), себестоимость категорий включает отходы
+        }
         _gross.TextChanged += (_, _) => Update();
         _price.TextChanged += (_, _) => Update();
         _wasteInPrice.IsCheckedChanged += (_, _) => Update();
@@ -344,6 +403,7 @@ public sealed class CarcassSplitDialog : Window
                 "Qabulda yetkazib beruvchini tanlang: busiz kirim yaratilmaydi va tusha jurnalga tushmaydi."));
             return;
         }
+        var info = _info.Read();
         for (var i = 0; i < picked.Count; i++)
         {
             var row = picked[i];
@@ -351,7 +411,10 @@ public sealed class CarcassSplitDialog : Window
             var pieceWeight = CarcassCalc.IsWeightUnit(row.Line.Unit) ? 0m : CarcassUi.Parse(row.Piece.Text) ?? 0m;
             if (row.Line.CarcassOn)
                 row.Line.SetCarcass(false); // «Выход мяса» и «Туша» у одной строки не совмещаются
-            row.Line.CarcassSplit = new CarcassSplitTag(_carcassId, _number, result.Gross, result.PricePerKg, _wasteInPrice.IsChecked == true, result.CostPerKg, pieceWeight);
+            row.Line.CarcassSplit = new CarcassSplitTag(_carcassId, _number, result.Gross, result.PricePerKg, _wasteInPrice.IsChecked == true, result.CostPerKg, pieceWeight)
+            {
+                Kind = info.Kind, KindText = info.KindText, Name = info.Name, ArrivedAt = info.Arrived, // 2026-12-18: вид, название и дата поступления идут в метку каждой строки
+            };
             row.Line.Quantity = (double)part.Qty;
             row.Line.PurchasePrice = (double)part.PurchasePerUnit;
             row.Line.LockPurchase(); // цену посчитали из туши — смена поставщика её не подменяет

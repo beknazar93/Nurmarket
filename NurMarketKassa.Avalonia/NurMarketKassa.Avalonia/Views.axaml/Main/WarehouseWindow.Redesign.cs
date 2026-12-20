@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.ViewModels;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -570,7 +571,7 @@ public partial class WarehouseWindow
                 var settingsText = T("Настройка", "Жөндөө", "Settings", "Ayarlar", "Sozlama");
                 var setup = new Button
                 {
-                    Content = new TextBlock { Text = "⚙", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                    Content = new ThemedText("NurFontBody") { Text = "⚙", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
                     Classes = { "SecondaryButton" }, Padding = new Thickness(0), MinHeight = 0, MinWidth = 0, Width = 36, Height = 36, // 2026-11-12 (аудит Д-12): цель касания 24 → 36 px; отрицательные поля не раздувают строку подписи
                     HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, -6, -8),
                 };

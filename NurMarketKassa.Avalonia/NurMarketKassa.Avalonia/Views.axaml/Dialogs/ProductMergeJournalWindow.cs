@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.ProductMerge;
 
@@ -19,7 +20,7 @@ public sealed class ProductMergeJournalWindow : Window
     private readonly string _modeProblem;
     private readonly ModalShell _shell = new();
     private readonly StackPanel _list = new() { Spacing = 8 };
-    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12.5 };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly List<string> _restored = [];
 
     public ProductMergeJournalWindow(ProductMergeDeps deps, IProductMergeServer? server, string modeProblem)

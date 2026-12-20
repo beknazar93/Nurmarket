@@ -35,6 +35,9 @@ internal static class ApiErrorParser
             "The payment was not made: the server found no till to take the money from (the \"variable expenses\" till). The owner has to create such a till in the NurCRM web version, then try again.",
             "Ödeme yapılmadı: sunucu paranın alınacağı kasayı (\"değişken giderler\" kasası) bulamadı. Sahibin NurCRM web sürümünde böyle bir kasa oluşturması gerekir, sonra tekrar deneyin.",
             "To'lov o'tkazilmadi: server pul yechiladigan kassani (\"o'zgaruvchan xarajatlar\" kassasi) topmadi. Egasi NurCRM veb-versiyasida shunday kassa yaratishi kerak, so'ng qayta urining."),
+        // 2026-12-20 (ответ Умара 19.12, «Мясной отдел»): закрытие/удаление туши — склад меньше туши (сначала ревизия), с туши уже продавали (только закрыть).
+        MeatCarcassActions.StockMismatchCode => MeatCarcassActions.StockMismatchText(),
+        MeatCarcassActions.InUseCode => MeatCarcassActions.InUseText(),
         ServerErrorCodes.ClientOutdated => ServerErrorCodes.ClientOutdatedText(), // 2026-12-05
         _ => QuickReceiptApi.RefusalText(code?.Trim()), // 2026-12-07: приход одной суммой (в том числе 409 quick_receipt_not_editable)
     };

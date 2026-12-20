@@ -121,39 +121,7 @@ public static partial class MarketplaceDemos
                 T("Блок можно выключить в настройках экрана, если он не нужен.", "Керек болбосо, блокту экран жөндөөлөрүндө өчүрүүгө болот.", "If you do not need the block, switch it off in the screen settings.", "Gerekmiyorsa blok ekran ayarlarında kapatılabilir.", "Keraksiz bo'lsa, blokni ekran sozlamalarida o'chirish mumkin.")),
         ]);
 
-        // ── Выход мяса при приходе ──
-        d["carcass_yield"] = new(() =>
-        [
-            Step(T("1. В приёмке у весового товара нажмите «Выход мяса»", "1. Кабыл алууда салмактуу товарда «Эттин чыгымы» баскычын басыңыз", "1. In receiving, press “Meat yield” on a weighed item", "1. Mal kabulünde tartılı üründe «Et verimi»ne basın", "1. Qabul qilishda tarozida o'lchanadigan tovarda «Go'sht chiqishi» ni bosing"),
-                T("Приёмка", "Кабыл алуу", "Receiving", "Mal kabul", "Qabul qilish"),
-                Row(T("Говядина (туша)", "Уй эти (союш)", "Beef (carcass)", "Sığır eti (karkas)", "Mol go'shti (tusha)"), FoodKg()),
-                Btn(T("Выход мяса", "Эттин чыгымы", "Meat yield", "Et verimi", "Go'sht chiqishi"), true)),
-            Step(T("2. Впишите, сколько купили «с костью», и выход в %", "2. «Сөөгү менен» канча сатып алганыңызды жана чыгымды % менен жазыңыз", "2. Enter how much you bought “with bone” and the yield in %", "2. «Kemikli» ne kadar aldığınızı ve verimi % olarak yazın", "2. «Suyagi bilan» qancha sotib olganingizni va chiqishni % da yozing"),
-                T("Выход мяса", "Эттин чыгымы", "Meat yield", "Et verimi", "Go'sht chiqishi"),
-                Input(T("Куплено, кг", "Сатып алынды, кг", "Bought, kg", "Alınan, kg", "Sotib olindi, kg"), "300"),
-                Input(T("Выход, %", "Чыгым, %", "Yield, %", "Verim, %", "Chiqish, %"), "75", true),
-                Input(T("Цена закупки за кг", "Сатып алуу баасы, 1 кг", "Purchase price per kg", "Kg alış fiyatı", "1 kg xarid narxi"), "400")),
-            Step(T("3. В строке сразу видно, сколько пойдёт в продажу", "3. Саптан сатууга канча кетерин дароо көрөсүз", "3. The line shows at once how much goes on sale", "3. Satırda satışa ne kadar çıkacağı hemen görünür", "3. Qatorda sotuvga qancha chiqishi darhol ko'rinadi"),
-                T("Выход мяса", "Эттин чыгымы", "Meat yield", "Et verimi", "Go'sht chiqishi"),
-                Row(T("В продажу", "Сатууга", "For sale", "Satışa", "Sotuvga"), "225 " + FoodKg(), MockTone.Good, true),
-                Row(T("Отходы", "Калдык", "Waste", "Fire", "Chiqindi"), "75 " + FoodKg()),
-                Row(T("К оплате поставщику", "Жабдуучуга төлөө", "To pay the supplier", "Tedarikçiye ödenecek", "Yetkazib beruvchiga to'lov"), "120 000 " + FoodSom()),
-                Row(T("Себестоимость", "Өздүк нарк", "Cost price", "Maliyet", "Tannarx"), "533,33 " + FoodSom(), MockTone.Warn)),
-            Step(T("4. Приход записан: на складе 225 кг, цена кг пересчитана", "4. Келген товар жазылды: кампада 225 кг, 1 кг баасы кайра эсептелди", "4. The delivery is saved: 225 kg in stock, the cost per kg is recalculated", "4. Giriş kaydedildi: depoda 225 kg, kg maliyeti yeniden hesaplandı", "4. Kirim yozildi: omborda 225 kg, 1 kg tannarxi qayta hisoblandi"),
-                T("Склад", "Кампа", "Stock", "Depo", "Ombor"),
-                Note(T("Брутто 300 кг, выход 75 %, отходы 75 кг", "Брутто 300 кг, чыгым 75 %, калдык 75 кг", "Gross 300 kg, yield 75 %, waste 75 kg", "Brüt 300 kg, verim 75 %, fire 75 kg", "Brutto 300 kg, chiqish 75 %, chiqindi 75 kg"), MockTone.Good),
-                Row(T("На складе", "Кампада", "In stock", "Depoda", "Omborda"), "225 " + FoodKg()),
-                Row(T("Себестоимость", "Өздүк нарк", "Cost price", "Maliyet", "Tannarx"), "533,33 " + FoodSom(), MockTone.Normal, true)),
-        ],
-        () =>
-        [
-            Gain("meat-cleaver", T("Вес для продажи — сам", "Сатуу салмагы — өзү", "Sale weight by itself", "Satış ağırlığı kendiliğinden", "Sotuv vazni o'zi"),
-                T("Вписали выход в % — на склад идёт вес, который реально продаётся.", "Чыгымды % менен жаздыңыз — кампага чындап сатылуучу салмак келет.", "Enter the yield in % — the stock gets the weight that really sells.", "Verimi % yazın — depoya gerçekten satılacak ağırlık girer.", "Chiqishni % da yozdingiz — omborga haqiqatan sotiladigan vazn kiradi.")),
-            Gain("calculator-variant-outline", T("Себестоимость кг верная", "1 кг өздүк нарк так", "The cost per kg is right", "Kg maliyeti doğru", "1 kg tannarxi to'g'ri"),
-                T("Поставщику платите всю сумму, а цена килограмма в продаже пересчитывается сама.", "Жабдуучуга бүт сумманы төлөйсүз, сатуудагы 1 кг баасы өзү кайра эсептелет.", "You pay the supplier in full and the cost per kg on sale is recalculated.", "Tedarikçiye tüm tutarı ödersiniz, satıştaki kg maliyeti yeniden hesaplanır.", "Yetkazib beruvchiga to'liq summani to'laysiz, sotuvdagi 1 kg tannarxi o'zi qayta hisoblanadi.")),
-            Gain("history", T("Выход запоминается", "Чыгым эсте калат", "The yield is remembered", "Verim hatırlanır", "Chiqish eslab qolinadi"),
-                T("В примечании прихода остаются брутто, выход и отходы; процент подставится в следующий раз.", "Келген товардын эскертмесинде брутто, чыгым жана калдык калат; пайыз кийинки жолу коюлат.", "The delivery note keeps gross, yield and waste; the percentage is prefilled next time.", "Giriş notunda brüt, verim ve fire kalır; yüzde bir sonraki sefer hazır gelir.", "Kirim izohida brutto, chiqish va chiqindi qoladi; foiz keyingi safar o'zi qo'yiladi.")),
-        ]);
+        // 2026-12-19: карточка убрана по решению владельца (неправильная): демо «Мясо: выход и учёт туш» (carcass_yield) удалено.
 
         // ── PLU весовых товаров в каталоге (2026-11-28) ──
         d["plu_catalog"] = new(() =>
@@ -251,7 +219,7 @@ public static partial class MarketplaceDemos
         [
             Step(T("1. В карточке товара задайте штрихкод коробки и количество", "1. Товардын карточкасында куттун штрихкодун жана санын коюңуз", "1. In the product card set the box barcode and quantity", "1. Ürün kartında kutu barkodunu ve adedi girin", "1. Tovar kartasida quti shtrixkodi va sonini kiriting"),
                 FoodCard(),
-                Input(T("Штрихкод коробки", "Куттун штрихкоду", "Box barcode", "Kutu barkodu", "Quti shtrixkodi"), "4601234567890"),
+                Input(T("Штрихкод коробки", "Кутунун штрихкоду", "Box barcode", "Kutu barkodu", "Quti shtrixkodi"), "4601234567890"),
                 Input(T("Кол-во в упаковке", "Таңгактагы саны", "Pieces per package", "Paketteki adet", "Qadoqdagi soni"), "200", true),
                 Toggle(T("Скан коробки добавляет все штуки", "Куту сканери бардык даананы кошот", "Scanning a box adds all pieces", "Kutu okutmak tüm adetleri ekler", "Qutini skanerlash barcha donalarni qo'shadi"), true)),
             Step(T("2. В кассе отсканируйте коробку", "2. Кассада кутуну сканерлеңиз", "2. At the till, scan the box", "2. Kasada kutuyu okutun", "2. Kassada qutini skanerlang"),

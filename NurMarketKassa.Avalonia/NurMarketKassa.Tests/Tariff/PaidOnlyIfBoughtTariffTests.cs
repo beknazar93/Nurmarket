@@ -31,6 +31,8 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
     private readonly List<string> _previousPacks = UserPreferences.Instance.UnlockedPacks.ToList();
     private readonly Dictionary<string, bool> _previousKeys;
     private readonly TariffCatalog? _previousCatalog = TariffApi.CachedCatalog;
+    private readonly List<string>? _previousKnownFeatures = UserPreferences.Instance.LastKnownFeatures;
+    private readonly string? _previousKnownFeaturesKey = UserPreferences.Instance.LastKnownFeaturesCompanyKey;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nm-paid-" + Guid.NewGuid().ToString("N")[..8]);
 
     public PaidOnlyIfBoughtTariffTests()
@@ -137,14 +139,18 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
     [InlineData("mini", "Мини")]
     public void Without_the_lists_from_the_server_nothing_is_closed(string code, string name)
     {
-        // компания не загружена (запуск без связи): известно только название тарифа
+        // компания не загружена (запуск без связи), кэша признаков нет: известно только название тарифа.
+        // 2026-12-19 (аудит тарифов): раньше здесь открывалось ВСЁ платное; теперь без кэша платное закрыто (продажа не блокируется — закрывается только платное).
         UserPreferences.Instance.LastKnownPlanName = name;
         LastCompany.SetValue(null, null);
         ServerCapabilities.SetPlanForTests(null);
+        UserPreferences.Instance.LastKnownFeatures = null;
+        UserPreferences.Instance.LastKnownFeaturesCompanyKey = null;
         TariffGate.CurrentPlanCode.Should().Be(code);
-        TariffGate.PaidOnlyIfBought.Should().BeFalse("компания не получена");
-        TariffGate.CanViewClients.Should().BeTrue();
-        TariffGate.CanUseTelegramBot.Should().BeTrue();
+        TariffGate.PaidOnlyIfBought.Should().BeTrue("компания не получена и кэша признаков нет — платное закрыто");
+        TariffGate.CanUseTelegramBot.Should().BeFalse();
+        TariffGate.CanUseDebtBasics.Should().BeTrue("облегчённый долг и продажа бесплатны");
+        TariffGate.CanViewClients.Should().BeFalse("пакет «Клиенты» не куплен и не известен");
 
         // компания пришла без поля features
         SetPlan(code, name, null);
@@ -158,6 +164,55 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
         TariffGate.PaidOnlyIfBought.Should().BeFalse("список дополнений не получен");
         TariffGate.CanUseSalary.Should().BeTrue();
         TariffGate.LabelEditorAvailable.Should().BeTrue();
+    }
+
+    // 2026-12-19 (аудит тарифов): без сети «Мини» и «Своё» решают по признакам, сохранённым с прошлой загрузки компании.
+    [Theory]
+    [InlineData("custom", "Своё")]
+    [InlineData("mini", "Мини")]
+    public void Offline_uses_the_saved_features_and_opens_only_what_was_bought(string code, string name)
+    {
+        UserPreferences.Instance.LastKnownPlanName = name;
+        LastCompany.SetValue(null, null);
+        ServerCapabilities.SetPlanForTests(null);
+        UserPreferences.Instance.LastKnownFeatures = new List<string> { "clients", "telegram_bot" };
+        UserPreferences.Instance.LastKnownFeaturesCompanyKey = AppPaths.CompanyKey(CompanyId);
+
+        TariffGate.PaidOnlyIfBought.Should().BeTrue();
+        Open().Should().BeEquivalentTo("clients", "telegram_bot");
+        TariffGate.CanUseDebtBasics.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Offline_ignores_features_saved_for_another_company()
+    {
+        UserPreferences.Instance.LastKnownPlanName = "Своё";
+        LastCompany.SetValue(null, null);
+        ServerCapabilities.SetPlanForTests(null);
+        UserPreferences.Instance.LastKnownFeatures = new List<string> { "clients", "salary" };
+        UserPreferences.Instance.LastKnownFeaturesCompanyKey = AppPaths.CompanyKey("other-company");
+
+        Open().Should().BeEmpty("чужой кэш признаков не применяется, платное закрыто");
+    }
+
+    [Fact]
+    public void Features_are_remembered_on_company_load_and_only_when_changed()
+    {
+        var prefs = UserPreferences.Instance;
+        prefs.LastKnownFeatures = null;
+        prefs.LastKnownFeaturesCompanyKey = null;
+        var company = new CompanyDto { Id = CompanyId, Features = new List<string> { "debts" } };
+
+        CompanyInfoService.RememberFeatures(prefs, company);
+        prefs.LastKnownFeatures.Should().Equal("debts");
+        prefs.LastKnownFeaturesCompanyKey.Should().Be(AppPaths.CompanyKey(CompanyId));
+
+        var saved = prefs.LastKnownFeatures;
+        CompanyInfoService.RememberFeatures(prefs, new CompanyDto { Id = CompanyId, Features = new List<string> { "debts" } });
+        prefs.LastKnownFeatures.Should().BeSameAs(saved, "список не изменился — не перезаписываем");
+
+        CompanyInfoService.RememberFeatures(prefs, new CompanyDto { Id = CompanyId, Features = null });
+        prefs.LastKnownFeatures.Should().BeNull("сервер поле не прислал — кэш очищается");
     }
 
     [Theory]
@@ -194,6 +249,8 @@ public sealed class PaidOnlyIfBoughtTariffTests : IDisposable
         TariffApi.SetCatalogForTests(_previousCatalog);
         LastCompany.SetValue(null, _previousCompany);
         prefs.LastDataAccountKey = _previousAccount;
+        prefs.LastKnownFeatures = _previousKnownFeatures;
+        prefs.LastKnownFeaturesCompanyKey = _previousKnownFeaturesKey;
         prefs.LastKnownPlanName = _previousPlan;
         prefs.StandardPlanCompanyKey = _previousSeen;
         prefs.LabelDesignsJson = _previousDesigns;

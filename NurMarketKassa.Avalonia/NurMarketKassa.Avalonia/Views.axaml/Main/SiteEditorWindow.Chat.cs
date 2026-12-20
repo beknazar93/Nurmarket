@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -191,7 +192,7 @@ public sealed partial class SiteEditorWindow
             getKey.Click += (_, _) => SiteOrdersWindow.OpenUrl("https://aistudio.google.com/apikey");
             keyField.Children.Add(getKey);
 
-            var saveStatus = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+            var saveStatus = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
             var save = UiKit.Primary(this, T("Сохранить настройки помощника", "Жардамчынын жөндөөлөрүн сактоо", "Save assistant settings", "Asistan ayarlarını kaydet", "Yordamchi sozlamalarini saqlash"));
             save.HorizontalAlignment = HorizontalAlignment.Left;
             save.Click += async (_, _) =>
@@ -365,7 +366,7 @@ public sealed partial class SiteEditorWindow
                 "Masalan: chek bilan 14 kun ichida almashtirish; kiyib ko'rish bepul; shahar bo'ylab yetkazish 150 so'm."),
         };
         var counter = Hint("");
-        var status = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         var chips = new WrapPanel();
 
         void RenderCounter() => counter.Text = $"{(text.Text ?? "").Length} / {KnowledgeMax}";

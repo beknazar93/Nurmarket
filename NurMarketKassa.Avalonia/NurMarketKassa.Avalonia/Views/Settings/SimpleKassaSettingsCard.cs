@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -26,7 +27,7 @@ public sealed class SimpleKassaSettingsCard : Border
         Classes.Add(NurMarketKassa.AvaloniaHost.Views.PosSettingsWindow.ImmediateSettingClass); // применяется сразу, без «Сохранить»
         Padding = new Thickness(16);
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock { Text = SimpleKassaActions.ModeTitle, Classes = { "SettingsCardTitle" }, FontSize = 14 });
+        stack.Children.Add(new ThemedText("NurFontBody") { Text = SimpleKassaActions.ModeTitle, Classes = { "SettingsCardTitle" } });
 
         var label = new TextBlock
         {

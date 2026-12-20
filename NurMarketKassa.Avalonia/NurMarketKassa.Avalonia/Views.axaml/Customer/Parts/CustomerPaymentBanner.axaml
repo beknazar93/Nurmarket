@@ -13,9 +13,9 @@
       <Border Width="44" Height="44" CornerRadius="22" Margin="0,0,14,0" VerticalAlignment="Center"
               Background="{Binding ScannerStatusBrush}">
         <Panel>
-          <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="White"
+          <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontTitle}" Foreground="White"
                      HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsPaymentSuccess}"/>
-          <TextBlock Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="White"
+          <TextBlock Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontTitle}" Foreground="White"
                      HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsProcessing}"/>
           <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="White"
                      HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsPaymentFailed}"/>

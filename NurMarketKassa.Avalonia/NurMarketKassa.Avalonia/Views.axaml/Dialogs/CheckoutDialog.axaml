@@ -78,6 +78,49 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
         </Style>
+        <!-- 2026-12-18 (волна 2 аудита): плитка «Ещё» — того же размера, что плитки способов, но не «выбранная»: тихая, раскрытая — полужирная с рамкой. -->
+        <Style Selector="Button.PayMore">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
+            <Setter Property="Padding" Value="8,8"/>
+            <Setter Property="MinHeight" Value="64"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.PayMore:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+        </Style>
+        <Style Selector="Button.PayMore.open /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
+        </Style>
+        <Style Selector=".compact Button.PayMore">
+            <Setter Property="MinHeight" Value="56"/>
+        </Style>
+        <Style Selector=".compact Button.PayMore Path">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector=".tiny Button.PayMore">
+            <Setter Property="MinHeight" Value="52"/>
+            <Setter Property="Padding" Value="6,6"/>
+        </Style>
+        <Style Selector="Window.touch-mode Button.PayMore">
+            <Setter Property="MinHeight" Value="64"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style Selector="Window.touch-mode.tiny Button.PayMore">
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
 
         <!-- 2026-10-19, К1 (правило 2): выбранный способ оплаты — цветом текста темы (надпись цветом панели), жёлтая в панели одна — «Оплатить».
              2026-10-30: плюс акцентная полоса снизу. -->
@@ -679,7 +722,7 @@
 
         <!-- Плашка остатка смешанной оплаты. -->
         <Style Selector="Border.mix-rem">
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="MinHeight" Value="36"/>
         </Style>
@@ -709,7 +752,7 @@
                         <!-- Фон и рамка тумблера (трек) -->
                         <Border x:Name="PART_SwitchTrack"
                                 Width="44" Height="24"
-                                CornerRadius="12"
+                                CornerRadius="{DynamicResource NurRadiusCard}"
                                 Background="{DynamicResource BrushBorderStrong}">
                             <Border.Transitions>
                                 <Transitions>
@@ -841,7 +884,7 @@
                                    Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                     </StackPanel>
                     <!-- Без связи (касса офлайн или сервер не отвечает): чек уйдёт в очередь. -->
-                    <Border Grid.Column="2" IsVisible="{Binding IsOfflineMode}" Margin="0,0,8,0" Padding="10,0" Height="28" CornerRadius="8"
+                    <Border Grid.Column="2" IsVisible="{Binding IsOfflineMode}" Margin="0,0,8,0" Padding="10,0" Height="28" CornerRadius="{DynamicResource NurRadiusItem}"
                             Background="{DynamicResource BrushWarningSoft}" VerticalAlignment="Center">
                         <TextBlock Text="{Binding OfflineBadgeText}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"
                                    Foreground="{DynamicResource BrushText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
@@ -859,13 +902,13 @@
             <!-- 2026-11-19 (единые отступы окон): плашки — по линии панелей и подвала (16), было 12. -->
             <StackPanel Grid.Row="1" Margin="16,0">
                 <!-- 2026-10-27 (приёмка 1.17.63, Д-6): «Цена изменилась: …» — сверка цен перед оплатой изменила строки; текст стоит, пока окно открыто. -->
-                <Border IsVisible="{Binding HasPriceChangeNotice}" Margin="0,8,0,0" Padding="12,8" CornerRadius="10"
+                <Border IsVisible="{Binding HasPriceChangeNotice}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
                         Background="{DynamicResource BrushWarningSoft}">
                     <TextBlock Text="{Binding PriceChangeNotice}" Foreground="{DynamicResource BrushText}"
                                FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 </Border>
                 <!-- 2026-11-13 (сервер bc1112): цена со скидкой ниже закупки без права «Продажа ниже закупки» — оплата заблокирована до приёма денег. -->
-                <Border IsVisible="{Binding HasBelowCostBlock}" Margin="0,8,0,0" Padding="12,8" CornerRadius="10"
+                <Border IsVisible="{Binding HasBelowCostBlock}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
                         Background="{DynamicResource BrushWarningSoft}">
                     <TextBlock Text="{Binding BelowCostBlockText}" Foreground="{DynamicResource BrushText}"
                                FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -883,7 +926,7 @@
                 <!-- Ошибка. 2026-10-24 (приёмка, ПР-9): видимость текста ставит код (CheckoutDialog.UpdateErrorVisibility): пока видна подсказка
                      «Чтобы продать в долг, выберите клиента.», красную «Для продажи в долг выберите клиента.» не показываем — смысл тот же.
                      2026-10-30: красная плашка видна вместе с самим текстом. -->
-                <Border IsVisible="{Binding #ErrorText.IsVisible}" Margin="0,8,0,0" Padding="12,8" CornerRadius="10"
+                <Border IsVisible="{Binding #ErrorText.IsVisible}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
                         Background="{DynamicResource BrushDangerSoft}">
                     <TextBlock x:Name="ErrorText" Text="{Binding ErrorMessage}"
                                Foreground="{DynamicResource BrushDangerOnSoft}"
@@ -940,19 +983,7 @@
                                 </Grid>
                             </RadioButton>
 
-                            <RadioButton x:Name="PayDebtOption"
-                                         Margin="3"
-                                         GroupName="Pay"
-                                         Classes="PayTypeOption"
-                                         IsChecked="{Binding IsDebt, Mode=TwoWay}">
-                                <Grid RowDefinitions="Auto,*">
-                                    <Path Classes="pay-icon-glyph" Data="M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/>
-                                    <TextBlock Grid.Row="1" Text="{DynamicResource csh.checkout.debt}" VerticalAlignment="Center" Margin="0,4,0,0"
-                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-                                    <Border Grid.Row="0" Classes="key-hint" HorizontalAlignment="Right" VerticalAlignment="Top"><TextBlock Text="F3"/></Border>
-                                </Grid>
-                            </RadioButton>
-
+                            <!-- 2026-12-18 (волна 2 аудита, удобство): «В долг» (F3) — редкий способ, из ряда ушёл под «Ещё» (ниже); в ряду: Наличные, Безналичные, Смешанная, «Ещё». -->
                             <RadioButton x:Name="PayMixedOption"
                                          Margin="3"
                                          GroupName="Pay"
@@ -965,7 +996,36 @@
                                     <Border Grid.Row="0" Classes="key-hint" HorizontalAlignment="Right" VerticalAlignment="Top"><TextBlock Text="F4"/></Border>
                                 </Grid>
                             </RadioButton>
+
+                            <!-- 2026-12-18 (волна 2 аудита): «Ещё» раскрывает редкие способы (сейчас — «В долг»). Это не способ оплаты, а кнопка: открыта (подсвечена) — пока раскрыт ряд. -->
+                            <Button x:Name="PayMoreButton" Classes="PayMore" Margin="3" Focusable="False" Click="PayMore_Click"
+                                    AutomationProperties.Name="{DynamicResource csh.checkout.more}">
+                                <Grid RowDefinitions="Auto,*">
+                                    <Path Fill="{DynamicResource BrushTextMuted}" Width="22" Height="22" Stretch="Uniform" HorizontalAlignment="Left"
+                                          Data="M16,12A2,2 0 0,1 18,10A2,2 0 0,1 20,12A2,2 0 0,1 18,14A2,2 0 0,1 16,12M10,12A2,2 0 0,1 12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12M4,12A2,2 0 0,1 6,10A2,2 0 0,1 8,12A2,2 0 0,1 6,14A2,2 0 0,1 4,12Z"/>
+                                    <TextBlock Grid.Row="1" Text="{DynamicResource csh.checkout.more}" VerticalAlignment="Center" Margin="0,4,0,0"
+                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                            </Button>
                         </UniformGrid>
+                        </Border>
+
+                        <!-- 2026-12-18 (волна 2 аудита): ряд «Ещё» — виден, пока раскрыт кнопкой «Ещё» или пока «В долг» выбран (выбранный способ всегда на виду, F3 и стрелки его
+                             выбирают как раньше). Видимость ставит CheckoutDialog.UpdateMoreMethods. -->
+                        <Border x:Name="PayMoreRow" Classes="pay-seg" IsVisible="False">
+                            <RadioButton x:Name="PayDebtOption"
+                                         Margin="3"
+                                         GroupName="Pay"
+                                         Classes="PayTypeOption"
+                                         MinHeight="52"
+                                         IsChecked="{Binding IsDebt, Mode=TwoWay}">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Path Classes="pay-icon-glyph" VerticalAlignment="Center" Data="M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/>
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource csh.checkout.debt}" VerticalAlignment="Center" Margin="10,0,8,0"
+                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                                    <Border Grid.Column="2" Classes="key-hint" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Text="F3"/></Border>
+                                </Grid>
+                            </RadioButton>
                         </Border>
 
                         <!-- Наличные: получено (крупно, справа), быстрые суммы (показывается только при IsCashMode). Сдача и «Не хватает» — плашкой в левой панели. -->
@@ -1173,7 +1233,7 @@
                                     <Border Background="White"
                                             BorderBrush="{DynamicResource BrushBorder}"
                                             BorderThickness="1"
-                                            CornerRadius="10"
+                                            CornerRadius="{DynamicResource NurRadiusControl}"
                                             Padding="4"
                                             VerticalAlignment="Center"
                                             IsVisible="{Binding #QrCompactImage.Source, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -1202,7 +1262,7 @@
                                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center"
                                              IsVisible="{Binding #QrLargeImage.Source, Converter={x:Static ObjectConverters.IsNotNull}}">
                                         <Border x:Name="QrLargeFrame" Background="White" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                                CornerRadius="12" Padding="20">
+                                                CornerRadius="{DynamicResource NurRadiusCard}" Padding="20">
                                             <Image x:Name="QrLargeImage" Classes="pay-qr-large"
                                                    Source="{Binding CashierQrImagePath, Converter={StaticResource PathToImageConverter}, ConverterParameter=nocache}"
                                                    Stretch="Uniform"/>
@@ -1213,7 +1273,7 @@
                                     <TextBlock Text="{Binding QrAmountDisplay}" FontSize="26" FontWeight="ExtraBold" Foreground="{DynamicResource BrushText}" HorizontalAlignment="Center"/>
                                     <TextBlock Text="{Binding QrPayMethodText}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center"
                                                TextAlignment="Center" TextWrapping="Wrap"/>
-                                    <Border IsVisible="{Binding HasDynamicQrError}" Padding="10,6" CornerRadius="8" Background="{DynamicResource BrushWarningSoft}">
+                                    <Border IsVisible="{Binding HasDynamicQrError}" Padding="10,6" CornerRadius="{DynamicResource NurRadiusItem}" Background="{DynamicResource BrushWarningSoft}">
                                         <TextBlock Text="{Binding DynamicQrErrorText}" FontSize="12" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
                                     </Border>
                                     <Button x:Name="ShowQrLargeButton" Classes="modal-secondary" Focusable="False" MinHeight="44"
@@ -1350,7 +1410,7 @@
                                 </WrapPanel>
                                 <TextBlock Text="{Binding InstallmentFirstDateLabel}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
                                 <CalendarDatePicker SelectedDate="{Binding InstallmentFirstDate, Mode=TwoWay}" Watermark="{Binding DebtDateWatermark}" Height="44" MinHeight="44" MinWidth="170" HorizontalAlignment="Left"/>
-                                <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                                <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,6">
                                     <ItemsControl ItemsSource="{Binding InstallmentRows}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:DebtInstallmentRow">
@@ -1591,7 +1651,7 @@
                             <!-- Выбранный сотрудник -->
                             <Border Background="{DynamicResource BrushAccentSoft}"
                                     BorderBrush="{DynamicResource BrushAccent}"
-                                    BorderThickness="1" CornerRadius="8" Padding="10,2" MinHeight="44"
+                                    BorderThickness="1" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,2" MinHeight="44"
                                     IsVisible="{Binding HasSelectedConsultant}">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Grid.Column="0" Text="{Binding SelectedConsultant.Name, FallbackValue=''}" FontWeight="SemiBold"
@@ -1607,7 +1667,7 @@
                             <StackPanel IsVisible="{Binding ShowConsultantPicker}" Spacing="6">
                                 <TextBox Text="{Binding ConsultantSearch}"
                                          Watermark="{Binding ConsultantSearchWatermark}"
-                                         Height="44" Padding="10,6" CornerRadius="8"
+                                         Height="44" Padding="10,6" CornerRadius="{DynamicResource NurRadiusItem}"
                                          VerticalContentAlignment="Center"/>
                                 <TextBlock Text="{Binding ConsultantListStatus}" FontSize="12"
                                            Foreground="{DynamicResource BrushTextSoft}"
@@ -1615,7 +1675,7 @@
                                 <ListBox ItemsSource="{Binding ConsultantMatches}"
                                          SelectedItem="{Binding SelectedConsultant, Mode=TwoWay}"
                                          MaxHeight="180"
-                                         BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8"
+                                         BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusItem}"
                                          Background="{DynamicResource BrushPanel}"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <ListBox.ItemTemplate>
@@ -1637,7 +1697,7 @@
                                     <TextBox Classes="digits" Text="{Binding ConsultantPercentInput}"
                                              Watermark="{Binding ConsultantPercentWatermark}"
                                              IsEnabled="{Binding HasSelectedConsultant}"
-                                             Height="44" Padding="10,6" CornerRadius="8" FontWeight="Bold"
+                                             Height="44" Padding="10,6" CornerRadius="{DynamicResource NurRadiusItem}" FontWeight="Bold"
                                              VerticalContentAlignment="Center"/>
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding ConsultantCommissionPreview}"

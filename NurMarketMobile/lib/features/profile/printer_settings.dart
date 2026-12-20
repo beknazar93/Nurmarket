@@ -65,10 +65,15 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
   /// 2026-11-05 (М5-05): телефон — Sunmi с встроенным принтером; переключатель показывается только на нём.
   bool _sunmiDevice = false;
   bool _loaded = false;
-  bool _busy = false;
-  bool _searching = false;
+  // 2026-12-19 (аудит 19.12, оптимизация): «идёт проверка» и текст-подсказка — ValueNotifier; перерисовываются только кнопки и плашка с текстом.
+  final _busySel = ValueNotifier<bool>(false);
+  set _busy(bool v) => _busySel.value = v;
+  final _searchingSel = ValueNotifier<bool>(false);
+  set _searching(bool v) => _searchingSel.value = v;
   List<PrinterDevice>? _found;
-  String? _note;
+  final _noteSel = ValueNotifier<String?>(null);
+  String? get _note => _noteSel.value;
+  set _note(String? v) => _noteSel.value = v;
   final _ip = TextEditingController();
   final _port = TextEditingController(text: '9100');
   final _table = TextEditingController();
@@ -124,6 +129,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
 
   @override
   void dispose() {
+    _busySel.dispose();
+    _searchingSel.dispose();
+    _noteSel.dispose();
     _ip.dispose();
     _port.dispose();
     _table.dispose();
@@ -163,7 +171,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
     st = await _service.btState();
     if (!st.enabled) {
       await _service.enableBt();
-      if (mounted) setState(() => _note = l.prnErrBtOff);
+      if (mounted) _note = l.prnErrBtOff;
       return false;
     }
     return true;
@@ -179,7 +187,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
     try {
       // 2026-11-05 (М5-06): Android до 12 — «Местоположение» выключено: поиск ничего не найдёт, говорим об этом и открываем настройки
       if (_c.kind == PrinterKind.bluetooth && !await _service.locationOn()) {
-        if (mounted) setState(() => _note = l.prnLocationOff);
+        if (mounted) _note = l.prnLocationOff;
         await _service.openLocationSettings();
         return;
       }
@@ -195,9 +203,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
         if (list.isEmpty && _note == null) _note = l.prnNothingFound;
       });
     } on PrinterException catch (e) {
-      if (mounted) setState(() => _note = printerProblemText(l, e));
+      if (mounted) _note = printerProblemText(l, e);
     } finally {
-      if (mounted) setState(() => _searching = false);
+      if (mounted) _searching = false;
     }
   }
 
@@ -217,18 +225,18 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
       toast(context, l.prnErrNotConfigured, error: true);
       return;
     }
-    setState(() => _busy = true);
+    _busy = true;
     try {
       if (_c.kind == PrinterKind.bluetooth && !_c.sunmi && !await _btReady()) return;
       await _service.printTest(_c, title: ref.read(sessionProvider)?.companyName ?? 'NurCRM');
       if (mounted) {
-        setState(() => _note = l.prnTestHint);
+        _note = l.prnTestHint;
         toast(context, l.prnTestSent);
       }
     } on PrinterException catch (e) {
-      if (mounted) setState(() => _note = printerProblemText(l, e));
+      if (mounted) _note = printerProblemText(l, e);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
@@ -236,15 +244,15 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
     final l = context.l;
     await _save();
     if (!mounted) return;
-    setState(() => _busy = true);
+    _busy = true;
     try {
       if (_c.kind == PrinterKind.bluetooth && !_c.sunmi && !await _btReady()) return;
       await _service.openDrawerTest(_c);
       if (mounted) toast(context, l.prnDrawerSent);
     } on PrinterException catch (e) {
-      if (mounted) setState(() => _note = printerProblemText(l, e));
+      if (mounted) _note = printerProblemText(l, e);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
@@ -342,10 +350,13 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _searching ? null : _search,
-                    icon: _searching ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search_rounded),
-                    label: Text(_searching ? l.prnSearching : l.prnSearch),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _searchingSel,
+                    builder: (context, searching, child) => OutlinedButton.icon(
+                      onPressed: searching ? null : _search,
+                      icon: searching ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search_rounded),
+                      label: Text(searching ? l.prnSearching : l.prnSearch),
+                    ),
                   ),
                 ),
                 if (_c.kind == PrinterKind.bluetooth) ...[
@@ -382,11 +393,15 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                   onTap: () => _pick(d),
                 ),
           ],
-          if (_note != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Panel(child: Text(_note!, style: const TextStyle(fontWeight: FontWeight.w600))),
-            ),
+          ValueListenableBuilder<String?>(
+            valueListenable: _noteSel,
+            builder: (context, note, child) => note == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Panel(child: Text(note, style: const TextStyle(fontWeight: FontWeight.w600))),
+                  ),
+          ),
           FieldLabel(l.prnPaper),
           Wrap(
             spacing: 6,
@@ -482,10 +497,13 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                       _save();
                     },
                   ),
-                OutlinedButton.icon(
-                  onPressed: _busy || !_c.ready ? null : _testDrawer,
-                  icon: const Icon(Icons.point_of_sale_rounded),
-                  label: Text(l.prnDrawerTest),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _busySel,
+                  builder: (context, busy, child) => OutlinedButton.icon(
+                    onPressed: busy || !_c.ready ? null : _testDrawer,
+                    icon: const Icon(Icons.point_of_sale_rounded),
+                    label: Text(l.prnDrawerTest),
+                  ),
                 ),
               ],
             ),
@@ -494,12 +512,15 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-            // 2026-12-13 (пакет В): встроенный Sunmi — «Проверить печать» доступна и без типа подключения (раньше кнопка была серой)
-            onPressed: _busy || (_c.kind == PrinterKind.none && !_c.sunmi) ? null : _test,
-            icon: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Icon(Icons.print_rounded),
-            label: Text(l.prnTest),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _busySel,
+            builder: (context, busy, child) => FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+              // 2026-12-13 (пакет В): встроенный Sunmi — «Проверить печать» доступна и без типа подключения (раньше кнопка была серой)
+              onPressed: busy || (_c.kind == PrinterKind.none && !_c.sunmi) ? null : _test,
+              icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Icon(Icons.print_rounded),
+              label: Text(l.prnTest),
+            ),
           ),
         ),
       ),

@@ -1,4 +1,5 @@
-﻿using NurMarketKassa.Core.Application;
+﻿using NurMarketKassa.AvaloniaHost.Controls;
+using NurMarketKassa.Core.Application;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -52,8 +53,11 @@ public partial class OwnerShellWindow
         ["investments"] = "инвестор инвестиции вложения окупаемость стартовые расходы выплаты инвестициялар салым кайтарым investor payback",
         ["losssales"] = "убыток скидка минус",
         ["discountreport"] = "скидка скидки отчет по скидкам арзандатуу арзандатуулар discount discounts indirim chegirma", // 2026-12-05
+        ["stockturnover"] = "тмз товарно материальные запасы оборотная ведомость остаток на начало приход расход инвентаризация годовой отчет жүгүртүү ведомосту qaydnoma aylanma stok hareket inventory turnover", // 2026-12-18
         ["sizesreport"] = "размер цвет одежда",
         ["fiscalreport"] = "ккм фискальный чек пробит не пробит ээкм налог ндс ккм фискалдык", // 2026-11-14 (П0-1)
+        ["cashcontrol"] = "контроль кассы ии контроль кассир кассиры светофор возврат скидка удаление подозрительные фрод касса көзөмөлү cash control fraud kasa kontrolü kassa nazorati", // 2026-12-18
+        ["meatcounter"] = "мясо мясной отдел туша туши разделка набор для плова шашлык суп мясо отчёт эт союш сөөк meat counter carcass butcher et reyonu karkas go'sht tusha", // 2026-12-20
         ["staffreport"] = "кассир кассиры сотрудник продавец час часы день недели тепловая карта пик сравнение отчет кассирлер саат kasiyer saat",
         ["bonusanalytics"] ="бонус бонусы баллы лояльность накопление бонустар упай",
         ["siteorders"] = "заказ интернет магазин",
@@ -129,7 +133,7 @@ public partial class OwnerShellWindow
     {
         if (_navNoMatch == null || !NavPanel.Children.Contains(_navNoMatch))
         {
-            _navNoMatch = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 14, 8, 0) };
+            _navNoMatch = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 14, 8, 0) };
             _navNoMatch.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushTextSoft"));
             NavPanel.Children.Add(_navNoMatch);
         }

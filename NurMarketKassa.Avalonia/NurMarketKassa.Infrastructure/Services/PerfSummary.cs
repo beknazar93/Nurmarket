@@ -127,6 +127,40 @@ public static class PerfSummary
         }
     }
 
+    /// <summary>2026-12-18 (аудит оптимизации, замеры): таймер на операцию кассы (добавление товара, оплата): <c>using var _ = PerfSummary.MeasureSlow("Оплата", 3000);</c>.
+    /// Если дольше порога — одна строка «PERF SLOW» в журнал (не чаще раза в 30 с на операцию). Только имя операции и миллисекунды, без данных чека. Логику операции не меняет.</summary>
+    public static SlowTimer MeasureSlow(string operation, int thresholdMs) => new(operation, thresholdMs);
+
+    public readonly struct SlowTimer : IDisposable
+    {
+        private readonly string _operation;
+        private readonly int _thresholdMs;
+        private readonly long _start;
+
+        public SlowTimer(string operation, int thresholdMs)
+        {
+            _operation = operation;
+            _thresholdMs = thresholdMs;
+            _start = Stopwatch.GetTimestamp();
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                if (_operation is null)
+                    return;
+                var ms = Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
+                if (ms >= _thresholdMs && ShouldLogSlow(_operation))
+                    PosLogger.Log($"{_operation}: {ms.ToString("F0", CultureInfo.InvariantCulture)} мс (порог {_thresholdMs} мс)", "PERF SLOW");
+            }
+            catch
+            {
+                // замер не должен влиять на операцию
+            }
+        }
+    }
+
     private static void Add(ConcurrentDictionary<string, Series> map, string key, double ms, bool slow)
     {
         if (string.IsNullOrEmpty(key))

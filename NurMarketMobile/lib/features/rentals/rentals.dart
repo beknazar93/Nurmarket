@@ -373,6 +373,15 @@ class _NewRentalScreenState extends ConsumerState<NewRentalScreen> {
   bool _busy = false;
 
   @override
+  void dispose() {
+    _perDay.dispose(); // 2026-12-18 (аудит): утечка контроллеров экрана выдачи проката
+    _deposit.dispose();
+    _document.dispose();
+    _late.dispose();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
     ref.read(databaseProvider).getSetting(rentalLateDefaultKey).then((v) {

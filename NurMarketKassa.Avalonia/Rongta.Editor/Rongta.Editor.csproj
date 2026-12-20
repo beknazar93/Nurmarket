@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 2026-12-19: редактор весов Rongta (от Умара, 19.12.2026) встроен в кассу. Шрифты Rongta (Fonts/*.fnt) НЕ взяты: лицензия неясна, а кассу раздают клиентам;
+       экранный показ полей этикетки рисуется шрифтом кассы (LabelPainter.Put), на печать это не влияет. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Та же версия, что в кассе. -->
+    <PackageReference Include="Avalonia" Version="11.2.5" />
+    <ProjectReference Include="../Rongta.Scales/Rongta.Scales.csproj" />
+  </ItemGroup>
+</Project>

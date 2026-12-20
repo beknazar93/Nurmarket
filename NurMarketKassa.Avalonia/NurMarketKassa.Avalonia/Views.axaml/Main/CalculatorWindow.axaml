@@ -250,7 +250,7 @@
                                 <ListBox x:Name="ProductMatches" MaxHeight="190" Margin="0,4,0,0" IsVisible="False"
                                          SelectionChanged="ProductMatches_SelectionChanged"
                                          Background="{DynamicResource BrushPanel}"
-                                         BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10"/>
+                                         BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}"/>
                                 <TextBlock x:Name="SelectedProductText" Classes="hint" Margin="2,6,0,0" IsVisible="False"/>
                             </StackPanel>
                             <StackPanel>
@@ -301,14 +301,14 @@
                             </Grid>
                             <TextBlock x:Name="ResWarning" Classes="hint" Foreground="{DynamicResource BrushDanger}" IsVisible="False"/>
                             <Border x:Name="CurrentPriceBox" Classes="result" IsVisible="False">
-                                <TextBlock x:Name="CurrentPriceText" Classes="hint" FontSize="14" Foreground="{DynamicResource BrushText}"/>
+                                <TextBlock x:Name="CurrentPriceText" Classes="hint" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}"/>
                             </Border>
                             <TextBlock x:Name="FormulaHint" Classes="hint"/>
                             <!-- 2026-11-19 (оценка владельца 19.11, «Калькуляция» < 7: большая пустая зона): пример и «Подставить пример», пока закупка не введена; ниже — последние расчёты. -->
                             <Border x:Name="ExampleBox" Classes="result" IsVisible="False">
                                 <StackPanel Spacing="8">
                                     <TextBlock x:Name="ExampleTitle" Classes="h"/>
-                                    <TextBlock x:Name="ExampleText" Classes="hint" FontSize="14" Foreground="{DynamicResource BrushText}"/>
+                                    <TextBlock x:Name="ExampleText" Classes="hint" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}"/>
                                     <Button x:Name="ExampleButton" Classes="primary" MinHeight="36" HorizontalAlignment="Left" Click="Example_Click"/>
                                 </StackPanel>
                             </Border>
@@ -352,7 +352,7 @@
                 </Border>
                 <!-- 2026-10-21 (пакет 1, п. 74): пустая таблица без подсказки, что делать. -->
                 <Border Grid.Row="1" Classes="result" Margin="0,0,0,12">
-                    <TextBlock x:Name="BatchHint" Classes="hint" FontSize="14" Foreground="{DynamicResource BrushText}"/>
+                    <TextBlock x:Name="BatchHint" Classes="hint" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}"/>
                 </Border>
                 <Border Grid.Row="2" Classes="card" Padding="10">
                     <DataGrid x:Name="BatchGrid" AutoGenerateColumns="False" CanUserSortColumns="False"
@@ -372,7 +372,7 @@
                     <Button x:Name="AddRowButton" Classes="primary" Click="AddBatchRow_Click"/>
                     <!-- 2026-10-21 (пакет 1, п. 111): «Удалить строку» стояла вплотную к «+ Строка» — отступ 24. -->
                     <Button Grid.Column="1" x:Name="RemoveRowButton" Classes="ghost" Margin="24,0,0,0" Click="RemoveBatchRow_Click"/>
-                    <TextBlock Grid.Column="2" x:Name="BatchTotalsText" Classes="hint" FontSize="14"
+                    <TextBlock Grid.Column="2" x:Name="BatchTotalsText" Classes="hint" FontSize="{DynamicResource NurFontBody}"
                                Foreground="{DynamicResource BrushText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
             </Grid>
@@ -457,14 +457,14 @@
                                 <StackPanel>
                                     <TextBlock x:Name="BeMonthLabel" Classes="rLabel"/>
                                     <TextBlock x:Name="BeMonthValue" Classes="rValue" FontSize="28" Text="—"/>
-                                    <TextBlock x:Name="BeDayText" Classes="hint" FontSize="14" Margin="0,4,0,0" Foreground="{DynamicResource BrushText}"/>
+                                    <TextBlock x:Name="BeDayText" Classes="hint" FontSize="{DynamicResource NurFontBody}" Margin="0,4,0,0" Foreground="{DynamicResource BrushText}"/>
                                 </StackPanel>
                             </Border>
                             <Border Classes="result">
                                 <StackPanel>
                                     <TextBlock x:Name="GoalMonthLabel" Classes="rLabel"/>
                                     <TextBlock x:Name="GoalMonthValue" Classes="rValue" Text="—"/>
-                                    <TextBlock x:Name="GoalDayText" Classes="hint" FontSize="14" Margin="0,4,0,0" Foreground="{DynamicResource BrushText}"/>
+                                    <TextBlock x:Name="GoalDayText" Classes="hint" FontSize="{DynamicResource NurFontBody}" Margin="0,4,0,0" Foreground="{DynamicResource BrushText}"/>
                                 </StackPanel>
                             </Border>
                             <Border Classes="result">
@@ -474,7 +474,7 @@
                                     <Border Height="10" CornerRadius="5" ClipToBounds="True" Background="{DynamicResource BrushPanel}">
                                         <Grid x:Name="FactBar"/>
                                     </Border>
-                                    <TextBlock x:Name="FactText" Classes="hint" FontSize="14" Foreground="{DynamicResource BrushText}"/>
+                                    <TextBlock x:Name="FactText" Classes="hint" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}"/>
                                 </StackPanel>
                             </Border>
                             <TextBlock x:Name="BeWarning" Classes="hint" Foreground="{DynamicResource BrushDanger}" IsVisible="False"/>
@@ -510,7 +510,7 @@
                                     <TextBlock x:Name="PromoNewMarginValue" Classes="rValue" Text="—"/>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="PromoExplain" Classes="hint" FontSize="14" Foreground="{DynamicResource BrushText}"/>
+                            <TextBlock x:Name="PromoExplain" Classes="hint" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}"/>
                         </StackPanel>
                     </Border>
                 </Grid>

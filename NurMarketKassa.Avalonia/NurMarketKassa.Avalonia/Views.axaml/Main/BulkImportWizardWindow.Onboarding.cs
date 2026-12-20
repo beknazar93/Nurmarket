@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -18,10 +19,10 @@ public partial class BulkImportWizardWindow
 {
     private Button _demoBtn = null!, _clientsBtn = null!;
     private readonly ComboBox _sourceCombo = new() { MinHeight = 44, Width = 250 };
-    private readonly TextBlock _sourceNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _sourceNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private StackPanel _sourceRow = null!;
     private readonly Border _nextPanel = new() { IsVisible = false, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1) };
-    private readonly TextBlock _nextText = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _nextText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private bool _sourceBusy;
     private bool _anyLoaded;
     private bool _demoRequested;
@@ -221,7 +222,7 @@ public partial class BulkImportWizardWindow
     /// <summary>Строка «Как выгрузить» по каждой программе — в панель «Какой файл подходит?».</summary>
     private static Control BuildSourcesHint()
     {
-        var text = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        var text = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("BrushTextSoft"));
         text.Text = T("Из другой программы: ", "Башка программадан: ", "From another program: ", "Başka bir programdan: ", "Boshqa dasturdan: ")
             + string.Join("  ·  ", ImportSourceProfiles.All.Select(p => p.Name + " — " + p.HowToExport));

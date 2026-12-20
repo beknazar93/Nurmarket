@@ -219,7 +219,11 @@ internal sealed class TransportTuningHandler : DelegatingHandler
         }
 
         if (response.IsSuccessStatusCode)
+        {
             ServerClock.Observe(response.Headers.Date, sentUtc, DateTime.UtcNow); // 2026-11-05 (Л4-06)
+            if (response.Headers.Date is { Year: >= 2025 } serverDate)
+                NurMarketKassa.Services.Billing.SubscriptionTerm.NoteServerTime(serverDate); // 2026-12-19: наибольшее серверное время — защита срока подписки от перевода часов назад
+        }
 
         try
         {

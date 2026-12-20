@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -28,9 +29,9 @@ public sealed class SupplierEditDialog : Window
     private readonly TextBox _score;
     private readonly TextBox _bik;
     private readonly TextBox _address;
-    private readonly TextBlock _duplicate = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _duplicate = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _phoneNeeded = new() { Name = "SupplierPhoneNeeded", FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _phoneNeeded = new ThemedText("NurFontCaption") { Name = "SupplierPhoneNeeded", TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _cancel;
     private readonly Button _ok;
     private bool _saving;

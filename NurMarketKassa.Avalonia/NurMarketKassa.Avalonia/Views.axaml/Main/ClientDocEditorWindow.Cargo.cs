@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -49,7 +50,7 @@ public sealed partial class ClientDocEditorWindow
         }
 
         _cargoRows = new StackPanel { Spacing = 6 };
-        _cargoTotals = new TextBlock { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        _cargoTotals = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Res(_cargoTotals, TextBlock.ForegroundProperty, "BrushTextSoft");
 
         var head = CargoLineGrid(Th(T("Товар", "Товар", "Item", "Ürün", "Tovar")), Th(T("Мест", "Орун", "Places", "Koli", "Joy"), true), Th(T("Брутто, кг", "Брутто, кг", "Gross, kg", "Brüt, kg", "Brutto, kg"), true));

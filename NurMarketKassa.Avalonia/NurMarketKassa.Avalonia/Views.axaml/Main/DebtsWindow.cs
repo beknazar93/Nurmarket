@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Globalization;
 using System.Text.Json;
@@ -127,14 +128,14 @@ public sealed class DebtsView : UserControl
         var root = new Grid { Margin = margin ?? (showTitle ? new Thickness(24, 16, 24, 24) : new Thickness(8, 4, 8, 8)), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,*") };
         var title = new TextBlock { Text = TitleText, FontSize = 22, FontWeight = FontWeight.Bold, IsVisible = showTitle };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = T("Кто и сколько должен магазину — по данным NurCRM, со всех касс. Нажмите на клиента, чтобы увидеть его чеки в долг.",
                 "Ким дүкөнгө канча карыз — NurCRM маалыматы боюнча, бардык кассалардан. Карыз чектерин көрүү үчүн кардарды басыңыз.",
                 "Who owes the shop and how much — from NurCRM data, all tills. Tap a customer to see their receipts on credit.",
                 "Mağazaya kim ne kadar borçlu — NurCRM verilerinden, tüm kasalar. Veresiye fişlerini görmek için müşteriye dokunun.",
                 "Do'konga kim qancha qarz — NurCRM ma'lumotlari bo'yicha, barcha kassalardan. Qarzga cheklarini ko'rish uchun mijozni bosing."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, showTitle ? 6 : 0, 0, 12),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, showTitle ? 6 : 0, 0, 12),
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
 
@@ -913,7 +914,7 @@ public sealed class DebtsView : UserControl
             SetSummary(T("Долгов нет — все клиенты рассчитались.", "Карыз жок — бардык кардарлар эсептешти.", "No debts — every customer has paid.",
                 "Borç yok — tüm müşteriler ödedi.", "Qarz yo'q — barcha mijozlar to'lagan."));
             // 2026-10-18, доводка О4: пустой раздел — с пояснением, что здесь появится.
-            var empty = new TextBlock
+            var empty = new ThemedText("NurFontBody")
             {
                 Text = !FullDebts ? T("Когда кассир продаст в долг (способ оплаты «В долг» с клиентом), клиент появится здесь — с суммой, датой и чеками.",
                     "Кассир карызга сатканда (кардар менен «Карызга» төлөм ыкмасы), кардар ушул жерде көрүнөт — суммасы, күнү жана чектери менен.",
@@ -925,7 +926,7 @@ public sealed class DebtsView : UserControl
                     "When a cashier sells on credit (payment “On credit” with a customer), the customer appears here — with the amount, date and a WhatsApp reminder.",
                     "Kasiyer veresiye sattığında (müşteriyle «Veresiye» ödeme), müşteri burada görünür — tutar, tarih ve WhatsApp hatırlatmasıyla.",
                     "Kassir qarzga sotganda (mijoz bilan «Qarzga» to'lov usuli), mijoz shu yerda ko'rinadi — summa, sana va WhatsApp eslatmasi bilan."),
-                FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 520,
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 520,
                 HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 56, 24, 0),
             };
             Use(empty, TextBlock.ForegroundProperty, "BrushTextSoft");
@@ -1022,7 +1023,7 @@ public sealed class DebtsView : UserControl
         var name = new TextBlock { Text = d.Name, FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         who.Children.Add(name);
-        var meta = new TextBlock
+        var meta = new ThemedText("NurFontCaption")
         {
             Text = string.Join(" · ", new[]
             {
@@ -1032,7 +1033,7 @@ public sealed class DebtsView : UserControl
                 T($"долг с {d.Oldest:dd.MM.yyyy} ({Days(d.Oldest)})", $"карыз {d.Oldest:dd.MM.yyyy} баштап ({Days(d.Oldest)})", $"owing since {d.Oldest:dd.MM.yyyy} ({Days(d.Oldest)})",
                     $"{d.Oldest:dd.MM.yyyy} tarihinden beri ({Days(d.Oldest)})", $"{d.Oldest:dd.MM.yyyy} dan beri ({Days(d.Oldest)})"),
             }.Where(x => !string.IsNullOrWhiteSpace(x))),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         Use(meta, TextBlock.ForegroundProperty, "BrushTextSoft");
         who.Children.Add(meta);

@@ -18,7 +18,7 @@ namespace NurMarketKassa.UiTests.Screens;
 
 /// <summary>2026-11-26 (замечание владельца: «Где описание и гифки его работы!? Создай для ВСЕХ функций!»): у каждой функции Маркетплейса без готовых GIF — демонстрация работы,
 /// нарисованная кодом (MarketplaceDemos.*): 3–5 шагов с подписью на 5 языках, кадр помещается в рамку 640×340, три пункта «Что получите». Список модулей — TariffBuilderFixture.Live
-/// (29 модулей сервера) + «Выход мяса» (carcass_yield) + 7 пакетов «Стандарта». НОВЫЙ МОДУЛЬ СЕРВЕРА БЕЗ ДЕМОНСТРАЦИИ — КРАСНЫЙ ТЕСТ.
+/// (29 модулей сервера) + «Учёт мяса по тушам» (carcasses) + 7 пакетов «Стандарта». НОВЫЙ МОДУЛЬ СЕРВЕРА БЕЗ ДЕМОНСТРАЦИИ — КРАСНЫЙ ТЕСТ.
 /// Таблица «что есть у каждой карточки» для отчёта: %TEMP%\nurmarket-tests\marketplace-inventory.md. Снимки: %TEMP%\nurmarket-tests\ui-actual\marketplace-demo-*.png.</summary>
 [Collection("UiScenarios")]
 public sealed class MarketplaceDemosTests : IDisposable
@@ -41,7 +41,7 @@ public sealed class MarketplaceDemosTests : IDisposable
     private static bool OwnCard(string key) => Array.IndexOf(ModuleIds.WithOwnCard, key) >= 0;
 
     /// <summary>Все коды, которым положена демонстрация: 29 модулей сервера, «Выход мяса» (сервер его пока не отдаёт) и пакеты.</summary>
-    private static IEnumerable<string> AllKeys() => TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids).Concat(MarketplaceToolCards.Ids).Concat(Packs).Concat(FuncModuleIds.All.Select(i => "func:" + i)); // 2026-12-11: + 11 модулей-функций сервера; 2026-11-26: + функции без модуля сервера (у «Телеграм-бота владельца» свои снимки и GIF в Assets)
+    private static IEnumerable<string> AllKeys() => TariffBuilderFixture.LiveIds.Append(ModuleIds.Carcasses).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids).Concat(MarketplaceToolCards.Ids).Concat(Packs).Concat(FuncModuleIds.All.Select(i => "func:" + i)); // 2026-12-11: + 11 модулей-функций сервера; 2026-11-26: + функции без модуля сервера (у «Телеграм-бота владельца» свои снимки и GIF в Assets)
 
     public static IEnumerable<object[]> Languages() =>
         new[] { AppLanguage.Russian, AppLanguage.Kyrgyz, AppLanguage.English, AppLanguage.Turkish, AppLanguage.Uzbek }.Select(l => new object[] { l });
@@ -110,7 +110,7 @@ public sealed class MarketplaceDemosTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
         var noNumbers = new List<string>();
-        foreach (var id in TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids).Where(i => !OwnCard(i)))
+        foreach (var id in TariffBuilderFixture.LiveIds.Append(ModuleIds.Carcasses).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids).Where(i => !OwnCard(i)))
         {
             var text = MarketplaceModuleContent.TextOf(id)!;
             if (!text.What.Any(char.IsDigit))
@@ -263,14 +263,14 @@ public sealed class MarketplaceDemosTests : IDisposable
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
-        _fixture = TariffBuilderFixture.Apply(_dir, "condition", "repair");
+        _fixture = TariffBuilderFixture.ApplyWithServerExtras(_dir, "condition", "repair");
         ModalShell.WorkingAreaForTests = new Size(width, height);
         var window = new MarketplaceWindow();
         try
         {
             using (UiShot.Render(window, new UiSize(width, height))) { }
             var store = window.GetVisualDescendants().OfType<MarketplaceStoreView>().First();
-            foreach (var id in TariffBuilderFixture.LiveIds.Append(ModuleIds.CarcassYield).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids))
+            foreach (var id in TariffBuilderFixture.LiveIds.Append(ModuleIds.Carcasses).Append(ModuleIds.PluCatalog).Append(ModuleIds.HeaderCash).Append(ModuleIds.RepairStatusSite).Concat(MarketplaceFeatureCards.Ids))
             {
                 store.OpenItem(OwnCard(id) ? id : "module:" + id);
                 UiShot.Settle(4);
@@ -377,7 +377,7 @@ public sealed class MarketplaceDemosTests : IDisposable
             using (UiShot.Render(window, new UiSize(1366, 768))) { }
             var store = window.GetVisualDescendants().OfType<MarketplaceStoreView>().First();
             var t = theme == UiTheme.Dark ? "dark" : "light";
-            foreach (var (id, step) in new[] { ("module:part_numbers", 1), ("module:carcass_yield", 1), ("module:haggle", 1), ("repair", 2), ("module:repair_status_site", 2), ("theme:forest", 0) })
+            foreach (var (id, step) in new[] { ("module:part_numbers", 1), ("module:plu_catalog", 1), ("module:haggle", 1), ("repair", 2), ("module:repair_status_site", 2), ("theme:forest", 0) })
             {
                 store.OpenItem(id);
                 UiShot.Settle(4);

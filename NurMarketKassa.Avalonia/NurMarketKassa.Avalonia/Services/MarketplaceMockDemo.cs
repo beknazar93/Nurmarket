@@ -98,6 +98,7 @@ public static partial class MarketplaceDemos
         AddGroupD(map);
         AddGroupTools(map); // 2026-12-11: плитки бывших «Доп. функций» (MarketplaceDemos.Tools.cs)
         AddGroupFunc(map); // 2026-12-11: 11 модулей-функций сервера (func:*), после пакетов — «ИИ Нур» берёт кадры пакета «ИИ» (MarketplaceDemos.Func*.cs)
+        AddGroupCarcasses(map); // 2026-12-19: платный модуль «Учёт мяса по тушам» (carcasses) — демо, шаги, «Что внутри»
         AddGroupE(map); // 2026-11-26: бот, торг бота, ЭСФ, онлайн-ККМ, рассылки, 1С, «заполним базу», QR, электронный чек, сканер на складе
         return map;
     }
@@ -122,6 +123,9 @@ public static partial class MarketplaceDemos
     /// <summary>«Для кого» пакета; пусто — записи нет.</summary>
     public static IReadOnlyList<string> AudienceOf(string key) => Map.TryGetValue(key, out var e) && e.Audience is { } a ? a() : [];
 
+    /// <summary>2026-12-19: явные шаги «Как пользоваться» из записи реестра (не заглушка FillGaps); пусто — своих шагов в записи нет.</summary>
+    public static IReadOnlyList<string> HowToOf(string key) => Map.TryGetValue(key, out var e) && e.HowTo is { } h ? h() : [];
+
     /// <summary>Дописать карточке демонстрацию и «Что получите» (если записано). Ошибка в записи не должна ронять каталог.</summary>
     public static void Apply(MarketplaceItem item)
     {
@@ -139,6 +143,8 @@ public static partial class MarketplaceDemos
                 item.Audience = who;
             if (entry.HowTo is { } howTo && howTo() is { Count: > 0 } steps)
                 item.HowTo = steps;
+            else
+                AppendExtraSteps(item, key); // 2026-12-19: к «включить» и «где найти» — шаги «как пользоваться» (MarketplaceDemos.HowTo.cs)
             if (entry.Inside is { } inside && inside() is { Count: > 0 } list2)
                 item.Features = list2;
         }

@@ -37,9 +37,10 @@ public sealed partial class LocalProductRepository
         return connection;
     }
 
-    private static List<LocalProductRecord> LoadAllRecords()
+    /// <summary>2026-12-18 (волна 2 аудита, память каталога): записи отдаются по одной (yield), а не списком на все 15 000 товаров — при пересборке кэша список записей (≈14 МБ на 15 000) жил рядом
+    /// с готовыми плитками и старым кэшем; теперь запись становится плиткой сразу и освобождается. Соединение с базой открыто, пока перечисление идёт (RebuildCacheFromDatabase читает до конца).</summary>
+    private static IEnumerable<LocalProductRecord> LoadAllRecords()
     {
-        var list = new List<LocalProductRecord>();
         using var connection = OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
@@ -53,7 +54,7 @@ public sealed partial class LocalProductRepository
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            list.Add(new LocalProductRecord
+            yield return new LocalProductRecord
             {
                 Id = reader.GetString(0),
                 Name = reader.GetString(1),
@@ -85,10 +86,8 @@ public sealed partial class LocalProductRepository
                 Country = reader.FieldCount > 27 && !reader.IsDBNull(27) ? reader.GetString(27) : null,
                 WeightKg = reader.FieldCount > 28 && !reader.IsDBNull(28) ? reader.GetDouble(28) : null,
                 MinQuantity = reader.FieldCount > 29 && !reader.IsDBNull(29) ? reader.GetDouble(29) : null,
-            });
+            };
         }
-
-        return list;
     }
 
     /// <summary>Готовит INSERT-команду (с ON CONFLICT-апдейтом на 13 полей) один раз на весь

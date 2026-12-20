@@ -10,7 +10,9 @@ namespace NurMarketKassa.Tests.Ui;
 public sealed class FontSizeRatchetTests
 {
     // 16.12.2026: было 1884 (замена по токену с тем же значением: окно «Принять оплату долга», приём туш, раскладка «Раздельный», простая касса, меню ☰ — 17 мест); осталось 1867.
-    private const int Baseline = 1867;
+    // 2026-12-19 (волна 2): было 1867; замена по токену с тем же значением (12,5/14/16/20/26 → ThemedText) в окнах владельца, закупок, склада, настроек и диалогах — 518 мест; осталось 1347.
+    // 2026-12-19 (аудит программы владельца, п. 2): «Инвестиции», «Акции» и карточки «Сводки» — размеры на токены (ThemedText / TokenFor); было 1347 (прочие правки той же волны — тоже вниз); осталось 1314.
+    private const int Baseline = 1314;
 
     private static readonly Regex NumberFontSize = new(@"\bFontSize\s*=\s*\d", RegexOptions.Compiled);
 

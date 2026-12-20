@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -48,7 +49,7 @@ public sealed class FiscalSettingsCard : Border
         Classes.Add("SettingsCard");
         Padding = new Thickness(16);
         var stack = new StackPanel { Spacing = 10 };
-        var title = new TextBlock { Name = "FiscalCardTitle", Classes = { "SettingsCardTitle" }, FontSize = 14,
+        var title = new ThemedText("NurFontBody") { Name = "FiscalCardTitle", Classes = { "SettingsCardTitle" }, 
             Text = Tr.T("Налоги и ККМ", "Салыктар жана ККМ", "Taxes and cash register", "Vergiler ve ÖKC", "Soliqlar va KKM") };
         stack.Children.Add(title);
         stack.Children.Add(Soft(Tr.T(

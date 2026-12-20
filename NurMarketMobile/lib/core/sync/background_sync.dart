@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:workmanager/workmanager.dart';
 
+import '../../features/ops/ops_outbox_handler.dart' show registerOpsOutboxHandlers;
 import '../../features/payment/sales_repository.dart';
 import '../../features/sale/catalog_repository.dart';
 import '../../features/stock/stock_repository.dart';
@@ -111,6 +112,7 @@ class BackgroundSync {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true; // база открыта и в основном изоляте — это намеренно
+    registerOpsOutboxHandlers(); // 2026-12-19: отдельный изолят не проходит main() — обработчик возвратов очереди регистрируем здесь
     final store = SessionStore();
     final session = await store.load();
     if (session == null) return true; // вышли из аккаунта — очереди под этим входом нет

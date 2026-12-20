@@ -29,7 +29,7 @@
                 <Border Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                         CornerRadius="{DynamicResource SettingsCardRadius}" Padding="20" Margin="4">
                     <Grid RowDefinitions="Auto,*,Auto" MinHeight="170">
-                        <TextBlock Text="WhatsApp" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
+                        <TextBlock Text="WhatsApp" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
                                    TextWrapping="Wrap" Margin="0,0,0,8"/>
                         <TextBlock Grid.Row="1" Text="{DynamicResource services.whatsappDesc}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource BrushTextSoft}" FontSize="13"/>
@@ -40,7 +40,7 @@
                 <Border Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                         CornerRadius="{DynamicResource SettingsCardRadius}" Padding="20" Margin="4">
                     <Grid RowDefinitions="Auto,*,Auto" MinHeight="170">
-                        <TextBlock Text="Telegram" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
+                        <TextBlock Text="Telegram" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
                                    TextWrapping="Wrap" Margin="0,0,0,8"/>
                         <TextBlock Grid.Row="1" Text="{DynamicResource services.telegramDesc}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource BrushTextSoft}" FontSize="13"/>
@@ -51,7 +51,7 @@
                 <Border Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                         CornerRadius="{DynamicResource SettingsCardRadius}" Padding="20" Margin="4">
                     <Grid RowDefinitions="Auto,*,Auto" MinHeight="170">
-                        <TextBlock Text="{DynamicResource services.cashierInterfaceTitle}" FontSize="16" FontWeight="Bold"
+                        <TextBlock Text="{DynamicResource services.cashierInterfaceTitle}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold"
                                    Foreground="{DynamicResource BrushText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                         <TextBlock Grid.Row="1" Text="{DynamicResource services.cashierInterfaceDesc}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource BrushTextSoft}" FontSize="13"/>

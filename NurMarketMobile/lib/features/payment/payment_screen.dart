@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert' show jsonEncode;
 
 import 'quick_pay_preset.dart';
+import 'pos_quote_override.dart';
 import 'receipt_pdf.dart';
 
 import 'package:flutter/material.dart';
@@ -13,6 +15,8 @@ import '../../core/providers.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/util/ui.dart';
 import 'payment_qr.dart';
+import 'payment_mixed_fields.dart';
+import 'payment_quote_mismatch.dart';
 import '../sale/cart.dart';
 import '../receipt/receipt.dart';
 import '../receipt/receipt_view.dart';
@@ -30,6 +34,8 @@ import '../../core/ai/assistant/ai_handles.dart';
 import '../../core/hw/customer_display_provider.dart';
 import '../../core/hw/customer_display_service.dart';
 import '../../core/ai/assistant/tool_registry.dart' show ToolStatus;
+
+part 'payment_client_picker.dart';
 
 enum ReceiptTo { whatsapp, qr, none }
 
@@ -59,16 +65,18 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Cart? _paySnapshot;
 
   /// 2026-12-10 (П1, долги): предоплата по долгу внесена безналом (карта/перевод), а не наличными — `prepayment_method` в чеке.
-  bool _prepayCashless = false;
+  // 2026-12-19 (аудит 19.12, оптимизация): ValueNotifier — переключатель «наличные/безнал» предоплаты перерисовывает только себя
+  final _prepayCashlessSel = ValueNotifier<bool>(false);
+  bool get _prepayCashless => _prepayCashlessSel.value;
 
   /// 2026-12-10 (П0): смену не перечитывали дольше этого — перед оплатой перечитываем (сервер мог закрыть её в полночь).
   static const _shiftStaleBeforePay = Duration(minutes: 10);
 
   /// 2026-11-20 (Простой режим): оплата проводится сама при открытии — до её конца вместо формы крутится «Проводим оплату…».
-  bool _autoRun = false;
+  final _autoRunSel = ValueNotifier<bool>(false);
 
   /// 2026-11-01 (приёмка, Н-2): подписи неоконченных попыток оплаты (могли пройти) — для плашки «Прошлый чек мог пройти».
-  List<String> _sentSigs = const [];
+  final _sentSigs = ValueNotifier<List<String>>(const []);
 
   /// 13.10: бонусы клиента — баланс, сколько списать, процент начисления магазина.
   double? _bonusBalance;
@@ -78,7 +86,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   /// 18.10: «Доступ к долгу» (правила владельца) — подсказка под «В долг» и проверка при оплате.
   List<DebtRule>? _debtRules;
-  String _debtHint = '';
+  final _debtHint = ValueNotifier<String>('');
 
   /// 2026-10-22 (мобилка, деньги): срок долга «Вернуть до» — как окно оплаты кассы (по умолчанию 30 дней, как сервер).
   final _debtDueSel = ValueNotifier<DateTime>(DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 30)));
@@ -92,12 +100,30 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// 2026-12-13: табло покупателя Sunmi (null — не Sunmi или служба недоступна). Берётся в initState: в dispose ref уже нельзя.
   CustomerDisplayService? _display;
   late final AiScreenHandles _aiHandles = ref.read(aiHandlesProvider);
-  late final AiHandle _aiHandle = AiHandle(fill: _aiFill, run: () => _aiSink.run(_pay));
+  late final AiHandle _aiHandle = AiHandle(
+    fill: _aiFill,
+    run: () => _aiSink.run(() async {
+      _byAi = true; // 2026-12-18 (ревью волны 2, п. 8): оплата по просьбе — окон расхождения pos/quote нет
+      try {
+        await _pay();
+      } finally {
+        _byAi = false;
+      }
+    }),
+  );
+  bool _byAi = false;
 
   @override
   void dispose() {
+    _received.dispose(); // 2026-12-18 (аудит): утечка контроллеров полей оплаты
+    _cardPart.dispose();
+    _redeem.dispose();
     _receiptSel.dispose();
     _debtDueSel.dispose();
+    _prepayCashlessSel.dispose();
+    _autoRunSel.dispose();
+    _sentSigs.dispose();
+    _debtHint.dispose();
     _aiHandles.unregister('pay', _aiHandle);
     _display?.payClosed(this); // 2026-12-13: табло покупателя вернулось к чеку или приветствию
     super.dispose();
@@ -200,17 +226,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (preset.method == PayMethod.mixed && r != null) _syncMixed(_payCart(ref.read(cartProvider)), fromCash: true);
       // смешанная без наличной части провести сама не может — экран остаётся открытым для ввода частей
       if (preset.auto && !(preset.method == PayMethod.mixed && r == null)) {
-        _autoRun = true;
+        _autoRunSel.value = true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (!mounted) return;
           await _pay();
           // оплата не прошла (цена изменилась, нет смены, ошибка) — экран остаётся с обычной формой и сообщением
-          if (mounted) setState(() => _autoRun = false);
+          if (mounted) _autoRunSel.value = false;
         });
       }
     }
     ref.read(salesRepoProvider).liveSentSignatures().then((v) {
-      if (mounted) setState(() => _sentSigs = v);
+      if (mounted) _sentSigs.value = v;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final repo = ref.read(debtAccessRepoProvider);
@@ -218,10 +244,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (!mounted) return;
       final hint = await repo.hint(context.l, ref.read(sessionProvider), rules);
       if (!mounted) return;
-      setState(() {
-        _debtRules = rules;
-        _debtHint = hint;
-      });
+      _debtRules = rules;
+      _debtHint.value = hint;
     });
   }
 
@@ -241,13 +265,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   /// Чек к оплате: бонусы — как скидка суммой на чек вместе с обычной скидкой (сервер принимает одну сумму, как у кассы).
-  Cart _payCart(Cart cart) {
+  Cart _payCart(Cart cart) => _withServerTotal(_payCartRaw(cart));
+
+  Cart _payCartRaw(Cart cart) {
     // 2026-12-10 (купон): ожидаемая скидка купона заменяет ручную скидку на чек; баллы вместе с купоном не списываются
     final coupon = ref.read(couponProvider);
     if (coupon != null) return coupon.applyTo(cart);
     final r = _redeemSum(cart);
     if (r <= 0) return cart;
     return Cart(lines: cart.lines, orderDiscountSum: cart.orderDiscount + r);
+  }
+
+  /// 2026-12-18 (аудит 18.12, волна 2): кассир подтвердил итог сервера (pos/quote) для ЭТОГО состава чека — «к оплате» берётся с сервера.
+  /// Состав, клиент или купон изменились — подпись другая, подтверждение не действует (итог снова по телефону и сверяется заново).
+  Cart _withServerTotal(Cart cart) {
+    final ov = ref.read(posQuoteOverrideProvider);
+    if (ov == null || cart.isEmpty) return cart;
+    final sig = jsonEncode(SalesRepository.quoteBody(cart, clientId: _client?.id, promoCode: ref.read(couponProvider)?.code));
+    return sig == ov.sig ? PosQuotedCart(cart, ov.serverTotal, ov.localTotal) : cart;
   }
 
   Future<void> _loadBonus() async {
@@ -274,6 +309,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final l = context.l;
     final baseCart = ref.watch(cartProvider);
     final coupon = ref.watch(couponProvider);
+    ref.watch(posQuoteOverrideProvider); // 2026-12-18: подтверждённый итог сервера меняет «к оплате» (см. _withServerTotal)
     final cart = _busy && _paySnapshot != null ? _paySnapshot! : _payCart(baseCart);
     final redeem = _redeemSum(baseCart);
     final total = cart.total;
@@ -287,7 +323,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     // а не при каждой перерисовке всего экрана; ввод суммы перестраивает только сумму/сдачу/кнопку (раньше — весь экран через setState)
     final shiftId = ref.watch(shiftProvider).shift?.id ?? '';
     bool prevMayPassNow() {
-      if (_sentSigs.isEmpty) return false;
+      if (_sentSigs.value.isEmpty) return false;
       final payReceived = _method == PayMethod.card ? null : (parseNum(_received.text) ?? (_method == PayMethod.cash ? cart.total : null));
       final body = SalesRepository.buildBody(
         cart: cart,
@@ -298,7 +334,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         promoCode: coupon?.code,
         prepayCashless: _method == PayMethod.debt && _prepayCashless,
       );
-      return !_sentSigs.contains(SalesRepository.signatureOf(body, _method));
+      return !_sentSigs.value.contains(SalesRepository.signatureOf(body, _method));
     }
     final payButton = ValueListenableBuilder<TextEditingValue>(
       valueListenable: _received,
@@ -318,27 +354,25 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           : Text(l.doPay),
       ),
     );
-    if (_autoRun) {
-      return PopScope(
-        canPop: false,
-        child: Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 16),
-                  Text(l.payWaiting, key: const Key('quickPayWaiting'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Text('${money(total)} ${l.som}', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: pal.price)),
-                ],
-              ),
+    final autoRunView = PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(l.payWaiting, key: const Key('quickPayWaiting'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text('${money(total)} ${l.som}', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: pal.price)),
+              ],
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
     final scaffold = Scaffold(
       appBar: ScreenTitle(l.payment),
       // 2026-11-05 (аудит №4, М6-17): на планшете форма оплаты не растягивается на 1200 dp — не шире 560 dp по центру
@@ -349,18 +383,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         children: [
-          if (_sentSigs.isNotEmpty)
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _received,
-              builder: (context, value, child) => prevMayPassNow()
-                  ? Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: pal.warnSoft, borderRadius: BorderRadius.circular(12)),
-                      child: Text(l.prevSaleMayPass, key: const ValueKey('prev-sale-may-pass'), style: TextStyle(color: pal.warn, fontWeight: FontWeight.w700, fontSize: 13)),
-                    )
-                  : const SizedBox.shrink(),
-            ),
+          ValueListenableBuilder<List<String>>(
+            valueListenable: _sentSigs,
+            builder: (context, sigs, child) => sigs.isEmpty
+                ? const SizedBox.shrink()
+                : ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _received,
+                    builder: (context, value, child) => prevMayPassNow()
+                        ? Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(color: pal.warnSoft, borderRadius: BorderRadius.circular(12)),
+                            child: Text(l.prevSaleMayPass, key: const ValueKey('prev-sale-may-pass'), style: TextStyle(color: pal.warn, fontWeight: FontWeight.w700, fontSize: 13)),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+          ),
           Container(
             padding: EdgeInsets.symmetric(vertical: compact ? 10 : 20),
             // 2026-10-26 (живой аудит, П1/П4, С-7): итог оплаты в тёмной теме — светлее фона и с рамкой, а не сливается с ним
@@ -373,6 +411,23 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   '${money(total)} ${l.som}',
                   style: const TextStyle(color: T.accent, fontSize: 34, fontWeight: FontWeight.w800),
                 ),
+                // 2026-12-18 (аудит 18.12, волна 2): итог взят с сервера (pos/quote) — подсказка, почему он не равен расчёту телефона
+                if (cart is PosQuotedCart)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                    child: Text(
+                      context.t5(
+                        'Итог по данным сервера (телефон считал ${money(cart.localTotal)} ${l.som})',
+                        'Сервердин маалыматы боюнча жыйынтык (телефон ${money(cart.localTotal)} ${l.som} эсептеген)',
+                        'Server ma\'lumoti bo\'yicha jami (telefon ${money(cart.localTotal)} ${l.som} hisoblagan)',
+                        'Total per the server (the phone calculated ${money(cart.localTotal)} ${l.som})',
+                        'Sunucuya göre toplam (telefon ${money(cart.localTotal)} ${l.som} hesaplamıştı)',
+                      ),
+                      key: const Key('payServerTotalNote'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -430,10 +485,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ),
             ],
           ),
-          if (_method == PayMethod.debt && _debtHint.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_debtHint, style: TextStyle(fontSize: 12.5, color: pal.warn, fontWeight: FontWeight.w600)),
+          if (_method == PayMethod.debt)
+            ValueListenableBuilder<String>(
+              valueListenable: _debtHint,
+              builder: (context, hint, child) => hint.isEmpty
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(hint, style: TextStyle(fontSize: 12.5, color: pal.warn, fontWeight: FontWeight.w600)),
+                    ),
             ),
           // 13.10, владелец: клиент — при любой оплате (бонусы, история); для «в долг» обязателен.
           const SizedBox(height: 14),
@@ -586,43 +646,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ),
               ),
             ),
-            // 2026-12-13 (пакет Б): смешанная — второе поле «Безналом» (парное: ввод любого пересчитывает другое) и подсказка про сумму
-            if (_method == PayMethod.mixed) ...[
-              const SizedBox(height: 12),
-              FieldLabel(context.t5('Безналом', 'Накталайсыз', 'Naqdsiz', 'Cashless', 'Nakitsiz')),
-              TextField(
-                key: const Key('mixedCardPart'),
-                controller: _cardPart,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [TextInputFormatter.withFunction((old, nw) => RegExp(r'^\d{0,10}([.,]\d{0,3})?$').hasMatch(nw.text) ? nw : old)],
-                textInputAction: TextInputAction.done,
-                onChanged: (_) => _syncMixed(cart, fromCash: false),
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                decoration: InputDecoration(
-                  hintText: '0',
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: pal.dark ? T.accent : T.navy, width: 2),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  MixedSplit.fromCash(total, received).valid
-                      ? context.t5('Сумма сходится: ${money(total)} ${l.som}', 'Сумма туура келет: ${money(total)} ${l.som}', 'Summa mos: ${money(total)} ${l.som}', 'Amounts match: ${money(total)} ${l.som}', 'Tutar uyuşuyor: ${money(total)} ${l.som}')
-                      : context.t5(
-                          'Введите наличные — остаток пойдёт на безнал. Обе части должны быть больше нуля.',
-                          'Накталайды киргизиңиз — калганы накталайсыз болот. Эки бөлүк тең нөлдөн чоң болушу керек.',
-                          'Naqdni kiriting — qolgani naqdsizga o\'tadi. Ikkala qism ham noldan katta bo\'lishi kerak.',
-                          'Enter the cash — the rest goes to cashless. Both parts must be above zero.',
-                          'Nakiti girin — kalanı nakitsize gider. İki parça da sıfırdan büyük olmalı.',
-                        ),
-                  key: const ValueKey('mixed-hint'),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MixedSplit.fromCash(total, received).valid ? pal.success : pal.warn),
-                ),
-              ),
-            ],
+            // 2026-12-13 (пакет Б): смешанная — второе поле «Безналом» (парное: ввод любого пересчитывает другое) и подсказка про сумму.
+            // 2026-12-19 (аудит 19.12): вынесено в payment_mixed_fields.dart без изменения логики
+            if (_method == PayMethod.mixed)
+              MixedCardPartFields(controller: _cardPart, total: total, received: received, onChanged: () => _syncMixed(cart, fromCash: false)),
             // 2026-12-13: QR банка — только на безналичную часть смешанной; стоит под полями, иначе при вводе сдвигал их вниз
             if (_method == PayMethod.mixed && MixedSplit.fromCash(total, received).valid) PayQrPanel(amount: MixedSplit.fromCash(total, received).card),
             // 2026-10-26 (живой аудит, П4, С-4): в долг — сразу видно, сколько останется должен клиент после внесённого
@@ -639,16 +666,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             if (_method == PayMethod.debt && received > 0) ...[
               const SizedBox(height: 10),
               FieldLabel(l.debtPrepayHow),
-              SegmentedButton<bool>(
-                key: const Key('debtPrepayMethod'),
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
-                segments: [
-                  ButtonSegment(value: false, label: Text(l.cash)),
-                  ButtonSegment(value: true, label: Text(l.card)),
-                ],
-                selected: {_prepayCashless},
-                onSelectionChanged: (s) => setState(() => _prepayCashless = s.first),
+              ValueListenableBuilder<bool>(
+                valueListenable: _prepayCashlessSel,
+                builder: (context, cashless, child) => SegmentedButton<bool>(
+                  key: const Key('debtPrepayMethod'),
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  segments: [
+                    ButtonSegment(value: false, label: Text(l.cash)),
+                    ButtonSegment(value: true, label: Text(l.card)),
+                  ],
+                  selected: {cashless},
+                  onSelectionChanged: (s) => _prepayCashlessSel.value = s.first,
+                ),
               ),
             ],
             if (_method == PayMethod.cash) ...[
@@ -734,7 +764,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     );
     // 2026-11-01 (аудит 10 из 10, М-03): пока идёт оплата, «Назад» не закрывает экран — иначе чек следующего покупателя
     // стирался, остаток списывался по чужим строкам, а «Оплачено» и сдача терялись.
-    return PopScope(canPop: !_busy, child: scaffold);
+    return ValueListenableBuilder<bool>(
+      valueListenable: _autoRunSel,
+      builder: (context, autoRun, child) => autoRun ? autoRunView : PopScope(canPop: !_busy, child: scaffold),
+    );
   }
 
   Future<void> _pickClient() async {
@@ -805,6 +838,28 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     );
   }
 
+  Future<void> _askQuoteMismatch(PosQuoteResult q, PosQuoteOverrideController notifier) async {
+    final server = q.serverTotal ?? q.localTotal;
+    final text = quoteMismatchText(context, q);
+    _aiSink.report(HandleOutcome.error('quote: ${money(q.localTotal)} → ${money(server)}'));
+    final ok = await showQuoteMismatchDialog(context, text: text, server: server);
+    if (ok != true || !mounted) return;
+    notifier.set(PosQuoteOverride(sig: q.sig, serverTotal: server, localTotal: q.localTotal));
+    // 2026-12-18 (ревью волны 2, п. 1): смешанная оплата — безнал = новый итог − наличные (иначе на терминале осталась бы старая часть, а сервер пишет другую)
+    if (_method == PayMethod.mixed) _syncMixed(_payCart(ref.read(cartProvider)), fromCash: true);
+    Audit.log('sale', 'quote: кассир принял итог сервера ${server.toStringAsFixed(2)} (телефон ${q.localTotal.toStringAsFixed(2)})');
+    toast(
+      context,
+      context.t5(
+        'Сумма к оплате обновлена по серверу. Проверьте её и нажмите «Оплатить».',
+        'Төлөнүүчү сумма сервер боюнча жаңыланды. Текшерип, «Төлөө» баскычын басыңыз.',
+        'To\'lov summasi server bo\'yicha yangilandi. Tekshirib, «To\'lash» tugmasini bosing.',
+        'The amount to pay was updated from the server. Check it and press Pay.',
+        'Ödenecek tutar sunucuya göre güncellendi. Kontrol edip Öde\'ye basın.',
+      ),
+    );
+  }
+
   /// 2026-12-10 (коды смены сервера, П0): оплата отклонена кодом `shift_closed` / `shift_not_found`. Перечитываем смену с сервера: нашлась другая
   /// открытая — «смена обновлена, оплатите ещё раз»; открытой нет — телефон больше не считает смену открытой и предлагает «Открыть смену». Чек остаётся.
   Future<void> _shiftClosedOnPay(ShiftController n, String oldId) async {
@@ -851,6 +906,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final cart = _payCart(baseCart);
     final coupon = ref.read(couponProvider);
     final couponNotifier = ref.read(couponProvider.notifier);
+    final quoteNotifier = ref.read(posQuoteOverrideProvider.notifier); // 2026-12-18: до первого await — после закрытия экрана ref недоступен
     final apiClient = ref.read(apiProvider);
     // 2026-12-10 (коды смены сервера, П0): смену давно не перечитывали — сервер мог закрыть её в полночь или по таймауту. Перечитываем до оплаты
     // (не дольше 4 секунд; без связи — не ждём). Закрытая смена не даст сделать оплату вслепую.
@@ -953,6 +1009,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         toast(context, l.priceMaybeStale);
       } else if (check.unchecked > 0 && mounted) {
         toast(context, l.pricesPartlyUnchecked(check.unchecked)); // 2026-11-01 (М-11): часть цен не сверена
+      }
+      // 2026-12-18 (аудит 18.12, волна 2): итог по правилам сервера (pos/quote, как касса) — до оплаты, не дольше 3 с. Нет связи, признака, тайм-аут или
+      // ошибка — оплата идёт как раньше (причина — в журнале). Итог другой — кассир видит расхождение и принимает сумму сервера или отменяет.
+      final quote = await sales.quote(cart, clientId: client?.id, promoCode: coupon?.code);
+      if (quote.status == PosQuoteStatus.mismatch) {
+        if (_byAi) {
+          // 2026-12-18 (ревью волны 2, п. 8): по просьбе Нур Советника окно не открываем и итог сервера сами не принимаем — отказ с текстом, чек не тронут
+          final msg = quoteMismatchText(context, quote); // ignore: use_build_context_synchronously — 2026-12-19: как раньше (контекст читался внутри метода State)
+          if (mounted) toast(context, msg, error: true);
+          _aiSink.report(HandleOutcome(ToolStatus.denied, ask: msg));
+          return;
+        }
+        await _askQuoteMismatch(quote, quoteNotifier);
+        return;
       }
     }
     final CheckoutResult result;
@@ -1217,8 +1287,15 @@ class _PaidScreenState extends State<PaidScreen> {
 
   /// 2026-11-05 (М5-07): неудачная автопечать не пропадает вместе со всплывающим сообщением — на экране «Оплачено» остаётся красная
   /// плашка «Чек не напечатан» с причиной и кнопкой «Повторить печать», пока кассир не закроет экран.
-  String? _printError;
+  // 2026-12-19 (аудит 19.12, оптимизация): плашка ошибки печати — ValueNotifier, перерисовывается только она, а не весь экран «Оплачено».
+  final _printError = ValueNotifier<String?>(null);
   bool _printing = false;
+
+  @override
+  void dispose() {
+    _printError.dispose();
+    super.dispose();
+  }
 
   Future<void> _print(PrinterService service, PrinterConfig c) async {
     if (_printing) return;
@@ -1228,10 +1305,10 @@ class _PaidScreenState extends State<PaidScreen> {
       final r = await receiptWithLink(context, info.receipt);
       await service.printReceipt(r, config: c, afterSale: true);
       if (!mounted) return;
-      if (_printError != null) setState(() => _printError = null);
+      if (_printError.value != null) _printError.value = null;
       toast(context, context.l.prnSent);
     } on PrinterException catch (e) {
-      if (mounted) setState(() => _printError = printerProblemText(context.l, e));
+      if (mounted) _printError.value = printerProblemText(context.l, e);
     } finally {
       _printing = false;
     }
@@ -1360,32 +1437,40 @@ class _PaidScreenState extends State<PaidScreen> {
                         ),
                       ),
                     ],
-                    if (_printError != null) ...[
-                      const SizedBox(height: 14),
-                      Container(
-                        key: const Key('receiptNotPrinted'),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: pal.dangerSoft, borderRadius: BorderRadius.circular(12)),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Icons.print_disabled_outlined, color: pal.danger),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(l.prnNotPrinted, style: TextStyle(color: pal.danger, fontWeight: FontWeight.w800)),
-                                  Text(_printError!, style: TextStyle(color: pal.danger, fontSize: 12.5)),
-                                  const SizedBox(height: 6),
-                                  OutlinedButton(onPressed: _printAgain, child: Text(l.prnPrintAgain)),
-                                ],
+                    ValueListenableBuilder<String?>(
+                      valueListenable: _printError,
+                      builder: (context, err, child) => err == null
+                          ? const SizedBox.shrink()
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                              const SizedBox(height: 14),
+                              Container(
+                                key: const Key('receiptNotPrinted'),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: pal.dangerSoft, borderRadius: BorderRadius.circular(12)),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(Icons.print_disabled_outlined, color: pal.danger),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(l.prnNotPrinted, style: TextStyle(color: pal.danger, fontWeight: FontWeight.w800)),
+                                          Text(err, style: TextStyle(color: pal.danger, fontSize: 12.5)),
+                                          const SizedBox(height: 6),
+                                          OutlinedButton(onPressed: _printAgain, child: Text(l.prnPrintAgain)),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                     const Spacer(),
                     const SizedBox(height: 16),
                     // 13.10: чек целиком — как бумажная лента (ReceiptScreen).
@@ -1445,313 +1530,4 @@ class _Choice extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Выбор клиента для продажи в долг: поиск по имени и телефону, новый клиент.
-class _ClientPicker extends ConsumerStatefulWidget {
-  /// 2026-10-21: для КП и счёта — в «Новом клиенте» ещё компания и ИНН.
-  final bool requisites;
-  const _ClientPicker({this.requisites = false});
-  @override
-  ConsumerState<_ClientPicker> createState() => _ClientPickerState();
-}
-
-class _ClientPickerState extends ConsumerState<_ClientPicker> {
-  final _q = TextEditingController();
-  List<Client> _list = [];
-  bool _loading = false;
-  String? _error;
-
-  /// 2026-10-26 (живой аудит, П4, С-4): долги клиентов (clientId → сумма) — в списке видно, кто уже должен.
-  /// Только для продажи; в КП и счетах долги не нужны. Не загрузились (нет связи/прав) — список без долгов.
-  Map<String, double> _debts = const {};
-
-  @override
-  void initState() {
-    super.initState();
-    _search();
-    if (!widget.requisites) _loadDebts();
-  }
-
-  Future<void> _loadDebts() async {
-    try {
-      final rows = await ref.read(opsRepoProvider).debtors();
-      if (mounted) setState(() => _debts = {for (final d in rows) d.clientId: d.debt});
-    } catch (e) {
-      Audit.log('error', 'pay: _loadDebts: $e'); // 2026-12-11 (аудит раунда 4, О-1): раньше ошибка глоталась молча; поведение прежнее
-      // долги не показываем
-    }
-  }
-
-  Future<void> _search() async {
-    setState(() => _loading = true);
-    try {
-      final r = await ref.read(salesRepoProvider).clients(_q.text);
-      if (mounted) setState(() => _list = r);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _create() async {
-    // 2026-10-21: общее окно «Новый клиент» (см. createClientDialog) — то же для продажи в долг и для КП.
-    final c = await createClientDialog(context, initial: _q.text, requisites: widget.requisites);
-    if (c != null && mounted) Navigator.pop(context, c);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    final pal = context.pal;
-    final media = MediaQuery.of(context);
-    // высота: три четверти экрана, но не выше свободного места над клавиатурой и под строкой состояния
-    final maxH = media.size.height - media.padding.top - media.viewInsets.bottom - 8;
-    final height = maxH < media.size.height * .75 ? maxH : media.size.height * .75;
-    return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: SizedBox(
-        height: height,
-        child: Column(
-          children: [
-            // 2026-10-26 (живой аудит, П4, С-4): заголовок «Клиент» и «Закрыть» — окно можно закрыть, не выбирая
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(child: Text(l.client, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18))),
-                  TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(64, 48), foregroundColor: pal.text),
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(l.closeBtn),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _q,
-                      autofocus: true,
-                      onSubmitted: (_) => _search(),
-                      decoration: InputDecoration(hintText: l.clientSearch, prefixIcon: const Icon(Icons.search_rounded)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    tooltip: l.newClient,
-                    style: IconButton.styleFrom(backgroundColor: context.pal.heroBg, side: BorderSide(color: context.pal.heroBorder), fixedSize: const Size(48, 48)), // 2026-12-11: тёмная тема — не T.navy (= фон окна)
-                    onPressed: _create,
-                    icon: const Icon(Icons.person_add_alt_1, color: T.accent),
-                  ),
-                ],
-              ),
-            ),
-            if (_loading) const LinearProgressIndicator(),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(_error!, style: TextStyle(color: pal.danger)),
-              ),
-            // 2026-10-21, владелец: «КП — создание нового контакта» — кнопка «+» без подписи была незаметна. Если клиента нет
-            // в списке — строка «Новый клиент «…»» прямо в результатах поиска.
-            if (!_loading && _list.isEmpty)
-              ListTile(
-                leading: const Icon(Icons.person_add_alt_1),
-                title: Text(_q.text.trim().isEmpty ? l.newClient : '${l.newClient} «${_q.text.trim()}»', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(l.nothingFound),
-                onTap: _create,
-              ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: _list.length,
-                itemBuilder: (c, i) {
-                  final cl = _list[i];
-                  final debt = _debts[cl.id] ?? 0;
-                  final info = [cl.phone, cl.company, if (cl.inn.isNotEmpty) '${l.innLabel} ${cl.inn}'].where((x) => x.isNotEmpty).join(' · ');
-                  return ListTile(
-                    title: Text(cl.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: info.isEmpty && debt <= 0
-                        ? null
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (info.isNotEmpty) Text(info),
-                              if (debt > 0) Text(l.clientDebtLine(money(debt)), style: TextStyle(color: pal.danger, fontWeight: FontWeight.w700)),
-                            ],
-                          ),
-                    onTap: () => Navigator.pop(context, debt > 0 ? cl.withDebt(debt) : cl),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 13.10: выбор клиента из NurCRM — тот же список, что при оплате (для КП и счетов).
-Future<Client?> pickClient(BuildContext context, {bool requisites = false}) =>
-    showModalBottomSheet<Client>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _ClientPicker(requisites: requisites));
-
-/// 2026-10-21, владелец: «КП — создание нового контакта». Окно «Новый клиент»: имя, телефон, для КП/счёта — компания и ИНН.
-/// Сохраняет в NurCRM (POST api/main/clients/) и возвращает клиента — экран выбирает его сразу. Клиент с тем же телефоном
-/// уже есть — берём его, без дубля. Нет связи: при [requisites] клиент возвращается без id (записан только в документ),
-/// иначе — ошибка и null. Повторное нажатие «Сохранить», пока идёт запрос, ничего не делает.
-Future<Client?> createClientDialog(BuildContext context, {String initial = '', bool requisites = false}) =>
-    showDialog<Client>(context: context, builder: (_) => _NewClientDialog(initial: initial, requisites: requisites));
-
-String _digits(String s) => s.replaceAll(RegExp(r'\D'), '');
-
-/// Тот же ли телефон: последние 9 цифр («0700 123 456» = «+996 700 123 456»).
-bool samePhone(String a, String b) {
-  final x = _digits(a), y = _digits(b);
-  if (x.length < 6 || y.length < 6) return false;
-  String tail(String s) => s.length > 9 ? s.substring(s.length - 9) : s;
-  return tail(x) == tail(y);
-}
-
-class _NewClientDialog extends ConsumerStatefulWidget {
-  final String initial;
-  final bool requisites;
-  const _NewClientDialog({this.initial = '', this.requisites = false});
-  @override
-  ConsumerState<_NewClientDialog> createState() => _NewClientDialogState();
-}
-
-class _NewClientDialogState extends ConsumerState<_NewClientDialog> {
-  // В строку поиска часто вводят телефон — тогда он идёт в поле «Телефон», иначе в «Имя».
-  late final bool _initialIsPhone = RegExp(r'^[\d\s+()-]{6,}$').hasMatch(widget.initial.trim());
-  late final _name = TextEditingController(text: _initialIsPhone ? '' : widget.initial.trim());
-  late final _phone = TextEditingController(text: _initialIsPhone ? widget.initial.trim() : '');
-  final _company = TextEditingController();
-  final _inn = TextEditingController();
-  bool _busy = false;
-  String? _error;
-
-  Future<void> _save() async {
-    if (_busy) return;
-    final l = context.l;
-    final name = _name.text.trim().isNotEmpty ? _name.text.trim() : _company.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = l.clientNameRequired);
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final repo = ref.read(salesRepoProvider);
-    final phone = _phone.text.trim();
-    try {
-      final digits = _digits(phone);
-      if (digits.length >= 6) {
-        // Поиск по последним 9 цифрам: в NurCRM номер мог быть записан как «0555…» или «+996 555…».
-        final tail = digits.length > 9 ? digits.substring(digits.length - 9) : digits;
-        final same = (await repo.clients(tail)).where((c) => samePhone(c.phone, phone)).firstOrNull;
-        if (same != null) {
-          if (mounted) {
-            toast(context, l.clientExists);
-            Navigator.pop(context, same);
-          }
-          return;
-        }
-      }
-      final c = await repo.createClient(name, phone, company: _company.text, inn: _inn.text);
-      if (mounted) {
-        toast(context, l.clientSaved);
-        Navigator.pop(context, c);
-      }
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      if (widget.requisites) {
-        toast(context, l.clientLocalOnly, error: true);
-        Navigator.pop(context, Client('', name, phone, company: _company.text.trim(), inn: _inn.text.trim()));
-      } else {
-        setState(() {
-          _busy = false;
-          _error = e.message;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final innBad = _inn.text.trim().isNotEmpty && !RegExp(r'^\d{10,14}$').hasMatch(_inn.text.trim());
-    // Правило редизайна 4: жёлтый текст на светлом не читается — «Отмена» и подпись поля тёмные (только в этом окне).
-    final pal = context.pal;
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: pal.text)),
-        inputDecorationTheme: theme.inputDecorationTheme.copyWith(floatingLabelStyle: TextStyle(color: pal.textSoft, fontWeight: FontWeight.w600)),
-      ),
-      child: _dialog(context, innBad),
-    );
-  }
-
-  Widget _dialog(BuildContext context, bool innBad) {
-    final l = context.l;
-    return AlertDialog(
-      title: Text(l.newClient),
-      scrollable: true,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _name,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(labelText: l.clientName),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            textInputAction: widget.requisites ? TextInputAction.next : TextInputAction.done,
-            onSubmitted: widget.requisites ? null : (_) => _save(),
-            decoration: InputDecoration(labelText: l.phone, hintText: '0700 123 456'),
-          ),
-          if (widget.requisites) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: _company,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(labelText: l.companyLabel),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _inn,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _save(),
-              decoration: InputDecoration(labelText: l.innLabel, helperText: innBad ? l.innDigits : null),
-            ),
-          ],
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, style: TextStyle(color: context.pal.danger)),
-            ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(l.cancel)),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(110, 44)),
-          onPressed: _busy ? null : _save,
-          child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(l.save),
-        ),
-      ],
-    );
-  }
 }

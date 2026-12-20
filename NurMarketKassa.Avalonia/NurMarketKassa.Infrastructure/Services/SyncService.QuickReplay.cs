@@ -205,6 +205,31 @@ public sealed partial class SyncService
                 OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
                 throw new ReplayDeferredException(CouponReceiptUnknownText()) { NeedsReview = true, OutcomeUnknown = true };
             }
+            // 2026-12-19 (аудит 19.12, п. 3): сервер отказал по выбранной туше (carcass_not_found / carcass_conflict; conflict приходит 409 — раньше его считали «временным» и чек крутился/падал в общий 4xx «на проверку»).
+            // Ключ МОГ уже уйти (отметка QuickCheckoutAttempted / пакет / 500 или «ещё выполняется» в этом проходе): повторять с другим телом (без carcass_id) НЕЛЬЗЯ — первая отправка могла провести продажу,
+            // и вторая стала бы двойной. Чек остаётся в кассе «Требует проверки, исход неизвестен» (кнопка «Проведён на сервере» закрывает его без отправки); деньги и чек сохранены, владельцу — оповещение.
+            catch (ApiException ex) when (keyMaybeSent && ServerCarcasses.IsRefusal(ex))
+            {
+                ServerCarcasses.Invalidate();
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — отказ {ex.StatusCode} по туше на ключ, который мог уйти раньше: {ex.Message}. На проверку, без повторной отправки с другим телом.", "WARNING");
+                OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                throw new ReplayDeferredException(CarcassReviewText(maybeSent: true)) { NeedsReview = true, OutcomeUnknown = true };
+            }
+            // 2026-12-19 (аудит 19.12, п. 3): ключ чека ещё ни разу не уходил на сервер (чек из офлайн-очереди, отметки нет) — отказ по туше «ясный»: продажи с этим ключом нет. Как у живой оплаты
+            // (PosCheckoutService.Quick.cs): досылаем старым путём без carcass_id — сервер спишет по FIFO. Чек с серверным купоном старый путь не берёт (потерял бы promo_code) — «Требует проверки», продажи нет.
+            catch (ApiException ex) when (!keyMaybeSent && ServerCarcasses.IsRefusal(ex))
+            {
+                ServerCarcasses.Invalidate();
+                if (body.ContainsKey(QuickCheckoutBody.PromoCodeField))
+                {
+                    PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — отказ {ex.StatusCode} по туше ({ex.Message}), в чеке серверный купон — старым путём не шлём, на проверку.", "WARNING");
+                    OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                    throw new ReplayDeferredException(CarcassReviewText(maybeSent: false)) { NeedsReview = true };
+                }
+
+                PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} — отказ {ex.StatusCode} по туше ({ex.Message}); ключ ещё не уходил — старый путь без carcass_id (FIFO).", "OFFLINE");
+                return (false, null);
+            }
             // 2026-10-29 (аварийный аудит, п. 3): второй 500 подряд и 4xx на ключ, который МОГ уже дойти до сервера (keyMaybeSent), больше не
             // отправляют чек старым путём без ключа — сервер мог записать продажу до сбоя, и старый путь создал бы дубль. Исключение уходит
             // в SyncBatchAsync: 500 — чек остаётся в очереди и досылается тем же ключом, 4xx — «Некорректные чеки» (решает человек).
@@ -246,7 +271,7 @@ public sealed partial class SyncService
             $"OFFLINE replay quick: чек {entry.Id} проведён за {sw.ElapsedMilliseconds} мс, продажа {saleId ?? "—"}, replayed={replayed}.",
             "OFFLINE");
         if (!replayed)
-            CheckoutWarnings.HandleReplayResponse(entry.Id, saleId, response); // 2026-11-05: below_cost → «Некорректные чеки», остальное — в журнал
+            CheckoutWarnings.HandleReplayResponse(entry.Id, saleId, response, QuickCheckoutBody.LocalTotal(body)); // 2026-11-05: below_cost → «Некорректные чеки», остальное — в журнал; 2026-12-18: + сверка итога с сервером
 
         await ResyncStockAfterReplayAsync(entry, ct).ConfigureAwait(false);
         return (true, saleId);
@@ -369,6 +394,23 @@ public sealed partial class SyncService
             "Tekshirish kerak: chegirma kuponli chek avval ham yuborilgan va javob olinmagan, endi server rad etdi — sotuv o'tkazilgan BO'LISHI mumkin (kupon shu chek bilan ishlatilgan bo'lishi mumkin). Pul olingan, chek saqlandi. ")
         + CheckSalesTail();
 
+    /// <summary>2026-12-19 (аудит 19.12, п. 3): причина «Требует проверки» для чека очереди, у которого сервер отказал по выбранной туше (carcass_not_found / carcass_conflict).
+    /// <paramref name="maybeSent"/> — ключ чека уже уходил раньше (ответ мог потеряться): продажа МОГЛА быть проведена, повторять с другим составом строк нельзя (двойная продажа) — человек сверяет чек на сайте.
+    /// Иначе (чек со скидочным купоном, старый путь которого не передаёт промокод) — сервер чек не проводил.</summary>
+    internal static string CarcassReviewText(bool maybeSent) =>
+        maybeSent
+            ? Tr.T("Требует проверки: туша не найдена или занята — проверьте чек. Чек уже отправлялся раньше, ответа мы не получили, поэтому продажа МОГЛА быть проведена; повторно с другим составом строк не отправляем, чтобы не продать дважды. Деньги приняты, чек сохранён. ",
+                "Текшерүү керек: союш табылган жок же бош эмес — чекти текшериңиз. Чек мурун да жөнөтүлгөн, жооп алынган жок, ошондуктан сатуу өткөрүлгөн БОЛУШУ мүмкүн; эки жолу сатпаш үчүн сап курамын өзгөртүп кайра жөнөтпөйбүз. Акча алынган, чек сакталды. ",
+                "Needs review: the carcass was not found or is busy — check the receipt. The receipt had been sent before and no reply was received, so the sale MAY have been recorded; we do not resend it with different lines so as not to sell twice. The money has been taken and the receipt is kept. ",
+                "Kontrol gerekli: karkas bulunamadı veya meşgul — fişi kontrol edin. Fiş daha önce gönderilmişti ve yanıt alınamadı, bu yüzden satış kaydedilmiş OLABİLİR; iki kez satmamak için farklı satırlarla yeniden göndermiyoruz. Para alındı, fiş saklandı. ",
+                "Tekshirish kerak: tusha topilmadi yoki band — chekni tekshiring. Chek avval ham yuborilgan, javob olinmagan, shuning uchun sotuv o'tkazilgan BO'LISHI mumkin; ikki marta sotmaslik uchun boshqa qatorlar bilan qayta yubormaymiz. Pul olingan, chek saqlandi. ")
+              + CheckSalesTail()
+            : Tr.T("Требует проверки: туша не найдена или занята — проверьте чек. Сервер продажу не провёл, а чек со скидочным купоном старым способом (без туши) отправить нельзя — он потерял бы купон. Деньги приняты, чек сохранён: проведите продажу на сайте и закройте этот чек кнопкой «Закрыть без отправки».",
+                "Текшерүү керек: союш табылган жок же бош эмес — чекти текшериңиз. Сервер сатууну өткөргөн жок, ал эми арзандатуу купону бар чекти эски ыкма менен (союшсуз) жөнөтүүгө болбойт — купон жоголот. Акча алынган, чек сакталды: сатууну сайтта өткөрүп, бул чекти «Жөнөтпөй жабуу» баскычы менен жабыңыз.",
+                "Needs review: the carcass was not found or is busy — check the receipt. The server did not record the sale, and a receipt with a discount coupon cannot be sent the old way (without the carcass) — it would lose the coupon. The money has been taken and the receipt is kept: post the sale on the website and close this receipt with “Close without sending”.",
+                "Kontrol gerekli: karkas bulunamadı veya meşgul — fişi kontrol edin. Sunucu satışı kaydetmedi, indirim kuponlu fiş eski yöntemle (karkassız) gönderilemez — kupon kaybolur. Para alındı, fiş saklandı: satışı sitede işleyin ve bu fişi «Göndermeden kapat» ile kapatın.",
+                "Tekshirish kerak: tusha topilmadi yoki band — chekni tekshiring. Server sotuvni o'tkazmadi, chegirma kuponli chekni eski usulda (tushasiz) yuborib bo'lmaydi — kupon yo'qoladi. Pul olingan, chek saqlandi: sotuvni saytda o'tkazing va bu chekni «Yubormasdan yopish» bilan yoping.");
+
     /// <summary>2026-12-11 (ревью денег): чек с купоном при пакетной досылке получил 500 много раз подряд — продажа могла быть проведена, а ответа нет; повтор прекращён.</summary>
     internal static string CouponBatchErrorUnknownText() =>
         Tr.T("Требует проверки: чек со скидочным купоном много раз подряд не получил ясного ответа сервера (ошибка 500) — продажа МОГЛА быть проведена (и купон погашен этим чеком). Деньги приняты, чек сохранён. ",
@@ -451,6 +493,10 @@ public sealed partial class SyncService
         // 2026-11-05 (ревью волн 0–3, п. 4): поправка берётся ТА, что была в момент продажи (entry.ClockSkewAtSaleSeconds), не на момент досылки; не больше 30 мин и не позже «сейчас» по серверу.
         // 2026-11-14 (ответ Умара 13.11, П0-2): настоящую дату сервер берёт только вместе с "offline": true (до 7 суток; 7–90 — с accept_late). Раньше слали один sold_at.
         body["offline"] = true;
+        // 2026-12-18 (аудит 18.12, деньги): у досылки expected_total не шлём. Продажа уже состоялась по ценам кассы, деньги взяты; сервер принимает цену строки как есть (ТЗ 27.10), а офлайн-чек
+        // по ответу Умара 05.12 не отклоняет (только пишет в журнал). Но если всё же ответит 409 total_mismatch — чек уйдёт в «Требует проверки»: деньги взяты, а в Z-отчёте его нет. Так же досылка
+        // уже идёт без заголовка строгой цены (X-NurMarket-Strict-Price). Расхождение с итогом сервера касса сверит по ответу (CheckoutWarnings.HandleReplayResponse). Онлайн-оплату не трогаем.
+        body.Remove(QuickCheckoutBody.ExpectedTotalField);
         body["sold_at"] = ServerClock.SoldAt(entry.CreatedAt, entry.ClockSkewAtSaleSeconds, ServerClock.Now).ToString("yyyy-MM-ddTHH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture);
         if (Guid.TryParse(entry.CashboxId, out _))
             body["cashbox"] = entry.CashboxId!.Trim();

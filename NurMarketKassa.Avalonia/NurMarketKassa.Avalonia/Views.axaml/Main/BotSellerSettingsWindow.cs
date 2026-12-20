@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using static NurMarketKassa.AvaloniaHost.Views.BotSellerUi;
@@ -39,7 +40,7 @@ public sealed class BotSellerSettingsWindow : Window
     private readonly Button _save = Btn(T("Сохранить", "Сактоо", "Save", "Kaydet", "Saqlash"), primary: true);
     private readonly Button _check = Btn(T("Проверить бота", "Ботту текшерүү", "Check the bot", "Botu kontrol et", "Botni tekshirish"));
     private readonly Button _close = Btn(T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish"));
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _form = new() { Spacing = 12 };
     private BotSellerConfig? _loaded;
     private bool _busy;

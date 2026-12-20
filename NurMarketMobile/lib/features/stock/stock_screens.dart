@@ -1518,6 +1518,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
       );
     }
     final showMoney = ref.watch(sessionProvider.select((s) => s?.canSeePurchase ?? false)); // 2026-10-30
+    final canApplyAudit = ref.watch(sessionProvider.select((s) => s?.isOwnerOrAdminRole ?? false)); // 2026-12-19: apply на сервере роль не проверяет
     final q = _q.text.trim().toLowerCase();
     // 2026-12-11: «Расхождения» — из посчитанных (они все в памяти); остальные списки — подгруженные страницы (поиск и фильтр «Не проверены» уже учтены в чтении)
     final shown = _filter == 'diff'
@@ -1677,12 +1678,27 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                 ),
                 const SizedBox(height: 4),
               ],
-              Text(l.auditApplyHint, style: TextStyle(fontSize: 12, color: pal.textSoft)),
-              const SizedBox(height: 8),
-              FilledButton(
-                onPressed: _busy || _counted.isEmpty ? null : _send,
-                child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)) : Text(l.auditApply),
-              ),
+              // 2026-12-19 (ответ Умара 19.12): сервер inventory/sessions/<id>/apply/ роль не проверяет — «Провести ревизию» только владельцу и администратору;
+              // остальные считают, подсчёт сохраняется в черновик, проводит владелец/администратор.
+              if (canApplyAudit) ...[
+                Text(l.auditApplyHint, style: TextStyle(fontSize: 12, color: pal.textSoft)),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _busy || _counted.isEmpty ? null : _send,
+                  child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)) : Text(l.auditApply),
+                ),
+              ] else
+                Text(
+                  key: const Key('auditApplyOwnerOnly'),
+                  context.t5(
+                    'Провести ревизию может владелец или администратор. Ваш подсчёт сохранён в черновике.',
+                    'Ревизияны ээси же администратор өткөрөт. Сиздин саноо долбоорго сакталды.',
+                    "Inventarizatsiyani egasi yoki administrator o'tkazadi. Sanash qoralamada saqlandi.",
+                    'The stock count is posted by the owner or an administrator. Your count is saved as a draft.',
+                    'Sayımı sahip veya yönetici işler. Sayımınız taslakta saklandı.',
+                  ),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: pal.textSoft),
+                ),
             ],
           ),
         ),

@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Settings;
@@ -14,7 +15,7 @@ public partial class OperationsSettingsView
     private void AddElectronicsSettings()
     {
         var current = ElectronicsSettings.Current;
-        var title = new TextBlock { Classes = { "SettingsCardTitle" }, FontSize = 14, Margin = new Thickness(0, 10, 0, 0),
+        var title = new ThemedText("NurFontBody") { Classes = { "SettingsCardTitle" }, Margin = new Thickness(0, 10, 0, 0),
             Text = Tr.T("Серийные номера и гарантия", "Сериялык номерлер жана кепилдик", "Serial numbers and warranty", "Seri numaraları ve garanti", "Seriya raqamlari va kafolat") };
         ExchangeRulesPanel.Children.Add(title);
         ExchangeRulesPanel.Children.Add(Soft(Tr.T(

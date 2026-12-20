@@ -16,6 +16,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.ViewModels;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -120,6 +121,10 @@ public partial class WarehouseWindow
     internal static Func<Task<(bool Ok, string? Name)>>? RevisionAskSeniorOverride { get; set; }
 
     private static bool RevisionIsSenior() => RevisionSeniorOverride?.Invoke() ?? ActionGuard.IsSenior();
+
+    /// <summary>2026-12-19 (ответ Умара 19.12): кнопка «Применить» (apply на сервере роль не проверяет) — только владелец/администратор (и автономный режим) либо ревизия уже подтверждена PIN/бейджем старшего.
+    /// В стенде проверки (нет службы приложения) — разрешено, как и раньше.</summary>
+    private bool RevisionCanApply() => _rev?.BlindApprovedBy is not null || (RevisionSeniorOverride?.Invoke() ?? (App.AppHost is null || ReceivingMarkupDialog.CanEditSettings()));
 
     /// <summary>Считающий слеп: настройка включена и он не старший (не зависит от того, открывали ли расхождения).</summary>
     private static bool RevisionBlindFor() => OperationsGate.RevisionBlind && RevisionBlindRules.IsBlindFor(true, RevisionIsSenior()); // настройка выключена — роль не проверяем
@@ -960,7 +965,7 @@ $"Остатки на {(at.Date == DateTime.Today ? at.ToString("HH:mm") : at.To
         {
             foreach (var (lineText, brush, tip) in RevisionRowView.MoneyLines(t))
             {
-                var tb = new TextBlock { Text = lineText, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 18, 0), TextWrapping = TextWrapping.NoWrap };
+                var tb = new ThemedText("NurFontCaption") { Text = lineText, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 18, 0), TextWrapping = TextWrapping.NoWrap };
                 tb.Bind(TextBlock.ForegroundProperty, tb.GetResourceObservable(brush));
                 if (tip is not null)
                     ToolTip.SetTip(tb, tip);

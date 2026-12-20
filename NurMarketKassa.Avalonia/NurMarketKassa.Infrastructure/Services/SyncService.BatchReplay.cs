@@ -124,7 +124,7 @@ public sealed partial class SyncService
 
             int done = 0, single = 0, later = 0;
             var couponExhaustedRetry = false; // 2026-12-11 (аудит 11.12, п. 4)
-            foreach (var (entry, _) in chunk)
+            foreach (var (entry, sentBody) in chunk)
             {
                 if (!results.TryGetValue(entry.Id, out var result) || !result.TryGetProperty("status", out var st) || !st.TryGetInt32(out var status))
                 {
@@ -144,7 +144,7 @@ public sealed partial class SyncService
                     await ResyncStockAfterReplayAsync(entry, ct).ConfigureAwait(false);
                     PosLogger.Log($"OFFLINE replay batch: чек {entry.Id} проведён, продажа {saleId ?? "—"}{(status == 200 ? ", повтор по ключу" : "")}.", "OFFLINE");
                     if (status == 201)
-                        CheckoutWarnings.HandleReplayResponse(entry.Id, saleId, result); // 2026-11-05: предупреждения сервера (below_cost → «Некорректные чеки»)
+                        CheckoutWarnings.HandleReplayResponse(entry.Id, saleId, result, QuickCheckoutBody.LocalTotal(sentBody)); // 2026-11-05: предупреждения сервера (below_cost → «Некорректные чеки»); 2026-12-18: + сверка итога с сервером
                     OfflinePendingSalesStore.MarkSynced(entry.Id, saleId);
                     OfflinePendingSalesStore.RemoveSynced(entry.Id);
                     Interlocked.Increment(ref _replayedCount);
@@ -210,6 +210,27 @@ public sealed partial class SyncService
                         OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
                         OfflinePendingSalesStore.MarkFailed(entry.Id, reason, retryable: false, outcomeUnknown: true);
                         NotifyOwnerAboutRejected(entry, reason);
+                    }
+                }
+                // 2026-12-19 (аудит 19.12, п. 3): отказ по выбранной туше (carcass_not_found / carcass_conflict, conflict — 409, раньше уходил в «повтор пакетом» бесконечно). Пакет с этим ключом уже уходил раньше
+                // (entry — снимок ДО отметки) — исход неизвестен, с другим составом строк не шлём: «Требует проверки». Ключ ещё не уходил — ясный отказ, чек идёт по одному, а там — старым путём без carcass_id (FIFO).
+                else if (status is >= 400 and < 500 && ServerCarcasses.IsRefusalPayload(result))
+                {
+                    ServerCarcasses.Invalidate();
+                    if (entry.BatchCheckoutAttempted || entry.QuickCheckoutAttempted)
+                    {
+                        var reason = CarcassReviewText(maybeSent: true);
+                        PosLogger.Log($"OFFLINE replay batch: чек {entry.Id} — отказ {status} по туше на ключ, который уже уходил: {Detail(result)}. Повторно не шлём, на проверку, исход неизвестен.", "WARNING");
+                        OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                        OfflinePendingSalesStore.MarkFailed(entry.Id, reason, retryable: false, outcomeUnknown: true);
+                        NotifyOwnerAboutRejected(entry, reason);
+                    }
+                    else
+                    {
+                        OfflinePendingSalesStore.Update(entry.Id, e => e.BatchCheckoutAttempted = false);
+                        skip.Remove(entry.Id);
+                        PosLogger.Log($"OFFLINE replay batch: чек {entry.Id} — отказ {status} по туше: {Detail(result)} — по одному (старый путь без carcass_id, FIFO).", "OFFLINE");
+                        single++;
                     }
                 }
                 else if (status == 500 || (status is >= 400 and < 500 && !PosCheckoutService.IsQuickTransientStatus(status) && status != 408))

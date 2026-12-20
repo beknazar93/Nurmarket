@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Application;
 using NurMarketKassa.Services;
@@ -307,7 +308,7 @@ public sealed partial class AiAdvisorWindow
                 .Where(n => n is not null).ToList();
             if (priceNotes.Count > 0)
             {
-                var priceNote = new TextBlock { Text = string.Join("\n", priceNotes), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 2, 2, 4) };
+                var priceNote = new ThemedText("NurFontCaption") { Text = string.Join("\n", priceNotes), TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 2, 2, 4) };
                 Use(priceNote, TextBlock.ForegroundProperty, "BrushWarning");
                 body.Children.Add(priceNote);
             }
@@ -350,14 +351,14 @@ public sealed partial class AiAdvisorWindow
         }
         if (purchase)
         {
-            var purchaseNote = new TextBlock
+            var purchaseNote = new ThemedText("NurFontCaption")
             {
                 Text = T("Накладная проводится закупкой у поставщика (как «Приёмка» склада): нажмите «Провести закупку…», выберите поставщика и оплату.",
                     "Накладной жеткирүүчүдөн сатып алуу менен өткөрүлөт (кампанын «Кабыл алуусу» сыяктуу): «Сатып алууну өткөрүү…» баскычын басып, жеткирүүчүнү жана төлөмдү тандаңыз.",
                     "The invoice is posted as a purchase from a supplier (like warehouse “Receiving”): press “Post purchase…”, choose the supplier and payment.",
                     "Fatura tedarikçiden alım olarak işlenir (depodaki «Mal kabul» gibi): «Alımı işle…»ye basın, tedarikçiyi ve ödemeyi seçin.",
                     "Yuk xati yetkazib beruvchidan xarid sifatida o'tkaziladi (ombordagi «Qabul» kabi): «Xaridni o'tkazish…»ni bosing, yetkazib beruvchi va to'lovni tanlang."),
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 0, 2, 4),
+                TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 0, 2, 4),
             };
             Use(purchaseNote, TextBlock.ForegroundProperty, "BrushTextSoft");
             body.Children.Add(purchaseNote);
@@ -376,11 +377,11 @@ public sealed partial class AiAdvisorWindow
                 .ToList();
             if (alreadyPosted.Count > 0)
             {
-                var postedNote = new TextBlock
+                var postedNote = new ThemedText("NurFontCaption")
                 {
                     Text = "⚠ " + T("Уже проведено закупкой: ", "Сатып алуу менен өткөрүлгөн: ", "Already posted as a purchase: ", "Alım olarak zaten işlendi: ", "Xarid sifatida o'tkazilgan: ")
                            + string.Join("; ", alreadyPosted),
-                    FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 0, 2, 4),
+                    TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 0, 2, 4),
                 };
                 Use(postedNote, TextBlock.ForegroundProperty, "BrushWarning");
                 body.Children.Add(postedNote);
@@ -547,7 +548,7 @@ public sealed partial class AiAdvisorWindow
                 Use(box, TextBox.ForegroundProperty, "BrushTextSoft");
             }
             var fieldHost = new Border { Child = box, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(11) };
-            var note = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 2) };
+            var note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 2) };
             var row = new BarcodeRow { Index = i, Step = step, Box = box, Host = fieldHost, Note = note, Num = num, Label = label, Editable = editable, Initial = editable ? known : "" };
             row.Grid = new Grid
             {
@@ -619,7 +620,7 @@ public sealed partial class AiAdvisorWindow
         {
             if (!showProductTable)
             {
-                var line = new TextBlock { Text = "• " + ProductActionPlan.Describe(steps[i]), FontSize = 14, TextWrapping = TextWrapping.Wrap, LineHeight = 21 };
+                var line = new ThemedText("NurFontBody") { Text = "• " + ProductActionPlan.Describe(steps[i]), TextWrapping = TextWrapping.Wrap, LineHeight = 21 };
                 Use(line, TextBlock.ForegroundProperty, "BrushText");
                 body.Children.Add(line);
             }
@@ -628,10 +629,10 @@ public sealed partial class AiAdvisorWindow
         {
             var rowsPanel = new StackPanel { Spacing = 6 };
             var titleRow = new Grid { ColumnDefinitions = { new ColumnDefinition(1, GridUnitType.Star), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Auto) } };
-            var blockTitle = new TextBlock
+            var blockTitle = new ThemedText("NurFontBody")
             {
                 Text = T("Штрихкоды товаров", "Товарлардын штрихкоддору", "Product barcodes", "Ürün barkodları", "Mahsulotlar shtrix-kodlari"),
-                FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center,
+                FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center,
             };
             Use(blockTitle, TextBlock.ForegroundProperty, "BrushText");
             counterText = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -669,13 +670,13 @@ public sealed partial class AiAdvisorWindow
                 };
                 titleRow.Children.Add(makeCodes);
             }
-            statusText = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 2, 2, 0) };
-            dupText = new TextBlock
+            statusText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 2, 2, 0) };
+            dupText = new ThemedText("NurFontCaption")
             {
                 Text = T("⚠ Один и тот же штрихкод стоит у двух строк — исправьте, иначе провести нельзя.", "⚠ Бир эле штрихкод эки сапта турат — оңдоңуз, болбосо өткөрүүгө болбойт.",
                     "⚠ The same barcode is on two lines — fix it, otherwise it cannot be posted.", "⚠ Aynı barkod iki satırda — düzeltin, aksi halde işlenemez.",
                     "⚠ Bir xil shtrix-kod ikki qatorda — tuzating, aks holda o'tkazib bo'lmaydi."),
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 0, 2, 0), IsVisible = false,
+                TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(2, 0, 2, 0), IsVisible = false,
             };
             Use(dupText, TextBlock.ForegroundProperty, "BrushDanger");
             rowsPanel.Children.Add(statusText);
@@ -1186,7 +1187,7 @@ public sealed partial class AiAdvisorWindow
             + BotSwitches.First(s => s.Key == c.Key).Title));
         var title = new TextBlock { Text = T("Изменить настройки бота?", "Боттун жөндөөлөрүн өзгөртөлүбү?", "Change the bot settings?", "Bot ayarları değiştirilsin mi?", "Bot sozlamalarini o'zgartiraymi?"), FontWeight = FontWeight.Bold, FontSize = 14.5 };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var body = new TextBlock { Text = lines, FontSize = 14, TextWrapping = TextWrapping.Wrap, LineHeight = 21 };
+        var body = new ThemedText("NurFontBody") { Text = lines, TextWrapping = TextWrapping.Wrap, LineHeight = 21 };
         Use(body, TextBlock.ForegroundProperty, "BrushText");
         var apply = UiKit.Primary(this, T("Применить", "Колдонуу", "Apply", "Uygula", "Qo'llash"));
         apply.Height = 38;

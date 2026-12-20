@@ -8,6 +8,7 @@ import 'core/catalog/global_products.dart';
 import 'core/db/database.dart';
 import 'core/providers.dart';
 import 'core/mode/mode_provider.dart';
+import 'features/ops/ops_outbox_handler.dart' show registerOpsOutboxHandlers;
 import 'features/terminal/terminal_mode.dart';
 import 'core/modules/tariff_grace.dart';
 import 'core/sync/account_switch.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
   // 2026-10-30 (оптимизация): кэш декодированных картинок в памяти 60 МБ вместо 100 МБ по умолчанию — на телефонах с 2–3 ГБ ОЗУ
   PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20;
   ApiClient.clientTag = 'mobile/${AppBuild.version}'; // 2026-11-05: метка клиента для сервера (source чека)
+  registerOpsOutboxHandlers(); // 2026-12-19 (аудит 19.12, слои): модуль «Операции» сам подключает досылку возвратов к очереди (core больше не импортирует features/ops)
   final db = AppDatabase();
   final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]);
   // Язык и вход читаются параллельно — заставка висит меньше (13.10, «открытие очень долгое»).

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using NurMarketKassa.AvaloniaHost.Controls;
+using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -22,7 +23,10 @@ public sealed class CarcassCardDialog : Window
     private readonly TextBox _amount = CarcassUi.Box(T("Сумма, сом", "Сумма, сом", "Amount, som", "Tutar, som", "Summa, so'm"), "carcass-expense-amount", right: true);
     private readonly TextBox _comment = CarcassUi.Box(T("Комментарий", "Комментарий", "Comment", "Yorum", "Izoh"), "carcass-expense-comment", right: false);
     private readonly TextBlock _error = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly CarcassInfoFields _info = new("carcass-card"); // 2026-12-18: вид, название, дата поступления (правит владелец / администратор)
+    private ModalShell? _shell;
     private CarcassStat _stat;
+    private readonly Button _save = SectionCards.Secondary(T("Сохранить", "Сактоо", "Save", "Kaydet", "Saqlash"));
     private bool _busy;
 
     public CarcassStat Stat => _stat;
@@ -46,7 +50,14 @@ public sealed class CarcassCardDialog : Window
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(_body);
         panel.Children.Add(errorBox);
-        Content = SectionCards.Shell(Title, null, panel, SectionCards.Buttons(close));
+        _shell = SectionCards.Shell(Title, null, panel, SectionCards.Buttons(close));
+        Content = _shell;
+        _info.Set(stat.Doc.Kind, stat.Doc.KindText, stat.Doc.Name, stat.Doc.ArrivedAt ?? stat.Doc.At);
+        _save.Margin = new Thickness(0, 26, 0, 8);
+        _save.MinHeight = 44;
+        AutomationProperties.SetAutomationId(_save, "carcass-info-save");
+        _save.Click += async (_, _) => await SaveInfoAsync().ConfigureAwait(true);
+        _info.Panel.Children.Add(_save);
         Closing += (_, e) =>
         {
             if (_busy)
@@ -82,9 +93,14 @@ public sealed class CarcassCardDialog : Window
         var meta = CarcassUi.Text(12.5, brush: "BrushTextSoft");
         meta.Margin = new Thickness(10, 0, 0, 0);
         meta.VerticalAlignment = VerticalAlignment.Center;
-        meta.Text = doc.At.ToString("dd.MM.yyyy HH:mm") + (string.IsNullOrWhiteSpace(doc.SupplierName) ? "" : " · " + doc.SupplierName) + (string.IsNullOrWhiteSpace(doc.ReceiptNumber) ? "" : " · " + doc.ReceiptNumber);
+        meta.Text = CarcassTexts.ArrivedText(doc) + (string.IsNullOrWhiteSpace(doc.SupplierName) ? "" : " · " + doc.SupplierName) + (string.IsNullOrWhiteSpace(doc.ReceiptNumber) ? "" : " · " + doc.ReceiptNumber);
         head.Children.Add(meta);
         _body.Children.Add(head);
+        if (money)
+        {
+            // 2026-12-18 (ТЗ владельца): вид животного, название и дата поступления правятся здесь; «Сохранить» пишет в журнал и обновляет заголовок
+            _body.Children.Add(_info.Panel);
+        }
         if (_incompleteNote.Length > 0)
         {
             var note = CarcassUi.Text(13);
@@ -245,6 +261,15 @@ public sealed class CarcassCardDialog : Window
         _body.Children.Add(add);
     }
 
+    private async Task SaveInfoAsync()
+    {
+        if (!CarcassesWindow.CanSeeMoney)
+            return; // правят владелец и администратор
+        var info = _info.Read();
+        SectionCards.ShowError(_error, null);
+        await ChangeAsync(() => CarcassJournal.UpdateInfo(_id, info.Kind, info.KindText, info.Name, info.Arrived)).ConfigureAwait(true);
+    }
+
     private async Task AddExpenseAsync()
     {
         if (!CarcassesWindow.CanSeeMoney)
@@ -284,6 +309,9 @@ public sealed class CarcassCardDialog : Window
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             if (await _reload(cts.Token).ConfigureAwait(true) is { } fresh)
                 _stat = fresh;
+            Title = _stat.Doc.Title; // 2026-12-18: вид и название могли измениться — заголовок окна и рамки обновляются
+            if (_shell is not null)
+                _shell.Title = Title;
             Render();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

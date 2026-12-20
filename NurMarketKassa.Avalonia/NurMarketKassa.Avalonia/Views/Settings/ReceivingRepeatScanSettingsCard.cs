@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.Services;
 
@@ -23,7 +24,7 @@ public sealed class ReceivingRepeatScanSettingsCard : Border
         Classes.Add("SettingsCard");
         Padding = new Thickness(16); // 2026-11-19: как у всех карточек настроек (SettingsCard — 16), было 14
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock { Text = T("Повторный скан в приёмке", "Кабыл алууда кайра сканерлөө", "Repeat scan in receiving", "Kabulde tekrar okutma", "Qabulda qayta skanerlash"), Classes = { "SettingsCardTitle" }, FontSize = 14 });
+        stack.Children.Add(new ThemedText("NurFontBody") { Text = T("Повторный скан в приёмке", "Кабыл алууда кайра сканерлөө", "Repeat scan in receiving", "Kabulde tekrar okutma", "Qabulda qayta skanerlash"), Classes = { "SettingsCardTitle" } });
 
         var label = new TextBlock
         {

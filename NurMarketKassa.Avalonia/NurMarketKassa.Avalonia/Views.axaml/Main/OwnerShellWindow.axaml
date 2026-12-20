@@ -1,4 +1,4 @@
-﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.OwnerShellWindow"
+<Window x:Class="NurMarketKassa.AvaloniaHost.Views.OwnerShellWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:services="using:NurMarketKassa.AvaloniaHost.Services"
@@ -37,6 +37,8 @@
         <!-- 2026-10-22 (закупки как в вебе): «Закупки» — сумка со стрелкой «внутрь» (приход товара). -->
         <StreamGeometry x:Key="PurchasesIcon">M5,8 H19 L18,21 H6 Z M9,8 V6 A3,3 0 0 1 15,6 V8 M12,11 V17 M9.5,14.5 L12,17 L14.5,14.5</StreamGeometry>
         <StreamGeometry x:Key="SuppliersIcon">M2,6 H14 V17 H2 Z M14,9 H18 L21,12.5 V17 H14 M6,17 A2,2 0 1 1 5.99,17 M17,17 A2,2 0 1 1 16.99,17</StreamGeometry>
+        <!-- 2026-12-19 (ТЗ «ИИ-закупщик»): «ИИ-закупщик» — грузовик с галочкой в кузове (свой значок, не как у «Поставщиков»). -->
+        <StreamGeometry x:Key="ProcurementIcon">M2,6 H14 V17 H2 Z M14,9 H18 L21,12.5 V17 H14 M6,17 A2,2 0 1 1 5.99,17 M17,17 A2,2 0 1 1 16.99,17 M5,11.5 L7.5,14 L11.5,9.5</StreamGeometry>
         <StreamGeometry x:Key="ClientsIcon">M9,11 A4,4 0 1 1 8.99,11 M3,20 A6,6 0 0 1 15,20 M17,11 A3,3 0 1 1 16.99,11 M17,14 A5,5 0 0 1 21,19</StreamGeometry>
         <StreamGeometry x:Key="CrmIcon">M4,5 H20 V16 H13 L9,20 V16 H4 Z</StreamGeometry>
         <!-- 2026-10-05: WhatsApp — трубка в облачке; «Воронка» — сужающиеся этапы. -->
@@ -132,14 +134,14 @@
         <Style Selector="Button.railMini">
             <Setter Property="FocusAdorner">
                 <FocusAdornerTemplate>
-                    <Border BorderThickness="2" BorderBrush="{DynamicResource OwnerRailHoverFg}" CornerRadius="8"/>
+                    <Border BorderThickness="2" BorderBrush="{DynamicResource OwnerRailHoverFg}" CornerRadius="{DynamicResource NurRadiusItem}"/>
                 </FocusAdornerTemplate>
             </Setter>
         </Style>
         <Style Selector="Button.nav, Button.navOld">
             <Setter Property="FocusAdorner">
                 <FocusAdornerTemplate>
-                    <Border BorderThickness="2" BorderBrush="{DynamicResource BrushFocusRing}" CornerRadius="10"/>
+                    <Border BorderThickness="2" BorderBrush="{DynamicResource BrushFocusRing}" CornerRadius="{DynamicResource NurRadiusControl}"/>
                 </FocusAdornerTemplate>
             </Setter>
         </Style>
@@ -153,7 +155,7 @@
         <Style Selector="Button.seg, Button.link, Button.navCollapse">
             <Setter Property="FocusAdorner">
                 <FocusAdornerTemplate>
-                    <Border BorderThickness="2" BorderBrush="{DynamicResource BrushFocusRing}" CornerRadius="8"/>
+                    <Border BorderThickness="2" BorderBrush="{DynamicResource BrushFocusRing}" CornerRadius="{DynamicResource NurRadiusItem}"/>
                 </FocusAdornerTemplate>
             </Setter>
         </Style>
@@ -239,7 +241,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="{DynamicResource OwnerRailHoverBg}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Button.railMini:pointerover">
@@ -269,7 +271,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -318,7 +320,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Button.navCollapse:pointerover">
@@ -398,7 +400,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -454,7 +456,7 @@
             <Setter Property="Padding" Value="12,14,10,5"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
         </Style>
@@ -507,7 +509,7 @@
             <Setter Property="Width" Value="44"/>
             <Setter Property="Height" Value="44"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -540,7 +542,7 @@
             <Setter Property="Width" Value="46"/>
             <Setter Property="Height" Value="44"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -579,7 +581,7 @@
         <Style Selector="Button.seg">
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="MinHeight" Value="40"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
@@ -606,7 +608,7 @@
         <Style Selector="Button.askAi">
             <Setter Property="Height" Value="40"/>
             <Setter Property="Padding" Value="14,0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -690,7 +692,7 @@
              нет): в карточке 190 точек «71 818,22 сом» обрезалось до «71 818,...», «Средний чек» уходил под значок. -->
         <Style Selector=".phone Border.card">
             <Setter Property="Padding" Value="12,12"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
         </Style>
         <Style Selector=".phone TextBlock.kpiValue">
             <Setter Property="FontSize" Value="19"/>
@@ -707,7 +709,7 @@
         <Style Selector="Button.attnRow">
             <Setter Property="Background" Value="{DynamicResource BrushInputAlt}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="Padding" Value="12,10"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -722,7 +724,7 @@
         </Style>
         <Style Selector="Border.attnRow">
             <Setter Property="Background" Value="{DynamicResource BrushInputAlt}"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="Padding" Value="12,10"/>
         </Style>
         <Style Selector="Button.link">
@@ -730,7 +732,7 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="MinHeight" Value="36"/>
             <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
@@ -743,7 +745,7 @@
         <!-- 2026-11-06 (В11, шаг 10): заглушка строки списка, пока «Сводка» ждёт первый ответ сервера — карточки сразу нужной высоты, ничего не сдвигается
              при появлении данных. Убирается первым же заполнением списка (Children.Clear) или RemoveSkeletons(). Цвет — из темы. -->
         <Style Selector="Border.skel">
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusItem}"/>
             <Setter Property="Background" Value="{DynamicResource BrushInputAlt}"/>
         </Style>
         <Style Selector="TextBlock.empty">
@@ -793,7 +795,7 @@
                     <DockPanel x:Name="NavRailDock">
                         <StackPanel DockPanel.Dock="Top" x:Name="LogoGrid" Spacing="8" Margin="0,16,0,10" Background="Transparent"
                                     PointerPressed="DragArea_PointerPressed">
-                            <Border x:Name="LogoImage" Width="44" Height="44" CornerRadius="12" ClipToBounds="True" HorizontalAlignment="Center">
+                            <Border x:Name="LogoImage" Width="44" Height="44" CornerRadius="{DynamicResource NurRadiusCard}" ClipToBounds="True" HorizontalAlignment="Center">
                                 <Image Source="avares://NurMarketKassa.Avalonia/Assets/app-logo.png" Stretch="UniformToFill"/>
                             </Border>
                             <Button x:Name="ExpandNavButton" Classes="railMini" Click="ExpandNav_Click" IsVisible="False">
@@ -865,7 +867,7 @@
                         <!-- 2026-10-06, владелец: «займись редизайном и удобством админки» — поиск раздела по названию:
                              Ctrl+K из любого раздела, Enter открывает первый найденный, Esc очищает (OwnerShellWindow.NavSearch.cs).
                              2026-10-18, этап О2: внизу колонки пунктов, ищет по всем группам. -->
-                        <Border DockPanel.Dock="Bottom" x:Name="NavSearchBox" Margin="0,10,0,0" CornerRadius="10" BorderThickness="1"
+                        <Border DockPanel.Dock="Bottom" x:Name="NavSearchBox" Margin="0,10,0,0" CornerRadius="{DynamicResource NurRadiusControl}" BorderThickness="1"
                                 Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushBorder}">
                             <Grid ColumnDefinitions="Auto,*,Auto">
                                 <Path Classes="btnIcon" Width="15" Height="15" Margin="11,0,0,0" VerticalAlignment="Center"
@@ -906,7 +908,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" x:Name="OldLogoTextPanel" Margin="11,0,0,0" VerticalAlignment="Center" Spacing="3">
                         <TextBlock Text="NurCRM" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
-                        <Border HorizontalAlignment="Left" Background="{DynamicResource BrushAccent}" CornerRadius="6" Padding="7,1,7,2">
+                        <Border HorizontalAlignment="Left" Background="{DynamicResource BrushAccent}" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="7,1,7,2">
                             <TextBlock x:Name="OwnerBadgeText" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushAccentForeground}"/>
                         </Border>
@@ -916,7 +918,7 @@
                     </Button>
                 </Grid>
 
-                <Border DockPanel.Dock="Top" x:Name="OldCompanyCard" Margin="14,0,14,4" Padding="12,10" CornerRadius="12"
+                <Border DockPanel.Dock="Top" x:Name="OldCompanyCard" Margin="14,0,14,4" Padding="12,10" CornerRadius="{DynamicResource NurRadiusCard}"
                         Background="{DynamicResource BrushInputAlt}"
                         BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                     <Grid ColumnDefinitions="Auto,*">
@@ -941,7 +943,7 @@
                         Padding="14,12">
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                         <Border x:Name="OldAvatarBadge" Width="38" Height="38" CornerRadius="19" Background="{DynamicResource BrushAccent}">
-                            <TextBlock x:Name="OldAvatarText" FontSize="14" FontWeight="Bold"
+                            <TextBlock x:Name="OldAvatarText" FontSize="{DynamicResource NurFontBody}" FontWeight="Bold"
                                        Foreground="{DynamicResource BrushAccentForeground}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -1070,7 +1072,7 @@
                      2026-10-18, этап О2: плашка — не в меню (правило аудита 9), а в полосе над открытым разделом: окно раздела
                      лежит поверх правой части, а эта полоса видна всегда. В «Сводке» те же сроки — строками «Требует внимания». -->
                 <Border Grid.Column="1" x:Name="RentalAlertCard" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Right"
-                        Margin="0,0,12,0" Padding="10,3,3,3" CornerRadius="10" BorderThickness="1"
+                        Margin="0,0,12,0" Padding="10,3,3,3" CornerRadius="{DynamicResource NurRadiusControl}" BorderThickness="1"
                         Background="{DynamicResource BrushWarningSoft}" BorderBrush="{DynamicResource BrushWarning}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Path Classes="btnIcon" Width="16" Height="16" VerticalAlignment="Center" Stroke="{DynamicResource BrushText}"
@@ -1193,9 +1195,9 @@
                                     <StackPanel x:Name="PaymentsLegend" Spacing="8"/>
                                     <TextBlock x:Name="PaymentsEmptyText" Classes="empty" Margin="0,4" IsVisible="False"/>
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock x:Name="ReturnsLabel" FontSize="14"
+                                        <TextBlock x:Name="ReturnsLabel" FontSize="{DynamicResource NurFontBody}"
                                                    Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="1" x:Name="ReturnsValue" Classes="num" FontSize="14" FontWeight="SemiBold"
+                                        <TextBlock Grid.Column="1" x:Name="ReturnsValue" Classes="num" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
                                     </Grid>
                                 </StackPanel>
@@ -1212,7 +1214,7 @@
                                     <Border Classes="skel" Height="40"/>
                                     <Border Classes="skel" Height="40"/>
                                 </StackPanel>
-                                <TextBlock x:Name="AttentionEmptyText" FontSize="14" TextWrapping="Wrap" IsVisible="False"
+                                <TextBlock x:Name="AttentionEmptyText" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" IsVisible="False"
                                            Foreground="{DynamicResource BrushTextSoft}"/>
                             </StackPanel>
                         </Border>

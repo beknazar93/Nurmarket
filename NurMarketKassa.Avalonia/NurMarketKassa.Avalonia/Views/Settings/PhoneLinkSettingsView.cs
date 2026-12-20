@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -43,12 +44,12 @@ public sealed class PhoneLinkSettingsView : Border
         Padding = new Thickness(16); // 2026-11-19: как у всех карточек настроек (SettingsCard — 16), было 14
 
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock
+        stack.Children.Add(new ThemedText("NurFontBody")
         {
             Text = _owner
                 ? T("Телефон: товары без интернета", "Телефон: интернетсиз товарлар", "Phone: products without internet", "Telefon: internetsiz ürünler", "Telefon: internetsiz tovarlar")
                 : T("Телефон как сканер", "Телефон сканер катары", "Phone as a scanner", "Telefon tarayıcı olarak", "Telefon skaner sifatida"),
-            Classes = { "SettingsCardTitle" }, FontSize = 14,
+            Classes = { "SettingsCardTitle" }, 
         });
         if (_owner)
             stack.Children.Add(Hint(T("Если у телефона (приложение NurCRM) пропал интернет, а этот компьютер в той же Wi-Fi сети и у него интернет есть, телефон может добавить новые товары через эту программу: они попадут в «Неотправленное» с пометкой «С телефона» и сами уйдут на сервер. Телефон должен быть в той же Wi-Fi сети. Включают и подключают телефоны владелец и администратор.",

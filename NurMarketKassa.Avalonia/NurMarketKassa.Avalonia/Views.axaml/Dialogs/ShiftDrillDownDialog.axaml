@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.ShiftDrillDownDialog"
@@ -36,12 +36,12 @@
         <ItemsControl x:Name="RowsList">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="10"
+              <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="{DynamicResource NurRadiusControl}"
                       Background="{DynamicResource BrushPanelSoft}"
                       BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                 <StackPanel Spacing="6">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Text="{Binding Header}" FontSize="12.5"
+                    <TextBlock Grid.Column="0" Text="{Binding Header}" FontSize="{DynamicResource NurFontCaption}"
                                TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                     <TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="14.5" FontWeight="Bold"
                                Margin="12,0,0,0" Foreground="{DynamicResource BrushText}"/>

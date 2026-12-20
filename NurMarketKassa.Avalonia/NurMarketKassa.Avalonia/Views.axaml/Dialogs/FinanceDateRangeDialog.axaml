@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.FinanceDateRangeDialog"
@@ -67,7 +67,7 @@
            теме это #E2E8F0, и календарь выглядел серо-голубой плашкой, наклеенной на белый
            диалог. -->
         <Border Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                CornerRadius="12" Padding="8" HorizontalAlignment="Stretch">
+                CornerRadius="{DynamicResource NurRadiusCard}" Padding="8" HorizontalAlignment="Stretch">
           <Calendar x:Name="RangeCalendar"
                     Background="Transparent"
                     BorderThickness="0"

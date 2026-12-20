@@ -123,6 +123,21 @@ class Palette {
   Color get avatarBorder => dark ? T.accent : Colors.transparent;
   Color get onAvatar => Colors.white;
 
+  /// 2026-12-18 (аудит 18.12, дизайн-долг): цвета экрана звонка и чека — раньше жёсткими hex в features.
+  /// Красная точка «идёт запись/слушаю», зелёная «ИИ видит», серая «пауза/микрофон выключен».
+  Color get callRec => const Color(0xFFFB2C36);
+  Color get callLive => const Color(0xFF4ADE80);
+  Color get callIdle => T.darkTextSoft;
+
+  /// Затемнение под окнами поверх звонка и тень плавающей карточки звонка.
+  Color get scrim => dark ? const Color(0x99000000) : const Color(0x73191919);
+  Color get floatShadow => dark ? const Color(0x80000000) : const Color(0x29191919);
+
+  /// Чек на экране: красный для скидки, штриховая линия-разделитель и тень листа.
+  Color get receiptRed => dark ? const Color(0xFFF97066) : const Color(0xFFB42318);
+  Color get receiptDash => const Color(0xFFB0B7C3);
+  Color get receiptShadow => const Color(0x22000000);
+
   static Palette of(BuildContext context) => Palette(Theme.of(context).brightness == Brightness.dark);
 }
 

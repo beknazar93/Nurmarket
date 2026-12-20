@@ -51,9 +51,9 @@ public sealed class MarketplaceStartCardLayoutUiTests : IDisposable
         {
             using (UiShot.Render(window, new UiSize(width, height))) { }
             var store = window.GetVisualDescendants().OfType<MarketplaceStoreView>().First();
-            store.OpenItem("module:carcass_yield");
+            store.OpenItem("module:plu_catalog"); // 2026-12-19: «Мясо: выход и учёт туш» убрано из Маркетплейса — та же «только Стандарт» плитка: PLU в каталоге
             UiShot.Settle(6);
-            var title = Tr.T("Мясо: выход и учёт туш", "Эт: чыгым жана союш эсеби", "Meat: yield and carcass accounting", "Et: verim ve karkas takibi", "Go'sht: chiqish va tusha hisobi");
+            var title = Tr.T("PLU весовых товаров в каталоге", "Каталогдо салмактуу товарлардын PLU коду", "PLU of weighed products in the catalog", "Katalogda tartılı ürünlerin PLU kodu", "Katalogda vaznli tovarlarning PLU kodi");
             var heading = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text == title);
             heading.Bounds.Width.Should().BeGreaterThan(160, $"название «{title}» не сжато в узкую колонку ({width}×{height} {theme} {lang})");
             // крупная (18) подпись у кнопки — «Чтобы установить…»: переносится, а не растягивает блок на весь экран

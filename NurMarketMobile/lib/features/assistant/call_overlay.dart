@@ -134,12 +134,12 @@ class _PillState extends State<_Pill> with SingleTickerProviderStateMixin {
     final st = c.pillState;
     final bg = switch (st) {
       PillState.noLink => T.brandOrange,
-      PillState.micOff => pal.dark ? const Color(0xFF3D3D3D) : const Color(0xFF666666),
+      PillState.micOff => pal.dark ? pal.avatarBg : T.textSoft, // 2026-12-18: те же 3D3D3D / 666666, но из палитры
       _ => pal.heroBg,
     };
     final fg = switch (st) {
       PillState.noLink => T.navy,
-      PillState.micOff => pal.dark ? const Color(0xFFCCCCCC) : Colors.white,
+      PillState.micOff => pal.dark ? T.borderStrong : Colors.white,
       _ => Colors.white,
     };
     final text = switch (st) {
@@ -150,10 +150,10 @@ class _PillState extends State<_Pill> with SingleTickerProviderStateMixin {
       PillState.micOff => l.callMicOff,
     };
     final dot = switch (st) {
-      PillState.listening => const Color(0xFFFB2C36),
+      PillState.listening => pal.callRec,
       PillState.thinking || PillState.speaking => T.accent,
       PillState.noLink => T.navy,
-      PillState.micOff => const Color(0xFFAAAAAA),
+      PillState.micOff => pal.callIdle,
     };
     final blinks = st == PillState.listening || st == PillState.thinking;
     final tm = c.elapsed;
@@ -345,7 +345,7 @@ BoxDecoration _cardDeco(Palette pal) => BoxDecoration(
   color: pal.panel,
   borderRadius: BorderRadius.circular(T.radiusCard),
   border: Border.all(color: pal.border),
-  boxShadow: [BoxShadow(color: pal.dark ? const Color(0x80000000) : const Color(0x29191919), blurRadius: 24, offset: const Offset(0, 8))],
+  boxShadow: [BoxShadow(color: pal.floatShadow, blurRadius: 24, offset: const Offset(0, 8))],
 );
 
 class _ActionLineView extends StatelessWidget {
@@ -566,7 +566,7 @@ class _AmbiguousSheet extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: c.dismissAmbiguous,
-            child: ColoredBox(color: pal.dark ? const Color(0x99000000) : const Color(0x73191919)),
+            child: ColoredBox(color: pal.scrim),
           ),
         ),
         Positioned(
@@ -649,7 +649,7 @@ class _MoneyCard extends StatelessWidget {
     final mq = MediaQuery.paddingOf(context); // 2026-10-30 (оптимизация): только отступы — не перестраиваться на каждый кадр клавиатуры
     return Stack(
       children: [
-        Positioned.fill(child: ColoredBox(color: pal.dark ? const Color(0x99000000) : const Color(0x73191919))),
+        Positioned.fill(child: ColoredBox(color: pal.scrim)),
         Positioned(
           left: 16,
           right: 16,

@@ -21,6 +21,7 @@ import 'package:nurmarket/core/ai/assistant/ai_handles.dart';
 import 'package:nurmarket/core/ai/assistant/screen_opener.dart';
 import 'package:nurmarket/core/ai/assistant/tool_registry.dart' show ToolStatus;
 import 'package:nurmarket/core/api/api_client.dart';
+import 'package:nurmarket/core/api/server_capabilities.dart';
 import 'package:nurmarket/core/api/session_store.dart';
 import 'package:nurmarket/core/db/database.dart';
 import 'package:nurmarket/core/providers.dart';
@@ -93,6 +94,7 @@ class Server {
   final closes = <Map<String, dynamic>>[];
   int loseCheckout = 0, loseReturn = 0, loseReceipt = 0, loseCreate = 0;
   int? failReturnStatus;
+  double? quoteTotal; // 2026-12-18: итог, который вернёт pos/quote (null — запрос не ждём)
   double purchasePrice = 80;
   List<Map<String, dynamic>> debtRules = [];
 
@@ -134,6 +136,7 @@ class Server {
     }
     if (m == 'GET' && p == 'api/main/clients/debtors/') return {'results': []};
     if (m == 'GET' && p == 'api/main/app-settings/nurmarket-mobile/') return {'settings': {'DebtAccess': debtRules}};
+    if (m == 'POST' && p == 'api/main/pos/quote/' && quoteTotal != null) return {'total': quoteTotal!.toStringAsFixed(2), 'lines': <dynamic>[]};
     if (m == 'POST' && p == 'api/main/pos/checkout/') {
       checkouts.add(body);
       checkoutKeys.add(h?['Idempotency-Key'] ?? '');
@@ -424,6 +427,20 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    testWidgets('Нур Советник: итог сервера другой (pos/quote) → отказ с текстом, окно сверки не открывается, продажи нет', (t) async {
+      // 2026-12-18 (ревью волны 2, п. 8)
+      ServerCapabilities.debugSet(['pos_quote']);
+      addTearDown(() => ServerCapabilities.debugSet(null));
+      srv.quoteTotal = 400;
+      await payScreen(t);
+      final (ask, out) = await drive(t, 'pay', {'method': 'cash'});
+      expect(ask, isNull);
+      expect(out!.status, ToolStatus.denied);
+      expect(out.ask, isNotEmpty);
+      expect(srv.checkouts, isEmpty);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
     testWidgets('наличные «ровно»: один checkout с ключом, чек очищен, переход на «Оплачено», без диалогов', (t) async {
       await payScreen(t);
       final (ask, out) = await drive(t, 'pay', {'method': 'cash'});
@@ -582,15 +599,47 @@ void main() {
       expect(items.single['quantity'], '1');
     });
 
-    testWidgets('ответ не дошёл → unknown; повтор той же просьбы идёт тем же ключом', (t) async {
+    testWidgets('ответ не дошёл → возврат сохранён в очередь (queued) с тем же ключом, диалога нет', (t) async {
+      // 2026-12-18 (аудит 18.12, волна 2): раньше здесь был исход «неизвестно» и повтор — теперь возврат без связи уходит в очередь и досылается тем же ключом
       await returnScreen(t);
       srv.loseReturn = 1;
       final a = await drive(t, 'return', {'check_number': '1044', 'whole': true});
+      expect(a.$2!.status, ToolStatus.ok);
+      expect(a.$2!.data, containsPair('queued', true));
+      expect(srv.returnBodies.length, 1);
+      final rows = (await db.select(db.outbox).get()).where((r) => r.kind == 'return').toList();
+      expect(rows.length, 1);
+      expect(rows.single.status, 'pending');
+      expect(rows.single.id, 'return-${srv.returnBodies[0]['idempotency_key']}');
+    });
+
+    testWidgets('в очереди уже ждёт возврат этого чека → любой новый возврат (другой состав) остановлен, на сервер не уходит', (t) async {
+      // 2026-12-18 (ревью волны 2, п. 5): иначе можно вернуть те же деньги дважды разными составами
+      await returnScreen(t);
+      srv.loseReturn = 1;
+      final a = await drive(t, 'return', {'check_number': '1044', 'whole': true});
+      expect(a.$2!.data, containsPair('queued', true));
+      await returnScreen(t); // после сохранения экран закрылся — открываем возврат этого же чека заново
+      final b = await drive(t, 'return', {
+        'check_number': '1044',
+        'lines': [
+          {'query': 'Кофе', 'qty': 1},
+        ],
+      });
+      expect(b.$2!.status, ToolStatus.error);
+      expect(srv.returnBodies.length, 1, reason: 'второй возврат на сервер не ушёл');
+      expect((await db.select(db.outbox).get()).where((r) => r.kind == 'return').length, 1);
+    });
+
+    testWidgets('компания с «Подтверждать PIN» → возврат без связи в очередь не ставится (досылка без токена всегда 403)', (t) async {
+      // 2026-12-18 (ревью волны 2, п. 3)
+      await db.setSetting('ops.returnNeedsPin', '1');
+      await returnScreen(t);
+      srv.loseReturn = 1;
+      final a = await drive(t, 'return', {'check_number': '1044', 'whole': true});
+      expect(a.$2!.status, ToolStatus.error);
       expect(a.$2!.unknown, isTrue);
-      final b = await drive(t, 'return', {'check_number': '1044', 'whole': true});
-      expect(b.$2!.status, ToolStatus.ok);
-      expect(srv.returnBodies.length, 2);
-      expect(srv.returnBodies[0]['idempotency_key'], srv.returnBodies[1]['idempotency_key']);
+      expect((await db.select(db.outbox).get()).where((r) => r.kind == 'return'), isEmpty);
     });
 
     testWidgets('сервер отказал по существу → ошибка с его текстом, не «неизвестно»', (t) async {

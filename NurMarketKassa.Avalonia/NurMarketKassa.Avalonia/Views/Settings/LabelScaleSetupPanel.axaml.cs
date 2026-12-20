@@ -48,6 +48,7 @@ public partial class LabelScaleSetupPanel : UserControl
     public LabelScaleSetupPanel()
     {
         InitializeComponent();
+        BrandShtrikhBadge.Text = Tr.T("Ш", "Ш", "Sh", "Sh", "Sh"); // 2026-12-18: бейдж марки «Штрих» — латиницей на en/tr/uz (аудит 18.12)
         AddShtrikhPcParts();
         AddMassaKParts();
         AddCasParts();
@@ -100,7 +101,7 @@ public partial class LabelScaleSetupPanel : UserControl
         _brandMassaKTile = new RadioButton { Classes = { "BrandTile" }, GroupName = "LabelScaleBrand" };
         _brandMassaKTile.Click += BrandTile_Click;
         var tileGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        tileGrid.Children.Add(new Border { Classes = { "tileBadge" }, Child = new TextBlock { Classes = { "tileBadgeText" }, Text = "МК" } });
+        tileGrid.Children.Add(new Border { Classes = { "tileBadge" }, Child = new TextBlock { Classes = { "tileBadgeText" }, Text = Tr.T("МК", "МК", "MK", "MK", "MK") } });
         var tileTexts = new StackPanel { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Spacing = 2 };
         tileTexts.Children.Add(new TextBlock { Classes = { "tileTitle" }, Text = ScaleUi.BrandTitle(ScaleUi.BrandMassaK) });
         tileTexts.Children.Add(new TextBlock { Classes = { "tileSub" }, Text = L("Серии R, SL (MK-RP10, MK-RL10…): прямо по сети", "R, SL сериялары (MK-RP10, MK-RL10…): тармак аркылуу түз", "R, SL series (MK-RP10, MK-RL10…): directly over the network", "R, SL serisi (MK-RP10, MK-RL10…): doğrudan ağ üzerinden", "R, SL seriyalari (MK-RP10, MK-RL10…): tarmoq orqali to‘g‘ridan-to‘g‘ri") });
@@ -150,7 +151,7 @@ public partial class LabelScaleSetupPanel : UserControl
         _brandPcTile = new RadioButton { Classes = { "BrandTile" }, GroupName = "LabelScaleBrand" };
         _brandPcTile.Click += BrandTile_Click;
         var tileGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        tileGrid.Children.Add(new Border { Classes = { "tileBadge" }, Child = new TextBlock { Classes = { "tileBadgeText" }, Text = "РС" } });
+        tileGrid.Children.Add(new Border { Classes = { "tileBadge" }, Child = new TextBlock { Classes = { "tileBadgeText" }, Text = Tr.T("РС", "РС", "RS", "RS", "RS") } });
         var tileTexts = new StackPanel { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Spacing = 2 };
         tileTexts.Children.Add(new TextBlock { Classes = { "tileTitle" }, Text = ScaleUi.BrandTitle(ScaleUi.BrandShtrikhPc) });
         // 2026-11-12: в подписи — модель с шильдика (ШТРИХ РС200 С2/С3) и «с экраном», чтобы владелец не выбирал плитку «Штрих-ПРИНТ (Штрих-М)» по логотипу «ШТРИХ-М».

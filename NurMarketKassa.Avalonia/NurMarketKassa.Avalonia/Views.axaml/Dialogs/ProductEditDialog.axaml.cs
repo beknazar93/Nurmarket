@@ -1,4 +1,5 @@
-﻿using NurMarketKassa.Core.Application;
+﻿using NurMarketKassa.AvaloniaHost.Controls;
+using NurMarketKassa.Core.Application;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -567,11 +568,11 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
             return;
         _barcodeSuggestFor = name;
         BarcodeSuggestPanel.Children.Clear();
-        var status = new TextBlock
+        var status = new ThemedText("NurFontCaption")
         {
             Text = Tr.T("Ищу штрихкод по названию в базе barcode-list.ru…", "barcode-list.ru базасынан аталышы боюнча штрихкод издеп жатам…",
                 "Looking up the barcode by name on barcode-list.ru…", "barcode-list.ru'da ada göre barkod aranıyor…", "barcode-list.ru bazasidan nomi bo'yicha shtrix-kod qidirilmoqda…"),
-            FontSize = 12.5, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Opacity = 0.8,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap, Opacity = 0.8,
         };
         BarcodeSuggestPanel.Children.Add(status);
         BarcodeSuggestPanel.IsVisible = true;

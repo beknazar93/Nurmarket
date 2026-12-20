@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.Services;
@@ -113,14 +114,14 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
     }
 
     /// <summary>2026-11-29: «Обновить» в строке над разделом программы владельца — перечитать сейчас.</summary>
-    public void ReloadNow() => _ = LoadAsync();
+    public void ReloadNow() => _ = LoadAsync(fresh: true); // 2026-12-19: «Обновить» / «Повторить» — не из памяти
 
     public DateTime? RefreshOnShow()
     {
         if (DateTime.UtcNow - _loadedUtc <= TimeSpan.FromSeconds(60))
             return null;
         var dataAt = _loadedUtc.ToLocalTime();
-        _ = LoadAsync();
+        _ = LoadAsync(fresh: true); // 2026-12-19: вернулись в раздел спустя минуту — свежие данные, а не из памяти
         return dataAt;
     }
 
@@ -145,7 +146,7 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
         Render();
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool fresh = false)
     {
         if (_preview)
         {
@@ -164,8 +165,8 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
         _status.Text = Tr.T("Загружаю чеки с сервера NurCRM…", "NurCRM серверинен чектер жүктөлүүдө…", "Loading receipts from the NurCRM server…", "Fişler NurCRM sunucusundan yükleniyor…", "Cheklar NurCRM serveridan yuklanmoqda…");
         try
         {
-            var curTask = OwnerSalesReportData.LoadAsync(from, to, ct);
-            var prevTask = prev is { } p ? OwnerSalesReportData.LoadAsync(p.Item1, p.Item2, ct) : null;
+            var curTask = OwnerSalesReportData.LoadAsync(from, to, ct, fresh);
+            var prevTask = prev is { } p ? OwnerSalesReportData.LoadAsync(p.Item1, p.Item2, ct, fresh) : null;
             var removalsTask = Task.Run(() => OwnerSalesReportData.RemovalsByCashier(from, to), ct);
             var cur = await curTask.ConfigureAwait(true);
             // Прошлый период не ответил — отчёт показываем без сравнения, с пояснением (а не пустой экран).
@@ -223,9 +224,7 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
                 $" Comparison: {PeriodRange.Label(_prevRange.From, _prevRange.To)} ({cmpName}).", $" Karşılaştırma: {PeriodRange.Label(_prevRange.From, _prevRange.To)} ({cmpName}).",
                 $" Taqqoslash: {PeriodRange.Label(_prevRange.From, _prevRange.To)} ({cmpName}).") : "")
             + extraStatus
-            + (_truncated ? Tr.T($" Чеков больше {OwnerSalesReportData.MaxPages * 200} — отчёт неполный, выберите период короче.", $" Чектер {OwnerSalesReportData.MaxPages * 200}дөн ашты — отчёт толук эмес, мезгилди кыскартыңыз.",
-                $" More than {OwnerSalesReportData.MaxPages * 200} receipts — the report is incomplete, choose a shorter period.", $" {OwnerSalesReportData.MaxPages * 200} fişten fazla — rapor eksik, daha kısa dönem seçin.",
-                $" {OwnerSalesReportData.MaxPages * 200} tadan ko'p chek — hisobot to'liq emas, qisqaroq davr tanlang.") : "");
+            + (_truncated ? " " + SalesListPager.TruncatedNote(OwnerSalesReportData.MaxPages * 200) : ""); // 2026-12-19: «показаны первые N чеков» вместо тихого обрыва
         if (_cur.Count == 0)
         {
             _body.Children.Add(StateBlock.Empty(Tr.T("За этот период чеков нет", "Бул мезгилде чектер жок", "No receipts in this period", "Bu dönemde fiş yok", "Bu davrda cheklar yo'q"),
@@ -352,7 +351,7 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
         }
         for (var d = 0; d < 7; d++)
         {
-            var label = new TextBlock { Text = WeekdayShort(d), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            var label = new ThemedText("NurFontCaption") { Text = WeekdayShort(d), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             Use(label, TextBlock.ForegroundProperty, "BrushText");
             Grid.SetRow(label, d + 1);
             grid.Children.Add(label);
@@ -448,7 +447,7 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
         Use(card, Border.BackgroundProperty, "BrushPanel");
         Use(card, Border.BorderBrushProperty, "BrushBorder");
         Use(card, Border.CornerRadiusProperty, "SettingsCardRadius");
-        var head = new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
+        var head = new ThemedText("NurFontSubtitle") { Text = title, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
         Use(head, TextBlock.ForegroundProperty, "BrushText");
         card.Child = new StackPanel { Spacing = 4, Children = { head, body } };
         return card;
@@ -456,7 +455,7 @@ public sealed class StaffReportsWindow : Window, IOwnerSectionRefresh, IOwnerSec
 
     private TextBlock Cell(string text, int column, HorizontalAlignment align, string brush)
     {
-        var t = new TextBlock { Text = text, FontSize = 14, HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center };
+        var t = new ThemedText("NurFontBody") { Text = text, HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center };
         Use(t, TextBlock.ForegroundProperty, brush);
         Grid.SetColumn(t, column);
         return t;

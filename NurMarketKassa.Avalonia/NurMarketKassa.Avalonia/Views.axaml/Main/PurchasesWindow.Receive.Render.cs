@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -175,7 +176,7 @@ public partial class PurchasesWindow
         }
         foreach (var unit in units)
         {
-            var label = new TextBlock { Text = UnitCatalog.Display(unit), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+            var label = new ThemedText("NurFontCaption") { Text = UnitCatalog.Display(unit), VerticalAlignment = VerticalAlignment.Center };
             var box = new Border { Child = label, MinHeight = ReceiveTouchMin(32), MinWidth = ReceiveTouchMin(40), // 2026-11-11 (БП-9): в Touch-теме ≥ 44
                                     Padding = new Thickness(10, 0), Margin = new Thickness(0, 0, 6, 4), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand) };
             ToolTip.SetTip(box, unit == "кг"

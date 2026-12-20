@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:NurMarketKassa.AvaloniaHost.Views.Settings"
              xmlns:customer="using:NurMarketKassa.AvaloniaHost.Views.Customer"
@@ -193,9 +193,7 @@
     <Style Selector="Button.mp-hero-dot:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#99FFFFFF"/>
     </Style>
-    <Style Selector="Button.mp-hero-dot.active">
-      <Setter Property="Width" Value="22"/>
-    </Style>
+    <!-- 2026-12-18 (волна 2 аудита): активная точка раньше была шире (22 px) — при автосмене слайда точки двигались; теперь размер один, активная — только белая. -->
     <Style Selector="Button.mp-hero-dot.active /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#FFFFFF"/>
     </Style>
@@ -239,12 +237,12 @@
               Background="{DynamicResource BrushAccentSoft}"
               BorderBrush="{DynamicResource BrushAccent}"
               BorderThickness="1"
-              CornerRadius="10"
+              CornerRadius="{DynamicResource NurRadiusControl}"
               Padding="14">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="0" Spacing="4">
-              <TextBlock x:Name="UpdateBannerTitle" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource BrushAccentStrong}"/>
+              <TextBlock x:Name="UpdateBannerTitle" FontWeight="Bold" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushAccentStrong}"/>
               <TextBlock x:Name="UpdateBannerNotes" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap" MaxLines="4"/>
             </StackPanel>
             <Button Grid.Column="1" x:Name="UpdateNowButton" Content="{DynamicResource marketplace.updateNowButton}"

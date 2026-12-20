@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -47,7 +48,7 @@ public static class SaleBatchesCard
             return null;
 
         var panel = new StackPanel { Spacing = 4 };
-        var title = new TextBlock { Text = T("Партии", "Партиялар", "Batches", "Partiler", "Partiyalar"), FontSize = 14, FontWeight = FontWeight.SemiBold };
+        var title = new ThemedText("NurFontBody") { Text = T("Партии", "Партиялар", "Batches", "Partiler", "Partiyalar"), FontWeight = FontWeight.SemiBold };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
         panel.Children.Add(title);
         foreach (var (name, a) in rows)
@@ -61,7 +62,7 @@ public static class SaleBatchesCard
                 parts.Add(T("себестоимость ", "өздүк баа ", "cost ", "maliyet ", "tannarx ") + MoneyText.Som(cost));
             if (a.ExpiresAt is { } e)
                 parts.Add(T($"срок {e:dd.MM.yyyy}", $"мөөнөтү {e:dd.MM.yyyy}", $"expires {e:dd.MM.yyyy}", $"SKT {e:dd.MM.yyyy}", $"muddati {e:dd.MM.yyyy}"));
-            var t = new TextBlock { Text = name + ": " + string.Join(" · ", parts), FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+            var t = new ThemedText("NurFontCaption") { Text = name + ": " + string.Join(" · ", parts), TextWrapping = TextWrapping.Wrap };
             t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
             panel.Children.Add(t);
         }

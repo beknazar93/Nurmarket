@@ -6,6 +6,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -62,7 +63,7 @@ public sealed class ReceiptLabelsWindow : Window
         var title = new TextBlock { Text = Heading, FontSize = 19, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
         AutomationProperties.SetAutomationId(title, "ReceiptLabelsHeading");
-        var note = new TextBlock { Text = listNote ?? OwnListText, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var note = new ThemedText("NurFontCaption") { Text = listNote ?? OwnListText, TextWrapping = TextWrapping.Wrap };
         note.Bind(TextBlock.ForegroundProperty, note.GetResourceObservable("BrushTextSoft"));
         var close = new Button
         {

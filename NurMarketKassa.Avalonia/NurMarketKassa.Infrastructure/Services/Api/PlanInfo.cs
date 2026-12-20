@@ -18,7 +18,8 @@ public sealed record PlanInfo(
     string? Period,
     PlanLimits Limits,
     IReadOnlyList<string>? AllowedClients,
-    string? UpgradePlan)
+    string? UpgradePlan,
+    int? OfflineMaxDays = null)
 {
     /// <summary>Разбор ответа capabilities: свойство <c>plan</c> (в корне или внутри <c>capabilities</c>). null — плана нет (нет компании/тарифа, поле null или неожиданной формы).</summary>
     public static PlanInfo? Parse(JsonElement capabilities)
@@ -52,7 +53,10 @@ public sealed record PlanInfo(
             foreach (var kv in Map(plan, "name"))
                 names.TryAdd(kv.Key, kv.Value);
             var name = Str(plan, "name") ?? (names.TryGetValue("ru", out var ru) ? ru : names.Values.FirstOrDefault()) ?? code.Trim();
-            return new PlanInfo(code.Trim(), name, names, Map(plan, "descriptions"), Str(plan, "period"), limits, allowed, Str(plan, "upgrade_plan"));
+            // 2026-12-19: предел работы без интернета по тарифу, дней (plan.offline_max_days или plan.limits.offline_max_days); нет/не число/≤0 — null (общий потолок 60 ч).
+            var offlineDays = Int(plan, "offline_max_days") ?? (plan.TryGetProperty("limits", out var lim) && lim.ValueKind == JsonValueKind.Object ? Int(lim, "offline_max_days") : null);
+            return new PlanInfo(code.Trim(), name, names, Map(plan, "descriptions"), Str(plan, "period"), limits, allowed, Str(plan, "upgrade_plan"),
+                offlineDays is > 0 ? offlineDays : null);
         }
         catch (Exception ex) when (ex is InvalidOperationException or FormatException)
         {

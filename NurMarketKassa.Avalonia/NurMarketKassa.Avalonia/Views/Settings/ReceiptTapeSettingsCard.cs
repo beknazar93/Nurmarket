@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -55,7 +56,7 @@ public sealed class ReceiptTapeSettingsCard : Border
         _style.Items.Add(new ComboBoxItem { Content = Tr.T("Компактный", "Ыкчам", "Compact", "Kompakt", "Ixcham") });
 
         var root = new StackPanel { Spacing = 12 };
-        root.Children.Add(new TextBlock { Text = Tr.T("Отступы и QR чека", "Чектин отступтары жана QR", "Receipt margins and QR", "Fiş boşlukları ve QR", "Chek chetlari va QR"), Classes = { "SettingsCardTitle" }, FontSize = 14 });
+        root.Children.Add(new ThemedText("NurFontBody") { Text = Tr.T("Отступы и QR чека", "Чектин отступтары жана QR", "Receipt margins and QR", "Fiş boşlukları ve QR", "Chek chetlari va QR"), Classes = { "SettingsCardTitle" } });
         root.Children.Add(Hint(Tr.T(
             "Если лента выходит с большим пустым местом — уменьшите отступы. Нижний отступ должен быть достаточным, чтобы нож не задевал последнюю строку: у многих принтеров нужно не меньше 6–8 мм.",
             "Лента чоң бош жер менен чыкса — отступтарды кичирейтиңиз. Төмөнкү отступ бычак акыркы сапка тийбегендей жетиштүү болушу керек: көптөгөн принтерлерде 6–8 мм кем эмес.",

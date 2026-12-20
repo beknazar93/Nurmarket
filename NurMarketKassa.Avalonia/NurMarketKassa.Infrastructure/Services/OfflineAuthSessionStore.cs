@@ -125,7 +125,21 @@ public static class OfflineAuthSessionStore
     /// активированного автономного режима (см. LocalAuthApiService) — тот работает офлайн без
     /// предела, это его смысл; здесь речь только про "временное" офлайн-продолжение обычного
     /// онлайн-аккаунта.</summary>
-    public static readonly TimeSpan MaxOfflineDuration = TimeSpan.FromHours(60);
+    public static readonly TimeSpan DefaultMaxOfflineDuration = TimeSpan.FromHours(60);
+
+    /// <summary>2026-12-19 (аудит тарифов): предел работы без интернета берётся из тарифа сервера (plan.offline_max_days, запоминается при каждом ответе capabilities);
+    /// значение не пришло — прежние 60 часов. Предел выше года считаем ошибкой данных.</summary>
+    public static TimeSpan MaxOfflineDuration => ForPlanDays(UserPreferences.Instance.LastKnownOfflineMaxDays);
+
+    internal static TimeSpan ForPlanDays(int? days) => days is > 0 and <= 365 ? TimeSpan.FromDays(days.Value) : DefaultMaxOfflineDuration;
+
+    /// <summary>Запоминает предел офлайна по тарифу (null — тариф его не задаёт: вернуться к 60 часам). Запись на диск — при ближайшем SaveToDisk настроек.</summary>
+    public static void NoteServerOfflineMaxDays(int? days)
+    {
+        var value = days is > 0 and <= 365 ? days : null;
+        if (UserPreferences.Instance.LastKnownOfflineMaxDays != value)
+            UserPreferences.Instance.LastKnownOfflineMaxDays = value;
+    }
 
     public static bool IsUsable(OfflineAuthSession? session) =>
         session != null

@@ -21,6 +21,7 @@ namespace NurMarketKassa.UiTests.Screens;
 public sealed class ReceivingCarcassUiTests : IDisposable
 {
     private readonly bool _flag = UserPreferences.Instance.CarcassYieldEnabled;
+    private readonly bool _legacy = CarcassYieldFeature.LegacyVisible; // 2026-12-19: старая модель скрыта у всех, тесты её кода включают явно
     private readonly string? _account = UserPreferences.Instance.LastDataAccountKey;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "nurmarket-tests", "carcass-ui-" + Guid.NewGuid().ToString("N")[..8]);
 
@@ -28,6 +29,7 @@ public sealed class ReceivingCarcassUiTests : IDisposable
     {
         TestHost.Ensure();
         Directory.CreateDirectory(_dir);
+        CarcassYieldFeature.LegacyVisible = true;
         UserPreferences.Instance.CarcassYieldEnabled = true;
         UserPreferences.Instance.LastDataAccountKey = null;
         CompanyModules.ResetForTests();
@@ -38,6 +40,7 @@ public sealed class ReceivingCarcassUiTests : IDisposable
     public void Dispose()
     {
         UserPreferences.Instance.CarcassYieldEnabled = _flag;
+        CarcassYieldFeature.LegacyVisible = _legacy;
         UserPreferences.Instance.LastDataAccountKey = _account;
         CompanyModules.ResetForTests();
         CarcassYieldMemory.DataDirOverride = null;

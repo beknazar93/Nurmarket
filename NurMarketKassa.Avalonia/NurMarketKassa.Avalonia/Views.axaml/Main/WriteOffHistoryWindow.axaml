@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="NurMarketKassa.AvaloniaHost.Views.WriteOffHistoryWindow"
         x:CompileBindings="False"
@@ -53,10 +53,10 @@
              отмеченные строки, а если ничего не отмечено — все строки по фильтру. -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,14">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <Border Background="{DynamicResource BrushWarningSoft}" CornerRadius="8" Padding="8">
+                <Border Background="{DynamicResource BrushWarningSoft}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="8">
                     <TextBlock Text="📦" FontSize="18" VerticalAlignment="Center"/>
                 </Border>
-                <TextBlock Text="{DynamicResource warehouse.writeOffHistoryTitle}" FontSize="20" FontWeight="Bold"
+                <TextBlock Text="{DynamicResource warehouse.writeOffHistoryTitle}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                            Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
             </StackPanel>
             <!-- 2026-12-06 (волна 4): «Отменить акт» — только владельцу и администратору (видимость задаётся в коде). -->
@@ -121,7 +121,7 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding ProductName}" ToolTip.Tip="{Binding ProductName}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                           TextDecorations="{Binding Decorations}" VerticalAlignment="Center" Margin="12,0" FontSize="12.5"/>
+                                           TextDecorations="{Binding Decorations}" VerticalAlignment="Center" Margin="12,0" FontSize="{DynamicResource NurFontCaption}"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
@@ -134,7 +134,7 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding ReasonText}" ToolTip.Tip="{Binding ReasonText}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                           TextDecorations="{Binding Decorations}" VerticalAlignment="Center" Margin="12,0" FontSize="12.5"/>
+                                           TextDecorations="{Binding Decorations}" VerticalAlignment="Center" Margin="12,0" FontSize="{DynamicResource NurFontCaption}"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
@@ -143,7 +143,7 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding CashierName}" ToolTip.Tip="{Binding CashierName}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" Margin="12,0" FontSize="12.5"/>
+                                           VerticalAlignment="Center" Margin="12,0" FontSize="{DynamicResource NurFontCaption}"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
@@ -152,18 +152,18 @@
 
             <TextBlock x:Name="EmptyText" Text="{DynamicResource warehouse.writeOffHistoryEmpty}"
                        IsVisible="False" Foreground="{DynamicResource BrushTextSoft}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14"/>
+                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{DynamicResource NurFontBody}"/>
         </Grid>
 
         <!-- Итог отчёта (2026-09-24): сколько и на сколько списано — по тому, что сейчас в
              таблице, то есть с учётом поиска. Рядом разбивка по причинам. -->
-        <Border Grid.Row="4" Margin="0,12,0,0" Padding="16,12" CornerRadius="10"
+        <Border Grid.Row="4" Margin="0,12,0,0" Padding="16,12" CornerRadius="{DynamicResource NurRadiusControl}"
                 Background="{DynamicResource BrushPanelSoft}"
                 BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
             <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0" x:Name="ReasonsText" FontSize="12.5" TextWrapping="Wrap"
+                <TextBlock Grid.Column="0" x:Name="ReasonsText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                            VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
-                <TextBlock Grid.Column="1" x:Name="TotalText" FontSize="16" FontWeight="Bold"
+                <TextBlock Grid.Column="1" x:Name="TotalText" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold"
                            VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{DynamicResource BrushText}"/>
             </Grid>
         </Border>

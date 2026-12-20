@@ -346,6 +346,8 @@ public sealed partial class UserPreferences
                 p.PluCatalogEnabled = fromFile.PluCatalogEnabled.Value;
             if (fromFile.HeaderCashEnabled is not null) // 2026-12-07: «Сумма кассы наверху» из Маркетплейса (нет поля — выключено)
                 p.HeaderCashEnabled = fromFile.HeaderCashEnabled.Value;
+            if (fromFile.StockTurnoverInstalled is not null) // 2026-12-18: «Отчёт по ТМЗ» установлен из Маркетплейса (нет поля — не установлен)
+                p.StockTurnoverInstalled = fromFile.StockTurnoverInstalled.Value;
             if (fromFile.ScalesGraceUntil is not null) // 2026-11-30 (задача I): нет поля в старом файле — льгота ещё не решалась
                 p.ScalesGraceUntil = fromFile.ScalesGraceUntil.Value;
             if (!string.IsNullOrWhiteSpace(fromFile.StartSchemeSnapshotAt)) // 2026-12-13 (Н-1): снимок «до схемы Старт» уже брался
@@ -622,6 +624,14 @@ public sealed partial class UserPreferences
                 p.LoyaltyOnByPlan = fromFile.LoyaltyOnByPlan.Value;
             if (fromFile.StandardPlanCompanyKey is not null) // 2026-12-03
                 p.StandardPlanCompanyKey = fromFile.StandardPlanCompanyKey;
+            if (fromFile.LastKnownFeatures is not null) // 2026-12-19: пустой список — тоже ответ сервера («ничего не куплено»)
+                p.LastKnownFeatures = fromFile.LastKnownFeatures;
+            if (fromFile.LastKnownFeaturesCompanyKey is not null)
+                p.LastKnownFeaturesCompanyKey = fromFile.LastKnownFeaturesCompanyKey;
+            if (fromFile.LastKnownOfflineMaxDays is not null)
+                p.LastKnownOfflineMaxDays = fromFile.LastKnownOfflineMaxDays;
+            if (fromFile.LastServerTimeUtc is not null)
+                p.LastServerTimeUtc = fromFile.LastServerTimeUtc;
             if (fromFile.ShowQuickProducts is not null)
                 p.ShowQuickProducts = fromFile.ShowQuickProducts.Value;
             if (fromFile.UpsellEnabled is not null)
@@ -721,6 +731,7 @@ public sealed partial class UserPreferences
             p.OwnerNavRecent = fromFile.OwnerNavRecent;
             p.ShortNewProductForm = fromFile.ShortNewProductForm;
             p.OwnerMenuStyle = fromFile.OwnerMenuStyle;
+            p.OwnerMenuMode = fromFile.OwnerMenuMode; // 2026-12-19
             p.KassaMenuStyle = fromFile.KassaMenuStyle;
             p.KassaMenuCollapsedGroups = fromFile.KassaMenuCollapsedGroups;
             p.SalaryPayoutCashboxId = fromFile.SalaryPayoutCashboxId;

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Settings;
@@ -26,7 +27,7 @@ public partial class OperationsSettingsView
             return;
         }
 
-        var title = new TextBlock { Classes = { "SettingsCardTitle" }, FontSize = 14,
+        var title = new ThemedText("NurFontBody") { Classes = { "SettingsCardTitle" }, 
             Text = Tr.T("Обмен и возврат", "Алмаштыруу жана кайтаруу", "Exchange and returns", "Değişim ve iade", "Almashtirish va qaytarish") };
         ExchangeRulesPanel.Children.Add(title);
         ExchangeRulesPanel.Children.Add(Soft(Tr.T(

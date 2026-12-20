@@ -95,7 +95,7 @@ class _CloseShiftScreenState extends ConsumerState<CloseShiftScreen> {
     final debts = sync.debtWaitingIds;
     // 2026-12-11 (ревью денег, п. 1): бонус клиента, привязанный к ждущему долговому чеку, тоже не считается неотправленным (уйдёт после чека или снимется вместе с ним)
     final mine = rows.where((r) => OutboxMeta.belongsTo(r, me, legacyOwner: legacy) && !(r.status == 'pending' && (debts.contains(r.id) || debts.contains(SyncService.bonusAfter(r)))));
-    return (mine.where((r) => r.status == 'pending').length, mine.where((r) => r.status == 'failed' && r.kind == 'sale').length);
+    return (mine.where((r) => r.status == 'pending').length, mine.where((r) => r.status == 'failed' && (r.kind == 'sale' || r.kind == 'return')).length); // 2026-12-18 (ревью волны 2): не принятый сервером возврат без связи — тоже блокирует закрытие смены (деньги покупателю выданы)
   }
 
   /// 2026-12-11 (блокер №1): чеки ждут смену. Смена перечитывается с сервера; закрыта сервером — окно «Смена закрыта сервером» с кнопкой «Открыть смену»

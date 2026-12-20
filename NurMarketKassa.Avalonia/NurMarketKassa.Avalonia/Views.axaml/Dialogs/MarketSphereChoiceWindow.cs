@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -213,9 +214,9 @@ public sealed class MarketSphereChoiceWindow : Window
         Use(icon, PathIcon.ForegroundProperty, "BrushTextSoft");
         g.Children.Add(icon);
         var texts = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        var n = new TextBlock { Text = name, FontSize = 16, FontWeight = FontWeight.Bold };
+        var n = new ThemedText("NurFontSubtitle") { Text = name, FontWeight = FontWeight.Bold };
         Use(n, TextBlock.ForegroundProperty, "BrushText");
-        var d = new TextBlock { Text = description, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var d = new ThemedText("NurFontCaption") { Text = description, TextWrapping = TextWrapping.Wrap };
         Use(d, TextBlock.ForegroundProperty, "BrushTextSoft");
         texts.Children.Add(n);
         texts.Children.Add(d);

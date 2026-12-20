@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using Avalonia;
@@ -83,14 +84,13 @@ namespace NurMarketKassa.AvaloniaHost.Views
         private Control BuildAnalyticsLinks()
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 12) };
-            var text = new TextBlock
+            var text = new ThemedText("NurFontCaption")
             {
                 Text = Tr.T("Здесь — прибыль, тренды по дням и часам, лидеры продаж и сезонность. Каждый чек, выручку и оплаты по чекам смотрите в «Продажах и финансах».",
                     "Бул жерде — пайда, күндөр жана сааттар боюнча тренддер, сатуу лидерлери жана мезгилдүүлүк. Ар бир чекти, түшүмдү жана төлөмдөрдү «Сатуулар жана каржы» бөлүмүнөн караңыз.",
                     "Here: profit, trends by day and hour, best sellers and seasonality. Every receipt, revenue and payments by receipt are in “Sales & finance”.",
                     "Burada: kâr, gün ve saate göre eğilimler, en çok satanlar ve mevsimsellik. Her fişi, ciroyu ve fiş ödemelerini «Satışlar ve finans» bölümünde görün.",
                     "Bu yerda — foyda, kunlar va soatlar bo'yicha tendensiyalar, sotuv yetakchilari va mavsumiylik. Har bir chek, tushum va to'lovlarni «Sotuvlar va moliya» bo'limida ko'ring."),
-                FontSize = 12.5,
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 12, 0),

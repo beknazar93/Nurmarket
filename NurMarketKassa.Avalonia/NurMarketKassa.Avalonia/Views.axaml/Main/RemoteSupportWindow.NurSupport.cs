@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Services.RemoteSupport;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -82,7 +83,7 @@ public partial class RemoteSupportWindow
             HorizontalAlignment = HorizontalAlignment.Stretch, IsVisible = false,
         };
         _nurStop.Click += async (_, _) => await RemoteSupportSession.StopAsync().ConfigureAwait(true);
-        _nurConsentText = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        _nurConsentText = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         // 2026-10-15: «Разрешить» и «Только просмотр» — только касанием/мышью (Focusable = false): Enter сканера штрихкодов
         // в момент появления вопроса не должен дать доступ.
         var allow = new Button { Content = RemoteSupportSession.AllowText, Classes = { "PrimaryActionButton" }, Margin = new Thickness(0, 0, 8, 8), Focusable = false };
@@ -171,11 +172,11 @@ public partial class RemoteSupportWindow
             FontSize = 15, FontWeight = FontWeight.Bold,
         };
         var phone = new SelectableTextBlock { Text = RemoteSupportHost.SupportPhone, FontSize = 22, FontWeight = FontWeight.Bold };
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = T("Звонок или WhatsApp — один номер.", "Чалуу же WhatsApp — бир эле номер.", "Call or WhatsApp — the same number.",
                 "Arama veya WhatsApp — aynı numara.", "Qo'ng'iroq yoki WhatsApp — bitta raqam."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));
         var whatsApp = new Button
@@ -639,10 +640,10 @@ public static class RemoteSupportSession
                 end.IsEnabled = true;
             }
         };
-        var text = new TextBlock
+        var text = new ThemedText("NurFontBody")
         {
             Text = BannerText(op),
-            Foreground = Brushes.White, FontWeight = FontWeight.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = Brushes.White, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center,
         };
         _bannerText = text;
         _bannerOp = op;

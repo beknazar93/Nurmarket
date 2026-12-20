@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
 
@@ -34,7 +35,7 @@ public sealed class ReservationsWindow : Window
 
     private readonly Ops _ops;
     private readonly StackPanel _rows = new() { Spacing = 0 };
-    private readonly TextBlock _listState = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _listState = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _message = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBox _productBox = new() { Name = "ReserveProduct" };
     private readonly StackPanel _hits = new() { Spacing = 2 };

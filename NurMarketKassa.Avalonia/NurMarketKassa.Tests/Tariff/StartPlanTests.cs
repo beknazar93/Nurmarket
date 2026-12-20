@@ -201,7 +201,8 @@ public sealed class StartPlanTests : IDisposable
         foreach (var tool in Enum.GetValues<PaidTool>())
             tools.Should().Contain(tool, $"{tool}: инструмент с замком должен стоять в таблице тарифа");
         var cards = rows.SelectMany(r => r.Cards).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var code in PaidTools.CardCodes.Where(c => PaidTools.RuleOf(c) != PaidTools.CardRule.Base))
+        // 2026-12-19: старая модель мяса («Выход мяса», carcass_yield) скрыта у всех по решению владельца и убрана из таблицы тарифа
+        foreach (var code in PaidTools.CardCodes.Where(c => PaidTools.RuleOf(c) != PaidTools.CardRule.Base && c != ModuleIds.CarcassYield))
             cards.Should().Contain(code, $"{code}: плитка с правилом должна стоять в таблице тарифа");
         foreach (var row in rows.Where(r => r.Kind == PlanMatrix.Kind.Paid))
             row.Modules.Should().NotBeEmpty(row.Feature);

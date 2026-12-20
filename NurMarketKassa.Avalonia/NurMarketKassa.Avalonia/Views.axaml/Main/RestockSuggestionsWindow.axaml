@@ -147,7 +147,7 @@
     <Grid x:Name="RootGrid" Margin="16" Background="{DynamicResource BrushPanel}" RowDefinitions="Auto,*">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
             <TextBlock Grid.Column="0" x:Name="TitleText" Text="{DynamicResource csh.menu.restock}"
-                       FontSize="26" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                       FontSize="{DynamicResource NurFontDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
             <!-- 2026-10-19, этап О9 (аудит, проблема 9): все действия — обводкой (sec-outline; «Подтянуть историю» была серой,
                  «Обновить» — жёлтой без главного действия на экране, как «Обновить» в «Зарплате»). -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
@@ -167,7 +167,7 @@
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
                         <WrapPanel Grid.Column="0" Orientation="Horizontal">
                             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,6">
-                                <TextBlock Text="{DynamicResource restock.lookbackLabel}" FontSize="12.5"
+                                <TextBlock Text="{DynamicResource restock.lookbackLabel}" FontSize="{DynamicResource NurFontCaption}"
                                            Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                 <Border Classes="sec-segment">
                                     <StackPanel Orientation="Horizontal" Spacing="2">
@@ -179,11 +179,11 @@
                                     </StackPanel>
                                 </Border>
                                 <!-- 2026-10-20, проверка фильтров: за какие дни считается средняя продажа («21.09–20.10»). -->
-                                <TextBlock x:Name="LookbackPeriodText" FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"
+                                <TextBlock x:Name="LookbackPeriodText" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"
                                            VerticalAlignment="Center" Margin="4,0,0,0"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,6">
-                                <TextBlock x:Name="CoverLabel" FontSize="12.5"
+                                <TextBlock x:Name="CoverLabel" FontSize="{DynamicResource NurFontCaption}"
                                            Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                 <Border Classes="sec-segment">
                                     <StackPanel Orientation="Horizontal" Spacing="2">
@@ -232,7 +232,7 @@
                                                         Content="{ReflectionBinding OrderButtonText}" Tag="{Binding}"
                                                         IsVisible="{ReflectionBinding HasRecommendation}" Click="OrderRow_Click"/>
                                                 <TextBlock Text="{ReflectionBinding EnoughText}" IsVisible="{ReflectionBinding NoRecommendation}"
-                                                           FontSize="12.5" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center"/>
+                                                           FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center"/>
                                             </Panel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -240,15 +240,15 @@
                             </DataGrid.Columns>
                         </DataGrid>
                         <TextBlock x:Name="ReorderEmptyText" IsVisible="False" Text="{DynamicResource restock.reorderEmpty}"
-                                   Foreground="{DynamicResource BrushTextSoft}" FontSize="14" TextWrapping="Wrap" MaxWidth="480"
+                                   Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" MaxWidth="480"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <!-- 2026-10-21 (пакет 1, п. 112): собранный заказ — сколько позиций и у скольких поставщиков; текст заказа
                          копируется (вставить в WhatsApp/Telegram поставщику). -->
                     <Border Grid.Row="3" x:Name="OrderBar" IsVisible="False" Margin="0,10,0,0" Padding="14,10"
-                            Background="{DynamicResource BrushPanelSoft}" CornerRadius="12">
+                            Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusCard}">
                         <Grid ColumnDefinitions="*,Auto,Auto">
-                            <TextBlock x:Name="OrderSummaryText" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"
+                            <TextBlock x:Name="OrderSummaryText" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"
                                        VerticalAlignment="Center" TextWrapping="Wrap"/>
                             <Button Grid.Column="1" x:Name="ClearOrderButton" Classes="sec-outline" Margin="12,0,8,0" Click="ClearOrder_Click"/>
                             <Button Grid.Column="2" x:Name="CopyOrderButton" Classes="PrimaryActionButton" Click="CopyOrder_Click"/>
@@ -316,7 +316,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
                         <TextBlock x:Name="ExpiryEmptyText" IsVisible="False" Text="{DynamicResource restock.expiryEmpty}"
-                                   Foreground="{DynamicResource BrushTextSoft}" FontSize="14" TextWrapping="Wrap" MaxWidth="480"
+                                   Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" MaxWidth="480"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                 </Grid>

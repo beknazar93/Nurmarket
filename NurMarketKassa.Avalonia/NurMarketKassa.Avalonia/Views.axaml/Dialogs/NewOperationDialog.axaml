@@ -24,7 +24,7 @@
         <ControlTemplate>
           <Border x:Name="Root"
                   Background="{DynamicResource BrushInputAlt}"
-                  CornerRadius="10"
+                  CornerRadius="{DynamicResource NurRadiusControl}"
                   BorderBrush="{DynamicResource BrushBorder}"
                   BorderThickness="1">
             <ContentPresenter Content="{TemplateBinding Content}"
@@ -57,7 +57,7 @@
         <ControlTemplate>
           <Border x:Name="Root"
                   Background="{DynamicResource BrushInputAlt}"
-                  CornerRadius="10"
+                  CornerRadius="{DynamicResource NurRadiusControl}"
                   BorderBrush="{DynamicResource BrushBorder}"
                   BorderThickness="2"
                   Padding="8,6">
@@ -140,7 +140,7 @@
         <ComboBox x:Name="CashierBox"
                   Height="44"
                   HorizontalAlignment="Stretch"
-                  CornerRadius="10"/>
+                  CornerRadius="{DynamicResource NurRadiusControl}"/>
       </StackPanel>
 
       <StackPanel Spacing="6">
@@ -185,8 +185,8 @@
         </StackPanel>
         <TextBox x:Name="CommentBox"
                  MinHeight="72"
-                 FontSize="14"
-                 CornerRadius="10"
+                 FontSize="{DynamicResource NurFontBody}"
+                 CornerRadius="{DynamicResource NurRadiusControl}"
                  Padding="12,10"
                  TextWrapping="Wrap"
                  AcceptsReturn="True"

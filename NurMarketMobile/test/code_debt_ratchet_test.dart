@@ -5,9 +5,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const maxCatchUnderscore = 463; // `catch (_)` во всём lib/
-const maxSetState = 903; // `setState(` во всём lib/
-const maxColorHexInFeatures = 55; // `Color(0x` в lib/features/
+const maxCatchUnderscore = 436; // `catch (_)` во всём lib/ (2026-12-19: было 451, до этого 463)
+const maxSetState = 826; // `setState(` во всём lib/ (2026-12-19: 827→826 — секунды ожидания распознавания в ValueNotifier; было 903 — флаги и тексты экранов оплаты, приёмки, принтера, зарплаты, задач переведены на ValueNotifier)
+const maxColorHexInFeatures = 36; // `Color(0x` в lib/features/ (2026-12-18: было 55)
 
 int _count(String dir, String needle) {
   var n = 0;

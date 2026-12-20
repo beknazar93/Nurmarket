@@ -106,6 +106,7 @@ public sealed partial class UserPreferences
                 CarcassYieldEnabled = CarcassYieldEnabled, // 2026-11-26: модуль «Выход мяса при приходе»
                 PluCatalogEnabled = PluCatalogEnabled, // 2026-11-28: модуль «PLU весовых товаров в каталоге»
                 HeaderCashEnabled = HeaderCashEnabled, // 2026-12-07: «Сумма кассы наверху»
+                StockTurnoverInstalled = StockTurnoverInstalled, // 2026-12-18: «Отчёт по ТМЗ» установлен
                 ScalesUnlocked = ScalesUnlocked,
                 ScalesGraceUntil = ScalesGraceUntil, // 2026-11-30 (задача I): льгота «Весов» для тех, кто уже пользовался
                 StartSchemeSnapshotAt = StartSchemeSnapshotAt, // 2026-12-13 (Н-1): снимок «до схемы Старт» уже брался
@@ -240,6 +241,10 @@ public sealed partial class UserPreferences
                 LoyaltyEnabled = LoyaltyEnabled,
                 LoyaltyOnByPlan = LoyaltyOnByPlan, // 2026-12-03
                 StandardPlanCompanyKey = StandardPlanCompanyKey, // 2026-12-03
+                LastKnownFeatures = LastKnownFeatures, // 2026-12-19
+                LastKnownFeaturesCompanyKey = LastKnownFeaturesCompanyKey,
+                LastKnownOfflineMaxDays = LastKnownOfflineMaxDays,
+                LastServerTimeUtc = LastServerTimeUtc,
                 ShowQuickProducts = ShowQuickProducts,
                 UpsellEnabled = UpsellEnabled,
                 ScaleBrand = ScaleBrand,
@@ -293,6 +298,7 @@ public sealed partial class UserPreferences
                 OwnerNavRecent = OwnerNavRecent,
                 ShortNewProductForm = ShortNewProductForm,
                 OwnerMenuStyle = OwnerMenuStyle,
+                OwnerMenuMode = OwnerMenuMode, // 2026-12-19
                 KassaMenuStyle = KassaMenuStyle,
                 KassaMenuCollapsedGroups = KassaMenuCollapsedGroups,
                 SalaryPayoutCashboxId = SalaryPayoutCashboxId,
@@ -530,6 +536,7 @@ public sealed partial class UserPreferences
         public bool? CarcassYieldEnabled { get; set; } // 2026-11-26
         public bool? PluCatalogEnabled { get; set; } // 2026-11-28
         public bool? HeaderCashEnabled { get; set; } // 2026-12-07
+        public bool? StockTurnoverInstalled { get; set; } // 2026-12-18
         public bool? ScalesUnlocked { get; set; }
         public DateTime? ScalesGraceUntil { get; set; } // 2026-11-30
         public string? StartSchemeSnapshotAt { get; set; } // 2026-12-13
@@ -667,6 +674,10 @@ public sealed partial class UserPreferences
         public bool? LoyaltyEnabled { get; set; }
         public bool? LoyaltyOnByPlan { get; set; } // 2026-12-03
         public string? StandardPlanCompanyKey { get; set; } // 2026-12-03
+        public List<string>? LastKnownFeatures { get; set; } // 2026-12-19
+        public string? LastKnownFeaturesCompanyKey { get; set; }
+        public int? LastKnownOfflineMaxDays { get; set; }
+        public string? LastServerTimeUtc { get; set; }
         public bool? ShowQuickProducts { get; set; }
         public bool? UpsellEnabled { get; set; }
         public string? ScaleBrand { get; set; }
@@ -724,6 +735,7 @@ public sealed partial class UserPreferences
         public string? OwnerNavRecent { get; set; }
         public bool? ShortNewProductForm { get; set; }
         public string? OwnerMenuStyle { get; set; }
+        public string? OwnerMenuMode { get; set; } // 2026-12-19
         public string? KassaMenuStyle { get; set; }
         public string? KassaMenuCollapsedGroups { get; set; }
         public string? SalaryPayoutCashboxId { get; set; }

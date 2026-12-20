@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Hardware;
 
@@ -39,9 +40,9 @@ internal sealed class HardwareCalcNormsView : Window
         root.Children.Add(Row(T("Запас при диагональной укладке, %", "Диагоналдык төшөөдө запас, %", "Allowance for diagonal laying, %", "Çapraz döşemede fire payı, %", "Diagonal yotqizishda zaxira, %"), _diagonal, null,
             Fmt(_settings.DiagonalReservePercent), null));
 
-        var head = new TextBlock { Text = T("Норма: расход на м² за слой (л или кг) и число слоёв", "Норма: 1 м² үчүн бир катмарга сарпталышы (л же кг) жана катмарлардын саны",
+        var head = new ThemedText("NurFontCaption") { Text = T("Норма: расход на м² за слой (л или кг) и число слоёв", "Норма: 1 м² үчүн бир катмарга сарпталышы (л же кг) жана катмарлардын саны",
             "Rate: consumption per m² per coat (l or kg) and number of coats", "Norm: m² başına kat başına tüketim (l veya kg) ve kat sayısı", "Norma: 1 m² uchun bir qatlamga sarf (l yoki kg) va qatlamlar soni"),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         head.Bind(TextBlock.ForegroundProperty, head.GetResourceObservable("BrushTextSoft"));
         root.Children.Add(head);
         foreach (var norm in _settings.Norms)

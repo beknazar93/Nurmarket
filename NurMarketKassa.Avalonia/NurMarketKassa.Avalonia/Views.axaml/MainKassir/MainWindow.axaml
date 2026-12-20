@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
         xmlns:views="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
@@ -723,7 +723,7 @@
                 Margin="16,8,16,0"
                 MaxWidth="720"
                 Padding="14,8"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource NurRadiusControl}"
                 BorderThickness="1"
                 Classes="outageToast"
                 IsVisible="{Binding Toolbar.Status.HasOutageToast}"
@@ -805,7 +805,7 @@
                                   Classes="phone-tab"
                                   Focusable="False"
                                   Click="PhoneCatalogTab_Click">
-                        <TextBlock Text="{DynamicResource csh.phone.products}" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="{DynamicResource csh.phone.products}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"/>
                     </ToggleButton>
                     <ToggleButton x:Name="PhoneCartTab"
                                   Grid.Column="2"
@@ -813,10 +813,10 @@
                                   Focusable="False"
                                   Click="PhoneCartTab_Click">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="{DynamicResource csh.phone.receipt}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource csh.phone.receipt}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <Border IsVisible="{Binding Basket.HasLines}"
                                     Background="{DynamicResource BrushDanger}"
-                                    CornerRadius="10"
+                                    CornerRadius="{DynamicResource NurRadiusControl}"
                                     MinWidth="22"
                                     Padding="6,1"
                                     VerticalAlignment="Center">

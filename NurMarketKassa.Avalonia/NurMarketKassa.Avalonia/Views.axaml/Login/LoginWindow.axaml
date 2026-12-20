@@ -243,12 +243,12 @@
                         </Border>
 
                         <TextBlock Text="NurCRM" Margin="0,14,0,0"
-                                   FontSize="26" FontWeight="Bold"
+                                   FontSize="{DynamicResource NurFontDisplay}" FontWeight="Bold"
                                    HorizontalAlignment="Center"
                                    Foreground="{DynamicResource BrushLoginHeroTitle}" />
 
                         <TextBlock Text="{DynamicResource csh.login.tagline}"
-                                   Margin="0,6,0,0" FontSize="12.5"
+                                   Margin="0,6,0,0" FontSize="{DynamicResource NurFontCaption}"
                                    HorizontalAlignment="Center"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
@@ -260,16 +260,16 @@
                                 BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                                 HorizontalAlignment="Stretch">
                             <Grid ColumnDefinitions="Auto,*">
-                                <Border Width="36" Height="36" CornerRadius="10"
+                                <Border Width="36" Height="36" CornerRadius="{DynamicResource NurRadiusControl}"
                                         Background="{DynamicResource BrushAccentSoft}"
                                         VerticalAlignment="Top">
                                     <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets"
-                                               FontSize="16" HorizontalAlignment="Center"
+                                               FontSize="{DynamicResource NurFontSubtitle}" HorizontalAlignment="Center"
                                                VerticalAlignment="Center" Foreground="{DynamicResource BrushWarning}" />
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="12,0,0,0">
                                     <TextBlock x:Name="SecureTitleText" Text="{DynamicResource csh.login.secureTitle}"
-                                               FontSize="12.5" FontWeight="SemiBold"
+                                               FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource BrushText}" />
                                     <TextBlock Text="{DynamicResource csh.login.secureSubtitle}"
@@ -302,7 +302,7 @@
                     <StackPanel Orientation="Horizontal"
                                 HorizontalAlignment="Center"
                                 Margin="0,0,0,18">
-                        <Border Width="44" Height="44" CornerRadius="12"
+                        <Border Width="44" Height="44" CornerRadius="{DynamicResource NurRadiusCard}"
                                 Background="{DynamicResource BrushAccent}"
                                 Margin="0,0,14,0"
                                 BoxShadow="0 4 12 0 #33D6B500">
@@ -314,7 +314,7 @@
                             <TextBlock x:Name="FormTitleText" Text="{DynamicResource csh.login.formTitle}" FontSize="22" FontWeight="Bold"
                                        Foreground="{DynamicResource BrushText}" />
                             <TextBlock Text="{DynamicResource csh.login.formSubtitle}"
-                                       Margin="0,2,0,0" FontSize="12.5"
+                                       Margin="0,2,0,0" FontSize="{DynamicResource NurFontCaption}"
                                        Foreground="{DynamicResource BrushTextSoft}" />
                         </StackPanel>
                     </StackPanel>
@@ -325,7 +325,7 @@
                             Margin="0,0,0,14">
                         <Grid Margin="16,0" ColumnDefinitions="Auto,*,Auto">
                             <TextBlock Grid.Column="0" Text="&#xE715;" FontFamily="Segoe MDL2 Assets"
-                                       FontSize="16" VerticalAlignment="Center"
+                                       FontSize="{DynamicResource NurFontSubtitle}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource BrushTextSoft}" Margin="0,0,12,0" />
                             <TextBox x:Name="EmailBox" Grid.Column="1"
                                      Classes="LoginFluentTextBox"
@@ -336,7 +336,7 @@
                                      KeyDown="EmailBox_KeyDown" />
                             <TextBlock x:Name="EmailValidIcon" Grid.Column="2"
                                        Text="&#xE73E;" FontFamily="Segoe MDL2 Assets"
-                                       FontSize="20" VerticalAlignment="Center"
+                                       FontSize="{DynamicResource NurFontTitle}" VerticalAlignment="Center"
                                        Margin="8,0,0,0"
                                        Foreground="{DynamicResource BrushUiStatusOk}" IsVisible="False" />
                         </Grid>
@@ -348,7 +348,7 @@
                             Margin="0,0,0,4">
                         <Grid Margin="16,0" ColumnDefinitions="Auto,*,Auto">
                             <TextBlock Grid.Column="0" Text="&#xE72E;" FontFamily="Segoe MDL2 Assets"
-                                       FontSize="16" VerticalAlignment="Center"
+                                       FontSize="{DynamicResource NurFontSubtitle}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource BrushTextSoft}" Margin="0,0,12,0" />
                             <sec:SecretTextBox x:Name="PasswordBox" Grid.Column="1"
                                      Classes="LoginFluentPasswordBox"
@@ -381,7 +381,7 @@
                                     </ControlTemplate>
                                 </Button.Template>
                                 <TextBlock x:Name="TogglePasswordIcon" Text="&#xE7B3;"
-                                           FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                           FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontTitle}"
                                            Foreground="{DynamicResource BrushTextSoft}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
@@ -427,7 +427,7 @@
                             IsDefault="True">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                             <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" Width="22" TextAlignment="Center"
-                                       FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                       FontSize="{DynamicResource NurFontSubtitle}" VerticalAlignment="Center" Margin="0,0,10,0" />
                             <TextBlock Text="{Binding LoginButtonText}" FontSize="15" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
@@ -438,7 +438,7 @@
                             Click="ExitButton_Click">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                             <TextBlock Text="&#xE7E8;" FontFamily="Segoe MDL2 Assets" Width="22" TextAlignment="Center"
-                                       FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"
+                                       FontSize="{DynamicResource NurFontSubtitle}" VerticalAlignment="Center" Margin="0,0,10,0"
                                        Foreground="{DynamicResource BrushText}" />
                             <TextBlock Text="{DynamicResource csh.login.exit}" FontSize="15" FontWeight="SemiBold" />
                         </StackPanel>
@@ -479,7 +479,7 @@
                     <StackPanel HorizontalAlignment="Center" Spacing="4" Margin="0,0,0,4">
                       <TextBlock Text="{DynamicResource login.autonomous.activateTitle}" FontSize="22" FontWeight="Bold"
                                  HorizontalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
-                      <TextBlock Text="{DynamicResource login.autonomous.activateHint}" FontSize="12.5" TextWrapping="Wrap"
+                      <TextBlock Text="{DynamicResource login.autonomous.activateHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                  TextAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
                     </StackPanel>
 
@@ -508,7 +508,7 @@
                     <StackPanel HorizontalAlignment="Center" Spacing="4" Margin="0,0,0,4">
                       <TextBlock Text="{DynamicResource login.autonomous.createAccountTitle}" FontSize="22" FontWeight="Bold"
                                  HorizontalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
-                      <TextBlock Text="{DynamicResource login.autonomous.createAccountHint}" FontSize="12.5" TextWrapping="Wrap"
+                      <TextBlock Text="{DynamicResource login.autonomous.createAccountHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                  TextAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
                     </StackPanel>
 
@@ -541,7 +541,7 @@
                     <StackPanel HorizontalAlignment="Center" Spacing="4" Margin="0,0,0,4">
                       <TextBlock Text="{DynamicResource login.autonomous.loginTitle}" FontSize="22" FontWeight="Bold"
                                  HorizontalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
-                      <TextBlock Text="{DynamicResource login.autonomous.loginHint}" FontSize="12.5" TextWrapping="Wrap"
+                      <TextBlock Text="{DynamicResource login.autonomous.loginHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                  TextAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
                     </StackPanel>
 
@@ -574,7 +574,7 @@
                 VerticalAlignment="Top"
                 Margin="0,42,42,0"
                 Padding="4"
-                CornerRadius="12"
+                CornerRadius="{DynamicResource NurRadiusCard}"
                 Background="{DynamicResource BrushPanelElevated}"
                 BorderBrush="{DynamicResource BrushBorder}"
                 BorderThickness="1"
@@ -617,7 +617,7 @@
                         Click="MinimizeWindowButton_Click">
                     <TextBlock Text="&#xE921;"
                                FontFamily="Segoe MDL2 Assets"
-                               FontSize="14"
+                               FontSize="{DynamicResource NurFontBody}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                 </Button>
@@ -627,7 +627,7 @@
                         Click="CloseWindowButton_Click">
                     <TextBlock Text="&#xE8BB;"
                                FontFamily="Segoe MDL2 Assets"
-                               FontSize="14"
+                               FontSize="{DynamicResource NurFontBody}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                 </Button>

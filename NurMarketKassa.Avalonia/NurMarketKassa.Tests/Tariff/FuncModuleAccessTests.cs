@@ -385,6 +385,19 @@ public sealed class FuncModuleAccessTests : IDisposable
 
     // ───────────────────────────── чистое правило ─────────────────────────────
 
+    // 2026-12-19 (аудит тарифов): срок модуля по users/func-modules/ вышел — закрыто, даже если company/modules отдаёт модуль включённым без trial_until.
+    [Fact]
+    public void Expired_func_item_closes_the_module_even_if_company_modules_still_lists_it()
+    {
+        var func = FuncModulesSnapshot.Parse(Json("""{"plan":"standard","items":[{"id":"ai_nur","enabled":true,"source":"trial","until":"2026-12-01"}]}"""));
+        var company = CompanyModulesSnapshot.Parse(Json("""{"profile":"grocery","modules":["ai_nur"],"items":[{"id":"ai_nur","enabled":true,"source":"added"}]}"""));
+        var app = new Version(1, 18, 6);
+
+        FuncModuleAccess.Decide(func, company, "ai_nur", false, app, new DateTime(2026, 12, 10)).Should().BeFalse("срок func-modules вышел");
+        FuncModuleAccess.Decide(func, company, "ai_nur", false, app, new DateTime(2026, 12, 1)).Should().BeTrue("в последний день срока ещё открыт");
+        FuncModuleAccess.Decide(null, company, "ai_nur", false, app, new DateTime(2026, 12, 10)).Should().BeTrue("ответа func-modules нет — как раньше, по company/modules");
+    }
+
     [Fact]
     public void Decide_prefers_nothing_from_a_missing_snapshot()
     {

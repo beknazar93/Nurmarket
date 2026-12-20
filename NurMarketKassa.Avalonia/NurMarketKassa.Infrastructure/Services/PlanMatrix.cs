@@ -63,7 +63,8 @@ public static class PlanMatrix
 
         new(T("QR магазина на чеке и ценнике", "Чекте жана баа белгисинде дүкөндүн QRу", "Shop QR on the receipt and price tag", "Fişte ve etikette mağaza QR'ı", "Chekda va narx belgisida do'kon QRi"), Kind.StandardOnly, [], [], [MarketplaceCards.ShopQr]),
         new(T("Рассылки клиентам в WhatsApp", "Кардарларга WhatsApp жөнөтмөлөрү", "WhatsApp mailings to customers", "Müşterilere WhatsApp toplu mesajı", "Mijozlarga WhatsApp xabarnomalari"), Kind.StandardOnly, [], [], [MarketplaceCards.ClientMailing]),
-        new(T("Выход мяса, PLU в каталоге, сумма кассы наверху", "Эттин чыгымы, каталогдо PLU, кассадагы сумма жогоруда", "Meat yield, PLU in the catalog, cash in the till at the top", "Et verimi, katalogda PLU, kasadaki tutar üstte", "Go'sht chiqishi, katalogda PLU, kassadagi summa tepada"), Kind.StandardOnly, [], [], [ModuleIds.CarcassYield, ModuleIds.PluCatalog, ModuleIds.HeaderCash]),
+        // 2026-12-19: «Выход мяса» убран из строки и списка модулей — старая локальная модель мяса скрыта у всех по решению владельца
+        new(T("PLU в каталоге, сумма кассы наверху", "Каталогдо PLU, кассадагы сумма жогоруда", "PLU in the catalog, cash in the till at the top", "Katalogda PLU, kasadaki tutar üstte", "Katalogda PLU, kassadagi summa tepada"), Kind.StandardOnly, [], [], [ModuleIds.PluCatalog, ModuleIds.HeaderCash]),
 
         new(T("Сотрудники", "Кызматкерлер", "Employees", "Personel", "Xodimlar"), Kind.Text, [], [], [],
             StartText: T("до 3 (1 владелец, 1 администратор, 1 кассир), доступы — платно", "3кө чейин (1 ээси, 1 администратор, 1 кассир), жеткиликтүүлүк — акылуу", "up to 3 (1 owner, 1 administrator, 1 cashier), access rights — paid", "en fazla 3 (1 sahip, 1 yönetici, 1 kasiyer), yetkiler — ücretli", "3 tagacha (1 egasi, 1 administrator, 1 kassir), huquqlar — pullik"),

@@ -88,7 +88,9 @@ Views.axaml/Main/OwnerShellWindow.Cards.cs;5
 Views.axaml/Main/OwnerShellWindow.Debts.cs;1
 Views.axaml/Main/OwnerShellWindow.Refresh.cs;7
 Views.axaml/Main/OwnerShellWindow.SalesPlan.cs;7
-Views.axaml/Main/PosSettingsWindow.axaml.cs;7
+Views.axaml/Main/PosSettingsWindow.Save.cs;1
+Views.axaml/Main/PosSettingsWindow.Scales.cs;5
+Views.axaml/Main/PosSettingsWindow.axaml.cs;2
 Views.axaml/Main/PriceHintsDialog.cs;7
 Views.axaml/Main/ProductAnalyticsWindow.axaml.cs;8
 Views.axaml/Main/PromotionsWindow.Preview.cs;1;2026-11-27: Guid.ToString("N") — ключ идемпотентности

@@ -174,6 +174,7 @@ public partial class ReturnSaleDialog
                 ServerRefundFigures.TryRead(refundResponse)) // 2026-11-01 (ответ Умара): выдача — из refund.cash
                 .ConfigureAwait(true);
             total = outcome.Amount;
+            FraudMonitor.OnReturnChecks(saleId, _currentReceiptNumber, (double)outcome.Amount, (double)outcome.Cash); // 2026-12-18: «ИИ-контроль кассы» — возврат сразу после продажи, наличными за карту
             if (!debtSaleForDrawer || ExchangeCashCorrections.DebtRefundHandledByServer) // 2026-11-05 (Р3-06 / Д3-11): шапка «Касса:» уменьшается сразу, не ждёт ответа сервера об остатке; у долгового чека — если сервер снимает наличные сам
                 ExchangeCashCorrections.NotePendingServerCash(PosApp.ActiveShiftId, Math.Min(outcome.Cash, outcome.ServerCashOut ?? outcome.Cash));
             CheckDrawerAfterRefund(cashBefore, outcome.Cash, "lines|" + returnKey, saleId, outcome.NonCash, outcome.ServerCashOut, debtSaleForDrawer, _refundSentAt == default ? null : _refundSentAt);
@@ -570,6 +571,7 @@ public partial class ReturnSaleDialog
                 ServerRefundFigures.TryRead(wholeResponse)) // 2026-11-01 (ответ Умара): выдача — из refund.cash
                 .ConfigureAwait(true);
             var wholeTotal = wholeOutcome.Amount;
+            FraudMonitor.OnReturnChecks(saleId, _currentReceiptNumber, (double)wholeOutcome.Amount, (double)wholeOutcome.Cash); // 2026-12-18: см. возврат по строкам
             if (!debtSaleForDrawer || ExchangeCashCorrections.DebtRefundHandledByServer) // 2026-11-05 (Р3-06 / Д3-11): шапка «Касса:» уменьшается сразу
                 ExchangeCashCorrections.NotePendingServerCash(PosApp.ActiveShiftId, Math.Min(wholeOutcome.Cash, wholeOutcome.ServerCashOut ?? wholeOutcome.Cash));
             CheckDrawerAfterRefund(cashBeforeWhole, wholeOutcome.Cash, "whole|" + returnKey, saleId, wholeOutcome.NonCash, wholeOutcome.ServerCashOut, debtSaleForDrawer, _refundSentAt == default ? null : _refundSentAt);

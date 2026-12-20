@@ -684,7 +684,7 @@ class _InvoiceImportScreenState extends ConsumerState<InvoiceImportScreen> {
         } else {
           var code = isBarcodeLike(r.src.barcode) ? r.src.barcode : '';
           if (code.isEmpty && _genCodes) {
-            code = await BarcodeGenerator.createFree((c) async => taken.contains(c) || await db.productByBarcode(c) != null);
+            code = await BarcodeGenerator.createFree((c) async => taken.contains(c) || await BarcodeGenerator.isBusy(db, api, c)); // 2026-12-20: все записи кода + сервер
             taken.add(code);
           }
           lines.add(

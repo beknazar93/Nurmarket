@@ -19,6 +19,7 @@ import 'package:nurmarket/core/providers.dart';
 import 'package:nurmarket/core/theme/theme.dart';
 import 'package:nurmarket/features/admin/min_order.dart';
 import 'package:nurmarket/features/admin/quick_receipt.dart';
+import 'package:nurmarket/features/sale/catalog_repository.dart';
 import 'package:nurmarket/l10n/app_localizations.dart';
 
 Session _s({bool owner = true, List<String>? perms}) => Session(email: 'o@x.kg', access: 'a', refresh: 'r', userId: 'u', userName: 'Айгерим', role: owner ? 'owner' : 'cashier', isOwner: owner, companyName: 'Магазин', cashboxId: '1', perms: perms);
@@ -39,8 +40,18 @@ class _Api extends ApiClient {
   final Future<dynamic> Function(String path, Object? body, Map<String, String>? headers)? answer;
   final posts = <({String path, Object? body, Map<String, String>? headers})>[];
 
+  /// 2026-12-18: что вернёт список приходов (проверка «записан ли приход» после обрыва); [receiptsFail] — списка нет (связи нет).
+  List<Map<String, Object?>> receipts = [];
+  bool receiptsFail = false;
+  int receiptLookups = 0;
+
   @override
   Future<dynamic> get(String path, {Map<String, dynamic>? query, Duration? timeout}) async {
+    if (path.contains('suppliers/receipts')) {
+      receiptLookups++;
+      if (receiptsFail) throw ApiException('timeout');
+      return {'results': receipts};
+    }
     if (path.contains('clients')) {
       return {
         'results': [
@@ -56,6 +67,20 @@ class _Api extends ApiClient {
   Future<dynamic> post(String path, {Object? body, Map<String, String>? headers, Duration? timeout}) async {
     posts.add((path: path, body: body, headers: headers));
     return answer == null ? {'id': 'r1'} : answer!(path, body, headers);
+  }
+}
+
+/// 2026-12-18: каталог без сети — экран «Заказ по минимуму» теперь сверяет остатки перед списком; фейк считает вызовы и может «не дозвониться».
+class _Catalog extends CatalogRepository {
+  _Catalog(super.api, super.db);
+  int syncs = 0;
+  bool offline = false;
+
+  @override
+  Future<int> sync({bool full = false}) async {
+    syncs++;
+    if (offline) throw ApiException('offline');
+    return 0;
   }
 }
 
@@ -248,12 +273,13 @@ void main() {
 
   // ------------------------------------------------------------------ экраны
 
-  Future<void> pump(WidgetTester t, Widget home, {Size size = const Size(360, 780), String lang = 'ru', bool owner = true, _Api? api, double scale = 1.0}) async {
+  Future<void> pump(WidgetTester t, Widget home, {Size size = const Size(360, 780), String lang = 'ru', bool owner = true, _Api? api, double scale = 1.0, _Catalog? catalog}) async {
     t.view.physicalSize = size * 2;
     t.view.devicePixelRatio = 2.0;
     t.view.display.size = size * 2;
     t.view.display.devicePixelRatio = 2.0;
     t.platformDispatcher.textScaleFactorTestValue = scale;
+    final theApi = api ?? _Api();
     addTearDown(() {
       t.view.resetPhysicalSize();
       t.view.resetDevicePixelRatio();
@@ -263,7 +289,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
-        overrides: [databaseProvider.overrideWithValue(db), sessionProvider.overrideWith(owner ? _Owner.new : _Cashier.new), apiProvider.overrideWithValue(api ?? _Api())],
+        overrides: [databaseProvider.overrideWithValue(db), sessionProvider.overrideWith(owner ? _Owner.new : _Cashier.new), apiProvider.overrideWithValue(theApi), catalogRepoProvider.overrideWithValue(catalog ?? _Catalog(theApi, db))],
         child: MaterialApp(
           theme: buildTheme(dark: false),
           locale: Locale(lang),
@@ -363,7 +389,7 @@ void main() {
           if (calls == 1) throw ApiException('timeout');
           return {'id': 'r1'};
         },
-      );
+      )..receiptsFail = true;
       await pump(t, const QuickReceiptScreen(), api: api);
       await t.tap(find.byKey(const Key('qrSupplier')));
       await t.pumpAndSettle();
@@ -460,6 +486,149 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const Key('moRow_2')), findsNothing);
       expect(find.byKey(const Key('moRow_1')), findsOneWidget);
+    });
+  });
+  // ------------------------------------------------------------------ 2026-12-18 (аудит 18.12): размеры, свежие остатки, поиск прихода после обрыва
+
+  /// Телефон 360×640, планшет 1024×600 и крупный шрифт 1,3 — поля не налезают, обрезки и переполнения нет.
+  const wave1Sizes = [Size(1024, 600), Size(360, 640)];
+
+  group('2026-12-18: быстрая приёмка — 1024×600 и 360×640, шрифт ×1,3', () {
+    for (final size in wave1Sizes) {
+      for (final lang in _langs) {
+        testWidgets('${size.width.toInt()}×${size.height.toInt()} · $lang · ×1,3: без переполнения, поля не налезают', (t) async {
+          await pump(t, const QuickReceiptScreen(), size: size, lang: lang, scale: 1.3);
+          await t.tap(find.byKey(const Key('qrPay_partial')));
+          await t.pumpAndSettle();
+          await t.enterText(find.byKey(const Key('qrTotal')), '125000');
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+          noOverlap(t, const [Key('qrSupplier'), Key('qrTotal'), Key('qrPaid'), Key('qrDocNumber'), Key('qrComment'), Key('qrSubmit')]);
+          // прокрутка до конца: нижние поля и кнопка тоже не ломаются
+          await t.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+          noOverlap(t, const [Key('qrDocNumber'), Key('qrComment'), Key('qrSubmit')]);
+        });
+      }
+    }
+  });
+
+  group('2026-12-18: заказ по минимуму — 1024×600 и 360×640, шрифт ×1,3', () {
+    Future<void> seed() async {
+      await db.upsertProduct(ProductsCompanion.insert(id: '1', name: 'Мука пшеничная высший сорт 50 кг в мешках', quantity: const Value(3), minQuantity: const Value(10), purchasePrice: const Value(4000), unit: const Value('шт')));
+      await db.upsertProduct(ProductsCompanion.insert(id: '2', name: 'Сахар', quantity: const Value(0), minQuantity: const Value(4)));
+    }
+
+    for (final size in wave1Sizes) {
+      for (final lang in _langs) {
+        testWidgets('${size.width.toInt()}×${size.height.toInt()} · $lang · ×1,3: список, подпись времени и кнопка без переполнения', (t) async {
+          await seed();
+          await db.setSetting('catalog.checkedAt', DateTime(2026, 12, 18, 14, 35).toIso8601String());
+          await pump(t, const MinOrderScreen(), size: size, lang: lang, scale: 1.3);
+          expect(t.takeException(), isNull);
+          expect(find.byKey(const Key('moRow_1')), findsOneWidget);
+          noOverlap(t, const [Key('moRow_1'), Key('moRow_2'), Key('moShare')]);
+          await t.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('перед списком остатки сверяются с сервером и подписаны «Остатки на ЧЧ:ММ»', (t) async {
+      await seed();
+      await db.setSetting('catalog.checkedAt', DateTime(2026, 12, 18, 14, 35).toIso8601String());
+      final cat = _Catalog(_Api(), db);
+      await pump(t, const MinOrderScreen(), catalog: cat);
+      expect(cat.syncs, 1, reason: 'свежие остатки запрошены один раз');
+      expect(find.textContaining('Остатки на'), findsOneWidget);
+      expect(find.textContaining('14:35'), findsOneWidget);
+    });
+
+    testWidgets('нет связи: сверка не мешает — список из базы телефона, время прежней сверки на экране', (t) async {
+      await seed();
+      await db.setSetting('catalog.checkedAt', DateTime(2026, 12, 18, 9, 5).toIso8601String());
+      final cat = _Catalog(_Api(), db)..offline = true;
+      await pump(t, const MinOrderScreen(), catalog: cat);
+      expect(cat.syncs, 1);
+      expect(find.byKey(const Key('moRow_1')), findsOneWidget);
+      expect(find.textContaining('9:05'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('сверки не было ни разу — подписи времени нет, список есть', (t) async {
+      await seed();
+      await pump(t, const MinOrderScreen());
+      expect(find.byKey(const Key('moRow_1')), findsOneWidget);
+      expect(find.textContaining('Остатки на'), findsNothing);
+    });
+  });
+
+  group('2026-12-18: быстрая приёмка — обрыв ответа, поиск прихода по метке', () {
+    Future<void> fillAndSend(WidgetTester t, _Api api) async {
+      await pump(t, const QuickReceiptScreen(), api: api);
+      await t.tap(find.byKey(const Key('qrSupplier')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('ОсОО Нур Опт'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('qrTotal')), '900');
+      await t.ensureVisible(find.byKey(const Key('qrSubmit')));
+      await t.tap(find.byKey(const Key('qrSubmit')));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('сервер принял, ответ потерялся: по метке найден — «Приход записан», кнопка «Готово», второй раз не уходит', (t) async {
+      late _Api api;
+      api = _Api(
+        answer: (p, b, h) async {
+          // сервер приход записал (метка в комментарии), но ответ не дошёл
+          api.receipts = [
+            {'id': 'r9', 'comment': (b! as Map)['comment'], 'supplier_id': 's1'},
+          ];
+          throw ApiException('timeout');
+        },
+      );
+      await fillAndSend(t, api);
+      expect(api.receiptLookups, 1);
+      expect(find.byKey(const Key('qrError')), findsNothing);
+      expect(find.text('Готово'), findsOneWidget);
+      expect(find.textContaining('Приход записан'), findsOneWidget);
+      await t.pump(const Duration(seconds: 8)); // плашка «Приход записан» закрывает кнопку — ждём, пока уйдёт
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('qrSubmit')));
+      await t.pumpAndSettle();
+      expect(api.posts, hasLength(1), reason: 'документ второй раз не уходит');
+    });
+
+    testWidgets('сервер не принял: приходов с меткой нет — «Не записан», повтор идёт тем же ключом', (t) async {
+      var calls = 0;
+      final api = _Api(
+        answer: (p, b, h) async {
+          calls++;
+          if (calls == 1) throw ApiException('timeout');
+          return {'id': 'r1'};
+        },
+      );
+      await fillAndSend(t, api);
+      expect(api.receiptLookups, 1);
+      expect(find.byKey(const Key('qrError')), findsOneWidget);
+      expect(find.textContaining('Не записан'), findsOneWidget);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -400));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('qrSubmit')));
+      await t.pumpAndSettle();
+      expect(api.posts, hasLength(2));
+      expect((api.posts[0].body! as Map)['idempotency_key'], (api.posts[1].body! as Map)['idempotency_key']);
+      expect(api.receiptLookups, 2, reason: 'перед повтором приход снова ищется по метке (как в кассе)');
+    });
+
+    testWidgets('списка приходов тоже нет (связи нет): прежнее сообщение «мог записаться», ничего не выдумываем', (t) async {
+      final api = _Api(answer: (p, b, h) async => throw ApiException('timeout'))..receiptsFail = true;
+      await fillAndSend(t, api);
+      expect(api.receiptLookups, 1);
+      expect(find.textContaining('Нет связи или сервер не ответил'), findsOneWidget);
+      expect(find.textContaining('Не записан'), findsNothing);
     });
   });
 }

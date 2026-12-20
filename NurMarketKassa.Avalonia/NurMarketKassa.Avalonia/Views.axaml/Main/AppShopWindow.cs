@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -273,7 +274,7 @@ public sealed class AppShopWindow : Window, IOwnerSection
                 Use(tile, Border.BackgroundProperty, "BrushPanelSoft");
                 Use(tile, Border.BorderBrushProperty, "BrushBorder");
                 var st = new StackPanel { Spacing = 3 };
-                var nm = new TextBlock { Text = Str(p, "name"), FontSize = 16, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+                var nm = new ThemedText("NurFontSubtitle") { Text = Str(p, "name"), FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
                 Use(nm, TextBlock.ForegroundProperty, "BrushText");
                 st.Children.Add(nm);
                 foreach (var line in new[] { Str(p, "address"), Str(p, "phone"), Str(p, "hours") }.Where(x => x.Length > 0))
@@ -365,7 +366,7 @@ public sealed class AppShopWindow : Window, IOwnerSection
     private StackPanel Card(string title)
     {
         var stack = new StackPanel { Spacing = 8 };
-        var caption = new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.Bold };
+        var caption = new ThemedText("NurFontSubtitle") { Text = title, FontWeight = FontWeight.Bold };
         Use(caption, TextBlock.ForegroundProperty, "BrushText");
         stack.Children.Add(caption);
         var card = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(18, 14), BorderThickness = new Thickness(1), Child = stack };
@@ -414,7 +415,7 @@ public sealed class AppShopWindow : Window, IOwnerSection
 
     private TextBlock Hint(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

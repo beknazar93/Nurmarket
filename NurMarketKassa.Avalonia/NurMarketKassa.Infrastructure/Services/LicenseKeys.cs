@@ -6,40 +6,22 @@
 /// лицензий, ключи проверяются локально.
 ///
 /// 2026-09-07: два разных вида ключей.
-/// - <see cref="MasterTestSerial"/> — один тестовый ключ на всё, даёт доступ ровно на
-///   <see cref="AccessDuration"/> (15 минут) с момента активации; по истечении фича, открытая
-///   ИМЕННО им, автоматически закрывается обратно и ключ нужно ввести заново (см.
-///   <see cref="ActivateMasterAccessFor"/>/<see cref="ExpireIfDue"/>).
+/// - Тестовый мастер-ключ (в коде только отпечаток <see cref="MasterTestSerialSha256"/>) — один на всё, даёт доступ
+///   ровно на <see cref="AccessDuration"/> (15 минут) с момента активации; по истечении фича, открытая
+///   ИМЕННО им, автоматически закрывается обратно (см. <see cref="ActivateMasterAccessFor"/>/<see cref="ExpireIfDue"/>).
+///   2026-12-19: принимается только в отладочной сборке и у тестировщиков (<see cref="UpdateChannel.IsTester"/>), и
+///   только один раз за запуск программы (<see cref="IsMasterSerial(string?)"/>).
 /// - Постоянные ключи (<see cref="IsPermanentSerial"/>) — по одному на фичу, разблокируют её
 ///   навсегда, как настоящая покупка. Список ключей и что каждый открывает — см.
 ///   docs/paid-serial-keys.md (не для показа покупателю в интерфейсе, только для владельца).
 /// </summary>
 public static class LicenseKeys
 {
-    public const string MasterTestSerial = "NMK-TEST-MASTER-2026";
+    /// <summary>2026-12-19: репозиторий публичный — мастер-ключ в коде только отпечатком SHA-256 (ключ заглавными, без краёв);
+    /// настоящий — в docs/paid-serial-keys.md (в git не попадает). Прежний открытый ключ перевыпущен.</summary>
+    private const string MasterTestSerialSha256 = "1c22a20e0f8eecac3a575c55e36b232164f02898a3eceedb80d9a640290116fe";
 
     private static readonly TimeSpan AccessDuration = TimeSpan.FromMinutes(15);
-
-    /// <summary>slug -> постоянный ключ. Slug — внутренний идентификатор фичи, используется
-    /// и в UserPreferences.MasterUnlockedFeatureFlags. Значения продублированы в открытом виде в
-    /// docs/paid-serial-keys.md — этот словарь единственный источник истины, при смене ключа
-    /// менять надо и там, и там.</summary>
-    private static readonly Dictionary<string, string> PermanentSerials = new(StringComparer.OrdinalIgnoreCase)
-    {
-        // 2026-10-27: ключ "voice" убран вместе с голосовым управлением (есть ИИ-ассистент).
-        ["loyalty"] = "NMK-LOYAL-4C77-PERM",
-        ["timesheet"] = "NMK-SHIFT-9K02-PERM",
-        ["analytics"] = "NMK-STAT-3R58-PERM",
-        ["language"] = "NMK-LANG-6T14-PERM",
-        ["pricetag"] = "NMK-TAG-2Q90-PERM",
-        ["labeleditor"] = "NMK-LABEL-1V64-PERM",
-        ["bulktag"] = "NMK-BULK-7Y36-PERM",
-        ["theme"] = "NMK-THEME-5W83-PERM",
-        ["scales"] = "NMK-SCALE-4D71-PERM",
-        ["telegram"] = "NMK-TGBOT-8H52-PERM",
-        ["shiftstats"] = "NMK-SHSTAT-3N19-PERM",
-        ["export"] = "NMK-XPORT-6B47-PERM",
-    };
 
     /// <summary>2026-10-05: репозиторий на GitHub открытый — ключи новых пакетов «Стандарта» для «Старта» (TariffGate.Packs)
     /// в коде только отпечатком SHA-256 (ключ без пробелов, заглавными); сами ключи — в docs/paid-serial-keys.md.</summary>
@@ -56,21 +38,73 @@ public static class LicenseKeys
         // 2026-11-13: «Ремонт и сервис» и «Trade-in / скупка» (Маркетплейс) — ключи только отпечатками, сами ключи — в docs/paid-serial-keys.md.
         ["repair"] = "6db39b153927d6ae2eb4398edc5df035c80f2782d435d60671c3c0f734e8ece5",
         ["trade_in"] = "00bb6b6305fbbe725ce54262407eacee71297b3141b1a30cff4ab8483e1c4c4f",
+        // 2026-12-19: 12 постоянных ключей (лояльность … выгрузка) лежали в коде открытым текстом, а репозиторий публичный —
+        // перевыпущены (новые случайные ключи по 16 знаков), в коде только отпечатки; ключи — в docs/paid-serial-keys.md (раздел «Перевыпуск 19.12.2026»).
+        // Старые ключи в код НЕ возвращены: активация у клиентов хранится флагом (XxxUnlocked/UnlockedPacks в user-settings.json), сам ключ
+        // после ввода не перепроверяется — уже активировавшие продолжают работать, а новый ввод старого ключа касса не принимает.
+        ["loyalty"] = "ead4cf72a612a6270144fb80f36dc104f1330d19c5d6d347d1b118c3eb093f73",
+        ["timesheet"] = "84bcd81e24b9ced491a8c6c3616e94ec50272a3b18047c7f215ee5ab589d9a1a",
+        ["analytics"] = "7ebd73595c0295848790d7aee3023bfe391e3bc942258e40a6c3fbe91afadcc3",
+        ["language"] = "550125d7364aa7ce0b6bd5ef8502920ca304ec7c58f2cdbd4d0dbad7a8d2ec97",
+        ["pricetag"] = "5fab42a41e11d421ed13555dd7ba44fc594f36940fdfcf151d7661b30296c9b1",
+        ["labeleditor"] = "33bbf59f948ce0d404e2df8df2fe51121c241226f14a711fd84621cae665b7f9",
+        ["bulktag"] = "c1f600a5e434eaf3321f885f60737815c4fd2ed3b686d3937e23fe0a93c29f96",
+        ["theme"] = "3dbfd5bdc4b5c8845f4ab8690b50c848a9248b03581dde56df8cbd64cfe7101a",
+        ["scales"] = "cfe2a6b8049effbe0bf4862dd71338d5b2bbe12c2aa9156e32c025e7b97c59c7",
+        ["telegram"] = "9f091ce757d3d5b410a48f51fde091f0e8a7337c4f39d3bc8a45bbf4fade3f77",
+        ["shiftstats"] = "8d8123da6c0f2914437219bc624432e0e783368157daafefe61ae4ff5b69094d",
+        ["export"] = "bbc76045f64a763d7a58b59dc60434754eb258476d4470263d204ec4f1e198c9",
     };
 
     private static string Sha256Hex(string text) =>
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 
+    /// <summary>2026-12-19: отпечаток ключа так, как он хранится в коде (SHA-256 от ключа без краёв, заглавными). Нужен
+    /// выпуску ключей и тестам: настоящих ключей в тестах быть не должно.</summary>
+    public static string Fingerprint(string? serial) => Sha256Hex((serial ?? "").Trim().ToUpperInvariant());
+
+    /// <summary>2026-12-19: мастер-ключ вообще разрешён в этой сборке: отладочная — да; рабочая (Release) — только у тестировщика
+    /// (код тестового канала, <see cref="UpdateChannel.IsTester"/>). Обычному клиенту безлимитный «бесплатный на 15 минут» ключ не нужен.</summary>
+    public static bool IsMasterAllowedInThisBuild
+    {
+        get
+        {
+#if DEBUG
+            return true;
+#else
+            return UpdateChannel.IsTester;
+#endif
+        }
+    }
+
+    /// <summary>2026-12-19: за один запуск программы тестовый доступ можно получить один раз: после его окончания ключ больше не
+    /// принимается до перезапуска (раньше вводился бесконечно, продлевая доступ каждый раз).</summary>
+    private static bool _masterSessionStarted;
+    private static bool _masterSessionSpent;
+
+    /// <summary>Для тестов: тестовый доступ этого запуска уже потрачен / сброс состояния запуска.</summary>
+    internal static bool MasterSessionSpent => _masterSessionSpent;
+    internal static void ResetMasterSessionForTests() { _masterSessionStarted = false; _masterSessionSpent = false; }
+
+    /// <summary>Мастер-ключ верный, разрешён в этой сборке и в этом запуске ещё не потрачен.</summary>
     public static bool IsMasterSerial(string? serial) =>
-        string.Equals(serial?.Trim(), MasterTestSerial, StringComparison.OrdinalIgnoreCase);
+        IsMasterSerial(serial, IsMasterAllowedInThisBuild && !_masterSessionSpent, MasterTestSerialSha256);
+
+    /// <summary>Чистая проверка (для тестов): <paramref name="allowed"/> — разрешён ли мастер-ключ, <paramref name="sha256"/> — отпечаток.</summary>
+    internal static bool IsMasterSerial(string? serial, bool allowed, string sha256) =>
+        allowed && !string.IsNullOrWhiteSpace(serial) &&
+        string.Equals(Fingerprint(serial), sha256, StringComparison.Ordinal);
 
     /// <summary>Постоянный ключ для конкретной фичи (slug — "loyalty"/"timesheet"/
-    /// "analytics"/"language"/"pricetag"/"bulktag"/"theme").</summary>
+    /// "analytics"/"language"/"pricetag"/"bulktag"/"theme"…). 2026-12-19: сверка только по отпечатку.</summary>
     public static bool IsPermanentSerial(string featureSlug, string? serial) =>
-        (PermanentSerials.TryGetValue(featureSlug, out var real) &&
-         string.Equals(serial?.Trim(), real, StringComparison.OrdinalIgnoreCase))
-        || (PermanentSerialHashes.TryGetValue(featureSlug, out var hash) && !string.IsNullOrWhiteSpace(serial) &&
-            string.Equals(Sha256Hex(serial.Trim().ToUpperInvariant()), hash, StringComparison.Ordinal));
+        IsPermanentSerial(featureSlug, serial, PermanentSerialHashes);
+
+    /// <summary>Чистая проверка по заданному набору отпечатков (для тестов с подменным набором).</summary>
+    internal static bool IsPermanentSerial(string featureSlug, string? serial, IReadOnlyDictionary<string, string> hashes) =>
+        !string.IsNullOrWhiteSpace(serial) &&
+        hashes.TryGetValue(featureSlug, out var hash) &&
+        string.Equals(Fingerprint(serial), hash, StringComparison.Ordinal);
 
     /// <summary>Мастер-ключ принят для этой фичи — включает её на 15 минут. Флаг фичи
     /// (UserPreferences.XxxUnlocked) выставляет вызывающий код, как и раньше — этот метод только
@@ -78,7 +112,7 @@ public static class LicenseKeys
     public static void ActivateMasterAccessFor(string featureSlug)
     {
         var prefs = UserPreferences.Instance;
-        prefs.MasterAccessExpiresAtUtc = DateTime.UtcNow.Add(AccessDuration);
+        BeginMasterWindow(prefs);
         if (!prefs.MasterUnlockedFeatureFlags.Contains(featureSlug, StringComparer.OrdinalIgnoreCase))
             prefs.MasterUnlockedFeatureFlags.Add(featureSlug);
         prefs.SaveToDisk();
@@ -90,12 +124,21 @@ public static class LicenseKeys
     public static void ActivateMasterThemeAccess(IEnumerable<string> themeIds)
     {
         var prefs = UserPreferences.Instance;
-        prefs.MasterAccessExpiresAtUtc = DateTime.UtcNow.Add(AccessDuration);
+        BeginMasterWindow(prefs);
         foreach (var id in themeIds)
             if (!prefs.MasterUnlockedThemeIds.Contains(id, StringComparer.OrdinalIgnoreCase))
                 prefs.MasterUnlockedThemeIds.Add(id);
         prefs.SaveToDisk();
         ScheduleExpiryTimer();
+    }
+
+    /// <summary>2026-12-19: 15 минут отсчитываются один раз — повторный ввод ключа, пока окно открыто, добавляет функции, но срок
+    /// не продлевает (раньше каждый ввод давал новые 15 минут).</summary>
+    private static void BeginMasterWindow(UserPreferences prefs)
+    {
+        if (prefs.MasterAccessExpiresAtUtc is not { } exp || DateTime.UtcNow >= exp)
+            prefs.MasterAccessExpiresAtUtc = DateTime.UtcNow.Add(AccessDuration);
+        _masterSessionStarted = true;
     }
 
     public static bool IsMasterAccessActive =>
@@ -106,7 +149,9 @@ public static class LicenseKeys
     private static void ScheduleExpiryTimer()
     {
         _expiryTimer?.Dispose();
-        _expiryTimer = new Timer(_ => ExpireIfDue(), null, AccessDuration, Timeout.InfiniteTimeSpan);
+        var left = UserPreferences.Instance.MasterAccessExpiresAtUtc is { } exp ? exp - DateTime.UtcNow : AccessDuration;
+        if (left < TimeSpan.FromSeconds(1)) left = TimeSpan.FromSeconds(1);
+        _expiryTimer = new Timer(_ => ExpireIfDue(), null, left, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Проверяет, истёк ли временный доступ, и если да — закрывает обратно ровно те
@@ -132,6 +177,9 @@ public static class LicenseKeys
         prefs.MasterUnlockedFeatureFlags.Clear();
         prefs.MasterUnlockedThemeIds.Clear();
         prefs.MasterAccessExpiresAtUtc = null;
+        // 2026-12-19: тестовый доступ этого запуска закончился — ключ до перезапуска больше не принимается.
+        if (_masterSessionStarted)
+            _masterSessionSpent = true;
         prefs.SaveToDisk();
         TariffGate.RaisePacksChanged();
     }

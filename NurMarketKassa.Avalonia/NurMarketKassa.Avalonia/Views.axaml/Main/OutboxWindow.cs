@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
@@ -80,8 +81,8 @@ public sealed class OutboxWindow : Window
     private readonly StackPanel _list = new() { Spacing = 10 };
     private readonly ScrollViewer _scroll;
     private readonly TextBlock _counts = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _empty = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 24) };
-    private readonly TextBlock _more = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _empty = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 24) };
+    private readonly TextBlock _more = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     // 2026-11-14 (Л-6): сводка с деньгами и самой старой записью, предупреждение о сроке 7 суток, плашка при долгом офлайне
     private readonly TextBlock _summary = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _deadlineBanner = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -727,7 +728,7 @@ public sealed class OutboxWindow : Window
 
     private static TextBlock DetailLine(string text, bool bold)
     {
-        var tb = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal };
+        var tb = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal };
         tb.Bind(TextBlock.ForegroundProperty, tb.GetResourceObservable("BrushTextSoft"));
         return tb;
     }

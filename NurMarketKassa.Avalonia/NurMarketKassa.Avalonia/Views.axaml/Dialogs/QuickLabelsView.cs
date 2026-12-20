@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -241,7 +242,7 @@ public sealed class QuickLabelsView : UserControl
         _fontCaption = fontCaption;
         _fontRow = fontRow;
         _sizeRow = sizeRow;
-        _templateHint = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, IsVisible = false };
+        _templateHint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Soft(_templateHint, false);
         _settingsCard = Card(new StackPanel { Spacing = 6, Children = { _settingsTitle, _templateHint, checks, fontCaption, fontRow, _sizeCaption, sizeRow } });
 
@@ -290,7 +291,7 @@ public sealed class QuickLabelsView : UserControl
         bulkRow.Children.Add(_bulkAdd);
         // 2026-12-13: «подряд» — каждый код с камеры сразу добавляется копиями в список (как строка в «Массовом добавлении»).
         bulkRow.Children.Add(new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(null, continuous: true, size: 44) { SinkOverride = code => BulkAdd(code), Margin = new Thickness(8, 0, 0, 6) });
-        _listTitle = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        _listTitle = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         Bind(_listTitle, TextBlock.ForegroundProperty, "BrushText");
         _clear = Ghost(T("Очистить", "Тазалоо", "Clear", "Temizle", "Tozalash"));
         Mark(_clear, "QuickClear", null);
@@ -328,9 +329,9 @@ public sealed class QuickLabelsView : UserControl
 
         // ---- предпросмотр
         _previewStrip = new WrapPanel { Orientation = Orientation.Horizontal };
-        _previewCaption = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        _previewCaption = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
         Soft(_previewCaption, false);
-        _previewWarn = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        _previewWarn = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Bind(_previewWarn, TextBlock.ForegroundProperty, "BrushWarning");
         _previewCard = Card(new StackPanel { Spacing = _shelf ? 2 : 6, Children = { Title(T("Предпросмотр", "Алдын ала көрүү", "Preview", "Önizleme", "Oldindan ko'rish")), _previewStrip, _previewCaption, _previewWarn } });
         if (_shelf)
@@ -819,7 +820,7 @@ public sealed class QuickLabelsView : UserControl
             var name = new TextBlock { Text = p.Title, FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             var code = new TextBlock { Text = string.IsNullOrWhiteSpace(p.Barcode) ? T("нет штрихкода", "штрих-код жок", "no barcode", "barkod yok", "shtrix-kod yo'q") : p.Barcode, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             Soft(code, !BarcodePrintCatalog.HasPrintableCode(p));
-            var price = new TextBlock { Text = BarcodePrintCatalog.LabelPriceText(p.PriceLine), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            var price = new ThemedText("NurFontCaption") { Text = BarcodePrintCatalog.LabelPriceText(p.PriceLine), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             var left = new StackPanel { Children = { name, code } };
             row.Children.Add(left);
@@ -842,9 +843,9 @@ public sealed class QuickLabelsView : UserControl
         {
             // 2026-12-07: по фильтру найдено много — показаны первые, «Добавить все» кладёт в список весь найденный набор (не больше 1000).
             var total = found.Count;
-            var note = new TextBlock
+            var note = new ThemedText("NurFontCaption")
             {
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                TextWrapping = TextWrapping.Wrap,
                 Text = total > 6
                     ? T($"Найдено {total}, показаны первые 6.", $"{total} табылды, биринчи 6 көрсөтүлдү.", $"{total} found, first 6 shown.", $"{total} bulundu, ilk 6 gösteriliyor.", $"{total} ta topildi, birinchi 6 tasi ko'rsatildi.")
                     : T($"Найдено {total}.", $"{total} табылды.", $"{total} found.", $"{total} bulundu.", $"{total} ta topildi."),
@@ -1267,14 +1268,14 @@ public sealed class QuickLabelsView : UserControl
 
     private static TextBlock Title(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 16, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) };
+        var t = new ThemedText("NurFontSubtitle") { Text = text, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) };
         Bind(t, TextBlock.ForegroundProperty, "BrushText");
         return t;
     }
 
     private static TextBlock Caption(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        var t = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         Bind(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

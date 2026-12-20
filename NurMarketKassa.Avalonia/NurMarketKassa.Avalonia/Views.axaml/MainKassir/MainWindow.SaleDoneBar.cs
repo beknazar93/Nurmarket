@@ -151,7 +151,7 @@ public partial class MainWindow
                 "The register's receipt is shown. The number will appear once the server answers…", "Kasanın fişi gösteriliyor. Numara sunucu yanıt verince görünecek…", "Kassa cheki ko'rsatildi. Raqam server javob bergach chiqadi…")
             : Tr.T("Показан чек кассы. Данные сервера обновляются…", "Кассанын чеги көрсөтүлдү. Сервердин маалыматы жаңыртылууда…",
                 "The register's receipt is shown. Server data is being updated…", "Kasanın fişi gösteriliyor. Sunucu verileri güncelleniyor…", "Kassa cheki ko'rsatildi. Server ma'lumotlari yangilanmoqda…")), print);
-        _ = ApplyServerReceiptAsync();
+        ApplyServerReceiptAsync().FireAndForget("продажа: чек с сервера");
         await PosDialogHost.ShowAsync(slowDialog, this).ConfigureAwait(true);
 
         async Task ApplyServerReceiptAsync()

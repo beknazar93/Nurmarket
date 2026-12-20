@@ -57,7 +57,7 @@
         <!-- 0: Шапка страницы -->
         <Border Grid.Row="0"
                 Background="{DynamicResource BrushPanel}"
-                CornerRadius="12"
+                CornerRadius="{DynamicResource NurRadiusCard}"
                 Padding="16,14"
                 Margin="0,0,0,16"
                 BoxShadow="0 2 6 0 #0F000000">
@@ -65,7 +65,7 @@
                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{DynamicResource shiftHistory.title}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
                     <TextBlock Text="{DynamicResource shiftHistoryView.subtitle}"
-                               FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"/>
+                               FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>
 
                 <Button Grid.Column="1"
@@ -82,21 +82,21 @@
             <!-- Таблица смен (Левая часть) -->
             <Border Grid.Column="0"
                     Background="{DynamicResource BrushPanel}"
-                    CornerRadius="12"
+                    CornerRadius="{DynamicResource NurRadiusCard}"
                     Padding="16"
                     BoxShadow="0 2 6 0 #0F000000">
                 <Grid RowDefinitions="Auto, Auto, Auto, *">
                     <TextBlock Grid.Row="0"
                                Text="{DynamicResource shiftHistoryView.tableTitle}"
                                FontWeight="Bold"
-                               FontSize="16"
+                               FontSize="{DynamicResource NurFontSubtitle}"
                                Foreground="{DynamicResource BrushText}"
                                Margin="0,0,0,12"/>
 
                     <!-- 2026-10-31 (стресс-тест 1.17.68, п. 9): сервер не ответил — вместо пустой таблицы «Нет связи» и «Повторить».
                          2026-11-12 (Д-4): отдельной строкой под заголовком таблицы (раньше стояла на одной строке с ним и в ky наезжала на заголовок). -->
                     <StackPanel Grid.Row="1">
-                    <Border Margin="0,0,0,12" Padding="12,8" CornerRadius="8"
+                    <Border Margin="0,0,0,12" Padding="12,8" CornerRadius="{DynamicResource NurRadiusItem}"
                             Background="{DynamicResource BrushDangerSoft}"
                             IsVisible="{ReflectionBinding ServerOffline}">
                         <Grid ColumnDefinitions="*,Auto">
@@ -106,7 +106,7 @@
                         </Grid>
                     </Border>
                     <!-- 2026-12-11 (аудит 11.12, блокер 4): сервер закрыл смену сам, пересчёт кассира (закрытие без связи) не попал на сервер — видно в истории, а не только в журнале. -->
-                    <Border x:Name="LostRecountBanner" Margin="0,0,0,12" Padding="12,8" CornerRadius="8"
+                    <Border x:Name="LostRecountBanner" Margin="0,0,0,12" Padding="12,8" CornerRadius="{DynamicResource NurRadiusItem}"
                             Background="{DynamicResource BrushDangerSoft}"
                             IsVisible="{ReflectionBinding HasLostRecount}">
                         <TextBlock Text="{ReflectionBinding LostRecountText}" Foreground="{DynamicResource BrushDangerOnSoft}" FontSize="13" TextWrapping="Wrap"/>
@@ -148,7 +148,7 @@
                     </DataGrid>
 
                     <!-- 2026-11-12 (Д-4): пустой список — пояснение по центру, а не пустая таблица. -->
-                    <TextBlock Grid.Row="3" Text="{DynamicResource shiftHistoryView.empty}" FontSize="14" TextWrapping="Wrap" MaxWidth="360"
+                    <TextBlock Grid.Row="3" Text="{DynamicResource shiftHistoryView.empty}" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" MaxWidth="360"
                                TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{DynamicResource BrushTextSoft}" IsVisible="{Binding ShowEmptyShifts}"/>
                 </Grid>
@@ -160,7 +160,7 @@
                 <!-- 1) Карточка: Общий план по кассе -->
                 <Border Grid.Row="0"
                         Background="{DynamicResource BrushPanel}"
-                        CornerRadius="12"
+                        CornerRadius="{DynamicResource NurRadiusCard}"
                         Padding="16"
                         BoxShadow="0 2 6 0 #0F000000">
                     <Grid RowDefinitions="Auto, Auto, *">
@@ -196,9 +196,9 @@
 
                                 <Rectangle Height="1" Fill="{DynamicResource BrushBorder}" Margin="0,4"/>
 
-                                <Border Background="{DynamicResource BrushWarningSoft}" CornerRadius="8" Padding="10,8" BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1">
+                                <Border Background="{DynamicResource BrushWarningSoft}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,8" BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1">
                                     <Grid ColumnDefinitions="*, Auto">
-                                        <TextBlock Grid.Column="0" Text="{DynamicResource shift.actualBalanceLabel}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource BrushWarning}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource shift.actualBalanceLabel}" FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" Foreground="{DynamicResource BrushWarning}" VerticalAlignment="Center"/>
                                         <TextBlock Grid.Column="1" Text="{Binding ActualBalanceText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource BrushText}" HorizontalAlignment="Right"/>
                                     </Grid>
                                 </Border>
@@ -210,7 +210,7 @@
                 <!-- 2) Карточка: Последние операции -->
                 <Border Grid.Row="2"
                         Background="{DynamicResource BrushPanel}"
-                        CornerRadius="12"
+                        CornerRadius="{DynamicResource NurRadiusCard}"
                         Padding="16"
                         BoxShadow="0 2 6 0 #0F000000">
                     <Grid RowDefinitions="Auto, Auto, *">
@@ -227,26 +227,26 @@
                                         <Border Background="{DynamicResource BrushPanelSoft}"
                                                 BorderBrush="{DynamicResource BrushBorder}"
                                                 BorderThickness="1"
-                                                CornerRadius="8"
+                                                CornerRadius="{DynamicResource NurRadiusItem}"
                                                 Padding="10,8"
                                                 Margin="0,0,0,8">
                                             <Grid ColumnDefinitions="*, Auto">
                                                 <StackPanel Grid.Column="0" Spacing="2">
                                                     <TextBlock Text="{Binding Type}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushText}"/>
                                                     <!-- 2026-10-22 (статьи изъятия): статья и комментарий операции («Аренда — за октябрь»). -->
-                                                    <TextBlock Text="{Binding NoteDisplay}" IsVisible="{Binding HasNoteDisplay}" FontSize="12.5"
+                                                    <TextBlock Text="{Binding NoteDisplay}" IsVisible="{Binding HasNoteDisplay}" FontSize="{DynamicResource NurFontCaption}"
                                                                TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <TextBlock Text="{Binding CreatedAt, StringFormat=dd.MM.yyyy HH:mm}" FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"/>
-                                                        <TextBlock Text="•" FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"/>
-                                                        <TextBlock Text="{Binding Cashier}" FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                        <TextBlock Text="{Binding CreatedAt, StringFormat=dd.MM.yyyy HH:mm}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                        <TextBlock Text="•" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                        <TextBlock Text="{Binding Cashier}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
                                                     </StackPanel>
                                                 </StackPanel>
 
                                                 <TextBlock Grid.Column="1"
                                                            Text="{Binding AmountDisplay}"
                                                            FontWeight="Bold"
-                                                           FontSize="14"
+                                                           FontSize="{DynamicResource NurFontBody}"
                                                            Foreground="{Binding AmountBrush}"
                                                            VerticalAlignment="Center"
                                                            HorizontalAlignment="Right"/>

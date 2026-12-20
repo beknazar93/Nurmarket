@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -52,15 +53,15 @@ public sealed partial class InvoiceDocumentWindow : Window
     private readonly TextBox _search = new() { Watermark = "", MinHeight = 38 };
     private readonly TextBox _barcode = new() { Watermark = "", MinHeight = 38, Width = 160 };
     private readonly WrapPanel _chips = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _counter = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _counter = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center };
     private readonly KpiTileGrid _tiles = new() { Spacing = 8 };
-    private readonly TextBlock _message = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _message = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Border _banner = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), IsVisible = false };
     private readonly TextBlock _bannerText = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly WrapPanel _footer = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
     private readonly TextBlock _windowLabel = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _statusHost = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _titleText = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _titleText = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
 
     private string _chip = "all";
     private bool _edit;
@@ -315,7 +316,7 @@ public sealed partial class InvoiceDocumentWindow : Window
             var box = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(_compact ? 8 : 10, _compact ? 2 : 5), Margin = new Thickness(0, 0, 6, _compact ? 3 : 6), Opacity = grey ? 0.6 : 1 };
             box.Bind(Border.BackgroundProperty, box.GetResourceObservable("BrushPanelSoft"));
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            var a = new TextBlock { Text = label, FontSize = 12.5 };
+            var a = new ThemedText("NurFontCaption") { Text = label };
             a.Bind(TextBlock.ForegroundProperty, a.GetResourceObservable("BrushTextSoft"));
             var b = new TextBlock { Text = value, FontSize = 13.5, FontWeight = FontWeight.SemiBold };
             b.Bind(TextBlock.ForegroundProperty, b.GetResourceObservable("BrushText"));

@@ -219,10 +219,10 @@
                 <!-- 2026-10-18, этап 5: из старой шапки — на строку кнопок слева (в шапке оболочки только ✕). -->
                 <Button Grid.Column="0" Classes="KeyboardButton" Click="ToggleKeyboard_Click" Focusable="False"
                         ToolTip.Tip="{DynamicResource mainWindow.onScreenKeyboardTooltip}" AutomationProperties.Name="{DynamicResource mainWindow.onScreenKeyboardTooltip}" Margin="0,0,10,0">
-                    <TextBlock Text="&#xE92F;" FontFamily="Segoe MDL2 Assets, Segoe UI Symbol, sans-serif" FontSize="16"/>
+                    <TextBlock Text="&#xE92F;" FontFamily="Segoe MDL2 Assets, Segoe UI Symbol, sans-serif" FontSize="{DynamicResource NurFontSubtitle}"/>
                 </Button>
                 <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="Wrap"
-                           FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"/>
+                           FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
             </Grid>
         </dlg:ModalShell.Hint>
         <dlg:ModalShell.Footer>
@@ -262,10 +262,10 @@
                                  сразу всё подставляется». Подсказка и результат поиска в базе NurCRM (только новый товар). -->
                             <!-- 2026-10-06: на очень низком окне (< 700) подсказка прячется, чтобы цены были видны (ScanHintHost). -->
                             <Panel IsVisible="{Binding ShowGlobalScanHint}">
-                            <Border x:Name="ScanHintHost" CornerRadius="10" Padding="12,10"
+                            <Border x:Name="ScanHintHost" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10"
                                     Background="{DynamicResource BrushAccentSoft}">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="{DynamicResource product.globalScanHint}" TextWrapping="Wrap" FontSize="12.5"
+                                    <TextBlock Text="{DynamicResource product.globalScanHint}" TextWrapping="Wrap" FontSize="{DynamicResource NurFontCaption}"
                                                Foreground="{DynamicResource BrushText}"/>
                                     <TextBlock Text="{Binding GlobalStatus}" IsVisible="{Binding HasGlobalStatus}" TextWrapping="Wrap"
                                                FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
@@ -367,7 +367,7 @@
                                 </StackPanel>
                             </Grid>
                             <!-- 2026-10-29: «Наценка 25 % · прибыль с единицы 20 сом, с остатка 480 сом» — сразу видно, сколько магазин зарабатывает. -->
-                            <TextBlock Text="{Binding ProfitText}" IsVisible="{Binding HasProfitText}" TextWrapping="Wrap" FontSize="12.5" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding ProfitText}" IsVisible="{Binding HasProfitText}" TextWrapping="Wrap" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushTextSoft}"/>
                             <!-- 2026-10-11, тестировщик (склад.md, 2.1.1): оптовая цена (и скидка) — на «Основном», рядом с ценами. -->
                             <StackPanel IsVisible="{Binding ShowFullForm}">
@@ -395,7 +395,7 @@
                                 <TextBox Classes="digits" x:Name="WarrantyMonthsBox"/>
                             </StackPanel>
                             <!-- 2026-10-05, владелец: закупка дороже продажи — красное предупреждение (ProductEditDialog.PriceWarning). -->
-                            <Border IsVisible="{Binding HasPriceWarning}" CornerRadius="8" Padding="12,8" BorderThickness="1"
+                            <Border IsVisible="{Binding HasPriceWarning}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="12,8" BorderThickness="1"
                                     Background="{DynamicResource BrushDangerSoft}" BorderBrush="{DynamicResource BrushDanger}">
                                 <TextBlock Text="{Binding PriceWarning}" Foreground="{DynamicResource BrushDanger}" FontWeight="SemiBold"
                                            TextWrapping="Wrap"/>
@@ -422,7 +422,7 @@
                                     <Border x:Name="HotkeyOptionsPanel" IsVisible="False"
                                             Background="{DynamicResource BrushPanel}"
                                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                            CornerRadius="8" Padding="8"
+                                            CornerRadius="{DynamicResource NurRadiusItem}" Padding="8"
                                             BoxShadow="0 6 16 0 #26000000">
                                         <ItemsControl x:Name="HotkeyOptionsList">
                                             <ItemsControl.ItemsPanel>
@@ -491,7 +491,7 @@
                                         <ItemsControl ItemsSource="{Binding Variants}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="8"
+                                                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusItem}"
                                                             Padding="10,8" Margin="0,0,0,6">
                                                         <!-- 2026-10-11, тестировщик (склад.md, 2.1.2): доп. штрихкод можно поправить после добавления —
                                                              ✎ открывает поля, ✓ сохраняет. -->
@@ -572,7 +572,7 @@
                                     </StackPanel.Styles>
 
                                     <!-- Целая упаковка: цена и закупка — с вкладки «Основное», только чтение -->
-                                    <Border CornerRadius="12" Padding="14,12" BorderThickness="1" Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushBorder}">
+                                    <Border CornerRadius="{DynamicResource NurRadiusCard}" Padding="14,12" BorderThickness="1" Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushBorder}">
                                         <Grid ColumnDefinitions="*,*,Auto" RowDefinitions="Auto,Auto">
                                             <TextBlock Grid.Row="0" Grid.Column="0" x:Name="PackWholePriceLabel" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
                                             <TextBlock Grid.Row="0" Grid.Column="1" x:Name="PackWholeBuyLabel" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" IsVisible="{Binding ShowPurchase}"/>
@@ -603,23 +603,23 @@
                                                 <Button x:Name="PackAutoButton" Classes="packAuto" Classes.manual="{Binding PackIsManual}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                         Height="36" MinHeight="36" Margin="0,0,6,0" Click="PackAuto_Click"/>
                                             </Panel>
-                                            <TextBlock Text="{Binding PackAutoHint}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}" IsVisible="{Binding !PackIsManual}"/>
-                                            <TextBlock Text="{Binding PackAutoHint}" FontSize="12.5" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource BrushWarning}" IsVisible="{Binding PackIsManual}"/>
+                                            <TextBlock Text="{Binding PackAutoHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}" IsVisible="{Binding !PackIsManual}"/>
+                                            <TextBlock Text="{Binding PackAutoHint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource BrushWarning}" IsVisible="{Binding PackIsManual}"/>
                                         </StackPanel>
                                     </Grid>
 
                                     <WrapPanel x:Name="PackTemplates"/>
 
                                     <!-- строка расчёта: зелёная, при расхождении — жёлтая -->
-                                    <Border CornerRadius="12" Padding="14,12" Background="{DynamicResource BrushSuccessSoft}" IsVisible="{Binding PackCalcOk}">
-                                        <TextBlock Text="{Binding PackPieceInfo}" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold"/>
+                                    <Border CornerRadius="{DynamicResource NurRadiusCard}" Padding="14,12" Background="{DynamicResource BrushSuccessSoft}" IsVisible="{Binding PackCalcOk}">
+                                        <TextBlock Text="{Binding PackPieceInfo}" TextWrapping="Wrap" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"/>
                                     </Border>
-                                    <Border CornerRadius="12" Padding="14,12" Background="{DynamicResource BrushWarningSoft}" IsVisible="{Binding PackCalcWarn}">
-                                        <TextBlock Text="{Binding PackPieceInfo}" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold"/>
+                                    <Border CornerRadius="{DynamicResource NurRadiusCard}" Padding="14,12" Background="{DynamicResource BrushWarningSoft}" IsVisible="{Binding PackCalcWarn}">
+                                        <TextBlock Text="{Binding PackPieceInfo}" TextWrapping="Wrap" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"/>
                                     </Border>
 
                                     <!-- предупреждение > 5 % с кнопкой «Вернуть авто» -->
-                                    <Border IsVisible="{Binding HasPackWarning}" CornerRadius="12" Padding="14,12" BorderThickness="1"
+                                    <Border IsVisible="{Binding HasPackWarning}" CornerRadius="{DynamicResource NurRadiusCard}" Padding="14,12" BorderThickness="1"
                                             Background="{DynamicResource BrushWarningSoft}" BorderBrush="{DynamicResource BrushWarning}">
                                         <StackPanel Spacing="8">
                                             <TextBlock Text="{Binding PackWarning}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -629,7 +629,7 @@
                                     </Border>
 
                                     <!-- пример-подсказка -->
-                                    <Border CornerRadius="10" Padding="12,10" BorderThickness="1" BorderBrush="{DynamicResource BrushBorderStrong}">
+                                    <Border CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10" BorderThickness="1" BorderBrush="{DynamicResource BrushBorderStrong}">
                                         <TextBlock x:Name="PackExample" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                                     </Border>
                                 </StackPanel>
@@ -637,7 +637,7 @@
 
                             <StackPanel Spacing="10" IsVisible="{Binding IsBundleKind}">
                                 <TextBlock Text="{DynamicResource product.bundleItemsHeader}" FontWeight="Bold" FontSize="13"/>
-                                <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="8" Padding="14"
+                                <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="14"
                                         IsVisible="{Binding !HasBundleItems}">
                                     <Button Classes="SecondaryButton" HorizontalAlignment="Center"
                                             Content="{DynamicResource product.selectBundleItems}"
@@ -647,7 +647,7 @@
                                     <ItemsControl ItemsSource="{Binding BundleItems}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="8"
+                                                <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusItem}"
                                                         Padding="10,8" Margin="0,0,0,6">
                                                     <Grid ColumnDefinitions="*,Auto,Auto">
                                                         <TextBlock Grid.Column="0" Text="{Binding ProductName}" VerticalAlignment="Center"/>
@@ -673,7 +673,7 @@
                         <StackPanel Spacing="20" Margin="0,0,0,240">
                             <!-- 2026-10-01, магазин одежды: размеры и цвета товара (варианты NurCRM — своя цена,
                                  остаток, штрихкод). На сайте NurCRM редактора вариантов нет — он здесь. -->
-                            <Border Padding="14,12" CornerRadius="10" Background="{DynamicResource BrushPanelSoft}"
+                            <Border Padding="14,12" CornerRadius="{DynamicResource NurRadiusControl}" Background="{DynamicResource BrushPanelSoft}"
                                     BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="4" VerticalAlignment="Center">
@@ -718,7 +718,7 @@
                                         <Border x:Name="CategoryOptionsPanel" IsVisible="False"
                                                 Background="{DynamicResource BrushPanel}"
                                                 BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                                CornerRadius="8" Padding="8"
+                                                CornerRadius="{DynamicResource NurRadiusItem}" Padding="8"
                                                 BoxShadow="0 6 16 0 #26000000">
                                             <StackPanel Spacing="8">
                                                 <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
@@ -753,7 +753,7 @@
                                         <Border x:Name="BrandOptionsPanel" IsVisible="False"
                                                 Background="{DynamicResource BrushPanel}"
                                                 BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                                CornerRadius="8" Padding="8"
+                                                CornerRadius="{DynamicResource NurRadiusItem}" Padding="8"
                                                 BoxShadow="0 6 16 0 #26000000">
                                             <StackPanel Spacing="8">
                                                 <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
@@ -798,7 +798,7 @@
                                     <Border x:Name="SupplierOptionsPanel" IsVisible="False"
                                             Background="{DynamicResource BrushPanel}"
                                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                            CornerRadius="8" Padding="8"
+                                            CornerRadius="{DynamicResource NurRadiusItem}" Padding="8"
                                             BoxShadow="0 6 16 0 #26000000">
                                         <StackPanel Spacing="8">
                                             <TextBox x:Name="SupplierSearchBox" MinHeight="44" Padding="10,6"/>

@@ -30,11 +30,35 @@ public sealed partial class MarketplaceStoreView
 
     private readonly ContentControl _list = new();
     private readonly TextBox _search = new();
-    private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    // 2026-12-18: чипы разделов переносятся на следующую строку (раньше — полоса прокрутки, на 1000 px последний чип обрезался: «Т…»).
+    private readonly WrapPanel _chips = new() { Orientation = Orientation.Horizontal }; // промежутки — отступы чипов (в этой версии Avalonia у WrapPanel нет ItemSpacing)
     private readonly Grid _searchBox = new();
 
     // Группа, выбранная чипом (Продажи / Склад / …); виды и темы идут через _filter, чтобы работал внешний SetFilter().
     private MarketplaceGroup? _groupChip;
+
+    // 2026-12-18 (владелец: «в Маркетплейс в Функции добавь фильтр»): панель под строкой поиска — состояние (Все / Установленные / Не установленные / Бесплатные / Платные) и раздел.
+    // Действует в списке «Функции» (MarketplaceFilter.Features) вместе со строкой поиска; в памяти окна, между запусками не сохраняется (как остальные чипы витрины).
+    // 2026-12-18: панель компактнее — чипы ниже (34 px вместо 40) и теснее, список разделов в той же строке; запас снизу 8 вместо 12.
+    private readonly WrapPanel _featPanel = new() { Orientation = Orientation.Horizontal, IsVisible = false, Margin = new Thickness(0, 0, 0, 2) }; // + нижний отступ чипов 6 = 8
+    // 2026-12-18: выбранное состояние помнится до закрытия программы (статическое поле, в настройки не пишется): при переходе между вкладками и повторном открытии окна фильтр не сбрасывается.
+    // «Без доплаты / Платные / Не установленные» есть только на вкладке «Функции» — на остальных вкладках действуют «Все / Установленные», а прочее выбранное там читается как «Все» (значение при этом не теряется).
+    private static FeatureStatusFilter s_featStatus = FeatureStatusFilter.All;
+    private FeatureStatusFilter _featStatus
+    {
+        get => _filter == MarketplaceFilter.Features || s_featStatus is FeatureStatusFilter.All or FeatureStatusFilter.Installed ? s_featStatus : FeatureStatusFilter.All;
+        set => s_featStatus = value;
+    }
+    private MarketplaceGroup? _featGroup;
+
+    /// <summary>2026-12-18, для проверок: забыть запомненное состояние фильтра (оно живёт, пока работает программа).</summary>
+    public static void ResetRememberedStatusForTests() => s_featStatus = FeatureStatusFilter.All;
+
+    /// <summary>Для проверок: панель фильтра «Функции».</summary>
+    public WrapPanel FeaturePanelForTest => _featPanel;
+
+    /// <summary>2026-12-18, для проверок: ряд чипов разделов (переносится, не обрезается).</summary>
+    public WrapPanel ChipsPanelForTest => _chips;
     // Узкая витрина: плитка 160×168, баннер 156 без снимка. Определяется по ширине самой витрины.
     private bool _narrow;
 
@@ -78,29 +102,23 @@ public sealed partial class MarketplaceStoreView
             searchIcon.Data = geo as Geometry;
         searchIcon.Bind(PathIcon.ForegroundProperty, searchIcon.GetResourceObservable("BrushTextSoft"));
         _searchBox.Width = 340;
-        _searchBox.VerticalAlignment = VerticalAlignment.Center;
         _searchBox.Children.Add(_search);
         _searchBox.Children.Add(searchIcon);
 
-        var chipScroll = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = _chips,
-            Margin = new Thickness(16, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        EnableWheelScroll(chipScroll);
-
-        // Одна строка 40 px: поиск слева, чипы справа с горизонтальной прокруткой (колесо мыши листает чипы).
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 0, 0, 16), Height = 40 };
+        // 2026-12-18: строка «поиск + чипы» — Auto по высоте: чипы переносятся на вторую строку, а не прячутся за краем окна. Поле поиска не растягивается (Width 240/340) и не сжимается.
+        _chips.Margin = new Thickness(8, 0, 0, -8); // нижний минус гасит нижний отступ последней строки чипов (8)
+        _chips.VerticalAlignment = VerticalAlignment.Top;
+        _searchBox.VerticalAlignment = VerticalAlignment.Top;
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 0, 0, 12), MinHeight = 40 };
         top.Children.Add(_searchBox);
-        Grid.SetColumn(chipScroll, 1);
-        top.Children.Add(chipScroll);
+        Grid.SetColumn(_chips, 1);
+        top.Children.Add(_chips);
 
-        var shell = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") }; // 2026-11-26: средняя строка — полоса «Ваш тариф» (TariffStrip), только у владельца
+        var shell = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") }; // 2026-11-26: строка 1 — полоса «Ваш тариф» (TariffStrip), только у владельца; 2026-12-18: строка 2 — панель фильтра «Функции»
         shell.Children.Add(top);
-        Grid.SetRow(_list, 2);
+        Grid.SetRow(_featPanel, 2);
+        shell.Children.Add(_featPanel);
+        Grid.SetRow(_list, 3);
         shell.Children.Add(_list);
         _storefront = shell;
 
@@ -111,8 +129,9 @@ public sealed partial class MarketplaceStoreView
             if (narrow == _narrow)
                 return;
             _narrow = narrow;
-            _searchBox.Width = narrow ? 240 : 340;
-            // 2026-11-20: обход кассы — в узком виде (240 px) подсказка «Поиск функций, тем и видов кассы» обрезалась на полуслове: берём короткую.
+            _searchBox.Width = narrow ? 220 : 340;
+            // 2026-11-20: обход кассы — в узком виде подсказка «Поиск функций, тем и видов кассы» обрезалась на полуслове: берём короткую.
+            // 2026-12-18: и «Поиск функций и тем» на 1000 px не влезало (ky/uz длиннее) — в узком виде просто «Поиск» (полное имя поля — для чтеца экрана).
             _search.Watermark = narrow ? SearchWatermarkShort() : SearchWatermarkLong();
             if (_openId == null && _items.Count > 0)
                 RenderList();
@@ -124,8 +143,7 @@ public sealed partial class MarketplaceStoreView
     private static string SearchWatermarkLong() => Tr.T("Поиск функций, тем и видов кассы", "Функцияларды, темаларды жана касса көрүнүштөрүн издөө",
         "Search features, themes and till layouts", "Özellik, tema ve kasa görünümü ara", "Funksiya, mavzu va kassa ko'rinishlarini qidirish");
 
-    private static string SearchWatermarkShort() => Tr.T("Поиск функций и тем", "Функция, тема издөө",
-        "Search features", "Özellik ara", "Funksiya qidirish");
+    private static string SearchWatermarkShort() => Tr.T("Поиск", "Издөө", "Search", "Ara", "Qidirish");
 
     /// <summary>2026-11-26: откуда полоса «Ваш тариф» берёт расчёт у сервера; по умолчанию — TariffApi программы, нет сервисов (проверки без хоста) — полосы нет. Для проверок подменяется.</summary>
     public Func<ITariffApi?> TariffApiProvider { get; set; } = () =>
@@ -183,7 +201,7 @@ public sealed partial class MarketplaceStoreView
         _chips.Children.Clear();
         void Add(string label, bool active, Action click)
         {
-            var chip = new Button { Content = label };
+            var chip = new Button { Content = label, Margin = new Thickness(8, 0, 0, 8) };
             chip.Classes.Add("mp-chip");
             chip.Classes.Set("active", active);
             chip.Click += (_, _) =>
@@ -203,19 +221,95 @@ public sealed partial class MarketplaceStoreView
 
         Add(Tr.T("Все", "Баары", "All", "Tümü", "Hammasi"), _filter == MarketplaceFilter.All && _groupChip == null,
             () => { _filter = MarketplaceFilter.All; _groupChip = null; });
-        // «Функции» — не постоянный чип: появляется, только когда раздел открыт извне (Доп. функции), чтобы было видно, что выбрано.
-        if (_filter == MarketplaceFilter.Features)
-            Add(Tr.T("Функции", "Функциялар", "Features", "Özellikler", "Funksiyalar"), true, () => { });
+        // 2026-12-18: «Функции» — постоянный чип (раньше появлялся, только когда раздел открыт извне): список одних функций с панелью фильтра под поиском (BuildFeaturePanel).
+        Add(Tr.T("Функции", "Функциялар", "Features", "Özellikler", "Funksiyalar"), _filter == MarketplaceFilter.Features,
+            () => { _filter = MarketplaceFilter.Features; _groupChip = null; });
         Group(MarketplaceGroup.Sales);
         Group(MarketplaceGroup.Warehouse);
         Group(MarketplaceGroup.Owner);
         Group(MarketplaceGroup.Packs);
         Add(GroupChip(MarketplaceGroup.Layouts), _filter == MarketplaceFilter.Layouts, () => ApplyGroup(MarketplaceGroup.Layouts));
         Add(GroupChip(MarketplaceGroup.Themes), _filter == MarketplaceFilter.Themes, () => ApplyGroup(MarketplaceGroup.Themes));
-        Add(Tr.T("Установленные", "Орнотулгандар", "Installed", "Yüklenenler", "O'rnatilganlar"), _filter == MarketplaceFilter.Installed,
-            () => { _filter = MarketplaceFilter.Installed; _groupChip = null; });
-        Add(Tr.T("Платные", "Акылуу", "Paid", "Ücretli", "Pullik"), _filter == MarketplaceFilter.Paid,
-            () => { _filter = MarketplaceFilter.Paid; _groupChip = null; });
+        // 2026-12-18: фильтр на всех вкладках (владелец)
+        BuildFeaturePanel();
+    }
+
+    /// <summary>2026-12-18: панель фильтра состояния на всех вкладках; выпадающий список разделов — только в «Функциях».</summary>
+    private void BuildFeaturePanel()
+    {
+        _featPanel.Children.Clear();
+        _featPanel.IsVisible = true; // 2026-12-18: фильтр на всех вкладках (владелец)
+        var groups = MarketplaceFeatureFilter.Groups(_items);
+        if (_featGroup is { } current && !groups.Contains(current))
+            _featGroup = null;
+
+        void Chip(string label, FeatureStatusFilter status)
+        {
+            var chip = new Button { Content = label, MinHeight = 40, Padding = new Thickness(14, 0), Margin = new Thickness(0, 0, 6, 6) }; // 2026-12-18: отступ чуть компактнее обычного (14 вместо 16); высота 40 — цель нажатия не меньше (дизайн-проверка)
+            chip.Classes.Add("mp-chip");
+            chip.Classes.Set("active", _featStatus == status);
+            chip.Click += (_, _) =>
+            {
+                _featStatus = status;
+                BuildFeaturePanel();
+                RenderList();
+            };
+            _featPanel.Children.Add(chip);
+        }
+        Chip(Tr.T("Все", "Баары", "All", "Tümü", "Hammasi"), FeatureStatusFilter.All);
+        Chip(Tr.T("Установленные", "Орнотулгандар", "Installed", "Yüklenenler", "O'rnatilganlar"), FeatureStatusFilter.Installed);
+        // 2026-12-18: вне «Функций» (виды, темы, «Все», разделы) «Не установленные / Без доплаты / Платные» не нужны — остаются «Все / Установленные».
+        if (_filter != MarketplaceFilter.Features) // 2026-12-18: фильтр на всех вкладках (владелец)
+            return;
+        Chip(Tr.T("Не установленные", "Орнотулбагандар", "Not installed", "Yüklenmeyenler", "O'rnatilmaganlar"), FeatureStatusFilter.NotInstalled);
+        // 2026-12-18: «Бесплатные» → «Без доплаты»: сюда входит и то, что «Входит в ваш тариф» (отбор по цене не менялся).
+        Chip(Tr.T("Без доплаты", "Кошумча төлөмсүз", "No extra charge", "Ek ücretsiz", "Qo'shimcha to'lovsiz"), FeatureStatusFilter.Free);
+        Chip(Tr.T("Платные", "Акылуулар", "Paid", "Ücretliler", "Pullilar"), FeatureStatusFilter.Paid);
+
+        var all = Tr.T("Все разделы", "Бардык бөлүмдөр", "All sections", "Tüm bölümler", "Barcha bo'limlar");
+        var names = new List<string> { all };
+        names.AddRange(groups.Select(GroupTitle));
+        var combo = new ComboBox
+        {
+            ItemsSource = names,
+            SelectedIndex = _featGroup is { } g ? groups.IndexOf(g) + 1 : 0,
+            MinWidth = 200,
+            MaxWidth = 320,
+            MinHeight = 40, // 2026-12-18: как у чипов рядом
+            Margin = new Thickness(0, 0, 6, 6),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        Avalonia.Automation.AutomationProperties.SetName(combo, Tr.T("Раздел", "Бөлүм", "Section", "Bölüm", "Bo'lim"));
+        combo.SelectionChanged += (_, _) =>
+        {
+            var i = combo.SelectedIndex;
+            var chosen = i > 0 && i <= groups.Count ? groups[i - 1] : (MarketplaceGroup?)null;
+            if (chosen == _featGroup)
+                return;
+            _featGroup = chosen;
+            RenderList();
+        };
+        _featPanel.Children.Add(combo);
+    }
+
+    /// <summary>2026-12-18: сбросить условия фильтра «Функции» (состояние, раздел, строка поиска); сам список «Функции» остаётся открытым.</summary>
+    public void ResetFeatureFilter()
+    {
+        _featStatus = FeatureStatusFilter.All;
+        _featGroup = null;
+        _query = "";
+        _search.Text = "";
+        BuildFeaturePanel();
+        RenderList();
+    }
+
+    /// <summary>Для проверок: выбрать состояние и раздел в панели «Функции» так же, как это делает владелец.</summary>
+    public void SetFeatureFilterForTest(FeatureStatusFilter status, MarketplaceGroup? group)
+    {
+        _featStatus = status;
+        _featGroup = group;
+        BuildFeaturePanel();
+        RenderList();
     }
 
     /// <summary>Показать только одну группу (чип или «Все N ›» у ряда). Виды и темы идут через прежние фильтры по виду элемента.</summary>
@@ -261,15 +355,15 @@ public sealed partial class MarketplaceStoreView
     private static bool IsPaidItem(MarketplaceItem i) => i.Price != null && !i.IsComingSoon;
 
     private bool PassesFilter(MarketplaceItem i) =>
-        (_groupChip == null || i.Group == _groupChip) && _filter switch
+        (_groupChip == null || i.Group == _groupChip) && (_filter switch
         {
-            MarketplaceFilter.Features => i.Kind is MarketplaceKind.Feature or MarketplaceKind.Service,
+            MarketplaceFilter.Features => MarketplaceFeatureFilter.Passes(i, null, _featStatus, _featGroup), // 2026-12-18: + состояние и раздел с панели фильтра (поиск — общий, в RenderList)
             MarketplaceFilter.Themes => i.Kind == MarketplaceKind.Theme,
             MarketplaceFilter.Layouts => i.Kind == MarketplaceKind.Layout,
             MarketplaceFilter.Paid => IsPaidItem(i),
             MarketplaceFilter.Installed => i.Status == MarketplaceStatus.Installed,
             _ => true,
-        };
+        }) && (_filter == MarketplaceFilter.Features || MarketplaceFeatureFilter.PassesStatus(i, _featStatus)); // 2026-12-18: фильтр на всех вкладках (владелец)
 
     // ------------------------------------------------------------------ плитки порциями
 
@@ -364,7 +458,7 @@ public sealed partial class MarketplaceStoreView
         }
 
         var searching = !string.IsNullOrWhiteSpace(_query);
-        if (_filter == MarketplaceFilter.All && _groupChip == null && !searching)
+        if (_filter == MarketplaceFilter.All && _groupChip == null && !searching && _featStatus == FeatureStatusFilter.All) // 2026-12-18: фильтр на всех вкладках (владелец)
         {
             var rows = new StackPanel { Spacing = 28, Margin = new Thickness(0, 0, 14, 16) };
 
@@ -439,18 +533,38 @@ public sealed partial class MarketplaceStoreView
         };
         EnableWheelScroll(scroll);
 
+        // 2026-12-18: первая плитка ленты была обрезана слева (виден край соседнего текста) — лента открывается с нулевой прокруткой и держит её,
+        // пока человек сам не потянул ленту (колесо, перетаскивание, ‹ ›, клавиатура). Так достройка плиток порциями и фокус при открытии окна ленту не сдвигают.
+        var userScrolled = false;
+        scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => userScrolled = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        scroll.AddHandler(InputElement.PointerWheelChangedEvent, (_, _) => userScrolled = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        scroll.AddHandler(InputElement.KeyDownEvent, (_, _) => userScrolled = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        scroll.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (!userScrolled && scroll.Offset.X > 0)
+                scroll.Offset = new Vector(0, scroll.Offset.Y);
+        }, DispatcherPriority.Loaded);
+
         var (prevHost, prev) = RowNav("chevron-left", Tr.T("Назад", "Артка", "Previous", "Önceki", "Orqaga"));
         var (nextHost, next) = RowNav("chevron-right", Tr.T("Вперёд", "Алдыга", "Next", "Sonraki", "Oldinga"));
         var pitch = TileWidth + TileGap;
-        prev.Click += (_, _) => AnimateScroll(scroll, scroll.Offset.X - StepOf(scroll, pitch));
-        next.Click += (_, _) => AnimateScroll(scroll, scroll.Offset.X + StepOf(scroll, pitch));
+        prev.Click += (_, _) => { userScrolled = true; AnimateScroll(scroll, scroll.Offset.X - StepOf(scroll, pitch)); };
+        next.Click += (_, _) => { userScrolled = true; AnimateScroll(scroll, scroll.Offset.X + StepOf(scroll, pitch)); };
         void UpdateNav()
         {
             var max = scroll.Extent.Width - scroll.Viewport.Width;
             prev.IsVisible = scroll.Offset.X > 0.5;
             next.IsVisible = max > 0.5 && scroll.Offset.X < max - 0.5;
         }
-        scroll.ScrollChanged += (_, _) => UpdateNav();
+        scroll.ScrollChanged += (_, _) =>
+        {
+            if (!userScrolled && scroll.Offset.X > 0.5)
+            {
+                scroll.Offset = new Vector(0, scroll.Offset.Y); // 2026-12-18: самопроизвольный сдвиг ленты (не от человека) — возвращаем в начало
+                return;
+            }
+            UpdateNav();
+        };
         prev.IsVisible = false;
         next.IsVisible = false;
 
@@ -620,7 +734,7 @@ public sealed partial class MarketplaceStoreView
 
         var title = new TextBlock
         {
-            Text = item.Title,
+            Text = item.Title.Replace("-", "-\u200B"),
             FontSize = 14,
             FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
@@ -754,20 +868,23 @@ public sealed partial class MarketplaceStoreView
     }
 
     /// <summary>Нижняя строка плитки: цена или состояние. «Установлено/Включено» — значок галочки и зелёный текст, «Скоро» — предупреждающий цвет.</summary>
-    private static Control BuildStatusLine(MarketplaceItem item)
+    public static Control BuildStatusLine(MarketplaceItem item)
     {
         var line = item.TileStatusLine;
         var check = line.StartsWith('✓');
+        var isPrice = item.Price is not null && string.IsNullOrEmpty(item.StatusText) && !item.IsComingSoon;
+        var oneLine = check || !isPrice;
         var text = new TextBlock
         {
             Text = line.TrimStart('✓', ' '),
             FontSize = 13,
             FontWeight = FontWeight.Bold,
-            TextWrapping = TextWrapping.Wrap,
+            // 2026-12-18: статусы — в одну строку с многоточием; цена по-прежнему может занять две строки.
+            TextWrapping = oneLine ? TextWrapping.NoWrap : TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxLines = 2,
+            MaxLines = oneLine ? 1 : 2,
             LineHeight = 16,
-            VerticalAlignment = VerticalAlignment.Bottom,
+            VerticalAlignment = oneLine ? VerticalAlignment.Center : VerticalAlignment.Bottom,
         };
         var brushKey = item.IsComingSoon ? "BrushWarning" : check ? "BrushSuccess" : item.Price is null ? "BrushTextSoft" : "BrushText";
         Fg(text, brushKey);
@@ -777,12 +894,16 @@ public sealed partial class MarketplaceStoreView
         {
             var mark = MarketplaceIcons.Icon("check", 14);
             mark.Margin = new Thickness(0, 0, 4, 1);
-            mark.VerticalAlignment = VerticalAlignment.Bottom;
+            mark.VerticalAlignment = VerticalAlignment.Center; // 2026-12-18: галочка на одной линии с текстом
             mark.Bind(TemplatedControl.ForegroundProperty, mark.GetResourceObservable("BrushSuccess"));
             panel.Children.Add(mark);
         }
         Grid.SetColumn(text, 1);
         panel.Children.Add(text);
+        if (oneLine)
+        {
+            ToolTip.SetTip(panel, text.Text); // 2026-12-18: если текст сократился многоточием — полный виден в подсказке
+        }
         return panel;
     }
 
@@ -883,9 +1004,12 @@ public sealed partial class MarketplaceStoreView
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         Fg(text, "BrushText");
+        var featureMode = _filter == MarketplaceFilter.Features; // 2026-12-18: в списке «Функции» — «Сбросить фильтр» (поиск, состояние и раздел)
         var hint = new TextBlock
         {
-            Text = Tr.T("Попробуйте другое слово или сбросьте поиск", "Башка сөздү байкап көрүңүз же издөөнү тазалаңыз",
+            Text = featureMode
+                ? Tr.T("Измените условия или сбросьте фильтр", "Шарттарды өзгөртүңүз же фильтрди тазалаңыз", "Change the conditions or reset the filter", "Koşulları değiştirin veya filtreyi sıfırlayın", "Shartlarni o'zgartiring yoki filtrni tozalang")
+                : Tr.T("Попробуйте другое слово или сбросьте поиск", "Башка сөздү байкап көрүңүз же издөөнү тазалаңыз",
                 "Try another word or reset the search", "Başka bir kelime deneyin veya aramayı sıfırlayın", "Boshqa so'zni sinab ko'ring yoki qidiruvni tozalang"),
             FontSize = 13,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -895,7 +1019,9 @@ public sealed partial class MarketplaceStoreView
         Fg(hint, "BrushTextSoft");
         var reset = new Button
         {
-            Content = Tr.T("Сбросить поиск", "Издөөнү тазалоо", "Reset search", "Aramayı sıfırla", "Qidiruvni tozalash"),
+            Content = featureMode
+                ? Tr.T("Сбросить фильтр", "Фильтрди тазалоо", "Reset filter", "Filtreyi sıfırla", "Filtrni tozalash")
+                : Tr.T("Сбросить поиск", "Издөөнү тазалоо", "Reset search", "Aramayı sıfırla", "Qidiruvni tozalash"),
             HorizontalAlignment = HorizontalAlignment.Center,
             Padding = new Thickness(20, 0),
             Height = 40,
@@ -904,10 +1030,17 @@ public sealed partial class MarketplaceStoreView
         reset.Classes.Add("btn-secondary");
         reset.Click += (_, _) =>
         {
+            if (featureMode)
+            {
+                ResetFeatureFilter();
+                return;
+            }
             _filter = MarketplaceFilter.All;
             _groupChip = null;
             _query = "";
             _search.Text = "";
+            _featStatus = FeatureStatusFilter.All; // 2026-12-18: фильтр на всех вкладках (владелец)
+            _featGroup = null; // 2026-12-18: фильтр на всех вкладках (владелец)
             BuildChips();
             RenderList();
         };

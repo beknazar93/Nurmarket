@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -90,7 +91,7 @@ public sealed class LabelScaleEditWindow : Window
     private static Border Card(string title, string hint, Control body)
     {
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock { Text = title, Classes = { "SettingsCardTitle" }, FontSize = 14 });
+        stack.Children.Add(new ThemedText("NurFontBody") { Text = title, Classes = { "SettingsCardTitle" } });
         stack.Children.Add(new TextBlock { Text = hint, Classes = { "SettingsCardBody" } });
         stack.Children.Add(body);
         return new Border { Classes = { "SettingsCard" }, Padding = new Thickness(14), Child = stack };

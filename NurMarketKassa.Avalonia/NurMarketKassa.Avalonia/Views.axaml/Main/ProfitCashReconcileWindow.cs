@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -31,7 +32,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
     private readonly StackPanel _pnl = new() { Spacing = 6 };
     private readonly StackPanel _cash = new() { Spacing = 6 };
     private readonly StackPanel _checks = new() { Spacing = 6 };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     // 2026-11-12 (оценка UX/UI, Д-2): «сервер недоступен» — один блок на всю страницу вместо блока в левой колонке из трёх (две другие оставались пустыми) и повтора в строке состояния.
     private readonly Border _stateHost = new() { IsVisible = false };
     private Grid _columnsGrid = null!;
@@ -778,7 +779,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
 
     private Border Card(string header, Control body, int column)
     {
-        var head = new TextBlock { Text = header, FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
+        var head = new ThemedText("NurFontSubtitle") { Text = header, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8) };
         Use(head, TextBlock.ForegroundProperty, "BrushText");
         DockPanel.SetDock(head, Dock.Top);
         var scroll = new ScrollViewer
@@ -896,7 +897,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
 
     private TextBlock Soft(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

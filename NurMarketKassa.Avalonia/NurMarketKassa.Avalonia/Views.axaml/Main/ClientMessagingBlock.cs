@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -22,11 +23,11 @@ public sealed class ClientMessagingBlock : UserControl
     private readonly ComboBox _language = new() { MinWidth = 160, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _hint = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _updated = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _error = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _save = new() { Classes = { "sec-outline" }, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Button _retry = new() { Classes = { "sec-outline" }, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false };
     private readonly Border _channelsBox = new() { IsVisible = false };
-    private readonly TextBlock _channelsText = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _channelsText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
 
     private string? _clientId;
     private ClientConsents? _loaded;

@@ -29,11 +29,11 @@
     <Border Background="{DynamicResource BrushPanel}"
             BorderBrush="{DynamicResource BrushBorder}"
             BorderThickness="1"
-            CornerRadius="10"
+            CornerRadius="{DynamicResource NurRadiusControl}"
             Padding="16">
       <TextBlock x:Name="ReceiptText"
                  FontFamily="Cascadia Mono,Consolas"
-                 FontSize="14"
+                 FontSize="{DynamicResource NurFontBody}"
                  Foreground="{DynamicResource BrushText}"
                  TextWrapping="Wrap"/>
     </Border>

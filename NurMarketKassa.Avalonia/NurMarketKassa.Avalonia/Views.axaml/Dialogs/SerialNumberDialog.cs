@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -97,7 +98,7 @@ public sealed class SerialNumberDialog : Window
             body.Children.Add(box);
         }
 
-        _error = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false, Name = "SerialError" };
+        _error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false, Name = "SerialError" };
         Use(_error, TextBlock.ForegroundProperty, "BrushDanger");
         body.Children.Add(_error);
 

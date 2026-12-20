@@ -163,6 +163,80 @@ public sealed class StrictModeCheckoutTests : IDisposable
         sent["sold_at"].Should().NotBeNull();
     }
 
+    // 2026-12-18 (аудит 18.12): досылка из очереди не шлёт expected_total — иначе сменившаяся на сайте цена даёт 409 total_mismatch, и чек с взятыми деньгами уходит «на проверку».
+    [Fact]
+    public async Task Replay_DoesNotSendExpectedTotal_ReceiptGoesThrough_WhileOnlineBodyKeepsIt()
+    {
+        ServerCapabilities.SetFeaturesForTests(ServerCapabilities.PosQuote); // с этим признаком онлайн-тело несёт expected_total
+        var name = NewName("strict-replay-total");
+        var cart = CartJson([(name, 3, 10, 0)]);
+        var online = QuickCheckoutBody.TryBuild(cart, "cash", "30.00", null, null, _shiftId, null, false, null, false, out _)!;
+        online["expected_total"]!.ToString().Should().Be("30.00", "онлайн-оплата сверяется с сервером как раньше");
+
+        // сервер «поменял цену»: на любой запрос с expected_total отвечает 409, без него — проводит по 35
+        var bodies = Checkout(body => body.Contains("expected_total", StringComparison.Ordinal)
+            ? (409, "{\"code\":\"total_mismatch\",\"detail\":\"Сумма изменилась\",\"expected_total\":\"30.00\",\"server_total\":\"35.00\"}")
+            : (200, Ok(35)));
+        var id = await QueueAsync(name, 3);
+
+        await ReplayAsync();
+
+        bodies.Should().NotBeEmpty();
+        bodies.Should().OnlyContain(b => !b.Contains("expected_total", StringComparison.Ordinal), "досылка expected_total не шлёт");
+        var sent = (JsonObject)JsonNode.Parse(bodies[0])!;
+        sent["offline"]!.GetValue<bool>().Should().BeTrue();
+        Done(id).Should().BeTrue("чек проведён по итогу сервера, а не ушёл в «Требует проверки»");
+        OfflinePendingSalesStore.TryGetById(id)?.ReviewNeeded.Should().NotBe(true);
+    }
+
+    [Fact]
+    public void ReplayBody_HasNoExpectedTotal_AndLocalTotalIsWhatTheCashierTook()
+    {
+        ServerCapabilities.SetFeaturesForTests(ServerCapabilities.PosQuote);
+        var entry = new OfflineSaleEntry { CartJson = CartJson([(NewName("strict-replay-body"), 2, 50, 0)]), PaymentMethod = "cash", CashReceived = "100.00", CreatedAt = DateTimeOffset.Now.AddMinutes(-20) };
+
+        var body = SyncService.BuildQuickReplayBody(entry)!;
+
+        body.ContainsKey("expected_total").Should().BeFalse();
+        body["offline"]!.GetValue<bool>().Should().BeTrue();
+        QuickCheckoutBody.LocalTotal(body).Should().Be(100d, "итог кассы считается по самому телу и без expected_total");
+    }
+
+    [Theory]
+    [InlineData("{\"id\":\"s1\",\"total\":\"35.00\"}", 30d, true)]
+    [InlineData("{\"id\":\"s1\",\"total\":\"30.00\"}", 30d, false)]
+    [InlineData("{\"id\":\"s1\",\"total\":\"30.01\"}", 30d, false)]
+    [InlineData("{\"sale\":{\"id\":\"s1\",\"total\":30.5}}", 30d, true)]
+    [InlineData("{\"id\":\"s1\"}", 30d, false)]
+    public void TotalDifference_IsReportedOnlyWhenServerTotalDiffers(string response, double sent, bool expected)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(response);
+
+        var note = CheckoutWarnings.TotalDifferenceNote("e1", "s1", CheckoutWarnings.ServerTotal(doc.RootElement), sent);
+
+        (note is not null).Should().Be(expected);
+        if (expected)
+            note.Should().Contain("итог сервера").And.Contain("итог кассы");
+    }
+
+    // 2026-12-18 (ответ сервера 18.12): 201 + warnings[total_mismatch {expected, server}] — цифры сервера приоритетнее локального расчёта кассы.
+    [Theory]
+    [InlineData("{\"id\":\"s1\",\"total\":\"30.00\",\"warnings\":[{\"code\":\"total_mismatch\",\"expected\":\"100.00\",\"server\":\"105.50\"}]}", 30d, true, "105.50", "100.00")]
+    [InlineData("{\"id\":\"s1\",\"warnings\":[{\"code\":\"total_mismatch\",\"expected\":100,\"server\":95}]}", null, true, "95.00", "100.00")]
+    [InlineData("{\"id\":\"s1\",\"total\":\"30.00\",\"warnings\":[{\"code\":\"total_mismatch\",\"expected\":\"30.00\",\"server\":\"30.00\"}]}", 30d, false, "", "")]
+    [InlineData("{\"id\":\"s1\",\"total\":\"35.00\",\"warnings\":[{\"code\":\"below_cost\",\"index\":0}]}", 30d, true, "35.00", "30.00")]
+    [InlineData("{\"id\":\"s1\",\"warnings\":[{\"code\":\"total_mismatch\"}]}", null, false, "", "")]
+    public void ReplayTotalMismatchWarning_TakesServerFiguresOverLocalOnes(string response, double? sent, bool expectNote, string server, string cash)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(response);
+
+        var note = CheckoutWarnings.ReplayDifferenceNote("e1", "s1", doc.RootElement, sent);
+
+        (note is not null).Should().Be(expectNote);
+        if (expectNote)
+            note.Should().Contain("итог сервера " + server).And.Contain("итог кассы " + cash);
+    }
+
     // ------------------------------------------------------------------ 2. «Расход» и negative_price
 
     [Theory]

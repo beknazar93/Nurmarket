@@ -45,7 +45,7 @@ public static partial class MarketplaceExtras
                 "Numarayla arama iki karakterden başlar: 1–9 arası PLU için başına sıfır koyun («05»)",
                 "Raqam bo'yicha qidiruv ikki belgidan boshlanadi: 1 dan 9 gacha PLU uchun nol bilan yozing («05»)"),
         ],
-        Related = ["module:fractional_qty", "module:scales_labels", "module:carcass_yield", "module:quick_items"], // 2026-12-01: вместо «Весы» — карточки «Весы» нет в каталоге режима кассира, блок «Похожие» терял место
+        Related = ["module:fractional_qty", "module:scales_labels", "module:quick_items"], // 2026-12-01: вместо «Весы» — карточки «Весы» нет в каталоге режима кассира, блок «Похожие» терял место
         Inside =
         [
             T("Бейдж «PLU 12» рядом с фото и названием, акцентным цветом; на плитке «Классики» он стоит на месте значка «Весовой»",

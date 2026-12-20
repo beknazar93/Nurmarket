@@ -17,6 +17,21 @@ public static class ModuleIds
     /// <summary>2026-11-26 («Выход мяса при приходе», просьба владельца для мясных магазинов): сервер этот модуль пока не знает — касса включает его локально (UserPreferences.CarcassYieldEnabled), см. CarcassYieldFeature.</summary>
     public const string CarcassYield = "carcass_yield";
 
+    /// <summary>2026-12-18 (ТЗ «ИИ-контроль кассы», решение владельца: платный модуль, цена только с сервера): предлагаемый код модуля. Пока сервер его не знает, карточка Маркетплейса — «Цена уточняется», модуль не включается;
+    /// заведёт сервер — карточку соберёт общий MarketplaceModules.Append (цена, «Включить»), а доступ даёт <see cref="AiCashControlFeature.IsAvailable"/>.</summary>
+    public const string AiCashControl = "ai_cash_control";
+
+    /// <summary>2026-12-19 (ТЗ «ИИ-закупщик», этап 1): платный модуль «ИИ-закупщик» — предлагаемый код (ТЗ п. 6, вопрос 9 Умару). Цена только серверная; пока сервер модуль не знает — «Цена уточняется», окно объясняет, что нужно подключить.</summary>
+    public const string AiProcurement = "ai_procurement";
+
+    /// <summary>2026-12-19 (ответ Умара 18–19.12): модуль Маркетплейса «Учёт мяса по тушам» — у компании включены туши и партии (api/main/carcasses/); выключен — эндпоинты туш отвечают 403 carcasses_disabled.
+    /// Кнопка «Туша…» в строке чека (выбор туши для списания, carcass_id в pos/checkout) показывается только при включённом модуле, см. ServerCarcasses.</summary>
+    public const string Carcasses = "carcasses";
+
+    /// <summary>2026-12-20 (ТЗ «Мясной отдел», решение владельца 20.12): платный модуль Маркетплейса «Мясной отдел» — наборы («для плова»), кнопки суммы при взвешивании, полоса «Окупаемость» над каталогом, отчёт «Мясо» у владельца.
+    /// Цена только серверная; пока сервер модуль не знает — «Цена уточняется». Доступ даёт <see cref="MeatCounterFeature.IsAvailable"/>.</summary>
+    public const string MeatCounter = "meat_counter";
+
     /// <summary>2026-11-28 («PLU весовых товаров в каталоге», просьба владельца): сервер этот модуль пока не знает — касса включает его локально (UserPreferences.PluCatalogEnabled, бесплатно, по умолчанию выключен), см. PluCatalogFeature.</summary>
     public const string PluCatalog = "plu_catalog";
 

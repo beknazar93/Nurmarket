@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -22,7 +23,7 @@ public sealed partial class PromotionsWindow
         private readonly TextBox _search;
         private readonly StackPanel _results = new() { Spacing = 4 };
         private readonly WrapPanel _chosen = new() { Orientation = Orientation.Horizontal };
-        private readonly TextBlock _note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         private int _gen;
 
         public StackPanel View { get; } = new() { Spacing = 6 };
@@ -85,10 +86,10 @@ public sealed partial class PromotionsWindow
         private Control ResultRow(PromotionProduct p)
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-            var name = new TextBlock
+            var name = new ThemedText("NurFontBody")
             {
                 Text = p.Name + (p.Price is > 0 ? " · " + PromotionText.Money(p.Price.Value) : ""),
-                FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
             };
             _w.Use(name, TextBlock.ForegroundProperty, "BrushText");
             row.Children.Add(name);
@@ -123,7 +124,7 @@ public sealed partial class PromotionsWindow
             foreach (var id in _ids)
             {
                 var pid = id;
-                var label = new TextBlock { Text = _w.ProductName(id) + "  ✕", FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+                var label = new ThemedText("NurFontBody") { Text = _w.ProductName(id) + "  ✕", TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
                 var chip = UiKit.Chip(_w, "", false);
                 chip.Content = label;
                 chip.MaxWidth = 340;
@@ -147,7 +148,7 @@ public sealed partial class PromotionsWindow
         private readonly bool _tree;
         private readonly TextBox _filter;
         private readonly StackPanel _items = new() { Spacing = 0 };
-        private readonly TextBlock _note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
         private readonly List<(CheckBox Box, string Name)> _boxes = new();
 
         public StackPanel View { get; } = new() { Spacing = 6 };
@@ -207,7 +208,7 @@ public sealed partial class PromotionsWindow
                 var box = new CheckBox
                 {
                     IsChecked = _selected.Contains(id), MinHeight = 36, Margin = new Thickness(depth * 22, 0, 0, 0),
-                    Content = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
+                    Content = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
                 };
                 AutomationProperties.SetName(box, text);
                 box.IsCheckedChanged += (_, _) =>

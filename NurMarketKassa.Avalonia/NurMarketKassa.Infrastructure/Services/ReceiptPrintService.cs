@@ -59,8 +59,11 @@ public static class ReceiptPrintService
     /// сохранённых настроек — нужны кнопке проверки, чтобы перебрать оба контакта и только что
     /// введённый порт, ничего предварительно не сохраняя.
     /// Бросает исключение — вызывается из настроек, где кассиру надо показать причину.</summary>
-    public static void OpenCashDrawer(int? pinOverride = null, string? portOverride = null) =>
+    public static void OpenCashDrawer(int? pinOverride = null, string? portOverride = null)
+    {
         OpenCashDrawer(pinOverride, portOverride, afterSale: false);
+        FraudMonitor.OnDrawerNoSale(); // 2026-12-18: ящик открыт не продажей — для правила «ящик без продажи» модуля «ИИ-контроль кассы» (сама проверяет, подключён ли модуль)
+    }
 
     /// <param name="afterSale">2026-10-11, владелец: «ящик открывает один раз и больше не открывает, проблема с принтером тоже».
     /// После продажи принтер может ещё печатать чек: ESC @ (сброс) очищает буфер печати — хвост чека пропадал, а импульс ящика

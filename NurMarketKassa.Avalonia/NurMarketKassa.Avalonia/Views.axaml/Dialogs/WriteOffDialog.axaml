@@ -49,7 +49,7 @@
                 <WrapPanel x:Name="CartItemsPanel"/>
             </StackPanel>
 
-            <TextBox x:Name="SearchBox" Height="44" Padding="12,9" FontSize="14" CornerRadius="10"
+            <TextBox x:Name="SearchBox" Height="44" Padding="12,9" FontSize="{DynamicResource NurFontBody}" CornerRadius="{DynamicResource NurRadiusControl}"
                      VerticalContentAlignment="Center"
                      Text="{Binding WriteOffSearchText, Mode=TwoWay}"
                      KeyDown="SearchBox_KeyDown"/>
@@ -68,7 +68,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Border Padding="12,10" CornerRadius="10" Background="{DynamicResource BrushPanelSoft}"
+            <Border Padding="12,10" CornerRadius="{DynamicResource NurRadiusControl}" Background="{DynamicResource BrushPanelSoft}"
                     BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                 <!-- 2026-11-27 (жалоба владельца: «после добавления товара по ошибке нельзя удалить и очистить»): «✕» справа убирает выбранный товар
                      (44 px; недоступна, пока товара нет; Del вне полей — то же). -->
@@ -83,18 +83,18 @@
                             AutomationProperties.AutomationId="writeoff-dialog-clear"
                             Width="44" Height="44" MinWidth="44" Margin="10,0,0,0" Padding="0"
                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                            VerticalAlignment="Center" Content="✕" FontSize="16"
+                            VerticalAlignment="Center" Content="✕" FontSize="{DynamicResource NurFontSubtitle}"
                             Click="ClearSelected_Click"/>
                 </Grid>
             </Border>
 
             <Grid ColumnDefinitions="*,Auto">
-                <TextBlock x:Name="QtyLabel" FontSize="14" FontWeight="Medium" VerticalAlignment="Center"
+                <TextBlock x:Name="QtyLabel" FontSize="{DynamicResource NurFontBody}" FontWeight="Medium" VerticalAlignment="Center"
                            Foreground="{DynamicResource BrushText}" TextWrapping="Wrap" Margin="0,0,10,0"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                     <Button Classes="pick" Width="44" Height="44" Margin="0" Padding="0" HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center" Content="−" FontSize="18" Click="Minus_Click"/>
-                    <TextBox x:Name="QtyBox" Classes="numField" Width="90" Height="44" FontSize="15" CornerRadius="8"
+                    <TextBox x:Name="QtyBox" Classes="numField" Width="90" Height="44" FontSize="15" CornerRadius="{DynamicResource NurRadiusItem}"
                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Text="1"/>
                     <Button Classes="pick" Width="44" Height="44" Margin="0" Padding="0" HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center" Content="+" FontSize="18" Click="Plus_Click"/>

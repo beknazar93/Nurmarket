@@ -131,11 +131,11 @@
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <Border Width="46" Height="46" CornerRadius="23" Margin="0,0,12,0" VerticalAlignment="Top"
                         Background="{DynamicResource BrushAccentSoft}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1">
-                    <TextBlock x:Name="BrandBadgeText" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
+                    <TextBlock x:Name="BrandBadgeText" FontSize="{DynamicResource NurFontBody}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock x:Name="BrandNameText" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="BrandNameText" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
                     <TextBlock x:Name="BrandAddressText" FontSize="13" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
                     <TextBlock x:Name="ConnectionStateText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                     <TextBlock x:Name="SubtitleText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}" Margin="0,2,0,0"/>
@@ -272,7 +272,7 @@
                 </DataGrid>
 
                 <TextBlock x:Name="EmptyText" IsVisible="False" Text="{DynamicResource scalesPlu.empty}"
-                           Foreground="{DynamicResource BrushTextSoft}" FontSize="14"
+                           Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontBody}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
         </Border>
@@ -313,7 +313,7 @@
                     <TextBlock x:Name="StatusText" FontSize="13" TextWrapping="Wrap"
                                Foreground="{DynamicResource BrushText}"/>
                     <!-- 2026-11-13: плашка после записи типа штрихкода в карточки Rongta (проверка на весах / запасной путь, если весы не ответили). -->
-                    <Border x:Name="RongtaCheckBanner" IsVisible="False" CornerRadius="8" Padding="10,6" BorderThickness="1"
+                    <Border x:Name="RongtaCheckBanner" IsVisible="False" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,6" BorderThickness="1"
                             Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}">
                         <TextBlock x:Name="RongtaCheckText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
                     </Border>

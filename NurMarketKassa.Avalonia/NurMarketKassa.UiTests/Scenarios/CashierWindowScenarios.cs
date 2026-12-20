@@ -171,6 +171,8 @@ public sealed class CashierWindowScenarios : IDisposable
 
         var (confirmed, request, vm) = await PayInDialogAsync(cartJson, (dialog, v) =>
         {
+            // 2026-12-18 (волна 2 аудита): «В долг» под кнопкой «Ещё». 2026-12-19: клиент выбран заранее — ряд «Ещё» уже раскрыт сам, кнопку не нажимаем (повторное нажатие его свернуло бы).
+            UiDrive.Find<RadioButton>(dialog, "PayDebtOption").IsEffectivelyVisible.Should().BeTrue("клиент выбран — «В долг» на виду без «Ещё»");
             UiDrive.Click(dialog, UiDrive.Find<RadioButton>(dialog, "PayDebtOption"));
             v.IsDebtMode.Should().BeTrue();
             v.DebtDueDate.Should().NotBeNull("срок по умолчанию — 14 дней");

@@ -461,7 +461,8 @@ class SalaryPayoutService {
   Future<String?> savedCashboxId() async {
     try {
       return await settings.get(_boxKey);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'salary_payout: savedCashboxId: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       return null;
     }
   }
@@ -469,7 +470,9 @@ class SalaryPayoutService {
   Future<void> rememberCashbox(PayoutCashbox b) async {
     try {
       await settings.set(_boxKey, b.id);
-    } catch (_) {}
+    } catch (e) {
+      Audit.log('error', 'salary_payout: rememberCashbox: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
+    }
   }
 
   /// Касса для выплаты без выбора человеком (голос): по умолчанию как на ПК; null — подходящей нет.
@@ -492,7 +495,9 @@ class SalaryPayoutService {
     try {
       final stored = await settings.get(_catKey);
       if (stored != null && stored.isNotEmpty) return _catMem = stored;
-    } catch (_) {}
+    } catch (e) {
+      Audit.log('error', 'salary_payout: categoryId: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
+    }
     if (!create && _noCatUntil != null && now().isBefore(_noCatUntil!)) return null;
     final rows = <Map<String, dynamic>>[];
     try {
@@ -538,7 +543,9 @@ class SalaryPayoutService {
       _noCatUntil = null;
       try {
         await settings.set(_catKey, found);
-      } catch (_) {}
+      } catch (e) {
+        Audit.log('error', 'salary_payout: categoryId: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
+      }
     } else if (!create) {
       _noCatUntil = now().add(const Duration(minutes: 10));
     }
@@ -549,7 +556,9 @@ class SalaryPayoutService {
     _catMem = null;
     try {
       await settings.set(_catKey, '');
-    } catch (_) {}
+    } catch (e) {
+      Audit.log('error', 'salary_payout: _forgetCategory: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
+    }
   }
 
   // ---- выплата

@@ -49,6 +49,10 @@ public sealed partial class PosCheckoutService
     /// не доказывает «ничего не создано» (повтор мог прийти после проведённой продажи), поэтому ему не верим — см. TryQuickCheckoutAsync.</summary>
     private string? _quickKeyMaybeSent;
 
+    /// <summary>2026-12-19: сервер отказал по выбранной туше (carcass_not_found / carcass_conflict) на первую отправку ключа — касса ушла на старый путь без carcass_id (FIFO).
+    /// Текст-тост для кассира; кладётся в результат оплаты (<see cref="PosCheckoutResult.ServerWarningNote"/>) в FinishOnlineCheckoutAsync. Сбрасывается в начале каждой оплаты.</summary>
+    private string? _quickCarcassFallbackNote;
+
     /// <summary>2026-10-29: жетон чека, для которого выдан ключ. Другой чек с тем же составом (следующий покупатель «в долг») получает новый ключ,
     /// иначе сервер вернул бы ему продажу прошлого покупателя как повтор.</summary>
     private string? _quickKeyCheckToken;
@@ -89,6 +93,7 @@ public sealed partial class PosCheckoutService
         TimeSpan answerBudget)
     {
         _quickShiftRefusal = null; // 2026-12-17: данные «смена закрыта» от прошлой оплаты не переносятся
+        _quickCarcassFallbackNote = null; // 2026-12-19: тост «туша не найдена» — только для этой оплаты
         if (!UserPreferences.Instance.QuickCheckoutEnabled
             || OfflineModeHelper.SellLocally
             || _salesApi is not IPosQuickCheckoutApi quickApi
@@ -299,6 +304,24 @@ public sealed partial class PosCheckoutService
                 PosLogger.Log($"PROMO_V2: сервер отклонил чек (409 total_mismatch) за {sw.ElapsedMilliseconds} мс — продажа не проведена. {ex.Payload?.GetRawText()}", "WARNING");
                 return PosCheckoutResult.TotalMismatchFailure(PosQuoteService.MismatchText(ex.Payload!.Value, cartJson), ex.Payload?.Clone());
             }
+            // 2026-12-19 (аудит 19.12): carcass_not_found / carcass_conflict — выбранной туши уже нет или она занята. Верим отказу только на ПЕРВУЮ отправку ключа (как price_changed): продажи нет (иначе пришёл бы 200-повтор),
+            // поэтому уходим на старый путь БЕЗ carcass_id — сервер спишет по FIFO — и показываем кассиру тост. 409 carcass_conflict без этой ветки считался бы «временным» и крутился бы тем же ключом.
+            // Ключ уже мог уйти (повтор/неясный исход) — сюда не попадаем: чек остаётся с тем же ключом и телом, в очереди его разберёт досылка (на проверку, без повторной продажи с другим телом).
+            catch (ApiException ex) when (priceRefusalIsFinal && ServerCarcasses.IsRefusal(ex))
+            {
+                ForgetQuickKey();
+                ClearInFlight(key);
+                ServerCarcasses.Invalidate();
+                if (HasServerCoupon)
+                {
+                    PosLogger.Log($"PAY quick: сервер отказал по туше ({ex.StatusCode}) при купоне в чеке — продажа не проведена, на старый путь со скидкой не уходим. {DescribeQuickError(ex)}", "WARNING");
+                    return FailedFor(ex);
+                }
+
+                _quickCarcassFallbackNote = ServerCarcasses.FallbackToast();
+                PosLogger.Log($"PAY quick: сервер отказал по туше ({ex.StatusCode}) — продажи нет, старый путь без carcass_id (по FIFO), кассиру тост. {DescribeQuickError(ex)}", "PAYMENT");
+                return null;
+            }
             catch (ApiException ex) when (BelowCostGuard.IsServerDenial(ex))
             {
                 // 2026-11-13 (сервер bc1112): скидка ниже закупки без права can_sell_below_cost — отказ ДО записи продажи (даже на повтор ключа: проведённая продажа вернулась бы 200).
@@ -420,6 +443,10 @@ public sealed partial class PosCheckoutService
                 // не создано: при уже проведённом ключе сервер ответил бы 200-повтором.
                 ForgetQuickKey();
                 ClearInFlight(key); // 2026-10-29 (В-1): исход определён — отказ по существу
+                // 2026-12-19: carcass_not_found / carcass_conflict — выбранной туши уже нет или она не подходит: продажу это не блокирует (старый путь ниже идёт без carcass_id, сервер спишет по FIFO),
+                // список туш перечитается при следующем показе строки.
+                if (ServerCarcasses.IsRefusal(ex))
+                    ServerCarcasses.Invalidate();
                 _quickShiftRefusal = ShiftRefusal.LastShiftOf(ex); // 2026-12-17: сервер сказал, когда и почему закрыта смена — старый путь отказывает так же, данные понадобятся окну кассы
                 // 2026-12-10 (аудит 10.12, дыра 1): в чеке серверный купон (promo_code), отказ не про купон (отказ про купон разобран выше) — старый путь потерял бы promo_code и провёл бы скидку
                 // как ручную. Продажу не проводим: кассиру — понятный текст, купон остаётся.
@@ -636,6 +663,9 @@ public sealed partial class PosCheckoutService
             PosLogger.Log($"PAY quick: предупреждения сервера: {CheckoutWarnings.Describe(serverWarnings)}.", "PAYMENT");
             if (CheckoutWarnings.Has(serverWarnings, CheckoutWarnings.LinesMerged))
                 finished.ServerWarningNote = ServerErrorCodes.LinesMergedToast();
+            // 2026-12-19 (ответ Умара 18–19.12, «Учёт мяса по тушам»): на выбранной туше не хватило — строка целиком ушла по FIFO. Продажа проведена; ненавязчивая подсказка кассиру (тост) и журнал выше.
+            if (CheckoutWarnings.CarcassFallbackNote(serverWarnings) is { } carcassNote)
+                finished.ServerWarningNote = string.IsNullOrWhiteSpace(finished.ServerWarningNote) ? carcassNote : finished.ServerWarningNote + " " + carcassNote;
         }
         return finished;
     }

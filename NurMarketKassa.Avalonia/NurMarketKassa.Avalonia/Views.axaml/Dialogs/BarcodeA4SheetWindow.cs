@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -197,9 +198,9 @@ public sealed class BarcodeA4SheetWindow : Window
         _frameColor.Items.Add(T("Серая", "Боз", "Grey", "Gri", "Kulrang"));
         _frameColor.SelectedIndex = _o.FrameGray ? 1 : 0;
 
-        _summary = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        _summary = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
         Use(_summary, TextBlock.ForegroundProperty, "BrushTextSoft");
-        _warning = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        _warning = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Use(_warning, TextBlock.ForegroundProperty, "BrushWarning");
         _printerCombo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = T("Выбрать принтер…", "Принтерди тандоо…", "Choose a printer…", "Yazıcı seç…", "Printerni tanlash…") };
 
@@ -231,7 +232,7 @@ public sealed class BarcodeA4SheetWindow : Window
         left.Children.Add(Panel(_frameDashed));
 
         var posHeader = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var posTitle = new TextBlock { Text = T("Копии по позициям", "Позициялар боюнча көчүрмөлөр", "Copies by item", "Kalemlere göre kopyalar", "Pozitsiyalar bo'yicha nusxalar"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var posTitle = new ThemedText("NurFontCaption") { Text = T("Копии по позициям", "Позициялар боюнча көчүрмөлөр", "Copies by item", "Kalemlere göre kopyalar", "Pozitsiyalar bo'yicha nusxalar"), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         Use(posTitle, TextBlock.ForegroundProperty, "BrushTextSoft");
         posHeader.Children.Add(posTitle);
         Grid.SetColumn(_resetButton, 1);
@@ -276,7 +277,7 @@ public sealed class BarcodeA4SheetWindow : Window
         Grid.SetColumn(rightCard, 2);
         body.Children.Add(rightCard);
 
-        _status = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420 };
+        _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420 };
         Use(_status, TextBlock.ForegroundProperty, "BrushTextSoft");
         var cancel = new Button { IsCancel = true, MinWidth = 110, Content = T("Отмена", "Жок", "Cancel", "İptal", "Bekor qilish") };
         cancel.Classes.Add("modal-cancel");
@@ -670,7 +671,7 @@ public sealed class BarcodeA4SheetWindow : Window
 
     private StackPanel Field(string caption, Control control)
     {
-        var label = new TextBlock { Text = caption, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var label = new ThemedText("NurFontCaption") { Text = caption, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Use(label, TextBlock.ForegroundProperty, "BrushTextSoft");
         return new StackPanel { Spacing = 3, Children = { label, control } };
     }
@@ -700,7 +701,7 @@ public sealed class BarcodeA4SheetWindow : Window
 
     private Control BuildRow(Row row)
     {
-        var name = new TextBlock { Text = row.Item.Product.Title, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var name = new ThemedText("NurFontCaption") { Text = row.Item.Product.Title, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         ToolTip.SetTip(name, row.Item.Product.Title);
         var box = Num(1, 99, row.Copies ?? GlobalCopies, 100);

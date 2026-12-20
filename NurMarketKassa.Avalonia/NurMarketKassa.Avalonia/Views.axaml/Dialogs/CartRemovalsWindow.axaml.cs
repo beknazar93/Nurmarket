@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -105,9 +106,9 @@ public partial class CartRemovalsWindow : Window
         foreach (var record in rows.Take(MaxRows))
             RowsPanel.Children.Add(BuildRecordRow(record));
         if (rows.Count > MaxRows)
-            RowsPanel.Children.Add(Themed(new TextBlock
+            RowsPanel.Children.Add(Themed(new ThemedText("NurFontCaption")
             {
-                Margin = new Thickness(12, 10), FontSize = 12.5,
+                Margin = new Thickness(12, 10), 
                 Text = Tr.T($"Показаны последние {MaxRows} из {rows.Count}.", $"Акыркы {MaxRows} / {rows.Count} көрсөтүлдү.",
                     $"Showing the latest {MaxRows} of {rows.Count}.", $"Son {MaxRows} / {rows.Count} gösteriliyor.",
                     $"Oxirgi {MaxRows} / {rows.Count} ko'rsatildi."),

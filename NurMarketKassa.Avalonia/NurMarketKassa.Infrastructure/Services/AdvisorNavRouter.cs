@@ -170,6 +170,12 @@ public static class AdvisorNavRouter
         S("restock", "restock", "Пополнение и сроки", "Толуктоо жана мөөнөттөр", "Restock & expiry", "Stok yenileme ve SKT", "To'ldirish va muddatlar",
             "пополнение|пополнения|пополнить|пополнение и сроки|сроки|срок|толуктоо|толуктоо жана мөөнөттөр|мөөнөттөр|мөөнөт|restock|replenish|replenishment|restock and expiry|stok yenileme|yenileme|skt|toldirish|toldirish va muddatlar|muddatlar"),
         Purchases, PurOrders, PurReceive,
+        // 2026-12-20: «ИИ-закупщик» (ProcurementWindow, пункт меню владельца "procurement") — без записи тест Every_owner_menu_item_is_in_the_advisor_registry красный.
+        S("procurement", "procurement", "ИИ-закупщик", "ИИ-сатып алуучу", "AI buyer", "Yapay zekâ satın almacı", "AI xaridor",
+            "закупщик|ии закупщик|ии-закупщик|умный заказ|автозаказ|что заказать|план закупки|сатып алуучу|ai buyer|ai procurement|procurement|procurement planner|satin almaci|yapay zeka satin almaci|xaridor|ai xaridor"),
+        // 2026-12-20: «Мясной отдел» (MeatCounterWindow, пункт меню владельца "meatcounter") — платный модуль meat_counter.
+        S("meatcounter", "meatcounter", "Мясной отдел", "Эт бөлүмү", "Meat counter", "Et reyonu", "Go'sht bo'limi",
+            "мясной отдел|мясо|мясо отчет|отчет по мясу|туши отчет|разделка туши|эт бөлүмү|эт|meat counter|meat department|meat report|et reyonu|et|go'sht bo'limi|go'sht|gosht bolimi"),
         S("suppliers", "suppliers", "Поставщики", "Жеткирүүчүлөр", "Suppliers", "Tedarikçiler", "Yetkazib beruvchilar",
             "поставщики|поставщик|поставщиков|поставщику|жеткируучулор|жеткируучу|suppliers|supplier|vendors|tedarikciler|tedarikci|yetkazib beruvchilar|yetkazib beruvchi|taminotchilar"),
         S("supplierreturns", "supplierreturns", "Возвраты поставщикам", "Жеткирүүчүлөргө кайтаруулар", "Returns to suppliers", "Tedarikçiye iadeler", "Yetkazib beruvchilarga qaytarishlar",
@@ -203,6 +209,8 @@ public static class AdvisorNavRouter
             "кассиры и часы|отчет по кассирам|кассиры|продажи по часам|по дням недели|кассирлер жана сааттар|cashiers and hours|cashiers report|kasiyerler ve saatler|kassirlar va soatlar"),
         S("losssales", "losssales", "Продажи в убыток", "Зыян менен сатуулар", "Sales at a loss", "Zararına satışlar", "Zarariga sotuvlar",
             "продажи в убыток|убыток|убытки|убыточные продажи|продаю в минус|зыян менен сатуулар|зыян|sales at a loss|loss sales|selling at a loss|zararina satislar|zararina satis|zarar|zarariga sotuvlar|zarar"),
+        S("cashcontrol", "cashcontrol", "Контроль кассы", "Касса көзөмөлү", "Cash control", "Kasa kontrolü", "Kassa nazorati", // 2026-12-18: платный модуль «ИИ-контроль кассы»
+            "контроль кассы|ии контроль кассы|светофор по кассирам|подозрительные кассиры|касса көзөмөлү|cash control|ai cash control|kasa kontrolü|kassa nazorati"),
         S("discountreport", "discountreport", "Отчёт по скидкам", "Арзандатуулар отчёту", "Discount report", "İndirim raporu", "Chegirmalar hisoboti", // 2026-12-05
             "отчет по скидкам|отчет скидок|все скидки|скидки|арзандатуулар отчету|арзандатуулар|discount report|discounts report|discounts|indirim raporu|indirimler|chegirmalar hisoboti|chegirmalar"),
         S("fiscalreport", "fiscalreport", "Продажи без фискального чека", "Фискалдык чексиз сатуулар", "Sales without a fiscal receipt", "Mali fişsiz satışlar", "Fiskal chekisiz sotuvlar",

@@ -10,7 +10,7 @@
        / Итого» и QR оплаты. -->
   <Grid Margin="16" RowDefinitions="Auto,*">
     <!-- Строка с названием -->
-    <Border Grid.Row="0" CornerRadius="8" Padding="20,12" Margin="0,0,0,12"
+    <Border Grid.Row="0" CornerRadius="{DynamicResource NurRadiusItem}" Padding="20,12" Margin="0,0,0,12"
             Background="{DynamicResource CustomerDisplayStripBrush}" BorderBrush="{DynamicResource CustomerDisplayStripBorderBrush}"
             BorderThickness="1">
       <Grid ColumnDefinitions="*,Auto">
@@ -26,7 +26,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="0.6*" MinWidth="250" MaxWidth="360"/></Grid.ColumnDefinitions>
       <Grid Grid.Column="0" RowDefinitions="Auto,*">
         <!-- Активная строка: последний пробитый товар -->
-        <Border Grid.Row="0" CornerRadius="8" Padding="20,16" Margin="0,0,0,12" IsVisible="{Binding HasLastLine}"
+        <Border Grid.Row="0" CornerRadius="{DynamicResource NurRadiusItem}" Padding="20,16" Margin="0,0,0,12" IsVisible="{Binding HasLastLine}"
                 Background="{DynamicResource CustomerDisplaySuccessSoftBrush}" BorderBrush="{DynamicResource CustomerDisplaySuccessBrush}"
                 BorderThickness="1">
           <Grid ColumnDefinitions="*,Auto">
@@ -44,7 +44,7 @@
         </Border>
 
         <!-- Таблица -->
-        <Border Grid.Row="1" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource CustomerDisplaySurfaceBrush}"
+        <Border Grid.Row="1" CornerRadius="{DynamicResource NurRadiusItem}" ClipToBounds="True" Background="{DynamicResource CustomerDisplaySurfaceBrush}"
                 BorderBrush="{DynamicResource CustomerDisplayBorderBrush}" BorderThickness="1">
           <!-- Столбцы цена / кол-во / сумма — по самому широкому значению (SharedSizeGroup). -->
           <Grid RowDefinitions="Auto,*" Grid.IsSharedSizeScope="True">
@@ -93,7 +93,7 @@
 
       <!-- Сводка -->
       <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
-        <Border CornerRadius="8" Padding="20,16" Background="{DynamicResource CustomerDisplaySurfaceBrush}"
+        <Border CornerRadius="{DynamicResource NurRadiusItem}" Padding="20,16" Background="{DynamicResource CustomerDisplaySurfaceBrush}"
                 BorderBrush="{DynamicResource CustomerDisplayBorderBrush}" BorderThickness="1">
           <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowSubtotals}">

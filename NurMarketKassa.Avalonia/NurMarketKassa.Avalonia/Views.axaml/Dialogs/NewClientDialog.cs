@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views;
 using NurMarketKassa.Services;
 
@@ -35,7 +36,7 @@ public sealed class NewClientDialog : Window
     /// <summary>Компания и ИНН (только при companyFields) — читает сохранение.</summary>
     public string Company => (_company?.Text ?? "").Trim();
     public string Inn => (_inn?.Text ?? "").Trim();
-    private readonly TextBlock _duplicate = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _duplicate = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _phoneWarn = new() { FontSize = 12, IsVisible = false };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly Border _errorBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), IsVisible = false };

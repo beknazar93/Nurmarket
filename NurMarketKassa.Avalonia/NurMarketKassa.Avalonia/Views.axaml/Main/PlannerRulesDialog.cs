@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -128,7 +129,7 @@ public sealed class PlannerRulesDialog : Window
 
     private TextBlock Soft(string text)
     {
-        var tb = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var tb = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         tb.Bind(TextBlock.ForegroundProperty, tb.GetResourceObservable("BrushTextSoft"));
         return tb;
     }
@@ -246,7 +247,7 @@ public sealed class AskPricesDialog : Window
 
     private TextBlock Soft(string text)
     {
-        var tb = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var tb = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         tb.Bind(TextBlock.ForegroundProperty, tb.GetResourceObservable("BrushTextSoft"));
         return tb;
     }

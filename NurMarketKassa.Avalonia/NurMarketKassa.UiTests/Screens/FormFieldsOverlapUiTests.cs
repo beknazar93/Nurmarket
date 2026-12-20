@@ -13,6 +13,8 @@ using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api; // 2026-11-21: ITariffApi/TariffQuote/TariffOrder в тестовых заглушках (сборка UiTests не проходила без этой строки)
 using NurMarketKassa.Services.Billing;
 using NurMarketKassa.UiTests.Harness;
+using Rongta.Editor;
+using Rongta.Scales;
 using Xunit;
 
 namespace NurMarketKassa.UiTests.Screens;
@@ -45,8 +47,12 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
 
     private IDisposable? _tariffModules; // 2026-11-26: реестр модулей и цены для «n-tariff-custom-modules» (статические CompanyModules / PublicModules) — возвращаются в Dispose
 
+    private RongtaSimulator? _rongtaSimulator; // 2026-12-19: учебные весы для окна «n-rongta-editor»
+
     public void Dispose()
     {
+        _rongtaSimulator?.Dispose();
+        Rongta.Editor.Loc.Translate = s => s;
         _tariffModules?.Dispose();
         ModalShell.WorkingAreaForTests = null;
         NurMarketKassa.Services.Hardware.HardwareCalcSettings.Use(null);
@@ -69,12 +75,14 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
         "n-invoice-editor-barcodes", "n-barcode-extras", "n-barcode-conflict", // 2026-11-20: штрихкоды в накладных
         "n-ai-variants-card", "n-ai-variants-bar", // 2026-11-20: вкусы одного товара при загрузке накладной через ИИ (блок вариантов и панель «Команда ИИ»)
         "n-bazaar-haggle", "n-bazaar-rates", // 2026-11-21 («Базар»): окно торга и окно курсов валют
+        "n-carcass-pick", // 2026-12-19 («Учёт мяса по тушам»): выбор туши для строки чека — «Авто (FIFO)» и список туш
         "n-catalog-filter", // 2026-11-21: окно «Фильтр» каталога кассы (без своего поиска, «Сбросить» с обводкой)
         "n-staff-timesheet", // 2026-11-21: табель сотрудников (раскладка под низкий экран)
         "n-supplier-return-edit", // 2026-11-21 (ответ Умара 21.11): правка возврата поставщику — «Добавить товар», причина и вид компенсации, добавленная строка
         "n-supplier-debt-pay", "n-supplier-debt-pay-part", "n-supplier-return-new", // 2026-11-26: оплата долга поставщику любой суммой; «Новый возврат поставщику» с долгом у поставщика
         "n-purchase-receive", // 2026-11-26 (ТОП-15 п. 4): страница «Приём товара» с новым полем «№ ЭСФ» под номером накладной
         "n-repair-form", "n-tradein-form", "n-repair-price-form", // 2026-11-26 (снимок владельца): формы «Ремонта и сервиса» — «Комплектация» вылезала за окно, «Срок, дней» — за низ (подробно — ServiceFormsFitUiTests)
+        "n-rongta-editor", // 2026-12-19: редактор весов Rongta (от Умара) в окне кассы — четыре страницы (Весы, Этикетка, Товары, Настройки) с подключёнными учебными весами
         "n-cashier-badge", // 2026-12-01 (1.18.0): «QR для входа» после выпуска — «Сохранить картинку», «Напечатать…», «Отправить…» рядом с QR
     ];
 
@@ -309,6 +317,15 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
                 TariffDraft.SetPack("ai", true, false);
                 return (new TariffCustomWindow(new TariffBuilderUiTests.BuilderTariffApi(), "Старт"), true);
             }
+            case "n-rongta-editor": // 2026-12-19: редактор весов Rongta; весы — учебные (RongtaSimulator на этом компьютере), копии и макеты — во временной папке
+            {
+                _rongtaSimulator = new RongtaSimulator();
+                _rongtaSimulator.Fill(Enumerable.Range(1, 60).Select(i => new RongtaItem { Name = i == 1 ? "Помидоры" : "Товар " + i, Lf = i, Code = i, Price = 100 + i % 50, ShelfLifeDays = i % 15 }).ToList());
+                var rongta = new RongtaEditorWindow(new RongtaEditorOptions { DataFolder = Path.Combine(_dir, "rongta") });
+                Rongta.Editor.Motion.ReduceMotion = () => true; // без анимаций: прозрачные на старте элементы не считаются видимыми
+                rongta.Editor.Hub.ConnectAsync(_rongtaSimulator.Address).GetAwaiter().GetResult(); // сеть внутри не требует потока экрана
+                return (rongta, true);
+            }
             case "n-staff-timesheet":
             {
                 Directory.CreateDirectory(_dir);
@@ -355,6 +372,9 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
                 return (InvoiceBarcodeUiTests.CreateConflictForLayout(), false);
             case "n-bazaar-haggle": // 2026-11-21 («Базар»): торг — «До 10 / 50 / 100» и «Договорились за …»
                 return (new BazaarHaggleDialog("Куртка зимняя, размер 52", 1247m), false);
+            case "n-carcass-pick": // 2026-12-19 («Учёт мяса по тушам»): 6 туш (длинные номера и остатки), одна уже выбрана
+                return (new CarcassPickDialog("Говядина мякоть охлаждённая первой категории, лопаточная часть",
+                    Enumerable.Range(1, 6).Select(i => new ServerCarcass("c" + i, "ПАРТИЯ-2026-12-" + (100 + i), new DateTime(2026, 12, i), 1234.567m * i, ["p"], true)).ToList(), "c2"), false);
             case "n-bazaar-rates": // 2026-11-21 («Базар»): курсы валют USD / RUB / CNY
                 return (new BazaarRatesDialog(), false);
             case "n-catalog-filter": // 2026-11-21: окно «Фильтр»: тип, категория, бренд, цена, «в наличии», «Сбросить / Отмена / Применить»
@@ -543,6 +563,9 @@ public sealed class FormFieldsOverlapUiTests : IDisposable
                 var c = tabs;
                 modes.Add((LayoutStabilityProbe.TabTitle(t), () => c.SelectedItem = t));
             }
+        if (w is RongtaEditorWindow rongta)
+            foreach (var page in new[] { 0, 1, 2, 3 })
+                modes.Add(("rongta: страница " + page, () => rongta.Editor.Open(page)));
         if (w is PosSettingsWindow ps)
             foreach (var tab in new[] { "screen", "scales", "print", "updates", "operations", "customization", "employees", "keys", "ai" })
                 modes.Add(("настройки: " + tab, () => ps.SelectNavTab(tab)));

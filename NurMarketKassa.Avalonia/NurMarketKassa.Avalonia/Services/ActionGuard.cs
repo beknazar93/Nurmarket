@@ -20,7 +20,7 @@ public static class ActionGuard
         try
         {
             var rules = AntiFraudSettingsStore.Current.Guard;
-            if (!ActionGuardPolicy.NeedsPin(action, value, rules) || IsSenior())
+            if (!ActionGuardPolicy.NeedsPin(action, value, rules, CurrentCashier()) || IsSenior()) // 2026-12-18: + PIN точечно для кассира
                 return true;
             needsPin = true;
 
@@ -81,6 +81,9 @@ public static class ActionGuard
             return false;
         }
     }
+
+    /// <summary>2026-12-18: кассир, который сейчас за кассой (имя как в журнале антифрода).</summary>
+    private static string? CurrentCashier() => !string.IsNullOrWhiteSpace(PosApp.CurrentUserDisplayName) ? PosApp.CurrentUserDisplayName : PosApp.CurrentUserId;
 
     /// <summary>2026-11-05 (ревью волн 0–3, В3): менять защиту (PIN старшего, подозрительные операции, режим просрочки, оповещения) может только владелец или администратор.
     /// Закрыто при неизвестности: нет службы прав — нельзя. Права только читаются через PermissionService; ключ --owner сам по себе прав не даёт.</summary>

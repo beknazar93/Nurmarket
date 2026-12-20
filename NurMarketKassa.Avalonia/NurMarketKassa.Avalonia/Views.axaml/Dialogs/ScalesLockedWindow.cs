@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -24,9 +25,9 @@ public sealed class ScalesLockedWindow : Window
         Title = title;
         SectionCards.AsModal(this, 540);
 
-        var body = new TextBlock { Text = ScalesGate.LockedBody(), TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 14 };
+        var body = new ThemedText("NurFontBody") { Text = ScalesGate.LockedBody(), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         body.Bind(TextBlock.ForegroundProperty, body.GetResourceObservable("BrushText"));
-        _price = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.SemiBold, Name = "ScalesPriceText" };
+        _price = new ThemedText("NurFontBody") { TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontWeight = Avalonia.Media.FontWeight.SemiBold, Name = "ScalesPriceText" };
         _price.Bind(TextBlock.ForegroundProperty, _price.GetResourceObservable("BrushText"));
         RefreshPrice();
         // Цена с сервера могла ещё не загрузиться (каталог тарифов — публичный запрос, кэш 10 минут): подгружаем и обновляем строку в открытом окне.

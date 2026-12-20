@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -42,12 +43,12 @@ public sealed class SupplierDebtRecordDialog : Window
         panel.Children.Add(_table);
         if (_items.Count > 1)
         {
-            var total = new TextBlock
+            var total = new ThemedText("NurFontBody")
             {
                 Text = T($"Всего: {_items.Count} на {MoneyText.Som(_items.Sum(i => i.Amount))}", $"Баары: {_items.Count}, {MoneyText.Som(_items.Sum(i => i.Amount))}",
                     $"Total: {_items.Count}, {MoneyText.Som(_items.Sum(i => i.Amount))}", $"Toplam: {_items.Count}, {MoneyText.Som(_items.Sum(i => i.Amount))}",
                     $"Jami: {_items.Count} ta, {MoneyText.Som(_items.Sum(i => i.Amount))}"),
-                FontSize = 14, FontWeight = FontWeight.SemiBold,
+                FontWeight = FontWeight.SemiBold,
             };
             Use(total, TextBlock.ForegroundProperty, "BrushText");
             panel.Children.Add(total);

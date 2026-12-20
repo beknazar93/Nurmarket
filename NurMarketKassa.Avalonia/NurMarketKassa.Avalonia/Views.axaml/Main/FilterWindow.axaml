@@ -111,7 +111,7 @@
            (#EBC500 на #FFF7CC) не читался; жёлтый в окне один — «Применить». -->
       <Border Background="{DynamicResource BrushSurfaceSubtle}"
               BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-              CornerRadius="12" Padding="14,11">
+              CornerRadius="{DynamicResource NurRadiusCard}" Padding="14,11">
         <StackPanel Spacing="4">
           <TextBlock Text="{DynamicResource csh.filter.summaryTitle}" FontSize="12" FontWeight="Bold"
                      Foreground="{DynamicResource BrushTextSoft}"/>
@@ -150,7 +150,7 @@
 
       <Border Background="{DynamicResource BrushInputAlt}"
               BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-              CornerRadius="10" Padding="12,0">
+              CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,0">
         <CheckBox Content="{DynamicResource csh.filter.onlyInStock}" IsChecked="{Binding OnlyInStock}"
                   MinHeight="44" VerticalContentAlignment="Center"/>
       </Border>

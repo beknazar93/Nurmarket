@@ -17,6 +17,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -671,10 +672,9 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
             return;
 
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 2) };
-        var title = new TextBlock
+        var title = new ThemedText("NurFontTitle")
         {
             Text = Tr.T("Заказ ", "Заказ ", "Order ", "Sipariş ", "Buyurtma ") + NumberText(order),
-            FontSize = 20,
             FontWeight = FontWeight.Bold,
             TextWrapping = TextWrapping.Wrap,
         };

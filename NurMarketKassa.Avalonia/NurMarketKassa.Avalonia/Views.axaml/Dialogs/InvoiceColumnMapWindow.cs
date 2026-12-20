@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.InvoiceImport;
@@ -33,7 +34,7 @@ public sealed class InvoiceColumnMapWindow : Window
     private readonly StackPanel _extraRows = new() { Spacing = 8, IsVisible = false };
     private readonly Button _extraToggle;
     private readonly StackPanel _preview = new() { Spacing = 6 };
-    private readonly TextBlock _previewNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _previewNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _hint = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _remember;
     private readonly Button _ok;
@@ -96,9 +97,9 @@ public sealed class InvoiceColumnMapWindow : Window
                 "1. Fayl tanlandi. 2. Qaysi ustun nimani bildirishini tekshiring (dastur o'zi tanladi). 3. «Davom etish»ni bosing — mahsulotlar qabul ro'yxatiga tushadi."),
         };
         howTo.Bind(TextBlock.ForegroundProperty, howTo.GetResourceObservable("BrushText"));
-        var legend = new TextBlock
+        var legend = new ThemedText("NurFontCaption")
         {
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
             Text = T("* — обязательные поля. Название можно заменить штрихкодом, цену закупки — суммой.",
                 "* — милдеттүү талаалар. Аталышын штрих-код менен, сатып алуу баасын сумма менен алмаштырса болот.",
                 "* — required fields. A barcode can replace the name, an amount can replace the purchase price.",
@@ -439,9 +440,9 @@ public sealed class InvoiceColumnMapWindow : Window
             var price = item.UnitPrice(false);
             var name = new TextBlock { Text = item.Name.Length > 0 ? item.Name : "—", FontSize = 13, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             name.Bind(TextBlock.ForegroundProperty, name.GetResourceObservable("BrushText"));
-            var details = new TextBlock
+            var details = new ThemedText("NurFontCaption")
             {
-                FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis,
+                TextTrimming = TextTrimming.CharacterEllipsis,
                 Text = (item.Barcode.Length > 0 ? item.Barcode : T("без штрихкода", "штрих-коду жок", "no barcode", "barkod yok", "shtrix-kodsiz"))
                        + $" · {InvoiceText.Num(item.Quantity)} {item.Unit}".TrimEnd()
                        + " × " + (item.IsBonus ? ReceivingLineVm.BonusWord
@@ -553,7 +554,7 @@ public sealed class InvoiceColumnMapWindow : Window
             grid.Children.Add(t);
             if (!string.IsNullOrEmpty(example))
             {
-                var e = new TextBlock { Text = example, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, TextAlignment = TextAlignment.Left, Margin = new Thickness(12, 0, 0, 0) };
+                var e = new ThemedText("NurFontCaption") { Text = example, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, TextAlignment = TextAlignment.Left, Margin = new Thickness(12, 0, 0, 0) };
                 e.Bind(TextBlock.ForegroundProperty, e.GetResourceObservable("BrushTextSoft"));
                 Grid.SetColumn(e, 1);
                 grid.Children.Add(e);

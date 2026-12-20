@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
@@ -18,6 +19,9 @@ public sealed class FraudWindow : Window
 
     // правила антифрода
     private readonly CheckBox _fEnabled = new(), _fTelegram = new(), _fRemoval = new(), _fMany = new(), _fReturn = new(), _fNoReceipt = new(), _fDiscount = new(), _fBelow = new(), _fShortage = new();
+    // 2026-12-18 (ТЗ «ИИ-контроль кассы», п. 3.1): дополнительные правила модуля — показываются, когда модуль подключён
+    private readonly CheckBox _mInstant = new(), _mVoid = new(), _mReturnSoon = new(), _mCashForCard = new(), _mDrawer = new(), _mManual = new(), _mSameClient = new(), _mOffHours = new(), _mMismatch = new();
+    private readonly TextBox _mReturnSoonMin, _mDrawerCount, _mManualCount, _mSameClientCount, _mFromHour, _mToHour, _mMismatchSum, _mMismatchSeries;
     private readonly TextBox _fRemovalSum, _fManyCount, _fReturnSum, _fDiscountPercent, _fShortageSum, _fQuietFrom, _fQuietTo;
     // PIN старшего
     private readonly CheckBox _gEnabled = new(), _gDiscount = new(), _gReturn = new(), _gRemoval = new(), _gShortage = new(), _gPrice = new();
@@ -77,7 +81,7 @@ public sealed class FraudWindow : Window
 
     private static Control Hint(string text)
     {
-        var tb = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var tb = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         tb.Bind(TextBlock.ForegroundProperty, tb.GetResourceObservable("BrushTextSoft"));
         return tb;
     }
@@ -129,6 +133,18 @@ public sealed class FraudWindow : Window
         _gRemovalSum = Number(g.RemovalAmount);
         _gShortageSum = Number(g.ShortageAmount);
 
+        // 2026-12-18: состояние флажков дополнительных правил — всегда прежнее (секция может быть не показана, тогда сохранение ничего не меняет)
+        _mInstant.IsChecked = f.InstantCriticalOnly; _mVoid.IsChecked = f.VoidAfterPay; _mReturnSoon.IsChecked = f.ReturnSoon; _mCashForCard.IsChecked = f.ReturnCashForCard; _mDrawer.IsChecked = f.DrawerNoSale;
+        _mManual.IsChecked = f.ManualPriceOften; _mSameClient.IsChecked = f.SameClientDiscount; _mOffHours.IsChecked = f.OffHoursSale; _mMismatch.IsChecked = f.CashMismatch;
+        _mReturnSoonMin = Number(f.ReturnSoonMinutes, 72);
+        _mDrawerCount = Number(f.DrawerPerShift, 72);
+        _mManualCount = Number(f.ManualPricePerShift, 72);
+        _mSameClientCount = Number(f.SameClientPerWeek, 72);
+        _mFromHour = Number(f.WorkFromHour, 72);
+        _mToHour = Number(f.WorkToHour, 72);
+        _mMismatchSum = Number(f.CashMismatchAmount);
+        _mMismatchSeries = Number(f.CashMismatchSeries, 72);
+
         var panel = new StackPanel { Spacing = 4 };
 
         // ───── 1. Балл кассиров и события
@@ -155,6 +171,24 @@ public sealed class FraudWindow : Window
             Line(Check(_fShortage, T("недостача при закрытии смены от", "смена жабылганда жетишпестик төмөнкүдөн", "a shortage at shift close of at least", "vardiya kapanışında eksik en az", "smena yopilganda kamomad kamida"), f.Shortage), null, _fShortageSum, Som),
             Line(null, T("Тихие часы Telegram: с", "Telegram тынч саат: баштап", "Telegram quiet hours: from", "Telegram sessiz saat: şundan", "Telegram tinch soat: dan"), _fQuietFrom, T("до", "чейин", "to", "şuna", "gacha")),
             Line(null, null, _fQuietTo, T("ч.", "с.", "h", "sa.", "s."))));
+
+        // ───── 2а. Правила ИИ-контроля кассы (платный модуль)
+        if (AiCashControlFeature.IsAvailable)
+            panel.Children.Add(Section(T("ИИ-контроль кассы: дополнительные правила", "Кассаны ИИ менен көзөмөлдөө: кошумча эрежелер", "AI cash control: extra rules", "Yapay zekâ kasa kontrolü: ek kurallar", "Kassani AI nazorati: qo'shimcha qoidalar"),
+                Check(_mInstant, T("в Telegram сразу — только критичное, остальное утренней сводкой", "Telegram'га дароо — критикалуусу гана, калганы эртең мененки жыйынтыкта", "Telegram at once — critical only, the rest in the morning summary", "Telegram'a hemen — yalnızca kritik, gerisi sabah özetinde", "Telegram'ga darhol — faqat muhimi, qolgani ertalabki xulosada"), f.InstantCriticalOnly),
+                Check(_mVoid, T("чек оплачен и отменён (деньги взяты, продажи нет)", "чек төлөндү жана жокко чыгарылды (акча алынды, сатуу жок)", "a paid receipt cancelled (money taken, no sale)", "ödenen fiş iptal edildi (para alındı, satış yok)", "to'langan chek bekor qilindi (pul olindi, sotuv yo'q)"), f.VoidAfterPay),
+                Line(Check(_mReturnSoon, T("возврат раньше, чем через", "кайтаруу төмөнкүдөн эрте", "a return sooner than", "iade şundan daha erken", "qaytarish shundan oldin"), f.ReturnSoon), null, _mReturnSoonMin, T("мин. после продажи", "мүн. сатуудан кийин", "min after the sale", "dk satıştan sonra", "daq. sotuvdan keyin")),
+                Check(_mCashForCard, T("наличные за покупку, оплаченную картой или переводом", "карта же которуу менен төлөнгөн сатып алуу үчүн нак акча", "cash back for a purchase paid by card or transfer", "kart veya havale ile ödenen alışveriş için nakit iade", "karta yoki o'tkazma bilan to'langan xarid uchun naqd pul"), f.ReturnCashForCard),
+                Line(Check(_mDrawer, T("ящик открыт без продажи больше", "сатуусуз кутуча ачылды, көп", "drawer opened without a sale more than", "satışsız çekmece şundan fazla açıldı", "sotuvsiz tortma shundan ko'p ochildi"), f.DrawerNoSale), null, _mDrawerCount, T("раз за смену", "смена үчүн жолу", "times per shift", "kez vardiyada", "marta smenada")),
+                Line(Check(_mManual, T("ручных цен за смену больше", "сменада кол менен коюлган баа көп", "manual prices per shift over", "vardiyada elle fiyat şundan fazla", "smenada qo'lda narx shundan ko'p"), f.ManualPriceOften), null, _mManualCount, T("шт.", "даана", "pcs", "adet", "dona")),
+                Line(Check(_mSameClient, T("скидки одному клиенту за неделю больше", "бир кардарга жумада арзандатуу көп", "discounts to one customer per week over", "bir müşteriye haftada indirim şundan fazla", "bir mijozga haftada chegirma shundan ko'p"), f.SameClientDiscount), null, _mSameClientCount, T("раз", "жолу", "times", "kez", "marta")),
+                Line(Check(_mOffHours, T("продажа вне рабочих часов: с", "иш убактысынан тышкары сатуу: баштап", "a sale outside working hours: from", "çalışma saatleri dışında satış: şundan", "ish vaqtidan tashqari sotuv: dan"), f.OffHoursSale), null, _mFromHour, T("до", "чейин", "to", "şuna", "gacha")),
+                Line(null, null, _mToHour, T("ч.", "с.", "h", "sa.", "s.")),
+                Line(Check(_mMismatch, T("расхождение в кассе при закрытии смены от", "смена жабылганда кассадагы айырма төмөнкүдөн", "a cash mismatch at shift close of at least", "vardiya kapanışında kasa farkı en az", "smena yopilganda kassadagi farq kamida"), f.CashMismatch), null, _mMismatchSum, Som),
+                Line(null, T("или серия из", "же катар", "or a streak of", "veya art arda", "yoki ketma-ket"), _mMismatchSeries, T("смен подряд с расхождением", "смена айырма менен", "shifts in a row with a mismatch", "vardiya art arda fark", "smena ketma-ket farq bilan")),
+                Hint(T("Касса ничего не обвиняет: правила только подсвечивают необычное. Пороги для каждого кассира считаются по его же цифрам в окне «Контроль кассы».", "Касса эч кимди айыптабайт: эрежелер адаттан тыштарды гана белгилейт. Ар бир кассирдин чектери анын өз сандары боюнча «Касса көзөмөлү» терезесинде эсептелет.",
+                    "The till accuses nobody: the rules only highlight the unusual. Each cashier's norm is calculated from their own figures in the “Cash control” window.", "Kasa kimseyi suçlamaz: kurallar yalnızca alışılmadık olanı işaretler. Her kasiyerin normu «Kasa kontrolü» penceresinde kendi rakamlarından hesaplanır.",
+                    "Kassa hech kimni ayblamaydi: qoidalar faqat odatiy bo'lmaganini ajratadi. Har bir kassirning me'yori «Kassa nazorati» oynasida o'z raqamlaridan hisoblanadi."))));
 
         // ───── 3. PIN старшего
         panel.Children.Add(Section(T("Права кассира: спросить PIN старшего", "Кассирдин укуктары: улуунун PIN кодун суроо", "Cashier rights: ask a senior's PIN", "Kasiyer hakları: yetkili PIN'i sor", "Kassir huquqlari: katta PIN ini so'rash"),
@@ -323,7 +357,7 @@ public sealed class FraudWindow : Window
     {
         _error.IsVisible = false;
         double N(TextBox box, double fallback) => ShopAutomationText.ParseNumber(box.Text) ?? fallback;
-        var all = new[] { _fRemovalSum, _fManyCount, _fReturnSum, _fDiscountPercent, _fShortageSum, _fQuietFrom, _fQuietTo, _gDiscountPercent, _gReturnSum, _gRemovalSum, _gShortageSum };
+        var all = new[] { _mReturnSoonMin, _mDrawerCount, _mManualCount, _mSameClientCount, _mFromHour, _mToHour, _mMismatchSum, _mMismatchSeries, _fRemovalSum, _fManyCount, _fReturnSum, _fDiscountPercent, _fShortageSum, _fQuietFrom, _fQuietTo, _gDiscountPercent, _gReturnSum, _gRemovalSum, _gShortageSum };
         var bad = all.FirstOrDefault(b => !string.IsNullOrWhiteSpace(b.Text) && ShopAutomationText.ParseNumber(b.Text) is null);
         if (bad is not null)
         {
@@ -352,6 +386,24 @@ public sealed class FraudWindow : Window
             f.ShortageAmount = N(_fShortageSum, 300);
             f.QuietFromHour = (int)N(_fQuietFrom, 22);
             f.QuietToHour = (int)N(_fQuietTo, 8);
+            // 2026-12-18: правила ИИ-контроля (если секция не показана — поля хранят прежние значения и ничего не меняют)
+            f.InstantCriticalOnly = _mInstant.IsChecked == true;
+            f.VoidAfterPay = _mVoid.IsChecked == true;
+            f.ReturnSoon = _mReturnSoon.IsChecked == true;
+            f.ReturnSoonMinutes = (int)N(_mReturnSoonMin, 30);
+            f.ReturnCashForCard = _mCashForCard.IsChecked == true;
+            f.DrawerNoSale = _mDrawer.IsChecked == true;
+            f.DrawerPerShift = (int)N(_mDrawerCount, 3);
+            f.ManualPriceOften = _mManual.IsChecked == true;
+            f.ManualPricePerShift = (int)N(_mManualCount, 5);
+            f.SameClientDiscount = _mSameClient.IsChecked == true;
+            f.SameClientPerWeek = (int)N(_mSameClientCount, 3);
+            f.OffHoursSale = _mOffHours.IsChecked == true;
+            f.WorkFromHour = (int)N(_mFromHour, 8);
+            f.WorkToHour = (int)N(_mToHour, 22);
+            f.CashMismatch = _mMismatch.IsChecked == true;
+            f.CashMismatchAmount = N(_mMismatchSum, 300);
+            f.CashMismatchSeries = (int)N(_mMismatchSeries, 3);
 
             var g = d.Guard;
             g.Enabled = _gEnabled.IsChecked == true;

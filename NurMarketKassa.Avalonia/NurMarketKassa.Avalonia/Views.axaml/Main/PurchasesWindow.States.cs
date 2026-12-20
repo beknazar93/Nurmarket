@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -44,7 +45,7 @@ public partial class PurchasesWindow
     {
         if (!ReceiptsUnknown)
             return null;
-        var title = new TextBlock { Text = T("Нет связи с NurCRM", "NurCRM менен байланыш жок", "No connection to NurCRM", "NurCRM ile bağlantı yok", "NurCRM bilan aloqa yo'q"), FontSize = 16, FontWeight = FontWeight.SemiBold };
+        var title = new ThemedText("NurFontSubtitle") { Text = T("Нет связи с NurCRM", "NurCRM менен байланыш жок", "No connection to NurCRM", "NurCRM ile bağlantı yok", "NurCRM bilan aloqa yo'q"), FontWeight = FontWeight.SemiBold };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         var when = _receiptsLoadedAt is { } at
             ? T($"Закупки не загрузились. Последняя удачная загрузка — в {at:HH:mm}.", $"Сатып алуулар жүктөлгөн жок. Акыркы ийгиликтүү жүктөө — {at:HH:mm}.", $"Purchases didn't load. Last successful load — at {at:HH:mm}.", $"Satın almalar yüklenmedi. Son başarılı yükleme — {at:HH:mm}.", $"Xaridlar yuklanmadi. Oxirgi muvaffaqiyatli yuklash — {at:HH:mm}.")

@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Services;
@@ -155,12 +156,12 @@ public sealed partial class AiAdvisorWindow
             pills.Add((pill, mark, label));
             row.Children.Add(pill);
         }
-        var seconds = new TextBlock { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 6) };
+        var seconds = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 6) };
         Use(seconds, TextBlock.ForegroundProperty, "BrushTextSoft");
         row.Children.Add(seconds);
         content.Children.Insert(0, row);
         // 2026-12-04: под этапами — что советник смотрит прямо сейчас (SetStageDetail); пока не смотрит — строки нет.
-        var detail = new TextBlock { Tag = "stage-detail", FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 4), IsVisible = false };
+        var detail = new ThemedText("NurFontCaption") { Tag = "stage-detail", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 4), IsVisible = false };
         Use(detail, TextBlock.ForegroundProperty, "BrushTextSoft");
         content.Children.Insert(1, detail);
         var started = DateTime.UtcNow;
@@ -956,7 +957,7 @@ public sealed partial class AiAdvisorWindow
         }
         if (warnings.Count > 12)
         {
-            var more = new TextBlock { Text = T($"… и ещё {warnings.Count - 12}", $"… дагы {warnings.Count - 12}", $"… and {warnings.Count - 12} more", $"… ve {warnings.Count - 12} tane daha", $"… va yana {warnings.Count - 12}"), FontSize = 12.5 };
+            var more = new ThemedText("NurFontCaption") { Text = T($"… и ещё {warnings.Count - 12}", $"… дагы {warnings.Count - 12}", $"… and {warnings.Count - 12} more", $"… ve {warnings.Count - 12} tane daha", $"… va yana {warnings.Count - 12}") };
             Use(more, TextBlock.ForegroundProperty, "BrushTextSoft");
             stack.Children.Add(more);
         }

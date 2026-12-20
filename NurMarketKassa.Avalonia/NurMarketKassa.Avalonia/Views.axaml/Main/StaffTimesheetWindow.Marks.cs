@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
@@ -380,7 +381,7 @@ public partial class StaffTimesheetWindow
         void Tile(string label, string value, Color? accent)
         {
             // 2026-11-21: плитка — одна низкая строка «подпись · значение» (раньше две строки, 78 px высоты), подпись с многоточием и подсказкой.
-            var valueText = new TextBlock { Text = value, FontWeight = FontWeight.SemiBold, FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
+            var valueText = new ThemedText("NurFontSubtitle") { Text = value, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             if (accent is { } c)
                 valueText.Foreground = new SolidColorBrush(c);
             var caption = new TextBlock { Text = label, FontSize = 12, Foreground = textSoft, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };

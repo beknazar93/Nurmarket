@@ -51,31 +51,45 @@ public static class TariffBuilderFixture
 
     public static string[] LiveIds => Live.Select(m => m.Id).ToArray();
 
+    /// <summary>2026-12-19: платные модули, которые сервер уже включает компаниям (ответ Умара 18–19.12), но в public/modules на 26.11 их не было; в список «29 модулей» (<see cref="Live"/>) не входят,
+    /// в каталог подкладываются только по просьбе теста (<see cref="ApplyWithServerExtras"/>) — чтобы их карточки проверялись так же, как остальные модули.</summary>
+    public static readonly LiveModule[] Extra =
+    [
+        new("carcasses", "Учёт мяса по тушам", "grocery", 200, ["grocery"]),
+    ];
+
+    private static IEnumerable<LiveModule> Modules(bool withExtras) => withExtras ? Live.Concat(Extra) : Live;
+
     /// <summary>Модули, включённые у «продуктового» магазина по умолчанию (профиль grocery).</summary>
     public static readonly string[] GroceryDefaults = ["scales_labels", "expiry_batches", "quick_items"];
 
     private static string Arr(IEnumerable<string> items) => "[" + string.Join(",", items.Select(i => "\"" + i + "\"")) + "]";
 
     /// <summary>Реестр модулей компании (GET users/company/modules/) для профиля grocery: включены модули профиля и <paramref name="extraEnabled"/> (добавил владелец).</summary>
-    public static string CompanyJson(IEnumerable<string> extraEnabled)
+    public static string CompanyJson(IEnumerable<string> extraEnabled, bool withExtras = false)
     {
         var extra = extraEnabled.ToHashSet();
         var enabled = GroceryDefaults.Concat(extra).ToList();
-        var items = string.Join(",", Live.Select(m =>
+        var items = string.Join(",", Modules(withExtras).Select(m =>
             $"{{\"id\":\"{m.Id}\",\"enabled\":{(enabled.Contains(m.Id) ? "true" : "false")},\"source\":\"{(GroceryDefaults.Contains(m.Id) ? "default" : extra.Contains(m.Id) ? "added" : "off")}\"}}"));
-        var catalog = string.Join(",", Live.Select(m =>
+        var catalog = string.Join(",", Modules(withExtras).Select(m =>
             $"{{\"id\":\"{m.Id}\",\"name\":\"{m.Name}\",\"names\":{{\"ru\":\"{m.Name}\"}},\"group\":\"{m.Group}\",\"default_in\":{Arr(m.DefaultIn)}}}"));
         return "{\"profile\":\"grocery\",\"profile_base\":\"grocery\",\"version\":\"1\",\"modules\":" + Arr(enabled) + ",\"items\":[" + items + "],\"catalog\":[" + catalog + "],"
                + "\"profiles\":[{\"id\":\"grocery\",\"name\":\"Продуктовый\",\"names\":{\"ru\":\"Продуктовый\"},\"base\":\"grocery\",\"modules\":" + Arr(GroceryDefaults) + ",\"flags\":[]}]}";
     }
 
     /// <summary>GET public/modules/ как у сервера (цены строкой «200.00»).</summary>
-    public static string PricesJson() =>
-        "{\"currency\":\"KGS\",\"modules\":[" + string.Join(",", Live.Select(m =>
+    public static string PricesJson(bool withExtras = false) =>
+        "{\"currency\":\"KGS\",\"modules\":[" + string.Join(",", Modules(withExtras).Select(m =>
             $"{{\"id\":\"{m.Id}\",\"name\":{{\"ru\":\"{m.Name}\"}},\"group\":\"{m.Group}\",\"monthly\":\"{m.Monthly}.00\",\"once\":\"0.00\",\"trial_days\":7,\"default_in\":{Arr(m.DefaultIn)}}}")) + "]}";
 
     /// <summary>Подложить реестр компании и цены модулей (статические CompanyModules / PublicModules) на время проверки; Dispose возвращает как было. Профиль grocery, extraEnabled — доп. включённые модули.</summary>
-    public static IDisposable Apply(string dir, params string[] extraEnabled)
+    public static IDisposable Apply(string dir, params string[] extraEnabled) => ApplyCore(dir, false, extraEnabled);
+
+    /// <summary>То же, что <see cref="Apply"/>, но в реестре и ценах есть ещё <see cref="Extra"/> (модули, которые сервер уже включает, а в живом списке 29 их нет).</summary>
+    public static IDisposable ApplyWithServerExtras(string dir, params string[] extraEnabled) => ApplyCore(dir, true, extraEnabled);
+
+    private static IDisposable ApplyCore(string dir, bool withExtras, string[] extraEnabled)
     {
         Directory.CreateDirectory(dir);
         CompanyModules.DirOverride = dir;
@@ -85,9 +99,9 @@ public static class TariffBuilderFixture
         prefs.MarketSphere = "grocery";
         prefs.MarketSphereDetail = null;
         CompanyModules.ResetForTests();
-        using (var doc = JsonDocument.Parse(CompanyJson(extraEnabled)))
+        using (var doc = JsonDocument.Parse(CompanyJson(extraEnabled, withExtras)))
             CompanyModules.SetForTests(CompanyModulesSnapshot.Parse(doc.RootElement), seenProfile: "grocery");
-        using (var prices = JsonDocument.Parse(PricesJson()))
+        using (var prices = JsonDocument.Parse(PricesJson(withExtras)))
             PublicModules.SetForTests(PublicModules.Parse(prices.RootElement, out _));
         TariffApi.SetCatalogForTests(Catalog());
         return new Restore(() =>

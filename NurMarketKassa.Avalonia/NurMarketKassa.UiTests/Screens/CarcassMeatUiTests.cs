@@ -23,6 +23,7 @@ public sealed class CarcassMeatUiTests : IDisposable
 {
     private static readonly DateTime D1 = new(2026, 12, 1, 9, 0, 0);
     private readonly bool _flag = UserPreferences.Instance.CarcassYieldEnabled;
+    private readonly bool _legacy = CarcassYieldFeature.LegacyVisible; // 2026-12-19: старая модель скрыта у всех, тесты её кода включают явно
     private readonly string? _account = UserPreferences.Instance.LastDataAccountKey;
     private readonly ICarcassStore _store = CarcassJournal.Store;
     private readonly Func<bool>? _money = CarcassesWindow.MoneyProbe;
@@ -33,6 +34,7 @@ public sealed class CarcassMeatUiTests : IDisposable
     {
         TestHost.Ensure();
         Directory.CreateDirectory(_dir);
+        CarcassYieldFeature.LegacyVisible = true;
         UserPreferences.Instance.CarcassYieldEnabled = true;
         UserPreferences.Instance.LastDataAccountKey = null;
         CompanyModules.ResetForTests();
@@ -44,6 +46,7 @@ public sealed class CarcassMeatUiTests : IDisposable
     public void Dispose()
     {
         UserPreferences.Instance.CarcassYieldEnabled = _flag;
+        CarcassYieldFeature.LegacyVisible = _legacy;
         UserPreferences.Instance.LastDataAccountKey = _account;
         CompanyModules.ResetForTests();
         CarcassJournal.Store = _store;
@@ -100,6 +103,12 @@ public sealed class CarcassMeatUiTests : IDisposable
             UiShot.Settle(4);
             await Fill(window, ("carcass-split-weight-3", "17,3"), ("carcass-split-piece-3", "0,5"));
             ((CarcassSplitDialog)window).BalanceText.Should().NotBeEmpty();
+            // 2026-12-18 (ТЗ, кусок B): вид «Другое» со своим текстом, длинное название и дата поступления — поля не налезают друг на друга
+            ById<ComboBox>(window, "carcass-split-kind").SelectedIndex = CarcassKinds.Codes.Length; // «Другое» — последний пункт после «Не указан»
+            UiShot.Settle(4);
+            await Fill(window, ("carcass-split-kind-text", new string('К', 40)), ("carcass-split-name", new string('Н', 64)));
+            ById<CalendarDatePicker>(window, "carcass-split-date").SelectedDate = new DateTime(2026, 12, 10);
+            UiShot.Settle(4);
         }, sized: false);
     }
 
@@ -215,7 +224,8 @@ public sealed class CarcassMeatUiTests : IDisposable
 
     private static CarcassDoc Doc(string id, int number, DateTime at, params (string Product, decimal Weight)[] lines) => new()
     {
-        Id = id, Number = number, At = at, Gross = 250m, PricePerKg = 800m, Total = 200_000m, SupplierName = "Мясокомбинат «Алай-Мясо» Бишкек", ReceiptNumber = "ПР-2026-00000" + number,
+        Id = id, Number = number, At = at, Kind = number == 1 ? "cow" : CarcassKinds.Other, KindText = number == 1 ? "" : "Кулан", Name = number == 1 ? "Алай-Мясо, партия для длинного названия туши" : "",
+        ArrivedAt = number == 1 ? at.Date.AddDays(-1) : null, Gross = 250m, PricePerKg = 800m, Total = 200_000m, SupplierName = "Мясокомбинат «Алай-Мясо» Бишкек", ReceiptNumber = "ПР-2026-00000" + number,
         Lines = lines.Select(l => new CarcassLine { ProductId = "p-" + l.Product, Name = l.Product + " говяжья (высший сорт)", Unit = "кг", Weight = l.Weight, Qty = l.Weight, CostPerKg = 800m }).ToList(),
     };
 
@@ -362,6 +372,70 @@ public sealed class CarcassMeatUiTests : IDisposable
         }
     }
 
+    /// <summary>2026-12-18 (ТЗ, кусок B): в списке и карточке — «Туша №N · Вид · Название»; владелец правит вид, название и дату в карточке — журнал и заголовок обновляются; кассир этих полей не видит.</summary>
+    [AvaloniaFact]
+    public async Task Card_ShowsKindAndName_AndTheOwnerEditsThemAndTheArrivalDate()
+    {
+        await TestHost.WarmAsync();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        Seed();
+        var list = new CarcassesWindow(Loader());
+        try
+        {
+            using var shotList = UiShot.Render(list, new UiSize(1366, 768));
+            await list.LoadAsync();
+            UiShot.Settle(8, 30);
+            UiDrive.AllText(list).Should().Contain("Туша №1 · Корова · Алай-Мясо").And.Contain("Туша №2 · Кулан").And.Contain("30.11.2026", "дата поступления выбрана вручную — показана вместо времени прихода");
+        }
+        finally
+        {
+            list.Close();
+            UiShot.Pump();
+        }
+        var stat = (await Loader()(CancellationToken.None)).Stats.First(s => s.Doc.Id == "A");
+        var card = new CarcassCardDialog("A", async ct => (await Loader()(ct)).Stats.First(s => s.Doc.Id == "A"), stat, "");
+        try
+        {
+            using var shot = UiShot.Render(card, new UiSize(1366, 768));
+            UiShot.Settle(6);
+            card.Title.Should().StartWith("Туша №1 · Корова · Алай-Мясо");
+            ById<ComboBox>(card, "carcass-card-kind").SelectedIndex.Should().Be(2, "корова — второй код после «Не указан»");
+            ById<TextBox>(card, "carcass-card-name").Text.Should().StartWith("Алай-Мясо");
+            ById<CalendarDatePicker>(card, "carcass-card-date").SelectedDate.Should().Be(new DateTime(2026, 11, 30));
+
+            ById<ComboBox>(card, "carcass-card-kind").SelectedIndex = 3; // телёнок
+            UiDrive.Type(card, ById<TextBox>(card, "carcass-card-name"), "Серый");
+            ById<CalendarDatePicker>(card, "carcass-card-date").SelectedDate = new DateTime(2026, 12, 2);
+            UiDrive.Click(card, ById<Button>(card, "carcass-info-save"));
+            UiShot.Settle(10, 30);
+            var saved = CarcassJournal.Store.Load().Single(d => d.Id == "A");
+            (saved.Kind, saved.Name, saved.ArrivedAt).Should().Be(("calf", "Серый", (DateTime?)new DateTime(2026, 12, 2)));
+            card.Title.Should().Be("Туша №1 · Телёнок · Серый");
+            saved.Expenses.Should().HaveCount(1, "правка вида не трогает расходы");
+        }
+        finally
+        {
+            card.Close();
+            UiShot.Pump();
+        }
+
+        CarcassesWindow.MoneyProbe = () => false;
+        var stat2 = (await Loader()(CancellationToken.None)).Stats.First(s => s.Doc.Id == "A");
+        var cashier = new CarcassCardDialog("A", ct => Task.FromResult<CarcassStat?>(stat2), stat2, "");
+        try
+        {
+            using var shot = UiShot.Render(cashier, new UiSize(1366, 768));
+            UiShot.Settle(4);
+            ByIdOrNull<ComboBox>(cashier, "carcass-card-kind").Should().BeNull("править вид и дату — владелец и администратор");
+            cashier.Title.Should().Contain("Телёнок");
+        }
+        finally
+        {
+            cashier.Close();
+            UiShot.Pump();
+        }
+    }
+
     [AvaloniaFact]
     public async Task EmptyJournal_ShowsAHint()
     {
@@ -394,6 +468,30 @@ public sealed class CarcassMeatUiTests : IDisposable
         var vm = (WarehouseViewModel)window.DataContext!;
         vm.ReceivingLines.Clear();
         return (window, vm);
+    }
+
+    [AvaloniaFact]
+    public async Task ReceivingButtons_AreHiddenForEveryone_ByTheOwnerDecision()
+    {
+        // 2026-12-19: старая локальная модель мяса скрыта у всех клиентов, даже если признак в настройках включён
+        await TestHost.WarmAsync();
+        CarcassYieldFeature.LegacyVisible = false;
+        var (window, vm) = OpenWarehouse(1366, 768, AppLanguage.Russian);
+        try
+        {
+            ById<Button>(window, "carcass-split-button").IsVisible.Should().BeFalse("«Туша → разделить» скрыта у всех");
+            var meat = new ReceivingLineVm { Barcode = "2000000000011", ProductName = "Говядина", Source = ReceivingSource.Warehouse, Quantity = 10, PurchasePrice = 800, SalePrice = 1200, Unit = "кг" };
+            vm.ReceivingLines.Add(meat);
+            UiShot.Settle(10);
+            meat.CarcassAllowed.Should().BeFalse("«Выход мяса» скрыт у всех");
+            RcvCards.Expand(RcvCards.Card(window, meat));
+            ByIdOrNull<Button>(RcvCards.Card(window, meat), "carcass-toggle")?.IsEffectivelyVisible.Should().NotBe(true);
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
     }
 
     [AvaloniaFact]

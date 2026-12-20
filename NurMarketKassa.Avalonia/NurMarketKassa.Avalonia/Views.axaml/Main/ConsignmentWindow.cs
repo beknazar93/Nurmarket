@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -200,10 +201,10 @@ public sealed class ConsignmentWindow : Window
         var who = new TextBlock { Text = doc.SupplierName.Length > 0 ? doc.SupplierName : "—", FontSize = 15, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
         Use(who, TextBlock.ForegroundProperty, "BrushText");
         left.Children.Add(who);
-        var meta = new TextBlock
+        var meta = new ThemedText("NurFontCaption")
         {
             Text = T("Приход № ", "Кирүү № ", "Delivery № ", "Giriş № ", "Kirim № ") + doc.Number + (doc.ReceivedAt is { } at ? " · " + at.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) : ""),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         Use(meta, TextBlock.ForegroundProperty, "BrushTextSoft");
         left.Children.Add(meta);
@@ -357,7 +358,7 @@ public sealed class ConsignmentWindow : Window
 
     private TextBlock Note(string text, bool danger)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, danger ? "BrushDangerOnSoft" : "BrushTextSoft");
         return t;
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using NurMarketKassa.Models;
 
@@ -29,7 +30,7 @@ public static class FraudMonitor
         try // 2026-11-05 (ревью волн 0–3, п. 14): как остальные методы — сбой монитора не должен мешать возврату
         {
             var r = AntiFraudSettingsStore.Current.Fraud;
-            if (!r.Enabled || !FraudAnalyzer.IsReturnSuspicious(amount, hasReceipt, r))
+            if (!AiCashControlFeature.ControlActive(r) || !FraudAnalyzer.IsReturnSuspicious(amount, hasReceipt, r)) // 2026-12-18: контроль работает и при подключённом модуле
                 return;
             Report(NewEvent(!hasReceipt && r.ReturnNoReceipt ? FraudKinds.ReturnNoReceipt : FraudKinds.Return, amount, subject: ReceiptSubject(receiptNumber), saleId: saleId));
         }
@@ -45,7 +46,7 @@ public static class FraudMonitor
         try // 2026-11-05 (ревью волн 0–3, п. 14): сбой монитора не должен мешать скидке
         {
             var r = AntiFraudSettingsStore.Current.Fraud;
-            if (!r.Enabled || !FraudAnalyzer.IsDiscountSuspicious(percent, r))
+            if (!AiCashControlFeature.ControlActive(r) || !FraudAnalyzer.IsDiscountSuspicious(percent, r))
                 return;
             var e = NewEvent(FraudKinds.Discount, amount, subject: subject);
             e.Value = Math.Round(percent, 1);
@@ -67,6 +68,7 @@ public static class FraudMonitor
             e.Note = byPin ? Tr.T("разрешил старший по PIN", "улуу PIN менен уруксат берди", "allowed by a senior's PIN", "yetkili PIN ile izin verdi", "katta xodim PIN bilan ruxsat berdi") : null;
             PosLogger.Log($"ФРОД: {FraudText.Describe(e)}", "SECURITY");
             FraudEventStore.Append(e);
+            CheckManualPriceOften(e); // 2026-12-18: «много ручных цен за смену» (модуль «ИИ-контроль кассы»)
             if (AntiFraudSettingsStore.Current.Fraud is { Enabled: true, Telegram: true })
                 NotifyAsync(new[] { e }).FireAndForget("антифрод: Telegram"); // 2026-12-17
         }
@@ -80,7 +82,7 @@ public static class FraudMonitor
     public static void OnRemovals(IReadOnlyList<CartRemovalRecord> records)
     {
         var r = AntiFraudSettingsStore.Current.Fraud;
-        if (!r.Enabled || records.Count == 0)
+        if (!AiCashControlFeature.ControlActive(r) || records.Count == 0)
             return;
         var batch = records.ToList();
         _ = Task.Run(async () =>
@@ -118,7 +120,7 @@ public static class FraudMonitor
         try
         {
             var r = AntiFraudSettingsStore.Current.Fraud;
-            if (!r.Enabled)
+            if (!AiCashControlFeature.ControlActive(r))
                 return;
             foreach (var e in FraudAnalyzer.FromLoss(new[] { record }, r))
                 Report(e);
@@ -135,7 +137,9 @@ public static class FraudMonitor
         try
         {
             var r = AntiFraudSettingsStore.Current.Fraud;
-            if (!r.Enabled || ShopAlerts.ShiftDifference(shift, deposits, withdrawals) is not { } diff || diff >= 0)
+            var rawDiff = ShopAlerts.ShiftDifference(shift, deposits, withdrawals);
+            NoteCashMismatch(shift, rawDiff, r); // 2026-12-18: серия «наличные не сходятся» (модуль «ИИ-контроль кассы»)
+            if (!AiCashControlFeature.ControlActive(r) || rawDiff is not { } diff || diff >= 0)
                 return;
             var shortage = (double)(-diff);
             if (!FraudAnalyzer.IsShortageSuspicious(shortage, r))
@@ -217,6 +221,268 @@ public static class FraudMonitor
         }
     }
 
+    // ───────── 2026-12-18: модуль «ИИ-контроль кассы» (ТЗ 18.12, п. 3.1) ─────────
+    // Пишется только при подключённом модуле (AiCashControlFeature). Событие собирается в потоке вызова (несколько присваиваний, без диска), а запись в журнал, счётчики и чтение файлов — в фоне:
+    // продажа не ждёт и не замедляется. Любая ошибка — в журнал программы, наружу не уходит.
+
+    private static string CurrentCashier() => !string.IsNullOrWhiteSpace(PosApp.CurrentUserDisplayName) ? PosApp.CurrentUserDisplayName! : PosApp.CurrentUserId ?? "";
+
+    private static readonly object DrawerLock = new();
+    private static readonly Dictionary<string, int> DrawerCounts = new();
+
+    /// <summary>Оплата прошла (чек проведён или поставлен в очередь): счётчик чеков и выручки для нормы кассира, «продажа вне рабочего времени», «скидки одному клиенту».
+    /// <paramref name="discount"/> — скидка на чек и списанные бонусы в сомах (0 — не было).</summary>
+    public static void OnSaleCompleted(string? saleId, string? receipt, double total, string? clientId, double discount)
+    {
+        try
+        {
+            var r = AntiFraudSettingsStore.Current.Fraud;
+            if (!AiCashControlFeature.ControlActive(r))
+                return;
+            var module = AiCashControlFeature.IsAvailable;
+            var cashier = CurrentCashier();
+            var at = DateTimeOffset.Now;
+            var shift = PosApp.ActiveShiftId;
+            var company = CompanyInfoService.LastCompany?.Id;
+            FraudEvent? offHours = null;
+            if (module && r.OffHoursSale && CashControlRules.IsOffHours(at.LocalDateTime, r.WorkFromHour, r.WorkToHour))
+            {
+                offHours = NewEvent(FraudKinds.OffHoursSale, total, saleId: saleId);
+                offHours.Receipt = ReceiptSubject(receipt);
+            }
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    CashierTally.Record(cashier, total, at);
+                    if (offHours is not null)
+                        Report(offHours);
+                    if (module && r.SameClientDiscount && !string.IsNullOrWhiteSpace(clientId) && discount > 0.005
+                        && ClientDiscountWatch.Note(cashier, clientId!, saleId, discount, at, r.SameClientPerWeek) is { } e)
+                    {
+                        e.ShiftId = shift;
+                        e.CompanyId = company;
+                        Report(e);
+                    }
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    PosLogger.Log($"ИИ-контроль кассы: продажа не учтена ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+                }
+            });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"ИИ-контроль кассы: продажа не учтена ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
+    }
+
+    /// <summary>Возврат проведён: «возврат сразу после продажи» и «возврат наличными по чеку с оплатой картой». <paramref name="cashRefund"/> — сколько выдано наличными.</summary>
+    public static void OnReturnChecks(string? saleId, string? receiptNumber, double amount, double cashRefund)
+    {
+        try
+        {
+            var r = AntiFraudSettingsStore.Current.Fraud;
+            if (!AiCashControlFeature.IsAvailable || !AiCashControlFeature.ControlActive(r) || string.IsNullOrWhiteSpace(saleId) || (!r.ReturnSoon && !r.ReturnCashForCard))
+                return;
+            var now = DateTimeOffset.Now;
+            var template = NewEvent(FraudKinds.ReturnSoon, amount, subject: ReceiptSubject(receiptNumber), saleId: saleId);
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var ledger = SaleReturnLedger.Get(saleId);
+                    if (ledger is null)
+                        return;
+                    var soldAt = ledger.SoldAt ?? ledger.RecordedAt;
+                    var minutes = (now - soldAt).TotalMinutes;
+                    if (r.ReturnSoon && minutes >= 0 && minutes <= r.ReturnSoonMinutes)
+                    {
+                        template.Value = Math.Round(minutes);
+                        template.Receipt = template.Subject;
+                        Report(template);
+                    }
+                    var cardPaid = string.Equals(ledger.Method, "transfer", StringComparison.OrdinalIgnoreCase) || ledger.PaidNonCash > 0m && ledger.PaidCash <= 0m;
+                    if (r.ReturnCashForCard && cardPaid && cashRefund > 0.005)
+                    {
+                        var e = NewEvent(FraudKinds.ReturnCashForCard, Math.Round(cashRefund, 2), subject: ReceiptSubject(receiptNumber), saleId: saleId);
+                        e.Id = "rcc|" + saleId + "|" + now.UtcTicks.ToString(CultureInfo.InvariantCulture);
+                        e.Receipt = e.Subject;
+                        e.Cashier = template.Cashier;
+                        Report(e);
+                    }
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    PosLogger.Log($"ИИ-контроль кассы: возврат не проверен ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+                }
+            });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"ИИ-контроль кассы: возврат не проверен ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
+    }
+
+    /// <summary>Оплаченный чек отменён: закрыт без отправки на сервер («Очистить неотправленные», «Некорректные чеки»). Деньги по нему уже взяты, продажи нет.</summary>
+    public static void OnVoidAfterPay(string? queueId, string? reason)
+    {
+        try
+        {
+            var r = AntiFraudSettingsStore.Current.Fraud;
+            if (!AiCashControlFeature.IsAvailable || !AiCashControlFeature.ControlActive(r) || !r.VoidAfterPay)
+                return;
+            var e = NewEvent(FraudKinds.VoidAfterPay, 0, subject: reason);
+            e.Id = "void|" + queueId;
+            e.Note = reason;
+            _ = Task.Run(() => Report(e));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"ИИ-контроль кассы: отмена после оплаты не записана ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
+    }
+
+    /// <summary>Ящик открыт не продажей (кнопка открытия ящика). Событие — когда за смену их стало больше порога; счётчик в памяти, с началом новой смены — заново.</summary>
+    public static void OnDrawerNoSale()
+    {
+        try
+        {
+            var r = AntiFraudSettingsStore.Current.Fraud;
+            if (!AiCashControlFeature.IsAvailable || !AiCashControlFeature.ControlActive(r) || !r.DrawerNoSale)
+                return;
+            var scope = PosApp.ActiveShiftId ?? DateTime.Today.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+            int n;
+            lock (DrawerLock)
+            {
+                if (DrawerCounts.Count > 20)
+                    DrawerCounts.Clear();
+                DrawerCounts.TryGetValue(scope, out n);
+                DrawerCounts[scope] = ++n;
+            }
+            if (n <= r.DrawerPerShift)
+                return;
+            var e = NewEvent(FraudKinds.DrawerNoSale, 0);
+            e.Id = "drawer|" + scope;
+            e.Value = n;
+            _ = Task.Run(() => Report(e));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"ИИ-контроль кассы: открытие ящика не учтено ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
+    }
+
+    /// <summary>После записи изменения цены: за эту смену ручных цен стало больше порога — одно событие на смену (счёт по журналу, в фоне).</summary>
+    private static void CheckManualPriceOften(FraudEvent last)
+    {
+        var r = AntiFraudSettingsStore.Current.Fraud;
+        if (!AiCashControlFeature.IsAvailable || !AiCashControlFeature.ControlActive(r) || !r.ManualPriceOften)
+            return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var scope = last.ShiftId ?? last.At.LocalDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                var mine = FraudEventStore.ReadAll().Where(x => x.Kind == FraudKinds.PriceChange && FraudAnalyzer.SameCashier(x.Cashier, last.Cashier)
+                    && (last.ShiftId is not null ? x.ShiftId == last.ShiftId : x.At.LocalDateTime.Date == last.At.LocalDateTime.Date)).ToList();
+                if (mine.Count <= r.ManualPricePerShift)
+                    return;
+                var e = new FraudEvent
+                {
+                    Id = "mpo|" + scope + "|" + FraudAnalyzer.CashierKey(last.Cashier).ToUpperInvariant(), At = last.At, Kind = FraudKinds.ManualPriceOften, Cashier = last.Cashier,
+                    CompanyId = last.CompanyId, ShiftId = last.ShiftId, Value = mine.Count,
+                };
+                Report(e);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"ИИ-контроль кассы: ручные цены не посчитаны ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+            }
+        });
+    }
+
+    /// <summary>Смена закрыта: расхождение наличных (по модулю) не меньше порога — серия; при серии из N смен подряд — тревога «наличные не сходятся».</summary>
+    private static void NoteCashMismatch(ShiftModel shift, decimal? diff, FraudRules r)
+    {
+        try
+        {
+            if (!AiCashControlFeature.IsAvailable || !AiCashControlFeature.ControlActive(r) || !r.CashMismatch || diff is not { } d || string.IsNullOrWhiteSpace(shift.Id))
+                return;
+            var gap = Math.Abs((double)d);
+            var streak = CashMismatchStreak.Note(shift.Id, gap >= r.CashMismatchAmount && gap > 0);
+            if (streak < r.CashMismatchSeries)
+                return;
+            var e = NewEvent(FraudKinds.CashMismatch, Math.Round(gap, 2));
+            e.Id = "cmm|" + shift.Id;
+            e.ShiftId = shift.Id;
+            e.Value = streak;
+            if (!string.IsNullOrWhiteSpace(shift.Cashier))
+                e.Cashier = shift.Cashier!;
+            Report(e);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"ИИ-контроль кассы: серия расхождений не проверена ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
+    }
+
+    /// <summary>«Важное» для мгновенного сообщения в мягком режиме (решение владельца 18.12): недостача, расхождение наличных серией, возврат без чека от порога возврата.</summary>
+    internal static bool IsCritical(FraudEvent e, FraudRules r) =>
+        e.Kind is FraudKinds.Shortage or FraudKinds.CashMismatch || e.Kind == FraudKinds.ReturnNoReceipt && e.Amount >= r.ReturnAmount;
+
+    private static string DigestFile => Path.Combine(AntiFraudSettingsStore.Folder, "fraud-digest.json");
+
+    /// <summary>Утренняя сводка владельцу: одно сообщение в день после тихих часов. С модулем «ИИ-контроль кассы» — «вчера всё спокойно» или 1–3 пункта с нормой кассира (шаблон, без ИИ);
+    /// без модуля — накопленное за сутки неважное одним списком (только в мягком режиме) и только если оно есть.</summary>
+    private static async Task SendMorningDigestAsync(FraudRules r, DateTime at)
+    {
+        try
+        {
+            var module = AiCashControlFeature.IsAvailable;
+            if (!(r.InstantCriticalOnly || module) || at.Hour < r.QuietToHour)
+                return;
+            var today = at.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (File.Exists(DigestFile) && (AtomicFile.ReadAllText(DigestFile) ?? "").Contains(today, StringComparison.Ordinal))
+                return;
+            using var crossLock = await CrossProcessLock.TryAcquireAsync(SendLockPath, SendLockWait).ConfigureAwait(false);
+            if (crossLock is null)
+                return;
+            if (File.Exists(DigestFile) && (AtomicFile.ReadAllText(DigestFile) ?? "").Contains(today, StringComparison.Ordinal))
+                return; // пока ждали замок, другая программа уже отправила
+            string message;
+            List<string>? ids = null;
+            if (module)
+            {
+                var summary = CashControlSummary.Build(CashControlData.Load(r), new DateTimeOffset(at));
+                message = TelegramBotService.BuildAlert(Tr.T("Контроль кассы: сводка за вчера", "Кассаны көзөмөлдөө: кечээки жыйынтык", "Till control: yesterday's summary", "Kasa kontrolü: dünün özeti", "Kassa nazorati: kechagi xulosa"), summary.Text);
+            }
+            else
+            {
+                var since = DateTimeOffset.Now.AddHours(-24);
+                var list = FraudEventStore.ReadAll().Where(e => e.At >= since && FraudKinds.Weight(e.Kind) > 0 && !WasNotified(e.Id)).OrderBy(e => e.At).ToList();
+                if (list.Count == 0)
+                    return;
+                message = BuildMessage(list);
+                ids = list.Select(e => e.Id).ToList();
+            }
+            var error = await TelegramBotService.SendAsync(message).ConfigureAwait(false);
+            if (error is not null)
+            {
+                PosLogger.Log($"Антифрод: утренняя сводка не ушла в Telegram ({error}).", "WARNING");
+                return;
+            }
+            if (ids is not null)
+                MarkNotified(ids);
+            Directory.CreateDirectory(Path.GetDirectoryName(DigestFile)!);
+            AtomicFile.WriteAllText(DigestFile, JsonSerializer.Serialize(new { Date = today }));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Антифрод: утренняя сводка не отправлена ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+        }
+    }
+
     // ───────── журнал и Telegram ─────────
 
     internal static void Report(FraudEvent e)
@@ -257,9 +523,9 @@ public static class FraudMonitor
         try
         {
             var r = AntiFraudSettingsStore.Current.Fraud;
-            if (!r.Enabled || !r.Telegram || !TelegramBotService.IsConfigured || !TariffGate.CanUseTelegramBot || InQuietHours(r, DateTime.Now))
+            if (!AiCashControlFeature.ControlActive(r) || !r.Telegram || !TelegramBotService.IsConfigured || !TariffGate.CanUseTelegramBot || InQuietHours(r, DateTime.Now))
                 return;
-            var fresh = events.Where(e => FraudKinds.Weight(e.Kind) > 0 && !WasNotified(e.Id)).ToList();
+            var fresh = events.Where(e => FraudKinds.Weight(e.Kind) > 0 && (!r.InstantCriticalOnly || IsCritical(e, r)) && !WasNotified(e.Id)).ToList(); // 2026-12-18: мягкий режим — сразу только важное
             if (fresh.Count == 0)
                 return;
             using var crossLock = await CrossProcessLock.TryAcquireAsync(SendLockPath, SendLockWait).ConfigureAwait(false);
@@ -300,10 +566,11 @@ public static class FraudMonitor
         {
             var at = now ?? DateTime.Now;
             var r = AntiFraudSettingsStore.Current.Fraud;
-            if (!r.Enabled || !r.Telegram || !TelegramBotService.IsConfigured || !TariffGate.CanUseTelegramBot || InQuietHours(r, at))
+            if (!AiCashControlFeature.ControlActive(r) || !r.Telegram || !TelegramBotService.IsConfigured || !TariffGate.CanUseTelegramBot || InQuietHours(r, at))
                 return;
             var since = DateTimeOffset.Now.AddHours(-24);
-            var list = FraudEventStore.ReadAll().Where(e => e.At >= since && FraudKinds.Weight(e.Kind) > 0 && !WasNotified(e.Id)).OrderBy(e => e.At).ToList();
+            var list = FraudEventStore.ReadAll().Where(e => e.At >= since && FraudKinds.Weight(e.Kind) > 0 && (!r.InstantCriticalOnly || IsCritical(e, r)) && !WasNotified(e.Id)).OrderBy(e => e.At).ToList();
+            await SendMorningDigestAsync(r, at).ConfigureAwait(false); // 2026-12-18: утренняя сводка — раз в день, независимо от «важных»
             if (list.Count == 0)
                 return;
             using var crossLock = await CrossProcessLock.TryAcquireAsync(SendLockPath, SendLockWait).ConfigureAwait(false); // 2026-11-06: В3 Л5-22

@@ -260,11 +260,30 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         if (!_filterPending)
             return false;
         _searchDebounceCts?.Cancel();
+        // 2026-12-18 (аудит оптимизации): если фоновый отбор для ЭТОГО ЖЕ запроса и этого же каталога уже идёт — ждём его готовый результат (остаток расчёта в пуле потоков), а не считаем всё заново на UI-потоке.
+        if (_bgFilter is { } bg && bg.Generation == Volatile.Read(ref _filterGeneration) && ReferenceEquals(bg.All, _allProducts)
+            && string.Equals(bg.Query, _searchText, StringComparison.Ordinal) && !bg.Compute.IsFaulted && !bg.Compute.IsCanceled)
+        {
+            var ready = bg.Compute.GetAwaiter().GetResult();
+            _bgFilter = null;
+            if (ready is not null)
+            {
+                Interlocked.Increment(ref _filterGeneration); // готовый фоновый результат уже взят здесь — его Post в очереди диспетчера отбрасывается
+                ResetCurrentPage();
+                PublishFiltered(ready);
+                StateChanged?.Invoke(this, EventArgs.Empty);
+                return true;
+            }
+        }
         ResetCurrentPage();
         ApplyFilter();
         StateChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
+
+    private sealed record BackgroundFilter(int Generation, string Query, List<CatalogProductTileVm> All, Task<List<CatalogProductTileVm>?> Compute);
+
+    private BackgroundFilter? _bgFilter; // 2026-12-18: последний запущенный фоновый отбор (см. ApplyPendingSearch)
 
     /// <summary>2026-11-06 (шаг 8): с каталога такого размера отбор по тексту считаем не на UI-потоке (на слабом ПК 15 000 товаров — десятки миллисекунд зависания окна на каждое слово).
     /// Меньше — как раньше, сразу (никакой разницы кассиру и тестам).</summary>
@@ -287,7 +306,7 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
 
         var generation = Interlocked.Increment(ref _filterGeneration);
         var query = _searchText;
-        _ = Task.Run(() =>
+        var compute = Task.Run(() =>
         {
             try
             {
@@ -298,7 +317,9 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
                 PosLogger.Log($"CATALOG filter in background failed: {ex.GetType().Name}: {ex.Message}", "CATALOG");
                 return null;
             }
-        }).ContinueWith(t =>
+        });
+        _bgFilter = new BackgroundFilter(generation, query, all, compute);
+        _ = compute.ContinueWith(t =>
         {
             if (t.Result is not { } filtered)
             {

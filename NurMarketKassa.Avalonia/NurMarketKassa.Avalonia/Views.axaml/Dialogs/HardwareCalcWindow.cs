@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Hardware;
@@ -294,11 +295,10 @@ internal sealed class HardwareCalcWindow : Window
         _reserve.TextChanged += (_, _) => OnInput();
         row.Children.Add(_reserve);
         box.Children.Add(row);
-        _diagonalHint = new TextBlock
+        _diagonalHint = new ThemedText("NurFontCaption")
         {
             Text = T("Диагональная укладка плитки — 15 %.", "Плитканы диагоналдуу төшөө — 15 %.", "Diagonal tile laying — 15 %.",
                 "Fayansın çapraz döşenmesi — %15.", "Plitkani diagonal yotqizish — 15 %."),
-            FontSize = 12.5,
             TextWrapping = TextWrapping.Wrap,
         };
         Use(_diagonalHint, TextBlock.ForegroundProperty, "BrushTextSoft");

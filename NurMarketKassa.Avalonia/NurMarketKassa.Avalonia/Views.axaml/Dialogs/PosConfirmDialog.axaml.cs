@@ -149,7 +149,42 @@ public partial class PosConfirmDialog : Window
         Opened += (_, _) => timer.Start();
     }
 
+    /// <summary>2026-12-20: какую из главных кнопок нажали: 0 — основная (ConfirmButton), 1 — вторая (<see cref="AddSecondChoice"/>). Смотреть, только если окно закрылось с true.</summary>
+    public int Choice { get; private set; }
+
+    /// <summary>2026-12-20 (окно «старая этикетка весов»: какой из двух товаров добавить): вторая равноправная кнопка между «Отмена» и основной.
+    /// Окно шире, у кнопок перенос строки — длинные названия товаров не налезают друг на друга.</summary>
+    public void AddSecondChoice(string text)
+    {
+        if (ConfirmButton.Parent is not Panel footer)
+            return;
+        Width = 680;
+        var second = new Button
+        {
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center },
+            MaxWidth = 220,
+        };
+        second.Classes.Add("modal-secondary");
+        Avalonia.Automation.AutomationProperties.SetName(second, text);
+        second.Click += (_, _) =>
+        {
+            Choice = 1;
+            Close(true);
+        };
+        footer.Children.Insert(footer.Children.IndexOf(ConfirmButton), second);
+        if (ConfirmButton.Content is string first)
+        {
+            ConfirmButton.Content = new TextBlock { Text = first, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center };
+            ConfirmButton.MaxWidth = 220;
+        }
+        CancelButton.MaxWidth = 160;
+    }
+
     private void CancelButton_Click(object? sender, RoutedEventArgs e) => Close(false);
 
-    private void ConfirmButton_Click(object? sender, RoutedEventArgs e) => Close(true);
+    private void ConfirmButton_Click(object? sender, RoutedEventArgs e)
+    {
+        Choice = 0;
+        Close(true);
+    }
 }

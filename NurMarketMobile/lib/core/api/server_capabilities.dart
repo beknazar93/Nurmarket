@@ -23,6 +23,9 @@ class ServerCapabilities {
   static const receiptVersionRequired = 'receipt_version_required';
   static const rentalIdempotency = 'rental_idempotency';
 
+  /// 2026-12-18 (аудит 18.12, волна 2; как ServerCapabilities.PosQuote кассы): POST api/main/pos/quote/ — итог чека по правилам сервера до оплаты.
+  static const posQuote = 'pos_quote';
+
   static const _cacheKey = 'server.features';
   static const _cacheTtl = Duration(days: 14);
 

@@ -325,6 +325,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         if (!_cart.HasCart || _cart.LineCount == 0)
             return PosCheckoutResult.Failed(Tr.T("Добавьте товары в корзину.", "Себетке товар кошуңуз.", "Add products to the cart.", "Sepete ürün ekleyin.", "Savatga mahsulot qo'shing."));
 
+        using var perfSlow = PerfSummary.MeasureSlow("Оплата: CheckoutAsync", 3000); // 2026-12-18: замер, только строка в журнал при > 3 с
         using var critical = ApiThrottle.BeginCritical(); // 2026-10-30: оплата — критичный запрос: при «Сервер занят» (429) выходит первой после паузы, фоновые ждут
         _payStartedUtc = DateTime.UtcNow; // 2026-10-30 (приёмка 1.17.66, «Важно» 1): с какого момента считать 429 «в этой оплате»
 
@@ -2061,7 +2062,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
 
         var info = debtPartialAmountRequested ? DebtPrepaymentTexts.Checking(debtPartialAmount) : null; // 2026-12-05
 
-        return PosCheckoutResult.Succeeded(
+        var succeeded = PosCheckoutResult.Succeeded(
             total,
             cartJsonSnapshot,
             checkoutResponse,
@@ -2070,6 +2071,13 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             receiptPrinted: false,
             receiptPrintTask: printTask,
             debtPrepaymentTask: debtPrepaymentTask);
+        // 2026-12-19 (аудит 19.12, п. 4): быстрый путь получил отказ по выбранной туше и чек проведён старым путём без carcass_id (FIFO) — кассиру тост «Туша не найдена — продано по порядку (FIFO)».
+        if (_quickCarcassFallbackNote is { Length: > 0 } carcassFallbackNote)
+        {
+            _quickCarcassFallbackNote = null;
+            succeeded.ServerWarningNote = string.IsNullOrWhiteSpace(succeeded.ServerWarningNote) ? carcassFallbackNote : succeeded.ServerWarningNote + " " + carcassFallbackNote;
+        }
+        return succeeded;
     }
 
     /// <summary>2026-10-04, п. 9: фоновые печати чеков идут строго по одной и по порядку продаж — два чека

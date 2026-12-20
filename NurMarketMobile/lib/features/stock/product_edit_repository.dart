@@ -3,6 +3,7 @@ import 'package:drift/drift.dart' show Value;
 import '../../core/api/api_client.dart';
 import '../../core/catalog/auto_part.dart';
 import '../../core/db/database.dart';
+import '../../core/util/barcode_generator.dart';
 import '../sale/catalog_repository.dart';
 import '../scan/invoice_bind.dart';
 import 'product_packages.dart';
@@ -214,6 +215,9 @@ class ProductEditRepository {
     final p = await db.productByBarcode(code);
     return p != null && p.id != productId ? p.name : null;
   }
+
+  /// 2026-12-20: код занят чужим товаром — по любой записи кода (GTIN-14, UPC-A, артикул, доп. штрихкод) в базе телефона и точечным запросом к серверу (для «Сгенерировать»).
+  Future<bool> barcodeBusy(String productId, String code) => BarcodeGenerator.isBusy(db, api, code, exceptProductId: productId);
 
   Future<ProductSaveResult> save(String id, ProductDraft before, ProductDraft after, {required bool canPrices, AutoPartData? partBefore, AutoPartData? partAfter}) => _once('save:$id', () async {
     final body = productPatchBody(before, after, canPrices: canPrices);

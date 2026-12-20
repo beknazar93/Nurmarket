@@ -56,7 +56,7 @@
                     </Border>
                     <StackPanel x:Name="MonthBar" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,10,0">
                         <Button x:Name="PrevMonthButton" Content="‹" Classes="SecondaryButton" MinWidth="44" MinHeight="44" Padding="8,0" Click="PrevMonth_Click"/>
-                        <TextBlock x:Name="MonthText" MinWidth="140" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock x:Name="MonthText" MinWidth="140" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}"/>
                         <Button x:Name="NextMonthButton" Content="›" Classes="SecondaryButton" MinWidth="44" MinHeight="44" Padding="8,0" Click="NextMonth_Click"/>
                         <Button x:Name="ThisMonthButton" Classes="SecondaryButton" MinHeight="44" Click="ThisMonth_Click"/>
                     </StackPanel>

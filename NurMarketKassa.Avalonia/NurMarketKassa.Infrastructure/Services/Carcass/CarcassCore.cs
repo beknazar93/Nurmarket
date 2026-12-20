@@ -47,6 +47,14 @@ public sealed class CarcassDoc
     public string CompanyId { get; set; } = "";
     public int Number { get; set; }
     public DateTime At { get; set; }
+    /// <summary>2026-12-18 (ТЗ владельца): вид животного — устойчивый код (<see cref="CarcassKinds"/>: bull, cow, calf, yak, horse, ram, goat, other); пусто — у старых записей и когда не указан.</summary>
+    public string Kind { get; set; } = "";
+    /// <summary>2026-12-18: свой вид («Другое») — свободный текст; у остальных видов пусто.</summary>
+    public string KindText { get; set; } = "";
+    /// <summary>2026-12-18: название туши (необязательно, до <see cref="CarcassKinds.NameMax"/> знаков).</summary>
+    public string Name { get; set; } = "";
+    /// <summary>2026-12-18: дата поступления туши (отдельно от <see cref="At"/> — времени проведения прихода; правится в окне разделения и в карточке). null — как <see cref="At"/>.</summary>
+    public DateTime? ArrivedAt { get; set; }
     public string SupplierId { get; set; } = "";
     public string SupplierName { get; set; } = "";
     public string ReceiptId { get; set; } = "";
@@ -63,12 +71,38 @@ public sealed class CarcassDoc
     public List<CarcassExpense> Expenses { get; set; } = new();
 
     [JsonIgnore] public decimal Divided => Math.Round(Lines.Sum(l => l.Weight), 3, MidpointRounding.AwayFromZero);
-    [JsonIgnore] public string Title => CarcassTexts.Title(Number);
+    /// <summary>Дата поступления для порядка FIFO и показа: <see cref="ArrivedAt"/>, если задана и это другой день, чем <see cref="At"/> (в тот же день остаётся время прихода — порядок внутри дня как раньше); иначе <see cref="At"/>.</summary>
+    [JsonIgnore] public DateTime Arrived => ArrivedAt is { } a && a.Date != At.Date ? a.Date : At;
+    [JsonIgnore] public string Title => CarcassTexts.Title(Number, Kind, KindText, Name);
+}
+
+/// <summary>2026-12-18 (ТЗ владельца, «Вид животного»): устойчивые коды видов (в журнале и очереди хранятся коды, подписи — <see cref="CarcassTexts.KindLabel"/> на 5 языках).</summary>
+public static class CarcassKinds
+{
+    public const string Other = "other";
+    public const int NameMax = 64;
+    public static readonly string[] Codes = { "bull", "cow", "calf", "yak", "horse", "ram", "goat", Other };
+
+    public static string CleanName(string? name)
+    {
+        var t = (name ?? "").Trim();
+        return t.Length > NameMax ? t[..NameMax].TrimEnd() : t;
+    }
+
+    /// <summary>Свой текст нужен только у «Другое»; у остальных видов он сбрасывается.</summary>
+    public static string CleanKindText(string? kind, string? text) => string.Equals(kind, Other, StringComparison.Ordinal) ? CleanName(text) : "";
 }
 
 /// <summary>Метка строки приёмки «эта строка — категория туши». Переживает перезапуск вместе с черновиком и очередью «Неотправленное»; при проведении прихода по ней создаётся запись журнала.
 /// Каждая строка несёт шапку туши целиком (id, номер, вес, цена), поэтому запись собирается из любых проведённых строк.</summary>
-public sealed record CarcassSplitTag(string CarcassId, int Number, decimal Gross, decimal PricePerKg, bool WasteInPrice, decimal CostPerKg, decimal PieceWeight);
+public sealed record CarcassSplitTag(string CarcassId, int Number, decimal Gross, decimal PricePerKg, bool WasteInPrice, decimal CostPerKg, decimal PieceWeight)
+{
+    // 2026-12-18 (ТЗ владельца): вид, название и дата поступления — отдельные необязательные свойства, а не параметры конструктора: старые метки из черновика и очереди «Неотправленное» без них читаются как раньше.
+    public string Kind { get; init; } = "";
+    public string KindText { get; init; } = "";
+    public string Name { get; init; } = "";
+    public DateTime? ArrivedAt { get; init; }
+}
 
 public enum CarcassProblem
 {
@@ -261,7 +295,7 @@ public static class CarcassCalc
     /// <paramref name="salesByProduct"/> — по товару (ключ — id без учёта регистра); продажи раньше даты туши в неё не идут. Деньги — decimal, округление по строке продажи до копеек.</summary>
     public static List<CarcassStat> Analyze(IReadOnlyList<CarcassDoc> docs, IReadOnlyDictionary<string, IReadOnlyList<CarcassSale>> salesByProduct)
     {
-        var ordered = docs.OrderBy(d => d.At).ThenBy(d => d.Number).ToList();
+        var ordered = docs.OrderBy(d => d.Arrived).ThenBy(d => d.Number).ToList(); // 2026-12-18: порядок FIFO — по дате поступления (ArrivedAt), без неё — по времени прихода
         var sold = new Dictionary<(string Doc, int Line), (decimal Units, decimal Revenue)>();
         foreach (var group in ordered.SelectMany(d => d.Lines.Select((l, i) => (Doc: d, Line: l, Index: i))).GroupBy(x => x.Line.ProductId, StringComparer.OrdinalIgnoreCase))
         {
@@ -343,7 +377,8 @@ public static class CarcassCalc
         var head = list[0].Tag;
         var doc = new CarcassDoc
         {
-            Id = head.CarcassId, Number = head.Number, At = at, SupplierId = supplierId, SupplierName = supplierName, ReceiptId = receiptId, ReceiptNumber = receiptNumber,
+            Id = head.CarcassId, Number = head.Number, At = at, Kind = head.Kind, KindText = CarcassKinds.CleanKindText(head.Kind, head.KindText), Name = CarcassKinds.CleanName(head.Name), ArrivedAt = head.ArrivedAt?.Date,
+            SupplierId = supplierId, SupplierName = supplierName, ReceiptId = receiptId, ReceiptNumber = receiptNumber,
             Gross = head.Gross, PricePerKg = head.PricePerKg, Total = Math.Round(head.Gross * head.PricePerKg, 2, MidpointRounding.AwayFromZero), WasteInPrice = head.WasteInPrice,
         };
         foreach (var p in list)

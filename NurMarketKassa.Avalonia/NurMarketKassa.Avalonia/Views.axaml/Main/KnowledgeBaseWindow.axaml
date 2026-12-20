@@ -98,7 +98,7 @@
                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
                     <TextBlock x:Name="TitleText" Text="{DynamicResource csh.menu.knowledgeBase}" FontSize="21" FontWeight="Bold"
                                Foreground="{DynamicResource BrushText}"/>
-                    <TextBlock x:Name="SubtitleText" FontSize="12.5" Foreground="{DynamicResource BrushTextSoft}"/>
+                    <TextBlock x:Name="SubtitleText" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>
                 <Button Grid.Column="2" x:Name="CloseButton" IsCancel="True" Content="{DynamicResource common.close}"
                         Classes="SecondaryActionButton" Click="Close_Click" VerticalAlignment="Center"/>

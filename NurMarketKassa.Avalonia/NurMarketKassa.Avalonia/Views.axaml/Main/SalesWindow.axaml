@@ -1,4 +1,4 @@
-﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.SalesWindow"
+<Window x:Class="NurMarketKassa.AvaloniaHost.Views.SalesWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:conv="using:NurMarketKassa.AvaloniaHost.Converters"
@@ -121,7 +121,7 @@
             <!-- 2026-11-12 (оценка UX/UI, Д-3): шапка как в «Финансах» — заголовок слева, часы сразу за ним; поле поиска чека при показе окна
                  переезжает во вкладку «Чеки» (MoveSearchIntoChecksTab), на телефоне остаётся здесь. -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <TextBlock x:Name="TitleText" Text="{DynamicResource csh.menu.sales}" FontSize="26" FontWeight="Bold"
+                <TextBlock x:Name="TitleText" Text="{DynamicResource csh.menu.sales}" FontSize="{DynamicResource NurFontDisplay}" FontWeight="Bold"
                            Foreground="{DynamicResource BrushText}" VerticalAlignment="Center" />
                 <Border x:Name="ClockBadge" Classes="TimeBadge" VerticalAlignment="Center">
                     <TextBlock x:Name="CurrentTimeText" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"
@@ -131,11 +131,11 @@
             <!-- 2026-10-18, этап О3 (правило аудита 1): одна главная — жёлтая «Обновить» (sec-primary), Excel / Word / «Назад» —
                  обводкой (sec-outline), без серой заливки. Стили — PosDialogStyles.axaml. -->
             <StackPanel Grid.Column="1" x:Name="HeaderActions" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Border Background="{DynamicResource BrushInput}" CornerRadius="8" Padding="4,0" VerticalAlignment="Center"
+                <Border Background="{DynamicResource BrushInput}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="4,0" VerticalAlignment="Center"
                         BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                     <!-- 2026-10-24 (аудит, круг 8, М-11): подсказка «Поиск чека: номер или товар» обрезалась при 220 -->
                     <TextBox x:Name="SearchReceiptBox" Width="320" MinWidth="320" Height="44"
-                             BorderThickness="0" FontSize="14" Classes="TouchTextBox"
+                             BorderThickness="0" FontSize="{DynamicResource NurFontBody}" Classes="TouchTextBox"
                              TextChanged="SearchReceiptBox_TextChanged" />
                 </Border>
                 <Button Content="Excel" Classes="sec-outline"
@@ -277,7 +277,7 @@
 
                     <!-- Расширенные KPI -->
                     <StackPanel Margin="0,0,0,12">
-                        <TextBlock Text="{DynamicResource sales.additionalMetrics}" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock Text="{DynamicResource sales.additionalMetrics}" FontWeight="SemiBold" FontSize="{DynamicResource NurFontBody}" Margin="0,0,0,8" Foreground="{DynamicResource BrushText}"/>
                         <WrapPanel>
                             <Border Classes="sec-kpi" MinWidth="180" Margin="0,0,8,8">
                                 <StackPanel Spacing="4">
@@ -295,7 +295,7 @@
                     </StackPanel>
 
                     <!-- Топ-10 товаров -->
-                    <TextBlock Text="{DynamicResource sales.top10Title}" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6" Foreground="{DynamicResource BrushText}"/>
+                    <TextBlock Text="{DynamicResource sales.top10Title}" FontWeight="SemiBold" FontSize="{DynamicResource NurFontBody}" Margin="0,0,0,6" Foreground="{DynamicResource BrushText}"/>
                     <DataGrid x:Name="TopItemsGrid"
                               x:CompileBindings="False"
                               Classes="ModernGrid"
@@ -320,14 +320,14 @@
 
         <!-- 5: Сообщение об ошибке -->
         <Border x:Name="NoticeBox" Grid.Row="5" Margin="0,8,0,0" Padding="12"
-                Background="{DynamicResource BrushDangerSoft}" CornerRadius="8"
+                Background="{DynamicResource BrushDangerSoft}" CornerRadius="{DynamicResource NurRadiusItem}"
                 IsVisible="{Binding HasError}">
             <TextBlock x:Name="NoticeText" Foreground="{DynamicResource BrushDanger}" TextWrapping="Wrap" Text="{Binding ErrorMessage}" />
         </Border>
 
         <!-- Popup с деталями чека -->
         <Popup x:Name="ReceiptDetailsPopup" Placement="Center">
-            <Border Background="{DynamicResource BrushPanel}" CornerRadius="12" Padding="16"
+            <Border Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusCard}" Padding="16"
                     BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" MinWidth="400" MaxWidth="600">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -337,7 +337,7 @@
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-                        <TextBlock Grid.Column="0" x:Name="PopupTitle" FontWeight="Bold" FontSize="16" VerticalAlignment="Center"
+                        <TextBlock Grid.Column="0" x:Name="PopupTitle" FontWeight="Bold" FontSize="{DynamicResource NurFontSubtitle}" VerticalAlignment="Center"
                                    Foreground="{DynamicResource BrushText}" />
                         <!-- 2026-10-24 (аудит, круг 8, С-15): ✕ 44x44 в шапке карточки чека, как в ModalShell. -->
                         <Button Grid.Column="1" Classes="modal-close" VerticalAlignment="Top" Click="CloseReceiptDetails_Click"
@@ -349,7 +349,7 @@
                     <!-- 2026-10-23, владелец: «чек красивым как в мобилке сделай» — карточка-«бумага» (SaleReceiptCardView) вместо
                          моноширинного текста; печать на принтер идёт прежним текстом (SaleReceiptTextBuilder). Прокрутка внутри,
                          кнопки ниже видны всегда (экран 1024x600). -->
-                    <Border Grid.Row="1" Background="{DynamicResource BrushWindowBackdrop}" CornerRadius="10" Padding="8,8,8,0">
+                    <Border Grid.Row="1" Background="{DynamicResource BrushWindowBackdrop}" CornerRadius="{DynamicResource NurRadiusControl}" Padding="8,8,8,0">
                         <ScrollViewer MaxHeight="340" HorizontalAlignment="Center"
                                       HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                             <ContentControl x:Name="PopupReceiptHost" Margin="4,2,4,8"/>

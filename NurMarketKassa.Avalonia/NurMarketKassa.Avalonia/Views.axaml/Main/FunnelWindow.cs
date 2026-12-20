@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -117,14 +118,14 @@ public sealed class FunnelWindow : Window, IOwnerSection
         // подсказка теперь строкой сверху, кнопки — строкой с переносом.
         var head = new StackPanel { Spacing = 10 };
         var tools = new WrapPanel { Orientation = Orientation.Horizontal };
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontBody")
         {
             Text = T("Сделки по этапам: перетащите карточку в нужный этап (на телефоне — долгое нажатие) или нажмите ◀ ▶. «WhatsApp» и «Instagram» — переписка с клиентом.",
                 "Этаптар боюнча келишимдер: карточканы керектүү этапка сүйрөңүз (телефондо — узак басуу) же ◀ ▶ басыңыз. «WhatsApp» жана «Instagram» — кардар менен кат алышуу.",
                 "Deals by stage: drag a card to another stage (on a phone — long press) or press ◀ ▶. “WhatsApp” and “Instagram” — chat with the client.",
                 "Aşamalara göre anlaşmalar: kartı başka aşamaya sürükleyin (telefonda — uzun basın) veya ◀ ▶ basın. «WhatsApp» ve «Instagram» — müşteriyle yazışma.",
                 "Bosqichlar bo'yicha bitimlar: kartani kerakli bosqichga torting (telefonda — uzoq bosing) yoki ◀ ▶ ni bosing. «WhatsApp» va «Instagram» — mijoz bilan yozishma."),
-            FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
         head.Children.Add(hint);
@@ -246,7 +247,7 @@ public sealed class FunnelWindow : Window, IOwnerSection
             Use(stageBar, Border.BackgroundProperty, brush);
             header.Children.Add(stageBar);
             header.Children.Add(titleText);
-            var sum = new TextBlock { Text = Money(cards.Sum(c => c.Amount)), FontSize = 12.5 };
+            var sum = new ThemedText("NurFontCaption") { Text = Money(cards.Sum(c => c.Amount)) };
             Use(sum, TextBlock.ForegroundProperty, "BrushTextSoft");
             header.Children.Add(sum);
             stack.Children.Add(header);
@@ -279,10 +280,10 @@ public sealed class FunnelWindow : Window, IOwnerSection
         var name = new TextBlock { Text = string.IsNullOrWhiteSpace(card.Name) ? "—" : card.Name, FontSize = 14.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         stack.Children.Add(name);
-        var meta = new TextBlock
+        var meta = new ThemedText("NurFontCaption")
         {
             Text = string.Join(" · ", new[] { card.Phone, card.Amount > 0 ? Money(card.Amount) : null }.Where(s => !string.IsNullOrWhiteSpace(s))),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         Use(meta, TextBlock.ForegroundProperty, "BrushTextSoft");
         stack.Children.Add(meta);
@@ -299,7 +300,7 @@ public sealed class FunnelWindow : Window, IOwnerSection
         stack.Children.Insert(1, sourceBadge);
         if (!string.IsNullOrWhiteSpace(card.Note))
         {
-            var note = new TextBlock { Text = card.Note, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+            var note = new ThemedText("NurFontCaption") { Text = card.Note, TextWrapping = TextWrapping.Wrap };
             Use(note, TextBlock.ForegroundProperty, "BrushText");
             stack.Children.Add(note);
         }

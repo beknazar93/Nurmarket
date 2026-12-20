@@ -16,6 +16,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Core.Contracts;
@@ -76,14 +77,13 @@ public partial class WarehouseWindow
 
     private Control BuildBulkBody()
     {
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = TrB("Сканируйте штрихкоды подряд: известный товар — +1 к количеству, незнакомый — новая строка: впишите название и цены. Потом «Загрузить всё».",
                 "Штрихкодторду удаа-удаа сканерлеңиз: белгилүү товар — санына +1, тааныш эмес — жаңы сап: атын жана баасын жазыңыз. Анан «Баарын жүктөө».",
                 "Scan barcodes one after another: a known product adds +1, an unknown one becomes a new row — enter its name and prices. Then press “Load all”.",
                 "Barkodları art arda okutun: bilinen ürün +1 olur, bilinmeyen yeni satır olur — adını ve fiyatlarını yazın. Sonra «Hepsini yükle».",
                 "Shtrix-kodlarni ketma-ket skanerlang: tanish mahsulot +1, notanish — yangi qator: nomi va narxini yozing. Keyin «Hammasini yuklash»."),
-            FontSize = 12.5,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(2, 0, 0, 6),
         };
@@ -152,7 +152,7 @@ public partial class WarehouseWindow
         _bulkDraftBanner.Margin = new Thickness(0, 0, 0, 8);
 
         // Итог загрузки: «Создано N, принято M, ошибок K», список ошибок, «Повторить ошибочные».
-        var summaryText = new TextBlock { FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var summaryText = new ThemedText("NurFontBody") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         summaryText.Bind(TextBlock.TextProperty, new Binding(nameof(BulkScanSession.SummaryText)) { Source = _bulk });
         summaryText.Bind(TextBlock.ForegroundProperty, summaryText.GetResourceObservable("BrushText"));
         var retry = BulkButton(TrB("Повторить ошибочные", "Катасы барларды кайталоо", "Retry failed", "Hatalıları tekrarla", "Xatolarni qaytarish"), primary: true);
@@ -162,7 +162,7 @@ public partial class WarehouseWindow
         var errorsList = new ItemsControl { ItemsSource = _bulk.Errors };
         errorsList.ItemTemplate = new FuncDataTemplate<string>((s, _) =>
         {
-            var t = new TextBlock { Text = "• " + s, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+            var t = new ThemedText("NurFontCaption") { Text = "• " + s, TextWrapping = TextWrapping.Wrap };
             t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushDanger"));
             return t;
         });
@@ -205,7 +205,7 @@ public partial class WarehouseWindow
             bulkEmptyButtons.Children.Add(EmptyAction(TrB("Загрузить из файла (Excel)", "Файлдан жүктөө (Excel)", "Import from a file (Excel)", "Dosyadan yükle (Excel)", "Fayldan yuklash (Excel)"), primary: false, BulkImport_Click));
         else
         {
-            var kassaNote = new TextBlock { Text = ImportAccess.KassaNote, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
+            var kassaNote = new ThemedText("NurFontCaption") { Text = ImportAccess.KassaNote, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
             kassaNote.Bind(TextBlock.ForegroundProperty, kassaNote.GetResourceObservable("BrushTextSoft"));
             bulkEmptyButtons.Children.Add(kassaNote);
         }
@@ -357,7 +357,7 @@ public partial class WarehouseWindow
         var qtyApply = BulkButton(TrB("Установить количество", "Санды коюу", "Set quantity", "Miktarı ayarla", "Miqdorni qo'yish"), primary: false);
         qtyApply.Click += (_, _) => BulkApplyToSelected("qty", qty.Text ?? "");
 
-        _bulkOpsInfo = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        _bulkOpsInfo = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         _bulkOpsInfo.Bind(TextBlock.ForegroundProperty, _bulkOpsInfo.GetResourceObservable("BrushTextSoft"));
 
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -869,7 +869,7 @@ public partial class WarehouseWindow
         sumText.Classes.Add("num");
         sumText.Bind(TextBlock.ForegroundProperty, sumText.GetResourceObservable("BrushText"));
         // Строка итогов карточки: размеры, изменение закупки, сумма и прибыль по строке — компактно, одной подписью.
-        var info = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(44, 0, 0, 4) };
+        var info = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(44, 0, 0, 4) };
         info.Bind(TextBlock.ForegroundProperty, info.GetResourceObservable("BrushTextSoft"));
         void Info()
         {
@@ -969,12 +969,11 @@ public partial class WarehouseWindow
             }
             if (matches.Count == 0 && force)
             {
-                var none = new TextBlock
+                var none = new ThemedText("NurFontCaption")
                 {
                     Text = _bulkCategories.Count == 0
                         ? TrB("Категорий пока нет — впишите название, оно создастся вместе с товаром.", "Азырынча категория жок — атын жазыңыз, товар менен кошо түзүлөт.", "No categories yet — type a name, it will be created with the product.", "Henüz kategori yok — adı yazın, ürünle birlikte oluşturulur.", "Hozircha kategoriya yo'q — nomini yozing, mahsulot bilan birga yaratiladi.")
                         : TrB("Такой категории нет — останется как введена.", "Мындай категория жок — киргизилгендей калат.", "No such category — it stays as typed.", "Böyle bir kategori yok — yazıldığı gibi kalır.", "Bunday kategoriya yo'q — kiritilganicha qoladi."),
-                    FontSize = 12.5,
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(4),
                 };
@@ -1013,7 +1012,7 @@ public partial class WarehouseWindow
                 categoryPopup.IsOpen = false;
         };
 
-        var error = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(36, 4, 0, 0) };
+        var error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(36, 4, 0, 0) };
         error.Bind(TextBlock.ForegroundProperty, error.GetResourceObservable("BrushDanger"));
         error.Bind(TextBlock.TextProperty, new Binding(nameof(BulkScanRow.Error)));
         error.Bind(Visual.IsVisibleProperty, new Binding(nameof(BulkScanRow.HasError)));

@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -91,7 +92,7 @@ public partial class BarcodePrintView
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 14, 6), VerticalAlignment = VerticalAlignment.Center };
         if (caption.Length > 0)
         {
-            var label = new TextBlock { Text = caption, FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var label = new ThemedText("NurFontCaption") { Text = caption, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             Use(label, TextBlock.ForegroundProperty, "BrushTextSoft");
             panel.Children.Add(label);
         }
@@ -103,7 +104,7 @@ public partial class BarcodePrintView
     private StackPanel Field(string caption, Control control)
     {
         var panel = new StackPanel { Spacing = 3, Margin = new Thickness(0, 0, 14, 6) };
-        var label = new TextBlock { Text = caption.Length > 0 ? caption : " ", FontSize = 12.5, FontWeight = FontWeight.SemiBold };
+        var label = new ThemedText("NurFontCaption") { Text = caption.Length > 0 ? caption : " ", FontWeight = FontWeight.SemiBold };
         Use(label, TextBlock.ForegroundProperty, "BrushTextSoft");
         panel.Children.Add(label);
         panel.Children.Add(control);
@@ -544,14 +545,14 @@ public partial class BarcodePrintView
         // 2026-11-11 («баг в разделе штрихкоды», 15 000 товаров): NumericUpDown — самый тяжёлый элемент карточки (~14 мс на карточку, 48 карточек ≈ 0,7 с на каждый поиск и страницу).
         // Пока карточку не выбрали и в поле не нажали, вместо него лёгкая «коробка» с числом того же размера; настоящее поле появляется при выборе, наведении, нажатии или Tab.
         NumericUpDown? copies = null;
-        var copiesText = new TextBlock { Text = CopiesOf(p, st).ToString(), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        var copiesText = new ThemedText("NurFontBody") { Text = CopiesOf(p, st).ToString(), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         var copiesBox = new Border { Width = 118, MinHeight = 44, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5), Child = copiesText, Focusable = true, IsTabStop = true, Opacity = printable ? 1 : 0.5 };
         Use(copiesBox, Border.BackgroundProperty, "BrushPanel");
         Use(copiesBox, Border.BorderBrushProperty, "BrushInputBorder");
         Use(copiesText, TextBlock.ForegroundProperty, "BrushText");
         Avalonia.Automation.AutomationProperties.SetName(copiesBox, T("Копий", "Көчүрмө", "Copies", "Kopya", "Nusxa"));
         var copiesHost = new Border { HorizontalAlignment = HorizontalAlignment.Left, Child = copiesBox };
-        var copiesLabel = new TextBlock { Text = T("Копий:", "Көчүрмө:", "Copies:", "Kopya:", "Nusxa:"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) }; // 2026-11-12 (Д-17): отступ слева
+        var copiesLabel = new ThemedText("NurFontCaption") { Text = T("Копий:", "Көчүрмө:", "Copies:", "Kopya:", "Nusxa:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) }; // 2026-11-12 (Д-17): отступ слева
         Use(copiesLabel, TextBlock.ForegroundProperty, "BrushTextSoft");
         // 2026-11-28 (Tovi TQ8 1024×768, три колонки по 275–290): в узкой карточке подпись «Копий:» не помещается рядом с «В печать» (рвало «В / печать») — скрыта, поле «Копий» с подсказкой остаётся.
         copiesLabel.IsVisible = !_tightToolbar;

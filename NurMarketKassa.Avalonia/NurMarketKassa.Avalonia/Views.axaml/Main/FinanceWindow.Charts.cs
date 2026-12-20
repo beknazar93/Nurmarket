@@ -1,4 +1,5 @@
-﻿using NurMarketKassa.Core.Application;
+﻿using NurMarketKassa.AvaloniaHost.Controls;
+using NurMarketKassa.Core.Application;
 using NurMarketKassa.Services;
 using NurMarketKassa.Models;
 using ChartPalette = NurMarketKassa.Core.Application.ChartPalette;
@@ -685,14 +686,13 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 foreach (var chart in new[] { RevenueTrendChart, RevenueCumulativeChart, RevenueVsSalesChart })
                 {
                     chart.Children.Clear();
-                    var hint = new TextBlock
+                    var hint = new ThemedText("NurFontCaption")
                     {
                         Text = Tr.T("Тренд виден за несколько дней — выберите сверху «Неделя» или «Месяц».",
                             "Тренд бир нече күндө көрүнөт — жогорудан «Апта» же «Ай» тандаңыз.",
                             "A trend needs several days — pick “Week” or “Month” at the top.",
                             "Eğilim birkaç günde görünür — üstten «Hafta» veya «Ay» seçin.",
                             "Tendensiya bir necha kunda ko'rinadi — yuqoridan «Hafta» yoki «Oy»ni tanlang."),
-                        FontSize = 12.5,
                         TextWrapping = TextWrapping.Wrap,
                         Margin = new Thickness(4, 6),
                     };

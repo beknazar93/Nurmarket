@@ -21,7 +21,7 @@
     </dlg:ModalShell.Footer>
     <TextBlock x:Name="BodyText"
                TextWrapping="Wrap"
-               FontSize="14"
+               FontSize="{DynamicResource NurFontBody}"
                Foreground="{DynamicResource BrushTextSoft}"/>
   </dlg:ModalShell>
 </Window>

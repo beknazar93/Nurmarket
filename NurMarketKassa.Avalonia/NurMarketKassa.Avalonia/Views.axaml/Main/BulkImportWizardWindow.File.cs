@@ -16,6 +16,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using NurMarketKassa.AvaloniaHost.Services; // 2026-10-29: PosDialogs (без этого сборка падала)
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Models;
@@ -466,7 +467,7 @@ public partial class BulkImportWizardWindow
         _hintPanel.Bind(Border.BackgroundProperty, _hintPanel.GetResourceObservable("BrushPanelSoft"));
         _hintPanel.Bind(Border.BorderBrushProperty, _hintPanel.GetResourceObservable("BrushBorder"));
         var title = Caption(T("Какой файл подходит", "Кандай файл ылайыктуу", "Which file fits", "Hangi dosya uygun", "Qanday fayl mos"));
-        var text = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var text = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
         text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("BrushTextSoft"));
         text.Text = T("Первая строка — заголовки столбцов: Штрихкод, Название, Доп. штрихкоды, Количество, Единица, Закупка, Наценка %, Цена продажи, Категория, Весовой. "
                 + "Обязателен только «Штрихкод» (для новых товаров ещё «Название» и «Цена продажи»). «Количество» можно не писать — тогда остаток не изменится. "

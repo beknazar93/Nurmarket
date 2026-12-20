@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.Services;
@@ -27,7 +28,7 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IO
     private enum Tab { Dashboard, Costs, Terms, Payouts }
 
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly ContentControl _body = new();
     private readonly ScrollViewer _scroll = new();
     private Tab _tab = Tab.Dashboard;
@@ -366,28 +367,28 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IO
 
     private TextBlock Heading(string text, double size = 16)
     {
-        var t = new TextBlock { Text = text, FontSize = size, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText(ThemedText.TokenFor(size)) { Text = text, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap }; // 2026-12-19: размер — токен темы, число size → ближайший токен
         Use(t, TextBlock.ForegroundProperty, "BrushText");
         return t;
     }
 
     private TextBlock Plain(string text, double size = 13.5, bool bold = false)
     {
-        var t = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal };
+        var t = new ThemedText(ThemedText.TokenFor(size)) { Text = text, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal };
         Use(t, TextBlock.ForegroundProperty, "BrushText");
         return t;
     }
 
     private TextBlock Soft(string text, double size = 12.5)
     {
-        var t = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText(ThemedText.TokenFor(size)) { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }
 
     private TextBlock Danger(string text, double size = 13)
     {
-        var t = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText(ThemedText.TokenFor(size)) { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushDanger");
         return t;
     }
@@ -413,7 +414,7 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IO
     /// <summary>Подписанное поле ввода.</summary>
     private static StackPanel Labeled(Control host, string label, Control input, double width = double.NaN)
     {
-        var caption = new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var caption = new ThemedText("NurFontCaption") { Text = label, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         caption.Bind(TextBlock.ForegroundProperty, caption.GetResourceObservable("BrushTextSoft"));
         var p = new StackPanel { Spacing = 4 };
         if (!double.IsNaN(width))
@@ -499,7 +500,7 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IO
     {
         var a = Soft(label, 13);
         a.VerticalAlignment = VerticalAlignment.Center;
-        var b = new TextBlock { Text = value, FontSize = 13.5, FontWeight = bold ? FontWeight.Bold : FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var b = new ThemedText("NurFontBody") { Text = value, FontWeight = bold ? FontWeight.Bold : FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         Use(b, TextBlock.ForegroundProperty, danger ? "BrushDanger" : "BrushText");
         // Длинное значение («через 26 мес. · 04.2028») уходит под подпись, а не рвёт её по буквам в узкой карточке.
         if (value.Length > 16 || label.Length > 26)

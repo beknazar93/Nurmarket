@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -43,7 +44,7 @@ internal static class BotSellerUi
     public static StackPanel Labeled(string label, Control field, string? hint = null)
     {
         var box = new StackPanel { Spacing = 4 };
-        var l = new TextBlock { Text = label, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var l = new ThemedText("NurFontCaption") { Text = label, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         Theme(l, TextBlock.ForegroundProperty, "BrushText");
         box.Children.Add(l);
         box.Children.Add(field);

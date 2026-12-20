@@ -43,13 +43,13 @@
                 <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,0,1">
                 <Grid ColumnDefinitions="*,220" Margin="12,10">
                   <StackPanel Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Title}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Description}" FontSize="12"
                                Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                   </StackPanel>
                   <TextBox Grid.Column="1" Classes="modal-field" Text="{Binding Display, Mode=OneWay}" Tag="{Binding Action}"
                            IsReadOnly="True" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                           FontSize="16" FontWeight="Bold" Watermark="{DynamicResource hotkeys.pressKeysWatermark}"/>
+                           FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Watermark="{DynamicResource hotkeys.pressKeysWatermark}"/>
                 </Grid>
                 </Border>
               </DataTemplate>

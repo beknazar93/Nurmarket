@@ -23,7 +23,9 @@ param(
     # 2026-11-06 (В14): all (по умолчанию) | unit (только NurMarketKassa.Tests) | ui (только NurMarketKassa.UiTests); при заданном -Project не учитывается.
     [ValidateSet("all", "unit", "ui")][string]$Phase = "all",
     # 2026-11-06 (В14): перезаписать эталоны снимков окон (NURMARKET_UI_UPDATE=1) — только после сознательного изменения вида.
-    [switch]$UpdateSnapshots
+    [switch]$UpdateSnapshots,
+    # 2026-12-20: ПК 16 ГБ — после одной сборки несколько прогонов идут параллельно: --no-build и без замка сборки (собирать нечего, общих файлов сборки не трогают). Сначала обязательно собрать.
+    [switch]$NoBuild
 )
 $ErrorActionPreference = "Stop"
 $repo = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -87,7 +89,9 @@ $treeBefore = Get-TreeStamp
 
 $mutex = New-Object System.Threading.Mutex($false, "Global\NurMarketBuildLock")
 $got = $false
+if ($NoBuild) { $got = $true; $mutex = $null } else {
 try { $got = $mutex.WaitOne([TimeSpan]::FromMinutes($TimeoutMinutes)) } catch [System.Threading.AbandonedMutexException] { $got = $true }
+}
 if (-not $got) {
     $msg = "BUILD-LOCK-BUSY: другой агент собирает, повторите позже"
     $msg | Tee-Object -FilePath $resultFile
@@ -110,6 +114,7 @@ try {
     "" | Out-File -FilePath $outFile -Encoding utf8
     foreach ($proj in $projects) {
         $dotnetArgs = @("test", $proj, "-m:1", "-nodeReuse:false", "--nologo")
+        if ($NoBuild) { $dotnetArgs += "--no-build" }
         if ($Filter) { $dotnetArgs += @("--filter", $Filter) }
         # 2026-11-13: один зависший тест (незакрытое модальное окно в Headless) держал замок сборки часами (ReceivingPackBarUiTests, 10 часов) — тест, не ответивший 10 минут, прерывается (без дампа памяти), прогон завершается с отчётом
         $dotnetArgs += @("--blame-hang-timeout", "10m", "--blame-hang-dump-type", "none")
@@ -123,7 +128,7 @@ try {
     Remove-Item Env:\NURMARKET_DATA_ROOT -ErrorAction SilentlyContinue
     Remove-Item Env:\NURMARKET_UI_UPDATE -ErrorAction SilentlyContinue
     Remove-Item Env:\DESKTOP_MARKET_API_URL -ErrorAction SilentlyContinue
-    $mutex.ReleaseMutex()
+    if ($mutex) { $mutex.ReleaseMutex() }
 }
 
 $after = Get-Snapshot

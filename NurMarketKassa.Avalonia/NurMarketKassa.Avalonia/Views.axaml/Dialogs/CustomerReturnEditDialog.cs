@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -37,8 +38,8 @@ public sealed class CustomerReturnEditDialog : Window
     private readonly List<Row> _rows = new();
     private readonly TextBox _reason;
     // 2026-11-12 (UX правки возврата): итог в подвале — подпись, крупная сумма и строка «было … · клиенту на … меньше/больше» (раньше одна строка 15 px, в ky ломалась на две)
-    private readonly TextBlock _total = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _delta = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _total = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _delta = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private string _totalText = "";
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _save;

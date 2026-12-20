@@ -20,6 +20,9 @@ public partial class WeighedProductDialog : Window
     private bool _isAmountMode;
     private bool _suppressPreviewUpdate;
 
+    /// <summary>2026-12-20 (ТЗ «Мясной отдел», М2): кнопки суммы в режиме «По сумме»; null — модуль выключен (окно как раньше).</summary>
+    private Grid? _amountPresetRow;
+
     public string QuantityNormalized { get; private set; } = "";
 
     /// <summary>2026-11-26: «По сумме» и сервер принимает точную сумму строки (line_total) — введённая сумма; иначе null (в чек идёт вес, сумма = вес × цена).</summary>
@@ -136,6 +139,7 @@ public partial class WeighedProductDialog : Window
         ModeTabsRow.IsVisible = _pricePerKg > 0;
         ByWeightTab.Content = Tr.T("По весу", "Салмагы боюнча", "By weight", "Ağırlığa göre", "Og'irlik bo'yicha");
         ByAmountTab.Content = Tr.T("По сумме", "Суммасы боюнча", "By amount", "Tutara göre", "Summa bo'yicha");
+        BuildAmountPresets();
         UpdateComputedPreview();
 
         if (_scaleLive)
@@ -270,6 +274,35 @@ public partial class WeighedProductDialog : Window
 
     #region Режим "По сумме" — обратный расчёт веса из суммы
 
+    /// <summary>2026-12-20 (ТЗ «Мясной отдел», М2): строка кнопок суммы (по умолчанию 100 / 300 / 500 / 1000 / 2000 сом) под переключателем «По сумме» — вместо быстрых весов, которые в этом режиме скрыты.
+    /// Только при включённом модуле «Мясной отдел» (<see cref="MeatCounterSettings.ActiveAmountPresets"/> пуст — окно как раньше). Нажатие просто подставляет сумму в поле, дальше всё как при наборе цифрами
+    /// (расчёт «≈ N кг · в чеке: …» и точная сумма чека по решению 26.11 не меняются).</summary>
+    private void BuildAmountPresets()
+    {
+        if (_pricePerKg <= 0)
+            return;
+        var presets = MeatCounterSettings.ActiveAmountPresets;
+        if (presets.Count == 0)
+            return;
+        var row = new Grid { Height = 52, IsVisible = false }; // 2026-12-20: 52 минус поля 2+2 = кнопка 48 px (сенсорная цель)
+        var som = Tr.T("сом", "сом", "som", "som", "so'm");
+        for (var i = 0; i < presets.Count; i++)
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            var text = MoneyText.Weight(presets[i], "0.##");
+            var button = new Button { Content = text, Tag = text, Margin = new Avalonia.Thickness(2) };
+            button.Classes.Add("NumBtn");
+            button.Bind(Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty, button.GetResourceObservable("NurFontBody"));
+            Avalonia.Automation.AutomationProperties.SetName(button, text + " " + som);
+            button.Click += OnQuickWeight_Click; // тот же обработчик: подставить значение в поле
+            Grid.SetColumn(button, i);
+            row.Children.Add(button);
+        }
+        var at = KeypadColumn.Children.IndexOf(QuickWeightRow);
+        KeypadColumn.Children.Insert(at < 0 ? 0 : at + 1, row);
+        _amountPresetRow = row;
+    }
+
     private void ByWeightTab_Click(object? sender, RoutedEventArgs e) => SetAmountMode(false);
 
     private void ByAmountTab_Click(object? sender, RoutedEventArgs e) => SetAmountMode(true);
@@ -286,6 +319,8 @@ public partial class WeighedProductDialog : Window
             ? Tr.T("Сумма, сом", "Суммасы, сом", "Amount, som", "Tutar, som", "Summa, so'm")
             : Tr.T("Вес, кг", "Салмагы, кг", "Weight, kg", "Ağırlık, kg", "Og'irlik, kg");
         QuickWeightRow.IsVisible = !amountMode;
+        if (_amountPresetRow != null)
+            _amountPresetRow.IsVisible = amountMode;
         FromScaleButton.IsVisible = !amountMode && HasLiveScaleConnection(_scale);
 
         // Поле переиспользуется под другую величину — начинаем заново, чтобы старое значение

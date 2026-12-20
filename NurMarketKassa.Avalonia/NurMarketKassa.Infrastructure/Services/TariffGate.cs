@@ -50,7 +50,8 @@ public static class TariffGate
             // приводим тариф к тому же поведению.
             if (CurrentPlanName is { Length: > 0 } live)
             {
-                UserPreferences.Instance.LastKnownPlanName = live;
+                if (!string.Equals(UserPreferences.Instance.LastKnownPlanName, live, StringComparison.Ordinal)) // 2026-12-19: пишем только при изменении (свойство читают часто)
+                    UserPreferences.Instance.LastKnownPlanName = live;
                 return string.Equals(live, StartPlanName, StringComparison.OrdinalIgnoreCase);
             }
 
@@ -77,16 +78,35 @@ public static class TariffGate
     // («Своё»/«Прайм», «Мини»), получало все пакеты без покупки. Для этих двух решаем по КОДУ тарифа. Купленное — по данным сервера: пакеты в company.features,
     // дополнения kassa-… (ServerAddons), ключи активации. Пока сервер списков не отдал (нет связи, компания или дополнения не загружены, нет поля features) —
     // «Мини» и «Своё» не закрываются, как раньше. «Старт», «Стандарт» и неизвестный тариф — без изменений. Облегчённый долг бесплатен везде (CanUseDebtBasics).
-    /// <summary>Платное открыто только купленное: «Старт», а также «Мини» и «Своё», когда список купленного получен с сервера.</summary>
+    // 2026-12-19 (аудит тарифов 19.12): без сети (LastCompany == null) «Мини» и «Своё» открывали всё платное. Теперь признаки компании (features) запоминаются на диске при каждой загрузке
+    // компании (UserPreferences.LastKnownFeatures, только для той же компании), купленные модули и дополнения и так лежат в кэшах на диске (FuncModules, CompanyModules, ServerAddons).
+    // Нет компании и нет кэша (первый запуск без сети) — платное закрыто; продажа не блокируется (закрывается только платное). Компания загружена — правило прежнее.
+    /// <summary>Платное открыто только купленное: «Старт», а также «Мини» и «Своё»: по данным сервера, а без связи — по кэшу на диске (нет кэша — закрыто).</summary>
     public static bool PaidOnlyIfBought =>
         IsStartTariff
         || (CurrentPlanCode is PlanCodeMini or PlanCodeCustom
-            && CompanyInfoService.LastCompany?.Features is not null
-            && ServerAddons.IsLoaded(UserPreferences.Instance.LastDataAccountKey));
+            && (CompanyInfoService.LastCompany is null
+                || (CompanyInfoService.LastCompany.Features is not null
+                    && ServerAddons.IsLoaded(UserPreferences.Instance.LastDataAccountKey))));
+
+    /// <summary>2026-12-19: признаки (features) компании: с сервера, а пока компания не загружена — сохранённые для той же компании (ключ данных на этом ПК). null — неизвестны.</summary>
+    internal static IReadOnlyList<string>? KnownFeatures
+    {
+        get
+        {
+            if (CompanyInfoService.LastCompany is { } company)
+                return company.Features;
+            var prefs = UserPreferences.Instance;
+            return prefs.LastKnownFeaturesCompanyKey is { Length: > 0 } key
+                   && string.Equals(key, prefs.LastDataAccountKey, StringComparison.OrdinalIgnoreCase)
+                ? prefs.LastKnownFeatures
+                : null;
+        }
+    }
 
     // 2026-12-10 (просьба бэкенда): функция компании открыта, если она в company.features ИЛИ включён соответствующий модуль-функция (FuncModuleAccess). Одно место для всех пакетов и признаков сервера.
     private static bool CompanyHasFeature(string code) =>
-        (CompanyInfoService.LastCompany?.Features?.Contains(code, StringComparer.OrdinalIgnoreCase) ?? false)
+        (KnownFeatures?.Contains(code, StringComparer.OrdinalIgnoreCase) ?? false)
         || FuncModuleAccess.OpensFeature(code);
 
     /// <summary>2026-10-05, владелец: «всё, что есть на тарифе «Стандарт», можно подключить и на «Старт», но абонплата за
@@ -223,13 +243,6 @@ public static class TariffGate
     /// <summary>NurCRM в программе, база знаний, тех. поддержка, журнал ошибок.</summary>
     public static bool CanUseService => HasPack(Packs.Service);
 
-    public static string ClientsLockedMessage =>
-        Tr.T("Раздел «Клиенты» входит в тариф «Стандарт». На «Старт» его можно подключить в Маркетплейсе.",
-             "«Кардарлар» бөлүмү «Стандарт» тарифине кирет. «Старт» тарифинде аны Маркетплейсте туташтырууга болот.",
-             "The “Customers” section is included in the “Standard” plan. On “Start”, it can be connected in the Marketplace.",
-             "«Müşteriler» bölümü «Standart» tarifesine dahildir. «Start» tarifesinde Marketplace'ten bağlanabilir.",
-             "«Mijozlar» bo'limi «Standart» tarifiga kiradi. «Start» tarifida uni Marketpleysda ulash mumkin.");
-
     /// <summary>Отправка PLU на сетевые весы (Штрих-М/Rongta, см. ScaleSettingsView "Выгрузка
     /// весовых товаров...") — на тарифе «Старт» платная доп. услуга, как остальные карточки в
     /// Маркетплейс → Доп. функции (2026-09-21, по просьбе владельца). На «Стандарт» и выше —
@@ -310,7 +323,10 @@ public static class TariffGate
             {
                 var key = AppPaths.CompanyKey(id);
                 if (code == PlanCodeStandard)
-                    prefs.StandardPlanCompanyKey = key;
+                {
+                    if (prefs.StandardPlanCompanyKey != key) // 2026-12-19: пишем только при изменении
+                        prefs.StandardPlanCompanyKey = key;
+                }
                 else if (prefs.StandardPlanCompanyKey == key)
                     prefs.StandardPlanCompanyKey = null;
             }

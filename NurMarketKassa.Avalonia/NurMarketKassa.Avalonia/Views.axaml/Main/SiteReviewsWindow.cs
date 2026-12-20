@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Core.Application;
 using NurMarketKassa.Models.Pos;
@@ -309,7 +310,7 @@ public sealed class SiteReviewsWindow : Window, IOwnerSection
 
         if (review.Text.Length > 0)
         {
-            var text = new TextBlock { Text = review.Text, FontSize = 14, TextWrapping = TextWrapping.Wrap };
+            var text = new ThemedText("NurFontBody") { Text = review.Text, TextWrapping = TextWrapping.Wrap };
             text.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushText"));
             stack.Children.Add(text);
         }

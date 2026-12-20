@@ -335,27 +335,39 @@ public sealed partial class LocalProductRepository
         // на большом каталоге совпадающие по времени пересборки удваивали/утраивали нагрузку
         // на SQLite и CPU и выглядели как зависание/краш кассы. Теперь конкурентный вызов
         // просто ждёт уже идущую пересборку вместо того, чтобы начинать свою.
-        lock (_warmUpGate)
+        // 2026-12-18 (аудит оптимизации): блокирующее ожидание кэша не заменено на «пусто, повторить позже» — десятки вызывающих (LoadAllTiles, поиск, проверка штрихкода при сохранении) ждут полный каталог;
+        // вместо этого в журнал пишется, сколько поток простоял в ожидании (> 300 мс), чтобы видеть реальные случаи.
+        var waitStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
         {
-            if (_cacheReady)
-                return true;
-
-            if (_warmUpTask != null)
+            lock (_warmUpGate)
             {
-                try
+                if (_cacheReady)
+                    return true;
+
+                if (_warmUpTask != null)
                 {
-                    _warmUpTask.GetAwaiter().GetResult();
-                }
-                catch (Exception ex)
-                {
-                    PosLogger.Log($"Catalog warm-up wait failed: {ex.GetType().Name}", "WARNING");
+                    try
+                    {
+                        _warmUpTask.GetAwaiter().GetResult();
+                    }
+                    catch (Exception ex)
+                    {
+                        PosLogger.Log($"Catalog warm-up wait failed: {ex.GetType().Name}", "WARNING");
+                    }
+
+                    return _cacheReady;
                 }
 
+                RebuildCacheFromDatabase();
                 return _cacheReady;
             }
-
-            RebuildCacheFromDatabase();
-            return _cacheReady;
+        }
+        finally
+        {
+            var waitedMs = System.Diagnostics.Stopwatch.GetElapsedTime(waitStart).TotalMilliseconds;
+            if (waitedMs > 300)
+                PosLogger.Log($"Каталог: поток ждал готовности кэша товаров {waitedMs:F0} мс.", "PERF");
         }
     }
 
@@ -445,6 +457,9 @@ public sealed partial class LocalProductRepository
                         continue;
 
                     matches.Add(row.Tile);
+                    // 2026-12-18 (аудит оптимизации): страница + признак «есть ещё» требуют только offset+limit+1 совпадений — дальше строки не просматриваем (порядок результатов тот же, сортировки после сбора нет).
+                    if (matches.Count > offset + limit)
+                        break;
                 }
             }
 
@@ -505,9 +520,6 @@ public sealed partial class LocalProductRepository
     {
         public required CatalogProductTileVm Tile { get; init; }
         public required string SortKey { get; init; }
-        public required string NormalizedName { get; init; }
-        public required string NormalizedSku { get; init; }
-        public required string NormalizedBarcode { get; init; }
         public required bool MustWeigh { get; init; }
         public required double Price { get; init; }
         public required double Quantity { get; init; }
@@ -520,9 +532,6 @@ public sealed partial class LocalProductRepository
             {
                 Tile = tile,
                 SortKey = tile.Title.Trim(),
-                NormalizedName = tile.Title.Trim().ToLowerInvariant(),
-                NormalizedSku = tile.Id.Trim().ToLowerInvariant(),
-                NormalizedBarcode = tile.Barcode?.Trim().ToLowerInvariant() ?? string.Empty,
                 MustWeigh = tile.MustWeigh,
                 Price = ParsePrice(tile.PriceLine),
                 Quantity = tile.Quantity,
@@ -534,22 +543,10 @@ public sealed partial class LocalProductRepository
         public bool MatchesText(string normalizedQuery, SearchQuery sq, bool fuzzy)
         {
             // 2026-10-29: слова в любом порядке по ключу товара (название, код, артикул, категория, бренд) + раскладка/транслит на втором проходе.
-            if (fuzzy ? sq.MatchesFuzzy(Tile.SearchKey) : sq.Matches(Tile.SearchKey))
-                return true;
-
-            if (NormalizedBarcode.Length > 0
-                && (NormalizedBarcode == normalizedQuery
-                    || NormalizedBarcode.StartsWith(normalizedQuery, StringComparison.Ordinal)
-                    || NormalizedBarcode.Contains(normalizedQuery, StringComparison.Ordinal)))
-                return true;
-
-            if (NormalizedSku == normalizedQuery
-                || NormalizedSku.StartsWith(normalizedQuery, StringComparison.Ordinal)
-                || NormalizedSku.Contains(normalizedQuery, StringComparison.Ordinal))
-                return true;
-
-            return NormalizedName.StartsWith(normalizedQuery, StringComparison.Ordinal)
-                   || NormalizedName.Contains(normalizedQuery, StringComparison.Ordinal);
+            // 2026-12-18 (волна 2 аудита, память каталога): прежние запасные проверки «штрихкод/код/название содержит запрос» (строки нижнего регистра на каждый из 15 000 товаров,
+            // ≈2,5 МБ) убраны: запрос и ключ нормализованы одинаково, а ключ содержит название, id и штрихкод целиком, поэтому «строка содержит запрос» ⇒ «все слова запроса есть в ключе» —
+            // они никогда не находили то, чего не нашла проверка по ключу (результат поиска и порядок прежние).
+            return fuzzy ? sq.MatchesFuzzy(Tile.SearchKey) : sq.Matches(Tile.SearchKey);
         }
 
         private static double ParsePrice(string priceLine)

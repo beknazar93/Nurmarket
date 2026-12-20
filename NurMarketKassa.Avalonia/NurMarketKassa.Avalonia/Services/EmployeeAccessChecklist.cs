@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views;
 using Avalonia;
 using Avalonia.Controls;
@@ -198,7 +199,7 @@ internal static class EmployeeAccessChecklist
                     c.IsChecked = target;
             };
 
-            var titleText = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var titleText = new ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             titleText.Bind(TextBlock.ForegroundProperty, titleText.GetResourceObservable("BrushText"));
             var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 0, 0, 8) };
             head.Children.Add(titleText);

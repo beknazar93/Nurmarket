@@ -5,6 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -44,7 +45,7 @@ public sealed class ProductKindFilterBar : UserControl
     private Control Group(string caption, string[] keys, Func<string, string> text, Dictionary<string, Button> map, string namePrefix, bool isUnit, bool compact)
     {
         // Подпись над рядом, а пункты — в WrapPanel: на узкой карточке («Печать» на 1024 px, «Поштучно из упаковки» на 5 языках) ряд переносится, а не уходит за край.
-        var label = new TextBlock { Text = caption, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Margin = new Thickness(2, 0, 0, 2) };
+        var label = new ThemedText("NurFontCaption") { Text = caption, FontWeight = FontWeight.SemiBold, Margin = new Thickness(2, 0, 0, 2) };
         label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("BrushTextSoft"));
         var items = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var key in keys)

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 
@@ -71,14 +72,14 @@ public sealed class ReceivingBatchDialog : Window
 
     private static TextBlock Note(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
         return t;
     }
 
     private static TextBlock ErrorBlock(string name)
     {
-        var t = new TextBlock { Name = name, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var t = new ThemedText("NurFontCaption") { Name = name, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushDanger"));
         return t;
     }

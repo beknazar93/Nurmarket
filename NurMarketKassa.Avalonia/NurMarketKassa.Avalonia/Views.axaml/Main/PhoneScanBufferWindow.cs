@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -26,7 +27,7 @@ public sealed class PhoneScanBufferWindow : Window
     private readonly PhoneScanBuffer _buffer;
     private readonly Func<IReadOnlyList<PhoneScanItem>, Task<PhoneScanMove>>? _transfer;
     private readonly CheckBox _collect = new() { Name = "PhoneBufferCollect", MinHeight = 40 };
-    private readonly TextBlock _summary = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _summary = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _message = new() { Name = "PhoneBufferMessage", FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly StackPanel _rows = new() { Spacing = 4 };
     private readonly Button _clear;
@@ -41,11 +42,11 @@ public sealed class PhoneScanBufferWindow : Window
         Title = T("Накопитель сканов с телефона", "Телефондон скан топтогуч", "Phone scan collector", "Telefon okutma biriktirici", "Telefondan skan to'plagich");
         SectionCards.AsModal(this, 560);
 
-        _collect.Content = new TextBlock
+        _collect.Content = new ThemedText("NurFontBody")
         {
             Text = T("Копить сканы с телефона (в чек не добавлять)", "Телефон сканын топтоо (чекке кошпоо)", "Collect phone scans (do not add to the receipt)",
                 "Telefon okutmalarını biriktir (fişe ekleme)", "Telefon skanlarini to'plash (chekka qo'shmaslik)"),
-            FontSize = 14, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         Avalonia.Automation.AutomationProperties.SetName(_collect, ((TextBlock)_collect.Content).Text);
         _collect.IsChecked = buffer.Collecting;
@@ -135,7 +136,7 @@ public sealed class PhoneScanBufferWindow : Window
 
     private static TextBlock Soft(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Bind(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

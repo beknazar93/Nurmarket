@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -65,11 +66,36 @@ public partial class ScreenSettingsView : UserControl
         // 2026-11-11 (Д-5): переключатели разделов действуют сразу — в проверку «несохранённых» не входят.
         var card = new Border { Classes = { "SettingsCard", NurMarketKassa.AvaloniaHost.Views.PosSettingsWindow.ImmediateSettingClass }, Padding = new Avalonia.Thickness(14) };
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(new TextBlock
+        stack.Children.Add(new ThemedText("NurFontBody")
         {
             Text = Tr.T("Разделы меню", "Менюнун бөлүмдөрү", "Menu sections", "Menü bölümleri", "Menyu bo'limlari"),
-            Classes = { "SettingsCardTitle" }, FontSize = 14,
+            Classes = { "SettingsCardTitle" }, 
         });
+        // 2026-12-19 (решение владельца «меню „Основное“ делай»; «Разделы меню» — одно место настройки состава меню): переключатель режима —
+        // «Основное» (12 главных пунктов, остальное в группе «Ещё») / «Всё меню». Только в программе владельца; доступен на любом тарифе,
+        // в отличие от переключателей отдельных разделов ниже (платная функция).
+        if (AppMode.IsOwner)
+        {
+            var modeRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Avalonia.Thickness(0, 0, 0, 6) };
+            var modeCheck = new CheckBox { Classes = { "ToggleSwitch" }, IsChecked = OwnerMenuMode.IsBasic, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            modeCheck.IsCheckedChanged += (_, _) => OwnerMenuMode.Set(modeCheck.IsChecked == true);
+            var modeLabel = Tr.T("Основное меню: 12 главных пунктов, остальные — в группе «Ещё» (выключено — «Всё меню»)",
+                "Негизги меню: 12 башкы пункт, калгандары — «Дагы» тобунда (өчүрүлгөндө — «Бүт меню»)",
+                "Basic menu: 12 main items, the rest under “More” (off — “Full menu”)",
+                "Temel menü: 12 ana öğe, diğerleri «Daha fazla» grubunda (kapalıysa — «Tüm menü»)",
+                "Asosiy menyu: 12 ta asosiy band, qolganlari «Yana» guruhida (o'chirilsa — «Butun menyu»)");
+            var modeText = new TextBlock
+            {
+                Text = modeLabel, FontSize = 13, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(8, 0, 0, 0),
+            };
+            Grid.SetColumn(modeText, 1);
+            modeText.Bind(TextBlock.ForegroundProperty, modeText.GetResourceObservable("BrushText"));
+            Avalonia.Automation.AutomationProperties.SetName(modeCheck, modeLabel);
+            modeRow.Children.Add(modeCheck);
+            modeRow.Children.Add(modeText);
+            stack.Children.Add(modeRow);
+        }
         var hint = new TextBlock
         {
             Text = Tr.T("Выключите разделы, которыми не пользуетесь, — они пропадут из меню. Включить обратно можно здесь же. Доступ по тарифу и правам сотрудников не меняется.",
@@ -81,6 +107,7 @@ public partial class ScreenSettingsView : UserControl
         };
         hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));
         stack.Children.Add(hint);
+        // 2026-12-19: карточка видна владельцу всегда (там режим меню), а список разделов и подсказки — по прежнему правилу (CardAvailable, см. UpdateRows).
         // 2026-12-13 (аудит 13.12, Н-2): без покупки «Разделов меню» карточка видна, только если есть скрытое до схемы «Старт»; тогда можно лишь вернуть пункт в меню.
         var lockedHint = new TextBlock
         {
@@ -94,13 +121,15 @@ public partial class ScreenSettingsView : UserControl
         lockedHint.Bind(TextBlock.ForegroundProperty, lockedHint.GetResourceObservable("BrushTextSoft"));
         stack.Children.Add(lockedHint);
         var switches = new List<(string Key, CheckBox Check)>();
+        var wrap = new WrapPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
         void UpdateRows()
         {
-            lockedHint.IsVisible = !PaidTools.IsOpen(PaidTool.MenuSections);
+            lockedHint.IsVisible = SectionVisibility.CardAvailable && !PaidTools.IsOpen(PaidTool.MenuSections);
+            hint.IsVisible = SectionVisibility.CardAvailable;
+            wrap.IsVisible = SectionVisibility.CardAvailable;
             foreach (var (rowKey, rowCheck) in switches)
                 rowCheck.IsEnabled = SectionVisibility.CanChange(rowKey);
         }
-        var wrap = new WrapPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
         foreach (var (key, title) in SectionVisibility.Catalog)
         {
             // 2026-10-19: длинная подпись («Продажи и финансы — часть «Продажи»», ky/uz) наезжала на соседний переключатель —
@@ -131,10 +160,10 @@ public partial class ScreenSettingsView : UserControl
         // 2026-12-11 (решение владельца): на «Старте», «Мини» и «Своё» «Разделы меню» — платно (PaidTool.MenuSections); до покупки карточки нет, после подключения появляется сама.
         // Сохранённые скрытые разделы, скрытые во время пробы, при этом не действуют (SectionVisibility.IsHidden), чтобы пункт не остался скрытым без возможности вернуть.
         // 2026-12-13 (Н-2): скрытые ДО схемы продолжают действовать — для них карточка видна и без покупки, но только «показать» (SectionVisibility.CardAvailable).
-        card.IsVisible = SectionVisibility.CardAvailable;
+        card.IsVisible = AppMode.IsOwner || SectionVisibility.CardAvailable;
         UpdateRows();
-        Action refresh = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { card.IsVisible = SectionVisibility.CardAvailable; UpdateRows(); });
-        AttachedToVisualTree += (_, _) => { FuncModules.Changed += refresh; card.IsVisible = SectionVisibility.CardAvailable; UpdateRows(); };
+        Action refresh = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { card.IsVisible = AppMode.IsOwner || SectionVisibility.CardAvailable; UpdateRows(); });
+        AttachedToVisualTree += (_, _) => { FuncModules.Changed += refresh; card.IsVisible = AppMode.IsOwner || SectionVisibility.CardAvailable; UpdateRows(); };
         DetachedFromVisualTree += (_, _) => FuncModules.Changed -= refresh;
     }
 
@@ -146,10 +175,10 @@ public partial class ScreenSettingsView : UserControl
         var kassa = catalog is not null;
         var card = new Border { Classes = { "SettingsCard", NurMarketKassa.AvaloniaHost.Views.PosSettingsWindow.ImmediateSettingClass }, Padding = new Avalonia.Thickness(14) }; // 2026-11-11 (Д-5): меняется сразу
         var stack = new StackPanel { Spacing = 4 };
-        stack.Children.Add(new TextBlock
+        stack.Children.Add(new ThemedText("NurFontBody")
         {
             Text = Tr.T("Вид меню", "Менюнун көрүнүшү", "Menu layout", "Menü görünümü", "Menyu ko'rinishi"),
-            Classes = { "SettingsCardTitle" }, FontSize = 14,
+            Classes = { "SettingsCardTitle" }, 
         });
         var hint = new TextBlock
         {

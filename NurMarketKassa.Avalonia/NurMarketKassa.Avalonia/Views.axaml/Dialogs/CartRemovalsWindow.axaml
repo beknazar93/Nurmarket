@@ -40,7 +40,7 @@
           <StackPanel x:Name="RowsPanel" Margin="0,0,14,0"/>
         </ScrollViewer>
         <TextBlock x:Name="EmptyText" IsVisible="False" Margin="0,24,0,0" HorizontalAlignment="Center"
-                   TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520" FontSize="14"
+                   TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520" FontSize="{DynamicResource NurFontBody}"
                    Foreground="{DynamicResource BrushTextSoft}"/>
       </Panel>
     </Grid>

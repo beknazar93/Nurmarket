@@ -39,7 +39,7 @@ public sealed class StockTurnoverWindow : Window
     private readonly Button _export = new() { MinHeight = 44, Padding = new Thickness(16, 0), IsEnabled = false };
     private readonly Button[] _quick = [new(), new(), new()];
     private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
-    private readonly KpiTileGrid _totals = new() { MinTileWidth = 200, Spacing = 8 };
+    private readonly KpiTileGrid _totals = new() { MinTileWidth = 110, Spacing = 8 }; // 2026-12-18: было 200 — пять-шесть плиток в один ряд и на окне 800 px (сумма внутри уменьшается Viewbox'ом), не вторым рядом
     private readonly TextBlock _totalsNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly DataGrid _grid = new()
     {
@@ -49,12 +49,18 @@ public sealed class StockTurnoverWindow : Window
         GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
         BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(12),
-        MinHeight = 150,
+        MinHeight = TableMinHeight,
         HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
     };
-    private readonly Border _details = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10), MaxHeight = 150, IsVisible = false, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly Border _incomplete = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10), IsVisible = false, Margin = new Thickness(0, 0, 0, 8) };
-    private readonly Grid _body = new() { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
+    // 2026-12-18 (баг владельца: на малом окне часть скрыта): таблице гарантировано место на ~5 строк, разбивка выбранной строки — под таблицей, не выше DetailsMaxHeight и со своей прокруткой;
+    // если окно ниже, прокручивается всё окно целиком (TopFillPanel в ScrollViewer), а не режется содержимое.
+    private const double TableMinHeight = 280;
+    private const double DetailsMaxHeight = 110;
+    private readonly Border _details = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 6, 6, 6), MaxHeight = DetailsMaxHeight, IsVisible = false, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly Border _incomplete = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 6), IsVisible = false, Margin = new Thickness(0, 0, 0, 6) };
+    private readonly Grid _body = new() { RowDefinitions = new RowDefinitions("*,Auto,Auto") };
+    private readonly StackPanel _totalsBox = new() { Spacing = 4, Margin = new Thickness(0, 6, 0, 8) };
+    private readonly TopFillPanel _layout = new() { Margin = new Thickness(20, 14, 20, 16) };
     private readonly Border _unsupported = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(24), IsVisible = false };
     private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(600) }; // с серверным поиском — реже ходим на сервер
     private readonly CancellationTokenSource _closing = new();
@@ -86,7 +92,7 @@ public sealed class StockTurnoverWindow : Window
         Title = StockTurnoverExport.FileTitle;
         Width = 1100;
         Height = 680;
-        MinWidth = 900;
+        MinWidth = 800; // 2026-12-18: было 900 — на меньшем окне таблица листается вбок, плитки уменьшаются, окно листается вниз
         MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         this.Bind(BackgroundProperty, this.GetResourceObservable("BrushWindowBackdrop"));
@@ -136,10 +142,10 @@ public sealed class StockTurnoverWindow : Window
         PanelLook(_details);
         PanelLook(_unsupported);
 
-        var root = new Grid { Margin = new Thickness(20, 14, 20, 16), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") };
+        var top = new StackPanel(); // 2026-12-18: верхняя часть (заголовок, фильтры, статус, итог) — по высоте содержимого, остальное окно — таблица
         var head = new StackPanel { Spacing = 4 };
         head.Children.Add(Strong(new ThemedText("NurFontTitle") { Text = Title, TextWrapping = TextWrapping.Wrap }));
-        head.Children.Add(Soft(new ThemedText("NurFontBody")
+        head.Children.Add(Soft(new ThemedText("NurFontCaption")
         {
             TextWrapping = TextWrapping.Wrap,
             Text = Tr.T("Остаток на начало, приход, расход и остаток на конец по каждому товару за выбранный период — для годового отчёта по ТМЗ.",
@@ -148,7 +154,7 @@ public sealed class StockTurnoverWindow : Window
                 "Seçilen dönem için her ürünün dönem başı stoku, girişi, çıkışı ve dönem sonu stoku — yıllık stok raporu için.",
                 "Tanlangan davr uchun har bir mahsulot bo'yicha boshlang'ich qoldiq, kirim, chiqim va yakuniy qoldiq — yillik TMZ hisoboti uchun."),
         }));
-        root.Children.Add(head);
+        top.Children.Add(head);
 
         // фильтры — WrapPanel: на узком окне переносятся на вторую строку и не налезают друг на друга
         var filters = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 2) };
@@ -168,33 +174,31 @@ public sealed class StockTurnoverWindow : Window
         Add(_search, Tr.T("Поиск", "Издөө", "Search", "Ara", "Qidiruv"));
         Add(_onlyMoved);
         Add(_export);
-        Grid.SetRow(filters, 1);
-        root.Children.Add(filters);
-        Grid.SetRow(_status, 2);
-        root.Children.Add(_status);
+        top.Children.Add(filters);
+        top.Children.Add(_status);
 
-        // тело: итог, таблица, разбивка выбранной строки
-        var totalsBox = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 8) };
+        // итог — в верхней части; тело: таблица, под ней разбивка выбранной строки
         BuildIncomplete();
-        totalsBox.Children.Add(_incomplete);
-        totalsBox.Children.Add(_totals);
-        totalsBox.Children.Add(_totalsNote);
-        totalsBox.Children.Add(_costsNote);
-        Grid.SetRow(totalsBox, 0);
-        Grid.SetRow(_grid, 1);
-        Grid.SetRow(_details, 2);
-        Grid.SetRow(_deleted, 3);
-        _body.Children.Add(totalsBox);
+        _totalsBox.Children.Add(_incomplete);
+        _totalsBox.Children.Add(_totals);
+        _totalsBox.Children.Add(_totalsNote);
+        _totalsBox.Children.Add(_costsNote);
+        top.Children.Add(_totalsBox);
+        Grid.SetRow(_grid, 0);
+        Grid.SetRow(_details, 1);
+        Grid.SetRow(_deleted, 2);
         _body.Children.Add(_grid);
         _body.Children.Add(_details);
         _body.Children.Add(_deleted);
 
-        var stack = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        var stack = new Grid();
         stack.Children.Add(_body);
         stack.Children.Add(_unsupported);
-        Grid.SetRow(stack, 3);
-        root.Children.Add(stack);
-        Content = root;
+        _layout.Children.Add(top);
+        _layout.Children.Add(stack);
+        UpdateFillMin();
+        // 2026-12-18: окно ниже содержимого — прокручивается целиком (вниз), вбок не листается; таблица и итоги ничем не режутся
+        Content = new ScrollViewer { Content = _layout, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 
         BuildColumns();
         BuildUnsupported();
@@ -236,7 +240,7 @@ public sealed class StockTurnoverWindow : Window
     /// <summary>Плашка «журнал движений ведётся не с начала периода»: тёплая заливка темы, текст — один на экран и в Excel (<see cref="StockTurnoverLabels.IncompleteWarning"/>).</summary>
     private void BuildIncomplete()
     {
-        var text = Strong(new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap });
+        var text = Strong(new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap }); // 2026-12-18: мельче (Caption) — плашка не съедает место таблицы
         text.Name = "IncompleteText";
         _incomplete.Child = text;
         _incomplete.Bind(Border.BackgroundProperty, _incomplete.GetResourceObservable("BrushWarningSoft"));
@@ -312,12 +316,26 @@ public sealed class StockTurnoverWindow : Window
     private void ShowUnsupported()
     {
         _body.IsVisible = false;
+        _totalsBox.IsVisible = false;
         _incomplete.IsVisible = false;
         _unsupported.IsVisible = true;
+        UpdateFillMin();
         _show.IsEnabled = _export.IsEnabled = _category.IsEnabled = _search.IsEnabled = _from.IsEnabled = _to.IsEnabled = false;
         foreach (var q in _quick)
             q.IsEnabled = false;
         _status.Text = "";
+    }
+
+    /// <summary>2026-12-18 (аудит 18.12): минимальная ширина колонки по заголовку — замером текста (шрифт заголовка полужирный, размер NurFontBody из темы) + 48 на отступы и стрелку сортировки;
+    /// раньше «число букв × 8» — на kg/uz-подписях то обрезало, то раздувало колонку. Не меньше 130, как и прежде.</summary>
+    private static double HeaderMinWidth(string header)
+    {
+        double size = 14;
+        if (Application.Current?.TryFindResource("NurFontBody", out var res) == true && res is double d)
+            size = d;
+        var text = new FormattedText(header, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold), size, null);
+        return Math.Max(130, Math.Ceiling(text.Width) + 48);
     }
 
     /// <summary>Колонка с числами: количество и сумма друг под другом, по правому краю. Сортировка — по числу.</summary>
@@ -326,7 +344,7 @@ public sealed class StockTurnoverWindow : Window
         {
             Header = header,
             SortMemberPath = sortPath,
-            MinWidth = Math.Max(130, header.Length * 8 + 48),
+            MinWidth = HeaderMinWidth(header),
             Width = new DataGridLength(1, DataGridLengthUnitType.Star),
             CellTemplate = new FuncDataTemplate<object>((_, _) =>
             {
@@ -386,7 +404,7 @@ public sealed class StockTurnoverWindow : Window
         {
             Header = StockTurnoverLabels.Revaluation,
             SortMemberPath = nameof(RowVm.RevalValue),
-            MinWidth = Math.Max(130, StockTurnoverLabels.Revaluation.Length * 8 + 48),
+            MinWidth = HeaderMinWidth(StockTurnoverLabels.Revaluation),
             Width = new DataGridLength(1, DataGridLengthUnitType.Star),
             IsVisible = false,
             CellTemplate = new FuncDataTemplate<object>((_, _) =>
@@ -484,6 +502,7 @@ public sealed class StockTurnoverWindow : Window
             }
             _unsupported.IsVisible = false;
             _body.IsVisible = true;
+            _totalsBox.IsVisible = true;
             _all = [.. report.Rows];
             _serverTotals = report.ServerTotals;
             _costsHidden = report.CostsHidden;
@@ -519,8 +538,8 @@ public sealed class StockTurnoverWindow : Window
         var head = Tr.T("Загружаем отчёт…", "Отчёт жүктөлүүдө…", "Loading the report…", "Rapor yükleniyor…", "Hisobot yuklanmoqda…");
         if (loaded <= 0)
             return head;
-        var n = loaded.ToString("N0");
-        var m = total is { } t && t >= loaded ? t.ToString("N0") : null;
+        var n = MoneyText.Count(loaded); // 2026-12-18: общий форматтер (ратчет числовых форматов)
+        var m = total is { } t && t >= loaded ? MoneyText.Count(t) : null;
         return m is null
             ? head + Tr.T($" {n} товаров", $" {n} товар", $" {n} products", $" {n} ürün", $" {n} mahsulot")
             : head + Tr.T($" {n} из {m} товаров", $" {n} / {m} товар", $" {n} of {m} products", $" {n} / {m} ürün", $" {n} / {m} mahsulot");
@@ -597,7 +616,14 @@ public sealed class StockTurnoverWindow : Window
             : Tr.T($"Товаров: {rows.Count} · период {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}", $"Товарлар: {rows.Count} · мөөнөт {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}",
                 $"Products: {rows.Count} · period {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}", $"Ürün: {rows.Count} · dönem {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}", $"Mahsulotlar: {rows.Count} · davr {_loadedFrom:dd.MM.yyyy} — {_loadedTo:dd.MM.yyyy}");
         _export.IsEnabled = rows.Count > 0;
+        UpdateFillMin();
     }
+
+    /// <summary>2026-12-18: сколько места гарантировано нижней части: таблица на ~5 строк + разбивка выбранной строки (если открыта) + строка про удалённые товары; нет данных — только заглушка.
+    /// Верхняя часть этого места не отнимает: не хватает окна — прокручивается окно.</summary>
+    private void UpdateFillMin() =>
+        _layout.FillMinHeight = _unsupported.IsVisible ? 200
+            : TableMinHeight + (_details.IsVisible ? DetailsMaxHeight + 8 : 0) + (_deleted.IsVisible ? 40 : 0);
 
     private void FillTotals(TurnoverSums t)
     {
@@ -618,15 +644,23 @@ public sealed class StockTurnoverWindow : Window
         // сумм от сервера нет — плитка показывает только количество (себестоимость касса не считает)
         if (cost is { } c)
         {
-            box.Children.Add(Strong(new ThemedText("NurFontSubtitle") { Text = MoneyText.Som(c), TextTrimming = TextTrimming.CharacterEllipsis }));
+            box.Children.Add(Fit(Strong(new ThemedText("NurFontSubtitle") { Text = MoneyText.Som(c) })));
             if (qty is { } q1)
-                box.Children.Add(Soft(new ThemedText("NurFontCaption") { Text = Tr.T("количество: ", "саны: ", "quantity: ", "miktar: ", "soni: ") + MoneyText.Qty(q1), TextTrimming = TextTrimming.CharacterEllipsis }));
+                box.Children.Add(Fit(Soft(new ThemedText("NurFontCaption") { Text = Tr.T("количество: ", "саны: ", "quantity: ", "miktar: ", "soni: ") + MoneyText.Qty(q1) })));
         }
         else if (qty is { } q2)
-            box.Children.Add(Strong(new ThemedText("NurFontSubtitle") { Text = MoneyText.Qty(q2), TextTrimming = TextTrimming.CharacterEllipsis }));
-        var tile = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8), Child = box };
+            box.Children.Add(Fit(Strong(new ThemedText("NurFontSubtitle") { Text = MoneyText.Qty(q2) })));
+        var tile = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 6), Child = box };
         PanelLook(tile);
         return tile;
+    }
+
+    /// <summary>2026-12-18: число в плитке не режется «…» — на узкой плитке уменьшается целиком (как плитки «Продаж», стиль sec-kpi-fit).</summary>
+    private static Viewbox Fit(TextBlock t)
+    {
+        var v = new Viewbox { Child = t };
+        v.Classes.Add("sec-kpi-fit");
+        return v;
     }
 
     /// <summary>Разбивка прихода и расхода по видам операций выбранного товара; сервер не прислал — панель скрыта.</summary>
@@ -635,6 +669,7 @@ public sealed class StockTurnoverWindow : Window
         if (vm is null || (vm.Row.Incoming.Count == 0 && vm.Row.Outgoing.Count == 0))
         {
             _details.IsVisible = false;
+            UpdateFillMin();
             return;
         }
         var cols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
@@ -643,8 +678,19 @@ public sealed class StockTurnoverWindow : Window
         var box = new StackPanel { Spacing = 6 };
         box.Children.Add(Strong(new ThemedText("NurFontBody") { Text = vm.Name, TextTrimming = TextTrimming.CharacterEllipsis }));
         box.Children.Add(cols);
-        _details.Child = new ScrollViewer { Content = box, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        // 2026-12-18: «×» закрывает панель (снимает выбор строки); текст панели листается внутри неё, таблицу не сжимает
+        var close = new Button { Content = "×", MinWidth = 44, MinHeight = 44, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Top, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+        close.Classes.Add("sec-outline");
+        Avalonia.Automation.AutomationProperties.SetName(close, Tr.T("Закрыть", "Жабуу", "Close", "Kapat", "Yopish"));
+        close.Click += (_, _) => _grid.SelectedItem = null;
+        Grid.SetColumn(close, 1);
+        var scroll = new ScrollViewer { Content = box, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        line.Children.Add(scroll);
+        line.Children.Add(close);
+        _details.Child = line;
         _details.IsVisible = true;
+        UpdateFillMin();
     }
 
     private static StackPanel KindColumn(string title, IReadOnlyList<TurnoverKind> kinds, string unit, int column)
@@ -713,6 +759,44 @@ public sealed class StockTurnoverWindow : Window
         {
             PosLogger.Log($"«Отчёт по ТМЗ»: Excel не сохранён: {ex.Message}", "WARNING");
             _status.Text = Tr.T("Не удалось сохранить: ", "Сактоо мүмкүн болгон жок: ", "Couldn't save: ", "Kaydedilemedi: ", "Saqlab bo'lmadi: ") + ServerOutageMonitor.FileFailureText(ex); // 2026-12-17: то же для файла Excel
+        }
+    }
+
+    /// <summary>2026-12-18: две части друг под другом — верхняя (по высоте содержимого) и нижняя (таблица): нижней достаётся всё оставшееся место, но не меньше <see cref="FillMinHeight"/>.
+    /// Внутри ScrollViewer (высота не ограничена) нижняя часть получает ровно минимум — окно листается вниз, таблица не сжимается до пары строк.</summary>
+    private sealed class TopFillPanel : Panel
+    {
+        public double FillMinHeight
+        {
+            get => _fillMin;
+            set { if (Math.Abs(_fillMin - value) > 0.5) { _fillMin = value; InvalidateMeasure(); } }
+        }
+
+        private double _fillMin = 320;
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (Children.Count < 2)
+                return default;
+            var top = Children[0];
+            var fill = Children[1];
+            top.Measure(new Size(availableSize.Width, double.PositiveInfinity));
+            var fillH = double.IsInfinity(availableSize.Height) ? FillMinHeight : Math.Max(FillMinHeight, availableSize.Height - top.DesiredSize.Height);
+            fill.Measure(new Size(availableSize.Width, fillH));
+            var w = double.IsInfinity(availableSize.Width) ? Math.Max(top.DesiredSize.Width, fill.DesiredSize.Width) : availableSize.Width;
+            return new Size(w, top.DesiredSize.Height + fillH);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            if (Children.Count < 2)
+                return finalSize;
+            var top = Children[0];
+            var fill = Children[1];
+            var topH = top.DesiredSize.Height;
+            top.Arrange(new Rect(0, 0, finalSize.Width, topH));
+            fill.Arrange(new Rect(0, topH, finalSize.Width, Math.Max(FillMinHeight, finalSize.Height - topH)));
+            return finalSize;
         }
     }
 

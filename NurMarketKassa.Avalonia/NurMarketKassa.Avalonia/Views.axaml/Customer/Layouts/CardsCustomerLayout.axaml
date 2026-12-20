@@ -55,7 +55,7 @@
               <DataTemplate x:DataType="vm:CustomerDisplayItemViewModel">
                 <Border Classes="cd-card" Width="216" Margin="0,0,14,14" Padding="10">
                   <Grid RowDefinitions="112,Auto,Auto,Auto">
-                    <Border Grid.Row="0" CornerRadius="10" ClipToBounds="True"
+                    <Border Grid.Row="0" CornerRadius="{DynamicResource NurRadiusControl}" ClipToBounds="True"
                             Background="{DynamicResource CustomerDisplaySurfaceAltBrush}">
                       <Panel>
                         <Border Width="68" Height="68" CornerRadius="34" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -94,7 +94,7 @@
             </Grid>
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDiscount}">
               <TextBlock Classes="cd-soft" Text="{Binding DiscountLabel}" FontSize="{DynamicResource CdFont16}"/>
-              <Border Grid.Column="1" CornerRadius="6" Padding="8,1" Background="{DynamicResource CustomerDisplayDiscountSoftBrush}">
+              <Border Grid.Column="1" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="8,1" Background="{DynamicResource CustomerDisplayDiscountSoftBrush}">
                 <TextBlock Classes="cd-num" Text="{Binding DiscountNumberText}" FontSize="{DynamicResource CdFont16}" FontWeight="SemiBold"
                            Foreground="{DynamicResource CustomerDisplayDiscountBrush}"/>
               </Border>

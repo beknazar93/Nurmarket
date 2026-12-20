@@ -141,9 +141,16 @@ internal sealed class MarketplaceHero : Border
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = _compact ? 1 : 2,
+            // 2026-12-18 (волна 2 аудита): явная высота строки — высота подписи не зависит от того, одна строка в слайде или две (баннер не прыгает при автосмене).
+            LineHeight = 20,
+            Height = 20 * (_compact ? 1 : 2),
         };
-        var texts = new StackPanel { Spacing = 2, MaxWidth = _compact ? 560 : 580, Children = { label, title, tagline } };
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { icon, texts } };
+        // 2026-12-18 (волна 2 аудита): текстовая колонка не «по ширине текста», а всегда на всю доступную ширину до MaxWidth — иначе при автосмене слайда
+        // (каждые 8 с) ширина колонки и всё, что от неё зависит, менялась (LayoutStabilityTests.Owner_Section_LayoutIsStable[marketplace] мигал).
+        var texts = new StackPanel { Spacing = 2, MaxWidth = _compact ? 560 : 580, HorizontalAlignment = HorizontalAlignment.Stretch, Children = { label, title, tagline } };
+        Grid.SetColumn(texts, 1);
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { icon, texts } };
+        icon.Margin = new Thickness(0, 0, 16, 0);
 
         var more = new Button { Content = Tr.T("Подробнее", "Кененирээк", "Details", "Ayrıntılar", "Batafsil") };
         more.Classes.Add("mp-hero-btn");
@@ -220,9 +227,11 @@ internal sealed class MarketplaceHero : Border
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        if (check)
-            panel.Children.Add(new PathIcon { Width = 16, Height = 16, Data = MarketplaceIcons.Get("check"), Foreground = White, VerticalAlignment = VerticalAlignment.Center });
+        // 2026-12-18 (волна 2 аудита): блок цены фиксированной ширины и с одинаковым составом на любом слайде (галочка есть всегда, у слайдов без неё — прозрачная и без сдвига текста):
+        // раньше ширина и состав зависели от строки статуса, и автосмена слайда двигала кнопки рядом.
+        var panel = new Grid { Width = _compact ? 190 : 210, VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent };
+        panel.Children.Add(new PathIcon { Width = 16, Height = 16, Data = MarketplaceIcons.Get("check"), Foreground = White, Opacity = check ? 1 : 0, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center });
+        text.Margin = new Thickness(check ? 22 : 0, 0, 0, 0);
         panel.Children.Add(text);
         return panel;
     }

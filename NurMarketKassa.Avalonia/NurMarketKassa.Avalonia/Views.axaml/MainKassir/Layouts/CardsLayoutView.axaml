@@ -1,4 +1,4 @@
-﻿<layouts:KassaLayoutBase xmlns="https://github.com/avaloniaui"
+<layouts:KassaLayoutBase xmlns="https://github.com/avaloniaui"
                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                          xmlns:ctl="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
                          xmlns:layouts="using:NurMarketKassa.AvaloniaHost.Views.MainKassir.Layouts"
@@ -98,7 +98,7 @@
                                 </Border>
                             </StackPanel>
                         </Button>
-                        <Button Classes="lx-chip" Focusable="False" Height="40" Width="40" Padding="0" Content="✕"
+                        <Button Classes="lx-chip" Focusable="False" Height="44" Width="44" Padding="0" Content="✕"
                                 IsVisible="{Binding Catalog.HasActiveFilter}" ToolTip.Tip="{Binding Catalog.ResetFilterTip}"
                                 AutomationProperties.Name="{Binding Catalog.ResetFilterTip}" Click="ResetFilter_Click"/>
                     </StackPanel>
@@ -166,7 +166,7 @@
                                                     <Border Width="56" Height="56" CornerRadius="28" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                             Background="{Binding Title, Converter={x:Static conv:TileColorConverter.Instance}}">
                                                         <TextBlock Text="{Binding Title, Converter={x:Static conv:MonogramConverter.Instance}}"
-                                                                   FontSize="20" FontWeight="Bold" Foreground="White"
+                                                                   FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" Foreground="White"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <Image Stretch="UniformToFill"
@@ -230,7 +230,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
                         <PathIcon Data="{StaticResource IconCart}" Width="20" Height="20" Foreground="{DynamicResource BrushText}"/>
                         <TextBlock Classes="lx-title" FontSize="18" Text="{DynamicResource lx.receipt}" VerticalAlignment="Center"/>
-                        <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center"
+                        <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusControl}" Padding="8,2" VerticalAlignment="Center"
                                 IsVisible="{Binding Basket.HasItems}">
                             <TextBlock Text="{Binding Basket.LineCount}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrushTextMuted}"/>
                         </Border>
@@ -288,11 +288,11 @@
                                     <Border Classes="cd-line">
                                         <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
                                             <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2" Margin="0,0,8,0">
-                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                                                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
                                                            TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
                                                 <TextBlock Text="{Binding PriceQuantityLine}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
                                             </StackPanel>
-                                            <TextBlock Grid.Row="0" Grid.Column="1" Classes="lx-money" FontSize="16" FontWeight="Bold" VerticalAlignment="Top"
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Classes="lx-money" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" VerticalAlignment="Top"
                                                        Text="{Binding LineTotal, Converter={x:Static conv:MoneyConverter.Instance}}"/>
                                             <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto" Margin="0,8,0,0">
                                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -306,7 +306,7 @@
                                                              Padding="4,0" FontSize="15" FontWeight="Bold" TextAlignment="Center" VerticalContentAlignment="Center"
                                                              VerticalAlignment="Center"
                                                              Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushInputBorder}"
-                                                             BorderThickness="1" CornerRadius="6" Foreground="{DynamicResource BrushText}"
+                                                             BorderThickness="1" CornerRadius="{DynamicResource NurRadiusSmall}" Foreground="{DynamicResource BrushText}"
                                                              ToolTip.Tip="{DynamicResource csh.cart.typeQuantityTooltip}" LostFocus="QuantityInput_LostFocus">
                                                         <TextBox.KeyBindings>
                                                             <KeyBinding Gesture="Enter" Command="{Binding SetQuantityCommand}" CommandParameter="{Binding}"/>
@@ -320,7 +320,7 @@
                                                     <Border Classes="lx-badge-danger" IsVisible="{Binding HasDiscount}" VerticalAlignment="Center" Margin="4,0,0,0">
                                                         <TextBlock Text="{Binding DiscountDisplayText}"/>
                                                     </Border>
-                                                    <Border IsVisible="{Binding HasLoss}" Background="#7F1D1D" CornerRadius="6" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="12" FontWeight="Bold"/></Border>
+                                                    <Border IsVisible="{Binding HasLoss}" Background="#7F1D1D" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="12" FontWeight="Bold"/></Border>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
                                                     <Button Classes="lx-ghost" Width="44" Height="44" MinHeight="0" Padding="0" IsVisible="{Binding IsWeight}"
@@ -353,7 +353,7 @@
                 <StackPanel Grid.Row="4">
                     <!-- 2026-11-27 (акции v2): подсказки акций и итог сервера (pos/quote/). -->
                     <TextBlock Text="{Binding Basket.PromoNoticeText}" IsVisible="{Binding Basket.HasPromoNotice}"
-                           FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource BrushAccent}"/>
+                           FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource BrushAccent}"/>
                     <TextBlock Text="{Binding Basket.CartMessage}" IsVisible="{Binding Basket.HasCartMessage}"
                            FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource BrushUiStatusOk}"/>
                     <ctl:UpsellBannerView DataContext="{Binding Basket}"/>
@@ -376,12 +376,12 @@
                         <TextBlock Grid.Column="1" Text="{Binding Basket.DiscountDisplay}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-                        <TextBlock Text="{DynamicResource onecLayout.totalLabel}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"
+                        <TextBlock Text="{DynamicResource onecLayout.totalLabel}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" VerticalAlignment="Center"
                                    Foreground="{DynamicResource BrushText}"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                             <TextBlock Classes="num" Text="{Binding Basket.Total, Converter={x:Static conv:MoneyConverter.Instance}}" FontSize="28" FontWeight="Bold"
                                        Foreground="{DynamicResource BrushMoney}"/>
-                            <TextBlock Text="{DynamicResource csh.catalog.currency}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Bottom"
+                            <TextBlock Text="{DynamicResource csh.catalog.currency}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" VerticalAlignment="Bottom"
                                        Margin="0,0,0,5" Foreground="{DynamicResource BrushTextSoft}"/>
                         </StackPanel>
                     </Grid>

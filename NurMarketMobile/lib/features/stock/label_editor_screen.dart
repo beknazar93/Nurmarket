@@ -36,7 +36,14 @@ class _ListState extends ConsumerState<LabelEditorListScreen> {
   List<LabelDesign> _list = [];
   String _selected = '';
   bool _loaded = false;
-  bool _busy = false;
+  // 2026-12-19 (аудит 19.12, оптимизация): «идёт операция» — ValueNotifier, блокируется только своя кнопка
+  final _busySel = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _busySel.dispose();
+    super.dispose();
+  }
 
   LabelDesignsStore get _store => LabelDesignsStore(ref.read(databaseProvider));
 
@@ -132,7 +139,7 @@ class _ListState extends ConsumerState<LabelEditorListScreen> {
   }
 
   Future<void> _fromKassa() async {
-    setState(() => _busy = true);
+    _busySel.value = true;
     try {
       final s = await KassaSettings.fetch(ref.read(apiProvider));
       final server = LabelDesignList.parse(KassaSettingsWrite.stringOf(s, 'LabelDesignsJson'));
@@ -152,7 +159,7 @@ class _ListState extends ConsumerState<LabelEditorListScreen> {
       await _save(list);
       if (mounted) toast(context, _tx(context, 'Взято шаблонов: $added', 'Алынды: $added', 'Olindi: $added', 'Templates taken: $added', 'Alınan şablon: $added'));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busySel.value = false;
     }
   }
 
@@ -227,7 +234,7 @@ class _ListState extends ConsumerState<LabelEditorListScreen> {
                 final n = await _askName(_tx(context, 'Новый шаблон', 'Жаңы шаблон', 'Yangi shablon', 'New template', 'Yeni şablon'), '');
                 if (n != null) await _add(n, LabelTemplate.standard());
               }, icon: const Icon(Icons.add_rounded), label: Text(_tx(context, 'Новый шаблон', 'Жаңы шаблон', 'Yangi shablon', 'New template', 'Yeni şablon'))),
-              OutlinedButton.icon(key: const Key('ledFromKassa'), onPressed: _busy ? null : _fromKassa, icon: const Icon(Icons.desktop_windows_outlined, size: 18), label: Text(_tx(context, 'Взять с кассы ПК', 'ПК кассасынан алуу', 'Kassadan olish', 'Take from the PC till', 'PC kasadan al'))),
+              ValueListenableBuilder<bool>(valueListenable: _busySel, builder: (context, busy, child) => OutlinedButton.icon(key: const Key('ledFromKassa'), onPressed: busy ? null : _fromKassa, icon: const Icon(Icons.desktop_windows_outlined, size: 18), label: Text(_tx(context, 'Взять с кассы ПК', 'ПК кассасынан алуу', 'Kassadan olish', 'Take from the PC till', 'PC kasadan al')))),
             ],
           ),
           FieldLabel(_tx(context, 'Готовые шаблоны кассы', 'Кассанын даяр шаблондору', 'Kassaning tayyor shablonlari', 'Ready templates of the till', 'Kasanın hazır şablonları')),
@@ -265,7 +272,7 @@ class _EditorState extends ConsumerState<LabelDesignEditor> {
   String _sel = 'name';
   double _grid = 0.5;
   bool _raster = false;
-  bool _busy = false;
+  final _busySel = ValueNotifier<bool>(false); // 2026-12-19: ValueNotifier — блокируются только кнопки «Печать образца», «Сохранить», «Для всех касс»
   String? _serverRaw;
   bool _serverRead = false;
   LabelBox? _dragStart;
@@ -281,6 +288,7 @@ class _EditorState extends ConsumerState<LabelDesignEditor> {
 
   @override
   void dispose() {
+    _busySel.dispose();
     _rasterImg?.dispose();
     super.dispose();
   }
@@ -378,7 +386,7 @@ class _EditorState extends ConsumerState<LabelDesignEditor> {
     final l = context.l;
     final svc = ref.read(labelPrintServiceProvider);
     final printers = ref.read(printerProvider);
-    setState(() => _busy = true);
+    _busySel.value = true;
     try {
       final cfg = await svc.loadConfig();
       final rp = await printers.load();
@@ -403,7 +411,7 @@ class _EditorState extends ConsumerState<LabelDesignEditor> {
     } on PrinterException catch (e) {
       if (mounted) toast(context, printerProblemText(l, e), error: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busySel.value = false;
     }
   }
 
@@ -416,7 +424,7 @@ class _EditorState extends ConsumerState<LabelDesignEditor> {
       danger: false,
     );
     if (!ok || !mounted) return;
-    setState(() => _busy = true);
+    _busySel.value = true;
     try {
       if (!_serverRead) await _readServer();
       if (!_serverRead) {
@@ -450,7 +458,7 @@ class _EditorState extends ConsumerState<LabelDesignEditor> {
           toast(context, _tx(context, 'Не удалось сохранить на сервере', 'Серверге сактоо мүмкүн болгон жок', 'Serverga saqlab bo‘lmadi', 'Could not save on the server', 'Sunucuya kaydedilemedi'), error: true);
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busySel.value = false;
     }
   }
 
@@ -496,9 +504,9 @@ class _EditorState extends ConsumerState<LabelDesignEditor> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Row(
               children: [
-                Expanded(child: OutlinedButton(key: const Key('leTest'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : _print, child: FittedBox(fit: BoxFit.scaleDown, child: Text(_tx(context, 'Печать образца', 'Үлгүнү басуу', 'Namunani chop etish', 'Print sample', 'Örnek yazdır'), maxLines: 1)))),
+                Expanded(child: ValueListenableBuilder<bool>(valueListenable: _busySel, builder: (context, busy, child) => OutlinedButton(key: const Key('leTest'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: busy ? null : _print, child: FittedBox(fit: BoxFit.scaleDown, child: Text(_tx(context, 'Печать образца', 'Үлгүнү басуу', 'Namunani chop etish', 'Print sample', 'Örnek yazdır'), maxLines: 1))))),
                 const SizedBox(width: 10),
-                Expanded(child: FilledButton(key: const Key('leSave'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : () => Navigator.of(context).pop(LabelDesign(widget.design.name, _t, defaultCopies: widget.design.defaultCopies, copiesMode: widget.design.copiesMode, extra: widget.design.extra)), child: FittedBox(fit: BoxFit.scaleDown, child: Text(_tx(context, 'Сохранить', 'Сактоо', 'Saqlash', 'Save', 'Kaydet'), maxLines: 1)))),
+                Expanded(child: ValueListenableBuilder<bool>(valueListenable: _busySel, builder: (context, busy, child) => FilledButton(key: const Key('leSave'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: busy ? null : () => Navigator.of(context).pop(LabelDesign(widget.design.name, _t, defaultCopies: widget.design.defaultCopies, copiesMode: widget.design.copiesMode, extra: widget.design.extra)), child: FittedBox(fit: BoxFit.scaleDown, child: Text(_tx(context, 'Сохранить', 'Сактоо', 'Saqlash', 'Save', 'Kaydet'), maxLines: 1))))),
               ],
             ),
           ),
@@ -824,7 +832,7 @@ class _EditorState extends ConsumerState<LabelDesignEditor> {
           padding: const EdgeInsets.only(top: 10),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(key: const Key('lePushAll'), onPressed: _busy ? null : _pushAll, icon: const Icon(Icons.cloud_upload_outlined, size: 18), label: Text(t('Сохранить для всех касс', 'Бардык кассалар үчүн сактоо', 'Barcha kassalar uchun saqlash', 'Save for all tills', 'Tüm kasalar için kaydet'))),
+            child: ValueListenableBuilder<bool>(valueListenable: _busySel, builder: (context, busy, child) => OutlinedButton.icon(key: const Key('lePushAll'), onPressed: busy ? null : _pushAll, icon: const Icon(Icons.cloud_upload_outlined, size: 18), label: Text(t('Сохранить для всех касс', 'Бардык кассалар үчүн сактоо', 'Barcha kassalar uchun saqlash', 'Save for all tills', 'Tüm kasalar için kaydet')))),
           ),
         ),
     ];

@@ -75,6 +75,23 @@ public partial class ScalesPluWindow
     /// чтобы не отдать чужой закреплённый номер.</summary>
     private static Func<string, bool>? LiveFilter(HashSet<string> live) => live.Count == 0 ? null : live.Contains;
 
+    /// <summary>2026-12-20 (фото с кассы клиента: «PLU 26 раньше был у товара «Бука щея 2», а теперь у «Колбасса сосиска»»): номера, которые новым товарам не выдаются —
+    /// недавно бывшие у других товаров (ScalePluHistory, 30 дней) и записанные на эти весы за другими товарами (ячейка весов ещё печатает прежний товар).</summary>
+    private static HashSet<int> PluNumbersNotToReuse(string? exceptProductId = null)
+    {
+        var avoid = ScalePluHistory.RecentlyRetiredPlus();
+        foreach (var (id, sent) in LabelScaleStore.Active.SentPlus)
+        {
+            if (sent.Plu > 0 && !string.Equals(id, exceptProductId, StringComparison.Ordinal))
+                avoid.Add(sent.Plu);
+        }
+        return avoid;
+    }
+
+    /// <summary>2026-12-20: номер, под которым товар уже записан на эти весы, — его и выдаём снова (а не наименьший свободный).</summary>
+    private static Dictionary<string, int> PluNumbersOnScale() =>
+        LabelScaleStore.Active.SentPlus.Where(kv => kv.Value.Plu > 0).ToDictionary(kv => kv.Key, kv => kv.Value.Plu, StringComparer.Ordinal);
+
     private bool _pluRefreshQueued;
 
     /// <summary>Пересчёт колонки PLU после щелчков по галочкам — одним проходом, а не на каждую строку
@@ -119,7 +136,9 @@ public partial class ScalesPluWindow
             PluStart,
             MaxPlu,
             LiveFilter(live),
-            reserved);
+            reserved,
+            PluNumbersNotToReuse(),
+            PluNumbersOnScale()); // 2026-12-20: не выдавать чужие недавние номера
 
         foreach (var row in _allRows)
         {
@@ -204,39 +223,65 @@ public partial class ScalesPluWindow
             // Все PLU компании (не только весовых) — сервер требует уникальности по компании.
             var used = NurMarketKassa.Services.CatalogCacheService.Products
                 .Where(p => p.Plu is > 0).Select(p => p.Plu!.Value).ToHashSet();
+            // 2026-12-20 (фото с кассы клиента: «PLU 26 раньше был у товара «Бука щея 2», а теперь у «Колбасса сосиска»»): раньше брался наименьший
+            // свободный номер на сайте — и новый товар получал номер товара из архива, который весы и этикетки на полках ещё печатают. Теперь сначала
+            // номер, который у товара уже есть на этих весах (закреплён или записан), а чужие недавние номера и номера чужих ячеек не берутся.
+            var profileNow = LabelScaleStore.Active;
             var next = 1;
             for (var i = 0; i < missing.Count; i++)
             {
                 var row = missing[i];
                 StatusText.Text = Tr.T($"PLU на сайте: {i + 1} из {missing.Count}…", $"Сайттагы PLU: {missing.Count} ичинен {i + 1}…",
                     $"PLU on the website: {i + 1} of {missing.Count}…", $"Sitede PLU: {i + 1} / {missing.Count}…", $"Saytdagi PLU: {missing.Count} dan {i + 1}…");
-                var done = false;
-                for (var attempt = 0; attempt < 20 && !done; attempt++)
+                var avoid = PluNumbersNotToReuse(row.Id);
+                foreach (var (otherId, otherPlu) in profileNow.PluNumbers)
                 {
-                    while (next <= MaxPlu && used.Contains(next))
-                        next++;
-                    if (next > MaxPlu)
-                        break;
+                    if (!string.Equals(otherId, row.Id, StringComparison.Ordinal))
+                        avoid.Add(otherPlu);
+                }
+                int? own = profileNow.PluNumbers.TryGetValue(row.Id, out var pinnedOwn) ? pinnedOwn
+                    : profileNow.SentPlus.TryGetValue(row.Id, out var sentOwn) && sentOwn.Plu > 0 ? sentOwn.Plu : null;
+                var done = false;
+                // 2026-12-20: было 20 попыток на товар — у компании, где много номеров заняты товарами, которых нет в кэше кассы, товары оставались без PLU и не уходили на весы.
+                for (var attempt = 0; attempt < 200 && !done; attempt++)
+                {
+                    int candidate;
+                    if (own is int o && o >= 1 && o <= MaxPlu && !used.Contains(o))
+                    {
+                        candidate = o;
+                        own = null; // одна попытка своим номером; занят на сайте — дальше свободный
+                    }
+                    else
+                    {
+                        while (next <= MaxPlu && (used.Contains(next) || avoid.Contains(next)))
+                            next++;
+                        if (next > MaxPlu)
+                            break;
+                        candidate = next;
+                    }
                     try
                     {
-                        await App.CatalogApi.SetProductPluAsync(row.Id, next).ConfigureAwait(true);
-                        used.Add(next);
-                        row.CatalogPlu = next;
+                        await App.CatalogApi.SetProductPluAsync(row.Id, candidate).ConfigureAwait(true);
+                        used.Add(candidate);
+                        row.CatalogPlu = candidate;
                         var cached = NurMarketKassa.Services.CatalogCacheService.Products.FirstOrDefault(p => p.Id == row.Id);
                         if (cached is not null)
-                            cached.Plu = next;
-                        PosLogger.Log($"Весы: PLU на сайте «{row.Name}» = {next}", "SCALES");
+                            cached.Plu = candidate;
+                        PosLogger.Log($"Весы: PLU на сайте «{row.Name}» = {candidate}", "SCALES");
                         assigned++;
                         done = true;
                     }
                     catch (ApiException ex) when (ex.Message.Contains("PLU", StringComparison.OrdinalIgnoreCase))
                     {
                         // Номер занят товаром, которого нет в кэше кассы (удалён/скрыт) — следующий.
-                        used.Add(next);
+                        used.Add(candidate);
                     }
                 }
                 if (!done)
+                {
                     failed.Add(row.Name);
+                    PosLogger.Log($"Весы: PLU на сайте «{row.Name}» не присвоен — свободного номера до {MaxPlu} не нашлось", "SCALES");
+                }
             }
         }
         catch (Exception ex)
@@ -460,7 +505,9 @@ public partial class ScalesPluWindow
             PluStart,
             MaxPlu,
             LiveFilter(live),
-            reserved);
+            reserved,
+            PluNumbersNotToReuse(),
+            PluNumbersOnScale()); // 2026-12-20: не выдавать чужие недавние номера
         if (fresh.Count > 0)
         {
             var taken = fresh.Values.ToHashSet();

@@ -1,4 +1,5 @@
-﻿using NurMarketKassa.Core.Application;
+﻿using NurMarketKassa.AvaloniaHost.Controls;
+using NurMarketKassa.Core.Application;
 using System.Globalization;
 using System.Text.Json;
 using Avalonia;
@@ -624,7 +625,7 @@ public sealed class ReturnRentalWindow : Window
         var info = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12) };
         Use(info, Border.BackgroundProperty, "BrushPanelSoft");
         var infoStack = new StackPanel { Spacing = 4 };
-        var who = new TextBlock { Text = rental.ClientName, FontSize = 16, FontWeight = FontWeight.Bold };
+        var who = new ThemedText("NurFontSubtitle") { Text = rental.ClientName, FontWeight = FontWeight.Bold };
         Use(who, TextBlock.ForegroundProperty, "BrushText");
         infoStack.Children.Add(who);
         infoStack.Children.Add(Info(string.Join("; ", rental.Items.Select(i => i.Label))));
@@ -666,14 +667,14 @@ public sealed class ReturnRentalWindow : Window
             var lateDays = (DateTime.Today - due.Date).Days;
             var suggested = Math.Round(lateDays * terms.LatePenaltyPerDay, 2);
             _penalty.Text = suggested.ToString("0.##", CultureInfo.InvariantCulture);
-            var lateHint = new TextBlock
+            var lateHint = new ThemedText("NurFontCaption")
             {
                 Text = Tr.T($"Просрочка {lateDays} сут. × {RentalsWindow.Money(terms.LatePenaltyPerDay)} = {RentalsWindow.Money(suggested)} (по условиям проката в чеке)",
                     $"Кечиктирүү {lateDays} сутка × {RentalsWindow.Money(terms.LatePenaltyPerDay)} = {RentalsWindow.Money(suggested)} (чектеги прокаттын шарттары боюнча)",
                     $"Overdue {lateDays} d × {RentalsWindow.Money(terms.LatePenaltyPerDay)} = {RentalsWindow.Money(suggested)} (per the rental terms on the receipt)",
                     $"Gecikme {lateDays} gün × {RentalsWindow.Money(terms.LatePenaltyPerDay)} = {RentalsWindow.Money(suggested)} (fişteki kiralama koşullarına göre)",
                     $"Kechikish {lateDays} sutka × {RentalsWindow.Money(terms.LatePenaltyPerDay)} = {RentalsWindow.Money(suggested)} (chekdagi prokat shartlari bo'yicha)"),
-                FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                TextWrapping = TextWrapping.Wrap,
             };
             Use(lateHint, TextBlock.ForegroundProperty, "BrushDanger");
             root.Children.Add(lateHint);

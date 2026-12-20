@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -151,14 +152,14 @@ public sealed class ProfitPaySchemeDialog : Window
         SectionCards.AsModal(this, 592);
         _rule = new ProfitPayRuleEditor(this, allowNone: true);
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock
+        panel.Children.Add(new ThemedText("NurFontCaption")
         {
             Text = Tr.T("Надбавка прибавляется к тому, что насчитал сервер по схеме сотрудника (оклад, процент от продаж, за товар) — так получаются комбинации «оклад + % от маржи» и «оклад + % от чистой прибыли».",
                 "Кошумча сервер кызматкердин схемасы боюнча (айлык, сатуудан пайыз, товар үчүн) эсептегенге кошулат — ушундай «айлык + маржадан %» жана «айлык + таза пайдадан %» чыгат.",
                 "The extra is added to what the server accrued by the employee's scheme (salary, sales percentage, per item) — this gives “salary + % of margin” and “salary + % of net profit”.",
                 "Ek, sunucunun çalışanın şemasına göre hesapladığına eklenir (maaş, satış yüzdesi, ürün başına) — böylece «maaş + marj %» ve «maaş + net kâr %» olur.",
                 "Ustama server xodim sxemasi bo'yicha hisoblaganiga qo'shiladi (maosh, sotuvdan foiz, mahsulot uchun) — shunda «maosh + marja %» va «maosh + sof foyda %» chiqadi."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         });
         ((TextBlock)panel.Children[0]).Bind(TextBlock.ForegroundProperty, ((TextBlock)panel.Children[0]).GetResourceObservable("BrushTextSoft"));
         panel.Children.Add(Lbl(Tr.T("По чьим цифрам", "Кимдин сандары боюнча", "Whose figures", "Kimin rakamlarına göre", "Kimning raqamlari bo'yicha")));
@@ -167,7 +168,7 @@ public sealed class ProfitPaySchemeDialog : Window
         _scope.Items.Add(new ComboBoxItem { Content = Tr.T("Общий пул (делится между участниками)", "Жалпы пул (катышуучулар арасында бөлүнөт)", "Shared pool (split between participants)", "Ortak havuz (katılımcılar arasında bölünür)", "Umumiy pul (ishtirokchilar o'rtasida bo'linadi)"), Tag = ProfitPayScope.Pool });
         _scope.SelectionChanged += (_, _) => UpdateScope();
         panel.Children.Add(_scope);
-        _poolHint = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false, Text = Tr.T("Правило пула и способ деления (по продажам, по часам, поровну) — в «Настройки магазина» окна «Зарплата от прибыли».", "Пулдун эрежеси жана бөлүү жолу (сатуу, саат, теңдей) — «Зарплата от прибыли» терезесинин «Дүкөн жөндөөлөрүндө».", "The pool rule and how it is split (by sales, hours, equally) are in “Shop settings” of the “Profit-based pay” window.", "Havuz kuralı ve bölüşüm (satış, saat, eşit) «Kârdan maaş» penceresinin «Mağaza ayarları»nda.", "Pul qoidasi va bo'lish usuli (sotuv, soat, teng) — «Foydadan ish haqi» oynasining «Do'kon sozlamalari»da.") };
+        _poolHint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false, Text = Tr.T("Правило пула и способ деления (по продажам, по часам, поровну) — в «Настройки магазина» окна «Зарплата от прибыли».", "Пулдун эрежеси жана бөлүү жолу (сатуу, саат, теңдей) — «Зарплата от прибыли» терезесинин «Дүкөн жөндөөлөрүндө».", "The pool rule and how it is split (by sales, hours, equally) are in “Shop settings” of the “Profit-based pay” window.", "Havuz kuralı ve bölüşüm (satış, saat, eşit) «Kârdan maaş» penceresinin «Mağaza ayarları»nda.", "Pul qoidasi va bo'lish usuli (sotuv, soat, teng) — «Foydadan ish haqi» oynasining «Do'kon sozlamalari»da.") };
         _poolHint.Bind(TextBlock.ForegroundProperty, _poolHint.GetResourceObservable("BrushTextSoft"));
         panel.Children.Add(_poolHint);
         _ruleHost.Children.Add(_rule.Panel);

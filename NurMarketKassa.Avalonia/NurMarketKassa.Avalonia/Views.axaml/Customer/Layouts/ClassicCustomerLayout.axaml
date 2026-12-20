@@ -18,7 +18,7 @@
         </Border>
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
           <TextBlock Classes="cd-text" Text="{Binding HeaderTitle}" FontSize="{Binding HeaderFontSize}" FontWeight="Bold"/>
-          <TextBlock Classes="cd-soft" Text="{DynamicResource csh.customer.tagline}" FontSize="14"/>
+          <TextBlock Classes="cd-soft" Text="{DynamicResource csh.customer.tagline}" FontSize="{DynamicResource NurFontBody}"/>
         </StackPanel>
         <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
           <TextBlock Classes="cd-text" Text="{Binding DateTimeText}" FontSize="18" FontWeight="SemiBold"
@@ -39,7 +39,7 @@
               <TextBlock Classes="cd-text" Text="{DynamicResource csh.customer.receiptTitle}" FontSize="25" FontWeight="Bold"/>
             </StackPanel>
             <Border Grid.Column="1" Background="{DynamicResource CustomerDisplayAccentSoftBrush}"
-                    CornerRadius="12" Padding="14,8" VerticalAlignment="Center">
+                    CornerRadius="{DynamicResource NurRadiusCard}" Padding="14,8" VerticalAlignment="Center">
               <TextBlock Classes="cd-text" Text="{Binding ItemCountText}" FontSize="15" FontWeight="Bold"/>
             </Border>
           </Grid>
@@ -63,11 +63,11 @@
                             BorderThickness="1" CornerRadius="14"
                             Padding="16,13" Margin="0,0,0,10">
                       <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Border Width="44" Height="44" CornerRadius="12" ClipToBounds="True"
+                        <Border Width="44" Height="44" CornerRadius="{DynamicResource NurRadiusCard}" ClipToBounds="True"
                                 Background="{DynamicResource CustomerDisplayAccentSoftBrush}"
                                 Margin="0,0,14,0">
                           <Panel>
-                            <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                            <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource NurFontTitle}"
                                        Foreground="{DynamicResource CustomerDisplayAccentInkBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        IsVisible="{Binding HasNoPhoto}"/>
@@ -141,7 +141,7 @@
           <!-- 2026-11-27 (живой проход 27.11, I): сумма скидки стояла на 10 px правее подписи «Скидка» (отступ подложки) — подложка сдвинута влево на свой отступ,
                цифра — ровно под подписью, как «Подытог» слева. -->
           <Border Background="{Binding DiscountSoftBrush}" CornerRadius="9" Padding="10,4" Margin="-10,0,0,0" HorizontalAlignment="Left">
-            <TextBlock Text="{Binding DiscountAmountText}" FontSize="20" FontWeight="Bold"
+            <TextBlock Text="{Binding DiscountAmountText}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                        Foreground="{Binding DiscountBrush}"/>
           </Border>
         </StackPanel>
@@ -151,14 +151,14 @@
             <StackPanel Margin="0,0,28,0" IsVisible="{Binding ShowPaidAmountColumn}">
               <TextBlock Classes="cd-soft" Text="{DynamicResource csh.customer.received}" FontSize="12" FontWeight="Bold"
                          HorizontalAlignment="Right"/>
-              <TextBlock Classes="cd-text" Text="{Binding CashReceivedText}" FontSize="20" FontWeight="Bold"
+              <TextBlock Classes="cd-text" Text="{Binding CashReceivedText}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                          HorizontalAlignment="Right"/>
             </StackPanel>
             <StackPanel Grid.Column="1" IsVisible="{Binding ShowChangeColumn}">
               <TextBlock Classes="cd-soft" Text="{DynamicResource csh.customer.change}" FontSize="12" FontWeight="Bold"
                          HorizontalAlignment="Right"/>
               <!-- 2026-10-19, К1 (правило 4: жёлтый текст на светлом не читается): сдача — читаемым оттенком акцента. -->
-              <TextBlock Text="{Binding ChangeDueText}" FontSize="20" FontWeight="Bold"
+              <TextBlock Text="{Binding ChangeDueText}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                          Foreground="{DynamicResource CustomerDisplayAccentInkBrush}" HorizontalAlignment="Right"/>
             </StackPanel>
           </Grid>

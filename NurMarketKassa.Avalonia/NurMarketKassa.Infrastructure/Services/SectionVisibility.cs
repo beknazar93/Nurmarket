@@ -73,6 +73,9 @@ public static class SectionVisibility
         ("branches", Tr.T("Филиалы", "Филиалдар", "Branches", "Şubeler", "Filiallar")),
         ("losssales", Tr.T("Продажи в убыток", "Зыян менен сатуулар", "Sales at a loss", "Zararına satışlar", "Zarariga sotuvlar")),
         ("discountreport", Tr.T("Отчёт по скидкам", "Арзандатуулар отчёту", "Discount report", "İndirim raporu", "Chegirmalar hisoboti")), // 2026-12-05
+        ("cashcontrol", Tr.T("Контроль кассы", "Касса көзөмөлү", "Cash control", "Kasa kontrolü", "Kassa nazorati")), // 2026-12-18: виден, только если подключён модуль «ИИ-контроль кассы»
+        ("meatcounter", Tr.T("Мясной отдел", "Эт бөлүмү", "Meat counter", "Et reyonu", "Go'sht bo'limi")), // 2026-12-20: виден, только если подключён модуль «Мясной отдел»
+        ("stockturnover", Tr.T("Отчёт по ТМЗ", "ТМЗ боюнча отчёт", "Inventory turnover report", "Stok hareket raporu", "TMZ bo'yicha hisobot")), // 2026-12-18: виден, только если функция установлена в Маркетплейсе
         ("fiscalreport", Tr.T("Продажи без фискального чека", "Фискалдык чексиз сатуулар", "Sales without a fiscal receipt", "Mali fişsiz satışlar", "Fiskal chekisiz sotuvlar")), // 2026-11-14 (П0-1)
         ("sizesreport", Tr.T("Размеры и цвета", "Өлчөмдөр жана түстөр", "Sizes and colours", "Bedenler ve renkler", "O'lchamlar va ranglar")),
         ("salereturn", Tr.T("Возврат товаров по чеку", "Чек боюнча товар кайтаруу", "Return goods by receipt", "Fişe göre ürün iadesi", "Chek bo'yicha tovar qaytarish")), // 2026-11-10

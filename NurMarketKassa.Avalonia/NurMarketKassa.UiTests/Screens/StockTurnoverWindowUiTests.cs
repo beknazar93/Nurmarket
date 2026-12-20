@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
+using SkiaSharp;
 using FluentAssertions;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views;
@@ -53,6 +55,14 @@ public sealed class StockTurnoverWindowUiTests
     private static StockTurnoverReport ManyReport() => new(Enumerable.Range(1, 120).Select(i =>
         new StockTurnoverRow("m" + i, "Товар номер " + i, "46000" + i, "шт", "Бытовая техника", new TurnoverSums(12, null, 40, null, 34, null, 112 + i, null), [], [])).ToList(), null, true, "2026-01-01");
 
+    /// <summary>2026-12-18: много товаров с суммами и переоценкой (шесть колонок, пять плиток); у первого товара есть разбивка по видам — для проверки малого окна.</summary>
+    private static StockTurnoverReport FullReport() => new(Enumerable.Range(1, 120).Select(i =>
+        new StockTurnoverRow("f" + i, "Товар номер " + i + (i == 1 ? " длинное название для проверки обрезки в таблице" : ""), "46000" + i, "шт", "Бытовая техника",
+            new TurnoverSums(12, 6000.5m, 40, 20000, 34, 17000, 1112 + i, 9000.5m, 3),
+            i == 1 ? [new TurnoverKind("receipt", 38, 19000), new TurnoverKind("customer_return", 2, 1000), new TurnoverKind("manual", 1, 50)] : [],
+            i == 1 ? [new TurnoverKind("sale", 31, 15500), new TurnoverKind("writeoff", 3, 1500), new TurnoverKind("other", 2, 90)] : [])).ToList(),
+        new TurnoverSums(1234567.5m, 20943555.5m, 45000, 22500000, 54000.25m, 18012000.5m, 1103.25m, 15515000.5m, 8.5m), true, "2026-03-01", false, 4);
+
     private static readonly IReadOnlyList<PromotionRef> Categories = [new("c1", "Бытовая техника"), new("c2", "Продукты")];
 
     private static StockTurnoverWindow Create(string state, List<TurnoverQuery>? queries = null)
@@ -65,6 +75,7 @@ public sealed class StockTurnoverWindowUiTests
             "nocost" => new StockTurnoverWindow((q, _) => Reply(NoCostReport(), q), Cats),
             "hidden" => new StockTurnoverWindow((q, _) => Reply(HiddenReport(), q), Cats),
             "many" => new StockTurnoverWindow((q, _) => Reply(ManyReport(), q), Cats),
+            "full" => new StockTurnoverWindow((q, _) => Reply(FullReport(), q), Cats),
             _ => new StockTurnoverWindow((q, _) => Reply(null, q), Cats), // сервер ответил 404/405/501
         };
     }
@@ -142,6 +153,175 @@ public sealed class StockTurnoverWindowUiTests
                         bad.Add($"«{tb.Text}» правый край {right:0.#} > левый край полосы {barLeft:0.#}");
                 }
             bad.Should().BeEmpty("текст последней колонки не под полосой прокрутки (" + w + "x" + h + ", " + Code(lang) + "):\n" + string.Join("\n", bad.Take(10)));
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+        }
+    }
+
+
+    private static readonly UiSize[] SmallSizes = [new(800, 560), new(900, 700), new(1024, 640), new(1100, 680), new(1366, 768)];
+
+    public static IEnumerable<object[]> SmallMatrix() =>
+        new[] { AppLanguage.Russian, AppLanguage.Kyrgyz, AppLanguage.Uzbek }.SelectMany(l => SmallSizes.Select(z => new object[] { z.Width, z.Height, l }));
+
+    private static Rect InWindow(Control c, Visual root)
+    {
+        var tl = c.TranslatePoint(new Point(0, 0), root)!.Value;
+        var br = c.TranslatePoint(new Point(c.Bounds.Width, c.Bounds.Height), root)!.Value;
+        return new Rect(tl, br);
+    }
+
+    private static double TextWidth(TextBlock t) =>
+        new Avalonia.Media.FormattedText(t.Text ?? "", System.Globalization.CultureInfo.CurrentUICulture, t.FlowDirection,
+            new Avalonia.Media.Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, null).Width;
+
+    /// <summary>2026-12-18 (баг владельца: на малом окне часть скрыта): на 800×560 … 1366×768 в ru/ky/uz при многих строках и выбранной строке с разбивкой —
+    /// (1) текст каждой плитки целиком внутри плитки, плитки в пределах ширины окна; (2) таблица показывает не меньше 5 строк целиком;
+    /// (3) заголовок и значения последней колонки видны целиком (на узком окне — после прокрутки таблицы вбок), цифры не обрезаны «…»;
+    /// (4) разбивка выбранной строки не заходит на строки таблицы.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(SmallMatrix))]
+    public void Small_window_hides_nothing(int w, int h, AppLanguage lang)
+    {
+        TestHost.Ensure();
+        UiShot.Setup(UiTheme.Light, lang);
+        ServerCapabilities.SetFeaturesForTests();
+        var window = Create("full");
+        var bad = new List<string>();
+        try
+        {
+            var size = new UiSize(w, h);
+            using (UiShot.Render(window, size)) { }
+            UiShot.Settle(8);
+            var grid = window.GetVisualDescendants().OfType<DataGrid>().Single();
+            grid.SelectedIndex = 0; // строка с разбивкой по видам
+            UiShot.Settle(8);
+            var shotDir = Environment.GetEnvironmentVariable("NURMARKET_TMZ_SHOTS");
+            if (!string.IsNullOrEmpty(shotDir) && ((w, h, lang) == (900, 700, AppLanguage.Russian) || (w, h, lang) == (800, 560, AppLanguage.Kyrgyz) || (w, h, lang) == (1100, 680, AppLanguage.Russian)))
+            {
+                using var bmp = UiShot.Render(window, size);
+                using var data = bmp.Encode(SKEncodedImageFormat.Png, 100);
+                File.WriteAllBytes(System.IO.Path.Combine(shotDir, $"tmz-{w}x{h}-{Code(lang)}.png"), data.ToArray());
+            }
+            var winRect = new Rect(0, 0, window.Bounds.Width, window.Bounds.Height);
+
+            // (1) плитки
+            var tiles = window.GetVisualDescendants().OfType<NurMarketKassa.AvaloniaHost.Views.Controls.KpiTileGrid>().Single().Children.OfType<Border>().ToList();
+            tiles.Should().HaveCount(5);
+            foreach (var tile in tiles)
+            {
+                var tr = InWindow(tile, window);
+                if (tr.Right > winRect.Right + 0.5)
+                    bad.Add($"плитка выходит за окно: правый край {tr.Right:0.#} > {winRect.Right:0.#}");
+                foreach (var tb in tile.GetVisualDescendants().OfType<TextBlock>().Where(t => !string.IsNullOrEmpty(t.Text) && t.IsEffectivelyVisible))
+                {
+                    var r = InWindow(tb, window);
+                    if (r.Left < tr.Left - 1 || r.Right > tr.Right + 1 || r.Top < tr.Top - 1 || r.Bottom > tr.Bottom + 1)
+                        bad.Add($"плитка: строка «{tb.Text}» {r} вне плитки {tr}");
+                    if (tb.TextTrimming != Avalonia.Media.TextTrimming.None && TextWidth(tb) > tb.Bounds.Width + 1)
+                        bad.Add($"плитка: «{tb.Text}» обрезана многоточием");
+                }
+            }
+
+            // (2) таблица: не меньше 5 строк целиком в области строк
+            var presenter = (Control)grid.GetVisualDescendants().First(v => v.GetType().Name == "DataGridRowsPresenter");
+            var pr = InWindow(presenter, window);
+            var fullRows = grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible && r.Bounds.Height > 0).Select(r => InWindow(r, window))
+                .Count(r => r.Top >= pr.Top - 1 && r.Bottom <= pr.Bottom + 1);
+            fullRows.Should().BeGreaterThanOrEqualTo(5, $"таблица показывает ≥5 строк (область {pr.Height:0} px)");
+
+            // (4) разбивка не заходит на строки таблицы
+            var gr = InWindow(grid, window);
+            var details = ((Grid)grid.Parent!).Children.OfType<Border>().Single();
+            details.IsVisible.Should().BeTrue("у выбранной строки есть разбивка");
+            var dr = InWindow(details, window);
+            if (dr.Top < gr.Bottom - 0.5)
+                bad.Add($"разбивка {dr} заходит на таблицу {gr}");
+            if (dr.Intersects(pr))
+                bad.Add($"разбивка {dr} пересекает строки таблицы {pr}");
+            details.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text is { } x && x.Contains("Чайник") == false && x.StartsWith("Товар номер 1")).Should().BeTrue("в разбивке название товара");
+
+            // (3) последняя колонка: при нехватке ширины таблица листается вбок
+            var lastCol = grid.Columns.Last(c => c.IsVisible);
+            var hBar = grid.GetVisualDescendants().OfType<ScrollBar>().FirstOrDefault(b => b.Orientation == Avalonia.Layout.Orientation.Horizontal && b.IsVisible && b.Bounds.Width > 0);
+            if (hBar is not null)
+            {
+                grid.ScrollIntoView(((System.Collections.IList)grid.ItemsSource!)[0], lastCol);
+                UiShot.Settle(6);
+            }
+            var vBar = grid.GetVisualDescendants().OfType<ScrollBar>().First(b => b.Orientation == Avalonia.Layout.Orientation.Vertical && b.IsVisible && b.Bounds.Width > 0);
+            var visibleRight = InWindow(vBar, window).Left;
+            var header = grid.GetVisualDescendants().OfType<DataGridColumnHeader>().Where(x => x.IsVisible && x.Bounds.Width > 0).OrderBy(x => InWindow(x, window).Left).Last();
+            foreach (var tb in header.GetVisualDescendants().OfType<TextBlock>().Where(t => !string.IsNullOrEmpty(t.Text) && t.IsEffectivelyVisible))
+            {
+                var r = InWindow(tb, window);
+                if (r.Right > visibleRight + 1 || TextWidth(tb) > tb.Bounds.Width + 2 && tb.TextWrapping == Avalonia.Media.TextWrapping.NoWrap)
+                    bad.Add($"заголовок «{tb.Text}»: текст {TextWidth(tb):0.#} px в поле {tb.Bounds.Width:0.#} px, правый край {r.Right:0.#} > {visibleRight:0.#}");
+            }
+            // все числа показанных строк (не колонка «Товар»): не за полосой, не под многоточием
+            foreach (var row in grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible && r.Bounds.Height > 0))
+            {
+                var cells = row.GetVisualDescendants().OfType<DataGridCell>().Where(c => c.IsVisible && c.Bounds.Width > 0).ToList();
+                var lastCell = cells.LastOrDefault();
+                foreach (var cell in cells.Skip(1)) // первая — «Товар» (длинное название честно сокращается, полное — в подсказке)
+                {
+                    var cr = InWindow(cell, window);
+                    if (cr.Left < gr.Left - 1 || cr.Left > visibleRight)
+                        continue; // ячейка не в видимой части — до неё доезжает прокрутка вбок
+                    foreach (var tb in cell.GetVisualDescendants().OfType<TextBlock>().Where(t => !string.IsNullOrEmpty(t.Text)))
+                    {
+                        var r = InWindow(tb, window);
+                        if (cell == lastCell && r.Right > visibleRight + 0.5)
+                            bad.Add($"последняя колонка: «{tb.Text}» правый край {r.Right:0.#} > {visibleRight:0.#}");
+                        if (TextWidth(tb) > tb.Bounds.Width + 1)
+                            bad.Add($"ячейка «{tb.Text}» обрезана: нужно {TextWidth(tb):0.#} px, есть {tb.Bounds.Width:0.#} px");
+                    }
+                }
+            }
+            // последняя колонка досягаема: правый край колонок = конец прокручиваемой области
+            var cols = grid.Columns.Where(c => c.IsVisible).Sum(c => c.ActualWidth);
+            if (hBar is null && cols > gr.Width + 1)
+                bad.Add($"колонки шире таблицы ({cols:0} > {gr.Width:0}), а горизонтальной полосы нет");
+
+            // общие проверки текста окна (не налезает, не обрезан) — как на 1024/1366
+            var scope = $"turnover-small|{w}x{h}";
+            bad.AddRange(TextClipChecker.Find(window, scope, Code(lang)).Select(v => v.Detail));
+        }
+        finally
+        {
+            window.Close();
+            UiShot.Pump();
+            ServerCapabilities.ResetMemoryForTests();
+        }
+        bad.Should().BeEmpty($"ничего не скрыто на {w}x{h} ({Code(lang)}):\n" + string.Join("\n", bad.Take(25)));
+    }
+
+    /// <summary>2026-12-18: «×» в разбивке выбранной строки закрывает панель и снимает выбор.</summary>
+    [AvaloniaFact]
+    public void Details_panel_closes_with_the_cross()
+    {
+        TestHost.Ensure();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        ServerCapabilities.SetFeaturesForTests();
+        var window = Create("full");
+        try
+        {
+            using (UiShot.Render(window, new UiSize(1100, 680))) { }
+            UiShot.Settle(8);
+            var grid = window.GetVisualDescendants().OfType<DataGrid>().Single();
+            var details = ((Grid)grid.Parent!).Children.OfType<Border>().Single();
+            details.IsVisible.Should().BeFalse("закрыта, пока строку не выбрали");
+            grid.SelectedIndex = 0;
+            UiShot.Settle(6);
+            details.IsVisible.Should().BeTrue();
+            var close = details.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Закрыть");
+            close.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            UiShot.Settle(6);
+            details.IsVisible.Should().BeFalse();
+            grid.SelectedItem.Should().BeNull();
         }
         finally
         {

@@ -22,7 +22,7 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="tile" Background="{DynamicResource BrushPanelSoft}"
                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="2"
-                            CornerRadius="10" Padding="11.5,9.5" MinHeight="64"> <!-- 2026-11-06, А-9: рамка 2 px всегда (1,5 + отступ 12,10 → 2 + 11,5/9,5), плитка не растёт при выборе -->
+                            CornerRadius="{DynamicResource NurRadiusControl}" Padding="11.5,9.5" MinHeight="64"> <!-- 2026-11-06, А-9: рамка 2 px всегда (1,5 + отступ 12,10 → 2 + 11,5/9,5), плитка не растёт при выборе -->
                         <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
                     </Border>
                 </ControlTemplate>
@@ -86,7 +86,7 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="pill" Background="{DynamicResource BrushPanelSoft}"
                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1.5"
-                            CornerRadius="8" Padding="14,8" MinHeight="40"> <!-- 2026-11-06: В6 цель нажатия 40 (было 38) -->
+                            CornerRadius="{DynamicResource NurRadiusItem}" Padding="14,8" MinHeight="40"> <!-- 2026-11-06: В6 цель нажатия 40 (было 38) -->
                         <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Border>
@@ -142,13 +142,13 @@
         <!-- 1. Марка весов -->
         <Border Classes="SettingsCard" Padding="16">
             <StackPanel Spacing="10">
-                <TextBlock Text="{DynamicResource scaleSetup.label.title}" Classes="SettingsCardTitle" FontSize="14"/>
+                <TextBlock Text="{DynamicResource scaleSetup.label.title}" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
                 <TextBlock Text="{DynamicResource scaleSetup.label.desc}" Classes="SettingsCardBody"/>
 
                 <UniformGrid Columns="2" Margin="0,4,-8,-8">
                     <RadioButton x:Name="BrandShtrikhTile" Classes="BrandTile" GroupName="LabelScaleBrand" Click="BrandTile_Click">
                         <Grid ColumnDefinitions="Auto,*,Auto">
-                            <Border Classes="tileBadge"><TextBlock Classes="tileBadgeText" Text="Ш"/></Border>
+                            <Border Classes="tileBadge"><TextBlock x:Name="BrandShtrikhBadge" Classes="tileBadgeText" Text="Ш"/></Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Classes="tileTitle" Text="{DynamicResource scaleSetup.brand.shtrikh}"/>
                                 <TextBlock Classes="tileSub" Text="{DynamicResource scaleSetup.brand.shtrikh.sub}"/>
@@ -193,7 +193,7 @@
         <!-- 2. Подключение выбранной марки -->
         <Border Classes="SettingsCard" Padding="16">
             <StackPanel Spacing="12">
-                <TextBlock x:Name="ConnectionTitle" Classes="SettingsCardTitle" FontSize="14"/>
+                <TextBlock x:Name="ConnectionTitle" Classes="SettingsCardTitle" FontSize="{DynamicResource NurFontBody}"/>
 
                 <!-- Штрих-ПРИНТ: адрес, порт UDP, пароль, способ отправки -->
                 <StackPanel x:Name="ShtrikhFields" Spacing="10">

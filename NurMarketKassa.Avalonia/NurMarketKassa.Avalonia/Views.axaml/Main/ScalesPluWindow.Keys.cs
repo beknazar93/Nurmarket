@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Collections.Generic;
 using System.Globalization;
@@ -55,8 +56,25 @@ public partial class ScalesPluWindow
         var note = "";
         if (holders.Count > 0)
         {
+            // 2026-12-20 (фото с кассы клиента: PLU переходили между товарами, старые этикетки пробивали чужой товар): прежний хозяин номера переезжает на
+            // другой PLU только после явного «да» — его этикетки на полках и ячейка весов со старым номером станут чужими.
+            var holderNames = string.Join(", ", holders.Select(h => "«" + (_allRows.FirstOrDefault(r => r.Id == h)?.Name
+                ?? NurMarketKassa.Services.CatalogCacheService.Products.FirstOrDefault(p => p.Id == h)?.Title ?? h) + "»"));
+            var agree = await PosDialogHost.ShowAsync(new PosConfirmDialog(
+                Tr.T("Сменить PLU", "PLU алмаштыруу", "Change PLU", "PLU değiştir", "PLU almashtirish"),
+                Tr.T($"PLU {value} сейчас у {holderNames}. Если поставить его «{row.Name}», {holderNames} получит другой номер — его старые этикетки на полках будут пробиваться как «{row.Name}», пока товары не отправлены на весы заново и этикетки не перепечатаны.",
+                     $"PLU {value} азыр {holderNames} товарында. Аны «{row.Name}» товарына койсоңуз, {holderNames} башка номер алат — анын эски этикеткалары товарлар таразага кайра жөнөтүлүп, этикеткалар кайра басылмайынча «{row.Name}» болуп өтөт.",
+                     $"PLU {value} now belongs to {holderNames}. If you give it to “{row.Name}”, {holderNames} gets another number — its old shelf labels will ring up as “{row.Name}” until the goods are re-sent to the scale and the labels reprinted.",
+                     $"PLU {value} şu an {holderNames} ürününde. Bunu «{row.Name}» ürününe verirseniz {holderNames} başka bir numara alır — ürünler tartıya yeniden gönderilip etiketler yeniden basılana kadar eski raf etiketleri «{row.Name}» olarak okunur.",
+                     $"PLU {value} hozir {holderNames} da. Uni «{row.Name}» ga bersangiz, {holderNames} boshqa raqam oladi — tovarlar taroziga qayta yuborilib, yorliqlar qayta chop etilmaguncha uning eski yorliqlari «{row.Name}» bo‘lib o‘tadi."),
+                Tr.T($"Отдать PLU {value}", $"PLU {value} берүү", $"Give PLU {value}", $"PLU {value} ver", $"PLU {value} berish"),
+                enterCancels: true), null).ConfigureAwait(true) == true; // владелец окна — активное («Кнопки весов» поверх «Весов»)
+            if (!agree)
+                return Tr.T($"PLU {value} оставлен у {holderNames}.", $"PLU {value} {holderNames} товарында калды.", $"PLU {value} stays with {holderNames}.", $"PLU {value} {holderNames} ürününde kaldı.", $"PLU {value} {holderNames} da qoldi.");
+
             var used = new HashSet<int>(profile.PluNumbers.Values);
             used.UnionWith(NurMarketKassa.Services.CatalogCacheService.Products.Where(p => p.Plu is > 0).Select(p => p.Plu!.Value));
+            used.UnionWith(PluNumbersNotToReuse()); // 2026-12-20: и не на чужой недавний номер / чужую ячейку весов
             var next = KeyCount + 1;
             foreach (var holderId in holders)
             {
@@ -146,6 +164,7 @@ public partial class ScalesPluWindow
         }
         var used = new HashSet<int>(LabelScaleStore.Active.PluNumbers.Values);
         used.UnionWith(NurMarketKassa.Services.CatalogCacheService.Products.Where(p => p.Plu is > 0).Select(p => p.Plu!.Value));
+        used.UnionWith(PluNumbersNotToReuse(row.Id)); // 2026-12-20: не на чужой недавний номер / чужую ячейку весов
         var next = KeyCount + 1;
         while (next <= MaxPlu && used.Contains(next))
             next++;
@@ -223,7 +242,7 @@ public partial class ScalesPluWindow
                         Spacing = 2,
                         Children =
                         {
-                            new TextBlock { Text = k.ToString(CultureInfo.InvariantCulture), FontWeight = FontWeight.Bold, FontSize = 16 },
+                            new ThemedText("NurFontSubtitle") { Text = k.ToString(CultureInfo.InvariantCulture), FontWeight = FontWeight.Bold },
                             new TextBlock { Text = row?.Name ?? "—", FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis },
                         },
                     },

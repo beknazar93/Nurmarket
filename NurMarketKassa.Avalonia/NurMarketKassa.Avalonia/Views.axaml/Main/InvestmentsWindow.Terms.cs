@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using ChartPalette = NurMarketKassa.Core.Application.ChartPalette;
@@ -198,8 +199,8 @@ public sealed partial class InvestmentsWindow
                  })
         {
             var content = new StackPanel { Spacing = 3, MaxWidth = 250 };
-            content.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
-            content.Children.Add(new TextBlock { Text = desc, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+            content.Children.Add(new ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
+            content.Children.Add(new ThemedText("NurFontCaption") { Text = desc, TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
             var btn = new Button { Content = content, MinHeight = 76, Padding = new Thickness(14, 10), HorizontalContentAlignment = HorizontalAlignment.Left, Focusable = false, Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
             btn.Classes.Add("sec-chip");
             UiKit.SetActive(btn, terms.LossRule == key);
@@ -349,7 +350,7 @@ public sealed partial class InvestmentsWindow
             var badge = new Border
             {
                 Background = Brush.Parse(ChartPalette.ColorFor("stage:" + i)), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 0), Height = 32, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 8),
-                Child = new TextBlock { Text = T($"Этап {i + 1}", $"{i + 1}-этап", $"Stage {i + 1}", $"{i + 1}. aşama", $"{i + 1}-bosqich"), FontWeight = FontWeight.Bold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.White },
+                Child = new ThemedText("NurFontCaption") { Text = T($"Этап {i + 1}", $"{i + 1}-этап", $"Stage {i + 1}", $"{i + 1}. aşama", $"{i + 1}-bosqich"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Foreground = ChartPalette.OnColorIsDark(ChartPalette.ColorFor("stage:" + i)) ? Brushes.Black : Brushes.White }, // 2026-12-19: контраст ≥ 4,5:1 на любом цвете палитры (как в «Сводке»)
             };
             row.Children.Add(badge);
             var pctBox = NumBox(st.Pct, v => { st.Pct = v; terms.Template = ""; MarkDirty(); RebuildSide(); }, "0", 100, ShowTermsProblem);
@@ -443,7 +444,7 @@ public sealed partial class InvestmentsWindow
         var terms = draft.Terms;
         var box = new StackPanel { Spacing = 10 };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        var pill = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = T("Только для сферы", "Тармак үчүн гана", "Only for this sphere", "Yalnızca bu sektör", "Faqat shu soha uchun"), FontSize = 12, FontWeight = FontWeight.Bold } };
+        var pill = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4), VerticalAlignment = VerticalAlignment.Center, Child = new ThemedText("NurFontCaption") { Text = T("Только для сферы", "Тармак үчүн гана", "Only for this sphere", "Yalnızca bu sektör", "Faqat shu soha uchun"), FontWeight = FontWeight.Bold } };
         Use(pill, Border.BackgroundProperty, "BrushSurfaceSubtle");
         head.Children.Add(pill);
         head.Children.Add(Heading(T("6. Особенности: ", "6. Өзгөчөлүктөр: ", "6. Specifics: ", "6. Özellikler: ", "6. Xususiyatlar: ") + sphere.ShortTitle.Get(), 15));
@@ -499,8 +500,13 @@ public sealed partial class InvestmentsWindow
 
         // «Как это читается».
         var reading = new StackPanel { Spacing = 8 };
-        reading.Children.Add(new TextBlock { Text = T("КАК ЭТО ЧИТАЕТСЯ", "БУЛ ЭМНЕНИ БИЛДИРЕТ", "HOW IT READS", "NASIL OKUNUR", "BU QANDAY O'QILADI"), FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brush.Parse("#B9BEC6") });
-        reading.Children.Add(new TextBlock { Text = Summary(draft), FontSize = 14.5, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White });
+        // 2026-12-19 (аудит программы владельца): карточка «Как это читается» — кисти темы, а не зашитые #15171C / белый / #F5C98A (в светлой теме была тёмная плашка).
+        var readTitle = new ThemedText("NurFontCaption") { Text = T("КАК ЭТО ЧИТАЕТСЯ", "БУЛ ЭМНЕНИ БИЛДИРЕТ", "HOW IT READS", "NASIL OKUNUR", "BU QANDAY O'QILADI"), FontWeight = FontWeight.Bold };
+        Use(readTitle, TextBlock.ForegroundProperty, "BrushTextSoft");
+        reading.Children.Add(readTitle);
+        var readText = new ThemedText("NurFontBody") { Text = Summary(draft), TextWrapping = TextWrapping.Wrap };
+        Use(readText, TextBlock.ForegroundProperty, "BrushText");
+        reading.Children.Add(readText);
         var warnings = InvestorTemplates.Warnings(terms);
         var sim = InvestmentAnalysis.Simulate(terms, draft.Amount, OwnInvestedFor(draft), SimMonthly(terms));
         if (sim.InvestorMonths is null && sim.Monthly > 0m && draft.Amount > 0m)
@@ -509,10 +515,22 @@ public sealed partial class InvestmentsWindow
         if (SharesWarning(draft) is { } shareWarn)
             warnings.Add(shareWarn);
         if (warnings.Count == 0)
-            reading.Children.Add(new TextBlock { Text = T("Условия корректны", "Шарттар туура", "The terms are valid", "Koşullar doğru", "Shartlar to'g'ri"), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brush.Parse("#8FD3B4") });
+        {
+            var okText = new ThemedText("NurFontCaption") { Text = T("Условия корректны", "Шарттар туура", "The terms are valid", "Koşullar doğru", "Shartlar to'g'ri"), FontWeight = FontWeight.Bold };
+            Use(okText, TextBlock.ForegroundProperty, "BrushSuccess");
+            reading.Children.Add(okText);
+        }
         foreach (var w in warnings)
-            reading.Children.Add(new Border { Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(8), Background = Brush.Parse("#3A2A12"), Child = new TextBlock { Text = "⚠ " + w, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#F5C98A") } });
-        _side.Children.Add(new Border { Background = Brush.Parse("#15171C"), CornerRadius = new CornerRadius(16), Padding = new Thickness(18), Child = reading });
+        {
+            var warnText = new ThemedText("NurFontCaption") { Text = "⚠ " + w, TextWrapping = TextWrapping.Wrap };
+            Use(warnText, TextBlock.ForegroundProperty, "BrushWarning");
+            var warnBox = new Border { Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(8), Child = warnText };
+            Use(warnBox, Border.BackgroundProperty, "BrushWarningSoft");
+            reading.Children.Add(warnBox);
+        }
+        var readingCard = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(18), Child = reading };
+        Use(readingCard, Border.BackgroundProperty, "BrushPanelSoft");
+        _side.Children.Add(readingCard);
 
         // Симулятор.
         var simBox = new StackPanel { Spacing = 10 };
@@ -641,7 +659,7 @@ public sealed partial class InvestmentsWindow
                     cell.Bind(Border.BackgroundProperty, cell.GetResourceObservable("BrushInputAlt")); // 2026-11-02 (В-22): цвет «этап закончился» — из темы, не зашитый #D9DBD5
                 if ((Math.Min(g.To, 47) - g.From + 1) > 4)
                 {
-                    var stageText = new TextBlock { Text = ended ? T("стоп", "токтоо", "stop", "dur", "stop") : (T("Э", "Э", "S", "A", "B") + (g.Stage + 1)), FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    var stageText = new ThemedText("NurFontCaption") { Text = ended ? T("стоп", "токтоо", "stop", "dur", "stop") : (T("Э", "Э", "S", "A", "B") + (g.Stage + 1)), FontWeight = FontWeight.Bold, Foreground = ended ? Brushes.White : ChartPalette.OnColorIsDark(ChartPalette.ColorFor("stage:" + g.Stage)) ? Brushes.Black : Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                     if (ended)
                         stageText.Bind(TextBlock.ForegroundProperty, stageText.GetResourceObservable("BrushText"));
                     cell.Child = stageText;

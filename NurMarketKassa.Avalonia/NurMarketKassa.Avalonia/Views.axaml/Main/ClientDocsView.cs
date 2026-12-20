@@ -1,4 +1,5 @@
-﻿using NurMarketKassa.Core.Application;
+﻿using NurMarketKassa.AvaloniaHost.Controls;
+using NurMarketKassa.Core.Application;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.Json;
@@ -328,7 +329,7 @@ public sealed class ClientDocsView : UserControl
     private readonly Button _clientChip;
     private readonly StackPanel _rows = new();
     private readonly StackPanel _empty = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 540, Spacing = 6, Margin = new Thickness(16, 28), IsVisible = false };
-    private readonly TextBlock _emptyTitle = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly TextBlock _emptyTitle = new ThemedText("NurFontSubtitle") { FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock _emptyText = new() { FontSize = 13, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock _sync = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly KpiTileGrid _kpis = new() { MinTileWidth = 170, Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
@@ -373,14 +374,14 @@ public sealed class ClientDocsView : UserControl
         }
 
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 12) };
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = T("КП, счета на оплату и накладные для клиентов. Нажмите на документ — откроется редактор с предпросмотром листа A4.",
                 "Кардарлар үчүн КС, төлөм эсептери жана накладнойлор. Документти басыңыз — A4 барагын алдын ала көрүү менен түзөткүч ачылат.",
                 "Quotes, invoices and waybills for clients. Click a document to open the editor with an A4 preview.",
                 "Müşteriler için teklifler, faturalar ve irsaliyeler. Belgeye tıklayın — A4 önizlemeli düzenleyici açılır.",
                 "Mijozlar uchun TT, to'lov hisoblari va yuk xatlari. Hujjatni bosing — A4 varaq ko'rinishi bilan muharrir ochiladi."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0),
+            TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0),
         };
         hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));
         top.Children.Add(hint);

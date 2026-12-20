@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Services;
@@ -43,10 +44,10 @@ public sealed class EmployeeFuncRightsSection
     {
         var section = new EmployeeFuncRightsSection();
         var root = new StackPanel { Name = "FuncRightsSection", Spacing = 14 };
-        root.Children.Add(new TextBlock
+        root.Children.Add(new ThemedText("NurFontSubtitle")
         {
             Text = Tr.T("Права по модулям", "Модулдар боюнча укуктар", "Permissions by module", "Modüllere göre yetkiler", "Modullar bo'yicha huquqlar"),
-            FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
         });
         root.Children.Add(Muted(Tr.T(
             "«Как раньше» — берётся из общего права, ничего не меняется. «Запрещено» закрывает действие этому сотруднику. На владельца и администратора эти права не действуют.",
@@ -113,7 +114,7 @@ public sealed class EmployeeFuncRightsSection
 
     private static TextBlock Muted(string text)
     {
-        var block = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var block = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         block.Bind(TextBlock.ForegroundProperty, block.GetResourceObservable("BrushTextMuted"));
         return block;
     }

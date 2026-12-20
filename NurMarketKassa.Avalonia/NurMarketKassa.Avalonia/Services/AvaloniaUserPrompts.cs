@@ -38,6 +38,16 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
     public void ShowWarning(string message) =>
         RunOnUi(() => _ = PosAlertDialog.ShowAsync(null, Tr.T("Внимание", "Көңүл буруңуз", "Warning", "Uyarı", "Diqqat"), message, PosAlertKind.Warning));
 
+    // 2026-12-20: выбор из двух действий и «Отмена» (окно «старая этикетка весов»). Enter — «Отмена».
+    public Task<int> ChooseAsync(string message, string firstText, string secondText, string? cancelText = null) =>
+        RunOnUiTaskAsync(async () =>
+        {
+            var dialog = new PosConfirmDialog(Tr.T("Подтверждение", "Ырастоо", "Confirmation", "Onay", "Tasdiqlash"), message, firstText, cancelText, enterCancels: true);
+            dialog.AddSecondChoice(secondText);
+            var ok = await PosDialogHost.ShowModalAsync(dialog, null).ConfigureAwait(true) == true;
+            return ok ? dialog.Choice : -1;
+        });
+
     // 2026-12-04: на Android сообщения и так без ожидания; отдельных плашек-окон там нет.
     public void ShowNotice(string message, bool keep = false) => ShowWarning(message);
 
@@ -74,6 +84,19 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
             PosMessageBox.Show(null, message, Tr.T("Подтверждение", "Ырастоо", "Confirmation", "Onay", "Tasdiqlash"), MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.OK, confirmText, cancelText, danger)
             == MessageBoxResult.Yes).ConfigureAwait(true);
+    }
+
+    // 2026-12-20: выбор из двух действий и «Отмена» (окно «старая этикетка весов»): обе кнопки названы товаром, Enter и Esc — «Отмена».
+    public async Task<int> ChooseAsync(string message, string firstText, string secondText, string? cancelText = null)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            await Task.Yield();
+        return await RunOnUiAsync(() =>
+        {
+            var dialog = new PosConfirmDialog(Tr.T("Подтверждение", "Ырастоо", "Confirmation", "Onay", "Tasdiqlash"), message, firstText, cancelText, enterCancels: true);
+            dialog.AddSecondChoice(secondText);
+            return PosDialogHost.Show(dialog, null) == true ? dialog.Choice : -1;
+        }).ConfigureAwait(true);
     }
 
     // 2026-11-01 (контрольный аудит, Д-10): ShowToast открывал модальное окно с кнопкой «ОК» (41 вызов — лишний клик на каждое сообщение).

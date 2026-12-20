@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -132,9 +133,9 @@ internal static class PurchaseMarkupTable
             stack.Children.Add(sum);
             if (totals.BelowCount + totals.LowCount > 0)
             {
-                var warn = new TextBlock
+                var warn = new ThemedText("NurFontCaption")
                 {
-                    FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                    TextWrapping = TextWrapping.Wrap,
                     Text = T($"Ниже закупки: {totals.BelowCount} · маржа ниже 10 %: {totals.LowCount}", $"Сатып алуудан төмөн: {totals.BelowCount} · маржа 10 %дан аз: {totals.LowCount}",
                         $"Below purchase: {totals.BelowCount} · margin under 10 %: {totals.LowCount}", $"Alışın altında: {totals.BelowCount} · marj %10'un altı: {totals.LowCount}",
                         $"Xariddan past: {totals.BelowCount} · marja 10 % dan kam: {totals.LowCount}"),

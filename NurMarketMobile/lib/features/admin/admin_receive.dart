@@ -38,6 +38,7 @@ import '../stock/receive_units.dart';
 import '../stock/unit_picker.dart';
 import '../terminal/terminal_hotkeys.dart' show TerminalKeyDecoder;
 import '../terminal/terminal_mode.dart' show terminalModeProvider;
+import 'ai_procurement_logic.dart' show priceRiseLabel, priceRisePercent;
 import 'receive_wide.dart';
 import '../../core/units.dart';
 
@@ -573,8 +574,14 @@ class AdminReceiveScreen extends ConsumerStatefulWidget {
 
 class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   late final List<ReceiveLine> _lines = [...?widget.initialLines];
-  List<(String, String)> _suppliers = [];
-  late String? _supplierId = widget.initialSupplierId;
+  // 2026-12-19 (аудит 19.12, оптимизация): поставщики, выбранный поставщик, «оплачено сразу», камера и занятость — ValueNotifier:
+  // переключение перерисовывает только свой кусочек (выпадающий список, переключатель, камеру, кнопки), а не весь экран с таблицей строк.
+  final _suppliersSel = ValueNotifier<List<(String, String)>>([]);
+  List<(String, String)> get _suppliers => _suppliersSel.value;
+  set _suppliers(List<(String, String)> v) => _suppliersSel.value = v;
+  late final _supplierIdSel = ValueNotifier<String?>(widget.initialSupplierId);
+  String? get _supplierId => _supplierIdSel.value;
+  set _supplierId(String? v) => _supplierIdSel.value = v;
 
   /// 2026-10-27: что вызвать, когда приход проведён целиком (накладные, добавленные в этот приход).
   late final List<VoidCallback> _postedHooks = [?widget.onPosted];
@@ -584,9 +591,13 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   late final List<String> _invoiceKeys = [...widget.initialInvoiceKeys];
   late bool _hasInvoice = widget.onPosted != null || widget.initialInvoiceKeys.isNotEmpty;
   late String? _invoiceSupplier = widget.initialSupplierId;
-  bool _paidNow = false;
-  bool _scanning = false;
-  bool _busy = false;
+  final _paidNowSel = ValueNotifier<bool>(false);
+  bool get _paidNow => _paidNowSel.value;
+  set _paidNow(bool v) => _paidNowSel.value = v;
+  final _scanningSel = ValueNotifier<bool>(false);
+  bool get _scanning => _scanningSel.value;
+  final _busySel = ValueNotifier<bool>(false);
+  bool get _busy => _busySel.value;
   final _search = TextEditingController();
   MobileScannerController? _camera;
 
@@ -619,7 +630,8 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   bool _scanBusy = false;
 
   /// 2026-10-22 (мобилка, админ, П8): «Провести» нажато — второе нажатие не проводит приход второй раз.
-  bool _posting = false;
+  final _postingSel = ValueNotifier<bool>(false);
+  bool get _posting => _postingSel.value;
 
   static String _numText(double v) => v == 0 ? '' : qtyText(v).replaceAll(RegExp('[ \u00A0\u202F]'), '');
 
@@ -652,7 +664,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
       if (hits.isEmpty) return HandleOutcome.notFoundKey('h.supplierNone', {'name': supplierName});
       if (hits.length > 1) return HandleOutcome(ToolStatus.ambiguous, askKey: 'h.supplierMany', askParams: {'list': hits.take(5).map((x) => x.$2).join('; ')});
       supplierId = hits.first.$1;
-      if (_suppliers.isEmpty && mounted) setState(() => _suppliers = list);
+      if (_suppliers.isEmpty && mounted) _suppliers = list;
     }
     final lines = <ReceiveLine>[];
     for (final m in raw) {
@@ -745,7 +757,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
         .read(adminReceiveRepoProvider)
         .suppliers()
         .then((s) {
-          if (mounted) setState(() => _suppliers = s);
+          if (mounted) _suppliers = s;
         })
         .catchError((_) {});
   }
@@ -759,6 +771,12 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
     _partTimer?.cancel();
     _partNo.removeListener(_onPartChanged);
     _partNo.dispose();
+    _suppliersSel.dispose();
+    _supplierIdSel.dispose();
+    _paidNowSel.dispose();
+    _scanningSel.dispose();
+    _busySel.dispose();
+    _postingSel.dispose();
     for (final c in [..._costCtl.values, ..._priceCtl.values, ..._markCtl.values]) {
       c.dispose();
     }
@@ -1261,12 +1279,11 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
 
   Future<void> _post({bool ask = true}) async {
     if (_posting) return;
-    setState(() => _posting = true);
+    _postingSel.value = true;
     try {
       await _postOnce(ask: ask);
     } finally {
-      _posting = false;
-      if (mounted) setState(() {});
+      if (mounted) _postingSel.value = false;
     }
   }
 
@@ -1322,7 +1339,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
       );
       if (again != true || !mounted) return;
     }
-    setState(() => _busy = true);
+    _busySel.value = true;
     try {
       final total = _total;
       final (n, errors) = await ref.read(adminReceiveRepoProvider).post(_lines, _supplierId, _paidNow, l10n: l);
@@ -1372,7 +1389,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
       // ответ не дошёл — приход мог пройти; повтор пойдёт тем же ключом (receiptKey по составу) и второй раз не проведётся
       _aiSink.report(AdminReceiveRepository.outcomeUnknown(e) ? const HandleOutcome(ToolStatus.error, unknown: true) : HandleOutcome.error(e.message));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busySel.value = false;
     }
   }
 
@@ -1489,6 +1506,12 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
     ),
   );
 
+  /// 2026-12-19: камера приёмки показывается/прячется по [_scanningSel] без перерисовки всего экрана.
+  Widget _cameraSlot() => ValueListenableBuilder<bool>(
+    valueListenable: _scanningSel,
+    builder: (context, scanning, child) => scanning ? _cameraBox() : const SizedBox.shrink(),
+  );
+
   /// 2026-12-13: камера приёмки (телефон и широкая раскладка).
   Widget _cameraBox() => SizedBox(
     height: 180,
@@ -1544,7 +1567,6 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
   /// ниже таблица на всю ширину (ленивый список), внизу всегда видны итоги, способ оплаты и «Провести». Те же поля и тот же [_post].
   Widget _wideBody(AppLocalizations l) {
     final qty = _lines.fold(0.0, (s, x) => s + x.qty);
-    final busy = _busy || _posting;
     return Column(
       children: [
         Padding(
@@ -1553,16 +1575,19 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
             children: [
               Expanded(
                 flex: 4,
-                child: DropdownButtonFormField<String?>(
-                  key: ValueKey('sup-${_suppliers.length}-$_supplierId'),
-                  initialValue: _suppliers.any((s) => s.$1 == _supplierId) ? _supplierId : null,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: l.supplierName, isDense: true),
-                  items: [
-                    DropdownMenuItem<String?>(value: null, child: Text(l.noSupplier)),
-                    for (final (id, name) in _suppliers) DropdownMenuItem<String?>(value: id, child: Text(name, overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: (v) => setState(() => _supplierId = v),
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([_suppliersSel, _supplierIdSel]),
+                  builder: (context, child) => DropdownButtonFormField<String?>(
+                    key: ValueKey('sup-${_suppliers.length}-$_supplierId'),
+                    initialValue: _suppliers.any((s) => s.$1 == _supplierId) ? _supplierId : null,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: l.supplierName, isDense: true),
+                    items: [
+                      DropdownMenuItem<String?>(value: null, child: Text(l.noSupplier)),
+                      for (final (id, name) in _suppliers) DropdownMenuItem<String?>(value: id, child: Text(name, overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (v) => _supplierId = v,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1576,19 +1601,25 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(
-                key: const Key('recvWideCamera'),
-                onPressed: () => setState(() => _scanning = !_scanning),
-                icon: Icon(_scanning ? Icons.videocam_off_rounded : Icons.qr_code_scanner_rounded),
-                tooltip: l.scanProduct,
+              ValueListenableBuilder<bool>(
+                valueListenable: _scanningSel,
+                builder: (context, scanning, child) => IconButton.filled(
+                  key: const Key('recvWideCamera'),
+                  onPressed: () => _scanningSel.value = !scanning,
+                  icon: Icon(scanning ? Icons.videocam_off_rounded : Icons.qr_code_scanner_rounded),
+                  tooltip: l.scanProduct,
+                ),
               ),
               const SizedBox(width: 4),
-              TextButton.icon(onPressed: busy ? null : _importInvoice, icon: const Icon(Icons.upload_file_rounded), label: Text(l.invTitle)),
+              ListenableBuilder(
+                listenable: Listenable.merge([_busySel, _postingSel]),
+                builder: (context, child) => TextButton.icon(onPressed: _busy || _posting ? null : _importInvoice, icon: const Icon(Icons.upload_file_rounded), label: Text(l.invTitle)),
+              ),
             ],
           ),
         ),
         const SuppliersCachedBar(),
-        if (_scanning) _cameraBox(),
+        _cameraSlot(),
         _ModeReceiveBanner(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopShown),
         if (_autoparts) _partBlock(l),
         const ReceiveWideHeader(),
@@ -1627,32 +1658,38 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      TextButton.icon(onPressed: _lines.isEmpty ? null : _applyRule, icon: const Icon(Icons.auto_fix_high_rounded), label: Text(l.pricesTitle)),
-                      if (_supplierId != null)
-                        SegmentedButton<bool>(
-                          segments: [ButtonSegment(value: false, label: Text(l.onCredit)), ButtonSegment(value: true, label: Text(l.payNowCash))],
-                          selected: {_paidNow},
-                          onSelectionChanged: (s) => setState(() => _paidNow = s.first),
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([_supplierIdSel, _paidNowSel]),
+                    builder: (context, child) => Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton.icon(onPressed: _lines.isEmpty ? null : _applyRule, icon: const Icon(Icons.auto_fix_high_rounded), label: Text(l.pricesTitle)),
+                        if (_supplierId != null)
+                          SegmentedButton<bool>(
+                            segments: [ButtonSegment(value: false, label: Text(l.onCredit)), ButtonSegment(value: true, label: Text(l.payNowCash))],
+                            selected: {_paidNow},
+                            onSelectionChanged: (s) => _paidNow = s.first,
+                          ),
+                        Text(
+                          '${_lines.length} ${context.t5('поз.', 'саптар', 'qator', 'items', 'kalem')} · ${qtyText(qty)} ${context.t5('шт', 'дана', 'dona', 'pcs', 'adet')}',
+                          key: const Key('recvWideTotals'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                      Text(
-                        '${_lines.length} ${context.t5('поз.', 'саптар', 'qator', 'items', 'kalem')} · ${qtyText(qty)} ${context.t5('шт', 'дана', 'dona', 'pcs', 'adet')}',
-                        key: const Key('recvWideTotals'),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
-                FilledButton(
-                  key: const Key('recvWidePost'),
-                  style: FilledButton.styleFrom(minimumSize: const Size(260, 56)),
-                  onPressed: _lines.isEmpty || busy ? null : _post,
-                  child: Text('${l.postReceipt} · ${l.purchaseSum(money(_total))}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                ListenableBuilder(
+                  listenable: Listenable.merge([_busySel, _postingSel]),
+                  builder: (context, child) => FilledButton(
+                    key: const Key('recvWidePost'),
+                    style: FilledButton.styleFrom(minimumSize: const Size(260, 56)),
+                    onPressed: _lines.isEmpty || _busy || _posting ? null : _post,
+                    child: Text('${l.postReceipt} · ${l.purchaseSum(money(_total))}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 ),
               ],
             ),
@@ -1703,21 +1740,24 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-              child: DropdownButtonFormField<String?>(
-                // 2026-10-27: поставщик может прийти из накладной ещё до загрузки списка — значение берётся, когда он в списке
-                key: ValueKey('sup-${_suppliers.length}-$_supplierId'),
-                initialValue: _suppliers.any((s) => s.$1 == _supplierId) ? _supplierId : null,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: l.supplierName),
-                items: [
-                  DropdownMenuItem<String?>(value: null, child: Text(l.noSupplier)),
-                  for (final (id, name) in _suppliers)
-                    DropdownMenuItem<String?>(
-                      value: id,
-                      child: Text(name, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _supplierId = v),
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_suppliersSel, _supplierIdSel]),
+                builder: (context, child) => DropdownButtonFormField<String?>(
+                  // 2026-10-27: поставщик может прийти из накладной ещё до загрузки списка — значение берётся, когда он в списке
+                  key: ValueKey('sup-${_suppliers.length}-$_supplierId'),
+                  initialValue: _suppliers.any((s) => s.$1 == _supplierId) ? _supplierId : null,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l.supplierName),
+                  items: [
+                    DropdownMenuItem<String?>(value: null, child: Text(l.noSupplier)),
+                    for (final (id, name) in _suppliers)
+                      DropdownMenuItem<String?>(
+                        value: id,
+                        child: Text(name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => _supplierId = v,
+                ),
               ),
             ),
             // 2026-11-28: поставщики из сохранённой копии — связи нет
@@ -1727,14 +1767,17 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: TextButton.icon(
-                  onPressed: _busy || _posting ? null : _importInvoice,
-                  icon: const Icon(Icons.upload_file_rounded),
-                  label: Text(l.invTitle),
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([_busySel, _postingSel]),
+                  builder: (context, child) => TextButton.icon(
+                    onPressed: _busy || _posting ? null : _importInvoice,
+                    icon: const Icon(Icons.upload_file_rounded),
+                    label: Text(l.invTitle),
+                  ),
                 ),
               ),
             ),
-            if (_scanning) _cameraBox(),
+            _cameraSlot(),
             // 2026-10-31 (режим магазина): подсказка приёмки под режим — размеры / срок годности / единицы
             _ModeReceiveBanner(mode: ref.watch(prefsProvider).shop, chosen: ref.watch(prefsProvider).shopShown),
             Padding(
@@ -1749,10 +1792,13 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: () => setState(() => _scanning = !_scanning),
-                    icon: Icon(_scanning ? Icons.videocam_off_rounded : Icons.qr_code_scanner_rounded),
-                    tooltip: l.scanProduct,
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _scanningSel,
+                    builder: (context, scanning, child) => IconButton.filled(
+                      onPressed: () => _scanningSel.value = !scanning,
+                      icon: Icon(scanning ? Icons.videocam_off_rounded : Icons.qr_code_scanner_rounded),
+                      tooltip: l.scanProduct,
+                    ),
                   ),
                 ],
               ),
@@ -1767,6 +1813,7 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                 itemBuilder: (c, i) {
                   final line = _lines[i];
                   final costUp = !line.isNew && line.oldCost > 0 && (line.cost - line.oldCost).abs() > 0.004;
+                  final rise = line.isNew ? null : priceRisePercent(line.oldCost, line.cost); // 2026-12-19 (ТЗ «ИИ-закупщик»): подорожал на 10 % и больше к прошлой закупке
                   return Panel(
                     // 2026-10-22 (мобилка, админ, П8): строка узнаётся по себе, а не по месту в списке
                     key: ObjectKey(line),
@@ -1790,6 +1837,18 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                                         : '${l.onStockLabel}: ${qtyText(line.before)} ${line.unit}${line.qty > 0 ? ' → ${receiveSumText(line.before, line.qty, line.unit)}' : ''}',
                                     style: TextStyle(fontSize: 12, color: line.isNew || costUp ? context.pal.warn : c.pal.textSoft),
                                   ),
+                                  if (rise != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Row(
+                                        key: Key('recvRise_${identityHashCode(line)}'),
+                                        children: [
+                                          Icon(Icons.trending_up_rounded, size: 14, color: context.pal.warn),
+                                          const SizedBox(width: 4),
+                                          Flexible(child: Text(priceRiseLabel(context.t5, rise), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.pal.warn))),
+                                        ],
+                                      ),
+                                    ),
                                   // 2026-10-31 (одежда): у товара есть размеры и цвета — пометка и остаток по размерам (из базы телефона)
                                   if (!line.isNew) _VariantsNote(productId: line.productId),
                                 ],
@@ -1847,20 +1906,27 @@ class _AdminReceiveScreenState extends ConsumerState<AdminReceiveScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextButton.icon(onPressed: _lines.isEmpty ? null : _applyRule, icon: const Icon(Icons.auto_fix_high_rounded), label: Text(l.pricesTitle)),
-                    if (_supplierId != null)
-                      SegmentedButton<bool>(
-                        segments: [
-                          ButtonSegment(value: false, label: Text(l.onCredit)),
-                          ButtonSegment(value: true, label: Text(l.payNowCash)),
-                        ],
-                        selected: {_paidNow},
-                        onSelectionChanged: (s) => setState(() => _paidNow = s.first),
-                      ),
+                    ListenableBuilder(
+                      listenable: Listenable.merge([_supplierIdSel, _paidNowSel]),
+                      builder: (context, child) => _supplierId == null
+                          ? const SizedBox.shrink()
+                          : SegmentedButton<bool>(
+                              segments: [
+                                ButtonSegment(value: false, label: Text(l.onCredit)),
+                                ButtonSegment(value: true, label: Text(l.payNowCash)),
+                              ],
+                              selected: {_paidNow},
+                              onSelectionChanged: (s) => _paidNow = s.first,
+                            ),
+                    ),
                     const SizedBox(height: 8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                      onPressed: _lines.isEmpty || _busy || _posting ? null : _post,
-                      child: Text('${l.postReceipt} · ${l.purchaseSum(money(_total))}'),
+                    ListenableBuilder(
+                      listenable: Listenable.merge([_busySel, _postingSel]),
+                      builder: (context, child) => FilledButton(
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                        onPressed: _lines.isEmpty || _busy || _posting ? null : _post,
+                        child: Text('${l.postReceipt} · ${l.purchaseSum(money(_total))}'),
+                      ),
                     ),
                   ],
                 ),

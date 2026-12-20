@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.ScaleConnectionDialog"
         Title="{DynamicResource loc.settings.scaleConn.title}"
@@ -46,7 +46,7 @@
           BoxShadow="0 12 32 0 #33101828"
           Padding="28,24">
     <StackPanel Spacing="14">
-      <TextBlock Text="{DynamicResource loc.settings.scaleConn.title}" FontWeight="Bold" FontSize="20"
+      <TextBlock Text="{DynamicResource loc.settings.scaleConn.title}" FontWeight="Bold" FontSize="{DynamicResource NurFontTitle}"
                  Foreground="{DynamicResource BrushText}"/>
       <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"
                  Text="{DynamicResource loc.settings.scaleConn.desc}"/>
@@ -73,7 +73,7 @@
       <Button x:Name="TestButton" Classes="btn-ok" Content="{DynamicResource loc.settings.scaleConn.test}"
               HorizontalAlignment="Left" Click="Test_Click"/>
 
-      <Border x:Name="StatusPanel" IsVisible="False" CornerRadius="8" Padding="10"
+      <Border x:Name="StatusPanel" IsVisible="False" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10"
               Background="{DynamicResource BrushSurfaceSubtle}"
               BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
         <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="12"

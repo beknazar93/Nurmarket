@@ -26,6 +26,9 @@ public sealed class DataScreensSnapshotTests : IDisposable
     private readonly bool _savedIsOwner = AppMode.IsOwner;
     private readonly string? _savedShift = PosApp.ActiveShiftId;
 
+    // 2026-12-20: «сегодня» для снимков сводки закреплено (ServerClock.SetSkewForTests): дата в шапке и подписи дней недели графика иначе менялись каждый день, и эталон ky краснел.
+    private static readonly DateTime SnapDay = new(2026, 12, 19);
+
     public DataScreensSnapshotTests()
     {
         TestHost.Ensure();
@@ -35,6 +38,7 @@ public sealed class DataScreensSnapshotTests : IDisposable
     {
         IsOwnerProp.SetValue(null, _savedIsOwner);
         SetShift(_savedShift);
+        ServerClock.SetSkewForTests(null);
     }
 
     public static IEnumerable<object[]> Cases() =>
@@ -126,13 +130,13 @@ public sealed class DataScreensSnapshotTests : IDisposable
 
     private static string SaleRow(string id, int number, string total, string item, int daysAgo, string method, string? client = null) =>
         "{\"id\":\"" + id + "\",\"number\":" + number + ",\"status\":\"paid\",\"return_status\":\"none\",\"total\":\"" + total + "\",\"payment_method\":\"" + method + "\""
-        + ",\"created_at\":\"" + new DateTimeOffset(DateTime.Today.AddHours(11 + daysAgo % 4).AddDays(-daysAgo)).ToString("O") + "\",\"first_item_name\":\"" + item + "\",\"user_display\":\"Айбек\""
+        + ",\"created_at\":\"" + new DateTimeOffset(SnapDay.AddHours(11 + daysAgo % 4).AddDays(-daysAgo)).ToString("O") + "\",\"first_item_name\":\"" + item + "\",\"user_display\":\"Айбек\""
         + (client is null ? "" : ",\"client\":\"c-1\",\"client_name\":\"" + client + "\"") + "}";
 
     private static string ReportJson()
     {
         var inv = CultureInfo.InvariantCulture;
-        var dynamics = Enumerable.Range(0, 7).Select(i => DateTime.Today.AddDays(i - 6))
+        var dynamics = Enumerable.Range(0, 7).Select(i => SnapDay.AddDays(i - 6))
             .Select((d, i) => "{\"date\":\"" + d.ToString("yyyy-MM-dd", inv) + "\",\"value\":" + new[] { 96400, 118250, 87300, 134900, 152600, 171800, 128450 }[i].ToString(inv) + "}");
         return "{\"cards\":{\"revenue\":128450.50,\"transactions\":96,\"avg_check\":1338.0,\"gross_profit\":29540.0,\"margin_percent\":23.0},"
             + "\"charts\":{\"sales_dynamics\":[" + string.Join(",", dynamics) + "],\"payment_methods\":["
@@ -167,6 +171,7 @@ public sealed class DataScreensSnapshotTests : IDisposable
         await TestHost.WarmAsync();
         var size = ScreenCatalog.ParseSize(sizeText)!.Value;
         UiShot.ResetPersistedStateForSnapshots();
+        ServerClock.SetSkewForTests(SnapDay.AddHours(12) - DateTime.Now);
         StubOwnerSummary();
         IsOwnerProp.SetValue(null, true);
         await TestHost.Services.GetRequiredService<NurMarketApiClient>().LoginAsync("cashier@test.kg", "12345678");

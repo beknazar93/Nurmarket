@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:NurMarketKassa.AvaloniaHost.Views"
         xmlns:ctl="using:NurMarketKassa.AvaloniaHost.Views.Controls"
@@ -152,7 +152,7 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="8" Padding="8">
+                    <Border Background="{DynamicResource BrushPanelSoft}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="8">
                         <TextBlock Text="👥" FontSize="18" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{DynamicResource clients.title}" FontSize="18" FontWeight="Bold"
@@ -170,7 +170,7 @@
                     <Button x:Name="TabDocsButton" Classes="sec-seg"/>
                 </StackPanel>
             </Border>
-            <TextBlock Grid.Column="1" x:Name="ClientsHint" Text="{DynamicResource clients.hint}" FontSize="12.5" TextWrapping="Wrap"
+            <TextBlock Grid.Column="1" x:Name="ClientsHint" Text="{DynamicResource clients.hint}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                        VerticalAlignment="Center" Margin="0,0,16,0" Foreground="{DynamicResource BrushTextSoft}"/>
             <StackPanel Grid.Column="2" x:Name="ClientsActions" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button x:Name="RefreshButton" Classes="sec-outline" Content="{DynamicResource clients.refreshButton}" Click="RefreshButton_Click"/>
@@ -221,7 +221,7 @@
                 </StackPanel>
             </Border>
             <Button Grid.Column="2" x:Name="OnlyDebtorsButton" Classes="sec-chip" Margin="10,0,0,0" VerticalAlignment="Stretch"
-                    VerticalContentAlignment="Center" CornerRadius="10" Padding="16,0"
+                    VerticalContentAlignment="Center" CornerRadius="{DynamicResource NurRadiusControl}" Padding="16,0"
                     Click="OnlyDebtors_Click"/>
         </Grid>
 
@@ -263,10 +263,10 @@
                                         <!-- Клиент: имя (до двух строк, дальше «…») и второй строкой метка «новый», адрес / почта.
                                              Ширина — по колонке (DockPanel), иначе длинное имя не переносится. -->
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding FullName}" Classes="td" FontSize="14" FontWeight="SemiBold"
+                                            <TextBlock Text="{Binding FullName}" Classes="td" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                                                        MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0"/>
                                             <DockPanel IsVisible="{Binding HasSecondLine}" Margin="0,2,0,0">
-                                                <Border DockPanel.Dock="Left" IsVisible="{Binding IsNew}" CornerRadius="8" Padding="7,1" Margin="0,0,8,0"
+                                                <Border DockPanel.Dock="Left" IsVisible="{Binding IsNew}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="7,1" Margin="0,0,8,0"
                                                         VerticalAlignment="Center" Background="{DynamicResource BrushText}">
                                                     <TextBlock Text="{Binding NewBadgeText}" FontSize="12" FontWeight="SemiBold"
                                                                Foreground="{DynamicResource BrushPanel}"/>
@@ -290,7 +290,7 @@
                 <!-- Пустое состояние: что значит и что сделать. -->
                 <StackPanel Grid.Row="1" x:Name="EmptyBox" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
                             MaxWidth="520" Spacing="6" Margin="16,24">
-                    <TextBlock x:Name="EmptyTitle" HorizontalAlignment="Center" TextAlignment="Center" FontSize="16" FontWeight="SemiBold"
+                    <TextBlock x:Name="EmptyTitle" HorizontalAlignment="Center" TextAlignment="Center" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold"
                                TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
                     <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FontSize="13"
                                Foreground="{DynamicResource BrushTextSoft}"/>
@@ -303,7 +303,7 @@
         <!-- 2026-10-21: вкладка «Документы» (у владельца) — на месте плиток, фильтров и списка клиентов. -->
         <ContentControl Grid.Row="2" Grid.RowSpan="3" x:Name="DocsHost" IsVisible="False"/>
 
-        <Border Grid.Row="5" Margin="0,10,0,0" Padding="10" Background="{DynamicResource BrushDangerSoft}" CornerRadius="8"
+        <Border Grid.Row="5" Margin="0,10,0,0" Padding="10" Background="{DynamicResource BrushDangerSoft}" CornerRadius="{DynamicResource NurRadiusItem}"
                 IsVisible="{Binding HasError}">
             <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource BrushDangerOnSoft}" TextWrapping="Wrap"/>
         </Border>
@@ -327,7 +327,7 @@
                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding CardTitle}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
                                        Foreground="{DynamicResource BrushText}"/>
-                            <TextBlock Text="{Binding CardSubtitle}" FontSize="12.5" TextWrapping="Wrap"
+                            <TextBlock Text="{Binding CardSubtitle}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource BrushTextSoft}"/>
                         </StackPanel>
                         <Button Grid.Column="1" x:Name="CloseCardButton" Classes="WindowControlButton" Focusable="True" VerticalAlignment="Top"
@@ -368,7 +368,7 @@
                                     Background="{DynamicResource BrushSurfaceSubtle}"
                                     BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1"
-                                    CornerRadius="10"
+                                    CornerRadius="{DynamicResource NurRadiusControl}"
                                     Padding="14,12">
                                 <StackPanel Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto">
@@ -377,7 +377,7 @@
                                             <TextBlock x:Name="CardDebtDetail" FontSize="12" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource BrushTextSoft}"/>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" x:Name="CardDebtValue" FontSize="20" FontWeight="Bold"
+                                        <TextBlock Grid.Column="1" x:Name="CardDebtValue" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                                                    VerticalAlignment="Center" Margin="12,0,0,0" FontFeatures="{DynamicResource TabularNumbers}"/>
                                     </Grid>
                                     <WrapPanel Orientation="Horizontal">
@@ -394,11 +394,11 @@
                                     Background="{DynamicResource BrushSurfaceSubtle}"
                                     BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1"
-                                    CornerRadius="10"
+                                    CornerRadius="{DynamicResource NurRadiusControl}"
                                     Padding="14,12">
                                 <StackPanel Spacing="8">
                                     <TextBlock x:Name="CardDocsLabel" Classes="cardLabel"/>
-                                    <TextBlock x:Name="CardDocsDetail" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
+                                    <TextBlock x:Name="CardDocsDetail" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
                                     <WrapPanel x:Name="CardDocsButtons" Orientation="Horizontal"/>
                                 </StackPanel>
                             </Border>
@@ -407,18 +407,18 @@
                             <Border Background="{DynamicResource BrushSurfaceSubtle}"
                                     BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1"
-                                    CornerRadius="10"
+                                    CornerRadius="{DynamicResource NurRadiusControl}"
                                     Padding="14,12">
                                 <StackPanel Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Text="{DynamicResource clients.purchasesHeader}" Classes="cardLabel"/>
-                                            <TextBlock Text="{Binding PurchasesSummary}" FontSize="12.5" TextWrapping="Wrap"
+                                            <TextBlock Text="{Binding PurchasesSummary}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource BrushText}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Spacing="2" Margin="12,0,0,0" VerticalAlignment="Center">
                                             <TextBlock Text="{DynamicResource clients.colLoyalty}" Classes="cardLabel" HorizontalAlignment="Right"/>
-                                            <TextBlock Text="{Binding SelectedClient.BonusCardText}" FontSize="16" FontWeight="Bold"
+                                            <TextBlock Text="{Binding SelectedClient.BonusCardText}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold"
                                                        HorizontalAlignment="Right" Foreground="{DynamicResource BrushText}"/>
                                         </StackPanel>
                                     </Grid>
@@ -436,7 +436,7 @@
                             <Border Background="{DynamicResource BrushSurfaceSubtle}"
                                     BorderBrush="{DynamicResource BrushBorder}"
                                     BorderThickness="1"
-                                    CornerRadius="10"
+                                    CornerRadius="{DynamicResource NurRadiusControl}"
                                     Padding="14,12">
                                 <StackPanel Spacing="8">
                                     <TextBlock Text="{DynamicResource clients.telegramHeader}" Classes="cardLabel"/>

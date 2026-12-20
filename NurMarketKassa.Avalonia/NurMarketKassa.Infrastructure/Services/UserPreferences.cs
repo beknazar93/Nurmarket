@@ -711,6 +711,10 @@ public sealed partial class UserPreferences
     /// По умолчанию ВЫКЛЮЧЕНО; поле в user-settings.json необязательное (нет поля — выключено): у клиентов после обновления ничего не меняется. Своё у каждой кассы.</summary>
     public bool HeaderCashEnabled { get; set; }
 
+    /// <summary>2026-12-18 (владелец: «Отчёт по ТМЗ» в «Отчётах» — только если установлен из Маркетплейса): функция «Отчёт по ТМЗ» установлена (бесплатно, без сервера).
+    /// По умолчанию НЕ установлена; поле в user-settings.json необязательное (нет поля — не установлена): у клиентов после обновления ничего не появляется. Своё у каждого ПК.</summary>
+    public bool StockTurnoverInstalled { get; set; }
+
     /// <summary>Доп. услуга "Весы" (2026-09-21, по просьбе владельца — "весы надо добавить в
     /// доп услуги в тарифе старт") — на тарифе «Старт» отправка PLU на весы (Штрих-М/Rongta,
     /// экран Настройки → Весы) требует серийного номера, как остальные карточки в Маркетплейс →
@@ -1226,6 +1230,8 @@ public sealed partial class UserPreferences
     /// <summary>2026-10-18, владелец: вид меню программы владельца — "new" (тёмная колонка групп и колонка пунктов, по умолчанию),
     /// "burger" (меню спрятано, кнопка ☰ открывает его поверх раздела) или "old" (как до редизайна). Личная настройка.</summary>
     public string? OwnerMenuStyle { get; set; }
+    /// <summary>2026-12-19: состав меню программы владельца — "basic" («Основное»: 12 главных пунктов + группа «Ещё») или "full" («Всё меню»); null — ещё не решено (OwnerMenuMode.IsBasic выберет по умолчанию и запишет). Личная настройка этого ПК.</summary>
+    public string? OwnerMenuMode { get; set; }
     /// <summary>2026-10-19, владелец: «так же и в кассе сделай старое/новое для выбора» — вид меню ☰ кассы: null/"old" — как
     /// в выпуске 1.17.58 (по умолчанию, у кассиров ничего не меняется), "new" — по макету KassaMenus (две колонки групп,
     /// все пункты сразу). Личная настройка.</summary>
@@ -1256,6 +1262,20 @@ public sealed partial class UserPreferences
 
     /// <summary>2026-12-03: компания («c:&lt;id&gt;»), у которой при прошлом входе был тариф «Стандарт» (<see cref="TariffGate.AllIncludedInPlan"/>) — чтобы до ответа сервера открытое тарифом не закрывалось. Поле необязательное, в облако не уходит.</summary>
     public string? StandardPlanCompanyKey { get; set; }
+
+    /// <summary>2026-12-19 (аудит тарифов): признаки (features) компании с прошлой загрузки с сервера — чтобы без связи «Мини»/«Своё» не открывали всё платное (<see cref="TariffGate.KnownFeatures"/>).
+    /// Действуют только для компании <see cref="LastKnownFeaturesCompanyKey"/>; null — сервер список не присылал. При смене компании сбрасываются (CompanyScopedSettings). В облако не уходят.</summary>
+    public List<string>? LastKnownFeatures { get; set; }
+
+    /// <summary>2026-12-19: ключ данных («c:&lt;id&gt;») компании, для которой записан <see cref="LastKnownFeatures"/>.</summary>
+    public string? LastKnownFeaturesCompanyKey { get; set; }
+
+    /// <summary>2026-12-19: предел работы без интернета по тарифу (дней) — plan.offline_max_days с последнего ответа capabilities. null/0 — сервер не прислал: общий потолок 60 часов
+    /// (<see cref="OfflineAuthSessionStore.MaxOfflineDuration"/>). Хранится на диске: проверка нужна при входе без сети, до ответа сервера.</summary>
+    public int? LastKnownOfflineMaxDays { get; set; }
+
+    /// <summary>2026-12-19: наибольшее «серверное время» (заголовок Date успешных ответов, UTC, ISO) — защита срока подписки от перевода часов назад (<see cref="NurMarketKassa.Services.Billing.SubscriptionTerm"/>). Свойство этого ПК, при смене компании не сбрасывается.</summary>
+    public string? LastServerTimeUtc { get; set; }
 
     public CustomerDisplaySettings CustomerDisplay { get; set; } = new();
 

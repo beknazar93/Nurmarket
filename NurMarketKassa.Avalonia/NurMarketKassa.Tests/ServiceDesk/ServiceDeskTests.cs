@@ -932,11 +932,12 @@ public sealed class ServiceDeskTests : IDisposable
     }
 
     [Fact]
-    public void LicenseKeys_RepairAndTradeIn_NotAcceptedWithWrongKeys_AndMasterWorks()
+    public void LicenseKeys_RepairAndTradeIn_NotAcceptedWithWrongKeys_AndMasterWorksWithSubstitutedFingerprint()
     {
         LicenseKeys.IsPermanentSerial("repair", "NMK-REPAIR-AAAA-BBBB-PERM").Should().BeFalse();
         LicenseKeys.IsPermanentSerial("trade_in", "").Should().BeFalse();
-        LicenseKeys.IsMasterSerial(LicenseKeys.MasterTestSerial).Should().BeTrue();
+        // 2026-12-19: мастер-ключ в коде только отпечатком — проверяем подменным набором (настоящих ключей в тестах нет).
+        LicenseKeys.IsMasterSerial("  test-master-key ", true, LicenseKeys.Fingerprint("TEST-MASTER-KEY")).Should().BeTrue();
     }
 
     [Fact]

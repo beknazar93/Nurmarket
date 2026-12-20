@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -38,7 +39,7 @@ public sealed class UnsentDataDialog : Window
         Bind(TransparencyLevelHintProperty, this.GetResourceObservable("DialogTransparencyHint"));
         KeyDown += (_, e) => { if (e.Key == Key.Escape && !e.Handled) { e.Handled = true; Finish(UnsentDecision.Cancel); } };
 
-        var info = new TextBlock { Text = Describe(summary), TextWrapping = TextWrapping.Wrap, FontSize = 14, Margin = new Thickness(0, 0, 14, 0) };
+        var info = new ThemedText("NurFontBody") { Text = Describe(summary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 14, 0) };
         info.Bind(TextBlock.ForegroundProperty, info.GetResourceObservable("BrushText"));
         var hint = new TextBlock
         {
@@ -68,14 +69,14 @@ public sealed class UnsentDataDialog : Window
         _step1.Children.Add(export);
         _step1.Children.Add(discard);
 
-        var warn = new TextBlock
+        var warn = new ThemedText("NurFontBody")
         {
             Text = T("Неотправленное будет потеряно навсегда. Если это продажи — деньги за них не попадут в учёт. Чтобы подтвердить, введите слово УДАЛИТЬ.",
                 "Жөнөтүлбөгөн маалымат биротоло жоголот. Бул сатуулар болсо — алардын акчасы эсепке кирбейт. Ырастоо үчүн ӨЧҮРҮҮ сөзүн жазыңыз.",
                 "Unsent data will be lost forever. If these are sales, their money will not be recorded. To confirm, type the word DELETE.",
                 "Gönderilmemiş veri sonsuza dek kaybolur. Satışlarsa, paraları kayda geçmez. Onaylamak için SİL kelimesini yazın.",
                 "Yuborilmagan ma'lumotlar butunlay yo'qoladi. Agar bu sotuvlar bo'lsa — ularning puli hisobga kirmaydi. Tasdiqlash uchun O'CHIRISH so'zini yozing."),
-            TextWrapping = TextWrapping.Wrap, FontSize = 14, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 14, 0),
+            TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 14, 0),
         };
         warn.Bind(TextBlock.ForegroundProperty, warn.GetResourceObservable("BrushDanger"));
         var input = new TextBox { Watermark = ConfirmWords[1], FontSize = 16, Height = 46 };

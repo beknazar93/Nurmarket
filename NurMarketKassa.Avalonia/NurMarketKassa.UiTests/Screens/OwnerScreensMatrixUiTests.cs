@@ -32,6 +32,7 @@ public sealed class OwnerScreensMatrixUiTests : IDisposable
     private readonly double _savedScale = UserPreferences.Instance.UiScalePercent;
     private readonly bool _savedCollapsed = UserPreferences.Instance.OwnerSidebarCollapsed;
     private readonly string? _savedMenuStyle = UserPreferences.Instance.OwnerMenuStyle;
+    private readonly string? _savedMenuMode = UserPreferences.Instance.OwnerMenuMode; // 2026-12-19: режим меню «Основное» / «Всё меню»
     private List<CatalogProductTileVm>? _savedProducts;
 
     public OwnerScreensMatrixUiTests()
@@ -50,6 +51,7 @@ public sealed class OwnerScreensMatrixUiTests : IDisposable
         UserPreferences.Instance.UiScalePercent = _savedScale;
         UserPreferences.Instance.OwnerSidebarCollapsed = _savedCollapsed;
         UserPreferences.Instance.OwnerMenuStyle = _savedMenuStyle;
+        UserPreferences.Instance.OwnerMenuMode = _savedMenuMode;
         if (_savedProducts != null)
         {
             CatalogCacheService.Products.Clear();
@@ -224,6 +226,7 @@ public sealed class OwnerScreensMatrixUiTests : IDisposable
         [768, 1024, true],
         [1366, 768, false],
         [1920, 1080, false],
+        [1280, 720, false], // 2026-12-19 (аудит, дыра №8): FHD при 150 % — логические 1280×720 (16:9, не квадрат — меню в колонке, как на 1366×768)
     ];
 
     /// <summary>Ключевые разделы владельца: Склад (все вкладки), Закупки, Продажи и финансы, Аналитика, Клиенты, Зарплата, Настройки (страницы «Экран», «Сотрудники», «Печать»).</summary>
@@ -236,6 +239,10 @@ public sealed class OwnerScreensMatrixUiTests : IDisposable
         yield return ("clients", "клиенты", () => Svc<ClientsWindow>());
         yield return ("salary", "сотрудники", () => new SalaryWindow());
         yield return ("settings", "настройки", () => Svc<PosSettingsWindow>());
+        // 2026-12-19 (аудит, дыра №8): новые разделы — «Отчёт по ТМЗ», «Контроль кассы», «Скидочные купоны». «Акции» — после правки цветов (см. OwnerSectionsSmallScreensUiTests).
+        yield return ("stockturnover", "тмз", () => new StockTurnoverWindow());
+        yield return ("cashcontrol", "контроль-кассы", () => new CashControlWindow());
+        yield return ("coupons", "купоны", () => new CouponsWindow());
     }
 
     private static List<(string Label, Action Activate)> Modes(string key, Window section)
@@ -396,6 +403,153 @@ public sealed class OwnerScreensMatrixUiTests : IDisposable
         finally
         {
             shell.Close();
+            UiShot.Pump();
+        }
+    }
+
+    // ------------------------------------------------------------------ меню «Основное» (2026-12-19)
+
+    private static List<(string Key, string? Group, bool Visible)> NavEntries(OwnerShellWindow shell)
+    {
+        var list = (System.Collections.IEnumerable)typeof(OwnerShellWindow).GetField("_navEntries", Flags)!.GetValue(shell)!;
+        var result = new List<(string, string?, bool)>();
+        foreach (var e in list)
+        {
+            var t = e.GetType();
+            result.Add(((string)t.GetProperty("Key")!.GetValue(e)!, (string?)t.GetProperty("GroupKey")!.GetValue(e), ((Button)t.GetProperty("Button")!.GetValue(e)!).IsVisible));
+        }
+        return result;
+    }
+
+    private static void AssertNoOverlap(OwnerShellWindow shell)
+    {
+        // Только само меню (рейка групп + колонка пунктов): на малых экранах колонка пунктов — выдвижное меню поверх «Сводки», пересечение с ней — по замыслу.
+        var found = OverlapProbe.Find(UiDrive.Find<Border>(shell, "NavSidebar"));
+        Assert.True(found.Count == 0, "в меню налезают друг на друга: " + string.Join(" | ", found.Take(6)));
+    }
+
+    private static List<string> NavGroupKeys(OwnerShellWindow shell) =>
+        ((System.Collections.IEnumerable)typeof(OwnerShellWindow).GetField("_navGroups", Flags)!.GetValue(shell)!)
+        .Cast<object>().Select(g => (string)g.GetType().GetProperty("Key")!.GetValue(g)!).ToList();
+
+    /// <summary>Режим «Основное»: в меню 12 главных пунктов на своих местах, остальные — в группе «Ещё»; Ctrl+K находит и пункт из «Ещё», и главный;
+    /// «Всё меню» — как прежде (группы «Ещё» нет). Без наложений на 1024×768, 1280×720 и 1366×768.</summary>
+    [AvaloniaTheory]
+    [InlineData(1024, 768)]
+    [InlineData(1280, 720)]
+    [InlineData(1366, 768)]
+    public async Task MenuMode_Basic_MainPlusMore_FullIsAsBefore(int w, int h)
+    {
+        UserPreferences.Instance.OwnerMenuMode = OwnerMenuMode.Basic;
+        var shell = await OpenShellAsync(w, h);
+        try
+        {
+            var size = $"{w}x{h}";
+            var entries = NavEntries(shell);
+            var groups = NavGroupKeys(shell);
+            Assert.Contains(OwnerMenuMode.MoreGroupKey, groups);
+            Assert.Contains(entries, e => e.Key == "overview" && e.Group == "home");
+            Assert.Contains(entries, e => e.Key == "settings");
+            var onMain = entries.Where(e => e.Group != OwnerMenuMode.MoreGroupKey && e.Key != "exit").Select(e => e.Key).ToList();
+            Assert.True(onMain.Count <= OwnerMenuMode.MainKeys.Count, $"{size}: на главном больше 12 пунктов: {string.Join(", ", onMain)}");
+            Assert.All(onMain, k => Assert.True(OwnerMenuMode.IsMainKey(k), $"{size}: «{k}» не из главных, но не в «Ещё»"));
+            var more = entries.Where(e => e.Group == OwnerMenuMode.MoreGroupKey).Select(e => e.Key).ToList();
+            Assert.Contains("outbox", more);
+            Assert.DoesNotContain(more, k => OwnerMenuMode.IsMainKey(k));
+            Assert.DoesNotContain("help", groups); // вся «Помощь» — в «Ещё»
+
+            // группа «Ещё»: показывает пункты «Ещё», главные — нет
+            Call(shell, "SelectNavGroup", OwnerMenuMode.MoreGroupKey);
+            var shown = NavEntries(shell);
+            Assert.Contains(shown, e => e.Key == "outbox" && e.Visible);
+            Assert.DoesNotContain(shown, e => e.Key == "warehouse" && e.Visible);
+
+            // поиск Ctrl+K — по ВСЕМ пунктам, и из «Ещё», и главным
+            var search = UiDrive.Find<TextBox>(shell, "NavSearchText");
+            search.Text = "Неотправленное";
+            Call(shell, "ApplyNavFilter");
+            Assert.Contains(NavEntries(shell), e => e.Key == "outbox" && e.Visible);
+            search.Text = "Склад";
+            Call(shell, "ApplyNavFilter");
+            Assert.Contains(NavEntries(shell), e => e.Key == "warehouse" && e.Visible);
+            search.Text = "";
+            Call(shell, "ApplyNavFilter");
+
+            AssertNoOverlap(shell);
+            Shot(shell, null, $"меню-основное-{size}");
+
+            // «Всё меню» — группы «Ещё» нет, пункты на прежних местах
+            OwnerMenuMode.Set(false);
+            Call(shell, "BuildNavigation", false);
+            Assert.DoesNotContain(OwnerMenuMode.MoreGroupKey, NavGroupKeys(shell));
+            Assert.Contains(NavEntries(shell), e => e.Key == "outbox" && e.Group == "help");
+            AssertNoOverlap(shell);
+        }
+        finally
+        {
+            shell.Close();
+            UiShot.Pump();
+        }
+    }
+
+    /// <summary>Сенсорный режим на 1024×768: рейка с группой «Ещё» — кнопки не налезают и помещаются в окно.</summary>
+    [AvaloniaFact]
+    public async Task MenuMode_Basic_Touch1024_NoOverlap()
+    {
+        UserPreferences.Instance.OwnerMenuMode = OwnerMenuMode.Basic;
+        var shell = await OpenShellAsync(1024, 768);
+        try
+        {
+            ScreenProfile.TouchForTests = true;
+            Call(shell, "OnShellSizeChangedForNav");
+            Call(shell, "SelectNavGroup", OwnerMenuMode.MoreGroupKey);
+            UiShot.Settle(6, 30);
+            AssertNoOverlap(shell);
+            var rail = shell.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("railGroup") && b.IsEffectivelyVisible).ToList();
+            Assert.NotEmpty(rail);
+            Assert.All(rail, b => Assert.True(b.TranslatePoint(new Point(0, b.Bounds.Height), shell) is { } p && p.Y <= shell.ClientSize.Height + 2, "кнопка группы за нижним краем окна"));
+        }
+        finally
+        {
+            ScreenProfile.TouchForTests = false;
+            shell.Close();
+            UiShot.Pump();
+        }
+    }
+
+    /// <summary>2026-12-19 (аудит, дыра №8): эталоны-снимки новых разделов на 1280×720 (FHD при 150 %), светлая тема, ru: «Отчёт по ТМЗ», «Контроль кассы»,
+    /// «Скидочные купоны». «Акции» — не здесь: эталон после правки цветов 19.12 (Owner_Promotions_FitSmallScreen). Создать эталоны:
+    /// test-safe.ps1 -Phase ui -UpdateSnapshots -Filter "FullyQualifiedName~NewSections_MatchBaseline_1280x720".</summary>
+    [AvaloniaTheory]
+    [InlineData("stockturnover")]
+    [InlineData("cashcontrol")]
+    [InlineData("coupons")]
+    public async Task NewSections_MatchBaseline_1280x720(string key)
+    {
+        await TestHost.WarmAsync();
+        UiShot.ResetPersistedStateForSnapshots();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        IsOwnerProp.SetValue(null, true);
+        var size = new UiSize(1280, 720);
+        Window window = key switch
+        {
+            "stockturnover" => new StockTurnoverWindow(),
+            "cashcontrol" => new CashControlWindow(),
+            _ => new CouponsWindow(),
+        };
+        try
+        {
+            // Период «Отчёта по ТМЗ» по умолчанию — «с 1 января по сегодня»: чтобы снимок не зависел от даты запуска, ставим фиксированный.
+            if (window is StockTurnoverWindow)
+                foreach (var (field, date) in new[] { ("_from", new DateTime(2026, 1, 1)), ("_to", new DateTime(2026, 12, 19)) })
+                    ((CalendarDatePicker)typeof(StockTurnoverWindow).GetField(field, Flags)!.GetValue(window)!).SelectedDate = date;
+            var name = $"owner-newsection-{key}-{UiShot.Slug(UiTheme.Light, AppLanguage.Russian, size)}";
+            var problem = UiShot.Shoot(window, name, size);
+            Assert.True(problem is null, $"{name}: {problem}");
+        }
+        finally
+        {
+            window.Close();
             UiShot.Pump();
         }
     }

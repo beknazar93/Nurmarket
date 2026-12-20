@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:NurMarketKassa.ViewModels"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.ClientPickerDialog"
@@ -33,7 +33,7 @@
          Место и число строк списка задаёт код (ClientPickerDialog.PlaceFor): под строкой клиента окна оплаты.
          Режим «список»: поиск + «Новый клиент» + ✕ в одной строке. Режим «новый клиент»: «‹ Назад», заголовок, ✕;
          список остаётся виден (2 строки), ниже поля 44 px и «Добавить клиента». Esc закрывает карточку (код). -->
-    <Border Classes="PickerCard" Margin="10" Padding="10" CornerRadius="12"
+    <Border Classes="PickerCard" Margin="10" Padding="10" CornerRadius="{DynamicResource NurRadiusCard}"
             Background="{DynamicResource BrushDialogPanel}"
             BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1"
             BoxShadow="0 8 24 0 #33101828">
@@ -69,7 +69,7 @@
                     </StackPanel>
                 </Button>
                 <TextBlock Grid.Column="1" Text="{DynamicResource csh.checkout.newClient}"
-                           FontSize="16" FontWeight="Bold" Margin="12,0,8,0"
+                           FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Margin="12,0,8,0"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource BrushText}"/>
                 <Button Grid.Column="2" Classes="modal-close"
@@ -104,7 +104,7 @@
             </StackPanel>
 
             <!-- Строка 2: список. Высоту (6 строк по 48 px; в форме 2) ставит код: Border.MaxHeight; пустой поиск — «не найдено» (NotFoundText, текст в коде). -->
-            <Border x:Name="ClientListBorder" Grid.Row="2" CornerRadius="10" Margin="0,8,0,0" MinHeight="96"
+            <Border x:Name="ClientListBorder" Grid.Row="2" CornerRadius="{DynamicResource NurRadiusControl}" Margin="0,8,0,0" MinHeight="96"
                     BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                     ClipToBounds="True">
                 <Grid>
@@ -141,7 +141,7 @@
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
                                                 <TextBlock Text="{ReflectionBinding Name}"
-                                                           FontSize="14" FontWeight="SemiBold"
+                                                           FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                                                            TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushText}"/>
                                                 <TextBlock Text="{ReflectionBinding Phone}"
@@ -157,7 +157,7 @@
                                                            FontSize="12" FontWeight="SemiBold"
                                                            VerticalAlignment="Center"
                                                            Foreground="{DynamicResource BrushDanger}"/>
-                                                <TextBlock Text="›" FontSize="20"
+                                                <TextBlock Text="›" FontSize="{DynamicResource NurFontTitle}"
                                                            VerticalAlignment="Center"
                                                            Foreground="{DynamicResource BrushTextMuted}"/>
                                             </StackPanel>

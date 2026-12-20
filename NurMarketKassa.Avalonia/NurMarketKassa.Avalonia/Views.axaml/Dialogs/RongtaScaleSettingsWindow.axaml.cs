@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Hardware;
@@ -334,7 +335,7 @@ public partial class RongtaScaleSettingsWindow : Window
 
         // 2026-11-13: крупно — какой тип сейчас, пример этикетки дороже 1000 сом, предупреждение и кнопка исправления; что касса пишет в карточки.
         var now = Card(L("Тип штрихкода сейчас", "Штрих-коддун азыркы түрү", "Current barcode type", "Şu anki barkod türü", "Hozirgi shtrix-kod turi"), null, out var nowBody);
-        _currentTypeText = Themed(this, new TextBlock { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, "BrushText", Brushes.Black);
+        _currentTypeText = Themed(this, new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, "BrushText", Brushes.Black);
         nowBody.Children.Add(_currentTypeText);
         _currentTypeWarning = new TextBlock { Classes = { "label" }, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
         nowBody.Children.Add(_currentTypeWarning);

@@ -48,10 +48,19 @@ class ProductCameraTile extends ConsumerStatefulWidget {
 
 class _ProductCameraTileState extends ConsumerState<ProductCameraTile> {
   List<Uint8List?> _slots = List.filled(ProductRefs.slotCount, null);
-  bool _busy = false;
+  // 2026-12-19 (аудит 19.12, оптимизация): флаги — ValueNotifier; экран перерисовывается через ListenableBuilder, а не setState.
+  final _busySel = ValueNotifier<bool>(false);
+  bool get _busy => _busySel.value;
+  set _busy(bool v) => _busySel.value = v;
 
   Product get p => widget.product;
   int get _count => _slots.where((s) => s != null).length;
+
+  @override
+  void dispose() {
+    _busySel.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -75,7 +84,7 @@ class _ProductCameraTileState extends ConsumerState<ProductCameraTile> {
     final l = context.l;
     final bytes = await _shoot(l.ctTitle, l.ctShotHint(_angles(context)[slot]));
     if (bytes == null || !mounted) return;
-    setState(() => _busy = true);
+    _busy = true;
     try {
       await ProductRefs.setSlot(ref.read(databaseProvider), p.id, slot, bytes);
       RefCache.forget(p.id);
@@ -83,14 +92,14 @@ class _ProductCameraTileState extends ConsumerState<ProductCameraTile> {
       await _reload();
       if (mounted) toast(context, l.ctSaved);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
   Future<void> _remove(int slot) async {
     if (_busy) return;
     final l = context.l;
-    setState(() => _busy = true);
+    _busy = true;
     try {
       await ProductRefs.clearSlot(ref.read(databaseProvider), p.id, slot);
       RefCache.forget(p.id);
@@ -98,7 +107,7 @@ class _ProductCameraTileState extends ConsumerState<ProductCameraTile> {
       await _reload();
       if (mounted) toast(context, l.ctRemoved);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _busy = false;
     }
   }
 
@@ -143,7 +152,12 @@ class _ProductCameraTileState extends ConsumerState<ProductCameraTile> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_busySel]),
+    builder: (context, child) => _content(context),
+  );
+
+  Widget _content(BuildContext context) {
     final l = context.l;
     final pal = context.pal;
     final angles = _angles(context);

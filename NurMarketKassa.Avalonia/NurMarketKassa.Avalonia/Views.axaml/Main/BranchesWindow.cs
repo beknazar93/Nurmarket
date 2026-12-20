@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Globalization;
 using System.Net.Http;
@@ -94,14 +95,14 @@ public sealed class BranchesWindow : Window, IOwnerSection
 
         _title.Text = Title;
         Use(_title, TextBlock.ForegroundProperty, "BrushText");
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = T("Филиалы и перемещение товара между главным складом и филиалами — общие с сайтом NurCRM. Остатки меняются сразу.",
                 "Филиалдар жана товарды башкы кампа менен филиалдардын ортосунда жылдыруу — NurCRM сайты менен жалпы. Калдыктар дароо өзгөрөт.",
                 "Branches and moving goods between the main warehouse and branches are shared with the NurCRM website. Stock changes right away.",
                 "Şubeler ve ana depo ile şubeler arasındaki ürün transferleri NurCRM sitesiyle ortaktır. Stok hemen değişir.",
                 "Filiallar va mahsulotni asosiy ombor bilan filiallar o'rtasida ko'chirish — NurCRM sayti bilan umumiy. Qoldiqlar darhol o'zgaradi.") + " " + AddBranchViaSupportText,
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12),
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
 
@@ -394,7 +395,7 @@ public sealed class BranchesWindow : Window, IOwnerSection
         Use(card, Border.BorderBrushProperty, "BrushBorder");
         var body = new StackPanel { Spacing = 6 };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        var name = new TextBlock { Text = b.Name.Length > 0 ? b.Name : "—", FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var name = new ThemedText("NurFontSubtitle") { Text = b.Name.Length > 0 ? b.Name : "—", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Use(name, TextBlock.ForegroundProperty, "BrushText");
         head.Children.Add(name);
         head.Children.Add(Pill(b.IsActive ? T("Активен", "Активдүү", "Active", "Aktif", "Faol") : T("Выключен", "Өчүрүлгөн", "Disabled", "Kapalı", "O'chirilgan"),
@@ -762,7 +763,7 @@ public sealed class BranchesWindow : Window, IOwnerSection
         var direction = SelectedTransferBranchId() is { } selected
             ? row.TryGetProperty("to_branch", out var to) && Str(to, "id") == selected ? "⬇ " : "⬆ "
             : "";
-        var route = new TextBlock { Text = direction + Route(row, "from_branch") + "  →  " + Route(row, "to_branch"), FontSize = 14, TextWrapping = TextWrapping.Wrap };
+        var route = new ThemedText("NurFontBody") { Text = direction + Route(row, "from_branch") + "  →  " + Route(row, "to_branch"), TextWrapping = TextWrapping.Wrap };
         Use(route, TextBlock.ForegroundProperty, "BrushText");
         left.Children.Add(route);
         var date = DateTime.TryParse(Str(row, "date"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.ToString("dd.MM.yyyy", Ru) : Str(row, "date");
@@ -924,7 +925,7 @@ public sealed class BranchesWindow : Window, IOwnerSection
 
     private TextBlock Hint(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }
@@ -948,7 +949,7 @@ public sealed class BranchesWindow : Window, IOwnerSection
         var dialog = new Window { Title = Title };
         SectionCards.AsModal(dialog, 512);
         var panel = new StackPanel { Spacing = 14 };
-        var label = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 14 };
+        var label = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(label, TextBlock.ForegroundProperty, "BrushText");
         panel.Children.Add(label);
         if (reasonBox != null)
@@ -1625,7 +1626,7 @@ public sealed class BranchTransferDialog : Window
         // 2026-10-20, этап О9б: подтверждение — в общей оболочке ModalShell (✕ и Esc — как «Нет»).
         var dialog = new Window { Title = Title };
         SectionCards.AsModal(dialog, 512);
-        var label = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 14 };
+        var label = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(label, TextBlock.ForegroundProperty, "BrushText");
         // 2026-10-22 (модалки, пакет 4): «Отмена» вместо «Нет», Enter — «Провести», фокус на ней.
         var yes = SectionCards.Primary(T("Провести", "Өткөрүү", "Do it", "Gerçekleştir", "O'tkazish"), isDefault: true);
@@ -1642,7 +1643,7 @@ public sealed class BranchTransferDialog : Window
 
     private TextBlock Hint(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

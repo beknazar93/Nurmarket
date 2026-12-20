@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Globalization;
 using Avalonia;
@@ -66,14 +67,14 @@ public sealed class SuppliersWindow : Window, IOwnerSection
 
         // Подсказка и действия: «Обновить» — обводкой, «＋ Поставщик» — единственная жёлтая кнопка экрана.
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 0, 0, 12) };
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             Text = T("Кому и сколько должен магазин, сроки оплат, закупки и товары каждого поставщика — по данным NurCRM, те же, что на сайте. Нажмите на поставщика, чтобы открыть его карточку.",
                 "Дүкөн кимге канча карыз, төлөм мөөнөттөрү, ар бир жеткирүүчүнүн сатып алуулары жана товарлары — NurCRM маалыматы боюнча, сайттагыдай. Карточкасын ачуу үчүн жеткирүүчүнү басыңыз.",
                 "Who the shop owes and how much, payment due dates, purchases and products of every supplier — from NurCRM, the same as on the website. Tap a supplier to open their card.",
                 "Mağazanın kime ne kadar borçlu olduğu, ödeme vadeleri, her tedarikçinin alımları ve ürünleri — NurCRM verileri, sitedekiyle aynı. Kartını açmak için tedarikçiye dokunun.",
                 "Do'kon kimga qancha qarz, to'lov muddatlari, har bir yetkazib beruvchining xaridlari va mahsulotlari — NurCRM ma'lumotlari, saytdagidek. Kartasini ochish uchun yetkazib beruvchini bosing."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0),
+            TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0),
         };
         Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
         top.Children.Add(hint);
@@ -240,19 +241,19 @@ public sealed class SuppliersWindow : Window, IOwnerSection
         var sum = queue.Open.Sum(e => e.Amount);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        var head = new TextBlock
+        var head = new ThemedText("NurFontBody")
         {
             Text = "⚠ " + T($"Долг не записан: {queue.Open.Count} на {MoneyText.Som(sum)}", $"Карыз жазылган жок: {queue.Open.Count}, {MoneyText.Som(sum)}",
                 $"Debt not recorded: {queue.Open.Count}, {MoneyText.Som(sum)}", $"Borç kaydedilmedi: {queue.Open.Count}, {MoneyText.Som(sum)}",
                 $"Qarz yozilmadi: {queue.Open.Count} ta, {MoneyText.Som(sum)}"),
-            FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
         };
         Bind(head, TextBlock.ForegroundProperty, "BrushText");
         text.Children.Add(head);
         var names = queue.Open.Select(e => e.SupplierName).Distinct().ToList();
         var who = supplierName is null ? string.Join(", ", names.Take(4)) + (names.Count > 4 ? ", …" : "") : "";
         var reason = queue.Open.FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.Error))?.Error;
-        var sub = new TextBlock
+        var sub = new ThemedText("NurFontCaption")
         {
             Text = T("Приход «в долг» проведён, а долг поставщику на сайте NurCRM не записался (нет связи или отказ сервера). ",
                        "«Карызга» кириш өткөрүлдү, бирок жеткирүүчүгө карыз NurCRM сайтында жазылган жок (байланыш жок же сервер баш тартты). ",
@@ -261,7 +262,7 @@ public sealed class SuppliersWindow : Window, IOwnerSection
                        "«Qarzga» kirim o'tkazildi, lekin yetkazib beruvchiga qarz NurCRM saytida yozilmadi (aloqa yo'q yoki server rad etdi). ")
                    + (who.Length > 0 ? who + ". " : "")
                    + (reason is not null ? T("Причина: ", "Себеби: ", "Reason: ", "Neden: ", "Sabab: ") + reason : ""),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         Bind(sub, TextBlock.ForegroundProperty, "BrushText");
         text.Children.Add(sub);

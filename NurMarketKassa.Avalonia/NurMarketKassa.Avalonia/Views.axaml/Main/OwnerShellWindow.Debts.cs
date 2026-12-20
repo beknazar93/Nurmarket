@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -225,7 +226,7 @@ public partial class OwnerShellWindow
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             var who = new StackPanel { Spacing = 1 };
-            var name = new TextBlock { Text = d.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
+            var name = new ThemedText("NurFontBody") { Text = d.Name, TextTrimming = TextTrimming.CharacterEllipsis };
             name.Bind(TextBlock.ForegroundProperty, name.GetResourceObservable("BrushText"));
             var since = new TextBlock
             {
@@ -237,7 +238,7 @@ public partial class OwnerShellWindow
             who.Children.Add(name);
             who.Children.Add(since);
             row.Children.Add(who);
-            var amount = new TextBlock { Text = Money(d.Total), FontSize = 14, FontWeight = FontWeight.SemiBold, Classes = { "num" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            var amount = new ThemedText("NurFontBody") { Text = Money(d.Total), FontWeight = FontWeight.SemiBold, Classes = { "num" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
             amount.Bind(TextBlock.ForegroundProperty, amount.GetResourceObservable("BrushText"));
             Grid.SetColumn(amount, 1);
             row.Children.Add(amount);

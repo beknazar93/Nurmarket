@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -64,7 +65,7 @@ public sealed class InvoiceImportWindow : Window
     private readonly Border _supplierPanel = new() { IsVisible = false, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(4) };
     private readonly TextBox _supplierSearch = new() { MinHeight = 44, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly ListBox _supplierList = new() { MaxHeight = 200 };
-    private readonly TextBlock _supplierNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _supplierNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBox _numberBox = new() { MinHeight = 44, MinWidth = 120, MaxLength = 40, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly TextBox _dateBox = new() { MinHeight = 44, MinWidth = 124, MaxLength = 30, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly CheckBox _withVat = new() { MinHeight = 44 };
@@ -74,18 +75,18 @@ public sealed class InvoiceImportWindow : Window
     private readonly Border _optionsRow = new();
     private readonly Button _optionsToggle = new() { MinHeight = 44 };
     private readonly Border _warningsBox = new() { IsVisible = false, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8) };
-    private readonly TextBlock _warningsText = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _warningsText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Border _duplicateBox = new() { IsVisible = false, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8) };
     private readonly TextBlock _duplicateText = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
     private readonly CheckBox _duplicateOverride = new() { MinHeight = 44 };
     private readonly CheckBox _riskOverride = new() { MinHeight = 44, IsVisible = false }; // 2026-10-27 (Ск-1/Ск-14): сумма не сошлась / валюта не сом — отметка «всё равно добавить»
     private readonly DataGrid _grid = new();
-    private readonly TextBlock _summary = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _summary = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Button _add;
     private readonly Button _columns = new() { MinHeight = 44 };
     // 2026-11-03: «Подобрать ИИ» — для строк «Новый» ИИ предлагает похожий товар склада (с подтверждением кассира).
     private readonly Button _aiPick = new() { MinHeight = 44 };
-    private readonly TextBlock _aiNote = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _aiNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private CancellationTokenSource? _aiCts;
     private InvoiceImportEntry? _duplicate;
     private DataGridColumn? _colName, _colBarcode, _colUnit;
@@ -395,7 +396,7 @@ public sealed class InvoiceImportWindow : Window
     private sealed class StatusCell : Grid
     {
         private InvoicePlanRow? _row;
-        private readonly TextBlock _text = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) };
+        private readonly TextBlock _text = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) };
         private readonly Button _confirm;
         private readonly Button _other;
         private readonly Button _pick;
@@ -881,9 +882,9 @@ public sealed class InvoiceImportWindow : Window
                 $"the invoice currency is {cur}, prices are not converted to som", $"fatura para birimi {cur}, fiyatlar soma çevrilmez", $"yuk xati valyutasi — {cur}, narxlar so'mga o'tkazilmaydi"));
         _riskOverride.IsChecked = false;
         _riskOverride.IsVisible = riskParts.Count > 0;
-        _riskOverride.Content = new TextBlock
+        _riskOverride.Content = new ThemedText("NurFontCaption")
         {
-            TextWrapping = TextWrapping.Wrap, FontSize = 12.5,
+            TextWrapping = TextWrapping.Wrap, 
             Text = T("Я проверил(а) файл: ", "Файлды текшердим: ", "I have checked the file: ", "Dosyayı kontrol ettim: ", "Faylni tekshirdim: ") + string.Join("; ", riskParts)
                    + T(" — всё равно добавить", " — баары бир кошуу", " — add anyway", " — yine de ekle", " — baribir qo'shish"),
         };

@@ -1,4 +1,4 @@
-﻿<layouts:KassaLayoutBase xmlns="https://github.com/avaloniaui"
+<layouts:KassaLayoutBase xmlns="https://github.com/avaloniaui"
                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                          xmlns:ctl="using:NurMarketKassa.AvaloniaHost.Views.Main.Controls"
                          xmlns:layouts="using:NurMarketKassa.AvaloniaHost.Views.MainKassir.Layouts"
@@ -136,7 +136,7 @@
                                 </Border>
                             </StackPanel>
                         </Button>
-                        <Button Classes="lx-chip" Focusable="False" Height="40" Width="40" Padding="0" Content="✕"
+                        <Button Classes="lx-chip" Focusable="False" Height="44" Width="44" Padding="0" Content="✕"
                                 IsVisible="{Binding Catalog.HasActiveFilter}" ToolTip.Tip="{Binding Catalog.ResetFilterTip}"
                                 AutomationProperties.Name="{Binding Catalog.ResetFilterTip}" Click="ResetFilter_Click"/>
                     </StackPanel>
@@ -191,7 +191,7 @@
 
                     <!-- Шапка таблицы (ширины = колонкам строки ниже) -->
                     <Border Grid.Row="1" Classes="tb-head">
-                        <Grid ColumnDefinitions="28,*,146,80,96,136">
+                        <Grid ColumnDefinitions="28,*,146,80,96,148">
                             <TextBlock Grid.Column="0" Classes="lx-colhead" Text="{DynamicResource lx.colNo}"/>
                             <TextBlock Grid.Column="1" Classes="lx-colhead" Text="{DynamicResource onecLayout.colName}"/>
                             <TextBlock Grid.Column="2" Classes="lx-colhead" Text="{DynamicResource onecLayout.colQuantity}" HorizontalAlignment="Center"/>
@@ -206,7 +206,7 @@
                                     Spacing="8" Margin="24">
                             <PathIcon Data="{StaticResource IconReceipt}" Width="44" Height="44" HorizontalAlignment="Center"
                                       Foreground="{DynamicResource BrushTextSoft}" Opacity="0.7"/>
-                            <TextBlock Text="{DynamicResource lx.emptySale}" FontSize="16" FontWeight="SemiBold"
+                            <TextBlock Text="{DynamicResource lx.emptySale}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
                             <TextBlock Text="{DynamicResource lx.emptySaleHint}" FontSize="13" TextWrapping="Wrap" MaxWidth="360"
                                        TextAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource BrushTextSoft}"/>
@@ -217,11 +217,11 @@
                                     <DataTemplate x:DataType="vm:CartLineItemVm">
                                         <Border Classes="tb-row">
                                             <!-- 2026-11-01 (Д-01): кнопки строки 40 px (были 28/34), колонки шире под них. -->
-                                            <Grid ColumnDefinitions="28,*,146,80,96,136" MinHeight="44">
+                                            <Grid ColumnDefinitions="28,*,146,80,96,148" MinHeight="44">
                                                 <TextBlock Grid.Column="0" Text="{Binding ItemNumber}" Classes="lx-muted" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
                                                     <!-- 2026-11-28 (Tovi 1024×768): колонки уже, название — до двух строк (было «Шоко…», «Стира…») -->
-                                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
+                                                    <TextBlock Text="{Binding Title}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                                                                TextWrapping="Wrap" MaxLines="2"
                                                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -230,12 +230,12 @@
                                                         <Border Classes="lx-badge-danger" IsVisible="{Binding HasDiscount}">
                                                             <TextBlock Text="{Binding DiscountDisplayText}"/>
                                                         </Border>
-                                                        <Border IsVisible="{Binding HasLoss}" Background="#7F1D1D" CornerRadius="6" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="12" FontWeight="Bold"/></Border>
+                                                        <Border IsVisible="{Binding HasLoss}" Background="#7F1D1D" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="12" FontWeight="Bold"/></Border>
                                                     </StackPanel>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4"
                                                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                    <Button Classes="lx-step" Width="40" Height="40"
+                                                    <Button Classes="lx-step" Width="44" Height="44"
                                                             AutomationProperties.Name="{Binding DecreaseName}" Command="{Binding DecreaseCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="{DynamicResource csh.cart.decreaseTooltip}">
                                                         <PathIcon Data="{StaticResource IconMinus}"/>
@@ -243,39 +243,39 @@
                                                     <!-- 2026-09-28: количество вводится с клавиатуры, как в «Классике» (раньше здесь был
                                                          только текст — точное количество в этом виде кассы ввести было нельзя). -->
                                                     <TextBox Classes="digits" Text="{Binding QuantityInput, Mode=TwoWay}" MaxLength="5" MinWidth="48" Height="40" MinHeight="0"
-                                                             Padding="4,0" FontSize="14" FontWeight="SemiBold" TextAlignment="Center" VerticalContentAlignment="Center"
+                                                             Padding="4,0" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" TextAlignment="Center" VerticalContentAlignment="Center"
                                                              VerticalAlignment="Center"
                                                              Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushInputBorder}"
-                                                             BorderThickness="1" CornerRadius="6" Foreground="{DynamicResource BrushText}"
+                                                             BorderThickness="1" CornerRadius="{DynamicResource NurRadiusSmall}" Foreground="{DynamicResource BrushText}"
                                                              ToolTip.Tip="{DynamicResource csh.cart.typeQuantityTooltip}" LostFocus="QuantityInput_LostFocus">
                                                         <TextBox.KeyBindings>
                                                             <KeyBinding Gesture="Enter" Command="{Binding SetQuantityCommand}" CommandParameter="{Binding}"/>
                                                         </TextBox.KeyBindings>
                                                     </TextBox>
-                                                    <Button Classes="lx-step" Width="40" Height="40" IsEnabled="{Binding CanIncrease}"
+                                                    <Button Classes="lx-step" Width="44" Height="44" IsEnabled="{Binding CanIncrease}"
                                                             AutomationProperties.Name="{Binding IncreaseName}" Command="{Binding IncreaseCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="{DynamicResource csh.cart.increaseTooltip}">
                                                         <PathIcon Data="{StaticResource IconPlus}"/>
                                                     </Button>
                                                 </StackPanel>
-                                                <TextBlock Grid.Column="3" Classes="lx-money" FontWeight="Normal" FontSize="14"
+                                                <TextBlock Grid.Column="3" Classes="lx-money" FontWeight="Normal" FontSize="{DynamicResource NurFontBody}"
                                                            Text="{Binding UnitPrice, Converter={x:Static conv:MoneyConverter.Instance}}"/>
                                                 <TextBlock Grid.Column="4" Classes="lx-money" FontSize="15" FontWeight="Bold"
                                                            Text="{Binding LineTotal, Converter={x:Static conv:MoneyConverter.Instance}}"/>
                                                 <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
-                                                    <Button Classes="lx-ghost" Width="40" Height="40" MinHeight="0" Padding="0"
+                                                    <Button Classes="lx-ghost" Width="44" Height="44" MinHeight="0" Padding="0"
                                                             IsVisible="{Binding IsWeight}"
                                                             Command="{Binding WeighCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="{DynamicResource csh.cart.weighTooltip}">
                                                         <PathIcon Data="{StaticResource IconScale}" Width="15" Height="15"/>
                                                     </Button>
-                                                    <Button Classes="lx-ghost" Width="40" Height="40" MinHeight="0" Padding="0"
+                                                    <Button Classes="lx-ghost" Width="44" Height="44" MinHeight="0" Padding="0"
                                                             Command="{Binding DiscountCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="{DynamicResource csh.cart.discountTooltip}">
                                                         <PathIcon Data="{StaticResource IconPercent}" Width="14" Height="14"/>
                                                     </Button>
                                                     <!-- 2026-11-06: В6 Д4-04 — серый значок, отступ от «%», удаление двумя нажатиями («Удалить?» на 3 с), как в основном виде. -->
-                                                    <Button Classes="lx-ghost" Width="40" Height="40" MinHeight="0" Padding="0" Margin="10,0,0,0"
+                                                    <Button Classes="lx-ghost" Width="44" Height="44" MinHeight="0" Padding="0" Margin="10,0,0,0"
                                                             Click="CartDelete_Click"
                                                             ToolTip.Tip="{DynamicResource csh.cart.removeTooltip}">
                                                         <PathIcon Data="{StaticResource IconTrash}" Width="15" Height="15"
@@ -295,7 +295,7 @@
                     <StackPanel Grid.Row="3">
                         <!-- 2026-11-27 (акции v2): подсказки акций и итог сервера (pos/quote/). -->
                         <TextBlock Text="{Binding Basket.PromoNoticeText}" IsVisible="{Binding Basket.HasPromoNotice}"
-                               FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" Margin="12,8,12,0" Foreground="{DynamicResource BrushAccent}"/>
+                               FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="12,8,12,0" Foreground="{DynamicResource BrushAccent}"/>
                         <TextBlock Text="{Binding Basket.CartMessage}" IsVisible="{Binding Basket.HasCartMessage}"
                                FontSize="12" TextWrapping="Wrap" Margin="12,8,12,0"
                                Foreground="{DynamicResource BrushUiStatusOk}"/>
@@ -322,7 +322,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                                     <TextBlock Classes="num" Text="{Binding Basket.Total, Converter={x:Static conv:MoneyConverter.Instance}}"
                                                FontSize="40" FontWeight="Bold" Foreground="{DynamicResource BrushMoney}"/>
-                                    <TextBlock Text="{DynamicResource csh.catalog.currency}" FontSize="16" FontWeight="SemiBold"
+                                    <TextBlock Text="{DynamicResource csh.catalog.currency}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold"
                                                VerticalAlignment="Bottom" Margin="0,0,0,8" Foreground="{DynamicResource BrushTextSoft}"/>
                                 </StackPanel>
                             </StackPanel>
@@ -335,7 +335,7 @@
             <Grid x:Name="PayPane" Grid.Column="2" RowDefinitions="*,Auto">
                 <Border Classes="lx-card" Padding="12" ClipToBounds="True">
                     <Grid RowDefinitions="Auto,Auto,*,Auto">
-                        <TextBlock Grid.Row="0" Classes="lx-title" FontSize="14" Text="{DynamicResource csh.cart.quickProducts}" Margin="2,0,0,8"/>
+                        <TextBlock Grid.Row="0" Classes="lx-title" FontSize="{DynamicResource NurFontBody}" Text="{DynamicResource csh.cart.quickProducts}" Margin="2,0,0,8"/>
 
                         <!-- Вкладки каталога -->
                         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,10">
@@ -378,7 +378,7 @@
                                                     <!-- 2026-11-28 (модуль «PLU весовых товаров в каталоге»): бейдж «PLU 12» отдельной строкой между названием и ценой; плитка на это время выше (стиль tb-quick.plu-shown).
                                                          Без модуля строка пустая (высота 0), плитка прежняя. -->
                                                     <ctl:PluBadge Grid.Row="1" HorizontalAlignment="Left" Margin="0,2,0,2" MarksAncestorClass="tb-quick"/>
-                                                    <TextBlock Grid.Row="2" Classes="lx-price" FontSize="14"
+                                                    <TextBlock Grid.Row="2" Classes="lx-price" FontSize="{DynamicResource NurFontBody}"
                                                                Text="{Binding PriceLine, Converter={StaticResource PriceAmountConverter}}"/>
                                                 </Grid>
                                             </Border>

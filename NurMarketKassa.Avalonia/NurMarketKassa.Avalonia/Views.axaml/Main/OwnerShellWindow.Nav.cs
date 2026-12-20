@@ -55,6 +55,7 @@ public partial class OwnerShellWindow
         "clients" => "RailClientsIcon",
         "manage" => "SettingsIcon",
         "help" => "HelpIcon",
+        "more" => "BurgerIcon", // 2026-12-19: «Ещё» меню «Основное» (OwnerMenuMode)
         _ => "HomeIcon",
     };
 

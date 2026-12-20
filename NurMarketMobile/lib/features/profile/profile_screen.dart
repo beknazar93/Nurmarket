@@ -401,6 +401,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     'audit' => context.l.audit,
     'bonus' => context.l.kindBonus, // 2026-11-01 (М-05)
     'barcode' => context.l.kindBarcode, // 2026-11-20: штрихкод товара из накладной умной камеры
+    'return' => context.t5('Возврат', 'Кайтаруу', 'Qaytarish', 'Return', 'İade'), // 2026-12-18 (аудит 18.12): возврат, сохранённый без связи
     _ => k,
   };
 
@@ -469,6 +470,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         if (r.kind == 'sale') Text('${money(r.total)} ${l.som}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        if (r.kind == 'return') Text('−${money(r.total)} ${l.som}', style: const TextStyle(fontWeight: FontWeight.w800)), // 2026-12-18: сумма возврата
                         Text(
                           label,
                           style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
@@ -489,7 +491,19 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                               final ok = await showDialog<bool>(
                                 context: context,
                                 builder: (c) => AlertDialog(
-                                  content: Text(r.kind == 'sale' ? l.dropRowAsk : l.dropRowAskStock),
+                                  content: Text(
+                                    r.kind == 'sale'
+                                        ? l.dropRowAsk
+                                        : r.kind == 'return'
+                                        ? context.t5(
+                                            'Сервер ОТКАЗАЛ в этом возврате — он не проведён. Снять запись? Деньги покупателю уже выданы: оформите возврат на сайте или у владельца.',
+                                            'Сервер бул кайтарууну четке какты — ал өткөрүлгөн жок. Жазууну алып салабызбы? Акча сатып алуучуга берилген: кайтарууну сайтта же ээсинде өткөрүңүз.',
+                                            'Server bu qaytarishni RAD ETDI — u o\'tkazilmagan. Yozuv olib tashlansinmi? Pul xaridorga berilgan: qaytarishni saytda yoki egasida rasmiylashtiring.',
+                                            'The server REFUSED this return — it was not processed. Remove the entry? The money was already paid out: process the return on the website or with the owner.',
+                                            'Sunucu bu iadeyi REDDETTİ — işlenmedi. Kayıt kaldırılsın mı? Para müşteriye verildi: iadeyi sitede veya işletme sahibiyle işleyin.',
+                                          )
+                                        : l.dropRowAskStock,
+                                  ),
                                   actions: [
                                     TextButton(onPressed: () => Navigator.pop(c, false), child: Text(l.cancel)),
                                     FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(l.dropRow)),

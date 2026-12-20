@@ -16,21 +16,19 @@ class ReceiptView extends StatelessWidget {
 
   // 13.10, владелец: «и цвет чека тоже должен меняться», «и QR тоже» — чек и QR в цветах темы
   // (в тёмной — тёмная лента, светлый текст и светлые точки QR).
-  static const _red = Color(0xFFB42318);
-
   @override
   Widget build(BuildContext context) {
     final r = receipt;
     final f = r.fiscal;
     final qrData = f?.checkUrl ?? r.eReceiptUrl;
     final p = context.pal;
-    final red = p.dark ? const Color(0xFFF97066) : _red;
+    final red = p.receiptRed;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 18, offset: Offset(0, 6))],
+          decoration: BoxDecoration(
+            boxShadow: [BoxShadow(color: p.receiptShadow, blurRadius: 18, offset: const Offset(0, 6))],
           ),
           child: ClipPath(
             clipper: _ZigzagClipper(),
@@ -79,7 +77,7 @@ class ReceiptView extends StatelessWidget {
                     if (r.clientPhone.isNotEmpty) _pair(p, 'Тел. покупателя', r.clientPhone),
                     if (r.note.isNotEmpty) _pair(p, 'Заметка', r.note),
                     const _Dashed(),
-                    for (var i = 0; i < r.lines.length; i++) _line(p, i + 1, r.lines[i]),
+                    for (var i = 0; i < r.lines.length; i++) _line(context, p, i + 1, r.lines[i]),
                     const _Dashed(),
                     if (r.discount > 0) ...[_pair(p, 'Сумма без скидки', money(r.subtotal)), _pair(p, 'Скидка', '−${money(r.discount)}', color: red)],
                     if (r.weightRounding.abs() >= 0.005) _pair(p, 'Округление', roundingSigned(r.weightRounding)), // 2026-11-05 (М4-14, М6-06)
@@ -175,7 +173,7 @@ class ReceiptView extends StatelessWidget {
     ),
   );
 
-  Widget _line(Palette p, int n, ReceiptLine l) => Padding(
+  Widget _line(BuildContext context, Palette p, int n, ReceiptLine l) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,7 +190,8 @@ class ReceiptView extends StatelessWidget {
         if (l.discount > 0)
           Align(
             alignment: Alignment.centerRight,
-            child: Text('скидка −${money(l.discount)}', style: TextStyle(color: p.dark ? const Color(0xFFF97066) : _red, fontSize: 12)),
+            // 2026-12-20: перевод на 5 языков
+            child: Text('${context.t5('скидка', 'арзандатуу', 'chegirma', 'discount', 'indirim')} −${money(l.discount)}', style: TextStyle(color: p.receiptRed, fontSize: 12)),
           ),
       ],
     ),
@@ -204,15 +203,18 @@ class _Dashed extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
-    child: CustomPaint(size: const Size.fromHeight(1), painter: _DashPainter()),
+    child: CustomPaint(size: const Size.fromHeight(1), painter: _DashPainter(context.pal.receiptDash)),
   );
 }
 
 class _DashPainter extends CustomPainter {
+  final Color color;
+  const _DashPainter(this.color);
+
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = const Color(0xFFB0B7C3)
+      ..color = color
       ..strokeWidth = 1;
     for (double x = 0; x < size.width; x += 7) {
       canvas.drawLine(Offset(x, 0), Offset(x + 3.5, 0), p);
@@ -220,7 +222,7 @@ class _DashPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => oldDelegate is! _DashPainter || oldDelegate.color != color;
 }
 
 /// Нижний край ленты — зубцами, как у отрывного чека.

@@ -32,7 +32,7 @@ public sealed class SubscriptionStatusTests
     [Fact]
     public void GetCachedSubscriptionStatus_IsExpired_WhenEndDateInThePast()
     {
-        var pastDate = DateTimeOffset.Now.AddDays(-1);
+        var pastDate = DateTimeOffset.Now.AddDays(-5);
         using var scope = new SubscriptionEndDateScope(pastDate.ToString("O"));
 
         var status = CompanyInfoService.GetCachedSubscriptionStatus();

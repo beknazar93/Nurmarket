@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
 
@@ -21,7 +22,7 @@ public sealed class SchoolListWindow : Window
     private readonly Func<string, CatalogProductTileVm?> _lookup;
     private readonly ComboBox _listBox = new();
     private readonly StackPanel _rows = new() { Spacing = 6 };
-    private readonly TextBlock _summary = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _summary = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly Button _add;
     private readonly List<RowState> _state = new();
 
@@ -139,7 +140,7 @@ public sealed class SchoolListWindow : Window
         grid.Children.Add(check);
 
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        var title = new TextBlock { Text = name, FontSize = 14, TextWrapping = TextWrapping.Wrap };
+        var title = new ThemedText("NurFontBody") { Text = name, TextWrapping = TextWrapping.Wrap };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable(plan.CanAdd ? "BrushText" : "BrushTextSoft"));
         texts.Children.Add(title);
         if (Warning(plan) is { } warning)

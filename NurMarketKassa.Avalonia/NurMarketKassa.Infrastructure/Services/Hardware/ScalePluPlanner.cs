@@ -77,17 +77,28 @@ public static class ScalePluPlanner
     /// (удалён, другой аккаунт), считается свободным. null — все живые.</param>
     /// <param name="reserved">Номера, занятые помимо закреплённых (PLU из карточек товаров в режиме
     /// «PLU из карточки»).</param>
+    /// <param name="avoid">2026-12-20: номера, которые нельзя выдавать новым товарам, хотя они и не закреплены: недавно бывшие у
+    /// других товаров (ScalePluHistory) и записанные на весы за другими товарами (ячейка ещё держит прежний товар, этикетки с ним на полках).</param>
+    /// <param name="preferred">2026-12-20: номер, который товар уже носит (записан за ним на весах) — сначала он, а не наименьший свободный.</param>
     public static Dictionary<string, int> AssignMissing(
         IReadOnlyDictionary<string, int> pinned,
         IEnumerable<string> orderedIds,
         int start,
         int max,
         Func<string, bool>? isLive = null,
-        IEnumerable<int>? reserved = null)
+        IEnumerable<int>? reserved = null,
+        IEnumerable<int>? avoid = null,
+        IReadOnlyDictionary<string, int>? preferred = null)
     {
         var used = new HashSet<int>(pinned.Where(p => isLive?.Invoke(p.Key) ?? true).Select(p => p.Value));
         if (reserved is not null)
             used.UnionWith(reserved);
+        // 2026-12-20 (фото с кассы клиента: «PLU 26 раньше был у товара «Бука щея 2», а теперь у «Колбасса сосиска»»): номер товара, которого
+        // нет в каталоге (архив, удалён), раньше считался свободным и уходил новому товару, хотя весы и этикетки на полках ещё печатают его
+        // прежним товаром. Теперь такой номер не выдаётся никому, пока его не освободят явно (владелец впишет его товару сам в колонке PLU).
+        var blocked = new HashSet<int>(pinned.Where(p => !(isLive?.Invoke(p.Key) ?? true)).Select(p => p.Value));
+        if (avoid is not null)
+            blocked.UnionWith(avoid);
 
         var result = new Dictionary<string, int>(StringComparer.Ordinal);
         var next = Math.Max(1, start);
@@ -95,7 +106,13 @@ public static class ScalePluPlanner
         {
             if (pinned.ContainsKey(id) || result.ContainsKey(id))
                 continue;
-            while (next <= max && used.Contains(next))
+            if (preferred is not null && preferred.TryGetValue(id, out var own) && own >= 1 && own <= max && !used.Contains(own))
+            {
+                result[id] = own;
+                used.Add(own);
+                continue;
+            }
+            while (next <= max && (used.Contains(next) || blocked.Contains(next)))
                 next++;
             if (next > max)
                 break; // места в таблице весов нет — такие товары останутся без номера
@@ -104,6 +121,17 @@ public static class ScalePluPlanner
             next++;
         }
         return result;
+    }
+
+    /// <summary>2026-12-20: наименьший номер от <paramref name="start"/> до <paramref name="max"/>, которого нет ни в <paramref name="used"/>, ни в <paramref name="avoid"/>; null — таблица весов заполнена.</summary>
+    public static int? NextFree(int start, int max, IReadOnlySet<int> used, IReadOnlySet<int>? avoid = null)
+    {
+        for (var n = Math.Max(1, start); n <= max; n++)
+        {
+            if (!used.Contains(n) && (avoid is null || !avoid.Contains(n)))
+                return n;
+        }
+        return null;
     }
 
     public enum EditProblem

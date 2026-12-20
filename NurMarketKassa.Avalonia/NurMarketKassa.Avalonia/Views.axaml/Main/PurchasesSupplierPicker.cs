@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using Avalonia;
 using Avalonia.Controls;
@@ -371,7 +372,7 @@ public sealed class PurchasesSupplierPicker : Grid
     private Button Row(SupplierInfo? s, string name, string sub)
     {
         var text = new StackPanel { Spacing = 1 };
-        var title = new TextBlock { Text = name, FontSize = 14, FontWeight = s?.Id == _selected?.Id ? FontWeight.Bold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
+        var title = new ThemedText("NurFontBody") { Text = name, FontWeight = s?.Id == _selected?.Id ? FontWeight.Bold : FontWeight.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         text.Children.Add(title);
         if (sub.Length > 0)

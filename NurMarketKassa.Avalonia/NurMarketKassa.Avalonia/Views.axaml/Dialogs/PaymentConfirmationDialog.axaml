@@ -22,7 +22,7 @@
                 Click="YesButton_Click"/>
       </StackPanel>
     </dlg:ModalShell.Footer>
-    <TextBlock x:Name="MessageText" FontSize="14" TextWrapping="Wrap"
+    <TextBlock x:Name="MessageText" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"
                Foreground="{DynamicResource BrushTextSoft}"/>
   </dlg:ModalShell>
 </Window>

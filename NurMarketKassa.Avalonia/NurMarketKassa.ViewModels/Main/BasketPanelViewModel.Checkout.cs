@@ -863,6 +863,7 @@ public sealed partial class BasketPanelViewModel
             var saleRef = TryReadSaleId(result) ?? (string.IsNullOrWhiteSpace(queuedId) ? null : QueuedSaleRef.Of(queuedId));
             RecordSoldLineItemsForHistory(saleRef);
             RecordLossSale(saleRef, lossLines);
+            FraudMonitor.OnSaleCompleted(saleRef, TryReadSaleNumber(result), (double)result.TotalAmount, checkoutVm.ClientId, lossOrderDiscount); // 2026-12-18: «ИИ-контроль кассы» — чеки/выручка кассира для нормы, скидки одному клиенту (всё в фоне)
             CreditOrRedeemLoyaltyPoints(checkoutVm, result, saleRef);
             RecordCouponUseAfterSale(checkoutVm, saleRef, result); // 2026-12-10: применение скидочного купона — только после успешной оплаты
             if (!string.IsNullOrWhiteSpace(queuedId))
@@ -966,10 +967,10 @@ public sealed partial class BasketPanelViewModel
             // 2026-10-04, отчёт о производительности (п. 9): чек печатается в фоне, уже после сброса чека —
             // не напечатался, кассир видит то же сообщение, что раньше показывалось сразу после оплаты.
             if (result.ReceiptPrintTask is { } printTask)
-                _ = ReportReceiptNotPrintedAsync(printTask, result.SavedOffline);
+                ReportReceiptNotPrintedAsync(printTask, result.SavedOffline).FireAndForget("продажа: чек не напечатан");
             // 2026-12-05: долг с предоплатой — итог фоновой проверки заменяет «касса проверяет».
             if (result.DebtPrepaymentTask is { } debtPrepayment)
-                _ = ReportDebtPrepaymentAsync(debtPrepayment, result.InfoMessage);
+                ReportDebtPrepaymentAsync(debtPrepayment, result.InfoMessage).FireAndForget("продажа: предоплата долга");
 
             if (_checkoutUiFlow != null)
             {

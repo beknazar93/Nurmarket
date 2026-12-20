@@ -209,9 +209,9 @@ public sealed class MarketplaceModulesUiTests : IDisposable
         var commands = new List<string>();
         var items = new LocalMarketplaceCatalogSource(commands.Add).GetItems();
 
-        // 2026-12-13: плитка carcass_yield теперь называется «Мясо: выход и учёт туш» (решение владельца: внутри и выход при приходе, и учёт туш).
-        // 2026-11-26: исключение — «Выход мяса при приходе» (carcass_yield): сервер модуль пока не знает, карточка есть всегда и включается местным признаком.
-        items.Any(i => i.Id.StartsWith("module:", StringComparison.Ordinal) && i.Id != "module:" + ModuleIds.CarcassYield && i.Id != "module:" + ModuleIds.PluCatalog && i.Id != "module:" + ModuleIds.HeaderCash && i.Id != "module:" + ModuleIds.RepairStatusSite && !MarketplaceFeatureCards.IsLocalCardId(i.Id)).Should().BeFalse("общие карточки — только при ответе сервера");
+        // 2026-12-19: карточка убрана по решению владельца (неправильная): «Мясо: выход и учёт туш» (carcass_yield) в Маркетплейсе больше нет.
+        items.Should().NotContain(i => i.Id == "module:" + ModuleIds.CarcassYield, "карточка «Мясо: выход и учёт туш» убрана из Маркетплейса");
+        items.Any(i => i.Id.StartsWith("module:", StringComparison.Ordinal) && i.Id != "module:" + ModuleIds.PluCatalog && i.Id != "module:" + ModuleIds.HeaderCash && i.Id != "module:" + ModuleIds.RepairStatusSite && !MarketplaceFeatureCards.IsLocalCardId(i.Id)).Should().BeFalse("общие карточки — только при ответе сервера");
         var estimate = items.Single(i => i.Id == "estimate");
         estimate.Price.Should().BeNull("цену не придумываем: сервер её не отдал");
         estimate.TileStatusLine.Should().Be("Не включено");

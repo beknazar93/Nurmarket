@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Diagnostics;
 using System.Globalization;
@@ -88,7 +89,7 @@ public sealed partial class ClientDocEditorWindow : Window
     // строки
     public readonly TextBox AddBox;
     private readonly ListBox _suggest = new() { MaxHeight = 230, IsVisible = false };
-    private readonly TextBlock _addHint = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _addHint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     public readonly StackPanel RowsPanel = new() { Spacing = 0 };
     private readonly Button _fromSale;
 
@@ -97,8 +98,8 @@ public sealed partial class ClientDocEditorWindow : Window
     private readonly TextBlock _subtotal = new() { FontSize = 13.5 };
     private readonly TextBlock _discountText = new() { FontSize = 13.5 };
     private readonly TextBlock _vatText = new() { FontSize = 13.5 };
-    private readonly TextBlock _total = new() { FontSize = 20, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _words = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _total = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold };
+    private readonly TextBlock _words = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBox _note;
     private readonly CheckBox _rememberTerms = new();
 
@@ -106,19 +107,19 @@ public sealed partial class ClientDocEditorWindow : Window
     private readonly TextBlock _sellerSummary = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _sellerFields = new() { Spacing = 10, IsVisible = false };
     private readonly Dictionary<string, TextBox> _seller = new();
-    private readonly TextBlock _logoText = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _logoText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _stamp = new();
 
     // предпросмотр
     private readonly StackPanel _pages = new() { Spacing = 14, Margin = new Thickness(14) };
-    private readonly TextBlock _previewInfo = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _previewInfo = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _previewCard;
     private readonly ScrollViewer _formScroll;
     private readonly Grid _main = new();
 
     // низ
-    private readonly TextBlock _saveState = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _message = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
+    private readonly TextBlock _saveState = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _message = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
     private readonly Button _openFile;
     private string? _lastFile;
     private readonly Button _kindAction;
@@ -144,9 +145,9 @@ public sealed partial class ClientDocEditorWindow : Window
         Res(this, BackgroundProperty, "BrushWindowBackdrop");
 
         // ── шапка: вид, номер, статус, шаблон ──
-        var kindTitle = new TextBlock { Text = ClientDocsUi.KindLong(doc.Kind), FontSize = 20, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        var kindTitle = new ThemedText("NurFontTitle") { Text = ClientDocsUi.KindLong(doc.Kind), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         Res(kindTitle, TextBlock.ForegroundProperty, "BrushText");
-        var noLabel = new TextBlock { Text = "№", FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        var noLabel = new ThemedText("NurFontSubtitle") { Text = "№", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         Res(noLabel, TextBlock.ForegroundProperty, "BrushTextSoft");
         Avalonia.Automation.AutomationProperties.SetName(_number, T("Номер документа", "Документтин номери", "Document number", "Belge numarası", "Hujjat raqami"));
         _number.TextChanged += (_, _) => NumberChanged();
@@ -471,7 +472,7 @@ public sealed partial class ClientDocEditorWindow : Window
         Res(_previewInfo, TextBlock.ForegroundProperty, "BrushTextSoft");
         var previewHead = new Border { Padding = new Thickness(14, 10), BorderThickness = new Thickness(0, 0, 0, 1) };
         Res(previewHead, Border.BorderBrushProperty, "BrushBorder");
-        var previewTitle = new TextBlock { Text = T("Предпросмотр A4", "A4 алдын ала көрүү", "A4 preview", "A4 önizleme", "A4 ko'rinish"), FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var previewTitle = new ThemedText("NurFontBody") { Text = T("Предпросмотр A4", "A4 алдын ала көрүү", "A4 preview", "A4 önizleme", "A4 ko'rinish"), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         Res(previewTitle, TextBlock.ForegroundProperty, "BrushText");
         var ph = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         ph.Children.Add(previewTitle);

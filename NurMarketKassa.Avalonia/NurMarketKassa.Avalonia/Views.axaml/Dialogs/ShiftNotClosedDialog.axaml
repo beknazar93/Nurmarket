@@ -33,7 +33,7 @@
 
     <StackPanel Spacing="16">
       <TextBlock Text="{DynamicResource shiftNotClosed.message}"
-                 FontSize="14" TextWrapping="Wrap"
+                 FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"
                  Foreground="{DynamicResource BrushTextSoft}"/>
 
       <Button Classes="modal-secondary"

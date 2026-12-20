@@ -9,6 +9,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using ReturnSaleLauncher = NurMarketKassa.AvaloniaHost.Services.ReturnSaleLauncher; // 2026-11-10
 
@@ -48,7 +49,7 @@ public sealed class ClientPurchasesWindow : Window
     private NurMarketKassa.Services.SaleReceiptCardData? _card;
 
     private readonly string _clientId;
-    private readonly TextBlock _rentalsHead = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, Margin = new Avalonia.Thickness(0, 0, 0, 6), IsVisible = false };
+    private readonly TextBlock _rentalsHead = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, Margin = new Avalonia.Thickness(0, 0, 0, 6), IsVisible = false };
     private readonly StackPanel _rentals = new() { Spacing = 6 };
     private CancellationTokenSource? _cts;
 

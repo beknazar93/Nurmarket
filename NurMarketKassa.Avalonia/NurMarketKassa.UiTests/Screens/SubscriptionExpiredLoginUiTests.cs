@@ -133,7 +133,7 @@ public sealed class SubscriptionExpiredLoginUiTests : IDisposable
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         await LoginAsync();
         IsOwnerProp.SetValue(null, true);
-        var end = DateTimeOffset.Now.AddDays(-3);
+        var end = DateTimeOffset.Now.AddDays(-6);
         ServerSays(end);
 
         var shell = new OwnerShellWindow();
@@ -169,7 +169,7 @@ public sealed class SubscriptionExpiredLoginUiTests : IDisposable
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         await LoginAsync("cashier");
         IsOwnerProp.SetValue(null, false);
-        var end = DateTimeOffset.Now.AddDays(-1);
+        var end = DateTimeOffset.Now.AddDays(-5);
         ServerSays(end);
 
         var shell = TestHost.Services.GetRequiredService<MainWindow>();
@@ -247,7 +247,7 @@ public sealed class SubscriptionExpiredLoginUiTests : IDisposable
         await LoginAsync();
         IsOwnerProp.SetValue(null, true);
         ServerSays(DateTimeOffset.Now.AddDays(30)); // по подмене сервер отдаёт новую (оплаченную) дату
-        UserPreferences.Instance.SubscriptionEndDateRaw = DateTimeOffset.Now.AddDays(-1).ToString("O"); // а в сохранённой — старая
+        UserPreferences.Instance.SubscriptionEndDateRaw = DateTimeOffset.Now.AddDays(-5).ToString("O"); // а в сохранённой — старая
 
         var shell = new OwnerShellWindow();
         UiRobot.Reset(shell);
@@ -278,7 +278,7 @@ public sealed class SubscriptionExpiredLoginUiTests : IDisposable
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         await LoginAsync();
         IsOwnerProp.SetValue(null, true);
-        var end = DateTimeOffset.Now.AddDays(-2);
+        var end = DateTimeOffset.Now.AddDays(-6);
         ServerSays(end);
         var sessions = TestHost.Services.GetRequiredService<IAuthSessionManager>();
         await sessions.SaveSessionAsync(SavedSession());
@@ -350,7 +350,7 @@ public sealed class SubscriptionExpiredLoginUiTests : IDisposable
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
         await LoginAsync("cashier");
         IsOwnerProp.SetValue(null, false);
-        var end = DateTimeOffset.Now.AddDays(-1);
+        var end = DateTimeOffset.Now.AddDays(-5);
         ServerSays(end);
         var sessions = TestHost.Services.GetRequiredService<IAuthSessionManager>();
         await sessions.SaveSessionAsync(SavedSession());

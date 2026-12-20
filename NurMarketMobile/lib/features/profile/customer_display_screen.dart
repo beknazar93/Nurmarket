@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/hw/customer_display_provider.dart';
 import '../../core/hw/customer_display_service.dart';
 import '../../core/util/ui.dart';
+import '../marketplace/paid_tool_ui.dart';
 
 // 2026-12-13 (владелец: «в мобилке 2 экран не работает»): настройка «Экран покупателя» — маленький экран Sunmi T2 Mini (LCD 128×40).
 // Карточка в «Профиле» рядом с принтером; не Sunmi — карточки нет. Сама служба — lib/core/hw/customer_display_service.dart.
@@ -59,13 +60,20 @@ class CustomerDisplayTile extends ConsumerWidget {
             decoration: BoxDecoration(color: pal.window, borderRadius: BorderRadius.circular(10)),
             child: const Icon(Icons.desktop_windows_outlined, size: 20),
           ),
-          title: Text(
-            context.t5('Экран покупателя', 'Сатып алуучунун экраны', 'Xaridor ekrani', 'Customer display', 'Müşteri ekranı'),
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+          // 2026-12-19 (аудит тарифов 19.12, п. 2): модуль «Касса Плюс» не подключён — замок и окно «подключается отдельно», как на кассе
+          title: PaidLockLabel(
+            tool: PaidTool.customerDisplay,
+            child: Text(
+              context.t5('Экран покупателя', 'Сатып алуучунун экраны', 'Xaridor ekrani', 'Customer display', 'Müşteri ekranı'),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+            ),
           ),
           subtitle: Text(customerDisplayStatusText(context, service), style: TextStyle(fontSize: 12, color: pal.textSoft)),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CustomerDisplayScreen())),
+          onTap: () async {
+            if (!await ensureToolOpen(context, PaidTool.customerDisplay) || !context.mounted) return;
+            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CustomerDisplayScreen()));
+          },
         );
       },
     );

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -17,7 +18,7 @@ namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 public sealed class BazaarRatesDialog : Window
 {
     private readonly Dictionary<string, TextBox> _fields = new();
-    private readonly TextBlock _message = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _message = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _save;
     private readonly bool _canEdit;
 
@@ -51,7 +52,7 @@ public sealed class BazaarRatesDialog : Window
         var rates = BazaarCurrencies.Current;
         foreach (var code in BazaarCurrencies.PayCurrencies)
         {
-            var label = new TextBlock { Text = $"1 {code} = … {T("сом", "сом", "som", "som", "so'm")}", FontSize = 12.5, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
+            var label = new ThemedText("NurFontCaption") { Text = $"1 {code} = … {T("сом", "сом", "som", "som", "so'm")}", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
             label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("BrushTextSoft"));
             var box = new TextBox
             {

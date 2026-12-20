@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.ViewModels.Main;
@@ -131,7 +132,7 @@ public sealed class SimpleKassaSetupWindow : Window
 
     private TextBlock Note(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         t.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("BrushTextSoft"));
         return t;
     }
@@ -239,9 +240,9 @@ public sealed class SimpleKassaSetupWindow : Window
     private static Grid Row(string title, params Control[] controls)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*" + string.Concat(Enumerable.Repeat(",Auto", controls.Length))) };
-        grid.Children.Add(new TextBlock
+        grid.Children.Add(new ThemedText("NurFontBody")
         {
-            Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+            Text = title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
         });
         for (var i = 0; i < controls.Length; i++)
         {

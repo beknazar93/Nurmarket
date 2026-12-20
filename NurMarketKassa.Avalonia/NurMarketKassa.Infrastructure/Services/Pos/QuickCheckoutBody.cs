@@ -115,7 +115,7 @@ public static class QuickCheckoutBody
             {
                 if (expenseAsDiscount && ExpenseLines.IsExpense(it))
                     continue;
-                var line = TryBuildLine(it, out unsupportedReason, keepNegative, allowSalePackage: salePackageOk);
+                var line = TryBuildLine(it, out unsupportedReason, keepNegative, allowSalePackage: salePackageOk, allowCarcass: true);
                 if (line == null)
                     return null;
                 if (line["product"] is JsonValue productValue && productValue.TryGetValue<string>(out var product)
@@ -127,8 +127,12 @@ public static class QuickCheckoutBody
                     // иначе обычная строка потеряла бы строгую проверку устаревшей цены.
                     var key = product + "|" + price + "|" + variant + "|" + (line["price_override"] is not null ? "o" : "") + (line["line_total"] is not null ? "|lt" : "")
                               + (line[SalePackageField] is JsonValue sp && sp.TryGetValue<string>(out var spId) ? "|sp:" + spId : ""); // 2026-12-11: штуки из пачки не сливаются с обычной строкой той же цены и с другой упаковкой
+                    // 2026-12-19 (ответ Умара 19.12, п. 1): туша в ключ НЕ входит — две строки одного товара с разными carcass_id сервер отклоняет (400 carcass_conflict),
+                    // а одинаковые по цене он и так склеивает (lines_merged). Поэтому строки одной цены сливаются, а carcass_id остаётся у первой строки, где он был.
                     if (byProductAndPrice.TryGetValue(key, out var first))
                     {
+                        if (first[CarcassIdField] is null && line[CarcassIdField] is JsonValue mergedCarcass && mergedCarcass.TryGetValue<string>(out var mergedCarcassId))
+                            first[CarcassIdField] = mergedCarcassId;
                         first["qty"] = SumDecimalText(first["qty"], line["qty"]);
                         if (line["line_total"] is not null)
                             first["line_total"] = SumDecimalText(first["line_total"], line["line_total"], money: true); // 2026-11-26: две строки «По сумме» одного товара — одной позицией, суммы складываются
@@ -162,6 +166,13 @@ public static class QuickCheckoutBody
                 unsupportedReason = "поштучно из пачки вместе с другой строкой того же товара";
                 return null;
             }
+
+            // 2026-12-19 (ответ Умара 19.12, п. 1): тот же товар другой строкой (другая цена) — carcass_id только у первой строки товара, у остальных поля нет (их сервер спишет по FIFO).
+            // Две строки с разными carcass_id дали бы 400 carcass_conflict; сама разница цен — 400 duplicate_line (кассиру понятный текст, см. ServerErrorCodes.DuplicateLineText).
+            var carcassSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var node in items)
+                if (node is JsonObject o && o[CarcassIdField] is not null && o["product"] is JsonValue pv && pv.TryGetValue<string>(out var carcassProduct) && !carcassSeen.Add(carcassProduct))
+                    o.Remove(CarcassIdField);
 
             var body = new JsonObject();
             if (Guid.TryParse(shiftId, out _))
@@ -283,6 +294,8 @@ public static class QuickCheckoutBody
     public const string PromoCodeField = "promo_code";
     /// <summary>2026-12-11 (ответ Умара 11.12): id упаковки в строке pos/checkout/ — поштучная продажа из пачки (qty в штуках, price за штуку).</summary>
     public const string SalePackageField = "sale_package";
+    /// <summary>2026-12-19 (ответ Умара 18–19.12, модуль «Учёт мяса по тушам»): id выбранной туши в строке pos/checkout/ — сервер списывает сначала с неё, нехватка — по FIFO (warnings[carcass_fallback]). Без выбора поля нет.</summary>
+    public const string CarcassIdField = "carcass_id";
 
     /// <summary>2026-12-11 (аудит 11.12, п. 1): сервер объявил поддержку sale_package в pos/checkout/ (признак pos_checkout_sale_package или синоним checkout_sale_package).
     /// На 11.12 признака нет (поддержка не выкачена) — попросить у бэкенда. false — поведение до 11.12.</summary>
@@ -344,6 +357,11 @@ public static class QuickCheckoutBody
         total = box.Value;
         return true;
     }
+
+    /// <summary>2026-12-18: итог тела, который взяла касса (деньги кассира): с купоном — по расчёту кассы, иначе по самому телу. Для сверки с итогом сервера после досылки чека из очереди.
+    /// Не зависит от поля expected_total, поэтому работает и после его удаления из тела досылки.</summary>
+    public static double LocalTotal(JsonObject body) =>
+        TryGetCouponLocalTotal(body, out var coupon) ? coupon : ComputeTotal(body);
 
     /// <summary>2026-12-10: код скидочного купона из снимка чека (поле promo_code ставит касса только на время оплаты). null — купона нет.</summary>
     public static string? PromoCodeFrom(JsonElement root) =>
@@ -445,7 +463,7 @@ public static class QuickCheckoutBody
         }
     }
 
-    private static JsonObject? TryBuildLine(JsonElement it, out string? unsupportedReason, bool allowNegativeCustom = false, bool allowSalePackage = false)
+    private static JsonObject? TryBuildLine(JsonElement it, out string? unsupportedReason, bool allowNegativeCustom = false, bool allowSalePackage = false, bool allowCarcass = false)
     {
         unsupportedReason = null;
         var name = CartDisplayHelper.ItemName(it);
@@ -549,6 +567,10 @@ public static class QuickCheckoutBody
         // 2026-11-14 (ответ Умара 13.11 вечер): сервер сохраняет serial_numbers ВСЕГДА, флаг electronics_2026_11 включает только проверки (количество, «уже продан») — поэтому номера шлём без флага.
         if (ServerSerials.ToJson(SerialJournal.ReadSerials(it)) is { } serialNumbers)
             line["serial_numbers"] = serialNumbers;
+        // 2026-12-19 (ответ Умара 18–19.12, «Учёт мяса по тушам»): кассир выбрал тушу — carcass_id в строке (цену и итог не меняет). Нет выбора — поля нет, тушу выберет сервер (FIFO).
+        // Сервер ответил, что модуль «Учёт мяса по тушам» выключен, — поле не шлём (старая метка в чеке не должна ломать продажу). pos/quote/ (allowCarcass = false) поля не получает.
+        if (allowCarcass && ReceiptSnapshotCartEditor.CarcassIdOf(it) is { } carcassId && !ServerCarcasses.KnownOff)
+            line[CarcassIdField] = carcassId;
         return line;
     }
 

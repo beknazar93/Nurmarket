@@ -168,10 +168,22 @@ class ServerClock {
   /// Запомнить время сервера из заголовка `Date` ответа (формат HTTP-date, секундная точность — для 5 минут достаточно).
   static bool _badDateLogged = false;
 
-  static void note(String? dateHeader, {DateTime? phoneNow}) {
+  /// 2026-12-19 (как `SubscriptionTerm.NoteServerTime` кассы): самое позднее серверное время (UTC) из заголовка `Date` УСПЕШНЫХ ответов.
+  /// Нужен сроку подписки: «сейчас» не меньше этого значения — перевод часов телефона назад срок не продлевает. Хранение на телефоне — в `SubscriptionEnd`.
+  static DateTime? lastServerUtc;
+
+  /// 2026-12-19: поднять нижнюю границу «серверного времени» (например, значением, сохранённым на телефоне); назад не опускается.
+  static void raiseFloor(DateTime serverUtc) {
+    final t = serverUtc.toUtc();
+    if (lastServerUtc == null || t.isAfter(lastServerUtc!)) lastServerUtc = t;
+  }
+
+  /// [floor] — учитывать эту отметку как нижнюю границу времени (false — ответ с ошибкой: часы проверяем, границу не двигаем).
+  static void note(String? dateHeader, {DateTime? phoneNow, bool floor = true}) {
     if (dateHeader == null || dateHeader.isEmpty) return;
     try {
       final server = HttpDate.parse(dateHeader);
+      if (floor) raiseFloor(server);
       offset = server.difference((phoneNow ?? DateTime.now()).toUtc());
       final bad = offset!.abs() > tolerance;
       if (wrong.value != bad) wrong.value = bad;
@@ -195,6 +207,7 @@ class ServerClock {
   /// Для тестов.
   static void reset() {
     offset = null;
+    lastServerUtc = null;
     wrong.value = false;
   }
 }
@@ -447,7 +460,7 @@ class ApiClient {
         return answer;
       } on DioException catch (e) {
         final code = e.response?.statusCode;
-        if (code != null) ServerClock.note(e.response?.headers.value('date'));
+        if (code != null) ServerClock.note(e.response?.headers.value('date'), floor: false); // 2026-12-19: границу срока подписки двигают только успешные ответы
         // 5xx — сервер болен, но связь есть: «нет связи» не пишем; без ответа вовсе — связи нет
         if (code == null) {
           _linkDown();

@@ -59,11 +59,19 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
         ContentScroll.ScrollChanged += (_, _) => UpdateConsultantSummaryVisibility();
         ContentScroll.LayoutUpdated += (_, _) => UpdateConsultantSummaryVisibility();
         UpdateErrorVisibility();
+        // 2026-12-18 (волна 2 аудита): «В долг» живёт под кнопкой «Ещё»; выбранный способ (в т. ч. по F3 и стрелкам) сразу виден.
+        PayDebtOption.IsCheckedChanged += (_, _) => UpdateMoreMethods();
+        // 2026-12-19 (аудит 19.12, п. 5): покупатель уже выбран в чеке (скан QR клиента, «Выбрать клиента») — «В долг» (F3) нужна именно с клиентом, ряд «Ещё» раскрыт сразу. Без клиента — свёрнут, как раньше.
+        _lastHasClient = _viewModel.HasSelectedClient;
+        _moreOpen = _lastHasClient;
+        UpdateMoreMethods();
         // 2026-10-24 (повторная приёмка, Б-1): список клиентов грузится не в потоке окна — событие приходит из чужого потока,
         // а обновление интерфейса из него падало («Call from invalid thread»). Обработчик выполняется в потоке окна.
         void OnViewModelPropertyChanged(string? propertyName)
         {
             UpdateErrorVisibility();
+            if (propertyName == nameof(CheckoutViewModel.HasSelectedClient))
+                SyncMoreWithClient();
             if (propertyName == nameof(CheckoutViewModel.IsPrintReceiptEnabled))
                 SchedulePrintPrefSave();
             if (propertyName is nameof(CheckoutViewModel.SelectedConsultant) or nameof(CheckoutViewModel.IsConsultantEnabled))
@@ -315,6 +323,36 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
         if (!OperatingSystem.IsAndroid())
             CashReceivedBox.Focus();
         CashReceivedBox.SelectAll();
+    }
+
+    // 2026-12-18 (волна 2 аудита, удобство): редкие способы («В долг») свёрнуты под «Ещё». Ряд виден, если его раскрыли кнопкой или выбран «В долг» —
+    // выбранный способ никогда не прячется. Пока «В долг» выбран, кнопка «Ещё» ряд не закрывает.
+    private bool _moreOpen;
+
+    private void PayMore_Click(object? sender, RoutedEventArgs e)
+    {
+        _moreOpen = !_moreOpen;
+        UpdateMoreMethods();
+    }
+
+    // 2026-12-19 (аудит 19.12, п. 5): клиент выбран в окне — ряд «Ещё» раскрывается сам (кассир всё равно может свернуть его кнопкой); клиента убрали — ряд сворачивается (если не выбран «В долг»).
+    private bool _lastHasClient;
+
+    private void SyncMoreWithClient()
+    {
+        var has = _viewModel.HasSelectedClient;
+        if (has == _lastHasClient)
+            return;
+        _lastHasClient = has;
+        _moreOpen = has;
+        UpdateMoreMethods();
+    }
+
+    private void UpdateMoreMethods()
+    {
+        var visible = _moreOpen || PayDebtOption.IsChecked == true;
+        PayMoreRow.IsVisible = visible;
+        PayMoreButton.Classes.Set("open", visible);
     }
 
     private void Pay()

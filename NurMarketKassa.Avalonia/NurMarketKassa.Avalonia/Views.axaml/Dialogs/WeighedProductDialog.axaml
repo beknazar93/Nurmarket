@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.WeighedProductDialog"
@@ -129,7 +129,7 @@
                         Background="{DynamicResource BrushPanel}"
                         BorderBrush="{DynamicResource BrushBorder}"
                         BorderThickness="1"
-                        CornerRadius="12"
+                        CornerRadius="{DynamicResource NurRadiusCard}"
                         Padding="16,12">
                     <StackPanel Spacing="4">
                         <TextBlock x:Name="LiveScaleLabel" Text="{DynamicResource weigh.currentScaleLabel}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" FontWeight="Medium"/>
@@ -165,7 +165,7 @@
                                      TextChanged="WeightBox_TextChanged"/>
                             <TextBlock x:Name="ComputedPreviewText"
                                        IsVisible="False"
-                                       FontSize="14"
+                                       FontSize="{DynamicResource NurFontBody}"
                                        FontWeight="SemiBold"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource BrushMoney}"/>

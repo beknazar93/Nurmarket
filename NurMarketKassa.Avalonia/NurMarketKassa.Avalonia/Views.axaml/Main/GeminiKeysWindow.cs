@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 
@@ -27,8 +28,8 @@ internal sealed class GeminiKeysWindow : Window
 
     private readonly List<Row> _rows = new();
     private readonly StackPanel _list = new() { Spacing = 10 };
-    private readonly TextBlock _counter = new() { FontSize = 14, FontWeight = FontWeight.SemiBold };
-    private readonly TextBlock _empty = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _counter = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold };
+    private readonly TextBlock _empty = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap };
     private Button _add = null!;
     private readonly ModalShell _shell;
     private bool _saved;
@@ -70,7 +71,7 @@ internal sealed class GeminiKeysWindow : Window
         _empty.Bind(TextBlock.ForegroundProperty, _empty.GetResourceObservable("BrushTextSoft"));
 
         // Честное предупреждение — не прячем: правила Google и использование запросов на бесплатном уровне.
-        var warn = new TextBlock
+        var warn = new ThemedText("NurFontCaption")
         {
             Text = Tr.T(
                 "Важно. Правила Google могут запрещать обход лимитов с помощью нескольких аккаунтов или проектов — есть риск, что Google заблокирует ключи. "
@@ -83,7 +84,7 @@ internal sealed class GeminiKeysWindow : Window
                 + "Ayrıca ücretsiz seviyede Google istekleri ürünlerini geliştirmek için kullanabilir. Karar sizin; daha güvenlisi tek ücretli anahtardır.",
                 "Muhim. Google qoidalari limitni bir nechta hisob yoki loyiha bilan aylanib o'tishni taqiqlashi mumkin — Google kalitlarni bloklashi mumkin. "
                 + "Bundan tashqari, bepul darajada Google so'rovlardan o'z mahsulotlarini yaxshilash uchun foydalanishi mumkin. O'zingiz hal qiling; ishonchlirog'i — bitta pullik kalit."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         var warnBox = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), Child = warn };
         warnBox.Bind(Border.BackgroundProperty, warnBox.GetResourceObservable("BrushShiftWarnBg"));

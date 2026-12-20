@@ -35,7 +35,7 @@
 
         <StackPanel>
             <!-- 2026-10-16: слепой пересчёт — пояснение вместо ожидаемой суммы (текст — в коде, 5 языков). -->
-            <Border x:Name="BlindNoteBorder" Padding="12" CornerRadius="8" Margin="0,0,0,12"
+            <Border x:Name="BlindNoteBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}" Margin="0,0,0,12"
                     Background="{DynamicResource BrushAccentSoft}" IsVisible="False">
                 <TextBlock x:Name="BlindNoteText" FontSize="13" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushText}"/>
@@ -44,7 +44,7 @@
             <!-- 2026-09-12, по просьбе пользователя ("сделай так же как в вебе") — та же разбивка,
                  что в веб-диалоге "Завершение смены": начальная сумма/продажи/наличные/безналичные.
                  Скрыта, пока данные ещё не пришли (не показываем нули вместо "—"). -->
-            <Border x:Name="TotalsBorder" Padding="12" CornerRadius="8" Margin="0,0,0,10"
+            <Border x:Name="TotalsBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}" Margin="0,0,0,10"
                     Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                     IsVisible="False">
                 <StackPanel Spacing="6">
@@ -69,7 +69,7 @@
 
             <!-- 2026-10-20 (живой аудит кассы, К16): возвраты, оплаты долга (наличными/безналом), внесения и изъятия смены —
                  строки заполняет код (журнал смены кассы), видны только ненулевые; при слепом пересчёте — после «Пересчитал». -->
-            <Border x:Name="ShiftOpsBorder" Padding="12" CornerRadius="8" Margin="0,0,0,10"
+            <Border x:Name="ShiftOpsBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}" Margin="0,0,0,10"
                     Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                     IsVisible="False">
                 <ItemsControl x:Name="ShiftOpsList">
@@ -89,13 +89,13 @@
             </Border>
 
             <!-- 2026-10-23 (аудит, круг 7): «в ящике должно быть» по слагаемым — та же раскладка, что в X-отчёте (DrawerBreakdownBuilder). -->
-            <Border x:Name="DrawerBreakdownBorder" Padding="12" CornerRadius="8" Margin="0,0,0,10"
+            <Border x:Name="DrawerBreakdownBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}" Margin="0,0,0,10"
                     Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                     IsVisible="False">
                 <StackPanel x:Name="DrawerBreakdown" Spacing="2"/>
             </Border>
 
-            <Border x:Name="SystemBalanceBorder" Padding="12" CornerRadius="8" Margin="0,0,0,14"
+            <Border x:Name="SystemBalanceBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}" Margin="0,0,0,14"
                     Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource shift.systemBalance}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
@@ -110,7 +110,7 @@
             <!-- 2026-10-21 (пакет 6, хвост К16): поле не заполняется заранее — кассир пересчитывает ящик и вводит сам; в поле
                  подсказка «ожидается N», рядом «= по системе» — одно касание, если пересчитал и сумма сошлась. -->
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-                <TextBox Classes="digits" x:Name="ClosingCashBox" Height="48" FontSize="18" CornerRadius="8"
+                <TextBox Classes="digits" x:Name="ClosingCashBox" Height="48" FontSize="18" CornerRadius="{DynamicResource NurRadiusItem}"
                          VerticalContentAlignment="Center"
                          TextChanged="ClosingCashBox_TextChanged"/>
                 <Button x:Name="UseExpectedButton" Grid.Column="1" Classes="modal-secondary" Margin="8,0,0,0"
@@ -122,7 +122,7 @@
             <TextBlock x:Name="ExpectedHintText" FontSize="12" TextWrapping="Wrap" Margin="0,-4,0,10" IsVisible="False"
                        Foreground="{DynamicResource BrushTextSoft}"/>
 
-            <Border x:Name="DiscrepancyBorder" Padding="12" CornerRadius="8"
+            <Border x:Name="DiscrepancyBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}"
                     IsVisible="False">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource closeShift.discrepancyLabel}" FontSize="12"

@@ -65,7 +65,7 @@
       <StackPanel x:Name="OutcomePanel" Spacing="6">
         <TextBlock x:Name="OutcomeLabel" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
         <WrapPanel x:Name="OutcomeWrap" Orientation="Horizontal"/>
-        <TextBlock x:Name="OutcomeHint" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+        <TextBlock x:Name="OutcomeHint" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
       </StackPanel>
 
       <!-- Многострочное поле ввода -->

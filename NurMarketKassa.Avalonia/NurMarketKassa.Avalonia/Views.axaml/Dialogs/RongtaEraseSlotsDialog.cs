@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Hardware;
@@ -12,16 +13,16 @@ namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
 /// <summary>2026-11-21 (просьба владельца «добавь возможность старые ячейки стирать!»): что стереть в ячейках PLU весов Rongta — только старые (переехавшие товары и товары, которых нет в
 /// каталоге), номера вручную («5, 10-20, 33») или все ячейки. Перед стиранием окно показывает, ЧТО будет стёрто и что пропущено как защищённое; кнопка «Стереть» — не «по умолчанию»
-/// (Enter не стирает), «Все ячейки» требуют впечатать число ячеек. Ничего не отправляет — только возвращает план (<see cref="Plan"/>), стирает окно «Весы».</summary>
+/// (Enter не стирает), большой список (от 100) требует впечатать число ячеек. Ничего не отправляет — только возвращает план (<see cref="Plan"/>), стирает окно «Весы».</summary>
 internal sealed class RongtaEraseSlotsDialog : Window
 {
     private readonly RongtaEraseContext _ctx;
     private readonly RadioButton _staleRadio;
     private readonly RadioButton _rangeRadio;
-    private readonly RadioButton _allRadio;
+    // 2026-12-19: режим «Все ячейки 1–4000» убран по решению владельца («на весах ничего не стирать целиком»).
     private readonly TextBox _rangeBox;
     private readonly CheckBox _keepSentCheck;
-    private readonly TextBlock _previewText = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _previewText = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _confirmLabel = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBox _confirmBox = new() { Width = 120, Height = 36, MaxLength = 5 };
     private readonly StackPanel _confirmRow = new() { Orientation = Orientation.Vertical, Spacing = 4, IsVisible = false };
@@ -83,11 +84,6 @@ internal sealed class RongtaEraseSlotsDialog : Window
             Content = T($"Номера PLU вручную (1–{RongtaSlotEraser.MaxSlot})", $"PLU номерлерин колу менен (1–{RongtaSlotEraser.MaxSlot})",
                 $"PLU numbers by hand (1–{RongtaSlotEraser.MaxSlot})", $"PLU numaralarını elle (1–{RongtaSlotEraser.MaxSlot})", $"PLU raqamlarini qo‘lda (1–{RongtaSlotEraser.MaxSlot})"),
         };
-        _allRadio = new RadioButton
-        {
-            GroupName = "rongta-erase-mode",
-            Content = T($"Все ячейки (1–{RongtaSlotEraser.MaxSlot})", $"Бардык уячалар (1–{RongtaSlotEraser.MaxSlot})", $"All slots (1–{RongtaSlotEraser.MaxSlot})", $"Tüm hücreler (1–{RongtaSlotEraser.MaxSlot})", $"Barcha kataklar (1–{RongtaSlotEraser.MaxSlot})"),
-        };
         _keepSentCheck = new CheckBox
         {
             IsChecked = true,
@@ -98,7 +94,7 @@ internal sealed class RongtaEraseSlotsDialog : Window
                         "Kasanın gönderdiği ve katalogda bulunan ürünlerin hücrelerine dokunma (önerilir)",
                         "Kassa yuborgan va katalogda bor tovarlar kataklariga tegmaslik (tavsiya etiladi)"),
         };
-        foreach (var rb in new[] { _staleRadio, _rangeRadio, _allRadio })
+        foreach (var rb in new[] { _staleRadio, _rangeRadio })
         {
             rb.Bind(ForegroundProperty, rb.GetResourceObservable("BrushText"));
             rb.IsCheckedChanged += (_, _) => Refresh();
@@ -136,7 +132,7 @@ internal sealed class RongtaEraseSlotsDialog : Window
         var body = new StackPanel
         {
             Spacing = 8,
-            Children = { intro, _staleRadio, _rangeRadio, _rangeBox, _allRadio, _keepSentCheck, previewBox, _confirmRow },
+            Children = { intro, _staleRadio, _rangeRadio, _rangeBox, _keepSentCheck, previewBox, _confirmRow },
         };
         Content = new ModalShell
         {
@@ -151,7 +147,7 @@ internal sealed class RongtaEraseSlotsDialog : Window
         };
     }
 
-    private RongtaEraseMode CurrentMode => _allRadio.IsChecked == true ? RongtaEraseMode.All : _rangeRadio.IsChecked == true ? RongtaEraseMode.Range : RongtaEraseMode.Stale;
+    private RongtaEraseMode CurrentMode => _rangeRadio.IsChecked == true ? RongtaEraseMode.Range : RongtaEraseMode.Stale;
 
     /// <summary>Что выбрано сейчас: план, пустой/ошибочный список → null и текст в <paramref name="problem"/>.</summary>
     private RongtaErasePlan? BuildPlan(out string? problem)
@@ -163,9 +159,6 @@ internal sealed class RongtaEraseSlotsDialog : Window
         {
             case RongtaEraseMode.Stale:
                 requested = _ctx.Stale.Keys;
-                break;
-            case RongtaEraseMode.All:
-                requested = RongtaSlotEraser.AllSlots();
                 break;
             default:
                 switch (RongtaSlotEraser.TryParseSlots(_rangeBox.Text, out var list))
@@ -229,8 +222,8 @@ internal sealed class RongtaEraseSlotsDialog : Window
                         $"O‘tkazib yuborildi (ishlatilayotgan tovarlar — belgilangan yoki kassa yuborgan): {plan.SkippedProtected.Count} — PLU {RongtaSlotEraser.FormatSlots(plan.SkippedProtected, 15)}."));
         _previewText.Text = string.Join(Environment.NewLine, lines);
 
-        // «Все ячейки» (и любой большой список — от 100 ячеек): впечатать число ячеек.
-        var hard = mode == RongtaEraseMode.All || count >= 100;
+        // Большой список (от 100 ячеек): впечатать число ячеек.
+        var hard = count >= 100;
         _confirmRow.IsVisible = hard && count > 0;
         _confirmLabel.Text = T($"Для подтверждения впишите число ячеек, которые будут стёрты: {count}", $"Ырастоо үчүн өчүрүлө турган уячалардын санын жазыңыз: {count}",
             $"To confirm, type the number of slots that will be erased: {count}", $"Onaylamak için silinecek hücre sayısını yazın: {count}", $"Tasdiqlash uchun o‘chiriladigan kataklar sonini yozing: {count}");

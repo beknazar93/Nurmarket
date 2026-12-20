@@ -1,9 +1,15 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:drift/drift.dart' show Value;
+
 import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
+import '../../core/sync/outbox_meta.dart';
+import '../../core/util/audit.dart';
 import '../sale/cart.dart';
+import '../shift/shift_repository.dart' show ShiftRepository;
+import 'return_ledger.dart';
 
 /// 13.10, владелец: «все функции из старой кассы — и в мобилке». Операции кассы, которых не было на телефоне:
 /// внесение и изъятие, долги клиентов и их оплата, возврат по чеку, отложенные чеки. Запросы — те же, что у кассы
@@ -59,7 +65,8 @@ class OpsRepository {
           if (e is Map && e['key'] is String && e['sig'] is String)
             if ((DateTime.tryParse(e['at'] as String? ?? '')) case final at? when now.difference(at) < life) e.cast<String, dynamic>(),
       ];
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'ops_repository: _pendingEntries: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       return [];
     }
   }
@@ -81,8 +88,24 @@ class OpsRepository {
   }
 
   /// Операция [signature] прошла (или сервер отказал по существу) — её ключ забыт, ключи других операций остаются.
-  Future<void> forgetKey(String op, String signature) async {
-    final entries = (await _pendingEntries(op))..removeWhere((e) => e['sig'] == signature);
+  Future<void> forgetKey(String op, String signature) => _forgetIn(db, op, signature);
+
+  /// 2026-12-18: то же без экземпляра (снятие возврата из очереди [releaseQueuedReturn] вызывается без api).
+  static Future<void> _forgetIn(AppDatabase db, String op, String signature) async {
+    final raw = await db.getSetting('$_pendingPrefix$op');
+    if (raw == null || raw.isEmpty) return;
+    List<Map<String, dynamic>> entries;
+    try {
+      final decoded = jsonDecode(raw);
+      entries = [
+        for (final e in (decoded is List ? decoded : [decoded]))
+          if (e is Map && e['key'] is String && e['sig'] is String) e.cast<String, dynamic>(),
+      ];
+    } catch (e) {
+      Audit.log('error', 'ops: _forgetIn: $e');
+      entries = [];
+    }
+    entries.removeWhere((e) => e['sig'] == signature);
     await db.setSetting('$_pendingPrefix$op', entries.isEmpty ? '' : jsonEncode(entries));
   }
 
@@ -197,7 +220,8 @@ class OpsRepository {
       final m = (jsonDecode(await db.getSetting(_debtorsCacheKey) ?? '') as Map).cast<String, dynamic>();
       if (m['owner'] != owner) return null;
       return DateTime.tryParse('${m['at'] ?? ''}');
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'ops_repository: debtorsCachedAt: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       return null;
     }
   }
@@ -212,7 +236,8 @@ class OpsRepository {
         for (final r in (m['rows'] as List).cast<Map<String, dynamic>>())
           Debtor(r['id'] as String, r['n'] as String? ?? '', r['p'] as String? ?? '', (r['d'] as num?)?.toDouble() ?? 0, (r['c'] as num?)?.toInt() ?? 0),
       ];
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'ops_repository: cachedDebtors: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       return null;
     }
   }
@@ -256,35 +281,245 @@ class OpsRepository {
   /// 2026-11-26 (проверка сфер, autoparts; как ReturnPinRetry кассы): сервер может ответить 403 pin_required («Подтверждать PIN» у компании) — тогда
   /// [askPin] (окно PIN → users/auth/pin/verify/ → токен) и повтор с X-Confirm-Token. Отмена PIN (null) — исходная ошибка. Второй раз PIN не спрашиваем.
   /// Отказ 403 ничего не проводит, поэтому повтор — запрос с тем же телом; ключ повтора после 4xx забывается, как у любого отказа.
-  Future<Map<String, dynamic>> returnSale(String saleId, List<(String itemId, double qty)> lines, {Future<String?> Function()? askPin}) async {
+  Future<Map<String, dynamic>> returnSale(String saleId, List<(String itemId, double qty)> lines, {Future<String?> Function()? askPin, String? shiftId}) async {
     try {
-      return await _returnOnce(saleId, lines);
+      final r = await _returnOnce(saleId, lines, shiftId: shiftId);
+      await _notePin(false);
+      return r;
     } on ApiException catch (e) {
+      if (e.isPinRequired) await _notePin(true); // 2026-12-18 (ревью волны 2, п. 3): у компании возврат с PIN — без связи такой возврат в очередь не ставим
       if (!e.isPinRequired || askPin == null) rethrow;
       final token = await askPin();
       if (token == null || token.isEmpty) rethrow;
-      return _returnOnce(saleId, lines, confirmToken: token);
+      return _returnOnce(saleId, lines, confirmToken: token, shiftId: shiftId);
     }
   }
 
-  Future<Map<String, dynamic>> _returnOnce(String saleId, List<(String itemId, double qty)> lines, {String? confirmToken}) {
-    String q(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(3);
-    final sig = '$saleId|${lines.map((l) => '${l.$1}:${q(l.$2)}').join(',')}';
+  static String _retQty(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(3);
+
+  /// 2026-12-18 (аудит 18.12, волна 2): подпись возврата (чек + строки с количеством) — по ней ищется ключ повтора и запись очереди.
+  static String returnSig(String saleId, List<(String itemId, double qty)> lines) => '$saleId|${lines.map((l) => '${l.$1}:${_retQty(l.$2)}').join(',')}';
+
+  /// Строки возврата для тела запроса (пусто — возврат всего чека).
+  static List<Map<String, String>> _returnItems(List<(String itemId, double qty)> lines) => [
+    for (final (id, v) in lines) {'sale_item_id': id, 'quantity': _retQty(v)},
+  ];
+
+  /// 2026-12-18 (ответ сервера 18.12): смену для возврата выбирает сервер — `shift_id` из тела, если она ОТКРЫТА и на той же кассе; иначе смена чека, если открыта; иначе
+  /// открытая смена кассира; иначе деньги из ящика не идут. В закрытую смену — никогда. Передаём открытую смену кассира; `offline-…` (смена ещё не на сервере) не шлём.
+  static String? _shiftField(String? id) => id == null || id.isEmpty || id.startsWith('offline-') ? null : id;
+
+  Future<Map<String, dynamic>> _returnOnce(String saleId, List<(String itemId, double qty)> lines, {String? confirmToken, String? shiftId}) {
+    final sig = returnSig(saleId, lines);
     return _returnWithFreshness(saleId, sig).then((_) => _withKey('return', sig, (key) async {
       final resp = await api.post(
         'api/main/pos/sales/$saleId/return/',
         body: {
           'idempotency_key': key,
           'cashbox_role': 'pos_main',
-          if (lines.isNotEmpty)
-            'items': [
-              for (final (id, v) in lines) {'sale_item_id': id, 'quantity': q(v)},
-            ],
+          'shift_id': ?_shiftField(shiftId), // 2026-12-18 (ответ сервера 18.12): открытая смена кассира
+          if (lines.isNotEmpty) 'items': _returnItems(lines),
         },
         headers: confirmToken == null ? null : {'X-Confirm-Token': confirmToken},
       );
       return resp is Map<String, dynamic> ? resp : <String, dynamic>{};
     }));
+  }
+
+  // ------------------------------------------------------------------ 2026-12-18 (аудит 18.12, волна 2): возврат без связи
+
+  static const _pinSetting = 'ops.returnNeedsPin';
+
+  Future<void> _notePin(bool needs) async {
+    try {
+      await db.setSetting(_pinSetting, needs ? '1' : '');
+    } catch (e) {
+      Audit.log('error', 'ops: _notePin: $e');
+    }
+  }
+
+  /// 2026-12-18 (ревью волны 2, п. 3): последний онлайн-возврат на этом телефоне требовал PIN («Подтверждать PIN» у компании). Досылка из очереди идёт
+  /// без кассира и без X-Confirm-Token — сервер ответил бы 403 pin_required каждый раз, поэтому без связи такой возврат не сохраняется (деньги не выдавать).
+  Future<bool> returnNeedsPin() async => await db.getSetting(_pinSetting) == '1';
+
+  /// Возврат можно отложить в очередь: сервер не ответил вообще (нет связи, тайм-аут) или шлюз лежит (502/503/504). Обычная 500 и отказы 4xx — нет:
+  /// это ответ сервера по существу этого возврата, он идёт кассиру как раньше.
+  static bool returnQueueable(Object e) => e is ApiException && (e.status == null || e.status == 408 || e.status == 502 || e.status == 503 || e.status == 504);
+
+  /// Возврат, уже лежащий в очереди (ждёт отправки или не принят) — по подписи [returnSig]. Второй такой же возврат с экрана не отправляется:
+  /// деньги покупателю уже выданы по первому. null — такого нет.
+  Future<OutboxData?> queuedReturnFor(String saleId, List<(String itemId, double qty)> lines) async {
+    final sig = returnSig(saleId, lines);
+    final rows = await (db.select(db.outbox)..where((o) => o.kind.equals('return'))..where((o) => o.status.isIn(const ['pending', 'failed']))).get();
+    for (final r in rows) {
+      try {
+        if ((jsonDecode(r.body) as Map)['sig'] == sig) return r;
+      } catch (e) {
+        Audit.log('error', 'ops: queuedReturnFor: $e'); // тело записи повреждено — такая запись не считается
+      }
+    }
+    return null;
+  }
+
+  /// 2026-12-18 (ревью волны 2, п. 5): в очереди есть ждущий или не принятый возврат по этому чеку (любой состав). Пока он не решён — новый возврат по чеку
+  /// не оформляется: сервер ещё не подтвердил прошлый, остаток чека и строки неизвестны, второй возврат мог бы выдать деньги дважды.
+  Future<OutboxData?> queuedReturnForSale(String saleId) async {
+    final rows = await (db.select(db.outbox)..where((o) => o.kind.equals('return'))..where((o) => o.status.isIn(const ['pending', 'failed']))).get();
+    for (final r in rows) {
+      try {
+        if ((jsonDecode(r.body) as Map)['sale'] == saleId) return r;
+      } catch (e) {
+        Audit.log('error', 'ops: queuedReturnForSale: $e');
+      }
+    }
+    return null;
+  }
+
+  /// Сохранить возврат в очередь (kind 'return') — сервер не ответил. Ключ идемпотентности — тот же, что у онлайн-попытки с этой подписью
+  /// (создан ДО первой отправки в [_withKey]): если первая попытка на самом деле дошла до сервера, досылка тем же ключом второй возврат не проведёт.
+  /// Запись очереди — id `return-<ключ>`, повторный вызов не создаёт вторую. Возвращает id записи.
+  Future<String> queueReturn(String saleId, List<(String itemId, double qty)> lines, {required String number, required double amount, String reason = '', String? shiftId}) async {
+    final sig = returnSig(saleId, lines);
+    final key = await pendingKey('return', sig);
+    final id = 'return-$key';
+    final exists = await (db.select(db.outbox)..where((o) => o.id.equals(id))).getSingleOrNull();
+    if (exists != null) return id;
+    final body = <String, dynamic>{
+      'sale': saleId,
+      'number': number,
+      'sig': sig,
+      'amount': amount,
+      if (reason.isNotEmpty) 'reason': reason, // сервер причину не принимает (как касса) — в тело запроса не идёт, только для истории телефона
+      'idempotency_key': key,
+      'cashbox_role': 'pos_main',
+      'shift_id': ?_shiftField(shiftId), // 2026-12-18 (ответ сервера 18.12): смена на момент постановки; при досылке заменяется открытой на тот момент
+      if (lines.isNotEmpty) 'items': _returnItems(lines),
+    };
+    await db.enqueue(
+      OutboxCompanion.insert(
+        id: id,
+        kind: 'return',
+        body: jsonEncode(OutboxMeta.attach(body, owner: OutboxMeta.ownerOf(api.session), cashboxId: api.session?.cashboxId)),
+        createdAt: DateTime.now(),
+        total: Value(amount),
+        summary: Value('№$number'),
+      ),
+    );
+    return id;
+  }
+
+  /// 2026-12-18 (ответ сервера 18.12): открытая смена кассира на момент досылки (та же правка, что у продажи: только своя смена, кассир и касса из входа).
+  /// null — смены нет или узнать не удалось (нет связи, ошибка): тогда `shift_id` не шлём, сервер выберет сам.
+  Future<String?> _openShiftNow() async {
+    final s = api.session;
+    if (s == null) return null;
+    try {
+      final found = await ShiftRepository(api).findShift(s.cashboxId, cashierId: s.userId);
+      return _shiftField(found.shift?.id);
+    } catch (e) {
+      Audit.log('error', 'ops: _openShiftNow: $e');
+      return null;
+    }
+  }
+
+  /// 2026-12-18 (ответ сервера 18.12): возврат без чека и возврат без открытой смены сервер отклоняет `shift_closed` — деньги из ящика выдавать не из чего.
+  static String get shiftClosedText => _t5(
+    'Смена не открыта — возврат с выдачей из кассы невозможен. Откройте смену и повторите.',
+    'Смена ачык эмес — кассадан акча берүү менен кайтаруу мүмкүн эмес. Сменаны ачып, кайра аракет кылыңыз.',
+    'Smena ochiq emas — kassadan pul berib qaytarish mumkin emas. Smenani oching va qayta urining.',
+    'No open shift — a return paid out of the drawer is not possible. Open a shift and try again.',
+    'Açık vardiya yok — kasadan ödemeli iade yapılamaz. Vardiyayı açıp tekrar deneyin.',
+  );
+
+  /// Досылка возврата из очереди (SyncService) тем же ключом и тем же телом, что у онлайн-возврата. Ответ сервера (в том числе повтор уже проведённого
+  /// возврата) — запись «отправлено», ключ забывается; сумма документа сервера — в журнал возвратов чека. Исключение [ApiException] пробрасывается:
+  /// очередь сама решит — ждать (нет связи, 5xx) или «Не принято» (4xx, возврат не проведён).
+  Future<void> replayReturn(OutboxData row) async {
+    final raw = OutboxMeta.strip((jsonDecode(row.body) as Map).cast<String, dynamic>());
+    final saleId = '${raw['sale'] ?? ''}';
+    final key = '${raw['idempotency_key'] ?? ''}';
+    if (saleId.isEmpty || key.isEmpty) {
+      throw ApiException(
+        // 2026-12-19 (аудит 19.12, п. 9): текст доходит до кассира в «Не принято» — на 5 языках
+        _t5(
+          'Запись возврата повреждена.',
+          'Кайтаруу жазуусу бузулган.',
+          'Qaytarish yozuvi buzilgan.',
+          'The return record is damaged.',
+          'İade kaydı bozuk.',
+        ),
+        status: 400,
+      );
+    }
+    final items = raw['items'];
+    // 2026-12-18 (ответ сервера 18.12): смена в теле очереди могла закрыться, пока возврат ждал связи — берём смену, открытую НА МОМЕНТ ДОСЫЛКИ;
+    // нет такой (или не удалось узнать) — shift_id не шлём, сервер сам возьмёт смену чека/кассира и в закрытую не запишет.
+    final shiftId = await _openShiftNow();
+    final Object? resp;
+    try {
+      resp = await api.post(
+        'api/main/pos/sales/$saleId/return/',
+        body: {
+          'idempotency_key': key,
+          'cashbox_role': raw['cashbox_role'] ?? 'pos_main',
+          'shift_id': ?shiftId,
+          if (items is List && items.isNotEmpty) 'items': items,
+        },
+        timeout: const Duration(seconds: 30),
+      );
+    } on ApiException catch (e) {
+      // 403 pin_required: PIN без кассира не спросить — понятный текст в «Не принято» (возврат можно оформить заново на экране «Возврат»)
+      if (e.isPinRequired) throw ApiException(ApiText.l?.pinRequiredText ?? e.message, status: e.status, payload: e.payload);
+      // 2026-12-18 (ответ сервера 18.12): 400 shift_closed — открытой смены у кассира нет; понятный текст в «Не принято»
+      if (e.isShiftClosedRefusal) throw ApiException(shiftClosedText, status: e.status, payload: e.payload);
+      rethrow;
+    }
+    final rf = resp is Map && resp['refund'] is Map ? (resp['refund'] as Map).cast<String, dynamic>() : null;
+    final serverAmount = rf == null ? null : (rf['amount'] != null ? num0(rf, 'amount') : (rf['total'] != null ? num0(rf, 'total') : null));
+    final queued = (raw['amount'] as num?)?.toDouble();
+    if (serverAmount != null && queued != null && serverAmount < queued - 0.009) {
+      Audit.log('error', 'возврат из очереди ${raw['number']}: сервер записал ${serverAmount.toStringAsFixed(2)}, кассир выдал ${queued.toStringAsFixed(2)} — сверьте чек');
+    }
+    await ReturnLedger(db).settleQueued(saleId, key, serverAmount: serverAmount, serverDocId: rf == null ? null : str(rf, 'id'));
+    await forgetKey('return', '${raw['sig'] ?? ''}');
+    await db.markSent(row.id);
+  }
+
+  /// 2026-12-18 (ревью волны 2, п. 2): сервер ответил 409 idempotency_conflict — возврат с этим ключом у него уже есть. Запись «отправлено» с пометкой «сверьте»,
+  /// ключ забывается; журнал чека остаётся как есть (деньги выданы один раз).
+  Future<void> returnAlreadyDone(OutboxData row) async {
+    final raw = (jsonDecode(row.body) as Map).cast<String, dynamic>();
+    await forgetKey('return', '${raw['sig'] ?? ''}');
+    await db.markSent(row.id);
+    final note = _t5(
+      'Сервер уже провёл этот возврат (ключ совпал) — сверьте его в разделе «Чеки».',
+      'Сервер бул кайтарууну мурунтан эле өткөргөн (ачкыч дал келди) — «Чектер» бөлүмүнөн салыштырыңыз.',
+      'Server bu qaytarishni allaqachon o\'tkazgan (kalit mos keldi) — «Cheklar» bo\'limida solishtiring.',
+      'The server has already processed this return (same key) — check it in Receipts.',
+      'Sunucu bu iadeyi zaten işledi (anahtar aynı) — Fişler bölümünden kontrol edin.',
+    );
+    await (db.update(db.outbox)..where((o) => o.id.equals(row.id))).write(OutboxCompanion(lastError: Value(note)));
+  }
+
+  /// Текст без контекста (очередь работает и в фоне): язык — по ApiText.l, иначе русский.
+  static String _t5(String ru, String ky, String uz, String en, String tr) => switch (ApiText.l?.localeName) {
+    'ky' => ky,
+    'uz' => uz,
+    'en' => en,
+    'tr' => tr,
+    _ => ru,
+  };
+
+  /// Кассир «снял» не принятый сервером возврат ([OutboxMeta.drop]): деньги по нему в журнале чека больше не считаются выданными, ключ повтора забыт —
+  /// новая попытка пойдёт новым ключом. Деньги покупателю кассир уже выдал — предупреждение на экране «Синхронизация» (текст снятия).
+  static Future<void> releaseQueuedReturn(AppDatabase db, OutboxData row) async {
+    try {
+      final raw = (jsonDecode(row.body) as Map).cast<String, dynamic>();
+      await ReturnLedger(db).removeQueued('${raw['sale'] ?? ''}', '${raw['idempotency_key'] ?? ''}');
+      await OpsRepository._forgetIn(db, 'return', '${raw['sig'] ?? ''}');
+    } catch (e) {
+      Audit.log('error', 'ops: releaseQueuedReturn: $e');
+    }
   }
 
   /// 2026-11-05 (ревью волн 0–3, М-4): ключ возврата помнится 24 часа, но через сутки такой же законный возврат (вторая такая же
@@ -323,7 +558,8 @@ class OpsRepository {
         if (at != null && !at.toUtc().isBefore(from)) return (at: at.toLocal(), amount: num0(r, 'amount') > 0 ? num0(r, 'amount') : num0(r, 'total'));
       }
       return null;
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'ops_repository: returnDocSince: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       return null;
     }
   }
@@ -349,7 +585,8 @@ class OpsRepository {
         final v = num0(deal.cast<String, dynamic>(), 'remaining_debt');
         return v < 0 ? 0 : v;
       }
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'ops_repository: saleDebtLeft: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       // остаток неизвестен — кассиру предупреждение
     }
     return null;
@@ -378,7 +615,8 @@ class OpsRepository {
         }
       }
       return (doc: num0(newest, 'amount'), docId: str(newest, 'id'), cashOut: cashOut);
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'ops_repository: serverReturnFigures: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       return (doc: null, docId: null, cashOut: null);
     }
   }
@@ -401,7 +639,8 @@ class OpsRepository {
     if (raw == null || raw.isEmpty) return [];
     try {
       return [for (final m in (jsonDecode(raw) as List).cast<Map<String, dynamic>>()) HeldCart.fromJson(m)];
-    } catch (_) {
+    } catch (e) {
+      Audit.log('error', 'ops_repository: held: $e'); // 2026-12-19 (аудит 19.12, оптимизация): раньше ошибка глоталась молча; поведение прежнее
       return [];
     }
   }

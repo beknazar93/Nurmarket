@@ -284,7 +284,12 @@ public static class CarcassYieldTexts
 /// Профиль сферы функцию сам не включает — мясной магазин включает её один раз в Маркетплейсе.</summary>
 public static class CarcassYieldFeature
 {
-    public static bool IsAvailable => CompanyModules.IsOn(ModuleIds.CarcassYield, false, UserPreferences.Instance.CarcassYieldEnabled);
+    // 2026-12-19: решение владельца — старая локальная модель мяса («Выход мяса», «Туша → разделить», список «Туши», carcasses.json) «неправильная», скрыта у ВСЕХ клиентов
+    // независимо от сферы, тарифа и модуля. Код и данные не удалены. Все входы (кнопка в приёмке, разделка, список и карточка туши) проверяют IsAvailable, поэтому достаточно этого флага.
+    // Новая серверная модель (ServerCarcasses, CarcassPickDialog, carcass_id при продаже) этим флагом не затронута. Включать только в тестах старой модели.
+    public static bool LegacyVisible { get; set; } = false;
+
+    public static bool IsAvailable => LegacyVisible && CompanyModules.IsOn(ModuleIds.CarcassYield, false, UserPreferences.Instance.CarcassYieldEnabled);
 }
 
 /// <summary>2026-11-26: выход мяса в % по товару, который уже принимали с выходом, — запоминается ЛОКАЛЬНО (файл receiving-carcass-yield.json рядом с остальными данными кассы;

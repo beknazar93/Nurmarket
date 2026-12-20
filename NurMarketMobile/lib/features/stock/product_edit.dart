@@ -294,7 +294,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       if (ok != true || !mounted) return;
     }
     final repo = ref.read(productEditRepoProvider);
-    final code = await BarcodeGenerator.createFree((c) async => _alt.any((a) => ProductDraft.altCode(a) == c) || await repo.barcodeOwner(p.id, c) != null);
+    final code = await BarcodeGenerator.createFree((c) async => _alt.any((a) => ProductDraft.altCode(a) == c) || await repo.barcodeBusy(p.id, c));
     if (!mounted) return;
     setState(() {
       _barcode.text = code;
@@ -309,7 +309,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
     final owner = await serverBarcodeOwner(ref.read(apiProvider), code, exceptProductId: p.id);
     if (owner == null || !mounted || _barcode.text.trim() != code) return;
     final repo = ref.read(productEditRepoProvider);
-    final fresh = await BarcodeGenerator.createFree((c) async => _alt.any((a) => ProductDraft.altCode(a) == c) || await repo.barcodeOwner(p.id, c) != null);
+    final fresh = await BarcodeGenerator.createFree((c) async => _alt.any((a) => ProductDraft.altCode(a) == c) || await repo.barcodeBusy(p.id, c));
     if (!mounted || _barcode.text.trim() != code) return;
     setState(() {
       _barcode.text = fresh;

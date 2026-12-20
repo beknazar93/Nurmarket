@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -16,7 +17,7 @@ public sealed class BazaarHaggleDialog : Window
 {
     private readonly decimal _total;
     private readonly TextBox _amount;
-    private readonly TextBlock _preview = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MinHeight = 40 };
+    private readonly TextBlock _preview = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, MinHeight = 40 };
     private readonly Button _ok;
     private readonly List<(Button Button, int Step)> _stepButtons = new();
     private bool _syncing;
@@ -38,10 +39,10 @@ public sealed class BazaarHaggleDialog : Window
         Bind(BackgroundProperty, this.GetResourceObservable("DialogWindowBackground"));
         Bind(TransparencyLevelHintProperty, this.GetResourceObservable("DialogTransparencyHint"));
 
-        var totalText = new TextBlock
+        var totalText = new ThemedText("NurFontTitle")
         {
             Text = $"{T("Сумма", "Сумма", "Amount", "Tutar", "Summa")}: {MoneyText.Som(total)}",
-            FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap,
         };
         totalText.Bind(TextBlock.ForegroundProperty, totalText.GetResourceObservable("BrushText"));
 
@@ -93,7 +94,7 @@ public sealed class BazaarHaggleDialog : Window
 
     private static TextBlock Label(string text)
     {
-        var l = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
+        var l = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
         l.Bind(TextBlock.ForegroundProperty, l.GetResourceObservable("BrushTextSoft"));
         return l;
     }

@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="NurMarketKassa.AvaloniaHost.Views.ReceiptHistoryWindow"
         x:CompileBindings="False"
@@ -250,7 +250,7 @@
         <Border x:Name="NoticeBorder" IsVisible="False"
                 Background="{DynamicResource BrushWarningSoft}"
                 BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1"
-                CornerRadius="8" Padding="12,8">
+                CornerRadius="{DynamicResource NurRadiusItem}" Padding="12,8">
           <TextBlock x:Name="NoticeText" TextWrapping="Wrap" FontSize="13"
                      Foreground="{DynamicResource BrushText}"/>
         </Border>
@@ -261,7 +261,7 @@
 
         <Border Grid.Column="0"
                 BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                CornerRadius="10" ClipToBounds="True">
+                CornerRadius="{DynamicResource NurRadiusControl}" ClipToBounds="True">
           <Grid>
             <ListBox x:Name="ReceiptsList"
                      SelectionMode="Single"
@@ -280,7 +280,7 @@
                                  Foreground="{DynamicResource BrushTextSoft}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
-                      <TextBlock Text="{Binding SummaryText}" FontSize="14"
+                      <TextBlock Text="{Binding SummaryText}" FontSize="{DynamicResource NurFontBody}"
                                  TextTrimming="CharacterEllipsis"
                                  Foreground="{DynamicResource BrushText}"/>
                       <TextBlock Text="{Binding SubText}" FontSize="12" Margin="0,2,0,0"
@@ -320,7 +320,7 @@
             </StackPanel>
             <TextBlock x:Name="NoMatchText" IsVisible="False"
                        Text="{DynamicResource receiptHistory.noMatch}"
-                       Margin="24" FontSize="14" TextWrapping="Wrap" TextAlignment="Center"
+                       Margin="24" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" TextAlignment="Center"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="{DynamicResource BrushTextSoft}"/>
           </Grid>
@@ -334,11 +334,11 @@
         <Border Grid.Column="2"
                 Background="{DynamicResource BrushWindowBackdrop}"
                 BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                CornerRadius="10" Padding="14">
+                CornerRadius="{DynamicResource NurRadiusControl}" Padding="14">
           <Grid>
             <TextBlock x:Name="SelectHintText"
                        Text="{DynamicResource receiptHistory.selectHint}"
-                       FontSize="14" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="320"
+                       FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="320"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="{DynamicResource BrushTextSoft}"/>
 
@@ -348,7 +348,7 @@
               <StackPanel Grid.Row="0" Spacing="2">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock x:Name="DetailTitle" Grid.Column="0"
-                             FontSize="20" FontWeight="Bold" TextWrapping="Wrap"
+                             FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" TextWrapping="Wrap"
                              VerticalAlignment="Center"
                              Foreground="{DynamicResource BrushText}"/>
                   <Border x:Name="DetailBadge" Grid.Column="1" Classes="badge"
@@ -368,7 +368,7 @@
                 <StackPanel MaxWidth="480">
                   <!-- чек не отправлен на сервер / отклонён сервером — и причина последней неудачи (прокручивается с карточкой) -->
                   <Border x:Name="DetailNotice" IsVisible="False"
-                          Margin="0,0,0,10" Padding="12,10" CornerRadius="10"
+                          Margin="0,0,0,10" Padding="12,10" CornerRadius="{DynamicResource NurRadiusControl}"
                           Background="{DynamicResource BrushWarningSoft}"
                           BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1">
                     <StackPanel Spacing="4">

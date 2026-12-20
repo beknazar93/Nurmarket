@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -52,12 +53,12 @@ internal sealed class PurchasesRegistryView : UserControl
     private readonly ComboBox _warehouse;
     private readonly TextBox _search;
     private readonly WrapPanel _toolbar = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _info = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _info = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly ProgressBar _progress = new() { Height = 3, MinHeight = 3, IsVisible = false, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 0, 0, 4) };
     private readonly Grid _head = new();
     private readonly ListBox _list = new() { Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = Brushes.Transparent };
     private readonly StackPanel _emptyHost = new() { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 40, 24, 0), IsVisible = false };
-    private readonly TextBlock _empty = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 520, Margin = new Thickness(0, 0, 0, 12) };
+    private readonly TextBlock _empty = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 520, Margin = new Thickness(0, 0, 0, 12) };
     private readonly Button _showAll;
     private readonly Border _totalsBar = new();
     private readonly Grid _totalsGrid = new();
@@ -782,7 +783,7 @@ internal sealed class PurchasesRegistryView : UserControl
     {
         var fromPicker = new CalendarDatePicker { SelectedDate = _customFrom ?? DateTime.Today.AddDays(-30), HorizontalAlignment = HorizontalAlignment.Stretch, Height = 42, SelectedDateFormat = CalendarDatePickerFormat.Short };
         var toPicker = new CalendarDatePicker { SelectedDate = _customTo ?? DateTime.Today, HorizontalAlignment = HorizontalAlignment.Stretch, Height = 42, SelectedDateFormat = CalendarDatePickerFormat.Short };
-        var error = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var error = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
         Use(error, TextBlock.ForegroundProperty, "BrushDanger");
         var apply = UiKit.Ghost(this, T("Применить", "Колдонуу", "Apply", "Uygula", "Qo'llash"));
         apply.HorizontalAlignment = HorizontalAlignment.Stretch;

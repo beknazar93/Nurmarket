@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using ReturnSaleLauncher = NurMarketKassa.AvaloniaHost.Services.ReturnSaleLauncher; // 2026-11-10
@@ -572,7 +573,7 @@ public partial class ClientsWindow
     {
         var dialog = new Window { Title = Title };
         SectionCards.AsModal(dialog, 512);
-        var label = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 14 };
+        var label = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap };
         label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("BrushText"));
         var ok = SectionCards.Cancel(T("Понятно", "Түшүнүктүү", "Got it", "Anladım", "Tushunarli"));
         ok.IsDefault = true;

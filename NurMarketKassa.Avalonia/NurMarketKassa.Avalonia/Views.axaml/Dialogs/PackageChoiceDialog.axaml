@@ -50,7 +50,7 @@
          (Step1Panel/Step2Panel), кнопки следуют за ними привязкой. Enter/стрелки — прежний обработчик окна. -->
     <dlg:ModalShell x:Name="Shell" Margin="16">
         <dlg:ModalShell.Hint>
-            <Button x:Name="BackButton" Classes="modal-secondary" MaxWidth="200" FontSize="14"
+            <Button x:Name="BackButton" Classes="modal-secondary" MaxWidth="200" FontSize="{DynamicResource NurFontBody}"
                     HorizontalAlignment="Left"
                     IsVisible="{Binding #Step2Panel.IsVisible}"
                     Click="Back_Click"/>
@@ -74,7 +74,7 @@
         <StackPanel>
             <!-- Шаг 1: выбор способа продажи -->
             <StackPanel x:Name="Step1Panel" Spacing="12">
-                <TextBlock x:Name="QuestionText" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                <TextBlock x:Name="QuestionText" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushTextMuted}"/>
 
                 <StackPanel Spacing="8">
@@ -96,7 +96,7 @@
 
             <!-- Шаг 2: количество и живой расчёт цены -->
             <StackPanel x:Name="Step2Panel" Spacing="10" IsVisible="False">
-                <TextBlock x:Name="QuantityLabel" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                <TextBlock x:Name="QuantityLabel" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushTextMuted}"/>
 
                 <Grid ColumnDefinitions="*,10,Auto">
@@ -105,7 +105,7 @@
                              Padding="12,8"
                              FontSize="18"
                              FontWeight="Bold"
-                             CornerRadius="10"
+                             CornerRadius="{DynamicResource NurRadiusControl}"
                              BorderBrush="{DynamicResource BrushInputBorder}"
                              BorderThickness="1.5"
                              Background="{DynamicResource BrushPanel}"
@@ -116,7 +116,7 @@
                                Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center"/>
                 </Grid>
 
-                <TextBlock x:Name="PriceCalcText" FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
+                <TextBlock x:Name="PriceCalcText" FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
                 <TextBlock x:Name="AvailableText" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
 

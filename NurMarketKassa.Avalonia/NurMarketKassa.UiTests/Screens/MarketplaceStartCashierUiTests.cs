@@ -50,25 +50,17 @@ public sealed class MarketplaceStartCashierUiTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Start_CarcassYield_HasNoFreeChip_AndNoFreeRequirement()
+    public async Task Start_PluCatalog_HasNoFreeChip_AndNoFreeRequirement()
     {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
-        var carcass = StartItems().Single(i => i.Id == "module:carcass_yield");
+        var carcass = StartItems().Single(i => i.Id == "module:plu_catalog");
         carcass.StatusText.Should().Contain("смените тариф", "на «Старте» плитку не поставить без смены тарифа");
         carcass.KeyFacts.Should().NotBeEmpty().And.NotContain("Бесплатно", "чип «Бесплатно» рядом с «смените тариф» — противоречие");
         carcass.Requirements.Should().NotContain(r => r.Contains("бесплатно", StringComparison.OrdinalIgnoreCase));
     }
 
-    [AvaloniaFact]
-    public async Task Standard_CarcassYield_KeepsFreeChip()
-    {
-        await TestHost.WarmAsync();
-        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
-        UserPreferences.Instance.LastKnownPlanName = "Стандарт";
-        var carcass = new LocalMarketplaceCatalogSource(_ => { }).GetItems().Single(i => i.Id == "module:carcass_yield");
-        carcass.KeyFacts.Should().Contain("Бесплатно", "на «Стандарте» модуль действительно бесплатный");
-    }
+    // 2026-12-19: тест «на Стандарте у плитки чип „Бесплатно“» относился к карточке «Мясо: выход и учёт туш» — она убрана из Маркетплейса по решению владельца (неправильная); у плитки PLU свои чипы.
 
     [AvaloniaFact]
     public async Task Cashier_SeesAskOwner_InsteadOfConnect_Owner_SeesConnect()

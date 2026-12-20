@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using NurMarketKassa.Core.Application;
 using NurMarketKassa.Models.Pos;
 
 #nullable enable
@@ -50,7 +51,7 @@ public static class BarcodeGenerator
     /// <summary>Новый код, свободный в каталоге кассы (основные и дополнительные штрихкоды, размеры) и среди
     /// <paramref name="extraTaken"/> — кодов, уже введённых в открытом окне.</summary>
     public static string GenerateForCatalog(IEnumerable<string?>? extraTaken = null) =>
-        Generate(CatalogTaken(extraTaken), IsVariantCode);
+        Generate(CatalogTaken(extraTaken), c => IsUnsafeLocally(c, null)); // 2026-12-20: не только размеры — те же записи кода, что ищет скан (см. IsUnsafeLocally)
 
     private static bool IsVariantCode(string code)
     {
@@ -113,8 +114,14 @@ public static class BarcodeGenerator
                     PosLogger.LogThrottled("barcodes-next-unusable", $"Штрихкоды: код сервера «{code}» не подходит (нужны 8–14 цифр, не с 0 и не с 2) — берём коды у кассы.", "WARNING");
                     continue;
                 }
-                if (busy.Contains(code) || IsVariantCode(code))
+                // 2026-12-20 (жалоба «коды повторяют штрихкоды других товаров»): сервер коды не резервирует и может выдать код, который уже у товара, чьей записи нет в кеше кассы
+                // (архивный, другой филиал, заведён с телефона минуту назад). Раньше проверялся только кеш и индекс размеров; теперь — все записи кода, которые находит скан
+                // (IsUnsafeLocally), коды, выданные в этом запуске, и точечный запрос к серверу (только чтение).
+                if (IsUnsafeLocally(code, busy) || await IsBusyOnServerAsync(code, ct).ConfigureAwait(false))
+                {
+                    busy.Add(code);
                     continue;
+                }
                 busy.Add(code);
                 result.Add(code);
                 if (result.Count == count)
@@ -125,12 +132,105 @@ public static class BarcodeGenerator
         }
         while (result.Count < count)
         {
-            var code = Generate(busy, IsVariantCode);
+            var code = Generate(busy, c => IsUnsafeLocally(c, busy));
             busy.Add(code);
+            // 2026-12-20: и свой случайный код сверяем с сервером (до 5 попыток); сервер недоступен — код отдаётся, повтор поймает 409 при сохранении
+            for (var attempt = 0; attempt < LocalServerChecks && await IsBusyOnServerAsync(code, ct).ConfigureAwait(false); attempt++)
+            {
+                code = Generate(busy, c => IsUnsafeLocally(c, busy));
+                busy.Add(code);
+            }
             result.Add(code);
         }
+        foreach (var issued in result)
+            NoteIssued(issued);
         NoFactoryBarcodes.NoteGenerated(result); // 2026-11-21: коды сервера (barcodes/next) — тоже «наши»
         return result;
+    }
+
+    /// <summary>Сколько раз пробовать свой случайный код против сервера, пока он называет код занятым.</summary>
+    private const int LocalServerChecks = 5;
+
+    // 2026-12-20: коды, выданные генератором в этом запуске (30 минут): два открытых окна/строки приёмки/кассы с телефоном не получат один и тот же ещё не сохранённый код
+    // (сервер barcodes/next его не резервирует и отдаёт снова и снова, пока товар не сохранён).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> Issued = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan IssuedTtl = TimeSpan.FromMinutes(30);
+
+    /// <summary>Запомнить выданный код (для <see cref="IsUnsafeLocally"/>).</summary>
+    internal static void NoteIssued(string? code)
+    {
+        var c = code?.Trim();
+        if (string.IsNullOrEmpty(c))
+            return;
+        var now = DateTime.UtcNow;
+        Issued[c] = now;
+        if (Issued.Count > 5000)
+            foreach (var old in Issued.Where(kv => now - kv.Value > IssuedTtl).Select(kv => kv.Key).ToList())
+                Issued.TryRemove(old, out _);
+    }
+
+    private static bool IsIssuedRecently(string code) =>
+        Issued.TryGetValue(code, out var at) && DateTime.UtcNow - at <= IssuedTtl;
+
+    /// <summary>2026-12-20: код нельзя выдавать, если: он весовой (13 цифр, «2…», верная контрольная цифра — касса читает его как этикетку весов) или начинается с 0/2;
+    /// он занят в <paramref name="busy"/>, в «занятых на сервере» (409), среди выданных недавно; он есть в индексе размеров; скан по нему (или по записи GTIN-14 ↔ EAN-13 ↔ UPC-A)
+    /// находит товар кассы (штрихкод, доп. штрихкод, артикул). Проверяются ВСЕ записи кода (<see cref="ProductCodeLookup.Candidates"/>), а не только строка как есть.</summary>
+    internal static bool IsUnsafeLocally(string code, ISet<string>? busy)
+    {
+        var c = ProductCodeLookup.Normalize(code);
+        if (c.Length == 0 || c[0] is '0' or '2' || WeightBarcodeParser.IsEmbeddedWeightBarcode(c))
+            return true;
+        foreach (var form in ProductCodeLookup.Candidates(c))
+        {
+            if ((busy is not null && busy.Contains(form)) || ServerBusy.ContainsKey(form) || IsIssuedRecently(form) || IsVariantCode(form))
+                return true;
+            try
+            {
+                if (ProductCodeLookup.FindExact(form) is not null)
+                    return true;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // база кассы занята/не открыта — остаются кеш каталога (busy) и сервер
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Только для тестов и стенда: подмена запроса к серверу «код занят?» (true — занят, false — свободен, null — не знаем).</summary>
+    public static Func<string, CancellationToken, Task<bool?>>? ServerLookupOverride { get; set; }
+
+    private static DateTime _lookupDownUntilUtc = DateTime.MinValue;
+
+    /// <summary>2026-12-20: точечный запрос к серверу (только чтение, GET main/products/warehouse-barcode/&lt;код&gt;/): есть ли у кого-то из товаров компании такой код — включая то, чего нет в кеше кассы.
+    /// true — занят (или сервер ответил «неоднозначный штрихкод»); false — свободен или сервер не ответил (нет связи/права/таймаут 4 с: две минуты не спрашиваем, чтобы офлайн не тормозил).</summary>
+    internal static async Task<bool> IsBusyOnServerAsync(string code, CancellationToken ct)
+    {
+        try
+        {
+            if (ServerLookupOverride is { } over)
+                return await over(code, ct).ConfigureAwait(false) == true;
+            if (DateTime.UtcNow < _lookupDownUntilUtc || PosApp.CatalogApi is not { } api)
+                return false;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(4));
+            var found = await api.FindWarehouseProductByBarcodeAsync(code.Trim(), timeout.Token).ConfigureAwait(false);
+            return found is { } product && PurchaseReceivingService.ServerAnswerHasCode(product, ProductCodeLookup.Candidates(code), requireField: false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (AmbiguousBarcodeException)
+        {
+            return true; // код уже у двух товаров — тем более занят
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _lookupDownUntilUtc = DateTime.UtcNow.AddMinutes(2);
+            PosLogger.LogThrottled("barcodes-lookup-down", $"Штрихкоды: проверка кода на сервере не удалась ({ex.GetType().Name}) — на две минуты проверяем только по каталогу кассы.", "WARNING");
+            return false;
+        }
     }
 
     /// <summary>2026-11-10 (владелец: «Генерация штрихкода как в вебе!»): штрихкод новому товару строки приёмки — тот же генератор, что «Сгенерировать» в окне товара
@@ -193,7 +293,12 @@ public static class BarcodeGenerator
     public static IReadOnlyCollection<string> ServerBusyCodes => ServerBusy.Keys.ToList();
 
     /// <summary>Только для тестов.</summary>
-    internal static void ResetServerBusyForTests() => ServerBusy.Clear();
+    internal static void ResetServerBusyForTests()
+    {
+        ServerBusy.Clear();
+        Issued.Clear();
+        _lookupDownUntilUtc = DateTime.MinValue;
+    }
 
     /// <summary>2026-11-11 (разбор кыргызстанских штрихкодов): «470» — префикс GS1 Кыргызстана; сгенерированный код не начинается с него, чтобы не выглядеть как настоящий товарный код республики
     /// (клиенты путали «4…» от программы с «470…» с упаковок; шанс совпасть с настоящим кодом ничтожен, но 0,125 % кодов всё равно начинались бы на 470).</summary>

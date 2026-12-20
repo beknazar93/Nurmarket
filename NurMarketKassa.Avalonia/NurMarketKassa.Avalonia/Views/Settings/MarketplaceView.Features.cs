@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
+using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Settings;
 
@@ -32,6 +33,24 @@ public partial class MarketplaceView
         if (id == MarketplaceFeatureCards.StockTurnover && (NurMarketKassa.Services.AppMode.IsOwner || NurMarketKassa.Services.AppMode.ShowOwnerSectionsInKassa))
         {
             StockTurnoverWindow.Open(owner);
+            return;
+        }
+        // 2026-12-18: «ИИ-контроль кассы» — окно «Контроль кассы» в программе владельца (без модуля окно само объяснит, что нужно подключить).
+        if (id == MarketplaceFeatureCards.AiCashControl && (NurMarketKassa.Services.AppMode.IsOwner || NurMarketKassa.Services.AppMode.ShowOwnerSectionsInKassa))
+        {
+            CashControlWindow.Open(owner);
+            return;
+        }
+        // 2026-12-19: «ИИ-закупщик» — окно закупщика в программе владельца (без модуля окно само объяснит, что нужно подключить).
+        if (id == MarketplaceFeatureCards.AiProcurement && (NurMarketKassa.Services.AppMode.IsOwner || NurMarketKassa.Services.AppMode.ShowOwnerSectionsInKassa))
+        {
+            ProcurementWindow.Open(owner);
+            return;
+        }
+        // 2026-12-20 («Мясной отдел»): «Открыть» — редактор наборов (касса и программа владельца); без подключённого модуля — «Где найти».
+        if (id == MarketplaceFeatureCards.MeatCounter && NurMarketKassa.Services.MeatCounterFeature.IsAvailable)
+        {
+            MeatSetsEditorDialog.OpenAsync(owner).FireAndForget("Мясной отдел: редактор наборов из Маркетплейса");
             return;
         }
         var (title, body) = MarketplaceFeatureCards.OpenInfo(id);

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.ViewModels;
 using NurMarketKassa.Services;
 
@@ -20,7 +21,7 @@ public partial class WarehouseWindow
     {
         if (_suppliersCacheNote is not null)
             return; // повторная загрузка окна — подпись уже есть
-        var note = new TextBlock { Name = "ReceivingSuppliersCacheNote", FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 2) };
+        var note = new ThemedText("NurFontCaption") { Name = "ReceivingSuppliersCacheNote", TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 2) };
         note.Bind(TextBlock.ForegroundProperty, note.GetResourceObservable("BrushTextSoft"));
         var retry = new Button
         {

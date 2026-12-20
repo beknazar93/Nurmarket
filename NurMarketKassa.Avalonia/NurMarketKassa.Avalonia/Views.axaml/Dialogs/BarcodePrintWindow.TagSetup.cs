@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
@@ -42,10 +43,10 @@ public sealed partial class BarcodePrintView
 
     private Control BuildSideTitle()
     {
-        _sideTitle = new TextBlock
+        _sideTitle = new ThemedText("NurFontSubtitle")
         {
             Text = T("Настройка ценника", "Баа белгисин жөндөө", "Price tag setup", "Fiyat etiketi ayarı", "Narx yorlig'ini sozlash"),
-            FontSize = 16, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8), IsVisible = false,
+            FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 8), IsVisible = false,
         };
         Use(_sideTitle, TextBlock.ForegroundProperty, "BrushText");
         return _sideTitle;

@@ -59,59 +59,60 @@ public static class AppChangelog
     // убраны «Доделки после проверки» и «Мелкие исправления» (правки ещё не выходивших функций, клиенту не нужны).
     // 2026-12-04: 1.18.3 (тестовый выпуск) — сверху всех Latest* 7 пунктов («Своё»/«Мини» — только купленное, «Хозмаг»/«Электроника» с сайта, «Без категории»,
     // процент бонусов, настройки без повторов, остаток публикаций витрины, подписи по виду магазина); в AndroidLatest* — 5 общих.
+    // 2026-12-20: 1.18.13 — «Мясной отдел», ИИ-закупка, весы Rongta (N из M, постоянные PLU), штрих-коды без повторов, меню «Основное», окно оплаты.
     public static readonly string[] Latest =
     [
-        "Отчёт по ТМЗ у владельца: В Маркетплейсе появилась функция «Отчёт по ТМЗ» (оборотная ведомость) — остаток, приход и расход каждого товара за любой период, выгрузка в Excel.",
-        "Оплата тарифа — в меню: В меню кассы и программы владельца есть пункт «Оплата тарифа». Нажатие на сообщение о сроке подписки сразу открывает оплату.",
-        "Новая сфера «Аптека»: При выборе вида магазина доступна сфера «Аптека» — с подписями и настройками для аптек. Упаковки и блистеры продаются как единицы продажи таблетки (при скане выбираете упаковку, блистер или таблетку). В карточке товара — действующее вещество (МНН), форма, дозировка, производитель и отметка «по рецепту»; поиск и аналоги — по действующему веществу.",
-        "Сумма чека — как на сервере: Округление чека теперь такое же, как на сервере. Если сумма всё же отличается, касса объяснит причину расхождения.",
-        "Касса сообщает, что смена закрыта: Если сервер закрыл смену (в полночь, через 24 часа, вручную владельцем или из-за удаления сотрудника), касса покажет, когда и почему она закрыта, и предложит «Открыть смену». Неотправленные чеки ждут в очереди и не теряются — они уйдут сразу после открытия смены. Касса заново проверяет смену после выхода ПК из сна и после полуночи. Повторных запросов каждые ~90 секунд больше нет.",
-        "Обновление ставится само: Новая версия устанавливается в тихий момент (при выходе или после закрытия смены). Если обновление ждёт больше суток, а касса простаивает 10+ минут, появится отсчёт 30 секунд с кнопкой «Позже» (откладывает на 4 часа). Во время продажи или приёмки — никогда.",
-        "Касса предупреждает об устаревшей версии: Если вышла более новая версия, вверху появляется полоса с предложением обновиться. Её можно закрыть.",
+        "«Мясной отдел» — новый модуль Маркетплейса: Наборы «для плова», «для супа», «для шашлыка» кладутся в чек одним нажатием отдельными строками по текущим ценам; кнопки суммы 100–2000 сом при взвешивании; полоса «Окупаемость» туш над каталогом (с учётом расходов на тушу); у владельца — отчёт «Мясо», схема разделки туши, закрытие и удаление туш.",
+        "ИИ-закупка у владельца: Программа подсказывает, что и сколько заказать у каждого поставщика, объясняет «почему столько» и готовит черновик заказа. Ничего не отправляет без вас.",
+        "Весы Rongta: понятная отправка: Одна ошибочная строка больше не останавливает всю отправку — исправные товары уходят, а итог пишет «Отправлено N из M» и причину для каждого не ушедшего.",
+        "Постоянные номера PLU: У каждого товара свой номер на весах, номер чужого товара не занимается. Если на старой этикетке номер другого товара, касса спросит, какой товар добавить.",
+        "Штрих-коды без повторов: Новые штрих-коды проверяются по всем товарам и на сервере, поэтому не совпадают с кодами других товаров.",
+        "Меню «Основное» у владельца: Главные разделы на виду, остальные — в «Ещё»; переключатель «Всё меню» возвращает прежний вид.",
+        "Окно оплаты: Редкие способы оплаты убраны в «Ещё», окно стало проще.",
     ];
 
     public static readonly string[] LatestKy =
     [
-        "Ээнин программасында ТМЗ боюнча отчёт: Маркетплейске «ТМЗ боюнча отчёт» (жүгүртүү ведомосту) функциясы кошулду — ар бир товардын калдыгы, кириши жана чыгышы каалаган мөөнөткө, Excel'ге жүктөө.",
-        "Тариф төлөмү — менюда: Касса менюсунда жана ээнин программасында «Тариф төлөмү» пункту бар. Жазылуу мөөнөтү жөнүндө билдирүүнү басканда төлөм дароо ачылат.",
-        "Жаңы «Дарыкана» тармагы: Дүкөн түрүн тандаганда «Дарыкана» тармагы жеткиликтүү — дарыканаларга ылайыкталган жазуулар жана жөндөөлөр менен. Таңгактар жана блистерлер таблетканын сатуу бирдиги катары сатылат (скандоодо таңгак, блистер же таблетка тандайсыз). Товардын карточкасында — активдүү зат (МНН), формасы, дозасы, өндүрүүчү жана «рецепт боюнча» белгиси; издөө жана аналогдор — активдүү зат боюнча.",
-        "Чектин суммасы — сервердегидей: Чекти тегеректөө эми сервердегидей. Сумма дагы эле айырмаланса, касса айырманын себебин түшүндүрөт.",
-        "Касса смана жабылганын билдирет: Сервер смананы жапса (түн ортосунда, 24 сааттан кийин, ээси кол менен же кызматкер өчүрүлгөндүктөн), касса качан жана эмне үчүн жабылганын көрсөтүп, «Смананы ачуу» сунуштайт. Жөнөтүлбөгөн чектер кезекте күтөт жана жоголбойт — смана ачылары менен жөнөтүлөт. ПК уйкудан чыккандан кийин жана түн ортосунан кийин касса сманасын кайра текшерет. Ар ~90 секунд сайын кайталанма суроолор жок.",
-        "Жаңыртуу өзү орнотулат: Жаңы версия тынч учурда (чыкканда же смана жабылгандан кийин) орнотулат. Жаңыртуу бир суткадан ашык күтүп, касса 10+ мүнөт бош турса, 30 секунддук саноо жана «Кийинчерээк» баскычы (4 саатка жылдырат) чыгат. Сатуу же кабыл алуу учурунда — эч качан.",
-        "Касса эскирген версия жөнүндө эскертет: Жаңыраак версия чыкса, үстүндө жаңыртууну сунуштаган тилке чыгат. Аны жабууга болот.",
+        "«Эт бөлүмү» — Маркетплейстин жаңы модулу: «палоо үчүн», «шорпо үчүн», «шашлык үчүн» топтомдору чекке бир басуу менен учурдагы баалар боюнча өзүнчө саптар болуп түшөт; таразалаганда 100–2000 сом сумма баскычтары; каталогдун үстүндө союштардын «Өзүн актоо» тилкеси (союшка кеткен чыгымдар менен); ээсинде — «Эт» отчёту, союшту бөлүү схемасы, союштарды жабуу жана өчүрүү.",
+        "Ээсинде ЖИ-сатып алуу: Программа ар бир жеткирүүчүдөн эмнени жана канча буйрутма кылууну сунуштайт, «эмне үчүн мынча» түшүндүрөт жана буйрутманын долбоорун даярдайт. Сизсиз эч нерсе жөнөтпөйт.",
+        "Rongta таразасы: түшүнүктүү жөнөтүү: Бир ката сап эми бүт жөнөтүүнү токтотпойт — туура товарлар кетет, ал эми жыйынтык «M ичинен N жөнөтүлдү» жана кетпеген ар бир товардын себебин жазат.",
+        "Туруктуу PLU номерлери: Ар бир товардын таразада өз номери бар, башка товардын номери ээленбейт. Эски этикеткада башка товардын номери болсо, касса кайсы товарды кошууну сурайт.",
+        "Штрихкоддор кайталанбайт: Жаңы штрихкоддор бардык товарлар жана сервер боюнча текшерилет, ошондуктан башка товарлардын коддору менен дал келбейт.",
+        "Ээсинде «Негизги» меню: Негизги бөлүмдөр көрүнүп турат, калгандары «Дагы» ичинде; «Бардык меню» которгучу мурунку көрүнүштү кайтарат.",
+        "Төлөм терезеси: Сейрек төлөм ыкмалары «Дагы» ичине алынды, терезе жөнөкөйлөдү.",
     ];
 
     public static readonly string[] LatestEn =
     [
-        "Inventory (TMZ) report for the owner: The Marketplace now has an “Inventory turnover report” feature — opening balance, incoming and outgoing for each product over any period, exported to Excel.",
-        "Plan payment — in the menu: The till and owner program menus have a “Plan payment” item. Clicking the subscription-expiry message opens payment right away.",
-        "New “Pharmacy” sphere: When choosing the store type, the “Pharmacy” sphere is available — with labels and settings for pharmacies. Packs and blisters are sold as sale units of a tablet (choose pack, blister or tablet when scanning). The product card has the active substance (INN), form, dose, manufacturer and a “prescription only” flag; search and analogues work by active substance.",
-        "Receipt total — as on the server: Receipt rounding now matches the server. If the total still differs, the till explains the reason for the difference.",
-        "The till tells you when the shift is closed: If the server closed the shift (at midnight, after 24 hours, manually by the owner, or because the employee was deleted), the till shows when and why it was closed and offers “Open shift”. Unsent receipts wait in the queue and are not lost — they are sent right after the shift is opened. The till now re-checks the shift after the PC wakes from sleep and after midnight. No more repeated requests every ~90 seconds.",
-        "Updates install themselves: The new version installs at a quiet moment (on exit or after the shift is closed). If an update has been waiting for more than a day and the till is idle for 10+ minutes, a 30-second countdown appears with a “Later” button (postpones for 4 hours). Never during a sale or receiving.",
-        "The till warns about an outdated version: If a newer version is available, a banner at the top suggests updating. You can close it.",
+        "“Meat counter” — a new Marketplace module: Sets “for plov”, “for soup”, “for shashlik” go into the receipt with one tap as separate lines at current prices; amount buttons 100–2000 som when weighing; a carcass “Payback” bar above the catalog (including carcass expenses); for the owner — the “Meat” report, a carcass cutting diagram, closing and deleting carcasses.",
+        "AI purchasing for the owner: The program suggests what and how much to order from each supplier, explains “why this much” and prepares a draft order. Nothing is sent without you.",
+        "Rongta scales: clear sending: One bad line no longer stops the whole upload — good products are sent, and the result says “Sent N of M” with the reason for each product that was not sent.",
+        "Permanent PLU numbers: Every product keeps its own number on the scale, another product's number is never taken. If an old label has another product's number, the till asks which product to add.",
+        "Barcodes without duplicates: New barcodes are checked against all products and on the server, so they never match other products' codes.",
+        "“Main” menu for the owner: The main sections are in view, the rest are under “More”; the “Full menu” switch brings back the old view.",
+        "Payment window: Rare payment methods moved under “More”, the window is simpler.",
     ];
 
     public static readonly string[] LatestTr =
     [
-        "Sahip için stok (TMZ) raporu: Marketplace'te «Stok hareket raporu (ТМЗ)» özelliği eklendi — her ürünün devir, giriş ve çıkışı istediğiniz dönem için, Excel'e aktarım.",
-        "Tarife ödemesi — menüde: Kasa ve sahip programı menüsünde «Tarife ödemesi» öğesi var. Abonelik süresi mesajına tıklamak doğrudan ödemeyi açar.",
-        "Yeni «Eczane» sektörü: Mağaza türü seçilirken «Eczane» sektörü kullanılabilir — eczanelere uygun etiketler ve ayarlarla. Paket ve blisterler tabletin satış birimi olarak satılır (taramada paket, blister veya tablet seçilir). Ürün kartında etken madde (INN), form, doz, üretici ve «reçeteli» işareti bulunur; arama ve benzer ürünler etken maddeye göre yapılır.",
-        "Fiş tutarı — sunucudaki gibi: Fiş yuvarlaması artık sunucuyla aynı. Tutar yine de farklıysa kasa farkın nedenini açıklar.",
-        "Kasa vardiyanın kapandığını bildirir: Sunucu vardiyayı kapattıysa (gece yarısı, 24 saat sonra, sahip elle veya çalışan silindiği için), kasa vardiyanın ne zaman ve neden kapandığını gösterir ve «Vardiya aç» önerir. Gönderilmemiş fişler kuyrukta bekler, kaybolmaz — vardiya açılır açılmaz gönderilir. Kasa, bilgisayar uykudan çıktıktan ve gece yarısından sonra vardiyayı yeniden kontrol eder. Yaklaşık her 90 saniyede bir tekrarlanan istekler artık yok.",
-        "Güncelleme kendiliğinden kurulur: Yeni sürüm sessiz bir anda (çıkışta veya vardiya kapandıktan sonra) kurulur. Güncelleme bir günden uzun beklerse ve kasa 10+ dakika boştaysa, «Sonra» düğmeli 30 saniyelik geri sayım çıkar (4 saat erteler). Satış veya mal kabul sırasında asla.",
-        "Kasa eski sürümü bildirir: Daha yeni bir sürüm varsa, üstte güncellemeyi öneren bir şerit çıkar. Kapatılabilir.",
+        "«Et reyonu» — yeni Marketplace modülü: «pilav için», «çorba için», «şaşlık için» setleri tek dokunuşla güncel fiyatlarla ayrı satırlar olarak fişe eklenir; tartımda 100–2000 som tutar düğmeleri; kataloğun üstünde karkas «Geri dönüş» şeridi (karkas giderleriyle); sahip için — «Et» raporu, karkas parçalama şeması, karkas kapatma ve silme.",
+        "Sahip için yapay zekâ ile satın alma: Program her tedarikçiden neyin ve ne kadar sipariş edileceğini önerir, «neden bu kadar» açıklar ve sipariş taslağı hazırlar. Sizsiz hiçbir şey göndermez.",
+        "Rongta teraziler: anlaşılır gönderim: Tek hatalı satır artık tüm gönderimi durdurmaz — sorunsuz ürünler gider, sonuç «M ürünün N tanesi gönderildi» ve gönderilmeyen her ürünün nedenini yazar.",
+        "Kalıcı PLU numaraları: Her ürünün terazide kendi numarası vardır, başka ürünün numarası alınmaz. Eski etikette başka ürünün numarası varsa kasa hangi ürünün ekleneceğini sorar.",
+        "Tekrarsız barkodlar: Yeni barkodlar tüm ürünlere ve sunucuya göre kontrol edilir, bu yüzden başka ürünlerin kodlarıyla çakışmaz.",
+        "Sahip için «Ana» menü: Ana bölümler görünür, diğerleri «Daha fazla» altında; «Tüm menü» anahtarı eski görünümü geri getirir.",
+        "Ödeme penceresi: Nadir ödeme yöntemleri «Daha fazla» altına taşındı, pencere sadeleşti.",
     ];
 
     public static readonly string[] LatestUz =
     [
-        "Egasi uchun TMZ bo'yicha hisobot: Marketpleysda «TMZ bo'yicha hisobot» (aylanma qaydnoma) funksiyasi paydo bo'ldi — har bir tovarning qoldig'i, kirimi va chiqimi istalgan davr uchun, Excel'ga yuklash.",
-        "Tarif to'lovi — menyuda: Kassa va egasi dasturi menyusida «Tarif to'lovi» bandi bor. Obuna muddati haqidagi xabarni bossangiz, to'lov darhol ochiladi.",
-        "Yangi «Dorixona» sohasi: Do'kon turini tanlashda «Dorixona» sohasi mavjud — dorixonalarga mos yozuvlar va sozlamalar bilan. Qadoq va blisterlar tabletkaning sotuv birligi sifatida sotiladi (skanerlashda qadoq, blister yoki tabletkani tanlaysiz). Tovar kartochkasida — faol modda (INN), shakli, dozasi, ishlab chiqaruvchi va «retsept bo'yicha» belgisi; qidiruv va analoglar faol modda bo'yicha.",
-        "Chek summasi — serverdagidek: Chekni yaxlitlash endi serverdagidek. Summa baribir farq qilsa, kassa farq sababini tushuntiradi.",
-        "Kassa smena yopilganini xabar qiladi: Server smenani yopsa (yarim tunda, 24 soatdan keyin, egasi qo'lda yoki xodim o'chirilgani sababli), kassa qachon va nima uchun yopilganini ko'rsatadi va «Smenani ochish»ni taklif qiladi. Yuborilmagan cheklar navbatda kutadi va yo'qolmaydi — smena ochilishi bilanoq yuboriladi. Kassa kompyuter uyqudan chiqqandan keyin va yarim tundan keyin smenani qayta tekshiradi. Har ~90 soniyada takroriy so'rovlar endi yo'q.",
-        "Yangilanish o'zi o'rnatiladi: Yangi versiya tinch vaqtda (chiqishda yoki smena yopilgandan keyin) o'rnatiladi. Yangilanish bir kundan ko'p kutsa va kassa 10+ daqiqa bo'sh tursa, «Keyinroq» tugmali 30 soniyalik sanoq chiqadi (4 soatga kechiktiradi). Sotuv yoki qabul paytida — hech qachon.",
-        "Kassa eskirgan versiya haqida ogohlantiradi: Yangiroq versiya bor bo'lsa, tepada yangilashni taklif qiluvchi lenta chiqadi. Uni yopish mumkin.",
+        "«Go'sht bo'limi» — Marketpleysning yangi moduli: «palov uchun», «sho'rva uchun», «shashlik uchun» to'plamlari chekka bir bosishda joriy narxlar bo'yicha alohida qatorlar bo'lib tushadi; tortishda 100–2000 som summa tugmalari; katalog ustida tushalarning «Qoplanish» chizig'i (tushaga ketgan xarajatlar bilan); egasida — «Go'sht» hisoboti, tushani bo'lish sxemasi, tushalarni yopish va o'chirish.",
+        "Egasida sun'iy intellekt bilan xarid: Dastur har bir yetkazib beruvchidan nimani va qancha buyurtma qilishni taklif qiladi, «nega shuncha» tushuntiradi va buyurtma qoralamasini tayyorlaydi. Sizsiz hech narsa yubormaydi.",
+        "Rongta tarozilari: tushunarli yuborish: Bitta xato qator endi butun yuborishni to'xtatmaydi — to'g'ri tovarlar ketadi, natija esa «M tadan N tasi yuborildi» va yuborilmagan har bir tovar sababini yozadi.",
+        "Doimiy PLU raqamlari: Har bir tovarning tarozida o'z raqami bor, boshqa tovarning raqami egallanmaydi. Eski yorliqda boshqa tovar raqami bo'lsa, kassa qaysi tovarni qo'shishni so'raydi.",
+        "Takrorlanmaydigan shtrix-kodlar: Yangi shtrix-kodlar barcha tovarlar va server bo'yicha tekshiriladi, shuning uchun boshqa tovarlar kodlari bilan mos kelmaydi.",
+        "Egasida «Asosiy» menyu: Asosiy bo'limlar ko'rinib turadi, qolganlari «Yana» ichida; «Butun menyu» almashtirgichi oldingi ko'rinishni qaytaradi.",
+        "To'lov oynasi: Kam ishlatiladigan to'lov usullari «Yana» ichiga olindi, oyna soddalashdi.",
     ];
 
     // 2026-10-05, владелец: «описание андройд выводи на андройд … не смешивай описание». На Android окно

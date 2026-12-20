@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -40,7 +41,7 @@ public sealed class ManagerPinDialog : Window
         SectionCards.AsModal(this, 440);
 
         var panel = new StackPanel { Spacing = 8 };
-        var hint = new TextBlock
+        var hint = new ThemedText("NurFontCaption")
         {
             // 2026-11-11: коротко — окно должно помещаться на 1024×600 без прокрутки
             Text = T("PIN владельца или администратора (не пароль). Только для этого действия.",
@@ -48,7 +49,7 @@ public sealed class ManagerPinDialog : Window
                 "Owner or administrator PIN (not the password). For this action only.",
                 "Sahip veya yönetici PIN'i (şifre değil). Yalnızca bu işlem için.",
                 "Egasi yoki administrator PIN kodi (parol emas). Faqat shu amal uchun."),
-            FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            TextWrapping = TextWrapping.Wrap,
         };
         hint.Bind(TextBlock.ForegroundProperty, hint.GetResourceObservable("BrushTextSoft"));
         panel.Children.Add(hint);

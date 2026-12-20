@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Models;
 using NurMarketKassa.Services;
 
@@ -18,7 +19,7 @@ public sealed class ReceivingLandedCostDialog : Window
     private readonly RadioButton _byAmount;
     private readonly RadioButton _byQty;
     private readonly StackPanel _rows = new() { Spacing = 2 };
-    private readonly TextBlock _note = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _note = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
     private readonly Button _apply;
     private List<LandedPreviewRow> _preview = new();
 

@@ -44,6 +44,12 @@ public sealed class AdvisorToolHost
 
     public bool ActionsEnabled { get; init; }
 
+    /// <summary>2026-12-18 (ТЗ «ИИ-контроль кассы», п. 3.3): подключён ли модуль «ИИ-контроль кассы» — только тогда советнику объявляются <c>get_cashier_deviations</c> и <c>get_fraud_events</c>.</summary>
+    public Func<bool> CashControlOn { get; init; } = () => AiCashControlFeature.IsAvailable;
+
+    /// <summary>2026-12-18: данные контроля кассы этого ПК (журнал событий, счётчик чеков, отметки «проверено»). По умолчанию — настоящие файлы; в тестах — подставные.</summary>
+    public Func<CashControlSnapshot> CashControlData { get; init; } = () => NurMarketKassa.Services.CashControlData.Load(AntiFraudSettingsStore.Current.Fraud);
+
     /// <summary>2026-12-04, причина: пока советник ходит по разделам, на экране были только три общих этапа. Короткая строка «Смотрю «Склад»…» перед каждым обращением.</summary>
     public Action<string>? Progress { get; init; }
 
@@ -78,6 +84,9 @@ public sealed class AdvisorToolDispatcher
 
     /// <summary>«Действия с подтверждением» — отдельный список, по умолчанию не объявляются (<see cref="AdvisorToolHost.ActionsEnabled"/>).</summary>
     public static readonly IReadOnlyList<string> ConfirmTools = new[] { PrepareDraft };
+
+    /// <summary>2026-12-18: инструменты модуля «ИИ-контроль кассы» (только чтение, цифры из журнала, без данных покупателей): отклонения кассиров от нормы и события. Объявляются, только когда модуль подключён.</summary>
+    public static readonly IReadOnlyList<string> CashControlTools = new[] { CashControlAdvisor.DeviationsTool, CashControlAdvisor.EventsTool };
 
     private static readonly string[] WritePrefixes =
     {
@@ -232,6 +241,15 @@ public sealed class AdvisorToolDispatcher
                 }, "section"),
             Fn(WhatsNewTool, "Что нового и какие функции есть: новые функции Маркетплейса и разделы программы."),
         };
+        if (Safe(() => _host.CashControlOn()) && Safe(() => _host.HasPermission(PosPermissions.ViewSettings)))
+        {
+            var periods = new[] { "today", "yesterday", "week", "month", "last30" };
+            list.Add(Fn(CashControlAdvisor.DeviationsTool, "Отклонения кассиров от их нормы за период (светофор: green / attention / check): сколько удалений, возвратов, скидок, ручных цен, открытий ящика, отмен после оплаты, "
+                                                           + "во сколько раз больше обычного для кассира. Вызывай на вопросы «кто из кассиров ведёт себя необычно», «что с кассирами». Говори «необычно», «проверьте», не обвиняй.",
+                new JsonObject { ["period"] = Str("период", periods) }));
+            list.Add(Fn(CashControlAdvisor.EventsTool, "Подозрительные события кассы (удаление после пробития, возврат, скидка, ручная цена, недостача и др.) с суммами и номерами чеков, до 30 штук. Фильтры — по кассиру, виду и периоду.",
+                new JsonObject { ["cashier"] = Str("имя кассира (часть имени)"), ["kind"] = Str("вид события, например removal, return, discount, shortage, void_after_pay"), ["period"] = Str("период", periods) }));
+        }
         if (_host.ActionsEnabled && _host.Draft is not null && _host.Confirm is not null)
             list.Add(Fn(PrepareDraft, "Подготовить ЧЕРНОВИК (ничего не проводится): kind=promo — черновик акции, kind=supplier_order — черновик заказа поставщику. "
                                       + "Программа сначала спросит владельца «Выполнить?».",
@@ -277,7 +295,7 @@ public sealed class AdvisorToolDispatcher
             Log($"Нур-советник: инструмент {name} — лимит {MaxCallsPerAnswer} вызовов на ответ.", "INFO");
             return $"ЛИМИТ: в одном ответе не больше {MaxCallsPerAnswer} обращений к программе. Ответь по уже полученным данным.";
         }
-        if (!ReadTools.Contains(name) && !(ConfirmTools.Contains(name) && _host.ActionsEnabled))
+        if (!ReadTools.Contains(name) && !(ConfirmTools.Contains(name) && _host.ActionsEnabled) && !(CashControlTools.Contains(name) && Safe(() => _host.CashControlOn())))
         {
             Log($"Нур-советник: отказ инструменту «{Trim(name)}» (не чтение).", "INFO");
             return LooksLikeWrite(name) || ConfirmTools.Contains(name) ? WriteRefusal : "НЕТ ТАКОГО ИНСТРУМЕНТА. " + WriteRefusal;
@@ -416,6 +434,22 @@ public sealed class AdvisorToolDispatcher
             {
                 MarkUsed(Tr.T("Что нового", "Эмне жаңы", "What's new", "Yenilikler", "Nima yangi"));
                 return AdvisorRedactor.Compact(_host.WhatsNew?.Invoke() ?? new JsonObject { ["note"] = "списка новых функций нет" }, PurchaseVisible, MaxResultChars);
+            }
+            case CashControlAdvisor.DeviationsTool:
+            case CashControlAdvisor.EventsTool:
+            {
+                area("cash_control");
+                var label0 = Tr.T("Контроль кассы", "Кассаны көзөмөлдөө", "Till control", "Kasa kontrolü", "Kassa nazorati");
+                if (!Safe(() => _host.HasPermission(PosPermissions.ViewSettings)))
+                    return $"НЕТ ПРАВА: у пользователя нет доступа «{RightName(PosPermissions.ViewSettings)}» — контроль кассы виден только владельцу и администратору.";
+                var (from, to, label) = AdvisorPeriod.Parse(Arg(args, "period") is { Length: > 0 } pr ? pr : "week", null, null, _host.Today());
+                Report(Tr.T("Смотрю контроль кассы…", "Кассаны көзөмөлдөөнү карап жатам…", "Looking at till control…", "Kasa kontrolüne bakılıyor…", "Kassa nazoratini ko'ryapman…"));
+                var snapshot = await Task.Run(() => _host.CashControlData(), ct).ConfigureAwait(false);
+                MarkUsed(label0 + " · " + label);
+                var payload = name == CashControlAdvisor.DeviationsTool
+                    ? CashControlAdvisor.Deviations(snapshot, from, to, label)
+                    : CashControlAdvisor.Events(snapshot, from, to, label, Arg(args, "cashier"), Arg(args, "kind"));
+                return AdvisorRedactor.Compact(payload, PurchaseVisible, MaxResultChars);
             }
             case PrepareDraft:
             {

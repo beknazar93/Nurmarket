@@ -9,6 +9,12 @@ public interface IUserPrompts
     /// Реализация по умолчанию (для заглушек и тестовых подсказок) — обычный <see cref="ConfirmAsync(string)"/>.</summary>
     Task<bool> ConfirmAsync(string message, string? confirmText, string? cancelText = null, bool danger = false) =>
         ConfirmAsync(message);
+    /// <summary>2026-12-20 (фото с кассы клиента: окно «PLU 26 раньше был у …» с одной кнопкой «Добавить» добавляло НОВЫЙ товар): выбор из двух действий и «Отмена».
+    /// 0 — <paramref name="firstText"/>, 1 — <paramref name="secondText"/>, -1 — «Отмена» (Esc, ✕, Enter — тоже «Отмена»: ничего не добавляется по ошибке).
+    /// Реализация по умолчанию (заглушки, тестовые подсказки) — обычный вопрос с первой кнопкой: «да» = 0, «нет» = -1.</summary>
+    async Task<int> ChooseAsync(string message, string firstText, string secondText, string? cancelText = null) =>
+        await ConfirmAsync(message, firstText, cancelText).ConfigureAwait(true) ? 0 : -1;
+
     void ShowToast(string message, bool isWarning = false);
     void ShowWarning(string message);
 

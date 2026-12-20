@@ -63,6 +63,18 @@ public sealed class CartLineItemVm : ViewModelBase
     public string HaggleText => Tr.T("Торг", "Соодалашуу", "Haggle", "Pazarlık", "Savdolashuv");
     public string HaggleTooltip => Tr.T("Торг: округлить вниз или договориться о сумме", "Соодалашуу: төмөн тегеректөө же сумманы макулдашуу", "Haggle: round down or agree on a sum", "Pazarlık: aşağı yuvarla veya tutarda anlaş", "Savdolashuv: pastga yaxlitlash yoki summani kelishish");
 
+    /// <summary>2026-12-19 (модуль «Учёт мяса по тушам», ответ Умара 18–19.12): кнопка «Туша…» на строке — выбрать, с какой туши списать (по умолчанию — FIFO, сервер сам).
+    /// Видна, если модуль включён и у товара есть открытые туши; CarcassId — выбранная туша (null — «Авто (FIFO)»), CarcassNumber — её номер для кнопки.</summary>
+    public ICommand? CarcassCommand { get; init; }
+    public bool CanPickCarcass { get; init; }
+    public string? CarcassId { get; init; }
+    public string? CarcassNumber { get; init; }
+    public string CarcassButtonText => string.IsNullOrWhiteSpace(CarcassId)
+        ? Tr.T("Туша…", "Союш…", "Carcass…", "Karkas…", "Tusha…")
+        : Tr.T($"Туша №{CarcassNumber ?? CarcassId}", $"Союш №{CarcassNumber ?? CarcassId}", $"Carcass No. {CarcassNumber ?? CarcassId}", $"Karkas no. {CarcassNumber ?? CarcassId}", $"Tusha №{CarcassNumber ?? CarcassId}");
+    public string CarcassTooltip => Tr.T("Выбрать тушу, с которой списать товар (по умолчанию — самая старая, FIFO)", "Товар кайсы союштан чыгарылаарын тандоо (демейки — эң эски, FIFO)",
+        "Choose the carcass to write the goods off from (default — the oldest, FIFO)", "Ürünün hangi karkastan düşeceğini seçin (varsayılan — en eski, FIFO)", "Tovar qaysi tushadan chiqarilishini tanlang (odatda — eng eskisi, FIFO)");
+
     /// <summary>2026-11-21 («Базар», модуль «Цена по количеству»): «Опт от 10 — 450» — по какой ступени стоит цена строки; пусто — обычная цена.</summary>
     public string PriceNote { get; init; } = "";
 

@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NurMarketKassa.AvaloniaHost.Views.Settings.MonitorSettingsView"
              x:CompileBindings="False">
@@ -30,7 +30,7 @@
         <StackPanel Classes="SettingsCardList" MaxWidth="{DynamicResource SettingsPageMaxWidth}" HorizontalAlignment="Stretch">
           <Border Classes="SettingsHeaderCard">
             <Grid ColumnDefinitions="56,*">
-              <Border Width="42" Height="42" CornerRadius="10" HorizontalAlignment="Left" Background="{DynamicResource BrushWarningSoft}">
+              <Border Width="42" Height="42" CornerRadius="{DynamicResource NurRadiusControl}" HorizontalAlignment="Left" Background="{DynamicResource BrushWarningSoft}">
                 <Path Width="24" Height="24" Stretch="Uniform" Fill="Transparent"
                       Stroke="{DynamicResource BrushWarning}" StrokeThickness="1.6" StrokeLineCap="Round"
                       Data="M3,4 H21 V16 H3 Z M8,20 H16 M12,16 V20 M17,7 H19 V11"
@@ -106,14 +106,14 @@
               <Grid ColumnDefinitions="*,*">
                 <RadioButton Classes="LayoutOption" IsChecked="{Binding IsCardLayoutSelected}">
                   <StackPanel Spacing="5">
-                    <TextBlock Text="{DynamicResource monitorSettings.cardMode}" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource monitorSettings.cardMode}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold"/>
                     <TextBlock Text="{DynamicResource posSettings.monitor.cardLayoutDesc}"
                                Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                   </StackPanel>
                 </RadioButton>
                 <RadioButton Grid.Column="1" Classes="LayoutOption" IsChecked="{Binding IsTableLayoutSelected}">
                   <StackPanel Spacing="5">
-                    <TextBlock Text="{DynamicResource monitorSettings.tableMode}" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource monitorSettings.tableMode}" FontSize="{DynamicResource NurFontSubtitle}" FontWeight="SemiBold"/>
                     <TextBlock Text="{DynamicResource posSettings.monitor.tableLayoutDesc}"
                                Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                   </StackPanel>
@@ -157,7 +157,7 @@
               </Grid>
 
               <TextBlock Classes="FieldLabel" Text="{DynamicResource posSettings.monitor.livePreview}"/>
-              <Border Height="190" CornerRadius="12" Padding="14"
+              <Border Height="190" CornerRadius="{DynamicResource NurRadiusCard}" Padding="14"
                       Background="{Binding Settings.BackgroundColor}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                 <Grid RowDefinitions="Auto,*,Auto">
                   <Grid ColumnDefinitions="*,Auto">
@@ -166,14 +166,14 @@
                   </Grid>
                   <Grid Grid.Row="1" Margin="0,10">
                     <Grid ColumnDefinitions="*,*" IsVisible="{Binding IsCardLayoutSelected}">
-                      <Border Background="{DynamicResource BrushPanel}" CornerRadius="8" Padding="10" Margin="0,0,5,0">
+                      <Border Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10" Margin="0,0,5,0">
                         <StackPanel>
                           <TextBlock Text="{DynamicResource posSettings.monitor.sampleCoffee}" FontWeight="SemiBold"/>
                           <TextBlock Text="{DynamicResource loc.settings.monitor.sampleQty2}" Foreground="{DynamicResource BrushTextSoft}"/>
                           <TextBlock Text="{DynamicResource loc.settings.monitor.sampleSum320}" Foreground="{Binding Settings.AccentColor}"/>
                         </StackPanel>
                       </Border>
-                      <Border Grid.Column="1" Background="{DynamicResource BrushPanel}" CornerRadius="8" Padding="10" Margin="5,0,0,0">
+                      <Border Grid.Column="1" Background="{DynamicResource BrushPanel}" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10" Margin="5,0,0,0">
                         <StackPanel>
                           <TextBlock Text="{DynamicResource posSettings.monitor.sampleMilk}" FontWeight="SemiBold"/>
                           <TextBlock Text="{DynamicResource loc.settings.monitor.sampleQty1}" Foreground="{DynamicResource BrushTextSoft}"/>
@@ -347,7 +347,7 @@
             </Panel>
           </Button>
           <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" VerticalAlignment="Center" Margin="12,0"
-                     Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" FontSize="12.5"/>
+                     Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" FontSize="{DynamicResource NurFontCaption}"/>
           <Button Grid.Column="2" Classes="btn-primary" Height="42" MinWidth="140" Padding="22,0" Content="{DynamicResource common.save}" Click="Save_Click"/>
         </Grid>
       </Border>

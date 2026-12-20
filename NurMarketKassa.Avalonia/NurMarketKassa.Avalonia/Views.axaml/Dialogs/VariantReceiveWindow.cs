@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -48,7 +49,7 @@ public sealed class VariantReceiveWindow : Window
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         for (var c = 0; c < sizes.Count; c++)
         {
-            var h = new TextBlock { Text = sizes[c].Length == 0 ? "—" : sizes[c], FontWeight = FontWeight.Bold, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4, 0, 4, 6) };
+            var h = new ThemedText("NurFontBody") { Text = sizes[c].Length == 0 ? "—" : sizes[c], FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4, 0, 4, 6) };
             Use(h, TextBlock.ForegroundProperty, "BrushText");
             Grid.SetColumn(h, c + 1);
             grid.Children.Add(h);
@@ -56,7 +57,7 @@ public sealed class VariantReceiveWindow : Window
         for (var r = 0; r < colors.Count; r++)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var name = new TextBlock { Text = colors[r].Length == 0 ? "—" : colors[r], FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis };
+            var name = new ThemedText("NurFontBody") { Text = colors[r].Length == 0 ? "—" : colors[r], FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis };
             Use(name, TextBlock.ForegroundProperty, "BrushText");
             Grid.SetRow(name, r + 1);
             grid.Children.Add(name);
@@ -139,7 +140,7 @@ public sealed class VariantReceiveWindow : Window
 
     private TextBlock Soft(string text, bool center = false)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = center ? VerticalAlignment.Center : VerticalAlignment.Top, MaxWidth = 900 };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = center ? VerticalAlignment.Center : VerticalAlignment.Top, MaxWidth = 900 };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Contracts;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -22,7 +23,7 @@ public sealed class PhoneRequestBanner : Border
     private static readonly TimeSpan FirstCheck = TimeSpan.FromSeconds(6);
     private static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(10);
 
-    private readonly TextBlock _title = new() { FontWeight = FontWeight.Bold, FontSize = 14, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _title = new ThemedText("NurFontBody") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _message = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private IReadOnlyList<PhoneRequestNotices.Notice> _notices = Array.Empty<PhoneRequestNotices.Notice>();

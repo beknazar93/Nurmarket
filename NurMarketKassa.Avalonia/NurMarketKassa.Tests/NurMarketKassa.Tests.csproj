@@ -63,6 +63,8 @@
     <ProjectReference Include="..\NurMarketKassa.Infrastructure\NurMarketKassa.Infrastructure.csproj" />
     <ProjectReference Include="..\NurMarketKassa.ViewModels\NurMarketKassa.ViewModels.csproj" />
     <ProjectReference Include="..\NurMarketKassa.Ui.Shared\NurMarketKassa.Ui.Shared.csproj" />
+    <!-- 2026-12-19: связь с весами Rongta от Умара — её тесты (RongtaScales\*) и проверка «на весах ничего не стирается». Редактор (экран) тестируется в NurMarketKassa.UiTests. -->
+    <ProjectReference Include="..\Rongta.Scales\Rongta.Scales.csproj" />
   </ItemGroup>
 
 </Project>

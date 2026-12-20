@@ -7,48 +7,47 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 
 /// <summary>2026-11-13 (Л-13 «Отчёты владельца»): чеки периода из списка продаж сервера NurCRM (все кассы компании) в виде <see cref="OwnerReportsMath.SaleFact"/> —
 /// для отчётов «По кассирам» и «По часам и дням недели». Поля — те же, что читают «История чеков» и утренний отчёт (status, discount_total, имя кассира,
-/// время продажи); новых полей не выдумываем. Страницы по 200, не больше <see cref="MaxPages"/> страниц — упёрлись в предел, отчёт помечается «неполный».
+/// время продажи); новых полей не выдумываем. Страницы по 200, не больше <see cref="MaxPages"/> страниц (читаются по 3 сразу, результат — в памяти 10 минут) — упёрлись в предел, отчёт помечается «показаны первые N чеков».
 /// Ошибки по кассирам — журнал «Удалено из чека» этого ПК (CartRemovalLogStore): сервера для него в NurCRM нет.</summary>
 public static class OwnerSalesReportData
 {
     private const int PageSize = 200;
     public const int MaxPages = 60;
 
-    /// <summary>Чеки периода (оба дня включительно). Truncated — список оборван пределом страниц. Бросает ошибку сервера как есть
-    /// (окно покажет «Не удалось / Повторить»).</summary>
-    public static async Task<(IReadOnlyList<OwnerReportsMath.SaleFact> Sales, bool Truncated)> LoadAsync(DateTime from, DateTime to, CancellationToken ct)
+    /// <summary>2026-12-19 (аудит 19.12): готовые чеки периода по компании — в памяти на 10 минут (смена вкладки, сравнения и повторное открытие не ходят на сервер заново).</summary>
+    private static readonly ReportCache<(IReadOnlyList<OwnerReportsMath.SaleFact> Sales, bool Truncated)> Cache = new(TimeSpan.FromMinutes(10));
+
+    /// <summary>Чеки периода (оба дня включительно). Truncated — список оборван пределом страниц (окно пишет «показаны первые N чеков»). Бросает ошибку сервера как есть
+    /// (окно покажет «Не удалось / Повторить»). <paramref name="fresh"/> — не брать из памяти (кнопки «Обновить» / «Повторить»).
+    /// 2026-12-19: страницы читаются по 3 сразу (<see cref="SalesListPager"/>), а не по одной.</summary>
+    public static async Task<(IReadOnlyList<OwnerReportsMath.SaleFact> Sales, bool Truncated)> LoadAsync(DateTime from, DateTime to, CancellationToken ct, bool fresh = false)
     {
         var fromDay = from.Date;
         var toExclusive = to.Date.AddDays(1);
+        var key = $"{CompanyInfoService.LastCompany?.Id}|{fromDay:yyyyMMdd}|{to.Date:yyyyMMdd}";
+        if (!fresh && Cache.TryGet(key, out var cached))
+            return cached;
+        var loaded = await SalesListPager.LoadAsync(
+            async (page, token) => await App.SalesApi.PosSalesListAsync(page, PageSize, null, token, dateFrom: fromDay, dateToExclusive: toExclusive).ConfigureAwait(false),
+            PageSize, MaxPages, ct).ConfigureAwait(false);
+        if (loaded.Truncated)
+            PosLogger.Log($"Отчёты владельца: чеков за {fromDay:dd.MM}–{to:dd.MM} больше {MaxPages * PageSize} — отчёт неполный.", "WARNING");
+        var result = Facts(loaded.Rows, fromDay, toExclusive);
+        (IReadOnlyList<OwnerReportsMath.SaleFact> Sales, bool Truncated) value = (result, loaded.Truncated);
+        Cache.Set(key, value);
+        return value;
+    }
+
+    /// <summary>Строки списка (уже без повторов) → чеки периода; черновики и чеки вне периода пропускаются.</summary>
+    internal static List<OwnerReportsMath.SaleFact> Facts(IEnumerable<JsonElement> rows, DateTime fromDay, DateTime toExclusive)
+    {
         var result = new List<OwnerReportsMath.SaleFact>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var truncated = false;
-        for (var page = 1; ; page++)
+        foreach (var row in rows)
         {
-            if (page > MaxPages)
-            {
-                truncated = true;
-                PosLogger.Log($"Отчёты владельца: чеков за {fromDay:dd.MM}–{to:dd.MM} больше {MaxPages * PageSize} — отчёт неполный.", "WARNING");
-                break;
-            }
-            ct.ThrowIfCancellationRequested();
-            var items = await App.SalesApi.PosSalesListAsync(page, PageSize, null, ct, dateFrom: fromDay, dateToExclusive: toExclusive).ConfigureAwait(false);
-            if (items.Count == 0)
-                break;
-            var added = 0;
-            foreach (var row in items)
-            {
-                var id = PosSaleRowFormatter.TrySaleId(row) ?? "";
-                if (id.Length == 0 || !seen.Add(id))
-                    continue;
-                added++;
-                if (TryFact(row, fromDay, toExclusive) is { } fact)
-                    result.Add(fact);
-            }
-            if (added == 0 || items.Count < PageSize)
-                break;
+            if (TryFact(row, fromDay, toExclusive) is { } fact)
+                result.Add(fact);
         }
-        return (result, truncated);
+        return result;
     }
 
     /// <summary>Строка списка → чек. Черновики («new») и чеки вне периода пропускаются.</summary>

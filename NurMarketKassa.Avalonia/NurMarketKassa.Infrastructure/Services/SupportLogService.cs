@@ -141,7 +141,8 @@ public static class SupportLogService
     }
 
     /// <summary>Текст ответа, когда файл настроек бота не найден (по нему окно обращения отличает «не подключено» от сбоя связи).</summary>
-    public const string NotConfiguredMessage = "Бот поддержки ещё не подключён.";
+    // 2026-12-18: было const на русском — на 5 языков (аудит 18.12); сравнение «не подключено / сбой связи» идёт с тем же свойством, поэтому языка не боится.
+    public static string NotConfiguredMessage => Tr.T("Бот поддержки ещё не подключён.", "Колдоо боту азырынча туташкан эмес.", "The support bot isn't connected yet.", "Destek botu henüz bağlı değil.", "Yordam boti hali ulanmagan.");
 
     private static async Task<string?> PostZipAsync(Config config, byte[] zip, string caption, string filePrefix, CancellationToken ct)
     {

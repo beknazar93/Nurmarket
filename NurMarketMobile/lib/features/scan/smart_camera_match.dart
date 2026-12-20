@@ -1,0 +1,392 @@
+// 2026-12-19 (аудит 19.12, оптимизация): эталоны, сверка кадра, обучение камеры, панель продажи. Вынесено из smart_camera.dart без изменения кода (part of — общая область имён).
+part of 'smart_camera.dart';
+
+/// 2026-10-22, владелец: «умная камера после сканера очень долго думает». Эталоны в памяти телефона: обученные снимки
+/// читались с диска, а фото товаров из NurCRM скачивались заново при каждом скане — по одному, до 8 загрузок подряд.
+class RefCache {
+  static final _local = <String, Future<List<Uint8List>>>{};
+  static final _remote = <String, Future<List<Uint8List>>>{};
+
+  static Future<Set<String>> trained(AppDatabase db) => ProductRefs.trainedIds(db);
+
+  static Future<List<Uint8List>> local(AppDatabase db, String productId) => _local[productId] ??= ProductRefs.load(db, productId);
+
+  /// 2026-10-22 (аудит У-8): эталоны с других телефонов — фото товара в NurCRM (снимки обучения уходят туда же
+  /// дополнительными фото, см. [shareTeachShots]); до 3 фото, ждём не дольше 5 с; неудачное не запоминаем.
+  static Future<List<Uint8List>> remote(ApiClient api, Product p) =>
+      (_remote[p.id] ??= _loadRemote(api, p)).timeout(const Duration(seconds: 5), onTimeout: () => const <Uint8List>[]);
+
+  static Future<List<Uint8List>> _loadRemote(ApiClient api, Product p) async {
+    final urls = <String>[];
+    try {
+      final data = await api.get('api/main/products/${p.id}/', timeout: const Duration(seconds: 3));
+      if (data is Map) urls.addAll(imageUrls(data.cast<String, dynamic>()));
+    } catch (_) {
+      // нет связи — хотя бы главное фото
+    }
+    if (urls.isEmpty && p.imageUrl != null) urls.add(p.imageUrl!);
+    final imgs = await Future.wait(urls.take(ProductRefs.maxPerProduct).map(ProductRefs.fromUrl));
+    final out = [for (final i in imgs) ?i];
+    if (out.isEmpty) _remote.remove(p.id);
+    return out;
+  }
+
+  /// Адреса всех фото товара из ответа NurCRM (images: строки или объекты с адресом), главное — первым.
+  static List<String> imageUrls(Map<String, dynamic> p) {
+    final out = <String>[];
+    void add(Object? v) {
+      if (v is Map) {
+        for (final k in const ['url', 'image', 'src', 'file']) {
+          if (v[k] is String) return add(v[k]);
+        }
+        return;
+      }
+      if (v is! String || v.trim().isEmpty) return;
+      var u = v.trim();
+      if (u.startsWith('//')) {
+        u = 'https:$u';
+      } else if (!u.startsWith('http')) {
+        u = '${ApiClient.defaultBaseUrl}/${u.replaceFirst(RegExp(r'^/+'), '')}';
+      }
+      if (!out.contains(u)) out.add(u);
+    }
+
+    for (final k in const ['primary_image_url', 'image_url', 'image']) {
+      add(p[k]);
+    }
+    for (final k in const ['images', 'photos', 'gallery']) {
+      if (p[k] is List) {
+        for (final it in (p[k] as List).take(8)) {
+          add(it);
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Товар обучен заново — старые снимки из памяти убрать.
+  static void forget(String productId) => _local.remove(productId);
+
+  /// Пока кассир наводит камеру — обученные эталоны в память.
+  static Future<void> warm(AppDatabase db) async {
+    try {
+      final ids = (await trained(db)).take(8);
+      await Future.wait(ids.map((id) => local(db, id)));
+    } catch (_) {}
+  }
+}
+
+/// Кадр против эталонов: обученные на этом телефоне товары (до 3 снимков) и, для найденных первым шагом, фото из NurCRM.
+/// 2026-10-22 (аудит У-4): не больше 6 товаров и 2,5 МБ снимков на запрос (было до 8 × 5 PNG, 6–12 МБ) — успевает на
+/// мобильной сети. 2026-10-22: эталоны грузятся одновременно и из памяти;
+/// [withTrained] / [withUrl] — только обученные (сверка сразу, параллельно с распознаванием) или только фото NurCRM.
+Future<List<SeenMatch>> exactMatches(WidgetRef ref, Uint8List shot, List<SeenMatch> first, {bool withTrained = true, bool withUrl = true}) async {
+  try {
+    final db = ref.read(databaseProvider);
+    final trained = await RefCache.trained(db);
+    final ordered = <String>[
+      for (final m in first)
+        for (final (p, _) in m.candidates) p.id,
+    ];
+    final ids = withTrained ? <String>{...ordered.where(trained.contains), ...trained.where((id) => !ordered.contains(id))}.take(6).toList() : const <String>[];
+    final local = await Future.wait(ids.map((id) async => (await db.productById(id), await RefCache.local(db, id))));
+    final refs = <(Product, List<Uint8List>)>[
+      for (final (p, pngs) in local)
+        if (p != null && pngs.isNotEmpty) (p, pngs),
+    ];
+    if (withUrl) {
+      // товары, обученные на другом телефоне: их фото в NurCRM
+      final want = <Product>[];
+      for (final m in first) {
+        for (final (p, _) in m.candidates.take(2)) {
+          if (refs.length + want.length >= 6 || trained.contains(p.id) || p.imageUrl == null) continue;
+          if (refs.any((r) => r.$1.id == p.id) || want.any((w) => w.id == p.id)) continue;
+          want.add(p);
+        }
+      }
+      final api = ref.read(apiProvider);
+      final imgs = await Future.wait(want.map((p) => RefCache.remote(api, p)));
+      for (var i = 0; i < want.length; i++) {
+        if (imgs[i].isNotEmpty) refs.add((want[i], imgs[i]));
+      }
+    }
+    // общий размер снимков — не больше 1,3 МБ вместе с кадром (в base64 ещё +33 %); 2026-11-05 (М5-26): было 2,5 МБ — на мобильном интернете
+    // сверка занимала 5–13 с
+    var budget = 1300 * 1024 - shot.length;
+    for (var i = 0; i < refs.length; i++) {
+      final keep = <Uint8List>[];
+      for (final img in refs[i].$2) {
+        if (img.length > budget) break;
+        budget -= img.length;
+        keep.add(img);
+      }
+      refs[i] = (refs[i].$1, keep);
+    }
+    refs.removeWhere((r) => r.$2.isEmpty);
+    if (refs.isEmpty) return const [];
+    final found = await ref.read(visionProvider).identify(shot, [for (final r in refs) (r.$1.name, r.$2)]);
+    return [
+      for (final (i, count) in found) SeenMatch(SeenItem(name: '✓ ${refs[i].$1.name}', count: count), [(refs[i].$1, 1.0)]),
+    ];
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// 2026-11-05 (М5-26): у каждой увиденной позиции лучший кандидат уверенный (оценка ≥ autoScore и отрыв от второго ≥ autoGap).
+@visibleForTesting
+bool saleConfident(List<SeenMatch> first) => first.isNotEmpty && first.every((m) => m.picked != null);
+
+/// Точные совпадения — первыми, без повторов того же товара.
+List<SeenMatch> mergeExact(List<SeenMatch> exact, List<SeenMatch> matches) {
+  if (exact.isEmpty) return matches;
+  final ids = <String>{};
+  final uniq = [
+    for (final e in exact)
+      if (ids.add(e.candidates.first.$1.id)) e,
+  ];
+  return [...uniq, ...matches.where((m) => m.best == null || !ids.contains(m.best!.id))];
+}
+
+/// 14.10, владелец: обучение умной камеры — снимки видоискателем (справа, слева, сверху) и штрихкод.
+/// 2026-10-22: все снимки — на одной странице с одной камерой (раньше на каждый снимок открывалась новая страница,
+/// и второй кадр шёл в чёрный экран): «Фото 2 из 5», «Переснять», «Готово» — с 1 снимка, советуем 3.
+/// 2026-10-22, владелец: «после обучения выходит сканер, но он тупо ничего не говорит». Был общий сканер приёмки
+/// (подсказка «Отсканировано: 0», после скана не закрывался и ждал «Готово», без штрихкода — только крестик). Теперь
+/// шаг «Штрихкод» ([BarcodeBindPage]): «1 Фото ✓ → 2 Штрихкод → 3 Готово», «Пропустить», «Ввести вручную», после
+/// скана — что будет с кодом; код другого товара — «Заменить» ([takenFrom]) / «Оставить» / «Отмена».
+/// [productName] и [productId] — для надписи «привязан к «Товар»» и возможности «Заменить» (у созданного товара).
+Future<({List<Uint8List> shots, String? barcode, Product? takenFrom})?> teachCamera(
+  BuildContext context, {
+  bool askBarcode = true,
+  String productName = '',
+  String? productId,
+}) async {
+  final l = context.l;
+  final shots = await LiveShotPage.openMany(
+    context,
+    title: l.teachCamera,
+    hint: l.teachHint,
+    steps: [l.teachAngleRight, l.teachAngleLeft, l.teachAngleTop, l.teachAngleFront, l.teachAngleBack],
+    stages: askBarcode ? [l.stepPhoto, l.stepBarcode, l.done] : [l.stepPhoto, l.done],
+    next: askBarcode ? l.teachNext : l.teachNextNoCode,
+  );
+  if (shots == null || shots.isEmpty) return null;
+  String? barcode;
+  Product? takenFrom;
+  if (askBarcode && context.mounted) {
+    // сканер штрихкодов включаем, только когда умная камера отпустила камеру
+    await CameraGate.idle();
+    if (!context.mounted) return (shots: shots, barcode: null, takenFrom: null);
+    final b = await BarcodeBindPage.open(context, productName: productName, productId: productId);
+    barcode = b?.code;
+    takenFrom = b?.takenFrom;
+  }
+  return (shots: shots, barcode: barcode, takenFrom: takenFrom);
+}
+
+/// 2026-10-22 (аудит У-8): эталоны были только на этом телефоне — обучение не помогало второму телефону и пропадало при
+/// переустановке. Снимки обучения (до 3, кроме уже отправленного главным фото) уходят в NurCRM дополнительными фото
+/// товара — другие телефоны берут их эталонами ([RefCache.remote]). Без связи — молча, эталоны на телефоне остаются.
+Future<void> shareTeachShots(WidgetRef ref, String productId, List<Uint8List> shots, {Uint8List? already}) async {
+  final repo = ref.read(adminReceiveRepoProvider);
+  for (final s in shots.where((s) => !identical(s, already)).take(ProductRefs.maxPerProduct)) {
+    try {
+      await repo.uploadImage(productId, await ProductRefs.compact(s));
+    } catch (_) {}
+  }
+}
+
+/// Главное фото товара из снимков обучения: этикетка спереди (4-й снимок), иначе последний.
+Uint8List teachPhoto(List<Uint8List> shots) => shots.length > 3 ? shots[3] : shots.last;
+
+/// Обучить камеру на уже существующем товаре (склад → действия товара).
+Future<void> teachExistingProduct(BuildContext context, WidgetRef ref, Product p) async {
+  final r = await teachCamera(context, askBarcode: p.barcode == null || p.barcode!.isEmpty, productName: p.name, productId: p.id);
+  if (r == null || !context.mounted) return;
+  final l = context.l;
+  await ProductRefs.save(ref.read(databaseProvider), p.id, r.shots);
+  RefCache.forget(p.id);
+  var linked = false;
+  try {
+    // 2026-10-22: «Заменить» — сначала снять штрихкод с другого товара, потом записать этому
+    if (r.barcode != null && r.takenFrom != null) await ref.read(apiProvider).patch('api/main/products/${r.takenFrom!.id}/', body: {'barcode': null});
+    if (r.barcode != null) {
+      await ref.read(apiProvider).patch('api/main/products/${p.id}/', body: {'barcode': r.barcode});
+      linked = true;
+      // телефон узнаёт товар по новому коду сразу, не через 5 минут
+      unawaited(ref.read(catalogRepoProvider).sync().then((_) {}, onError: (_) {}));
+    }
+    final photo = p.imageUrl == null ? teachPhoto(r.shots) : null;
+    if (photo != null) await ref.read(adminReceiveRepoProvider).uploadImage(p.id, photo, primary: true);
+    unawaited(shareTeachShots(ref, p.id, r.shots, already: photo));
+  } on ApiException catch (e) {
+    if (context.mounted) toast(context, e.message, error: true);
+  }
+  Audit.log('product', '${l.teachCamera}: ${p.name}');
+  if (context.mounted) toast(context, linked ? '${l.teachDone}\n${l.bindLinked(r.barcode!, p.name)}' : l.teachDone);
+}
+
+/// 2026-10-22, владелец: «умная камера после сканера очень долго думает». Было по очереди: кадр 1080p → распознавание →
+/// эталоны с диска и фото из NurCRM по одному → второй запрос к ИИ с тем же кадром, и только потом список. Теперь кадр
+/// 720p; сверка с обученными эталонами (если их до 8) идёт одновременно с распознаванием; список показывается сразу
+/// после первого ответа ИИ, а «✓ точно» по фото NurCRM дописывается следом ([show] с done = false, затем true).
+/// [adjust] — 2026-12-05: поправить увиденное до сверки с каталогом (поиск по фото отдаёт ему штрихкод снимка).
+Future<void> recognizeSaleShot(
+  WidgetRef ref,
+  Uint8List jpeg,
+  void Function(List<SeenMatch> matches, bool done) show, {
+  Future<List<SeenItem>> Function(List<SeenItem> seen)? adjust,
+}) async {
+  final vision = ref.read(visionProvider);
+  // 2026-10-22 (скорость скана): запрос к ИИ уходит сразу, список обученных читается из базы одновременно с ним
+  final seenF = vision.recognize(jpeg, mode: 'sale');
+  seenF.ignore(); // ошибку получим при await ниже, даже если она пришла раньше списка обученных
+  final Set<String> trained;
+  try {
+    trained = await RefCache.trained(ref.read(databaseProvider));
+  } catch (_) {
+    await seenF.then((_) {}, onError: (_) {});
+    rethrow;
+  }
+  final early = trained.isNotEmpty && trained.length <= 6 ? exactMatches(ref, jpeg, const [], withUrl: false) : null;
+  final seen = await seenF;
+  final first = await vision.match(adjust == null ? seen : await adjust(seen));
+  // обученных больше 6 — берём похожие на увиденное; фото NurCRM — для похожих необученных
+  // 2026-11-05 (М5-26): ответ ИИ уже уверенный (≥ autoScore с отрывом autoGap у каждой позиции) — второй, тяжёлый запрос со сверкой не нужен
+  final needUrl = !saleConfident(first) && first.any((m) => m.candidates.take(2).any((c) => c.$1.imageUrl != null && !trained.contains(c.$1.id)));
+  // 2026-12-05: когда обученных нет (или больше 6), фото NurCRM скачивались и уходили вторым запросом даже при уверенном ответе —
+  // правило М5-26 действовало только при 1–6 обученных. Теперь [withUrl] — по тому же [needUrl].
+  final needTrained = early == null && trained.isNotEmpty;
+  final late = needTrained || needUrl ? exactMatches(ref, jpeg, first, withTrained: needTrained, withUrl: needUrl) : null;
+  if (early == null && late == null) {
+    show(first, true);
+    return;
+  }
+  show(first, false);
+  final exact = <SeenMatch>[];
+  for (final f in [?early, ?late]) {
+    exact.addAll(await f.timeout(const Duration(seconds: 6), onTimeout: () => const <SeenMatch>[]));
+  }
+  show(mergeExact(exact, first), true);
+}
+
+/// Продажа «По виду»: увиденное и подходящие товары каталога — нажатие кладёт товар в чек (сколько штук видно на снимке).
+/// 2026-10-22: камера не закрывается после снимка — «Сканировать» снова для следующего товара, список — под рамкой.
+Future<void> recognizeForSale(BuildContext context, WidgetRef ref) async {
+  if (!await ensureAiKey(context, ref) || !context.mounted) return;
+  final l = context.l;
+  warmRecognition(ref); // 2026-12-05: было — только эталоны
+  await LiveShotPage.openLive(
+    context,
+    title: l.smartCam,
+    hint: l.liveHintSale,
+    next: l.liveNextSale,
+    onShot: (jpeg, show, sincePress) async {
+      // товары этого снимка, уже положенные в чек (повторное касание — вопрос «добавить ещё?»)
+      final added = <String>{};
+      try {
+        await recognizeSaleShot(ref, jpeg, (matches, done) {
+          final sec = sincePress.elapsedMilliseconds / 1000;
+          show((c) => _salePanel(c, ref, matches, checking: !done, seconds: sec, added: added));
+        });
+      } on VisionException catch (e) {
+        // 2026-10-27: ключ при отказе Google уже помечен на 30 минут; не стираем (было saveKey('') — «навсегда»)
+        show((c) => _errorPanel(c, aiErrorText(c, e)));
+      }
+    },
+  );
+}
+
+Future<bool?> _askYes(BuildContext context, String text) => showDialog<bool>(
+  context: context,
+  builder: (c) => AlertDialog(
+    content: Text(text),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(c, false), child: Text(c.l.cancel)),
+      FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(c.l.yesAdd)),
+    ],
+  ),
+);
+
+/// 2026-10-22 (аудит У-9): ошибка ИИ на языке кассира, а не сырой текст исключения.
+String aiErrorText(BuildContext c, VisionException e) {
+  final l = c.l;
+  final m = e.message.toLowerCase();
+  if (e is AiAccessDenied) return e.message; // 2026-10-26: нет права на ИИ — текст уже на языке интерфейса
+  if (e.noKey) return l.aiKeyNeeded;
+  if (m.contains('связи') || m.contains('connection') || m.contains('socket')) return l.aiErrNoNet;
+  if (m.contains('вовремя') || m.contains('timeout')) return l.aiErrSlow;
+  if (m.contains('лимит') || m.contains('429')) return l.aiErrLimit;
+  if (m.contains('перегруж') || m.contains('недоступна') || m.contains('503')) return l.aiErrBusy;
+  return '${l.aiErrOther}\n${e.message}';
+}
+
+Widget _errorPanel(BuildContext c, String text) => Padding(
+  padding: const EdgeInsets.fromLTRB(16, 16, 48, 16),
+  child: Text(text, style: TextStyle(color: c.pal.danger, fontWeight: FontWeight.w700)),
+);
+
+Widget _salePanel(BuildContext c, WidgetRef ref, List<SeenMatch> matches, {required bool checking, required double seconds, required Set<String> added}) {
+  final l = c.l;
+  final sec = seconds.toStringAsFixed(1);
+  return StatefulBuilder(builder: (c, setPanel) => ListView(
+    shrinkWrap: true,
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(right: 36),
+        child: Row(
+          children: [
+            Text(l.seenOnPhoto, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 8),
+            Text(
+              l.scanTook(Localizations.localeOf(c).languageCode == 'en' ? sec : sec.replaceAll('.', ',')),
+              style: TextStyle(color: c.pal.textSoft, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      if (checking)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            children: [
+              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l.scanChecking, style: TextStyle(color: c.pal.textSoft, fontSize: 12))),
+            ],
+          ),
+        ),
+      if (matches.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(l.recognizedNone, style: TextStyle(color: c.pal.warn))),
+      for (final m in matches) ...[
+        const SizedBox(height: 8),
+        Text(
+          '${m.seen.title} · ×${m.seen.count}${m.seen.name.startsWith('✓') ? ' · ${l.exactMatch}' : ''}',
+          style: TextStyle(color: m.seen.name.startsWith('✓') ? c.pal.success : c.pal.textSoft, fontWeight: FontWeight.w700),
+        ),
+        if (m.candidates.isEmpty) Text(l.notInCatalog, style: TextStyle(color: c.pal.warn)),
+        for (final (p, score) in m.candidates)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: ProductThumb(name: p.name, url: p.imageUrl, size: 40),
+            title: Text(p.name, style: TextStyle(fontWeight: score >= .5 ? FontWeight.w800 : FontWeight.w500)),
+            subtitle: Text('${money(p.price)} ${l.som} · ${l.inStock(qtyText(p.quantity), p.unit)}'),
+            // 2026-10-22 (аудит У-10): второе касание того же товара — спросить, а не добавить молча ещё строку
+            trailing: added.contains(p.id) ? Icon(Icons.check_circle_rounded, color: c.pal.success) : const Icon(Icons.add_shopping_cart_rounded),
+            onTap: () async {
+              if (added.contains(p.id) && await _askYes(c, l.addAgain(p.name)) != true) return;
+              if (!c.mounted) return;
+              await addProduct(c, ref, p, qty: p.isWeight ? null : m.seen.count.toDouble());
+              added.add(p.id);
+              if (c.mounted) {
+                setPanel(() {});
+                toast(c, l.addedToCheckName(p.name));
+              }
+            },
+          ),
+      ],
+    ],
+  ));
+}

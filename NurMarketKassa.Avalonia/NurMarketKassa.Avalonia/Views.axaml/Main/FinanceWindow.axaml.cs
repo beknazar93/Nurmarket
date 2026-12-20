@@ -897,6 +897,30 @@ namespace NurMarketKassa.AvaloniaHost.Views
         /// <summary>2026-10-20: список смен уже пришёл с сервера (до этого надпись «Загружаю смены…»).</summary>
         private bool _shiftsLoaded;
 
+        /// <summary>2026-12-19 (аудит 19.12): прошлый список смен — в памяти (по компании, на всё время работы программы): ответ сервера 5–7 с, всё это время вкладка была пустой.
+        /// Теперь вкладка сразу показывает прошлый список, а свежий заменяет его; не пришёл — остаётся прошлый.</summary>
+        private static readonly ReportCache<List<JsonElement>> ShiftsListCache = new(TimeSpan.FromHours(12), 4);
+
+        private static List<JsonElement> ShiftRowsOf(JsonElement raw) =>
+            (raw.ValueKind == JsonValueKind.Array
+                ? raw.EnumerateArray()
+                : raw.ValueKind == JsonValueKind.Object && raw.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array
+                    ? results.EnumerateArray()
+                    : Enumerable.Empty<JsonElement>()).Select(r => r.Clone()).ToList();
+
+        private void ApplyShiftRows(List<JsonElement> rows)
+        {
+            _allShifts = rows.Select(ParseShiftRow).OrderByDescending(s => s.OpenedAtRaw).ToList();
+
+            var openCount = _allShifts.Count(s => s.IsOpen);
+            var closedCount = _allShifts.Count - openCount;
+            ShiftsOpenCountText.Text = openCount.ToString();
+            ShiftsClosedCountText.Text = closedCount.ToString();
+
+            _shiftsLoaded = true;
+            ApplyShiftsFilter();
+        }
+
         /// <summary>GET /api/construction/shifts/ (CashShiftList) — тот же источник, что уже
         /// использует ShiftStateService для определения текущей открытой смены на кассе.</summary>
         private async Task LoadShiftsAsync()
@@ -905,23 +929,12 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 ApplyShiftsFilter(); // 2026-10-20: «Загружаю смены…» вместо белого листа
             try
             {
-                var raw = await App.ShiftApi.ConstructionShiftsListAsync(ct: CancellationToken.None).ConfigureAwait(true);
-                var rows = raw.ValueKind == JsonValueKind.Array
-                    ? raw.EnumerateArray().ToList()
-                    : raw.ValueKind == JsonValueKind.Object && raw.TryGetProperty("results", out var results) &&
-                      results.ValueKind == JsonValueKind.Array
-                        ? results.EnumerateArray().ToList()
-                        : new List<JsonElement>();
-
-                _allShifts = rows.Select(ParseShiftRow).OrderByDescending(s => s.OpenedAtRaw).ToList();
-
-                var openCount = _allShifts.Count(s => s.IsOpen);
-                var closedCount = _allShifts.Count - openCount;
-                ShiftsOpenCountText.Text = openCount.ToString();
-                ShiftsClosedCountText.Text = closedCount.ToString();
-
-                _shiftsLoaded = true;
-                ApplyShiftsFilter();
+                var key = CompanyInfoService.LastCompany?.Id ?? "";
+                var loaded = await StaleFirst.LoadAsync(ShiftsListCache, key,
+                    async ct => ShiftRowsOf(await App.ShiftApi.ConstructionShiftsListAsync(ct: ct).ConfigureAwait(true)),
+                    ApplyShiftRows, CancellationToken.None).ConfigureAwait(true);
+                if (!loaded.FromCache)
+                    ApplyShiftRows(loaded.Value);
             }
             catch (Exception ex)
             {
@@ -1060,6 +1073,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 var closing = dlg.ClosingCash?.ToString("0.00", CultureInfo.InvariantCulture);
                 await App.ShiftApi.ConstructionShiftCloseAsync(row.ShiftId, closing, null, CancellationToken.None)
                     .ConfigureAwait(true);
+                ShiftsListCache.Clear(); // 2026-12-19: смену только что закрыли — прошлый список (с ней открытой) показывать нельзя
                 await LoadShiftsAsync().ConfigureAwait(true);
             }
             catch (Exception ex)

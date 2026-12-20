@@ -43,6 +43,21 @@ class PlanInfo {
   /// Объект `plan` в ответе был и не пустой.
   final bool present;
 
+  /// 2026-12-19 (как `PlanInfo.OfflineMaxDays` кассы): сколько дней можно работать без связи по тарифу (`plan.offline_max_days` или `plan.limits.offline_max_days`).
+  /// Нет, не число, ≤ 0 или больше года — null: действует общий предел [defaultOfflineMax] (60 часов).
+  final int? offlineMaxDays;
+
+  /// Прежний общий предел работы без связи.
+  static const defaultOfflineMax = Duration(hours: 60);
+
+  /// Предел работы без связи: из тарифа сервера, иначе 60 часов (как `OfflineAuthSessionStore.MaxOfflineDuration` кассы).
+  Duration get offlineMax => offlineMaxDays != null ? Duration(days: offlineMaxDays!) : defaultOfflineMax;
+
+  static int? _offlineDays(Object? v) {
+    final n = v is num ? v.toInt() : int.tryParse('${v ?? ''}'.trim());
+    return n != null && n > 0 && n <= 365 ? n : null;
+  }
+
   const PlanInfo({
     this.code = '',
     this.names = const {},
@@ -51,6 +66,7 @@ class PlanInfo {
     this.upgradePlan = '',
     this.features = const {},
     this.present = false,
+    this.offlineMaxDays,
   });
 
   /// Плана нет — «как сегодня».
@@ -98,6 +114,7 @@ class PlanInfo {
       upgradePlan: '${raw['upgrade_plan'] ?? ''}'.trim().toLowerCase(),
       features: strs(raw['features']),
       present: true,
+      offlineMaxDays: _offlineDays(raw['offline_max_days'] ?? (raw['limits'] is Map ? (raw['limits'] as Map)['offline_max_days'] : null)),
     );
   }
 
@@ -108,6 +125,7 @@ class PlanInfo {
     'allowed_clients': allowedClients.toList()..sort(),
     'upgrade_plan': upgradePlan,
     'features': features.toList()..sort(),
+    if (offlineMaxDays != null) 'offline_max_days': offlineMaxDays, // 2026-12-19: кэш плана хранит и предел офлайна
   };
 
   @override

@@ -56,7 +56,7 @@ public sealed class LocalCarcassStore : ICarcassStore
         try
         {
             var read = AtomicFile.TryRead(FilePath, attempts: 3, pauseMs: 100);
-            return Parse(read.Text).Where(Mine).OrderByDescending(d => d.At).ThenByDescending(d => d.Number).ToList();
+            return Parse(read.Text).Where(Mine).OrderByDescending(d => d.Arrived).ThenByDescending(d => d.Number).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -176,6 +176,14 @@ public static class CarcassJournal
                     {
                         doc.Number = existing.Number;
                         doc.At = existing.At; // повтор после обрыва: туша осталась той же, дата и расходы не меняются
+                        // 2026-12-18: вид, название и дата поступления — как в журнале (их могли поправить в карточке); пустое заполняется из метки
+                        if (existing.Kind.Length > 0 || existing.Name.Length > 0)
+                        {
+                            doc.Kind = existing.Kind;
+                            doc.KindText = existing.KindText;
+                            doc.Name = existing.Name;
+                        }
+                        doc.ArrivedAt = existing.ArrivedAt ?? doc.ArrivedAt;
                         doc.Expenses = existing.Expenses;
                         // 2026-12-13 (аудит Т-2): второй приход той же туши (часть строк прошла позже) не затирает запись — строки других приходов остаются; свои строки (тот же приход) заменяются.
                         var older = existing.Lines.Where(l => !string.Equals(l.ReceiptId.Length > 0 ? l.ReceiptId : existing.ReceiptId, receiptId, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -228,6 +236,25 @@ public static class CarcassJournal
             if (doc is null)
                 return false;
             doc.Expenses.Add(new CarcassExpense { Amount = amount, Comment = (comment ?? "").Trim(), At = DateTime.Now });
+            var ok = Store.Save(doc);
+            if (ok)
+                RaiseChanged();
+            return ok;
+        }
+    }
+
+    /// <summary>2026-12-18 (ТЗ владельца): поправить вид, название и дату поступления туши (карточка). false — туши нет в журнале или журнал не записан.</summary>
+    public static bool UpdateInfo(string carcassId, string kind, string kindText, string name, DateTime? arrivedAt)
+    {
+        lock (Gate)
+        {
+            var doc = Store.Load().FirstOrDefault(d => string.Equals(d.Id, carcassId, StringComparison.OrdinalIgnoreCase));
+            if (doc is null)
+                return false;
+            doc.Kind = kind ?? "";
+            doc.KindText = CarcassKinds.CleanKindText(doc.Kind, kindText);
+            doc.Name = CarcassKinds.CleanName(name);
+            doc.ArrivedAt = arrivedAt?.Date;
             var ok = Store.Save(doc);
             if (ok)
                 RaiseChanged();

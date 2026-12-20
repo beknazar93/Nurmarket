@@ -20,6 +20,7 @@ import '../staff/staff_providers.dart' show myTasksProvider;
 import '../staff/tasks_screen.dart' show TasksTodayPlate;
 import 'phone_request.dart';
 import '../marketplace/paid_tool_ui.dart';
+import '../marketplace/subscription_banner.dart';
 
 /// Главная кассира (Т1): смена и мои продажи за смену, четыре плитки, «Заканчиваются N товаров».
 class HomeScreen extends ConsumerStatefulWidget {
@@ -295,6 +296,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // 2026-11-01 (обновление через GitHub): «Доступна версия X»; пока в чеке есть позиции (идёт продажа) — не показывается
           const UpdateBanner(margin: EdgeInsets.only(top: 10), hideWhenSelling: true),
           const PaidGraceNotice(), // 2026-12-13: «функции ещё работают до …» — только владельцу и администратору
+          const SubscriptionBanner(margin: EdgeInsets.only(top: 10)), // 2026-12-19 (аудит тарифов): «Подписка до …» и напоминание за 7/3/1 день — владельцу и администратору
           const SizedBox(height: 14),
           GridView(
             padding: EdgeInsets.zero, // 2026-12-13: без этого сетка добавляла сверху отступ строки состояния — пустота под «Режимом магазина»

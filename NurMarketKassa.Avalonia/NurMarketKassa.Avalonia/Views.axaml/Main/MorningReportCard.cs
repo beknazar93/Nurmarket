@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Controls;
 using NurMarketKassa.Services;
@@ -38,7 +39,7 @@ public static class MorningReportCard
         var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         var title = new TextBlock { Text = "☀ " + OwnerMorningReport.Title(r), FontSize = 15, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
-        var subtitle = new TextBlock { Text = OwnerMorningReport.Subtitle(r), FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var subtitle = new ThemedText("NurFontCaption") { Text = OwnerMorningReport.Subtitle(r), TextWrapping = TextWrapping.Wrap };
         Use(subtitle, TextBlock.ForegroundProperty, "BrushTextSoft");
         titles.Children.Add(title);
         titles.Children.Add(subtitle);
@@ -166,10 +167,10 @@ public static class MorningReportCard
         if (items.Count == 0)
             return;
         var panel = new StackPanel { Spacing = 3 };
-        var head = new TextBlock
+        var head = new ThemedText("NurFontBody")
         {
             Text = title + (total > items.Count ? T($" · всего {total}", $" · баары {total}", $" · {total} in total", $" · toplam {total}", $" · jami {total}") : ""),
-            FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
         };
         Use(head, TextBlock.ForegroundProperty, "BrushText");
         panel.Children.Add(head);
@@ -228,7 +229,7 @@ public sealed class MorningReportSettingsWindow : Window
     private readonly TextBox _time;
     private readonly CheckBox _telegram = new();
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TextBlock _status = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _status = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly StackPanel _journal = new() { Spacing = 2 };
     private readonly Button _showNow;
     private bool _busy;
@@ -280,7 +281,7 @@ public sealed class MorningReportSettingsWindow : Window
         _telegram.IsEnabled = TelegramBotService.IsConfigured;
         AutomationProperties.SetName(_telegram, _telegram.Content!.ToString()!);
 
-        var botHint = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Text = BotStateText() };
+        var botHint = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Text = BotStateText() };
         MorningReportCard.Use(botHint, TextBlock.ForegroundProperty, "BrushTextSoft");
         MorningReportCard.Use(_status, TextBlock.ForegroundProperty, "BrushText");
 
@@ -357,7 +358,7 @@ public sealed class MorningReportSettingsWindow : Window
         var entries = OwnerMorningReport.Journal.Take(4).ToList();
         if (entries.Count == 0)
         {
-            var empty = new TextBlock { Text = T("Пока не было.", "Азырынча болгон жок.", "None yet.", "Henüz yok.", "Hozircha yo'q."), FontSize = 12.5 };
+            var empty = new ThemedText("NurFontCaption") { Text = T("Пока не было.", "Азырынча болгон жок.", "None yet.", "Henüz yok.", "Hozircha yo'q.") };
             MorningReportCard.Use(empty, TextBlock.ForegroundProperty, "BrushTextSoft");
             _journal.Children.Add(empty);
             return;

@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dlg="using:NurMarketKassa.AvaloniaHost.Views.Dialogs"
         x:Class="NurMarketKassa.AvaloniaHost.Views.Dialogs.AddBankDialog"
@@ -23,7 +23,7 @@
     </dlg:ModalShell.Footer>
     <StackPanel>
       <TextBlock Text="{DynamicResource posSettings.operations.addBankMessage}"
-                 FontSize="14" TextWrapping="Wrap"
+                 FontSize="{DynamicResource NurFontBody}" TextWrapping="Wrap"
                  Foreground="{DynamicResource BrushTextSoft}"
                  Margin="0,0,0,16"/>
       <!-- Готовый список банков Кыргызстана: владельцу не нужно вспоминать точное
@@ -31,7 +31,7 @@
            ниже остаётся для банков, которых в списке нет. -->
       <ComboBox x:Name="KnownBox"
                 MinHeight="44"
-                FontSize="16"
+                FontSize="{DynamicResource NurFontSubtitle}"
                 Margin="0,0,0,10"
                 HorizontalAlignment="Stretch"
                 PlaceholderText="{DynamicResource loc.kassa.addBank.pickPlaceholder}"
@@ -44,7 +44,7 @@
 
       <TextBox x:Name="NameBox"
                Classes="modal-field"
-               FontSize="16"
+               FontSize="{DynamicResource NurFontSubtitle}"
                Watermark="{DynamicResource posSettings.operations.addBankWatermark}"
                KeyDown="NameBox_KeyDown"/>
       <TextBlock x:Name="ErrorText"

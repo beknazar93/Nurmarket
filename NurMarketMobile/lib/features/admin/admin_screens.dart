@@ -27,18 +27,22 @@ import '../stock/product_delete.dart';
 import '../stock/product_edit.dart';
 import '../marketplace/marketplace_strings.dart' show Ms;
 import '../marketplace/paid_tool_ui.dart';
+import '../marketplace/subscription_banner.dart';
+import '../quick_start/qs_text.dart';
+import '../quick_start/quick_start_screen.dart';
 
 final adminRepoProvider = Provider((ref) => AdminRepository(ref.watch(apiProvider), ref.watch(databaseProvider)));
 
 /// WhatsApp: местный номер «0700…» → «996700…», текст — в ссылке wa.me.
-Future<void> openWhatsApp(String phone, String text) async {
+/// 2026-12-19: возвращает, открылась ли ссылка (раньше результат терялся, и ИИ-закупщик отмечал заказ отправленным зря).
+Future<bool> openWhatsApp(String phone, String text) async {
   var d = phone.replaceAll(RegExp(r'\D'), '');
   if (d.length == 10 && d.startsWith('0')) d = '996${d.substring(1)}';
   if (d.length == 9) d = '996$d';
   // 14.10, снимок владельца: номер «+9960770…» (лишний 0 после кода страны) — WhatsApp его не находит.
   if (d.length == 13 && d.startsWith('9960')) d = '996${d.substring(4)}';
   final uri = Uri.parse(d.isEmpty ? 'https://wa.me/?text=${Uri.encodeComponent(text)}' : 'https://wa.me/$d?text=${Uri.encodeComponent(text)}');
-  await launchUrl(uri, mode: LaunchMode.externalApplication);
+  return launchUrl(uri, mode: LaunchMode.externalApplication);
 }
 
 /// Т8 + Т11: «Управление» — показатели дня и все разделы администратора.
@@ -129,6 +133,8 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
           (Icons.local_shipping_outlined, l.supplierOrder, '/admin/purchase'),
           (Icons.bolt_rounded, context.t5('Быстрая приёмка', 'Тез кабыл алуу', 'Tezkor qabul', 'Quick receiving', 'Hızlı mal kabul'), '/admin/quick-receipt'), // 2026-12-16 (аудит 16.12)
           (Icons.low_priority_rounded, context.t5('Заказ по минимуму', 'Минимум боюнча заказ', 'Minimum bo‘yicha buyurtma', 'Order to minimum', 'Asgariye göre sipariş'), '/admin/min-order'),
+          // 2026-12-18 («ИИ-склад», быстрый старт магазина); 2026-12-19: признака quick_start сервер не отдаёт — по нему не прячем
+          (Icons.qr_code_scanner_rounded, context.qsTitle, QuickStartScreen.route),
         ],
       ),
       (
@@ -163,7 +169,10 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
       // 2026-11-27 (просьба владельца «И в мобилку тоже Маркетплейс добавь!»): Маркетплейс функций и тарифов (владелец и администратор, см. Session.canRoute)
       (
         context.t5('Функции и тарифы', 'Функциялар жана тарифтер', 'Funksiyalar va tariflar', 'Features and plans', 'Özellikler ve tarifeler'),
-        [(Icons.storefront_outlined, Ms.title(context), '/admin/marketplace')],
+        [
+          (Icons.storefront_outlined, Ms.title(context), '/admin/marketplace'),
+          (Icons.payments_outlined, subscriptionMenuTitle(context), subscriptionRoute), // 2026-12-19 (аудит тарифов): оплата тарифа и срок подписки — как в меню кассы
+        ],
       ),
     ];
     final q = _find.text.trim().toLowerCase();
@@ -186,7 +195,11 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => openGated(context, x.$3), // 2026-12-13: платный раздел без модуля — окно «подключается отдельно»
+        onTap: () => x.$3 == QuickStartScreen.route
+            ? Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const QuickStartScreen())) // 2026-12-18: без записи в роутере (счёт маршрутов в тестах не меняем)
+            : x.$3 == subscriptionRoute
+            ? openSubscription(context) // 2026-12-19: тоже без записи в роутере
+            : openGated(context, x.$3), // 2026-12-13: платный раздел без модуля — окно «подключается отдельно»
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
           child: Column(
@@ -222,6 +235,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
             const PaidGraceNotice(), // 2026-12-13: «функции ещё работают до …» — только владельцу и администратору
+            const SubscriptionBanner(margin: EdgeInsets.only(bottom: 10)), // 2026-12-19 (аудит тарифов): срок подписки и напоминание — владельцу и администратору
             // 2026-10-26 (живой аудит, П10): ряд плиток одной высоты; «Заканчиваются» + число (раньше число было и в подписи, и в значении).
             IntrinsicHeight(
               child: Row(

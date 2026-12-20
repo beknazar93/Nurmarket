@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.ViewModels;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services;
@@ -21,7 +22,7 @@ public sealed class StockAdjustDialog : Window
     private readonly WrapPanel _reasons = new() { Orientation = Orientation.Horizontal };
     private readonly TextBox _qty;
     private readonly TextBox _note;
-    private readonly TextBlock _preview = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _preview = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _apply;
     private readonly ModalShell _shell;

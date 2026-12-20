@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 using static NurMarketKassa.AvaloniaHost.Views.BotSellerUi;
@@ -20,8 +21,8 @@ public sealed class BotBargainOffersWindow : Window
     private readonly Button _prev = Btn("‹ " + T("Назад", "Артка", "Back", "Geri", "Orqaga"));
     private readonly Button _next = Btn(T("Дальше", "Кийинки", "Next", "İleri", "Keyingi") + " ›");
     private readonly StackPanel _rows = new() { Spacing = 8 };
-    private readonly TextBlock _info = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _pageText = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _info = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _pageText = new ThemedText("NurFontCaption") { VerticalAlignment = VerticalAlignment.Center };
     private int _page = 1;
     private bool _loading;
 
@@ -168,7 +169,7 @@ public sealed class BotBargainOffersWindow : Window
         var name = new TextBlock { Text = o.ProductName + (o.IsTest ? " · " + T("тест", "тест", "test", "deneme", "sinov") : ""), FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         ToolTip.SetTip(name, name.Text); // 2026-11-26 (стресс-тест): полное название во всплывающей подсказке
         Theme(name, TextBlock.ForegroundProperty, "BrushText");
-        var decision = new TextBlock { Text = DecisionText(o.Decision) + (o.At is null ? "" : " · " + When(o.At)), FontSize = 12.5, Margin = new Thickness(12, 0, 0, 0), FontWeight = FontWeight.SemiBold };
+        var decision = new ThemedText("NurFontCaption") { Text = DecisionText(o.Decision) + (o.At is null ? "" : " · " + When(o.At)), Margin = new Thickness(12, 0, 0, 0), FontWeight = FontWeight.SemiBold };
         Theme(decision, TextBlock.ForegroundProperty, "BrushText");
         Grid.SetColumn(decision, 1);
         top.Children.Add(name);

@@ -141,7 +141,7 @@
 
         <!-- Заголовок окна -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="0,0,0,14">
-            <Border Width="34" Height="34" CornerRadius="8" Background="{DynamicResource BrushPanelSoft}"
+            <Border Width="34" Height="34" CornerRadius="{DynamicResource NurRadiusItem}" Background="{DynamicResource BrushPanelSoft}"
                     BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                 <TextBlock Text="&#x1F3F7;" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
@@ -186,7 +186,7 @@
                      отдельный физический объект, а не сливался с рамкой вокруг него. -->
                 <Grid Grid.Row="1">
                     <Border Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="12" Padding="24" MinHeight="140">
+                            BorderThickness="1" CornerRadius="{DynamicResource NurRadiusCard}" Padding="24" MinHeight="140">
                         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                             <Border Background="White" BoxShadow="0 6 20 0 #26000000" Padding="0"
                                     HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -201,11 +201,11 @@
                         <!-- 2026-10-22 (модалки, пакет 3): кнопки масштаба 44×44 (были 34×32) — касание пальцем; подпись «Масштаб»
                              видна рядом (раньше смысл кнопок был только во всплывающей подсказке). Текст ставит код (Tr.T). -->
                         <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock x:Name="ZoomCaption" VerticalAlignment="Center" Margin="6,0,4,0" FontSize="12.5"
+                            <TextBlock x:Name="ZoomCaption" VerticalAlignment="Center" Margin="6,0,4,0" FontSize="{DynamicResource NurFontCaption}"
                                        Foreground="{DynamicResource BrushTextSoft}"/>
                             <Button Content="−" Width="44" MinHeight="44" Height="44" Classes="sec-outline" Padding="0" Click="ZoomOut_Click"
                                     ToolTip.Tip="{DynamicResource labelEditor.zoomOut}" AutomationProperties.Name="{DynamicResource labelEditor.zoomOut}"/>
-                            <TextBlock x:Name="ZoomLabel" Text="100%" VerticalAlignment="Center" Width="46" TextAlignment="Center" FontSize="12.5"
+                            <TextBlock x:Name="ZoomLabel" Text="100%" VerticalAlignment="Center" Width="46" TextAlignment="Center" FontSize="{DynamicResource NurFontCaption}"
                                        Foreground="{DynamicResource BrushText}"/>
                             <Button Content="+" Width="44" MinHeight="44" Height="44" Classes="sec-outline" Padding="0" Click="ZoomIn_Click"
                                     ToolTip.Tip="{DynamicResource labelEditor.zoomIn}" AutomationProperties.Name="{DynamicResource labelEditor.zoomIn}"/>
@@ -285,7 +285,7 @@
                     <StackPanel Spacing="12">
                         <TextBlock Classes="card-header" Text="{DynamicResource labelEditor.previewLabel}"/>
                         <Border Background="{DynamicResource BrushInputAlt}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                CornerRadius="8" Padding="8" Height="180">
+                                CornerRadius="{DynamicResource NurRadiusItem}" Padding="8" Height="180">
                             <Border Background="White" BoxShadow="0 4 12 0 #22000000">
                                 <Image x:Name="PreviewImage" Stretch="Uniform"/>
                             </Border>
@@ -295,7 +295,7 @@
 
                         <Separator Background="{DynamicResource BrushBorder}" Height="1" Margin="0,2"/>
 
-                        <TextBlock x:Name="PropertiesHeader" Classes="card-header" FontSize="14"/>
+                        <TextBlock x:Name="PropertiesHeader" Classes="card-header" FontSize="{DynamicResource NurFontBody}"/>
                         <StackPanel x:Name="PropertiesPanel" Spacing="8"/>
                     </StackPanel>
                 </ScrollViewer>

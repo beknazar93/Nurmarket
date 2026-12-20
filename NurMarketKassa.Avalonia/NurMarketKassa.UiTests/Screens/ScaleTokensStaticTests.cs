@@ -72,7 +72,8 @@ public sealed class ScaleTokensStaticTests
     {
         var app = File.ReadAllText(Path.Combine(AppDir(), "App.axaml"));
         Assert.Equal(5, Regex.Matches(app, "x:Key=\"NurFont[A-Za-z]+\"").Count);
-        Assert.Equal(3, Regex.Matches(app, "x:Key=\"NurRadius[A-Za-z]+\"").Count);
+        // 2026-12-18: радиусов 5 (решение владельца): Small 6, Item 8, Control 10, Card 12 и TabPanel (0,14,14,14) — Item и TabPanel добавлены 07.12
+        Assert.Equal(5, Regex.Matches(app, "x:Key=\"NurRadius[A-Za-z]+\"").Count);
         Assert.Equal(3, Regex.Matches(app, "x:Key=\"NurHeight[A-Za-z]+\"").Count);
     }
 }

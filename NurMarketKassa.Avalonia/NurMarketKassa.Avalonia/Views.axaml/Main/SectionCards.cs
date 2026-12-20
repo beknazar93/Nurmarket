@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
 namespace NurMarketKassa.AvaloniaHost.Views;
@@ -127,9 +128,9 @@ internal static class SectionCards
     /// <summary>Пустой список: подсказка по центру — что здесь будет и что нажать.</summary>
     public static TextBlock Empty(Control host, string text)
     {
-        var t = new TextBlock
+        var t = new ThemedText("NurFontBody")
         {
-            Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 540,
+            Text = text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 540,
             HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 48, 24, 0),
         };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));

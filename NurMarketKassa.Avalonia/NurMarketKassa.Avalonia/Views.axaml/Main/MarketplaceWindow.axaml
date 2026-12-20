@@ -20,7 +20,7 @@
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{DynamicResource posSettings.navMarketplace}"
-                               FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                               FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
                     <TextBlock Text="{DynamicResource marketplace.subtitle}" FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource BrushTextSoft}"/>
                 </StackPanel>

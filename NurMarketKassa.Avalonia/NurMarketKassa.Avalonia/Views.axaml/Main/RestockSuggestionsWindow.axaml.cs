@@ -130,35 +130,31 @@ public partial class RestockSuggestionsWindow : Window, IOwnerSection
         // включая сегодня: здесь это глубина истории для средней продажи в день, а не отчётный месяц (с 1-го числа в начале
         // месяца средняя считалась бы по 1–2 дням). Даты — подписью рядом.
         var sinceLocal = DateTime.Today.AddDays(-(_salesLookbackDays - 1));
-        var since = sinceLocal.ToUniversalTime();
         LookbackPeriodText.Text = NurMarketKassa.AvaloniaHost.Services.PeriodRange.Label(sinceLocal, DateTime.Today);
         ReorderSubtitle.Text = Tr.T("Считаю по истории продаж…", "Сатуу тарыхы боюнча эсептелүүдө…",
             "Calculating from the sales history…", "Satış geçmişinden hesaplanıyor…",
             "Sotuvlar tarixi bo'yicha hisoblanmoqda…");
 
-        // 2026-10-21 (пакет 1): локальная база не открылась — пустой прогноз с подсказкой, а не «Считаю…» навсегда.
-        List<(string ProductId, string ProductName, double Quantity, DateTime SoldAt)> soldLines;
+        // 2026-12-19 (аудит 19.12): в программе владельца своих продаж нет — прогноз берём из отчёта «Товары» сервера, локальная база — запасной путь
+        // (нет связи). 2026-10-21 (пакет 1): локальная база не открылась — пустой прогноз с подсказкой, а не «Считаю…» навсегда.
+        OwnerProductSales.RestockSales sales;
         try
         {
-            soldLines = await Task.Run(() => SoldLineItemsStore.LoadSince(since)).ConfigureAwait(true);
+            var lookback = _salesLookbackDays;
+            sales = await Task.Run(() => OwnerProductSales.LoadRestockAsync(AppMode.IsOwner, lookback, DateTime.Today, DateTime.UtcNow,
+                (f, t, c) => OwnerProductSales.LoadServerAsync(App.SalesApi, f, t, c),
+                sinceUtc => SoldLineItemsStore.LoadSince(sinceUtc), CancellationToken.None)).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            PosLogger.Log($"Пополнение: история продаж не прочитана: {ex.Message}", "WARNING");
-            soldLines = new();
+            PosLogger.Log($"Пополнение: продажи не прочитаны: {ex.Message}", "WARNING");
+            sales = new OwnerProductSales.RestockSales(new Dictionary<string, (string Name, double Quantity)>(), 1.0, false);
         }
         if (gen != _reorderGen)
             return;
 
-        var earliest = soldLines.Count > 0 ? soldLines.Min(l => l.SoldAt) : (DateTime?)null;
-        var spanDays = earliest.HasValue
-            ? Math.Max(1.0, (DateTime.UtcNow - earliest.Value).TotalDays)
-            : 1.0;
-
-        var byProduct = soldLines
-            .GroupBy(l => l.ProductId)
-            .Select(g => new { ProductId = g.Key, Name = g.First().ProductName, TotalQty = g.Sum(x => x.Quantity) })
-            .ToDictionary(x => x.ProductId, x => x);
+        var spanDays = sales.SpanDays;
+        var byProduct = sales.ByProduct;
 
         var rows = new List<ReorderRow>();
         foreach (var product in CatalogCacheService.Products)
@@ -169,7 +165,7 @@ public partial class RestockSuggestionsWindow : Window, IOwnerSection
             if (!byProduct.TryGetValue(product.Id, out var sold))
                 continue;
 
-            var dailyRate = sold.TotalQty / spanDays;
+            var dailyRate = sold.Quantity / spanDays;
             if (dailyRate <= 0)
                 continue;
 

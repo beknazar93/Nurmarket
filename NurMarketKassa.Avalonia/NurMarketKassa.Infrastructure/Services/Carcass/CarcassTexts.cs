@@ -9,6 +9,40 @@ public static class CarcassTexts
 
     public static string Title(int number) => Tr.T($"Туша №{number}", $"Союш №{number}", $"Carcass №{number}", $"Karkas №{number}", $"Tusha №{number}");
 
+    /// <summary>2026-12-18 (ТЗ владельца): подпись вида животного по коду на 5 языках; «Другое» со своим текстом показывает текст; неизвестный код (из будущего) — как есть; пусто — пусто.</summary>
+    public static string KindLabel(string? kind, string? kindText = null)
+    {
+        var custom = (kindText ?? "").Trim();
+        return (kind ?? "") switch
+        {
+            "" => custom,
+            "bull" => Tr.T("Бык", "Бука", "Bull", "Boğa", "Buqa"),
+            "cow" => Tr.T("Корова", "Уй", "Cow", "İnek", "Sigir"),
+            "calf" => Tr.T("Телёнок", "Музоо", "Calf", "Buzağı", "Buzoq"),
+            "yak" => Tr.T("Як", "Кутас", "Yak", "Yak", "Qo'tos"),
+            "horse" => Tr.T("Лошадь", "Жылкы", "Horse", "At", "Ot"),
+            "ram" => Tr.T("Баран", "Кочкор", "Ram", "Koç", "Qo'chqor"),
+            "goat" => Tr.T("Коза", "Эчки", "Goat", "Keçi", "Echki"),
+            CarcassKinds.Other => custom.Length > 0 ? custom : Tr.T("Другое", "Башка", "Other", "Diğer", "Boshqa"),
+            var unknown => custom.Length > 0 ? custom : unknown,
+        };
+    }
+
+    /// <summary>2026-12-18: единое название туши везде — «Туша №N · Корова · Алай» (пустые части пропускаются).</summary>
+    public static string Title(int number, string? kind, string? kindText, string? name)
+    {
+        var text = Title(number);
+        var k = KindLabel(kind, kindText);
+        if (k.Length > 0)
+            text += " · " + k;
+        var n = (name ?? "").Trim();
+        return n.Length > 0 ? text + " · " + n : text;
+    }
+
+    /// <summary>2026-12-18: дата поступления для списка и карточки: выбранная вручную (другой день, чем приход) — только дата; иначе дата и время прихода, как раньше.</summary>
+    public static string ArrivedText(CarcassDoc doc) =>
+        doc.ArrivedAt is { } a && a.Date != doc.At.Date ? a.ToString("dd.MM.yyyy") : doc.At.ToString("dd.MM.yyyy HH:mm");
+
     public static string Status(bool soldOut) => soldOut
         ? Tr.T("Распродана", "Сатылып бүттү", "Sold out", "Satıldı", "Sotilib bo'ldi")
         : Tr.T("В продаже", "Сатууда", "On sale", "Satışta", "Sotuvda");

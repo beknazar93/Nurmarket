@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
 
@@ -81,10 +82,10 @@ public sealed class ReturnHistoryDialog : Window
     {
         var body = new StackPanel { Spacing = 4 };
         var head = new WrapPanel();
-        var title = new TextBlock
+        var title = new ThemedText("NurFontBody")
         {
             Text = T($"Версия {e.Version}", $"{e.Version}-версия", $"Version {e.Version}", $"Sürüm {e.Version}", $"{e.Version}-versiya") + " · " + ActionName(e),
-            FontSize = 14, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
+            FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
         };
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
         head.Children.Add(title);
@@ -132,7 +133,7 @@ public sealed class ReturnHistoryDialog : Window
 
     private static TextBlock Soft(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap };
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
         return t;
     }

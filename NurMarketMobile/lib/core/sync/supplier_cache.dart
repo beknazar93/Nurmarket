@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../db/database.dart';
+import '../util/audit.dart';
 import 'outbox_meta.dart';
 
 // 2026-11-28 (жалоба владельца: «если интернет пропал, поставщики не грузятся»): список поставщиков (`GET api/main/clients/?type=suppliers`)
@@ -39,7 +40,8 @@ class SupplierCache {
       final rows = m['rows'];
       if (rows is! List) return null;
       return [for (final r in rows) if (r is Map) r.cast<String, dynamic>()];
-    } catch (_) {
+    } catch (e) {
+      Audit.logThrottled('suppliers.cacheRead', 'поставщики: копия не прочитана: $e'); // 2026-12-18 (аудит 18.12): раньше молча
       return null;
     }
   }
@@ -52,7 +54,8 @@ class SupplierCache {
       final rows = asList(data);
       try {
         await save(db, owner, rows);
-      } catch (_) {
+      } catch (e) {
+        Audit.logThrottled('suppliers.cacheSave', 'поставщики: копия не записана: $e'); // 2026-12-18 (аудит 18.12)
         // база занята — копия обновится в следующий раз
       }
       stale.value = false;

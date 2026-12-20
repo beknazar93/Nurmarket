@@ -743,10 +743,21 @@ public partial class OwnerShellWindow : Window, IMainShell
             pendingGroupKey = groupKey;
         }
 
+        // 2026-12-19 (меню «Основное»): в режиме «Основное» всё, кроме 12 главных пунктов, откладывается и добавляется потом одной группой «Ещё»
+        // (OwnerMenuMode); пункты «Ещё» — обычные пункты меню, поиск Ctrl+K и избранное находят их так же.
+        var basicMenu = OwnerMenuMode.IsBasic;
+        var moreItems = new List<(string Key, string IconKey, string Text, bool Visible, Action Open)>();
+        var addingMore = false;
+
         // iconKey — значок пункта прежнего меню; 2026-10-18, этап О2: у пунктов значков нет (значки — у групп, как в макете).
         void Add(string key, string iconKey, string text, bool visible, Action open)
         {
             _navTitles[key] = text;
+            if (basicMenu && !addingMore && !OwnerMenuMode.IsMainKey(key))
+            {
+                moreItems.Add((key, iconKey, text, visible, open));
+                return;
+            }
             // 2026-10-05: раздел скрыт владельцем (Настройки → Экран → «Разделы меню»).
             if (!visible || SectionVisibility.IsHidden(key))
                 return;
@@ -860,6 +871,9 @@ public partial class OwnerShellWindow : Window, IMainShell
         // 2026-10-20, живой аудит: свой значок (грузовик) — в «только значки» он совпадал с «Клиентами».
         Add("suppliers", "SuppliersIcon", SuppliersWindow.TitleText, !TariffGate.PaidOnlyIfBought,
             () => { if (Authorize(PosPermissions.ViewProducts)) OpenSection("suppliers", () => new SuppliersWindow()); });
+        // 2026-12-19 (ТЗ «ИИ-закупщик», этап 1): окно «ИИ-закупщик» — виден, пока подключён платный модуль ai_procurement; право — «Заказ поставщику» (can_purchase_orders, SectionRights). Без модуля окно открывается из «Маркетплейса».
+        Add("procurement", "ProcurementIcon", Tr.T("ИИ-закупщик", "ИИ-сатып алуучу", "AI buyer", "Yapay zekâ satın almacı", "AI xaridor"), AiProcurementFeature.IsAvailable && !TariffGate.PaidOnlyIfBought,
+            () => { if (Authorize(PosPermissions.ViewProducts)) OpenSection("procurement", () => new ProcurementWindow()); });
         // 2026-10-05, владелец: «возврат для поставщиков тоже добавь». Поставщики и закупки на сайте NurCRM на «Старте»
         // скрыты (платная услуга «Закупки») — здесь так же.
         Add("supplierreturns", "ReturnIcon", Tr.T("Возвраты поставщикам", "Жеткирүүчүлөргө кайтаруулар", "Returns to suppliers", "Tedarikçiye iadeler", "Yetkazib beruvchilarga qaytarishlar"),
@@ -925,12 +939,23 @@ public partial class OwnerShellWindow : Window, IMainShell
         // 2026-12-05, идея из UMAG (одобрена владельцем): отчёт по всем скидкам — права и тариф как у «Аналитики» и «Продаж в убыток».
         Add("discountreport", "IconPercent", DiscountsReportWindow.TitleText, TariffGate.CanUseSalesAnalytics,
             () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("discountreport", () => new DiscountsReportWindow()); });
+        // 2026-12-18 (владелец: «Отчёт по ТМЗ» в «Отчётах» — только если установил из Маркетплейса): пункт виден, пока функция «Отчёт по ТМЗ» установлена (Маркетплейс → «Установить» / «Удалить»);
+        // тариф не проверяем — функция бесплатная на любом тарифе; право — «Аналитика», как у остальных отчётов. Меню пересобирается по TariffGate.PacksChanged без перезапуска.
+        Add(StockTurnoverFeature.NavKey, "AnalyticsIcon", StockTurnoverExport.FileTitle, StockTurnoverFeature.IsInstalled,
+            () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection(StockTurnoverFeature.NavKey, () => new StockTurnoverWindow()); });
         // 2026-10-28, запрос владельца «Общая аналитика по бонусам»: раздел «Бонусы» (BonusAnalyticsWindow) — права и тариф как у «Аналитики».
         Add("bonusanalytics", "ClientsIcon", Tr.T("Бонусы", "Бонустар", "Bonuses", "Bonuslar", "Bonuslar"), TariffGate.CanUseSalesAnalytics,
             () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("bonusanalytics", () => new BonusAnalyticsWindow()); });
         // 2026-11-13 (Л-13 «Отчёты владельца»): отчёты по кассирам и по часам/дням недели с сравнением периодов и выгрузкой в Excel — права и тариф как у «Аналитики».
         Add("staffreport", "ClientsIcon", StaffReportsWindow.TitleText, TariffGate.CanUseSalesAnalytics,
             () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("staffreport", () => new StaffReportsWindow()); });
+        // 2026-12-18 (ТЗ «ИИ-контроль кассы», п. 3.5): окно «Контроль кассы» — светофор по кассирам; виден, пока подключён платный модуль ai_cash_control; право — «Настройки» (защита магазина). Без модуля окно открывается из «Маркетплейса».
+        Add("cashcontrol", "ClientsIcon", CashControlExport.FileTitle, AiCashControlFeature.IsAvailable,
+            () => { if (Authorize(PosPermissions.ViewSettings)) OpenSection("cashcontrol", () => new CashControlWindow()); });
+        // 2026-12-20 (ТЗ «Мясной отдел», М4): окно «Мясной отдел» (отчёт «Мясо», наборы, настройки) — виден, пока подключён платный модуль meat_counter. В «Основном» меню пункт уходит в группу «Ещё» (в OwnerMenuMode.MainKeys его нет).
+        // Право — «Аналитика» (отчёт с продажами); закупку и прибыль окно показывает только с правом видеть закупку. Без модуля пункта нет.
+        Add("meatcounter", "AnalyticsIcon", Tr.T("Мясной отдел", "Эт бөлүмү", "Meat counter", "Et reyonu", "Go'sht bo'limi"), MeatCounterFeature.IsAvailable,
+            () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("meatcounter", () => new MeatCounterWindow(MeatCounterWindow.DefaultOptions())); });
         // 2026-11-14 (П0-1, ответ Умара 13.11 вечер): «Продажи без фискального чека» — сверка с ККМ; раздел виден, только когда у компании включена фискализация (режим не «выключено»). Права и тариф — как у «Аналитики».
         Add("fiscalreport", "ReceiptIcon", FiscalSalesReportWindow.TitleText, NurMarketKassa.Services.Fiscal.FiscalSettings.ShowsFiscalUi && TariffGate.CanUseSalesAnalytics,
             () => { if (Authorize(PosPermissions.ViewAnalytics)) OpenSection("fiscalreport", () => new FiscalSalesReportWindow()); });
@@ -1021,6 +1046,16 @@ public partial class OwnerShellWindow : Window, IMainShell
 
         // Как в меню кассы: закрыть программу и выйти на рабочий стол (вход при этом сохраняется).
         // 2026-10-18, этап О2: группы «Система» в тёмной колонке нет — «Выйти» внизу неё; пункт остаётся для поиска Ctrl+K.
+        // 2026-12-19: «Ещё» — все пункты, не вошедшие в «Основное» (в прежнем порядке); в режиме «Всё меню» её нет.
+        if (moreItems.Count > 0)
+        {
+            Group(OwnerMenuMode.MoreGroupKey, OwnerMenuMode.MoreTitle);
+            addingMore = true;
+            foreach (var item in moreItems)
+                Add(item.Key, item.IconKey, item.Text, item.Visible, item.Open);
+            addingMore = false;
+        }
+
         Group("system", Tr.T("Система", "Система", "System", "Sistem", "Tizim"));
         Add("exit", "ExitIcon", Tr.T("Выйти на рабочий стол", "Иш столуна чыгуу", "Exit to desktop", "Masaüstüne çık", "Ish stoliga chiqish"), true,
             ExitToDesktop);

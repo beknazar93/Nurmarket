@@ -29,7 +29,7 @@
          «к выбранному товару» — зона 44×44; ошибка — сразу под полем (была ниже предпросмотра). -->
     <dlg:ModalShell x:Name="Shell" Margin="16" Title="{DynamicResource discount.title}" InitialFocus="ValueBox">
         <dlg:ModalShell.Hint>
-            <Button Classes="modal-secondary" MaxWidth="200" FontSize="14"
+            <Button Classes="modal-secondary" MaxWidth="200" FontSize="{DynamicResource NurFontBody}"
                     HorizontalAlignment="Left"
                     Content="{DynamicResource csh.filter.reset}"
                     Click="Clear_Click"/>
@@ -64,7 +64,7 @@
                               VerticalAlignment="Center"/>
 
                     <TextBlock Grid.Column="1" Text="{DynamicResource discount.applyToSelected}"
-                               FontSize="14" FontWeight="Medium" TextWrapping="Wrap"
+                               FontSize="{DynamicResource NurFontBody}" FontWeight="Medium" TextWrapping="Wrap"
                                Foreground="{DynamicResource BrushText}"
                                VerticalAlignment="Center"/>
                 </Grid>
@@ -89,7 +89,7 @@
                              FontSize="18"
                              FontWeight="Bold"
                              VerticalContentAlignment="Center"
-                             CornerRadius="10"
+                             CornerRadius="{DynamicResource NurRadiusControl}"
                              BorderBrush="{DynamicResource BrushInputBorder}"
                              BorderThickness="1.5"
                              Background="{DynamicResource BrushInput}"/>
@@ -113,7 +113,7 @@
 
             <!-- 2026-10-21 (пакет 6, п. 18): предпросмотр — «Было 120,00 → станет 108,00 сом (скидка 12,00)». Текст — в коде. -->
             <TextBlock x:Name="PreviewText" IsVisible="False"
-                       FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                       FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" TextWrapping="Wrap"
                        Foreground="{DynamicResource BrushText}"/>
 
             <!-- 2026-12-03 (задача «правка цены на кассе по праву»): виден только тому, кому разрешено менять цену. Надпись — в коде. -->

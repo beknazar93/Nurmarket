@@ -5,6 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Api;
@@ -19,11 +20,11 @@ public sealed partial class PromotionsWindow
     private const double FieldHeight = 44;
 
     private readonly Grid _wizardView = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto") };
-    private readonly TextBlock _wizardTitle = new() { FontSize = 18, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _wizardTitle = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly WrapPanel _stepBar = new() { Orientation = Orientation.Horizontal };
     private readonly List<Button> _stepButtons = new();
     private readonly ScrollViewer _stepScroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-    private readonly TextBlock _wizardStatus = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly TextBlock _wizardStatus = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     private readonly WrapPanel _wizardRight = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
     private Button _back = null!, _next = null!, _saveDraft = null!, _startButton = null!, _saveChanges = null!;
     private readonly Control[] _stepPanels = new Control[StepCount];
@@ -42,9 +43,9 @@ public sealed partial class PromotionsWindow
     private TextBox _titleBox = null!, _descriptionBox = null!;
     // Шаг 2
     private readonly Dictionary<string, Button> _kindCards = new();
-    private readonly TextBlock _kindLockNote = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock _kindLockNote = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 8) };
     private readonly StackPanel _paramsHost = new() { Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
-    private readonly TextBlock _example = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _example = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private TextBox _buyBox = null!, _getBox = null!, _getPctBox = null!, _percentBox = null!, _minAmountBox = null!, _maxQtyBox = null!, _amountBox = null!, _priceBox = null!;
     private Button _perUnit = null!, _perLine = null!;
     // Шаг 3
@@ -288,7 +289,7 @@ public sealed partial class PromotionsWindow
     private StackPanel StepPanel(string lead)
     {
         var p = new StackPanel { Spacing = 4, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 12, 12) };
-        var t = new TextBlock { Text = lead, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+        var t = new ThemedText("NurFontBody") { Text = lead, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         p.Children.Add(t);
         return p;
@@ -356,8 +357,8 @@ public sealed partial class PromotionsWindow
         {
             var (kind, title, text) = kinds[i];
             var k = kind;
-            var t1 = new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
-            var t2 = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeight.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) }; // выбранная карточка жирная — описание остаётся обычным
+            var t1 = new ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+            var t2 = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) }; // выбранная карточка жирная — описание остаётся обычным
             var card = new Button
             {
                 Content = new StackPanel { Children = { t1, t2 } },
@@ -541,7 +542,7 @@ public sealed partial class PromotionsWindow
 
     private Control Section(string title, Control body)
     {
-        var caption = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+        var caption = new ThemedText("NurFontBody") { Text = title, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
         Use(caption, TextBlock.ForegroundProperty, "BrushText");
         var card = Card(new StackPanel { Children = { caption, body } });
         card.Margin = new Thickness(0, 6, 0, 0);
@@ -648,14 +649,14 @@ public sealed partial class PromotionsWindow
         p.Children.Add(_branchesBlock);
 
         _belowCost = Check(T("Разрешить продажу ниже закупки", "Сатып алуу баасынан төмөн сатууга уруксат", "Allow selling below cost", "Alış fiyatının altında satışa izin ver", "Xarid narxidan past sotishga ruxsat"), _draft.AllowBelowCost);
-        var warn = new TextBlock
+        var warn = new ThemedText("NurFontCaption")
         {
             Text = T("Осторожно: магазин будет продавать в убыток. Без галочки касса сама урежет скидку так, чтобы цена не упала ниже закупки. Включает только владелец.",
                 "Абайлаңыз: дүкөн зыян менен сатат. Белгисиз касса баа сатып алуудан төмөн түшпөшү үчүн арзандатууну өзү кыскартат. Ээси гана күйгүзөт.",
                 "Careful: the store will sell at a loss. Without the tick the till itself caps the discount so the price doesn't fall below cost. Only the owner can enable it.",
                 "Dikkat: mağaza zararına satar. İşaretsiz kasa, fiyat alışın altına düşmesin diye indirimi kendisi kısar. Yalnızca sahip açabilir.",
                 "Ehtiyot bo'ling: do'kon zarariga sotadi. Belgisiz kassa narx xariddan pastga tushmasligi uchun chegirmani o'zi qisqartiradi. Faqat egasi yoqadi."),
-            FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 0),
+            FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 0),
         };
         Use(warn, TextBlock.ForegroundProperty, "BrushDanger");
         var belowBlock = new StackPanel { Spacing = 2, Margin = new Thickness(0, 10, 0, 0), Children = { _belowCost, warn } };
@@ -954,14 +955,14 @@ public sealed partial class PromotionsWindow
 
     private TextBlock Caption(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
+        var t = new ThemedText("NurFontCaption") { Text = text, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }
 
     private TextBlock Hint(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+        var t = new ThemedText("NurFontCaption") { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }
@@ -1002,7 +1003,7 @@ public sealed partial class PromotionsWindow
 
     private CheckBox Check(string text, bool value)
     {
-        var c = new CheckBox { IsChecked = value, MinHeight = 44, Content = new TextBlock { Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center } };
+        var c = new CheckBox { IsChecked = value, MinHeight = 44, Content = new ThemedText("NurFontBody") { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center } };
         AutomationProperties.SetName(c, text);
         return c;
     }

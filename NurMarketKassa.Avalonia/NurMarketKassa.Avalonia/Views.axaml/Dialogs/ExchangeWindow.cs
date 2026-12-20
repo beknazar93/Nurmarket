@@ -1,3 +1,4 @@
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.Core.Application;
 using System.Globalization;
 using System.Text.Json;
@@ -63,9 +64,9 @@ public sealed class ExchangeWindow : Window
     private readonly StackPanel _newPanel = new() { Spacing = 6 };
     private readonly WrapPanel _results = new() { Orientation = Orientation.Horizontal };
     private readonly TextBox _search;
-    private readonly TextBlock _returnedText = new() { FontSize = 14 };
-    private readonly TextBlock _newText = new() { FontSize = 14 };
-    private readonly TextBlock _resultText = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _returnedText = new ThemedText("NurFontBody") { };
+    private readonly TextBlock _newText = new ThemedText("NurFontBody") { };
+    private readonly TextBlock _resultText = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly WrapPanel _methods = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly Button _go;

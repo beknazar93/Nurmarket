@@ -107,7 +107,7 @@ class _QuickProductSheetState extends ConsumerState<QuickProductSheet> {
         var code = (widget.barcode ?? '').trim();
         if (code.isEmpty) {
           try {
-            code = await BarcodeGenerator.createFree((c) async => await db.productByBarcode(c) != null);
+            code = await BarcodeGenerator.createFree((c) => BarcodeGenerator.isBusy(db, api, c)); // 2026-12-20: все записи кода + сервер
           } catch (_) {
             code = ''; // без штрихкода — сервер принимает
           }
