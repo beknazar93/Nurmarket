@@ -348,6 +348,8 @@ public sealed partial class UserPreferences
                 p.HeaderCashEnabled = fromFile.HeaderCashEnabled.Value;
             if (fromFile.StockTurnoverInstalled is not null) // 2026-12-18: «Отчёт по ТМЗ» установлен из Маркетплейса (нет поля — не установлен)
                 p.StockTurnoverInstalled = fromFile.StockTurnoverInstalled.Value;
+            if (fromFile.MeatCounterInstalled is not null) // 2026-12-20: «Мясной отдел» установлен локально (нет поля — не установлен)
+                p.MeatCounterInstalled = fromFile.MeatCounterInstalled.Value;
             if (fromFile.ScalesGraceUntil is not null) // 2026-11-30 (задача I): нет поля в старом файле — льгота ещё не решалась
                 p.ScalesGraceUntil = fromFile.ScalesGraceUntil.Value;
             if (!string.IsNullOrWhiteSpace(fromFile.StartSchemeSnapshotAt)) // 2026-12-13 (Н-1): снимок «до схемы Старт» уже брался

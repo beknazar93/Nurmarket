@@ -190,6 +190,11 @@ public partial class MarketplaceView : UserControl
                         StockTurnoverFeature.SetInstalled(verb == "feature-install");
                         ScheduleStoreReload();
                     }
+                    else if (id == MarketplaceFeatureCards.MeatCounter && !MeatCounterFeature.ServerKnowsModule) // 2026-12-20: «Мясной отдел» локально, пока сервер не знает meat_counter
+                    {
+                        MeatCounterFeature.SetInstalled(verb == "feature-install");
+                        ScheduleStoreReload();
+                    }
                     break;
                 case "tariff": // 2026-12-11: «Сменить тариф» у функций, которые на «Старте» есть только в «Стандарте» (SubscriptionWindow — подписка и смена тарифа)
                     SubscriptionWindow.ShowOrActivate(TopLevel.GetTopLevel(this) as Window);

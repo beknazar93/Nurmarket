@@ -59,9 +59,11 @@ public static class AppChangelog
     // убраны «Доделки после проверки» и «Мелкие исправления» (правки ещё не выходивших функций, клиенту не нужны).
     // 2026-12-04: 1.18.3 (тестовый выпуск) — сверху всех Latest* 7 пунктов («Своё»/«Мини» — только купленное, «Хозмаг»/«Электроника» с сайта, «Без категории»,
     // процент бонусов, настройки без повторов, остаток публикаций витрины, подписи по виду магазина); в AndroidLatest* — 5 общих.
+    // 2026-12-20: 1.18.14 — сверху всех Latest* пункт «Мясной отдел ставится сам» (локальная установка из Маркетплейса, пока сервер не знает meat_counter); пункты 1.18.13 оставлены.
     // 2026-12-20: 1.18.13 — «Мясной отдел», ИИ-закупка, весы Rongta (N из M, постоянные PLU), штрих-коды без повторов, меню «Основное», окно оплаты.
     public static readonly string[] Latest =
     [
+        "«Мясной отдел» ставится сам: В Маркетплейсе нажмите «Установить» на карточке «Мясной отдел» — наборы, кнопки суммы и «Окупаемость» появятся сразу, без перезапуска и без звонка в поддержку. «Удалить» убирает их.",
         "«Мясной отдел» — новый модуль Маркетплейса: Наборы «для плова», «для супа», «для шашлыка» кладутся в чек одним нажатием отдельными строками по текущим ценам; кнопки суммы 100–2000 сом при взвешивании; полоса «Окупаемость» туш над каталогом (с учётом расходов на тушу); у владельца — отчёт «Мясо», схема разделки туши, закрытие и удаление туш.",
         "ИИ-закупка у владельца: Программа подсказывает, что и сколько заказать у каждого поставщика, объясняет «почему столько» и готовит черновик заказа. Ничего не отправляет без вас.",
         "Весы Rongta: понятная отправка: Одна ошибочная строка больше не останавливает всю отправку — исправные товары уходят, а итог пишет «Отправлено N из M» и причину для каждого не ушедшего.",
@@ -73,6 +75,7 @@ public static class AppChangelog
 
     public static readonly string[] LatestKy =
     [
+        "«Эт бөлүмү» өзү орнотулат: Маркетплейсте «Эт бөлүмү» карточкасында «Орнотуу» басыңыз — топтомдор, сумма баскычтары жана «Өзүн актоо» дароо пайда болот, кайра иштетпей жана колдоого чалбай. «Өчүрүү» аларды алып салат.",
         "«Эт бөлүмү» — Маркетплейстин жаңы модулу: «палоо үчүн», «шорпо үчүн», «шашлык үчүн» топтомдору чекке бир басуу менен учурдагы баалар боюнча өзүнчө саптар болуп түшөт; таразалаганда 100–2000 сом сумма баскычтары; каталогдун үстүндө союштардын «Өзүн актоо» тилкеси (союшка кеткен чыгымдар менен); ээсинде — «Эт» отчёту, союшту бөлүү схемасы, союштарды жабуу жана өчүрүү.",
         "Ээсинде ЖИ-сатып алуу: Программа ар бир жеткирүүчүдөн эмнени жана канча буйрутма кылууну сунуштайт, «эмне үчүн мынча» түшүндүрөт жана буйрутманын долбоорун даярдайт. Сизсиз эч нерсе жөнөтпөйт.",
         "Rongta таразасы: түшүнүктүү жөнөтүү: Бир ката сап эми бүт жөнөтүүнү токтотпойт — туура товарлар кетет, ал эми жыйынтык «M ичинен N жөнөтүлдү» жана кетпеген ар бир товардын себебин жазат.",
@@ -84,6 +87,7 @@ public static class AppChangelog
 
     public static readonly string[] LatestEn =
     [
+        "“Meat counter” installs by itself: In the Marketplace press “Install” on the “Meat counter” card — sets, amount buttons and “Payback” appear at once, no restart and no call to support. “Remove” takes them away.",
         "“Meat counter” — a new Marketplace module: Sets “for plov”, “for soup”, “for shashlik” go into the receipt with one tap as separate lines at current prices; amount buttons 100–2000 som when weighing; a carcass “Payback” bar above the catalog (including carcass expenses); for the owner — the “Meat” report, a carcass cutting diagram, closing and deleting carcasses.",
         "AI purchasing for the owner: The program suggests what and how much to order from each supplier, explains “why this much” and prepares a draft order. Nothing is sent without you.",
         "Rongta scales: clear sending: One bad line no longer stops the whole upload — good products are sent, and the result says “Sent N of M” with the reason for each product that was not sent.",
@@ -95,6 +99,7 @@ public static class AppChangelog
 
     public static readonly string[] LatestTr =
     [
+        "«Et reyonu» kendiniz yüklenir: Marketplace'te «Et reyonu» kartında «Yükle»ye basın — setler, tutar düğmeleri ve «Geri dönüş» hemen görünür, yeniden başlatmadan ve desteği aramadan. «Kaldır» bunları kaldırır.",
         "«Et reyonu» — yeni Marketplace modülü: «pilav için», «çorba için», «şaşlık için» setleri tek dokunuşla güncel fiyatlarla ayrı satırlar olarak fişe eklenir; tartımda 100–2000 som tutar düğmeleri; kataloğun üstünde karkas «Geri dönüş» şeridi (karkas giderleriyle); sahip için — «Et» raporu, karkas parçalama şeması, karkas kapatma ve silme.",
         "Sahip için yapay zekâ ile satın alma: Program her tedarikçiden neyin ve ne kadar sipariş edileceğini önerir, «neden bu kadar» açıklar ve sipariş taslağı hazırlar. Sizsiz hiçbir şey göndermez.",
         "Rongta teraziler: anlaşılır gönderim: Tek hatalı satır artık tüm gönderimi durdurmaz — sorunsuz ürünler gider, sonuç «M ürünün N tanesi gönderildi» ve gönderilmeyen her ürünün nedenini yazar.",
@@ -106,6 +111,7 @@ public static class AppChangelog
 
     public static readonly string[] LatestUz =
     [
+        "«Go'sht bo'limi» o'zi o'rnatiladi: Marketpleysda «Go'sht bo'limi» kartasida «O'rnatish»ni bosing — to'plamlar, summa tugmalari va «Qoplanish» darhol paydo bo'ladi, qayta ishga tushirmasdan va qo'llab-quvvatlashga qo'ng'iroq qilmasdan. «O'chirish» ularni olib tashlaydi.",
         "«Go'sht bo'limi» — Marketpleysning yangi moduli: «palov uchun», «sho'rva uchun», «shashlik uchun» to'plamlari chekka bir bosishda joriy narxlar bo'yicha alohida qatorlar bo'lib tushadi; tortishda 100–2000 som summa tugmalari; katalog ustida tushalarning «Qoplanish» chizig'i (tushaga ketgan xarajatlar bilan); egasida — «Go'sht» hisoboti, tushani bo'lish sxemasi, tushalarni yopish va o'chirish.",
         "Egasida sun'iy intellekt bilan xarid: Dastur har bir yetkazib beruvchidan nimani va qancha buyurtma qilishni taklif qiladi, «nega shuncha» tushuntiradi va buyurtma qoralamasini tayyorlaydi. Sizsiz hech narsa yubormaydi.",
         "Rongta tarozilari: tushunarli yuborish: Bitta xato qator endi butun yuborishni to'xtatmaydi — to'g'ri tovarlar ketadi, natija esa «M tadan N tasi yuborildi» va yuborilmagan har bir tovar sababini yozadi.",

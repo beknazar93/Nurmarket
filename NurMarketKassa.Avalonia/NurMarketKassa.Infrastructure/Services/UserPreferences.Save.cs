@@ -107,6 +107,7 @@ public sealed partial class UserPreferences
                 PluCatalogEnabled = PluCatalogEnabled, // 2026-11-28: модуль «PLU весовых товаров в каталоге»
                 HeaderCashEnabled = HeaderCashEnabled, // 2026-12-07: «Сумма кассы наверху»
                 StockTurnoverInstalled = StockTurnoverInstalled, // 2026-12-18: «Отчёт по ТМЗ» установлен
+                MeatCounterInstalled = MeatCounterInstalled, // 2026-12-20: «Мясной отдел» установлен локально
                 ScalesUnlocked = ScalesUnlocked,
                 ScalesGraceUntil = ScalesGraceUntil, // 2026-11-30 (задача I): льгота «Весов» для тех, кто уже пользовался
                 StartSchemeSnapshotAt = StartSchemeSnapshotAt, // 2026-12-13 (Н-1): снимок «до схемы Старт» уже брался
@@ -537,6 +538,7 @@ public sealed partial class UserPreferences
         public bool? PluCatalogEnabled { get; set; } // 2026-11-28
         public bool? HeaderCashEnabled { get; set; } // 2026-12-07
         public bool? StockTurnoverInstalled { get; set; } // 2026-12-18
+        public bool? MeatCounterInstalled { get; set; } // 2026-12-20
         public bool? ScalesUnlocked { get; set; }
         public DateTime? ScalesGraceUntil { get; set; } // 2026-11-30
         public string? StartSchemeSnapshotAt { get; set; } // 2026-12-13

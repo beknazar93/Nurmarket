@@ -195,8 +195,9 @@ public static class MarketplaceFeatureCards
             var inPlan = def.Mode is Mode.Capability or Mode.Fiscal && TariffGate.AllIncludedInPlan; // 2026-12-03: на «Стандарте» цены нет — входит в тариф (открывает по-прежнему сервер)
             var price = !inPlan && monthly is { } m && def.Mode is Mode.Capability or Mode.Fiscal or Mode.Paid ? new MarketplacePrice(m, MarketplacePricePeriod.PerMonth) : null;
             var text = MarketplaceModuleContent.TextOf(id);
-            var tmz = id == StockTurnover;
-            var tmzOn = tmz && StockTurnoverFeature.IsInstalled;
+            // 2026-12-20 (владелец: «модуль мяса пока пусть локально делает»): «Мясной отдел», пока сервер не знает meat_counter, ставится и убирается как «Отчёт по ТМЗ» — кнопками «Установить» / «Удалить» на этом ПК.
+            var tmz = id == StockTurnover || id == MeatCounter;
+            var tmzOn = tmz && (id == MeatCounter ? MeatCounterFeature.IsInstalledLocally : StockTurnoverFeature.IsInstalled);
             // 2026-12-18: неустановленный «Отчёт по ТМЗ» бесплатен, установленный отображается как установленный.
             var statusText = soon ? T("Скоро", "Жакында", "Coming soon", "Yakında", "Tez orada")
                 : tmz ? tmzOn ? T("Установлено", "Орнотулган", "Installed", "Yüklendi", "O'rnatilgan") : Free()
@@ -211,7 +212,11 @@ public static class MarketplaceFeatureCards
             // 2026-12-18 (владелец: «Отчёт по ТМЗ» в «Отчётах» — только если установил из Маркетплейса): бесплатная функция ставится и убирается кнопками «Установить» / «Удалить», по умолчанию не установлена.
             var installed = !soon && (tmz ? tmzOn : def.Mode == Mode.Builtin || (def.Mode is Mode.Capability or Mode.Fiscal or Mode.Paid && active)); // услуга поддержки — не «включена», а «Доступна»
             // 2026-12-18: до установки объясняем владельцу, как бесплатно добавить отчёт в раздел «Отчёты».
-            var priceTerms = inPlan ? MarketplaceModules.PlanTerms() : def.Mode switch
+            var priceTerms = inPlan ? MarketplaceModules.PlanTerms()
+                : id == MeatCounter ? (tmzOn
+                    ? T("Установлено на этом компьютере. «Удалить» — наборы, кнопки суммы и «Окупаемость» пропадут.", "Бул компьютерге орнотулган. «Өчүрүү» — топтомдор, сумма баскычтары жана «Өзүн актоо» жоголот.", "Installed on this computer. «Remove» hides sets, amount buttons and «Payback».", "Bu bilgisayarda yüklü. «Kaldır» setleri, tutar düğmelerini ve «Geri dönüş»ü gizler.", "Shu kompyuterda o'rnatilgan. «O'chirish» — to'plamlar, summa tugmalari va «Qoplanish» yo'qoladi.")
+                    : T("Нажмите «Установить» — наборы, кнопки суммы при взвешивании и «Окупаемость» появятся на этом компьютере сразу, без перезапуска.", "«Орнотуу» басыңыз — топтомдор, таразалоодо сумма баскычтары жана «Өзүн актоо» бул компьютерде дароо пайда болот.", "Press «Install» — sets, amount buttons when weighing and «Payback» appear on this computer at once, no restart.", "«Yükle»ye basın — setler, tartımda tutar düğmeleri ve «Geri dönüş» bu bilgisayarda hemen görünür.", "«O'rnatish»ni bosing — to'plamlar, tortishda summa tugmalari va «Qoplanish» shu kompyuterda darhol paydo bo'ladi."))
+                : def.Mode switch
             {
                 Mode.Builtin => tmz && !tmzOn
                     ? T("Бесплатно. Нажмите «Установить» — пункт появится в «Отчётах».", "Акысыз. «Орнотуу» басыңыз — пункт «Отчеттордо» пайда болот.", "Free. Press «Install» — the item appears in «Reports».", "Ücretsiz. «Yükle»ye basın — öğe «Raporlar»da görünür.", "Bepul. «O'rnatish»ni bosing — band «Hisobotlar»da paydo bo'ladi.")
@@ -239,8 +244,9 @@ public static class MarketplaceFeatureCards
                 LongDescription = text?.What ?? MarketplaceModuleContent.LineOf(id) ?? def.Title(),
                 IconGlyph = "➕",
                 IconColor = MarketplaceModuleContent.ColorOf(id),
-                Price = soon ? null : price,
-                PriceUnknown = !soon && !inPlan && price is null && (def.Mode == Mode.Capability || def.Mode is Mode.Fiscal or Mode.Paid && !active), // 2026-12-18: «Цена уточняется» — не «Бесплатная» в фильтре «Функции»
+                Price = soon || tmz ? null : price, // 2026-12-20: локальная установка — без цены
+                PriceUnknown = !soon && !inPlan && !tmz && price is null && ( // 2026-12-20: локальный «Мясной отдел» — «Бесплатно», не «Цена уточняется»
+                    def.Mode == Mode.Capability || def.Mode is Mode.Fiscal or Mode.Paid && !active), // 2026-12-18: «Цена уточняется» — не «Бесплатная» в фильтре «Функции»
                 Status = soon ? MarketplaceStatus.ComingSoon : installed ? MarketplaceStatus.Installed : MarketplaceStatus.Available,
                 StatusText = statusText,
                 Version = version,

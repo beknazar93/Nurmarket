@@ -47,6 +47,9 @@ public static class MeatCounterFeature
         {
             if (Environment.GetEnvironmentVariable("NURMARKET_MEAT_COUNTER") == "1")
                 return true;
+            // 2026-12-20 (владелец: «пока пусть локально делает и пусть проверяет сама»): сервер модуль не знает — решает локальная установка из Маркетплейса.
+            if (!ServerKnowsModule)
+                return UserPreferences.Instance.MeatCounterInstalled;
             return CompanyModules.IsOn(ModuleIds.MeatCounter, false) || FuncModuleAccess.IsOn(ModuleIds.MeatCounter);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -54,6 +57,25 @@ public static class MeatCounterFeature
             PosLogger.Log($"Мясной отдел: состояние модуля не прочитано ({ex.GetType().Name}) — считаем выключенным.", "WARNING");
             return false;
         }
+    }
+
+    /// <summary>2026-12-20: сервер уже знает модуль meat_counter (тогда подключает сервер, локальная установка не нужна).</summary>
+    public static bool ServerKnowsModule => CompanyModules.Snapshot?.Knows(ModuleIds.MeatCounter) == true;
+
+    /// <summary>2026-12-20: установлен локально (кнопка «Установить» в Маркетплейсе, пока сервер модуль не знает).</summary>
+    public static bool IsInstalledLocally => UserPreferences.Instance.MeatCounterInstalled;
+
+    /// <summary>2026-12-20: установить или удалить локально; касса и меню владельца перечитывают сразу, без перезапуска.</summary>
+    public static void SetInstalled(bool installed)
+    {
+        var prefs = UserPreferences.Instance;
+        if (prefs.MeatCounterInstalled == installed)
+            return;
+        prefs.MeatCounterInstalled = installed;
+        prefs.SaveToDisk();
+        PosLogger.Log($"Маркетплейс: «Мясной отдел» {(installed ? "установлен" : "удалён")} (локально).", "UI");
+        lock (Gate) _checkedAt = 0;
+        TariffGate.RaisePacksChanged();
     }
 
     /// <summary>Тесты: сбросить кеш и принудительное значение.</summary>
