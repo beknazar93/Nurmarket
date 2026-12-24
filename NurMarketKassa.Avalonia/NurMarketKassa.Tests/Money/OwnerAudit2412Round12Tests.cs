@@ -95,7 +95,8 @@ public sealed class OwnerAudit2412Round12Tests
         try
         {
             UserPreferences.Instance.Language = AppLanguage.Russian;
-            OwnerReportRules.LanNotOnServerNote(add).Should().Contain(": 3 чек.").And.Contain("Сводке");
+            // 2026-12-24 (аудит владельца №13, п. 7): число чеков согласовано с суммой — 2 оплаченных ≈ сумма, чек в долг — отдельно (было «3 чек.» при сумме без долга)
+            OwnerReportRules.LanNotOnServerNote(add).Should().Contain("2 оплаченных чека").And.Contain("1 чек в долг").And.Contain("Сводке");
             OwnerReportRules.LanNotOnServerNote(OwnerReportRules.LanNotOnServer([], day.Date, day.Date)).Should().BeNull("таких чеков нет — плашки нет");
             OwnerReportRules.LanNotOnServerTip().Should().NotBeNullOrWhiteSpace();
         }
@@ -269,7 +270,8 @@ public sealed class OwnerAudit2412Round12Tests
 
     [Theory]
     [InlineData(AppLanguage.Russian, "целое число", "3 знаков", "больше 1,25")]
-    [InlineData(AppLanguage.Kyrgyz, "бүтүн сан", "3 белгиден", "1,25 ашык")]
+    // 2026-12-24 (аудит владельца №13, п. 6): предел — с единицей на языке интерфейса («1,25 кг ашык»), раньше без единицы
+    [InlineData(AppLanguage.Kyrgyz, "бүтүн сан", "3 белгиден", "1,25\u00A0кг ашык")]
     public void SupplierReturnQty_Problem_PieceWhole_ThreeDecimals_MaxUnrounded(AppLanguage lang, string whole, string decimals, string over)
     {
         var saved = UserPreferences.Instance.Language;
@@ -324,7 +326,7 @@ public sealed class OwnerAudit2412Round12Tests
         var src = File.ReadAllText(Path.Combine(root, "NurMarketKassa.Avalonia/Views.axaml/Main/SupplierReturnsWindow.cs"));
         src.Should().Contain("SupplierReturnQty.AllowsFraction(unit, SupplierReturnQty.CardIsWeight(productId))")
             .And.Contain("var qty = SupplierReturnQty.Parse(r.Qty.Text) ?? 0m;")
-            .And.Contain("SupplierReturnQty.Problem(qty, (decimal)r.Max, r.Fraction, piece, r.Unit)")
+            .And.Contain("SupplierReturnQty.Problem(qty, r.Max, r.Fraction, piece, r.Unit)") // 2026-12-24 (аудит №13, п. 10): Max уже decimal — приведение не нужно
             .And.Contain("[\"qty\"] = SupplierReturnQty.Format(qty, r.Fraction)")
             .And.Contain("Watermark = fraction ? \"0,000\" : \"0\"")
             .And.NotContain("[\"qty\"] = qty.ToString(\"0.###\", CultureInfo.InvariantCulture)");

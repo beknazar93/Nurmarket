@@ -171,8 +171,8 @@ public sealed record ReturnEditState(
 
     private static string First(JsonElement e, params string[] names) => names.Select(n => Str(e, n)).FirstOrDefault(v => v.Length > 0) ?? "";
 
-    internal static double Num(JsonElement e, string name) =>
-        double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0;
+    // 2026-12-24 (аудит владельца №13, п. 10): общий разборщик OwnerJsonMoney (точка, без разделителя тысяч) — NumberStyles.Any читал «450,5» как 4505.
+    internal static double Num(JsonElement e, string name) => (double)OwnerJsonMoney.Num(e, name);
 
     internal static bool? Bool(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null;

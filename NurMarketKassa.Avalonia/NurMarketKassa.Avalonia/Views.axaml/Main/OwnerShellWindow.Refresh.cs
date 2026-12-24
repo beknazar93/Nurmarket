@@ -836,7 +836,7 @@ public partial class OwnerShellWindow
 
     private static bool InDays(LanPeerSale s, DateTime from, DateTime to)
     {
-        var day = s.Sale.CreatedAtUtc.ToLocalTime().Date;
+        var day = NurMarketKassa.Services.OwnerReportRules.LanSaleDay(s.Sale.CreatedAtUtc); // 2026-12-24 (аудит владельца №13, п. 8): по часам магазина, как плашка «Финансов»
         return day >= from.Date && day <= to.Date;
     }
 
@@ -940,7 +940,7 @@ public partial class OwnerShellWindow
         var points = Arr(Obj(root, "charts"), "sales_dynamics");
         // 2026-12-23 (аудит владельца №5, п. 3): то же правило, что у плитки «Выручка (без долга)» — чеки в долг в график не входят (OwnerReportRules.LanDailyRevenue)
         var daily = NurMarketKassa.Services.OwnerReportRules.LanDailyRevenue(
-            sales.Select(s => (s.Sale.CreatedAtUtc.ToLocalTime().Date, LanMoney(s.Sale.Total), (string?)s.Sale.PaymentMethod)));
+            sales.Select(s => (NurMarketKassa.Services.OwnerReportRules.LanSaleDay(s.Sale.CreatedAtUtc), LanMoney(s.Sale.Total), (string?)s.Sale.PaymentMethod)));
         foreach (var (day, sum) in daily)
         {
             var date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

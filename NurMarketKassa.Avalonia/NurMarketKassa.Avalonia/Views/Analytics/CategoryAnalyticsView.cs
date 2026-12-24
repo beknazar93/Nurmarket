@@ -343,6 +343,9 @@ public sealed class CategoryAnalyticsView : UserControl
             sold.Known && soldPrev.Known ? Delta(sold.Pieces, soldPrev.Pieces) : null));
         if (sold.Known && sold.Kg != 0)
             tiles.Children.Add(Tile(Tr.T("Продано, кг", "Сатылды, кг", "Sold, kg", "Satılan, kg", "Sotildi, kg") + paidOnly, MoneyText.Qty(sold.Kg), soldPrev.Known ? Delta(sold.Kg, soldPrev.Kg) : null));
+        // 2026-12-24 (аудит владельца №13, п. 3): литры, метры и т. п. — не «шт.»: своя плитка «другие единицы» («40 л · 12,5 м»), без сравнения (единицы разные)
+        if (sold.Known && sold.OtherText is { Length: > 0 } otherSold)
+            tiles.Children.Add(Tile(Tr.T("Продано, другие единицы", "Сатылды, башка бирдиктер", "Sold, other units", "Satılan, diğer birimler", "Sotildi, boshqa birliklar") + paidOnly, otherSold, null));
         tiles.Children.Add(Tile(Tr.T("Чеков с этими товарами", "Бул товарлар менен чектер", "Receipts with these goods", "Bu ürünlerle fişler", "Bu mahsulotlar bilan cheklar") + paidOnly, (d.ReceiptsMayRepeat ? "≈ " : "") + c.Receipts, Delta(c.Receipts, p.Receipts)));
         tiles.Children.Add(Tile(Tr.T("Средний чек", "Орточо чек", "Average receipt", "Ortalama fiş", "O'rtacha chek"), c.AvgReceipt is { } avg ? Money(avg) : "—",
             c.AvgReceipt is { } a1 && p.AvgReceipt is { } a0 ? Delta(a1, a0) : null));
@@ -423,6 +426,8 @@ public sealed class CategoryAnalyticsView : UserControl
             Line(Tr.T("Продано за период, шт.", "Мезгилде сатылды, даана", "Sold in the period, units", "Dönemde satılan adet", "Davrda sotildi, dona"),
                 sold.Known ? MoneyText.Qty(sold.Pieces) + (soldPrev.Known && soldPrev.Pieces > 0 ? "   " + Delta(sold.Pieces, soldPrev.Pieces) : "") : "—"),
         };
+        if (sold.Known && sold.OtherText is { Length: > 0 } otherMov) // 2026-12-24 (аудит владельца №13, п. 3)
+            mov.Add(Line(Tr.T("Продано за период, другие единицы", "Мезгилде сатылды, башка бирдиктер", "Sold in the period, other units", "Dönemde satılan, diğer birimler", "Davrda sotildi, boshqa birliklar"), otherMov));
         if (sold.Known && sold.Kg != 0)
             mov.Add(Line(Tr.T("Продано за период, кг", "Мезгилде сатылды, кг", "Sold in the period, kg", "Dönemde satılan, kg", "Davrda sotildi, kg"),
                 MoneyText.Qty(sold.Kg) + (soldPrev.Known && soldPrev.Kg > 0 ? "   " + Delta(sold.Kg, soldPrev.Kg) : "")));

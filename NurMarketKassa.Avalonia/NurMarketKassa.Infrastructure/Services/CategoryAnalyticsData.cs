@@ -30,7 +30,9 @@ public sealed class CategoryAnalyticsData
     /// <remarks>2026-12-22 (приёмка Fable Н-21): <c>PieceOption</c>/<c>PackPrice</c> — поштучная упаковка и цена пачки из каталога: у такого товара закупка карточки — за пачку,
     /// и запасной расчёт идёт через <see cref="SaleLineCost.CatalogQtyCost(double, decimal, decimal, NurMarketKassa.Models.Pos.ProductPackageOption?, double)"/> (единица — по цене; не определить — себестоимость неизвестна).</remarks>
     public sealed record ProductRow(string? ProductId, string Name, string Category, double Qty, decimal Revenue, decimal PurchasePrice, double Stock, decimal? Cogs = null,
-        NurMarketKassa.Models.Pos.ProductPackageOption? PieceOption = null, double PackPrice = 0, bool Weighed = false)
+        NurMarketKassa.Models.Pos.ProductPackageOption? PieceOption = null, double PackPrice = 0, bool Weighed = false,
+        // 2026-12-24 (аудит владельца №13, п. 3): единица товара (строка отчёта или карточка каталога) — литры, метры и граммы не считаются «шт.»
+        string Unit = "")
     {
         private decimal? Fallback => SaleLineCost.CatalogQtyCost(Qty, Revenue, PurchasePrice, PieceOption, PackPrice);
         /// <summary>2026-12-22 (повторный аудит 22.12): одно правило с чеком (<see cref="SaleLineCost"/>): cogs = 0 у ПРОДАННОГО товара — «не посчитано», а не бесплатный товар
@@ -76,23 +78,50 @@ public sealed class CategoryAnalyticsData
 
     /// <summary>2026-12-24 (аудит владельца №12, п. 1): продано за период раздельно — штуки и килограммы (по строкам товаров отчёта); раньше «Продано, шт.»
     /// складывал кг фарша с палками колбасы. <see cref="Known"/> = false — в выборе есть весовые товары, а список товаров сервера неполный: разделить нельзя («—»).</summary>
-    public sealed record SoldSplit(decimal Pieces, decimal Kg, bool Known)
+    /// <remarks>2026-12-24 (аудит владельца №13, п. 3): <c>Other</c> — проданное в прочих дробных единицах (л, м, м², м³), каждая единица отдельно; null — таких нет.
+    /// Граммы и тонны переводятся в кг, миллилитры — в литры; литры и метры со штуками и между собой не складываются.</remarks>
+    public sealed record SoldSplit(decimal Pieces, decimal Kg, bool Known, IReadOnlyList<SoldOther>? Other = null)
     {
         public static SoldSplit Empty { get; } = new(0m, 0m, true);
+
+        /// <summary>Прочие единицы строкой на языке интерфейса: «40 л · 12,5 м»; пусто — их нет.</summary>
+        public string OtherText => Other is { Count: > 0 } o ? string.Join(" · ", o.Select(x => MoneyText.Qty(x.Qty) + "\u00A0" + UnitCatalog.Display(x.Unit))) : "";
     }
 
-    /// <summary>2026-12-24 (аудит владельца №12, п. 1): разделить проданное на шт. и кг. Весовых строк нет — штуки = qty_sold категорий (полная таблица, как раньше).</summary>
+    /// <summary>2026-12-24 (аудит владельца №13, п. 3): проданное в одной прочей единице (Unit — как хранит справочник: «л», «м», «м²», «м³»).</summary>
+    public sealed record SoldOther(string Unit, decimal Qty);
+
+    /// <summary>2026-12-24 (аудит владельца №13, п. 3): куда относится строка: кг (весовой, кг, г→кг, т→кг), прочая дробная единица (л, мл→л, м, м², м³) или штуки
+    /// (шт, уп, своя единица). Единица важнее признака «весовой»: товар в литрах на весах — литры.</summary>
+    internal static (int Kind, decimal Qty, string Unit) ClassifySold(ProductRow p)
+    {
+        var q = (decimal)p.Qty;
+        var unit = UnitCatalog.Find(p.Unit);
+        return unit?.Storage switch
+        {
+            "кг" => (1, q, "кг"),
+            "г" => (1, q / 1000m, "кг"),
+            "т" => (1, q * 1000m, "кг"),
+            "мл" => (2, q / 1000m, "л"),
+            { } s when unit!.Fractional => (2, q, s),
+            _ when p.Weighed => (1, q, "кг"),
+            _ => (0, q, ""),
+        };
+    }
+
+    /// <summary>2026-12-24 (аудит владельца №12, п. 1): разделить проданное на шт. и кг. Весовых строк нет — штуки = qty_sold категорий (полная таблица, как раньше).
+    /// 2026-12-24 (аудит владельца №13, п. 3): литры, метры, граммы — не «шт.»: граммы — в кг, литры и метры — отдельной строкой «другие единицы».</summary>
     internal static SoldSplit SplitSold(ProductsReport? r, Func<string, bool> pickProd, double categoriesQty)
     {
         if (r is null)
             return SoldSplit.Empty;
-        var rows = r.Rows.Where(p => pickProd(p.Category) && double.IsFinite(p.Qty) && Math.Abs(p.Qty) < 7.9e27).ToList();
-        var kg = rows.Where(p => p.Weighed).Sum(p => (decimal)p.Qty);
-        if (!rows.Any(p => p.Weighed))
+        var rows = r.Rows.Where(p => pickProd(p.Category) && double.IsFinite(p.Qty) && Math.Abs(p.Qty) < 7.9e27).Select(ClassifySold).ToList();
+        if (!rows.Any(x => x.Kind != 0))
             return new SoldSplit(double.IsFinite(categoriesQty) && Math.Abs(categoriesQty) < 7.9e27 ? (decimal)categoriesQty : 0m, 0m, true);
         if (r.Truncated)
             return new SoldSplit(0m, 0m, false);
-        return new SoldSplit(rows.Where(p => !p.Weighed).Sum(p => (decimal)p.Qty), kg, true);
+        var other = rows.Where(x => x.Kind == 2).GroupBy(x => x.Unit).Select(g => new SoldOther(g.Key, g.Sum(x => x.Qty))).Where(o => o.Qty != 0).ToList();
+        return new SoldSplit(rows.Where(x => x.Kind == 0).Sum(x => x.Qty), rows.Where(x => x.Kind == 1).Sum(x => x.Qty), true, other.Count > 0 ? other : null);
     }
 
     /// <summary>2026-12-23 (фото владельца 22.12: «Все категории» — себестоимость 154 654 против серверных 136 863, чеков 143 против 105): итоги магазина
@@ -549,6 +578,9 @@ public sealed class CategoryAnalyticsData
     /// <summary>Весовой ли товар по id карточки каталога; null — неизвестно. Ставит окно (каталог кассы), в тестах — подмена.</summary>
     public static Func<string, bool?>? WeighedById { get; set; } = id => CatalogCacheService.FindProductById(id)?.MustWeigh;
 
+    /// <summary>2026-12-24 (аудит владельца №13, п. 3): единица товара по id карточки каталога (сервер не прислал unit в строке отчёта); null — неизвестно. В тестах — подмена.</summary>
+    public static Func<string, string?>? UnitById { get; set; } = id => CatalogCacheService.FindProductById(id)?.Unit;
+
     private static decimal SumStock(Dictionary<string, (string Name, double Qty)> rows, HashSet<string> weighedIds, bool weighed) =>
         rows.Where(kv => weighedIds.Contains(kv.Key) == weighed && double.IsFinite(kv.Value.Qty) && Math.Abs(kv.Value.Qty) < 7.9e27)
             .Sum(kv => (decimal)kv.Value.Qty);
@@ -731,7 +763,8 @@ public sealed class CategoryAnalyticsData
                 var cogs = OptDec(r, "cogs") ?? (profitCogs.TryGetValue(id is { Length: > 0 } ? id : Text(r, "name")!, out var pc) ? pc : (decimal?)null);
                 return new ProductRow(id, Text(r, "name")!, (Text(r, "category") ?? "").Trim(),
                     Num(r, "qty_sold"), Dec(r, "revenue"), Dec(r, "purchase_price"), Num(r, "current_stock"), cogs,
-                    Weighed: IsWeighedStockRow(r, id ?? "")); // 2026-12-24 (аудит владельца №12, п. 1): весовой ли товар — для «Продано, кг»
+                    Weighed: IsWeighedStockRow(r, id ?? ""), // 2026-12-24 (аудит владельца №12, п. 1): весовой ли товар — для «Продано, кг»
+                    Unit: Text(r, "unit") is { Length: > 0 } u ? u.Trim() : id is { Length: > 0 } ? UnitById?.Invoke(id) ?? "" : ""); // 2026-12-24 (аудит №13, п. 3)
             })
             .ToList();
         // себестоимость категорий: categories_performance[].cost (cost_basis — на чём она посчитана); нет — по товарам

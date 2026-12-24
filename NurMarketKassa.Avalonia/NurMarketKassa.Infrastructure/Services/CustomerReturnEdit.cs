@@ -203,6 +203,6 @@ public static class CustomerReturnEdit
 
     private static string FirstStr(JsonElement e, params string[] names) => names.Select(n => Str(e, n)).FirstOrDefault(v => v.Length > 0) ?? "";
 
-    private static double? Num(JsonElement e, string name) =>
-        double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) && !double.IsNaN(d) ? d : null;
+    // 2026-12-24 (аудит владельца №13, п. 10): общий разборщик OwnerJsonMoney (точка, без разделителя тысяч) — NumberStyles.Any читал «450,5» как 4505.
+    private static double? Num(JsonElement e, string name) => OwnerJsonMoney.NumOrNull(e, name) is { } d ? (double)d : null;
 }

@@ -26,6 +26,13 @@ public static class CategoryAnalyticsExport
 
     private static string SoldText(CategoryAnalyticsData.SoldSplit s, bool kg) => s.Known ? ReportFormat.Quantity((double)(kg ? s.Kg : s.Pieces)) : "—";
 
+    /// <summary>2026-12-24 (аудит владельца №13, п. 3): прочие единицы (л, м, м², м³) — отдельной строкой на каждую: «Продано, л». Единицы из обоих периодов.</summary>
+    private static IEnumerable<(string Label, decimal? Now, decimal? Before)> OtherSold(CategoryAnalyticsData d) =>
+        !d.Sold.Known ? [] : (d.Sold.Other ?? []).Concat(d.SoldPrevious.Other ?? []).Select(o => o.Unit).Distinct().Select(u =>
+            (L("Продано, ", "Сатылды, ", "Sold, ", "Satılan, ", "Sotildi, ") + UnitCatalog.Display(u),
+             (decimal?)(d.Sold.Other?.FirstOrDefault(o => o.Unit == u)?.Qty ?? 0m),
+             d.SoldPrevious.Known ? d.SoldPrevious.Other?.FirstOrDefault(o => o.Unit == u)?.Qty ?? 0m : (decimal?)null));
+
     private static string SoldDelta(CategoryAnalyticsData d, bool kg) =>
         d.Sold.Known && d.SoldPrevious.Known ? Delta((double)(kg ? d.Sold.Kg : d.Sold.Pieces), (double)(kg ? d.SoldPrevious.Kg : d.SoldPrevious.Pieces)) : "";
 
@@ -85,6 +92,8 @@ public static class CategoryAnalyticsExport
             list.Add((L("Продано, шт.", "Сатылды, даана", "Units sold", "Satılan adet", "Sotildi, dona"), (double)d.Sold.Pieces, XlKind.Quantity));
             if (d.Sold.Kg != 0)
                 list.Add((L("Продано, кг", "Сатылды, кг", "Sold, kg", "Satılan, kg", "Sotildi, kg"), (double)d.Sold.Kg, XlKind.Quantity));
+            foreach (var other in d.Sold.Other ?? []) // 2026-12-24 (аудит владельца №13, п. 3): литры, метры — своей строкой, не в «шт.»
+                list.Add((L("Продано, ", "Сатылды, ", "Sold, ", "Satılan, ", "Sotildi, ") + UnitCatalog.Display(other.Unit), (double)other.Qty, XlKind.Quantity));
         }
         list.Add((L("Чеков с этими товарами", "Бул товарлар менен чектер", "Receipts with these goods", "Bu ürünlerle fişler", "Bu mahsulotlar bilan cheklar") + (d.ReceiptsMayRepeat ? " ≈" : ""), c.Receipts, XlKind.Integer)); // 2026-12-23: чек с товарами разных категорий — в каждой
         if (c.AvgReceipt is { } avg) // 2026-12-23 (аудит владельца №4, п. 1): выручка и чеки из разных наборов — строки нет (на экране «—»)
@@ -149,7 +158,8 @@ public static class CategoryAnalyticsExport
             // 2026-12-24 (аудит владельца №12, п. 1): шт. и кг раздельно
             new object?[] { L("Продано, шт.", "Сатылды, даана", "Units sold", "Satılan adet", "Sotildi, dona"), SoldCell(d.Sold, kg: false), SoldCell(d.SoldPrevious, kg: false), SoldDelta(d, kg: false) },
             new object?[] { L("Продано, кг", "Сатылды, кг", "Sold, kg", "Satılan, kg", "Sotildi, kg"), SoldCell(d.Sold, kg: true), SoldCell(d.SoldPrevious, kg: true), SoldDelta(d, kg: true) },
-        }, totals: false);
+        }.Concat(OtherSold(d).Select(o => new object?[] { o.Label, (double?)o.Now, (double?)o.Before, // 2026-12-24 (аудит №13, п. 3): прочие единицы
+            o.Now is { } n && o.Before is { } b ? Delta((double)n, (double)b) : "" })).ToArray(), totals: false);
 
         var topSheet = book.AddSheet(L("Топ товаров", "Топ товарлар", "Top products", "En çok satanlar", "Top mahsulotlar"),
             L("Топ-10 товаров категории по выручке", "Категориянын түшүм боюнча топ-10 товары", "Top 10 products of the category by revenue", "Kategorinin ciroya göre en iyi 10 ürünü", "Kategoriyaning tushum bo'yicha top-10 mahsuloti"), landscape: true);
@@ -214,6 +224,9 @@ public static class CategoryAnalyticsExport
                 // 2026-12-24 (аудит владельца №12, п. 1): шт. и кг раздельно
                 [L("Продано, шт.", "Сатылды, даана", "Units sold", "Satılan adet", "Sotildi, dona"), SoldText(d.Sold, kg: false), SoldText(d.SoldPrevious, kg: false), SoldDelta(d, kg: false)],
                 [L("Продано, кг", "Сатылды, кг", "Sold, kg", "Satılan, kg", "Sotildi, kg"), SoldText(d.Sold, kg: true), SoldText(d.SoldPrevious, kg: true), SoldDelta(d, kg: true)],
+                // 2026-12-24 (аудит владельца №13, п. 3): литры, метры — своими строками
+                .. OtherSold(d).Select(o => new[] { o.Label, o.Now is { } n ? ReportFormat.Quantity((double)n) : "—", o.Before is { } b ? ReportFormat.Quantity((double)b) : "—",
+                    o.Now is { } n2 && o.Before is { } b2 ? Delta((double)n2, (double)b2) : "" }),
             ]);
 
         doc.Heading1("3. " + L("Топ-10 товаров по выручке", "Түшүм боюнча топ-10 товар", "Top 10 products by revenue", "Ciroya göre en iyi 10 ürün", "Tushum bo'yicha top-10 mahsulot"));

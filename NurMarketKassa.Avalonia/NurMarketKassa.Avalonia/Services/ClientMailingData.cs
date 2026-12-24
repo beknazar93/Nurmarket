@@ -195,15 +195,6 @@ public static class ClientMailingData
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : null;
 
-    private static double Num(JsonElement e, string name)
-    {
-        if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var v))
-            return 0;
-        return v.ValueKind switch
-        {
-            JsonValueKind.Number => v.GetDouble(),
-            JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => d,
-            _ => 0,
-        };
-    }
+    // 2026-12-24 (аудит владельца №13, п. 10): общий разборщик OwnerJsonMoney (точка, без разделителя тысяч) — раньше своя копия разбора с NumberStyles.Float.
+    private static double Num(JsonElement e, string name) => (double)OwnerJsonMoney.Num(e, name);
 }

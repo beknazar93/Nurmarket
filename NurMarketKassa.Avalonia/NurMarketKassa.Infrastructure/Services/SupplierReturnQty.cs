@@ -81,9 +81,13 @@ public static class SupplierReturnQty
             return Tr.T("не больше 3 знаков после запятой", "үтүрдөн кийин 3 белгиден ашпасын", "no more than 3 decimal places", "virgülden sonra en fazla 3 basamak", "verguldan keyin 3 ta raqamdan oshmasin");
         if (max is { } m && qty > m + 0.0005m)
         {
-            var shown = m.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU")); // запятая, как в окне («можно вернуть: 1,25 кг»)
+            var shown = MaxText(m, unit); // 2026-12-24 (аудит владельца №13, п. 6): по языку интерфейса и с единицей — было ru-RU без единицы («more than 1,25»)
             return Tr.T($"нельзя вернуть больше {shown}", $"{shown} ашык кайтарууга болбойт", $"cannot return more than {shown}", $"{shown} fazlası iade edilemez", $"{shown} dan ko'p qaytarib bo'lmaydi");
         }
         return null;
     }
+
+    /// <summary>2026-12-24 (аудит владельца №13, п. 6): количество для текстов ошибок — по правилу языка интерфейса (<see cref="MoneyText.Qty(decimal)"/>) и с единицей
+    /// на этом языке («1,25 кг», «3 pcs»); пустая единица — «шт.» по справочнику.</summary>
+    public static string MaxText(decimal qty, string? unit) => MoneyText.Qty(qty) + "\u00A0" + UnitCatalog.Display(unit);
 }

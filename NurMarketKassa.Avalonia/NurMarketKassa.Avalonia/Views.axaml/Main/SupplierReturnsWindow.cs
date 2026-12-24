@@ -337,8 +337,8 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
         return new SupplierReturnKpi(Math.Max(0, serverCount - voided), total, cash, debt);
     }
 
-    internal static decimal Dec(JsonElement e, string name) =>
-        decimal.TryParse(Str(e, name), NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : 0m;
+    // 2026-12-24 (аудит владельца №13, п. 10): общий разборщик — NumberStyles.Number принимал запятую за тысячи («450,5» → 4505)
+    internal static decimal Dec(JsonElement e, string name) => OwnerJsonMoney.Num(e, name);
 
     internal static string Money(decimal v) => v.ToString("N2", Ru) + " " + T("сом", "сом", "som", "som", "so'm");
 
@@ -459,8 +459,9 @@ public sealed class SupplierReturnDialog : Window
         public string ProductId = "";
         public string Name = "";
         public string Unit = "";
-        public double Price;
-        public double Max;
+        // 2026-12-24 (аудит владельца №13, п. 10): цена и «можно вернуть» — decimal, как количество (SupplierReturnQty): в окне один тип, без переходов через double
+        public decimal Price;
+        public decimal Max;
         public string? ReceiptItemId;
         public TextBox Qty = null!;
         /// <summary>2026-11-20: штрихкод товара строки (из каталога; пусто — у товара кода нет) — колонка «Штрихкод» и поиск по скану.</summary>
@@ -656,7 +657,7 @@ public sealed class SupplierReturnDialog : Window
             if (row is null || row.Max <= 0)
                 missing.Add(p.Name);
             else
-                row.Qty.Text = Math.Min(p.Qty, row.Max).ToString("0.###", CultureInfo.CurrentCulture); // 2026-12-24 (аудит владельца №12): «1,25», а не «1.25» — как пишет человек (разбор понимает оба)
+                row.Qty.Text = MoneyText.Qty(Math.Min(OwnerJsonMoney.FromDouble(p.Qty), row.Max)); // 2026-12-24 (аудит №12–13): «1,25», а не «1.25» (разбор понимает оба); decimal, как количество окна
         }
         if (missing.Count > 0)
             _lines.Children.Insert(0, Hint(T($"У этого поставщика нет на складе: {string.Join(", ", missing)}. Выберите другого поставщика или оформите возврат на сайте.",
@@ -769,7 +770,7 @@ public sealed class SupplierReturnDialog : Window
         ApplyDebtNote();
     }
 
-    private double CurrentTotal() => SupplierReturnMath.Total(_rows.Select(r => (ParseQty(r.Qty.Text), r.Price)));
+    private double CurrentTotal() => (double)SupplierReturnMath.TotalM(_rows.Select(r => (ParseQty(r.Qty.Text), r.Price)));
 
     /// <summary>2026-11-26: текст под выбором «что с деньгами» — долг перед поставщиком и что с ним будет (правила — SupplierReturnOffset). Долг неизвестен или поставщик не выбран — строка скрыта.</summary>
     private void ApplyDebtNote()
@@ -998,8 +999,8 @@ public sealed class SupplierReturnDialog : Window
             {
                 var data = await _api.RequestAsync(HttpMethod.Get, $"api/main/suppliers/{supplierId}/products/", null, null, CancellationToken.None, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
                 foreach (var p in Rows(data))
-                    AddLine(SupplierReturnsWindow.Str(p, "id"), SupplierReturnsWindow.Str(p, "name"), SupplierReturnsWindow.Str(p, "unit"), SupplierReturnsWindow.Num(p, "purchase_price"),
-                        SupplierReturnsWindow.Num(p, "quantity"), null, T("на складе", "кампада", "in stock", "stokta", "omborda"));
+                    AddLine(SupplierReturnsWindow.Str(p, "id"), SupplierReturnsWindow.Str(p, "name"), SupplierReturnsWindow.Str(p, "unit"), OwnerJsonMoney.Num(p, "purchase_price"),
+                        OwnerJsonMoney.Num(p, "quantity"), null, T("на складе", "кампада", "in stock", "stokta", "omborda"));
                 if (_rows.Count == 0)
                     _lines.Children.Add(Hint(T("У этого поставщика нет товаров на складе.", "Бул жеткирүүчүнүн кампада товары жок.", "This supplier has no products in stock.", "Bu tedarikçinin stokta ürünü yok.", "Bu yetkazib beruvchining omborda mahsuloti yo'q.")));
                 ApplyPresetQuantities();
@@ -1044,11 +1045,12 @@ public sealed class SupplierReturnDialog : Window
                 {
                     var lineId = SupplierReturnsWindow.Str(it, "id");
                     var lineProduct = SupplierReturnsWindow.Str(it, "product_id") is { Length: > 0 } pid ? pid : SupplierReturnsWindow.Str(it, "product");
-                    var max = it.TryGetProperty("returnable_qty", out _) ? SupplierReturnsWindow.Num(it, "returnable_qty") : SupplierReturnsWindow.Num(it, "qty");
+                    // 2026-12-24 (аудит владельца №13, п. 10): «можно вернуть» и цена — decimal прямо из ответа (OwnerJsonMoney)
+                    var max = it.TryGetProperty("returnable_qty", out _) ? OwnerJsonMoney.Num(it, "returnable_qty") : OwnerJsonMoney.Num(it, "qty");
                     if (limit is not null)
-                        max = limit.Known ? Math.Min(max, limit.UnsoldByLine.GetValueOrDefault(lineId.Length > 0 ? lineId : "p:" + lineProduct, 0)) : 0;
+                        max = limit.Known ? Math.Min(max, OwnerJsonMoney.FromDouble(limit.UnsoldByLine.GetValueOrDefault(lineId.Length > 0 ? lineId : "p:" + lineProduct, 0))) : 0m;
                     AddLine(lineProduct, SupplierReturnsWindow.Str(it, "product_name"),
-                        SupplierReturnsWindow.Str(it, "unit"), SupplierReturnsWindow.Num(it, "purchase_price"), max,
+                        SupplierReturnsWindow.Str(it, "unit"), OwnerJsonMoney.Num(it, "purchase_price"), max,
                         lineId, limit is null ? T("можно вернуть", "кайтарса болот", "returnable", "iade edilebilir", "qaytarish mumkin")
                             : T("можно вернуть (непроданное)", "кайтарса болот (сатылбаганы)", "returnable (unsold)", "iade edilebilir (satılmayan)", "qaytarish mumkin (sotilmagani)"));
                 }
@@ -1061,7 +1063,7 @@ public sealed class SupplierReturnDialog : Window
         }
     }
 
-    private void AddLine(string productId, string name, string unit, double price, double max, string? receiptItemId, string maxLabel)
+    private void AddLine(string productId, string name, string unit, decimal price, decimal max, string? receiptItemId, string maxLabel)
     {
         if (productId.Length == 0)
             return;
@@ -1070,7 +1072,7 @@ public sealed class SupplierReturnDialog : Window
         var title = new TextBlock { Text = name.Length > 0 ? name : "—", FontSize = 13.5, TextWrapping = TextWrapping.Wrap };
         Use(title, TextBlock.ForegroundProperty, "BrushText");
         var unitText = unit.Length > 0 ? unit : T("шт", "даана", "pcs", "adet", "dona");
-        var meta = Hint($"{maxLabel}: {max.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"))} {unitText} · {SupplierReturnsWindow.Money(price)}");
+        var meta = Hint($"{maxLabel}: {MoneyText.Qty(max)} {unitText} · {SupplierReturnsWindow.Money(price)}"); // 2026-12-24 (аудит №13, п. 6): количество по правилу языка
         // 2026-11-20: штрихкод товара — под названием (из каталога кассы; у товара без кода — «нет штрихкода»).
         var code = (ProductActions.Find(productId) is { } known && string.Equals(known.Id, productId, StringComparison.OrdinalIgnoreCase) ? known.Barcode ?? "" : "").Trim();
         var codeText = Hint(T("Штрихкод: ", "Штрихкод: ", "Barcode: ", "Barkod: ", "Shtrix-kod: ") + (code.Length > 0 ? code : T("нет", "жок", "none", "yok", "yo'q")));
@@ -1116,26 +1118,40 @@ public sealed class SupplierReturnDialog : Window
             return;
         }
         var current = ParseQty(row.Qty.Text);
-        if (row.Max > 0 && current + 1 > row.Max + 1e-9)
+        // 2026-12-24 (аудит владельца №13, п. 2): весовая/дробная строка (кг, л, м…) — скан НЕ прибавляет 1 кг: этикетка не говорит, сколько возвращают,
+        // а «+1» при «можно вернуть 0,4» сразу давало ошибку. Скан находит строку и ставит курсор в поле количества — кассир вводит вес (подсказка с пределом).
+        if (row.Fraction)
         {
-            Say(T($"«{row.Name}»: уже {current.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"))} — больше, чем можно вернуть.", $"«{row.Name}»: мурунтан эле {current.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"))} — кайтарууга мүмкүндөн көп.",
-                $"“{row.Name}”: already {current.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"))} — more than can be returned.", $"«{row.Name}»: zaten {current.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"))} — iade edilebilenden fazla.",
-                $"«{row.Name}»: allaqachon {current.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"))} — qaytarish mumkinidan ko'p."), true);
+            row.Qty.Focus();
+            row.Qty.SelectAll();
+            var limitText = SupplierReturnQty.MaxText(row.Max, row.Unit);
+            Say(T($"«{row.Name}»: введите вес или количество (можно вернуть до {limitText}).", $"«{row.Name}»: салмагын же санын жазыңыз ({limitText} чейин кайтарса болот).",
+                $"“{row.Name}”: enter the weight or quantity (up to {limitText} can be returned).", $"«{row.Name}»: ağırlığı veya miktarı girin (en fazla {limitText} iade edilebilir).",
+                $"«{row.Name}»: og'irlik yoki miqdorni kiriting ({limitText} gacha qaytarish mumkin)."), false);
             return;
         }
-        row.Qty.Text = (current + 1).ToString("0.###", CultureInfo.CurrentCulture);
+        if (row.Max > 0 && current + 1 > row.Max)
+        {
+            var already = SupplierReturnQty.MaxText(current, row.Unit); // 2026-12-24 (аудит №13, п. 6): по языку интерфейса и с единицей (было ru-RU без единицы)
+            Say(T($"«{row.Name}»: уже {already} — больше, чем можно вернуть.", $"«{row.Name}»: мурунтан эле {already} — кайтарууга мүмкүндөн көп.",
+                $"“{row.Name}”: already {already} — more than can be returned.", $"«{row.Name}»: zaten {already} — iade edilebilenden fazla.",
+                $"«{row.Name}»: allaqachon {already} — qaytarish mumkinidan ko'p."), true);
+            return;
+        }
+        row.Qty.Text = MoneyText.Qty(current + 1);
         Say(T($"«{row.Name}»: {row.Qty.Text}.", $"«{row.Name}»: {row.Qty.Text}.", $"“{row.Name}”: {row.Qty.Text}.", $"«{row.Name}»: {row.Qty.Text}.", $"«{row.Name}»: {row.Qty.Text}."), false);
     }
 
-    private static double ParseQty(string? text) =>
-        double.TryParse((text ?? "").Replace(',', '.').Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
+    // 2026-12-24 (аудит владельца №13, п. 4): сумма возврата читает поле ТЕМ ЖЕ разборщиком, что и проверка при сохранении (SupplierReturnQty.Parse, decimal):
+    // раньше «1 250» давало сумму 0, а «1e2» — сумму за 100 шт. при отказе сохранения.
+    private static decimal ParseQty(string? text) => SupplierReturnQty.Parse(text) ?? 0m;
 
     private void UpdateTotal()
     {
         // 2026-11-06 (В12, ЖП Н-11): сумма строки — до копейки от нуля, как у прихода (раньше 0,125 × 1 показывалось и считалось по-разному → долг 0,01).
-        var total = SupplierReturnMath.Total(_rows.Select(r => (ParseQty(r.Qty.Text), r.Price)));
+        var total = SupplierReturnMath.TotalM(_rows.Select(r => (ParseQty(r.Qty.Text), r.Price)));
         _total.Text = T("Сумма возврата: ", "Кайтаруунун суммасы: ", "Return amount: ", "İade tutarı: ", "Qaytarish summasi: ") + SupplierReturnsWindow.Money(total);
-        if (_rows.Any(r => SupplierReturnMath.IsHalfKopeck(ParseQty(r.Qty.Text), r.Price)))
+        if (_rows.Any(r => SupplierReturnMath.IsHalfKopeckM(ParseQty(r.Qty.Text), r.Price)))
             _total.Text += T(" · в сумме доли копейки: сервер может округлить иначе — после возврата проверьте долг поставщика",
                 " · суммада тыйындын бөлүгү бар: сервер башкача тегеректеши мүмкүн — кайтаруудан кийин жеткирүүчүнүн карызын текшериңиз",
                 " · the amount has a fraction of a tyiyn: the server may round it differently — check the supplier debt after the return",
@@ -1162,7 +1178,7 @@ public sealed class SupplierReturnDialog : Window
                 continue;
             var piece = r.Unit is "шт" or "шт." or "даана" or "pcs" or "adet" or "dona" or ""; // 2026-11-12: «шт.» с точкой — тоже штучный (как SupplierReturnEditLine.IsPiece)
             // максимум — «можно вернуть» строки прихода (returnable_qty) как есть, без округления до целого
-            var problem = SupplierReturnQty.Problem(qty, (decimal)r.Max, r.Fraction, piece, r.Unit);
+            var problem = SupplierReturnQty.Problem(qty, r.Max, r.Fraction, piece, r.Unit);
             if (problem is not null)
             {
                 ShowError($"«{r.Name}»: {problem}.");
@@ -1283,7 +1299,8 @@ public sealed class SupplierReturnDialog : Window
     private void ShowSaved(string supplierId, string? newId, int lineCount)
     {
         _saved = true;
-        var lines = _rows.Where(r => ParseQty(r.Qty.Text) > 0).Select(r => new SupplierReturnLine(r.Name, ParseQty(r.Qty.Text), r.Unit, r.Price, SupplierReturnMath.LineTotal(ParseQty(r.Qty.Text), r.Price))).ToList();
+        var lines = _rows.Where(r => ParseQty(r.Qty.Text) > 0).Select(r => new SupplierReturnLine(r.Name, (double)ParseQty(r.Qty.Text), r.Unit, (double)r.Price,
+            (double)SupplierReturnMath.LineTotalM(ParseQty(r.Qty.Text), r.Price))).ToList();
         _savedInfo = new SupplierReturnInfo(newId ?? "", supplierId, _suppliers.FirstOrDefault(x => x.Id == supplierId).Name ?? "",
             _byReceipt && _receipt.SelectedIndex >= 0 && _receipt.SelectedIndex < _receipts.Count ? _receipts[_receipt.SelectedIndex].Id : "",
             DateTime.Now, _reason, _compensation, lines.Sum(l => l.Total), "", (_comment.Text ?? "").Trim(), lines);

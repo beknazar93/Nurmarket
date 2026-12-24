@@ -278,4 +278,18 @@ public static class SupplierReturnMath
         var raw = (decimal)Math.Max(0, qty) * (decimal)price * 100m;
         return raw != decimal.Truncate(raw) && raw - decimal.Truncate(raw) == 0.5m;
     }
+
+    // 2026-12-24 (аудит владельца №13, п. 4 и 10): то же в decimal — окно возврата поставщику считает количество целиком в decimal (SupplierReturnQty.Parse),
+    // без перехода через double; правило округления то же (до копейки от нуля).
+    public static decimal LineTotalM(decimal qty, decimal price) =>
+        Math.Round(Math.Max(0m, qty) * price, 2, MidpointRounding.AwayFromZero);
+
+    public static decimal TotalM(IEnumerable<(decimal Qty, decimal Price)> lines) =>
+        lines.Sum(l => LineTotalM(l.Qty, l.Price));
+
+    public static bool IsHalfKopeckM(decimal qty, decimal price)
+    {
+        var raw = Math.Max(0m, qty) * price * 100m;
+        return raw != decimal.Truncate(raw) && raw - decimal.Truncate(raw) == 0.5m;
+    }
 }

@@ -274,21 +274,38 @@ public static class OwnerReportRules
     public static LanAddition LanNotOnServer(IEnumerable<Lan.LanPeerSale> peerSales, DateTime from, DateTime to) =>
         LanTotals(peerSales
             .Where(s => !s.IsOnServer)
-            .Where(s => s.Sale.CreatedAtUtc.ToLocalTime().Date is var day && day >= from.Date && day <= to.Date)
+            .Where(s => LanSaleDay(s.Sale.CreatedAtUtc) is var day && day >= from.Date && day <= to.Date) // 2026-12-24 (аудит владельца №13, п. 8): день — по часам магазина
             .Select(s => (OwnerJsonMoney.FromDouble(s.Sale.Total), (string?)s.Sale.PaymentMethod)));
 
-    /// <summary>2026-12-24 (аудит владельца №12, п. 2): текст плашки «Финансов»; null — таких чеков нет.</summary>
+    /// <summary>2026-12-24 (аудит владельца №13, п. 8): календарный день чека кассы по сети — по часам магазина (часы ПК плюс поправка к серверу, как <see cref="ServerClock.Today"/>
+    /// и давность долгов), а не по голым часам ПК: иначе при ушедших часах чек около полуночи попадал в соседний день. Одно правило для «Сводки» и плашки «Финансов».</summary>
+    public static DateTime LanSaleDay(DateTime createdAtUtc) =>
+        (createdAtUtc.ToLocalTime() + ServerClock.Skew).Date;
+
+    /// <summary>2026-12-24 (аудит владельца №12, п. 2): текст плашки «Финансов»; null — таких чеков нет.
+    /// 2026-12-24 (аудит владельца №13, п. 7): число чеков и сумма согласованы — «≈ X сом» относится к оплаченным чекам (с вычетом возвратов), а чеки в долг названы отдельно
+    /// и подписаны «в сумму не входят» (раньше «3 чек. ≈ 2 000» — третий был в долг, и откуда 3, было непонятно).</summary>
     public static string? LanNotOnServerNote(LanAddition add)
     {
-        var count = add.Checks + add.DebtChecks;
-        if (count <= 0 && add.Returns <= 0m)
+        if (add.Checks <= 0 && add.DebtChecks <= 0 && add.Returns <= 0m)
             return null;
+        var parts = new List<string>();
         var sum = MoneyText.Som(add.Revenue);
-        return Tr.T($"+ ещё не на сервере: {count} чек. касс ≈ {sum} (в «Сводке» уже учтены)",
-            $"+ серверде азырынча жок: {count} касса чеги ≈ {sum} («Жыйынтыкта» эсептелген)",
-            $"+ not on the server yet: {count} till receipts ≈ {sum} (already in the Overview)",
-            $"+ henüz sunucuda değil: {count} kasa fişi ≈ {sum} («Özet»te zaten var)",
-            $"+ hali serverda yo'q: {count} ta kassa cheki ≈ {sum} («Umumiy ko'rinish»da hisobga olingan)");
+        var n = add.Checks;
+        if (n > 0)
+            parts.Add(Tr.T($"{n} {Tr.Plural(n, "оплаченный чек", "оплаченных чека", "оплаченных чеков")} ≈ {sum}", $"{n} төлөнгөн чек ≈ {sum}",
+                $"{n} paid {Tr.PluralEn(n, "receipt", "receipts")} ≈ {sum}", $"{n} ödenmiş fiş ≈ {sum}", $"{n} ta to'langan chek ≈ {sum}")
+                + (add.Returns > 0m ? Tr.T(" (с вычетом возвратов)", " (кайтаруулар чегерилген)", " (net of returns)", " (iadeler düşülmüş)", " (qaytarishlar ayirilgan)") : ""));
+        else if (add.Returns > 0m)
+            parts.Add(Tr.T($"возвраты ≈ {sum}", $"кайтаруулар ≈ {sum}", $"returns ≈ {sum}", $"iadeler ≈ {sum}", $"qaytarishlar ≈ {sum}"));
+        var d = add.DebtChecks;
+        if (d > 0)
+            parts.Add(Tr.T($"{d} {Tr.Plural(d, "чек", "чека", "чеков")} в долг (в сумму не {Tr.Plural(d, "входит", "входят", "входят")})", $"{d} насыя чек (суммага кирбейт)",
+                $"{d} on-credit {Tr.PluralEn(d, "receipt", "receipts")} (not in the amount)", $"{d} veresiye fiş (tutara dahil değil)", $"{d} ta nasiya chek (summaga kirmaydi)"));
+        return Tr.T("+ ещё не на сервере (кассы без интернета): ", "+ серверде азырынча жок (интернетсиз кассалар): ", "+ not on the server yet (offline tills): ",
+                "+ henüz sunucuda değil (çevrimdışı kasalar): ", "+ hali serverda yo'q (internetsiz kassalar): ")
+            + string.Join(Tr.T(" и ", " жана ", " and ", " ve ", " va "), parts)
+            + Tr.T(". В «Сводке» уже учтены", ". «Жыйынтыкта» эсептелген", ". Already in the Overview", ". «Özet»te zaten var", ". «Umumiy ko'rinish»da hisobga olingan");
     }
 
     /// <summary>2026-12-24 (аудит владельца №12, п. 2): подробное пояснение к плашке (подсказка и касание).</summary>

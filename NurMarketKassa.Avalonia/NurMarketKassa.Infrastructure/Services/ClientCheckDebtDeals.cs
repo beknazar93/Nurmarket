@@ -97,8 +97,8 @@ public static partial class ClientCheckDebtDeals
     private static string Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : "";
 
-    private static double? Num(JsonElement e, string name) =>
-        double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d) ? d : null;
+    // 2026-12-24 (аудит владельца №13, п. 10): общий разборщик OwnerJsonMoney (точка, без разделителя тысяч) — NumberStyles.Any читал «450,5» как 4505.
+    private static double? Num(JsonElement e, string name) => OwnerJsonMoney.NumOrNull(e, name) is { } d ? (double)d : null;
 
     [GeneratedRegex(@"№\s*([0-9A-Za-zА-Яа-я\-]+)")]
     private static partial Regex NumberInTitle();

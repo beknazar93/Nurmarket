@@ -16,7 +16,9 @@ namespace NurMarketKassa.Services;
 public sealed record SupplierReturnEditLine(string Id, string ProductId, string Name, string Unit, double Qty, double Price, double Discount, string Note, string Article = "", string Barcode = "", // 2026-11-12 (аудит Н-3): артикул и штрихкод — для поиска в длинной накладной
     // 2026-11-21 (ответ Умара 21.11, п. 5): IsNew — строка добавлена в возврат при правке (id у неё ещё нет, в PATCH уходит {product, qty, purchase_price?}); PriceSet — цену ввели руками
     // (false: purchase_price не отправляется, сервер возьмёт цену из строки прихода или закупочную товара).
-    bool IsNew = false, bool PriceSet = true)
+    bool IsNew = false, bool PriceSet = true,
+    // 2026-12-24 (аудит владельца №13, п. 5): «можно вернуть» строки, если сервер прислал (SupplierReturnLine.MaxQty); null — предел проверяет сервер.
+    double? MaxQty = null)
 {
     public double Total => ReturnLineMath.LineTotal(Qty, Price, 0); // 2026-11-11: скидку строки сервер не хранит
 
@@ -31,7 +33,7 @@ public static class SupplierReturnEdit
 
     /// <summary>Строки возврата для окна правки (из карточки сервера).</summary>
     public static List<SupplierReturnEditLine> FromInfo(SupplierReturnInfo info) =>
-        info.Lines.Select(l => new SupplierReturnEditLine(l.Id, l.ProductId, l.ProductName, l.Unit, l.Qty, l.PurchasePrice, l.Discount, l.Note, l.Article, l.Barcode)).ToList();
+        info.Lines.Select(l => new SupplierReturnEditLine(l.Id, l.ProductId, l.ProductName, l.Unit, l.Qty, l.PurchasePrice, l.Discount, l.Note, l.Article, l.Barcode, MaxQty: l.MaxQty)).ToList();
 
     public static double Total(IEnumerable<SupplierReturnEditLine> lines) => ReturnLineMath.Total(lines.Select(l => (l.Qty, l.Price, 0d))); // 2026-11-11: без скидки строки
 
@@ -57,15 +59,14 @@ public static class SupplierReturnEdit
                 continue; // 2026-11-21: добавленная строка с количеством 0 в PATCH не уходит
             if (was is not null && Math.Abs(was.Qty - l.Qty) <= 0.0005 && Math.Abs(was.Price - l.Price) <= 0.00005 && (l.Qty <= 0 || l.Id.Length > 0))
                 continue; // строка не тронута — не проверяем (проверять изменения, а не исходные данные сервера)
-            var wholeOnly = l.IsPiece && !(l.Unit.Trim().Length == 0 && was is not null && Math.Abs(was.Qty - Math.Round(was.Qty)) > 0.0001);
             var name = l.Name.Length > 0 ? l.Name : "—";
+            // 2026-12-24 (аудит владельца №13, п. 5): количество проверяет ТО ЖЕ правило, что при оформлении (SupplierReturnQty.Problem): дробь — у весовых по карточке
+            // (в т. ч. «шт» с признаком «весовой») и у кг, г, л, мл, м, м², м³, пог.м; до 3 знаков; не больше «можно вернуть», если сервер его прислал.
+            // Исключение аудита В-5 сохранено: строка без единицы, у которой сервер уже хранит дробное количество, — весовая (сервер принял её дробь).
             string? problem = l.Qty < 0 ? Tr.T("количество не может быть меньше 0", "саны 0дөн аз болбойт", "the quantity cannot be below 0", "miktar 0'dan az olamaz", "miqdor 0 dan kam bo'lmaydi")
-                : l.Qty > 0 && wholeOnly && Math.Abs(l.Qty - Math.Round(l.Qty)) > 0.0001 ? Tr.T("для штучного товара — целое число", "даана товар үчүн — бүтүн сан", "a whole number for piece goods", "adetli ürün için tam sayı", "donali mahsulot uchun — butun son")
-                // 2026-12-24 (баг от Умара, аудит владельца №12): дробь сервер принимает до 3 знаков и только у весовых (карточка) и кг, г, л, мл, м, м², м³, пог.м — иначе 400; карточку смотрим лишь у дробной строки
-                : l.Qty > 0 && !l.IsPiece && Math.Abs(l.Qty - Math.Round(l.Qty)) > 0.0001 && l.Unit.Trim().Length > 0 && !SupplierReturnQty.AllowsFraction(l.Unit, SupplierReturnQty.CardIsWeight(l.ProductId))
-                    ? SupplierReturnQty.Problem((decimal)l.Qty, null, false, false, l.Unit)
-                : l.Qty > 0 && SupplierReturnQty.Decimals((decimal)l.Qty) > SupplierReturnQty.MaxDecimals ? SupplierReturnQty.Problem((decimal)l.Qty, null, true, false, l.Unit)
-                : l.Price < 0 ? Tr.T("цена не может быть меньше 0", "баасы 0дөн аз болбойт", "the price cannot be below 0", "fiyat 0'dan az olamaz", "narx 0 dan kam bo'lmaydi")
+                : l.Qty > 0 ? SupplierReturnQty.Problem(OwnerJsonMoney.FromDouble(l.Qty), l.MaxQty is { } max ? OwnerJsonMoney.FromDouble(max) : null, QtyAllowsFraction(l, was), l.IsPiece, l.Unit)
+                : null;
+            problem ??= l.Price < 0 ? Tr.T("цена не может быть меньше 0", "баасы 0дөн аз болбойт", "the price cannot be below 0", "fiyat 0'dan az olamaz", "narx 0 dan kam bo'lmaydi")
                 // 2026-11-11: скидка строки не проверяется — сервер её не хранит и окно её не отправляет; id строки обязателен (иначе 400 new_lines_not_allowed)
                 : l.IsNew && l.ProductId.Length == 0 ? Tr.T("у добавленной строки нет товара", "кошулган сапта товар жок", "the added line has no product", "eklenen satırda ürün yok", "qo'shilgan qatorda mahsulot yo'q")
                 : l.Qty > 0 && l.Id.Length == 0 && !l.IsNew ? Tr.T("сервер не прислал id строки — правка невозможна, обновите список", "сервер саптын id жөнөткөн жок — оңдоо мүмкүн эмес, тизмени жаңыртыңыз",
@@ -91,6 +92,17 @@ public static class SupplierReturnEdit
                 $"Düzenleme nedenini girin ({ReasonMin}–{ReasonMax} karakter) — değişiklik günlüğüne yazılır.",
                 $"Tahrirlash sababini kiriting ({ReasonMin}–{ReasonMax} belgi) — u o'zgarishlar jurnaliga yoziladi.");
         return null;
+    }
+
+    /// <summary>2026-12-24 (аудит владельца №13, п. 5): разрешена ли дробь строке правки — как при оформлении (<see cref="SupplierReturnQty.AllowsFraction"/>); карточку товара
+    /// смотрим лишь у дробного количества. Строка без единицы с дробным исходным количеством (аудит В-5) — дробная: сервер уже принял её дробь.</summary>
+    private static bool QtyAllowsFraction(SupplierReturnEditLine l, SupplierReturnEditLine? was)
+    {
+        if (l.Qty == Math.Round(l.Qty))
+            return SupplierReturnQty.IsFractionUnit(l.Unit); // целое проходит при любом ответе — карточку не ищем
+        if (l.Unit.Trim().Length == 0 && was is not null && Math.Abs(was.Qty - Math.Round(was.Qty)) > 0.0001)
+            return true;
+        return SupplierReturnQty.AllowsFraction(l.Unit, SupplierReturnQty.CardIsWeight(l.ProductId));
     }
 
     /// <summary>Изменилось ли что-нибудь по сравнению с исходными строками и комментарием.</summary>

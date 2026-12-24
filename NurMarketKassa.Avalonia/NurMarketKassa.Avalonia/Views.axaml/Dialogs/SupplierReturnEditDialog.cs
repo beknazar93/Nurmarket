@@ -532,7 +532,10 @@ public sealed class SupplierReturnEditDialog : Window
         var same = _rows.FirstOrDefault(r => string.Equals(r.Source.ProductId, product.Id, StringComparison.OrdinalIgnoreCase));
         if (same is not null)
         {
-            if (same.Source.IsNew)
+            // 2026-12-24 (аудит владельца №13, п. 2): весовая/дробная строка (кг, л, м… или весовой по карточке) — повторный скан НЕ прибавляет 1 кг:
+            // курсор встаёт в поле количества (RevealRow ниже, текст выделен) — кассир вводит вес; штучные — +1, как раньше.
+            var fractionRow = SupplierReturnQty.AllowsFraction(same.Source.Unit, SupplierReturnQty.CardIsWeight(same.Source.ProductId));
+            if (same.Source.IsNew && !fractionRow)
             {
                 var q = (SupplierReturnEdit.ParseNumber(same.QtyText) ?? 0) + 1;
                 same.QtyText = q.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture);
@@ -540,7 +543,10 @@ public sealed class SupplierReturnEditDialog : Window
                     box.Text = same.QtyText;
                 UpdateTotal();
             }
-            _addNote.Text = T($"«{product.Title}» уже есть в возврате — измените количество в строке.", $"«{product.Title}» кайтарууда бар — саптагы санын өзгөртүңүз.", $"“{product.Title}” is already in the return — change the quantity in its line.",
+            _addNote.Text = fractionRow
+                ? T($"«{product.Title}» уже есть в возврате — введите вес или количество в строке.", $"«{product.Title}» кайтарууда бар — саптагы салмагын же санын жазыңыз.", $"“{product.Title}” is already in the return — enter the weight or quantity in its line.",
+                    $"«{product.Title}» zaten iadede var — satırdaki ağırlığı veya miktarı girin.", $"«{product.Title}» qaytarishda allaqachon bor — qatordagi og'irlik yoki miqdorni kiriting.")
+                : T($"«{product.Title}» уже есть в возврате — измените количество в строке.", $"«{product.Title}» кайтарууда бар — саптагы санын өзгөртүңүз.", $"“{product.Title}” is already in the return — change the quantity in its line.",
                 $"«{product.Title}» zaten iadede var — satırdaki miktarı değiştirin.", $"«{product.Title}» qaytarishda allaqachon bor — qatordagi miqdorni o'zgartiring.");
             _addNote.IsVisible = true;
             RevealRow(same);

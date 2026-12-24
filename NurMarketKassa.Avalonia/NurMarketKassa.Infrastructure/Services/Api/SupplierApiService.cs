@@ -141,7 +141,9 @@ public sealed record SupplierReturnLine(string ProductName, double Qty, string U
     // 2026-11-05 (накладная на возврат поставщику): артикул и штрихкод строки, если сервер их отдаёт; иначе пусто.
     string Article = "", string Barcode = "",
     // 2026-11-10 (правка возврата 24 ч): id строки и товара, скидка и примечание строки — для PATCH возврата (ТЗ Умару, п. 2); сервер пока их может не отдавать.
-    string Id = "", string ProductId = "", double Discount = 0, string Note = "");
+    string Id = "", string ProductId = "", double Discount = 0, string Note = "",
+    // 2026-12-24 (аудит владельца №13, п. 5): предел количества строки при правке, если сервер его прислал (max_qty, или qty + returnable_qty строки прихода); null — не прислал, проверяет сервер.
+    double? MaxQty = null);
 
 public sealed record SupplierReturnInfo(
     string Id, string SupplierId, string SupplierName, string ReceiptId, DateTime? CreatedAt, string Reason, string Compensation, double Total,
@@ -581,7 +583,8 @@ public sealed class SupplierApiService
         {
             var (data, _) = await _api.RequestWithHeadersAsync(HttpMethod.Post, $"api/main/suppliers/{Esc(supplierId)}/returns/", body, headers, ct, TimeSpan.FromSeconds(40)).ConfigureAwait(false);
             return new SupplierReturnPosted(Str(data, "id") is { Length: > 0 } id ? id : null,
-                Has(data, "supplier_debt") && double.TryParse(Str(data, "supplier_debt"), NumberStyles.Any, CultureInfo.InvariantCulture, out var debtAfter) ? debtAfter : null);
+                // 2026-12-24 (аудит владельца №13, п. 1): общий разборщик OwnerJsonMoney — NumberStyles.Any читал «450,5» как 4505
+                OwnerJsonMoney.NumOrNull(data, "supplier_debt") is { } debtAfter ? (double)debtAfter : null);
         }
         finally
         {
@@ -1079,7 +1082,8 @@ public sealed class SupplierApiService
         var lines = items.Select(i => new SupplierReturnLine(Str(i, "product_name"), Num(i, "qty"), Str(i, "unit"), Num(i, "purchase_price"),
             Num(i, "line_total") is > 0 and var lt ? lt : Num(i, "qty") * Num(i, "purchase_price"),
             First(i, "article", "product_article", "product_code"), First(i, "barcode", "product_barcode"),
-            Str(i, "id"), First(i, "product_id", "product"), Num(i, "discount"), First(i, "note", "comment"))).ToList();
+            Str(i, "id"), First(i, "product_id", "product"), Num(i, "discount"), First(i, "note", "comment"),
+            OwnerJsonMoney.NumOrNull(i, "max_qty") is { } mq ? (double)mq : OwnerJsonMoney.NumOrNull(i, "returnable_qty") is { } rq ? Num(i, "qty") + (double)rq : null)).ToList();
         // Номер: number_display («ВП-2026-000010»); нет — number (число у сервера) с префиксом «ВП-».
         var number = Str(x, "number_display");
         if (number.Length == 0 && Str(x, "number") is { Length: > 0 } plain)
@@ -1118,8 +1122,9 @@ public sealed class SupplierApiService
     public static string Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : "";
 
-    public static double Num(JsonElement e, string name) =>
-        double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0;
+    /// <summary>2026-12-24 (аудит владельца №13, п. 1): цены, наценка и количества «Закупок» — через общий OwnerJsonMoney (точка, без разделителя тысяч):
+    /// раньше NumberStyles.Any + Invariant принимал запятую за тысячи, и «450,5» становилось 4505.</summary>
+    public static double Num(JsonElement e, string name) => (double)OwnerJsonMoney.Num(e, name);
 
     private static bool Bool(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;

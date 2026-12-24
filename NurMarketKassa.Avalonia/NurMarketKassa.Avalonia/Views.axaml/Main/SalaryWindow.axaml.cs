@@ -496,18 +496,8 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
 
     internal static string Money(double value) => value.ToString("N2", Ru);
 
-    internal static double Num(JsonElement obj, string key)
-    {
-        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(key, out var v))
-            return 0;
-        var text = v.ValueKind switch
-        {
-            JsonValueKind.Number => v.GetRawText(),
-            JsonValueKind.String => v.GetString(),
-            _ => null,
-        };
-        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : 0;
-    }
+    // 2026-12-24 (аудит владельца №13, п. 10): общий разборщик OwnerJsonMoney (точка, без разделителя тысяч) — раньше своя копия разбора с NumberStyles.Float.
+    internal static double Num(JsonElement obj, string key) => (double)OwnerJsonMoney.Num(obj, key);
 
     internal static string Str(JsonElement obj, string key) =>
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String
