@@ -547,7 +547,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 }
                 if (token.IsCancellationRequested)
                     return;
-                if (NurMarketKassa.Services.OwnerReportRules.ShareByTimeOfDay(yesterday, ServerClock.LocalNow.TimeOfDay) is { } share)
+                // 2026-12-24 (независимый аудит владельца №15, п. 5): к этому часу вчера меньше 10 % выручки или меньше 3 чеков — сравнение с целым днём (подпись «вчера за весь день»)
+                if (NurMarketKassa.Services.OwnerReportRules.SameTimeShare(yesterday, ServerClock.LocalNow.TimeOfDay) is { } share)
                 {
                     prevPeriodRevenue = Math.Round(prevPeriodRevenue.Value * share, 2);
                     sameTime = true;
@@ -1532,9 +1533,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             public string Status { get; set; } = "";
             /// <summary>Входит ли чек в выручку. Как у сайта (аналитика, «Документы → Продажа»):
             /// оплаченные и частично возвращённые (полной суммой). Продажа в долг до оплаты остаётся в списке, но не в плитках.</summary>
-            public bool CountsAsRevenue => Status.Length == 0
-                || string.Equals(Status, "paid", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Status, "partially_returned", StringComparison.OrdinalIgnoreCase);
+            public bool CountsAsRevenue => NurMarketKassa.Services.OwnerReportRules.StatusCountsAsRevenue(Status); // 2026-12-24 (аудит №15, п. 5): одно правило и для вчерашних чеков сравнения
             public bool IsRefund { get; set; }
             public string RefundReason { get; set; }
             public string CustomerId { get; set; }

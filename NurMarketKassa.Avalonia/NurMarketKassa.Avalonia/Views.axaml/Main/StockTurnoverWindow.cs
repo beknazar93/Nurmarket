@@ -114,7 +114,7 @@ public sealed class StockTurnoverWindow : Window
             }
         };
 
-        var today = DateTime.Today;
+        var today = ServerClock.Today; // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
         _from.SelectedDate = new DateTime(today.Year, 1, 1);
         _to.SelectedDate = today;
         Avalonia.Automation.AutomationProperties.SetName(_from, Tr.T("Период с", "Мөөнөт башталышы", "Period from", "Dönem başı", "Davr boshi"));
@@ -500,7 +500,7 @@ public sealed class StockTurnoverWindow : Window
 
     private void SetQuickPeriod(int kind)
     {
-        var today = DateTime.Today;
+        var today = ServerClock.Today; // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
         (_from.SelectedDate, _to.SelectedDate) = kind switch
         {
             0 => (new DateTime(today.Year, today.Month, 1), today),

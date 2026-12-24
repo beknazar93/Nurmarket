@@ -102,7 +102,7 @@ public sealed class OwnerAudit2412Round14Tests
         same.Should().Contain("на 20% больше").And.Contain("вчера к этому часу").And.NotContain("чем за вчера");
         var whole = WithLanguage(AppLanguage.Russian, () => OwnerReportRules.SummaryCompareText(200m, 1000m, 0, sameTime: false))!;
         whole.Should().Contain("на 80% меньше").And.Contain("вчера за весь день", "неполный день против полного — подписано явно");
-        WithLanguage(AppLanguage.English, () => OwnerReportRules.SummaryCompareText(200m, 1000m, 0, false))!.Should().Contain("all of yesterday");
+        WithLanguage(AppLanguage.English, () => OwnerReportRules.SummaryCompareText(200m, 1000m, 0, false))!.Should().Contain("yesterday's full day"); // 2026-12-24 (аудит №15, п. 9): естественный английский вместо «all of yesterday»
         WithLanguage(AppLanguage.Kyrgyz, () => OwnerReportRules.SummaryCompareText(1200m, 1000m, 0, true))!.Should().Contain("ушул саатка");
     }
 

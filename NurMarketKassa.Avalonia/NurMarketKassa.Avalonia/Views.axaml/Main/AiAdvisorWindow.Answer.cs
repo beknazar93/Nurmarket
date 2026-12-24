@@ -617,8 +617,8 @@ public sealed partial class AiAdvisorWindow
             var report = await App.SalesApi.MarketSalesReportAsync(from, toEx.AddDays(-1), cts.Token, withoutStock: true).ConfigureAwait(true);
             if (report.ValueKind != System.Text.Json.JsonValueKind.Object || !report.TryGetProperty("cards", out var cards))
                 return null;
-            double N(string n) => cards.TryGetProperty(n, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetDouble()
-                : cards.TryGetProperty(n, out var vs) && vs.ValueKind == System.Text.Json.JsonValueKind.String && double.TryParse(vs.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
+            // 2026-12-24 (независимый аудит владельца №15, п. 8): общий разборщик денег владельца (OwnerJsonMoney), а не свой double.TryParse
+            double N(string n) => (double)NurMarketKassa.Services.OwnerJsonMoney.Num(cards, n);
             var text = $"ВЫРУЧКА ЗА {label} (посчитала программа по отчёту сервера NurCRM, как «Сводка»): выручка {OwnerPeriodStats.Money(N("revenue"))}, чеков {N("transactions"):0}, "
                        + $"средний чек {OwnerPeriodStats.Money(N("avg_check"))}, валовая прибыль {OwnerPeriodStats.Money(N("gross_profit"))}.";
             return new AiSection("period_question", "Выручка за период вопроса", 1, text, SourceSection: "overview", SourceLabel: $"Сводка (сервер NurCRM), {label}");

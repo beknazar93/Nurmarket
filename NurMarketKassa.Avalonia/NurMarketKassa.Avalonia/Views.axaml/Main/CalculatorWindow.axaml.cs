@@ -1087,17 +1087,8 @@ public partial class CalculatorWindow : Window, IOwnerSection
         return decimal.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0m;
     }
 
-    private static double Card(JsonElement cards, string name)
-    {
-        if (!cards.TryGetProperty(name, out var v))
-            return 0;
-        return v.ValueKind switch
-        {
-            JsonValueKind.Number => v.GetDouble(),
-            JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) => d,
-            _ => 0,
-        };
-    }
+    // 2026-12-24 (независимый аудит владельца №15, п. 8): общий разборщик OwnerJsonMoney — NumberStyles.Any превращал «450,5» в 4505
+    private static double Card(JsonElement cards, string name) => (double)OwnerJsonMoney.Num(cards, name);
 
     private static string Som() => Tr.T("сом", "сом", "som", "som", "so'm");
 

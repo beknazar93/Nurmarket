@@ -71,7 +71,7 @@ public partial class WarehouseWindow
         {
             try
             {
-                new ProductAnalyticsWindow(name, DateTime.Today.AddDays(-29), DateTime.Today, productId: id).Show(this); // 2026-12-23 (аудит владельца №3, п. 8): разбор по id товара из ABC
+                new ProductAnalyticsWindow(name, ServerClock.Today.AddDays(-29), ServerClock.Today, productId: id).Show(this); // 2026-12-23 (аудит владельца №3, п. 8): разбор по id товара из ABC; 2026-12-24 (аудит №15, п. 6): 30 дней — по часам сервера
             }
             catch (Exception ex)
             {

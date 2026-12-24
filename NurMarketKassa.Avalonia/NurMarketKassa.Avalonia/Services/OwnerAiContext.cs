@@ -80,7 +80,7 @@ public static class OwnerAiContext
         {
             if (_abcCached is not null && DateTime.UtcNow - _abcCachedAtUtc < TimeSpan.FromMinutes(10))
                 return _abcCached;
-            var to = DateTime.Today;
+            var to = ServerClock.Today; // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
             var from = to.AddDays(-29);
             var data = await AnalyticsReportData.BuildAsync(App.SalesApi, from, to, includeSeasonality: false, ct: ct).ConfigureAwait(false);
             var head = $"ABC-АНАЛИЗ за {from:dd.MM}–{to:dd.MM.yyyy} (как раздел «ABC-анализ»; A — первые 80 % меры, B — следующие 15 %, C — остальные 5 %):";
@@ -226,7 +226,7 @@ public static class OwnerAiContext
         try
         {
             var stats = await App.GetRequiredService<NurMarketKassa.Services.Api.ServerTelegramBotApi>()
-                .GetStatsAsync(DateTime.Today.AddDays(-29), DateTime.Today.AddDays(1), ct).ConfigureAwait(false);
+                .GetStatsAsync(ServerClock.Today.AddDays(-29), ServerClock.Today.AddDays(1), ct).ConfigureAwait(false); // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
             sb.AppendLine($"• Заказы через Telegram-бота за 30 дней: обращений {stats.Messages}, покупателей {stats.People}, " +
                           $"заказов {stats.Orders} на {stats.OrdersTotal.ToString("N0", Ru)} сом. Заказы с витрины сайта приходят в WhatsApp (на сервере не хранятся).");
         }
@@ -389,7 +389,7 @@ public static class OwnerAiContext
             var (pFrom, pToEx, pLabel) = OwnerSalesData.Period(question ?? "");
             var askSales = new[] { "продал", "продаж", "продан", "сатыл", "саттык", "сатуу", "sold", "sales", "satıl", "sotil" }.Any((question ?? "").ToLowerInvariant().Contains);
             if (pToEx - pFrom <= TimeSpan.FromDays(1) && !System.Text.RegularExpressions.Regex.IsMatch((question ?? "").ToLowerInvariant(), @"сегодн|вчера|позавчера|кечээ|бүгүн|today|yesterday|\d{1,2}[./]\d{1,2}"))
-                (pFrom, pToEx, pLabel) = (DateTime.Today.AddDays(-29), DateTime.Today.AddDays(1), "30 дней");
+                (pFrom, pToEx, pLabel) = (ServerClock.Today.AddDays(-29), ServerClock.Today.AddDays(1), "30 дней"); // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
             Dictionary<string, (double Qty, double Sum)> sold = new(StringComparer.OrdinalIgnoreCase);
             if (!askSales)
                 pLabel = "";

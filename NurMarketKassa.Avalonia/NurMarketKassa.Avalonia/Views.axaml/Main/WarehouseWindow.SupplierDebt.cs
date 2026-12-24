@@ -40,7 +40,7 @@ public partial class WarehouseWindow
             var ok = int.TryParse((_receivingDebtDays.Text ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var days) && days is >= 1 and <= 3650;
             if (ok)
                 _viewModel.ReceivingDebtDays = days;
-            var d = DateTime.Today.AddDays(_viewModel.ReceivingDebtDays);
+            var d = ServerClock.Today.AddDays(_viewModel.ReceivingDebtDays); // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
             due.Text = ok
                 ? Tr.T($"оплатить до {d:dd.MM.yyyy}", $"{d:dd.MM.yyyy} чейин төлөө", $"pay by {d:dd.MM.yyyy}", $"son ödeme {d:dd.MM.yyyy}", $"{d:dd.MM.yyyy} gacha to'lash")
                 : Tr.T("от 1 до 3650 дней", "1ден 3650 күнгө чейин", "from 1 to 3650 days", "1–3650 gün", "1 dan 3650 kungacha");

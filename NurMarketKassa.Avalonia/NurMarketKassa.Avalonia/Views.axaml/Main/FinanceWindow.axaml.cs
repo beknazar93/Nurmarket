@@ -165,9 +165,10 @@ namespace NurMarketKassa.AvaloniaHost.Views
             _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             // 2026-10-22 (оптимизация): раздел спрятан (программа владельца прячет, а не закрывает) — часы не обновляем: секундный тик
             // пересчитывал разметку невидимого окна всё время, пока оно стоит в памяти.
-            _clockTimer.Tick += (_, _) => { if (IsVisible) CurrentTimeText.Text = DateTime.Now.ToString("HH:mm:ss   dd.MM.yyyy"); };
+            // 2026-12-24 (независимый аудит владельца №15, п. 6): часы шапки — по серверу, как и все суммы «за сегодня» (часы ПК могли расходиться)
+            _clockTimer.Tick += (_, _) => { if (IsVisible) CurrentTimeText.Text = ServerClock.LocalNow.ToString("HH:mm:ss   dd.MM.yyyy"); };
             // 2026-10-18, доводка О4: время сразу, а не через секунду — пустой рамки часов не бывает.
-            CurrentTimeText.Text = DateTime.Now.ToString("HH:mm:ss   dd.MM.yyyy");
+            CurrentTimeText.Text = ServerClock.LocalNow.ToString("HH:mm:ss   dd.MM.yyyy");
             // На телефоне шапка узкая, время и так видно в строке состояния — часы не показываем.
             if (OperatingSystem.IsAndroid())
                 ClockBadge.IsVisible = false;

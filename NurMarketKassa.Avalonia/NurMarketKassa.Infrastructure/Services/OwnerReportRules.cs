@@ -481,6 +481,29 @@ public static class OwnerReportRules
         return list.Where(x => x.At <= timeOfDay).Sum(x => OwnerJsonMoney.FromDouble(x.Total)) / total;
     }
 
+    /// <summary>2026-12-24 (независимый аудит владельца №15, п. 5): ниже этой доли вчерашней выручки к этому часу сравнение «к этому часу» не показываем.</summary>
+    public const decimal SameTimeMinShare = 0.10m;
+
+    /// <summary>2026-12-24 (аудит владельца №15, п. 5): меньше стольких вчерашних чеков к этому часу — сравнение с целым днём.</summary>
+    public const int SameTimeMinChecks = 3;
+
+    /// <summary>2026-12-24 (независимый аудит владельца №15, п. 5): доля для сравнения «вчера к этому часу» — только если к этому часу вчера набралось не меньше 10 % вчерашней
+    /// выручки и не меньше 3 чеков. Иначе null — сравнивать с целым вчерашним днём и так и писать (в 08:30 один вчерашний чек на 50 сом давал «на 3900% больше»).</summary>
+    public static decimal? SameTimeShare(IEnumerable<(TimeSpan At, double Total)> sales, TimeSpan timeOfDay)
+    {
+        var list = sales as IReadOnlyCollection<(TimeSpan At, double Total)> ?? sales.ToList();
+        if (list.Count(x => x.At <= timeOfDay) < SameTimeMinChecks)
+            return null;
+        return ShareByTimeOfDay(list, timeOfDay) is { } share && share >= SameTimeMinShare ? share : null;
+    }
+
+    /// <summary>2026-12-24 (независимый аудит владельца №15, п. 5): входит ли чек в выручку по статусу сервера — как у сайта: без статуса, оплаченный, частично возвращённый.
+    /// Продажа в долг до оплаты (debt) и отменённая — нет. Одно правило для «Финансов» (SaleItem.CountsAsRevenue) и вчерашних чеков сравнения «к этому часу».</summary>
+    public static bool StatusCountsAsRevenue(string? status) =>
+        string.IsNullOrEmpty(status)
+        || string.Equals(status, "paid", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(status, "partially_returned", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>2026-12-24 (независимый аудит владельца №14, Б-3): сравнение в текстовой сводке «Финансов» («, это на N% больше, чем …»). <paramref name="period"/> 0 — день:
     /// <paramref name="sameTime"/> true — вчера к этому же часу, false — явно «вчера за весь день» (неполный сегодняшний день с полным вчерашним без пометки вводил
     /// в заблуждение: в 11:00 «на 80% меньше»). 1 — неделя, 2 — месяц. Разница меньше 0,5 % — «столько же», а не «на 0% больше». Нет прошлой выручки — null.</summary>
@@ -493,7 +516,8 @@ public static class OwnerReportRules
             1 => Tr.T("за прошлую неделю", "өткөн жумага", "the previous week", "geçen haftaya", "oldingi haftaga"),
             2 => Tr.T("за прошлый месяц", "өткөн айга", "the previous month", "geçen aya", "oldingi oyga"),
             _ when sameTime => Tr.T("вчера к этому часу", "кечээ ушул саатка чейинкиге", "yesterday by this time", "dünün bu saatine", "kechaning shu vaqtigacha bo'lganiga"),
-            _ => Tr.T("вчера за весь день", "кечээки толук күнгө", "all of yesterday", "dünün tamamına", "kechagi butun kunga"),
+            // 2026-12-24 (независимый аудит владельца №15, п. 9): en/tr — естественно («yesterday's full day», «dünkü günün tamamına»), было «all of yesterday»
+            _ => Tr.T("вчера за весь день", "кечээки толук күнгө", "yesterday's full day", "dünkü günün tamamına", "kechagi butun kunga"),
         };
         var prev = MoneyText.SomWhole(prevValue).Replace(" " + MoneyText.Currency, "");
         var changePercent = (current - prevValue) / prevValue * 100m;
@@ -501,14 +525,14 @@ public static class OwnerReportRules
             return Tr.T($", столько же, сколько {label} ({prev} сом)",
                 $", {label} ({prev} сом) караганда өзгөрүү жок",
                 $", the same as {label} ({prev} som)",
-                $", {label} ({prev} som) göre değişiklik yok",
+                $", {label} göre değişiklik yok ({prev} som)",
                 $", bu {label} ({prev} so'm) nisbatan o'zgarishsiz");
         var up = changePercent > 0m;
         var pct = Math.Abs(changePercent).ToString("F0", CultureInfo.InvariantCulture);
         return Tr.T($", это на {pct}% {(up ? "больше" : "меньше")}, чем {label} ({prev} сом)",
             $", бул {label} ({prev} сом) караганда {pct}% {(up ? "көп" : "аз")}",
-            $", {(up ? "up" : "down")} {pct}% from {label} ({prev} som)",
-            $", {label} ({prev} som) göre %{pct} {(up ? "daha fazla" : "daha az")}",
+            $", {(up ? "up" : "down")} {pct}% on {label} ({prev} som)",
+            $", {label} göre %{pct} {(up ? "daha fazla" : "daha az")} ({prev} som)",
             $", bu {label} ({prev} so'm) nisbatan {pct}% {(up ? "ko'p" : "kam")}");
     }
 }

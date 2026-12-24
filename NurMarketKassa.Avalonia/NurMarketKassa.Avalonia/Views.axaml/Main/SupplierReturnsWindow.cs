@@ -188,17 +188,18 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
             };
             _periods.Children.Add(chip);
         }
-        _periodLabel.Text = PeriodFrom() is { } from ? PeriodRange.Label(from, DateTime.Today) : "";
+        _periodLabel.Text = PeriodFrom() is { } from ? PeriodRange.Label(from, ServerClock.Today) : ""; // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
     }
 
     // 2026-10-20, проверка фильтров: общие правила периода (PeriodRange) и подпись дат рядом с сегментами.
     private readonly TextBlock _periodLabel = new();
 
+    // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
     private DateTime? PeriodFrom() => _period switch
     {
-        "today" => DateTime.Today,
-        "week" => PeriodRange.WeekFrom(DateTime.Today),
-        "month" => PeriodRange.MonthFrom(DateTime.Today),
+        "today" => ServerClock.Today,
+        "week" => PeriodRange.WeekFrom(ServerClock.Today),
+        "month" => PeriodRange.MonthFrom(ServerClock.Today),
         _ => (DateTime?)null,
     };
 
@@ -210,7 +211,7 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
         if (from is { } f)
         {
             query["date_from"] = f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            query["date_to"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            query["date_to"] = ServerClock.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
         }
         if ((_search.Text ?? "").Trim() is { Length: > 0 } search)
             query["search"] = search;
@@ -279,8 +280,19 @@ public sealed class SupplierReturnsWindow : Window, IOwnerSection
                     $"{count} iadenin ilk {shownCount} tanesi gösteriliyor — yukarıdaki toplamlar gösterilenlere göredir. Dönemi daraltın veya iadeyi aramayla bulun.",
                     $"{count} ta qaytarishdan dastlabki {shownCount} tasi ko'rsatilgan — yuqoridagi jami ko'rsatilganlar bo'yicha. Davrni toraytiring yoki qaytarishni qidiruv bilan toping.");
             }
+            // 2026-12-24 (независимый аудит владельца №15, п. 7): до 600 карточек строились одним циклом — окно подвисало на «Всё время». Теперь пачками по 50 с передышкой
+            // интерфейсу между ними: карточки те же и в том же порядке, окно отвечает; пока строились, начали новую загрузку — старая молча останавливается.
+            var built = 0;
             foreach (var row in rows.EnumerateArray())
+            {
                 _list.Children.Add(BuildCard(row));
+                if (++built % 50 == 0)
+                {
+                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(static () => { }, Avalonia.Threading.DispatcherPriority.Background);
+                    if (gen != _loadGen)
+                        return;
+                }
+            }
             PosLogger.Log($"Возвраты поставщикам: {count} шт.", "INFO");
         }
         catch (Exception ex)
@@ -641,7 +653,8 @@ public sealed class SupplierReturnDialog : Window
         _byReceipt = false;
         _reason = reason;
         BuildChips();
-        var names = string.Join(", ", _preset.Select(p => $"{p.Name} × {p.Qty.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"))}"));
+        // 2026-12-24 (независимый аудит владельца №15, п. 10): количество — по языку интерфейса и с единицей товара («Мука × 2,5 кг»), как в строках окна; было ru-RU без единицы
+        var names = string.Join(", ", _preset.Select(p => $"{p.Name} × {SupplierReturnQty.MaxText(OwnerJsonMoney.FromDouble(p.Qty), ProductActions.Find(p.ProductId)?.Unit)}"));
         _lines.Children.Add(Hint(T($"Выберите поставщика — товар подставится: {names}.", $"Жеткирүүчүнү тандаңыз — товар коюлат: {names}.",
             $"Choose the supplier — the item will be filled in: {names}.", $"Tedarikçiyi seçin — ürün eklenecek: {names}.", $"Yetkazib beruvchini tanlang — mahsulot qo'yiladi: {names}.")));
     }

@@ -715,7 +715,8 @@ public sealed class ReturnEditContractUiTests : IDisposable
             items.Should().HaveCount(120, "в PATCH — полный состав, в том числе строки, которые были скрыты");
             items[89]!["qty"]!.ToString().Should().Be("0.005", "скрытая строка, найденная поиском, ушла с правкой");
             items[110]!["qty"]!.ToString().Should().Be("0.005", "строка третьей страницы ушла с правкой");
-            items[98]!["qty"]!.ToString().Should().Be("2.5");
+            // 2026-12-24: с аудита владельца №12 (7f1b7b3c) исправленное количество уходит строкой с 3 знаками — сервер принимает до 3 знаков (ответ Умара 24.12)
+            items[98]!["qty"]!.ToString().Should().Be("2.500");
             items[0]!["qty"]!.ToString().Should().Be("2", "нетронутые строки — как были");
             items[2]!["qty"]!.ToString().Should().Be("1.255", "кг не округляются");
             d.Lines.Should().HaveCount(120);

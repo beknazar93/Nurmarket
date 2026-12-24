@@ -489,6 +489,9 @@ public static class ReturnEditFlows
     /// <see cref="Reload"/> — список устарел (перечитать после закрытия).</summary>
     public sealed record SupplierEditPrep(SupplierReturnInfo? Card, string? Message, bool Reload);
 
+    /// <summary>2026-12-24 (независимый аудит владельца №15, п. 1): срок чтения прихода для предела правки — необязательного; не успел — окно правки без предела.</summary>
+    internal static TimeSpan ReceiptLimitTimeout { get; set; } = TimeSpan.FromSeconds(8);
+
     /// <summary>2026-11-12: проверки перед окном правки без окон и сообщений (для всех точек входа и для тестов): признак сервера, id, свежая карточка
     /// (строки с id, версия, can_edit по времени сервера), причина отказа. Версия в списке устарела — НЕ отказ: окно откроется по свежей карточке (перечитано),
     /// список перечитается после закрытия.</summary>
@@ -533,9 +536,13 @@ public static class ReturnEditFlows
         {
             try
             {
-                card = SupplierReturnEdit.ApplyReceiptLimits(card, await api.GetSupplierReceiptAsync(card.ReceiptId, ct).ConfigureAwait(true));
+                // 2026-12-24 (независимый аудит владельца №15, п. 1): у прихода свой короткий срок (8 с) — карточка возврата уже прочитана, и истёкший общий срок
+                // во время чтения прихода больше не превращает открытие окна в «нет связи»: окно открывается без предела по приходу (проверит сервер, 409)
+                using var receiptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                receiptCts.CancelAfter(ReceiptLimitTimeout);
+                card = SupplierReturnEdit.ApplyReceiptLimits(card, await api.GetSupplierReceiptAsync(card.ReceiptId, receiptCts.Token).ConfigureAwait(true));
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 PosLogger.Log($"Возврат поставщику {listed.Id}: приход {card.ReceiptId} для предела правки не прочитан ({ex.Message}) — предел проверит сервер.", "WARNING");
             }

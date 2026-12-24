@@ -145,7 +145,9 @@ public sealed record SupplierReturnLine(string ProductName, double Qty, string U
     // 2026-12-24 (аудит владельца №13, п. 5): предел количества строки при правке, если сервер его прислал (max_qty, или qty + returnable_qty строки прихода); null — не прислал, проверяет сервер.
     double? MaxQty = null,
     // 2026-12-24 (ответ сервера 24.12, аудит владельца №14): строка прихода, из которой возвращают (receipt_item_id) — по её returnable_qty считается предел правки
-    string ReceiptItemId = "");
+    string ReceiptItemId = "",
+    // 2026-12-24 (независимый аудит владельца №15, п. 4): признак «весовой» с сервера (is_weight / product_is_weight / product.is_weight); null — не прислан, запасной путь — каталог ПК
+    bool? IsWeight = null);
 
 public sealed record SupplierReturnInfo(
     string Id, string SupplierId, string SupplierName, string ReceiptId, DateTime? CreatedAt, string Reason, string Compensation, double Total,
@@ -1088,7 +1090,7 @@ public sealed class SupplierApiService
             // 2026-12-24 (ответ сервера 24.12): returnable_qty в строке ВОЗВРАТА нет (оно только в строке прихода и уже без этого возврата) — здесь только max_qty;
             // предел по приходу досчитывает SupplierReturnEdit.ApplyReceiptLimits (returnable_qty строки прихода + сохранённое qty)
             OwnerJsonMoney.NumOrNull(i, "max_qty") is { } mq ? (double)mq : null,
-            First(i, "receipt_item_id", "receipt_item"))).ToList();
+            First(i, "receipt_item_id", "receipt_item"), SupplierReturnQty.ServerIsWeight(i))).ToList(); // 2026-12-24 (аудит №15, п. 4): признак «весовой» сервера
         // Номер: number_display («ВП-2026-000010»); нет — number (число у сервера) с префиксом «ВП-».
         var number = Str(x, "number_display");
         if (number.Length == 0 && Str(x, "number") is { Length: > 0 } plain)

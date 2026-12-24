@@ -332,6 +332,9 @@ public sealed class SupplierReturnEditDialog : Window
     /// <summary>Название товара по id товара — для текстов 409 (negative_stock, exceeds_returnable).</summary>
     private string? ProductNameById(string id) => _rows.FirstOrDefault(r => string.Equals(r.Source.ProductId, id, StringComparison.OrdinalIgnoreCase))?.Source.Name;
 
+    // 2026-12-24 (независимый аудит владельца №15, пп. 2–3): единица строки — к числу в тексте 409 возврата поставщику («доступно 8 шт.»)
+    private string? ProductUnitById(string id) => _rows.FirstOrDefault(r => string.Equals(r.Source.ProductId, id, StringComparison.OrdinalIgnoreCase))?.Source.Unit;
+
     /// <summary>2026-11-12 (аудит С-9): подозрительная правка — цена 0 у изменённой строки или сумма возврата выросла в разы (опечатка «1000» вместо «10»); null — вопросов нет.</summary>
     private string? SuspiciousText(IReadOnlyList<SupplierReturnEditLine> lines)
     {
@@ -534,7 +537,7 @@ public sealed class SupplierReturnEditDialog : Window
         {
             // 2026-12-24 (аудит владельца №13, п. 2): весовая/дробная строка (кг, л, м… или весовой по карточке) — повторный скан НЕ прибавляет 1 кг:
             // курсор встаёт в поле количества (RevealRow ниже, текст выделен) — кассир вводит вес; штучные — +1, как раньше.
-            var fractionRow = SupplierReturnQty.AllowsFraction(same.Source.Unit, SupplierReturnQty.CardIsWeight(same.Source.ProductId));
+            var fractionRow = SupplierReturnQty.AllowsFraction(same.Source.Unit, SupplierReturnQty.CardIsWeight(same.Source.ProductId, same.Source.IsWeight)); // 2026-12-24 (аудит №15, п. 4): признак сервера первым
             if (same.Source.IsNew && !fractionRow)
             {
                 var q = (SupplierReturnEdit.ParseNumber(same.QtyText) ?? 0) + 1;
@@ -871,7 +874,7 @@ public sealed class SupplierReturnEditDialog : Window
             else
                 ForgetKey();
             // 2026-11-12 (стресс-тест): правка ушла, а ответа нет — «ничего не изменено» было бы неправдой; говорим, что повтор безопасен
-            ShowError(unknown ? UnknownOutcomeText() : T("Не сохранено: ", "Сакталган жок: ", "Not saved: ", "Kaydedilmedi: ", "Saqlanmadi: ") + ReturnEditErrors.Text(e, ProductNameById));
+            ShowError(unknown ? UnknownOutcomeText() : T("Не сохранено: ", "Сакталган жок: ", "Not saved: ", "Kaydedilmedi: ", "Saqlanmadi: ") + ReturnEditErrors.Text(e, ProductNameById, ReturnDocKind.Supplier, ProductUnitById));
             if (e.IsFinal)
                 Lock();
         }

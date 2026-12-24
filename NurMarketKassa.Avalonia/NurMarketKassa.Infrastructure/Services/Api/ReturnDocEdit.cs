@@ -358,13 +358,29 @@ public static class ReturnEditErrors
     }
 
     /// <summary>2026-11-12 (аудит С-8): «Товар «X»: на складе N» / «можно не больше N» — из полей 409; пусто, если сервер их не прислал. <paramref name="productName"/> — название по id товара (строки окна).</summary>
-    private static string StockDetail(ReturnEditException e, Func<string, string?>? productName, bool available)
+    private static string StockDetail(ReturnEditException e, Func<string, string?>? productName, bool available, ReturnDocKind? kind = null, Func<string, string?>? productUnit = null)
     {
         var number = available ? e.Available : e.MaxQty;
         var name = !string.IsNullOrWhiteSpace(e.ProductName) ? e.ProductName
             : e.ProductId is { Length: > 0 } id && productName?.Invoke(id) is { Length: > 0 } byId ? byId : null;
         if (number is null && name is null)
             return "";
+        // 2026-12-24 (независимый аудит владельца №15, пп. 2–3, ответ сервера 24.12): у ВОЗВРАТА ПОСТАВЩИКУ числа 409 значат другое, чем у возврата покупателя:
+        // negative_stock.available = остаток + уже стоящее в этом возврате («на складе 8» при остатке 5 путало) → «доступно N»; exceeds_returnable.max_qty — предел
+        // только по приходу, без склада → «по приходу можно не больше N». Число — по языку интерфейса и с единицей строки. Тексты возврата покупателя — прежние.
+        if (kind == ReturnDocKind.Supplier)
+        {
+            var unit = e.ProductId is { Length: > 0 } uid ? productUnit?.Invoke(uid) : null;
+            var q = number is { } sv ? SupplierReturnQty.MaxText(sv, unit) : "—";
+            var whoS = name is null ? "" : $"«{name}»: ";
+            return " " + (available
+                ? Tr.T($"{whoS}доступно {q} (остаток вместе с тем, что уже стоит в этом возврате).", $"{whoS}жеткиликтүү {q} (бул кайтарууда тургандарды кошо алганда калдык).",
+                    $"{whoS}{q} available (stock including what is already in this return).", $"{whoS}kullanılabilir {q} (bu iadede zaten olanlar dahil stok).",
+                    $"{whoS}mavjud {q} (shu qaytarishdagilar bilan birga qoldiq).")
+                : Tr.T($"{whoS}по приходу можно не больше {q} (остаток склада сервер проверит отдельно).", $"{whoS}кирим боюнча {q} ашпашы керек (кампа калдыгын сервер өзүнчө текшерет).",
+                    $"{whoS}at most {q} under the receipt (the server checks the stock separately).", $"{whoS}alış belgesine göre en çok {q} (stoku sunucu ayrıca kontrol eder).",
+                    $"{whoS}kirim bo'yicha {q} dan oshmasin (ombor qoldig'ini server alohida tekshiradi)."));
+        }
         var n = number is { } v ? v.ToString("0.###", CultureInfo.CurrentCulture) : "—";
         var who = name is null ? "" : $"«{name}»: ";
         return " " + (available
@@ -373,7 +389,9 @@ public static class ReturnEditErrors
     }
 
     /// <summary>Понятный текст на языке кассы (5 языков). Для «прочих» отказов — слова сервера. <paramref name="productName"/> — название товара по id (для 409 negative_stock / exceeds_returnable).</summary>
-    public static string Text(ReturnEditException e, Func<string, string?>? productName = null) => e.Failure switch
+    /// <param name="kind">2026-12-24 (аудит владельца №15, пп. 2–3): вид документа — у возврата поставщику свои тексты 409 (null/покупатель — прежние).</param>
+    /// <param name="productUnit">Единица строки по id товара — к числу в тексте 409 возврата поставщику.</param>
+    public static string Text(ReturnEditException e, Func<string, string?>? productName = null, ReturnDocKind? kind = null, Func<string, string?>? productUnit = null) => e.Failure switch
     {
         ReturnEditFailure.PinInvalid => ServerErrorCodes.PinInvalidText(e.AttemptsLeft),
         ReturnEditFailure.PinLocked => ServerErrorCodes.PinLockedText(e.RetryAfterSeconds),
@@ -405,9 +423,9 @@ public static class ReturnEditErrors
             "Кампада калдык жетишпейт — сервер өзгөртүүнү өткөргөн жок. Товардын калдыгын текшериңиз.",
             "Not enough stock — the server did not apply the change. Check the product stock.",
             "Stok yetersiz — sunucu değişikliği işlemedi. Ürün stokunu kontrol edin.",
-            "Omborda qoldiq yetarli emas — server o'zgarishni o'tkazmadi. Mahsulot qoldig'ini tekshiring.") + StockDetail(e, productName, available: true),
+            "Omborda qoldiq yetarli emas — server o'zgarishni o'tkazmadi. Mahsulot qoldig'ini tekshiring.") + StockDetail(e, productName, available: true, kind, productUnit),
         ReturnEditFailure.ExceedsReturnable => Tr.T("Количество больше, чем можно вернуть по документу-основанию.", "Саны негизги документ боюнча кайтарууга мүмкүн болгондон көп.",
-            "The quantity exceeds what can be returned under the source document.", "Miktar, kaynak belgeye göre iade edilebilecek miktarı aşıyor.", "Miqdor asosiy hujjat bo'yicha qaytarish mumkin bo'lganidan ko'p.") + StockDetail(e, productName, available: false),
+            "The quantity exceeds what can be returned under the source document.", "Miktar, kaynak belgeye göre iade edilebilecek miktarı aşıyor.", "Miqdor asosiy hujjat bo'yicha qaytarish mumkin bo'lganidan ko'p.") + StockDetail(e, productName, available: false, kind, productUnit),
         ReturnEditFailure.RefundExceedsPaid => Tr.T("Сумма возврата больше оплаченной по чеку.", "Кайтаруу суммасы чек боюнча төлөнгөндөн көп.", "The refund exceeds the amount paid for the receipt.",
             "İade tutarı fişte ödenenden fazla.", "Qaytarish summasi chek bo'yicha to'langanidan ko'p."),
         ReturnEditFailure.Connection => Tr.T("Нет связи с сервером. Ничего не изменено — повторите, когда связь появится.", "Сервер менен байланыш жок. Эч нерсе өзгөргөн жок — байланыш пайда болгондо кайталаңыз.",

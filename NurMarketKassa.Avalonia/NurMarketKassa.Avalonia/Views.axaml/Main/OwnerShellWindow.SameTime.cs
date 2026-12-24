@@ -66,7 +66,9 @@ public partial class OwnerShellWindow
             var batch = await App.SalesApi.PosSalesListAsync(page, 500, null, ct, day, day.AddDays(1)).ConfigureAwait(false);
             foreach (var s in batch)
             {
-                if (s.TryGetProperty("status", out var st) && string.Equals(st.GetString(), "canceled", StringComparison.OrdinalIgnoreCase))
+                // 2026-12-24 (независимый аудит владельца №15, п. 5): тот же фильтр, что у выручки «Финансов» (SaleItem.CountsAsRevenue): продажа в долг до оплаты
+                // и отменённая не входят — раньше отбрасывалась только «canceled», и доля «к этому часу» по двум путям расходилась
+                if (s.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.String && !OwnerReportRules.StatusCountsAsRevenue(st.GetString()))
                     continue;
                 if (!s.TryGetProperty("created_at", out var at) || at.ValueKind != JsonValueKind.String
                     || !DateTimeOffset.TryParse(at.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var created)

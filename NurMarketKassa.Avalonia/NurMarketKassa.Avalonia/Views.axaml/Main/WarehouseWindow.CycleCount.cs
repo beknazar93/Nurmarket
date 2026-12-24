@@ -116,7 +116,8 @@ public partial class WarehouseWindow
         {
             // 2026-12-19 (аудит 19.12): ABC — из отчёта «Товары» сервера в программе владельца (своих продаж там нет), локальные продажи — запасной путь.
             // Тяжёлое чтение и сеть — здесь, в фоне (метод целиком под Task.Run).
-            var abc = await OwnerProductSales.LoadAbcClassesAsync(AppMode.IsOwner, DateTime.Today,
+            // 2026-12-24 (независимый аудит владельца №15, п. 6): «сегодня» по часам сервера, а не ПК
+            var abc = await OwnerProductSales.LoadAbcClassesAsync(AppMode.IsOwner, ServerClock.Today,
                 (f, t, c) => OwnerProductSales.LoadServerAsync(App.SalesApi, f, t, c),
                 sinceUtc => SoldLineItemsStore.LoadWithPriceSince(sinceUtc), CancellationToken.None).ConfigureAwait(false);
             var deletions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

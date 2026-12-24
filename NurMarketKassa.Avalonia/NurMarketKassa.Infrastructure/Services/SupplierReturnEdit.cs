@@ -21,7 +21,9 @@ public sealed record SupplierReturnEditLine(string Id, string ProductId, string 
     // 2026-12-24 (аудит владельца №13, п. 5): «можно вернуть» строки, если сервер прислал (SupplierReturnLine.MaxQty); null — предел проверяет сервер.
     double? MaxQty = null,
     // 2026-12-24 (ответ сервера 24.12): строка прихода (receipt_item_id) — для предела по приходу
-    string ReceiptItemId = "")
+    string ReceiptItemId = "",
+    // 2026-12-24 (независимый аудит владельца №15, п. 4): признак «весовой» с сервера (SupplierReturnLine.IsWeight); null — каталог ПК
+    bool? IsWeight = null)
 {
     public double Total => ReturnLineMath.LineTotal(Qty, Price, 0); // 2026-11-11: скидку строки сервер не хранит
 
@@ -37,7 +39,7 @@ public static class SupplierReturnEdit
     /// <summary>Строки возврата для окна правки (из карточки сервера).</summary>
     public static List<SupplierReturnEditLine> FromInfo(SupplierReturnInfo info) =>
         info.Lines.Select(l => new SupplierReturnEditLine(l.Id, l.ProductId, l.ProductName, l.Unit, l.Qty, l.PurchasePrice, l.Discount, l.Note, l.Article, l.Barcode, MaxQty: l.MaxQty,
-            ReceiptItemId: l.ReceiptItemId)).ToList();
+            ReceiptItemId: l.ReceiptItemId, IsWeight: l.IsWeight)).ToList();
 
     /// <summary>2026-12-24 (ответ сервера 24.12, аудит владельца №14): предел правки строки возврата поставщику. max_qty сервера — как есть; иначе у строки с receipt_item_id —
     /// returnable_qty строки ПРИХОДА (уже без этого возврата) + qty, СОХРАНЁННОЕ на сервере в этой строке (пример: принято 10, в этом возврате 3, в другом 2, на складе 5 →
@@ -126,7 +128,8 @@ public static class SupplierReturnEdit
             return SupplierReturnQty.IsFractionUnit(l.Unit); // целое проходит при любом ответе — карточку не ищем
         if (l.Unit.Trim().Length == 0 && was is not null && Math.Abs(was.Qty - Math.Round(was.Qty)) > 0.0001)
             return true;
-        return SupplierReturnQty.AllowsFraction(l.Unit, SupplierReturnQty.CardIsWeight(l.ProductId));
+        // 2026-12-24 (независимый аудит владельца №15, п. 4): сначала признак сервера, как при оформлении; каталог ПК — запасной (при PATCH сервер дробь штучных не проверяет)
+        return SupplierReturnQty.AllowsFraction(l.Unit, SupplierReturnQty.CardIsWeight(l.ProductId, l.IsWeight));
     }
 
     /// <summary>Изменилось ли что-нибудь по сравнению с исходными строками и комментарием.</summary>

@@ -700,7 +700,8 @@ public sealed class ReturnEditAuditFixUiTests
             var save = dialog.SaveForTestsAsync();
             EnterPin(dialog).Should().BeTrue();
             await Finish(save);
-            dialog.ErrorText.Should().Contain("Не сохранено").And.Contain("«Товар №1 молоко 1 л»").And.Contain("на складе 1", "409 называет товар и доступное количество");
+            dialog.ErrorText.Should().Contain("Не сохранено").And.Contain("«Товар №1 молоко 1 л»").And.Contain("доступно 1\u00A0", "409 называет товар и доступное количество (2026-12-24, аудит владельца №15, п. 2: у возврата поставщику available = остаток + уже в возврате — «доступно», не «на складе»)")
+                .And.NotContain("на складе 1");
             dialog.SaveEnabledForTests.Should().BeTrue("отказ по существу — можно поправить и повторить");
 
             // потом документ поправил другой сотрудник (версия 4, другое количество)

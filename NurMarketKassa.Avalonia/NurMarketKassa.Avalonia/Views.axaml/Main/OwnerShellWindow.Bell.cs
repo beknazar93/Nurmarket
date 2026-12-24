@@ -159,7 +159,7 @@ public partial class OwnerShellWindow
         {
             _noticeCenter ??= new StockNotificationCenter();
             _noticeSnapshot = _noticeCenter.Refresh(CatalogCacheService.Products.ToArray(),
-                ProductExpiryIndex.IsLoaded ? ProductExpiryIndex.Rows : null, ProductExpiryIndex.LoadedAtUtc, DateTime.Today);
+                ProductExpiryIndex.IsLoaded ? ProductExpiryIndex.Rows : null, ProductExpiryIndex.LoadedAtUtc, ServerClock.Today); // 2026-12-24 (аудит владельца №15, п. 6): сроки годности — по дню сервера
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
