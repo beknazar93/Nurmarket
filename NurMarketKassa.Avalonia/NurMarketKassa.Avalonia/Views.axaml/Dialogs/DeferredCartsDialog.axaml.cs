@@ -173,6 +173,10 @@ public partial class DeferredCartsDialog : Window
                 else
                     ReloadList();
             }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                ShowRestoreError("добавить в текущий чек", ex);
+            }
             finally
             {
                 SetBusy(false);
@@ -212,6 +216,10 @@ public partial class DeferredCartsDialog : Window
                 else
                     ReloadList();
             }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                ShowRestoreError("открыть отдельным чеком", ex);
+            }
             finally
             {
                 SetBusy(false);
@@ -222,6 +230,16 @@ public partial class DeferredCartsDialog : Window
         }
 
         AcceptSelection(DeferredRestoreMode.ReplaceCurrentCart);
+    }
+
+    /// <summary>2026-12-25 (аудит кассы №15, О-11): async void без catch — сбой восстановления отложенной корзины ронял кассу.
+    /// Теперь — журнал и понятное окно; корзина остаётся в списке отложенных.</summary>
+    private void ShowRestoreError(string action, Exception ex)
+    {
+        PosLogger.Log($"[DEFERRED] Отложенные: не удалось {action}: {ex}", "WARNING");
+        PosMessageBox.Show(this, Tr.T("Не удалось открыть отложенную корзину. Она осталась в списке. ", "Калтырылган себетти ачуу мүмкүн болгон жок. Ал тизмеде калды. ",
+                "Could not open the held cart. It is still in the list. ", "Bekleyen sepet açılamadı. Listede duruyor. ", "Kechiktirilgan savatni ochib bo'lmadi. U ro'yxatda qoldi. ") + ServerOutageMonitor.UserText(ex),
+            Tr.T("Отложенные", "Калтырылган себеттер", "Held carts", "Bekleyen sepetler", "Kechiktirilgan savatlar"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void AcceptSelection(DeferredRestoreMode mode)

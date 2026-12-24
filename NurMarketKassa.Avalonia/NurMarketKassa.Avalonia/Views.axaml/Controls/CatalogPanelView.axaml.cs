@@ -785,10 +785,18 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
             return;
         var vm = DataContext as CatalogPanelViewModel;
         var owner = TopLevel.GetTopLevel(this) as Window;
-        var window = new ProductDetailsWindow(product, () => vm?.SelectProductCommand.Execute(product), other => vm?.SelectProductCommand.Execute(other));
-        if (owner != null)
-            await window.ShowDialog(owner).ConfigureAwait(true);
-        else
-            window.Show();
+        // 2026-12-25 (аудит кассы №15): async void без catch — сбой карточки товара ронял кассу; теперь — запись в журнал, касса работает дальше.
+        try
+        {
+            var window = new ProductDetailsWindow(product, () => vm?.SelectProductCommand.Execute(product), other => vm?.SelectProductCommand.Execute(other));
+            if (owner != null)
+                await window.ShowDialog(owner).ConfigureAwait(true);
+            else
+                window.Show();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"[CATALOG] Карточка товара {product.Id} не открылась: {ex}", "WARNING");
+        }
     }
 }

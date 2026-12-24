@@ -66,11 +66,11 @@ public static class ShiftPaymentReportLines
         // Безнал: нет данных — честно «нет данных», а не 0 (старые смены, список смен без поля noncash_sales).
         if (shift.NonCashSales is { } nonCash)
         {
-            lines.Add($"  {Tr.T("безналичные", "накталайсыз", "non-cash", "nakitsiz", "naqd emas")}: {Money(nonCash)}");
+            lines.Add($"  {Tr.T("безналичные", "накталайсыз", "non-cash", "nakitsiz", "naqdsiz")}: {Money(nonCash)}");
             AddNonCashBreakdown(lines, nonCash, server);
         }
         else
-            lines.Add($"  {Tr.T("безналичные", "накталайсыз", "non-cash", "nakitsiz", "naqd emas")}: {NoData}");
+            lines.Add($"  {Tr.T("безналичные", "накталайсыз", "non-cash", "nakitsiz", "naqdsiz")}: {NoData}");
 
         if (shift.CreditSales > 0m)
             lines.Add($"{Tr.T("Продажи в долг", "Карызга сатуулар", "Credit sales", "Veresiye satışlar", "Qarzga sotuvlar")}: {Money(shift.CreditSales)}");

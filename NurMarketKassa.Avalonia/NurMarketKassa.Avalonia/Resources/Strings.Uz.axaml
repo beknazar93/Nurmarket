@@ -182,7 +182,7 @@
   <x:String x:Key="scaleSettings.comPortLabel">COM port</x:String>
   <x:String x:Key="scaleSettings.comNotFound">COM port topilmadi</x:String>
   <x:String x:Key="scaleSettings.testButton">Tarozini tekshirish</x:String>
-  <x:String x:Key="operations.bankQrDesc">Naqd pulsiz to'lov uchun bank QR-kodlari va logotiplari</x:String>
+  <x:String x:Key="operations.bankQrDesc">Naqdsiz to'lov uchun bank QR-kodlari va logotiplari</x:String>
   <x:String x:Key="operations.pageSubtitle">Do'kon turi, smenani yopish, chekdan o'chirish, Telegram va QR orqali to'lov</x:String>
   <x:String x:Key="operations.qrNotLoaded">QR yuklanmagan</x:String>
   <x:String x:Key="operations.qrLoaded">QR yuklangan</x:String>

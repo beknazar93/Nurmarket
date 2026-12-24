@@ -273,12 +273,12 @@ public partial class ShiftDrillDownDialog : Window
             var cashText = Money(events.Where(e => !e.NonCash).Sum(e => e.Amount));
             var nonCashText = Money(events.Where(e => e.NonCash).Sum(e => e.Amount));
             _debtFooter = Tr.T($"Наличными: {cashText} · безналом: {nonCashText}", $"Накталай: {cashText} · накталайсыз: {nonCashText}",
-                $"Cash: {cashText} · non-cash: {nonCashText}", $"Nakit: {cashText} · nakitsiz: {nonCashText}", $"Naqd: {cashText} · naqd emas: {nonCashText}");
+                $"Cash: {cashText} · non-cash: {nonCashText}", $"Nakit: {cashText} · nakitsiz: {nonCashText}", $"Naqd: {cashText} · naqdsiz: {nonCashText}");
             return (rows, Tr.T($"Записей: {events.Count} · наличными: {cashText} · безналом: {nonCashText}",
                 $"Жазуулар: {events.Count} · накталай: {cashText} · накталайсыз: {nonCashText}",
                 $"Records: {events.Count} · cash: {cashText} · non-cash: {nonCashText}",
                 $"Kayıt: {events.Count} · nakit: {cashText} · nakitsiz: {nonCashText}",
-                $"Yozuvlar: {events.Count} · naqd: {cashText} · naqd emas: {nonCashText}"),
+                $"Yozuvlar: {events.Count} · naqd: {cashText} · naqdsiz: {nonCashText}"),
                 events.Where(e => !e.NonCash).Sum(e => e.Amount));
         }
         var total = events.Sum(e => e.Amount);

@@ -208,7 +208,7 @@ public sealed class DebtPaymentMethodUiTests : IDisposable
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
 
         var cashTitle = lang switch { AppLanguage.Kyrgyz => "Карыздарды накталай төлөө", AppLanguage.Uzbek => "Qarz to'lovlari naqd:", _ => "Оплата долгов наличными" };
-        var nonCashTitle = lang switch { AppLanguage.Kyrgyz => "Карыздарды накталайсыз төлөө", AppLanguage.Uzbek => "Qarz to'lovlari naqd emas", _ => "Оплата долгов безналом" };
+        var nonCashTitle = lang switch { AppLanguage.Kyrgyz => "Карыздарды накталайсыз төлөө", AppLanguage.Uzbek => "Qarz to'lovlari naqdsiz", _ => "Оплата долгов безналом" };
         var cashLine = lines.Single(l => l.StartsWith(cashTitle, StringComparison.Ordinal));
         var nonCashLine = lines.Single(l => l.StartsWith(nonCashTitle, StringComparison.Ordinal));
         cashLine.Should().Contain("+300.00").And.NotContain("70.00");

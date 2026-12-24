@@ -92,7 +92,7 @@ public sealed class ShiftNonCashReportUiTests
         var lines = printed.Split('\n');
         lines.Should().OnlyContain(l => l.Length <= 32, "лента 58 мм: строки не длиннее 32 знаков");
         printed.Should().NotContain("СПОСОБ ОПЛАТЫ");
-        var nonCash = lang switch { AppLanguage.Kyrgyz => "НАКТАЛАЙСЫЗ: 57205.73", AppLanguage.Uzbek => "NAQD EMAS: 57205.73", _ => "БЕЗНАЛИЧНЫЕ: 57205.73" };
+        var nonCash = lang switch { AppLanguage.Kyrgyz => "НАКТАЛАЙСЫЗ: 57205.73", AppLanguage.Uzbek => "NAQDSIZ: 57205.73", _ => "БЕЗНАЛИЧНЫЕ: 57205.73" };
         printed.Should().Contain(nonCash);
         printed.Should().Contain("56086.73").And.Contain("1119.00").And.Contain("2280.60");
         if (lang == AppLanguage.Russian)

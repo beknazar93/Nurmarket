@@ -764,7 +764,7 @@ public partial class OwnerShellWindow
     internal static string PaymentLabel(string method) => (method ?? "").Trim().ToLowerInvariant() switch
     {
         "cash" => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
-        "transfer" or "card" or "qr" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал
+        "transfer" or "card" or "qr" => Tr.T("Безналичные", "Накталайсыз", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал
         "mbank" => "MBank",
         "mixed" or "split" => Tr.T("Смешанная", "Аралаш", "Mixed", "Karışık", "Aralash"),
         "debt" => Tr.T("В долг", "Карызга", "On credit", "Veresiye", "Qarzga"),

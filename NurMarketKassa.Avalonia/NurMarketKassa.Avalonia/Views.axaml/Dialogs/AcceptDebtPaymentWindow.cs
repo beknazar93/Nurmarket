@@ -919,7 +919,7 @@ public sealed class AcceptDebtPaymentWindow : Window
                 "Накталайсыз (карта, которуу) — сменасыз: кассанын сменасына жана кутусуна кирбейт.",
                 "Non-cash (card, transfer) — no shift: it won't go into a till shift or the drawer.",
                 "Nakitsiz (kart, havale) — vardiyasız: kasa vardiyasına ve çekmeceye girmez.",
-                "Naqd emas (karta, o'tkazma) — smenasiz: kassa smenasiga va qutiga tushmaydi.")
+                "Naqdsiz (karta, o'tkazma) — smenasiz: kassa smenasiga va qutiga tushmaydi.")
             : T("Наличные у вас в руках — в смену кассы не попадут.",
                 "Накталай акча сиздин колуңузда — кассанын сменасына кирбейт.",
                 "The cash is in your hands — it won't go into a till shift.",

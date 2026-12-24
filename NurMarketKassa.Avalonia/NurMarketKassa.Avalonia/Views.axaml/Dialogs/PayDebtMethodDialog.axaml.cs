@@ -61,7 +61,7 @@ public partial class PayDebtMethodDialog : Window
         ChoiceMixedRadio.IsVisible = allowMixed;
         if (!allowMixed)
             MethodGrid.ColumnDefinitions = new ColumnDefinitions("*,*");
-        NonCashLabelText.Text = Tr.T("Из них безналом:", "Анын ичинен накталайсыз:", "Of which non-cash:", "Bunun nakitsiz kısmı:", "Shundan naqd emas:");
+        NonCashLabelText.Text = Tr.T("Из них безналом:", "Анын ичинен накталайсыз:", "Of which non-cash:", "Bunun nakitsiz kısmı:", "Shundan naqdsiz:");
         if (!string.IsNullOrWhiteSpace(offHint))
         {
             OffHintText.Text = offHint;
@@ -109,7 +109,7 @@ public partial class PayDebtMethodDialog : Window
                 "Накталайсыз сумманы жазыңыз — калганы накталай болот. Накталайсыз кутуга кирбейт.",
                 "Enter the non-cash part — the rest will be cash. Non-cash does not go into the drawer.",
                 "Nakitsiz kısmı yazın — kalanı nakit olur. Nakitsiz çekmeceye girmez.",
-                "Naqd emas qismini kiriting — qolgani naqd bo'ladi. Naqd emas tortmaga kirmaydi.");
+                "Naqdsiz qismini kiriting — qolgani naqd bo'ladi. Naqdsiz tortmaga kirmaydi.");
     }
 
     private void CancelButton_Click(object? sender, RoutedEventArgs e) => Close(false);
@@ -127,7 +127,7 @@ public partial class PayDebtMethodDialog : Window
                     "Аралаш: накталайсыз сумманы жазыңыз — нөлдөн чоң жана жалпы сумманан кичине (калганы накталай болот).",
                     "Mixed: enter the non-cash amount — more than zero and less than the total (the rest will be cash).",
                     "Karışık: nakitsiz tutarı yazın — sıfırdan büyük ve toplamdan küçük (kalanı nakit olur).",
-                    "Aralash: naqd emas summani kiriting — noldan katta va umumiy summadan kichik (qolgani naqd bo'ladi).");
+                    "Aralash: naqdsiz summani kiriting — noldan katta va umumiy summadan kichik (qolgani naqd bo'ladi).");
                 ErrorText.IsVisible = true;
                 NonCashBox.Focus();
                 return;

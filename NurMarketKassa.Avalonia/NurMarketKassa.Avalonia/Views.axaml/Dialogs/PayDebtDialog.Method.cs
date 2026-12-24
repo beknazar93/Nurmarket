@@ -54,7 +54,7 @@ public partial class PayDebtDialog
             "Накталайсыз төлөм «Карыз төлөө» жөндөөлөрүндө өчүрүлгөн — ээси же администратор күйгүзөт.",
             "Non-cash is switched off in the “Debt payment” settings — the owner or an administrator can turn it on.",
             "Nakitsiz ödeme «Borç ödemesi» ayarlarında kapalı — sahip veya yönetici açabilir.",
-            "Naqd emas to'lov «Qarzni to'lash» sozlamalarida o'chirilgan — egasi yoki administrator yoqadi.")
+            "Naqdsiz to'lov «Qarzni to'lash» sozlamalarida o'chirilgan — egasi yoki administrator yoqadi.")
         : Tr.T("Наличные выключены в настройках «Оплата долга» — включает владелец или администратор.",
             "Накталай төлөм «Карыз төлөө» жөндөөлөрүндө өчүрүлгөн — ээси же администратор күйгүзөт.",
             "Cash is switched off in the “Debt payment” settings — the owner or an administrator can turn it on.",
@@ -120,7 +120,7 @@ public partial class PayDebtDialog
 
     public bool ShowMixedInput => HasSelectedClient && DebtSales.Count > 0 && IsMixedMethod;
 
-    public string MixedNonCashLabel => Tr.T("Из них безналом:", "Анын ичинен накталайсыз:", "Of which non-cash:", "Bunun nakitsiz kısmı:", "Shundan naqd emas:");
+    public string MixedNonCashLabel => Tr.T("Из них безналом:", "Анын ичинен накталайсыз:", "Of which non-cash:", "Bunun nakitsiz kısmı:", "Shundan naqdsiz:");
 
     /// <summary>Сумма безналичной части («Погасить одной суммой» — общая сумма, из неё эта часть безналом, остальное наличными).</summary>
     public string MixedNonCashText
@@ -147,7 +147,7 @@ public partial class PayDebtDialog
                 "Накталайсыз сумманы жазыңыз — калганы накталай болот. Накталайсыз кутуга кирбейт.",
                 "Enter the non-cash part — the rest will be cash. Non-cash does not go into the drawer.",
                 "Nakitsiz kısmı yazın — kalanı nakit olur. Nakitsiz çekmeceye girmez.",
-                "Naqd emas qismini kiriting — qolgani naqd bo'ladi. Naqd emas tortmaga kirmaydi.");
+                "Naqdsiz qismini kiriting — qolgani naqd bo'ladi. Naqdsiz tortmaga kirmaydi.");
         }
     }
 
@@ -159,7 +159,7 @@ public partial class PayDebtDialog
             "Накталайсыз төлөм сменага накталайсыз болуп кирет — кутулган кассанын суммасына кошулбайт.",
             "Non-cash goes to the shift as non-cash — it is not part of the expected drawer amount.",
             "Nakitsiz ödeme vardiyaya nakitsiz olarak girer — beklenen kasa tutarına dahil değildir.",
-            "Naqd emas to'lov smenaga naqd emas sifatida tushadi — kutilgan kassa summasiga kirmaydi.");
+            "Naqdsiz to'lov smenaga naqdsiz sifatida tushadi — kutilgan kassa summasiga kirmaydi.");
 
     private void OnMethodChanged()
     {
@@ -760,7 +760,7 @@ public partial class PayDebtDialog
             $"Накталай бөлүгү ({cashText}) кабыл алынды, накталайсыз бөлүгү — КАБЫЛ АЛЫНГАН ЖОК. Накталайды кайра албаңыз. ",
             $"The cash part ({cashText}) was accepted, the non-cash part was NOT. Do not take the cash again. ",
             $"Nakit kısım ({cashText}) alındı, nakitsiz kısım ALINMADI. Nakdi tekrar almayın. ",
-            $"Naqd qism ({cashText}) qabul qilindi, naqd emas qism QABUL QILINMADI. Naqdni qayta olmang. ") + ErrorMessage;
+            $"Naqd qism ({cashText}) qabul qilindi, naqdsiz qism QABUL QILINMADI. Naqdni qayta olmang. ") + ErrorMessage;
     }
 
     /// <summary>2026-11-26 (владелец, 13:55 и 13:56: две оплаты по 50 сом подряд — повторное нажатие или два взноса?): защита от двойного нажатия уже есть (одна оплата за раз,
@@ -799,7 +799,7 @@ public partial class PayDebtDialog
             "Сервер азырынча карызды накталайсыз кабыл албайт. Накталай кабыл алыңыз.",
             "The server does not accept non-cash debt payments yet. Take cash.",
             "Sunucu henüz nakitsiz borç ödemesi kabul etmiyor. Nakit alın.",
-            "Server hozircha qarzni naqd emas qabul qilmaydi. Naqd qabul qiling.");
+            "Server hozircha qarzni naqdsiz qabul qilmaydi. Naqd qabul qiling.");
         return true;
     }
 }

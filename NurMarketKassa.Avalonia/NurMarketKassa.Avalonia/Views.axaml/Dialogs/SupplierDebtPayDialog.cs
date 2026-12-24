@@ -137,7 +137,7 @@ public sealed class SupplierDebtPayDialog : Window
         foreach (var (method, text) in new[]
                  {
                      ("cash", T("Наличные", "Накталай", "Cash", "Nakit", "Naqd")),
-                     ("transfer", T("Безнал", "Накталай эмес", "Non-cash", "Nakitsiz", "Naqd pulsiz")),
+                     ("transfer", T("Безнал", "Накталайсыз", "Non-cash", "Nakitsiz", "Naqdsiz")),
                  })
         {
             var seg = UiKit.Seg(text, method == _method);

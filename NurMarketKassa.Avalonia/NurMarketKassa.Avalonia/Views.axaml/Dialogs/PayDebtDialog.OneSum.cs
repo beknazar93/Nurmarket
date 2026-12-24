@@ -203,7 +203,7 @@ public partial class PayDebtDialog
                     "Аралаш: накталайсыз сумманы жазыңыз — нөлдөн чоң жана жалпы сумманан кичине (калганы накталай болот).",
                     "Mixed: enter the non-cash amount — more than zero and less than the total (the rest will be cash).",
                     "Karışık: nakitsiz tutarı yazın — sıfırdan büyük ve toplamdan küçük (kalanı nakit olur).",
-                    "Aralash: naqd emas summani kiriting — noldan katta va umumiy summadan kichik (qolgani naqd bo'ladi).");
+                    "Aralash: naqdsiz summani kiriting — noldan katta va umumiy summadan kichik (qolgani naqd bo'ladi).");
                 return;
             }
             mixedNonCash = (double)nonCashPart;

@@ -47,14 +47,14 @@ public sealed class DebtPaymentSettingsCard : Border
             "Nakit — çekmeceye, kasiyerin vardiyasına", "Naqd — qutiga, kassir smenasiga"));
         _kassaTransfer = Row(stack, T("Безналом (карта, перевод) — в смене безналом, не в ящике", "Накталайсыз (карта, которуу) — сменада накталайсыз, кутуга эмес",
             "Non-cash (card, transfer) — non-cash in the shift, not the drawer", "Nakitsiz (kart, havale) — vardiyada nakitsiz, çekmeceye değil",
-            "Naqd emas (karta, o'tkazma) — smenada naqd emas, qutiga emas"));
+            "Naqdsiz (karta, o'tkazma) — smenada naqdsiz, qutiga emas"));
 
         var ownerSub = Sub(T("В программе владельца", "Ээсинин программасында", "In the owner app", "Sahip programında", "Egasining dasturida"));
         stack.Children.Add(ownerSub);
         _ownerCash = Row(stack, T("Наличными «в руки» — без смены, касса не меняется", "Накталай «колго» — сменасыз, касса өзгөрбөйт",
             "Cash “in hand” — no shift, the till doesn't change", "Nakit «elden» — vardiyasız, kasa değişmez", "Naqd «qo'lga» — smenasiz, kassa o'zgarmaydi"));
         _ownerTransfer = Row(stack, T("Безналом (карта, перевод) — без смены", "Накталайсыз (карта, которуу) — сменасыз", "Non-cash (card, transfer) — no shift",
-            "Nakitsiz (kart, havale) — vardiyasız", "Naqd emas (karta, o'tkazma) — smenasiz"));
+            "Nakitsiz (kart, havale) — vardiyasız", "Naqdsiz (karta, o'tkazma) — smenasiz"));
 
         // 2026-12-11 (схема «Старт»): программы владельца на «Старте» нет — подпункт и его два переключателя не показываем (значения на сервере не трогаем).
         if (NurMarketKassa.Services.StartPlanPolicy.StrictStart && !NurMarketKassa.Services.AppMode.IsOwner)

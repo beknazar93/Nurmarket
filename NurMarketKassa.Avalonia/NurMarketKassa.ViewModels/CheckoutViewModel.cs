@@ -1747,7 +1747,7 @@ namespace NurMarketKassa.ViewModels
                         "Накталайсыз төлөм үчүн банкты тандаңыз.",
                         "Select a bank for the cashless payment.",
                         "Nakitsiz ödeme için banka seçin.",
-                        "Naqd pulsiz to'lov uchun bankni tanlang.");
+                        "Naqdsiz to'lov uchun bankni tanlang.");
                     return;
                 }
             }

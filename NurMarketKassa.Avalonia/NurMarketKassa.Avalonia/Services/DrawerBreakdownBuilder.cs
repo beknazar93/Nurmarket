@@ -90,7 +90,7 @@ public static class DrawerBreakdownBuilder
                     "Сервер система боюнча суммага жогорудагы саптарда жок нерселерди эске алды: кайтарылган сатуу, карыздын алдын ала төлөмдөрү, накталайсыз кайтаруу. Кутуну бул сапка тууралабаңыз — накталайды кайра санаңыз.",
                     "The server counted in the system amount things missing from the rows above: a returned sale, debt prepayments, a non-cash refund. Do not adjust the drawer to this row — recount the cash.",
                     "Sunucu, yukarıdaki satırlarda olmayanları sistem tutarına kattı: iade edilen satış, borç ön ödemeleri, nakitsiz iade. Çekmeceyi bu satıra göre ayarlamayın — nakdi yeniden sayın.",
-                    "Server tizim summasiga yuqoridagi qatorlarda yo'q narsalarni qo'shdi: qaytarilgan sotuv, qarz oldindan to'lovlari, naqd emas qaytarish. Tortmani bu qatorga moslamang — naqdni qayta sanang."));
+                    "Server tizim summasiga yuqoridagi qatorlarda yo'q narsalarni qo'shdi: qaytarilgan sotuv, qarz oldindan to'lovlari, naqdsiz qaytarish. Tortmani bu qatorga moslamang — naqdni qayta sanang."));
         Row(Tr.T("= В ящике должно быть", "= Кассада болушу керек", "= Should be in the drawer", "= Çekmecede olması gereken", "= Qutida bo'lishi kerak"), expected, "", true);
         // 2026-11-20 (ночная проверка, Д-2): «+145/−100», «+59/−19» и карточка «Возвраты −119» — не ошибка счёта, а разные слагаемые одной суммы: здесь только НАЛИЧНЫЕ продажи и возвраты
         // (чек, полностью возвращённый наличными, стоит и «плюсом», и «минусом» — итог ящика от этого не меняется), а карточка «Возвраты» выше считает все способы (карта, в счёт долга).

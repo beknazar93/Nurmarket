@@ -81,6 +81,18 @@ public static class UiShot
             {
             }
         }
+        // 2026-12-25: шаблон купона (coupon-template.json в KassaLocal) — тесты выдачи купона на русском сохраняли его, и снимок «coupons-issue» на кыргызском
+        // в полном прогоне показывал «СКИДОЧНЫЙ КУПОН» вместо шаблона по умолчанию «АРЗАНДАТУУ КУПОНУ». Возвращаем «первый заход».
+        try
+        {
+            File.Delete(Path.Combine(AppPaths.KassaLocal, "coupon-template.json"));
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
         DatabaseService.Instance.WithConnection(connection =>
         {
             using var command = connection.CreateCommand();
