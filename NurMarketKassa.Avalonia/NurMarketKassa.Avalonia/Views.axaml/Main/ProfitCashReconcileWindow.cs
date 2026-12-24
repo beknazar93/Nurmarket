@@ -558,7 +558,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             foreach (var (key, title) in new[]
                      {
                          ("sales_cash", Tr.T("Продажи наличными", "Накталай сатуу", "Cash sales", "Nakit satışlar", "Naqd sotuvlar")),
-                         ("sales_card", Tr.T("Продажи безналом", "Накталай эмес сатуу", "Card / transfer sales", "Kart / havale satışları", "Naqdsiz sotuvlar")),
+                         ("sales_card", Tr.T("Продажи безналом", "Накталайсыз сатуу", "Card / transfer sales", "Kart / havale satışları", "Naqdsiz sotuvlar")),
                          ("debt_repayments", Tr.T("Погашение долгов", "Карыздарды төлөө", "Debt repayments", "Borç ödemeleri", "Qarzlarni to'lash")),
                          ("other_income", Tr.T("Прочие приходы", "Башка кириштер", "Other income", "Diğer girişler", "Boshqa kirimlar")),
                      })
@@ -611,7 +611,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         // путало. Это два разных отчёта сервера (cashflow — деньги по оплатам, finance — выручка по способу оплаты чека); цифры не меняем.
         _cash.Children.Add(Soft(Tr.T(
             "Наличные и безнал здесь и в «Доходе по способам» считаются по-разному: «Движение денег» — деньги, которые пришли по оплатам (возвраты покупателям — отдельной строкой в расходе, погашения долгов — в приходе); «Доход по способам» — выручка продаж по способу оплаты чека. Поэтому суммы могут не совпадать.",
-            "Накталай жана накталай эмес бул жерде жана «Төлөм түрлөрү боюнча кирешеде» ар башкача эсептелет: «Акчанын кыймылы» — төлөмдөр боюнча келген акча (сатып алуучуларга кайтаруу — чыгымда өзүнчө сап, карыз төлөө — кириште); «Төлөм түрлөрү боюнча киреше» — чектин төлөм түрү боюнча сатуу түшүмү. Ошондуктан суммалар дал келбеши мүмкүн.",
+            "Накталай жана накталайсыз бул жерде жана «Төлөм түрлөрү боюнча кирешеде» ар башкача эсептелет: «Акчанын кыймылы» — төлөмдөр боюнча келген акча (сатып алуучуларга кайтаруу — чыгымда өзүнчө сап, карыз төлөө — кириште); «Төлөм түрлөрү боюнча киреше» — чектин төлөм түрү боюнча сатуу түшүмү. Ошондуктан суммалар дал келбеши мүмкүн.",
             "Cash and non-cash here and in “Income by payment method” are counted differently: “Cash flow” is money received from payments (customer refunds are a separate outflow line, debt repayments are in inflow); “Income by method” is sales revenue by the receipt's payment method. So the amounts may differ.",
             "Nakit ve nakitsiz burada ve «Ödeme yöntemine göre gelir»de farklı hesaplanır: «Nakit akışı» — ödemelerle gelen para (müşteri iadeleri giderde ayrı satır, borç ödemeleri girişte); «Yönteme göre gelir» — fişin ödeme yöntemine göre satış cirosu. Bu yüzden tutarlar tutmayabilir.",
             "Naqd va naqdsiz bu yerda va «To'lov usullari bo'yicha daromad»da turlicha hisoblanadi: «Pul harakati» — to'lovlar bo'yicha kelgan pul (xaridorlarga qaytarish — chiqimda alohida qator, qarz to'lovlari — kirimda); «Usullar bo'yicha daromad» — chekning to'lov usuli bo'yicha sotuv tushumi. Shuning uchun summalar mos kelmasligi mumkin.")));
@@ -683,7 +683,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             "«Satışlar» sekmesiyle karşılaştırma", "«Sotuvlar» bo'limi bilan solishtirish")));
         _cash.Children.Add(Row("   " + Tr.T("Наличные: здесь / в «Продажах»", "Накталай: бул жерде / «Сатууларда»", "Cash: here / in Sales", "Nakit: burada / «Satışlar»da", "Naqd: bu yerda / «Sotuvlar»da"),
             Som(cash) + " / " + Som(sCash), false, stacked: true));
-        _cash.Children.Add(Row("   " + Tr.T("Безнал и прочее: здесь / в «Продажах»", "Накталай эмес: бул жерде / «Сатууларда»", "Cashless and other: here / in Sales",
+        _cash.Children.Add(Row("   " + Tr.T("Безнал и прочее: здесь / в «Продажах»", "Накталайсыз: бул жерде / «Сатууларда»", "Cashless and other: here / in Sales",
             "Nakitsiz ve diğer: burada / «Satışlar»da", "Naqdsiz va boshqa: bu yerda / «Sotuvlar»da"), Som(other) + " / " + Som(sNonCash), false, stacked: true));
         _cash.Children.Add(Row("   " + Tr.T("Смешанная: здесь / в «Продажах»", "Аралаш: бул жерде / «Сатууларда»", "Mixed: here / in Sales", "Karışık: burada / «Satışlar»da", "Aralash: bu yerda / «Sotuvlar»da"),
             Som(mixed) + " / " + Som(sMixed), false, stacked: true));
@@ -691,7 +691,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             Som(incomeTotal) + " / " + Som(salesRevenue), true, stacked: true, check: CheckState.Warn));
         _cash.Children.Add(Soft(Tr.T(
             "Это два разных отчёта сервера NurCRM: оба считают выручку, но смешанную оплату (часть наличными, часть безналом) раскладывают по-своему. Мы цифры не подгоняем — разница передана разработчикам сервера.",
-            "Бул NurCRM серверинин эки башка отчёту: экөө тең түшүмдү эсептейт, бирок аралаш төлөмдү (бир бөлүгү накталай, бир бөлүгү накталай эмес) ар кандай бөлөт. Сандарды ылайыктабайбыз — айырма сервер иштеп чыгуучуларына жөнөтүлдү.",
+            "Бул NurCRM серверинин эки башка отчёту: экөө тең түшүмдү эсептейт, бирок аралаш төлөмдү (бир бөлүгү накталай, бир бөлүгү накталайсыз) ар кандай бөлөт. Сандарды ылайыктабайбыз — айырма сервер иштеп чыгуучуларына жөнөтүлдү.",
             "These are two different NurCRM server reports: both count revenue, but they split a mixed payment (part cash, part cashless) differently. We do not adjust the figures — the difference has been passed to the server developers.",
             "Bunlar NurCRM sunucusunun iki farklı raporudur: ikisi de ciroyu hesaplar ama karışık ödemeyi (bir kısmı nakit, bir kısmı nakitsiz) farklı böler. Rakamları uydurmuyoruz — fark sunucu geliştiricilerine iletildi.",
             "Bular NurCRM serverining ikki xil hisoboti: ikkalasi ham tushumni hisoblaydi, lekin aralash to'lovni (bir qismi naqd, bir qismi naqdsiz) turlicha bo'ladi. Raqamlarni moslashtirmaymiz — farq server ishlab chiquvchilariga yuborildi.")));

@@ -1050,7 +1050,7 @@ public partial class ShiftDetailsDialog
         table.Children.Add(CompareRow(Tr.T("Чеков", "Чектер", "Receipts", "Fiş", "Cheklar"), previous.SalesCount?.ToString() ?? "—", current.SalesCount?.ToString() ?? "—",
             current.SalesCount is { } now && previous.SalesCount is { } before ? (now - before > 0 ? "+" : now - before < 0 ? "−" : "") + Math.Abs(now - before) : "—"));
         table.Children.Add(MoneyCompare(Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"), previous.CashSales, current.CashSales));
-        table.Children.Add(MoneyCompare(Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"), previous.NonCashSales, current.NonCashSales));
+        table.Children.Add(MoneyCompare(Tr.T("Безналичные", "Накталайсыз", "Cashless", "Nakitsiz", "Naqdsiz"), previous.NonCashSales, current.NonCashSales));
         table.Children.Add(MoneyCompare(Tr.T("Продажи в долг", "Карызга сатуулар", "Credit sales", "Veresiye satışlar", "Qarzga sotuvlar"), previous.CreditSales, current.CreditSales));
         // Расхождение ящика — по тому же правилу, что в окне: факт минус ожидаемая сумма сервера с поправкой кассы.
         var previousDiff = previous.ClosingCash is { } actual && ServerExpectedWithFix(previous) is { } expected ? actual - expected : (decimal?)null;

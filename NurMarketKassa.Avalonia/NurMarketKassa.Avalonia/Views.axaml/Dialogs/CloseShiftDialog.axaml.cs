@@ -337,7 +337,7 @@ public partial class CloseShiftDialog : Window
                             prevCash < 0 ? "cash came back to the drawer " : "cash paid out of the drawer ", prevCash < 0 ? "nakit çekmeceye döndü " : "nakit çekmeceden verildi ",
                             prevCash < 0 ? "naqd tortmaga qaytdi " : "naqd tortmadan berildi ") + MoneyText.Som(Math.Abs(prevCash)));
                     if (Math.Abs(prevNon) > 0.005)
-                        prevDetail.Add(Tr.T("безнал ", "накталай эмес ", "non-cash ", "nakitsiz ", "naqd emas ") + MoneyText.Som(Math.Abs(prevNon)));
+                        prevDetail.Add(Tr.T("безнал ", "накталайсыз ", "non-cash ", "nakitsiz ", "naqd emas ") + MoneyText.Som(Math.Abs(prevNon)));
                     prevDetail.Add(Tr.T("возврат был в прошлой смене", "кайтаруу өткөн сменада болгон", "the return was in a previous shift", "iade önceki vardiyadaydı", "qaytarish o'tgan smenada bo'lgan"));
                     rows.Add(new ShiftOpRow(
                         prevSum < 0
@@ -361,7 +361,7 @@ public partial class CloseShiftDialog : Window
                     rows.Add(new ShiftOpRow(Tr.T("Оплата долгов наличными", "Карыздарды накталай төлөө", "Debt payments in cash", "Nakit borç ödemeleri", "Qarz to'lovlari naqd"),
                         "+" + MoneyText.Som(debtCash), ""));
                 if (debtNonCash > 0.005)
-                    rows.Add(new ShiftOpRow(Tr.T("Оплата долгов безналом", "Карыздарды накталай эмес төлөө", "Debt payments non-cash", "Nakitsiz borç ödemeleri", "Qarz to'lovlari naqd emas"),
+                    rows.Add(new ShiftOpRow(Tr.T("Оплата долгов безналом", "Карыздарды накталайсыз төлөө", "Debt payments non-cash", "Nakitsiz borç ödemeleri", "Qarz to'lovlari naqd emas"),
                         "+" + MoneyText.Som(debtNonCash),
                         Tr.T("в ящик не входит", "кутуга кирбейт", "not in the drawer", "çekmeceye girmez", "tortmaga kirmaydi")));
 

@@ -66,11 +66,11 @@ public static class ShiftPaymentReportLines
         // Безнал: нет данных — честно «нет данных», а не 0 (старые смены, список смен без поля noncash_sales).
         if (shift.NonCashSales is { } nonCash)
         {
-            lines.Add($"  {Tr.T("безналичные", "накталай эмес", "non-cash", "nakitsiz", "naqd emas")}: {Money(nonCash)}");
+            lines.Add($"  {Tr.T("безналичные", "накталайсыз", "non-cash", "nakitsiz", "naqd emas")}: {Money(nonCash)}");
             AddNonCashBreakdown(lines, nonCash, server);
         }
         else
-            lines.Add($"  {Tr.T("безналичные", "накталай эмес", "non-cash", "nakitsiz", "naqd emas")}: {NoData}");
+            lines.Add($"  {Tr.T("безналичные", "накталайсыз", "non-cash", "nakitsiz", "naqd emas")}: {NoData}");
 
         if (shift.CreditSales > 0m)
             lines.Add($"{Tr.T("Продажи в долг", "Карызга сатуулар", "Credit sales", "Veresiye satışlar", "Qarzga sotuvlar")}: {Money(shift.CreditSales)}");
@@ -96,7 +96,7 @@ public static class ShiftPaymentReportLines
             parts.Add((Tr.T("предоплата долга (безнал)", "карыз алдын ала (накт. эмес)", "debt prepayment (non-cash)", "borç ön ödemesi (nakitsiz)", "qarz oldindan (naqdsiz)"), server.DebtPrepaymentsNonCash.Value));
         var rest = nonCash - parts.Sum(p => p.Amount);
         if (parts.Count > 0 && rest > 0.005m)
-            parts.Add((Tr.T("прочий безнал", "башка накталай эмес", "other non-cash", "diğer nakitsiz", "boshqa naqdsiz"), rest));
+            parts.Add((Tr.T("прочий безнал", "башка накталайсыз", "other non-cash", "diğer nakitsiz", "boshqa naqdsiz"), rest));
         if (parts.Count < 2)
             return;
         foreach (var (label, amount) in parts)

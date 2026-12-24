@@ -105,10 +105,22 @@ public partial class MainWindow
         if (_balanceRefreshTimer == null)
         {
             _balanceRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            // 2026-12-24 (аудит кассы №14, п. 7): обработчик таймера — async void; RefreshShiftBalanceQuietAsync пропускает ошибку при закрытии окна (фильтр по _windowCts)
+            // и до своего try (досылка внесений) — ловим здесь. Тихое фоновое обновление: только журнал, без окна кассиру; отмена — молча.
             _balanceRefreshTimer.Tick += async (_, _) =>
             {
                 _balanceRefreshTimer.Stop();
-                await RefreshShiftBalanceQuietAsync(afterSale: true).ConfigureAwait(true);
+                try
+                {
+                    await RefreshShiftBalanceQuietAsync(afterSale: true).ConfigureAwait(true);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    PosLogger.Log($"Остаток смены после оплаты не обновлён (таймер): {ex.Message}", "DEBUG");
+                }
             };
         }
 

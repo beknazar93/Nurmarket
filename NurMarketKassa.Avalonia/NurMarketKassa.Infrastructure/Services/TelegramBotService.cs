@@ -732,7 +732,7 @@ public static class TelegramBotService
         if (shift.CashSales is { } cash)
             sb.AppendLine(Tr.T("Наличными: ", "Накталай: ", "Cash: ", "Nakit: ", "Naqd: ") + Money(cash));
         if (shift.NonCashSales is { } card)
-            sb.AppendLine(Tr.T("Безналичными: ", "Накталай эмес: ", "Non-cash: ", "Nakitsiz: ", "Naqd emas: ") + Money(card));
+            sb.AppendLine(Tr.T("Безналичными: ", "Накталайсыз: ", "Non-cash: ", "Nakitsiz: ", "Naqd emas: ") + Money(card));
         if (shift.DebtSales is { } debt && debt > 0m)
             sb.AppendLine(Tr.T("В долг: ", "Карызга: ", "On credit: ", "Veresiye: ", "Qarzga: ") + Money(debt));
 
@@ -747,7 +747,7 @@ public static class TelegramBotService
             (Tr.T("Расход", "Чыгым", "Expenses", "Giderler", "Xarajat"), ShiftEventsStore.KindExpense),
             // 2026-10-18, ревью: наличные и безнал — отдельно (безнал в ящик не попадает); второй круг — на 5 языках.
             (Tr.T("Оплата долгов наличными", "Карыздарды накталай төлөө", "Debt payments in cash", "Nakit borç ödemeleri", "Qarz to'lovlari naqd"), ShiftEventsStore.KindDebtPayment),
-            (Tr.T("Оплата долгов безналом", "Карыздарды накталай эмес төлөө", "Debt payments non-cash", "Nakitsiz borç ödemeleri", "Qarz to'lovlari naqd emas"), ShiftEventsStore.KindDebtPaymentNonCash),
+            (Tr.T("Оплата долгов безналом", "Карыздарды накталайсыз төлөө", "Debt payments non-cash", "Nakitsiz borç ödemeleri", "Qarz to'lovlari naqd emas"), ShiftEventsStore.KindDebtPaymentNonCash),
         };
         if (eventLines.Any(e => events.TryGetValue(e.Kind, out var v) && v > 0.005))
         {

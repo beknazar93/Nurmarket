@@ -32,15 +32,16 @@
             </StackPanel>
         </dlg:ModalShell.Footer>
 
+        <!-- 2026-12-24 (аудит кассы №14, Д-9): кегли — ключи NurFont* с теми же значениями (15 → NurFontLine, 13 → NurFontSmall), на сенсоре растут с темой. -->
         <StackPanel Spacing="8">
             <TextBlock x:Name="ProductNameText"
                        TextWrapping="Wrap"
-                       FontSize="15" FontWeight="SemiBold"
+                       FontSize="{DynamicResource NurFontLine}" FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushText}"/>
 
             <TextBlock Text="{DynamicResource addStock.message}"
                        TextWrapping="Wrap"
-                       FontSize="13" Foreground="{DynamicResource BrushTextSoft}"
+                       FontSize="{DynamicResource NurFontSmall}" Foreground="{DynamicResource BrushTextSoft}"
                        Margin="0,0,0,8"/>
 
             <TextBox Classes="digits" x:Name="QuantityBox"

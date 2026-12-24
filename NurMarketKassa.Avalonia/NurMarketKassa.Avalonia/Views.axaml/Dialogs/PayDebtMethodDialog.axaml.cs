@@ -61,7 +61,7 @@ public partial class PayDebtMethodDialog : Window
         ChoiceMixedRadio.IsVisible = allowMixed;
         if (!allowMixed)
             MethodGrid.ColumnDefinitions = new ColumnDefinitions("*,*");
-        NonCashLabelText.Text = Tr.T("Из них безналом:", "Анын ичинен накталай эмес:", "Of which non-cash:", "Bunun nakitsiz kısmı:", "Shundan naqd emas:");
+        NonCashLabelText.Text = Tr.T("Из них безналом:", "Анын ичинен накталайсыз:", "Of which non-cash:", "Bunun nakitsiz kısmı:", "Shundan naqd emas:");
         if (!string.IsNullOrWhiteSpace(offHint))
         {
             OffHintText.Text = offHint;
@@ -106,7 +106,7 @@ public partial class PayDebtMethodDialog : Window
         MixedHintText.Text = CashAmountInput.TryParse(NonCashBox.Text, out var non) && ShiftEventText.TrySplitMixed(_total, non, out var cash, out var nonPart)
             ? ShiftEventText.DebtMixed((double)cash, (double)nonPart)
             : Tr.T("Укажите сумму безналом — остальное будет наличными. Безнал в ящик не входит.",
-                "Накталай эмес сумманы жазыңыз — калганы накталай болот. Накталай эмес кутуга кирбейт.",
+                "Накталайсыз сумманы жазыңыз — калганы накталай болот. Накталайсыз кутуга кирбейт.",
                 "Enter the non-cash part — the rest will be cash. Non-cash does not go into the drawer.",
                 "Nakitsiz kısmı yazın — kalanı nakit olur. Nakitsiz çekmeceye girmez.",
                 "Naqd emas qismini kiriting — qolgani naqd bo'ladi. Naqd emas tortmaga kirmaydi.");
@@ -124,7 +124,7 @@ public partial class PayDebtMethodDialog : Window
             {
                 // 2026-12-07: проверка как у «Погасить» — больше нуля и меньше суммы, окно не закрывается.
                 ErrorText.Text = Tr.T("Смешанно: укажите сумму безналом — больше нуля и меньше общей суммы (остальное будет наличными).",
-                    "Аралаш: накталай эмес сумманы жазыңыз — нөлдөн чоң жана жалпы сумманан кичине (калганы накталай болот).",
+                    "Аралаш: накталайсыз сумманы жазыңыз — нөлдөн чоң жана жалпы сумманан кичине (калганы накталай болот).",
                     "Mixed: enter the non-cash amount — more than zero and less than the total (the rest will be cash).",
                     "Karışık: nakitsiz tutarı yazın — sıfırdan büyük ve toplamdan küçük (kalanı nakit olur).",
                     "Aralash: naqd emas summani kiriting — noldan katta va umumiy summadan kichik (qolgani naqd bo'ladi).");

@@ -182,7 +182,7 @@
   <x:String x:Key="scaleSettings.comPortLabel">COM-порт</x:String>
   <x:String x:Key="scaleSettings.comNotFound">COM-порт табылган жок</x:String>
   <x:String x:Key="scaleSettings.testButton">Таразаны текшерүү</x:String>
-  <x:String x:Key="operations.bankQrDesc">Накталай эмес төлөм үчүн банктардын QR-коддору жана логотиптери</x:String>
+  <x:String x:Key="operations.bankQrDesc">Накталайсыз төлөм үчүн банктардын QR-коддору жана логотиптери</x:String>
   <x:String x:Key="operations.pageSubtitle">Дүкөндүн түрү, сменаны жабуу, чектен өчүрүү, Telegram жана QR менен төлөө</x:String>
   <x:String x:Key="operations.qrNotLoaded">QR жүктөлгөн эмес</x:String>
   <x:String x:Key="operations.qrLoaded">QR жүктөлдү</x:String>
@@ -209,6 +209,7 @@
   <x:String x:Key="csh.checkout.paymentMethod">Төлөм ыкмасы</x:String>
   <x:String x:Key="csh.checkout.cash">Накталай</x:String>
   <!-- 2026-12-24 (аудит кассы №13, Д-7): «Накталай эмес» на плитке окна оплаты переносилось на две строки (сенсор, 1024×640) — то же слово одним словом. -->
+  <!-- 2026-12-24 (аудит кассы №14, Л-1): безнал на кыргызском во всей кассе — одно слово «Накталайсыз» (было ещё «Накталай эмес» в X-отчёте, истории чеков, долгах); окна владельца — отдельно. -->
   <x:String x:Key="csh.checkout.transfer">Накталайсыз</x:String>
   <x:String x:Key="csh.checkout.cashReceived">Накталай алынды</x:String>
   <x:String x:Key="csh.checkout.change">Кайтарым:</x:String>
@@ -231,7 +232,7 @@
   <x:String x:Key="csh.checkout.more">Дагы</x:String>
   <x:String x:Key="csh.checkout.rental">Прокат (ижара) катары тариздөө</x:String>
   <x:String x:Key="csh.checkout.mixedCash">Накталай</x:String>
-  <x:String x:Key="csh.checkout.mixedNonCash">Накталай эмес</x:String>
+  <x:String x:Key="csh.checkout.mixedNonCash">Накталайсыз</x:String>
   <!-- 2026-10-17, редизайн (этап 2): быстрая сумма «без сдачи» в окне оплаты (ExactCashCommand). -->
   <x:String x:Key="csh.checkout.exact">Так сумма</x:String>
   <x:String x:Key="csh.checkout.paidNow">Азыр алынды (0 — баары карызга)</x:String>
@@ -446,7 +447,7 @@
   <x:String x:Key="closeShift.openingCashLabel">Баштапкы сумма</x:String>
   <x:String x:Key="closeShift.totalSalesLabel">Түшүм (карызсыз)</x:String>
   <x:String x:Key="closeShift.cashSalesLabel">Накталай</x:String>
-  <x:String x:Key="closeShift.nonCashSalesLabel">Накталай эмес</x:String>
+  <x:String x:Key="closeShift.nonCashSalesLabel">Накталайсыз</x:String>
   <x:String x:Key="openShift.instructions">Сменанын башталышында кассадагы накталай акча суммасын көрсөтүңүз.</x:String>
   <x:String x:Key="openShift.openingAmountLabel">Ачылыштагы сумма</x:String>
   <!-- 2026-10-16, редизайн: подсказка слева на строке кнопок модалки (ModalShell.Hint);
@@ -586,7 +587,7 @@
   <x:String x:Key="common.windowedMode">Терезе режими</x:String>
   <x:String x:Key="common.shift">Смена</x:String>
   <x:String x:Key="common.cash">Накталай</x:String>
-  <x:String x:Key="common.cashless">Накталай эмес</x:String>
+  <x:String x:Key="common.cashless">Накталайсыз</x:String>
   <x:String x:Key="common.debt">Карыз</x:String>
   <x:String x:Key="returnSale.title">Чек боюнча кайтаруу</x:String>
   <x:String x:Key="returnSale.header">Чек боюнча товарларды кайтаруу</x:String>
@@ -1112,7 +1113,7 @@
 
   <!-- Sales window -->
   <x:String x:Key="sales.returns">Кайтаруулар</x:String>
-  <x:String x:Key="sales.nonCashShort">Накталай эмес</x:String>
+  <x:String x:Key="sales.nonCashShort">Накталайсыз</x:String>
   <x:String x:Key="sales.avgReceipt">Орточо чек</x:String>
   <x:String x:Key="sales.receiptsCount">Чектер</x:String>
   <x:String x:Key="sales.discounts">Арзандатуулар</x:String>
@@ -1382,7 +1383,7 @@
     <x:String x:Key="loc.settings.monitor.sampleQty1">×1 даана</x:String>
     <x:String x:Key="loc.settings.monitor.sampleSum95">95,00 сом</x:String>
     <x:String x:Key="loc.settings.telegram.title">Дүкөн ээсинин Telegram-боту</x:String>
-    <x:String x:Key="loc.settings.telegram.desc">Жабылган смена боюнча жыйынтык сизге Telegram'га келет: түшүм, чектер, орточо чек, накталай жана накталай эмес төлөмдөр, акча салуу жана алуу, жетишпестик же ашыкча. Дүкөндөн эле иштейт — ачык IP дарек да, өз сервериңиз да керек эмес.</x:String>
+    <x:String x:Key="loc.settings.telegram.desc">Жабылган смена боюнча жыйынтык сизге Telegram'га келет: түшүм, чектер, орточо чек, накталай жана накталайсыз төлөмдөр, акча салуу жана алуу, жетишпестик же ашыкча. Дүкөндөн эле иштейт — ачык IP дарек да, өз сервериңиз да керек эмес.</x:String>
     <x:String x:Key="loc.settings.telegram.wizardButton">Ботту туташтыруу (кадам-кадамы менен)</x:String>
     <x:String x:Key="loc.settings.telegram.manualHint">Кол менен туташтыруу: 1) Telegram'да @BotFather'ге /newbot буйругун жазып, токен алыңыз; 2) токенди бул жерге коюңуз; 3) өз ботуңузду ачып, «Старт» баскычын басыңыз; 4) «Алуучуну аныктоо» баскычын басыңыз.</x:String>
     <x:String x:Key="loc.settings.telegram.tokenLabel">Боттун токени</x:String>
@@ -1538,9 +1539,9 @@
   <x:String x:Key="receiptHistory.docWaybill">Накладной (A4)</x:String>
   <x:String x:Key="csh.checkout.prepayMethod">Алдын ала төлөм:</x:String>
   <x:String x:Key="csh.checkout.prepayCash">Накталай</x:String>
-  <x:String x:Key="csh.checkout.prepayNonCash">Накталай эмес</x:String>
-  <x:String x:Key="settings.debtPrepayChoice">Карызга сатууда алдын ала төлөм: «Накталай / Накталай эмес» тандоо</x:String>
-  <x:String x:Key="settings.debtPrepayChoiceHint">Күйгүзүлсө — «Карызга» төлөм терезесинде кассир алдын ала төлөм кантип берилгенин тандайт. Накталай эмес төлөм сменанын накталай акчасына кирбейт.</x:String>
+  <x:String x:Key="csh.checkout.prepayNonCash">Накталайсыз</x:String>
+  <x:String x:Key="settings.debtPrepayChoice">Карызга сатууда алдын ала төлөм: «Накталай / Накталайсыз» тандоо</x:String>
+  <x:String x:Key="settings.debtPrepayChoiceHint">Күйгүзүлсө — «Карызга» төлөм терезесинде кассир алдын ала төлөм кантип берилгенин тандайт. Накталайсыз төлөм сменанын накталай акчасына кирбейт.</x:String>
   <x:String x:Key="csh.cart.wholesaleAll">Бүт чекке дүң</x:String>
   <x:String x:Key="csh.cart.wholesaleTooltip">Дүң баада сатуу (дагы бир жолу — кайра чекене)</x:String>
   <x:String x:Key="csh.cart.modeWholesale">Дүң</x:String>

@@ -200,7 +200,7 @@ public partial class PayDebtDialog
             if (!CashAmountInput.TryParse(MixedNonCashText, out var nonDec) || !ShiftEventText.TrySplitMixed(amountDec, nonDec, out _, out var nonCashPart))
             {
                 ErrorMessage = Tr.T("Смешанно: укажите сумму безналом — больше нуля и меньше общей суммы (остальное будет наличными).",
-                    "Аралаш: накталай эмес сумманы жазыңыз — нөлдөн чоң жана жалпы сумманан кичине (калганы накталай болот).",
+                    "Аралаш: накталайсыз сумманы жазыңыз — нөлдөн чоң жана жалпы сумманан кичине (калганы накталай болот).",
                     "Mixed: enter the non-cash amount — more than zero and less than the total (the rest will be cash).",
                     "Karışık: nakitsiz tutarı yazın — sıfırdan büyük ve toplamdan küçük (kalanı nakit olur).",
                     "Aralash: naqd emas summani kiriting — noldan katta va umumiy summadan kichik (qolgani naqd bo'ladi).");

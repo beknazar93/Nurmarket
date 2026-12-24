@@ -916,7 +916,7 @@ public sealed class AcceptDebtPaymentWindow : Window
 
         _note.Text = _method == DebtPaymentSettings.MethodTransfer
             ? T("Безнал (карта, перевод) — без смены: в смену кассы и в ящик не попадёт.",
-                "Накталай эмес (карта, которуу) — сменасыз: кассанын сменасына жана кутусуна кирбейт.",
+                "Накталайсыз (карта, которуу) — сменасыз: кассанын сменасына жана кутусуна кирбейт.",
                 "Non-cash (card, transfer) — no shift: it won't go into a till shift or the drawer.",
                 "Nakitsiz (kart, havale) — vardiyasız: kasa vardiyasına ve çekmeceye girmez.",
                 "Naqd emas (karta, o'tkazma) — smenasiz: kassa smenasiga va qutiga tushmaydi.")

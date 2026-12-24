@@ -15,7 +15,7 @@ public static class ShiftEventText
     public static string CashLabel => Tr.T("Наличными", "Накталай", "Cash", "Nakit", "Naqd");
 
     /// <summary>Подпись «Безналом» (оплата долга).</summary>
-    public static string NonCashLabel => Tr.T("Безналом", "Накталай эмес", "Non-cash", "Nakitsiz", "Naqd emas");
+    public static string NonCashLabel => Tr.T("Безналом", "Накталайсыз", "Non-cash", "Nakitsiz", "Naqd emas");
 
     /// <summary>Подпись «Смешанно» (часть наличными, часть безналом за один раз).</summary>
     public static string MixedLabel => Tr.T("Смешанно", "Аралаш", "Mixed", "Karışık", "Aralash");
@@ -36,7 +36,7 @@ public static class ShiftEventText
     /// <summary>«Смешанно: наличными 40,00 + безналом 60,00».</summary>
     public static string DebtMixed(double cash, double nonCash) =>
         MixedLabel + ": " + Tr.T("наличными ", "накталай ", "cash ", "nakit ", "naqd ") + Amount(cash)
-        + " + " + Tr.T("безналом ", "накталай эмес ", "non-cash ", "nakitsiz ", "naqd emas ") + Amount(nonCash);
+        + " + " + Tr.T("безналом ", "накталайсыз ", "non-cash ", "nakitsiz ", "naqd emas ") + Amount(nonCash);
 
     /// <summary>Одна строка списка «Оплата долгов»: время (UTC), сумма, клиент (примечание события), способ.</summary>
     public sealed record DebtRow(DateTime At, double Amount, string Details, double Cash, double NonCash)

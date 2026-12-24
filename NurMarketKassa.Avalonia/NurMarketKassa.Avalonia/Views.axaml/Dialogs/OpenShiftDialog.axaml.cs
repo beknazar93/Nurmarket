@@ -148,7 +148,26 @@ public partial class OpenShiftDialog : Window
         OpeningCashBox.SelectAll();
     }
 
+    // 2026-12-24 (аудит кассы №14, п. 7): async void без catch — сбой окна подтверждения суммы ронял кассу при открытии смены.
+    // Теперь — журнал и понятная строка под полем суммы (как остальные ошибки этого окна); отмена — молча. Сама проверка — OkCoreAsync, без изменений.
     private async void Ok_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await OkCoreAsync().ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Открытие смены: окно начальной суммы, «Открыть» не выполнено: {ex}", "ERROR");
+            SectionCards.ShowError(OpeningCashError, Tr.T("Не удалось открыть смену: ", "Сменаны ачуу мүмкүн болгон жок: ", "Could not open the shift: ",
+                "Vardiya açılamadı: ", "Smenani ochib bo'lmadi: ") + ServerOutageMonitor.UserText(ex), OpeningCashBox);
+        }
+    }
+
+    private async Task OkCoreAsync()
     {
         // 2026-11-01 (жалоба клиента + приёмка 1.17.72, С-3): остаток грузится — ждём не дольше BalanceWaitMs (с ходом «N с»), потом кнопка работает, а сумма подтверждается явно.
         var stillLoading = _loadingBalance;

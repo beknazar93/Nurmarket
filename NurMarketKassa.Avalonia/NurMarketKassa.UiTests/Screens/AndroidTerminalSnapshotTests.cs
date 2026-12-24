@@ -149,6 +149,80 @@ public sealed class AndroidTerminalSnapshotTests : IDisposable
         }
     }
 
+    /// <summary>2026-12-24 (аудит кассы №14, Д-10): в одну линию («shortscreen» + «oneline») у невыбранной строки нет «#N.»; при повторном скане (классы fresh + fresh-repeat,
+    /// строка остаётся в одну линию) номер тоже не появляется — название не прыгает «Хлеб» → «#14. Хлеб» → «Хлеб». Первое добавление (только fresh, две линии) — с номером, как было.
+    /// Без снимков — эталоны не трогает.</summary>
+    [AvaloniaTheory]
+    [InlineData(1280, 760)]
+    public async Task OneLine_RepeatScan_TitleKeepsNoNumber(int width, int height)
+    {
+        await TestHost.WarmAsync();
+        var size = new UiSize(width, height);
+        UiShot.ResetPersistedStateForSnapshots();
+        UiFake.Reset();
+        UiFake.Server.Server.Reset();
+        UiFake.Server.StubLogin();
+        UiFake.Server.StubProfile();
+        UiFake.Server.Json("GET", "/api/main/products/list/", 200, GoodsJson());
+        UiFake.Server.StubCheckout();
+        UiFake.Server.StubShiftOpen();
+        await Task.Run(() => CatalogCacheService.SyncCatalogFullAsync());
+        SetShift(Guid.NewGuid().ToString());
+        TrainingMode.Exit();
+        DeviceForm.AndroidLayoutForTests = true;
+        DeviceForm.IsHandheld = false;
+        DeviceForm.ScreenShortDp = height;
+        DeviceForm.ScreenLongDp = width;
+        DeviceForm.HasHardwareKeyboard = false;
+        UiShot.Setup(UiTheme.Touch, AppLanguage.Russian);
+        var main = (MainWindow)ScreenCatalog.Get("main-kassa").Create();
+        UiRobot.Reset(main);
+        using var guard = UiRobot.Guard();
+        try
+        {
+            using (var _ = UiShot.Render(main, size, exactSize: true)) { }
+            main.Activate();
+            UiShot.Settle(10, 40);
+            var basket = ((MainWindowViewModel)main.DataContext!).Basket;
+            foreach (var i in new[] { 0, 8, 13 })
+                basket.EnqueueBarcode((4720000000000 + i + 1).ToString());
+            UiRobot.WaitFor(() => basket.Lines.Count >= 3, 15000).Should().BeTrue();
+            UiShot.Settle(50, 40); // подсветка новой строки гаснет ~1 с
+            using (var _ = UiShot.Render(main, size, exactSize: true)) { }
+            UiShot.Settle(10, 40);
+            var cartList = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(main).OfType<Avalonia.Controls.ListBox>().First(x => x.Classes.Contains("cart-list"));
+            main.Classes.Should().Contain("shortscreen", $"{width}x{height}: низкое окно Android-терминала");
+            cartList.Classes.Should().Contain("oneline", $"{width}x{height}: чек шире 480 — строки в одну линию");
+            cartList.SelectedIndex = -1;
+            UiShot.Settle(5, 30);
+            var item = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(cartList).OfType<Avalonia.Controls.ListBoxItem>().First(i => !i.IsSelected && i.IsEffectivelyVisible);
+            var row = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(item).OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("cart-line"));
+            var title = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(row).OfType<Avalonia.Controls.TextBlock>().First(t => t.Classes.Contains("line-title"));
+            (title.Text ?? "").Should().NotStartWith("#", "в одну линию — название без номера");
+            row.Classes.Add("fresh");
+            row.Classes.Add("fresh-repeat");
+            UiShot.Settle(3, 20);
+            (title.Text ?? "").Should().NotStartWith("#", "повторный скан (fresh-repeat) — строка в одну линию, номер не мигает");
+            row.Classes.Remove("fresh-repeat");
+            UiShot.Settle(3, 20);
+            (title.Text ?? "").Should().StartWith("#", "первое добавление (только fresh) — две линии с номером, как раньше");
+            row.Classes.Remove("fresh");
+            UiShot.Settle(3, 20);
+            (title.Text ?? "").Should().NotStartWith("#", "после подсветки — снова без номера");
+        }
+        finally
+        {
+            try { ((MainWindowViewModel)main.DataContext!).Basket.ClearTrainingReceipt(); } catch { /* чек теста не оставляем */ }
+            UiRobot.CloseAll();
+            UiRobot.Main = null;
+            main.Hide();
+            UiShot.Pump();
+            DeviceForm.AndroidLayoutForTests = false;
+            UiFake.Reset();
+            await Task.Run(() => CatalogCacheService.SyncCatalogFullAsync());
+        }
+    }
+
     [AvaloniaTheory]
     [MemberData(nameof(Cases))]
     public async Task AndroidTerminal_WithFullBasket_MatchesBaseline(int width, int height)

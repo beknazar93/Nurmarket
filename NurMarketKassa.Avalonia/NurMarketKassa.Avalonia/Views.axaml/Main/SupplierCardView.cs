@@ -354,7 +354,7 @@ public sealed class SupplierCardView : UserControl
 
     /// <summary>2026-11-26: пометка способа в примечании платежа (наличные — без пометки, как раньше).</summary>
     private static string PayMethodNote(SupplierDebtPayChoice choice) =>
-        string.Equals(choice.Method, "transfer", StringComparison.OrdinalIgnoreCase) ? " · " + T("безнал", "накталай эмес", "non-cash", "nakitsiz", "naqd pulsiz") : "";
+        string.Equals(choice.Method, "transfer", StringComparison.OrdinalIgnoreCase) ? " · " + T("безнал", "накталайсыз", "non-cash", "nakitsiz", "naqd pulsiz") : "";
 
     /// <summary>2026-11-26: сервер не принял часть суммы — что делать кассиру (частичную оплату сервер, возможно, ещё не включил).</summary>
     private static string PartialRefusedText() =>

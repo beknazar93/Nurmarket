@@ -696,7 +696,7 @@ namespace NurMarketKassa.ViewModels
                         "Olingan summa chekdan ko'p — summani to'g'rilang.");
                 }
                 if (PaymentMethod != "cash" && SelectedBank == null)
-                    return Tr.T("Выберите банк для безналичной оплаты.", "Накталай эмес төлөм үчүн банкты тандаңыз.",
+                    return Tr.T("Выберите банк для безналичной оплаты.", "Накталайсыз төлөм үчүн банкты тандаңыз.",
                         "Choose a bank for the cashless payment.", "Nakitsiz ödeme için banka seçin.", "Naqdsiz to'lov uchun bankni tanlang.");
                 return "";
             }
@@ -983,7 +983,7 @@ namespace NurMarketKassa.ViewModels
 
         public string MixedPartsHintText => Tr.T(
             "Введите сумму наличными — остаток пойдёт на безнал",
-            "Накталай сумманы киргизиңиз — калганы накталай эмес болот",
+            "Накталай сумманы киргизиңиз — калганы накталайсыз болот",
             "Enter the cash amount — the rest goes to cashless",
             "Nakit tutarı girin — kalanı nakitsiz olur",
             "Naqd summani kiriting — qolgani naqdsizga o'tadi");
@@ -1715,7 +1715,7 @@ namespace NurMarketKassa.ViewModels
                 if (!MixedAmountsMatch)
                 {
                     ErrorMessage = Tr.T("Сумма наличными и безналичными должна совпадать с итогом чека.",
-                        "Накталай жана накталай эмес суммалардын жыйындысы чектин жыйынтыгына барабар болушу керек.",
+                        "Накталай жана накталайсыз суммалардын жыйындысы чектин жыйынтыгына барабар болушу керек.",
                         "The cash and cashless amounts must add up to the receipt total.",
                         "Nakit ve nakitsiz tutarların toplamı fiş toplamına eşit olmalıdır.",
                         "Naqd va naqdsiz summalar yig'indisi chek summasiga teng bo'lishi kerak.");
@@ -1725,7 +1725,7 @@ namespace NurMarketKassa.ViewModels
                 if (SelectedBank == null)
                 {
                     ErrorMessage = Tr.T("Выберите банк для безналичной части.",
-                        "Накталай эмес бөлүгү үчүн банкты тандаңыз.",
+                        "Накталайсыз бөлүгү үчүн банкты тандаңыз.",
                         "Select a bank for the cashless part.",
                         "Nakitsiz kısım için banka seçin.",
                         "Naqdsiz qism uchun bankni tanlang.");
@@ -1744,7 +1744,7 @@ namespace NurMarketKassa.ViewModels
                 if (SelectedBank == null)
                 {
                     ErrorMessage = Tr.T("Выберите банк для безналичной оплаты.",
-                        "Накталай эмес төлөм үчүн банкты тандаңыз.",
+                        "Накталайсыз төлөм үчүн банкты тандаңыз.",
                         "Select a bank for the cashless payment.",
                         "Nakitsiz ödeme için banka seçin.",
                         "Naqd pulsiz to'lov uchun bankni tanlang.");

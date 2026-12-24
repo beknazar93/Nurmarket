@@ -87,7 +87,7 @@ public static class DrawerBreakdownBuilder
                     "Sunucu verisine göre düzeltme (iade/ön ödeme)", "Server ma'lumoti bo'yicha tuzatish (qaytarish/oldindan to'lov)"),
                 Math.Abs(rest), rest > 0m ? "+" : "−", tip: Tr.T(
                     "Сервер учёл в сумме по системе то, чего нет в строках выше: возвращённую продажу, предоплаты по долгам, возврат безналом. Ящик под эту строку не подгоняйте — пересчитайте наличные.",
-                    "Сервер система боюнча суммага жогорудагы саптарда жок нерселерди эске алды: кайтарылган сатуу, карыздын алдын ала төлөмдөрү, накталай эмес кайтаруу. Кутуну бул сапка тууралабаңыз — накталайды кайра санаңыз.",
+                    "Сервер система боюнча суммага жогорудагы саптарда жок нерселерди эске алды: кайтарылган сатуу, карыздын алдын ала төлөмдөрү, накталайсыз кайтаруу. Кутуну бул сапка тууралабаңыз — накталайды кайра санаңыз.",
                     "The server counted in the system amount things missing from the rows above: a returned sale, debt prepayments, a non-cash refund. Do not adjust the drawer to this row — recount the cash.",
                     "Sunucu, yukarıdaki satırlarda olmayanları sistem tutarına kattı: iade edilen satış, borç ön ödemeleri, nakitsiz iade. Çekmeceyi bu satıra göre ayarlamayın — nakdi yeniden sayın.",
                     "Server tizim summasiga yuqoridagi qatorlarda yo'q narsalarni qo'shdi: qaytarilgan sotuv, qarz oldindan to'lovlari, naqd emas qaytarish. Tortmani bu qatorga moslamang — naqdni qayta sanang."));

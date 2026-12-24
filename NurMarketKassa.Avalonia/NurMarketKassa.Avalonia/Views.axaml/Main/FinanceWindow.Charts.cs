@@ -370,7 +370,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 : "";
             ToolTip.SetTip(target, Tr.T(
                 "Смешанная оплата (часть наличными, часть безналом) показана отдельно, как на сайте: сервер не хранит, какая часть чека была наличными.",
-                "Аралаш төлөм (бир бөлүгү накталай, бир бөлүгү накталай эмес) сайттагыдай өзүнчө көрсөтүлдү: сервер чектин кайсы бөлүгү накталай болгонун сактабайт.",
+                "Аралаш төлөм (бир бөлүгү накталай, бир бөлүгү накталайсыз) сайттагыдай өзүнчө көрсөтүлдү: сервер чектин кайсы бөлүгү накталай болгонун сактабайт.",
                 "Mixed payments (part cash, part cashless) are shown separately, as on the website: the server does not store how much of the receipt was paid in cash.",
                 "Karışık ödeme (bir kısmı nakit, bir kısmı nakitsiz) sitedeki gibi ayrı gösterilir: sunucu fişin ne kadarının nakit ödendiğini saklamaz.",
                 "Aralash to'lov (bir qismi naqd, bir qismi naqdsiz) saytdagidek alohida ko'rsatildi: server chekning qancha qismi naqd to'langanini saqlamaydi."));
@@ -886,7 +886,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 "" => Tr.T("Не указано", "Көрсөтүлгөн эмес", "Not specified", "Belirtilmemiş", "Ko'rsatilmagan"),
                 "cash" => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
                 // 2026-10-21: «Безналичные», как в Сводке и в окне оплаты (было «Перевод» — тот же способ, другое слово) (пакет 2, п. 87).
-                "transfer" or "card" or "qr" => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал, одной строкой
+                "transfer" or "card" or "qr" => Tr.T("Безналичные", "Накталайсыз", "Cashless", "Nakitsiz", "Naqdsiz"), // 2026-11-29: qr — тоже безнал, одной строкой
                 "mbank" => "MBank",
                 "mixed" => Tr.T("Смешанный", "Аралаш", "Mixed", "Karışık", "Aralash"),
                 "debt" => Tr.T("Долг", "Карыз", "Debt", "Borç", "Qarz"),

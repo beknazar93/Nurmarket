@@ -623,8 +623,9 @@
             <Setter Property="LineHeight" Value="40"/>
             <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
         </Style>
-        <!-- 2026-12-24 (аудит кассы №13, Д-7): в одну линию (1024×600) — название без «#N.»; выбранная и только что добавленная строка (две линии) — с номером. -->
-        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) TextBlock.line-title, .shortscreen ListBox.cart-list.oneline ListBoxItem:not(:selected) Border.cart-line:not(.fresh) TextBlock.line-title"
+        <!-- 2026-12-24 (аудит кассы №13, Д-7): в одну линию (1024×600) — название без «#N.»; выбранная и только что добавленная строка (две линии) — с номером.
+             2026-12-24 (аудит кассы №14, Д-10): повторный скан (fresh + fresh-repeat) остаётся в одну линию — и номер не показываем, иначе на 0,7 с «Хлеб» → «#14. Хлеб» → «Хлеб». -->
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) TextBlock.line-title, .shortscreen ListBox.cart-list.oneline ListBoxItem:not(:selected) Border.cart-line:not(.fresh) TextBlock.line-title, .shortscreen ListBox.cart-list.oneline ListBoxItem:not(:selected) Border.cart-line.fresh-repeat TextBlock.line-title"
                x:DataType="vm:CartLineItemVm">
             <Setter Property="Text" Value="{Binding Title}"/>
         </Style>

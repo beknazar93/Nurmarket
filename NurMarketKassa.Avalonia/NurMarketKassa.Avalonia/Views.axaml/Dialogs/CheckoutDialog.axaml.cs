@@ -761,6 +761,16 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
             if (close)
                 Close(false);
         }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // 2026-12-24 (аудит кассы №14, п. 7): async void без catch — ошибка окна вопроса роняла кассу посреди оплаты. Теперь — журнал и понятная строка в окне оплаты.
+            PosLogger.Log($"[PAYMENT] Окно оплаты: вопрос «Закрыть оплату?» не показан: {ex}", "WARNING");
+            _viewModel.ErrorMessage = Tr.T("Не удалось закрыть оплату: ", "Төлөмдү жабуу мүмкүн болгон жок: ", "Could not close the payment: ",
+                "Ödeme kapatılamadı: ", "To'lovni yopib bo'lmadi: ") + ServerOutageMonitor.UserText(ex);
+        }
         finally
         {
             _cancelAsking = false;
@@ -814,7 +824,21 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
 
     private async void ChooseClient_Click(object? sender, RoutedEventArgs e)
     {
-        await ClientPickerDialog.Open(this, _viewModel).ConfigureAwait(true);
+        // 2026-12-24 (аудит кассы №14, п. 7): async void без catch — сбой выбора клиента (сеть, окно) ронял кассу посреди оплаты.
+        // Теперь — журнал и понятная строка в окне оплаты (как остальные ошибки оплаты); отмена — молча.
+        try
+        {
+            await ClientPickerDialog.Open(this, _viewModel).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"[PAYMENT] Окно оплаты: выбор клиента не открылся: {ex}", "WARNING");
+            _viewModel.ErrorMessage = Tr.T("Не удалось открыть выбор клиента: ", "Кардар тандоону ачуу мүмкүн болгон жок: ", "Could not open the customer picker: ",
+                "Müşteri seçimi açılamadı: ", "Mijoz tanlashni ochib bo'lmadi: ") + ServerOutageMonitor.UserText(ex);
+        }
         RestoreFocusAfterClientPicker();
     }
 

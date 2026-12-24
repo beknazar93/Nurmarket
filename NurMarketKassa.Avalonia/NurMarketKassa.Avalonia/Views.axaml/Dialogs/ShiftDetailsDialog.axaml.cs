@@ -842,7 +842,7 @@ public partial class ShiftDetailsDialog : Window
             ? (double)nonCashReport.DebtPaidNonCash((decimal)Get(ShiftEventsStore.KindDebtPaymentNonCash))
             : Get(ShiftEventsStore.KindDebtPaymentNonCash);
         DebtPaidNonCashText.IsVisible = debtPaidNonCash > 0.005;
-        DebtPaidNonCashText.Text = Tr.T("+ безналом: ", "+ накталай эмес: ", "+ non-cash: ", "+ nakitsiz: ", "+ naqd emas: ") + Money(debtPaidNonCash);
+        DebtPaidNonCashText.Text = Tr.T("+ безналом: ", "+ накталайсыз: ", "+ non-cash: ", "+ nakitsiz: ", "+ naqd emas: ") + Money(debtPaidNonCash);
 
         var adjustments = ClientLoyaltyStore.AdjustmentsForShift(shiftId);
         var discounts = Math.Max(adjustments.Discounts, _serverDiscounts);
@@ -1234,7 +1234,7 @@ public partial class ShiftDetailsDialog : Window
                 sb.AppendLine($"{Tr.T("Оплата долгов наличными", "Карыздарды накталай төлөө", "Debt payments in cash", "Nakit borç ödemeleri", "Qarz to'lovlari naqd")}: +{debtPaidCash.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
             if (debtPaidNonCash > 0m)
             {
-                sb.AppendLine($"{Tr.T("Оплата долгов безналом", "Карыздарды накталай эмес төлөө", "Debt payments non-cash", "Nakitsiz borç ödemeleri", "Qarz to'lovlari naqd emas")}: +{debtPaidNonCash.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
+                sb.AppendLine($"{Tr.T("Оплата долгов безналом", "Карыздарды накталайсыз төлөө", "Debt payments non-cash", "Nakitsiz borç ödemeleri", "Qarz to'lovlari naqd emas")}: +{debtPaidNonCash.ToString("0.00", CultureInfo.InvariantCulture)} {Som}");
                 sb.AppendLine($"  ({Tr.T("в ящик не входит", "кутуга кирбейт", "not in the drawer", "çekmeceye girmez", "tortmaga kirmaydi")})");
             }
             if (otherIncome > 0m)

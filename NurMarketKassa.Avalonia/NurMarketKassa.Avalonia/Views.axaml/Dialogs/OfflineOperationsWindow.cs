@@ -372,7 +372,7 @@ internal sealed class OfflineOperationsWindow : Window
         if (methods.Count == 0)
             methods = new List<string> { DebtPaymentSettings.MethodCash };
         _method.ItemsSource = methods.Select(m => m == DebtPaymentSettings.MethodTransfer
-            ? T("Безналом (карта, перевод)", "Накталай эмес (карта, которуу)", "Non-cash (card, transfer)", "Nakitsiz (kart, havale)", "Naqd emas (karta, o'tkazma)")
+            ? T("Безналом (карта, перевод)", "Накталайсыз (карта, которуу)", "Non-cash (card, transfer)", "Nakitsiz (kart, havale)", "Naqd emas (karta, o'tkazma)")
             : T("Наличными", "Накталай", "Cash", "Nakit", "Naqd")).ToList();
         _method.SelectedIndex = 0;
         _methodCodes = methods.ToList();

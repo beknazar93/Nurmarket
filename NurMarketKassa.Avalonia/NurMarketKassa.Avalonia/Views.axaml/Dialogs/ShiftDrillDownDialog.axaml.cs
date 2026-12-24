@@ -83,7 +83,7 @@ public partial class ShiftDrillDownDialog : Window
     private static string TitleFor(string kind) => kind switch
     {
         KindCash => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
-        KindCard => Tr.T("Безналичные", "Накталай эмес", "Cashless", "Nakitsiz", "Naqdsiz"),
+        KindCard => Tr.T("Безналичные", "Накталайсыз", "Cashless", "Nakitsiz", "Naqdsiz"),
         KindDebt => Tr.T("Продажи в долг", "Карызга сатуулар", "Sales on credit", "Veresiye satışlar", "Qarzga sotuvlar"),
         KindDiscounts => Tr.T("Скидки", "Арзандатуулар", "Discounts", "İndirimler", "Chegirmalar"),
         KindReturns => Tr.T("Возвраты", "Кайтаруулар", "Returns", "İadeler", "Qaytarishlar"),
@@ -98,7 +98,7 @@ public partial class ShiftDrillDownDialog : Window
     internal static string MethodText(string method) => method.ToLowerInvariant() switch // 2026-12-05: и для списков вкладок карточки смены
     {
         "cash" => Tr.T("наличные", "накталай", "cash", "nakit", "naqd"),
-        "transfer" or "card" or "qr" or "noncash" or "cashless" or "bank" => Tr.T("безналичные", "накталай эмес", "cashless", "nakitsiz", "naqdsiz"), // 2026-11-29: qr — тоже безнал
+        "transfer" or "card" or "qr" or "noncash" or "cashless" or "bank" => Tr.T("безналичные", "накталайсыз", "cashless", "nakitsiz", "naqdsiz"), // 2026-11-29: qr — тоже безнал
         "debt" => Tr.T("в долг", "карызга", "on credit", "veresiye", "qarzga"),
         "mixed" => Tr.T("смешанная", "аралаш", "mixed", "karışık", "aralash"),
         _ => string.IsNullOrWhiteSpace(method) ? "—" : method,
@@ -272,10 +272,10 @@ public partial class ShiftDrillDownDialog : Window
             // 2026-10-18, второй круг ревью: наличные (= плитка «Оплата долгов») и безнал — отдельно.
             var cashText = Money(events.Where(e => !e.NonCash).Sum(e => e.Amount));
             var nonCashText = Money(events.Where(e => e.NonCash).Sum(e => e.Amount));
-            _debtFooter = Tr.T($"Наличными: {cashText} · безналом: {nonCashText}", $"Накталай: {cashText} · накталай эмес: {nonCashText}",
+            _debtFooter = Tr.T($"Наличными: {cashText} · безналом: {nonCashText}", $"Накталай: {cashText} · накталайсыз: {nonCashText}",
                 $"Cash: {cashText} · non-cash: {nonCashText}", $"Nakit: {cashText} · nakitsiz: {nonCashText}", $"Naqd: {cashText} · naqd emas: {nonCashText}");
             return (rows, Tr.T($"Записей: {events.Count} · наличными: {cashText} · безналом: {nonCashText}",
-                $"Жазуулар: {events.Count} · накталай: {cashText} · накталай эмес: {nonCashText}",
+                $"Жазуулар: {events.Count} · накталай: {cashText} · накталайсыз: {nonCashText}",
                 $"Records: {events.Count} · cash: {cashText} · non-cash: {nonCashText}",
                 $"Kayıt: {events.Count} · nakit: {cashText} · nakitsiz: {nonCashText}",
                 $"Yozuvlar: {events.Count} · naqd: {cashText} · naqd emas: {nonCashText}"),

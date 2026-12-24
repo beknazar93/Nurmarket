@@ -70,8 +70,25 @@ public partial class MainWindow
                 $"Telefon to'plagichida: kodlar {items.Count} · skanlar {total}");
     }
 
-    private Task OpenPhoneBufferAsync() => PhoneScanBufferWindow.OpenAsync(this,
-        PhoneT("Перенести в чек", "Чекке которуу", "Transfer to receipt", "Fişe aktar", "Chekka ko'chirish"), items => Task.FromResult(TakePhoneScansToReceipt(items)));
+    // 2026-12-24 (аудит кассы №14, п. 7): вызывается из async void (кнопка полосы и меню «Чеки с телефона») — ошибку открытия окна ловим здесь:
+    // в журнал и понятное сообщение кассиру (как NavigateReceiptHistory), отмена — молча. Раньше исключение уходило из async void и роняло кассу.
+    private async Task OpenPhoneBufferAsync()
+    {
+        try
+        {
+            await PhoneScanBufferWindow.OpenAsync(this,
+                PhoneT("Перенести в чек", "Чекке которуу", "Transfer to receipt", "Fişe aktar", "Chekka ko'chirish"), items => Task.FromResult(TakePhoneScansToReceipt(items))).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Накопитель сканов с телефона не открылся: {ex}", "WARNING");
+            _prompts.ShowWarning(PhoneT("Не удалось открыть накопитель сканов: ", "Скан топтогучун ачуу мүмкүн болгон жок: ", "Could not open the scan collector: ",
+                "Okutma biriktirici açılamadı: ", "Skan to'plagichini ochib bo'lmadi: ") + ServerOutageMonitor.UserText(ex));
+        }
+    }
 
     /// <summary>В чек — как скан на кассе (та же очередь), столько раз, сколько пикали. Незнакомые кассе коды остаются в накопителе.</summary>
     internal PhoneScanMove TakePhoneScansToReceipt(IReadOnlyList<PhoneScanItem> items)

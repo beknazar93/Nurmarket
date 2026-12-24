@@ -256,6 +256,9 @@ public sealed class KassaAudit12DialogXamlTests
     [InlineData("CustomServiceDialog")]
     [InlineData("ShiftDrillDownDialog")]
     [InlineData("ProductDetailDialog")]
+    // 2026-12-24 (аудит кассы №14, Д-9): «Внесение/изъятие» (из шапки кассы) и «Добавить остаток» — тоже только ключи NurFont*.
+    [InlineData("NewOperationDialog")]
+    [InlineData("AddStockQuantityDialog")]
     public void Dialog_NoLiteralFontSizes(string name)
     {
         var xaml = Xaml(name);

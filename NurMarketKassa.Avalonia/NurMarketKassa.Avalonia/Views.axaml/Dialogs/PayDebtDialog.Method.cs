@@ -51,7 +51,7 @@ public partial class PayDebtDialog
 
     public string MethodOffHint => !TransferMethodAllowed
         ? Tr.T("Безнал выключен в настройках «Оплата долга» — включает владелец или администратор.",
-            "Накталай эмес төлөм «Карыз төлөө» жөндөөлөрүндө өчүрүлгөн — ээси же администратор күйгүзөт.",
+            "Накталайсыз төлөм «Карыз төлөө» жөндөөлөрүндө өчүрүлгөн — ээси же администратор күйгүзөт.",
             "Non-cash is switched off in the “Debt payment” settings — the owner or an administrator can turn it on.",
             "Nakitsiz ödeme «Borç ödemesi» ayarlarında kapalı — sahip veya yönetici açabilir.",
             "Naqd emas to'lov «Qarzni to'lash» sozlamalarida o'chirilgan — egasi yoki administrator yoqadi.")
@@ -120,7 +120,7 @@ public partial class PayDebtDialog
 
     public bool ShowMixedInput => HasSelectedClient && DebtSales.Count > 0 && IsMixedMethod;
 
-    public string MixedNonCashLabel => Tr.T("Из них безналом:", "Анын ичинен накталай эмес:", "Of which non-cash:", "Bunun nakitsiz kısmı:", "Shundan naqd emas:");
+    public string MixedNonCashLabel => Tr.T("Из них безналом:", "Анын ичинен накталайсыз:", "Of which non-cash:", "Bunun nakitsiz kısmı:", "Shundan naqd emas:");
 
     /// <summary>Сумма безналичной части («Погасить одной суммой» — общая сумма, из неё эта часть безналом, остальное наличными).</summary>
     public string MixedNonCashText
@@ -144,7 +144,7 @@ public partial class PayDebtDialog
             if (CashAmountInput.TryParse(PayAllAmountText, out var total) && CashAmountInput.TryParse(MixedNonCashText, out var non) && non > 0m && non < total)
                 return ShiftEventText.DebtMixed((double)(total - non), (double)non);
             return Tr.T("Укажите сумму безналом — остальное будет наличными. Безнал в ящик не входит.",
-                "Накталай эмес сумманы жазыңыз — калганы накталай болот. Накталай эмес кутуга кирбейт.",
+                "Накталайсыз сумманы жазыңыз — калганы накталай болот. Накталайсыз кутуга кирбейт.",
                 "Enter the non-cash part — the rest will be cash. Non-cash does not go into the drawer.",
                 "Nakitsiz kısmı yazın — kalanı nakit olur. Nakitsiz çekmeceye girmez.",
                 "Naqd emas qismini kiriting — qolgani naqd bo'ladi. Naqd emas tortmaga kirmaydi.");
@@ -156,7 +156,7 @@ public partial class PayDebtDialog
 
     public string TransferHint => Tr.T(
             "Безнал попадёт в смену безналичными — в ожидаемую сумму ящика не входит.",
-            "Накталай эмес төлөм сменага накталай эмес болуп кирет — кутулган кассанын суммасына кошулбайт.",
+            "Накталайсыз төлөм сменага накталайсыз болуп кирет — кутулган кассанын суммасына кошулбайт.",
             "Non-cash goes to the shift as non-cash — it is not part of the expected drawer amount.",
             "Nakitsiz ödeme vardiyaya nakitsiz olarak girer — beklenen kasa tutarına dahil değildir.",
             "Naqd emas to'lov smenaga naqd emas sifatida tushadi — kutilgan kassa summasiga kirmaydi.");
@@ -757,7 +757,7 @@ public partial class PayDebtDialog
         var cashText = DebtPaymentFlow.Money(cash);
         SuccessMessage = "";
         ErrorMessage = Tr.T($"Наличная часть ({cashText}) принята, безналичная — НЕ принята. Повторно наличные не берите. ",
-            $"Накталай бөлүгү ({cashText}) кабыл алынды, накталай эмес бөлүгү — КАБЫЛ АЛЫНГАН ЖОК. Накталайды кайра албаңыз. ",
+            $"Накталай бөлүгү ({cashText}) кабыл алынды, накталайсыз бөлүгү — КАБЫЛ АЛЫНГАН ЖОК. Накталайды кайра албаңыз. ",
             $"The cash part ({cashText}) was accepted, the non-cash part was NOT. Do not take the cash again. ",
             $"Nakit kısım ({cashText}) alındı, nakitsiz kısım ALINMADI. Nakdi tekrar almayın. ",
             $"Naqd qism ({cashText}) qabul qilindi, naqd emas qism QABUL QILINMADI. Naqdni qayta olmang. ") + ErrorMessage;
@@ -796,7 +796,7 @@ public partial class PayDebtDialog
             return false;
         ErrorMessage = Tr.T(
             "Сервер пока не принимает оплату долга безналом. Примите наличными.",
-            "Сервер азырынча карызды накталай эмес кабыл албайт. Накталай кабыл алыңыз.",
+            "Сервер азырынча карызды накталайсыз кабыл албайт. Накталай кабыл алыңыз.",
             "The server does not accept non-cash debt payments yet. Take cash.",
             "Sunucu henüz nakitsiz borç ödemesi kabul etmiyor. Nakit alın.",
             "Server hozircha qarzni naqd emas qabul qilmaydi. Naqd qabul qiling.");

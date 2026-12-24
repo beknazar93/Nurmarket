@@ -35,7 +35,7 @@ internal static class DebtPaymentFlow
     }
 
     public static string MethodTitle(string method) => method == DebtPaymentSettings.MethodTransfer
-        ? T("Безнал (карта, перевод)", "Накталай эмес (карта, которуу)", "Non-cash (card, transfer)", "Nakitsiz (kart, havale)", "Naqd emas (karta, o'tkazma)")
+        ? T("Безнал (карта, перевод)", "Накталайсыз (карта, которуу)", "Non-cash (card, transfer)", "Nakitsiz (kart, havale)", "Naqd emas (karta, o'tkazma)")
         : T("Наличные", "Накталай", "Cash", "Nakit", "Naqd");
 
     /// <summary>2026-10-30: подпись под полосой «Идёт оплата долга…» (владелец: «при оплате долга система зависает»). Сервер гасит

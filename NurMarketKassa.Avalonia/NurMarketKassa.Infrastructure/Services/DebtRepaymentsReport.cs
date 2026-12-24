@@ -245,7 +245,7 @@ public sealed class DebtRepaymentsReport
 
     public static string Title => Tr.T("Оплаты долгов за период", "Мезгилдеги карыз төлөмдөрү", "Debt payments for the period", "Dönemdeki borç ödemeleri", "Davr bo'yicha qarz to'lovlari");
     public static string CashLabel => Tr.T("Наличными", "Накталай", "In cash", "Nakit", "Naqd");
-    public static string NonCashLabel => Tr.T("Безналом", "Накталай эмес", "Non-cash", "Nakitsiz", "Naqdsiz");
+    public static string NonCashLabel => Tr.T("Безналом", "Накталайсыз", "Non-cash", "Nakitsiz", "Naqdsiz");
     public static string UnknownLabel => Tr.T("Способ не указан", "Төлөө ыкмасы көрсөтүлгөн эмес", "Method not specified", "Yöntem belirtilmemiş", "To'lov usuli ko'rsatilmagan");
     public static string TotalLabel => Tr.T("Всего", "Баары", "Total", "Toplam", "Jami");
 
@@ -284,12 +284,12 @@ public sealed class DebtRepaymentsReport
             var nonCash = MoneyText.Som(PendingNonCash);
             return Source == DebtRepaySource.Server
                 ? Tr.T($"Ждут отправки или проверки на этой кассе: наличными {cash}, безналом {nonCash} — к суммам сервера не прибавлены.",
-                    $"Ушул кассада жөнөтүүнү же текшерүүнү күтүп жатат: накталай {cash}, накталай эмес {nonCash} — сервердин суммаларына кошулган эмес.",
+                    $"Ушул кассада жөнөтүүнү же текшерүүнү күтүп жатат: накталай {cash}, накталайсыз {nonCash} — сервердин суммаларына кошулган эмес.",
                     $"Waiting to be sent or checked on this till: cash {cash}, non-cash {nonCash} — not added to the server totals.",
                     $"Bu kasada gönderilmeyi veya kontrolü bekleyen: nakit {cash}, nakitsiz {nonCash} — sunucu toplamlarına eklenmedi.",
                     $"Shu kassada yuborilishini yoki tekshirilishini kutmoqda: naqd {cash}, naqdsiz {nonCash} — server summalariga qo'shilmagan.")
                 : Tr.T($"Из них ещё не отправлены на сервер: наличными {cash}, безналом {nonCash} (уже входят в суммы выше).",
-                    $"Алардын ичинен серверге али жөнөтүлбөгөнү: накталай {cash}, накталай эмес {nonCash} (жогорудагы суммаларга кирген).",
+                    $"Алардын ичинен серверге али жөнөтүлбөгөнү: накталай {cash}, накталайсыз {nonCash} (жогорудагы суммаларга кирген).",
                     $"Of these, not yet sent to the server: cash {cash}, non-cash {nonCash} (already included above).",
                     $"Bunlardan sunucuya henüz gönderilmeyen: nakit {cash}, nakitsiz {nonCash} (yukarıdaki toplamlara dahil).",
                     $"Shulardan serverga hali yuborilmagani: naqd {cash}, naqdsiz {nonCash} (yuqoridagi summalarga kiritilgan).");

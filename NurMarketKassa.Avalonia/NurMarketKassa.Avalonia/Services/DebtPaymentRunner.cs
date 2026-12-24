@@ -1085,7 +1085,7 @@ internal static class DebtPaymentRunner
 
     /// <summary>Способ одним словом в тексте («оплата 500 сом наличными»).</summary>
     public static string MethodShort(string method) => method == DebtPaymentSettings.MethodTransfer
-        ? T("безналом", "накталай эмес", "non-cash", "nakitsiz", "naqd emas")
+        ? T("безналом", "накталайсыз", "non-cash", "nakitsiz", "naqd emas")
         : T("наличными", "накталай", "in cash", "nakit", "naqd");
 
     /// <summary>2026-10-18, четвёртый круг: оплата клиента сейчас идёт в другом окне — ждать её ответа.</summary>

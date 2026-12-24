@@ -53,7 +53,7 @@ public sealed class KassaHotkeysWindow : Window
 
         var pay = new List<Row>();
         Add(pay, PosHotkeyAction.Pay, T("Оплатить чек", "Чекти төлөө", "Pay the receipt", "Fişi öde", "Chekni to'lash"));
-        pay.Add(new Row("F1 · F2 · F3 · F4", T("В окне оплаты: наличные, безнал, смешанная, в долг", "Төлөм терезесинде: накталай, накталай эмес, аралаш, карызга",
+        pay.Add(new Row("F1 · F2 · F3 · F4", T("В окне оплаты: наличные, безнал, смешанная, в долг", "Төлөм терезесинде: накталай, накталайсыз, аралаш, карызга",
             "In the payment window: cash, cashless, mixed, on credit", "Ödeme penceresinde: nakit, kart, karma, veresiye", "To'lov oynasida: naqd, naqdsiz, aralash, qarzga")));
         pay.Add(new Row("Enter", T("В окне оплаты: провести оплату", "Төлөм терезесинде: төлөмдү өткөрүү", "In the payment window: complete the payment", "Ödeme penceresinde: ödemeyi tamamla", "To'lov oynasida: to'lovni o'tkazish")));
         pay.Add(new Row("Esc", T("Закрыть окно, выйти из поля, сбросить «3*»", "Терезени жабуу, талаадан чыгуу, «3*» тазалоо", "Close a window, leave a field, cancel “3*”", "Pencereyi kapat, alandan çık, «3*» iptal", "Oynani yopish, maydondan chiqish, «3*» bekor qilish")));

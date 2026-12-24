@@ -540,7 +540,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 RestoreCartAfterFailedCheckout(fallbackCartJson);
                 return PosCheckoutResult.Failed(Tr.T(
                     "Предоплата долга безналом сейчас не может быть проведена: быстрая оплата не сработала, а запасной способ записал бы её как наличные. Продажа НЕ проведена. Повторите оплату или внесите предоплату наличными.",
-                    "Карыздын алдын ала төлөмүн накталай эмес өткөрүү азыр мүмкүн эмес: ылдам төлөм иштеген жок, ал эми камдык жол аны накталай катары жазат. Сатуу ӨТКӨРҮЛГӨН ЖОК. Төлөмдү кайталаңыз же алдын ала төлөмдү накталай киргизиңиз.",
+                    "Карыздын алдын ала төлөмүн накталайсыз өткөрүү азыр мүмкүн эмес: ылдам төлөм иштеген жок, ал эми камдык жол аны накталай катары жазат. Сатуу ӨТКӨРҮЛГӨН ЖОК. Төлөмдү кайталаңыз же алдын ала төлөмдү накталай киргизиңиз.",
                     "A cashless debt prepayment can't be recorded right now: the fast payment did not work, and the fallback would record it as cash. The sale was NOT recorded. Retry the payment or take the prepayment in cash.",
                     "Borç ön ödemesi şu anda nakitsiz olarak işlenemiyor: hızlı ödeme çalışmadı, yedek yol bunu nakit olarak kaydederdi. Satış KAYDEDİLMEDİ. Ödemeyi tekrarlayın veya ön ödemeyi nakit alın.",
                     "Qarz oldindan to'lovini naqdsiz o'tkazib bo'lmaydi: tezkor to'lov ishlamadi, zaxira yo'l uni naqd deb yozardi. Sotuv O'TKAZILMADI. To'lovni takrorlang yoki oldindan to'lovni naqd oling."));

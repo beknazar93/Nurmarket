@@ -246,7 +246,7 @@ public partial class CalculatorWindow : Window, IOwnerSection
         TaxLabel.Text = Tr.T("Налог с выручки, %", "Түшүмдөн салык, %", "Tax on revenue, %", "Ciro vergisi, %", "Tushumdan soliq, %");
         TaxHint.Text = Tr.T(
             "Кыргызстан: единый налог для торговли — 0,5% при выручке до 50 млн сом в год (выше — 4% наличные / 2% безнал); налог с продаж — 1–2%; патент — 0%. Ставку уточните у бухгалтера.",
-            "Кыргызстан: соода үчүн бирдиктүү салык — жылдык түшүм 50 млн сомго чейин болсо 0,5% (андан жогору — накталай 4% / накталай эмес 2%); сатуудан салык — 1–2%; патент — 0%. Ставканы бухгалтерден тактаңыз.",
+            "Кыргызстан: соода үчүн бирдиктүү салык — жылдык түшүм 50 млн сомго чейин болсо 0,5% (андан жогору — накталай 4% / накталайсыз 2%); сатуудан салык — 1–2%; патент — 0%. Ставканы бухгалтерден тактаңыз.",
             "Kyrgyzstan: single tax for retail — 0.5% on revenue up to 50 million som a year (above that, 4% cash / 2% cashless); sales tax 1–2%; patent 0%. Confirm the rate with your accountant.",
             "Kırgızistan: ticarette tek vergi — yıllık ciro 50 milyon soma kadarsa %0,5 (üzerinde nakit %4 / nakitsiz %2); satış vergisi %1–2; patent %0. Oranı muhasebecinize danışın.",
             "Qirg'iziston: savdo uchun yagona soliq — yillik tushum 50 mln so'mgacha bo'lsa 0,5% (undan yuqori — naqd 4% / naqdsiz 2%); savdo solig'i — 1–2%; patent — 0%. Stavkani buxgalterdan aniqlashtiring.");

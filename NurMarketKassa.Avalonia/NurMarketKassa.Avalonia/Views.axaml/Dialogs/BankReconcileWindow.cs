@@ -103,7 +103,7 @@ public sealed class BankReconcileWindow : Window
 
         Content = SectionCards.Shell(Title,
             T("Безналичные продажи по сменам сверяются с поступлениями в банк, оплаты поставщикам — со списаниями. Файл выписки остаётся на этом компьютере.",
-                "Смендер боюнча накталай эмес сатуулар банктын түшүүлөрү менен, жеткирүүчүлөргө төлөмдөр — тартуулар менен салыштырылат. Көчүрмө файлы ушул компьютерде калат.",
+                "Смендер боюнча накталайсыз сатуулар банктын түшүүлөрү менен, жеткирүүчүлөргө төлөмдөр — тартуулар менен салыштырылат. Көчүрмө файлы ушул компьютерде калат.",
                 "Cashless sales by shift are matched with bank credits, supplier payments with debits. The statement file stays on this computer.",
                 "Vardiya bazında kartlı satışlar banka girişleriyle, tedarikçi ödemeleri çıkışlarla eşleştirilir. Ekstre dosyası bu bilgisayarda kalır.",
                 "Smenalar bo'yicha naqdsiz sotuvlar bankka tushumlar bilan, yetkazib beruvchilarga to'lovlar yechib olishlar bilan solishtiriladi. Ko'chirma fayli shu kompyuterda qoladi."),

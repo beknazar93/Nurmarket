@@ -45,12 +45,13 @@
     </Style>
     <!-- 2026-10-22 (статьи изъятия): статья — крупными плитками (сенсорные моноблоки: высота ≥ 52 px), выбранная — с рамкой
          акцента. Плитки строит код (стандартные статьи + заведённые владельцем на сайте). -->
+    <!-- 2026-12-24 (аудит кассы №14, Д-9): кегли окна — ключи NurFont* с теми же значениями (13 → NurFontSmall, 14 → NurFontBody, 12 → NurFontMicro), чтобы на сенсоре подписи росли с темой. -->
     <Style Selector="RadioButton.article-tile">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="VerticalAlignment" Value="Stretch"/>
       <Setter Property="MinHeight" Value="52"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
       <Setter Property="Template">
@@ -80,7 +81,7 @@
     </Style>
     <Style Selector="TextBox.field">
       <Setter Property="Height" Value="44"/>
-      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
       <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="12,0"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -129,14 +130,14 @@
       <!-- Дата скрыта (2026-09-25): операция всегда уходит в текущую открытую смену и на
            сервер с текущим временем — выбранная задним числом дата только путала бы отчёты. -->
       <StackPanel Spacing="6" IsVisible="False">
-        <TextBlock Text="{DynamicResource common.date}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+        <TextBlock Text="{DynamicResource common.date}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
         <CalendarDatePicker x:Name="DateBox"
                            Height="44"
                            HorizontalAlignment="Stretch"/>
       </StackPanel>
 
       <StackPanel Spacing="6">
-        <TextBlock Text="{DynamicResource common.cashier}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+        <TextBlock Text="{DynamicResource common.cashier}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
         <ComboBox x:Name="CashierBox"
                   Height="44"
                   HorizontalAlignment="Stretch"
@@ -144,7 +145,7 @@
       </StackPanel>
 
       <StackPanel Spacing="6">
-        <TextBlock Text="{DynamicResource common.amount}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+        <TextBlock Text="{DynamicResource common.amount}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
         <Grid>
           <TextBox x:Name="AmountBox"
                    Classes="field"
@@ -156,7 +157,7 @@
                      Foreground="{DynamicResource BrushTextSoft}"
                      IsHitTestVisible="False"/>
         </Grid>
-        <TextBlock x:Name="AmountError" IsVisible="False" TextWrapping="Wrap" FontSize="13"
+        <TextBlock x:Name="AmountError" IsVisible="False" TextWrapping="Wrap" FontSize="{DynamicResource NurFontSmall}"
                    Foreground="{DynamicResource BrushDangerOnSoft}"/>
       </StackPanel>
 
@@ -165,23 +166,23 @@
            внесение: размен, возврат из инкассации, прочее); по умолчанию не выбрана — кассир выбирает сам. -->
       <StackPanel Spacing="6">
         <StackPanel Orientation="Horizontal" Spacing="3">
-          <TextBlock x:Name="ArticleLabel" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
-          <TextBlock Text="*" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}"/>
+          <TextBlock x:Name="ArticleLabel" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+          <TextBlock Text="*" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}"/>
         </StackPanel>
         <UniformGrid x:Name="ArticleGrid" Columns="3" Margin="0,0,-8,-8"/>
-        <TextBlock x:Name="ArticleError" IsVisible="False" TextWrapping="Wrap" FontSize="13"
+        <TextBlock x:Name="ArticleError" IsVisible="False" TextWrapping="Wrap" FontSize="{DynamicResource NurFontSmall}"
                    Foreground="{DynamicResource BrushDangerOnSoft}"/>
         <TextBlock x:Name="ArticleHint"
                    IsVisible="False"
                    TextWrapping="Wrap"
-                   FontSize="12"
+                   FontSize="{DynamicResource NurFontMicro}"
                    Foreground="{DynamicResource BrushTextSoft}"/>
       </StackPanel>
 
       <StackPanel Spacing="6">
         <StackPanel Orientation="Horizontal" Spacing="3">
-          <TextBlock Text="{DynamicResource newOperation.commentLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
-          <TextBlock x:Name="CommentStar" Text="*" IsVisible="False" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}"/>
+          <TextBlock Text="{DynamicResource newOperation.commentLabel}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+          <TextBlock x:Name="CommentStar" Text="*" IsVisible="False" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}"/>
         </StackPanel>
         <TextBox x:Name="CommentBox"
                  MinHeight="72"
@@ -191,7 +192,7 @@
                  TextWrapping="Wrap"
                  AcceptsReturn="True"
                  Watermark="{DynamicResource newOperation.commentWatermark}"/>
-        <TextBlock x:Name="CommentError" IsVisible="False" TextWrapping="Wrap" FontSize="13"
+        <TextBlock x:Name="CommentError" IsVisible="False" TextWrapping="Wrap" FontSize="{DynamicResource NurFontSmall}"
                    Foreground="{DynamicResource BrushDangerOnSoft}"/>
       </StackPanel>
     </StackPanel>
