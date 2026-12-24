@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -46,6 +46,14 @@ public sealed class DataScreensSnapshotTests : IDisposable
         from size in new[] { UiSize.Large, UiSize.Small }
         select new object[] { combo.Item1, combo.Item2, size.ToString() };
 
+    /// <summary>2026-12-22 (аудит №2, адаптивность): касса — ещё и 1024×600 (целевой минимум: нетбук, моноблок 10"), ru и ky.</summary>
+    public static IEnumerable<object[]> KassaCases() =>
+        Cases().Concat(
+            from combo in new[] { (UiTheme.Light, AppLanguage.Russian), (UiTheme.Touch, AppLanguage.Kyrgyz) }
+            select new object[] { combo.Item1, combo.Item2, Compact600.ToString() });
+
+    public static readonly UiSize Compact600 = new(1024, 600);
+
     private static void SetShift(string? id)
     {
         PosApp.ActiveShiftId = id;
@@ -74,7 +82,7 @@ public sealed class DataScreensSnapshotTests : IDisposable
     }
 
     [AvaloniaTheory]
-    [MemberData(nameof(Cases))]
+    [MemberData(nameof(KassaCases))]
     public async Task MainKassa_WithFullBasket_MatchesBaseline(UiTheme theme, AppLanguage lang, string sizeText)
     {
         await TestHost.WarmAsync();
@@ -113,6 +121,42 @@ public sealed class DataScreensSnapshotTests : IDisposable
             var name = $"main-kassa-basket-{UiShot.Slug(theme, lang, size)}";
             var problem = UiShot.Shoot(main, name, size);
             Assert.True(problem is null, $"{name}: {problem}");
+            // 2026-12-22 (аудит №2): на 1024×600 — ещё и «ничего не налезает» (кнопки, поля и подписи окна кассы с полным чеком)
+            if (size == Compact600)
+            {
+                // Буквы товара без фото (tbl-photo) лежат под прозрачной кнопкой строки каталога — это сама строка (клик по ней добавляет товар), не налезание.
+                var monograms = OverlapProbe.Collect(main)
+                    .Where(i => i.Control is TextBlock && i.Control.GetVisualAncestors().OfType<Border>().Any(b => b.Classes.Contains("tbl-photo")))
+                    .Select(i => $"{i.Name} ({i.Rect.X:0},{i.Rect.Y:0} {i.Rect.Width:0}×{i.Rect.Height:0}) ⨯ Button")
+                    .ToList();
+                OverlapProbe.Find(main).Where(o => !monograms.Any(m => o.StartsWith(m, StringComparison.Ordinal)))
+                    .Should().BeEmpty($"{name}: ничего не перекрывается");
+
+                // 2026-12-23 (аудит №5 кассы, А-1): на 1024×600 невыбранные строки чека — в одну линию без кнопок (видно 7–8 строк), выбранная раскрывается в две линии с кнопками.
+                var list = main.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "CartLinesList" && l.IsEffectivelyVisible);
+                list.Classes.Should().Contain("compactrow", "чек уже 480 на низком экране");
+                bool ControlsShown(ListBoxItem item) => item.GetVisualDescendants().OfType<Grid>().Any(g => g.Classes.Contains("line-controls") && g.IsEffectivelyVisible);
+                var rows = list.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.IsEffectivelyVisible && i.Bounds.Height > 0).ToList();
+                rows.Count.Should().BeGreaterThanOrEqualTo(7, "в одну линию на 1024×600 видно не меньше 7 строк чека");
+                rows.Where(ControlsShown).Should().BeEmpty("у невыбранных строк кнопок нет");
+                list.SelectedIndex = 0;
+                UiShot.Settle(10, 40);
+                var selected = list.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsSelected);
+                ControlsShown(selected).Should().BeTrue("выбранная строка — прежние две линии с кнопками");
+                var selName = $"main-kassa-basket-selected-{UiShot.Slug(theme, lang, size)}";
+                var selProblem = UiShot.Shoot(main, selName, size);
+                Assert.True(selProblem is null, $"{selName}: {selProblem}");
+                OverlapProbe.Find(main).Where(o => !monograms.Any(m => o.StartsWith(m, StringComparison.Ordinal)))
+                    .Should().BeEmpty($"{selName}: ничего не перекрывается");
+            }
+            else if (size.Width >= 1366)
+            {
+                // 2026-12-23 (аудит №6, Н-6): на обычном экране строка чека прежняя — класса compactrow нет, кнопки у строк видны.
+                var list = main.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "CartLinesList" && l.IsEffectivelyVisible);
+                list.Classes.Should().NotContain("compactrow", $"{name}: чек на {sizeText} шире 480 — строка в одну линию не нужна");
+                list.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("line-controls")).Any(g => g.IsEffectivelyVisible)
+                    .Should().BeTrue($"{name}: кнопки строк чека видны как раньше");
+            }
         }
         finally
         {

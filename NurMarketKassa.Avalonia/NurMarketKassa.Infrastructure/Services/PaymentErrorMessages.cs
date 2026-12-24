@@ -76,6 +76,10 @@ public static class PaymentErrorMessages
             if (ShiftRefusal.IsShiftNotOpenCode(api))
                 return ShiftRefusal.ShiftNotOpenText;
 
+            // 2026-12-22 (ответ бэкенда #0012a): 400 insufficient_stock (продажа в минус выключена, остатка не хватило) — понятный текст с товаром и количеством, а не слово сервера.
+            if (ServerErrorCodes.InsufficientStockText(api) is { } stockText)
+                return stockText;
+
             if (LooksLikeDiscountError(api.Message))
                 return DiscountFailure;
 

@@ -337,8 +337,8 @@ internal static partial class ScaleUi
                 BrandCas => await CheckCasAsync(ip, CasScaleSettings.Current.Port, ct).ConfigureAwait(true), // 2026-11-13
                 BrandMassaK => await CheckMassaKAsync(ip, prefs.MassaKScalePort, ct).ConfigureAwait(true), // 2026-11-13
                 // 2026-09-30: Rongta напрямую — то же чтение PLU №1 по протоколу Dahua (TCP 4001).
-                BrandRongta when prefs.RongtaDirectLan => await CheckTmAsync(ip, DahuaTmProtocol.DefaultPort, ct).ConfigureAwait(true),
-                BrandRongta => await CheckRongtaAsync(ip, prefs.RongtaScalePort).ConfigureAwait(true),
+                // 2026-12-20 (журнал клиента: «связь есть», а товары не уходили): успех только если порт весов ответил, как при отправке (CheckRongtaAsync).
+                BrandRongta => await CheckRongtaAsync(ip, prefs.RongtaScalePort, prefs.RongtaDirectLan, ct).ConfigureAwait(true),
                 _ => await CheckShtrikhAsync(ip, prefs.ScaleLanPort, prefs.ScaleLanPassword, ct).ConfigureAwait(true),
             };
         }
@@ -537,27 +537,25 @@ internal static partial class ScaleUi
             $"{ip}:{port} bilan ulanish bor, lekin tarozi holatni o‘qishga javob bermadi (balki boshqa protokolli CAS modeli — unda CL-Works uchun fayl kerak). Javoblar almashuv jurnalida: {CasScaleService.ExchangeLogPath}"));
     }
 
-    private static async Task<(bool, string)> CheckRongtaAsync(string ip, int port)
+    /// <summary>2026-12-20: «Проверить связь» Rongta. Раньше успехом считался любой ответ по адресу (ping или запись в ARP) — клиент видел «связь есть»,
+    /// хотя по адресу отвечал телефон (MAC «случайный», порт весов закрыт), и товары на весы не уходили. Теперь успех — только если ответил порт,
+    /// по которому касса пишет товары (TCP 4001, чтение PLU №1 — ничего не меняет). Старый TCP 5001 (RLS1000) оставлен только в журнале.</summary>
+    private static async Task<(bool, string)> CheckRongtaAsync(string ip, int rlsPort, bool directSending, CancellationToken ct)
     {
         var (pingOk, rtt) = await RongtaScaleSettingsWindow.PingAsync(ip).ConfigureAwait(true);
-        var tcpOk = await ScaleNetworkScanner.TcpPortOpenAsync(ip, port, 1500).ConfigureAwait(true);
+        var scale = DahuaTmScaleService.TryCreate(ip, DahuaTmProtocol.DefaultPort, DahuaTmNameCodec.Rongta);
+        var check = scale is null ? null : await scale.TestConnectionAsync(ct).ConfigureAwait(true);
+        var rlsTcp = await ScaleNetworkScanner.TcpPortOpenAsync(ip, rlsPort, 1500, ct).ConfigureAwait(true);
         var mac = ScaleNetworkScanner.ReadArpTable()
             .FirstOrDefault(a => a.Address == ScaleNetworkScanner.ToNumber(IPAddress.Parse(ip))).Mac;
-        PosLogger.Log($"Rongta: проверка связи {ip}: ping={pingOk}, tcp{port}={tcpOk}, mac={mac ?? "-"}", "SCALES");
+        var answered = check?.Replied == true;
+        PosLogger.Log($"Rongta: проверка связи {ip}: ping={pingOk}, tcp{DahuaTmProtocol.DefaultPort}: connected={check?.Connected == true}, replied={answered}, tcp{rlsPort}={rlsTcp}, mac={mac ?? "-"}", "SCALES");
 
-        if (!pingOk && !tcpOk && mac is null)
-            return (false, NobodyAnswers(ip));
-
-        var parts = new List<string>();
-        if (pingOk)
-            parts.Add(L($"ping {rtt} мс", $"ping {rtt} мс", $"ping {rtt} ms", $"ping {rtt} ms", $"ping {rtt} ms"));
-        parts.Add(tcpOk
-            ? L($"TCP {port} открыт", $"TCP {port} ачык", $"TCP {port} open", $"TCP {port} açık", $"TCP {port} ochiq")
-            : L($"TCP {port} закрыт", $"TCP {port} жабык", $"TCP {port} closed", $"TCP {port} kapalı", $"TCP {port} yopiq"));
-        if (mac is not null)
-            parts.Add("MAC " + mac);
-        return (true, L("устройство по этому адресу в сети (", "бул даректеги түзмөк тармакта (", "a device at this address is on the network (", "bu adresteki cihaz ağda (", "bu manzildagi qurilma tarmoqda (")
-                      + string.Join(", ", parts) + ").");
+        var last = ScaleLinkDiagnostics.LastGoodAddress("rongta");
+        var result = ScaleLinkDiagnostics.RongtaMessage(ip, DahuaTmProtocol.DefaultPort, pingOk, rtt, answered, check?.Connected == true, mac, last, directSending);
+        if (result.Ok)
+            ScaleLinkDiagnostics.RememberGoodAddress("rongta", ip);
+        return result;
     }
 
     // ------------------------------------------------------------------ окно настроек выбранных весов

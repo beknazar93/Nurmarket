@@ -1237,6 +1237,9 @@ internal sealed class PurchasesRegistryView : UserControl
     {
         if (TopLevel.GetTopLevel(this) is not { } top)
             return;
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» во всех выгрузках отчётов.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(top as Window, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         if (_totals.Docs == 0 && _totals.Lines == 0)
         {
             _note = T("Нечего выгружать — список пуст.", "Чыгара турган эч нерсе жок — тизме бош.", "Nothing to export — the list is empty.", "Dışa aktarılacak bir şey yok — liste boş.", "Eksport qiladigan narsa yo'q — ro'yxat bo'sh.");

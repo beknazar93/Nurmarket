@@ -190,6 +190,111 @@ public sealed class ClosedSectionLeakTests
         }
     }
 
+    /// <summary>2026-12-20 (журнал клиента, касса 1.18.12: «закрытые разделы всё ещё в памяти: «warehouse»» 284 раза за две недели): прежняя проверка открывала «Склад» на пустом каталоге и сразу
+    /// закрывала. Здесь — как работает владелец: каталог загружен, обход всех вкладок, «Начать ревизию», раздел спрятали и открыли заново (повторный показ окна), нажали «Обновить»,
+    /// затем закрыли сразу или по простою. Закрытое окно обязано уйти из памяти (красный тест называет цепочку удержания).</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosedWarehouse_UsedLikeOwner_IsCollected(bool hiddenThenIdle)
+    {
+        await TestHost.WarmAsync(); UiRobot.Reset();
+        UiShot.Setup(UiTheme.Light, AppLanguage.Russian);
+        var oldProducts = CatalogCacheService.Products.ToList();
+        var syncOverride = typeof(WarehouseWindow).GetProperty("RevisionSyncOverride", BindingFlags.NonPublic | BindingFlags.Static)!;
+        try
+        {
+            var list = new List<NurMarketKassa.Models.Pos.CatalogProductTileVm>(300);
+            for (var i = 0; i < 300; i++)
+                list.Add(new NurMarketKassa.Models.Pos.CatalogProductTileVm("leak-w-" + i.ToString("D4"), $"Товар утечки № {i}", (100 + i % 900) + ",00 сом", false)
+                {
+                    Barcode = "46" + i.ToString("D11"), Unit = "шт", Quantity = i % 37, Category = "Категория " + (i % 10),
+                });
+            CatalogCacheService.SetProducts(list);
+            syncOverride.SetValue(null, (Func<CancellationToken, Task<NurMarketKassa.Core.Contracts.CatalogSyncResult>>)(_ => Task.FromResult(new NurMarketKassa.Core.Contracts.CatalogSyncResult { Success = true })));
+            var weak = OpenUseWarehouse(hiddenThenIdle);
+            Assert.True(_warehouseScannerSubscriptions is 1, $"«Склад» после повторного показа подписан на сервис сканера {_warehouseScannerSubscriptions} раз(а), должен быть один раз (-1 — поле события не найдено).");
+            AssertCollected(weak, hiddenThenIdle
+                ? "«Склад» после работы (вкладки, ревизия, повторный показ), закрытый по простою, остался в памяти."
+                : "«Склад» после работы (вкладки, ревизия, повторный показ), закрытый сразу, остался в памяти.");
+        }
+        finally
+        {
+            syncOverride.SetValue(null, null);
+            RevisionDraftStore.Delete(); // черновик ревизии не должен остаться на диске (WarehouseToolsLockUiTests)
+            CloseShell();
+            CatalogCacheService.SetProducts(oldProducts);
+            UiFake.Reset();
+        }
+    }
+
+    private static int _warehouseScannerSubscriptions;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference OpenUseWarehouse(bool hiddenThenIdle)
+    {
+        var shell = _shell = new OwnerShellWindow { Width = 1366, Height = 800 };
+        shell.Show();
+        UiShot.Settle(3, 30);
+        Window? opened = null;
+        var t = typeof(OwnerShellWindow);
+        var open = t.GetMethod("OpenSection", BindingFlags.NonPublic | BindingFlags.Instance, null, [typeof(string), typeof(Func<Window>)], null)!;
+        var show = t.GetMethods(BindingFlags.NonPublic | BindingFlags.Instance).Single(m => m.Name == "ShowSection" && m.GetParameters().Length == 1);
+        open.Invoke(shell, ["warehouse", (Func<Window>)(() => opened = Sections["warehouse"]())]);
+        UiShot.Settle(10, 40);
+        var wh = (WarehouseWindow)opened!;
+        void WalkTabs()
+        {
+            var tabs = UiDrive.Find<TabControl>(wh, "WarehouseTabs");
+            foreach (var item in tabs.Items.OfType<TabItem>().Where(i => i.IsVisible).ToList())
+            {
+                tabs.SelectedItem = item;
+                UiShot.Settle(6, 30);
+            }
+        }
+        WalkTabs();
+        // «Ревизия» → «Начать ревизию» (остатки берутся с этого компьютера)
+        var tabsCtl = UiDrive.Find<TabControl>(wh, "WarehouseTabs");
+        tabsCtl.SelectedItem = UiDrive.Find<TabItem>(wh, "RevisionTabItem");
+        UiShot.Settle(6, 30);
+        UiDrive.Click(wh, UiDrive.ButtonByText(wh, "Начать ревизию"));
+        UiShot.Settle(12, 40);
+        // спрятали раздел («Сводка») и открыли заново — окно показывается повторно (Loaded/Opened второй раз)
+        show.Invoke(shell, [null]);
+        UiShot.Settle(6, 30);
+        open.Invoke(shell, ["warehouse", (Func<Window>)(() => throw new InvalidOperationException("раздел «Склад» должен был остаться открытым"))]);
+        UiShot.Settle(8, 30);
+        WalkTabs();
+        // Loaded приходит при каждом повторном показе окна — подписка склада на общий сервис сканера всё равно одна (иначе после закрытия окно держит сам сервис)
+        var wedge = TestHost.Services.GetRequiredService<NurMarketKassa.Interfaces.IBarcodeInputService>();
+        var field = wedge.GetType().GetField("BarcodeScanned", BindingFlags.NonPublic | BindingFlags.Instance);
+        _warehouseScannerSubscriptions = ((Delegate?)field?.GetValue(wedge))?.GetInvocationList().Count(d => d.Target is WarehouseWindow) ?? -1;
+        tabsCtl.SelectedItem = UiDrive.Find<TabItem>(wh, "ProductsTabItem");
+        UiShot.Settle(4, 30);
+        UiDrive.Click(wh, UiDrive.Find<Button>(wh, "RefreshWarehouseButton"));
+        UiShot.Settle(12, 40);
+        // 2026-12-20: после клика указатель стоит над кнопкой — подсказка оболочки (ToolTipService) держит эту кнопку, а через неё закрытое окно; человек уводит мышь — делаем то же.
+        Avalonia.Headless.HeadlessWindowExtensions.MouseMove(shell, new Avalonia.Point(2, 2));
+        UiShot.Settle(4, 30);
+        wh = null!;
+        var weak = new WeakReference(opened);
+        if (hiddenThenIdle)
+        {
+            show.Invoke(shell, [null]);
+            UiShot.Settle(6, 30);
+            var sections = (System.Collections.IList)t.GetField("_sections", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(shell)!;
+            var section = sections.Cast<object>().Single(s => (string)s.GetType().GetProperty("Key")!.GetValue(s)! == "warehouse");
+            t.GetMethod("CloseHiddenSection", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(shell, [section, "простой (тест)"]);
+            section = null;
+        }
+        else
+            opened!.Close();
+        opened = null;
+        tabsCtl = null!;
+        UiShot.Settle(3, 20);
+        return weak;
+    }
+
     /// <summary>2026-11-27: обход разделов подряд, как в журнале владельца 27.11 (07:37–07:42): «Продажи и финансы», «Долги клиентов», затем ещё семь разделов —
     /// оболочка сама закрывает спрятанные сверх пяти (TrimHiddenSections). Оба раздела после этого должны уйти из памяти.</summary>
     [AvaloniaFact]

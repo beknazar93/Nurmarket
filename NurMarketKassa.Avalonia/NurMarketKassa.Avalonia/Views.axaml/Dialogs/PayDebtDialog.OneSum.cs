@@ -378,8 +378,8 @@ public partial class PayDebtDialog
             var paidText = DebtPaymentFlow.Money(paid);
             // 2026-10-18, десятый круг (п.10): общий текст успеха; остаток — по перечитанному списку (неточный — не пишем).
             if (string.IsNullOrEmpty(stopReason))
-                SuccessMessage = DebtPaymentRunner.SuccessText(paid,
-                    _selectedClient is not null && DebtSales.All(r => !r.RemainingUnknown) ? DebtSales.Sum(r => r.Amount) : null, bySale: false, owner: false);
+                SuccessMessage = DebtPaymentRunner.SuccessText((decimal)paid, // 2026-12-24: текст успеха — decimal
+                    _selectedClient is not null && DebtSales.All(r => !r.RemainingUnknown) ? (decimal)DebtSales.Sum(r => r.Amount) : null, bySale: false, owner: false);
             else
                 ErrorMessage = Tr.T($"Оплачено {paidText} (чеков: {paidRows}) — остальное не прошло: {stopReason}",
                     $"{paidText} төлөндү (чектер: {paidRows}) — калганы өткөн жок: {stopReason}",

@@ -104,4 +104,10 @@
   <SolidColorBrush x:Key="BrushShiftWarnBorder" Color="#D97706" />
   <SolidColorBrush x:Key="BrushToastNeutralBg" Color="#FFFFFF" />
   <SolidColorBrush x:Key="BrushToastWarnBg" Color="#FDE68A" />
+  <!-- 2026-12-24 (аудит №10, Д1): плашка итога в окне оплаты и плашка «убыток» в строке чека — из словаря темы (были в самих окнах, одинаковые во всех темах).
+       Светлая тема — прежние цвета: тёмная плашка итога на светлом окне. -->
+  <SolidColorBrush x:Key="PaySummaryBackground" Color="#191919" />
+  <SolidColorBrush x:Key="PaySummaryLabel" Color="#C9D6DF" />
+  <SolidColorBrush x:Key="PaySummaryAmount" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="CartLossBadgeBackground" Color="#7F1D1D" />
 </ResourceDictionary>

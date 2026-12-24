@@ -24,7 +24,7 @@ internal sealed class DebtAppliedAmountDialog : Window
 
     public DebtAppliedAmountDialog(UnknownDebtPayment p)
     {
-        _max = p.Amount;
+        _max = (double)p.Amount; // 2026-12-24: сумма записи — decimal
         Title = DebtPaymentRunner.PaidOnSiteTitle;
         Width = 512;
         SizeToContent = SizeToContent.Height;

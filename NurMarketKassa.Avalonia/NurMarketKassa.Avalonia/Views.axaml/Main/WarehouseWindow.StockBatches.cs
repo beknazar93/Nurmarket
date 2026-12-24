@@ -48,7 +48,9 @@ public partial class WarehouseWindow
         if (sender is not Button { Tag: CatalogProductTileVm product })
             return;
         var id = product.Id;
-        var window = new ProductBatchesWindow(product.Title, product.Unit ?? "", RevisionShowPurchase, ct => StockServerApi.BatchesAsync(id, false, null, ct));
+        // 2026-12-20 (баг владельца): + колонки «Продано / Выручка / Прибыль / Маржа» по каждой партии за период (тот же сборщик, что в «Разборе товара»)
+        var window = new ProductBatchesWindow(product.Title, product.Unit ?? "", RevisionShowPurchase, ct => StockServerApi.BatchesAsync(id, false, null, ct),
+            (batches, from, to, ct) => ProductBatchProfitLoader.LoadAsync(id, batches, from, to, ct));
         await window.ShowDialog(this).ConfigureAwait(true);
     }
 

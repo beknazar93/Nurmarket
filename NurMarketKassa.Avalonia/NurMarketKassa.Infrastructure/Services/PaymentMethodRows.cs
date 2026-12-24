@@ -96,7 +96,7 @@ public static class PaymentMethodRows
                 continue;
             var method = row.TryGetProperty("method", out var m) && m.ValueKind == JsonValueKind.String ? (m.GetString() ?? "").Trim().ToLowerInvariant() : "";
             any = true;
-            if (method == "cash" || method.Contains("нал", StringComparison.Ordinal))
+            if (NurMarketKassa.Core.Application.PaymentMethodCode.IsCash(method)) // 2026-12-22: по коду способа, «безнал» — не наличные
                 cash += total;
             else if (method is "mixed" or "split")
                 mixed += total;

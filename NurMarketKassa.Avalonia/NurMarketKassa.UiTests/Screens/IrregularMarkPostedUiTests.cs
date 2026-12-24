@@ -37,6 +37,12 @@ public sealed class IrregularMarkPostedUiTests : IDisposable
         return entry;
     }
 
+    /// <summary>Кнопки строк и пункты меню «⋯» (подсказка кнопки «⋯» — список её пунктов).</summary>
+    private static List<string> ActionLabels(Window window) =>
+        window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible)
+            .SelectMany(b => new[] { UiDrive.LabelOf(b) ?? "" }.Concat((ToolTip.GetTip(b) as string ?? "").Split('\n')))
+            .ToList();
+
     [AvaloniaFact]
     public async Task MarkPostedButton_IsShownOnlyForUnknownOrSendMarkedReceipts()
     {
@@ -48,7 +54,7 @@ public sealed class IrregularMarkPostedUiTests : IDisposable
         {
             using var _ = UiShot.Render(window, new UiSize(1366, 768));
             UiShot.Settle(10, 30);
-            var labels = window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => UiDrive.LabelOf(b) ?? "").ToList();
+            var labels = ActionLabels(window); // 2026-12-24 (аудит №10): редкие действия строки теперь в меню «⋯» — их названия в подсказке кнопки
             labels.Should().Contain("Проведён на сервере", "у чека с неизвестным исходом есть отдельное действие");
             labels.Should().Contain("Закрыть без отправки");
             UiDrive.AllText(window).Should().Contain("Исход неизвестен");
@@ -68,8 +74,7 @@ public sealed class IrregularMarkPostedUiTests : IDisposable
         {
             using var _ = UiShot.Render(plain, new UiSize(1366, 768));
             UiShot.Settle(10, 30);
-            plain.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => UiDrive.LabelOf(b) ?? "")
-                .Should().NotContain("Проведён на сервере");
+            ActionLabels(plain).Should().NotContain("Проведён на сервере");
         }
         finally
         {

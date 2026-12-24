@@ -8,6 +8,11 @@ namespace NurMarketKassa.ViewModels.Main;
 public static class CarcassHooks
 {
     public static Func<CartLineItemVm, Task>? PickCarcass { get; set; }
+
+    /// <summary>2026-12-22 (ТЗ «Туши по описанию владельца», п. 7: «в кассе партию не выбирать», решение «делай как рекомендуешь»): ручной выбор туши в строке чека скрыт — кнопки «Туша…» нет
+    /// ни в обычной, ни в простой кассе; списание по порядку (FIFO) делает сервер сам, без carcass_id. Логика выбора не удалена: туша, уже лежащая в строке (старый отложенный чек), уходит в pos/checkout как раньше.
+    /// true — вернуть кнопку (только для проверок и на случай, если владелец передумает).</summary>
+    public static bool ManualPickVisible { get; set; }
 }
 
 /// <summary>2026-12-19 (ответ Умара 18–19.12, модуль «Учёт мяса по тушам»): кнопка «Туша…» в строке чека. Показывается, если модуль включён, чек — локальный (его можно править)
@@ -33,17 +38,25 @@ public sealed partial class BasketPanelViewModel
         return map;
     }
 
-    /// <summary>Кнопку «Туша…» можно показывать в этой строке: чек локальный, модуль включён, у товара есть открытые туши (или туша уже выбрана).</summary>
+    /// <summary>Кнопку «Туша…» можно показывать в этой строке: чек локальный, модуль включён, у товара есть открытые туши (или туша уже выбрана).
+    /// 2026-12-22 (ревью Н-30): у строки с УЖЕ выбранной тушей (старый отложенный чек) кнопка видна всегда, даже когда ручной выбор скрыт или модуль выключен, —
+    /// чтобы снять выбор («Авто (FIFO)»), если туша закрыта и сервер откажет; иначе выбор снимался только удалением строки.</summary>
     private bool CanPickCarcassFor(string? productId, bool hasChoice, bool carcassesOn) =>
-        carcassesOn && (_cart.IsStaging || _cart.IsLocalOffline) && !string.IsNullOrWhiteSpace(productId) && (hasChoice || ServerCarcasses.HasFor(productId));
+        (CarcassHooks.ManualPickVisible && carcassesOn || hasChoice) && (_cart.IsStaging || _cart.IsLocalOffline) && !string.IsNullOrWhiteSpace(productId) && (hasChoice || ServerCarcasses.CanPickFor(productId)); // 2026-12-23 (аудит №7, п. 4): у товара «общего веса» выбора туши нет
 
     /// <summary>Список туш устарел — перечитать в фоне; изменился — строки чека пересобираются (кнопка появится/исчезнет). Модуль выключен или кэш свежий — ничего не делает (без запросов).</summary>
     private void RefreshCarcassesInBackground()
     {
         if (!ServerCarcasses.NeedsRefresh || !_cart.HasCart)
             return;
+        // 2026-12-24 (аудит №10, П3): кнопка выбора туши скрыта — список нужен только для «товар по тушам» и групп общего веса, перечитываем реже (не на каждое обновление чека раз в 3 мин)
+        if (!CarcassHooks.ManualPickVisible && ServerCarcasses.LoadedForCurrentAccount && ServerCarcasses.Age < HiddenPickRefreshEvery)
+            return;
         RefreshCarcassesAsync().FireAndForget("туши: обновление списка"); // 2026-12-19: обёртка с журналом (храповик FireAndForget)
     }
+
+    /// <summary>2026-12-24 (аудит №10, П3): как часто перечитывать список туш из чека, когда ручной выбор туши скрыт.</summary>
+    internal static readonly TimeSpan HiddenPickRefreshEvery = TimeSpan.FromMinutes(15);
 
     private async Task RefreshCarcassesAsync()
     {

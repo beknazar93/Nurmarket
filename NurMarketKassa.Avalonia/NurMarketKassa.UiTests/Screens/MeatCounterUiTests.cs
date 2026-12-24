@@ -45,7 +45,7 @@ public sealed class MeatCounterUiTests : IDisposable
         MeatSets.ResetChangedForTests();
         MeatCounterStrip.ResetSessionForTests();
         ServerCarcasses.ResetForTests();
-        TouchFit.ForcedForTests = null;
+        TouchFit.ResetForTests(); // 2026-12-21: после теста режим «выключен», как у остальных тестов сенсорного режима
         try { Directory.Delete(_dir, true); } catch { /* временная папка */ }
     }
 
@@ -216,6 +216,7 @@ public sealed class MeatCounterUiTests : IDisposable
         Save(Pilaf(), new MeatSet { Id = "s2", Name = "Для шашлыка", Lines = { new MeatSetLine { ProductId = "lamb", Name = "Баранина", Quantity = 1m } } },
             new MeatSet { Id = "s3", Name = "Суповой набор очень длинное название набора", Lines = { new MeatSetLine { ProductId = "pcs", Name = "Зира", Quantity = 1m } } });
         ShowPayback();
+        TouchFit.Register(); // 2026-12-21: сосед по прогону мог оставить режим «выключен» (TouchFit.ResetForTests) — включаем явно, иначе ForcedForTests игнорируется и кнопки 32 px
         TouchFit.ForcedForTests = theme == UiTheme.Touch; // 2026-12-20: сенсорный режим — кнопки ≥ 48 px, с мышью строки по 32 px
         await NewWindowCheck.Check(() => Host(() => true), "meat-strip", theme, lang, new UiSize(w, h), after: async window =>
         {
@@ -238,6 +239,7 @@ public sealed class MeatCounterUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(theme, lang);
         ShowPayback();
+        TouchFit.Register(); // 2026-12-21: см. выше
         TouchFit.ForcedForTests = theme == UiTheme.Touch;
         await NewWindowCheck.Check(() => Host(() => false), "meat-strip-cashier", theme, lang, new UiSize(w, h), after: async window =>
         {
@@ -257,6 +259,7 @@ public sealed class MeatCounterUiTests : IDisposable
         await TestHost.WarmAsync();
         UiShot.Setup(theme, lang);
         ShowPayback();
+        TouchFit.Register(); // 2026-12-21: см. выше
         TouchFit.ForcedForTests = theme == UiTheme.Touch;
         await NewWindowCheck.Check(() => Host(() => true), "meat-strip-owner", theme, lang, new UiSize(w, h), after: async window =>
         {

@@ -72,8 +72,9 @@ public sealed class CartLineItemVm : ViewModelBase
     public string CarcassButtonText => string.IsNullOrWhiteSpace(CarcassId)
         ? Tr.T("Туша…", "Союш…", "Carcass…", "Karkas…", "Tusha…")
         : Tr.T($"Туша №{CarcassNumber ?? CarcassId}", $"Союш №{CarcassNumber ?? CarcassId}", $"Carcass No. {CarcassNumber ?? CarcassId}", $"Karkas no. {CarcassNumber ?? CarcassId}", $"Tusha №{CarcassNumber ?? CarcassId}");
-    public string CarcassTooltip => Tr.T("Выбрать тушу, с которой списать товар (по умолчанию — самая старая, FIFO)", "Товар кайсы союштан чыгарылаарын тандоо (демейки — эң эски, FIFO)",
-        "Choose the carcass to write the goods off from (default — the oldest, FIFO)", "Ürünün hangi karkastan düşeceğini seçin (varsayılan — en eski, FIFO)", "Tovar qaysi tushadan chiqarilishini tanlang (odatda — eng eskisi, FIFO)");
+    // 2026-12-22 (аудит, удобство): без «FIFO»
+    public string CarcassTooltip => Tr.T("Выбрать тушу, с которой списать товар (по умолчанию — самая старая, по очереди прихода)", "Товар кайсы союштан чыгарылаарын тандоо (демейки — эң эски, келген кезек боюнча)",
+        "Choose the carcass to write the goods off from (default — the oldest, in delivery order)", "Ürünün hangi karkastan düşeceğini seçin (varsayılan — en eski, giriş sırasıyla)", "Tovar qaysi tushadan chiqarilishini tanlang (odatda — eng eskisi, kirim navbati bo'yicha)");
 
     /// <summary>2026-11-21 («Базар», модуль «Цена по количеству»): «Опт от 10 — 450» — по какой ступени стоит цена строки; пусто — обычная цена.</summary>
     public string PriceNote { get; init; } = "";
@@ -116,6 +117,7 @@ public sealed class CartLineItemVm : ViewModelBase
             LineTotal = UnitPrice * _quantity;
             OnPropertyChanged(nameof(QuantityDisplay));
             OnPropertyChanged(nameof(PriceQuantityLine));
+            OnPropertyChanged(nameof(CompactQuantityText));
             OnPropertyChanged(nameof(CanIncrease));
             QuantityInput = QuantityDisplay;
         }
@@ -246,6 +248,12 @@ public sealed class CartLineItemVm : ViewModelBase
             ? " · " + Tr.T("было", "болгон", "was", "önce", "edi") + $" {MoneyText.Amount(basePrice)} (−{Math.Round((1 - UnitPrice / basePrice) * 100):0}%)"
             : "")
         + (PriceNote.Length > 0 ? " · " + PriceNote : "");
+
+    /// <summary>2026-12-23 (аудит №5 кассы, А-1): короткое количество для строки чека в одну линию на низком экране (1024×600) — «2×» у штучного,
+    /// «0,500 кг» у весового. Только показ.</summary>
+    public string CompactQuantityText => IsWeight
+        ? $"{Quantity.ToString("0.000", CultureInfo.GetCultureInfo("ru-RU"))} {Unit}"
+        : $"{Quantity.ToString("0.###", CultureInfo.GetCultureInfo("ru-RU"))}×";
 
     // 2026-10-03, владелец: «при скидке, если в убыток продаёт, — на экране в корзине рядом с товаром показывать,
     // сколько убытка». Считает BasketPanelViewModel.UpdateLossMarks: закупка × количество − сумма строки

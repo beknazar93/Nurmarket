@@ -647,10 +647,33 @@ public sealed partial class BasketPanelViewModel : ViewModelBase, IDisposable
     public bool CanDeleteActiveReceipt => CanDeleteActiveReceiptCore();
     public bool IsAtReceiptLimit => _sessions.Count >= MaxOpenReceipts;
 
-    public double GetQuantityInOtherOpenReceipts(string productId) =>
-        _sessions
-            .Where(session => session.Id != _activeSessionId)
-            .Sum(session => OpenReceiptSnapshot.SumProductQuantity(session.CartJson, productId));
+    // 2026-12-22 (аудит В-6): количество товаров в других открытых чеках — один разбор JSON на версию чека (кэш по ссылке на строку снимка), а не на каждую строку и скан.
+    // Штуки из пачки считаются долей пачки (как остаток), раньше — сырыми штуками.
+    private readonly Dictionary<string, (string Json, Dictionary<string, double> ByProduct)> _otherReceiptQty = new(StringComparer.Ordinal);
+
+    public double GetQuantityInOtherOpenReceipts(string productId)
+    {
+        if (string.IsNullOrWhiteSpace(productId))
+            return 0;
+        lock (_otherReceiptQty)
+        {
+            if (_otherReceiptQty.Count > _sessions.Count + 8)
+                foreach (var gone in _otherReceiptQty.Keys.Where(k => _sessions.All(s => s.Id != k)).ToList())
+                    _otherReceiptQty.Remove(gone); // закрытые чеки
+            double sum = 0;
+            foreach (var session in _sessions)
+            {
+                if (session.Id == _activeSessionId)
+                    continue;
+                var json = session.CartJson ?? "";
+                if (!_otherReceiptQty.TryGetValue(session.Id, out var cached) || !ReferenceEquals(cached.Json, json))
+                    _otherReceiptQty[session.Id] = cached = (json, OpenReceiptSnapshot.QuantitiesByProduct(json));
+                if (cached.ByProduct.TryGetValue(productId, out var qty))
+                    sum += qty;
+            }
+            return sum;
+        }
+    }
 
     /// <summary>Способ оплаты, который окно оплаты выберет сразу, — для кнопок «Наличные» и
     /// «Безнал» в раскладках кассы (2026-09-28): "cash" или "transfer". null — как всегда

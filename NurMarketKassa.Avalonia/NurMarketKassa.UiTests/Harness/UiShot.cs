@@ -61,6 +61,13 @@ public static class UiShot
         NurMarketKassa.AvaloniaHost.Views.Dialogs.ModalShell.WorkingAreaForTests = null;
         NurMarketKassa.AvaloniaHost.Services.OwnKeyboard.WorkingAreaForTests = null;
         ProductExpiryIndex.Clear(); // 2026-12-03: числа колокольчика программы владельца — без сроков и отметок прежних тестов
+        // 2026-12-24 (аудит кассы №9, задача 2): снимки «Неотправленное», «История смен» и «Клиенты» в общем прогоне расходились с эталоном от следов прежних тестов —
+        // внесение/изъятие «Прочее 1 000» в журнале кассы (CashDrawerLocalTotalsTests и др.) и общий кэш точных долгов DebtsView.LastExact (тесты «Долгов» с заглушкой сервера).
+        // Возвращаем «первый заход», как и прочие сохранённые состояния выше.
+        foreach (var op in ShiftCashOperationsStore.LoadAll())
+            ShiftCashOperationsStore.Remove(op.Id);
+        typeof(NurMarketKassa.AvaloniaHost.Views.DebtsView)
+            .GetProperty("LastExact", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.SetValue(null, null);
         foreach (var file in new[] { "state.json", "label-template.json", "barcode-print-settings.json", StockNotificationCenter.FileName })
         {
             try

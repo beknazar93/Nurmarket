@@ -973,7 +973,7 @@ public sealed partial class LabelDesignerView
         SetStatus(result switch
         {
             LabelPrintResult.Success => LabelPrinterSelector.SentText(LabelPrinterSelector.DisplayName(printerPath)),
-            LabelPrintResult.PrinterNotFound => T("Принтер не найден — выберите его в «Настройки → Печать».", "Принтер табылган жок — «Жөндөөлөр → Басып чыгаруу» бөлүмүнөн тандаңыз.", "Printer not found — choose it in “Settings → Print”.", "Yazıcı bulunamadı — «Ayarlar → Yazdırma»dan seçin.", "Printer topilmadi — «Sozlamalar → Chop etish» dan tanlang."),
+            LabelPrintResult.PrinterNotFound => BarcodeLabelService.UsbNotFoundOr(T("Принтер не найден — выберите его в «Настройки → Печать».", "Принтер табылган жок — «Жөндөөлөр → Басып чыгаруу» бөлүмүнөн тандаңыз.", "Printer not found — choose it in “Settings → Print”.", "Yazıcı bulunamadı — «Ayarlar → Yazdırma»dan seçin.", "Printer topilmadi — «Sozlamalar → Chop etish» dan tanlang.")),
             _ => T("Ошибка печати. Подробности в журнале приложения.", "Басып чыгаруу катасы. Чоо-жайы колдонмонун журналында.", "Print error. See the application log.", "Yazdırma hatası. Ayrıntılar uygulama günlüğünde.", "Chop etish xatosi. Tafsilotlar ilova jurnalida."),
         });
     }

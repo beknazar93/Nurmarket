@@ -424,6 +424,9 @@ public sealed class BankReconcileWindow : Window
 
     private async Task ExportAsync()
     {
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» во всех выгрузках отчётов.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         if (_result is not { } result || _summaryData is not { } summary || StorageProvider is not { } storage)
             return;
         var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions

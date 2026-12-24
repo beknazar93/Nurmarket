@@ -115,7 +115,11 @@ public sealed partial class NurMarketApiClient : IDisposable
             _http.DefaultRequestHeaders.TryAddWithoutValidation("X-App-Kind", AppMode.IsOwner ? "owner" : "kassa");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { PosLogger.Log($"Заголовки X-App-Version/X-App-Kind не добавлены: {ex.GetType().Name}", "WARNING"); }
+        // 2026-12-23 (вопрос бэкенда №19): 99 % запросов products/{id}/ приходили на сервер без User-Agent — теперь «NurCRM-Kassa/1.18.15 (win)» или «NurCRM-Owner/…», без личных данных.
+        try { _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BuildUserAgent(OperatingSystem.IsAndroid(), OperatingSystem.IsLinux(), AppVersionInfo.CurrentVersionLabel, AppMode.IsOwner)); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { PosLogger.Log($"Заголовок User-Agent не добавлен: {ex.GetType().Name}", "WARNING"); }
         UserPayload = default;
+        ProcessPauseDetector.EnsureStarted(); // 2026-12-20: сторож пауз процесса (сон/заморозка ПК) — см. ProcessPauseDetector
         // 2026-09-29: этим клиентом ServerOutageMonitor проверяет, ожил ли сервер после аварии.
         ServerOutageMonitor.HealthProbe = ProbeServerHealthAsync;
         ServerOutageMonitor.StateChanged += OnServerLinkStateChanged;
@@ -124,6 +128,15 @@ public sealed partial class NurMarketApiClient : IDisposable
     /// <summary>2026-11-13 (ответ Умара 13.11, п. 5): Android-касса шлёт «android-pos/версия» (сервер по заголовку выбирает слот устройства), остальные — «kassa/версия» (Linux с пометкой « (linux)»,
     /// как с 1.17.6x). Раньше Android слал «kassa/версия (android)».</summary>
     /// <summary>2026-11-14 (ответ Умара 13.11 вечер, слоты): программа владельца ОБЯЗАНА слать «owner/версия» — иначе сервер сочтёт её кассой (desktop_pos), она займёт слот кассы на ПК и выбьет кассира.</summary>
+    /// <summary>2026-12-23 (№19): User-Agent кассы — «NurCRM-Kassa/&lt;версия&gt; (win|linux|android)», у программы владельца «NurCRM-Owner/…». Только версия и платформа.</summary>
+    internal static string BuildUserAgent(bool isAndroid, bool isLinux, string? version, bool isOwner)
+    {
+        var v = new string((version ?? "").Trim().Where(c => char.IsLetterOrDigit(c) && c < 128 || c is '.' or '-' or '+').ToArray());
+        if (v.Length == 0)
+            v = "0";
+        return (isOwner ? "NurCRM-Owner/" : "NurCRM-Kassa/") + v + " (" + (isAndroid ? "android" : isLinux ? "linux" : "win") + ")";
+    }
+
     internal static string BuildClientHeader(bool isAndroid, bool isLinux, string version, bool isOwner = false) =>
         isOwner ? "owner/" + version : isAndroid ? "android-pos/" + version : "kassa/" + version + (isLinux ? " (linux)" : "");
 

@@ -416,11 +416,15 @@ public sealed class MainStatusViewModel : ViewModelBase, IDisposable
         private set => SetProperty(ref _hasLoginExpiry, value);
     }
 
+    /// <summary>2026-12-24 (аудит кассы №11, п. 3, Д-3): подпись кнопки плашки «Вход истекает» — «Войти заново» (5 языков).</summary>
+    public string LoginExpirySignInText => RefreshExpiryWatcher.PromptSignInText();
+
     private void RefreshLoginExpiry()
     {
         var text = SessionExpiryMonitor.IsExpired ? null : RefreshExpiryWatcher.Current.WarningText;
         LoginExpiryText = text ?? "";
         HasLoginExpiry = text is not null;
+        OnPropertyChanged(nameof(LoginExpirySignInText)); // язык мог смениться
     }
 
     private void OnLoginExpiryChanged() => _dispatcher.Post(RefreshLoginExpiry);

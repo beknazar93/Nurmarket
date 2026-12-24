@@ -78,6 +78,11 @@ public static class QuantityRules
         && ((it.TryGetProperty(FractionalField, out var mark) && mark.ValueKind == JsonValueKind.True)
             || ForLine(it) is not null);
 
+    /// <summary>2026-12-23 (аудит №4 кассы, п. 5, Б-5): «Поштучно» — только целые штуки: штучная строка уходит на сервер округлённой до целого (<see cref="PieceText"/>),
+    /// и «2,5 шт» по 15 сом на экране давали 37,50, а в чек шло 2 шт (30,00). Положительное целое (с допуском двоичной дроби) — true.</summary>
+    public static bool IsWholeCount(double qty) =>
+        double.IsFinite(qty) && qty >= 1 - 1e-6 && Math.Abs(qty - Math.Round(qty)) < 1e-6;
+
     /// <summary>Текст количества НЕвесовой строки для тела запроса на сервер. Без дробной строки — ровно прежнее
     /// <c>Math.Round(qty, 0)</c>. Дробная — до 3 знаков без хвостовых нулей («2.5»; у целого числа точки нет).</summary>
     public static string PieceText(JsonElement it, double qty)

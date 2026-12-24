@@ -10,6 +10,7 @@
         SystemDecorations="None"
         TransparencyLevelHint="{DynamicResource DialogTransparencyHint}"
         Background="{DynamicResource DialogWindowBackground}">
+    <!-- 2026-12-23 (аудит №3 кассы, Д-1): размеры шрифта и радиусы — из ресурсов темы (NurFont*, NurRadius*), а не числами: в сенсорном виде и при смене масштаба растут вместе с остальной кассой. Округление по правилу ThemedText.TokenFor; крупные суммы (24–40) — как были. -->
 
     <!-- 2026-10-16, редизайн (этап 1): общая оболочка ModalShell — заголовок и ✕ сверху, «Отмена»
          (обводка, Esc) и главная кнопка (акцент темы, Enter) снизу справа, подсказка — снизу слева.
@@ -37,7 +38,7 @@
             <!-- 2026-10-16: слепой пересчёт — пояснение вместо ожидаемой суммы (текст — в коде, 5 языков). -->
             <Border x:Name="BlindNoteBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}" Margin="0,0,0,12"
                     Background="{DynamicResource BrushAccentSoft}" IsVisible="False">
-                <TextBlock x:Name="BlindNoteText" FontSize="13" TextWrapping="Wrap"
+                <TextBlock x:Name="BlindNoteText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushText}"/>
             </Border>
 
@@ -49,20 +50,20 @@
                     IsVisible="False">
                 <StackPanel Spacing="6">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Text="{DynamicResource closeShift.openingCashLabel}" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
-                        <TextBlock Grid.Column="1" x:Name="OpeningCashText" Classes="num" FontSize="13" FontWeight="SemiBold" Text="—"/>
+                        <TextBlock Grid.Column="0" Text="{DynamicResource closeShift.openingCashLabel}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
+                        <TextBlock Grid.Column="1" x:Name="OpeningCashText" Classes="num" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" Text="—"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Text="{DynamicResource closeShift.totalSalesLabel}" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
-                        <TextBlock Grid.Column="1" x:Name="TotalSalesText" Classes="num" FontSize="13" FontWeight="SemiBold" Text="—"/>
+                        <TextBlock Grid.Column="0" Text="{DynamicResource closeShift.totalSalesLabel}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
+                        <TextBlock Grid.Column="1" x:Name="TotalSalesText" Classes="num" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" Text="—"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Text="{DynamicResource closeShift.cashSalesLabel}" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
-                        <TextBlock Grid.Column="1" x:Name="CashSalesText" Classes="num" FontSize="13" FontWeight="SemiBold" Text="—"/>
+                        <TextBlock Grid.Column="0" Text="{DynamicResource closeShift.cashSalesLabel}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
+                        <TextBlock Grid.Column="1" x:Name="CashSalesText" Classes="num" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" Text="—"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Text="{DynamicResource closeShift.nonCashSalesLabel}" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
-                        <TextBlock Grid.Column="1" x:Name="NonCashSalesText" Classes="num" FontSize="13" FontWeight="SemiBold" Text="—"/>
+                        <TextBlock Grid.Column="0" Text="{DynamicResource closeShift.nonCashSalesLabel}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
+                        <TextBlock Grid.Column="1" x:Name="NonCashSalesText" Classes="num" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" Text="—"/>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -77,10 +78,10 @@
                         <DataTemplate>
                             <StackPanel Margin="0,0,0,6">
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Grid.Column="0" Text="{ReflectionBinding Label}" FontSize="13" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
-                                    <TextBlock Grid.Column="1" Text="{ReflectionBinding Value}" Classes="num" FontSize="13" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                                    <TextBlock Grid.Column="0" Text="{ReflectionBinding Label}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Column="1" Text="{ReflectionBinding Value}" Classes="num" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" Margin="12,0,0,0"/>
                                 </Grid>
-                                <TextBlock Text="{ReflectionBinding Detail}" IsVisible="{ReflectionBinding HasDetail}" FontSize="12" TextWrapping="Wrap"
+                                <TextBlock Text="{ReflectionBinding Detail}" IsVisible="{ReflectionBinding HasDetail}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                            Foreground="{DynamicResource BrushTextSoft}"/>
                             </StackPanel>
                         </DataTemplate>
@@ -98,36 +99,36 @@
             <Border x:Name="SystemBalanceBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}" Margin="0,0,0,14"
                     Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource shift.systemBalance}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                    <TextBlock Text="{DynamicResource shift.systemBalance}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
                     <!-- 2026-10-16: сумма цветом денег, а не акцента — жёлтый по серой карточке не читался (≈1,2:1). -->
-                    <TextBlock x:Name="SystemBalanceText" Classes="num" FontSize="18" FontWeight="Bold"
+                    <TextBlock x:Name="SystemBalanceText" Classes="num" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold"
                                Foreground="{DynamicResource BrushMoney}" Margin="0,4,0,0" Text="—"/>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="{DynamicResource closeShift.actualBalanceLabel}" FontSize="13" FontWeight="SemiBold"
+            <TextBlock Text="{DynamicResource closeShift.actualBalanceLabel}" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushTextSoft}" Margin="0,0,0,6"/>
             <!-- 2026-10-21 (пакет 6, хвост К16): поле не заполняется заранее — кассир пересчитывает ящик и вводит сам; в поле
                  подсказка «ожидается N», рядом «= по системе» — одно касание, если пересчитал и сумма сошлась. -->
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-                <TextBox Classes="digits" x:Name="ClosingCashBox" Height="48" FontSize="18" CornerRadius="{DynamicResource NurRadiusItem}"
+                <TextBox Classes="digits" x:Name="ClosingCashBox" Height="48" FontSize="{DynamicResource NurFontTitle}" CornerRadius="{DynamicResource NurRadiusItem}"
                          VerticalContentAlignment="Center"
                          TextChanged="ClosingCashBox_TextChanged"/>
                 <Button x:Name="UseExpectedButton" Grid.Column="1" Classes="modal-secondary" Margin="8,0,0,0"
                         MinHeight="48" IsVisible="False" Click="UseExpected_Click"/>
             </Grid>
             <!-- 2026-10-22 (модалки, пакет 2): ошибка суммы — текстом под полем (было всплывающее окно). -->
-            <TextBlock x:Name="ClosingCashError" FontSize="13" TextWrapping="Wrap" Margin="0,-4,0,10" IsVisible="False"
+            <TextBlock x:Name="ClosingCashError" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Margin="0,-4,0,10" IsVisible="False"
                        Foreground="{DynamicResource BrushDangerOnSoft}"/>
-            <TextBlock x:Name="ExpectedHintText" FontSize="12" TextWrapping="Wrap" Margin="0,-4,0,10" IsVisible="False"
+            <TextBlock x:Name="ExpectedHintText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Margin="0,-4,0,10" IsVisible="False"
                        Foreground="{DynamicResource BrushTextSoft}"/>
 
             <Border x:Name="DiscrepancyBorder" Padding="12" CornerRadius="{DynamicResource NurRadiusItem}"
                     IsVisible="False">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource closeShift.discrepancyLabel}" FontSize="12"
+                    <TextBlock Text="{DynamicResource closeShift.discrepancyLabel}" FontSize="{DynamicResource NurFontCaption}"
                                Foreground="{DynamicResource BrushTextSoft}"/>
-                    <TextBlock x:Name="DiscrepancyText" Classes="num" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="DiscrepancyText" Classes="num" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
         </StackPanel>

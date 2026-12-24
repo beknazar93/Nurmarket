@@ -86,17 +86,7 @@ public static class CartPriceSync
                 try
                 {
                     if (await fetch(id, cts.Token).ConfigureAwait(false) is { ValueKind: JsonValueKind.Object } card)
-                    {
-                        // Акции товара из той же карточки (если сервер их отдал) — чтобы скидка считалась по свежим правилам.
-                        PromotionRules.Remember(id, card);
-                        if (ProductCatalogMapper.TryPrice(card) is { } price && double.IsFinite(price) && price > 0)
-                        {
-                            // Кэш сброшен, пока запрос шёл (409 price_changed, смена аккаунта) — эту цену в кэш не кладём.
-                            if (generation == Interlocked.Read(ref _generation))
-                                FreshPrices[cacheKey] = (price, Environment.TickCount64);
-                            return (double?)price;
-                        }
-                    }
+                        return RememberCard(id, card, cacheKey, generation);
                 }
                 finally
                 {
@@ -117,6 +107,65 @@ public static class CartPriceSync
         return started;
     }
 
+    /// <summary>Цена из карточки — в кэш свежих цен (и акции товара — в правила). 2026-12-24 (аудит №10, Ф1): вынесено, чтобы им же пользовалась пачка ?ids=.</summary>
+    private static double? RememberCard(string id, JsonElement card, string cacheKey, long generation)
+    {
+        // Акции товара из той же карточки (если сервер их отдал) — чтобы скидка считалась по свежим правилам.
+        PromotionRules.Remember(id, card);
+        if (ProductCatalogMapper.TryPrice(card) is not { } price || !double.IsFinite(price) || price <= 0)
+            return null;
+        // Кэш сброшен, пока запрос шёл (409 price_changed, смена аккаунта) — эту цену в кэш не кладём.
+        if (generation == Interlocked.Read(ref _generation))
+            FreshPrices[cacheKey] = (price, Environment.TickCount64);
+        return price;
+    }
+
+    /// <summary>2026-12-24 (аудит №10, Ф1): карточки нескольких товаров одним запросом (products/list/?ids=, признак products_list_ids). null — пачкой нельзя (тогда по одному).</summary>
+    public delegate Task<List<JsonElement>?> ProductsBatchFetcher(IReadOnlyList<string> productIds, CancellationToken ct);
+
+    /// <summary>2026-12-24 (аудит №10, Ф1): цены нескольких товаров ОДНИМ запросом в фоне (вместо запроса на каждый товар при каждом «Оплатить»). Товара нет в ответе —
+    /// цены нет (удалён/в архиве, как 404 карточки). Пачка не удалась (null или ошибка) — по одному, как раньше (<see cref="FetchInBackground"/>).</summary>
+    private static Task<Dictionary<string, double>> FetchBatchInBackground(IReadOnlyList<string> ids, ProductsBatchFetcher batch, ProductFetcher fetch, TimeSpan lifetime)
+    {
+        var generation = Interlocked.Read(ref _generation);
+        return Task.Run(async () =>
+        {
+            var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            List<JsonElement>? cards = null;
+            using (var cts = new CancellationTokenSource(lifetime))
+            {
+                try
+                {
+                    await FetchGate.WaitAsync(cts.Token).ConfigureAwait(false);
+                    try { cards = await batch(ids, cts.Token).ConfigureAwait(false); }
+                    finally { FetchGate.Release(); }
+                }
+                catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+                {
+                    return result; // срок вышел — не ошибка
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    PosLogger.Log($"PRICE_SYNC: пачка товаров не прочитана ({ex.GetType().Name}): {ex.Message} — по одному.", "PAYMENT");
+                }
+            }
+            if (cards is null)
+            {
+                var single = ids.Select(id => (id, FetchInBackground(id, fetch, lifetime))).ToList();
+                foreach (var (id, task) in single)
+                    if (await task.ConfigureAwait(false) is { } one)
+                        result[id] = one;
+                return result;
+            }
+            var wanted = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+            foreach (var card in cards)
+                if (card.ValueKind == JsonValueKind.Object && ProductCatalogMapper.TryId(card) is { Length: > 0 } id && wanted.Contains(id)
+                    && RememberCard(id, card, CacheKey(id), generation) is { } price)
+                    result[id] = price;
+            return result;
+        });
+    }
+
     public sealed record Outcome(
         IReadOnlyList<ReceiptSnapshotCartEditor.LinePriceChange> Changes,
         bool Skipped,
@@ -135,7 +184,7 @@ public static class CartPriceSync
     /// <param name="force">2026-11-01 (Ж-02): true — не брать цены из кэша «сверено недавно», спросить сервер заново (после отказа сервера 409 price_changed).</param>
     public static async Task<Outcome> RefreshAsync(
         ICartService cart, ProductFetcher? fetch, bool offline, TimeSpan? budget = null, CancellationToken ct = default,
-        ApplyOnCartThread? applyOnCartThread = null, bool force = false)
+        ApplyOnCartThread? applyOnCartThread = null, bool force = false, ProductsBatchFetcher? batchFetch = null)
     {
         try
         {
@@ -166,6 +215,8 @@ public static class CartPriceSync
             if (force)
                 Invalidate(); // код-ревью: после 409 забываем кэш и идущие запросы — берём только новые ответы сервера
             var fromCache = 0;
+            var lifetime = limit > BackgroundBudget ? limit : BackgroundBudget;
+            var toFetch = new List<string>();
             foreach (var id in ids)
             {
                 if (!force && TryFresh(id, out var cachedPrice))
@@ -174,7 +225,20 @@ public static class CartPriceSync
                     fromCache++;
                 }
                 else
-                    pending.Add((id, FetchInBackground(id, fetch, limit > BackgroundBudget ? limit : BackgroundBudget)));
+                    toFetch.Add(id);
+            }
+            // 2026-12-24 (аудит №10, Ф1): при products_list_ids — один запрос на все товары чека вместо запроса на каждый (нагрузка на сервер, вопрос бэкенда №19)
+            if (batchFetch is not null && toFetch.Count > 1)
+            {
+                var batchTask = FetchBatchInBackground(toFetch, batchFetch, fetch, lifetime);
+                foreach (var id in toFetch)
+                    pending.Add((id, batchTask.ContinueWith(t => t.IsCompletedSuccessfully && t.Result.TryGetValue(id, out var v) ? (double?)v : null,
+                        CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default)));
+            }
+            else
+            {
+                foreach (var id in toFetch)
+                    pending.Add((id, FetchInBackground(id, fetch, lifetime)));
             }
 
             var finished = true;

@@ -9,11 +9,26 @@ public static class CartTotalsCalculator
 {
     public sealed class CartTotals
     {
-        public double Subtotal { get; init; }
-        public double LineDiscounts { get; init; }
-        public double OrderDiscount { get; init; }
-        public double TotalDue { get; init; }
+        // 2026-12-24 (аудит кассы №11, п. 2, Б-3): суммы хранятся в decimal (как считаются); наружу — decimal-свойства *Money для денежных расчётов
+        // и прежние double-свойства для показа и старых вызовов (те же значения: double берётся из decimal, округления не менялись).
+        private decimal _subtotal, _lineDiscounts, _orderDiscount, _totalDue, _rawTotal;
+
+        public double Subtotal { get => (double)_subtotal; init => _subtotal = QuantityRules.ToMoneyDecimal(value); }
+        public double LineDiscounts { get => (double)_lineDiscounts; init => _lineDiscounts = QuantityRules.ToMoneyDecimal(value); }
+        public double OrderDiscount { get => (double)_orderDiscount; init => _orderDiscount = QuantityRules.ToMoneyDecimal(value); }
+        public double TotalDue { get => (double)_totalDue; init => _totalDue = QuantityRules.ToMoneyDecimal(value); }
         public int LineCount { get; init; }
+
+        /// <summary>2026-12-24 (аудит кассы №11, п. 2): подытог до копейки, decimal.</summary>
+        public decimal SubtotalMoney { get => _subtotal; init => _subtotal = value; }
+        /// <summary>2026-12-24 (аудит кассы №11, п. 2): скидки строк до копейки, decimal.</summary>
+        public decimal LineDiscountsMoney { get => _lineDiscounts; init => _lineDiscounts = value; }
+        /// <summary>2026-12-24 (аудит кассы №11, п. 2): скидка чека до копейки, decimal.</summary>
+        public decimal OrderDiscountMoney { get => _orderDiscount; init => _orderDiscount = value; }
+        /// <summary>2026-12-24 (аудит кассы №11, п. 2): итог к оплате (не меньше 0), decimal — для денег, сдачи, сверок.</summary>
+        public decimal TotalDueMoney { get => _totalDue; init => _totalDue = value; }
+        /// <summary>2026-12-24 (аудит кассы №11, п. 2): <see cref="RawTotal"/> в decimal (может быть меньше 0).</summary>
+        public decimal RawTotalMoney { get => _rawTotal; init => _rawTotal = value; }
 
         /// <summary>Subtotal - LineDiscounts - OrderDiscount ДО обнуления отрицательных значений
         /// (см. TotalDue) — 2026-09-21, живой баг владельца: чек из одной «Доп. услуги» типа
@@ -22,7 +37,7 @@ public static class CartTotalsCalculator
         /// с «Внутренняя ошибка сервера (500)» на нонсенсной для него отрицательной продаже.
         /// Используется только для блокировки оплаты ДО отправки на сервер (см. PayAsync) —
         /// сами суммы на экране (сдача и т.п.) по-прежнему считаются от неотрицательного TotalDue.</summary>
-        public double RawTotal { get; init; }
+        public double RawTotal { get => (double)_rawTotal; init => _rawTotal = QuantityRules.ToMoneyDecimal(value); }
 
         /// <summary>2026-11-01 (ответ Умара): суммы БЕЗ округления — сумма строк (цена × количество) и скидки строк.
         /// Сервер складывает строки не округляя и округляет только итог чека; окно оплаты считает скидку чека от этих значений.
@@ -34,6 +49,10 @@ public static class CartTotalsCalculator
         /// чеке округлена половиной вверх, а подытог — по правилу сервера: сумма весовых вниз). Нужна только для ПОКАЗА строки
         /// «Округление весовых» (сумма строк + округление = подытог), итог она не меняет. 0 — строки не нужно.</summary>
         public decimal RoundingAdjustment { get; init; }
+
+        /// <summary>2026-12-21 (ревью денег В-2): разница «итог, проведённый сервером − расчёт кассы по строкам» из снимка проданного чека
+        /// (<see cref="ServerTotalDiffField"/>). Уже входит в <see cref="TotalDue"/>; на чеке печатается отдельной строкой. 0 — нет.</summary>
+        public decimal ServerTotalDiff { get; init; }
 
         /// <summary>В чеке есть весовая строка (товар с is_weight) — для подписи «Округление весовых», иначе «Округление».</summary>
         public bool HasWeighedLines { get; init; }
@@ -47,6 +66,10 @@ public static class CartTotalsCalculator
         public string OrderDiscountFormatted => FormatMoney(OrderDiscount);
         public string TotalDueFormatted => FormatMoney(TotalDue);
     }
+
+    /// <summary>2026-12-21 (ревью денег В-2): поле снимка проданного чека — на сколько итог, проведённый сервером, отличается от расчёта кассы по строкам
+    /// (пишет PosCheckoutService после продажи). В живом чеке кассы его нет.</summary>
+    public const string ServerTotalDiffField = "server_total_diff";
 
     public static CartTotals Calculate(JsonElement cart)
     {
@@ -97,16 +120,20 @@ public static class CartTotalsCalculator
         var orderDiscountBase = Math.Max(0m, QuantityRules.RoundMoney(subtotalExact - lineDiscountsExact));
         var orderDiscountExact = QuantityRules.RoundMoney(ReadOrderDiscount(cart, orderDiscountBase, lineDiscountsExact));
         var rawTotal = QuantityRules.RoundMoney(subtotalExact - lineDiscountsExact) - orderDiscountExact;
+        // 2026-12-21 (ревью денег В-2): проданный чек по итогу сервера — итог снимка равен проведённой сумме.
+        var serverDiff = lineCount > 0 && TryDouble(cart, ServerTotalDiffField) is { } sd && double.IsFinite(sd)
+            ? QuantityRules.RoundMoney(QuantityRules.ToMoneyDecimal(sd)) : 0m;
+        rawTotal += serverDiff;
         var computed = Math.Max(0m, rawTotal);
         var totalDue = lineCount == 0 ? 0m : computed;
 
         return new CartTotals
         {
-            Subtotal = (double)QuantityRules.RoundMoney(subtotalExact),
-            LineDiscounts = (double)QuantityRules.RoundMoney(lineDiscountsExact),
-            OrderDiscount = (double)QuantityRules.RoundMoney(orderDiscountExact),
-            TotalDue = (double)totalDue,
-            RawTotal = lineCount == 0 ? 0 : (double)rawTotal,
+            SubtotalMoney = QuantityRules.RoundMoney(subtotalExact),
+            LineDiscountsMoney = QuantityRules.RoundMoney(lineDiscountsExact),
+            OrderDiscountMoney = QuantityRules.RoundMoney(orderDiscountExact),
+            TotalDueMoney = totalDue,
+            RawTotalMoney = lineCount == 0 ? 0m : rawTotal,
             LineCount = lineCount,
             SubtotalExact = subtotalExact,
             LineDiscountsExact = lineDiscountsExact,
@@ -114,6 +141,7 @@ public static class CartTotalsCalculator
                 // 2026-11-06 (Л5-02): при шаге весов 1 сом строка «Округление весовых» может быть до 1 сома на строку — не прятать её (раньше предел был 0,01 на строку)
                 hasWeighed && QuantityRules.WeightLineFloorEnabled() ? Math.Max(0.01m, QuantityRules.WeightStep()) : 0.01m),
             HasWeighedLines = hasWeighed,
+            ServerTotalDiff = serverDiff,
         };
     }
 
@@ -147,6 +175,10 @@ public static class CartTotalsCalculator
 
     public static double CalculateChange(double cashReceived, double totalDue) =>
         cashReceived > totalDue + 1e-9 ? RoundMoney(cashReceived - totalDue) : 0;
+
+    /// <summary>2026-12-24 (аудит кассы №11, п. 2, Б-3): сдача в decimal — без допуска double; округление то же (до копейки, половина от нуля).</summary>
+    public static decimal CalculateChange(decimal cashReceived, decimal totalDue) =>
+        cashReceived > totalDue ? QuantityRules.RoundMoney(cashReceived - totalDue) : 0m;
 
     public static string FormatMoney(double value) =>
         value.ToString("0.00", CultureInfo.InvariantCulture);

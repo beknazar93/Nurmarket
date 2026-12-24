@@ -600,6 +600,7 @@ public sealed class OnlineOfflineAuthenticationService : IOnlineOfflineAuthentic
         OfflineAuthSessionStore.Clear(); // remove the pre-auth.dat session format
         _api.ClearSession();
         RefreshExpiryWatcher.Current.Clear(); // 2026-11-06: вышли — срока входа нет, надпись в шапке исчезает
+        // 2026-12-21 (проверка): попытки создать тушу без ответа при выходе НЕ стираем — иначе другой кассир заведёт ту же тушу с новым ключом (вторая туша и долг); чужую компанию чистит MeatCarcassCreate по CompanyChanged
     }
 
     /// <summary>2026-11-06: сообщить RefreshExpiryWatcher срок входа (exp из refresh-токена или 7 суток от входа по паролю). Токен в журнал не попадает.</summary>

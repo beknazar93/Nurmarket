@@ -23,6 +23,12 @@ public static class MarketplaceIcons
         if (string.IsNullOrWhiteSpace(key))
             return null;
         key = key.Trim();
+        // 2026-12-23 (докачка модулей): «pkg:<код>» — значок из пакета модуля (не кэшируем: пакет может обновиться); не разобрался — запасной.
+        if (key.StartsWith("pkg:", System.StringComparison.Ordinal))
+        {
+            try { return MarketplaceModulePackages.IconPathData(key) is { } pkg ? Geometry.Parse(pkg) : Get(FallbackKey); }
+            catch (System.Exception) { return Get(FallbackKey); }
+        }
         lock (Cache)
         {
             if (Cache.TryGetValue(key, out var cached))

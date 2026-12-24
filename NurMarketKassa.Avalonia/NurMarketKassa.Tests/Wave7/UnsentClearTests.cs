@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using FluentAssertions;
 using NurMarketKassa.Services;
@@ -20,11 +20,16 @@ public sealed class UnsentClearTests : IDisposable
     private readonly List<string> _ids = new();
     private readonly string _root = Path.Combine(Path.GetTempPath(), "nm-unsent-clear-" + Guid.NewGuid().ToString("N"));
 
-    public UnsentClearTests() => OutboxService.Audit = _audit.Add;
+    public UnsentClearTests()
+    {
+        OutboxService.Audit = _audit.Add;
+        UnsentReceiptsCleaner.QueuePause = _ => (false, null); // 2026-12-22 (аудит №2, Б-1): SyncService.Current в тестах — чужой экземпляр другого теста
+    }
 
     public void Dispose()
     {
         OutboxService.Audit = _oldAudit;
+        UnsentReceiptsCleaner.QueuePause = UnsentReceiptsCleaner.DefaultQueuePause;
         foreach (var id in _ids)
             OfflinePendingSalesStore.RemoveSynced(id);
         try { if (Directory.Exists(_root)) Directory.Delete(_root, true); } catch (IOException) { /* временная папка */ }

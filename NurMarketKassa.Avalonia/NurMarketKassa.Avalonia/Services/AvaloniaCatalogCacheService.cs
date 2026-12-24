@@ -1284,8 +1284,7 @@ public sealed class AvaloniaCatalogCacheService : ICatalogCacheService
         var snapshot = _products;
         UiDispatcherHolder.Post(() =>
         {
-            CatalogCacheService.Products.Clear();
-            CatalogCacheService.Products.AddRange(snapshot);
+            CatalogCacheService.ReplaceProducts(snapshot); // 2026-12-22 (аудит Д-3): под замком поиска по id — фоновое списание не увидит пустой список
         });
     }
 }

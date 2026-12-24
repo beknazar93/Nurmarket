@@ -24,7 +24,8 @@ namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 /// </summary>
 public partial class ScaleNetworkScanWindow
 {
-    private enum TargetKind { Local, Separator, AllPresets, Preset, Custom }
+    // 2026-12-20 (журнал клиента: поиск шёл только по сети первого адаптера 10.42.102.x, а весы стояли в 192.168.1.x): AllLocal — все сети этого компьютера сразу.
+    private enum TargetKind { Local, Separator, AllPresets, Preset, Custom, AllLocal }
 
     private sealed record ScanTarget(TargetKind Kind, LocalSubnet? Local = null, ScaleSubnetPreset? Preset = null);
 
@@ -45,6 +46,17 @@ public partial class ScaleNetworkScanWindow
     {
         _targets.Clear();
         SubnetBox.Items.Clear();
+        // 2026-12-20: если у компьютера несколько сетей (кабель + Wi-Fi, 10.x и 192.168.x) — первым пунктом «все сети сразу», он же по умолчанию.
+        var allLocal = ScaleLinkDiagnostics.SelectScanSubnets(_subnets);
+        if (allLocal.Count >= 2)
+        {
+            _targets.Add(new ScanTarget(TargetKind.AllLocal));
+            SubnetBox.Items.Add(new ComboBoxItem
+            {
+                Content = L("Все сети этого компьютера: ", "Бул компьютердин бардык тармактары: ", "All networks of this computer: ", "Bu bilgisayarın tüm ağları: ", "Shu kompyuterning barcha tarmoqlari: ")
+                          + string.Join(", ", allLocal.Select(LocalSubnetLabel)),
+            });
+        }
         foreach (var s in _subnets)
         {
             _targets.Add(new ScanTarget(TargetKind.Local, Local: s));
@@ -88,6 +100,10 @@ public partial class ScaleNetworkScanWindow
             Content = L("Своя подсеть или диапазон…", "Өз подсетиңиз же диапазон…", "Your own subnet or range…", "Kendi alt ağınız veya aralık…", "O‘z quyi tarmog‘ingiz yoki oraliq…"),
         });
     }
+
+    /// <summary>«192.168.1.0/24» — сеть подсети компьютера (с учётом сужения до /24).</summary>
+    private static string LocalSubnetLabel(LocalSubnet s) =>
+        $"{ScaleNetworkScanner.ToIp(s.FirstHost - 1)}/{(s.Narrowed ? 24 : s.PrefixLength)}";
 
     private static string PresetShort(string key) => key switch
     {
@@ -307,7 +323,54 @@ public partial class ScaleNetworkScanWindow
             }
         }
 
-        if (target.Kind == TargetKind.Local)
+        if (target.Kind == TargetKind.AllLocal)
+        {
+            // 2026-12-20: все сети компьютера по очереди (без виртуальных адаптеров, без повторов, не больше MaxScanSubnets) в пределах общего времени.
+            var plan = ScaleLinkDiagnostics.SelectScanSubnets(_subnets);
+            var deadline = DateTime.UtcNow.AddSeconds(ScaleLinkDiagnostics.ScanBudgetSeconds);
+            var step = 0;
+            foreach (var subnet in plan)
+            {
+                ct.ThrowIfCancellationRequested();
+                var left = deadline - DateTime.UtcNow;
+                var label = LocalSubnetLabel(subnet);
+                if (left <= TimeSpan.Zero)
+                {
+                    _scanNotes.Add(L($"Время общего поиска ({ScaleLinkDiagnostics.ScanBudgetSeconds} с) вышло — сеть {label} не проверена. Выберите её в списке «Сеть» отдельно.",
+                                     $"Жалпы издөө убактысы ({ScaleLinkDiagnostics.ScanBudgetSeconds} с) бүттү — {label} тармагы текшерилген жок. Аны «Тармак» тизмесинен өзүнчө тандаңыз.",
+                                     $"The overall search time ({ScaleLinkDiagnostics.ScanBudgetSeconds} s) ran out — network {label} was not checked. Pick it in the “Network” list separately.",
+                                     $"Genel arama süresi ({ScaleLinkDiagnostics.ScanBudgetSeconds} sn) doldu — {label} ağı kontrol edilmedi. «Ağ» listesinden ayrıca seçin.",
+                                     $"Umumiy qidiruv vaqti ({ScaleLinkDiagnostics.ScanBudgetSeconds} s) tugadi — {label} tarmog‘i tekshirilmadi. Uni «Tarmoq» ro‘yxatidan alohida tanlang."));
+                    continue;
+                }
+                _progressPrefix = $"[{++step}/{plan.Count}] {label}";
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                budget.CancelAfter(left);
+                try
+                {
+                    var found = await Task.Run(() => ScaleNetworkScanner.ScanAsync(subnet, shtrikhPort, progress, budget.Token), budget.Token).ConfigureAwait(true);
+                    Merge(found, ScaleFoundBy.None, label);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    _scanNotes.Add(L($"Время общего поиска ({ScaleLinkDiagnostics.ScanBudgetSeconds} с) вышло на сети {label} — она проверена не полностью.",
+                                     $"Жалпы издөө убактысы ({ScaleLinkDiagnostics.ScanBudgetSeconds} с) {label} тармагында бүттү — ал толук текшерилген жок.",
+                                     $"The overall search time ({ScaleLinkDiagnostics.ScanBudgetSeconds} s) ran out on network {label} — it was not fully checked.",
+                                     $"Genel arama süresi ({ScaleLinkDiagnostics.ScanBudgetSeconds} sn) {label} ağında doldu — tam kontrol edilmedi.",
+                                     $"Umumiy qidiruv vaqti ({ScaleLinkDiagnostics.ScanBudgetSeconds} s) {label} tarmog‘ida tugadi — u to‘liq tekshirilmadi."));
+                }
+            }
+            if (_subnets.Count > plan.Count)
+            {
+                // 2026-12-21 (проверка 1.18.15): сети могут быть отрезаны и лимитом MaxScanSubnets — текст общий.
+                _scanNotes.Add(L($"Часть сетей пропущена (виртуальные, повторяющиеся или сверх {ScaleLinkDiagnostics.MaxScanSubnets} за один поиск): проверено сетей — {plan.Count} из {_subnets.Count}.",
+                                 $"Тармактардын бир бөлүгү өткөрүлүп жиберилди (виртуалдык, кайталанган же бир издөөдө {ScaleLinkDiagnostics.MaxScanSubnets} ашыгы): текшерилген тармактар — {_subnets.Count} ичинен {plan.Count}.",
+                                 $"Some networks were skipped (virtual, duplicate or over {ScaleLinkDiagnostics.MaxScanSubnets} per search): networks checked — {plan.Count} of {_subnets.Count}.",
+                                 $"Bazı ağlar atlandı (sanal, yinelenen veya arama başına {ScaleLinkDiagnostics.MaxScanSubnets} üstü): kontrol edilen ağ — {_subnets.Count} içinden {plan.Count}.",
+                                 $"Ba’zi tarmoqlar o‘tkazib yuborildi (virtual, takrorlanuvchi yoki bir qidiruvda {ScaleLinkDiagnostics.MaxScanSubnets} dan ortig‘i): tekshirilgan tarmoqlar — {_subnets.Count} tadan {plan.Count}."));
+            }
+        }
+        else if (target.Kind == TargetKind.Local)
         {
             var subnet = target.Local!;
             var devices = await Task.Run(() => ScaleNetworkScanner.ScanAsync(subnet, shtrikhPort, progress, ct), ct).ConfigureAwait(true);

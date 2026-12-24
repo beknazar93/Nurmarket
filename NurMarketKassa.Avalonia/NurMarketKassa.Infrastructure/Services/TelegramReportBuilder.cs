@@ -27,6 +27,9 @@ public static class TelegramReportBuilder
 
     private static string Money(double value) => value.ToString("N2", Ru) + " " + TelegramBotText.T("сом", "сом", "som", "som", "so'm");
 
+    /// <summary>2026-12-24 (аудит владельца №12, п. 9): деньги ABC — decimal (копейки «от нуля», как MoneyText).</summary>
+    private static string Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("N2", Ru) + " " + TelegramBotText.T("сом", "сом", "som", "som", "so'm");
+
     private static string Escape(string? text) => (text ?? "")
         .Replace("&", "&amp;")
         .Replace("<", "&lt;")

@@ -283,8 +283,9 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
         AltBarcodesTab.Header = Tr.T("Доп. штрих-коды", "Кошумча штрихкоддор", "Extra barcodes", "Ek barkodlar", "Qo'shimcha shtrix-kodlar");
         MinimumQuantityLabel.Text = Tr.T("Минимальный остаток", "Минималдуу калдык", "Minimum stock", "Asgari stok", "Minimal qoldiq");
         // 2026-11-19 (склад К-4): себестоимость по партиям — только при признаке сервера costing_fifo (иначе подпись скрыта, карточка прежняя).
-        CostingFifoNote.Text = Tr.T("Себестоимость: FIFO (по партиям). Закупка здесь — цена последнего прихода.", "Өздүк баа: FIFO (партиялар боюнча). Бул жердеги сатып алуу — акыркы кирүүнүн баасы.",
-            "Cost: FIFO (by batches). Purchase price here is the latest receipt price.", "Maliyet: FIFO (partilere göre). Buradaki alış fiyatı son girişin fiyatıdır.", "Tannarx: FIFO (partiyalar bo'yicha). Bu yerdagi xarid narxi — oxirgi kirim narxi.");
+        // 2026-12-22 (аудит №2, Д-3): без «FIFO» — «по очереди прихода»
+        CostingFifoNote.Text = Tr.T("Себестоимость: по партиям, по очереди прихода. Закупка здесь — цена последнего прихода.", "Өздүк баа: партиялар боюнча, келген кезек боюнча. Бул жердеги сатып алуу — акыркы кирүүнүн баасы.",
+            "Cost: by batches, in delivery order. Purchase price here is the latest receipt price.", "Maliyet: partilere göre, giriş sırasıyla. Buradaki alış fiyatı son girişin fiyatıdır.", "Tannarx: partiyalar bo'yicha, kirim navbati bo'yicha. Bu yerdagi xarid narxi — oxirgi kirim narxi.");
         CostingFifoNote.IsVisible = ServerStock.FifoOn;
         // 2026-10-29, жалоба владельца «нет цены, количества и единицы»: обязательные поля помечены «*», у нового товара количество названо
         // «начальный остаток» (в подсказке под полем) — понятно, что это сколько штук (кг, литров) лежит сейчас.
@@ -399,6 +400,12 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
         DataContext = this;
         SetupPurchaseHistory();
         BuildHotkeyOptions();
+        // 2026-12-21 (отзыв клиента: «добавь поиск категории»): строки поиска в списках категории и бренда (подписи на 5 языках).
+        var filterMark = Tr.T("Поиск по списку…", "Тизмеден издөө…", "Search the list…", "Listede ara…", "Ro'yxatdan qidirish…");
+        CategoryFilterBox.Watermark = filterMark;
+        BrandFilterBox.Watermark = filterMark;
+        Avalonia.Automation.AutomationProperties.SetName(CategoryFilterBox, Tr.T("Поиск категории", "Категорияны издөө", "Search category", "Kategori ara", "Kategoriyani qidirish"));
+        Avalonia.Automation.AutomationProperties.SetName(BrandFilterBox, Tr.T("Поиск бренда", "Брендди издөө", "Search brand", "Marka ara", "Brendni qidirish"));
         BuildCategoryOptions();
         BuildBrandOptions();
         SetupSupplier();
@@ -912,11 +919,26 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
 
     private void BuildCategoryOptions() =>
         BuildReferenceOptions(CategoryCurrentText, CategoryOptionsList, _categoryOptions, Category,
-            Tr.T("Выберите категорию", "Категорияны тандаңыз", "Select a category", "Kategori seçin", "Kategoriyani tanlang"), CategoryOption_Click);
+            Tr.T("Выберите категорию", "Категорияны тандаңыз", "Select a category", "Kategori seçin", "Kategoriyani tanlang"), CategoryOption_Click, CategoryFilterBox.Text);
 
     private void BuildBrandOptions() =>
         BuildReferenceOptions(BrandCurrentText, BrandOptionsList, _brandOptions, Brand,
-            Tr.T("Выберите бренд", "Брендди тандаңыз", "Select a brand", "Marka seçin", "Brendni tanlang"), BrandOption_Click);
+            Tr.T("Выберите бренд", "Брендди тандаңыз", "Select a brand", "Marka seçin", "Brendni tanlang"), BrandOption_Click, BrandFilterBox.Text);
+
+    // 2026-12-21: поиск по списку — по вхождению без учёта регистра (кириллица тоже); «— не указано —» остаётся всегда (категория необязательна).
+    private void CategoryFilterBox_TextChanged(object? sender, TextChangedEventArgs e) => BuildCategoryOptions();
+
+    private void BrandFilterBox_TextChanged(object? sender, TextChangedEventArgs e) => BuildBrandOptions();
+
+    /// <summary>Открыть/закрыть панель списка: при открытии поиск пуст, курсор в нём (скан и клавиатура не мешают — это отдельное поле панели).</summary>
+    private static void TogglePicker(Border panel, TextBox filter)
+    {
+        panel.IsVisible = !panel.IsVisible;
+        if (!panel.IsVisible)
+            return;
+        filter.Text = "";
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => filter.Focus(), Avalonia.Threading.DispatcherPriority.Background);
+    }
 
     private void BuildReferenceOptions(
         TextBlock currentText,
@@ -924,10 +946,14 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
         List<string> options,
         string current,
         string placeholder,
-        EventHandler<RoutedEventArgs> onClick)
+        EventHandler<RoutedEventArgs> onClick,
+        string? filter = null)
     {
         currentText.Text = string.IsNullOrWhiteSpace(current) ? placeholder : current;
         list.Items.Clear();
+        filter = filter?.Trim();
+        var filtering = !string.IsNullOrEmpty(filter);
+        bool Matches(string s) => !filtering || s.Contains(filter!, StringComparison.CurrentCultureIgnoreCase);
 
         if (_referenceListsLoading && options.Count == 0)
         {
@@ -940,17 +966,21 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
 
         // Текущее значение, которого нет в справочнике (товар создан на сайте с категорией,
         // которую потом удалили/переименовали) — показываем, чтобы не потерять его при сохранении.
-        if (!string.IsNullOrWhiteSpace(current) && !options.Contains(current, StringComparer.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(current) && !options.Contains(current, StringComparer.OrdinalIgnoreCase) && Matches(current))
             list.Items.Add(MakeOptionButton(current, current, true, onClick));
 
-        foreach (var option in options)
+        var shown = 0;
+        foreach (var option in options.Where(Matches))
         {
+            shown++;
             list.Items.Add(MakeOptionButton(option, option,
                 string.Equals(option, current, StringComparison.OrdinalIgnoreCase), onClick));
         }
 
         if (options.Count == 0)
             list.Items.Add(MakeOptionHint(Tr.T("Справочник пуст — создайте первую запись ниже", "Тизме бош — биринчи жазууну төмөндө түзүңүз", "The list is empty — create the first entry below", "Liste boş — aşağıda ilk kaydı oluşturun", "Ro'yxat bo'sh — quyida birinchi yozuvni yarating")));
+        else if (filtering && shown == 0)
+            list.Items.Add(MakeOptionHint(Tr.T("Ничего не найдено — можно создать новую запись ниже", "Эч нерсе табылган жок — төмөндө жаңысын түзсөңүз болот", "Nothing found — you can create a new entry below", "Bulunamadı — aşağıda yenisini oluşturabilirsiniz", "Hech narsa topilmadi — quyida yangisini yaratishingiz mumkin")));
     }
 
     private static Button MakeOptionButton(string label, string value, bool selected, EventHandler<RoutedEventArgs> onClick)
@@ -978,10 +1008,10 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
     };
 
     private void CategoryToggleButton_Click(object? sender, RoutedEventArgs e) =>
-        CategoryOptionsPanel.IsVisible = !CategoryOptionsPanel.IsVisible;
+        TogglePicker(CategoryOptionsPanel, CategoryFilterBox);
 
     private void BrandToggleButton_Click(object? sender, RoutedEventArgs e) =>
-        BrandOptionsPanel.IsVisible = !BrandOptionsPanel.IsVisible;
+        TogglePicker(BrandOptionsPanel, BrandFilterBox);
 
     private void CategoryOption_Click(object? sender, RoutedEventArgs e)
     {
@@ -990,6 +1020,7 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
 
         Category = value;
         CategoryOptionsPanel.IsVisible = false;
+        CategoryFilterBox.Text = ""; // 2026-12-21: после выбора поиск сброшен
         BuildCategoryOptions();
     }
 
@@ -1000,6 +1031,7 @@ public partial class ProductEditDialog : Window, INotifyPropertyChanged
 
         Brand = value;
         BrandOptionsPanel.IsVisible = false;
+        BrandFilterBox.Text = "";
         BuildBrandOptions();
     }
 

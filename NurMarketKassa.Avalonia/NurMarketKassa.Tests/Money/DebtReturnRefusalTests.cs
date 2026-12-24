@@ -158,7 +158,7 @@ public sealed class DebtReturnReplayTests : IDisposable
             return Task.FromResult(returnCall(Keys.Count));
         }
 
-        public Task<PayDebtResult> PayDebtAsync(string clientId, double amount, string method, string? shiftId, string idempotencyKey, CancellationToken ct) =>
+        public Task<PayDebtResult> PayDebtAsync(string clientId, decimal amount, string method, string? shiftId, string idempotencyKey, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 

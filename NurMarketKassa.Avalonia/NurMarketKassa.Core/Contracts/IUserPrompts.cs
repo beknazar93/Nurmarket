@@ -42,6 +42,26 @@ public interface IUserPrompts
     /// Реализация по умолчанию (заглушки, Android) — только код.</summary>
     async Task<RemovalConfirmation> ConfirmRemovalWithCodeAsync(string title, string message, Func<string, bool> validator) =>
         new(await ConfirmWithCodeAsync(title, message, validator).ConfigureAwait(true), null);
+
+    /// <summary>2026-12-23 (аудит №3 кассы, п. 8): окно кода, код проверяет сервер ПРЯМО В ОКНЕ: «Проверяю PIN…», ошибка красным там же, неверный код — повтор в том же окне.
+    /// <paramref name="allowBadge"/> — окно принимает и бейдж старшего (удаление из чека). Реализация по умолчанию (заглушки) — прежний порядок: код, затем одна проверка и одно сообщение.</summary>
+    async Task<RemovalConfirmation> ConfirmWithServerCodeAsync(string title, string message, Func<string, Task<CodeCheckReply>> check, bool allowBadge = false)
+    {
+        string? entered = null;
+        var granted = await ConfirmWithCodeAsync(title, message, code => { entered = code?.Trim(); return !string.IsNullOrEmpty(entered); }).ConfigureAwait(true);
+        if (!granted || string.IsNullOrEmpty(entered))
+            return new(false, null);
+        var reply = await check(entered).ConfigureAwait(true);
+        if (!reply.Ok && !string.IsNullOrEmpty(reply.Error))
+            ShowError(reply.Error);
+        return new(reply.Ok, null);
+    }
+}
+
+/// <summary>2026-12-23: ответ проверки кода на сервере для окна кода. <paramref name="Wrong"/> — код неверный (повтор в окне), иначе причина (нет связи, блокировка) — текстом в окне.</summary>
+public readonly record struct CodeCheckReply(bool Ok, string? Error, bool Wrong)
+{
+    public static CodeCheckReply Accepted => new(true, null, false);
 }
 
 /// <summary>2026-12-05: ответ окна подтверждения удаления: разрешено ли и имя старшего, если подтвердили бейджем (иначе null).</summary>

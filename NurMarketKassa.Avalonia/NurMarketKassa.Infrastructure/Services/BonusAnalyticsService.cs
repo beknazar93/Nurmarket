@@ -131,17 +131,8 @@ public sealed class BonusAnalyticsData
         };
     }
 
-    private static double Num(JsonElement o, string name)
-    {
-        if (o.ValueKind != JsonValueKind.Object || !o.TryGetProperty(name, out var v))
-            return 0;
-        return v.ValueKind switch
-        {
-            JsonValueKind.Number => v.GetDouble(),
-            JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) => d,
-            _ => 0,
-        };
-    }
+    // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег OwnerJsonMoney (запятая — не разделитель: «450,5» не станет 4505)
+    private static double Num(JsonElement o, string name) => (double)OwnerJsonMoney.Num(o, name);
 
     /// <summary>Клиент чека: поле client (uuid или объект с id), запасные имена — client_id / customer_id. seen — поле вообще было в строке.</summary>
     private static string? ClientIdOf(JsonElement sale, out bool seen)

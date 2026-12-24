@@ -18,6 +18,33 @@ public sealed record AbcXyzResult(IReadOnlyList<AbcXyzItem> Items, IReadOnlyDict
 
 public static class AbcXyz
 {
+    /// <summary>2026-12-23 (аудит владельца №6, п. 9): выгрузка ABC×XYZ в Excel — все товары (или только выбранной клетки), по убыванию выручки.</summary>
+    public static SectionTable ExportTable(AbcXyzResult result, string? cell, DateTime todayLocal)
+    {
+        var items = result.Items.Where(i => cell is null || (cell == "?" ? i.Xyz is null : i.Cell == cell)).OrderByDescending(i => i.Revenue).ToList();
+        var rows = items.Select(i => new object?[]
+        {
+            i.Name, i.Abc, i.Xyz ?? "?", i.Cell, Math.Round((decimal)i.Revenue, 2, MidpointRounding.AwayFromZero), Math.Round((decimal)i.Quantity, 3, MidpointRounding.AwayFromZero),
+            i.Cv is { } cv ? Math.Round((decimal)(cv * 100), 1, MidpointRounding.AwayFromZero) : null, i.Weeks,
+        }).ToList();
+        var title = "ABC×XYZ" + (cell is null ? "" : " — " + cell);
+        return new SectionTable(title, todayLocal.AddDays(-83).ToString("dd.MM.yyyy") + " — " + todayLocal.ToString("dd.MM.yyyy"),
+        [
+            new XlColumn(Tr.T("Товар", "Товар", "Product", "Ürün", "Mahsulot")),
+            new XlColumn("ABC"),
+            new XlColumn("XYZ"),
+            new XlColumn(Tr.T("Клетка", "Уяча", "Cell", "Hücre", "Katak")),
+            new XlColumn(Tr.T("Выручка, сом", "Түшүм, сом", "Revenue, som", "Ciro, som", "Tushum, so'm"), XlKind.Money, XlTotal.Sum),
+            new XlColumn(Tr.T("Продано", "Сатылды", "Sold", "Satılan", "Sotildi"), XlKind.Quantity),
+            new XlColumn(Tr.T("Разброс по неделям, %", "Жумалар боюнча айырма, %", "Weekly spread, %", "Haftalık sapma, %", "Haftalar bo'yicha farq, %"), XlKind.Decimal2),
+            new XlColumn(Tr.T("Недель истории", "Тарых жумалары", "Weeks of history", "Geçmiş hafta", "Tarix haftalari"), XlKind.Integer),
+        ], rows)
+        {
+            Note = Tr.T("Источник: продажи, записанные на этой кассе (не весь магазин).", "Булак: ушул кассада жазылган сатуулар (бүтүн дүкөн эмес).",
+                "Source: sales recorded on this till (not the whole shop).", "Kaynak: bu kasada kaydedilen satışlar (tüm mağaza değil).", "Manba: shu kassada yozilgan sotuvlar (butun do'kon emas)."),
+        };
+    }
+
     /// <summary>X: коэффициент вариации не больше 25 %; Y: не больше 50 %; Z: выше (из отчёта: «X — до 10–25 %, Y — до 50 %»).</summary>
     public const double XLimit = 0.25;
     public const double YLimit = 0.50;

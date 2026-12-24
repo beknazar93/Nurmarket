@@ -131,7 +131,7 @@ public static class OutboxSentNotes
         if (minus.Count > 0 || CheckoutWarnings.Has(warnings, CheckoutWarnings.NegativeStock) || hasStockNegative)
             parts.Add(Tr.T("ушло в минус по остатку", "калдык боюнча минуска кетти", "went negative on stock", "stokta eksiye düştü", "qoldiq bo'yicha minusga ketdi") + Names(minus));
         if (hasFallback)
-            parts.Add(Tr.T("на выбранной туше не хватило — списано по FIFO", "тандалган союшта жетишпеди — FIFO боюнча чыгарылды", "the chosen carcass had not enough — written off by FIFO", "seçilen karkasta yetmedi — FIFO ile düşüldü", "tanlangan tushada yetmadi — FIFO bo'yicha chiqarildi") + Names(fallback));
+            parts.Add(Tr.T("на выбранной туше не хватило — списано с других туш по очереди прихода", "тандалган союшта жетишпеди — башка союштардан келген кезек боюнча чыгарылды", "the chosen carcass had not enough — taken from other carcasses in delivery order", "seçilen karkasta yetmedi — diğer karkaslardan giriş sırasıyla düşüldü", "tanlangan tushada yetmadi — boshqa tushalardan kirim navbati bo'yicha chiqarildi") /* 2026-12-22: без «FIFO» */ + Names(fallback));
         var reference = ReadableNames.NoNumber(soldAtLocal); // 2026-12-05: вместо обрезка служебного кода чека
         var list = string.Join("; ", parts);
         return Tr.T($"Чек {reference} отправлен, но: {list}.", $"Чек {reference} жөнөтүлдү, бирок: {list}.", $"Receipt {reference} was sent, but: {list}.", $"Fiş {reference} gönderildi, ancak: {list}.", $"Chek {reference} yuborildi, lekin: {list}.");

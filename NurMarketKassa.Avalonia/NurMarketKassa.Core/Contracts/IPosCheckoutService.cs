@@ -61,6 +61,9 @@ public sealed class PosCheckoutRequest
     public string? ClientObjectId { get; init; }
     /// <summary>2026-11-14: владелец/админ подтвердил продажу «в долг» сверх лимита клиента — <c>override_credit_limit: true</c> в pos/checkout/ (после 409 credit_limit_exceeded).</summary>
     public bool OverrideCreditLimit { get; set; }
+    /// <summary>2026-12-23 (решение владельца): после 400 insufficient_stock на оплате владелец/админ подтвердил (кассир — PIN владельца) продажу в минус —
+    /// <c>allow_negative_stock: true</c> в pos/checkout/ только для этой оплаты. Только онлайн (фоновая отправка не применяется).</summary>
+    public bool AllowNegativeStock { get; set; }
     /// <summary>2026-11-01 (К-08, code-review): состояние ожидания ЭТОЙ оплаты для окна «Проводим оплату…» (создаёт окно кассы; сервис оплаты заполняет).</summary>
     public PaymentWaitState? Wait { get; init; }
     /// <summary>2026-12-03 (владелец: «оплата моментальная, отправка в фоне»): чек оформляется локально сразу (атомарная запись с тем же Idempotency-Key),
@@ -148,6 +151,11 @@ public sealed class PosCheckoutResult
     /// <see cref="PosCheckoutRequest.OverrideCreditLimit"/>; ErrorMessage — понятный текст.</summary>
     public bool CreditLimitExceeded { get; init; }
 
+    /// <summary>2026-12-23 (решение владельца): сервер ответил 400 insufficient_stock на ПЕРВУЮ отправку ключа — продажа НЕ создана (проведённая вернулась бы 200-повтором).
+    /// Окно кассы предлагает «Продать по PIN владельца» (<see cref="PosCheckoutRequest.AllowNegativeStock"/>). <see cref="InsufficientStockNote"/> — нехватка для журнала (по-русски).</summary>
+    public bool InsufficientStock { get; init; }
+    public string? InsufficientStockNote { get; init; }
+
     /// <summary>2026-12-03: чек оформлен локально и отправляется на сервер в фоне (это не «офлайн»: сервер жив, ответа просто не ждали). SavedOffline при этом тоже true —
     /// номера и id продажи ещё нет, учёт остатков/долга — как у чека в очереди.</summary>
     public bool SentInBackground { get; init; }
@@ -202,6 +210,13 @@ public sealed class PosCheckoutResult
     public static PosCheckoutResult Failed(string error) =>
         new() { IsSuccess = false, ErrorMessage = error };
 
+    /// <summary>2026-12-21 (страховка от петли отказов при оплате): итог серверной корзины (поле total), с которым не сошёлся итог окна оплаты. Продажа НЕ проведена; повторное окно оплаты
+    /// берёт этот итог и показывает его кассиру (сам чек уже обновлён по данным сервера). null — отказ не из-за суммы.</summary>
+    public double? ServerTotalHint { get; init; }
+
+    public static PosCheckoutResult FailedServerTotal(string error, double serverTotal) =>
+        new() { IsSuccess = false, ErrorMessage = error, ServerTotalHint = serverTotal };
+
     /// <summary>2026-12-17 (ответ Умара 16–17.12): отказ <c>shift_closed</c> несёт <c>data.last_shift</c> — какая смена закрылась, когда и почему. Окно «Открыть смену и провести этот чек»
     /// показывает это кассиру. null — сервер данных не прислал (текст отказа как раньше).</summary>
     public LastShiftInfo? LastShift { get; init; }
@@ -220,6 +235,10 @@ public sealed class PosCheckoutResult
     /// <summary>2026-11-14: отказ сервера 409 credit_limit_exceeded (см. <see cref="CreditLimitExceeded"/>).</summary>
     public static PosCheckoutResult CreditLimitFailure(string error) =>
         new() { IsSuccess = false, ErrorMessage = error, CreditLimitExceeded = true };
+
+    /// <summary>2026-12-23: отказ сервера 400 insufficient_stock на первую отправку ключа (см. <see cref="InsufficientStock"/>).</summary>
+    public static PosCheckoutResult InsufficientStockFailure(string error, string? note) =>
+        new() { IsSuccess = false, ErrorMessage = error, InsufficientStock = true, InsufficientStockNote = note };
 
     /// <summary>2026-10-27: отказ сервера 409 price_changed (заголовок X-NurMarket-Strict-Price).</summary>
     public static PosCheckoutResult PriceChangedFailure(string error, IReadOnlyList<ServerPriceMismatch> changes) =>

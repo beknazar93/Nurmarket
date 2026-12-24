@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Controls;
 using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 
@@ -634,7 +635,7 @@ public sealed partial class MarketplaceStoreView
             // 2026-11-22: у общих карточек модулей этот раздел — «Что делает» (MarketplaceModuleContent), у остальных прежнее «Описание».
             left.Children.Add(DetailSection(item.Id.StartsWith("module:", StringComparison.Ordinal) || item.Id.StartsWith("pack:", StringComparison.Ordinal) || item.Id.StartsWith("func:", StringComparison.Ordinal) // 2026-12-07
                 ? Tr.T("Что делает", "Эмне кылат", "What it does", "Ne yapar", "Nima qiladi")
-                : Tr.T("Описание", "Сүрөттөмө", "Description", "Açıklama", "Tavsif"), BodyText(item.LongDescription)));
+                : Tr.T("Описание", "Сүрөттөмө", "Description", "Açıklama", "Tavsif"), LongDescriptionBlock(item.LongDescription)));
 
         // Экран покупателя со слайдами: живой предпросмотр отдельным блоком под лентой.
         if (item.Id == "customerdisplay" && item.HeroVisual != null && item.Slides.Any(s => MarketplaceMedia.ResolveSlide(item, s) != null))
@@ -837,6 +838,25 @@ public sealed partial class MarketplaceStoreView
         var heading = new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeight.Bold };
         Fg(heading, "BrushText");
         return new StackPanel { Spacing = 10, Children = { heading, content } };
+    }
+
+    /// <summary>2026-12-20 (просьба владельца: «не длинным текстом»): длинное описание — коротким списком пунктов, по предложению в пункте; одно предложение остаётся абзацем.</summary>
+    private Control LongDescriptionBlock(string text)
+    {
+        var sentences = MarketplaceText.SplitSentences(text);
+        if (sentences.Count <= 1)
+            return BodyText(text);
+        // 2026-12-21 (аудит): галочка — только у возможностей; «Без модуля…», «Не отправляет…», «Только…» — отдельным мелким абзацем без галочки
+        var (features, limits) = MarketplaceText.SplitFeaturesAndLimits(sentences);
+        if (limits.Count == 0)
+            return CheckList(features);
+        var stack = new StackPanel { Spacing = 10 };
+        if (features.Count > 0)
+            stack.Children.Add(CheckList(features));
+        var note = new ThemedText("NurFontCaption") { Name = "MarketplaceLimits", Text = string.Join(" ", limits), TextWrapping = TextWrapping.Wrap };
+        Fg(note, "BrushTextSoft");
+        stack.Children.Add(note);
+        return stack;
     }
 
     private TextBlock BodyText(string text)

@@ -357,7 +357,7 @@ public static class OfflineRefundPlanner
                 IsLocal = true,
                 ReceiptNumber = null,
                 Method = (entry.PaymentMethod ?? "").Trim().ToLowerInvariant(),
-                Total = Math.Round((decimal)totals.TotalDue, 2),
+                Total = totals.TotalDueMoney,
                 LinesTotal = Math.Round((decimal)Math.Max(0, totals.Subtotal - totals.LineDiscounts), 2),
                 ClientId = entry.ClientId,
                 ClientName = entry.DebtClientName,
@@ -436,7 +436,7 @@ public static class OfflineRefundPlanner
             var productId = CartDisplayHelper.TryProductId(item);
             if (string.IsNullOrEmpty(productId) || qty <= 0)
                 return 1.0;
-            var tile = CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, productId, StringComparison.OrdinalIgnoreCase));
+            var tile = CatalogCacheService.FindProductById(productId) /* 2026-12-22 (аудит В-6): индекс по id */;
             if (tile == null)
                 return 1.0;
             var inStock = CartDisplayHelper.LineQuantityInStockUnits(item, tile);

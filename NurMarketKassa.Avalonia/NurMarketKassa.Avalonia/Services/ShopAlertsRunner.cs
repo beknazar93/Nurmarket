@@ -82,7 +82,7 @@ public static class ShopAlertsRunner
     {
         try
         {
-            return CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, productId, StringComparison.OrdinalIgnoreCase))?.PurchasePrice ?? 0;
+            return CatalogCacheService.FindProductById(productId) /* 2026-12-22 (аудит В-6): индекс по id */?.PurchasePrice ?? 0;
         }
         catch (InvalidOperationException)
         {
@@ -251,7 +251,7 @@ public static class ShopAlertsRunner
         var data = await AnalyticsReportData.BuildAsync(App.SalesApi, now.Date.AddDays(-28), now.Date.AddDays(-1), includeSeasonality: false, ct: ct).ConfigureAwait(true);
         if (data.ServerFailed)
             return;
-        var typical = ShopAlerts.TypicalDayRevenue(data.ByDay, now);
+        var typical = ShopAlerts.TypicalDayRevenue(data.ByDay.Select(d => (d.Day, (double)d.Revenue)), now); // 2026-12-24: выручка по дням теперь decimal; порог тревоги — double
         var today = await provider("today", ct).ConfigureAwait(true);
         if (today is null)
             return;

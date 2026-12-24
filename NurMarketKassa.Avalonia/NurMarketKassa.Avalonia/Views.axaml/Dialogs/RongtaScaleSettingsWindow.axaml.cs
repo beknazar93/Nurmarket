@@ -207,11 +207,15 @@ public partial class RongtaScaleSettingsWindow : Window
                 ? L("TCP 4001: весы ответили — можно отправлять напрямую", "TCP 4001: тараза жооп берди — түз жөнөтсө болот", "TCP 4001: the scale answered — direct sending works", "TCP 4001: tartı yanıt verdi — doğrudan gönderim olur", "TCP 4001: tarozi javob berdi — to‘g‘ridan-to‘g‘ri yuborish mumkin")
                 : L("TCP 4001: весы не ответили", "TCP 4001: тараза жооп берген жок", "TCP 4001: the scale did not answer", "TCP 4001: tartı yanıt vermedi", "TCP 4001: tarozi javob bermadi"));
 
-            var ok = pingOk || arp is not null || directCheck?.Replied == true;
-            var summary = ok
-                ? L("Устройство по этому адресу в сети. ", "Бул даректеги түзмөк тармакта. ", "A device at this address is on the network. ", "Bu adresteki cihaz ağda. ", "Bu manzildagi qurilma tarmoqda. ")
-                : L("По этому адресу никого нет: проверьте IP на весах, кабель и что весы включены. ", "Бул даректе эч ким жок: таразадагы IP'ни, кабелди жана тараза күйүк экенин текшериңиз. ", "Nobody at this address: check the IP on the scale, the cable and that the scale is on. ", "Bu adreste kimse yok: tartıdaki IP'yi, kabloyu ve tartının açık olduğunu kontrol edin. ", "Bu manzilda hech kim yo‘q: tarozidagi IP, kabel va tarozi yoqilganini tekshiring. ");
-            ShowResult(summary + string.Join(" · ", lines), !ok);
+            // 2026-12-20 (журнал клиента: «связь есть», а товары не уходили — отвечал телефон, MAC случайный): успех — только если ответил порт 4001,
+            // по которому касса пишет товары. ping и ARP сами по себе успехом не считаются.
+            var answered = directCheck?.Replied == true;
+            var ok = answered;
+            var (_, summary) = ScaleLinkDiagnostics.RongtaMessage(ip, DahuaTmProtocol.DefaultPort, pingOk, rtt, answered, directCheck?.Connected == true, arp, ScaleLinkDiagnostics.LastGoodAddress("rongta"),
+                UserPreferences.Instance.RongtaDirectLan); // 2026-12-21: учитывать способ отправки (RLS1000/файл), как в ScaleUi
+            if (ok)
+                ScaleLinkDiagnostics.RememberGoodAddress("rongta", ip);
+            ShowResult(summary + "\n" + string.Join(" · ", lines), !ok);
             PosLogger.Log($"Rongta: проверка связи {ip}: ping={pingOk}, tcp4001={directCheck?.Replied == true}, mac={arp ?? "-"}", "SCALES");
         }
         catch (Exception ex)

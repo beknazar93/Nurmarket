@@ -313,26 +313,27 @@
                 ClipToBounds="True" IsVisible="False" IsHitTestVisible="False">
             <Canvas.Background>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                    <GradientStop Color="#1B1030" Offset="0"/>
-                    <GradientStop Color="#241A45" Offset="1"/>
+                    <!-- 2026-12-24 (аудит кассы №11, п. 3, Д-1): цвета «Жидкого стекла» — ключи App.axaml (GlassAmbient*), а не числа в разметке; вид тот же. -->
+                    <GradientStop Color="{StaticResource GlassAmbientFrom}" Offset="0"/>
+                    <GradientStop Color="{StaticResource GlassAmbientTo}" Offset="1"/>
                 </LinearGradientBrush>
             </Canvas.Background>
-            <Ellipse Canvas.Left="-140" Canvas.Top="-120" Width="520" Height="520" Fill="#8A3B82F6">
+            <Ellipse Canvas.Left="-140" Canvas.Top="-120" Width="520" Height="520" Fill="{StaticResource BrushGlassBlob1}">
                 <Ellipse.Effect>
                     <BlurEffect Radius="90"/>
                 </Ellipse.Effect>
             </Ellipse>
-            <Ellipse Canvas.Right="-160" Canvas.Top="-80" Width="460" Height="460" Fill="#8AA855F7">
+            <Ellipse Canvas.Right="-160" Canvas.Top="-80" Width="460" Height="460" Fill="{StaticResource BrushGlassBlob2}">
                 <Ellipse.Effect>
                     <BlurEffect Radius="90"/>
                 </Ellipse.Effect>
             </Ellipse>
-            <Ellipse Canvas.Left="200" Canvas.Bottom="-180" Width="560" Height="560" Fill="#80EC4899">
+            <Ellipse Canvas.Left="200" Canvas.Bottom="-180" Width="560" Height="560" Fill="{StaticResource BrushGlassBlob3}">
                 <Ellipse.Effect>
                     <BlurEffect Radius="100"/>
                 </Ellipse.Effect>
             </Ellipse>
-            <Ellipse Canvas.Right="80" Canvas.Bottom="-140" Width="420" Height="420" Fill="#7022D3EE">
+            <Ellipse Canvas.Right="80" Canvas.Bottom="-140" Width="420" Height="420" Fill="{StaticResource BrushGlassBlob4}">
                 <Ellipse.Effect>
                     <BlurEffect Radius="90"/>
                 </Ellipse.Effect>
@@ -389,6 +390,24 @@
                 </Button>
             </Grid>
         </Border>
+        <!-- 2026-12-24 (аудит кассы №11, п. 3, Д-3/У-2): «Вход истекает через N ч» — заметная плашка с кнопкой «Войти заново» (раньше — серая надпись 12 в шапке:
+             после срока касса уходит в автономный режим, а сигнал легко пропустить). Кнопка спрашивает подтверждение (RefreshExpiryPrompt), чек и корзины сохраняются. -->
+        <Border x:Name="LoginExpiryBar" DockPanel.Dock="Bottom" Padding="12,5"
+                Background="{DynamicResource BrushWarningSoft}"
+                BorderBrush="{DynamicResource BrushWarning}"
+                BorderThickness="0,0,0,1"
+                IsVisible="{Binding Toolbar.Status.HasLoginExpiry}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" x:Name="LoginExpiryBarText"
+                           Text="{Binding Toolbar.Status.LoginExpiryText}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
+                           Foreground="{DynamicResource BrushWarning}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" x:Name="LoginExpiryReloginButton" Classes="main-ghost" Margin="12,0,0,0" Padding="10,3"
+                        FontSize="{DynamicResource NurFontMicro}" FontWeight="SemiBold" VerticalAlignment="Center"
+                        Content="{Binding Toolbar.Status.LoginExpirySignInText}"
+                        AutomationProperties.Name="{Binding Toolbar.Status.LoginExpirySignInText}"
+                        Click="LoginExpiryRelogin_Click"/>
+            </Grid>
+        </Border>
         <Border DockPanel.Dock="Bottom" Padding="12,5" Classes="shift-age-bar"
                 Classes.shiftAgeRed="{Binding Toolbar.Status.IsShiftAgeRed}"
                 BorderThickness="0,0,0,1"
@@ -422,9 +441,9 @@
             </Border.Styles>
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0" Classes="shift-age-text"
-                           Text="{Binding Toolbar.Status.ShiftAgeText}" FontSize="13" FontWeight="SemiBold"
+                           Text="{Binding Toolbar.Status.ShiftAgeText}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                            TextWrapping="Wrap" VerticalAlignment="Center"/>
-                <Button Grid.Column="1" x:Name="ShiftAgeCloseButton" Classes="main-ghost shift-age-btn" Margin="12,0,0,0" Padding="10,3" FontSize="12"
+                <Button Grid.Column="1" x:Name="ShiftAgeCloseButton" Classes="main-ghost shift-age-btn" Margin="12,0,0,0" Padding="10,3" FontSize="{DynamicResource NurFontMicro}"
                         VerticalAlignment="Center" Click="CloseShift_Click"/>
             </Grid>
         </Border>
@@ -458,7 +477,7 @@
                     <!-- 2026-10-04: длинное имя кассы/кассира не выталкивает кнопки шапки за край. -->
                     <TextBlock Classes="header-title"
                                Text="{Binding Toolbar.UserTitle}"
-                               FontSize="15"
+                               FontSize="{DynamicResource NurFontLine}"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushText}"
                                TextTrimming="CharacterEllipsis"
@@ -496,25 +515,22 @@
                                  Fill="{DynamicResource BrushUiStatusWarn}"
                                  IsVisible="{Binding !Toolbar.Status.IsOnline}"/>
                         <TextBlock Text="{Binding Toolbar.Status.StatusLabel}"
-                                   FontSize="12"
+                                   FontSize="{DynamicResource NurFontMicro}"
                                    Foreground="{DynamicResource BrushTextSoft}"/>
-                        <!-- 2026-11-06: «🔑 Вход истекает через N ч — войдите заново» (≤ 24 ч до конца входа) -->
-                        <TextBlock Text="{Binding Toolbar.Status.LoginExpiryText}"
-                                   IsVisible="{Binding Toolbar.Status.HasLoginExpiry}"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource BrushUiStatusWarn}"/>
+                        <!-- 2026-11-06: «🔑 Вход истекает через N ч — войдите заново» (≤ 24 ч до конца входа).
+                             2026-12-24 (аудит кассы №11, п. 3, Д-3): мелкая надпись в шапке заменена плашкой LoginExpiryBar с кнопкой «Войти заново» (над шапкой). -->
                     </StackPanel>
 
                     <!-- 2026-10-30 (приёмка 1.17.65, «Важно» 2): сервер ответил 429 — нейтральная надпись, не красный офлайн. -->
                     <TextBlock Text="{Binding Toolbar.Status.ServerBusyText}"
                                IsVisible="{Binding Toolbar.Status.HasServerBusy}"
-                               FontSize="12"
+                               FontSize="{DynamicResource NurFontMicro}"
                                Foreground="{DynamicResource BrushTextSoft}"
                                VerticalAlignment="Center"/>
 
                     <TextBlock Classes="header-network"
                                Text="{Binding Toolbar.Status.NetworkModeText}"
-                               FontSize="12"
+                               FontSize="{DynamicResource NurFontMicro}"
                                Foreground="{DynamicResource BrushTextSoft}"
                                TextWrapping="Wrap"
                                MaxLines="2"
@@ -530,7 +546,7 @@
                             PointerPressed="OnQueueBadge_PointerPressed"
                             IsVisible="{Binding Toolbar.Status.HasQueuedItems}">
                         <TextBlock Text="{Binding Toolbar.Status.QueueText}"
-                                   FontSize="12"
+                                   FontSize="{DynamicResource NurFontMicro}"
                                    FontWeight="Bold"
                                    Foreground="{DynamicResource BrushOnWarning}"/>
                     </Border>
@@ -544,7 +560,7 @@
                             PointerPressed="OnQueueBadge_PointerPressed"
                             IsVisible="{Binding Toolbar.Status.HasFailedItems}">
                         <TextBlock Text="{Binding Toolbar.Status.FailedText}"
-                                   FontSize="12"
+                                   FontSize="{DynamicResource NurFontMicro}"
                                    FontWeight="Bold"
                                    Foreground="White"/>
                     </Border>
@@ -559,7 +575,7 @@
                             PointerPressed="OnSubscriptionBadge_PointerPressed"
                             IsVisible="{Binding Toolbar.Status.HasSubscriptionCountdown}">
                         <TextBlock Text="{Binding Toolbar.Status.SubscriptionCountdownText}"
-                                   FontSize="12"
+                                   FontSize="{DynamicResource NurFontMicro}"
                                    FontWeight="Bold"
                                    Foreground="White"/>
                     </Border>
@@ -575,10 +591,10 @@
                             IsVisible="{Binding Toolbar.HasUpdateAvailable}"
                             Command="{Binding Toolbar.OpenUpdateCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Classes="mdl2" Text="&#xE895;" FontSize="13" VerticalAlignment="Center"
+                            <TextBlock Classes="mdl2" Text="&#xE895;" FontSize="{DynamicResource NurFontSmall}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource BrushWarning}"/>
                             <TextBlock Text="{Binding Toolbar.UpdateNoticeText}" VerticalAlignment="Center"
-                                       FontSize="12" FontWeight="SemiBold"
+                                       FontSize="{DynamicResource NurFontMicro}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushWarning}"/>
                         </StackPanel>
                     </Button>
@@ -594,7 +610,7 @@
                     <!-- 2026-12-07: «Касса: N сом» (функция «Сумма кассы наверху»); текст ставит MainWindow.UpdateHeaderCash. -->
                     <Panel Classes="header-balance" Margin="0,0,6,0" VerticalAlignment="Center">
                         <TextBlock x:Name="HeaderCashText"
-                                   FontSize="13"
+                                   FontSize="{DynamicResource NurFontSmall}"
                                    FontWeight="Bold"
                                    TextWrapping="NoWrap"
                                    Foreground="{DynamicResource BrushMoney}"/>
@@ -632,7 +648,7 @@
                                           Header="{Binding Toolbar.ThemeTooltip}"
                                           Click="ToggleTheme_Click">
                                     <MenuItem.Icon>
-                                        <TextBlock Classes="mdl2" Text="{Binding Toolbar.ThemeGlyph}" FontSize="17"/>
+                                        <TextBlock Classes="mdl2" Text="{Binding Toolbar.ThemeGlyph}" FontSize="{DynamicResource NurFontSubtitle}"/>
                                     </MenuItem.Icon>
                                 </MenuItem>
                                 <MenuItem Classes="header-menu-item"
@@ -742,7 +758,7 @@
                 </Style>
             </Border.Styles>
             <TextBlock Text="{Binding Toolbar.Status.OutageToastText}"
-                       FontSize="13"
+                       FontSize="{DynamicResource NurFontSmall}"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushText}"
                        TextWrapping="Wrap"/>
@@ -821,7 +837,7 @@
                                     Padding="6,1"
                                     VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Basket.Lines.Count}"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource NurFontMicro}"
                                            FontWeight="Bold"
                                            Foreground="White"
                                            HorizontalAlignment="Center"/>
@@ -832,14 +848,16 @@
                             Grid.Column="4"
                             Classes="main-primary"
                             Focusable="False"
-                            MinHeight="44"
+                            MinHeight="{DynamicResource NurHeightPayPhone}"
                             Padding="14,2"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"
                             Command="{Binding Basket.PayCommand}">
                         <StackPanel Spacing="0">
-                            <TextBlock Text="{Binding Basket.PayButtonText}" FontSize="12" HorizontalAlignment="Center"/>
-                            <TextBlock Text="{Binding Basket.TotalDisplay}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <!-- 2026-12-24 (аудит кассы №11, п. 3, Д-1/Д-2): главная кнопка телефона крупнее (было 44 / 12 / 15) и растёт с сенсорной темой — ключи NurHeightPayPhone,
+                                 NurFontPayPhoneLabel, NurFontPayPhoneAmount (App.axaml, тема пересчитывает в AccentThemeService). -->
+                            <TextBlock Text="{Binding Basket.PayButtonText}" FontSize="{DynamicResource NurFontPayPhoneLabel}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Basket.TotalDisplay}" FontSize="{DynamicResource NurFontPayPhoneAmount}" FontWeight="Bold" HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -875,7 +893,7 @@
                Grid.RowSpan="2"
                ZIndex="200"
                IsVisible="{Binding IsSideMenuOpen}">
-            <Border Background="#66000000"
+            <Border Background="{StaticResource BrushMenuScrim}"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
                     PointerPressed="OnSideMenuBackdropPressed"/>

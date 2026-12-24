@@ -20,5 +20,13 @@ public sealed class ThemedText : TextBlock
     public static string TokenFor(double size) =>
         size <= 13.25 ? "NurFontCaption" : size <= 15.25 ? "NurFontBody" : size <= 17.5 ? "NurFontSubtitle" : size <= 22 ? "NurFontTitle" : "NurFontDisplay";
 
+    /// <summary>2026-12-24 (аудит кассы №9, Д-1): то же для уже созданного элемента (TextBlock, Button, TextBox…) — размер шрифта привязкой к токену шкалы темы.
+    /// Возвращает тот же элемент, чтобы писать в инициализаторе: <c>ThemedText.Font(new Button { … }, "NurFontTitle")</c>.</summary>
+    public static T Font<T>(T control, string fontKey) where T : Control
+    {
+        control.Bind(Avalonia.Controls.Documents.TextElement.FontSizeProperty, control.GetResourceObservable(fontKey, v => v is double d ? d : 14d));
+        return control;
+    }
+
     protected override Type StyleKeyOverride => typeof(TextBlock);
 }

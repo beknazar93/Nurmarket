@@ -84,6 +84,7 @@ public sealed partial class BarcodePrintView : UserControl
     private bool _embedded;
     private bool _busy;
     private readonly TextBox _search;
+    private readonly Button _searchClear; // 2026-12-21: «✕» очистки поиска
     private readonly Dictionary<BarcodeFilter, Button> _filterButtons = new();
     private readonly ComboBox _categoryCombo;
     private readonly Border _settingsCard;
@@ -409,8 +410,32 @@ public sealed partial class BarcodePrintView : UserControl
             InnerLeftContent = Icon("magnify", 16, 10, 0, 4, 0),
         };
         Avalonia.Automation.AutomationProperties.SetName(_search, (string)_search.Watermark!);
-        _search.InnerRightContent = new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_search, size: 36); // 2026-12-13: камера — в поле поиска/скана (код + Enter)
-        _search.TextChanged += (_, _) => { if (_restoring || _scanClearing) return; _searchTimer.Stop(); _searchTimer.Start(); };
+        // 2026-12-21 (отзыв клиента): в поле поиска нет «×» очистки. Кнопка видна только при непустом тексте; нажатие стирает текст,
+        // сразу применяет фильтр и оставляет фокус в поле. Камера (2026-12-13) остаётся справа от «×».
+        var clearText = T("Очистить поиск", "Издөөнү тазалоо", "Clear search", "Aramayı temizle", "Qidiruvni tozalash");
+        _searchClear = new Button
+        {
+            Content = new TextBlock { Text = "✕", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            Width = 36, Height = 36, MinHeight = 36, Padding = new Thickness(0), Margin = new Thickness(0, 0, 2, 0),
+            VerticalAlignment = VerticalAlignment.Center, Focusable = false, IsVisible = false,
+        };
+        _searchClear.Classes.Add("SecondaryButton");
+        ToolTip.SetTip(_searchClear, clearText);
+        Avalonia.Automation.AutomationProperties.SetName(_searchClear, clearText);
+        Avalonia.Automation.AutomationProperties.SetAutomationId(_searchClear, "barcode-search-clear");
+        _searchClear.Click += (_, _) =>
+        {
+            _search.Text = "";
+            _searchTimer.Stop();
+            ApplyFilter();
+            _search.Focus();
+        };
+        _search.InnerRightContent = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children = { _searchClear, new NurMarketKassa.AvaloniaHost.Controls.CameraScanButton(_search, size: 36) }, // 2026-12-13: камера — в поле поиска/скана (код + Enter)
+        };
+        _search.TextChanged += (_, _) => { _searchClear.IsVisible = !string.IsNullOrEmpty(_search.Text); if (_restoring || _scanClearing) return; _searchTimer.Stop(); _searchTimer.Start(); };
         _search.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter)

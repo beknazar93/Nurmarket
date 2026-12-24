@@ -721,7 +721,7 @@ public static class BarChartRenderer
         const double labelWidth = 170;
         // 2026-10-21 (пакет 2, п. 86): поле под подписями 130 → 150, как в RenderPareto.
         const double height = 380;
-        const double topPad = 14, bottomPad = 150, leftPad = 74, rightPad = 52;
+        const double topPad = 14, bottomPad = 150, rightPad = 52;
         const double barWidth = 13, innerGap = 2, groupGap = 18;
         var groupWidth = barWidth * 3 + innerGap * 2;
         var step = groupWidth + groupGap;
@@ -730,6 +730,9 @@ public static class BarChartRenderer
 
         var maxValue = items.Max(i => i.Value);
         if (maxValue <= 0) maxValue = 1;
+        // 2026-12-24 (проверка малых экранов с большими суммами, аудит владельца №10, п. 10): поле подписей оси — по длине самой длинной подписи
+        // («7 336 296 326» не помещалось в 66 px и обрезалось); обычные суммы — прежние 74 px
+        var leftPad = Math.Max(74, 8 + 7.0 * maxValue.ToString("N0", CultureInfo.CurrentCulture).Length);
 
         var canvas = new Canvas { Width = leftPad + plotWidth + Math.Max(rightPad, labelWidth * 0.67 - groupWidth / 2 - groupGap / 2 + 8), Height = height };
         var gridBrush = new SolidColorBrush(Color.Parse("#94A3B8"), 0.35);

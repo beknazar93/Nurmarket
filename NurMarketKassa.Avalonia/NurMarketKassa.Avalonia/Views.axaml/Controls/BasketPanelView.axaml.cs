@@ -50,8 +50,16 @@ public partial class BasketPanelView : UserControl
         // 2026-12-10 (аудит Android, п. 2.3): на терминале 1366×768 / FHD «Быстрые товары» в пустом чеке уходили под строку ввода — большой значок и подсказка «Отсканируйте товар»
         // съедали место. Пока места мало, остаются заголовок и быстрые товары (значок и подсказка скрываются; запас на границе — чтобы не мигало).
         // 2026-12-11 (повтор аудита Android 11.12, п. 2): на Android-терминале при ширине чека ≥ 480 строки — в одну линию (стили «.shortscreen ListBox.cart-list.oneline …» в BasketPanelView.axaml).
-        if (DeviceForm.AndroidLayout)
-            CartLinesList.SizeChanged += (_, e) => CartLinesList.Classes.Set("oneline", e.NewSize.Width >= 480);
+        // 2026-12-23 (аудит №4 кассы, п. 8, А-1): и в Windows — на низком экране (класс окна «shortscreen», 1024×600) было видно 3,5 строки чека. Стили «.oneline» действуют
+        // только вместе с «.shortscreen», поэтому обычная высота не меняется. Полное название — по нажатию на строку (выбранная строка показывает название в две строки).
+        // Порог 480 и в Windows: на 1024×600 чек шириной ~470 — в одну линию от названия оставалось ~8 букв («#14. Стир…»), проверено снимком; там — «compactrow» (ниже).
+        // 2026-12-23 (аудит №5 кассы, А-1): а уже 480 (Windows 1024×600) — класс «compactrow»: невыбранная строка в одну линию «название · 2× · сумма» без кнопок,
+        // выбранная — прежние две линии с кнопками. Стили «.compactrow» тоже действуют только с «.shortscreen» (порог по высоте окна), на 1366×768 ничего не меняется.
+        CartLinesList.SizeChanged += (_, e) =>
+        {
+            CartLinesList.Classes.Set("oneline", e.NewSize.Width >= 480);
+            CartLinesList.Classes.Set("compactrow", e.NewSize.Width < 480 && !DeviceForm.AndroidLayout);
+        };
         if (DeviceForm.AndroidLayout)
             EmptyCartScroll.SizeChanged += (_, e) =>
             {

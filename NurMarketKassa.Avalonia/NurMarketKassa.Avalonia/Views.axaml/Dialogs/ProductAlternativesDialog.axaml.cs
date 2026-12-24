@@ -26,10 +26,13 @@ public partial class ProductAlternativesDialog : Window
         AlternativesList.ItemsSource = alternatives.Select(a => new AlternativeItem(
             a.Product, a.Product.Title, a.Product.PriceLine,
             (string.IsNullOrWhiteSpace(a.Reason) ? "" : a.Reason + " · ")
-            + Tr.T($"в наличии {a.Product.Quantity:0.###}", $"бар {a.Product.Quantity:0.###}", $"in stock {a.Product.Quantity:0.###}",
-                $"stokta {a.Product.Quantity:0.###}", $"mavjud {a.Product.Quantity:0.###}"))).ToList();
+            // 2026-12-21 (баг «5.75 шт»): остаток «поштучно из упаковки» — «5 уп. + 3 шт» (PackStockText), остальные — число как раньше
+            + Tr.T($"в наличии {StockNumber(a.Product)}", $"бар {StockNumber(a.Product)}", $"in stock {StockNumber(a.Product)}",
+                $"stokta {StockNumber(a.Product)}", $"mavjud {StockNumber(a.Product)}"))).ToList();
         EmptyText.IsVisible = alternatives.Count == 0;
     }
+
+    private static string StockNumber(CatalogProductTileVm p) => PackStockText.TryFormat(p.Quantity, p.PieceOption) ?? p.Quantity.ToString("0.###");
 
     public static async System.Threading.Tasks.Task<CatalogProductTileVm?> ShowAsync(
         Window owner, IReadOnlyList<(CatalogProductTileVm Product, string Reason)> alternatives)

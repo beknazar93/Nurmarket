@@ -58,6 +58,10 @@ public sealed class WaveB1207UiTests : IDisposable
     public async Task Finance1024x640_OfflineBlock_HasNoScrollBar(UiTheme theme, AppLanguage lang)
     {
         await TestHost.WarmAsync();
+        UiFake.Reset(); // 2026-12-21: заглушки «Финансов» от соседних тестов сняты — сервер отвечает сбоем, иначе вместо блока «Сервер недоступен» грузятся данные
+        // 2026-12-23: соседние тесты (DebtRepaidCaptionUiTests, ReceiptHistoryPeriodTests) пишут в общую тестовую базу продажи «сейчас» — с ними «Финансы»
+        // без связи честно показывают данные кассы, и блока нет. Сегодняшние продажи тестовой базы убираем.
+        NurMarketKassa.Services.SoldLineItemsStore.RemoveSales(NurMarketKassa.Services.SoldLineItemsStore.KnownSaleIdsBetween(DateTime.Today.ToUniversalTime(), DateTime.Today.AddDays(1).ToUniversalTime()));
         UiShot.ResetPersistedStateForSnapshots();
         UiShot.Setup(theme, lang);
         var window = ScreenCatalog.Get("finance").Create();

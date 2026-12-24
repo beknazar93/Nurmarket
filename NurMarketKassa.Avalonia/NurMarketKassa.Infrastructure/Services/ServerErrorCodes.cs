@@ -407,10 +407,146 @@ public static class ServerErrorCodes
         return main + tail;
     }
 
+    /// <summary>2026-12-22 (ответ бэкенда #0012a): pos/checkout/ при выключенной продаже в минус и нехватке — 400 <c>insufficient_stock</c>, errors[] с available / requested.</summary>
+    public const string InsufficientStock = "insufficient_stock";
+
+    /// <summary>2026-12-22 (#0012a): понятный кассиру текст 400 insufficient_stock (раньше — слово сервера как есть): какой товар, сколько есть и сколько нужно (из errors[], если пришли). null — не эта ошибка.</summary>
+    /// <param name="settingsHint">2026-12-23 (аудит №5 кассы, У-1): совет «включите в настройках» — только владельцу/администратору (кассиру настройка недоступна);
+    /// в окне PIN (false) совета нет вовсе — там сразу предложение ввести PIN.</param>
+    public static string? InsufficientStockText(Exception? ex, bool settingsHint = true)
+    {
+        if (!Is(ex, InsufficientStock) || ex is not ApiException { Payload: { } payload })
+            return null;
+        var parts = new List<string>();
+        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array)
+            foreach (var e in errors.EnumerateArray().Take(3))
+            {
+                var name = Text(e, "product_name") ?? Text(e, "name") ?? Text(e, "title");
+                var available = DataNumber(e, "available");
+                var requested = DataNumber(e, "requested");
+                if (name is null && available is null && requested is null)
+                    continue;
+                var who = name is { Length: > 0 } ? $"«{name.Trim()}»" : Tr.T("товар", "товар", "item", "ürün", "mahsulot");
+                parts.Add(available is null && requested is null ? who
+                    : who + Tr.T($" (есть {Qty(available)}, нужно {Qty(requested)})", $" (бар {Qty(available)}, керек {Qty(requested)})", $" (available {Qty(available)}, needed {Qty(requested)})",
+                        $" (mevcut {Qty(available)}, gereken {Qty(requested)})", $" (bor {Qty(available)}, kerak {Qty(requested)})"));
+            }
+        var list = parts.Count > 0 ? ": " + string.Join("; ", parts) : "";
+        if (!settingsHint)
+            return Tr.T($"Продажа не проведена: на складе не хватает товара{list}.", $"Сатуу өткөрүлгөн жок: кампада товар жетишсиз{list}.",
+                $"The sale was not recorded: not enough stock{list}.", $"Satış kaydedilmedi: depoda yeterli ürün yok{list}.", $"Savdo o'tkazilmadi: omborda mahsulot yetarli emas{list}.");
+        if (!EmployeeAccessGate.CurrentUserIsOwnerOrAdmin())
+            return Tr.T($"Продажа не проведена: на складе не хватает товара{list}. Пополните склад или позовите владельца или администратора. Товары в чеке сохранены.",
+                $"Сатуу өткөрүлгөн жок: кампада товар жетишсиз{list}. Кампаны толуктаңыз же ээсин же администраторду чакырыңыз. Чектеги товарлар сакталды.",
+                $"The sale was not recorded: not enough stock{list}. Restock or call the owner or an administrator. The items in the receipt are kept.",
+                $"Satış kaydedilmedi: depoda yeterli ürün yok{list}. Stoğu tamamlayın veya sahibi ya da yöneticiyi çağırın. Fişteki ürünler korunuyor.",
+                $"Savdo o'tkazilmadi: omborda mahsulot yetarli emas{list}. Omborni to'ldiring yoki egasini yoki administratorni chaqiring. Chekdagi mahsulotlar saqlangan.");
+        return Tr.T($"Продажа не проведена: на складе не хватает товара{list}. Пополните склад или включите в настройках «Продавать товар без остатка (в минус)». Товары в чеке сохранены.",
+            $"Сатуу өткөрүлгөн жок: кампада товар жетишсиз{list}. Кампаны толуктаңыз же жөндөөлөрдөн «Калдыксыз товарды сатуу (минуска)» күйгүзүңүз. Чектеги товарлар сакталды.",
+            $"The sale was not recorded: not enough stock{list}. Restock or turn on “Sell products without stock (into negative)” in the settings. The items in the receipt are kept.",
+            $"Satış kaydedilmedi: depoda yeterli ürün yok{list}. Stoğu tamamlayın veya ayarlarda «Stoksuz ürün sat (eksiye)» seçeneğini açın. Fişteki ürünler korunuyor.",
+            $"Savdo o'tkazilmadi: omborda mahsulot yetarli emas{list}. Omborni to'ldiring yoki sozlamalarda «Qoldiqsiz mahsulotni sotish (minusga)»ni yoqing. Chekdagi mahsulotlar saqlangan.");
+    }
+
+    /// <summary>2026-12-23 (ответ бэкенда #0019a): запрет продажи просроченной партии (политика block).</summary>
+    public const string ExpiredBatch = "expired_batch";
+
+    /// <summary>2026-12-23 (#0019a): запрет продажи чужого резерва (политика block).</summary>
+    public const string ReservedStock = "reserved_stock";
+
+    /// <summary>2026-12-23 (аудит №5 кассы, п. 5): все коды отказа — верхний <c>code</c>/<c>error</c> и <c>code</c>/<c>reason</c> каждой записи <c>errors[]</c> (в нижнем регистре).</summary>
+    public static HashSet<string> AllCodes(Exception? ex)
+    {
+        var codes = new HashSet<string>(StringComparer.Ordinal);
+        if (ex is not ApiException { Payload: { ValueKind: JsonValueKind.Object } payload })
+            return codes;
+        if (Code(payload) is { } top)
+            codes.Add(top);
+        if (payload.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array)
+            foreach (var e in errors.EnumerateArray())
+                foreach (var name in new[] { "code", "reason" })
+                    if (Text(e, name) is { Length: > 0 } c)
+                        codes.Add(c.Trim().ToLowerInvariant());
+        return codes;
+    }
+
+    /// <summary>2026-12-23 (аудит №5 кассы, п. 5): в одном отказе сервер прислал нехватку ВМЕСТЕ с запретом просрочки или резерва. allow_negative_stock снимает все три запрета
+    /// (#0019a), поэтому «Продать по PIN» такому чеку не предлагается — честный список товаров (<see cref="MixedStockRefusalText"/>).</summary>
+    public static bool IsMixedStockRefusal(Exception? ex) => IsMixedStockRefusal(AllCodes(ex));
+
+    private static bool IsMixedStockRefusal(ICollection<string> codes) =>
+        codes.Contains(InsufficientStock) && (codes.Contains(ExpiredBatch) || codes.Contains(ReservedStock));
+
+    /// <summary>2026-12-23 (аудит №6 кассы, Н-2): сохранённые коды отказа — чистая нехватка (insufficient_stock без expired_batch/reserved_stock). Только тогда чеку из очереди
+    /// предлагается «Провести в минус по PIN»: allow_negative_stock снял бы и запрет просрочки и резерва (#0019a). Нет кодов (старая запись) — false.</summary>
+    public static bool IsPureShortage(IReadOnlyCollection<string>? codes) =>
+        codes is { Count: > 0 } && codes.Contains(InsufficientStock) && !codes.Contains(ExpiredBatch) && !codes.Contains(ReservedStock);
+
+    /// <summary>2026-12-23 (аудит №6, Н-2): в сохранённых кодах есть отказ по остатку (нехватка, просрочка или резерв).</summary>
+    public static bool HasStockCode(IReadOnlyCollection<string>? codes) =>
+        codes is { Count: > 0 } && (codes.Contains(InsufficientStock) || codes.Contains(ExpiredBatch) || codes.Contains(ReservedStock));
+
+    /// <summary>2026-12-23 (п. 5): текст смешанного отказа — по каждому товару причина: не хватает / просроченная партия / в резерве.</summary>
+    public static string MixedStockRefusalText(Exception? ex)
+    {
+        var parts = new List<string>();
+        if (ex is ApiException { Payload: { ValueKind: JsonValueKind.Object } payload } && payload.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array)
+            foreach (var e in errors.EnumerateArray().Take(8))
+            {
+                var name = Text(e, "product_name") ?? Text(e, "name") ?? Text(e, "title");
+                var who = name is { Length: > 0 } ? $"«{name.Trim()}»" : Tr.T("товар", "товар", "item", "ürün", "mahsulot");
+                var code = (Text(e, "code") ?? Text(e, "reason") ?? "").Trim().ToLowerInvariant();
+                var why = code switch
+                {
+                    ExpiredBatch => Tr.T("просроченная партия", "мөөнөтү өткөн партия", "expired batch", "son kullanma tarihi geçmiş parti", "muddati o'tgan partiya"),
+                    ReservedStock => Tr.T("товар в резерве", "товар резервде", "reserved", "rezerve edilmiş", "zaxirada"),
+                    InsufficientStock => Tr.T($"не хватает (есть {Qty(DataNumber(e, "available"))}, нужно {Qty(DataNumber(e, "requested"))})",
+                        $"жетишпейт (бар {Qty(DataNumber(e, "available"))}, керек {Qty(DataNumber(e, "requested"))})",
+                        $"not enough (available {Qty(DataNumber(e, "available"))}, needed {Qty(DataNumber(e, "requested"))})",
+                        $"yetersiz (mevcut {Qty(DataNumber(e, "available"))}, gereken {Qty(DataNumber(e, "requested"))})",
+                        $"yetishmaydi (bor {Qty(DataNumber(e, "available"))}, kerak {Qty(DataNumber(e, "requested"))})"),
+                    _ => Tr.T("не пропущен сервером", "сервер өткөргөн жок", "refused by the server", "sunucu kabul etmedi", "server o'tkazmadi"),
+                };
+                parts.Add($"• {who} — {why}");
+            }
+        var list = parts.Count > 0 ? "\n" + string.Join("\n", parts) + "\n" : " ";
+        return Tr.T($"Продажа не проведена. Сервер не пропустил товары:{list}Продать в минус по PIN нельзя: в чеке есть просроченная партия или товар в резерве. Уберите эти товары из чека или замените их. Товары в чеке сохранены.",
+            $"Сатуу өткөрүлгөн жок. Сервер товарларды өткөргөн жок:{list}PIN менен минуска сатууга болбойт: чекте мөөнөтү өткөн партия же резервдеги товар бар. Бул товарларды чектен алып салыңыз же алмаштырыңыз. Чектеги товарлар сакталды.",
+            $"The sale was not recorded. The server refused these items:{list}Selling into negative with a PIN is not possible: the receipt has an expired batch or a reserved item. Remove or replace these items. The items in the receipt are kept.",
+            $"Satış kaydedilmedi. Sunucu şu ürünleri kabul etmedi:{list}PIN ile eksiye satış yapılamaz: fişte son kullanma tarihi geçmiş parti veya rezerve ürün var. Bu ürünleri fişten çıkarın veya değiştirin. Fişteki ürünler korunuyor.",
+            $"Savdo o'tkazilmadi. Server mahsulotlarni o'tkazmadi:{list}PIN bilan minusga sotib bo'lmaydi: chekda muddati o'tgan partiya yoki zaxiradagi mahsulot bor. Bu mahsulotlarni chekdan olib tashlang yoki almashtiring. Chekdagi mahsulotlar saqlangan.");
+    }
+
+    /// <summary>2026-12-23 (аудит №5 кассы, п. 3): нехватка на старом пути (серверная корзина), а продажа в минус уже подтверждена — старый путь allow_negative_stock не передаёт.</summary>
+    public static string NegativeStockNotOnLegacyPathText() => Tr.T(
+        "Продажа не проведена: этот чек нельзя продать в минус (туша, смена без связи с сервером или особые строки чека). Уберите из чека товар, которого не хватает, или продайте его без выбора туши. Товары в чеке сохранены.",
+        "Сатуу өткөрүлгөн жок: бул чекти минуска сатууга болбойт (туша, сервер менен байланышы жок смена же чектин өзгөчө саптары). Жетишпеген товарды чектен алып салыңыз же аны тушаны тандабай сатыңыз. Чектеги товарлар сакталды.",
+        "The sale was not recorded: this receipt cannot be sold into negative stock (a carcass, a shift without a server link, or special receipt lines). Remove the item that is short or sell it without choosing a carcass. The items in the receipt are kept.",
+        "Satış kaydedilmedi: bu fiş eksi stokla satılamaz (karkas, sunucu bağlantısı olmayan vardiya veya özel fiş satırları). Eksik ürünü fişten çıkarın veya karkas seçmeden satın. Fişteki ürünler korunuyor.",
+        "Savdo o'tkazilmadi: bu chekni minusga sotib bo'lmaydi (tana go'sht, server bilan aloqasiz smena yoki chekning maxsus qatorlari). Yetishmayotgan mahsulotni chekdan olib tashlang yoki uni tana tanlamasdan soting. Chekdagi mahsulotlar saqlangan.");
+
+    /// <summary>2026-12-23 (решение владельца, «Продать по PIN владельца»): нехватка из errors[] 400 insufficient_stock для журнала — по-русски, как остальные записи журнала:
+    /// «Товар (есть 1, нужно 3); …». null — не эта ошибка; пустая строка — сервер не прислал список.</summary>
+    public static string? InsufficientStockJournal(Exception? ex)
+    {
+        if (!Is(ex, InsufficientStock))
+            return null;
+        if (ex is not ApiException { Payload: { ValueKind: JsonValueKind.Object } payload } || !payload.TryGetProperty("errors", out var errors) || errors.ValueKind != JsonValueKind.Array)
+            return "";
+        var parts = new List<string>();
+        foreach (var e in errors.EnumerateArray().Take(20))
+        {
+            var name = Text(e, "product_name") ?? Text(e, "name") ?? Text(e, "title") ?? Text(e, "product") ?? "товар";
+            parts.Add($"{name.Trim()} (есть {Qty(DataNumber(e, "available"))}, нужно {Qty(DataNumber(e, "requested"))})");
+        }
+        return string.Join("; ", parts);
+    }
+
     /// <summary>Понятный текст по коду ошибки; null — код не известен (показывается слово сервера).</summary>
     public static string? Friendly(Exception? ex) => IsClientOutdated(ex) ? ClientOutdatedText() : BelowCostGuard.IsServerDenial(ex) ? BelowCostGuard.ServerDeniedText(ex, null) : SerialFriendly(ex) ?? HardwareFriendly(ex) ?? Code(ex) switch // 2026-11-13: отказ «ниже закупки» (can_sell_below_cost); ошибки серийных номеров (sn1311); 2026-11-14: строймаркет
     {
         DuplicateLine => DuplicateLineText(),
+        InsufficientStock => InsufficientStockText(ex), // 2026-12-22 (#0012a)
         NegativeStock when ex is ApiException { StatusCode: 409 } => NegativeStockText(),
         HasReturns => HasReturnsText(),
         DebtAlreadyPaid => DebtAlreadyPaidText(),

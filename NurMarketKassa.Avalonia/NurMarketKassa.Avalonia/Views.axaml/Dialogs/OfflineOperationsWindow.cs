@@ -185,12 +185,27 @@ internal sealed class OfflineOperationsWindow : Window
             {
                 var done = priors.SelectMany(p => p.Lines).Where(l => l.Key == line.Key || (l.Key is null && string.Equals(l.Name, line.Name, StringComparison.OrdinalIgnoreCase))).Sum(l => l.Quantity);
                 var left = Math.Max(0, line.Quantity - done);
-                var check = new CheckBox { Content = $"{line.Name} — {Q(line.Quantity)} × {MoneyText.Amount(line.UnitPrice)}", IsEnabled = left > 1e-6, MinWidth = 320 };
-                var qty = new TextBox { Classes = { "digits" }, Text = Q(left), Width = 90, IsEnabled = left > 1e-6, Height = 36 };
+                // 2026-12-23 (аудит №3 кассы, п. 7, У-1): строка — сетка «название (с переносом) | количество | осталось». Раньше горизонтальная панель с флажком MinWidth 320 без переноса:
+                // длинное название уводило поле количества за край окна, частичный возврат было не оформить.
+                var check = new CheckBox
+                {
+                    Content = new TextBlock { Text = $"{line.Name} — {Q(line.Quantity)} × {MoneyText.Amount(line.UnitPrice)}", TextWrapping = TextWrapping.Wrap },
+                    IsEnabled = left > 1e-6,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                var qty = new TextBox { Classes = { "digits" }, Text = Q(left), Width = 90, IsEnabled = left > 1e-6, Height = 36, VerticalAlignment = VerticalAlignment.Center };
                 var hint = Soft(T($"осталось {Q(left)}", $"калды {Q(left)}", $"left {Q(left)}", $"kalan {Q(left)}", $"qoldi {Q(left)}"));
+                hint.VerticalAlignment = VerticalAlignment.Center;
                 check.IsCheckedChanged += (_, _) => RecalcReturn();
                 qty.TextChanged += (_, _) => RecalcReturn();
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { check, qty, hint } };
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") }; // ColumnSpacing в Avalonia 11.2 нет — промежутки отступами
+                qty.Margin = new Thickness(8, 0, 0, 0);
+                hint.Margin = new Thickness(8, 0, 0, 0);
+                Grid.SetColumn(qty, 1);
+                Grid.SetColumn(hint, 2);
+                row.Children.Add(check);
+                row.Children.Add(qty);
+                row.Children.Add(hint);
                 _linesPanel.Children.Add(row);
                 _lineRows.Add((line, check, qty));
             }

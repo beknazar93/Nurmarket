@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using NurMarketKassa.Services.Api;
@@ -44,6 +44,9 @@ public sealed partial class SyncService
             // 2026-10-29: «в долг» без связи — только одиночной досылкой (клиент, предоплата, график долга, порядок с оплатами долга по нему).
             if (entry.OfflineDebt)
                 continue;
+            // 2026-12-23 (аудит №7, Д-2): чек «в минус по PIN» — только одиночной досылкой: пакет не несёт X-Confirm-Token отдельного чека.
+            if (entry.AllowNegativeStock && !entry.BatchCheckoutAttempted)
+                continue;
             // Уже уходил одиночной быстрой досылкой — только ей же (тем же ключом), см. TryQuickReplayAsync.
             if (entry.QuickCheckoutAttempted && !entry.BatchCheckoutAttempted)
                 continue;
@@ -66,14 +69,24 @@ public sealed partial class SyncService
                 return (true, skip);
 
             // Отметка ДО запроса и переживает перезапуск: без ясного ответа чек повторяется только пакетом.
-            foreach (var (entry, _) in chunk)
+            // 2026-12-22 (аудит №2, Б-1): отметка — под замком записи и только если чек ещё ждёт (его не очистили без отправки после снимка очереди); иначе в пакет не идёт.
+            var claimed = new List<(OfflineSaleEntry Entry, JsonObject Body)>(chunk.Length);
+            foreach (var (entry, body) in chunk)
             {
-                OfflinePendingSalesStore.Update(entry.Id, e => e.BatchCheckoutAttempted = true);
+                if (!OfflinePendingSalesStore.TryClaimForSend(entry.Id, e => e.BatchCheckoutAttempted = true))
+                {
+                    PosLogger.Log($"OFFLINE batch: чек {entry.Id} больше не ждёт отправки (очищен или проведён) — в пакет не беру.", "OFFLINE");
+                    skip.Add(entry.Id);
+                    continue;
+                }
+                claimed.Add((entry, body));
                 skip.Add(entry.Id);
             }
+            if (claimed.Count == 0)
+                continue;
 
             var items = new JsonArray();
-            foreach (var (entry, body) in chunk)
+            foreach (var (entry, body) in claimed)
                 items.Add(new JsonObject { ["idempotency_key"] = entry.Id, ["body"] = body.DeepClone() });
             var started = DateTime.UtcNow;
             JsonElement response;
@@ -90,7 +103,7 @@ public sealed partial class SyncService
                 // Ответ не дошёл: продажи могли провестись. Чеки ждут следующего прохода — тем же пакетом и ключами.
                 IsOnline = false;
                 ServerOutageMonitor.ReportFailure(ReplayContext, ex, hard: true);
-                PosLogger.Log($"OFFLINE batch: {chunk.Length} чек(ов) — нет ответа ({ex.Message}), повторим пакетом.", "OFFLINE");
+                PosLogger.Log($"OFFLINE batch: {claimed.Count} чек(ов) — нет ответа ({ex.Message}), повторим пакетом.", "OFFLINE");
                 return (true, skip);
             }
             catch (ApiException ex) when (ex.StatusCode is 404 or 405 || (ex.StatusCode is >= 400 and < 500 && !PosCheckoutService.IsQuickTransientStatus(ex.StatusCode) && ex.StatusCode != 408))
@@ -99,7 +112,7 @@ public sealed partial class SyncService
                 // чеки идут обычной досылкой.
                 if (ex.StatusCode is 404 or 405)
                     _batchMissing = true;
-                foreach (var (entry, _) in chunk)
+                foreach (var (entry, _) in claimed)
                 {
                     OfflinePendingSalesStore.Update(entry.Id, e => e.BatchCheckoutAttempted = false);
                     skip.Remove(entry.Id);
@@ -112,7 +125,7 @@ public sealed partial class SyncService
                 // 5xx, 408, 409/429: часть продаж могла провестись (у каждой своя транзакция). Повтор — пакетом.
                 if (ex.StatusCode is 408 or (>= 502 and <= 599))
                     ServerOutageMonitor.ReportFailure(ReplayContext, ex, hard: true);
-                PosLogger.Log($"OFFLINE batch: {chunk.Length} чек(ов) — ошибка {ex.StatusCode} ({ex.Message}), повторим пакетом.", "OFFLINE");
+                PosLogger.Log($"OFFLINE batch: {claimed.Count} чек(ов) — ошибка {ex.StatusCode} ({ex.Message}), повторим пакетом.", "OFFLINE");
                 return (true, skip);
             }
 
@@ -124,7 +137,7 @@ public sealed partial class SyncService
 
             int done = 0, single = 0, later = 0;
             var couponExhaustedRetry = false; // 2026-12-11 (аудит 11.12, п. 4)
-            foreach (var (entry, sentBody) in chunk)
+            foreach (var (entry, sentBody) in claimed)
             {
                 if (!results.TryGetValue(entry.Id, out var result) || !result.TryGetProperty("status", out var st) || !st.TryGetInt32(out var status))
                 {
@@ -147,6 +160,13 @@ public sealed partial class SyncService
                         CheckoutWarnings.HandleReplayResponse(entry.Id, saleId, result, QuickCheckoutBody.LocalTotal(sentBody)); // 2026-11-05: предупреждения сервера (below_cost → «Некорректные чеки»); 2026-12-18: + сверка итога с сервером
                     OfflinePendingSalesStore.MarkSynced(entry.Id, saleId);
                     OfflinePendingSalesStore.RemoveSynced(entry.Id);
+                    if (status == 201)
+                    {
+                        // 2026-12-24 (ответ бэкенда #0022a, п. 7): в пакете остаток после чека — results[].sale.stock (только у первого ответа 201). Чек уже убран из очереди —
+                        // снимок неотправленных сбрасываем, чтобы «сервер минус неотправленные» не вычел его второй раз.
+                        FeedStockGuard.InvalidateSnapshot();
+                        StockSyncService.ApplyCheckoutResponseStock(result);
+                    }
                     Interlocked.Increment(ref _replayedCount);
                     Lan.LanJournal.PublishUploaded(entry.Id, saleId);
                     done++;
@@ -266,7 +286,7 @@ public sealed partial class SyncService
             }
 
             PosLogger.Log(
-                $"OFFLINE batch: {chunk.Length} чек(ов) за {(DateTime.UtcNow - started).TotalMilliseconds:0} мс — проведено {done}, по одному {single}, повтор пакетом {later}.",
+                $"OFFLINE batch: {claimed.Count} чек(ов) за {(DateTime.UtcNow - started).TotalMilliseconds:0} мс — проведено {done}, по одному {single}, повтор пакетом {later}.",
                 "OFFLINE");
             UpdateStatusText();
             RaiseStateChanged();

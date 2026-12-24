@@ -1606,6 +1606,9 @@ public partial class ScalesPluWindow : Window
 
             // Результат по строкам: принятые — ✓, строка, на которой остановились, — ✗, остальные — не отправлены.
             var accepted = result.Ok ? records.Count : result.Acknowledged + result.UnframedReplies;
+            // 2026-12-20: запоминаем адрес, по которому отправка прошла, — «Проверить связь» подскажет его, если адрес в настройках сменился на чужой.
+            if (result.Ok && rongta)
+                ScaleLinkDiagnostics.RememberGoodAddress("rongta", scale.Host);
             MarkTmRowsSent(accepted);
             var rowsById = _allRows.ToDictionary(r => r.Id);
             for (var i = accepted; i < _tmRecordIds.Count; i++)

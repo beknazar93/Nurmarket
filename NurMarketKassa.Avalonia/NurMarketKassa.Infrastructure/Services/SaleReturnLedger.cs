@@ -15,6 +15,22 @@ public sealed class SaleLedgerLine
     public decimal Total { get; set; }
 }
 
+/// <summary>2026-12-22 (аудит Д-1): строка продажи товара «поштучно из упаковки», как её пробила касса. В GET pos/sales/{id}/ у строки нет sale_package / sale_package_id
+/// (ответ бэкенда #0012a), поэтому окно возврата узнаёт по этой записи, штуки строка или целые пачки (возврат 3 шт из пачки 12 = +0,25 пачки, а не +3).</summary>
+public sealed class SaleLedgerPackLine
+{
+    public string ProductId { get; set; } = "";
+    /// <summary>true — штуки из упаковки (sale_package_id или метка piece_sale); false — целые пачки того же товара.</summary>
+    public bool Piece { get; set; }
+    /// <summary>id упаковки штук (может быть пустым у штук без id).</summary>
+    public string? PackageId { get; set; }
+    /// <summary>Штук в упаковке на момент продажи (0 — неизвестно).</summary>
+    public double PerPack { get; set; }
+    /// <summary>Цена за единицу строки (штуки или пачки).</summary>
+    public decimal UnitPrice { get; set; }
+    public double Quantity { get; set; }
+}
+
 /// <summary>2026-10-20: один возврат по чеку, как его посчитала касса (сколько стоили возвращённые товары с долей
 /// скидки на чек и чем их вернули покупателю).</summary>
 public sealed class SaleLedgerRefund
@@ -72,6 +88,8 @@ public sealed class SaleLedgerEntry
     /// <summary>Снимок строк продажи до первого возврата (из окна возврата; у снимка из оплаты — пусто).</summary>
     public List<SaleLedgerLine> Lines { get; set; } = new();
     public List<SaleLedgerRefund> Refunds { get; set; } = new();
+    /// <summary>2026-12-22 (аудит Д-1): строки товаров «поштучно из упаковки» из чека этой кассы (штуки и целые пачки) — поле JSON файла, у старых записей пусто.</summary>
+    public List<SaleLedgerPackLine> PackLines { get; set; } = new();
 
     /// <summary>2026-10-20, владелец (долг Д5): срок возврата долга и график рассрочки — для копии чека и «Истории чеков»
     /// (у сервера в продаже этих полей нет). Клиент долга — имя и телефон, как их выбрали в окне оплаты.</summary>
@@ -167,6 +185,18 @@ public static class SaleReturnLedger
             if (entry.LinesTotal <= 0m && linesTotal > 0m)
                 entry.LinesTotal = linesTotal;
             entry.SoldAt ??= soldAt;
+        });
+    }
+
+    /// <summary>2026-12-22 (аудит Д-1): строки «поштучно из упаковки» проданного чека (ReturnLinePack.FromCart) — для возврата; уже записанные не затираются.</summary>
+    public static void RememberPackLines(string? saleId, IReadOnlyList<SaleLedgerPackLine> lines)
+    {
+        if (string.IsNullOrWhiteSpace(saleId) || lines.Count == 0)
+            return;
+        Update(saleId, entry =>
+        {
+            if (entry.PackLines.Count == 0)
+                entry.PackLines = lines.ToList();
         });
     }
 
@@ -343,6 +373,24 @@ public static class SaleReturnLedger
                 .SelectMany(e => e.Refunds.Where(r => r.At >= since && r.Source == SaleLedgerRefund.SourceReturn && !string.IsNullOrWhiteSpace(r.ServerDocId)
                                                       && !r.ServerDocId!.StartsWith("offline:", StringComparison.Ordinal)).Select(r => (e.SaleId, CloneRefund(r))))
                 .ToList();
+    }
+
+    /// <summary>2026-12-23 (аудит №4 кассы, п. 6, Б-6): строки возвратов покупателей (и возврат-части обмена), сделанных на этой кассе в промежутке [<paramref name="from"/>; <paramref name="to"/>), —
+    /// название, количество и сумма строки с долей скидки на чек (сумма возврата делится на строки пропорционально их сумме). Для отчёта «Мясо» кассы.</summary>
+    public static List<(string ProductName, double Quantity, decimal Amount)> RefundLinesBetween(DateTimeOffset from, DateTimeOffset to)
+    {
+        var result = new List<(string, double, decimal)>();
+        lock (Gate)
+        {
+            foreach (var refund in Load().Values.SelectMany(e => e.Refunds).Where(r => r.At >= from && r.At < to && r.Lines.Count > 0))
+            {
+                var linesSum = refund.Lines.Sum(l => l.Total);
+                var factor = linesSum > 0m && refund.Amount > 0m ? Math.Min(1m, refund.Amount / linesSum) : 1m;
+                foreach (var line in refund.Lines.Where(l => l.Quantity > 0))
+                    result.Add((line.Name, line.Quantity, Math.Round(line.Total * factor, 2)));
+            }
+        }
+        return result;
     }
 
     /// <summary>2026-11-13: чеки, которые касса помнит (оплата записана), проданные не раньше <paramref name="since"/> — для сверки возвратов «сделанных не здесь».</summary>

@@ -373,6 +373,9 @@ public partial class WriteOffHistoryWindow : Window
 
     private async Task ExportAsync(bool word)
     {
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» во всех выгрузках отчётов.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         try
         {
             if (!TariffGate.CanUseAnalyticsExport)

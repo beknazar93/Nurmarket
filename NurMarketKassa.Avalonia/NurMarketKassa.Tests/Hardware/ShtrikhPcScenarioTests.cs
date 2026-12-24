@@ -28,7 +28,9 @@ public sealed class ShtrikhPcScenarioTests : IDisposable
 
     private static readonly long[] ReferenceCodes = { 26629, 62821, 1979, 63337, 26208, 59768, 5024, 1995, 63086, 21586, 3591, 8703, 48104, 62618, 1976, 69312, 3625, 1998, 26872, 61866, 62823, 62405, 61988, 54501, 96034, 50155, 8618, 48002, 63456, 2125, 51257, 3596, 26956, 63377, 74084, 36656, 49574, 73621, 77485, 88098, 63462, 86962, 87589, 14926, 23713, 74457 };
 
-    private const string Reference = """
+    // 2026-12-22: сырой литерал берёт переводы строк из .cs-файла: при git core.autocrlf=true (рабочая копия на Windows) это CRLF, в репозитории — LF.
+    // Из-за этого Reference_IsWhatWeThinkItIs падал только на Windows-копиях. Эталон — всегда LF, как в настоящем Semya.ssc; ниже он приводится к LF.
+    private const string ReferenceRaw = """
 <F 100000; 19; 2; Verdana
 <F 100001; 12; 2; Verdana
 <W 1; 0; 0; 0; 1024; 584; 0; 0; 0; 0;
@@ -222,6 +224,8 @@ public sealed class ShtrikhPcScenarioTests : IDisposable
 """;
 
     /// <summary>Настоящий файл целиком: с переводом строки в конце (в raw-строке его нет).</summary>
+    private static readonly string Reference = ReferenceRaw.Replace("\r\n", "\n");
+
     private static readonly string Original = Reference + "\n";
 
     private static readonly Regex TileNumber = new(@"^(<T \d+; \d+; \d+; \d+; 160; 16; 0; 0; 3; )\d+(; ; )", RegexOptions.Multiline);

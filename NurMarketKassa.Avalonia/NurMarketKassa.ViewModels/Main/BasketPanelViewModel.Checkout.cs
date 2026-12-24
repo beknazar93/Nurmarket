@@ -72,6 +72,10 @@ public sealed partial class BasketPanelViewModel
         }
     }
 
+    /// <summary>2026-12-24 (аудит №10, Ф1): цены чека одним запросом products/list/?ids= — только при признаке products_list_ids (без него старый сервер отдал бы весь каталог).</summary>
+    private static CartPriceSync.ProductsBatchFetcher? PriceBatchFetcher(ICatalogApiService? api) =>
+        api is ICatalogFeedApi feed && ServerCapabilities.Has(ServerCapabilities.ProductsListIds) ? feed.ProductsByIdsAsync : null;
+
     /// <summary>2026-10-27: сверка цен строк чека с сервером перед оплатой (кассир не должен пробить устаревшую цену).
     /// Не бросает: любая ошибка = оплата как раньше. Плашка — лёгкая, под шапкой, без окна и без отъёма фокуса у сканера.</summary>
     private async Task SyncPricesBeforePaymentAsync()
@@ -83,7 +87,8 @@ public sealed partial class BasketPanelViewModel
                 _cart,
                 api is null ? null : api.ProductsDetailAsync,
                 OfflineModeHelper.SellLocally,
-                applyOnCartThread: PriceApplyOnUi(GetActiveSession()?.Id)).ConfigureAwait(true);
+                applyOnCartThread: PriceApplyOnUi(GetActiveSession()?.Id),
+                batchFetch: PriceBatchFetcher(api)).ConfigureAwait(true);
             // 2026-10-27 (ревью денег, К-6): плашка и пересчёт экрана — на UI-потоке (в повторе после 409 метод идёт с потока пула).
             await RunOnUiThreadAsync(() => AnnouncePriceChanges(outcome.Changes)).ConfigureAwait(true);
         }
@@ -181,7 +186,7 @@ public sealed partial class BasketPanelViewModel
                 await _dispatcher.InvokeAsync(async () =>
                     outcome = await CartPriceSync.RefreshAsync(_cart, api is null ? null : api.ProductsDetailAsync, OfflineModeHelper.SellLocally,
                         applyOnCartThread: PriceApplyOnUi(GetActiveSession()?.Id),
-                        budget: CartPriceSync.RetryBudget, force: true).ConfigureAwait(true)).ConfigureAwait(false); // 2026-11-01 (Ж-02): после отказа сервера цены берём с сервера, а не из кэша «сверено недавно»
+                        budget: CartPriceSync.RetryBudget, force: true, batchFetch: PriceBatchFetcher(api)).ConfigureAwait(true)).ConfigureAwait(false); // 2026-11-01 (Ж-02): после отказа сервера цены берём с сервера, а не из кэша «сверено недавно»
                 if (outcome is not null)
                     changes.AddRange(outcome.Changes);
             }
@@ -287,6 +292,43 @@ public sealed partial class BasketPanelViewModel
     /// <summary>2026-10-27 (Д-6): последнее сообщение «Цена изменилась…» — окно оплаты показывает его у себя (CheckoutViewModel.PriceChangeNotice).</summary>
     private string? _priceChangeNotice;
 
+    // 2026-12-21 (страховка от петли отказов при оплате): итог серверной корзины после отказа «сумма на сервере другая» (см. ServerTotalHint); используется один раз.
+    private ServerTotalHint? _serverTotalHint;
+
+    private void RememberServerTotalHint(string? sessionId, double? serverTotal)
+    {
+        // 2026-12-21 (ревью денег): итог 0 — не подсказка (Н-3); вместе с итогом кассы запоминается отпечаток строк чека (Н-4).
+        _serverTotalHint = serverTotal is { } st && double.IsFinite(st) && st > 0.005
+            ? new ServerTotalHint(sessionId, st, CartTotalsCalculator.Calculate(_cart.Root).TotalDue, DateTime.UtcNow, ServerTotalHint.CartFingerprint(_cart.Root))
+            : null;
+    }
+
+    /// <summary>Итог сервера для окна оплаты или null (подсказки нет, она устарела, чек другой или сумма и так совпадает с расчётом кассы).</summary>
+    private double? TakeServerTotalHint(string? sessionId, double calcTotal)
+    {
+        var hint = _serverTotalHint;
+        _serverTotalHint = null;
+        // 2026-12-21 (ревью денег Н-1): без связи итог сервера сверить нечем — чек ляжет в очередь по расчёту кассы, окно должно показать его же.
+        if (hint is null || OfflineModeHelper.SellLocally || _cart.IsLocalOffline)
+            return null;
+        return hint.ForDialog(sessionId, calcTotal, DateTime.UtcNow, ServerTotalHint.CartFingerprint(_cart.Root));
+    }
+
+    /// <summary>Плашка в окне оплаты: сервер насчитал другую сумму, чем касса (акция, бонусы, округление на сервере) — видны обе.
+    /// 2026-12-22 (аудит №2, Д-2): кассиру — без слова «сервер», деньги — через MoneyText (как во всей кассе).</summary>
+    public static string ServerTotalNotice(double calcTotal, double serverTotal)
+    {
+        var pay = MoneyText.Som(serverTotal);
+        var cart = MoneyText.Som(calcTotal);
+        // 2026-12-24 (аудит №8, п. 3): плашка — одна короткая строка (на 1024×600 было 3–4 строки над кнопками оплаты).
+        return Tr.T(
+            $"К оплате {pay} (в чеке {cart}) — акция или округление.",
+            $"Төлөөгө {pay} (чекте {cart}) — акция же тегеректөө.",
+            $"To pay {pay} (receipt {cart}) — promotion or rounding.",
+            $"Ödenecek {pay} (fişte {cart}) — kampanya veya yuvarlama.",
+            $"To'lovga {pay} (chekda {cart}) — aksiya yoki yaxlitlash.");
+    }
+
     private async Task PayCoreAsync(int priceRetry = 0)
     {
         if (priceRetry == 0)
@@ -337,13 +379,13 @@ public sealed partial class BasketPanelViewModel
         // вместо непонятной серверной ошибки (см. CartTotalsCalculator.RawTotal).
         var precheckTotals = CartTotalsCalculator.Calculate(_cart.Root);
         // 2026-12-05 (строгий режим сервера): «Расход» / Trade-in уходят скидкой на чек — ровно 0 тоже не отправить (раньше такой чек шёл на сервер и отклонялся пустой продажей).
-        if (!OfflineModeHelper.UseLocalOperations && ExpenseLines.Has(_cart.Root) && precheckTotals.RawTotal is >= -0.005 and < 0.005)
+        if (!OfflineModeHelper.UseLocalOperations && ExpenseLines.Has(_cart.Root) && precheckTotals.RawTotalMoney is >= -0.005m and < 0.005m)
         {
             CartMessage = ExpenseLines.UnpayableText();
             return;
         }
 
-        if (precheckTotals.RawTotal < -0.005)
+        if (precheckTotals.RawTotalMoney < -0.005m)
         {
             CartMessage = Tr.T(
                 "Итог чека отрицательный из-за «Расхода» — добавьте товар или уменьшите сумму расхода.",
@@ -429,6 +471,7 @@ public sealed partial class BasketPanelViewModel
             PosLogger.Log(
                 $"PAY dialog open: lines={_cart.LineCount}, total={totals.TotalDue:0.00}",
                 "PAYMENT");
+            var serverTotalForDialog = TakeServerTotalHint(paidSessionId, totals.TotalDue); // 2026-12-21: после отказа «сумма на сервере другая» — итог сервера
 
             // Диалог оплаты всегда открывается через AvaloniaWindowService на UI-потоке.
             var checkoutVm = new CheckoutViewModel(totals, _orderDiscountPercent, _orderDiscountSum, _clientsApi, _customerDisplay);
@@ -443,6 +486,14 @@ public sealed partial class BasketPanelViewModel
             checkoutVm.ScanSink = EnqueueBarcode; // 2026-10-27 (Д-7): скан во время оплаты — в очередь, оплата удержана (_scanGate.Hold)
             if (receiptClient != null)
                 checkoutVm.PreselectClient(receiptClient);
+            if (serverTotalForDialog is { } serverTotalToUse)
+            {
+                // 2026-12-21 (страховка от петли отказов): итог окна — итог сервера, а не новый пересчёт кассы; кассир видит обе суммы до подтверждения, сумма не меняется тихо.
+                // 2026-12-21 (ревью денег Н-2): после клиента чека; плашка видна, только пока окно действительно по сумме сервера (CheckoutViewModel.ServerTotalNotice).
+                checkoutVm.ServerTotalNotice = ServerTotalNotice(totals.TotalDue, serverTotalToUse);
+                checkoutVm.UseServerTotal(serverTotalToUse);
+                PosLogger.Log($"PAY dialog: итог сервера {serverTotalToUse:0.00} вместо расчёта кассы {totals.TotalDue:0.00} (после отказа «сумма чека на сервере другая»).", "PAYMENT");
+            }
             // 2026-11-12 (ХМ8): клиент-прораб выбран уже В окне оплаты — окно закрывается, чек пересчитывается по опту и окно открывается снова (см. ниже).
             checkoutVm.ForemanRepriceCheck = ForemanRepriceNeeded;
             // 2026-10-02: после «Оформить как прокат» в чеке только строка проката — кнопку больше не показываем.
@@ -545,9 +596,11 @@ public sealed partial class BasketPanelViewModel
 
             // 2026-11-01 (К-08, code-review): состояние ожидания ЭТОЙ оплаты — окно «Проводим оплату…» берёт из него текст про медленный сервер.
             var paymentWait = new PaymentWaitState();
+            // 2026-12-24 (аудит кассы №9, У-1/Б-3): окно «Проводим оплату…» (и экран покупателя) — сумма окна оплаты (скидка окна, баллы, подтверждённая сумма сервера),
+            // а не расчёт кассы до окна (totals.TotalDue): кассир подтвердил «Да, взять 1 260» — и на экране 1 260. Так во всех повторных показах ниже.
             if (_checkoutUiFlow != null)
             {
-                await _checkoutUiFlow.ShowPaymentProcessingAsync(totals.TotalDue, paymentWait.Snapshot).ConfigureAwait(false);
+                await _checkoutUiFlow.ShowPaymentProcessingAsync(checkoutVm.EffectiveTotalDue, paymentWait.Snapshot).ConfigureAwait(false);
                 paymentStatusActive = true;
             }
 
@@ -604,7 +657,7 @@ public sealed partial class BasketPanelViewModel
                     PosLogger.Log("PAY: кассир отказался повторять оплату после «Сервер занят» (способ без очереди).", "PAYMENT");
                     if (_checkoutUiFlow != null)
                     {
-                        await _checkoutUiFlow.ShowPaymentProcessingAsync(totals.TotalDue, paymentWait.Snapshot).ConfigureAwait(false);
+                        await _checkoutUiFlow.ShowPaymentProcessingAsync(checkoutVm.EffectiveTotalDue, paymentWait.Snapshot).ConfigureAwait(false);
                         paymentStatusActive = true;
                     }
 
@@ -624,7 +677,7 @@ public sealed partial class BasketPanelViewModel
 
                 if (_checkoutUiFlow != null)
                 {
-                    await _checkoutUiFlow.ShowPaymentProcessingAsync(totals.TotalDue, paymentWait.Snapshot).ConfigureAwait(false);
+                    await _checkoutUiFlow.ShowPaymentProcessingAsync(checkoutVm.EffectiveTotalDue, paymentWait.Snapshot).ConfigureAwait(false);
                     paymentStatusActive = true;
                 }
 
@@ -674,7 +727,7 @@ public sealed partial class BasketPanelViewModel
                     PosLogger.Log("PAY: владелец/админ подтвердил продажу в долг сверх лимита клиента (override_credit_limit).", "PAYMENT");
                     if (_checkoutUiFlow != null)
                     {
-                        await _checkoutUiFlow.ShowPaymentProcessingAsync(totals.TotalDue, paymentWait.Snapshot).ConfigureAwait(false);
+                        await _checkoutUiFlow.ShowPaymentProcessingAsync(checkoutVm.EffectiveTotalDue, paymentWait.Snapshot).ConfigureAwait(false);
                         paymentStatusActive = true;
                     }
                     result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
@@ -687,6 +740,64 @@ public sealed partial class BasketPanelViewModel
                         "The credit sale was not recorded: the client's debt limit is exceeded. The receipt is kept — choose another payment method or reduce the debt.",
                         "Veresiye satış kaydedilmedi: müşterinin borç limiti aşıldı. Fiş saklandı — başka bir ödeme yöntemi seçin veya borcu azaltın.",
                         "«Qarzga» sotuv o'tkazilmadi: mijozning qarz limiti oshdi. Chek saqlandi — boshqa to'lov usulini tanlang yoki qarzni kamaytiring."));
+                }
+            }
+
+            // 2026-12-23 (решение владельца): сервер отказал 400 insufficient_stock — продажа НЕ создана. Владелец/админ подтверждает «Продать в минус»,
+            // кассир — «Продать по PIN владельца» (тот же PIN, что у старого чека и просрочки). Повтор той же оплаты с allow_negative_stock: true ТЕМ ЖЕ ключом (2026-12-23, ответ бэкенда #0019a: отказ ключ не занимает, флаг в отпечаток ключа не входит).
+            // Один раз за оплату; согласие касается только этого чека. Кто, какие товары и нехватка — в журнал «Некорректные чеки» после успешной продажи.
+            // 2026-12-23 (ответ бэкенда #0019a): онлайн-оплата больше не шлёт allow_negative_stock заранее (флаг снимает и запреты просрочки/резерва). Настройка «Продавать без остатка»
+            // ВКЛЮЧЕНА — как раньше, без вопроса: тот же чек сразу повторяется с флагом (окно «Оплата…» не закрывается, в журнал «Некорректные чеки» не пишется — так было и до правки).
+            // 2026-12-24 (аудит №8, п. 2): флаг снимает и запреты просрочки/резерва, а сервер мог вернуть только insufficient_stock — автоповтор лишь когда эти запреты
+            // в магазине не включены (NegativeStockPolicy.AutoRetryFlagAllowed, как у хвоста пачки). Иначе — явное решение ниже (владелец/админ или PIN).
+            // 2026-12-24 (аудит кассы №11, п. 5, О-2): решение о повторе — одно место (CheckoutRetryPolicy, там же порядок всех путей); условия прежние.
+            var stockRetry = CheckoutRetryPolicy.Decide(result, payRequest.AllowNegativeStock);
+            if (stockRetry == CheckoutRetryAction.AutoRetryIntoMinus)
+            {
+                payRequest.AllowNegativeStock = true;
+                PosLogger.Log($"PAY: сервер отказал insufficient_stock, «Продавать без остатка» включена — повтор с allow_negative_stock. Нехватка: {(string.IsNullOrEmpty(result.InsufficientStockNote) ? "список не пришёл" : result.InsufficientStockNote)}.", "PAYMENT");
+                result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
+                stockRetry = CheckoutRetryAction.None; // флаг уже ушёл — второго повтора нет
+            }
+            if (stockRetry == CheckoutRetryAction.AskSaleIntoMinus)
+            {
+                if (_checkoutUiFlow != null)
+                {
+                    await _checkoutUiFlow.ClosePaymentProcessingAsync().ConfigureAwait(false);
+                    paymentStatusActive = false;
+                }
+                var shortage = result.InsufficientStockNote;
+                // 2026-12-24 (аудит кассы №9, Б-1): флаг allow_negative_stock снимает и запреты продажи просрочки/резерва — если они в магазине включены (или ещё не прочитаны),
+                // в вопросе об этом сказано прямо (раньше PIN молча продавал и просрочку, а в вопросе было только «остаток станет отрицательным»).
+                var liftsStockBans = !NegativeStockPolicy.FlagAllowedByStockPolicies("продажа в минус по подтверждению", log: false);
+                if (liftsStockBans)
+                    PosLogger.Log("PAY: продажа в минус — флаг снимет и запрет просрочки/резерва магазина; кассир и подтверждающий предупреждены в вопросе.", "PAYMENT");
+                var approver = await ConfirmSaleIntoMinusCoreAsync(result.ErrorMessage, liftsStockBans).ConfigureAwait(false);
+                if (approver is not null)
+                {
+                    payRequest.AllowNegativeStock = true;
+                    PosLogger.Log($"PAY: продажа в минус после insufficient_stock подтверждена ({approver}), кассир {CashierForJournal()}. Нехватка: {(string.IsNullOrEmpty(shortage) ? "список не пришёл" : shortage)}.", "PAYMENT");
+                    if (_checkoutUiFlow != null)
+                    {
+                        await _checkoutUiFlow.ShowPaymentProcessingAsync(checkoutVm.EffectiveTotalDue, paymentWait.Snapshot).ConfigureAwait(false);
+                        paymentStatusActive = true;
+                    }
+                    try
+                    {
+                        result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        OwnerPinConfirm.Clear(); // 2026-12-23 (#0019a): токен PIN не одноразовый (5 мин) — забываем сразу после повтора этого чека
+                    }
+                    if (result.IsSuccess)
+                        _pendingInsufficientStockNotes.Add(SaleIntoMinusJournalNote(approver, shortage));
+                }
+                else
+                {
+                    OwnerPinConfirm.Clear();
+                    PosLogger.Log("PAY: продажа в минус после insufficient_stock не подтверждена — чек остался в кассе.", "PAYMENT");
+                    result = PosCheckoutResult.Failed(SaleIntoMinusCancelledText(checkoutVm.PaymentMethod)); // 2026-12-24 (аудит №9, Ф-2): безнал — «верните деньги»
                 }
             }
 
@@ -723,7 +834,7 @@ public sealed partial class BasketPanelViewModel
                         "The payment was not made: there is no open shift. The receipt is kept in the till — open the shift and pay again.",
                         "Ödeme yapılmadı: açık vardiya yok. Fiş kasada kaldı — vardiyayı açıp tekrar ödeyin.",
                         "To'lov o'tkazilmadi: ochiq smena yo'q. Chek kassada qoldi — smenani ochib, qayta to'lang."));
-                    await ReopenProcessingForResultAsync(totals.TotalDue, paymentWait).ConfigureAwait(false);
+                    await ReopenProcessingForResultAsync(checkoutVm.EffectiveTotalDue, paymentWait).ConfigureAwait(false);
                     paymentStatusActive = _checkoutUiFlow != null;
                 }
                 else if (!await openShiftAndRetry().ConfigureAwait(false))
@@ -734,7 +845,7 @@ public sealed partial class BasketPanelViewModel
                         "The shift could not be opened — the payment was not made. The receipt is kept in the till: check the connection, open the shift and pay again.",
                         "Vardiya açılamadı — ödeme yapılmadı. Fiş kasada kaldı: bağlantıyı kontrol edin, vardiyayı açıp tekrar ödeyin.",
                         "Smenani ochib bo'lmadi — to'lov o'tkazilmadi. Chek kassada qoldi: aloqani tekshiring, smenani ochib, qayta to'lang."));
-                    await ReopenProcessingForResultAsync(totals.TotalDue, paymentWait).ConfigureAwait(false);
+                    await ReopenProcessingForResultAsync(checkoutVm.EffectiveTotalDue, paymentWait).ConfigureAwait(false);
                     paymentStatusActive = _checkoutUiFlow != null;
                 }
                 else
@@ -742,7 +853,7 @@ public sealed partial class BasketPanelViewModel
                     PosLogger.Log("PAY: смена открыта — повтор оплаты того же чека (та же сумма и способ).", "PAYMENT");
                     if (_checkoutUiFlow != null)
                     {
-                        await _checkoutUiFlow.ShowPaymentProcessingAsync(totals.TotalDue, paymentWait.Snapshot).ConfigureAwait(false);
+                        await _checkoutUiFlow.ShowPaymentProcessingAsync(checkoutVm.EffectiveTotalDue, paymentWait.Snapshot).ConfigureAwait(false);
                         paymentStatusActive = true;
                     }
                     result = await _checkout.CheckoutAsync(payRequest).ConfigureAwait(false);
@@ -797,10 +908,15 @@ public sealed partial class BasketPanelViewModel
                     await RunOnUiThreadAsync(() => DropRefusedCoupon(paidSessionId)).ConfigureAwait(false);
                 // 2026-09-28: после отказа (в том числе сверки суммы с сервером) чек мог
                 // обновиться данными серверной корзины — экран показывает то, что реально в чеке.
+                // 2026-12-21 (страховка от петли отказов): отказ из-за суммы — запоминаем итог сервера (локальная сверка или 409 total_mismatch.server_total); окно оплаты откроется с ним
+                var serverTotalHint = result.ServerTotalHint
+                    ?? (result.TotalMismatchRejected && result.TotalMismatchPayload is { ValueKind: JsonValueKind.Object } mismatchPayload
+                        && ServerErrorCodes.Number(mismatchPayload, "server_total") is { } mismatchServerTotal ? (double)mismatchServerTotal : (double?)null);
                 await RunOnUiThreadAsync(() =>
                 {
                     ClearCheckoutDisplay(push: false); // 2026-10-27 (В-2): ниже SyncLinesAndTotals сам обновит экран покупателя
                     SyncLinesAndTotals();
+                    RememberServerTotalHint(paidSessionId, serverTotalHint);
                 }).ConfigureAwait(false);
                 if (LooksLikeShiftNotOpenError(error))
                     ShiftDesyncDetected?.Invoke(this, EventArgs.Empty);
@@ -826,6 +942,7 @@ public sealed partial class BasketPanelViewModel
                 return;
             }
 
+            _serverTotalHint = null; // 2026-12-21: продажа проведена — итог сервера от прежнего отказа больше не нужен
             PosLogger.Log(
                 $"PAY success: offline={result.SavedOffline}, total={result.TotalAmount:0.00}",
                 "PAYMENT");

@@ -8,7 +8,9 @@ namespace NurMarketKassa.Services;
 /// <summary>Партия товара (<c>GET products/{id}/batches/</c>): приход, остаток, себестоимость, срок, номер партии, поставщик.</summary>
 public sealed record StockBatch(string Id, double QtyIn, double QtyLeft, double? UnitCost, DateTime? ExpiresAt, DateTime? ProducedAt, string LotNo, string Supplier, DateTime? ReceivedAt, string Kind,
     // 2026-12-07: из какой строки прихода партия, консигнация и сколько из неё ушло (sold_qty = всё ушедшее: продажи, списания, возвраты поставщику); у старых партий пусто.
-    string ReceiptItemId = "", bool Consignment = false, double? SoldQty = null)
+    string ReceiptItemId = "", bool Consignment = false, double? SoldQty = null,
+    // 2026-12-20 (предложение Умара): итоги партии за период — продано, списано, выручка, себестоимость, прибыль (если сервер их отдал; null — нет, собираем из чеков).
+    double? SalesQty = null, double? WriteoffQty = null, decimal? Revenue = null, decimal? Cogs = null, decimal? GrossProfit = null) // 2026-12-21: деньги отчёта — decimal
 {
     /// <summary>Просрочена: срок раньше сегодняшнего дня и в партии что-то осталось.</summary>
     public bool IsExpired(DateTime today) => ExpiresAt is { } e && e.Date < today.Date && QtyLeft > 0.0005;
@@ -17,6 +19,14 @@ public sealed record StockBatch(string Id, double QtyIn, double QtyLeft, double?
     public bool IsExpiring(DateTime today) => ExpiresAt is { } e && e.Date >= today.Date && (e.Date - today.Date).TotalDays <= ServerStock.ExpiringDays && QtyLeft > 0.0005;
 }
 
+/// <summary>2026-12-21 (ответ Умара): строка отчёта <c>GET analytics/batches/</c> — одна партия за период. <c>BatchId == null</c> — продано без партии (закупка из чека).
+/// <c>Cogs</c>/<c>GrossProfit</c> null — нет права видеть закупку («неизвестно», не 0).</summary>
+public sealed record BatchProfitServerRow(string? BatchId, string ProductId, string ProductName, string Category, string? SupplierId, DateTime? ReceivedAt, decimal? UnitCost,
+    double QtyIn, double QtyLeft, double SalesQty, decimal? Revenue, decimal? Cogs, decimal? GrossProfit, decimal? MarginPercent); // 2026-12-21: деньги отчёта — decimal, количества — double
+
+/// <summary>Страница отчёта: строки, итоги по всем строкам (не по странице), число строк и страниц.</summary>
+public sealed record BatchProfitServerPage(IReadOnlyList<BatchProfitServerRow> Rows, decimal? TotalRevenue, decimal? TotalCogs, decimal? TotalProfit, double? TotalSalesQty, int? Count, int PageSize);
+
 /// <summary>Резерв товара (<c>GET reservations/</c>).</summary>
 public sealed record StockReservation(string Id, string ProductId, string ProductName, double Qty, string Comment, DateTime? ExpiresAt, DateTime? CreatedAt, string Status);
 
@@ -24,7 +34,8 @@ public sealed record StockReservation(string Id, string ProductId, string Produc
 public sealed record SaleAllocation(string BatchId, double Qty, double? UnitCost, DateTime? ExpiresAt, string LotNo);
 
 /// <summary>Настройки склада компании (<c>GET settings/stock/</c>). Касса только читает; включает их владелец на сервере (<c>PUT</c> из кассы не вызывается).</summary>
-public sealed record StockPolicies(string CostingMethod, bool Batches, string ExpiredSalePolicy, string ReservedSalePolicy, string NegativeStockPolicy = "")
+// 2026-12-23 (выкатка сервера 24.12): CarcassesShared — settings/stock/ carcasses_shared (туши «общий вес», включает владелец; по умолчанию выключено).
+public sealed record StockPolicies(string CostingMethod, bool Batches, string ExpiredSalePolicy, string ReservedSalePolicy, string NegativeStockPolicy = "", bool CarcassesShared = false)
 {
     public const string Allow = "allow", Warn = "warn", Block = "block";
 }
@@ -45,6 +56,8 @@ public static class ServerStock
     public const int ExpiringDays = 30;
 
     public static bool BatchesOn => ServerCapabilities.Has(ServerCapabilities.StockBatches);
+    /// <summary>2026-12-21: сервер сам считает прибыль по партиям (analytics/batches/); нет признака — собираем из чеков (запасной путь).</summary>
+    public static bool BatchProfitOn => ServerCapabilities.Has(ServerCapabilities.BatchProfit);
     /// <summary>Поля «Срок годности» и «Партия №» в строке прихода: сервер принимает expires_at/produced_at/shelf_life_days/lot_no.</summary>
     public static bool ExpiryFieldsOn => ServerCapabilities.Has(ServerCapabilities.ExpiryBatches) || ServerCapabilities.Has(ServerCapabilities.StockBatches);
     public static bool FifoOn => ServerCapabilities.Has(ServerCapabilities.CostingFifo);
@@ -69,9 +82,30 @@ public static class ServerStock
                 Str(b, "kind"),
                 Str(b, "receipt_item_id"),
                 b.ValueKind == JsonValueKind.Object && b.TryGetProperty("consignment", out var c) && c.ValueKind == JsonValueKind.True,
-                Num(b, "sold_qty")));
+                Num(b, "sold_qty"),
+                Num(b, "sales_qty"), Num(b, "writeoff_qty"), Dec(b, "revenue"), Dec(b, "cogs"), Dec(b, "gross_profit")));
         // Сортировка по сроку: ближайший (в том числе просроченный) — первым, без срока — в конце, потом по приходу.
         return list.OrderBy(x => x.ExpiresAt ?? DateTime.MaxValue).ThenBy(x => x.ReceivedAt ?? DateTime.MaxValue).ToList();
+    }
+
+    /// <summary>Страница <c>analytics/batches/</c>: массив results (или голый массив) + totals. Терпимо к недостающим полям.</summary>
+    public static BatchProfitServerPage ParseBatchProfitPage(JsonElement d)
+    {
+        var rows = new List<BatchProfitServerRow>();
+        foreach (var r in Rows(d, "rows"))
+        {
+            var batchId = Str(r, "batch_id");
+            rows.Add(new BatchProfitServerRow(
+                batchId.Length > 0 ? batchId : null, Str(r, "product_id"), Str(r, "product_name"), Str(r, "category"),
+                Str(r, "supplier_id") is { Length: > 0 } sid ? sid : null, Date(r, "received_at"), Dec(r, "unit_cost"),
+                Num(r, "qty_in") ?? 0, Num(r, "qty_left") ?? 0, Num(r, "sales_qty") ?? 0, Dec(r, "revenue"), Dec(r, "cogs"), Dec(r, "gross_profit"), Dec(r, "margin_percent")));
+        }
+        JsonElement totals = default;
+        if (d.ValueKind == JsonValueKind.Object && d.TryGetProperty("totals", out var t) && t.ValueKind == JsonValueKind.Object)
+            totals = t;
+        var count = d.ValueKind == JsonValueKind.Object && Num(d, "count") is { } c ? (int?)c : null;
+        var pageSize = d.ValueKind == JsonValueKind.Object && Num(d, "page_size") is { } ps ? (int)ps : 0;
+        return new BatchProfitServerPage(rows, Dec(totals, "revenue"), Dec(totals, "cogs"), Dec(totals, "gross_profit"), Num(totals, "sales_qty"), count, pageSize);
     }
 
     public static List<StockReservation> ParseReservations(JsonElement d)
@@ -142,7 +176,8 @@ public static class ServerStock
         var expired = Norm(Str(d, "expired_sale_policy"), StockPolicies.Allow, StockPolicies.Warn, StockPolicies.Block) ?? StockPolicies.Allow;
         var reserved = Norm(Str(d, "reserved_sale_policy"), StockPolicies.Warn, StockPolicies.Block) ?? StockPolicies.Warn;
         var batches = d.TryGetProperty("batches", out var b) && b.ValueKind == JsonValueKind.True;
-        return new StockPolicies(Str(d, "costing_method"), batches, expired, reserved, Str(d, "negative_stock_policy")); // 2026-11-19 (ответ Умара 19.11): + negative_stock_policy
+        var shared = d.TryGetProperty("carcasses_shared", out var cs) && cs.ValueKind == JsonValueKind.True; // 2026-12-23 (выкатка 24.12): туши «общий вес»
+        return new StockPolicies(Str(d, "costing_method"), batches, expired, reserved, Str(d, "negative_stock_policy"), shared); // 2026-11-19 (ответ Умара 19.11): + negative_stock_policy
     }
 
     private static string? Norm(string value, params string[] allowed) =>
@@ -209,6 +244,10 @@ public static class ServerStock
     public static StockPolicies? CachedPolicies =>
         (ServerCapabilities.Has(ServerCapabilities.ExpiredSalePolicy) || ServerCapabilities.Has(ServerCapabilities.Reservations))
         && _policiesAccount == ServerCapabilities.AccountKey() ? _policies : null;
+
+    /// <summary>2026-12-23 (выкатка сервера 24.12): у компании включены туши «общий вес» (settings/stock/ carcasses_shared = true, настройки уже прочитаны для этого аккаунта).
+    /// Не зависит от признаков политик: настройки читаются и при модуле туш (ServerCarcasses). Не прочитаны / старый сервер — false (как раньше).</summary>
+    public static bool CarcassesSharedKnownOn => _policiesAccount == ServerCapabilities.AccountKey() && _policies is { CarcassesShared: true };
 
     /// <summary>Запросить settings/stock/ в фоне (не чаще раза в 5 минут); сбой — прежние данные.</summary>
     public static void RefreshPoliciesInBackground()
@@ -326,6 +365,17 @@ public static class ServerStock
         if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d))
             return d;
         return v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : null;
+    }
+
+    /// <summary>2026-12-21 (аудит, деньги): число поля как decimal — для денег отчётов («0.1» и «0.2» дают ровно 0,3, большие суммы без потери копеек); число без поля или не число — null.
+    /// Количества (штуки, кг) остаются в <see cref="Num"/>.</summary>
+    internal static decimal? Dec(JsonElement o, string name)
+    {
+        if (o.ValueKind != JsonValueKind.Object || !o.TryGetProperty(name, out var v))
+            return null;
+        if (v.ValueKind == JsonValueKind.Number)
+            return v.TryGetDecimal(out var d) ? d : double.IsFinite(v.GetDouble()) && Math.Abs(v.GetDouble()) < 7.9e27 ? (decimal)v.GetDouble() : null;
+        return v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : null;
     }
 
     private static DateTime? Date(JsonElement o, string name) => ServerSerials.ParseDate(Str(o, name));

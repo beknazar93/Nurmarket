@@ -17,6 +17,10 @@ public partial class CustomServiceDialog : Window
 {
     public string ServiceName { get; private set; } = "";
     public double Price { get; private set; }
+    /// <summary>2026-12-24 (аудит кассы №11, п. 2, Б-3): цена в decimal, как её ввёл кассир (без double).</summary>
+    public decimal PriceMoney { get; private set; }
+    /// <summary>2026-12-24 (аудит кассы №11, п. 2): цена × количество в decimal (для изъятия из ящика) — без округления, как раньше.</summary>
+    public decimal AmountMoney => PriceMoney * QuantityRules.ToMoneyDecimal(Quantity);
     public double Quantity { get; private set; } = 1;
     public bool IsExpense { get; private set; }
 
@@ -161,6 +165,7 @@ public partial class CustomServiceDialog : Window
 
         ServiceName = name;
         Price = price;
+        PriceMoney = priceDec;
         Quantity = quantity;
         IsExpense = ExpenseRadio.IsChecked == true;
         Close(true);

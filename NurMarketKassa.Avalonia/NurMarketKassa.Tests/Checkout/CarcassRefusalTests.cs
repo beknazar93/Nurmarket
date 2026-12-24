@@ -201,10 +201,10 @@ public sealed class CarcassRefusalTests : IDisposable
 
         result.Should().BeNull("null — старый путь без carcass_id, сервер спишет по FIFO");
         api.Bodies.Should().ContainSingle("409 carcass_conflict не повторяется тем же ключом");
-        note.Should().Be("Туша не найдена — продано по порядку (FIFO).");
+        note.Should().Be("Туша не найдена — продано по очереди прихода."); // 2026-12-22: без «FIFO»
     }
 
-    /// <summary>Тост про FIFO — на пяти языках, все разные и с «FIFO».</summary>
+    /// <summary>Тост про списание по очереди — на пяти языках, все разные. 2026-12-22 (аудит, удобство): кассиру без слова «FIFO».</summary>
     [Fact]
     public void FallbackToast_IsTranslatedToFiveLanguages()
     {
@@ -213,7 +213,8 @@ public sealed class CarcassRefusalTests : IDisposable
         {
             UserPreferences.Instance.Language = lang;
             var text = ServerCarcasses.FallbackToast();
-            text.Should().Contain("FIFO", lang.ToString());
+            text.Should().NotContain("FIFO", lang.ToString());
+            text.Should().NotBeNullOrWhiteSpace();
             seen.Add(text).Should().BeTrue($"текст для {lang} свой");
         }
     }

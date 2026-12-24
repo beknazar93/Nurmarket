@@ -106,6 +106,8 @@
   <x:String x:Key="csh.cart.weighTooltip">Mahsulotni qayta tortish</x:String>
   <x:String x:Key="csh.cart.decreaseTooltip">Kamaytirish</x:String>
   <x:String x:Key="csh.cart.increaseTooltip">Ko'paytirish</x:String>
+  <!-- 2026-12-24 (аудит №8, п. 5): свёрнутая строка чека на 1024×600 — остальные действия после выбора строки. -->
+  <x:String x:Key="csh.cart.compactRowHint">Qatorni bosing: «−», chegirma va o'chirish</x:String>
   <x:String x:Key="csh.cart.typeQuantityTooltip">Miqdorni qo'lda kiritish</x:String>
   <x:String x:Key="csh.cart.removeTooltip">Chekdan olib tashlash</x:String>
   <x:String x:Key="csh.cart.barcodeWatermark">Mahsulot kodi yoki nomini kiriting…</x:String>
@@ -1271,7 +1273,7 @@
   <x:String x:Key="finance.allProductsTitle">Barcha mahsulotlar</x:String>
   <x:String x:Key="finance.allProductsSubtitle">Omborda mavjud mahsulotlarning to'liq ro'yxati, har bir mahsulotning umumiy qoldiqdagi ulushi bilan.</x:String>
   <x:String x:Key="finance.allProductsSearchWatermark">Nomi yoki artikuli bo'yicha qidirish…</x:String>
-  <x:String x:Key="finance.allProductsPieNote">Diagramma har bir mahsulotning ombordagi umumiy miqdor/og'irlikdagi ulushini ko'rsatadi (top-9 mahsulot + "Qolganlari"). Dona va vazn bo'yicha hisobga olinadigan mahsulotlar to'g'ridan-to'g'ri qo'shilgani uchun ulush taxminiy.</x:String>
+  <x:String x:Key="finance.allProductsPieNote">Diagramma har bir mahsulotning qoldiqlar qiymatidagi ulushini sotuv narxida, so'mda ko'rsatadi (top-9 mahsulot + «Qolganlari»). Dona va kilogramm aralashtirilmaydi: yozuvda qoldiq o'z birligi bilan. Sotuv narxi yo'q mahsulotlar ulushga kirmaydi.</x:String>
   <x:String x:Key="product.articleLabel">Artikul</x:String>
   <x:String x:Key="finance.paymentMethodsTitle">To'lov usullari</x:String>
   <x:String x:Key="finance.paymentMethodsPieTitle">To'lov usullari (doiraviy)</x:String>

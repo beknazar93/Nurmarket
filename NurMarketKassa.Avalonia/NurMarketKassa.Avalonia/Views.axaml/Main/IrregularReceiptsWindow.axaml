@@ -22,7 +22,7 @@
 
 
         <Style Selector="DataGrid.ModernGrid">
-            <Setter Property="Background" Value="#00FFFFFF" />
+            <Setter Property="Background" Value="Transparent" /><!-- 2026-12-24 (аудит №10): то же #00FFFFFF, без hex в разметке -->
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="RowHeight" Value="52" /><!-- 2026-11-20: обход кассы — кнопки действий 44 px слипались в строках по 44 -->
             <Setter Property="GridLinesVisibility" Value="None" />
@@ -102,24 +102,32 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="{DynamicResource common.amount}" Width="120" MinWidth="104" Binding="{ReflectionBinding TotalText}"/>
-                    <DataGridTemplateColumn Header="{DynamicResource irregular.colActions}" Width="Auto" MinWidth="300">
+                    <!-- 2026-12-24 (аудит №10, У1/А1/Д3): было до 7 кнопок высотой 30 в строке — мелко для пальца и не влезало в 1024 px на ky/uz.
+                         Теперь в строке одно главное действие (высота NurHeightControl) и «⋯» с остальными (меню, пункты по 44). -->
+                    <DataGridTemplateColumn Header="{DynamicResource irregular.colActions}" Width="Auto" MinWidth="200">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <Button Content="{ReflectionBinding ViewText}" Classes="SecondaryActionButton"
-                                            IsVisible="{ReflectionBinding CanView}" Click="View_Click" Padding="8,2" Height="30"/>
                                     <Button Content="{ReflectionBinding SendText}" Classes="PrimaryActionButton"
-                                            IsVisible="{ReflectionBinding CanSend}" Click="SendRow_Click" Padding="8,2" Height="30"/>
+                                            IsVisible="{ReflectionBinding ShowSend}" Click="SendRow_Click" Padding="12,4" MinHeight="{DynamicResource NurHeightControl}" MaxWidth="240"/>
+                                    <Button Content="{ReflectionBinding ReplenishText}" Classes="PrimaryActionButton"
+                                            IsVisible="{ReflectionBinding ShowReplenish}" Click="ReplenishRow_Click" Padding="12,4" MinHeight="{DynamicResource NurHeightControl}" MaxWidth="240"/>
+                                    <!-- 2026-12-23 (аудит №5 кассы, п. 2): чек из фона отклонён «не хватает товара» — провести в минус по PIN владельца или администратора (allow_negative_stock) -->
+                                    <Button Content="{ReflectionBinding NegativePinText}" Classes="SecondaryActionButton"
+                                            IsVisible="{ReflectionBinding ShowNegativePin}" Click="NegativePin_Click" Padding="12,4" MinHeight="{DynamicResource NurHeightControl}" MaxWidth="240"/>
                                     <!-- 2026-11-01: чек старше 7 суток — проводит владелец по PIN (кнопка видна только при UserPreferences.AcceptLateEnabled) -->
                                     <Button Content="{ReflectionBinding LateAcceptText}" Classes="SecondaryActionButton"
-                                            IsVisible="{ReflectionBinding CanLateAccept}" Click="LateAccept_Click" Padding="8,2" Height="30"/>
-                                    <Button Content="{ReflectionBinding ReplenishText}" Classes="PrimaryActionButton"
-                                            IsVisible="{ReflectionBinding CanReplenish}" Click="ReplenishRow_Click" Padding="8,2" Height="30"/>
+                                            IsVisible="{ReflectionBinding ShowLateAccept}" Click="LateAccept_Click" Padding="12,4" MinHeight="{DynamicResource NurHeightControl}" MaxWidth="240"/>
+                                    <Button Content="{ReflectionBinding ViewText}" Classes="SecondaryActionButton"
+                                            IsVisible="{ReflectionBinding ShowView}" Click="View_Click" Padding="12,4" MinHeight="{DynamicResource NurHeightControl}" MaxWidth="240"/>
                                     <!-- 2026-12-07 (ревью денег): сверил с «Продажами» — продажа есть: чек проведён, баллы остаются (в отличие от «Закрыть без отправки») -->
                                     <Button Content="{ReflectionBinding MarkPostedText}" Classes="SecondaryActionButton"
-                                            IsVisible="{ReflectionBinding CanMarkPosted}" Click="MarkPosted_Click" Padding="8,2" Height="30"/>
+                                            IsVisible="{ReflectionBinding ShowMarkPosted}" Click="MarkPosted_Click" Padding="12,4" MinHeight="{DynamicResource NurHeightControl}" MaxWidth="240"/>
                                     <Button Content="{ReflectionBinding CloseText}" Classes="SecondaryActionButton"
-                                            IsVisible="{ReflectionBinding CanClose}" Click="CloseRow_Click" Padding="8,2" Height="30"/>
+                                            IsVisible="{ReflectionBinding ShowClose}" Click="CloseRow_Click" Padding="12,4" MinHeight="{DynamicResource NurHeightControl}" MaxWidth="240"/>
+                                    <Button Content="⋯" Classes="SecondaryActionButton" IsVisible="{ReflectionBinding HasMore}" Click="MoreRow_Click"
+                                            ToolTip.Tip="{ReflectionBinding MoreTip}" AutomationProperties.Name="{ReflectionBinding MoreName}"
+                                            MinWidth="{DynamicResource NurHeightControl}" MinHeight="{DynamicResource NurHeightControl}" Padding="8,4"/>
                                 </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>

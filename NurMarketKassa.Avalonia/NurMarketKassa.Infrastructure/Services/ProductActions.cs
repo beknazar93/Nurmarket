@@ -60,7 +60,72 @@ public static class ProductActions
         public double? AckedCurrent { get; set; }
     }
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, PendingChange> PendingChanges = new(StringComparer.OrdinalIgnoreCase);
+    // 2026-12-23 (аудит №3 кассы, п. 9, Б-4): «акт в пути» — и на диске (PendingStockActsStore), а не только в памяти 10 минут: «провести» без ответа + перезапуск кассы
+    // больше не приводит к повтору от уже изменённого остатка. Срок — PendingStockActsStore.Life (сутки): повтор в эти сутки сначала спросит сервер о прошлом акте.
+    private static readonly PendingMap PendingChanges = new();
+    private const long PendingLifeMs = PendingStockActsStore.LifeMs;
+
+    /// <summary>2026-12-23: словарь «акт в пути» с копией на диске. При первом обращении подхватывает записи, пережившие перезапуск.</summary>
+    private sealed class PendingMap
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PendingChange> _map = new(StringComparer.OrdinalIgnoreCase);
+        private int _loaded;
+
+        private void EnsureLoaded()
+        {
+            if (Interlocked.Exchange(ref _loaded, 1) != 0)
+                return;
+            var now = DateTime.UtcNow;
+            foreach (var (id, d) in PendingStockActsStore.LoadChanges())
+                _map.TryAdd(id, new PendingChange(d.SessionId, Environment.TickCount64 - (long)Math.Max(0, (now - d.AtUtc).TotalMilliseconds), d.BaseStock, d.Delta, d.SetTo) { AckedCurrent = d.AckedCurrent });
+        }
+
+        public bool TryGetValue(string id, out PendingChange pending)
+        {
+            EnsureLoaded();
+            return _map.TryGetValue(id, out pending!);
+        }
+
+        public bool TryRemove(string id, out PendingChange? pending)
+        {
+            EnsureLoaded();
+            var removed = _map.TryRemove(id, out pending);
+            if (removed)
+                PendingStockActsStore.RemoveChange(id);
+            return removed;
+        }
+
+        public PendingChange this[string id]
+        {
+            set
+            {
+                EnsureLoaded();
+                _map[id] = value;
+                Persist(id, value);
+            }
+        }
+
+        public void Persist(string id, PendingChange p) =>
+            PendingStockActsStore.SaveChange(id, new PendingStockActsStore.ChangeDto
+            {
+                SessionId = p.SessionId,
+                AtUtc = DateTime.UtcNow - TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64 - p.Tick)),
+                BaseStock = p.BaseStock,
+                Delta = p.Delta,
+                SetTo = p.SetTo,
+                AckedCurrent = p.AckedCurrent,
+            });
+
+        /// <summary>Только для тестов: забыть память процесса (как после перезапуска кассы) — записи на диске остаются.</summary>
+        public void ForgetMemoryForTests()
+        {
+            _map.Clear();
+            Interlocked.Exchange(ref _loaded, 0);
+        }
+    }
+
+    /// <summary>2026-12-23: только для тестов — имитация перезапуска кассы (память «акта в пути» очищена, диск остаётся).</summary>
+    internal static void SimulateRestartForTests() => PendingChanges.ForgetMemoryForTests();
 
     public static string Qty(double v) => v.ToString("0.###", Ru);
 
@@ -70,7 +135,7 @@ public static class ProductActions
     {
         if (!PendingChanges.TryGetValue(product.Id, out var pending))
             return null;
-        if (Environment.TickCount64 - pending.Tick is < 0 or >= 600_000)
+        if (Environment.TickCount64 - pending.Tick is < 0 or >= PendingLifeMs)
         {
             PendingChanges.TryRemove(product.Id, out _);
             return null;
@@ -155,7 +220,7 @@ public static class ProductActions
         // (например, продали 2 шт) — старый итог устарел: просим подтвердить пересчёт от текущего остатка и создаём новый акт. Другое число — новое действие.
         if (PendingChanges.TryGetValue(product.Id, out var pending))
         {
-            if (Environment.TickCount64 - pending.Tick is < 0 or >= 600_000)
+            if (Environment.TickCount64 - pending.Tick is < 0 or >= PendingLifeMs)
                 PendingChanges.TryRemove(product.Id, out _);
             else
             {
@@ -179,6 +244,20 @@ public static class ProductActions
                 {
                     // Прошлый акт проведён; остаток current уже его включает.
                     PendingChanges.TryRemove(product.Id, out _);
+                    // 2026-12-23 (аудит №4 кассы, п. 7, Б-7): прошлое списание проведено без ответа — его в журнал списаний и в смену (раньше терялось).
+                    RecordWriteOff(product, pending.BaseStock, Math.Round(pending.SetTo ?? pending.BaseStock + (pending.Delta ?? 0), 3), reason, historyReason, actor);
+                    if (!sameInput)
+                    {
+                        // 2026-12-23 (аудит №4, п. 7): «−2» оборвалось (на сервере проведено), кассир вводит «−3» — раньше −3 уходило вслепую (списано 5, кассир не знал про первые 2).
+                        // Теперь сначала говорим, что прошлое прошло, и ничего нового не применяем; нужно ещё — кассир повторит (запись «в пути» снята, повтор пойдёт обычным путём).
+                        PosLogger.Log($"Действие с товаром: прошлый акт {pending.SessionId} по «{product.Title}» проведён без ответа; новое изменение (другое число) не применено — кассиру сказано.", "STOCK");
+                        StockSyncService.ScheduleStockReread(product.Id, TimeSpan.Zero);
+                        return new Result(false, T($"«{product.Title}»: прошлое изменение остатка уже проведено на сервере (остаток сейчас {Qty(current)}). Новое изменение НЕ применено — проверьте остаток и, если нужно, введите его ещё раз.",
+                            $"«{product.Title}»: мурунку калдык өзгөртүү серверде өткөрүлгөн (азыр калдык {Qty(current)}). Жаңы өзгөртүү КОЛДОНУЛГАН ЖОК — калдыкты текшерип, керек болсо кайра киргизиңиз.",
+                            $"“{product.Title}”: the previous stock change is already posted on the server (stock now {Qty(current)}). The new change was NOT applied — check the stock and enter it again if needed.",
+                            $"«{product.Title}»: önceki stok değişikliği sunucuda zaten işlendi (şu anki stok {Qty(current)}). Yeni değişiklik UYGULANMADI — stoğu kontrol edin, gerekirse tekrar girin.",
+                            $"«{product.Title}»: oldingi qoldiq o'zgarishi serverda allaqachon o'tkazilgan (hozir qoldiq {Qty(current)}). Yangi o'zgarish QO'LLANMADI — qoldiqni tekshiring va kerak bo'lsa yana kiriting."));
+                    }
                     if (sameInput)
                     {
                         PosLogger.Log($"Действие с товаром: прошлый акт {pending.SessionId} по «{product.Title}» уже проведён — повтор не нужен.", "STOCK");
@@ -208,6 +287,7 @@ public static class ProductActions
                     {
                         // Остаток изменился (продажа, приход на другой кассе): старый итог неверен. Показываем новый итог и просим подтвердить.
                         pending.AckedCurrent = current;
+                        PendingChanges.Persist(product.Id, pending); // 2026-12-23: подтверждение пересчёта — тоже на диск
                         var newTarget = Math.Round(setTo ?? current + (delta ?? 0), 3);
                         return new Result(false, T($"«{product.Title}»: остаток изменился (было {Qty(pending.BaseStock)}, стало {Qty(current)}). Применить ваше изменение к текущему остатку — итог будет {Qty(newTarget)}? Нажмите ещё раз, чтобы подтвердить.",
                             $"«{product.Title}»: калдык өзгөрдү (болчу {Qty(pending.BaseStock)}, болду {Qty(current)}). Өзгөртүүнү азыркы калдыкка колдонобузбу — жыйынтык {Qty(newTarget)} болот? Ырастоо үчүн дагы бир жолу басыңыз.",
@@ -289,26 +369,31 @@ public static class ProductActions
 
         StockSyncService.ApplyQuantityToTileOnUi(product, target, product.MustWeigh);
         CatalogCacheService.PersistProductStock(product.Id, target, product.MustWeigh);
-        var diff = target - current;
-        if (diff < 0)
-        {
-            // Как «Списание» склада: журнал списаний и строка «Списания» смены — по закупочной цене.
-            try
-            {
-                var unitCost = product.PurchasePrice > 0 ? product.PurchasePrice : LocalCartService.ParsePrice(product.PriceLine);
-                WriteOffHistoryStore.Append(product.Id, product.Title, -diff, historyReason ?? reason, actor ?? PosApp.CurrentUserDisplayName ?? PosApp.CurrentUserId, unitCost > 0 ? unitCost : null);
-                if (unitCost > 0)
-                    ShiftEventsStore.Record(ShiftEventsStore.KindWriteOff, PosApp.ActiveShiftId, ShiftEventsStore.OperationKey(product.Id + ":" + DateTime.UtcNow.Ticks), -diff * unitCost, product.Title);
-            }
-            catch (Exception ex)
-            {
-                PosLogger.Log($"Действие с товаром: журнал списаний не записан ({ex.Message}).", "WARNING");
-            }
-        }
+        RecordWriteOff(product, current, target, reason, historyReason, actor);
         PosLogger.Log($"Действие с товаром ({actor ?? "—"}): «{product.Title}» {Qty(current)} → {Qty(target)} ({reason}).", "STOCK");
         return new Result(true, T($"«{product.Title}»: было {Qty(current)}, стало {Qty(target)}.", $"«{product.Title}»: {Qty(current)} болчу, {Qty(target)} болду.",
             $"“{product.Title}”: was {Qty(current)}, now {Qty(target)}.", $"«{product.Title}»: {Qty(current)} idi, şimdi {Qty(target)}.", $"«{product.Title}»: {Qty(current)} edi, endi {Qty(target)}.")
             + (roundNote is null ? "" : " " + roundNote));
+    }
+
+    /// <summary>Как «Списание» склада: уменьшение остатка (from → to) — в журнал списаний и в строку «Списания» смены (плюсом), по закупочной цене.
+    /// 2026-12-23 (аудит №4, п. 7): вынесено, чтобы так же записать прошлое списание, проведённое без ответа.</summary>
+    private static void RecordWriteOff(CatalogProductTileVm product, double from, double to, string reason, string? historyReason, string? actor)
+    {
+        var diff = to - from;
+        if (diff >= 0)
+            return;
+        try
+        {
+            var unitCost = product.PurchasePrice > 0 ? product.PurchasePrice : LocalCartService.ParsePrice(product.PriceLine);
+            WriteOffHistoryStore.Append(product.Id, product.Title, -diff, historyReason ?? reason, actor ?? PosApp.CurrentUserDisplayName ?? PosApp.CurrentUserId, unitCost > 0 ? unitCost : null);
+            if (unitCost > 0)
+                ShiftEventsStore.Record(ShiftEventsStore.KindWriteOff, PosApp.ActiveShiftId, ShiftEventsStore.OperationKey(product.Id + ":" + DateTime.UtcNow.Ticks), -diff * unitCost, product.Title);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Действие с товаром: журнал списаний не записан ({ex.Message}).", "WARNING");
+        }
     }
 
     /// <summary>Поля карточки товара (имена — как у сервера: description, expiration_date, shelf_life_days, minimum_quantity,

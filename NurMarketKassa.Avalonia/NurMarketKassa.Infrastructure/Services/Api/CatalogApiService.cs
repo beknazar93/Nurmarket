@@ -652,28 +652,62 @@ public sealed partial class CatalogApiService : ICatalogApiService
         };
     }
 
+    // 2026-12-23 (вопрос бэкенда №19, нагрузка): какой адрес карточки отвечает на этом сервере — запоминается на процесс. Раньше каждый 404/405/410 первого адреса
+    // (в т. ч. 404 удалённого товара) давал второй запрос в products/list/{id}/. 0 — не знаем, 1 — products/{id}/, 2 — только products/list/{id}/.
+    // Запоминается по адресу сервера (смена сервера/стенда — узнаём заново).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> DetailPathModes = new(StringComparer.OrdinalIgnoreCase);
+
+    private string DetailModeKey => _client.BaseAddress.GetLeftPart(UriPartial.Authority);
+
+    internal int DetailPathModeForTests => DetailPathModes.TryGetValue(DetailModeKey, out var m) ? m : 0;
+
     public async Task<JsonElement?> ProductsDetailAsync(string productId, CancellationToken ct = default)
     {
         var pid = Uri.EscapeDataString(productId.Trim());
         if (pid.Length == 0)
             return null;
-        foreach (var path in new[] { $"api/main/products/{pid}/", $"api/main/products/list/{pid}/" })
+        var mode = DetailPathModes.TryGetValue(DetailModeKey, out var known) ? known : 0;
+        var paths = mode switch
+        {
+            1 => new[] { $"api/main/products/{pid}/" },
+            2 => new[] { $"api/main/products/list/{pid}/" },
+            _ => new[] { $"api/main/products/{pid}/", $"api/main/products/list/{pid}/" },
+        };
+        var firstMissing = false;
+        for (var i = 0; i < paths.Length; i++)
         {
             try
             {
-                var data = await _client.RequestAsync(HttpMethod.Get, path, null, null, ct).ConfigureAwait(false);
+                var data = await _client.RequestAsync(HttpMethod.Get, paths[i], null, null, ct).ConfigureAwait(false);
                 if (data.ValueKind != JsonValueKind.Object)
                     continue;
+                JsonElement? found = null;
                 if (data.TryGetProperty("data", out var inner) && inner.ValueKind == JsonValueKind.Object &&
                     inner.TryGetProperty("id", out _))
-                    return inner.Clone();
-                if (data.TryGetProperty("id", out _))
-                    return data.Clone();
+                    found = inner.Clone();
+                else if (data.TryGetProperty("id", out _))
+                    found = data.Clone();
+                if (found is not null)
+                {
+                    if (mode == 0 && (i == 0 || firstMissing))
+                        DetailPathModes[DetailModeKey] = i == 0 ? 1 : 2;
+                    return found;
+                }
             }
             catch (ApiException e)
             {
                 if (e.StatusCode is 404 or 405 or 410)
+                {
+                    // Адрес карточки известен и отвечает — 404/410 значит «товара нет» (удалён): второй адрес не спрашиваем.
+                    if (mode != 0)
+                        return null;
+                    // 2026-12-24 (ответ бэкенда к №19): адреса products/list/{id}/ на сервере нет — 404/410 первого адреса значит «товар в архиве или удалён»,
+                    // второй запрос не шлём. Запасной путь остаётся только для 405 (очень старый сервер без GET products/{id}/).
+                    if (i == 0 && e.StatusCode is 404 or 410)
+                        return null;
+                    firstMissing = i == 0;
                     continue;
+                }
                 return null;
             }
         }

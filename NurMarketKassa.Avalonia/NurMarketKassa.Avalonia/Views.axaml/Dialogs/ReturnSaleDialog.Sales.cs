@@ -775,10 +775,16 @@ public partial class ReturnSaleDialog
                 refundReason = r.GetString();
 
             // 2026-10-20 (К8): сколько единиц остатка каталога в одной единице строки (продажа штуками из упаковки).
-            var tile = CatalogCacheService.Products.FirstOrDefault(p =>
-                string.Equals(p.Id, CartDisplayHelper.TryProductId(lineItem), StringComparison.OrdinalIgnoreCase));
-            var lineQtyNow = CartDisplayHelper.LineQuantity(lineItem);
-            _stockUnitsPerQty[lineId] = lineQtyNow > 0 ? CartDisplayHelper.LineQuantityInStockUnits(lineItem, tile) / lineQtyNow : 1.0;
+            var tile = CatalogCacheService.FindProductById(CartDisplayHelper.TryProductId(lineItem)); // 2026-12-22 (аудит В-6): индекс по id вместо прохода по каталогу
+            // 2026-12-22 (аудит Д-1): в строке чека сервера нет упаковки — штуки или пачки узнаём по записи кассы о продаже, иначе по цене (ReturnLinePack).
+            var stockPerQty = ReturnLinePack.StockUnitsPerQty(lineItem, tile, _ledger ?? SaleReturnLedger.Get(_currentSaleId));
+            _stockUnitsPerQty[lineId] = stockPerQty;
+            if (stockPerQty < 1.0 - 1e-9 && stockPerQty > 0)
+            {
+                var perPackText = (1.0 / stockPerQty).ToString("0.###", CultureInfo.CurrentCulture);
+                subLine += " · " + Tr.T($"штуки из упаковки по {perPackText} шт", $"{perPackText} даналык таңгактан даана", $"pieces from a pack of {perPackText}",
+                    $"{perPackText}'lik paketten adet", $"{perPackText} donalik qadoqdan dona");
+            }
 
             Lines.Add(new ReturnSaleLineVm
             {

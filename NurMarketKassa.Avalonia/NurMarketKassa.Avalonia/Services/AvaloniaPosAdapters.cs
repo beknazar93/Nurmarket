@@ -232,7 +232,7 @@ public sealed class AvaloniaPosCheckoutUiFlow : IPosCheckoutUiFlow
             using var doc = System.Text.Json.JsonDocument.Parse(string.IsNullOrWhiteSpace(cartJson) ? "{}" : cartJson);
             var json = doc.RootElement;
             var totals = CartTotalsCalculator.Calculate(json);
-            return SaleReceiptCardData.Build(json, null, (decimal)(totals.LineDiscounts + totals.OrderDiscount), (decimal)totals.TotalDue,
+            return SaleReceiptCardData.Build(json, null, totals.LineDiscountsMoney + totals.OrderDiscountMoney, totals.TotalDueMoney,
                 paymentMethodOverride: paymentMethod, cashReceivedOverride: cashReceived, soldAt: DateTime.Now);
         }
         catch (Exception ex)

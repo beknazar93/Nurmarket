@@ -39,6 +39,8 @@ public sealed class DebtSaleRow
     /// внесённые через сделку платежи.</summary>
     public string AmountDisplay { get; set; } = "";
     public double Amount { get; set; }
+    /// <summary>2026-12-24 (аудит кассы №11, п. 2, Б-3): <see cref="Amount"/> в decimal до копейки — для сумм и раскладки оплаты (double — для показа).</summary>
+    public decimal AmountMoney => QuantityRules.RoundMoney(QuantityRules.ToMoneyDecimal(Amount));
 
     // 2026-10-18, шестой круг ревью: InstallmentId / UnpaidInstallmentIds убраны — старый путь по взносам берёт график сделки
     // свежим запросом перед оплатой (FindUnpaidInstallments), список их больше не хранит.
@@ -333,12 +335,12 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
         $"{Tr.T("Итого к оплате", "Жалпы төлөнө турган сумма", "Total due", "Ödenecek toplam", "Jami to'lanadigan summa")}: " +
         // 2026-10-19, К1: сумма — «64 500,00 сом» (MoneyText), как у владельца; сама сумма та же.
         // 2026-12-07: остаток есть только на сервере (долг без чека) — «Итого» по серверу, а не 0,00.
-        MoneyText.Som(ServerPayTotal > 0 ? ServerPayTotal : DebtSales.Where(s => !s.RemainingUnknown).Sum(s => s.Amount))
+        MoneyText.Som(ServerPayTotal > 0 ? ServerPayTotal : (double)DebtPaymentFlow.SumMoney(DebtSales.Where(s => !s.RemainingUnknown))) // 2026-12-24 (аудит кассы №11, п. 2): сумма в decimal
         // 2026-10-23 (аудит, круг 8, В-3): есть долг без продажи — сколько его в итоге (в кассе и в списке клиентов суммы расходились).
         // 2026-10-24 (приёмка, ПР-1): «(в т. ч. без продажи: Y; на проверку: Z)» — Z (похоже на двойную запись) тоже входит в итог, как на сервере.
         + NoSaleTotalNote(
-            DebtSales.Where(s => s.IsNoSale && !s.RemainingUnknown && !s.IsSuspectedDuplicate).Sum(s => s.Amount),
-            DebtSales.Where(s => s.IsSuspectedDuplicate && !s.RemainingUnknown).Sum(s => s.Amount))
+            (double)DebtPaymentFlow.SumMoney(DebtSales.Where(s => s.IsNoSale && !s.RemainingUnknown && !s.IsSuspectedDuplicate)),
+            (double)DebtPaymentFlow.SumMoney(DebtSales.Where(s => s.IsSuspectedDuplicate && !s.RemainingUnknown)))
         + DebtPaymentFlow.CheckingSuffix(DebtSales.Count(s => s.RemainingUnknown));
 
     /// <summary>2026-10-24 (приёмка, ПР-1): приписка к итогу — «без продажи: Y» (Y &gt; 0) и «на проверку: Z» (Z &gt; 0); обе нули — пусто.</summary>
@@ -611,8 +613,9 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
             // 2026-12-07: сервер насчитал больше — вместо «проверьте на сайте» работает «Оплатить долг суммой» (ServerPayTotal).
             if (ServerPayTotal <= 0 && !_debtSummaryStale && _debtByClient.TryGetValue(clientId, out var serverTotal) && !DebtSales.Any(r => r.RemainingUnknown))
             {
-                var saleTotal = DebtSales.Where(r => !r.IsNoSale).Sum(r => r.Amount);
-                var allTotal = DebtSales.Sum(r => r.Amount);
+                // 2026-12-24 (аудит кассы №11, п. 2): суммы в decimal (каждый чек — до копейки)
+                var saleTotal = (double)DebtPaymentFlow.SumMoney(DebtSales.Where(r => !r.IsNoSale));
+                var allTotal = (double)DebtPaymentFlow.SumMoney(DebtSales);
                 if (DebtSaleListRules.SummaryMismatch(serverTotal, saleTotal, allTotal))
                 {
                     var serverText = MoneyText.Som(serverTotal);
@@ -1180,7 +1183,7 @@ public partial class PayDebtDialog : Window, INotifyPropertyChanged
                 // 2026-10-18, десятый круг (п.10): общий текст успеха; остаток — по перечитанному списку (неточный — не пишем).
                 var fresh = DebtSales.FirstOrDefault(r => r.Id == row.Id);
                 double? left = !reloaded ? null : fresh is null ? 0 : fresh.RemainingUnknown ? null : fresh.Amount;
-                SuccessMessage = DebtPaymentRunner.SuccessText(paid, left, bySale: true, owner: false);
+                SuccessMessage = DebtPaymentRunner.SuccessText((decimal)paid, (decimal?)left, bySale: true, owner: false); // 2026-12-24: текст успеха — decimal
             }
         }, $"sale {row.Id}", rowChoice.Method).ConfigureAwait(true);
     }

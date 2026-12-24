@@ -117,7 +117,27 @@ public partial class WriteOffDialog : Window
             }
         };
 
+        QtyBox.TextChanged += (_, _) => UpdateQtyHint(); // 2026-12-21: пересчёт «уп. → шт» под полем
         Opened += (_, _) => { if (_productLocked) QtyBox.Focus(); else SearchBox.Focus(); };
+    }
+
+    /// <summary>2026-12-21 (приёмка 1.18.15, В-1): у товара «поштучно из упаковки» остаток показан «5 уп. + 3 шт», а в поле количество — в УПАКОВКАХ (так хранит сервер, на сервер уходит то же число).
+    /// Раньше единицы у поля не было: «3» вместо трёх штук списывало три упаковки. Теперь у метки — «уп.», а под полем — пересчёт.</summary>
+    private double? PackPerUnit => PackStockText.Applies(_selected?.PieceOption) ? _selected!.PieceOption!.QuantityInPackage : null;
+
+    private void UpdateQtyHint()
+    {
+        var baseLabel = Tr.T("Сколько списать", "Канча эсептен чыгаруу керек", "Quantity to write off", "Düşülecek miktar", "Qancha hisobdan chiqarish");
+        if (PackPerUnit is not { } per)
+        {
+            QtyLabel.Text = baseLabel;
+            QtyHint.IsVisible = false;
+            return;
+        }
+
+        QtyLabel.Text = $"{baseLabel}, {PackStockText.PacksWord}";
+        QtyHint.Text = PackStockText.QtyInPacksHint(per, ReadQty());
+        QtyHint.IsVisible = true;
     }
 
     /// <summary>2026-11-27: убрать выбранный товар (кнопка ✕, Del): окно снова «Не выбран», количество 1; «Списать» недоступна, пока товара нет.</summary>
@@ -153,6 +173,7 @@ public partial class WriteOffDialog : Window
         {
             SelectedName.Text = Tr.T("Не выбран", "Тандалган жок", "Not selected", "Seçilmedi", "Tanlanmagan");
             SelectedStock.Text = "";
+            UpdateQtyHint();
             UpdateSelectionButtons();
             return;
         }
@@ -160,6 +181,7 @@ public partial class WriteOffDialog : Window
         SelectedName.Text = _selected.Title;
         SelectedStock.Text = Tr.T($"На складе: {_selected.StockInfo}", $"Кампада: {_selected.StockInfo}", $"In stock: {_selected.StockInfo}",
             $"Stokta: {_selected.StockInfo}", $"Omborda: {_selected.StockInfo}");
+        UpdateQtyHint();
         UpdateSelectionButtons();
     }
 
@@ -287,7 +309,8 @@ public partial class WriteOffDialog : Window
 
             Pending = _vm.WriteOffPending;
             PosLogger.Log($"Списание из кассы: {name} × {qty:0.###} ({reason}){(Pending ? " — ответ сервера ещё не получен" : "")}", "WRITEOFF");
-            var qtyText = MoneyText.Weight(qty); // 2026-11-12 (Д-5): запятая вместо точки
+            // 2026-12-21 (В-1): товар «из упаковки» — «3 уп.» / «1 шт» (число в упаковках с единицей), а не голое «3»
+            var qtyText = PackPerUnit is { } perPack ? PackStockText.Format(qty, perPack) : MoneyText.Weight(qty); // 2026-11-12 (Д-5): запятая вместо точки
             ResultMessage = Tr.T($"Списано: {name} — {qtyText} ({reason}).", $"Эсептен чыгарылды: {name} — {qtyText} ({reason}).",
                 $"Written off: {name} — {qtyText} ({reason}).", $"Düşüldü: {name} — {qtyText} ({reason}).",
                 $"Hisobdan chiqarildi: {name} — {qtyText} ({reason}).");

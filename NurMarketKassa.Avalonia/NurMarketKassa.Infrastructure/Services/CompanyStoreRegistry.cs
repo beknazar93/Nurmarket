@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 namespace NurMarketKassa.Services;
 
@@ -148,7 +148,12 @@ public static class CompanyStoreRegistry
     /// <summary>2026-11-06: В3 Л4-05 — общие файлы кассы и владельца с полем «компания» у каждой записи: при смене компании не уносятся целиком.
     /// Папка debt-payments: журнал неподтверждённых оплат долга + межпроцессный замок (ключ записи — компания|клиент).
     /// pending_shift_closes.json: очередь закрытий смен; чужую смену SyncService не трогает (сверяет CompanyId).</summary>
-    public static readonly string[] SharedByCompanyItems = ["debt-payments", "pending_shift_closes.json", "pending_shift_closes.json.bak"];
+    // 2026-12-23 (вопрос бэкенда №19): code-backfill-tried.json — «карточку без кодов уже читали», внутри по ключу компании.
+    // 2026-12-24 (аудит №8, check-store-registry): ключи повтора (Idempotency-Key, 7 суток) операций без ответа сервера — у каждой записи своя компания
+    // (pending_carcass_closes: ключ слота «компания|туша»; pending_carcass_creates и pending_stock_acts: поле CompanyId; pending_supplier_returns: подпись с id поставщика компании).
+    // Целиком не уносятся: при возврате в прежнюю компанию тот же повтор должен уйти тем же ключом (иначе двойное списание / двойной возврат).
+    public static readonly string[] SharedByCompanyItems = ["debt-payments", "pending_shift_closes.json", "pending_shift_closes.json.bak", "code-backfill-tried.json",
+        "pending_carcass_closes.json", "pending_carcass_creates.json", "pending_stock_acts.json", "pending_supplier_returns.json"];
 
     /// <summary>2026-11-06: В3 Л4-05 — всё, что в папке данных относится к компьютеру и при смене компании остаётся.</summary>
     public static readonly string[] TerminalItems =
@@ -162,6 +167,8 @@ public static class CompanyStoreRegistry
         // 2026-11-26 (Д2): служебные файлы этого компьютера, которых не было в реестре: вид окна приёмки, офлайн-вход, журнал обращений в поддержку, отчёты о сбоях.
         "receiving-view.json", "offline_auth_session.dat", "offline_auth_session.json", "support-requests.json", "CrashReports", "perf-summary-day.txt", "android-no-nested-loop",
         "phone-scan-buffer.lock",                                    // 2026-12-04: замок переноса накопителя сканов (касса и владелец) — пустой файл этого ПК
+        "scale-last-good.txt",                                       // 2026-12-24 (аудит №8): последний рабочий адрес весов (ScaleLinkDiagnostics) — сеть этого ПК
+        "module-trust",                                              // 2026-12-24 (аудит кассы №11, п. 4): копия доверия к ключам модулей (ModuleKeyTrust) — про программу на этом ПК
         PreviousFolderName,                                          // сам карантин
     ];
 

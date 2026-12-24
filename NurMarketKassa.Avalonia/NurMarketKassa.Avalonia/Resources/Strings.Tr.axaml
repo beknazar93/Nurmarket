@@ -106,6 +106,8 @@
   <x:String x:Key="csh.cart.weighTooltip">Ürünü yeniden tart</x:String>
   <x:String x:Key="csh.cart.decreaseTooltip">Azalt</x:String>
   <x:String x:Key="csh.cart.increaseTooltip">Artır</x:String>
+  <!-- 2026-12-24 (аудит №8, п. 5): свёрнутая строка чека на 1024×600 — остальные действия после выбора строки. -->
+  <x:String x:Key="csh.cart.compactRowHint">Satıra dokunun: «−», indirim ve silme</x:String>
   <x:String x:Key="csh.cart.typeQuantityTooltip">Miktarı elle gir</x:String>
   <x:String x:Key="csh.cart.removeTooltip">Fişten çıkar</x:String>
   <x:String x:Key="csh.cart.barcodeWatermark">Ürün kodu veya adı girin…</x:String>
@@ -1271,7 +1273,7 @@
   <x:String x:Key="finance.allProductsTitle">Tüm ürünler</x:String>
   <x:String x:Key="finance.allProductsSubtitle">Depodaki ürünlerin tam listesi ve her ürünün toplam stoktaki payı.</x:String>
   <x:String x:Key="finance.allProductsSearchWatermark">Ada veya stok koduna göre ara…</x:String>
-  <x:String x:Key="finance.allProductsPieNote">Grafik, her ürünün depodaki toplam miktar/ağırlıktaki payını gösterir (ilk 9 ürün + "Diğerleri"). Adetli ve tartılı ürünler doğrudan toplandığı için pay yaklaşıktır.</x:String>
+  <x:String x:Key="finance.allProductsPieNote">Grafik, her ürünün satış fiyatıyla stok değerindeki payını som olarak gösterir (ilk 9 ürün + «Diğerleri»). Adet ve kilogram karıştırılmaz: etikette stok kendi birimiyle yazılır. Satış fiyatı olmayan ürünler dahil edilmez.</x:String>
   <x:String x:Key="product.articleLabel">Stok kodu</x:String>
   <x:String x:Key="finance.paymentMethodsTitle">Ödeme yöntemleri</x:String>
   <x:String x:Key="finance.paymentMethodsPieTitle">Ödeme yöntemleri (pasta grafik)</x:String>

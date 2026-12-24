@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -306,6 +306,12 @@ public static class OfflineOperationsStore
     }
 
     public static int PendingCount => LoadAll().Count(o => o.IsPendingLike && !o.ReviewNeeded);
+
+    /// <summary>2026-12-22 (аудит №2, Б-2): неотправленные возвраты и оплаты долга этой смены — закрытие смены досылает их и предупреждает, как о чеках очереди
+    /// (иначе Z сервера без них, а возврат наличными уйдёт в другую смену).</summary>
+    public static int PendingCountForShift(string? shiftId) =>
+        string.IsNullOrWhiteSpace(shiftId) ? 0
+            : LoadAll().Count(o => o.IsPendingLike && string.Equals(o.ShiftId, shiftId, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>«Отклонено / требует проверки» — для красной плашки в шапке.</summary>
     public static int FailedCount => LoadAll().Count(o => o.Status == OfflineOperationEntry.Failed && o.LastError != CanceledMarker) + (IsCorrupt ? 1 : 0); // 2026-10-29: повреждённая очередь — красная плашка

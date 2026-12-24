@@ -1049,6 +1049,7 @@ public static partial class BarcodeLabelService
 
     private static LabelPrintResult PrintUnqueued(LabelPrintRequest request)
     {
+        LastUsbNotFound = null; // 2026-12-21 (приёмка Fable, Н-5): новое задание на любой принтер — прежний «USB не найден» устарел (принтер Windows не найден ≠ кабель USB)
         // 2026-11-06 (В18, А4-08): на Linux и Android нет ни спулера Windows, ни System.Drawing — этикетка рисуется Skia и уходит принтеру командами
         // (CUPS «raw», /dev/usb/lp, TCP 9100, USB/Bluetooth Android) через PrinterPortService, как на Windows для прямого подключения.
         if (IsRawDevicePath(request.PrinterName) || !OperatingSystem.IsWindows())
@@ -1139,6 +1140,7 @@ public static partial class BarcodeLabelService
     /// </summary>
     private static LabelPrintResult PrintToRawDevice(LabelPrintRequest request)
     {
+        LastUsbNotFound = null; // 2026-12-21: новое задание — прежний «USB не найден» устарел
         ClearPartial(request.PrinterName); // новое задание на этот принтер — прежний «N из M» устарел
         try
         {
@@ -1165,11 +1167,43 @@ public static partial class BarcodeLabelService
             PosLogger.Log($"Raw device label print interrupted: sent {ex.Sent} of {ex.Total} ({ex.InnerException?.GetType().Name}); no automatic retry.", "ERROR");
             return LabelPrintResult.PartiallySent;
         }
+        catch (Exception ex) when (FindUsbNotFound(ex) is { } notFound)
+        {
+            // 2026-12-21 (сводка ошибок, п. 7): USB-принтер отключён/выключен/без драйвера — кассиру «Принтер не найден — проверьте кабель», а не общая «Ошибка печати»; печать не меняется
+            LastUsbNotFound = notFound.DeviceName;
+            PosLogger.Log($"Raw device label print: USB printer not found ({notFound.DeviceName}).", "WARNING");
+            return LabelPrintResult.PrinterNotFound;
+        }
         catch (Exception ex)
         {
             PosLogger.Log($"Raw device label print failed: {ex}", "ERROR");
             return LabelPrintResult.Failed;
         }
+    }
+
+    /// <summary>2026-12-21: имя USB-устройства (VID_…&amp;PID_…), которое не нашлось при последней прямой печати этикетки; null — последний сбой был не такой.</summary>
+    public static string? LastUsbNotFound { get; private set; }
+
+    private static WinUsbPrinterPort.UsbDeviceNotFoundException? FindUsbNotFound(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+            if (e is WinUsbPrinterPort.UsbDeviceNotFoundException found)
+                return found;
+        return null;
+    }
+
+    /// <summary>2026-12-21: понятный текст для кассира, когда USB-принтер этикеток не найден (5 языков; имя устройства — мелко в скобках). Нет USB-сбоя — <paramref name="fallback"/> (прежний текст места).</summary>
+    public static string UsbNotFoundOr(string fallback)
+    {
+        if (LastUsbNotFound is not { } device)
+            return fallback;
+        var text = Tr.T(
+            "Принтер этикеток не найден. Проверьте кабель USB и питание принтера, затем повторите.",
+            "Этикетка принтери табылган жок. USB кабелин жана принтердин кубатын текшерип, кайра аракет кылыңыз.",
+            "Label printer not found. Check the USB cable and the printer power, then try again.",
+            "Etiket yazıcısı bulunamadı. USB kablosunu ve yazıcının gücünü kontrol edin, sonra tekrar deneyin.",
+            "Yorliq printeri topilmadi. USB kabelini va printer quvvatini tekshiring, so'ng qayta urinib ko'ring.");
+        return $"{text} ({device})";
     }
 
     /// <summary>Windows: растр этикетки GDI+ (как раньше) → задание принтеру. Отдельный метод, чтобы JIT не трогал System.Drawing на Linux/Android.</summary>

@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Media;
 
 namespace NurMarketKassa.AvaloniaHost.Services;
@@ -13,4 +13,11 @@ public static class ThemeInk
         Application.Current is { } app && app.TryFindResource("BrushTextSoft", app.ActualThemeVariant, out var v) && v is IBrush b
             ? b
             : Brushes.Gray;
+
+    /// <summary>2026-12-23 (аудит владельца №5, дизайн): любая кисть темы по ключу (BrushBorder, BrushWarningSoft…) для кода без доступа к элементу;
+    /// нет ресурса — <paramref name="fallback"/>.</summary>
+    public static IBrush Brush(string key, IBrush fallback) =>
+        Application.Current is { } app && app.TryFindResource(key, app.ActualThemeVariant, out var v) && v is IBrush b
+            ? b
+            : fallback;
 }

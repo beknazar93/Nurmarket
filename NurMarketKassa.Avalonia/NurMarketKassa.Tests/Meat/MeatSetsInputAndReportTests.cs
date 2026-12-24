@@ -104,4 +104,17 @@ public sealed class MeatSetsInputAndReportTests
         report.Notice().Should().Contain("Товар5").And.NotContain("Товар6").And.Contain("…");
         report.LogText().Should().Contain("Товар8");
     }
+
+    // 2026-12-20: ClampQuantity — защита сохранённых данных; ввод пользователя ≤ 0 отклоняет TryParseQuantity (проверка выше).
+    [Theory]
+    [InlineData(0, 0.001)]
+    [InlineData(-5, 0.001)]
+    [InlineData(2.5, 2.5)]
+    [InlineData(5000, 999)]
+    public void ClampQuantity_is_a_storage_guard_not_a_user_input_path(double input, double expected)
+    {
+        MeatSets.ClampQuantity((decimal)input).Should().Be((decimal)expected);
+        if (input <= 0)
+            MeatSets.TryParseQuantity(input.ToString(System.Globalization.CultureInfo.InvariantCulture), true, out _, out _).Should().BeFalse("ввод пользователя — отказ, а не молчаливое 0,001");
+    }
 }

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using NurMarketKassa.Services.Fiscal;
@@ -37,7 +37,8 @@ public sealed class UnsentClearPlan
     public IReadOnlyList<string> Ids => Items.Select(i => i.Id).ToList();
 }
 
-public enum UnsentClearOutcome { Done, NotAllowed, PinRequired, NothingToClear, BackupFailed, Failed }
+// 2026-12-24 (аудит кассы №9, У-2): QueueBusy — очередь сейчас отправляется (раньше это был NothingToClear с текстом «нечего очищать» — неправда)
+public enum UnsentClearOutcome { Done, NotAllowed, PinRequired, NothingToClear, BackupFailed, Failed, QueueBusy }
 
 public sealed record UnsentClearResult(UnsentClearOutcome Outcome, int Cleared, int Skipped, string? BackupFolder, string Message)
 {
@@ -71,7 +72,8 @@ public static class UnsentReceiptsCleaner
             var pending = string.Equals(e.Status, OfflineSaleEntry.PendingSync, StringComparison.OrdinalIgnoreCase);
             var failed = string.Equals(e.Status, OfflineSaleEntry.Failed, StringComparison.OrdinalIgnoreCase);
             // «Отправляется» (автоматика или ручная отправка) и закрытые/отправленные — не трогаем.
-            if ((!pending && !failed) || isSendingNow(SalesQueueOutboxSource.SourceName + ":" + e.Id))
+            // 2026-12-22 (аудит №2, Б-1): и ждущий чек, который только что уходил на сервер (ответ мог не дойти) — пусть проход сверит его тем же ключом.
+            if ((!pending && !failed) || isSendingNow(SalesQueueOutboxSource.SourceName + ":" + e.Id) || (pending && SentRecently(e, DateTimeOffset.Now)))
             {
                 skipped.Add(id);
                 continue;
@@ -80,6 +82,20 @@ public static class UnsentReceiptsCleaner
         }
         return new UnsentClearPlan { Items = items.OrderBy(i => i.CreatedAt).ToList(), SkippedIds = skipped };
     }
+
+    /// <summary>2026-12-22 (аудит №2, Б-1): сколько очистка ждёт конец идущего прохода очереди.</summary>
+    internal static TimeSpan QueuePauseWait { get; set; } = TimeSpan.FromSeconds(45);
+
+    /// <summary>2026-12-22 (аудит №2, Б-1): замок прохода очереди. Active — синхронизация запущена; Pause — замок взят (Dispose отпускает), null — не дождались.
+    /// Тесты подставляют своё (в тестовом процессе SyncService.Current — чужой экземпляр другого теста).</summary>
+    internal static Func<TimeSpan, (bool Active, IDisposable? Pause)> QueuePause { get; set; } = DefaultQueuePause;
+
+    internal static (bool Active, IDisposable? Pause) DefaultQueuePause(TimeSpan wait) =>
+        SyncService.Current is { } sync ? (true, sync.PauseForUnsentClear(wait)) : (false, null);
+
+    /// <summary>2026-12-22 (аудит №2, Б-1): ждущий чек, который уходил на сервер (пакет, быстрая досылка, checkout) меньше этого времени назад, не очищаем —
+    /// ответ пакета ждут до 120 с, продажа могла провестись.</summary>
+    internal static readonly TimeSpan RecentSendWindow = TimeSpan.FromMinutes(3);
 
     /// <summary>Очистить: права → PIN → план → резервная копия (и её проверка) → закрытие без отправки → журналы → обновление счётчиков.
     /// Любая ошибка до закрытия (права, PIN, копия) — ничего не тронуто.</summary>
@@ -90,6 +106,16 @@ public static class UnsentReceiptsCleaner
             return new UnsentClearResult(UnsentClearOutcome.NotAllowed, 0, 0, null, Texts.NotAllowed);
         if (!pinVerified)
             return new UnsentClearResult(UnsentClearOutcome.PinRequired, 0, 0, null, Texts.PinRequired);
+
+        // 2026-12-22 (аудит №2, Б-1): очистка ждёт конец прохода очереди и держит его замок до конца — фоновая досылка или пакет не отправят чек, который сейчас очищают.
+        // Проход не закончился за 45 с — ничего не трогаем («чеки сейчас отправляются»).
+        var (queueActive, pause) = QueuePause(QueuePauseWait);
+        using var heldQueue = pause;
+        if (queueActive && pause is null)
+        {
+            PosLogger.Log("Очистка неотправленных чеков отложена: идёт отправка очереди. Чеки не тронуты.", "WARNING");
+            return new UnsentClearResult(UnsentClearOutcome.QueueBusy, 0, 0, null, Texts.QueueBusy); // 2026-12-24 (аудит №9, У-2)
+        }
 
         var plan = Plan(ids, isSendingNow, fiscal);
         if (plan.Count == 0)
@@ -139,6 +165,11 @@ public static class UnsentReceiptsCleaner
 
     // ------------------------------------------------------------------ план
 
+    /// <summary>2026-12-22 (аудит №2, Б-1): чек уже уходил на сервер (пакет, быстрая досылка, checkout) и попытка была недавно.</summary>
+    internal static bool SentRecently(OfflineSaleEntry e, DateTimeOffset now) =>
+        (e.BatchCheckoutAttempted || e.QuickCheckoutAttempted || e.CheckoutSubmittedAt is not null)
+        && e.LastAttemptAt is { } at && now - at < RecentSendWindow;
+
     private static UnsentClearLine ToLine(OfflineSaleEntry e, HashSet<string> fiscalDocs)
     {
         decimal total = 0;
@@ -149,7 +180,7 @@ public static class UnsentReceiptsCleaner
             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(e.CartJson) ? "{}" : e.CartJson);
             var totals = CartTotalsCalculator.Calculate(doc.RootElement);
             lines = totals.LineCount;
-            total = totals.LineCount > 0 ? (decimal)totals.TotalDue : 0m;
+            total = totals.LineCount > 0 ? totals.TotalDueMoney : 0m;
             cashier = CartDisplayHelper.TryCashierName(doc.RootElement);
         }
         catch (JsonException)
@@ -280,6 +311,13 @@ public static class UnsentReceiptsCleaner
 
         public static string Nothing => Tr.T("Очищать нечего: чеков нет или они прямо сейчас отправляются.", "Тазалоого эч нерсе жок: чектер жок же дал азыр жөнөтүлүүдө.",
             "Nothing to clear: there are no receipts or they are being sent right now.", "Temizlenecek bir şey yok: fiş yok veya şu anda gönderiliyor.", "Tozalaydigan narsa yo'q: cheklar yo'q yoki hozir yuborilmoqda.");
+
+        /// <summary>2026-12-24 (аудит №9, У-2): очередь отправляется — очистка отложена, чеки не тронуты.</summary>
+        public static string QueueBusy => Tr.T("Чеки сейчас отправляются на сервер — очистка не выполнена, чеки не тронуты. Повторите через минуту.",
+            "Чектер азыр серверге жөнөтүлүүдө — тазалоо аткарылган жок, чектерге тийилген жок. Бир мүнөттөн кийин кайталаңыз.",
+            "Receipts are being sent to the server right now — nothing was cleared, the receipts were not touched. Try again in a minute.",
+            "Fişler şu anda sunucuya gönderiliyor — temizleme yapılmadı, fişlere dokunulmadı. Bir dakika sonra tekrar deneyin.",
+            "Cheklar hozir serverga yuborilmoqda — tozalash bajarilmadi, cheklarga tegilmadi. Bir daqiqadan keyin qayta urinib ko'ring.");
 
         public static string BackupFailed(string error) => Tr.T($"Чеки НЕ очищены: не удалось сохранить резервную копию ({error}). Освободите место или проверьте папку данных и повторите.",
             $"Чектер ТАЗАЛАНГАН ЭМЕС: камдык көчүрмө сакталган жок ({error}). Орун бошотуп же дайындар папкасын текшерип, кайталаңыз.",

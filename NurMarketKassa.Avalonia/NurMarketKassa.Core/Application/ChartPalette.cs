@@ -103,7 +103,7 @@ public static class ChartPalette
         return key switch
         {
             "card" or "transfer" or "qr" => "cashless", // 2026-11-29: qr — тоже безнал (один цвет с картой и переводом)
-            _ when key.Contains("нал") => "cash",
+            _ when PaymentMethodCode.IsCash(key) => "cash", // 2026-12-22: по коду способа
             _ => key,
         };
     }

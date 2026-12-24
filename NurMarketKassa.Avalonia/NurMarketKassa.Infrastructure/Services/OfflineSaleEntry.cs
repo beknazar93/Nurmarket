@@ -51,6 +51,13 @@ public sealed class OfflineSaleEntry
     /// <summary>2026-12-05: кассир подтвердил превышение лимита долга (override_credit_limit) — без этого досылка получила бы отказ credit_limit_exceeded.</summary>
     public bool OverrideCreditLimit { get; set; }
 
+    /// <summary>2026-12-23: продажа в минус подтверждена владельцем (кассир — PIN владельца) после insufficient_stock — досылка шлёт allow_negative_stock тем же ключом. Лежит в JSON записи.</summary>
+    public bool AllowNegativeStock { get; set; }
+
+    /// <summary>2026-12-23 (аудит №6 кассы, Н-2): коды последнего отказа сервера (верхний code и errors[].code, <see cref="ServerErrorCodes.AllCodes"/>). По ним окно «Некорректные чеки»
+    /// предлагает «Провести в минус по PIN» только при чистой нехватке (флаг снял бы и запрет просрочки/резерва). Лежит в JSON записи, схема не меняется; у старых записей null.</summary>
+    public List<string>? LastErrorCodes { get; set; }
+
     /// <summary>2026-11-05 (ревью волн 0–3, п. 4): поправка часов «сервер − ПК» (секунды) В МОМЕНТ продажи — sold_at при досылке считается по ней, а не по поправке на момент досылки
     /// (часы к тому времени могли сбиться или быть исправлены). Поле лежит в JSON записи (схема таблицы не меняется); у старых записей null — досылка по CreatedAt как раньше.</summary>
     public double? ClockSkewAtSaleSeconds { get; set; }

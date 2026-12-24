@@ -1,4 +1,4 @@
-namespace NurMarketKassa.Services;
+﻿namespace NurMarketKassa.Services;
 
 public sealed partial class SyncService
 {
@@ -15,6 +15,22 @@ public sealed partial class SyncService
                 PosLogger.Log("Смена аккаунта: проход синхронизации не остановился за отведённое время — перенос данных продолжается без паузы.", "WARNING");
                 return null;
             }
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
+        return new GateRelease(_syncGate);
+    }
+
+    /// <summary>2026-12-22 (аудит №2, Б-1): «Очистить неотправленные чеки» ждёт конец идущего прохода очереди (автоматика, пакет, ручная отправка) и держит замок,
+    /// пока закрывает чеки: проход не возьмёт чек, который как раз очищают. Не дождались за <paramref name="wait"/> — null (очистка не выполняется).</summary>
+    public IDisposable? PauseForUnsentClear(TimeSpan wait)
+    {
+        try
+        {
+            if (_disposed || !_syncGate.Wait(wait))
+                return null;
         }
         catch (ObjectDisposedException)
         {

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -15,8 +15,9 @@ namespace NurMarketKassa.AvaloniaHost.Services;
 /// владельца на этом ПК; повтор и решение — только в своей программе (смена кассы — в базе кассы). Нет поля — касса (раньше
 /// журнал был в папке кассы) или владелец (старый файл в папке владельца).</param>
 /// <param name="MixId">2026-11-26: общий идентификатор двух частей смешанной оплаты («Смешанно» в окне): по нему список «Оплата долгов» смены сливает наличную и безналичную часть в одну строку. Нет — обычная оплата.</param>
+// 2026-12-24 (просьба исполнителя владельца): деньги оплаты долга — decimal (было double); в журнале на диске число то же.
 internal sealed record UnknownDebtPayment(
-    string CompanyId, string ClientId, string? ClientName, string? SaleId, double Amount, string Method, string Key, string? ShiftId, DateTime AtUtc,
+    string CompanyId, string ClientId, string? ClientName, string? SaleId, decimal Amount, string Method, string Key, string? ShiftId, DateTime AtUtc,
     string? SaleLabel = null, string? Program = null, string? MixId = null);
 
 /// <summary>2026-10-18: запрос оплаты не отправлен (нет связи, компания не определена, по клиенту есть незавершённая оплата,
@@ -190,7 +191,7 @@ internal static class DebtPaymentRunner
                     problem = "пустая запись";
                 else if (string.IsNullOrWhiteSpace(p.CompanyId) || string.IsNullOrWhiteSpace(p.ClientId) || string.IsNullOrWhiteSpace(p.Key))
                     problem = "запись без компании, клиента или ключа";
-                else if (!double.IsFinite(p.Amount) || p.Amount <= 0.005)
+                else if (p.Amount <= 0.005m)
                     problem = "неверная сумма";
                 else if (p.Method is not (DebtPaymentSettings.MethodCash or DebtPaymentSettings.MethodTransfer))
                     problem = "неизвестный способ";
@@ -537,7 +538,7 @@ internal static class DebtPaymentRunner
     /// отказ, не повтор; в т. ч. начатой другой программой), связь; затем запись «в пути» на диск и только потом запрос.
     /// Исключений не бросает.</summary>
     public static async Task<DebtPayAttempt> PayNewAsync(ClientDebtsApiService api, string key, string clientId, string? clientName,
-        string? saleId, string? saleLabel, double amount, string method, string? shiftId, string? mixId = null)
+        string? saleId, string? saleLabel, decimal amount, string method, string? shiftId, string? mixId = null)
     {
         // 2026-11-06 (Б2-1): компания с сервера не загружена (касса начата без связи) — пробуем загрузить её сами ДО очереди (один запрос, срок 12 с, не чаще раза в 2 с);
         // не вышло и сохранённой компании нет — понятный отказ «нет связи», а не «не удалось определить компанию».
@@ -624,7 +625,7 @@ internal static class DebtPaymentRunner
     /// той оплаты по сумме записи, журнал, LAN. Warning — решение принято, но событие в смену не записалось.</summary>
     /// <param name="appliedAmount">2026-10-18, десятый круг (п.5): «Оплата есть» одной суммой — сумма, которую сервер реально
     /// провёл (ввёл кассир по сайту; не больше суммы записи). null — сумма записи.</param>
-    public static async Task<(bool Done, string? Error, string? Warning)> ResolveAsync(string key, DebtResolution resolution, double? appliedAmount = null)
+    public static async Task<(bool Done, string? Error, string? Warning)> ResolveAsync(string key, DebtResolution resolution, decimal? appliedAmount = null)
     {
         await Queue.WaitAsync().ConfigureAwait(true);
         try
@@ -644,9 +645,9 @@ internal static class DebtPaymentRunner
             if (!IsOwnProgram(record))
                 return (false, ForeignText(record), null);
             var amount = appliedAmount ?? record.Amount;
-            if (!double.IsFinite(amount) || amount <= 0.005 || amount > record.Amount + 0.005)
+            if (amount <= 0.005m || amount > record.Amount + 0.005m)
                 return (false, StateChangedText, null);
-            amount = Math.Round(amount, 2);
+            amount = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
             // 2026-10-18, седьмой круг (п.2, деньги): сначала удалить запись с диска. Не удалилась — в смену НЕ пишем: иначе деньги
             // в смене + замок → «Оплаты нет» → оплату взяли бы снова (двойной счёт).
             if (!RemoveRecord(record))
@@ -668,7 +669,7 @@ internal static class DebtPaymentRunner
             }
             var warning = warnings.Count == 0 ? null : string.Join(" ", warnings);
             PosLogger.Log($"Оплата долга: решение по неизвестной оплате — {(resolution == DebtResolution.PaidOnSite ? "оплата ЕСТЬ на сайте, отмечена проведённой" : "оплаты НЕТ на сайте, блокировка снята")}; " +
-                          $"клиент {record.ClientId}, {amount:0.00} сом{(amount < record.Amount - 0.005 ? $" (из {record.Amount:0.00} по записи)" : "")} ({DebtPaymentFlow.MethodLog(record.Method)}), " +
+                          $"клиент {record.ClientId}, {amount:0.00} сом{(amount < record.Amount - 0.005m ? $" (из {record.Amount:0.00} по записи)" : "")} ({DebtPaymentFlow.MethodLog(record.Method)}), " +
                           $"{(record.SaleId is null ? "одной суммой" : "чек " + record.SaleId)}, ключ {record.Key}, смена {record.ShiftId ?? "—"}; решил(а) {who}.", "PAYMENT");
             RaiseChanged();
             return (true, null, warning);
@@ -710,18 +711,35 @@ internal static class DebtPaymentRunner
         Volatile.Write(ref _sendingKey, key);
         RaiseChanged();
         var watch = Stopwatch.StartNew();
+        // 2026-12-23 (ответ бэкенда к выкатке 24.12, п. 6): shift_id закрытой смены не шлём — сервер отвечает 400 shift_closed. Повтор записи, чья смена уже не текущая
+        // (закрыта), уходит без смены тем же ключом: проведённая раньше оплата вернётся повтором, иначе деньги лягут в кассу «долги»/филиала без смены
+        // и в ожидаемые наличные текущей смены не попадут. Событие в смену по-прежнему пишется в смену записи (там взяли деньги), см. RecordAndAnnounce.
+        var sendShift = ClientDebtsApiService.SendableShift(shiftId, isRetry, AppMode.IsOwner, PosApp.ActiveShiftId);
+        if (!string.Equals(sendShift, shiftId, StringComparison.Ordinal))
+            PosLogger.Log($"Оплата долга: смена записи {shiftId} уже не текущая (закрыта) — повтор без поля shift, ключ {key}.", "PAYMENT");
         PayDebtResult result;
         try
         {
-            result = saleId is null
-                ? await api.PayDebtAsync(clientId, amount, method, shiftId, key).ConfigureAwait(true)
-                : await api.PaySaleDebtAsync(saleId, amount, method, shiftId, key).ConfigureAwait(true);
+            // 2026-12-23 (аудит №7, Д-5/Д-6): повтор — с запасным шагом «смена закрыта → без shift» и разбором 409 idempotency_conflict по журналу ключей сервера
+            result = await ClientDebtsApiService.PayRetryAwareAsync(
+                shift => saleId is null
+                    ? api.PayDebtAsync(clientId, amount, method, shift, key)
+                    : api.PaySaleDebtAsync(saleId, amount, method, shift, key),
+                () => api.IdempotencyRecordAsync(key),
+                sendShift, isRetry, amount,
+                note => PosLogger.Log($"Оплата долга: повтор (клиент {clientId}, ключ {key}) — {note}.", "PAYMENT")).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
             Volatile.Write(ref _sendingKey, null);
             DebtPayAttempt failed;
-            if (isRetry)
+            if (isRetry && ex is ClientDebtsApiService.KeyRecordFailedException keyFailed)
+            {
+                // 2026-12-23 (аудит №7, Д-5): журнал ключей сервера говорит «операция с этим ключом завершилась отказом» — оплата точно не проведена, замок снимается.
+                PosLogger.Log($"Оплата долга: повтор неизвестной оплаты (клиент {clientId}, {amount:0.00} сом, ключ {key}) — по журналу ключей сервера оплата НЕ проведена, блокировка снята.", "PAYMENT");
+                failed = SettleNotApplied(record, new DebtPayAttempt(DebtPayOutcome.Rejected, null, new DebtPayNotSentException(keyFailed.Message), true), keyFailed.Message);
+            }
+            else if (isRetry)
             {
                 // Повтор не удался (любая ошибка) — замок и ключ остаются: исход первой попытки по-прежнему неизвестен.
                 var notSent = DefinitelyNotSent(ex);
@@ -816,14 +834,14 @@ internal static class DebtPaymentRunner
     }
 
     /// <summary>Остаток после оплаты неизвестен (LanDebtPaidPayload.Left &lt; 0) — получатели перечитывают долг с сервера.</summary>
-    private const double UnknownLeft = -1;
+    private const decimal UnknownLeft = -1;
 
     /// <summary>2026-10-18, восьмой круг (п.8): ОДНА реализация «оплата проведена» для ответа сервера и для «Оплата есть на
     /// сайте» — событие в смену (источник «pay-debt[-sale]:ключ», уникальный индекс не даст записать дважды), ERROR при
     /// сбое, LAN/окна (Announce), SalesChanged. Вызывается ТОЛЬКО после удаления записи с диска. true — в смену НЕ записалось.
     /// Касса пишет и без открытой смены (shift_id null — как 1.17.58: аналитика за период считает и такие оплаты);
     /// владелец не пишет (деньги не в кассе; его отчёты — с сервера, debt_repayments).</summary>
-    private static bool RecordAndAnnounce(UnknownDebtPayment record, double amount, double left)
+    private static bool RecordAndAnnounce(UnknownDebtPayment record, decimal amount, decimal left)
     {
         var shiftWritten = false;
         var shiftFailed = false;
@@ -831,7 +849,7 @@ internal static class DebtPaymentRunner
         {
             var shiftId = string.IsNullOrWhiteSpace(record.ShiftId) ? null : record.ShiftId;
             shiftWritten = ShiftEventsStore.TryRecord(DebtPaymentFlow.ShiftKind(record.Method), shiftId,
-                ShiftEventText.DebtSourceId((record.SaleId is null ? "pay-debt:" : "pay-debt-sale:") + record.Key, record.MixId), amount, record.ClientName); // 2026-11-26: MixId — признак смешанной оплаты для списка смены
+                ShiftEventText.DebtSourceId((record.SaleId is null ? "pay-debt:" : "pay-debt-sale:") + record.Key, record.MixId), (double)amount, record.ClientName); // 2026-11-26: MixId — признак смешанной оплаты для списка смены
             if (!shiftWritten)
             {
                 shiftFailed = true;
@@ -840,10 +858,10 @@ internal static class DebtPaymentRunner
             }
         }
         // 2026-10-29 (ревью, В-7): долг в кэше «в долг без связи» уменьшается сразу, а не ждёт следующей сводки сервера.
-        try { OfflineClientCache.ApplyConfirmed(record.ClientId, "pay:" + record.Key, -(decimal)amount); }
+        try { OfflineClientCache.ApplyConfirmed(record.ClientId, "pay:" + record.Key, -amount); }
         catch (Exception ex) { PosLogger.Log($"Кэш клиентов: долг после онлайн-оплаты не пересчитан: {ex.Message}", "WARNING"); }
         // Оповещение несёт ключ оплаты — окно-автор узнаёт своё и себя не перечитывает.
-        DebtPaymentFlow.Announce(record.Key, record.ClientId, record.ClientName, amount, left, record.Method);
+        DebtPaymentFlow.Announce(record.Key, record.ClientId, record.ClientName, (double)amount, (double)left, record.Method);
         // 2026-10-18, шестой круг: ShiftEventsStore уже поднял SalesChanged — второй раз только без записи в смену.
         if (!shiftWritten)
             PosDataEvents.RaiseSalesChanged();
@@ -985,10 +1003,12 @@ internal static class DebtPaymentRunner
     /// <summary>Подтверждение решения по замку (красная кнопка). Код сотрудника окно спрашивает отдельно, до ResolveAsync.
     /// 2026-10-18, десятый круг (п.5): результат — сумма для ResolveAsync (null — отмена). «Оплата есть» одной суммой — кассир
     /// вводит сумму, которую сервер провёл (по умолчанию — сумма записи, не больше неё); по чеку и «Оплаты нет» — сумма записи.</summary>
-    public static async Task<double?> ConfirmResolutionAsync(Window? owner, UnknownDebtPayment p, DebtResolution resolution)
+    public static async Task<decimal?> ConfirmResolutionAsync(Window? owner, UnknownDebtPayment p, DebtResolution resolution)
     {
         if (resolution == DebtResolution.PaidOnSite && p.SaleId is null && owner is not null)
-            return await new DebtAppliedAmountDialog(p).ShowDialog<double?>(owner).ConfigureAwait(true);
+            return await new DebtAppliedAmountDialog(p).ShowDialog<double?>(owner).ConfigureAwait(true) is { } entered
+                ? Math.Round((decimal)entered, 2, MidpointRounding.AwayFromZero) // 2026-12-24: деньги — decimal
+                : null;
         var ok = await PosConfirmDialog.ShowModalAsync(owner,
             resolution == DebtResolution.PaidOnSite ? PaidOnSiteTitle : UnlockTitle,
             resolution == DebtResolution.PaidOnSite ? PaidOnSiteMessage(p) : UnlockMessage(p),
@@ -1118,7 +1138,7 @@ internal static class DebtPaymentRunner
         "Tugallanmagan to'lovlar jurnalini yozib bo'lmadi — qaror saqlanmadi, blok qoldi. Diskdagi joyni tekshirib, qayta urining.");
 
     /// <summary>Сервер принял, а запись не удалилась (диск) — замок остаётся, в смену не записано.</summary>
-    public static string AcceptedButStoreFailedText(double paid)
+    public static string AcceptedButStoreFailedText(decimal paid)
     {
         var m = DebtPaymentFlow.Money(paid);
         return T(
@@ -1257,7 +1277,7 @@ internal static class DebtPaymentRunner
         SuccessText(result.Paid, result.Left >= 0 ? result.Left : null, bySale, owner) + (result.Replayed ? " " + ReplayedNote : "");
 
     /// <summary>2026-10-18, десятый круг (п.10): то же для старого пути по взносам. leftAmount null — остаток неизвестен (не пишем).</summary>
-    public static string SuccessText(double paidAmount, double? leftAmount, bool bySale, bool owner)
+    public static string SuccessText(decimal paidAmount, decimal? leftAmount, bool bySale, bool owner)
     {
         var paid = DebtPaymentFlow.Money(paidAmount);
         var head = owner
@@ -1266,7 +1286,7 @@ internal static class DebtPaymentRunner
         if (leftAmount is not { } leftValue)
             return head;
         var left = DebtPaymentFlow.Money(leftValue);
-        var tail = leftValue <= 0.005
+        var tail = leftValue <= 0.005m
             ? (bySale
                 ? T("Долг по чеку погашен.", "Чек боюнча карыз жабылды.", "The receipt's debt is paid off.", "Fişin borcu kapandı.", "Chek bo'yicha qarz yopildi.")
                 : T("Долг погашен полностью.", "Карыз толугу менен жабылды.", "The debt is fully paid off.", "Borç tamamen kapandı.", "Qarz to'liq yopildi."))

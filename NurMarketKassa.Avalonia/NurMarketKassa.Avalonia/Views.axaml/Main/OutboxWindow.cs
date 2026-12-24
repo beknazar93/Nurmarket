@@ -101,6 +101,7 @@ public sealed class OutboxWindow : Window
     private readonly Button _openBackground;
     private readonly Button _confirmAll; // 2026-11-19: «Подтвердить отправку (N)…» — все старые чеки одним PIN
     private readonly Button _clear; // 2026-11-21: «Очистить неотправленные чеки…» (владелец/админ + PIN, копия чеков перед очисткой)
+    private readonly Button _exportBroken; // 2026-12-24 (аудит №9, Ф-1): «Выгрузить для поддержки» — записи очереди в карантине (не читаются) в файл
     private readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase); // ключи отмеченных чеков; по умолчанию пусто
     private bool _syncingSelect;
     // 2026-11-19: пометки «Отправлено, но: продано ниже закупки / ушло в минус по остатку» (OutboxSentNotes) — остаются в окне после отправки
@@ -191,6 +192,9 @@ public sealed class OutboxWindow : Window
         _clear = Small(UiKit.Ghost(this, ""));
         _clear.IsVisible = false;
         _clear.Click += async (_, _) => await OnClearAsync().ConfigureAwait(true);
+        _exportBroken = Small(UiKit.Ghost(this, T("Выгрузить нечитаемые записи для поддержки", "Окулбаган жазууларды колдоо үчүн сактоо", "Export unreadable records for support", "Okunamayan kayıtları destek için dışa aktar", "O'qilmaydigan yozuvlarni yordam uchun saqlash")));
+        _exportBroken.IsVisible = false;
+        _exportBroken.Click += (_, _) => ExportBroken();
         _sentNotesHide = Small(UiKit.Ghost(this, ""));
         _sentNotesHide.HorizontalAlignment = HorizontalAlignment.Left;
         _sentNotesHide.Click += (_, _) => OutboxSentNotes.Clear();
@@ -202,7 +206,7 @@ public sealed class OutboxWindow : Window
         _statusFilter.SelectionChanged += (_, _) => { if (!_buildingFilters) Refresh(); };
 
         var filters = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var c in new Control[] { _kindFilter, _statusFilter, _order, _clear })
+        foreach (var c in new Control[] { _kindFilter, _statusFilter, _order, _clear, _exportBroken })
         {
             c.Margin = new Thickness(0, 0, 8, 8);
             filters.Children.Add(c);
@@ -507,8 +511,20 @@ public sealed class OutboxWindow : Window
         var now = DateTimeOffset.Now;
         var s = OutboxInsight.Summarize(all, now);
         var text = OutboxInsight.SummaryText(s, now, v => MoneyText.Som(v));
+        // 2026-12-23 (аудит №3 кассы, Б-8): записи очереди в карантине (не читаются) — видны здесь, а не только в журнале: оплаченный чек не выпадает молча.
+        var broken = 0;
+        try { broken = OfflinePendingSalesStore.QuarantinedCount(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { PosLogger.Log($"Окно «Неотправленное»: карантин очереди не прочитан ({ex.GetType().Name}).", "WARNING"); }
+        if (broken > 0)
+            text = (text.Length > 0 ? text + "\n" : "") + T(
+                $"Требует проверки: записей очереди, которые касса не может прочитать, — {broken}. Они не отправляются и не видны в списке, но сохранены в базе. Сообщите в поддержку NurCRM.",
+                $"Текшерүү керек: касса окуй албаган кезек жазуулары — {broken}. Алар жөнөтүлбөйт жана тизмеде көрүнбөйт, бирок базада сакталган. NurCRM колдоосуна кабарлаңыз.",
+                $"Needs review: queue records the till cannot read — {broken}. They are not sent and not listed, but are kept in the database. Tell NurCRM support.",
+                $"Kontrol gerekli: kasanın okuyamadığı kuyruk kayıtları — {broken}. Gönderilmiyor ve listede görünmüyor, ancak veritabanında saklanıyor. NurCRM desteğine bildirin.",
+                $"Tekshirish kerak: kassa o'qiy olmaydigan navbat yozuvlari — {broken}. Ular yuborilmaydi va ro'yxatda ko'rinmaydi, lekin bazada saqlangan. NurCRM qo'llab-quvvatlash xizmatiga xabar bering.");
         _summary.IsVisible = text.Length > 0;
         _summary.Text = text;
+        _exportBroken.IsVisible = broken > 0; // 2026-12-24 (аудит №9, Ф-1)
 
         var banner = OutboxInsight.DeadlineBanner(s);
         _deadlineBanner.IsVisible = banner is not null;
@@ -746,6 +762,32 @@ public sealed class OutboxWindow : Window
         _noticeTimer.Stop();
         _notice.IsVisible = false;
         _noticeAction.IsVisible = false;
+    }
+
+    /// <summary>2026-12-24 (аудит кассы №9, Ф-1): записи очереди в карантине (оплаченный чек с испорченными данными) — в файл для поддержки NurCRM (сырые данные как есть).
+    /// База не меняется. Файл — рядом с копиями очищенных чеков (data\backup\queue-quarantine).</summary>
+    private void ExportBroken()
+    {
+        var path = Path.Combine(AppPaths.Roaming, AppMode.DataFolderName, "data", "backup", "queue-quarantine",
+            "queue-quarantine-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".json");
+        try
+        {
+            var n = DatabaseService.Instance.ExportQuarantinedOfflineSales(path);
+            PosLogger.Log($"Окно «Неотправленное»: выгружено записей карантина очереди: {n} → {path}.", "WARNING");
+            ShowNotice(n > 0
+                ? T($"Сохранено записей: {n}. Файл: {path} — передайте его в поддержку NurCRM. Записи остаются в кассе.",
+                    $"Сакталган жазуулар: {n}. Файл: {path} — аны NurCRM колдоосуна жибериңиз. Жазуулар кассада калат.",
+                    $"Records saved: {n}. File: {path} — send it to NurCRM support. The records stay in the till.",
+                    $"Kaydedilen kayıt: {n}. Dosya: {path} — NurCRM desteğine gönderin. Kayıtlar kasada kalır.",
+                    $"Saqlangan yozuvlar: {n}. Fayl: {path} — uni NurCRM yordam xizmatiga yuboring. Yozuvlar kassada qoladi.")
+                : T("Нечитаемых записей в очереди больше нет.", "Кезекте окулбаган жазуулар калган жок.", "There are no unreadable queue records any more.", "Kuyrukta okunamayan kayıt kalmadı.", "Navbatda o'qilmaydigan yozuvlar qolmadi."),
+                n > 0 ? OutboxSendKind.Sent : null);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"Окно «Неотправленное»: карантин очереди не выгружен ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+            ShowNotice(ServerOutageMonitor.FileFailureText(ex), OutboxSendKind.Rejected); // понятный текст без сырого ex.Message (подробности — в журнале)
+        }
     }
 
     private void ShowNotice(string message, OutboxSendKind? kind, bool autoHide = false)

@@ -85,7 +85,12 @@ public static class OfflinePendingSalesStore
     public static List<OfflineSaleEntry> LoadAllUnsynced() => OfflineDatabase.LoadAllExceptStatus(OfflineSaleEntry.Synced);
 
     // 2026-10-29 (аварийный аудит кассы, п. 8): считается и показывается в шапке («Отклонено: M»), поэтому выборка по статусу, а не вся таблица.
-    public static int FailedCount => OfflineDatabase.LoadByStatus([OfflineSaleEntry.Failed]).Count(s => !s.IsAutonomous) + SafeOpsCount(() => OfflineOperationsStore.FailedCount);
+    // 2026-12-23 (аудит №3 кассы, Б-8): + записи очереди в карантине (не читаются) — красная плашка «Отклонено» и «Неотправленное» их показывают, а не только журнал.
+    public static int FailedCount => OfflineDatabase.LoadByStatus([OfflineSaleEntry.Failed]).Count(s => !s.IsAutonomous) + SafeOpsCount(() => OfflineOperationsStore.FailedCount)
+        + SafeOpsCount(QuarantinedCount);
+
+    /// <summary>2026-12-23 (аудит №3 кассы, Б-8): записи очереди, которые касса не может прочитать (карантин) и которые ещё лежат в базе.</summary>
+    public static int QuarantinedCount() => DatabaseService.Instance.CountQuarantinedOfflineSales();
 
     private static int SafeOpsCount(Func<int> count)
     {
@@ -165,14 +170,29 @@ public static class OfflinePendingSalesStore
         }
     }
 
-    public static void MarkSyncing(string id)
+    /// <summary>2026-12-22 (аудит №2, Б-1): отметка «Отправляется» — только если запись под замком ещё ждёт отправки. Проход берёт снимок очереди заранее;
+    /// чек, который за это время очистили без отправки (Synced + ClosedWithoutSendAt), провели или удалили, больше не уходит на сервер. false — не слать.</summary>
+    public static bool MarkSyncing(string id) => TryClaimForSend(id, entry =>
     {
-        Update(id, entry =>
+        entry.Status = OfflineSaleEntry.Syncing;
+        entry.LastError = null;
+    });
+
+    /// <summary>2026-12-22 (аудит №2, Б-1): «взять чек в отправку» — перечитать запись под <c>UpdateGate</c>, проверить, что она всё ещё в очереди
+    /// (ждёт или отправляется, не автономная, не закрыта без отправки), отметить <paramref name="mark"/> и время попытки. false — чек слать нельзя.</summary>
+    public static bool TryClaimForSend(string id, Action<OfflineSaleEntry> mark)
+    {
+        lock (UpdateGate)
         {
-            entry.Status = OfflineSaleEntry.Syncing;
+            var entry = TryGetById(id);
+            if (entry == null || !IsPendingLike(entry) || entry.ClosedWithoutSendAt is not null)
+                return false;
+            mark(entry);
             entry.LastAttemptAt = DateTimeOffset.Now;
-            entry.LastError = null;
-        });
+            OfflineDatabase.UpdateEntry(entry);
+            InvalidatePendingCache();
+            return true;
+        }
     }
 
     public static void MarkSynced(string id, string? saleId = null)
@@ -231,6 +251,7 @@ public static class OfflinePendingSalesStore
         SaleReturnLedger.RememberLinesIfMissing(id,
             snap.Lines.Select(l => new SaleLedgerLine { LineId = l.Key, Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Total = l.LineTotal }).ToList(),
             snap.LinesTotal, entry.CreatedAt);
+        SaleReturnLedger.RememberPackLines(id, ReturnLinePack.FromCart(entry.CartJson)); // 2026-12-22 (аудит Д-1): штуки/пачки строк — для возврата
     }
 
     private static void ApplyDebtScheduleAfterSync(OfflineSaleEntry entry, string? saleId)
@@ -399,10 +420,13 @@ public static class OfflinePendingSalesStore
     public static bool IsStaleForAutoRetry(OfflineSaleEntry entry, DateTimeOffset? now = null) =>
         !ReplayErrorPolicy.IsFreshForAutoRetry(entry.CreatedAt, entry.CheckoutSubmittedAt, now ?? DateTimeOffset.Now, IsShiftClosed(entry));
 
-    public static void MarkFailed(string id, string error, bool retryable, bool outcomeUnknown = false)
+    /// <param name="errorCodes">2026-12-23 (аудит №6, Н-2): коды отказа сервера (<see cref="ServerErrorCodes.AllCodes"/>); null — кодов нет, прежние стираются.</param>
+    public static void MarkFailed(string id, string error, bool retryable, bool outcomeUnknown = false, IEnumerable<string>? errorCodes = null)
     {
+        var codes = errorCodes?.ToList();
         Update(id, entry =>
         {
+            entry.LastErrorCodes = codes is { Count: > 0 } ? codes : null; // 2026-12-23 (аудит №6, Н-2)
             entry.Status = retryable ? OfflineSaleEntry.PendingSync : OfflineSaleEntry.Failed;
             // 2026-12-07 (аудит 07.12, дыра №1; ревью денег): отметка ставится только при реально неопределённом исходе, а ясный отказ сервера её снимает — «отклонён», а не «возможно проведён»
             entry.OutcomeUnknown = outcomeUnknown && !retryable;

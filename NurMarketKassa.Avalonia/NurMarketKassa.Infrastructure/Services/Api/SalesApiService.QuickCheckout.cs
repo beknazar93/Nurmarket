@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -84,6 +84,10 @@ public sealed partial class SalesApiService : IPosQuickCheckoutApi
         // 2026-10-27: строгая проверка цены (сервер без Б-03 заголовок просто не знает).
         if (strictPrice)
             headers[ServerPriceContract.StrictPriceHeader] = "1";
+        // 2026-12-23 (ответ бэкенда #0019a): повтор продажи в минус после PIN владельца/админа — с X-Confirm-Token (сервер пока его не проверяет, но шлём).
+        if (body[NegativeStockPolicy.BodyField] is JsonValue neg && neg.TryGetValue<bool>(out var allowNeg) && allowNeg
+            && (OwnerPinConfirm.ForKey(idempotencyKey) ?? OwnerPinConfirm.Current) is { } confirmToken) // 2026-12-23 (аудит №7, Д-2): досылка из очереди — токен этого чека
+            headers["X-Confirm-Token"] = confirmToken;
         var (response, _) = await _client.RequestWithHeadersAsync(
                 HttpMethod.Post,
                 "api/main/pos/checkout/",

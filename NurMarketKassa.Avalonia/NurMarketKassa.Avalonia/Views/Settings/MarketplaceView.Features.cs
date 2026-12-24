@@ -50,6 +50,12 @@ public partial class MarketplaceView
         // 2026-12-20 («Мясной отдел»): «Открыть» — редактор наборов (касса и программа владельца); без подключённого модуля — «Где найти».
         if (id == MarketplaceFeatureCards.MeatCounter && NurMarketKassa.Services.MeatCounterFeature.IsAvailable)
         {
+            // 2026-12-20 (ТЗ владельца, раздел 6): в программе владельца и в кассе с разделами владельца «Открыть» — окно «Мясной отдел» (отчёт, туши с прибылью; вкладка «Наборы» ведёт в редактор наборов)
+            if (NurMarketKassa.Services.AppMode.IsOwner || NurMarketKassa.Services.AppMode.ShowOwnerSectionsInKassa)
+            {
+                MeatCounterWindow.Open(owner);
+                return;
+            }
             MeatSetsEditorDialog.OpenAsync(owner).FireAndForget("Мясной отдел: редактор наборов из Маркетплейса");
             return;
         }

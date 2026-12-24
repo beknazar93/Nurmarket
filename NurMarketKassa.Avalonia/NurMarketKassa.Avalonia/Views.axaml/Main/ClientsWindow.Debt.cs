@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -354,7 +354,7 @@ public partial class ClientsWindow
         // 2026-10-22 (аудит 1.17.59, П-Е): «Долг без продажи» — отдельной подписью (в «чеках» его нет).
         var noSale = _debtsByClient.TryGetValue(client.Id, out var debtor)
             ? debtor.Sales.Where(s => s.Id.StartsWith("deal:", StringComparison.Ordinal)).Sum(s => s.Left) : 0;
-        if (noSale > 0.005)
+        if (noSale > 0.005m) // 2026-12-24 (аудит владельца №10, п. 7): остаток долга (DebtSale.Left) — decimal
         {
             var noSaleText = noSale.ToString("N2", ru) + " " + Som;
             var label = T($"долг без продажи: {noSaleText}", $"сатуусуз карыз: {noSaleText}", $"debt without a sale: {noSaleText}",

@@ -28,6 +28,10 @@ internal sealed class RevisionDraftPart
     public string? SessionId { get; set; }
     public bool Applied { get; set; }
     public DateTime? CreatedAt { get; set; }
+    /// <summary>2026-12-23 (аудит №3 кассы, п. 3): учёт каждого товара в момент создания акта — по нему перед проведением старого акта видно, сколько продано с тех пор.</summary>
+    public List<double>? ExpectedAtCreate { get; set; }
+    /// <summary>2026-12-23: количества части пересчитаны на разницу (старый акт брошен) — уходят как есть, без пересборки из строк.</summary>
+    public bool Fixed { get; set; }
 }
 
 internal sealed class RevisionDraftDto

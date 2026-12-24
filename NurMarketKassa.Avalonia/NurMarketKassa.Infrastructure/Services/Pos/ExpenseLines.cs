@@ -18,10 +18,10 @@ public static class ExpenseLines
     public static bool Has(string? cartJson) => Read(cartJson, Has);
 
     /// <summary>В чеке есть минус и итог из-за него не больше нуля — такой чек сервер не примет ни строкой, ни скидкой.</summary>
-    public static bool IsUnpayable(JsonElement cart) => Has(cart) && CartTotalsCalculator.Calculate(cart).RawTotal < 0.005;
+    public static bool IsUnpayable(JsonElement cart) => Has(cart) && CartTotalsCalculator.Calculate(cart).RawTotalMoney < 0.005m;
 
     /// <summary>Есть минус, и его можно передать скидкой на чек (итог чека больше нуля).</summary>
-    public static bool IsConvertible(JsonElement cart) => Has(cart) && CartTotalsCalculator.Calculate(cart).RawTotal >= 0.005;
+    public static bool IsConvertible(JsonElement cart) => Has(cart) && CartTotalsCalculator.Calculate(cart).RawTotalMoney >= 0.005m;
 
     /// <summary>Скидка на чек, заменяющая строки с минусом И уже стоящую скидку чека: (сумма товаров без минуса и без скидки чека) − (итог, который видит кассир).</summary>
     public static decimal CombinedOrderDiscount(JsonElement cart)
@@ -31,8 +31,8 @@ public static class ExpenseLines
             if (!IsExpense(it))
                 items.Add(JsonNode.Parse(it.GetRawText()));
         using var positive = JsonDocument.Parse(new JsonObject { ["items"] = items }.ToJsonString());
-        var gross = (decimal)CartTotalsCalculator.Calculate(positive.RootElement).TotalDue;
-        var due = (decimal)CartTotalsCalculator.Calculate(cart).TotalDue;
+        var gross = CartTotalsCalculator.Calculate(positive.RootElement).TotalDueMoney;
+        var due = CartTotalsCalculator.Calculate(cart).TotalDueMoney;
         return Math.Max(0m, QuantityRules.RoundMoney(gross - due));
     }
 

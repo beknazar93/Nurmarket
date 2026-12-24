@@ -284,6 +284,15 @@ public sealed partial class InvestmentsWindow : Window, IOwnerSectionRefresh, IO
 
     private async Task ExportAsync(string kind, bool payouts)
     {
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» во всех выгрузках отчётов.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
+        // 2026-12-23 (аудит владельца №4): выгрузка отчётов — по тарифу, как в остальных отчётах
+        if (!TariffGate.CanUseAnalyticsExport)
+        {
+            _status.Text = TariffGate.AnalyticsExportLockedMessage;
+            return;
+        }
         var shop = ReportShopName.Current;
         var name = payouts ? InvestmentExport.SuggestFileName(shop, kind) : StartupCostsExport.SuggestFileName(shop, kind);
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions

@@ -251,8 +251,8 @@ public sealed class SizesReportWindow : Window
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : null;
 
-    private static double Num(JsonElement e, string name) =>
-        double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0;
+    // 2026-12-24 (аудит владельца №12, п. 9): общий разборщик денег OwnerJsonMoney (запятая — не разделитель: «450,5» не станет 4505)
+    private static double Num(JsonElement e, string name) => (double)NurMarketKassa.Services.OwnerJsonMoney.Num(e, name);
 
     private TextBlock Soft(string text)
     {

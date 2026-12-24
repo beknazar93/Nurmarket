@@ -39,7 +39,8 @@ public sealed record MeatCarcassLeftPart(string Name, decimal? Kg);
 /// <param name="Message">Текст для человека на языке кассы (для Done — пусто).</param>
 /// <param name="LeftKg">Сколько мяса осталось (left_kg), если сервер сказал.</param>
 /// <param name="Parts">Остаток по частям (parts[]), если сервер прислал.</param>
-public sealed record MeatCarcassOutcome(MeatCarcassResult Result, string Message, decimal? LeftKg = null, IReadOnlyList<MeatCarcassLeftPart>? Parts = null)
+/// <param name="OutcomeUnknown">2026-12-22 (аудит 22.12): сервер ответил 5xx — сделал ли он дело, неизвестно (как при обрыве связи); ключ повтора не забывается.</param>
+public sealed record MeatCarcassOutcome(MeatCarcassResult Result, string Message, decimal? LeftKg = null, IReadOnlyList<MeatCarcassLeftPart>? Parts = null, bool OutcomeUnknown = false)
 {
     public static readonly MeatCarcassOutcome Success = new(MeatCarcassResult.Done, "");
 
@@ -70,21 +71,143 @@ public static class MeatCarcassActions
     {
         // 2026-12-20 (проверка Codex): при сбое связи исход неизвестен — повтор закрытия той же туши идёт с ТЕМ ЖЕ Idempotency-Key,
         // чтобы сервер не списал остаток второй раз. Ключ забываем, только когда сервер ответил (сделано или отказал).
-        var slot = carcassId.Trim() + "|" + (writeOffRest ? "1" : "0");
-        var key = PendingCloseKeys.GetOrAdd(slot, _ => Guid.NewGuid().ToString());
+        // 2026-12-22 (аудит программы владельца 22.12): ключ — на диске (как у создания туши, 7 суток), иначе после перезапуска программы повтор закрытия со списанием
+        // ушёл бы с новым ключом и сервер мог списать остаток второй раз. Ответ 5xx — исход тоже неизвестен: ключ не стираем.
+        var slot = MeatCounterSettings.CurrentCompany() + "|" + carcassId.Trim() + "|" + (writeOffRest ? "1" : "0");
+        var key = PendingCloseKeys.GetOrAdd(slot);
         var outcome = await SendAsync(HttpMethod.Post, Url(carcassId, "close/"), new Dictionary<string, object?> { ["write_off_rest"] = writeOffRest },
             new Dictionary<string, string> { ["Idempotency-Key"] = key }, close: true, ct).ConfigureAwait(false);
-        if (outcome.Result != MeatCarcassResult.NoAnswer)
-            PendingCloseKeys.TryRemove(slot, out _);
+        if (outcome.Result != MeatCarcassResult.NoAnswer && !outcome.OutcomeUnknown)
+            PendingCloseKeys.Remove(slot);
+        if (outcome.Result != MeatCarcassResult.Failed || outcome.OutcomeUnknown)
+            MeatCarcassSource.InvalidateDetail(carcassId); // 2026-12-22: цифры туши могли измениться — «По тушам» перечитает детали
         return outcome;
     }
 
-    /// <summary>2026-12-20: ключи незавершённых (без ответа сервера) закрытий: «туша|списать» → Idempotency-Key.</summary>
-    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> PendingCloseKeys = new();
+    /// <summary>2026-12-20: ключи незавершённых (без ответа сервера) закрытий: «компания|туша|списать» → Idempotency-Key.
+    /// 2026-12-22 (аудит 22.12): хранятся в файле <c>AppPaths.Local\…\pending_carcass_closes.json</c> 7 суток (как сервер помнит Idempotency-Key); каждая операция читает файл заново
+    /// (файл общий для кассы и программы владельца). Сбой чтения/записи не мешает закрытию — ключ тогда живёт в памяти, как раньше.</summary>
+    internal static class PendingCloseKeys
+    {
+        private static readonly object Gate = new();
+        private static readonly TimeSpan Life = TimeSpan.FromDays(7);
+        private static readonly Dictionary<string, (string Key, DateTime AtUtc)> Memory = new(StringComparer.Ordinal);
+
+        /// <summary>Только для тестов: другой файл.</summary>
+        internal static string? FileOverride { get; set; }
+
+        /// <summary>Только для тестов: подмена часов (срок 7 суток).</summary>
+        internal static Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
+
+        internal static string FilePath => FileOverride ?? Path.Combine(AppPaths.Local, AppMode.DataFolderName, "pending_carcass_closes.json");
+
+        public sealed class Entry
+        {
+            public string Slot { get; set; } = "";
+            public string Key { get; set; } = "";
+            public DateTime AtUtc { get; set; }
+        }
+
+        private static Dictionary<string, (string Key, DateTime AtUtc)> Load()
+        {
+            var all = new Dictionary<string, (string Key, DateTime AtUtc)>(Memory, StringComparer.Ordinal);
+            try
+            {
+                var path = FilePath;
+                if (File.Exists(path) && AtomicFile.ReadAllText(path) is { } text)
+                    foreach (var e in System.Text.Json.JsonSerializer.Deserialize<List<Entry>>(text) ?? [])
+                        if (e.Slot.Length > 0 && e.Key.Length > 0)
+                            all[e.Slot] = (e.Key, e.AtUtc);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"«Мясной отдел»: ключи закрытия туш не прочитаны: {ex.Message}", "WARNING");
+            }
+            var now = UtcNow();
+            foreach (var old in all.Where(kv => now - kv.Value.AtUtc > Life).Select(kv => kv.Key).ToList())
+                all.Remove(old);
+            return all;
+        }
+
+        private static void Save(Dictionary<string, (string Key, DateTime AtUtc)> all)
+        {
+            Memory.Clear();
+            foreach (var kv in all)
+                Memory[kv.Key] = kv.Value;
+            try
+            {
+                var path = FilePath;
+                if (all.Count == 0)
+                {
+                    if (File.Exists(path))
+                        File.Delete(path);
+                    return;
+                }
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+                AtomicFile.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(all.Select(kv => new Entry { Slot = kv.Key, Key = kv.Value.Key, AtUtc = kv.Value.AtUtc }).ToList()));
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"«Мясной отдел»: ключи закрытия туш не записаны (живут до перезапуска): {ex.Message}", "WARNING");
+            }
+        }
+
+        public static string GetOrAdd(string slot)
+        {
+            lock (Gate)
+            {
+                var all = Load();
+                if (all.TryGetValue(slot, out var hit))
+                    return hit.Key;
+                var key = Guid.NewGuid().ToString();
+                all[slot] = (key, UtcNow());
+                Save(all);
+                return key;
+            }
+        }
+
+        public static void Remove(string slot)
+        {
+            lock (Gate)
+            {
+                var all = Load();
+                if (all.Remove(slot))
+                    Save(all);
+            }
+        }
+
+        public static void Clear()
+        {
+            lock (Gate)
+                Save(new Dictionary<string, (string Key, DateTime AtUtc)>(StringComparer.Ordinal));
+        }
+
+        /// <summary>Только для тестов: «перезапуск программы» — память забыта, файл остался.</summary>
+        internal static void ForgetMemoryForTests()
+        {
+            lock (Gate)
+                Memory.Clear();
+        }
+
+        public static int Count
+        {
+            get
+            {
+                lock (Gate)
+                    return Load().Count;
+            }
+        }
+    }
 
     /// <summary>Удалить тушу (необратимо). Тушу, с которой уже продавали, сервер не удалит (409 carcass_in_use) — её можно только закрыть.</summary>
-    public static Task<MeatCarcassOutcome> DeleteAsync(string carcassId, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Delete, Url(carcassId, ""), new Dictionary<string, object?> { ["reason"] = "Удалена в окне владельца «Мясной отдел»" }, null, close: false, ct);
+    public static async Task<MeatCarcassOutcome> DeleteAsync(string carcassId, CancellationToken ct = default)
+    {
+        var outcome = await SendAsync(HttpMethod.Delete, Url(carcassId, ""), new Dictionary<string, object?> { ["reason"] = "Удалена в окне владельца «Мясной отдел»" }, null, close: false, ct).ConfigureAwait(false);
+        MeatCarcassSource.InvalidateDetail(carcassId); // 2026-12-22: удалённая туша не должна жить в кэше деталей
+        return outcome;
+    }
 
     private static string Url(string id, string tail) => ServerCarcasses.Path + Uri.EscapeDataString(id.Trim()) + "/" + tail;
 
@@ -144,7 +267,8 @@ public static class MeatCarcassActions
             return new MeatCarcassOutcome(MeatCarcassResult.InUse, InUseText());
         if (api.StatusCode == 404 || code == ServerCarcasses.NotFoundCode)
             return new MeatCarcassOutcome(MeatCarcassResult.NotFound, NotFoundText());
-        return new MeatCarcassOutcome(MeatCarcassResult.Failed, string.IsNullOrWhiteSpace(api.Message) ? NoAnswerText() : api.Message);
+        // 2026-12-22 (аудит 22.12): 5xx — сервер мог сделать дело и упасть на ответе: исход неизвестен, ключ повтора сохраняется
+        return new MeatCarcassOutcome(MeatCarcassResult.Failed, string.IsNullOrWhiteSpace(api.Message) ? NoAnswerText() : api.Message, OutcomeUnknown: api.StatusCode >= 500);
     }
 
     /// <summary>parts[] из ответа 409: название (name / title / product_name / product.name) и вес (left_kg / left / kg / qty / weight / remaining); лишнее и неизвестное пропускается.</summary>

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
 using System.Threading;
@@ -33,6 +33,10 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
         // CatalogKeyboardNavigation: её же используют остальные раскладки кассы.
         CatalogKeyboardNavigation.Attach(CardsListBox, () => DataContext as CatalogPanelViewModel);
         CatalogKeyboardNavigation.Attach(TableListBox, () => DataContext as CatalogPanelViewModel);
+        // 2026-12-23 (аудит №5 кассы, А-2): на сенсоре полное название обрезанного товара видно было только в подсказке мыши. Долгое касание (≈0,45 с) по плитке или строке
+        // списка открывает карточку товара (полное название, цена, «В чек»); обычное касание по-прежнему кладёт товар в чек. Долгое касание по фото — как раньше, просмотр фото.
+        CardsListBox.AddHandler(InputElement.PointerPressedEvent, OnCatalogItemPressed, RoutingStrategies.Bubble, handledEventsToo: true);
+        TableListBox.AddHandler(InputElement.PointerPressedEvent, OnCatalogItemPressed, RoutingStrategies.Bubble, handledEventsToo: true);
         TableGrid.SizeChanged += (_, _) => UpdateTableDensity();
         CatalogTabsScroll.ScrollChanged += (_, _) =>
         {
@@ -224,8 +228,25 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
             catalog.SearchText = code;
             return;
         }
+        // 2026-12-22 (аудит №2, О-2): Enter не ждёт фоновый отбор синхронно (раньше GetAwaiter().GetResult() на UI-потоке). Без async void: задача с журналом сбоя.
+        FinishEnterAsync(catalog, text, remember).ContinueWith(
+            t => PosLogger.Log($"CATALOG: Enter в поиске — сбой: {t.Exception?.GetBaseException().Message}", "CATALOG"),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    }
+
+    private async Task FinishEnterAsync(CatalogPanelViewModel catalog, string text, bool remember)
+    {
         // 2026-12-03 (живая проверка 1.18.2): Enter раньше паузы набора смотрел на прежний список — сначала применяем набранное.
-        var unseen = catalog.ApplyPendingSearch();
+        bool unseen;
+        try { unseen = await catalog.ApplyPendingSearchAsync().ConfigureAwait(true); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"CATALOG: Enter в поиске — отбор не применён: {ex.GetType().Name}: {ex.Message}", "CATALOG");
+            return;
+        }
+        // 2026-12-22 (аудит №2, О-2): пока ждали отбор, кассир мог изменить запрос — тогда этот Enter ничего не выбирает.
+        if (!string.Equals(ProductSearchBox.Text?.Trim(), text, StringComparison.Ordinal))
+            return;
         if (catalog.Products.Count == 1 && catalog.IsSearchActive)
         {
             var only = catalog.Products[0];
@@ -545,6 +566,26 @@ public partial class CatalogPanelView : UserControl, ICatalogKeyboardSurface
 
     private void OnHostClassesChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         Dispatcher.UIThread.Post(FitTilesAuto, DispatcherPriority.Background);
+
+    /// <summary>2026-12-23 (А-2): долгое касание по плитке/строке каталога — карточка товара с полным названием. Касание по фото с просмотром (ProductPhotoZoom.LongPress) — не здесь.</summary>
+    private void OnCatalogItemPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is not Visual source)
+            return;
+        var item = source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault();
+        if (item?.DataContext is not CatalogProductTileVm product)
+            return;
+        if (ProductPhotoViewer.HasPhoto(product)
+            && source.GetSelfAndVisualAncestors().TakeWhile(v => v != item).OfType<Control>().Any(ProductPhotoZoom.GetLongPress))
+            return;
+        ProductPhotoZoom.StartLongPress(item, e, () =>
+        {
+            if (item.DataContext is not CatalogProductTileVm p || !ReferenceEquals(p, product))
+                return false;
+            ProductDetails_Click(item, new RoutedEventArgs());
+            return true;
+        });
+    }
 
     /// <summary>2026-10-19, К1: правая кнопка мыши или долгое нажатие по плитке — карточка товара (как значок «i»),
     /// только там, где значок показывается (одежда и услуги или у товара есть описание). Товар в чек не добавляется.</summary>

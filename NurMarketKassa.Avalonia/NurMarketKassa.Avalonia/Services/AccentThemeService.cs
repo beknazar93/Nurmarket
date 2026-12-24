@@ -69,6 +69,19 @@ public static class AccentThemeService
         double ControlHeight = 36, double BorderThickness = 1,
         string? Ornament = null);
 
+    /// <summary>2026-12-24 (аудит кассы №11, п. 3, Д-1/Д-2): кнопка «Оплатить» в телефонной раскладке растёт с темой: высота — на 8 больше высоты элемента темы
+    /// (не меньше 52), подпись — кегль темы − 1 (не меньше 13), сумма — кегль темы + 4 (не меньше 18). Обычные темы — 52 / 13 / 18, «Сенсорная» — 60 / 15 / 20.</summary>
+    public static (double Height, double Label, double Amount) PayPhoneSizes(double controlHeight, double fontSize) =>
+        (Math.Max(52, controlHeight + 8), Math.Max(13, fontSize - 1), Math.Max(18, fontSize + 4));
+
+    private static void ApplyPayPhoneSizes(Application app, double controlHeight, double fontSize)
+    {
+        var (height, label, amount) = PayPhoneSizes(controlHeight, fontSize);
+        app.Resources["NurHeightPayPhone"] = height;
+        app.Resources["NurFontPayPhoneLabel"] = label;
+        app.Resources["NurFontPayPhoneAmount"] = amount;
+    }
+
     /// <summary>Шрифт с кириллицей и кыргызскими буквами (ң, ө, ү): системный Segoe UI рисует
     /// их не во всех начертаниях, поэтому первым в списке идёт вшитый Noto Sans.</summary>
     private const string KyrgyzSafeFont = "avares://NurMarketKassa.Avalonia/Assets/Fonts#Noto Sans";
@@ -767,6 +780,7 @@ public static class AccentThemeService
         _lastSkin = skin;
         ApplyCatalogTileSize();
         app.Resources["AppControlHeight"] = skin.ControlHeight;
+        ApplyPayPhoneSizes(app, skin.ControlHeight, skin.FontSize);
         // 2026-11-21 (жалоба «отступов не хватает»): общая шкала отступов (App.axaml: NurPad*, NurRowMinHeight) в обычных темах крупнее, чем было;
         // тема «Плотная» (и «Терминал») — высота элемента ≤ 34 — оставляет прежние тесные значения: кнопки 16,0, чипы 12,0, кнопки main-* 14,8.
         var tight = skin.ControlHeight <= 34;

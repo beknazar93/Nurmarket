@@ -560,8 +560,7 @@ public sealed partial class BasketPanelViewModel
             // штрихкод пока не находит. Проверяется до весового кода: внутренние штрихкоды размеров тоже бывают на «2».
             if (MarketSpheres.IsClothing && VariantBarcodeIndex.Find(barcode) is { } variantHit)
             {
-                var variantProduct = CatalogCacheService.Products.FirstOrDefault(p =>
-                    string.Equals(p.Id, variantHit.ProductId, StringComparison.OrdinalIgnoreCase));
+                var variantProduct = CatalogCacheService.FindProductById(variantHit.ProductId); // 2026-12-23 (аудит №6, О-2): индекс по id вместо перебора каталога
                 if (variantProduct != null)
                 {
                     PosLogger.Log($"[DEBUG] Barcode is a size/color label: product {variantHit.ProductId}, variant {variantHit.Variant.Id}.", "CART");
@@ -769,7 +768,7 @@ public sealed partial class BasketPanelViewModel
         var cancel = Tr.T("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish");
         var previous = string.IsNullOrEmpty(problem.OldProductId)
             ? null
-            : CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, problem.OldProductId, StringComparison.Ordinal));
+            : CatalogCacheService.FindProductById(problem.OldProductId); // 2026-12-23 (аудит №6, О-2): индекс по id вместо перебора каталога
         if (current is null)
             return previous;
         if (previous is null)

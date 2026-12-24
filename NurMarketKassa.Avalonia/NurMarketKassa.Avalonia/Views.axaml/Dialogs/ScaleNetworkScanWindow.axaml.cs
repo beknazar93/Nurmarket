@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.Services;
 using NurMarketKassa.Services.Hardware;
 using static NurMarketKassa.AvaloniaHost.Views.Dialogs.ScaleUi;
@@ -184,7 +185,9 @@ public partial class ScaleNetworkScanWindow : Window
         var target = SelectedTarget;
         if (target is null || target.Kind == TargetKind.Separator)
             return;
-        var subnetText = target.Local?.RangeText ?? target.Preset?.Range.Label ?? (target.Kind == TargetKind.Custom ? CustomRangeBox.Text : "typical subnets");
+        var subnetText = target.Local?.RangeText ?? target.Preset?.Range.Label
+            ?? (target.Kind == TargetKind.AllLocal ? string.Join(", ", ScaleLinkDiagnostics.SelectScanSubnets(_subnets).Select(LocalSubnetLabel)) // 2026-12-20: все сети компьютера
+                : target.Kind == TargetKind.Custom ? CustomRangeBox.Text : "typical subnets");
 
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
@@ -376,7 +379,7 @@ public partial class ScaleNetworkScanWindow : Window
         {
             var item = new MenuItem { Header = BrandTitle(brand) };
             var b = brand;
-            item.Click += (_, _) => ApplyAddress(d.Ip, b);
+            item.Click += async (_, _) => await ApplyAddressAsync(d.Ip, b, d); // 2026-12-20: d — чтобы предупредить, если это не весы
             menu.Items.Add(item);
         }
         // 2026-09-28: весы в чужой подсети — сразу записать адрес, который им дадут в сети компьютера.
@@ -394,7 +397,7 @@ public partial class ScaleNetworkScanWindow : Window
                                $"{suggest} (tartının yeni adresi, tartıda değiştirdikten sonra) → {BrandTitle(brand)}",
                                $"{suggest} (tarozining yangi manzili, tarozida o‘zgartirgandan keyin) → {BrandTitle(brand)}"),
                 };
-                item.Click += (_, _) => ApplyAddress(suggest, b);
+                item.Click += async (_, _) => await ApplyAddressAsync(suggest, b);
                 menu.Items.Add(item);
             }
         }
@@ -424,8 +427,41 @@ public partial class ScaleNetworkScanWindow : Window
         return row;
     }
 
-    private void ApplyAddress(string ip, string brand)
+    // 2026-12-21 (проверка 1.18.15): сбой диалога не должен уходить в общий обработчик и пугать кассира; метод возвращает Task (не async void), ловит ошибки сам.
+    private async Task ApplyAddressAsync(string ip, string brand, ScaleNetworkDevice? device = null)
     {
+        try
+        {
+            await ApplyAddressCoreAsync(ip, brand, device).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Поиск весов: запись адреса {ip}: {ex}", "SCALES");
+            ShowResult(L("Не удалось записать адрес весов. Попробуйте ещё раз.", "Таразанын дарегин жазуу мүмкүн болгон жок. Дагы аракет кылыңыз.", "Couldn't save the scale address. Try again.", "Tartı adresi kaydedilemedi. Tekrar deneyin.", "Tarozi manzilini yozib bo‘lmadi. Qayta urinib ko‘ring."), true);
+        }
+    }
+
+    private async Task ApplyAddressCoreAsync(string ip, string brand, ScaleNetworkDevice? device)
+    {
+        // 2026-12-20 (журнал клиента: записали 10.42.102.54 — телефон, «весов 0», MAC случайный; товары не уходили): адрес устройства, не похожего на весы,
+        // молча не записываем — сначала понятное предупреждение, запись только по явному «Всё равно записать».
+        var warning = device is null ? null : ScaleLinkDiagnostics.NotScaleWarning(device);
+        if (warning is not null)
+        {
+            var yes = await PosDialogHost.ShowAsync(
+                new PosConfirmDialog(
+                    L("Это не весы", "Бул тараза эмес", "This is not a scale", "Bu tartı değil", "Bu tarozi emas"),
+                    warning,
+                    L("Всё равно записать", "Баары бир жазуу", "Save anyway", "Yine de kaydet", "Baribir yozish"),
+                    L("Отмена", "Жокко чыгаруу", "Cancel", "İptal", "Bekor qilish")),
+                this).ConfigureAwait(true) == true;
+            PosLogger.Log($"Поиск весов: адрес {ip} не похож на весы (mac {device!.Mac ?? "-"}), запись {(yes ? "подтверждена" : "отклонена")} для марки {brand}", "SCALES");
+            if (!yes)
+            {
+                ShowResult(L($"Адрес {ip} не записан: по нему отвечает не весы.", $"{ip} дареги жазылган жок: ал боюнча тараза эмес жооп берет.", $"Address {ip} was not saved: it is not a scale that answers there.", $"{ip} adresi kaydedilmedi: orada tartı değil, başka bir cihaz yanıt veriyor.", $"{ip} manzili yozilmadi: u yerda tarozi emas javob beradi."), true);
+                return;
+            }
+        }
         ApplyIpToBrand(brand, ip);
         AnyAddressApplied = true;
         PosLogger.Log($"Поиск весов: адрес {ip} записан для марки {brand}", "SCALES");

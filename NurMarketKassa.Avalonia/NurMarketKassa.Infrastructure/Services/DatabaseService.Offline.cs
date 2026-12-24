@@ -134,6 +134,12 @@ public sealed partial class DatabaseService
 
     #region OfflineSales
 
+    // 2026-12-23 (аудит №7, п. 7): счётчик изменений очереди офлайн-чеков (запись/удаление) — по нему FeedStockGuard понимает, что снимок очереди устарел,
+    // и не перечитывает всю очередь с разбором JSON на каждый товар.
+    private static long _offlineSalesVersion;
+
+    public static long OfflineSalesVersion => Interlocked.Read(ref _offlineSalesVersion);
+
     public List<OfflineSaleEntry> LoadAllOfflineSales()
     {
         using var slowSql = PerfSummary.MeasureSqlite(nameof(LoadAllOfflineSales)); // 2026-11-06: В5 18.3 — запрос дольше 200 мс виден в журнале
@@ -143,12 +149,11 @@ public sealed partial class DatabaseService
             var list = new List<OfflineSaleEntry>();
             using var connection = OpenConnection();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT json_data FROM OfflineSales ORDER BY created_at ASC;";
+            command.CommandText = "SELECT json_data, id FROM OfflineSales ORDER BY created_at ASC;";
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                var json = reader.GetString(0);
-                var entry = JsonSerializer.Deserialize<OfflineSaleEntry>(json, JsonOpts);
+                var entry = ParseOfflineSaleRow(reader); // 2026-12-22 (аудит №2, О-1): битая строка — карантин, остальные читаются
                 if (entry != null)
                     list.Add(entry);
             }
@@ -175,11 +180,11 @@ public sealed partial class DatabaseService
         {
             using var connection = OpenConnection();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT json_data FROM OfflineSales WHERE id = $id LIMIT 1;";
+            command.CommandText = "SELECT json_data, id FROM OfflineSales WHERE id = $id LIMIT 1;";
             command.Parameters.AddWithValue("$id", id);
             using var reader = command.ExecuteReader();
             return reader.Read()
-                ? JsonSerializer.Deserialize<OfflineSaleEntry>(reader.GetString(0), JsonOpts)
+                ? ParseOfflineSaleRow(reader) // 2026-12-22 (аудит №2, О-1)
                 : null;
         }
         finally
@@ -232,12 +237,12 @@ public sealed partial class DatabaseService
             using var command = connection.CreateCommand();
             // «статус < X OR статус > X» (= «не X» для NOT NULL колонки) идёт по индексу статуса двумя диапазонами и пропускает все выгруженные строки;
             // «+created_at» не даёт планировщику вместо этого обходить всю таблицу по индексу даты (замер на 5000 выгруженных: 5 мс → 0,08 мс в SQLite).
-            command.CommandText = "SELECT json_data FROM OfflineSales WHERE (sync_status < $excluded OR sync_status > $excluded) ORDER BY +created_at ASC;";
+            command.CommandText = "SELECT json_data, id FROM OfflineSales WHERE (sync_status < $excluded OR sync_status > $excluded) ORDER BY +created_at ASC;";
             command.Parameters.AddWithValue("$excluded", excludedStatus);
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                var entry = JsonSerializer.Deserialize<OfflineSaleEntry>(reader.GetString(0), JsonOpts);
+                var entry = ParseOfflineSaleRow(reader); // 2026-12-22 (аудит №2, О-1)
                 if (entry != null)
                     list.Add(entry);
             }
@@ -275,11 +280,11 @@ public sealed partial class DatabaseService
             }
 
             command.CommandText =
-                $"SELECT json_data FROM OfflineSales WHERE sync_status IN ({string.Join(", ", names)}) ORDER BY created_at ASC;";
+                $"SELECT json_data, id FROM OfflineSales WHERE sync_status IN ({string.Join(", ", names)}) ORDER BY created_at ASC;";
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                var entry = JsonSerializer.Deserialize<OfflineSaleEntry>(reader.GetString(0), JsonOpts);
+                var entry = ParseOfflineSaleRow(reader); // 2026-12-22 (аудит №2, О-1): одна нечитаемая запись больше не роняет всю очередь
                 if (entry != null)
                     list.Add(entry);
             }
@@ -289,6 +294,103 @@ public sealed partial class DatabaseService
         finally
         {
             _dbLock.ExitReadLock();
+        }
+    }
+
+    /// <summary>2026-12-22 (аудит №2, О-1): id строк очереди, чей json_data не разбирается (карантин). Строка остаётся в базе как есть (схема не меняется),
+    /// при чтении пропускается — остальные чеки, операции без связи и закрытия смен идут дальше. В журнал — один раз за запуск на строку.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> BrokenOfflineSaleIds = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>2026-12-22 (аудит №2, О-1): сколько строк очереди в карантине (для проверки и журнала).</summary>
+    public static int BrokenOfflineSaleCount => BrokenOfflineSaleIds.Count;
+
+    /// <summary>2026-12-23 (аудит №3 кассы, Б-8): сколько строк из карантина ещё лежит в базе — для красной плашки «Отклонено/Требует проверки» и окна «Неотправленное»
+    /// (раньше счётчик карантина был виден только в журнале, оплаченный чек молча выпадал из «В очереди»). Удалённые строки (очистка неотправленных) не считаются.</summary>
+    public int CountQuarantinedOfflineSales()
+    {
+        var ids = BrokenOfflineSaleIds.Keys.Where(k => k != "?").ToList();
+        if (ids.Count == 0)
+            return BrokenOfflineSaleIds.ContainsKey("?") ? 1 : 0;
+        _dbLock.EnterReadLock();
+        try
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            var names = new List<string>(ids.Count);
+            for (var i = 0; i < ids.Count; i++)
+            {
+                names.Add("$q" + i);
+                command.Parameters.AddWithValue("$q" + i, ids[i]);
+            }
+            command.CommandText = $"SELECT COUNT(*) FROM OfflineSales WHERE id IN ({string.Join(", ", names)});";
+            return Convert.ToInt32(command.ExecuteScalar() ?? 0, CultureInfo.InvariantCulture) + (BrokenOfflineSaleIds.ContainsKey("?") ? 1 : 0);
+        }
+        finally
+        {
+            _dbLock.ExitReadLock();
+        }
+    }
+
+    /// <summary>2026-12-24 (аудит кассы №9, Ф-1): выгрузить строки очереди из карантина (оплаченный чек, у которого испорчен json_data) в файл для поддержки — как есть,
+    /// сырым текстом: id, статус, время, json_data. База не меняется (строки остаются в очереди). Возвращает число выгруженных строк; 0 — файл не пишется.</summary>
+    public int ExportQuarantinedOfflineSales(string path)
+    {
+        var ids = BrokenOfflineSaleIds.Keys.Where(k => k != "?").ToList();
+        if (ids.Count == 0)
+            return 0;
+        var rows = new System.Text.Json.Nodes.JsonArray();
+        _dbLock.EnterReadLock();
+        try
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            var names = new List<string>(ids.Count);
+            for (var i = 0; i < ids.Count; i++)
+            {
+                names.Add("$q" + i);
+                command.Parameters.AddWithValue("$q" + i, ids[i]);
+            }
+            command.CommandText = $"SELECT id, sync_status, created_at, json_data FROM OfflineSales WHERE id IN ({string.Join(", ", names)});";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                string? Col(int i) => reader.IsDBNull(i) ? null : Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture);
+                rows.Add(new System.Text.Json.Nodes.JsonObject { ["id"] = Col(0), ["sync_status"] = Col(1), ["created_at"] = Col(2), ["json_data_raw"] = Col(3) });
+            }
+        }
+        finally
+        {
+            _dbLock.ExitReadLock();
+        }
+        if (rows.Count == 0)
+            return 0;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var doc = new System.Text.Json.Nodes.JsonObject
+        {
+            ["what"] = "NurCRM Kassa: записи офлайн-очереди, которые касса не может прочитать (карантин)",
+            ["exported_at"] = DateTimeOffset.Now.ToString("o", CultureInfo.InvariantCulture),
+            ["rows"] = rows,
+        };
+        File.WriteAllText(path, doc.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        return rows.Count;
+    }
+
+    /// <summary>2026-12-22 (аудит №2, О-1): разбор строки «json_data, id». Не разобралась — null и строка в карантине (запись в журнал один раз).</summary>
+    private static OfflineSaleEntry? ParseOfflineSaleRow(SqliteDataReader reader)
+    {
+        var id = reader.FieldCount > 1 && !reader.IsDBNull(1) ? reader.GetString(1) : "?";
+        try
+        {
+            var json = reader.IsDBNull(0) ? null : reader.GetString(0);
+            if (string.IsNullOrWhiteSpace(json))
+                throw new JsonException("пустая запись");
+            return JsonSerializer.Deserialize<OfflineSaleEntry>(json, JsonOpts);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException or InvalidCastException or FormatException)
+        {
+            if (BrokenOfflineSaleIds.TryAdd(id, 0))
+                PosLogger.Log($"OFFLINE: запись очереди {id} не читается ({ex.GetType().Name}: {ex.Message}) — отложена в карантин (осталась в базе как есть), остальные чеки идут дальше.", "ERROR");
+            return null;
         }
     }
 
@@ -311,7 +413,8 @@ public sealed partial class DatabaseService
                 while (reader.Read())
                 {
                     var id = reader.GetString(0);
-                    if (!incomingIds.Contains(id))
+                    // 2026-12-22 (аудит №2, О-1): строка в карантине (не читается) в списке не видна — её не удаляем, она остаётся в базе для разбора.
+                    if (!incomingIds.Contains(id) && !BrokenOfflineSaleIds.ContainsKey(id))
                         toDelete.Add(id);
                 }
             }
@@ -333,6 +436,7 @@ public sealed partial class DatabaseService
         finally
         {
             _dbLock.ExitWriteLock();
+            Interlocked.Increment(ref _offlineSalesVersion); // 2026-12-23 (аудит №7, п. 7)
         }
     }
 
@@ -350,6 +454,7 @@ public sealed partial class DatabaseService
         finally
         {
             _dbLock.ExitWriteLock();
+            Interlocked.Increment(ref _offlineSalesVersion); // 2026-12-23 (аудит №7, п. 7)
         }
     }
 
@@ -383,6 +488,7 @@ public sealed partial class DatabaseService
         finally
         {
             _dbLock.ExitWriteLock();
+            Interlocked.Increment(ref _offlineSalesVersion); // 2026-12-23 (аудит №7, п. 7)
         }
     }
 
@@ -533,7 +639,8 @@ public sealed partial class DatabaseService
     /// <summary>Последние записи журнала списаний, самые новые первые.</summary>
     /// <summary>Списания одного товара — для карточки «Движение товара». Ищем по названию:
     /// в разборе товар приходит из ABC, где есть только оно.</summary>
-    public List<(double Quantity, string Reason, DateTime CreatedAt)> LoadWriteOffsForProduct(string productName)
+    /// <param name="productId">2026-12-23 (аудит владельца №4, п. 7): id товара известен — списания по id (у одноимённых товаров были чужие), иначе — по названию, как раньше.</param>
+    public List<(double Quantity, string Reason, DateTime CreatedAt)> LoadWriteOffsForProduct(string productName, string? productId = null)
     {
         var result = new List<(double, string, DateTime)>();
         _dbLock.EnterReadLock();
@@ -541,11 +648,13 @@ public sealed partial class DatabaseService
         {
             using var connection = OpenConnection();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT quantity, reason, created_at FROM WriteOffHistory WHERE product_name = $name COLLATE NOCASE"
+            var byId = !string.IsNullOrWhiteSpace(productId);
+            command.CommandText = "SELECT quantity, reason, created_at FROM WriteOffHistory WHERE "
+                + (byId ? "product_id = $id" : "product_name = $name COLLATE NOCASE")
                 + OwnRowsClause(command) + " ORDER BY created_at DESC;";
             var pName = command.CreateParameter();
-            pName.ParameterName = "$name";
-            pName.Value = productName;
+            pName.ParameterName = byId ? "$id" : "$name";
+            pName.Value = byId ? productId!.Trim() : productName;
             command.Parameters.Add(pName);
 
             using var reader = command.ExecuteReader();

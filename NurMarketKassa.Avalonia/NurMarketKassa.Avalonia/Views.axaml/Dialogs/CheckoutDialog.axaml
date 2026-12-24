@@ -12,6 +12,7 @@
         FontFamily="Segoe UI"
         SystemDecorations="None"
         Background="{DynamicResource BrushDialogPanel}">
+    <!-- 2026-12-23 (аудит №3 кассы, Д-1): размеры шрифта и радиусы — из ресурсов темы (NurFont*, NurRadius*), а не числами: в сенсорном виде и при смене масштаба растут вместе с остальной кассой. Округление по правилу ThemedText.TokenFor; крупные суммы (24–40) — как были. -->
     <!-- 2026-10-17, редизайн (этап 2): оплата — панелью у правого края главного окна (макет Pay).
          2026-10-23 (ТЗ компактной оплаты): высота окна по содержимому (SizeToContent=Height), а не «во всю высоту»;
          низ окна прижат к низу главного окна, при смене способа оплаты окно растёт вверх. Ширина главного окна ≥ 1000 —
@@ -25,6 +26,11 @@
 
     <Window.Resources>
         <conv:PathToImageConverter x:Key="PathToImageConverter"/>
+        <!-- 2026-12-24 (аудит №8, дизайн): цвета крупного QR — ключами, а не hex в разметке (QR «как бумага» не зависит от темы). Размеры 30/24 у сумм — промежуточные,
+             в шкале их нет (оставлены числом). 2026-12-24 (аудит №10, Д1): цвета плашки итога (PaySummary*) — в словарях тем Themes/AppThemeLight/AppThemeDark. -->
+        <SolidColorBrush x:Key="QrPaperTitle" Color="#1A1A1A"/>
+        <SolidColorBrush x:Key="QrPaperAmount" Color="#111111"/>
+        <SolidColorBrush x:Key="QrPaperHint" Color="#4A4A4A"/>
     </Window.Resources>
 
     <Window.Styles>
@@ -50,7 +56,7 @@
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <!-- Фокус с клавиатуры рисует стиль :focus-visible ниже; рамка Fluent легла бы второй. -->
@@ -91,7 +97,7 @@
             <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -116,10 +122,10 @@
         </Style>
         <Style Selector="Window.touch-mode Button.PayMore">
             <Setter Property="MinHeight" Value="64"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
         </Style>
         <Style Selector="Window.touch-mode.tiny Button.PayMore">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
         </Style>
 
         <!-- 2026-10-19, К1 (правило 2): выбранный способ оплаты — цветом текста темы (надпись цветом панели), жёлтая в панели одна — «Оплатить».
@@ -161,13 +167,13 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="Border.key-hint > TextBlock">
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="TextAlignment" Value="Center"/>
         </Style>
         <!-- 2026-11-28 (адаптация экранов): в сенсорном режиме (моноблок, малый экран, сенсор — TouchFit) кегль не мельче 12; обычный монитор — 11,5 как раньше. -->
         <Style Selector="Window.touch-mode Border.key-hint > TextBlock">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
         </Style>
         <!-- 2026-11-19: на пунктах сегмента клавиша — тихая метка без рамки (рамки в тесной плитке выглядели «криво»). -->
         <Style Selector="RadioButton.PayTypeOption Border.key-hint">
@@ -196,7 +202,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -247,14 +253,14 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}"/>
             <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Button.pay-add.clear">
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style Selector="Button.pay-add.side">
@@ -278,7 +284,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
-            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTitle}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -300,7 +306,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -354,7 +360,7 @@
 
         <!-- Подписи разделов. 2026-10-19, К1 (аудит 19.10, проблема 7): обычным регистром, 13 полужирным. -->
         <Style Selector="TextBlock.pay-label">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -364,7 +370,7 @@
         <Style Selector="TextBox.pay-amount">
             <Setter Property="Height" Value="44"/>
             <Setter Property="Padding" Value="12,6"/>
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSubtitle}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushInputBorder}"/>
@@ -395,7 +401,7 @@
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
@@ -458,7 +464,7 @@
             <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusCard}"/>
         </Style>
         <Style Selector="TextBlock.pay-sum">
-            <Setter Property="FontSize" Value="40"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTotalLarge}"/>
         </Style>
         <Style Selector=".compact Border.pay-summary">
             <Setter Property="MinHeight" Value="76"/>
@@ -468,7 +474,7 @@
         </Style>
         <Style Selector="TextBox.pay-cash">
             <Setter Property="Height" Value="56"/>
-            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTotalCompact}"/>
             <Setter Property="FontWeight" Value="ExtraBold"/>
             <Setter Property="HorizontalContentAlignment" Value="Right"/>
         </Style>
@@ -503,7 +509,7 @@
             <Setter Property="Padding" Value="16,10"/>
         </Style>
         <Style Selector=".compact TextBlock.pay-sum">
-            <Setter Property="FontSize" Value="34"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontGlyph}"/>
         </Style>
         <Style Selector=".compact TextBox.pay-cash">
             <Setter Property="Height" Value="52"/>
@@ -542,7 +548,7 @@
             <Setter Property="MinHeight" Value="52"/>
         </Style>
         <Style Selector=".tiny TextBlock.pay-sum">
-            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontDisplay}"/>
         </Style>
         <Style Selector=".tiny TextBlock.result-amount">
             <Setter Property="FontSize" Value="24"/>
@@ -553,11 +559,11 @@
         <Style Selector=".tiny RadioButton.PayTypeOption">
             <Setter Property="MinHeight" Value="52"/>
             <Setter Property="Padding" Value="6,6"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
         </Style>
         <Style Selector=".tiny TextBox.pay-cash">
             <Setter Property="Height" Value="48"/>
-            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTitle}"/>
         </Style>
         <Style Selector=".tiny Image.pay-qr">
             <Setter Property="Width" Value="64"/>
@@ -692,12 +698,12 @@
 
         <!-- Строки под итогом («Сумма позиций … 28,00 сом») и подписи в них. -->
         <Style Selector="TextBlock.line-k">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="TextBlock.line-v">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -812,22 +818,22 @@
              крупнее: высота не ниже 52, кегль 16 (плитки 14, значок 26). Стили стоят после .compact/.tiny, чтобы палец не терял размер в плотном виде. Только MinHeight: «side» у цифрового блока остаётся тянущимся. -->
         <Style Selector="Window.touch-mode Button.pay-quick">
             <Setter Property="MinHeight" Value="52"/>
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSubtitle}"/>
         </Style>
         <Style Selector="Window.touch-mode Button.pay-add">
             <Setter Property="MinHeight" Value="52"/>
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSubtitle}"/>
         </Style>
         <Style Selector="Window.touch-mode Button.pay-add.clear">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
         </Style>
         <Style Selector="Window.touch-mode RadioButton.PayTypeOption">
             <Setter Property="MinHeight" Value="64"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
         </Style>
         <!-- 2026-12-11 (повторный аудит, снимок «checkout-touchmode»): в самом плотном виде (tiny — моноблок 1024×600) плитки способов в узком окне; кегль 14 рвал «Безналичные» посреди слова — здесь прежние 12. -->
         <Style Selector="Window.touch-mode.tiny RadioButton.PayTypeOption">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
         </Style>
         <Style Selector="Window.touch-mode RadioButton.PayTypeOption Path.pay-icon-glyph">
             <Setter Property="Width" Value="26"/>
@@ -839,7 +845,7 @@
             <Setter Property="MinHeight" Value="60"/>
         </Style>
         <Style Selector="Window.touch-mode Button.foot-pay">
-            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTitle}"/>
         </Style>
         <!-- 2026-12-11 (решение владельца): в сенсорном режиме подсказки клавиш F1–F7 на плитках, у клиента/бонусов и «Esc» у «Отмены» не нужны (как «Enter»); обычные темы и мышь — как были. -->
         <Style Selector="Window.touch-mode Border.key-hint">
@@ -850,10 +856,10 @@
         </Style>
         <Style Selector="Window.touch-mode TextBox.pay-cash">
             <Setter Property="Height" Value="64"/>
-            <Setter Property="FontSize" Value="32"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTotal}"/>
         </Style>
         <Style Selector="Window.touch-mode TextBlock.result-amount">
-            <Setter Property="FontSize" Value="34"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontGlyph}"/>
         </Style>
 
     </Window.Styles>
@@ -873,20 +879,20 @@
                     <!-- 2026-11-19: значок «⋮⋮» слева от заголовка убран (выглядел случайным); окно по-прежнему тянется за всю шапку. -->
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="{DynamicResource csh.checkout.title}" FontSize="18" FontWeight="ExtraBold"
+                            <TextBlock Text="{DynamicResource csh.checkout.title}" FontSize="{DynamicResource NurFontTitle}" FontWeight="ExtraBold"
                                        Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"/>
                             <!-- «· 3 позиции» — ставит CheckoutDialog.DockTo по строкам чека главного окна. -->
                             <TextBlock x:Name="LinesText" IsVisible="False" FontSize="{DynamicResource NurFontBody}"
                                        Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,3,0,0"/>
                         </StackPanel>
                         <!-- Подзаголовок виден только в одной колонке и если чека на главном экране нет (в two-col и tiny скрыт стилем). -->
-                        <TextBlock x:Name="SubtitleText" Classes="pay-sub" Text="{DynamicResource csh.checkout.subtitle}" FontSize="13"
+                        <TextBlock x:Name="SubtitleText" Classes="pay-sub" Text="{DynamicResource csh.checkout.subtitle}" FontSize="{DynamicResource NurFontCaption}"
                                    Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                     </StackPanel>
                     <!-- Без связи (касса офлайн или сервер не отвечает): чек уйдёт в очередь. -->
                     <Border Grid.Column="2" IsVisible="{Binding IsOfflineMode}" Margin="0,0,8,0" Padding="10,0" Height="28" CornerRadius="{DynamicResource NurRadiusItem}"
                             Background="{DynamicResource BrushWarningSoft}" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding OfflineBadgeText}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"
+                        <TextBlock Text="{Binding OfflineBadgeText}" FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" VerticalAlignment="Center"
                                    Foreground="{DynamicResource BrushText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
                     </Border>
                     <!-- 2026-10-24 (приёмка, ПР-9): у ✕ было имя «Avalonia.Controls.PathIcon» — экранному чтению и UIA нужно «Закрыть». -->
@@ -904,25 +910,32 @@
                 <!-- 2026-10-27 (приёмка 1.17.63, Д-6): «Цена изменилась: …» — сверка цен перед оплатой изменила строки; текст стоит, пока окно открыто. -->
                 <Border IsVisible="{Binding HasPriceChangeNotice}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
                         Background="{DynamicResource BrushWarningSoft}">
-                    <TextBlock Text="{Binding PriceChangeNotice}" Foreground="{DynamicResource BrushText}"
-                               FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <!-- 2026-12-24 (аудит №8, п. 3): сумма к оплате выше расчёта кассы — «Да, взять X»; без неё «Оплатить» не нажимается.
+                         2026-12-24 (аудит №10, А3): кнопка под текстом, а не справа — в окне 460 px на ky/uz текст сжимался до 2–3 слов в строке. -->
+                    <DockPanel>
+                        <Button DockPanel.Dock="Bottom" Classes="SecondaryButton" Margin="0,8,0,0" MinHeight="{DynamicResource NurHeightControl}" HorizontalAlignment="Left"
+                                IsVisible="{Binding NeedsServerTotalConfirm}" Command="{Binding ConfirmServerTotalCommand}"
+                                Content="{Binding ServerTotalConfirmText}" AutomationProperties.Name="{Binding ServerTotalConfirmText}"/>
+                        <TextBlock Text="{Binding PriceChangeNotice}" Foreground="{DynamicResource BrushText}" VerticalAlignment="Center"
+                                   FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </DockPanel>
                 </Border>
                 <!-- 2026-11-13 (сервер bc1112): цена со скидкой ниже закупки без права «Продажа ниже закупки» — оплата заблокирована до приёма денег. -->
                 <Border IsVisible="{Binding HasBelowCostBlock}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
                         Background="{DynamicResource BrushWarningSoft}">
                     <TextBlock Text="{Binding BelowCostBlockText}" Foreground="{DynamicResource BrushText}"
-                               FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                               FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 </Border>
                 <!-- 2026-10-30 (приёмка 1.17.65, «Важно» 2): список клиентов при «Сервер занят» (429) — нейтральная надпись автоповтора и кнопка «Повторить» после неудачи. -->
                 <TextBlock Text="{Binding ClientsStatusText}"
                            IsVisible="{Binding HasClientsStatus}"
                            Margin="0,8,0,0"
                            Foreground="{DynamicResource BrushTextSoft}"
-                           FontSize="13" TextWrapping="Wrap"/>
+                           FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"/>
                 <Button Content="{DynamicResource shift.retryBalance}"
                         Command="{Binding RetryLoadClientsCommand}"
                         IsVisible="{Binding ClientsLoadFailed}"
-                        Classes="modal-secondary" Margin="0,6,0,0" MinHeight="44" HorizontalAlignment="Left"/>
+                        Classes="modal-secondary" Margin="0,6,0,0" MinHeight="{DynamicResource NurHeightControl}" HorizontalAlignment="Left"/>
                 <!-- Ошибка. 2026-10-24 (приёмка, ПР-9): видимость текста ставит код (CheckoutDialog.UpdateErrorVisibility): пока видна подсказка
                      «Чтобы продать в долг, выберите клиента.», красную «Для продажи в долг выберите клиента.» не показываем — смысл тот же.
                      2026-10-30: красная плашка видна вместе с самим текстом. -->
@@ -930,7 +943,7 @@
                         Background="{DynamicResource BrushDangerSoft}">
                     <TextBlock x:Name="ErrorText" Text="{Binding ErrorMessage}"
                                Foreground="{DynamicResource BrushDangerOnSoft}"
-                               FontSize="13"
+                               FontSize="{DynamicResource NurFontCaption}"
                                FontWeight="SemiBold"
                                TextWrapping="Wrap"
                                IsVisible="False"/>
@@ -1037,7 +1050,7 @@
                                      Text="{Binding CashReceived}"
                                      KeyDown="CashReceivedBox_KeyDown">
                                 <TextBox.InnerRightContent>
-                                    <TextBlock Text="{Binding MoneyUnitText}" FontSize="13" FontWeight="Bold" Margin="0,0,14,0"
+                                    <TextBlock Text="{Binding MoneyUnitText}" FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" Margin="0,0,14,0"
                                                Foreground="{DynamicResource BrushTextSoft}" VerticalAlignment="Center"/>
                                 </TextBox.InnerRightContent>
                             </TextBox>
@@ -1100,7 +1113,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:FxChipVm">
                                             <Button Classes="due-seg" Classes.selected="{Binding IsSelected}" Focusable="False" Margin="0,0,6,0"
-                                                    HorizontalAlignment="Stretch" MinHeight="44"
+                                                    HorizontalAlignment="Stretch" MinHeight="{DynamicResource NurHeightControl}"
                                                     Content="{Binding Label}"
                                                     AutomationProperties.Name="{Binding Label}"
                                                     Command="{Binding $parent[ItemsControl].((vm:CheckoutViewModel)DataContext).SelectFxCommand}"
@@ -1115,7 +1128,7 @@
                                              AutomationProperties.Name="{Binding FxAmountLabel}"/>
                                     <TextBox x:Name="FxSomBox" Grid.Column="2" Grid.Row="2" Classes="pay-amount" Text="{Binding FxSomExtra}"
                                              AutomationProperties.Name="{Binding FxSomLabel}"/>
-                                    <TextBlock Grid.Row="4" Grid.ColumnSpan="3" Text="{Binding FxEquivalentText}" FontSize="13" FontWeight="SemiBold"
+                                    <TextBlock Grid.Row="4" Grid.ColumnSpan="3" Text="{Binding FxEquivalentText}" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                                                Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
@@ -1127,7 +1140,7 @@
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding ResultTitle}" FontSize="{DynamicResource NurFontBody}" FontWeight="Bold" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding ResultFormula}" IsVisible="{Binding HasResultFormula}" FontSize="12"
+                                        <TextBlock Text="{Binding ResultFormula}" IsVisible="{Binding HasResultFormula}" FontSize="{DynamicResource NurFontCaption}"
                                                    FontWeight="SemiBold" Opacity="0.85" TextWrapping="NoWrap"/>
                                     </StackPanel>
                                     <Viewbox Grid.Column="1" StretchDirection="DownOnly" MaxWidth="240" Margin="8,0,0,0" HorizontalAlignment="Right">
@@ -1155,17 +1168,17 @@
                             <!-- 2026-11-05 (аудит №4, Д4-12): «Сумма сходится» — только когда обе части больше нуля; на входе (всё наличными) вместо неё — нейтральная подсказка. -->
                             <Border Classes="mix-rem" Background="{DynamicResource BrushWarningSoft}" IsVisible="{Binding ShowMixedPartsHint}">
                                 <TextBlock Text="{Binding MixedPartsHintText}"
-                                           FontSize="13" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"
                                            Foreground="{DynamicResource BrushText}"/>
                             </Border>
                             <Border Classes="mix-rem" Background="{DynamicResource BrushSuccessSoft}" IsVisible="{Binding ShowMixedMatch}">
                                 <TextBlock Text="{Binding MixedRemainingText}"
-                                           FontSize="13" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"
                                            Foreground="{DynamicResource BrushUiStatusOk}"/>
                             </Border>
                             <Border Classes="mix-rem" Background="{DynamicResource BrushDangerSoft}" IsVisible="{Binding ShowMixedMismatch}">
                                 <TextBlock Text="{Binding MixedRemainingText}"
-                                           FontSize="13" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"
                                            Foreground="{DynamicResource BrushDangerOnSoft}"/>
                             </Border>
                         </StackPanel>
@@ -1182,7 +1195,7 @@
                                         Command="{Binding SetCardPayCommand}" CommandParameter="qr"/>
                             </Grid>
                             <TextBlock Text="{Binding CardPayHint}" IsVisible="{Binding IsCardPay}"
-                                       Foreground="{DynamicResource BrushTextSoft}" FontSize="12" TextWrapping="Wrap"/>
+                                       Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"/>
                             <StackPanel IsVisible="{Binding IsQrPay}" Spacing="6">
                             <!-- 2026-12-05 (идея из инструкции UMAG, одобрил владелец): 2…4 банка — кнопками в ряд, больше — прежний список, один — выбирать нечего. -->
                             <StackPanel IsVisible="{Binding ShowBankPicker}" Spacing="6">
@@ -1242,13 +1255,13 @@
                                                Stretch="Uniform"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="{Binding QrCardTitle}" FontSize="12.5" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding QrCardTitle}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextMuted}" TextWrapping="Wrap"/>
                                         <!-- 2026-11-05 (Д4-12): в смешанной оплате под QR — безналичная часть, а не весь чек. -->
-                                        <TextBlock Text="{Binding QrAmountDisplay}" FontSize="18" FontWeight="ExtraBold" Foreground="{DynamicResource BrushText}"/>
-                                        <TextBlock Text="{Binding QrImageErrorText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}" TextWrapping="Wrap"
+                                        <TextBlock Text="{Binding QrAmountDisplay}" FontSize="{DynamicResource NurFontTitle}" FontWeight="ExtraBold" Foreground="{DynamicResource BrushText}"/>
+                                        <TextBlock Text="{Binding QrImageErrorText}" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}" TextWrapping="Wrap"
                                                    IsVisible="{Binding #QrCompactImage.Source, Converter={x:Static ObjectConverters.IsNull}}"/>
-                                        <TextBlock Text="{Binding DynamicQrErrorText}" IsVisible="{Binding HasDynamicQrError}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding QrManualHint}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding DynamicQrErrorText}" IsVisible="{Binding HasDynamicQrError}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding QrManualHint}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -1268,20 +1281,20 @@
                                                    Stretch="Uniform"/>
                                         </Border>
                                     </Viewbox>
-                                    <TextBlock x:Name="QrLargeError" Text="{Binding QrImageErrorText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}"
+                                    <TextBlock x:Name="QrLargeError" Text="{Binding QrImageErrorText}" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" Foreground="{DynamicResource BrushDanger}"
                                                TextWrapping="Wrap" IsVisible="{Binding #QrLargeImage.Source, Converter={x:Static ObjectConverters.IsNull}}"/>
-                                    <TextBlock Text="{Binding QrAmountDisplay}" FontSize="26" FontWeight="ExtraBold" Foreground="{DynamicResource BrushText}" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="{Binding QrPayMethodText}" FontSize="13" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center"
+                                    <TextBlock Text="{Binding QrAmountDisplay}" FontSize="{DynamicResource NurFontDisplay}" FontWeight="ExtraBold" Foreground="{DynamicResource BrushText}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding QrPayMethodText}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center"
                                                TextAlignment="Center" TextWrapping="Wrap"/>
                                     <Border IsVisible="{Binding HasDynamicQrError}" Padding="10,6" CornerRadius="{DynamicResource NurRadiusItem}" Background="{DynamicResource BrushWarningSoft}">
-                                        <TextBlock Text="{Binding DynamicQrErrorText}" FontSize="12" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding DynamicQrErrorText}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
                                     </Border>
-                                    <Button x:Name="ShowQrLargeButton" Classes="modal-secondary" Focusable="False" MinHeight="44"
+                                    <Button x:Name="ShowQrLargeButton" Classes="modal-secondary" Focusable="False" MinHeight="{DynamicResource NurHeightControl}"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                             Content="{Binding ShowQrLargeText}" AutomationProperties.Name="{Binding ShowQrLargeText}"
                                             IsVisible="{Binding #QrLargeImage.Source, Converter={x:Static ObjectConverters.IsNotNull}}"
                                             Click="ShowQrLarge_Click"/>
-                                    <TextBlock Text="{Binding QrManualHint}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"
+                                    <TextBlock Text="{Binding QrManualHint}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"
                                                TextAlignment="Center"/>
                                 </StackPanel>
                             </Border>
@@ -1291,11 +1304,11 @@
                                        IsVisible="{Binding !HasQrCode}"
                                        ToolTip.Tip="{DynamicResource csh.checkout.noQrCode}"
                                        Foreground="{DynamicResource BrushTextSoft}"
-                                       FontSize="12" TextWrapping="Wrap"/>
+                                       FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding QrManualHint}"
                                        IsVisible="{Binding !HasQrCode}"
                                        Foreground="{DynamicResource BrushTextSoft}"
-                                       FontSize="12" TextWrapping="Wrap"/>
+                                       FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </StackPanel>
 
@@ -1325,20 +1338,20 @@
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                             <Grid ColumnDefinitions="*,12,*">
                                 <TextBox x:Name="DebtPaidBox" Grid.Column="0" Text="{Binding DebtCashReceived}" Classes="pay-amount"/>
-                                <TextBlock Grid.Column="2" Text="{Binding DebtRemainingText}" FontSize="13" FontWeight="SemiBold"
+                                <TextBlock Grid.Column="2" Text="{Binding DebtRemainingText}" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                                            MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap"
                                            VerticalAlignment="Center" Foreground="{DynamicResource BrushDanger}"/>
                             </Grid>
                             <!-- 2026-10-03: как внесена предоплата долга (включается в настройках кассы). -->
                             <!-- 2026-10-23: подпись и два способа — одной строкой (подпись при нехватке места сокращается), зона касания 44. -->
                             <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding ShowDebtPrepaymentMethod}">
-                                <TextBlock Grid.Column="0" Text="{DynamicResource csh.checkout.prepayMethod}" FontSize="13" VerticalAlignment="Center"
+                                <TextBlock Grid.Column="0" Text="{DynamicResource csh.checkout.prepayMethod}" FontSize="{DynamicResource NurFontCaption}" VerticalAlignment="Center"
                                            Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,8,0"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                 <RadioButton Grid.Column="1" GroupName="DebtPrepay" IsChecked="{Binding IsDebtPrepaymentCash, Mode=TwoWay}"
-                                             MinHeight="44" Content="{DynamicResource csh.checkout.prepayCash}" FontSize="14" Margin="0,0,8,0"/>
+                                             MinHeight="{DynamicResource NurHeightControl}" Content="{DynamicResource csh.checkout.prepayCash}" FontSize="{DynamicResource NurFontBody}" Margin="0,0,8,0"/>
                                 <RadioButton Grid.Column="2" GroupName="DebtPrepay" IsChecked="{Binding IsDebtPrepaymentNonCash, Mode=TwoWay}"
-                                             MinHeight="44" Content="{DynamicResource csh.checkout.prepayNonCash}" FontSize="14"/>
+                                             MinHeight="{DynamicResource NurHeightControl}" Content="{DynamicResource csh.checkout.prepayNonCash}" FontSize="{DynamicResource NurFontBody}"/>
                             </Grid>
                             <!-- 2026-10-06, владелец: срок долга — одним платежом (дата, названная клиентом) или рассрочка по галочке,
                                  как «Отсрочка» сайта: по дням / по месяцам, число платежей, интервал, дата первого платежа, таблица. -->
@@ -1353,14 +1366,14 @@
                                 <!-- 2026-12-03: флажок «Рассрочка» — только в сферах «Электроника», «Одежда», «Строймаг» (TariffGate.CanSellOnInstallment), тариф не важен. -->
                                 <CheckBox x:Name="InstallmentCheck" Grid.Column="1" MinHeight="32" Margin="0,6" VerticalAlignment="Center" IsChecked="{Binding IsInstallment, Mode=TwoWay}"
                                           IsVisible="{Binding CanUseInstallment}" ToolTip.Tip="{Binding InstallmentCheckHint}">
-                                    <TextBlock Text="{Binding InstallmentCheckText}" FontSize="13" TextWrapping="NoWrap"
+                                    <TextBlock Text="{Binding InstallmentCheckText}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="NoWrap"
                                                VerticalAlignment="Center"/>
                                 </CheckBox>
                             </Grid>
                             <Grid ColumnDefinitions="*,6,Auto,6,Auto,6,Auto" IsVisible="{Binding IsSinglePayment}">
                                 <!-- 2026-10-24 (приёмка, ПР-9): поле даты долга в UIA было 42 px — MinHeight 44 как у соседних сегментов 7/14/30. -->
                                 <CalendarDatePicker Grid.Column="0" SelectedDate="{Binding DebtDueDate, Mode=TwoWay}" Watermark="{Binding DebtDateWatermark}"
-                                                    Height="44" MinHeight="44" MinWidth="110" HorizontalAlignment="Stretch"/>
+                                                    Height="44" MinHeight="{DynamicResource NurHeightControl}" MinWidth="110" HorizontalAlignment="Stretch"/>
                                 <Button Grid.Column="2" Classes="due-seg" Classes.selected="{Binding IsDue7Selected}" Content="{Binding DebtDue7Text}"
                                         Command="{Binding SetDebtDueDaysCommand}" CommandParameter="7"/>
                                 <Button Grid.Column="4" Classes="due-seg" Classes.selected="{Binding IsDue14Selected}" Content="{Binding DebtDue14Text}"
@@ -1370,10 +1383,10 @@
                             </Grid>
                             <StackPanel IsVisible="{Binding IsInstallment}" Spacing="8">
                                 <WrapPanel Orientation="Horizontal">
-                                    <RadioButton GroupName="InstallmentUnit" IsChecked="{Binding IsInstallmentByDays, Mode=TwoWay}" Content="{Binding InstallmentByDaysText}" FontSize="14" Margin="0,0,16,0"/>
-                                    <RadioButton GroupName="InstallmentUnit" IsChecked="{Binding IsInstallmentByMonths, Mode=TwoWay}" Content="{Binding InstallmentByMonthsText}" FontSize="14"/>
+                                    <RadioButton GroupName="InstallmentUnit" IsChecked="{Binding IsInstallmentByDays, Mode=TwoWay}" Content="{Binding InstallmentByDaysText}" FontSize="{DynamicResource NurFontBody}" Margin="0,0,16,0"/>
+                                    <RadioButton GroupName="InstallmentUnit" IsChecked="{Binding IsInstallmentByMonths, Mode=TwoWay}" Content="{Binding InstallmentByMonthsText}" FontSize="{DynamicResource NurFontBody}"/>
                                 </WrapPanel>
-                                <TextBlock Text="{Binding InstallmentCountLabel}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
+                                <TextBlock Text="{Binding InstallmentCountLabel}" FontSize="{DynamicResource NurFontCaption}" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
                                 <WrapPanel Orientation="Horizontal">
                                     <TextBox Classes="digits" Text="{Binding InstallmentCountText}" Width="70" Height="44" Margin="0,0,8,6" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
                                     <WrapPanel IsVisible="{Binding IsInstallmentByDays}">
@@ -1393,7 +1406,7 @@
                                         <Button Classes="SecondaryButton" Content="{Binding Months24Text}" Command="{Binding SetInstallmentCountCommand}" CommandParameter="24" Margin="0,0,6,6"/>
                                     </WrapPanel>
                                 </WrapPanel>
-                                <TextBlock Text="{Binding InstallmentIntervalLabel}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
+                                <TextBlock Text="{Binding InstallmentIntervalLabel}" FontSize="{DynamicResource NurFontCaption}" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
                                 <WrapPanel Orientation="Horizontal">
                                     <TextBox Classes="digits" Text="{Binding InstallmentIntervalText}" Width="70" Height="44" Margin="0,0,8,6" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"/>
                                     <WrapPanel IsVisible="{Binding IsInstallmentByDays}">
@@ -1408,23 +1421,23 @@
                                         <Button Classes="SecondaryButton" Content="{Binding IntervalQuarterlyText}" Command="{Binding SetInstallmentIntervalCommand}" CommandParameter="3" Margin="0,0,6,6"/>
                                     </WrapPanel>
                                 </WrapPanel>
-                                <TextBlock Text="{Binding InstallmentFirstDateLabel}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
-                                <CalendarDatePicker SelectedDate="{Binding InstallmentFirstDate, Mode=TwoWay}" Watermark="{Binding DebtDateWatermark}" Height="44" MinHeight="44" MinWidth="170" HorizontalAlignment="Left"/>
+                                <TextBlock Text="{Binding InstallmentFirstDateLabel}" FontSize="{DynamicResource NurFontCaption}" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextMuted}"/>
+                                <CalendarDatePicker SelectedDate="{Binding InstallmentFirstDate, Mode=TwoWay}" Watermark="{Binding DebtDateWatermark}" Height="44" MinHeight="{DynamicResource NurHeightControl}" MinWidth="170" HorizontalAlignment="Left"/>
                                 <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,6">
                                     <ItemsControl ItemsSource="{Binding InstallmentRows}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:DebtInstallmentRow">
                                                 <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,2">
-                                                    <TextBlock Text="{Binding Title}" FontSize="13" Foreground="{DynamicResource BrushText}"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Date}" FontSize="13" Margin="12,0" Foreground="{DynamicResource BrushTextSoft}"/>
-                                                    <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="13" FontWeight="SemiBold" MinWidth="80" TextAlignment="Right" Foreground="{DynamicResource BrushText}"/>
+                                                    <TextBlock Text="{Binding Title}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushText}"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Date}" FontSize="{DynamicResource NurFontCaption}" Margin="12,0" Foreground="{DynamicResource BrushTextSoft}"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" MinWidth="80" TextAlignment="Right" Foreground="{DynamicResource BrushText}"/>
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding DebtDueHint}" IsVisible="{Binding IsInstallment}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
+                            <TextBlock Text="{Binding DebtDueHint}" IsVisible="{Binding IsInstallment}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
                         </StackPanel>
 
                         <!-- 2026-11-06 (Д4-16, решение владельца): цифровой блок 3×4 для сенсорной кассы (тема «Сенсорная», не Android). Это не экранная клавиатура:
@@ -1474,17 +1487,17 @@
                         <!-- Плашка итога: «Итог к оплате» + крупная сумма. Цвета фирменные и одинаковые во всех темах: жёлтый по тёмному — 11:1.
                              Длинная сумма (1 234 567,89) сжимается по ширине, а не обрезается.
                              2026-10-24 (аудит, круг 8, С-18): в долг — подпись «Получить сейчас» и строка «Чек · сейчас · в долг» под суммой. -->
-                        <Border Classes="pay-summary" Background="#191919" BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1">
+                        <Border Classes="pay-summary" Background="{DynamicResource PaySummaryBackground}" BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1">
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource csh.checkout.totalDue}" FontSize="12.5" IsVisible="{Binding !IsDebtMode}"
-                                           FontWeight="SemiBold" Foreground="#C9D6DF"/>
-                                <TextBlock Text="{Binding TotalDueLabel}" FontSize="12.5" IsVisible="{Binding IsDebtMode}"
-                                           FontWeight="SemiBold" Foreground="#C9D6DF"/>
+                                <TextBlock Text="{DynamicResource csh.checkout.totalDue}" FontSize="{DynamicResource NurFontCaption}" IsVisible="{Binding !IsDebtMode}"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource PaySummaryLabel}"/>
+                                <TextBlock Text="{Binding TotalDueLabel}" FontSize="{DynamicResource NurFontCaption}" IsVisible="{Binding IsDebtMode}"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource PaySummaryLabel}"/>
                                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
                                     <TextBlock Text="{Binding PayableDisplay}" Classes="pay-sum"
-                                               FontWeight="ExtraBold" Foreground="#FFFFFF"/>
+                                               FontWeight="ExtraBold" Foreground="{DynamicResource PaySummaryAmount}"/>
                                 </Viewbox>
-                                <TextBlock Text="{Binding DebtSplitDisplay}" FontSize="12" Foreground="#C9D6DF"
+                                <TextBlock Text="{Binding DebtSplitDisplay}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource PaySummaryLabel}"
                                            IsVisible="{Binding IsDebtMode}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Border>
@@ -1526,8 +1539,8 @@
                             </Border.IsVisible>
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding ResultTitle}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding ResultFormula}" IsVisible="{Binding HasResultFormula}" FontSize="12"
+                                    <TextBlock Text="{Binding ResultTitle}" FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding ResultFormula}" IsVisible="{Binding HasResultFormula}" FontSize="{DynamicResource NurFontCaption}"
                                                FontWeight="SemiBold" Opacity="0.85" TextWrapping="NoWrap"/>
                                 </StackPanel>
                                 <Viewbox Grid.Column="1" StretchDirection="DownOnly" MaxWidth="190" Margin="8,0,0,0" HorizontalAlignment="Right">
@@ -1547,7 +1560,7 @@
                                     IsVisible="{Binding !HasSelectedClient}">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                        <TextBlock Text="＋" FontSize="16" VerticalAlignment="Center"/>
+                                        <TextBlock Text="＋" FontSize="{DynamicResource NurFontSubtitle}" VerticalAlignment="Center"/>
                                         <TextBlock Text="{DynamicResource csh.checkout.chooseClient}" VerticalAlignment="Center"
                                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
@@ -1565,21 +1578,21 @@
                                     IsVisible="{Binding HasSelectedClient}">
                                 <Grid ColumnDefinitions="*,Auto,Auto">
                                     <Button Grid.Column="0" Click="ChooseClient_Click"
-                                            Background="Transparent" BorderThickness="0" Padding="6,2" MinHeight="44"
+                                            Background="Transparent" BorderThickness="0" Padding="6,2" MinHeight="{DynamicResource NurHeightControl}"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
                                             AutomationProperties.Name="{Binding SelectedClientName}"
                                             ToolTip.Tip="{Binding SelectedClientName}"
                                             Cursor="Hand">
                                         <Grid ColumnDefinitions="Auto,*">
                                             <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource BrushAccentSoft}" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding SelectedClientInitials}" FontSize="13" FontWeight="ExtraBold"
+                                                <TextBlock Text="{Binding SelectedClientInitials}" FontSize="{DynamicResource NurFontCaption}" FontWeight="ExtraBold"
                                                            Foreground="{DynamicResource BrushText}"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding SelectedClientShortName}" FontSize="13.5" FontWeight="Bold"
+                                                <TextBlock Text="{Binding SelectedClientShortName}" FontSize="{DynamicResource NurFontBody}" FontWeight="Bold"
                                                            Foreground="{DynamicResource BrushText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding SelectedClientSubline}" IsVisible="{Binding HasSelectedClientSubline}" FontSize="12"
+                                                <TextBlock Text="{Binding SelectedClientSubline}" IsVisible="{Binding HasSelectedClientSubline}" FontSize="{DynamicResource NurFontCaption}"
                                                            Foreground="{DynamicResource BrushTextSoft}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </Grid>
@@ -1588,7 +1601,7 @@
                                     <!-- Отмена ошибочно выбранного клиента (2026-09-05). -->
                                     <Button Grid.Column="2" Content="{DynamicResource csh.checkout.clearClient}"
                                             Command="{Binding ClearClientCommand}"
-                                            Padding="10,0" MinHeight="44" MinWidth="44" FontSize="14"
+                                            Padding="10,0" MinHeight="{DynamicResource NurHeightControl}" MinWidth="{DynamicResource NurHeightControl}" FontSize="{DynamicResource NurFontBody}"
                                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                             Background="Transparent"
                                             Foreground="{DynamicResource BrushDanger}"
@@ -1600,10 +1613,10 @@
 
                         <!-- 2026-11-14 (ответ Умара 13.11 вечер, строймаркет): объект клиента-прораба (необязательный) — уходит в продажу полем object. Виден только в «Хозтовары», когда у клиента есть объекты. -->
                         <StackPanel x:CompileBindings="False" Spacing="4" IsVisible="{Binding ShowClientObjects}">
-                            <TextBlock Text="{Binding ClientObjectLabel}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}"/>
+                            <TextBlock Text="{Binding ClientObjectLabel}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
                             <ComboBox ItemsSource="{Binding ClientObjects}" SelectedItem="{Binding SelectedClientObject, Mode=TwoWay}"
                                       DisplayMemberBinding="{Binding DisplayName}"
-                                      HorizontalAlignment="Stretch" MinHeight="44"
+                                      HorizontalAlignment="Stretch" MinHeight="{DynamicResource NurHeightControl}"
                                       AutomationProperties.Name="{Binding ClientObjectLabel}"/>
                         </StackPanel>
 
@@ -1615,10 +1628,10 @@
                                      2026-10-24 (приёмка, ПР-9): «Бонусов доступно: 0,12 сом» — полный текст в подсказке.
                                      2026-10-30 (редизайн): баланс и подпись — сверху (на узкой левой панели не обрезаются), ниже поле и кнопка «Списать N F6» рядом. -->
                                 <StackPanel>
-                                    <TextBlock Text="{Binding ClientLoyaltyBalanceDisplay}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"
+                                    <TextBlock Text="{Binding ClientLoyaltyBalanceDisplay}" FontWeight="SemiBold" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                                ToolTip.Tip="{Binding ClientLoyaltyBalanceDisplay}"
                                                Foreground="{DynamicResource BrushText}"/>
-                                    <TextBlock Text="{Binding LoyaltyRedeemLabel}" FontSize="12" TextWrapping="Wrap"
+                                    <TextBlock Text="{Binding LoyaltyRedeemLabel}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                                Foreground="{DynamicResource BrushTextSoft}"/>
                                 </StackPanel>
                                 <Grid ColumnDefinitions="88,8,*">
@@ -1632,7 +1645,7 @@
                                         </StackPanel>
                                     </Button>
                                 </Grid>
-                                <TextBlock Text="{Binding EarnedPointsPreviewDisplay}" FontSize="12" TextWrapping="Wrap"
+                                <TextBlock Text="{Binding EarnedPointsPreviewDisplay}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                            Foreground="{DynamicResource BrushTextSoft}"/>
                             </StackPanel>
                         </Border>
@@ -1646,19 +1659,19 @@
                                       Content="{Binding ConsultantToggleText}"
                                       IsChecked="{Binding IsConsultantEnabled}"/>
                             <StackPanel IsVisible="{Binding IsConsultantEnabled}" Spacing="8">
-                            <TextBlock Text="{Binding ConsultantHintText}" FontSize="12" TextWrapping="Wrap"
+                            <TextBlock Text="{Binding ConsultantHintText}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource BrushTextSoft}"/>
                             <!-- Выбранный сотрудник -->
                             <Border Background="{DynamicResource BrushAccentSoft}"
                                     BorderBrush="{DynamicResource BrushAccent}"
-                                    BorderThickness="1" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,2" MinHeight="44"
+                                    BorderThickness="1" CornerRadius="{DynamicResource NurRadiusItem}" Padding="10,2" MinHeight="{DynamicResource NurHeightControl}"
                                     IsVisible="{Binding HasSelectedConsultant}">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Grid.Column="0" Text="{Binding SelectedConsultant.Name, FallbackValue=''}" FontWeight="SemiBold"
                                                Foreground="{DynamicResource BrushText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                     <Button Grid.Column="1" Content="{Binding ConsultantChangeText}"
                                             Command="{Binding ChangeConsultantCommand}"
-                                            Padding="10,0" MinHeight="44" FontSize="13" FontWeight="SemiBold"
+                                            Padding="10,0" MinHeight="{DynamicResource NurHeightControl}" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                                             VerticalContentAlignment="Center" Background="Transparent"
                                             Foreground="{DynamicResource BrushText}" BorderThickness="0" Cursor="Hand"/>
                                 </Grid>
@@ -1669,7 +1682,7 @@
                                          Watermark="{Binding ConsultantSearchWatermark}"
                                          Height="44" Padding="10,6" CornerRadius="{DynamicResource NurRadiusItem}"
                                          VerticalContentAlignment="Center"/>
-                                <TextBlock Text="{Binding ConsultantListStatus}" FontSize="12"
+                                <TextBlock Text="{Binding ConsultantListStatus}" FontSize="{DynamicResource NurFontCaption}"
                                            Foreground="{DynamicResource BrushTextSoft}"
                                            IsVisible="{Binding HasConsultantListStatus}"/>
                                 <ListBox ItemsSource="{Binding ConsultantMatches}"
@@ -1692,7 +1705,7 @@
                                       IsEnabled="{Binding HasSelectedConsultant}"/>
                             <Grid ColumnDefinitions="130,12,*" IsVisible="{Binding IsConsultantCommissionEnabled}">
                                 <StackPanel Grid.Column="0" Spacing="4">
-                                    <TextBlock Text="{Binding ConsultantPercentLabel}" FontSize="12" TextWrapping="Wrap"
+                                    <TextBlock Text="{Binding ConsultantPercentLabel}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                                Foreground="{DynamicResource BrushTextMuted}"/>
                                     <TextBox Classes="digits" Text="{Binding ConsultantPercentInput}"
                                              Watermark="{Binding ConsultantPercentWatermark}"
@@ -1701,11 +1714,11 @@
                                              VerticalContentAlignment="Center"/>
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding ConsultantCommissionPreview}"
-                                           FontSize="15" FontWeight="SemiBold"
+                                           FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold"
                                            Foreground="{DynamicResource BrushUiStatusOk}"
                                            VerticalAlignment="Bottom" Margin="0,0,0,9" TextWrapping="Wrap"/>
                             </Grid>
-                            <TextBlock Text="{Binding ConsultantNoCommissionText}" FontSize="12" TextWrapping="Wrap"
+                            <TextBlock Text="{Binding ConsultantNoCommissionText}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource BrushTextSoft}"
                                        IsVisible="{Binding ShowConsultantNoCommissionNote}"/>
                         </StackPanel>
@@ -1717,7 +1730,7 @@
                         <StackPanel Spacing="0">
                             <!-- 2026-10-20 (живой аудит кассы, К7): без «Печатать чек после оплаты» в Настройках переключатель неактивен. -->
                             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsPrintReceiptAvailable}">
-                                <CheckBox Classes="Switch print-switch" MinHeight="44"
+                                <CheckBox Classes="Switch print-switch" MinHeight="{DynamicResource NurHeightControl}"
                                           Content="{DynamicResource csh.checkout.printReceipt}"
                                           IsEnabled="{Binding IsPrintReceiptAvailable}"
                                           IsChecked="{Binding IsPrintReceiptEnabled}"
@@ -1756,9 +1769,9 @@
                 <Button x:Name="ConsultantSummaryButton" Classes="main-ghost"
                         IsVisible="False"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                        MinHeight="44" Padding="0" Background="Transparent" BorderThickness="0"
+                        MinHeight="{DynamicResource NurHeightControl}" Padding="0" Background="Transparent" BorderThickness="0"
                         Click="ConsultantSummary_Click">
-                    <TextBlock x:Name="ConsultantSummaryText" FontSize="13" TextWrapping="Wrap"
+                    <TextBlock x:Name="ConsultantSummaryText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
                                Foreground="{DynamicResource BrushText}"/>
                 </Button>
             </Border>
@@ -1774,7 +1787,7 @@
                     <TextBlock Classes="foot-reason" Text="{Binding PayBlockedHint}"
                                Classes.err="{Binding HasError}"
                                IsVisible="{Binding HasPayBlockedHint}"
-                               FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                               FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center"/>
 
                     <Button IsCancel="True"
@@ -1797,11 +1810,11 @@
                             AutomationProperties.Name="{Binding PayButtonText}"
                             Padding="10,4"
                             HorizontalAlignment="Stretch"
-                            FontSize="16">
+                            FontSize="{DynamicResource NurFontSubtitle}">
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Classes="key-badge" Margin="10,0,0,0">
                                 <!-- 2026-10-27: цвет «Enter» — от кнопки (был BrushAccentForeground всегда: на выключенной «Оплатить» тёмный на тёмном — 1,3:1). -->
-                                <TextBlock Text="Enter" FontSize="12" FontWeight="SemiBold"/>
+                                <TextBlock Text="Enter" FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"/>
                             </Border>
                             <TextBlock Text="{Binding PayButtonText}" VerticalAlignment="Center" TextAlignment="Center"
                                        TextWrapping="Wrap" FontWeight="Bold"/>
@@ -1815,13 +1828,13 @@
             <Border x:Name="QrOverlay" Grid.Row="0" Grid.RowSpan="5" IsVisible="False" Background="White" Padding="16,12"
                     PointerPressed="QrOverlay_PointerPressed">
                 <Grid RowDefinitions="Auto,*,Auto,Auto">
-                    <TextBlock Text="{Binding QrPayMethodText}" FontSize="18" FontWeight="Bold" Foreground="#1A1A1A"
+                    <TextBlock Text="{Binding QrPayMethodText}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" Foreground="{StaticResource QrPaperTitle}"
                                HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                     <Image x:Name="QrOverlayImage" Grid.Row="1" Margin="0,12" Stretch="Uniform"
                            Source="{Binding #QrLargeImage.Source}"/>
-                    <TextBlock Grid.Row="2" Text="{Binding QrAmountDisplay}" FontSize="34" FontWeight="ExtraBold" Foreground="#111111"
+                    <TextBlock Grid.Row="2" Text="{Binding QrAmountDisplay}" FontSize="{DynamicResource NurFontGlyph}" FontWeight="ExtraBold" Foreground="{StaticResource QrPaperAmount}"
                                HorizontalAlignment="Center"/>
-                    <TextBlock Grid.Row="3" Text="{Binding QrLargeCloseHint}" FontSize="13" Foreground="#4A4A4A" Margin="0,6,0,0"
+                    <TextBlock Grid.Row="3" Text="{Binding QrLargeCloseHint}" FontSize="{DynamicResource NurFontCaption}" Foreground="{StaticResource QrPaperHint}" Margin="0,6,0,0"
                                HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                 </Grid>
             </Border>

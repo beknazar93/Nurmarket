@@ -47,6 +47,7 @@ public static class PrepaymentMethod
 /// (раньше — только старым путём в 4 запроса, ~1,15 с). Отказ сервера по формату на первой отправке → старый путь, как у любого 4xx (PosCheckoutService.Quick).
 /// 2026-12-11 (аудит 11.12, п. 1): сервер поддержку ещё НЕ выкатил — путь включается только признаком сервера pos_checkout_sale_package (<see cref="SalePackageSupported"/>;
 /// признак нужно попросить у бэкенда). Без признака строка из пачки — прежний отказ (null), чек идёт старым путём, как до 11.12.
+/// 2026-12-21 (ответ Умара 21.12): отдельного признака sale_package сервер так и не завёл («оба поля работают»); поддержку подразумевает pos_lines_index (выложен позже).
 /// 2026-12-05 (negative_price): «Доп. услуга» с минусом («Расход», Trade-in) строкой не уходит — её сумма идёт скидкой на чек (<see cref="ExpenseLines"/>).
 /// </summary>
 public static class QuickCheckoutBody
@@ -71,7 +72,9 @@ public static class QuickCheckoutBody
         out string? unsupportedReason,
         string? objectId = null,
         bool overrideCreditLimit = false,
-        bool keepExpenseLines = false)
+        bool keepExpenseLines = false,
+        bool allowNegativeStock = false,
+        bool allowCarcass = true) // 2026-12-23 (аудит №6, Н-1): false — сервер уже отказал по туше этого чека, повтор без carcass_id (FIFO)
     {
         unsupportedReason = null;
         var salePackageOk = SalePackageSupported(); // 2026-12-11 (аудит 11.12, п. 1): sale_package — только по признаку сервера
@@ -111,13 +114,16 @@ public static class QuickCheckoutBody
                 return null;
             }
 
+            var cartIndex = -1; // 2026-12-21 (ответ Умара 21.12, pos_lines_index): номер строки чека кассы — какие строки чека слиты в строку тела (CartLinesOf)
             foreach (var it in CartDisplayHelper.EnumerateItems(root))
             {
+                cartIndex++;
                 if (expenseAsDiscount && ExpenseLines.IsExpense(it))
                     continue;
-                var line = TryBuildLine(it, out unsupportedReason, keepNegative, allowSalePackage: salePackageOk, allowCarcass: true);
+                var line = TryBuildLine(it, out unsupportedReason, keepNegative, allowSalePackage: salePackageOk, allowCarcass: allowCarcass);
                 if (line == null)
                     return null;
+                SourceLines.AddOrUpdate(line, new List<int> { cartIndex });
                 if (line["product"] is JsonValue productValue && productValue.TryGetValue<string>(out var product)
                     && line["price"] is JsonValue priceValue && priceValue.TryGetValue<string>(out var price))
                 {
@@ -144,6 +150,8 @@ public static class QuickCheckoutBody
                             first["discount"] = SumDecimalText(first["discount"], line["discount"], money: true);
                         if (PromoV2Lines.TryGetValue(line, out var mergedPromo))
                             PromoV2Lines.AddOrUpdate(first, new StrongBox<decimal>((PromoV2Lines.TryGetValue(first, out var firstPromo) ? firstPromo.Value : 0m) + mergedPromo.Value));
+                        if (SourceLines.TryGetValue(first, out var firstSources))
+                            firstSources.Add(cartIndex); // 2026-12-21: строка тела = несколько строк чека (indexes ответа pos/checkout/ относятся к телу)
                         continue;
                     }
 
@@ -159,11 +167,12 @@ public static class QuickCheckoutBody
                 return null;
             }
 
-            // 2026-12-11 (аудит 11.12, п. 2): товар из пачки и тот же товар ещё одной строкой (целая пачка, другая упаковка) — две позиции одного товара;
-            // такое сервер отклоняет 400 duplicate_line. Такой чек — только старым путём.
-            if (SalePackageProductRepeated(items))
+            // 2026-12-11 (аудит 11.12, п. 2) → 2026-12-21 (ответ Умара 21.12): пачку и штуки того же товара (sale_package) сервер принимает одним чеком, и при offline=true тоже, —
+            // это разные позиции (ключ склейки выше различает упаковку, строки не сливаются). duplicate_line сервер даёт, только если товар + вариант + упаковка совпали,
+            // а цена/опт разные: такие штуки одной пачки двумя строками — по-прежнему старым путём.
+            if (SalePackageLineRepeated(items))
             {
-                unsupportedReason = "поштучно из пачки вместе с другой строкой того же товара";
+                unsupportedReason = "поштучно из одной пачки двумя строками по разной цене";
                 return null;
             }
 
@@ -211,7 +220,7 @@ public static class QuickCheckoutBody
             {
                 body.Remove("order_discount_percent");
                 body.Remove("order_discount_total");
-                var replaced = QuantityRules.RoundMoney((decimal)ComputeTotal(body) - (decimal)CartTotalsCalculator.Calculate(root).TotalDue);
+                var replaced = QuantityRules.RoundMoney((decimal)ComputeTotal(body) - CartTotalsCalculator.Calculate(root).TotalDueMoney);
                 if (replaced > 0m)
                     body["order_discount_total"] = replaced.ToString("0.00", CultureInfo.InvariantCulture);
             }
@@ -282,7 +291,21 @@ public static class QuickCheckoutBody
                 body.Remove("order_discount_total");
                 body[PromoCodeField] = promoCode;
             }
-            NegativeStockPolicy.ApplyTo(body); // 2026-11-21: «Продавать товар без остатка (в минус)» включено — allow_negative_stock (без него сервер откажет 409 insufficient_stock); до полей устройства: те дописываются в конец (ReplaceDeviceFields)
+            // 2026-12-22 (ответ бэкенда #0012a): продажа в минус выключена, но не хватает лишь хвоста округления пачки (меньше полштуки) — сервер без допуска отказал бы 400 insufficient_stock.
+            // Только онлайн-оплата: у досылки очереди (keepExpenseLines) местный остаток уже уменьшен этой продажей — сравнивать не с чем, тело как раньше.
+            // 2026-12-23 (аудит №3 кассы, п. 5): флаг больше не ставится здесь по местному остатку — его ставит оплата (PosCheckoutService.TryQuickCheckoutAsync) после сверки
+            // СВЕЖИХ серверных остатков всех товаров чека (NegativeStockPolicy.PackTailShortageVerifiedAsync): местный остаток соседних товаров мог устареть.
+            // 2026-12-23 (решение владельца): после 400 insufficient_stock владелец подтвердил (кассир — PIN владельца) продажу в минус именно этого чека.
+            if (allowNegativeStock)
+                body[NegativeStockPolicy.BodyField] = true;
+            // 2026-12-23 (ответ бэкенда #0019a): токен PIN при allow_negative_stock сервер не проверяет, а флаг перебивает политику forbid из settings/stock/ и снимает запреты
+            // expired_batch и reserved_stock. Поэтому онлайн-оплата флаг по настройке БОЛЬШЕ НЕ ставит: только после отказа 400 insufficient_stock (настройка включена — повтор сразу,
+            // выключена — после PIN владельца, BasketPanelViewModel.Checkout). По настройке флаг остаётся лишь у досылки очереди (keepExpenseLines, offline: true): продажа уже состоялась.
+            // 2026-12-23 (аудит №6, Н-3, решение): досылка с offline:true сервер на остаток не проверяет, поэтому флаг ей по остатку ничего не добавляет — он снимает только запреты
+            // expired_batch и reserved_stock. Оставляем сознательно: деньги с покупателя уже взяты, товар отдан, и отказ досылки по просрочке/резерву хуже (чек повис бы в очереди);
+            // просрочку касса останавливает раньше — при добавлении товара (ExpiredSaleGuard). Флаг ставится только при включённой «Продавать без остатка».
+            else if (keepExpenseLines)
+                NegativeStockPolicy.ApplyTo(body); // 2026-11-21: «Продавать товар без остатка (в минус)» включено — allow_negative_stock (без него сервер откажет 409 insufficient_stock); до полей устройства: те дописываются в конец (ReplaceDeviceFields)
             DeviceIdentity.ApplyTo(body); // 2026-11-05: device_key / device_name / branch — только при признаке сервера checkout_branch
             ServerStock.ApplyReservationIds(body); // 2026-11-19 (склад К-8): reservation_ids — только при признаке reservations и выбранном резерве (иначе тело прежнее)
             return body;
@@ -297,10 +320,24 @@ public static class QuickCheckoutBody
     /// <summary>2026-12-19 (ответ Умара 18–19.12, модуль «Учёт мяса по тушам»): id выбранной туши в строке pos/checkout/ — сервер списывает сначала с неё, нехватка — по FIFO (warnings[carcass_fallback]). Без выбора поля нет.</summary>
     public const string CarcassIdField = "carcass_id";
 
+    /// <summary>2026-12-21 (ответ Умара 21.12, pos_lines_index): какие строки чека кассы (номера с нуля, порядок CartDisplayHelper.EnumerateItems) слиты в строку тела. Не сериализуется.</summary>
+    private static readonly ConditionalWeakTable<JsonObject, List<int>> SourceLines = new();
+
+    /// <summary>2026-12-21: номера строк чека кассы, из которых собрана строка тела <paramref name="bodyLine"/> (<see cref="TryBuild"/>). null — тело собрано не здесь
+    /// (например, прочитано с диска) — тогда строки ответа сопоставляются по товару и упаковке, без номеров.</summary>
+    public static IReadOnlyList<int>? CartLinesOf(JsonObject bodyLine) => SourceLines.TryGetValue(bodyLine, out var list) ? list : null;
+
+    /// <summary>2026-12-21 (ответ Умара 21.12): pos/quote/ понимает sale_package (sale_package_id — нет; касса его в теле и не шлёт). Строка из пачки уходит в quote только при
+    /// признаке pos_lines_index: с ним index ответа учитывает упаковку и строка ответа несёт sale_package; без него пачку и штуки одного товара в ответе quote не различить.</summary>
+    public static bool QuoteSalePackageSupported() =>
+        ServerCapabilities.Has(ServerCapabilities.PosLinesIndex);
+
     /// <summary>2026-12-11 (аудит 11.12, п. 1): сервер объявил поддержку sale_package в pos/checkout/ (признак pos_checkout_sale_package или синоним checkout_sale_package).
-    /// На 11.12 признака нет (поддержка не выкачена) — попросить у бэкенда. false — поведение до 11.12.</summary>
+    /// 2026-12-21 (ответ Умара 21.12, проверка Fable Б-1): признака pos_checkout_sale_package на сервере нет — «оба поля работают»; признак pos_lines_index (выложен позже
+    /// поддержки sale_package) её подразумевает. false — поведение до 11.12 (старый сервер).</summary>
     public static bool SalePackageSupported() =>
-        ServerCapabilities.Has(ServerCapabilities.PosCheckoutSalePackage) || ServerCapabilities.Has(ServerCapabilities.CheckoutSalePackage);
+        ServerCapabilities.Has(ServerCapabilities.PosCheckoutSalePackage) || ServerCapabilities.Has(ServerCapabilities.CheckoutSalePackage)
+        || ServerCapabilities.Has(ServerCapabilities.PosLinesIndex);
 
     /// <summary>2026-12-11 (аудит 11.12, п. 2): в снимке чека есть строка «поштучно из пачки» (с id упаковки).</summary>
     public static bool HasSalePackageLine(JsonElement root)
@@ -329,20 +366,21 @@ public static class QuickCheckoutBody
         }
     }
 
-    /// <summary>2026-12-11: товар строки с sale_package встречается в теле ещё раз (400 duplicate_line у сервера).</summary>
-    private static bool SalePackageProductRepeated(JsonArray items)
+    /// <summary>2026-12-21 (ответ Умара 21.12): строка с sale_package встречается в теле дважды — тот же товар, вариант и упаковка, но другая цена/опт (400 duplicate_line у сервера).
+    /// Пачка (строка без sale_package) и штуки того же товара — разные позиции, это не повтор.</summary>
+    private static bool SalePackageLineRepeated(JsonArray items)
     {
-        var count = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var withPackage = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var node in items)
         {
-            if (node is not JsonObject o || o["product"] is not JsonValue pv || !pv.TryGetValue<string>(out var product))
+            if (node is not JsonObject o || o[SalePackageField] is not JsonValue sp || !sp.TryGetValue<string>(out var pack)
+                || o["product"] is not JsonValue pv || !pv.TryGetValue<string>(out var product))
                 continue;
-            count[product] = count.TryGetValue(product, out var c) ? c + 1 : 1;
-            if (o[SalePackageField] is not null)
-                withPackage.Add(product);
+            var variant = o["variant"] is JsonValue vv && vv.TryGetValue<string>(out var v) ? v : "";
+            if (!seen.Add(product + "|" + variant + "|" + pack))
+                return true;
         }
-        return withPackage.Any(p => count[p] > 1);
+        return false;
     }
 
     /// <summary>2026-12-11 (аудит 11.12, блокер 6): итог тела с купоном, посчитанный кассой (скидка купона как скидка на чек). Не сериализуется.</summary>
@@ -377,7 +415,7 @@ public static class QuickCheckoutBody
         var items = new JsonArray();
         foreach (var it in CartDisplayHelper.EnumerateItems(root))
         {
-            var line = TryBuildLine(it, out unsupportedReason);
+            var line = TryBuildLine(it, out unsupportedReason, allowSalePackage: QuoteSalePackageSupported()); // 2026-12-21: sale_package в quote — при pos_lines_index
             if (line == null)
                 return null;
             items.Add(line);
@@ -505,7 +543,7 @@ public static class QuickCheckoutBody
             return null;
         }
 
-        // 2026-12-11 (ответ Умара 11.12): поштучно из пачки — в pos/checkout/ полем sale_package. pos/quote/ (TryBuildUnmerged) его не обещал — там прежний отказ.
+        // 2026-12-11 (ответ Умара 11.12): поштучно из пачки — в pos/checkout/ полем sale_package. 2026-12-21: pos/quote/ (TryBuildUnmerged) его понимает — только при pos_lines_index (QuoteSalePackageSupported).
         // Пачка вместе с размером/цветом или единицей продажи — как раньше, старым путём (он выбирает один из признаков, не будем гадать).
         var salePackageId = CartDisplayHelper.SalePackageId(it);
         var hasSalePackage = !string.IsNullOrWhiteSpace(salePackageId);
@@ -569,7 +607,9 @@ public static class QuickCheckoutBody
             line["serial_numbers"] = serialNumbers;
         // 2026-12-19 (ответ Умара 18–19.12, «Учёт мяса по тушам»): кассир выбрал тушу — carcass_id в строке (цену и итог не меняет). Нет выбора — поля нет, тушу выберет сервер (FIFO).
         // Сервер ответил, что модуль «Учёт мяса по тушам» выключен, — поле не шлём (старая метка в чеке не должна ломать продажу). pos/quote/ (allowCarcass = false) поля не получает.
-        if (allowCarcass && ReceiptSnapshotCartEditor.CarcassIdOf(it) is { } carcassId && !ServerCarcasses.KnownOff)
+        // 2026-12-23 (выкатка сервера 24.12, туши «общий вес»): товар туш mode=shared — сервер списывает строго по очереди туш, carcass_id не шлём (даже из старого отложенного чека).
+        if (allowCarcass && ReceiptSnapshotCartEditor.CarcassIdOf(it) is { } carcassId && !ServerCarcasses.KnownOff
+            && !ServerCarcasses.IsSharedProduct(CartDisplayHelper.TryProductId(it)))
             line[CarcassIdField] = carcassId;
         return line;
     }

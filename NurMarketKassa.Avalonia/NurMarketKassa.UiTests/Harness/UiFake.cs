@@ -21,6 +21,10 @@ public static class UiFake
         NurMarketKassa.AvaloniaHost.Views.Dialogs.WindowSingleton.ResetForTests();
         // 2026-11-28: сохранённая копия списка поставщиков (работа без связи) от прежнего сценария не должна подменять «сбой сервера» следующего (окна «Поставщики», «Закупки»).
         NurMarketKassa.Services.SuppliersSnapshotStore.ResetForTests();
+        // 2026-12-22 (повторный аудит 22.12, п. 10): кэш отчётов сервера и «По категориям» теперь живёт дольше и не сбрасывается любой продажей —
+        // сводка прошлого сценария не должна подменять «сбой сервера» следующего
+        NurMarketKassa.Services.Api.SalesApiService.InvalidateReportCache();
+        NurMarketKassa.Services.CategoryAnalyticsData.InvalidateCache();
         s.Server.Reset();
         s.StubLogin();
         s.StubProfile();

@@ -110,6 +110,12 @@ public sealed class RevisionRow : INotifyPropertyChanged
         Article = tile.CodeDisplay;
         Category = tile.Category?.Trim() ?? "";
         Unit = tile.Unit?.Trim() ?? "";
+        // 2026-12-21 (приёмка 1.18.15, аудит В-1): у товара «поштучно из упаковки» учёт и факт — в УПАКОВКАХ (так хранит сервер); единица «уп.», размер упаковки — для подсказки «5 уп. + 3 шт».
+        if (PackStockText.Applies(tile.PieceOption))
+        {
+            PackSize = tile.PieceOption!.QuantityInPackage;
+            Unit = PackStockText.PacksWord;
+        }
         IsWeighted = tile.IsWeighted;
         SalePrice = tile.PriceValue;
         PurchasePrice = tile.PurchasePrice;
@@ -129,6 +135,8 @@ public sealed class RevisionRow : INotifyPropertyChanged
     public string Article { get; }
     public string Category { get; }
     public string Unit { get; }
+    /// <summary>Штук в упаковке у товара «поштучно из упаковки»; 0 — обычный товар (остаток и факт в его единице).</summary>
+    public double PackSize { get; }
     public bool IsWeighted { get; }
     public double SalePrice { get; }
     public double PurchasePrice { get; }
@@ -251,3 +259,8 @@ public sealed class RevisionApplyResult
 
 public sealed record RevisionApplyProgress(int Part, int PartsTotal, string Stage);
 
+
+/// <summary>2026-12-23 (аудит №3 кассы, п. 3): созданный, но не проведённый акт ревизии разошёлся с сервером. <paramref name="Changed"/> — позиций с изменившимся остатком,
+/// <paramref name="Sold"/>/<paramref name="Received"/> — сколько ушло/пришло после создания акта; <paramref name="CanRecount"/> = false — акт из черновика до обновления (учёта на момент
+/// создания нет): пересчитать нельзя, только провести как есть или остановить.</summary>
+public sealed record RevisionStaleActs(DateTime? CreatedAt, int Changed, double Sold, double Received, bool CanRecount);

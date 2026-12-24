@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using NurMarketKassa.Models.Pos;
 using NurMarketKassa.Services.Api;
@@ -510,9 +510,14 @@ public sealed class CatalogFeedSync
 
     /// <summary>2026-11-01 (расследование «остаток не меняется», п. 6): остаток товара из ленты не применён (защита: очередь неотправленных чеков / недавняя продажа) —
     /// строка в журнале, не чаще одного раза в минуту на товар.</summary>
-    private static void NoteStockSkipped(string id)
+    private static void NoteStockSkipped(string id, JsonElement item)
     {
-        StockSyncService.ScheduleStockReread(id, FeedStockGuard.LocalTouchWindow + TimeSpan.FromSeconds(5)); // 2026-11-01 (приёмка С-4/С-5): пропущенное изменение остатка перечитаем, когда защита снимется
+        // 2026-11-01 (приёмка С-4/С-5): пропущенное изменение остатка перечитаем, когда защита снимется.
+        // 2026-12-23 (вопрос бэкенда №19): только если остаток из ответа отличается от кассового (он запомнен и применится без запроса, если можно).
+        if (StockSyncService.NoteSkippedFeedStock(id, item))
+            StockSyncService.ScheduleStockReread(id, FeedStockGuard.LocalTouchWindow + TimeSpan.FromSeconds(5));
+        else
+            return;
         var now = Environment.TickCount64;
         if (StockSkipLogged.TryGetValue(id, out var last) && now - last < 60_000)
             return;
@@ -546,9 +551,14 @@ public sealed class CatalogFeedSync
                 (archivedIds ??= new List<string>()).Add(id);
                 continue;
             }
+            // 2026-12-24 (аудит №8, п. 7): товар изменился на сервере (новый updated_at) — отметка «кодов нет и на сервере» больше не верна
+            if (item.TryGetProperty("updated_at", out var feedUpdated) && feedUpdated.ValueKind == JsonValueKind.String)
+                ProductCodeBackfill.NoteServerUpdatedAt(id, feedUpdated.GetString());
             var stockOk = allowStock && (allowStockFor?.Invoke(id) ?? true);
             if (!stockOk)
-                NoteStockSkipped(id); // 2026-11-01 (расследование «остаток не меняется», п. 6): диагностика
+                NoteStockSkipped(id, item); // 2026-11-01 (расследование «остаток не меняется», п. 6): диагностика
+            else if (StockSyncService.HasStockField(item))
+                StockSyncService.ForgetRememberedStock(id); // 2026-12-24 (аудит №8, п. 7): лента применила свежий остаток — запомненный старый не должен затереть его позже
             if (HasName(item))
             {
                 var tile = ProductCatalogMapper.TryTile(item, apiBaseUrl);

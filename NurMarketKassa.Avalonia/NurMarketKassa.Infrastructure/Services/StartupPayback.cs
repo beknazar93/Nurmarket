@@ -318,7 +318,7 @@ public static class StartupPaybackLoader
                 ["date_from"] = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 ["date_to"] = to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             };
-            data = await api!.RequestAsync(HttpMethod.Get, "api/main/analytics/pnl/", null, query, ct, TimeSpan.FromSeconds(60)).ConfigureAwait(false);
+            data = await PnlCache.GetAsync(api!, query, ct).ConfigureAwait(false); // 2026-12-23 (аудит владельца №6, п. 2): общий кэш pnl
         }
         var pnl = NetProfitCalculator.FromPnl(data) ?? throw new InvalidDataException("отчёт прибыли без нужных полей");
         lock (CacheLock)

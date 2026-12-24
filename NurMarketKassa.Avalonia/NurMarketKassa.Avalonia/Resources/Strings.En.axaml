@@ -106,6 +106,8 @@
   <x:String x:Key="csh.cart.weighTooltip">Re-weigh the item</x:String>
   <x:String x:Key="csh.cart.decreaseTooltip">Decrease</x:String>
   <x:String x:Key="csh.cart.increaseTooltip">Increase</x:String>
+  <!-- 2026-12-24 (аудит №8, п. 5): свёрнутая строка чека на 1024×600 — остальные действия после выбора строки. -->
+  <x:String x:Key="csh.cart.compactRowHint">Tap the line for «−», discount and delete</x:String>
   <x:String x:Key="csh.cart.typeQuantityTooltip">Enter quantity manually</x:String>
   <x:String x:Key="csh.cart.removeTooltip">Remove from receipt</x:String>
   <x:String x:Key="csh.cart.barcodeWatermark">Enter product code or name…</x:String>
@@ -1271,7 +1273,7 @@
   <x:String x:Key="finance.allProductsTitle">All products</x:String>
   <x:String x:Key="finance.allProductsSubtitle">Full list of products in the warehouse, with each product's share of total stock.</x:String>
   <x:String x:Key="finance.allProductsSearchWatermark">Search by name or SKU…</x:String>
-  <x:String x:Key="finance.allProductsPieNote">The chart shows each product's share of the total quantity/weight in stock (top 9 products + "Others"). Piece and weight quantities are simply added together, so the share is approximate.</x:String>
+  <x:String x:Key="finance.allProductsPieNote">The chart shows each product's share of the stock value at sale price, in som (top 9 products + “Others”). Pieces and kilograms are not mixed: the caption shows the stock in its own unit. Products without a sale price are not included.</x:String>
   <x:String x:Key="product.articleLabel">SKU</x:String>
   <x:String x:Key="finance.paymentMethodsTitle">Payment methods</x:String>
   <x:String x:Key="finance.paymentMethodsPieTitle">Payment methods (pie)</x:String>

@@ -191,6 +191,14 @@ public partial class MainWindow : Window
         ShiftQueueGate.ClosedByServer -= OnQueueShiftClosedByServer;
         ShiftQueueGate.ClosedByServer += OnQueueShiftClosedByServer;
         _viewModel.Basket.EnsureShiftBeforePayment = EnsureShiftBeforePaymentAsync;
+        // 2026-12-23 (решение владельца): «Продать по PIN владельца» после отказа «не хватает товара» — тот же PIN, что у старого чека и просрочки (окно — на UI-потоке).
+        // 2026-12-23 (ответ бэкенда #0019a): токен принятого PIN — для X-Confirm-Token повтора этого чека (OwnerPinConfirm; корзина забывает его сразу после повтора).
+        _viewModel.Basket.AskOwnerPin = reason => Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            var ok = await ExpiredSaleGuard.AskOwnerPinAsync(reason: reason);
+            OwnerPinConfirm.Set(ok ? ExpiredSaleGuard.LastPinToken : null);
+            return ok;
+        }); // 2026-12-23 (аудит №4, У-1): вопрос — в окне PIN
         // 2026-10-04: скан QR клиента NurCRM, а клиента нет в базе — окно «Новый клиент» с телефоном.
         _viewModel.Basket.OfferNewClientFromQr = OfferNewClientFromQrAsync;
         _viewModel.Basket.CheckoutSucceeded += OnCheckoutSucceeded;
@@ -493,6 +501,11 @@ public partial class MainWindow : Window
             PosLogger.Log("Open shift canceled.", "DEBUG");
         }
     }
+
+    /// <summary>2026-12-24 (аудит кассы №11, п. 3, Д-3): кнопка «Войти заново» на плашке «Вход истекает через N ч» — тот же вопрос, что при закрытии смены
+    /// (RefreshExpiryPrompt: подтверждение, затем окно входа; чек и корзины сохраняются).</summary>
+    private void LoginExpiryRelogin_Click(object? sender, RoutedEventArgs e) =>
+        NurMarketKassa.AvaloniaHost.Services.RefreshExpiryPrompt.OfferAsync(this, () => NavigateToLoginAsync()).FireAndForget("касса: «Войти заново» с плашки"); // ошибки — в журнал
 
     /// <summary>Закрытие смены (кнопка «🔒 Закрыть смену» в шапке).</summary>
     private async void CloseShift_Click(object? sender, RoutedEventArgs e)

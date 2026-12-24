@@ -25,6 +25,7 @@ public sealed class MarketplaceStepPlayer : Border
 
     private readonly IReadOnlyList<(string Uri, string Caption)> _steps;
     private readonly Bitmap?[] _bitmaps;
+    private bool[]? _loading; // 2026-12-24 (аудит №8, п. 4): кадр пакета уже читается в фоне
     private readonly Image _image = new() { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
     private readonly List<TextBlock> _captions = [];
     private readonly List<Avalonia.Controls.Shapes.Ellipse> _dots = [];
@@ -118,7 +119,36 @@ public sealed class MarketplaceStepPlayer : Border
     private Bitmap? BitmapAt(int i)
     {
         if (_bitmaps[i] is null)
-            _bitmaps[i] = MarketplaceMedia.LoadBitmap(_steps[i].Uri);
+        {
+            var uri = _steps[i].Uri;
+            // 2026-12-24 (аудит №8, п. 4): кадр из пакета модуля сверяется с подписанным манифестом (sha256 файла до 32 МБ) — читаем в фоне, а не в потоке интерфейса;
+            // встроенные кадры (avares) — как раньше, сразу.
+            if (uri.StartsWith(MarketplaceModulePackages.MediaScheme, StringComparison.Ordinal))
+            {
+                _loading ??= new bool[_bitmaps.Length];
+                if (!_loading[i])
+                {
+                    _loading[i] = true;
+                    System.Threading.Tasks.Task.Run(() => MarketplaceMedia.LoadBitmap(uri)).ContinueWith(t =>
+                    {
+                        var bmp = t.IsCompletedSuccessfully ? t.Result : null;
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            if (_bitmaps[i] is not null || bmp is null)
+                            {
+                                bmp?.Dispose();
+                                return;
+                            }
+                            _bitmaps[i] = bmp;
+                            if (i == _index)
+                                _image.Source = bmp;
+                        });
+                    }, System.Threading.Tasks.TaskScheduler.Default);
+                }
+                return null;
+            }
+            _bitmaps[i] = MarketplaceMedia.LoadBitmap(uri);
+        }
         return _bitmaps[i];
     }
 

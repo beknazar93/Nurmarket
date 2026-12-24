@@ -31,6 +31,37 @@ public sealed partial class MeatCounterWindow
 
     public static string DeleteTitle => Tr.T("Удалить тушу", "Союшту өчүрүү", "Delete carcass", "Karkası sil", "Tushani o'chirish");
 
+    private Button? _createCarcassButton;
+
+    /// <summary>2026-12-21 (ТЗ владельца, раздел 1): «＋ Новая туша» в блоке «Туши» вкладки «Отчёт» — то же окно, что в приёмке (<see cref="CarcassCreateDialog.OpenAsync"/>).
+    /// Видна при тех же условиях: модуль включён и есть право создавать туши. После создания отчёт перечитывается — новая туша сразу в списке.</summary>
+    private Control BuildCreateCarcass()
+    {
+        var button = ActionButton(Tr.T("＋ Новая туша", "＋ Жаңы союш", "＋ New carcass", "＋ Yeni karkas", "＋ Yangi tusha"), true);
+        button.Name = "CreateCarcassButton";
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Margin = new Thickness(0, 0, 0, 4);
+        Avalonia.Automation.AutomationProperties.SetAutomationId(button, "meat-create-carcass");
+        button.IsVisible = CarcassCreateDialog.CanCreate();
+        button.Click += async (_, _) =>
+        {
+            if (_actionBusy)
+                return;
+            _actionBusy = true;
+            try
+            {
+                if (await CarcassCreateDialog.OpenAsync(this).ConfigureAwait(true) is { Ok: true })
+                    await LoadAsync().ConfigureAwait(true);
+            }
+            finally
+            {
+                _actionBusy = false;
+            }
+        };
+        _createCarcassButton = button;
+        return button;
+    }
+
     private Control BuildCarcassActions()
     {
         _closeCarcassButton = ActionButton(CloseTitle, false);

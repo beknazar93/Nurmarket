@@ -95,7 +95,7 @@ public static class CheckoutTotalExplainer
         var totals = CartTotalsCalculator.Calculate(kassaCart);
         var serverSubtotal = ServerNumber(serverCart, "subtotal", "items_total", "lines_total");
         var serverDiscount = ServerNumber(serverCart, "discount_total", "total_discount");
-        log.Append($"\n  касса: подытог {Inv(totals.SubtotalExact)}, скидки строк {Inv(totals.LineDiscountsExact)}, скидка чека {Inv((decimal)totals.OrderDiscount)}, итог {Inv((decimal)totals.TotalDue)}");
+        log.Append($"\n  касса: подытог {Inv(totals.SubtotalExact)}, скидки строк {Inv(totals.LineDiscountsExact)}, скидка чека {Inv(totals.OrderDiscountMoney)}, итог {Inv(totals.TotalDueMoney)}");
         log.Append($"\n  сервер: подытог {(serverSubtotal is { } ss ? Inv(ss) : "—")}, скидки {(serverDiscount is { } sd ? Inv(sd) : "—")}, итог {Inv(serverTotal)}");
 
         var text = BuildCashierText(diffs, serverHasLines, countDiffers, kassaItems.Count, serverItems.Count, totals, serverSubtotal, serverDiscount);
@@ -137,11 +137,11 @@ public static class CheckoutTotalExplainer
         }
 
         var kassaPart = Tr.T(
-            $"Касса считала: подытог {Inv(totals.SubtotalExact)}, скидки строк {Inv(totals.LineDiscountsExact)}, скидка чека {Inv((decimal)totals.OrderDiscount)}.",
-            $"Касса эсептеди: аралык жыйынтык {Inv(totals.SubtotalExact)}, саптардын арзандатуулары {Inv(totals.LineDiscountsExact)}, чектин арзандатуусу {Inv((decimal)totals.OrderDiscount)}.",
-            $"The till calculated: subtotal {Inv(totals.SubtotalExact)}, line discounts {Inv(totals.LineDiscountsExact)}, receipt discount {Inv((decimal)totals.OrderDiscount)}.",
-            $"Kasa hesapladı: ara toplam {Inv(totals.SubtotalExact)}, satır indirimleri {Inv(totals.LineDiscountsExact)}, fiş indirimi {Inv((decimal)totals.OrderDiscount)}.",
-            $"Kassa hisobladi: oraliq jami {Inv(totals.SubtotalExact)}, qator chegirmalari {Inv(totals.LineDiscountsExact)}, chek chegirmasi {Inv((decimal)totals.OrderDiscount)}.");
+            $"Касса считала: подытог {Inv(totals.SubtotalExact)}, скидки строк {Inv(totals.LineDiscountsExact)}, скидка чека {Inv(totals.OrderDiscountMoney)}.",
+            $"Касса эсептеди: аралык жыйынтык {Inv(totals.SubtotalExact)}, саптардын арзандатуулары {Inv(totals.LineDiscountsExact)}, чектин арзандатуусу {Inv(totals.OrderDiscountMoney)}.",
+            $"The till calculated: subtotal {Inv(totals.SubtotalExact)}, line discounts {Inv(totals.LineDiscountsExact)}, receipt discount {Inv(totals.OrderDiscountMoney)}.",
+            $"Kasa hesapladı: ara toplam {Inv(totals.SubtotalExact)}, satır indirimleri {Inv(totals.LineDiscountsExact)}, fiş indirimi {Inv(totals.OrderDiscountMoney)}.",
+            $"Kassa hisobladi: oraliq jami {Inv(totals.SubtotalExact)}, qator chegirmalari {Inv(totals.LineDiscountsExact)}, chek chegirmasi {Inv(totals.OrderDiscountMoney)}.");
         var serverPart = serverSubtotal is null && serverDiscount is null
             ? ""
             : " " + Tr.T(

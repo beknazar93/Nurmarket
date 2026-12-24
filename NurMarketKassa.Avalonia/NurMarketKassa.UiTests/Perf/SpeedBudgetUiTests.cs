@@ -167,7 +167,7 @@ public sealed class SpeedBudgetUiTests : IDisposable
             owner.Close();
             UiShot.Pump();
         }
-        Check("Открытие окна оплаты (до первого кадра)", Median(times), 2500);
+        Check("Открытие окна оплаты (до первого кадра)", Median(times), 300); // 2026-12-23 (аудит №4, О-1): факт ~110 мс; было 2500 — замедление не ловилось
     }
 
     [AvaloniaFact]
@@ -201,7 +201,7 @@ public sealed class SpeedBudgetUiTests : IDisposable
             if (i > 0)
                 times.Add(sw.Elapsed.TotalMilliseconds);
         }
-        Check("Проведение чека (оплата → ответ подставного сервера)", Median(times), 3000);
+        Check("Проведение чека (оплата → ответ подставного сервера)", Median(times), 150); // 2026-12-23: факт 6–17 мс; было 3000
     }
 
     // ───────────── 5. склад, приёмка, разделы владельца ─────────────
@@ -216,7 +216,7 @@ public sealed class SpeedBudgetUiTests : IDisposable
         var second = Frame(() => TestHost.Services.GetRequiredService<WarehouseWindow>(), out var w2);
         try
         {
-            Check("Открытие «Склада» (повторное; первое было " + first.ToString("0") + " мс)", second, 8000);
+            Check("Открытие «Склада» (повторное; первое было " + first.ToString("0") + " мс)", second, 800); // 2026-12-23 (аудит №4, О-1): факт 200–210 мс, разово 628 на занятом ПК; было 8000
         }
         finally
         {
@@ -235,7 +235,7 @@ public sealed class SpeedBudgetUiTests : IDisposable
         var second = Frame(() => { var w = new PurchasesWindow(); w.OpenReceive(null); return w; }, out var w2);
         try
         {
-            Check("Открытие «Приёмки товара» (повторное; первое было " + first.ToString("0") + " мс)", second, 8000);
+            Check("Открытие «Приёмки товара» (повторное; первое было " + first.ToString("0") + " мс)", second, 300); // 2026-12-23: факт 88–104 мс; было 8000
         }
         finally
         {
@@ -276,8 +276,8 @@ public sealed class SpeedBudgetUiTests : IDisposable
                         times.Add(sw.Elapsed.TotalMilliseconds);
                 }
             }
-            Check("Переключение вкладок «Склада» — медиана", Median(times), 3000);
-            Check("Переключение вкладок «Склада» — самое долгое", times.Max(), 8000);
+            Check("Переключение вкладок «Склада» — медиана", Median(times), 150); // 2026-12-23: факт 21–45 мс; было 3000
+            Check("Переключение вкладок «Склада» — самое долгое", times.Max(), 600); // 2026-12-23: факт 145–320 мс; было 8000
         }
         finally
         {
@@ -297,7 +297,7 @@ public sealed class SpeedBudgetUiTests : IDisposable
         var open = Frame(() => settings, out var window);
         try
         {
-            Check("Открытие «Настроек» (первое)", open, 8000);
+            Check("Открытие «Настроек» (первое)", open, 300); // 2026-12-23: факт 128–147 мс; было 8000
             var times = new List<double>();
             for (var round = 0; round < 2; round++)
             {
@@ -312,8 +312,8 @@ public sealed class SpeedBudgetUiTests : IDisposable
                         times.Add(sw.Elapsed.TotalMilliseconds);
                 }
             }
-            Check("Переключение вкладок «Настроек» — медиана", Median(times), 3000);
-            Check("Переключение вкладок «Настроек» — самое долгое", times.Max(), 8000);
+            Check("Переключение вкладок «Настроек» — медиана", Median(times), 300); // 2026-12-23: факт 59–99 мс; было 3000
+            Check("Переключение вкладок «Настроек» — самое долгое", times.Max(), 600); // 2026-12-23: факт 102–119 мс, под нагрузкой соседнего прогона 419 мс — одно самое долгое из многих, как у «Склада»; было 8000
         }
         finally
         {

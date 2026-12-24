@@ -374,6 +374,30 @@ internal sealed class RevisionFinishDialog : Window
         _ => T($"Провожу акт: часть {p.Part} из {p.PartsTotal}…", $"Актыны өткөрүп жатам: {p.Part}/{p.PartsTotal}-бөлүк…", $"Posting the document: part {p.Part} of {p.PartsTotal}…", $"Tutanak işleniyor: {p.Part}/{p.PartsTotal}. bölüm…", $"Akt o'tkazilmoqda: {p.Part}/{p.PartsTotal}-qism…"),
     };
 
+    /// <summary>2026-12-23 (аудит №3 кассы, п. 3): «Акт создан … — за это время продано X. Пересчитать?» (пересчитать — количества сдвигаются на разницу; остановить — ничего не проводится).</summary>
+    private Task<bool> AskStaleAsync(RevisionStaleActs info)
+    {
+        var at = info.CreatedAt is { } c ? c.ToString("dd.MM.yyyy HH:mm") : "—";
+        var sold = ProductActions.Qty(info.Sold); // 2026-12-23: общий формат количества (храповик NumberFormatRatchetTests)
+        var got = ProductActions.Qty(info.Received);
+        var text = info.CanRecount
+            ? T($"Акт ревизии создан {at} и ещё не проведён. За это время остаток изменился у {info.Changed} поз.: продано {sold}, пришло {got}. Пересчитать акт на эту разницу и провести?",
+                $"Ревизия актысы {at} түзүлгөн жана азырынча өткөрүлгөн жок. Ушул убакта {info.Changed} позициянын калдыгы өзгөрдү: сатылды {sold}, келди {got}. Актыны ушул айырмага кайра эсептеп, өткөрөлүбү?",
+                $"The stocktake document was created {at} and is not posted yet. Since then the stock changed for {info.Changed} items: sold {sold}, received {got}. Recount the document by this difference and post it?",
+                $"Sayım tutanağı {at} tarihinde oluşturuldu ve henüz işlenmedi. O zamandan beri {info.Changed} kalemin stoğu değişti: satılan {sold}, gelen {got}. Tutanak bu farka göre yeniden hesaplanıp işlensin mi?",
+                $"Inventarizatsiya akti {at} da yaratilgan va hali o'tkazilmagan. Shu vaqt ichida {info.Changed} pozitsiya qoldig'i o'zgardi: sotildi {sold}, keldi {got}. Aktni shu farqqa qayta hisoblab, o'tkazaymi?")
+            : T($"Акт ревизии создан {at} (или раньше) и ещё не проведён; сверить его с продажами после создания нельзя — касса обновилась. Провести как есть? Если за это время продавали — остановите и пересчитайте товар заново.",
+                $"Ревизия актысы {at} (же андан мурун) түзүлгөн жана өткөрүлгөн жок; аны түзүлгөндөн кийинки сатуулар менен салыштырууга болбойт — касса жаңыланды. Ошол бойдон өткөрөлүбү? Эгер ушул убакта сатуу болсо — токтотуп, товарды кайра санаңыз.",
+                $"The stocktake document was created {at} (or earlier) and is not posted; it cannot be checked against later sales — the till was updated. Post it as is? If there were sales since then, stop and recount the goods.",
+                $"Sayım tutanağı {at} (veya daha önce) oluşturuldu ve işlenmedi; sonraki satışlarla karşılaştırılamıyor — kasa güncellendi. Olduğu gibi işlensin mi? Bu arada satış olduysa durdurup malları yeniden sayın.",
+                $"Inventarizatsiya akti {at} (yoki undan oldin) yaratilgan va o'tkazilmagan; uni keyingi sotuvlar bilan solishtirib bo'lmaydi — kassa yangilandi. Shundayligicha o'tkazaymi? Agar bu vaqtda sotuv bo'lgan bo'lsa — to'xtating va tovarni qayta sanang.");
+        return NurMarketKassa.AvaloniaHost.Services.PosDialogs.ConfirmYesNoModalAsync(this, text,
+            T("Остатки изменились", "Калдыктар өзгөрдү", "Stock has changed", "Stoklar değişti", "Qoldiqlar o'zgardi"),
+            confirmText: info.CanRecount ? T("Пересчитать и провести", "Кайра эсептеп өткөрүү", "Recount and post", "Yeniden hesapla ve işle", "Qayta hisoblab o'tkazish")
+                : T("Провести как есть", "Ошол бойдон өткөрүү", "Post as is", "Olduğu gibi işle", "Shundayligicha o'tkazish"),
+            cancelText: T("Остановить", "Токтотуу", "Stop", "Durdur", "To'xtatish"), enterCancels: true);
+    }
+
     private async Task ApplyAsync()
     {
         // Повторное нажатие, пока идёт отправка, ничего не делает (оболочка и сама выключает кнопки).
@@ -385,7 +409,9 @@ internal sealed class RevisionFinishDialog : Window
         try
         {
             var progress = new Progress<RevisionApplyProgress>(p => _progress.Text = StageText(p));
-            var result = await _s.ApplyAsync(_api, _s.SalesCorrection ? _refresh : null, progress, _cts.Token).ConfigureAwait(true);
+            // 2026-12-23 (аудит №3 кассы, п. 3): старый непроведённый акт — сверка с сервером (свежий каталог всегда) и вопрос «за это время продано X — пересчитать?».
+            var result = await _s.ApplyAsync(_api, _s.SalesCorrection ? _refresh : null, progress, _cts.Token,
+                staleRefresh: _refresh, confirmStale: info => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => AskStaleAsync(info))).ConfigureAwait(true);
             switch (result.Status)
             {
                 case RevisionApplyStatus.Done:

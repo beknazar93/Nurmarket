@@ -223,6 +223,12 @@ public static class CartReceiptTextBuilder
                     AppendStackedAmountLine(sb, "ПРОМЕЖУТОЧНЫЙ ИТОГ:", FormatMoney(totals.Subtotal));
             }
 
+            // 2026-12-21 (ревью денег В-2): продажа проведена по итогу сервера (акция сервера, копейки) — разница отдельной строкой, «ИТОГО» = проведённая сумма.
+            // 2026-12-22 (аудит №2, Д-1): покупателю — без слова «сервер»: скидка больше 1 сом — «СКИДКА ПО АКЦИИ», копейки и надбавка — «ОКРУГЛЕНИЕ» (чек остаётся на русском — решение владельца).
+            if (totals.ServerTotalDiff != 0m)
+                AppendStackedAmountLine(sb, totals.ServerTotalDiff <= -1m ? "СКИДКА ПО АКЦИИ:" : "ОКРУГЛЕНИЕ:",
+                    (totals.ServerTotalDiff < 0 ? "-" : "+") + FormatMoney((double)Math.Abs(totals.ServerTotalDiff)));
+
             var pm = (paymentMethodKey ?? "").Trim().ToLowerInvariant();
             // 2026-10-04, клиент: предоплата долга — как её принял кассир (наличными/безналом) — видна и в чеке.
             // PosCheckoutService передаёт «debt-noncash» / «debt-cash», для остального это обычный «debt».
@@ -244,9 +250,9 @@ public static class CartReceiptTextBuilder
 
             if (compactPaid)
             {
-                var due = (decimal)totals.TotalDue;
+                var due = totals.TotalDueMoney;
                 if (pm is "cash")
-                    CompactReceipt.Paid(sb, (decimal)cash!.Value, (decimal)CartTotalsCalculator.CalculateChange(cash.Value, totals.TotalDue), (decimal)cash.Value, null, W);
+                    CompactReceipt.Paid(sb, (decimal)cash!.Value, CartTotalsCalculator.CalculateChange((decimal)cash.Value, totals.TotalDueMoney), (decimal)cash.Value, null, W);
                 else if (pm is "mixed")
                     CompactReceipt.Paid(sb, due, null, (decimal)cash!.Value, Math.Max(0m, due - (decimal)cash.Value), W);
                 else

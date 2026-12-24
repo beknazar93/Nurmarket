@@ -25,6 +25,16 @@
       <x:Double x:Key="NurFontSubtitle">16</x:Double>
       <x:Double x:Key="NurFontTitle">20</x:Double>
       <x:Double x:Key="NurFontDisplay">26</x:Double>
+      <!-- 2026-12-23 (аудит №4 кассы, дизайн): главный экран кассы (чек и каталог) — размеры шрифта тоже ключами, а не числами в разметке. Значения — ровно те, что
+           стояли числами (вид не меняется); менять размер главного экрана — здесь. -->
+      <x:Double x:Key="NurFontMicro">12</x:Double>
+      <x:Double x:Key="NurFontSmall">13</x:Double>
+      <x:Double x:Key="NurFontLine">15</x:Double>
+      <x:Double x:Key="NurFontAmount">18</x:Double>
+      <x:Double x:Key="NurFontTotalCompact">28</x:Double>
+      <x:Double x:Key="NurFontTotal">32</x:Double>
+      <x:Double x:Key="NurFontGlyph">34</x:Double>
+      <x:Double x:Key="NurFontTotalLarge">40</x:Double>
       <!-- Радиусы: плашка/значок — кнопка/поле — карточка/окно. -->
       <CornerRadius x:Key="NurRadiusSmall">6</CornerRadius>
       <CornerRadius x:Key="NurRadiusControl">10</CornerRadius>
@@ -37,6 +47,25 @@
       <x:Double x:Key="NurHeightCompact">36</x:Double>
       <x:Double x:Key="NurHeightControl">44</x:Double>
       <x:Double x:Key="NurHeightLarge">52</x:Double>
+      <!-- 2026-12-24 (аудит кассы №11, п. 3, Д-1/Д-2): кнопка «Оплатить» в телефонной раскладке кассы — высота и кегли; тема пересчитывает их от своей высоты
+           элемента и кегля (AccentThemeService.ApplyPayPhoneSizes): в «Сенсорной» кнопка выше и текст крупнее. Здесь — значения обычных тем. -->
+      <x:Double x:Key="NurHeightPayPhone">52</x:Double>
+      <x:Double x:Key="NurFontPayPhoneLabel">13</x:Double>
+      <x:Double x:Key="NurFontPayPhoneAmount">18</x:Double>
+      <!-- 2026-12-24 (аудит кассы №11, п. 3, Д-1): цвета, которые не зависят от темы, — ключами, а не числами в разметке главного окна (вид тот же):
+           подложка «Жидкого стекла» (MainWindow.GlassAmbientLayer) и затемнение под боковым меню. -->
+      <Color x:Key="GlassAmbientFrom">#1B1030</Color>
+      <Color x:Key="GlassAmbientTo">#241A45</Color>
+      <Color x:Key="GlassBlob1Color">#8A3B82F6</Color>
+      <Color x:Key="GlassBlob2Color">#8AA855F7</Color>
+      <Color x:Key="GlassBlob3Color">#80EC4899</Color>
+      <Color x:Key="GlassBlob4Color">#7022D3EE</Color>
+      <Color x:Key="MenuScrimColor">#66000000</Color>
+      <SolidColorBrush x:Key="BrushGlassBlob1" Color="{StaticResource GlassBlob1Color}"/>
+      <SolidColorBrush x:Key="BrushGlassBlob2" Color="{StaticResource GlassBlob2Color}"/>
+      <SolidColorBrush x:Key="BrushGlassBlob3" Color="{StaticResource GlassBlob3Color}"/>
+      <SolidColorBrush x:Key="BrushGlassBlob4" Color="{StaticResource GlassBlob4Color}"/>
+      <SolidColorBrush x:Key="BrushMenuScrim" Color="{StaticResource MenuScrimColor}"/>
       <!-- Отступы: шаги 4 / 8 / 12 / 16 / 24 и готовые поля кнопки, карточки, содержимого окна. -->
       <x:Double x:Key="NurSpace1">4</x:Double>
       <x:Double x:Key="NurSpace2">8</x:Double>

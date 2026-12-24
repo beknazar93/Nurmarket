@@ -85,7 +85,7 @@ public static class OfflineWriteOff
             var unitCost = product.PurchasePrice > 0 ? product.PurchasePrice : LocalCartService.ParsePrice(product.PriceLine);
             WriteOffHistoryStore.Append(product.Id, product.Title, quantity, historyReason ?? reason, actor ?? PosApp.CurrentUserDisplayName ?? PosApp.CurrentUserId, unitCost > 0 ? unitCost : null);
             if (unitCost > 0)
-                ShiftEventsStore.Record(ShiftEventsStore.KindWriteOff, PosApp.ActiveShiftId, ShiftEventsStore.OperationKey(product.Id + ":" + DateTime.UtcNow.Ticks), -quantity * unitCost, product.Title);
+                ShiftEventsStore.Record(ShiftEventsStore.KindWriteOff, PosApp.ActiveShiftId, ShiftEventsStore.OperationKey(product.Id + ":" + DateTime.UtcNow.Ticks), quantity * unitCost, product.Title); // 2026-12-23 (аудит №4, п. 4): плюсом, как онлайн (WriteOffAct, ProductActions) — раньше минус: «онлайн 500 + офлайн 300» давало 200
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

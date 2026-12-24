@@ -12,8 +12,16 @@ namespace NurMarketKassa.UiTests.Scenarios;
 public sealed class CashDrawerLocalTotalsTests : IDisposable
 {
     private readonly string? _savedShift = PosApp.ActiveShiftId;
+    private readonly List<string> _ops = new();
 
-    public void Dispose() => PosApp.ActiveShiftId = _savedShift;
+    // 2026-12-24 (аудит кассы №9, задача 2): записи журнала кассы этой проверки убираются — раньше «Внесение/Изъятие Прочее 1 000» оставались неотправленными
+    // в общей временной папке и попадали в снимки «Неотправленное» и «История смен» следующих проверок (падали не всегда — от порядка).
+    public void Dispose()
+    {
+        foreach (var id in _ops)
+            ShiftCashOperationsStore.Remove(id);
+        PosApp.ActiveShiftId = _savedShift;
+    }
 
     private static CashOperationModel Op(string type, decimal amount) => new()
     {
@@ -38,6 +46,7 @@ public sealed class CashDrawerLocalTotalsTests : IDisposable
 
         ShiftCashOperationsStore.Append(deposit);
         ShiftCashOperationsStore.Append(withdrawal);
+        _ops.AddRange([deposit.Id, withdrawal.Id]);
 
         var (deposits, withdrawals) = ShiftCashOperationsStore.SumsForShift(shift);
         deposits.Should().Be(1000m, "внесение не должно пропасть из сумм смены");

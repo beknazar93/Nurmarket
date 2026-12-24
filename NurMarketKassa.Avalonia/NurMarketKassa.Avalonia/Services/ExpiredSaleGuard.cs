@@ -15,6 +15,9 @@ public static class ExpiredSaleGuard
     /// <summary>2026-11-05 (С13): последняя проверка PIN не состоялась из-за связи или сервера (а не потому, что PIN неверный).</summary>
     internal static bool LastPinCheckUnavailable { get; private set; }
 
+    /// <summary>2026-12-23 (ответ бэкенда #0019a): токен последней принятой проверки PIN (для X-Confirm-Token повтора продажи в минус). Не в журнал.</summary>
+    internal static string? LastPinToken { get; private set; }
+
     // 2026-11-05 (ревью волн 0–3, С5): решение «продать» по товару помним 3 минуты — шесть одинаковых йогуртов не требуют шести окон и шести PIN.
     private static readonly Dictionary<string, DateTime> Allowed = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan AllowedFor = TimeSpan.FromMinutes(3);
@@ -119,48 +122,43 @@ public static class ExpiredSaleGuard
     /// <summary>PIN владельца (та же проверка на сервере, что для «проведения старого чека»). PIN нигде не сохраняется.</summary>
     // 2026-11-05 (волна 2-Б, функция 12): internal — тот же вопрос PIN использует ActionGuard (права кассира по действиям).
     // 2026-12-05 (просьба владельца): onSeniorBadge передаёт только удаление из чека — тогда в этом же окне годится и бейдж администратора/владельца.
-    internal static async Task<bool> AskOwnerPinAsync(Action<string>? onSeniorBadge = null)
+    // 2026-12-23 (аудит №3 кассы, п. 8, У-2/У-3): PIN проверяется сервером ПРЯМО В ОКНЕ PIN («Проверяю PIN…», ошибка красным там же, неверный — повтор там же, до 3 попыток).
+    // Раньше окно закрывалось до ответа сервера (кассир не видел, принят ли PIN), а «нет связи»/блокировка показывались отдельным окном, за которым шло второе сообщение.
+    // reason — строка «зачем PIN» над приглашением (например, пополнение при продаже).
+    internal static async Task<bool> AskOwnerPinAsync(Action<string>? onSeniorBadge = null, string? reason = null)
     {
         LastPinCheckUnavailable = false;
+        LastPinToken = null;
         var prompts = App.GetRequiredService<IUserPrompts>();
         var sync = App.GetRequiredService<SyncService>();
-        var info = Tr.T("Введите PIN владельца (не пароль от входа).", "Ээсинин PIN кодун киргизиңиз (кирүү сырсөзү эмес).", "Enter the owner PIN (not the login password).",
-            "Sahip PIN'ini girin (giriş şifresi değil).", "Egasining PIN kodini kiriting (kirish paroli emas).");
-        for (var attempt = 0; attempt < 3; attempt++)
+        var info = (string.IsNullOrWhiteSpace(reason) ? "" : reason.Trim() + "\n") + Tr.T("Введите PIN владельца или администратора (не пароль от входа).", "Ээсинин же администратордун PIN кодун киргизиңиз (кирүү сырсөзү эмес).",
+            "Enter the owner's or administrator's PIN (not the login password).", "Sahibin veya yöneticinin PIN'ini girin (giriş şifresi değil).",
+            "Egasi yoki administrator PIN kodini kiriting (kirish paroli emas).");
+        // 2026-12-23 (аудит №5 кассы, У-2): сервер принимает PIN любого активного владельца или администратора компании — подписи окна «владельца или администратора».
+        // 2026-12-23 (ответ бэкенда #0019a): если на кассе вошёл сам владелец/админ, сервер принимает только ЕГО PIN — окно говорит об этом.
+        if (EmployeeAccessGate.CurrentUserIsOwnerOrAdmin())
+            info += "\n" + Tr.T("Вы вошли как владелец/администратор — подходит только ваш PIN.", "Сиз ээси/администратор катары кирдиңиз — сиздин PIN гана туура келет.",
+                "You are signed in as the owner/administrator — only your PIN is accepted.", "Sahip/yönetici olarak giriş yaptınız — yalnızca sizin PIN'iniz geçerli.",
+                "Siz egasi/administrator sifatida kirdingiz — faqat sizning PIN kodingiz mos keladi.");
+        var title = Tr.T("PIN владельца или администратора", "Ээсинин же администратордун PIN коду", "Owner or administrator PIN", "Sahip veya yönetici PIN'i", "Egasi yoki administrator PIN kodi");
+        var answer = await prompts.ConfirmWithServerCodeAsync(title, info, async code =>
         {
-            string? entered = null;
-            var title = Tr.T("PIN владельца", "Ээсинин PIN коду", "Owner PIN", "Sahip PIN'i", "Egasining PIN kodi");
-            Func<string, bool> take = code => { entered = code?.Trim(); return !string.IsNullOrEmpty(entered); };
-            bool granted;
-            if (onSeniorBadge is not null && OperationsGate.RemovalBadgeApproval) // 2026-12-11
-            {
-                var answer = await prompts.ConfirmRemovalWithCodeAsync(title, info, take).ConfigureAwait(true);
-                if (answer is { Granted: true, BadgeApprover: { } senior })
-                {
-                    onSeniorBadge(senior); // бейдж уже проверен по серверу — PIN не нужен
-                    return true;
-                }
-                granted = answer.Granted;
-            }
-            else
-            {
-                granted = await prompts.ConfirmWithCodeAsync(title, info, take).ConfigureAwait(true);
-            }
-            if (!granted || string.IsNullOrEmpty(entered))
-                return false;
-            var verified = await sync.VerifyOwnerPinForLateAsync(entered).ConfigureAwait(true);
-            entered = null;
+            var verified = await sync.VerifyOwnerPinForLateAsync(code).ConfigureAwait(true);
+            // 2026-11-06 (аудит №5, Л5-06): «нет связи» — только Unavailable; ошибка/отказ сервера (4xx, нет прав) = Error = отказ, обхода нет.
+            LastPinCheckUnavailable = verified.Status == LatePinStatus.Unavailable;
             if (verified.Status == LatePinStatus.Ok)
-                return true;
-            info = verified.Message;
-            if (verified.Status != LatePinStatus.Wrong)
-            {
-                // 2026-11-06 (аудит №5, Л5-06): «нет связи» — только Unavailable; ошибка/отказ сервера (4xx, нет прав) = Error = отказ, обхода нет.
-                LastPinCheckUnavailable = verified.Status == LatePinStatus.Unavailable;
-                prompts.ShowError(verified.Message);
-                return false;
-            }
+                LastPinToken = verified.Token;
+            return verified.Status == LatePinStatus.Ok
+                ? CodeCheckReply.Accepted
+                : new CodeCheckReply(false, verified.Message, verified.Status == LatePinStatus.Wrong);
+        }, allowBadge: onSeniorBadge is not null).ConfigureAwait(true);
+        if (answer is { Granted: true, BadgeApprover: { } senior })
+        {
+            onSeniorBadge?.Invoke(senior); // бейдж уже проверен по серверу — PIN не нужен
+            return true;
         }
-        return false;
+        if (answer.Granted)
+            LastPinCheckUnavailable = false;
+        return answer.Granted;
     }
 }

@@ -17,6 +17,10 @@ public sealed class MeatCounterSettingsData
 
     /// <summary>Полоса «Окупаемость» над каталогом скрыта для всей компании (2026-12-20: переключатель в настройках модуля у владельца, а не кнопка кассира).</summary>
     public bool PaybackHidden { get; set; }
+
+    /// <summary>2026-12-22 (ТЗ «Туши по описанию владельца», п. 1): свои виды туш владельца («Другое» со своим текстом) — создаются один раз, потом выбираются из списка в окне «Новая туша».
+    /// Хранятся локально у владельца (сервер вида туши не знает — он кладётся в начало title).</summary>
+    public List<string> CarcassKinds { get; set; } = new();
 }
 
 /// <summary>
@@ -125,6 +129,28 @@ public static class MeatCounterSettings
 
     public static string? SetPaybackHidden(bool hidden) => Update(d => d.PaybackHidden = hidden);
 
+    public const int MaxCarcassKinds = 30;
+
+    /// <summary>2026-12-22: свои виды туш (по алфавиту).</summary>
+    public static IReadOnlyList<string> CarcassKinds
+    {
+        get
+        {
+            lock (Gate)
+                return Ensure().CarcassKinds.ToArray();
+        }
+    }
+
+    /// <summary>2026-12-22: запомнить свой вид туши (пусто, повтор или совпадение со встроенным видом — ничего не пишется). null — записано или не нужно, иначе причина.</summary>
+    public static string? RememberCarcassKind(string? text)
+    {
+        var t = NurMarketKassa.Services.CarcassKinds.CleanName(text);
+        if (t.Length == 0 || CarcassKinds.Contains(t, StringComparer.CurrentCultureIgnoreCase)
+            || NurMarketKassa.Services.CarcassKinds.Codes.Any(c => string.Equals(CarcassTexts.KindLabel(c), t, StringComparison.CurrentCultureIgnoreCase)))
+            return null;
+        return Update(d => d.CarcassKinds.Add(t));
+    }
+
     /// <summary>Разбор строки владельца «100 300 500, 1000; 2000»: числа через пробел/запятую/точку с запятой. Лишнее и нули отбрасываются, повторы убираются, не больше <see cref="MaxPresets"/>, по возрастанию.
     /// Дробная часть — только если <paramref name="allowFraction"/> (веса: «0,5»); тогда разделитель значений — пробел или «;».</summary>
     public static List<decimal> ParsePresets(string? text, bool allowFraction, decimal max)
@@ -216,6 +242,8 @@ public static class MeatCounterSettings
             d.WeightPresets = new List<decimal>(DefaultWeightPresets);
         d.MeatCategories = (d.MeatCategories ?? new List<string>()).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(200).ToList();
+        d.CarcassKinds = (d.CarcassKinds ?? new List<string>()).Select(NurMarketKassa.Services.CarcassKinds.CleanName).Where(c => c.Length > 0)
+            .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase).Take(MaxCarcassKinds).ToList();
     }
 
     private static MeatCounterSettingsData Clone(MeatCounterSettingsData d) => new()
@@ -224,5 +252,6 @@ public static class MeatCounterSettings
         WeightPresets = new List<decimal>(d.WeightPresets),
         MeatCategories = new List<string>(d.MeatCategories),
         PaybackHidden = d.PaybackHidden,
+        CarcassKinds = new List<string>(d.CarcassKinds),
     };
 }

@@ -92,6 +92,8 @@ public partial class WarehouseWindow
             _revFactBox.Text = "";
             _revFactInitial = "";
             _revFactBox.IsEnabled = false;
+            _revFactBox.Watermark = RevT("Факт", "Факт", "Count", "Sayım", "Haqiqiy"); // 2026-12-21: после товара «из упаковки» — обычная подпись
+            ToolTip.SetTip(_revFactBox, null);
             _revEqualButton.IsEnabled = false;
             _revResetButton.IsEnabled = false;
             return;
@@ -102,6 +104,12 @@ public partial class WarehouseWindow
         _revCardMeta.Text = string.Join("  ·  ", new[] { r.Barcode, r.Article, r.Category }.Where(x => !string.IsNullOrWhiteSpace(x)));
         var book = r.IsCounted ? r.ExpectedAtCount : r.Expected;
         _revCardBook.Text = RevisionBlindNow ? "" : ReportFormat.Quantity(book) + " " + pcs; // 2026-12-06: слепая ревизия — учёта в карточке нет
+        // 2026-12-21 (приёмка 1.18.15, аудит В-1): товар «из упаковки» — учёт и факт в УПАКОВКАХ («уп.» у учёта, «Факт, уп.» в поле, подсказка с пересчётом в штуки), чтобы не ввести штуки вместо упаковок
+        var packed = r.PackSize > 0 && !r.IsReadOnly;
+        if (packed && !RevisionBlindNow)
+            _revCardMeta.Text = string.Join("  ·  ", new[] { _revCardMeta.Text, PackStockText.Format(book, r.PackSize) }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        _revFactBox.Watermark = packed ? RevT("Факт, уп.", "Факт, таңгак", "Count, packs", "Sayım, paket", "Haqiqiy, qadoq") : RevT("Факт", "Факт", "Count", "Sayım", "Haqiqiy");
+        ToolTip.SetTip(_revFactBox, packed ? PackStockText.QtyInPacksHint(r.PackSize) : null);
         _revFactBox.IsEnabled = !r.IsReadOnly && !(_rev?.IsLocked ?? true);
         _revFactBox.Text = r.Fact is { } f ? RevisionNumberText(f) : "";
         _revFactInitial = _revFactBox.Text ?? "";

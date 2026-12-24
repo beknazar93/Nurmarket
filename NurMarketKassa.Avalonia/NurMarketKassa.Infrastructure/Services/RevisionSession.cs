@@ -622,8 +622,9 @@ public sealed class RevisionSession
         var raw = Quantize((r.Fact ?? 0) + correction);
         if (raw < 0)
             return (0, correction, RevisionWarningKind.NegativeToZero, raw);
-        var send = Math.Round(raw, 2, MidpointRounding.AwayFromZero);
-        return (send, correction, Math.Abs(send - raw) > 0.0004 ? RevisionWarningKind.RoundedTo2 : null, raw);
+        // 2026-12-23 (аудит №3 кассы, Б-5): остаток на сервере — 3 знака; raw уже квантован до 3 знаков — отправляем как есть (раньше 2 знака: 12,345 уходило как 12,35).
+        var send = raw;
+        return (send, correction, null, raw);
     }
 
     private static RevisionWarning MakeWarning(RevisionWarningKind kind, RevisionRow r, double raw, double send)
@@ -691,6 +692,8 @@ public sealed class RevisionSession
         public string? SessionId { get; set; }
         public bool Applied { get; set; }
         public DateTime? CreatedAt { get; set; }
+        public List<double>? ExpectedAtCreate { get; set; } // 2026-12-23 (аудит №3 кассы, п. 3)
+        public bool Fixed { get; set; } // 2026-12-23: количества пересчитаны на разницу — не пересобирать из строк
 
         public static PlanPart FromDto(RevisionDraftPart d) => new()
         {
@@ -699,6 +702,8 @@ public sealed class RevisionSession
             SessionId = string.IsNullOrEmpty(d.SessionId) ? null : d.SessionId,
             Applied = d.Applied,
             CreatedAt = d.CreatedAt,
+            ExpectedAtCreate = d.ExpectedAtCreate,
+            Fixed = d.Fixed,
         };
 
         public RevisionDraftPart ToDto() => new()
@@ -708,8 +713,17 @@ public sealed class RevisionSession
             SessionId = SessionId,
             Applied = Applied,
             CreatedAt = CreatedAt,
+            ExpectedAtCreate = ExpectedAtCreate is null ? null : new List<double>(ExpectedAtCreate),
+            Fixed = Fixed,
         };
     }
+
+    /// <summary>2026-12-23 (аудит №3 кассы, п. 3): старый акт ждёт проведения дольше этого срока (или создан не сегодня) — перед проведением сверяем остатки с сервером.</summary>
+    public static TimeSpan StaleActAge { get; set; } = TimeSpan.FromHours(4);
+
+    /// <summary>2026-12-23: акт «старый» — создан не сегодня или раньше <see cref="StaleActAge"/>; без даты (черновик до обновления) — старый.</summary>
+    public static bool IsStaleAct(DateTime? createdAt, DateTime now) =>
+        createdAt is not { } at || at.Date != now.Date || now - at > StaleActAge;
 
     /// <summary>Проверка перед «Применить»: можно ли ещё передумать (ни один акт не проведён). Брошенные черновики актов на сервере остаются непроведёнными и ничего не меняют.</summary>
     public bool CanAbandonPosting
@@ -744,11 +758,16 @@ public sealed class RevisionSession
     /// ВАЖНО: после первого await работа идёт на фоновых потоках — события Changed и обратный вызов StockApplied приходят не с потока окна
     /// (окно переводит их на свой поток); IProgress<T> сам возвращается на поток, где создан.
     /// </summary>
+    /// <param name="staleRefresh">2026-12-23 (аудит №3 кассы, п. 3): свежие остатки для сверки созданного, но не проведённого акта (если <paramref name="refreshCatalog"/> не задан).</param>
+    /// <param name="confirmStale">2026-12-23: вопрос «за это время продано X — пересчитать?» (true — пересчитать на разницу / провести старый акт без сверки; false — остановить).
+    /// Не задан — при расхождении отправка останавливается (старый акт молча не проводится).</param>
     public Task<RevisionApplyResult> ApplyAsync(
         IInventoryApiService api,
         Func<CancellationToken, Task<IReadOnlyList<CatalogProductTileVm>>>? refreshCatalog = null,
         IProgress<RevisionApplyProgress>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Func<CancellationToken, Task<IReadOnlyList<CatalogProductTileVm>>>? staleRefresh = null,
+        Func<RevisionStaleActs, Task<bool>>? confirmStale = null)
     {
         lock (_gate)
         {
@@ -756,7 +775,7 @@ public sealed class RevisionSession
                 return Task.FromResult(done);
             if (_applyTask is { IsCompleted: false } running)
                 return running;
-            return _applyTask = ApplyCoreAsync(api, refreshCatalog, progress, ct);
+            return _applyTask = ApplyCoreAsync(api, refreshCatalog, progress, ct, staleRefresh ?? refreshCatalog, confirmStale);
         }
     }
 
@@ -764,13 +783,29 @@ public sealed class RevisionSession
         IInventoryApiService api,
         Func<CancellationToken, Task<IReadOnlyList<CatalogProductTileVm>>>? refreshCatalog,
         IProgress<RevisionApplyProgress>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        Func<CancellationToken, Task<IReadOnlyList<CatalogProductTileVm>>>? staleRefresh = null,
+        Func<RevisionStaleActs, Task<bool>>? confirmStale = null)
     {
         // Сразу вернуть управление вызывающему: замок _gate держится только на проверке «уже идёт», а refreshCatalog вызывается вне замка.
         await Task.Yield();
         var result = new RevisionApplyResult();
         try
         {
+            // 0. 2026-12-23 (аудит №3 кассы, п. 3): созданный, но не проведённый акт (обрыв связи вчера вечером) нёс прежние абсолютные количества: утром «Применить» ставило 20
+            // вместо 15 (5 продали за ночь). Теперь перед проведением такого акта — сверка остатков с сервером и вопрос «за это время продано X — пересчитать?».
+            if (await CheckStaleActsAsync(api, staleRefresh, confirmStale, progress, ct).ConfigureAwait(false) is { } stopped)
+            {
+                result.Status = RevisionApplyStatus.Failed;
+                result.ErrorMessage = stopped;
+                lock (_gate)
+                {
+                    result.PartsApplied = _plan.Count(p => p.Applied);
+                    result.PartsTotal = _plan.Count;
+                }
+                return result;
+            }
+
             // 1. Свежий учёт — если есть что ещё создавать в акты (для уже созданных актов учёт не нужен).
             if (refreshCatalog is not null && HasUncreatedWork())
             {
@@ -819,7 +854,9 @@ public sealed class RevisionSession
                     progress?.Report(new RevisionApplyProgress(i + 1, total, "create"));
                     List<InventorySessionItem> items;
                     lock (_gate)
-                        items = BuildPartItems(part, result.Warnings);
+                        items = part.Fixed // 2026-12-23 (п. 3): пересчитано на разницу — как есть
+                            ? part.Ids.Select((id, k) => new InventorySessionItem(id, k < part.Sent.Count ? part.Sent[k] : 0)).ToList()
+                            : BuildPartItems(part, result.Warnings);
                     if (items.Count == 0)
                     {
                         lock (_gate)
@@ -981,7 +1018,7 @@ public sealed class RevisionSession
     /// <summary>Под _gate. Созданные акты не трогаем; остальное (и новые посчитанные строки) раскладываем заново по ChunkSize.</summary>
     private void ReconcilePlan()
     {
-        var kept = _plan.Where(p => p.SessionId is not null || p.Applied).ToList();
+        var kept = _plan.Where(p => p.SessionId is not null || p.Applied || p.Fixed).ToList(); // 2026-12-23: + пересчитанные на разницу
         var posted = new HashSet<string>(kept.SelectMany(p => p.Ids), StringComparer.OrdinalIgnoreCase);
         var pending = _rows.Where(r => r.IsCounted && !r.IsReadOnly && r.InCatalog && !posted.Contains(r.ProductId)).Select(r => r.ProductId).ToList();
         _plan.Clear();
@@ -1010,7 +1047,159 @@ public sealed class RevisionSession
 
         part.Ids = ids;
         part.Sent = sent;
+        part.ExpectedAtCreate = ids.Select(id => _byId[id].Expected).ToList(); // 2026-12-23 (п. 3): учёт в момент создания акта
         return items;
+    }
+
+    /// <summary>2026-12-23 (аудит №3 кассы, п. 3): перед проведением созданного, но не проведённого акта — сверка остатков с сервером. null — можно продолжать;
+    /// иначе текст остановки. Расхождение (продажи/приход после создания акта) или старый акт без учёта на момент создания — вопрос <paramref name="confirm"/>:
+    /// «пересчитать» — количества части сдвигаются на разницу (старый акт остаётся непроведённым черновиком на сервере, создаётся новый), «остановить» — ничего не проводится.</summary>
+    private async Task<string?> CheckStaleActsAsync(
+        IInventoryApiService api,
+        Func<CancellationToken, Task<IReadOnlyList<CatalogProductTileVm>>>? fresh,
+        Func<RevisionStaleActs, Task<bool>>? confirm,
+        IProgress<RevisionApplyProgress>? progress,
+        CancellationToken ct)
+    {
+        List<PlanPart> waiting;
+        lock (_gate)
+            waiting = _plan.Where(p => p.SessionId is not null && !p.Applied).ToList();
+        if (waiting.Count == 0)
+            return null;
+        var open = new List<PlanPart>();
+        // 2026-12-23 (аудит №4 кассы, п. 3, Б-3): «провести» могло дойти без ответа. Если состояние акта не узнать (запрос упал и повтор тоже), а каталог обновился, касса видела
+        // «продано X» и предлагала «Пересчитать» — второй акт применял расхождение ещё раз (учёт 20, факт 15 → 10). Теперь сначала исход: повтор запроса состояния,
+        // не узнали — остановка «исход неизвестен, не проводите повторно», без вопроса о пересчёте.
+        foreach (var p in waiting)
+        {
+            var state = await AppliedStateAsync(api, p.SessionId!, ct).ConfigureAwait(false);
+            if (state is null)
+            {
+                PosLogger.Log($"Ревизия: состояние акта {p.SessionId} не получено и после повтора — исход прошлого «провести» неизвестен, ничего не проводим и не пересчитываем.", "WARNING");
+                return Tr.T("Не удалось узнать у сервера, проведён ли прошлый акт ревизии: связь прервалась. Исход неизвестен — не проводите и не пересчитывайте ревизию повторно. Дождитесь связи и нажмите ещё раз: касса сначала проверит прошлый акт.",
+                    "Мурунку ревизия актысы өткөрүлдүбү, серверден билүү мүмкүн болгон жок: байланыш үзүлдү. Натыйжасы белгисиз — ревизияны кайра өткөрбөңүз жана кайра эсептебеңиз. Байланышты күтүп, дагы басыңыз: касса адегенде мурунку актыны текшерет.",
+                    "Could not find out from the server whether the previous stocktake document was posted: the connection was lost. The outcome is unknown — do not post or recount the stocktake again. Wait for the connection and press again: the till will check the previous document first.",
+                    "Önceki sayım tutanağının işlenip işlenmediği sunucudan öğrenilemedi: bağlantı koptu. Sonuç bilinmiyor — sayımı tekrar işlemeyin ve yeniden hesaplamayın. Bağlantıyı bekleyip tekrar basın: kasa önce önceki tutanağı kontrol edecek.",
+                    "Oldingi inventarizatsiya akti o'tkazilganini serverdan bilib bo'lmadi: aloqa uzildi. Natija noma'lum — inventarizatsiyani qayta o'tkazmang va qayta hisoblamang. Aloqani kutib, yana bosing: kassa avval oldingi aktni tekshiradi.");
+            }
+            if (state == false)
+                open.Add(p); // проведённый без ответа — довести как есть (ниже отметится «проведён»)
+        }
+        if (open.Count == 0)
+            return null;
+        var now = DateTime.Now;
+        var oldest = open.Select(p => p.CreatedAt).OrderBy(d => d ?? DateTime.MinValue).First();
+        var aged = open.Any(p => IsStaleAct(p.CreatedAt, now));
+        if (fresh is null)
+        {
+            if (!aged)
+                return null; // свежий акт (минуты назад), сверять не с чем — как раньше
+            PosLogger.Log("Ревизия: старый акт без сверки остатков не проводится (нет обновления каталога).", "WARNING");
+            return Tr.T("Акт ревизии создан давно — перед проведением нужно сверить остатки с сервером. Откройте ревизию заново и повторите.",
+                "Ревизия актысы көптөн бери түзүлгөн — өткөрүүдөн мурун калдыктарды сервер менен салыштыруу керек. Ревизияны кайра ачып, кайталаңыз.",
+                "The stocktake document was created long ago — the stock must be checked against the server before posting. Reopen the stocktake and retry.",
+                "Sayım tutanağı uzun zaman önce oluşturuldu — işlemeden önce stoklar sunucuyla karşılaştırılmalı. Sayımı yeniden açıp tekrar deneyin.",
+                "Inventarizatsiya akti ancha oldin yaratilgan — o'tkazishdan oldin qoldiqlarni server bilan solishtirish kerak. Inventarizatsiyani qayta ochib, takrorlang.");
+        }
+        progress?.Report(new RevisionApplyProgress(0, 0, "refresh"));
+        IReadOnlyList<CatalogProductTileVm> list;
+        try
+        {
+            list = await fresh(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            PosLogger.Log($"Ревизия: сверка старого акта с сервером не удалась ({ex.GetType().Name}: {ex.Message}).", "WARNING");
+            return Tr.T("Не удалось сверить остатки с сервером перед проведением акта — ничего не проведено. Повторите, когда будет связь.",
+                "Актыны өткөрүүдөн мурун калдыктарды сервер менен салыштыруу мүмкүн болгон жок — эч нерсе өткөрүлгөн жок. Байланыш болгондо кайталаңыз.",
+                "Could not check the stock against the server before posting — nothing was posted. Retry when there is a connection.",
+                "Tutanak işlenmeden önce stoklar sunucuyla karşılaştırılamadı — hiçbir şey işlenmedi. Bağlantı olunca tekrar deneyin.",
+                "Aktni o'tkazishdan oldin qoldiqlarni server bilan solishtirib bo'lmadi — hech narsa o'tkazilmadi. Aloqa bo'lganda takrorlang.");
+        }
+        var byId = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in list)
+            if (!string.IsNullOrWhiteSpace(t.Id))
+                byId[t.Id] = t.Quantity;
+        int changed = 0;
+        double sold = 0, added = 0;
+        var legacy = false;
+        lock (_gate)
+        {
+            foreach (var p in open)
+            {
+                if (p.ExpectedAtCreate is not { } was || was.Count != p.Ids.Count)
+                {
+                    legacy = true;
+                    continue;
+                }
+                for (var k = 0; k < p.Ids.Count; k++)
+                {
+                    if (!byId.TryGetValue(p.Ids[k], out var q))
+                        continue;
+                    var d = Quantize(q - was[k]);
+                    if (Math.Abs(d) <= 0.0004)
+                        continue;
+                    changed++;
+                    if (d < 0)
+                        sold += -d;
+                    else
+                        added += d;
+                }
+            }
+        }
+        if (changed == 0 && !(legacy && aged))
+            return null;
+        var info = new RevisionStaleActs(oldest, changed, Quantize(sold), Quantize(added), CanRecount: !legacy || changed > 0);
+        PosLogger.Log($"Ревизия: акт от {oldest:dd.MM HH:mm} не проведён; с тех пор изменилось позиций {changed} (продано {sold:0.###}, пришло {added:0.###}){(legacy ? ", часть актов без учёта на момент создания" : "")} — вопрос кассиру.", "WARNING");
+        var go = false;
+        if (confirm is not null)
+        {
+            try
+            {
+                go = await confirm(info).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"Ревизия: вопрос о старом акте не показан ({ex.GetType().Name}) — отправка остановлена.", "WARNING");
+            }
+        }
+        if (!go)
+            return Tr.T("Отправка остановлена: остатки изменились после создания акта. Ничего не проведено.",
+                "Жөнөтүү токтотулду: акт түзүлгөндөн кийин калдыктар өзгөрдү. Эч нерсе өткөрүлгөн жок.",
+                "Sending stopped: the stock changed after the document was created. Nothing was posted.",
+                "Gönderim durduruldu: tutanak oluşturulduktan sonra stoklar değişti. Hiçbir şey işlenmedi.",
+                "Yuborish to'xtatildi: akt yaratilgandan keyin qoldiqlar o'zgardi. Hech narsa o'tkazilmadi.");
+        lock (_gate)
+        {
+            foreach (var p in open)
+            {
+                if (p.ExpectedAtCreate is not { } was || was.Count != p.Ids.Count)
+                {
+                    PosLogger.Log($"Ревизия: старый акт {p.SessionId} без учёта на момент создания — проводится как есть по решению кассира.", "WARNING");
+                    continue;
+                }
+                var moved = false;
+                for (var k = 0; k < p.Ids.Count; k++)
+                {
+                    if (!byId.TryGetValue(p.Ids[k], out var q) || k >= p.Sent.Count)
+                        continue;
+                    var d = Quantize(q - was[k]);
+                    if (Math.Abs(d) <= 0.0004)
+                        continue;
+                    p.Sent[k] = Math.Max(0, Quantize(p.Sent[k] + d)); // факт + то, что ушло/пришло после создания акта
+                    was[k] = q;
+                    moved = true;
+                }
+                if (!moved)
+                    continue;
+                PosLogger.Log($"Ревизия: акт {p.SessionId} пересчитан на разницу — старый остаётся непроведённым черновиком на сервере, создаётся новый.", "WARNING");
+                p.SessionId = null;
+                p.CreatedAt = null;
+                p.Fixed = true;
+            }
+        }
+        await SaveDraftAsync().ConfigureAwait(false);
+        return null;
     }
 
     private static async Task<bool> IsAppliedAsync(IInventoryApiService api, string sessionId, CancellationToken ct)
@@ -1026,6 +1215,26 @@ public sealed class RevisionSession
             PosLogger.Log($"Ревизия: состояние акта {sessionId} не получено ({ex.Message}).", "WARNING");
             return false;
         }
+    }
+
+    /// <summary>2026-12-23 (аудит №4, п. 3): проведён ли акт — true/false, null — не узнали (запрос упал дважды подряд).</summary>
+    private static async Task<bool?> AppliedStateAsync(IInventoryApiService api, string sessionId, CancellationToken ct)
+    {
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            try
+            {
+                var info = await api.GetSessionAsync(sessionId, ct).ConfigureAwait(false);
+                return info?.IsApplied == true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PosLogger.Log($"Ревизия: состояние акта {sessionId} не получено (попытка {attempt}: {ex.Message}).", "WARNING");
+                if (attempt == 1)
+                    await Task.Delay(TimeSpan.FromMilliseconds(400), ct).ConfigureAwait(false);
+            }
+        }
+        return null;
     }
 
     private static bool LooksAlreadyApplied(Exception ex) =>

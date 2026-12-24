@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -173,7 +173,7 @@ public sealed class DaySummaryDialog : Window
                 Row(T("Должников", "Карыздарлар", "Debtors", "Borçlu sayısı", "Qarzdorlar"), debtors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), "DayDebtors", 15),
             };
             var old = debtors.SelectMany(d => d.Sales).Where(s => DebtsView.AgeDays(s.At) > 30).Sum(s => s.Left);
-            if (old > 0.005)
+            if (old > 0.005m) // 2026-12-24 (аудит №10, п. 7): остаток долга — decimal
                 rows.Add(Row(T("Больше 30 дней", "30 күндөн ашык", "Over 30 days", "30 günden fazla", "30 kundan ortiq"), MoneyText.Som(old), "DayDebtOld", 15));
             if (checking > 0)
                 rows.Add(Text(exact is null ? DebtsView.ApproxNote() : DebtPaymentFlow.CheckingSuffix(checking).Trim(), 12, "BrushTextSoft"));

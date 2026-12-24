@@ -111,6 +111,83 @@ public sealed class CheckoutViewModelTests
         viewModel.ShowSubtotalRow.Should().BeTrue("со скидкой строка начинает состав итога");
     }
 
+    // ───────────── 2026-12-21: страховка от петли отказов «Сумма чека на сервере 5403,04, а в окне оплаты было 5402,94» ─────────────
+
+    [Fact]
+    public void ServerTotal_BecomesTheWindowTotal_AndChangeIsCountedFromIt()
+    {
+        var viewModel = CreateViewModel(5402.94);
+        viewModel.UseServerTotal(5403.04);
+
+        viewModel.EffectiveTotalDue.Should().BeApproximately(5403.04, 1e-9, "окно берёт итог сервера, а не пересчёт кассы");
+        viewModel.UsesServerTotal.Should().BeTrue();
+        viewModel.CashReceived.Should().Be("5403,04", "«Получено» по умолчанию — итог сервера");
+        // 2026-12-24 (аудит №8, п. 3): сумма сервера выше кассовой — оплата только после явного «Да, взять X»
+        viewModel.CanPay.Should().BeFalse("сумма сервера выше расчёта кассы — нужно подтверждение кассира");
+        viewModel.ConfirmServerTotalCommand.Execute(null);
+        viewModel.CanPay.Should().BeTrue();
+
+        viewModel.CashReceived = "6000,00";
+        viewModel.ChangeAmountDisplay.Should().Contain("596,96", "сдача — от итога сервера: 6000 − 5403,04");
+    }
+
+    [Fact]
+    public void ServerTotal_LowerThanTillTotal_IsAlsoUsed_ButOnlyAsShownToTheCashier()
+    {
+        var viewModel = CreateViewModel(100);
+        viewModel.UseServerTotal(95);
+
+        viewModel.EffectiveTotalDue.Should().Be(95);
+        viewModel.CashReceived.Should().Be("95,00");
+    }
+
+    [Fact]
+    public void WithoutServerTotal_TheTotalIsTheTillCalculation_AsBefore()
+    {
+        var viewModel = CreateViewModel(5402.94);
+
+        viewModel.EffectiveTotalDue.Should().BeApproximately(5402.94, 1e-9);
+        viewModel.UsesServerTotal.Should().BeFalse();
+        viewModel.CashReceived.Should().Be("5402,94");
+    }
+
+    [Fact]
+    public void ServerTotal_IsDroppedWhenTheCashierChangesTheDiscount()
+    {
+        var viewModel = CreateViewModel(100);
+        viewModel.UseServerTotal(105);
+        viewModel.EffectiveTotalDue.Should().Be(105);
+
+        viewModel.IsDiscountSum = true;
+        viewModel.DiscountInput = "10";
+
+        viewModel.UsesServerTotal.Should().BeFalse("скидку поменяли — итог сервера под неё не годится, считаем как раньше");
+        viewModel.EffectiveTotalDue.Should().Be(90);
+    }
+
+    [Fact]
+    public void ServerTotal_MixedPaymentAmountsAreSplitFromTheServerTotal()
+    {
+        var viewModel = CreateViewModel(5402.94);
+        viewModel.UseServerTotal(5403.04);
+
+        viewModel.IsMixed = true;
+        viewModel.MixedCashAmount.Should().Be("5403,04", "смешанная оплата: всё наличными от итога сервера");
+        viewModel.MixedCashAmount = "1000,00";
+        viewModel.MixedNonCashAmount.Should().Be("4403,04", "остаток безналом — от итога сервера, а не от пересчёта кассы");
+    }
+
+    [Fact]
+    public void ServerTotal_NegativeOrNaN_IsIgnored()
+    {
+        var viewModel = CreateViewModel(100);
+        viewModel.UseServerTotal(double.NaN);
+        viewModel.UseServerTotal(-5);
+
+        viewModel.UsesServerTotal.Should().BeFalse();
+        viewModel.EffectiveTotalDue.Should().Be(100);
+    }
+
     private static CheckoutViewModel CreateViewModel(double total) =>
         new(
             new CartTotalsCalculator.CartTotals

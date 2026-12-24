@@ -219,7 +219,8 @@ public partial class IrregularReceiptsWindow : Window
             if (isFailed && !sale.CheckoutCompleted && !late)
                 _failedCount++;
             // 2026-10-30 (приёмка): отказ «не хватило остатка» — в группу «Не хватило остатка» (оприходовать и отправить / закрыть).
-            var stockFail = isFailed && !late && LooksLikeStockError(sale.LastError);
+            // 2026-12-23 (аудит №6, Н-2): сначала коды отказа (LastErrorCodes), текст — только для старых записей без кодов.
+            var stockFail = isFailed && !late && (sale.LastErrorCodes is { Count: > 0 } codes ? ServerErrorCodes.HasStockCode(codes) : LooksLikeStockError(sale.LastError));
             var kind = stockFail ? Kind.Stock : isFailed ? Kind.Failed : Kind.Pending;
             // 2026-12-07 (ревью денег): «исход неизвестен» и отклонённые со следами отправки — продажа на сервере могла быть: есть «Проведён на сервере» (не «Закрыть без отправки», та снимает баллы)
             var maybePosted = isFailed && !sale.CheckoutCompleted && !sale.IsAutonomous && !late && !stockFail
@@ -242,6 +243,7 @@ public partial class IrregularReceiptsWindow : Window
                 CartJson = sale.CartJson,
                 CanSendRow = isFailed && !stockFail && !late && !sale.CheckoutCompleted,
                 CanReplenishRow = stockFail && !sale.CheckoutCompleted,
+                CanNegativePinRow = CanSellIntoMinusByPin(sale, stockFail), // 2026-12-23 (аудит №5, п. 2; аудит №6, Н-2 — только чистая нехватка по кодам)
                 CanCloseRow = isFailed,
                 CanMarkPostedRow = maybePosted,
                 CanLateAcceptRow = lateEnabled && lateState == LateAcceptState.Allowed,
@@ -301,7 +303,8 @@ public partial class IrregularReceiptsWindow : Window
         FilterPanel.IsVisible = true;
         Button Chip(string text, bool selected, Action onClick)
         {
-            var b = new Button { Content = text, Margin = new Avalonia.Thickness(0, 0, 8, 6), Padding = new Avalonia.Thickness(10, 3), Height = 30 };
+            // 2026-12-24 (аудит №10, Д3): высота фильтра — как у остальных кнопок (44, для пальца), а не 30
+            var b = new Button { Content = text, Margin = new Avalonia.Thickness(0, 0, 8, 6), Padding = new Avalonia.Thickness(12, 4), MinHeight = 44 };
             b.Classes.Add(selected ? "PrimaryActionButton" : "SecondaryActionButton");
             b.Click += (_, _) => onClick();
             return b;
@@ -324,6 +327,11 @@ public partial class IrregularReceiptsWindow : Window
                 false, () => { _showClosed = !_showClosed; LoadRows(); }));
     }
 
+    /// <summary>2026-12-23 (аудит №6, Н-2): «Провести в минус по PIN» — только при чистой нехватке по сохранённым кодам отказа. Слова «stock»/«остат» в тексте не годятся:
+    /// под них попадают reserved_stock и смешанный отказ с expired_batch, а allow_negative_stock снял бы и эти запреты (#0019a).</summary>
+    internal static bool CanSellIntoMinusByPin(OfflineSaleEntry sale, bool stockFail) =>
+        stockFail && !sale.CheckoutCompleted && !sale.AllowNegativeStock && !sale.IsAutonomous && ServerErrorCodes.IsPureShortage(sale.LastErrorCodes);
+
     private static bool LooksLikeStockError(string? error) =>
         !string.IsNullOrWhiteSpace(error)
         && (error.Contains("остат", StringComparison.OrdinalIgnoreCase) || error.Contains("не хватило", StringComparison.OrdinalIgnoreCase)
@@ -335,7 +343,7 @@ public partial class IrregularReceiptsWindow : Window
     /// «Принять в минус» (allow_negative_stock) появится, когда сервер это поддержит (ТЗ Умару, п. 11).</summary>
     private async void ReplenishRow_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: RowVm row } || !row.CanReplenish || row.QueueId is null)
+        if (sender is not Control { DataContext: RowVm row } || !row.CanReplenish || row.QueueId is null)
             return;
         try
         {
@@ -423,10 +431,65 @@ public partial class IrregularReceiptsWindow : Window
         }
     }
 
+    /// <summary>2026-12-23 (аудит №5 кассы, п. 2): чек, оформленный в фоне, сервер отклонил «не хватает товара» (продажа в минус выключена). Деньги взяты — провести в минус
+    /// можно только по PIN владельца или администратора (тот же PIN и та же проверка на сервере, что у продажи в минус на кассе). После PIN чек возвращается в очередь
+    /// с allow_negative_stock и отправляется тем же ключом. PIN нигде не сохраняется.</summary>
+    // 2026-12-23: обработчик без async void (храповик FireAndForgetRatchetTests); сбой — в журнал.
+    private void NegativePin_Click(object? sender, RoutedEventArgs e)
+        => NegativePinAsync(sender).FireAndForget("не принято: провести в минус по PIN");
+
+    private async Task NegativePinAsync(object? sender)
+    {
+        if (sender is not Control { DataContext: RowVm row } || !row.CanNegativePin || row.QueueId is null || _lateBusy)
+            return;
+        _lateBusy = true;
+        try
+        {
+            var sale = OfflinePendingSalesStore.TryGetById(row.QueueId);
+            if (sale is null || sale.CheckoutCompleted || sale.AllowNegativeStock)
+            {
+                LoadRows();
+                return;
+            }
+            var reason = Tr.T($"Чек от {row.DateText} {row.TimeText} на {row.TotalText} сервер не принял: на складе не хватает товара. Деньги по чеку взяты. Провести его в минус? Остаток товара станет отрицательным.",
+                $"{row.DateText} {row.TimeText} күнүндөгү {row.TotalText} чекти сервер кабыл алган жок: кампада товар жетишсиз. Чек боюнча акча алынган. Аны минуска өткөрөбүзбү? Товардын калдыгы терс болот.",
+                $"The server did not accept the receipt from {row.DateText} {row.TimeText} for {row.TotalText}: not enough stock. The money was taken. Post it into negative stock? The stock balance will become negative.",
+                $"{row.DateText} {row.TimeText} tarihli {row.TotalText} tutarındaki fişi sunucu kabul etmedi: depoda yeterli ürün yok. Para alındı. Eksi stokla işlensin mi? Ürün bakiyesi eksiye düşecek.",
+                $"{row.DateText} {row.TimeText} dagi {row.TotalText} lik chekni server qabul qilmadi: omborda mahsulot yetarli emas. Pul olingan. Uni minusga o'tkazamizmi? Mahsulot qoldig'i manfiy bo'ladi.");
+            if (!await NurMarketKassa.AvaloniaHost.Services.ExpiredSaleGuard.AskOwnerPinAsync(reason: reason).ConfigureAwait(true))
+                return;
+            // 2026-12-23 (аудит №7, Д-2): токен PIN (X-Confirm-Token) — к ключу этого чека, как у основного пути продажи в минус (OwnerPinConfirm).
+            // Досылка запускается сразу, пока токен жив (270 с); после попытки SyncService его забывает.
+            OwnerPinConfirm.SetForKey(row.QueueId, NurMarketKassa.AvaloniaHost.Services.ExpiredSaleGuard.LastPinToken);
+            OfflinePendingSalesStore.Update(row.QueueId, entry => entry.AllowNegativeStock = true);
+            var ok = OfflinePendingSalesStore.RequeueFailedById(row.QueueId);
+            if (ok)
+                App.GetRequiredService<SyncService>().TriggerSyncNowAsync().FireAndForget("досылка чека «в минус по PIN»");
+            else
+                OwnerPinConfirm.ClearForKey(row.QueueId);
+            PosLogger.Log($"Некорректные чеки: чек {row.QueueId} отклонён «не хватает товара» — продажа в минус подтверждена PIN владельца/администратора ({PosApp.CurrentUserDisplayName ?? "—"}), в очередь: {ok}.", "OFFLINE");
+            ShowMessage(ok
+                ? Tr.T("Чек возвращён в очередь и уйдёт на сервер в минус. Пополните склад приходом.", "Чек кезекке кайтарылды жана серверге минус менен кетет. Кампаны кириш менен толуктаңыз.",
+                    "The receipt was returned to the queue and will be sent into negative stock. Top up the stock with a receipt of goods.", "Fiş kuyruğa geri alındı ve sunucuya eksi stokla gönderilecek. Stoğu mal girişiyle tamamlayın.",
+                    "Chek navbatga qaytarildi va serverga minus bilan yuboriladi. Omborni kirim bilan to'ldiring.")
+                : Tr.T("Чек уже нельзя вернуть в очередь.", "Чекти кезекке кайтаруу мүмкүн эмес.", "The receipt can no longer be returned to the queue.", "Fiş artık kuyruğa geri alınamaz.", "Chekni navbatga qaytarib bo'lmaydi."));
+            LoadRows();
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"Проведение чека в минус по PIN из «Некорректных чеков» не удалось: {ex.GetType().Name}: {ex.Message}", "WARNING");
+            ShowMessage(ServerOutageMonitor.FriendlyError(ex));
+        }
+        finally
+        {
+            _lateBusy = false;
+        }
+    }
+
     /// <summary>«Отправить» в строке: один отклонённый чек обратно в очередь (с вопросом — сервер уже отказал один раз).</summary>
     private async void SendRow_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: RowVm row } || !row.CanSend)
+        if (sender is not Control { DataContext: RowVm row } || !row.CanSend)
             return;
         try
         {
@@ -462,7 +525,7 @@ public partial class IrregularReceiptsWindow : Window
     /// причиной и строкой в журнале кассы.</summary>
     private async void CloseRow_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: RowVm row } || !row.CanClose)
+        if (sender is not Control { DataContext: RowVm row } || !row.CanClose)
             return;
         try
         {
@@ -511,7 +574,7 @@ public partial class IrregularReceiptsWindow : Window
     /// запись снимается), а не «закрытым без отправки» (то снимает баллы и считает, что продажи нет). Номер продажи кассе неизвестен — возврат по такому чеку ищется на сервере.</summary>
     private async void MarkPosted_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: RowVm row } || !row.CanMarkPosted || row.QueueId is null)
+        if (sender is not Control { DataContext: RowVm row } || !row.CanMarkPosted || row.QueueId is null)
             return;
         try
         {
@@ -587,7 +650,7 @@ public partial class IrregularReceiptsWindow : Window
     /// PIN нигде не сохраняется и не пишется в журнал.</summary>
     private async void LateAccept_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: RowVm row } || !row.CanLateAccept || row.QueueId is null || _lateBusy)
+        if (sender is not Control { DataContext: RowVm row } || !row.CanLateAccept || row.QueueId is null || _lateBusy)
             return;
         _lateBusy = true;
         try
@@ -708,7 +771,7 @@ public partial class IrregularReceiptsWindow : Window
     /// в отличие от SalesWindow.ShowReceiptDetailsByIdAsync тут нет ветки похода на сервер.</summary>
     private void View_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: RowVm row } || !row.CanView)
+        if (sender is not Control { DataContext: RowVm row } || !row.CanView)
             return;
 
         // 2026-10-30: у записи без чека (возврат больше положенного, продажа при нулевом остатке без снимка) — подробности: кто, когда, что записано.
@@ -805,6 +868,35 @@ public partial class IrregularReceiptsWindow : Window
 
     private void CloseReceiptDetails_Click(object? sender, RoutedEventArgs e) => ReceiptDetailsPopup.IsOpen = false;
 
+    /// <summary>2026-12-24 (аудит №10, У1/А1): «⋯» в строке — остальные действия чека меню (пункты по 44 px). Пункт вызывает тот же обработчик, что и кнопка
+    /// (обработчики берут строку из DataContext отправителя).</summary>
+    private void MoreRow_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: RowVm row } anchor || row.More.Count == 0)
+            return;
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        foreach (var action in row.More)
+        {
+            var item = new MenuItem { Header = row.LabelOf(action), MinHeight = 44, DataContext = row };
+            EventHandler<RoutedEventArgs> handler = action switch
+            {
+                RowAction.Send => SendRow_Click,
+                RowAction.Replenish => ReplenishRow_Click,
+                RowAction.NegativePin => NegativePin_Click,
+                RowAction.LateAccept => LateAccept_Click,
+                RowAction.View => View_Click,
+                RowAction.MarkPosted => MarkPosted_Click,
+                _ => CloseRow_Click,
+            };
+            item.Click += handler;
+            flyout.Items.Add(item);
+        }
+        flyout.ShowAt(anchor);
+    }
+
+    /// <summary>2026-12-24 (аудит №10): действия строки по важности — первое доступное стоит кнопкой, остальные уходят в «⋯».</summary>
+    private enum RowAction { Send, Replenish, NegativePin, LateAccept, View, MarkPosted, Close }
+
     private JsonElement _currentReceiptJson;
     private string _currentReceiptTitle = "";
 
@@ -842,12 +934,50 @@ public partial class IrregularReceiptsWindow : Window
         public bool CanView => HasCart || !string.IsNullOrWhiteSpace(RawNote);
         public bool CanSend => CanSendRow;
         public bool CanReplenish => CanReplenishRow;
+        // 2026-12-23 (аудит №5 кассы, п. 2): «Провести по PIN владельца» у чека, отклонённого «не хватает товара».
+        public bool CanNegativePinRow { get; set; }
+        public bool CanNegativePin => CanNegativePinRow && !IsClosed;
+        public string NegativePinText => Tr.T("Провести в минус по PIN", "PIN менен минуска өткөрүү", "Post into negative with PIN", "PIN ile eksiye işle", "PIN bilan minusga o'tkazish");
         public string ReplenishText => Tr.T("Оприходовать и отправить", "Кирешелеп жөнөтүү", "Receive and send", "Girişe al ve gönder", "Kirim qilib yuborish");
         public bool CanClose => !IsClosed && (CanCloseRow || EntryId is not null);
         public string ViewText => HasCart
             ? Tr.T("Показать чек", "Чекти көрсөтүү", "Show receipt", "Fişi göster", "Chekni ko'rsatish")
             : Tr.T("Подробнее", "Толугураак", "Details", "Ayrıntılar", "Batafsil");
         public string SendText => Tr.T("Отправить", "Жөнөтүү", "Send", "Gönder", "Yuborish");
+
+        // 2026-12-24 (аудит №10, У1/А1): в строке — одно главное действие, остальные — в меню «⋯»
+        private IEnumerable<RowAction> Available()
+        {
+            if (CanSend) yield return RowAction.Send;
+            if (CanReplenish) yield return RowAction.Replenish;
+            if (CanNegativePin) yield return RowAction.NegativePin;
+            if (CanLateAccept) yield return RowAction.LateAccept;
+            if (CanView) yield return RowAction.View;
+            if (CanMarkPosted) yield return RowAction.MarkPosted;
+            if (CanClose) yield return RowAction.Close;
+        }
+        private RowAction? Primary => Available().Select(a => (RowAction?)a).FirstOrDefault();
+        public List<RowAction> More => Available().Skip(1).ToList();
+        public bool ShowSend => Primary == RowAction.Send;
+        public bool ShowReplenish => Primary == RowAction.Replenish;
+        public bool ShowNegativePin => Primary == RowAction.NegativePin;
+        public bool ShowLateAccept => Primary == RowAction.LateAccept;
+        public bool ShowView => Primary == RowAction.View;
+        public bool ShowMarkPosted => Primary == RowAction.MarkPosted;
+        public bool ShowClose => Primary == RowAction.Close;
+        public bool HasMore => More.Count > 0;
+        public string MoreTip => string.Join("\n", More.Select(LabelOf));
+        public string MoreName => Tr.T("Ещё действия", "Дагы аракеттер", "More actions", "Diğer işlemler", "Boshqa amallar");
+        public string LabelOf(RowAction action) => action switch
+        {
+            RowAction.Send => SendText,
+            RowAction.Replenish => ReplenishText,
+            RowAction.NegativePin => NegativePinText,
+            RowAction.LateAccept => LateAcceptText,
+            RowAction.View => ViewText,
+            RowAction.MarkPosted => MarkPostedText,
+            _ => CloseText,
+        };
         public string CloseText => QueueId is not null
             ? Tr.T("Закрыть без отправки", "Жөнөтпөй жабуу", "Close without sending", "Göndermeden kapat", "Yubormasdan yopish")
             : Tr.T("Проверено", "Текшерилди", "Reviewed", "İncelendi", "Tekshirildi");

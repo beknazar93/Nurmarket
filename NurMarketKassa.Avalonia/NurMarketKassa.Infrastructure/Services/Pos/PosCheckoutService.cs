@@ -616,12 +616,16 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             // (акция товара, о которой касса не знала), продажа молча проходила на меньшую сумму,
             // а кассир уже взял деньги по окну оплаты. Сверяем с полем total самой корзины сервера —
             // это ровно та сумма, на которую он проведёт продажу.
+            double? serverCartTotalField = null; // 2026-12-21 (ревью денег В-1/В-2): поле total серверной корзины — после сверки это сумма чека
             if (!OfflineModeHelper.SellLocally && !_cart.IsLocalOffline
                 && (request.ExpectedTotal ?? expenseDue) is { } expectedTotal)
             {
-                var serverCartTotal = TryReadDecimal(_cart.Root, "total", out var serverTotalValue)
+                var hasServerTotalField = TryReadDecimal(_cart.Root, "total", out var serverTotalValue);
+                var serverCartTotal = hasServerTotalField
                     ? (double)serverTotalValue
                     : CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
+                if (hasServerTotalField)
+                    serverCartTotalField = serverCartTotal;
                 if (Math.Abs(serverCartTotal - expectedTotal) > 0.01 + 1e-6)
                 {
                     var diff = Math.Abs(serverCartTotal - expectedTotal);
@@ -637,7 +641,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                         return PosCheckoutResult.Failed(ExpenseLines.ServerTotalDiffersText(serverCartTotal, expectedTotal));
                     }
 
-                    return PosCheckoutResult.Failed(Tr.T(
+                    return PosCheckoutResult.FailedServerTotal(Tr.T( // 2026-12-21: + итог сервера — повторная оплата откроется с ним, а не с пересчётом кассы (петля отказов)
                         $"Сумма чека на сервере {serverCartTotal:0.00} сом, а в окне оплаты было {expectedTotal:0.00} сом (разница {diff:0.00}). "
                         + why.CashierText + " "
                         + "Продажа НЕ проведена. Чек обновлён по данным сервера (например, акция товара) — проверьте сумму и нажмите «Оплатить» ещё раз.",
@@ -652,9 +656,16 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                         + "Satış KAYDEDİLMEDİ. Fiş sunucu verilerine göre güncellendi (örneğin ürün kampanyası) — tutarı kontrol edip «Öde» düğmesine tekrar tıklayın.",
                         $"Serverdagi chek summasi {serverCartTotal:0.00} so'm, to'lov oynasida esa {expectedTotal:0.00} so'm edi (farq {diff:0.00}). "
                         + why.CashierText + " "
-                        + "Sotuv O'TKAZILMADI. Chek server ma'lumotlari bo'yicha yangilandi (masalan, mahsulot aksiyasi) — summani tekshirib, «To'lash» tugmasini yana bosing."));
+                        + "Sotuv O'TKAZILMADI. Chek server ma'lumotlari bo'yicha yangilandi (masalan, mahsulot aksiyasi) — summani tekshirib, «To'lash» tugmasini yana bosing."),
+                        serverCartTotal);
                 }
             }
+
+            // 2026-12-21 (ревью денег В-1/В-2): сверка прошла — сумма чека та, на которую сервер проведёт продажу (поле total его корзины), а не пересчёт кассы по строкам.
+            // Иначе при итоге сервера меньше кассы наличные «не сходились» (петля отказов), а после продажи по итогу сервера чек, сдача, история и долг шли по расчёту кассы.
+            // Итог 0 не берём (Н-3); у чека с «Расходом» сумма своя (expenseDue).
+            if (expenseDue is null && serverCartTotalField is { } serverSum && double.IsFinite(serverSum) && serverSum > 0.005)
+                total = Math.Round(serverSum, 2, MidpointRounding.AwayFromZero);
 
             // Сверяем наличные с итогом ПОСЛЕ переноса чека на сервер.
             //
@@ -675,7 +686,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 if (expense)
                     RestoreCartAfterFailedCheckout(fallbackCartJson); // 2026-12-05
 
-                return PosCheckoutResult.Failed(Tr.T(
+                var shortText = Tr.T(
                     $"Сумма чека изменилась при переносе на сервер: касса показала {cashGiven:0.00} сом, "
                     + $"сервер посчитал {total:0.00} сом (не хватает {shortfall:0.00}). "
                     + "Чаще всего это скидка, которую сервер не принял. Проверьте скидку и повторите оплату.",
@@ -690,7 +701,12 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                     + "Bu genellikle sunucunun kabul etmediği bir indirimdir. İndirimi kontrol edip ödemeyi tekrarlayın.",
                     $"Chek summasi serverga o'tkazilganda o'zgardi: kassa {cashGiven:0.00} so'm ko'rsatdi, "
                     + $"server {total:0.00} so'm hisobladi ({shortfall:0.00} yetishmaydi). "
-                    + "Odatda bu server qabul qilmagan chegirma. Chegirmani tekshirib, to'lovni takrorlang."));
+                    + "Odatda bu server qabul qilmagan chegirma. Chegirmani tekshirib, to'lovni takrorlang.");
+                // 2026-12-21 (приёмка Fable, Н-1): итог сервера уже взят (поле total корзины, сверка с допуском 0,01 прошла) — отказ несёт его: следующее окно оплаты откроется
+                // на сумме сервера (ServerTotalHint.ForDialog принимает и разницу 0,01), а не снова на сумме кассы. Иначе «без сдачи» 100,00 при сервере 100,01 — отказ по кругу.
+                return expenseDue is null && serverCartTotalField is { } hintTotal && hintTotal > 0.005
+                    ? PosCheckoutResult.FailedServerTotal(shortText, total)
+                    : PosCheckoutResult.Failed(shortText);
             }
 
             if (OfflineModeHelper.SellLocally || _cart.IsLocalOffline)
@@ -744,6 +760,14 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 return await SaveOfflineAfterServerFailureAsync(request, fallbackCartJson, fallbackTotal, ex).ConfigureAwait(false);
 
             RestoreCartAfterFailedCheckout(fallbackCartJson);
+
+            // 2026-12-23 (аудит №5 кассы, п. 3, Б-1): старый путь (серверная корзина: туша не найдена, смена без серверного id, особые строки) при нехватке отдавал только текст —
+            // без «Продать по PIN владельца» и без автоповтора при включённой настройке. Теперь тот же признак, что у быстрого пути: окно кассы повторит оплату с
+            // allow_negative_stock (повтор идёт быстрым путём). Если продажа в минус уже подтверждена, а чек снова ушёл старым путём (он флаг не передаёт) — понятный текст,
+            // что убрать. Нехватка вместе с запретом просрочки/резерва — список товаров, без PIN (флаг снял бы и эти запреты).
+            // 2026-12-23 (аудит №6, Н-1): PIN предлагаем, только если повтор с флагом уйдёт быстрым путём (туша без carcass_id, тело собирается); иначе сразу «что убрать».
+            if (LegacyStockRefusal(ex, request.AllowNegativeStock, () => QuickRetryCanSellIntoMinus(request)) is { } stockRefusal)
+                return stockRefusal;
 
             // 2026-09-14, живой баг: "cashbox_id: Касса не найдена или не принадлежит этому
             // филиалу" повторялся даже после того, как PosApp.PosCashboxId стал сверяться со
@@ -1630,6 +1654,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
             // 2026-12-05 (ТЗ «оплата на плохой связи», «проверить отдельно»): объект прораба и подтверждённое «сверх лимита» — в запись очереди, досылка шлёт их тем же ключом.
             ClientObjectId = request.ClientObjectId,
             OverrideCreditLimit = request.OverrideCreditLimit,
+            AllowNegativeStock = request.AllowNegativeStock, // 2026-12-23: неясный исход повтора «по PIN владельца» — досылка тем же телом
             QuickCheckoutAttempted = quickAttempted,
             BackgroundSend = background, // 2026-12-03: оплата моментальная — «Отправляется…», а не «офлайн»
         };
@@ -1778,6 +1803,23 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         };
     }
 
+    /// <summary>2026-12-23 (аудит №5 кассы, п. 3, Б-1): отказ старого пути по остатку → результат для окна кассы; null — это не отказ по остатку.
+    /// Нехватка + запрет просрочки/резерва — список без PIN; нехватка — признак InsufficientStock (PIN / автоповтор быстрым путём); нехватка, когда минус уже подтверждён, — что убрать.</summary>
+    /// <param name="quickRetryPossible">2026-12-23 (аудит №6, Н-1): уйдёт ли повтор с флагом быстрым путём; false — PIN не предлагаем, сразу «что убрать». null — считаем, что уйдёт.</param>
+    internal static PosCheckoutResult? LegacyStockRefusal(Exception ex, bool allowNegativeStock, Func<bool>? quickRetryPossible = null)
+    {
+        if (ServerErrorCodes.IsMixedStockRefusal(ex))
+            return PosCheckoutResult.Failed(ServerErrorCodes.MixedStockRefusalText(ex));
+        if (!ServerErrorCodes.Is(ex, ServerErrorCodes.InsufficientStock))
+            return null;
+        var retryOk = allowNegativeStock || quickRetryPossible is null || quickRetryPossible();
+        PosLogger.Log($"PAY: старый путь — сервер отказал insufficient_stock (в минус уже подтверждено: {allowNegativeStock}; повтор быстрым путём возможен: {retryOk}).", "PAYMENT");
+        return allowNegativeStock || !retryOk
+            ? PosCheckoutResult.Failed(ServerErrorCodes.NegativeStockNotOnLegacyPathText())
+            : PosCheckoutResult.InsufficientStockFailure(ServerErrorCodes.InsufficientStockText(ex, settingsHint: false) ?? PaymentErrorMessages.ForCashier(ex),
+                ServerErrorCodes.InsufficientStockJournal(ex));
+    }
+
     private async Task<PosCheckoutResult> CompleteOnlineCheckoutAsync(
         PosCheckoutRequest request,
         string cartJsonSnapshot,
@@ -1872,7 +1914,8 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         double total,
         JsonElement checkoutResponse,
         string? fallbackSaleId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        System.Text.Json.Nodes.JsonObject? quickBody = null) // 2026-12-21 (pos_lines_index): тело быстрой оплаты — строки ответа сопоставляются по его index/indexes; null — старый путь или повтор ключа
     {
         var saleId = CheckoutResponseHelper.TrySaleId(checkoutResponse) ?? fallbackSaleId ?? "";
         PosLogger.Log($"Checkout API OK: saleId={saleId}", "PAYMENT");
@@ -1885,6 +1928,7 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         try
         {
             soldStockExpected = StockSyncService.ApplySoldItemsDecrement(_cart.Root);
+            StockSyncService.ApplyCheckoutResponseStock(checkoutResponse); // 2026-12-24 (ответ бэкенда 24.12): при pack_pieces_exact остаток — из stock[] ответа, а не своё вычитание
             // 2026-10-04, владелец: «при продаже одежды количество не уменьшается» — окно размеров брало
             // остаток размера из кеша на 2 минуты. Теперь остаток проданного размера/цвета уменьшается сразу.
             ProductVariantCache.ApplySale(_cart.Root);
@@ -1956,9 +2000,10 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 enrichedCart["shift_no"] = shiftNo; // 2026-12-04: «Смена №» в компактном чеке
             cartJsonSnapshot = enrichedCart.ToJsonString();
         }
+        cartJsonSnapshot = WithServerTotalDiff(cartJsonSnapshot, total); // 2026-12-21 (ревью денег В-2): продажа по итогу сервера — чек, история, Telegram по нему же
         cartJsonSnapshot = WithConsultantForReceipt(cartJsonSnapshot, request);
         cartJsonSnapshot = WithDebtDueForReceipt(cartJsonSnapshot, request);
-        cartJsonSnapshot = ServerSerials.WithServerLines(cartJsonSnapshot, checkoutResponse); // 2026-11-14: serial_numbers и warranty_until из ответа pos/checkout/ — талон и чек печатаются из них
+        cartJsonSnapshot = ServerSerials.WithServerLines(cartJsonSnapshot, checkoutResponse, quickBody); // 2026-11-14: serial_numbers и warranty_until из ответа pos/checkout/ — талон и чек печатаются из них (2026-12-21: строки — по index/indexes тела)
         // 2026-11-12 (ЭЛ2, сфера «Электроника»): продажа прошла — серийники строк в журнал этой кассы (в других сферах — ничего).
         SerialJournal.RecordSale(saleId, saleNumber?.ToString(CultureInfo.InvariantCulture), DateTime.Now, cartJsonSnapshot);
         if (lateNumber is not null)
@@ -2560,6 +2605,34 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         return cart.ToJsonString();
     }
 
+    /// <summary>2026-12-21 (ревью денег В-2): сервер провёл продажу на сумму, отличную от расчёта кассы по строкам (акция сервера, копейки округления), —
+    /// разница кладётся в снимок отдельным полем (<see cref="CartTotalsCalculator.ServerTotalDiffField"/>). Итог снимка (чек «ИТОГО», сдача, «В долг», история,
+    /// Telegram, журнал возвратов) тогда равен проведённой сумме, а на бумаге видна строка разницы — сумма строк сходится с итогом. Чек с «Расходом» не трогаем.</summary>
+    internal static string WithServerTotalDiff(string cartJsonSnapshot, double soldTotal)
+    {
+        try
+        {
+            if (!double.IsFinite(soldTotal) || soldTotal <= 0.005 || ExpenseLines.Has(cartJsonSnapshot))
+                return cartJsonSnapshot;
+            var root = CartJsonHelper.ParseObjectOrEmpty(cartJsonSnapshot);
+            root.Remove(CartTotalsCalculator.ServerTotalDiffField);
+            using var doc = JsonDocument.Parse(root.ToJsonString());
+            var calc = CartTotalsCalculator.Calculate(doc.RootElement);
+            if (calc.LineCount == 0)
+                return cartJsonSnapshot;
+            var diff = Math.Round((decimal)soldTotal - calc.TotalDueMoney, 2, MidpointRounding.AwayFromZero);
+            if (Math.Abs(diff) < 0.005m)
+                return cartJsonSnapshot;
+            root[CartTotalsCalculator.ServerTotalDiffField] = diff;
+            PosLogger.Log($"PAY: продажа проведена на {soldTotal:0.00} (итог сервера), расчёт кассы {calc.TotalDue:0.00} — разница {diff:0.00} в снимок чека.", "PAYMENT");
+            return root.ToJsonString();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return cartJsonSnapshot;
+        }
+    }
+
     /// <summary>2026-10-06: график долга — в снимок для чека (CartReceiptTextBuilder печатает срок или платежи рассрочки).</summary>
     private static string WithDebtDueForReceipt(string cartJson, PosCheckoutRequest request)
     {
@@ -2646,12 +2719,17 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
         return body;
     }
 
-    private static void ApplyOfflineStockDecrement(string cartJson)
+    internal static void ApplyOfflineStockDecrement(string cartJson) // 2026-12-22: internal — для теста Н-12
     {
         try
         {
             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(cartJson) ? "{}" : cartJson);
+            // 2026-12-22 (проверка Fable Н-12): stockLeft — остаток, уже уменьшенный в этом чеке (и своей строкой товара, и составом комплекта): плитка обновится в UI-потоке позже,
+            // поэтому каждое списание считается от stockLeft, а не от плитки, — иначе компонент комплекта, проданный ещё и своей строкой, терял одно из списаний.
             var stockLeft = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            var ownLinesDone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // 2026-12-22 (проверка Fable Н-1): списание по товару — как сервер и онлайн-оплата (SoldStockByProduct: одинаковые строки вместе, позиция до 3 знаков ROUND_HALF_UP, затем сумма по товару).
+            var soldByProduct = StockSyncService.SoldStockByProduct(doc.RootElement);
             foreach (var item in CartDisplayHelper.EnumerateItems(doc.RootElement))
             {
                 var productId = CartDisplayHelper.TryProductId(item);
@@ -2670,15 +2748,20 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                 // штрихкодам, пачка и поштучно). Плитка обновляется в UI-потоке позже, и вторая строка
                 // считала остаток от старого значения плитки, затирая списание первой, — поэтому
                 // остаток уменьшаем от уже уменьшенного в этом чеке.
-                var next = StockSyncService.AfterSale(stockLeft.TryGetValue(productId, out var left) ? left : tile.Quantity, soldQty, tile.IsService); // 2026-11-22: офлайн-продажа в минус — остаток ниже нуля (было Math.Max(0, …))
-                stockLeft[productId] = next;
-                LocalProductRepository.Instance.UpdateStock(productId, next, tile.MustWeigh);
-                // 2026-09-23: OnUi, а не прямой вызов. Этот код выполняется в продолжении
-                // после ConfigureAwait(false), то есть в потоке пула, а плитка уже
-                // привязана к каталогу на экране: смена Quantity поднимает PropertyChanged,
-                // который Avalonia принимает только с UI-потока. Соседний DecrementLocalStock
-                // делает правильно — расхождение было непреднамеренным.
-                StockSyncService.ApplyQuantityToTileOnUi(tile, next, tile.MustWeigh);
+                // 2026-12-22 (Н-1): остаток товара уменьшаем один раз — на сумму всех его строк (soldByProduct); следующие строки того же товара его не трогают.
+                if (ownLinesDone.Add(productId))
+                {
+                    var total = soldByProduct.TryGetValue(productId, out var sum) && sum > 0 ? sum : soldQty;
+                    var next = StockSyncService.AfterSale(stockLeft.TryGetValue(productId, out var left) ? left : tile.Quantity, total, tile.IsService); // 2026-12-22 (Н-12): от уже уменьшенного комплектом // 2026-11-22: офлайн-продажа в минус — остаток ниже нуля (было Math.Max(0, …))
+                    stockLeft[productId] = next;
+                    LocalProductRepository.Instance.UpdateStock(productId, next, tile.MustWeigh);
+                    // 2026-09-23: OnUi, а не прямой вызов. Этот код выполняется в продолжении
+                    // после ConfigureAwait(false), то есть в потоке пула, а плитка уже
+                    // привязана к каталогу на экране: смена Quantity поднимает PropertyChanged,
+                    // который Avalonia принимает только с UI-потока. Соседний DecrementLocalStock
+                    // делает правильно — расхождение было непреднамеренным.
+                    StockSyncService.ApplyQuantityToTileOnUi(tile, next, tile.MustWeigh);
+                }
 
                 // 2026-09-13, живой баг: продажа комплекта офлайн не трогала остатки товаров,
                 // из которых он состоит — только (нередко фиктивный, локальный) SKU самого
@@ -2700,7 +2783,10 @@ public sealed partial class PosCheckoutService : IPosCheckoutService
                         if (componentTile == null)
                             continue;
 
-                        var componentNext = StockSyncService.AfterSale(componentTile.Quantity, component.Quantity * soldQty, componentTile.IsService); // 2026-11-22
+                        // 2026-12-22 (Н-12): от уже уменьшенного в этом чеке (своя строка компонента, другой комплект с ним же)
+                        var componentBefore = stockLeft.TryGetValue(component.ProductId, out var cLeft) ? cLeft : componentTile.Quantity;
+                        var componentNext = StockSyncService.AfterSale(componentBefore, component.Quantity * soldQty, componentTile.IsService); // 2026-11-22
+                        stockLeft[component.ProductId] = componentNext;
                         LocalProductRepository.Instance.UpdateStock(component.ProductId, componentNext, componentTile.MustWeigh);
                         StockSyncService.ApplyQuantityToTileOnUi(componentTile, componentNext, componentTile.MustWeigh);
                     }

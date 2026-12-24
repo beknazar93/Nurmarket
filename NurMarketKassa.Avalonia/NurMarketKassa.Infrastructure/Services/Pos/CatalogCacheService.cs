@@ -24,6 +24,27 @@ public static class CatalogCacheService
     // и проверяется при каждом обращении (плитка на своём месте и с тем же id), поэтому правки списка в любом месте (Add, замена по индексу, Clear + AddRange) его не ломают:
     // устаревший индекс перестраивается, а промах без явных признаков устаревания проверяется прежним линейным поиском — результат всегда тот же, что у FirstOrDefault.
     private static readonly object IdIndexGate = new();
+
+    // 2026-12-23 (аудит №6): подпись остатка плитки («10 шт.» / «10 даана») считалась один раз при загрузке каталога и после смены языка оставалась на старом.
+    // Событие Tr.LanguageChanged поднимается на UI-потоке после смены словаря — перечитываем подписи всех плиток (снимок списка: синхронизация может его менять).
+    private static readonly bool StockRelabelHooked = HookStockRelabel();
+
+    private static bool HookStockRelabel()
+    {
+        Tr.LanguageChanged += () =>
+        {
+            try
+            {
+                foreach (var vm in Products.ToArray())
+                    ProductUnitNormalizer.RelabelStock(vm);
+            }
+            catch (Exception ex)
+            {
+                PosLogger.Log("Каталог: подписи остатка после смены языка не обновлены: " + ex.Message, "WARNING");
+            }
+        };
+        return true;
+    }
     private static Dictionary<string, int>? _idIndex;
     private static int _idIndexCount = -1;
 
@@ -54,6 +75,33 @@ public static class CatalogCacheService
             if (found is not null)
                 RebuildIdIndex(list);
             return found;
+        }
+    }
+
+    /// <summary>2026-12-22 (аудит Д-3): замена всего списка плиток — под тем же замком, что и <see cref="FindProductById"/>: поиск из фонового потока (списание после оплаты)
+    /// видит либо старый список, либо новый целиком, а не пустой в середине замены (тогда штуки из пачки списывались как целые пачки).</summary>
+    public static void ReplaceProducts(IEnumerable<CatalogProductTileVm> items)
+    {
+        var next = items as IReadOnlyCollection<CatalogProductTileVm> ?? items.ToList();
+        lock (IdIndexGate)
+        {
+            Products.Clear();
+            Products.AddRange(next);
+            _idIndex = null;
+            _idIndexCount = -1;
+        }
+    }
+
+    /// <summary>2026-12-22 (аудит Д-3): одна плитка — заменить по id или добавить, под замком поиска по id.</summary>
+    public static void UpsertProduct(CatalogProductTileVm tile)
+    {
+        lock (IdIndexGate)
+        {
+            var index = Products.FindIndex(p => p.Id == tile.Id);
+            if (index >= 0)
+                Products[index] = tile;
+            else
+                Products.Add(tile);
         }
     }
 
@@ -144,9 +192,7 @@ public static class CatalogCacheService
     {
         UiDispatcherHolder.InvokeAsync(() =>
         {
-            Products.Clear();
-            foreach (var vm in products)
-                Products.Add(vm);
+            ReplaceProducts(products);
             CacheUpdated?.Invoke();
         });
     }
@@ -156,7 +202,7 @@ public static class CatalogCacheService
     {
         UiDispatcherHolder.InvokeAsync(() =>
         {
-            Products.Clear();
+            ReplaceProducts(Array.Empty<CatalogProductTileVm>());
             CacheUpdated?.Invoke();
         });
         LastSyncTime = null;
@@ -312,9 +358,7 @@ public static class CatalogCacheService
 
             await UiDispatcherHolder.InvokeAsync(() =>
             {
-                Products.Clear();
-                foreach (var vm in newList)
-                    Products.Add(vm);
+                ReplaceProducts(newList);
                 CacheUpdated?.Invoke();
             }).ConfigureAwait(false);
 

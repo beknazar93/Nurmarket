@@ -107,6 +107,18 @@ public partial class ReturnSaleDialog
                 "Diqqat: smena qoldig'i serverdan o'z vaqtida olinmadi — qarz cheki qaytarilgandan keyin «Kassa» berilgan summaga ortiq ko'rinishi mumkin. Smenani yopishda «Kassa»ni va qutini qayta sanashni tekshiring.")
             : "";
 
+    /// <summary>2026-12-22 (аудит №2, Б-7): возврат, подтверждённый после таймаута (ответ не дошёл, а чек на сервере изменился), проходит тот же контроль, что обычный:
+    /// «ИИ-контроль кассы» (OnReturn, OnReturnChecks) и поправка шапки «Касса:» (наличные возврата сервер уже вычел — шапка уменьшается сразу, у долгового чека — если сервер снимает наличные сам).
+    /// Сверку ящика «до/после» (CheckDrawerAfterRefund) здесь не делаем — остаток до отправки не читался.</summary>
+    public static void ApplyLateConfirmedReturnControls(string saleId, string? receiptNumber, decimal amount, decimal cash, decimal? serverCashOut, bool debtSale, string? shiftId)
+    {
+        FraudMonitor.OnReturn(saleId, receiptNumber, (double)amount);
+        FraudMonitor.OnReturnChecks(saleId, receiptNumber, (double)amount, (double)cash);
+        if (!debtSale || ExchangeCashCorrections.DebtRefundHandledByServer)
+            ExchangeCashCorrections.NotePendingServerCash(shiftId, Math.Min(cash, serverCashOut ?? cash));
+    }
+
+    // 2026-12-23 (аудит №6, Н-4): описание вернулось к своему методу (было вставлено перед ApplyLateConfirmedReturnControls).
     /// <summary>Сверка после возврата: наличные ушли из ящика на <paramref name="cashOut"/>, а сервер остаток не уменьшил — поправка.</summary>
     /// <param name="serverCashOut">2026-11-01 (приёмка, Ж-01): сколько наличных выдачи записал сервер, если меньше выданного кассой (касса выдала по оплатам клиента, сервер
     /// — по движениям денег: чек 001967, касса 2, сервер 1). Остаток смены на сервере тогда завышен на разницу — поправка пишется на неё, ящик сходится.</param>
@@ -834,6 +846,7 @@ public partial class ReturnSaleDialog
             (returnedLines ?? Array.Empty<ReturnSaleLineVm>()).Select(l => new SaleLedgerLine { LineId = l.LineId, Name = l.Title, Quantity = l.Quantity, Total = l.RefundSum }).ToList())
             .ConfigureAwait(true);
         var amount = outcome.Amount;
+        ApplyLateConfirmedReturnControls(saleId, _currentReceiptNumber, outcome.Amount, outcome.Cash, outcome.ServerCashOut, IsDebtSaleForDrawer(saleId), PosApp.ActiveShiftId); // 2026-12-22 (аудит №2, Б-7)
         // 2026-11-06 (Б-2, п. 3): возврат, проведённый сервером после ошибки, попадает в журнал смены («Возвраты в счёт долга» при закрытии смены) — как и обычный.
         ShiftEventsStore.Record(ShiftEventsStore.KindReturn, PosApp.ActiveShiftId, ShiftEventsStore.OperationKey(saleId), (double)amount, outcome.Note);
         NoteDebtCheck(saleId, partial: !whole && !reverseLoyalty, outcome.DebtReduced);

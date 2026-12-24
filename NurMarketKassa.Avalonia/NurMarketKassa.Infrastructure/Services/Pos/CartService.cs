@@ -94,7 +94,7 @@ public sealed class CartService : ICartService, IDisposable
 
     public decimal TotalAmount
     {
-        get { lock (_sync) return _session.HasCart ? (decimal)CartTotalsCalculator.Calculate(_session.Root).TotalDue : 0m; }
+        get { lock (_sync) return _session.HasCart ? CartTotalsCalculator.Calculate(_session.Root).TotalDueMoney : 0m; }
     }
 
     public decimal TotalDiscount

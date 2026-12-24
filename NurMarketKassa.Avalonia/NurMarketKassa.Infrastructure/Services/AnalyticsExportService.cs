@@ -35,9 +35,15 @@ public static class AnalyticsExportService
         ExportFileName.Build(report, ExportFileName.Period(from, to), shopName, extension);
 
     private static string Period(AnalyticsReportData d) =>
-        d.FromLocal.Date == d.ToLocal.Date
+        (d.FromLocal.Date == d.ToLocal.Date
             ? ReportFormat.Date(d.FromLocal)
-            : $"{ReportFormat.Date(d.FromLocal)} — {ReportFormat.Date(d.ToLocal)}";
+            : $"{ReportFormat.Date(d.FromLocal)} — {ReportFormat.Date(d.ToLocal)}")
+        // 2026-12-23 (аудит владельца №3, п. 2): сервер не ответил — файл построен по истории ЭТОЙ кассы; пометка в шапке, а не «как будто полный».
+        + (d.ServerFailed ? " · " + LocalOnlyNote : "");
+
+    /// <summary>2026-12-23: пометка отчёта, построенного без сервера.</summary>
+    public static string LocalOnlyNote => Tr.T("сервер не ответил — по истории этой кассы, НЕПОЛНО", "сервер жооп берген жок — ушул касанын тарыхы боюнча, ТОЛУК ЭМЕС",
+        "the server did not respond — from this register's history, INCOMPLETE", "sunucu yanıt vermedi — bu kasanın geçmişine göre, EKSİK", "server javob bermadi — shu kassa tarixi bo'yicha, TO'LIQ EMAS");
 
     // ------------------------------------------------------------------ подписи
 
@@ -232,7 +238,7 @@ public static class AnalyticsExportService
                     slice.Title,
                     g.Group,
                     g.Count,
-                    new XlCell(g.Sum, Kind: slice.IsMoney ? XlKind.Money : XlKind.Quantity),
+                    new XlCell((double)g.Sum, Kind: slice.IsMoney ? XlKind.Money : XlKind.Quantity), // 2026-12-24 (аудит владельца №12, п. 9): ABC в decimal, в таблицу — на краю
                     slice.IsMoney ? Currency : slice.Unit,
                     g.Share,
                 }))
@@ -269,8 +275,8 @@ public static class AnalyticsExportService
                 columns.Add(new XlColumn(ReportLabels.WithUnit(LCumulative, "%"), XlKind.Percent));
 
                 var table = sheet.AddTable(columns, slice.Rows.Select((r, i) => slice.IsMoney
-                    ? new object?[] { i + 1, r.Group, r.Name, r.Quantity, r.Sum, r.Share, r.Cumulative }
-                    : new object?[] { i + 1, r.Group, r.Name, r.Sum, r.Share, r.Cumulative }));
+                    ? new object?[] { i + 1, r.Group, r.Name, r.Quantity, (double)r.Sum, r.Share, r.Cumulative }
+                    : new object?[] { i + 1, r.Group, r.Name, (double)r.Sum, r.Share, r.Cumulative }));
 
                 var shareColumn = columns.Count - 2;
                 sheet.AddParetoChart(TitlePareto + ": " + slice.Title, table, categoryColumn: 2, shareColumn: shareColumn,
@@ -320,6 +326,9 @@ public static class AnalyticsExportService
 
     private static double Share(double value, double total) => total > 0 ? value / total * 100 : 0;
 
+    // 2026-12-24 (аудит владельца №9, п. 2): доля дня от decimal-итога периода
+    private static double Share(decimal value, decimal total) => total > 0m ? (double)(value / total * 100m) : 0;
+
     // 2026-10-21: «Расход» в Word/Excel — расходы магазина в NurCRM (GET api/main/analytics/pnl/: opex.total), как плитка
     // «Расходы» в «Аналитике» (FinanceWindow.ServerExpenses.cs) и «Прибыль и деньги». Раньше — изъятия из кассы ЭТОГО
     // компьютера (у программы владельца их нет — 0 при расходах магазина 1 055 071 за октябрь). Сервер не ответил — как
@@ -346,10 +355,10 @@ public static class AnalyticsExportService
         {
             var deposits = FetchDrawerArticles(data.FromLocal, data.ToLocal, withdrawal: false);
             return new ShopExpenseInfo(server.Total, LExpenses, server, FetchDrawerArticles(data.FromLocal, data.ToLocal, withdrawal: true),
-                deposits, deposits?.Sum(d => d.Amount) ?? data.CashDeposits, deposits is null ? LCashDepositsTillOnly : LCashDeposits);
+                deposits, deposits?.Sum(d => d.Amount) ?? (double)data.CashDeposits, deposits is null ? LCashDepositsTillOnly : LCashDeposits);
         }
 
-        return new ShopExpenseInfo(data.Expenses, LExpensesTillOnly, null, null, null, data.CashDeposits, LCashDepositsTillOnly);
+        return new ShopExpenseInfo((double)data.Expenses, LExpensesTillOnly, null, null, null, (double)data.CashDeposits, LCashDepositsTillOnly); // 2026-12-24: итоги отчёта теперь decimal
     }
 
     // 2026-11-26 («внесение на аналитике исчезает»): внесения в кассу — рядом с расходом, не выручка и не расход.
@@ -438,7 +447,7 @@ public static class AnalyticsExportService
             };
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             // Через Task.Run — без контекста синхронизации: ожидание здесь не может зависнуть.
-            var d = Task.Run(() => api.RequestAsync(HttpMethod.Get, "api/main/analytics/pnl/", null, query, cts.Token, TimeSpan.FromSeconds(60)))
+            var d = Task.Run(() => PnlCache.GetAsync(api, query, cts.Token)) // 2026-12-23 (аудит владельца №6, п. 2): общий кэш pnl
                 .GetAwaiter().GetResult();
             if (d.ValueKind != JsonValueKind.Object || !d.TryGetProperty("opex", out var opex) || opex.ValueKind != JsonValueKind.Object
                 || !opex.TryGetProperty("total", out _))
@@ -521,10 +530,10 @@ public static class AnalyticsExportService
         // Круговая строится только по тому, что реально было: нули в легенде только мешают.
         var structure = new List<(string, double)>
         {
-            (LRevenue, data.Revenue),
-            (LDiscounts, data.Discounts),
-            (LReturns, data.Returns),
-            (LWriteOffs, data.WriteOffs),
+            (LRevenue, (double)data.Revenue), // 2026-12-24 (аудит владельца №9): итоги — decimal, круговой диаграмме — double (только доли)
+            (LDiscounts, (double)data.Discounts),
+            (LReturns, (double)data.Returns),
+            (LWriteOffs, (double)data.WriteOffs),
             (LExpenses, expenses.Value),
         }.Where(x => x.Item2 > 0.005).ToList();
         doc.Heading2(TitleStructure);
@@ -539,7 +548,7 @@ public static class AnalyticsExportService
         if (data.ByDay.Count > 0)
         {
             doc.TryChart(() => AnalyticsChartRenderer.RenderBars(TitleByDay,
-                data.ByDay.Select(d => (d.Day.ToString("dd.MM"), d.Revenue)).ToList()), TitleByDay);
+                data.ByDay.Select(d => (d.Day.ToString("dd.MM"), (double)d.Revenue)).ToList()), TitleByDay);
         }
         else
         {
@@ -551,7 +560,7 @@ public static class AnalyticsExportService
         if (data.TopProducts.Count > 0)
         {
             doc.TryChart(() => AnalyticsChartRenderer.RenderBars(TitleTop,
-                data.TopProducts.Take(10).Select(p => (p.Name, p.Sum)).ToList()), TitleTop);
+                data.TopProducts.Take(10).Select(p => (p.Name, (double)p.Sum)).ToList()), TitleTop);
         }
         doc.Table(
             [
@@ -589,21 +598,21 @@ public static class AnalyticsExportService
                 ],
                 slice.Summary.Select(g => new[]
                 {
-                    g.Group, ReportFormat.Integer(g.Count), Value(g.Sum), ReportFormat.Percent(g.Share),
+                    g.Group, ReportFormat.Integer(g.Count), Value((double)g.Sum), ReportFormat.Percent(g.Share), // 2026-12-24 (аудит владельца №12, п. 9): ABC в decimal, в документ — на краю
                 }).ToList(),
-                [ReportLabels.Total, ReportFormat.Integer(slice.Summary.Sum(g => g.Count)), Value(slice.Summary.Sum(g => g.Sum)), ReportFormat.Percent(100)],
+                [ReportLabels.Total, ReportFormat.Integer(slice.Summary.Sum(g => g.Count)), Value((double)slice.Summary.Sum(g => g.Sum)), ReportFormat.Percent(100)],
                 (row, column) => column == 0 ? GroupTone(slice.Summary[row].Group) : ReportTone.None);
 
             var top = slice.Rows.Take(20).ToList();
             doc.TryChart(() => AnalyticsChartRenderer.RenderPie(
                 $"ABC: {slice.Title} — {TitleGroupShare}",
-                slice.Summary.Select(g => ($"{LGroup} {g.Group} ({g.Count} {LItemsShort})", g.Sum)).ToList()), slice.Title);
+                slice.Summary.Select(g => ($"{LGroup} {g.Group} ({g.Count} {LItemsShort})", (double)g.Sum)).ToList()), slice.Title);
             doc.TryChart(() => AnalyticsChartRenderer.RenderParetoClassic(
                 $"{TitlePareto}: {slice.Title}",
                 top.Select(r => (r.Name, r.Share, r.Cumulative, r.Group)).ToList()), TitlePareto + ": " + slice.Title);
             doc.TryChart(() => AnalyticsChartRenderer.RenderPareto(
                 $"{TitleParetoColumns}: {slice.Title}",
-                top.Select(r => (r.Name, r.Sum, r.Cumulative)).ToList(),
+                top.Select(r => (r.Name, (double)r.Sum, r.Cumulative)).ToList(),
                 SliceMeasure(slice)), TitleParetoColumns + ": " + slice.Title);
 
             var rows = slice.Rows.Take(WordAbcRows).ToList();
@@ -618,7 +627,7 @@ public static class AnalyticsExportService
                 ],
                 rows.Select((r, i) => new[]
                 {
-                    (i + 1).ToString(ReportFormat.Culture), r.Group, r.Name, Value(r.Sum),
+                    (i + 1).ToString(ReportFormat.Culture), r.Group, r.Name, Value((double)r.Sum),
                     ReportFormat.Percent(r.Share), ReportFormat.Percent(r.Cumulative),
                 }).ToList(),
                 tone: (row, column) => column == 1 ? GroupTone(rows[row].Group) : ReportTone.None);

@@ -273,6 +273,9 @@ public sealed class OneCExportWindow : Window
                 "Check the period: “From” cannot be later than “To”.", "Dönemi kontrol edin: «Başlangıç» «Bitiş»ten sonra olamaz.", "Davrni tekshiring: «Sanadan» «Sanagacha» dan keyin bo'lishi mumkin emas."), error: true);
             return;
         }
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» во всех выгрузках отчётов.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         if (!TariffGate.CanUseAnalyticsExport)
         {
             SetStatus(TariffGate.AnalyticsExportLockedMessage, error: true);

@@ -12,42 +12,54 @@ public sealed class InventoryApiService : IInventoryApiService
 
     public InventoryApiService(NurMarketApiClient client) => _client = client;
 
-    /// <summary>2026-10-31: сервер принимает остаток (quantity_fact) только с 2 знаками — округляем сами (а не молча при форматировании).</summary>
-    public static double RoundForServer(double quantity) => Math.Round(quantity, 2, MidpointRounding.AwayFromZero);
+    // 2026-12-23 (аудит №3 кассы, п. 9, Б-5): остаток на сервере — 3 знака; списание, «точное количество» и ревизия округляли его до 2 (12,345 − 0,5 уходило как 11,85).
+    // Теперь 3 знака. Если сервер всё же откажет «не более 2 цифр после запятой» (так было в сентябре) — акт уходит повторно с 2 знаками, а касса до перезапуска
+    // шлёт 2 знака (Decimals), ничего не ломается. Ответ бэкенду ждём (вопрос в отчёте аудита).
+    private static volatile int _decimals = 3;
 
-    /// <summary>2026-10-31: пояснение, если при отправке остатка потеряется 3-й знак (12,345 → 12,35); null — потерь нет. Операцию не блокирует.</summary>
+    /// <summary>2026-12-23: сколько знаков остатка принимает сервер (3; 2 — после отказа сервера в этом запуске).</summary>
+    public static int Decimals => _decimals;
+
+    /// <summary>Остаток для сервера: <see cref="Decimals"/> знаков (с 2026-12-23 — 3, как хранит сервер).</summary>
+    public static double RoundForServer(double quantity) => Math.Round(quantity, _decimals, MidpointRounding.AwayFromZero);
+
+    /// <summary>2026-10-31: пояснение, если при отправке остатка потеряются знаки; null — потерь нет. Операцию не блокирует.</summary>
     public static string? RoundingNote(double quantity)
     {
         var rounded = RoundForServer(quantity);
-        if (Math.Abs(quantity - rounded) <= 0.0005) return null;
-        var n = rounded.ToString("0.##", CultureInfo.InvariantCulture);
-        return Tr.T($"Сервер хранит остаток с 2 знаками — округлено до {n}.",
-            $"Сервер калдыкты үтүрдөн кийин 2 белги менен сактайт — {n} чейин тегеректелди.",
-            $"The server stores stock with 2 decimals — rounded to {n}.",
-            $"Sunucu stoğu 2 ondalıkla saklar — {n} olarak yuvarlandı.",
-            $"Server qoldiqni 2 xonali saqlaydi — {n} gacha yaxlitlandi.");
+        if (Math.Abs(quantity - rounded) <= 0.00005) return null;
+        var d = _decimals;
+        var n = rounded.ToString(d >= 3 ? "0.###" : "0.##", CultureInfo.InvariantCulture);
+        return Tr.T($"Сервер хранит остаток с {d} знаками — округлено до {n}.",
+            $"Сервер калдыкты үтүрдөн кийин {d} белги менен сактайт — {n} чейин тегеректелди.",
+            $"The server stores stock with {d} decimals — rounded to {n}.",
+            $"Sunucu stoğu {d} ondalıkla saklar — {n} olarak yuvarlandı.",
+            $"Server qoldiqni {d} xonali saqlaydi — {n} gacha yaxlitlandi.");
     }
+
+    /// <summary>2026-12-23: отказ сервера «не более 2 цифр после запятой» в количестве акта.</summary>
+    internal static bool IsTwoDecimalsRefusal(Exception ex) =>
+        ex is ApiException { StatusCode: 400 } api
+        && ((api.Message + " " + (api.Payload?.ToString() ?? "")) is var text)
+        && (text.Contains("2 цифр", StringComparison.OrdinalIgnoreCase) || text.Contains("2 decimal", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("decimal places", StringComparison.OrdinalIgnoreCase));
 
     public async Task<string?> CreateSessionAsync(
         string note, IReadOnlyList<InventorySessionItem> items, CancellationToken ct = default)
     {
-        var body = new
+        var decimals = _decimals;
+        JsonElement response;
+        try
         {
-            note = note ?? "",
-            items = items.Select(i => new
-            {
-                product_id = i.ProductId,
-                // 2026-09-12: было "0.###" (до 3 знаков) — сервер отвечал "Убедитесь, что вы
-                // ввели не более 2 цифры после запятой" и вся ревизия падала, стоило только
-                // взвешенному товару дать вес с 3 знаками (например 0.711 кг).
-                // 2026-10-31: вернули "0.##" — формат "0.###" (1.17.70) мог ронять списание/ревизию, пока сервер не подтвердил 3 знака.
-                quantity_fact = i.QuantityFact.ToString("0.##", CultureInfo.InvariantCulture),
-            }).ToList(),
-        };
-
-        var response = await _client
-            .RequestAsync(HttpMethod.Post, "api/main/inventory/sessions/", body, null, ct)
-            .ConfigureAwait(false);
+            response = await PostSessionAsync(note, items, decimals, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (decimals > 2 && IsTwoDecimalsRefusal(ex) && items.Any(i => Math.Abs(i.QuantityFact - Math.Round(i.QuantityFact, 2)) > 0.00005))
+        {
+            // 2026-12-23: сервер не принял 3 знака — акт не создан (400), повторяем с 2 знаками; дальше в этом запуске — сразу 2.
+            PosLogger.Log("Акт остатка: сервер не принял 3 знака количества (400) — повтор с 2 знаками; до перезапуска касса шлёт 2 знака.", "WARNING");
+            _decimals = 2;
+            response = await PostSessionAsync(note, items, 2, ct).ConfigureAwait(false);
+        }
 
         if (response.ValueKind == JsonValueKind.Object &&
             response.TryGetProperty("id", out var idEl) &&
@@ -55,6 +67,24 @@ public sealed class InventoryApiService : IInventoryApiService
             return idEl.GetString();
 
         return null;
+    }
+
+    private Task<JsonElement> PostSessionAsync(string note, IReadOnlyList<InventorySessionItem> items, int decimals, CancellationToken ct)
+    {
+        var format = decimals >= 3 ? "0.###" : "0.##";
+        var body = new
+        {
+            note = note ?? "",
+            items = items.Select(i => new
+            {
+                product_id = i.ProductId,
+                // 2026-09-12: было "0.###" — сервер отвечал «не более 2 цифр после запятой»; 2026-10-31: "0.##".
+                // 2026-12-23 (аудит №3 кассы, Б-5): снова "0.###" (3 знака, как остаток на сервере); отказ 400 — повтор с "0.##" (CreateSessionAsync).
+                quantity_fact = Math.Round(i.QuantityFact, decimals, MidpointRounding.AwayFromZero).ToString(format, CultureInfo.InvariantCulture),
+            }).ToList(),
+        };
+
+        return _client.RequestAsync(HttpMethod.Post, "api/main/inventory/sessions/", body, null, ct);
     }
 
     public Task ApplySessionAsync(string sessionId, bool allowNegative, CancellationToken ct = default)

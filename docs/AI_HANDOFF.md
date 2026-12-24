@@ -131,6 +131,7 @@ dotnet publish NurMarketKassa.Avalonia/NurMarketKassa.Avalonia.csproj -c Release
 ### 4.3. Выпуск на GitHub
 
 1. Поднять `<Version>`, обновить `AppChangelog.cs` (`Latest`, `LatestKy`, `LatestEn`, `LatestTr`, `LatestUz`), написать `NurMarketKassa.Avalonia/release-notes-X.Y.Z.md`.
+1а. (24.12.2026, аудит кассы №10, М1/М2) **Модули Маркетплейса — перед каждым выпуском:** (а) `ModuleKeyTrust.BuiltInMinCatalogSeq` поднять до `seq` последнего подписанного запасного каталога (его печатает `tools/release/pack_module.py`), отозванные ключи — в `ModuleKeyTrust.BuiltInRevokedKeyIds`; (б) пока `ModuleSigningKeys.AcceptLegacyManifest = true` — проверить, переподписан ли образец `meat_counter.content` с префиксом назначения; в первом выпуске после 31.01.2027 (`LegacyManifestSunsetUtc`) флаг выключить (`false`). Файлы: `NurMarketKassa.Infrastructure/Services/Modules/Packages/ModuleKeyTrust.cs`, `ModuleSigningKeys.cs`.
 2. Собрать `dev-out`, поставить локально, регресс (раздел 5).
 3. Коммит в `main`.
 4. Упаковать:

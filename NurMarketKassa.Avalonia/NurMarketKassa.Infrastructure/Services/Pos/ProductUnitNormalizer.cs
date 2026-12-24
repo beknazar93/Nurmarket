@@ -142,6 +142,16 @@ public static class ProductUnitNormalizer
                && price >= 0;
     }
 
+    /// <summary>2026-12-23 (аудит №6): подпись остатка заново на текущем языке — та же ветка, что в <see cref="TryPrepareCatalogTile"/> (подготовленная плитка).
+    /// Раньше «10 шт.» оставалось русским после смены языка до следующей загрузки каталога («даана» на ky).</summary>
+    public static void RelabelStock(CatalogProductTileVm vm)
+    {
+        if (vm.IsUnitInvalid && !string.IsNullOrEmpty(vm.Unit))
+            ApplyStockWithRawUnit(vm, vm.Unit!, vm.MustWeigh);
+        else
+            vm.StockInfo = StockSyncService.FormatStockInfo(vm.Quantity, vm.MustWeigh, vm.Unit, vm.PieceOption);
+    }
+
     private static void ApplyStockWithRawUnit(CatalogProductTileVm vm, string unitDisplay, bool isWeightTab)
     {
         var qtyCulture = CultureInfo.GetCultureInfo("ru-RU");
@@ -150,7 +160,15 @@ public static class ProductUnitNormalizer
             ? shown.ToString("0.###", qtyCulture) // 2026-10-31: весовой остаток без потери до 3 знаков (было F2 → 12,345 показывалось «12,35»)
             : QuantityRules.ForUnit(unitDisplay) != null
                 ? shown.ToString("0.###", qtyCulture) // 2026-10-26 (ХМ2): остаток м/м²/л «Хозтоваров» не до целого
-                : shown.ToString("F0", qtyCulture);
+                // 2026-12-21 (баг «5.75 шт»): было F0 — дробный остаток (5,75 упаковки) округлялся до «6» и завышал остаток на экране; теперь без округления (только подпись, Quantity не меняется)
+                : shown.ToString("0.###", qtyCulture);
+        // 2026-12-21: товар «поштучно из упаковки» с нестандартной единицей («комплект») — тоже «5 уп. + 3 шт»
+        if (!isWeightTab && PackStockText.TryFormat(shown, vm.PieceOption, qtyCulture) is { } packText)
+        {
+            vm.StockInfo = StockLabel.Wrap(vm.Quantity, packText, vm.PieceOption); // 2026-12-22 (В-1): хвост округления пачки — не «Минус −0 шт»
+            vm.IsLowStock = CatalogProductTileVm.IsLow(vm.Quantity, vm.MinQuantity);
+            return;
+        }
         vm.StockInfo = StockLabel.Wrap(vm.Quantity, $"{qtyStr} {UnitCatalog.Display(unitDisplay)}"); // 2026-11-01 (Д-5): единица на языке интерфейса (шт/кг/л/м/уп), «своя» — как есть
         vm.IsLowStock = CatalogProductTileVm.IsLow(vm.Quantity, vm.MinQuantity); // 2026-11-06 (В12, Б-8)
     }

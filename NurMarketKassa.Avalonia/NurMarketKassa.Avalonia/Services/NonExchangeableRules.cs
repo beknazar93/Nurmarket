@@ -70,7 +70,7 @@ public static class NonExchangeableRules
     {
         if (!MarketSpheres.IsClothing || string.IsNullOrWhiteSpace(productId))
             return null;
-        var category = CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, productId, StringComparison.OrdinalIgnoreCase))?.Category?.Trim();
+        var category = CatalogCacheService.FindProductById(productId) /* 2026-12-22 (аудит В-6): индекс по id */?.Category?.Trim();
         return !string.IsNullOrEmpty(category) && SelectedCategories().Contains(category) ? category : null;
     }
 }

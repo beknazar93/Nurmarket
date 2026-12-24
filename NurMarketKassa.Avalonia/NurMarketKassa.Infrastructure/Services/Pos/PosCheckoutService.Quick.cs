@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
@@ -52,6 +52,47 @@ public sealed partial class PosCheckoutService
     /// <summary>2026-12-19: сервер отказал по выбранной туше (carcass_not_found / carcass_conflict) на первую отправку ключа — касса ушла на старый путь без carcass_id (FIFO).
     /// Текст-тост для кассира; кладётся в результат оплаты (<see cref="PosCheckoutResult.ServerWarningNote"/>) в FinishOnlineCheckoutAsync. Сбрасывается в начале каждой оплаты.</summary>
     private string? _quickCarcassFallbackNote;
+
+    /// <summary>2026-12-23 (аудит №6, Н-1): чек (жетон или корзина), по которому сервер уже отказал по туше. Повтор этого же чека (в том числе «в минус по PIN») собирается
+    /// без carcass_id и идёт быстрым путём с FIFO; раньше carcass_id снова брался из строки, повтор снова уходил старым путём, и PIN владельца оказывался напрасным.</summary>
+    private string? _quickNoCarcassCheck;
+
+    private string CurrentCheckKey => !string.IsNullOrEmpty(_checkoutToken) ? _checkoutToken : _cart.CartId ?? "";
+
+    private bool CarcassAllowedForThisCheck =>
+        _quickNoCarcassCheck is null || !string.Equals(_quickNoCarcassCheck, CurrentCheckKey, StringComparison.Ordinal);
+
+    /// <summary>2026-12-23 (аудит №6, Н-1): уйдёт ли повтор этого чека с allow_negative_stock быстрым путём (флаг понимает только он). Нет — PIN спрашивать незачем,
+    /// кассиру сразу текст «что убрать». Проверки — как в начале <see cref="TryQuickCheckoutAsync"/>: настройка, смена с серверным id, тело собирается, итог тела = итог окна.</summary>
+    internal bool QuickRetryCanSellIntoMinus(PosCheckoutRequest request)
+    {
+        try
+        {
+            if (!UserPreferences.Instance.QuickCheckoutEnabled || OfflineModeHelper.SellLocally || _salesApi is not IPosQuickCheckoutApi
+                || !_cart.HasCart || _cart.LineCount == 0)
+                return false;
+            var shiftId = PosApp.ActiveShiftId;
+            if (!Guid.TryParse(shiftId, out _))
+                return false;
+            var body = QuickCheckoutBody.TryBuild(_cart.GetRawText(), request.PaymentMethod, request.CashReceived, request.NonCashReceived, request.ClientId, shiftId,
+                request.ConsultantId, request.ConsultantCommissionEnabled, request.ConsultantCommissionPercent, request.PrintReceipt, out var unsupported,
+                request.ClientObjectId, request.OverrideCreditLimit, allowNegativeStock: true, allowCarcass: CarcassAllowedForThisCheck);
+            if (body is null)
+            {
+                PosLogger.Log($"PAY: повтор «в минус» быстрым путём невозможен ({unsupported}) — PIN не спрашиваем.", "PAYMENT");
+                return false;
+            }
+            if (body.ContainsKey(QuickCheckoutBody.PromoCodeField))
+                return true; // итог с купоном сверяет сам быстрый путь
+            var total = CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
+            return Math.Abs(QuickCheckoutBody.ComputeTotal(body) - (request.ExpectedTotal ?? total)) <= TotalTolerance;
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log("PAY: проверка повтора «в минус» не удалась — оставляем PIN: " + ex.Message, "WARNING");
+            return true;
+        }
+    }
 
     /// <summary>2026-10-29: жетон чека, для которого выдан ключ. Другой чек с тем же составом (следующий покупатель «в долг») получает новый ключ,
     /// иначе сервер вернул бы ему продажу прошлого покупателя как повтор.</summary>
@@ -121,12 +162,20 @@ public sealed partial class PosCheckoutService
             request.PrintReceipt,
             out var unsupported,
             request.ClientObjectId,
-            request.OverrideCreditLimit);
+            request.OverrideCreditLimit,
+            allowNegativeStock: request.AllowNegativeStock, // 2026-12-23: «Продать по PIN владельца» после insufficient_stock
+            allowCarcass: CarcassAllowedForThisCheck); // 2026-12-23 (аудит №6, Н-1): после отказа по туше этот чек — без carcass_id
         if (body == null)
         {
             PosLogger.Log($"PAY quick: не подходит ({unsupported}) — старый путь.", "PAYMENT");
             return null;
         }
+
+        // 2026-12-23 (аудит №3 кассы, п. 5): продажа в минус выключена, а не хватает лишь хвоста округления пачки — allow_negative_stock только если свежий серверный остаток
+        // ВСЕХ товаров чека это подтверждает (иначе флаг на весь чек пропустил бы в минус соседний товар с устаревшим местным остатком). В ключ повтора поле не входит.
+        if (CheckoutRetryPolicy.ShouldCheckPackTail(request.AllowNegativeStock, body) // 2026-12-24 (аудит кассы №11, п. 5): условие — в CheckoutRetryPolicy
+            && await NegativeStockPolicy.PackTailShortageVerifiedAsync(body, cancellationToken).ConfigureAwait(false))
+            body[NegativeStockPolicy.BodyField] = true;
 
         var total = CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
 
@@ -207,7 +256,7 @@ public sealed partial class PosCheckoutService
         // 2026-12-03 (владелец: «верни отправку чеков как было! сразу падает на офлайн! делай отправку фоново, чтобы оплата проходила моментально»): чек оформляется локально
         // СРАЗУ — атомарная запись в очередь с ключом = Idempotency-Key, остатки/смена/долг учитываются как у чека в очереди; отправка начинается немедленно в фоне
         // (SyncService.SendInBackground) тем же ключом, повторы с паузами; «офлайн» не объявляется. Где без сервера нельзя — прежний путь с ожиданием (см. BackgroundBlocker).
-        if (request.BackgroundSend && BackgroundBlocker(request, cartJson, total, key) is null)
+        if (request.BackgroundSend && BackgroundBlocker(request, cartJson, total, key, body) is null)
         {
             PosLogger.Log($"PAY background: чек оформлен локально, отправка в фоне, ключ {key}, method={request.PaymentMethod}, total={total:0.00}.", "PAYMENT");
             DisarmServerWait();
@@ -222,7 +271,7 @@ public sealed partial class PosCheckoutService
             return bg;
         }
         else if (request.BackgroundSend)
-            PosLogger.Log($"PAY background: не применим ({BackgroundBlocker(request, cartJson, total, key)}) — ждём сервер прежним путём.", "PAYMENT");
+            PosLogger.Log($"PAY background: не применим ({BackgroundBlocker(request, cartJson, total, key, body)}) — ждём сервер прежним путём.", "PAYMENT");
 
         // 2026-10-29 (приёмка 1.17.65, В-1): ключ и тело — на диск ДО отправки (атомарно, с fsync) для ВСЕХ способов оплаты. Раньше запись была только при
         // неясном исходе: сбой процесса через 150 мс после «Оплатить» не оставлял следов, и повторное «Оплатить» уходило с новым ключом — вторая продажа.
@@ -319,6 +368,7 @@ public sealed partial class PosCheckoutService
                 }
 
                 _quickCarcassFallbackNote = ServerCarcasses.FallbackToast();
+                _quickNoCarcassCheck = CurrentCheckKey; // 2026-12-23 (аудит №6, Н-1): повтор этого чека — без carcass_id
                 PosLogger.Log($"PAY quick: сервер отказал по туше ({ex.StatusCode}) — продажи нет, старый путь без carcass_id (по FIFO), кассиру тост. {DescribeQuickError(ex)}", "PAYMENT");
                 return null;
             }
@@ -330,6 +380,30 @@ public sealed partial class PosCheckoutService
                 ClearInFlight(key);
                 PosLogger.Log($"PAY quick: сервер отказал — продажа ниже закупки без права can_sell_below_cost ({ex.StatusCode}). {DescribeQuickError(ex)}", "WARNING");
                 return PosCheckoutResult.Failed(BelowCostGuard.ServerDeniedText(ex, cartJson));
+            }
+            // 2026-12-23 (решение владельца): 400 insufficient_stock на ПЕРВУЮ отправку ключа — продажа НЕ создана (проведённая вернулась бы 200-повтором). Раньше уходили на старый путь,
+            // который без allow_negative_stock получал тот же отказ, и кассир видел только текст. Теперь — понятный отказ с признаком: окно кассы предложит «Продать по PIN владельца»
+            // и повторит оплату с allow_negative_stock: true ТЕМ ЖЕ ключом (ответ бэкенда #0019a: отказ ключ не занимает, allow_negative_stock в отпечаток ключа не входит).
+            // Повтор после неясного исхода (keyMaybeSentBefore / attempt > 1) сюда не попадает — там сначала журнал ключей (ниже).
+            // 2026-12-23 (аудит №5 кассы, п. 5): в том же отказе есть запрет просрочки (expired_batch) или резерва (reserved_stock) — allow_negative_stock снял бы и их,
+            // поэтому PIN не предлагаем: честный список товаров с причинами, продажа не проведена.
+            catch (ApiException ex) when (priceRefusalIsFinal && ServerErrorCodes.IsMixedStockRefusal(ex))
+            {
+                ForgetQuickKey();
+                ClearInFlight(key);
+                PosLogger.Log($"PAY quick: сервер отказал — нехватка вместе с запретом просрочки/резерва ({string.Join(", ", ServerErrorCodes.AllCodes(ex))}), PIN «в минус» не предлагается. {DescribeQuickError(ex)}", "WARNING");
+                return PosCheckoutResult.Failed(ServerErrorCodes.MixedStockRefusalText(ex));
+            }
+            catch (ApiException ex) when (priceRefusalIsFinal && !request.AllowNegativeStock && ServerErrorCodes.Is(ex, ServerErrorCodes.InsufficientStock))
+            {
+                // 2026-12-23 (ответ бэкенда #0019a): отказ insufficient_stock ключ НЕ занимает — повтор после подтверждения уходит ПРЕЖНИМ Idempotency-Key (allow_negative_stock
+                // в отпечаток ключа не входит). Ключ остаётся, но «мог уйти» снимается: повтор — снова первая отправка, отказы на него однозначны.
+                _quickKeyMaybeSent = null;
+                ClearInFlight(key);
+                var note = ServerErrorCodes.InsufficientStockJournal(ex);
+                PosLogger.Log($"PAY quick: сервер отказал — не хватает товара (400 insufficient_stock), продажа не проведена. Нехватка: {(string.IsNullOrEmpty(note) ? "список не пришёл" : note)}. {DescribeQuickError(ex)}", "PAYMENT");
+                // 2026-12-23 (аудит №5 кассы, У-1): текст для окна PIN — без совета «включите в настройках» (кассиру он бесполезен), на языке кассы.
+                return PosCheckoutResult.InsufficientStockFailure(ServerErrorCodes.InsufficientStockText(ex, settingsHint: false) ?? PaymentErrorMessages.ForCashier(ex), note);
             }
             catch (ApiException ex) when (ServerErrorCodes.IsHardwareError(ex))
             {
@@ -427,8 +501,23 @@ public sealed partial class PosCheckoutService
                     PosLogger.Log($"PAY quick: {ex.StatusCode} (попытка {attempt}), повтор тем же ключом.", "WARNING");
                 }
             }
+            // 2026-12-23 (аудит №5 кассы, п. 4, Б-2): insufficient_stock на ПОВТОР уже отправленного ключа — отказу самому по себе не верим (первая отправка могла пройти),
+            // но и в очередь сразу не ставим: досылка с offline: true увела бы остаток в минус без PIN. Сначала журнал ключей сервера: продажи с этим ключом нет
+            // (ключа нет / прошлая попытка не удалась / сохранён отказ) — исход известен, кассе отказ с признаком → окно PIN владельца. Журнал молчит или продажа есть — как раньше (ниже).
             catch (ApiException ex) when (keyMaybeSentBefore || attempt > 1)
             {
+                // 2026-12-23 (аудит №5 кассы, п. 4, Б-2): insufficient_stock на ПОВТОР уже отправленного ключа — отказу самому по себе не верим (первая отправка могла пройти),
+                // но и в очередь сразу не ставим: досылка с offline: true увела бы остаток в минус без PIN. Сначала журнал ключей сервера: продажи с этим ключом нет
+                // (ключа нет / прошлая попытка не удалась / сохранён отказ) — исход известен, кассе отказ с признаком → окно PIN владельца. Журнал молчит или продажа есть — как раньше.
+                if (!request.AllowNegativeStock && ServerErrorCodes.Is(ex, ServerErrorCodes.InsufficientStock) && !ServerErrorCodes.IsMixedStockRefusal(ex)
+                    && await NoSaleByKeyAsync(quickApi, key, cancellationToken).ConfigureAwait(false))
+                {
+                    _quickKeyMaybeSent = null;
+                    ClearInFlight(key);
+                    var shortNote = ServerErrorCodes.InsufficientStockJournal(ex);
+                    PosLogger.Log($"PAY quick: insufficient_stock на повтор ключа {key}, журнал ключей: продажи нет — окно PIN владельца, не очередь. Нехватка: {(string.IsNullOrEmpty(shortNote) ? "список не пришёл" : shortNote)}.", "PAYMENT");
+                    return PosCheckoutResult.InsufficientStockFailure(ServerErrorCodes.InsufficientStockText(ex, settingsHint: false) ?? PaymentErrorMessages.ForCashier(ex), shortNote);
+                }
                 // 2026-10-29 (аварийный аудит, п. 3): ключ с этим телом уже мог дойти до сервера (прошлый таймаут/обрыв). Отказ 4xx на повтор не
                 // доказывает «ничего не создано»: сервер мог проверить остаток/смену раньше ключа, уже после проведённой продажи. Старый путь
                 // без ключа создал бы вторую — поэтому как при таймауте: очередь с тем же ключом или запись «неясная оплата».
@@ -575,8 +664,26 @@ public sealed partial class PosCheckoutService
                 : Tr.T("Таймаут оплаты или потеря сети.", "Төлөмдү күтүү убактысы бүттү же тармак үзүлдү.",
                 "Payment timed out or the connection was lost.", "Ödeme zaman aşımına uğradı veya ağ bağlantısı koptu.",
                 "To'lov vaqti tugadi yoki tarmoq uzildi.");
+            // 2026-12-23 (аудит №4 кассы, п. 2): связи нет — чек уйдёт из очереди с offline: true, сервер остаток не проверит. При выключенной «Продавать без остатка»
+            // (и без согласия владельца на этот чек) сверяем с остатком кассы ДО постановки в очередь: не хватает — запись в журнал и заметное предупреждение кассиру.
+            var offlineShortage = !NegativeStockPolicy.Enabled && !request.AllowNegativeStock ? NegativeStockPolicy.LocalShortage(body) : [];
             var offline = await CompleteOfflineCheckoutAsync(request, cartJson, total, reason, entryId: key, quickAttempted: true)
                 .ConfigureAwait(false);
+            if (offline.SavedOffline && offlineShortage.Count > 0)
+            {
+                var shortList = string.Join(", ", offlineShortage);
+                PosLogger.Log($"PAY quick: связи нет, чек {key} поставлен в очередь без проверки остатка сервером; по остатку кассы не хватает: {shortList}. «Продавать без остатка» выключена — проверить склад.", "WARNING");
+                // 2026-12-24 (аудит №10, У2): на плашке — одна короткая строка (на 1024×600 было 2–3 строки); первые 2 товара и «ещё N», полный список и пояснение — в журнале
+                var shown = string.Join(", ", offlineShortage.Take(2));
+                var more = offlineShortage.Count - 2;
+                var tail = more > 0 ? Tr.T($" и ещё {more}", $" жана дагы {more}", $" and {more} more", $" ve {more} tane daha", $" va yana {more}") : "";
+                var shortNote = Tr.T($"Без связи, остаток не проверен: не хватает {shown}{tail}.",
+                    $"Байланышсыз, калдык текшерилген жок: жетишпейт {shown}{tail}.",
+                    $"Offline, stock not checked: short {shown}{tail}.",
+                    $"Bağlantısız, stok kontrol edilmedi: eksik {shown}{tail}.",
+                    $"Aloqasiz, qoldiq tekshirilmadi: yetishmaydi {shown}{tail}.");
+                offline.ServerWarningNote = string.IsNullOrWhiteSpace(offline.ServerWarningNote) ? shortNote : offline.ServerWarningNote + "\n" + shortNote; // 2026-12-23 (аудит №7, дизайн п. 4): каждое предупреждение — своей строкой, а не одним абзацем
+            }
             // 2026-11-27: смешанная теперь встаёт в очередь с этим ключом; если записать её не вышло (дата ПК, база), а продажа с ключом МОГЛА пройти —
             // как раньше: ключ и тело на диск, повтор тем же ключом (второй продажи нет).
             // 2026-12-03: то же для «в долг» (офлайн-долг не записан — отказ по кэшу клиента, дата ПК, база): продажа с ключом МОГЛА пройти — ключ и тело на диск, повтор тем же ключом. Вопрос «подтвердить долг» остаётся вопросом.
@@ -651,7 +758,8 @@ public sealed partial class PosCheckoutService
                 serverTotal is { } st ? (double)st : total,
                 response,
                 null,
-                cancellationToken)
+                cancellationToken,
+                quickBody: replayed ? null : body) // 2026-12-21: ответ-повтор (replayed) относится к телу ПЕРВОГО запроса — его index/indexes с этим телом не сверяем
             .ConfigureAwait(false);
         finished.TotalMismatchWarning = mismatchWarning;
         if (priceMismatch.Count > 0)
@@ -665,18 +773,51 @@ public sealed partial class PosCheckoutService
                 finished.ServerWarningNote = ServerErrorCodes.LinesMergedToast();
             // 2026-12-19 (ответ Умара 18–19.12, «Учёт мяса по тушам»): на выбранной туше не хватило — строка целиком ушла по FIFO. Продажа проведена; ненавязчивая подсказка кассиру (тост) и журнал выше.
             if (CheckoutWarnings.CarcassFallbackNote(serverWarnings) is { } carcassNote)
-                finished.ServerWarningNote = string.IsNullOrWhiteSpace(finished.ServerWarningNote) ? carcassNote : finished.ServerWarningNote + " " + carcassNote;
+                finished.ServerWarningNote = string.IsNullOrWhiteSpace(finished.ServerWarningNote) ? carcassNote : finished.ServerWarningNote + "\n" + carcassNote; // 2026-12-23 (аудит №7, дизайн п. 4): каждое предупреждение — своей строкой, а не одним абзацем
+            // 2026-12-23 (выкатка сервера 24.12): below_cost вместо 400 price_below_cost — продажа проведена, только мягкая подсказка кассиру (без повтора и «нерешённых»)
+            if (CheckoutWarnings.BelowCostToast(serverWarnings) is { } belowCostNote)
+                finished.ServerWarningNote = string.IsNullOrWhiteSpace(finished.ServerWarningNote) ? belowCostNote : finished.ServerWarningNote + "\n" + belowCostNote; // 2026-12-23 (аудит №7, дизайн п. 4): каждое предупреждение — своей строкой, а не одним абзацем
         }
         return finished;
+    }
+
+    /// <summary>2026-12-23 (аудит №5 кассы, п. 4): журнал ключей сервера (GET idempotency/{ключ}/) говорит, что продажи с этим ключом НЕТ: ключа нет, прошлая попытка не удалась
+    /// или сохранён отказ. Сбой, старый сервер, «ещё выполняется», «проведена» — false (исход неизвестен, решает очередь тем же ключом). Не дольше 3 с.</summary>
+    private static async Task<bool> NoSaleByKeyAsync(IPosQuickCheckoutApi api, string key, CancellationToken ct)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            var record = await api.PosIdempotencyRecordAsync(key, cts.Token).ConfigureAwait(false);
+            if (record is null)
+                return false;
+            if (record.IsFailure)
+                return true;
+            return Api.IdempotencyJournal.Decide(record) is Api.IdempotencyVerdict.NotSent or Api.IdempotencyVerdict.FailedRetry;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+        {
+            PosLogger.Log($"PAY quick: журнал ключей не ответил ({ex.GetType().Name}) — исход повтора неизвестен.", "WARNING");
+            return false;
+        }
     }
 
     /// <summary>2026-12-03: почему этот чек НЕЛЬЗЯ оформить с отправкой в фоне (null — можно). Такие чеки идут прежним путём с ожиданием ответа сервера (до 2 с, потом очередь):
     /// eKassa (фискальный чек выдаёт сервер), автономный режим/авария (свой офлайн-путь), объект прораба и «сверх лимита» (досылка их не передаёт), ключ уже мог уйти на сервер,
     /// «в долг», который по кэшу клиентов нельзя провести без вопроса/отказа, смешанная с проблемой разбивки, неверная дата ПК.</summary>
-    private string? BackgroundBlocker(PosCheckoutRequest request, string cartJson, double total, string key)
+    private string? BackgroundBlocker(PosCheckoutRequest request, string cartJson, double total, string key, System.Text.Json.Nodes.JsonObject? body)
     {
         if (NurMarketKassa.Services.Fiscal.FiscalSettings.ServerFiscalizes)
             return "eKassa: фискальный чек выдаёт сервер";
+        // 2026-12-23 (аудит №4 кассы, п. 2, Б-2; решение владельца 23.12): «Продавать без остатка» ВЫКЛЮЧЕНА — в минус только по PIN владельца. Фоновая досылка уходит с offline: true,
+        // и сервер такой чек на остаток не проверяет (две кассы, последняя единица — вторая продавала её ещё раз без PIN). Поэтому при связи чек ждёт ответа сервера быстрым путём
+        // (как «в долг»): отказ insufficient_stock → окно PIN владельца. Без связи (срок ответа вышел, авария) — очередь, как раньше, с предупреждением кассиру о нехватке по остатку кассы.
+        // Включённая настройка — всё как было.
+        // 2026-12-23 (аудит №5 кассы, О-1): ждать сервер (до 5 с на каждом чеке) — только если местного остатка может не хватить. Свежий местный остаток покрывает все товары
+        // с запасом (не туша, не комплект, не весовой с неизвестным остатком) — чек уходит в фон как обычно (NegativeStockPolicy.WhyWaitForServerStock).
+        if (!NegativeStockPolicy.Enabled && NegativeStockPolicy.WhyWaitForServerStock(body) is { } stockWait)
+            return "«Продавать без остатка» выключена — остаток проверяет сервер до приёма денег (" + stockWait + ")";
         if (_autonomous.IsCurrentSessionAutonomous || ServerOutageMonitor.IsOutage || OfflineModeHelper.SellLocally)
             return "автономно/авария — офлайн-путь";
         if (request.DeferToQueue)
@@ -689,6 +830,8 @@ public sealed partial class PosCheckoutService
             return "поштучно из пачки — ответ сервера нужен до приёма денег";
         if (!string.IsNullOrWhiteSpace(request.ClientObjectId) || request.OverrideCreditLimit)
             return "объект прораба / сверх лимита — только онлайн";
+        if (request.AllowNegativeStock)
+            return "продажа в минус по подтверждению владельца — только онлайн"; // 2026-12-23: ответ сервера нужен сразу (повтор после insufficient_stock)
         if (string.Equals(_quickKeyMaybeSent, key, StringComparison.Ordinal))
             return "ключ уже мог уйти на сервер";
         if (!IsQueueablePayment(request.PaymentMethod) && CheckOfflineDebt(request, total, out _, out _) is { } debtGate)
@@ -726,7 +869,7 @@ public sealed partial class PosCheckoutService
         return QuickCheckoutBody.TryBuild(
                 _cart.GetRawText(), request.PaymentMethod, request.CashReceived, request.NonCashReceived, request.ClientId, shiftId,
                 request.ConsultantId, request.ConsultantCommissionEnabled, request.ConsultantCommissionPercent, request.PrintReceipt, out _,
-                request.ClientObjectId, request.OverrideCreditLimit)
+                request.ClientObjectId, request.OverrideCreditLimit, allowNegativeStock: request.AllowNegativeStock)
             ?.ToJsonString();
     }
 

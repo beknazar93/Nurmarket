@@ -11,6 +11,8 @@ using NurMarketKassa.Services.Hardware;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
+// 2026-12-24 (аудит кассы №9, Д-1/А-1): размеры шрифтов окна — токены шкалы темы (ThemedText / ThemedText.Font), а не числа: в сенсорном виде и при масштабе растут вместе с кассой.
+
 /// <summary>
 /// 2026-11-12 (ХМ6, ТЗ хозмаг 4.1 п. 2): окно «Количество / длина / площадь» для товара с дробной единицей («Хозтовары», дробное количество
 /// включено): поле с единицей, кнопки шагов (м — 0,5…100; м² — 1…20; л — 0,5…10), «Д × Ш» для м² (результат вверх до шага), сумма строки,
@@ -27,7 +29,7 @@ internal sealed class QuantityPadDialog : Window
     private readonly TextBox _length = new() { Classes = { "digits" } };
     private readonly TextBox _width = new() { Classes = { "digits" } };
     private readonly TextBlock _total = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold };
-    private readonly TextBlock _error = new() { FontSize = 13.5, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _error = new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _ok;
     private bool _suspend;
 
@@ -48,7 +50,7 @@ internal sealed class QuantityPadDialog : Window
         var root = new StackPanel { Spacing = 12 };
 
         // — поле количества с единицей —
-        _qty.FontSize = 28;
+        ThemedText.Font(_qty, "NurFontTotalCompact");
         _qty.FontWeight = FontWeight.Bold;
         _qty.MaxLength = 10;
         _qty.Text = "";
@@ -56,7 +58,7 @@ internal sealed class QuantityPadDialog : Window
         SectionCards.Field(_qty);
         AutomationProperties.SetName(_qty, title);
         _qty.TextChanged += (_, _) => OnChanged();
-        var unitLabel = new TextBlock { Text = _unitText, FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        var unitLabel = new ThemedText("NurFontTitle") { Text = _unitText, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         Use(unitLabel, TextBlock.ForegroundProperty, "BrushTextSoft");
         var qtyRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         qtyRow.Children.Add(_qty);
@@ -76,8 +78,8 @@ internal sealed class QuantityPadDialog : Window
         // — «Д × Ш» только для м² —
         if (rule.UnitCode == "m2")
         {
-            _length.FontSize = 18;
-            _width.FontSize = 18;
+            ThemedText.Font(_length, "NurFontAmount");
+            ThemedText.Font(_width, "NurFontAmount");
             _length.MaxLength = 8;
             _width.MaxLength = 8;
             SectionCards.Field(_length);
@@ -91,8 +93,8 @@ internal sealed class QuantityPadDialog : Window
             var w = Labeled(T("Ширина, м", "Туурасы, м", "Width, m", "Genişlik, m", "Kengligi, m"), _width);
             Grid.SetColumn(w, 2);
             dims.Children.Add(w);
-            var hint = new TextBlock { Text = T("Д × Ш: площадь округляется вверх до шага.", "У × Т: аянт кадамга чейин жогору тегеректелет.", "L × W: the area is rounded up to the step.",
-                "U × G: alan adıma kadar yukarı yuvarlanır.", "U × K: maydon qadamgacha yuqoriga yaxlitlanadi."), FontSize = 12 };
+            var hint = new ThemedText("NurFontMicro") { Text = T("Д × Ш: площадь округляется вверх до шага.", "У × Т: аянт кадамга чейин жогору тегеректелет.", "L × W: the area is rounded up to the step.",
+                "U × G: alan adıma kadar yukarı yuvarlanır.", "U × K: maydon qadamgacha yuqoriga yaxlitlanadi.") };
             Use(hint, TextBlock.ForegroundProperty, "BrushTextSoft");
             root.Children.Add(dims);
             root.Children.Add(hint);
@@ -102,7 +104,7 @@ internal sealed class QuantityPadDialog : Window
         root.Children.Add(BuildKeypad());
 
         // — сумма строки —
-        var totalLabel = new TextBlock { Text = T("Сумма строки", "Саптын суммасы", "Line total", "Satır tutarı", "Qator summasi"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+        var totalLabel = new ThemedText("NurFontSmall") { Text = T("Сумма строки", "Саптын суммасы", "Line total", "Satır tutarı", "Qator summasi"), VerticalAlignment = VerticalAlignment.Center };
         Use(totalLabel, TextBlock.ForegroundProperty, "BrushTextSoft");
         var totalRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         totalRow.Children.Add(totalLabel);
@@ -129,7 +131,7 @@ internal sealed class QuantityPadDialog : Window
 
     private StackPanel Labeled(string label, TextBox box)
     {
-        var l = new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeight.SemiBold };
+        var l = new ThemedText("NurFontSmall") { Text = label, FontWeight = FontWeight.SemiBold };
         Use(l, TextBlock.ForegroundProperty, "BrushTextSoft");
         return new StackPanel { Spacing = 4, Children = { l, box } };
     }
@@ -139,9 +141,10 @@ internal sealed class QuantityPadDialog : Window
     {
         var b = new Button
         {
-            Content = text, MinWidth = minWidth, MinHeight = 56, Margin = new Thickness(0, 0, 8, 8), FontSize = 20,
+            Content = text, MinWidth = minWidth, MinHeight = 56, Margin = new Thickness(0, 0, 8, 8),
             Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Center,
         };
+        ThemedText.Font(b, "NurFontTitle"); // 2026-12-24 (аудит кассы №9, Д-1): кегль — токен темы (было 20)
         b.Classes.Add("modal-secondary");
         AutomationProperties.SetName(b, text);
         b.Click += (_, _) => action();

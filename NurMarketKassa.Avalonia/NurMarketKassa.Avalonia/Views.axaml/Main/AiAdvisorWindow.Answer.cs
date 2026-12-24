@@ -510,14 +510,14 @@ public sealed partial class AiAdvisorWindow
         yield return Tile("wc", T("Чеки", "Чектер", "Receipts", "Fişler", "Cheklar"), w.Current.Checks.ToString("0", System.Globalization.CultureInfo.InvariantCulture), w.ChecksDeltaPercent,
             w.Previous.Checks.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
         yield return Tile("wa", T("Средний чек", "Орточо чек", "Average receipt", "Ortalama fiş", "O'rtacha chek"), OwnerPeriodStats.Money(w.Current.AvgCheck),
-            w.Previous.AvgCheck > 0.005 ? (w.Current.AvgCheck - w.Previous.AvgCheck) / w.Previous.AvgCheck * 100 : null, OwnerPeriodStats.Money(w.Previous.AvgCheck));
+            w.Previous.AvgCheck > 0.005m ? (double)((w.Current.AvgCheck - w.Previous.AvgCheck) / w.Previous.AvgCheck * 100) : null, OwnerPeriodStats.Money(w.Previous.AvgCheck)); // 2026-12-24: decimal
     }
 
     private static Control? BuildAnswerTiles(HashSet<Topic> topics, AiAccess access, string question)
     {
         var tiles = new List<OwnerMorningReport.Tile>();
         var stats = OwnerPeriodStats.Cached;
-        string Money(double v) => OwnerPeriodStats.Money(v);
+        string Money(decimal v) => OwnerPeriodStats.Money(v); // 2026-12-24 (аудит №9): деньги периода — decimal
         // 2026-12-04 (ИИ-советник, первая волна): вопрос про неделю — три плитки «неделя к неделе» (выручка, чеки, средний чек); цифры считает программа.
         var asked = question.ToLowerInvariant();
         if (topics.Contains(Topic.Revenue) && stats?.Compare("week_vs_prev") is { } week && new[] { "недел", "7 дн", "жума", "week", "hafta" }.Any(asked.Contains))
@@ -549,12 +549,12 @@ public sealed partial class AiAdvisorWindow
         {
             var total = exact.Sum(d => d.Total);
             var overdue = exact.SelectMany(d => d.Sales).Where(s => (DateTime.Today - s.At.Date).TotalDays > 30).Sum(s => s.Left);
-            tiles.Add(new OwnerMorningReport.Tile("d", T("Вам должны", "Сизге карыз", "You are owed", "Size borçlu", "Sizga qarz"), Money(total), Array.Empty<OwnerMorningReport.Delta>(),
+            tiles.Add(new OwnerMorningReport.Tile("d", T("Вам должны", "Сизге карыз", "You are owed", "Size borçlu", "Sizga qarz"), OwnerPeriodStats.Money(total), Array.Empty<OwnerMorningReport.Delta>(),
                 T($"клиентов {exact.Count(d => d.Total > 0.005)}, чеков {exact.Sum(d => d.Sales.Count)}", $"кардар {exact.Count(d => d.Total > 0.005)}, чек {exact.Sum(d => d.Sales.Count)}",
                     $"{exact.Count(d => d.Total > 0.005)} customers, {exact.Sum(d => d.Sales.Count)} receipts", $"{exact.Count(d => d.Total > 0.005)} müşteri, {exact.Sum(d => d.Sales.Count)} fiş",
                     $"{exact.Count(d => d.Total > 0.005)} mijoz, {exact.Sum(d => d.Sales.Count)} chek"), false, "debts"));
-            tiles.Add(new OwnerMorningReport.Tile("o", T("Просрочка > 30 дней", "30 күндөн ашык", "Overdue > 30 days", "30 günden fazla gecikme", "30 kundan ortiq"), Money(overdue),
-                Array.Empty<OwnerMorningReport.Delta>(), null, overdue > 0.005, "debts"));
+            tiles.Add(new OwnerMorningReport.Tile("o", T("Просрочка > 30 дней", "30 күндөн ашык", "Overdue > 30 days", "30 günden fazla gecikme", "30 kundan ortiq"), OwnerPeriodStats.Money(overdue),
+                Array.Empty<OwnerMorningReport.Delta>(), null, overdue > 0.005m, "debts")); // 2026-12-24 (аудит №10, п. 7): остаток долга — decimal
         }
         // Вопрос про конкретный товар («остаток Макфы») — плитки всего склада не нужны.
         if (topics.Contains(Topic.Warehouse) && access.Products && ProductActionPlan.Mentioned(question, 1).Count == 0)
@@ -567,7 +567,7 @@ public sealed partial class AiAdvisorWindow
                     $"{inStock.Count} / {all.Count}", Array.Empty<OwnerMorningReport.Delta>(),
                     T($"нет в наличии {all.Count - inStock.Count}", $"жок {all.Count - inStock.Count}", $"{all.Count - inStock.Count} out of stock", $"{all.Count - inStock.Count} stokta yok", $"{all.Count - inStock.Count} ta yo'q"), false, "warehouse"));
                 tiles.Add(new OwnerMorningReport.Tile("s2", T("Остаток по закупке", "Сатып алуу баасы боюнча калдык", "Stock at cost", "Alış fiyatıyla stok", "Xarid narxida qoldiq"),
-                    Money(inStock.Sum(t => t.Quantity * t.PurchasePrice)), Array.Empty<OwnerMorningReport.Delta>(), null, false, "warehouse"));
+                    OwnerPeriodStats.Money(inStock.Sum(t => NurMarketKassa.Services.OwnerJsonMoney.FromDouble(t.Quantity) * NurMarketKassa.Services.OwnerJsonMoney.FromDouble(t.PurchasePrice))), Array.Empty<OwnerMorningReport.Delta>(), null, false, "warehouse")); // 2026-12-24 (аудит №10, п. 7): склад по закупке — decimal
             }
         }
         if (tiles.Count == 0)

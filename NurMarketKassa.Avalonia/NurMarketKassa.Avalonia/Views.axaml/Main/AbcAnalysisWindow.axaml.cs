@@ -81,11 +81,11 @@ public partial class AbcAnalysisWindow : Window, IOwnerSection
     /// <summary>Разбор одного товара поверх раздела. Окно немодальное: владелец сравнивает
     /// несколько товаров подряд, и каждый раз закрывать разбор, чтобы вернуться к диаграмме,
     /// было бы лишней работой.</summary>
-    private void ShowProductAnalytics(string productName)
+    private void ShowProductAnalytics(string productName, string? productId)
     {
         try
         {
-            new ProductAnalyticsWindow(productName, _from, _to).Show(this);
+            new ProductAnalyticsWindow(productName, _from, _to, productId: productId).Show(this); // 2026-12-23 (аудит владельца №3, п. 8): разбор по id товара из ABC
         }
         catch (Exception ex)
         {
@@ -275,6 +275,10 @@ public partial class AbcAnalysisWindow : Window, IOwnerSection
             // компьютере, где эта компания ещё не продавала, история пуста, хотя на сервере
             // продажи есть — тогда один раз подтягиваем их оттуда и пересчитываем.
             AbcSection.Update(data);
+            // 2026-12-22 (повторный аудит 22.12): «данные на ЧЧ:мм» — когда построен отчёт
+            var at = DateTime.Now;
+            SyncPickers();
+            PeriodText.Text += Tr.T($" · данные на {at:HH:mm}", $" · маалымат {at:HH:mm} боюнча", $" · data as of {at:HH:mm}", $" · veriler {at:HH:mm} itibarıyla", $" · ma'lumotlar {at:HH:mm} holatiga");
         }
         catch (OperationCanceledException)
         {
@@ -342,8 +346,16 @@ public partial class AbcAnalysisWindow : Window, IOwnerSection
             }).ConfigureAwait(true);
             path = await ExportFileBridge.CompleteAsync(file, path); // 2026-11-05 (А3-05)
 
-            ShowError(Tr.T("Отчёт сохранён", "Отчёт сакталды", "Report saved", "Rapor kaydedildi", "Hisobot saqlandi") + $": {path}");
-            AvaloniaHost.Services.NoticeBanner.Apply(ErrorBox, ErrorText, success: true);
+            // 2026-12-23 (аудит владельца №3, п. 2): без сервера файл — по истории этой кассы; не писать «Отчёт сохранён», как будто он полный.
+            if (data.ServerFailed)
+                ShowError(Tr.T("Сохранён НЕПОЛНЫЙ отчёт: сервер не ответил, цифры — по истории этой кассы", "ТОЛУК ЭМЕС отчёт сакталды: сервер жооп берген жок, сандар — ушул касанын тарыхы боюнча",
+                    "An INCOMPLETE report was saved: the server did not respond, figures are from this register's history", "EKSİK rapor kaydedildi: sunucu yanıt vermedi, rakamlar bu kasanın geçmişinden",
+                    "TO'LIQ EMAS hisobot saqlandi: server javob bermadi, raqamlar shu kassa tarixidan") + $": {path}");
+            else
+            {
+                ShowError(Tr.T("Отчёт сохранён", "Отчёт сакталды", "Report saved", "Rapor kaydedildi", "Hisobot saqlandi") + $": {path}");
+                AvaloniaHost.Services.NoticeBanner.Apply(ErrorBox, ErrorText, success: true);
+            }
         }
         catch (Exception ex)
         {

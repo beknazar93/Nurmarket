@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -32,6 +32,8 @@ public sealed partial class MeatCounterWindow
     private MeatBestSort _sort = MeatBestSort.Revenue;
     private string? _selectedCarcass;
     private CancellationTokenSource? _loadCts;
+    private Button? _export;
+    private readonly Panel _failureHost = new StackPanel();
 
     // схема туши
     private readonly CarcassSchemeControl _scheme = new();
@@ -69,8 +71,17 @@ public sealed partial class MeatCounterWindow
         _customRow.Children.Add(show);
         _customRow.Margin = new Thickness(0, 0, 0, 8);
         period.Children.Add(_customRow);
+        // 2026-12-22 (аудит 22.12, п. 7): выгрузка в Excel — как в других отчётах владельца
+        _export = ActionButton(Tr.T("Выгрузить в Excel", "Excel'ге жүктөө", "Export to Excel", "Excel'e aktar", "Excel'ga yuklash"), false);
+        _export.Name = "MeatReportExport";
+        _export.Margin = new Thickness(0, 0, 8, 8);
+        _export.IsEnabled = false;
+        _export.Click += async (_, _) => await ExportMeatTableAsync(BuildMeatExportTables()).ConfigureAwait(true);
+        period.Children.Add(_export);
         page.Children.Add(period);
         page.Children.Add(Soft(_status));
+        _failureHost.IsVisible = false;
+        page.Children.Add(_failureHost);
 
         // плашка «категории не выбраны»
         var bannerBox = new StackPanel { Spacing = 8 };
@@ -97,6 +108,7 @@ public sealed partial class MeatCounterWindow
         page.Children.Add(Card(Tr.T("Что продаётся лучше", "Эмне жакшы сатылат", "What sells best", "En çok ne satılıyor", "Nima yaxshi sotiladi"), _bestHost));
 
         var carcassBox = new StackPanel { Spacing = 10 };
+        carcassBox.Children.Add(BuildCreateCarcass()); // 2026-12-21: «＋ Новая туша» (кнопка видна при праве и включённом модуле)
         carcassBox.Children.Add(_carcassHost);
         carcassBox.Children.Add(_schemeHost);
         // 2026-12-20: цифры туши сервер считает за всё время туши (по датам не режет), а открытые туши прошлых месяцев тоже в списке — поэтому блок подписан честно, а не «за период».
@@ -132,6 +144,24 @@ public sealed partial class MeatCounterWindow
             await LoadAsync().ConfigureAwait(true);
     }
 
+    /// <summary>2026-12-23 (аудит владельца №3, удобство): F5 и ⟳ над разделом — перечитать отчёт (и «По тушам», если она уже открывалась).</summary>
+    public void ReloadNow()
+    {
+        OwnerProductSales.InvalidateCache(); // 2026-12-23 (аудит владельца №4, п. 9): F5 — свежие продажи с сервера, а не кэш на 10 минут под новым временем
+        LoadAsync().FireAndForget("MEAT_REPORT_RELOAD"); // 2026-12-23: сбой — в журнал (храповик «выстрелил и забыл»)
+        if (_cLoadedOnce)
+        {
+            MeatCarcassSource.InvalidateDetails(); // 2026-12-23 (аудит владельца №4, п. 9): и детали туш — заново
+            LoadCarcassReportAsync().FireAndForget("MEAT_CARCASS_RELOAD");
+        }
+    }
+
+    /// <summary>2026-12-23: когда отчёт загружен (подпись «данные на ЧЧ:мм»).</summary>
+    private DateTime? _loadedAt;
+
+    /// <summary>2026-12-22 (аудит 22.12): для снимков — загрузить вкладку «Отчёт» без кнопок.</summary>
+    public Task LoadReportForTestsAsync() => LoadAsync();
+
     /// <summary>Загрузка отчёта за выбранный период; новая загрузка отменяет прежнюю. Ошибки — в журнал, на экране понятный текст.</summary>
     private async Task LoadAsync()
     {
@@ -149,19 +179,38 @@ public sealed partial class MeatCounterWindow
                 return;
             _input = input;
             _range = (from, to);
+            _loadedAt = DateTime.Now;
             Recalculate();
             RefreshCategoryChoices();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
             if (ReferenceEquals(cts, _loadCts) && !_closing.IsCancellationRequested)
-                _status.Text = Tr.T("Загрузка прервана — повторите позже.", "Жүктөө үзгүлтүккө учурады — кийинчерээк кайталаңыз.", "Loading was interrupted — try again later.", "Yükleme kesildi — daha sonra tekrar deneyin.", "Yuklash to'xtatildi — keyinroq qayta urinib ko'ring.");
+                ShowReportFailure(ex);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PosLogger.Log($"«Мясной отдел»: отчёт не загрузился: {ex.Message}", "WARNING");
-            _status.Text = Tr.T("Не удалось загрузить отчёт. Подробности — в журнале.", "Отчётту жүктөө мүмкүн болгон жок. Чоо-жайы — журналда.", "Could not load the report. See the log for details.", "Rapor yüklenemedi. Ayrıntılar günlükte.", "Hisobotni yuklab bo'lmadi. Tafsilotlar — jurnalda.");
+            if (ReferenceEquals(cts, _loadCts))
+                ShowReportFailure(ex);
         }
+    }
+
+    /// <summary>2026-12-22 (аудит 22.12, п. 7): сбой — цифры прежнего периода убираются (кнопка периода уже переключена), на их месте «Не удалось загрузить» с «Повторить».</summary>
+    private void ShowReportFailure(Exception? ex)
+    {
+        _input = null;
+        _result = null;
+        RenderAll();
+        _status.Text = "";
+        _failureHost.Children.Clear();
+        var block = StateBlock.Failure(this, ex is OperationCanceledException ? null : ex,
+            Tr.T("Не удалось загрузить отчёт «Мясо»", "«Эт» отчёту жүктөлгөн жок", "Could not load the “Meat” report", "«Et» raporu yüklenemedi", "«Go'sht» hisoboti yuklanmadi"),
+            () => LoadAsync().FireAndForget("MEAT_REPORT_RELOAD"),
+            ex is OperationCanceledException ? Tr.T("Сервер долго не отвечал.", "Сервер көпкө жооп берген жок.", "The server took too long to answer.", "Sunucu uzun süre yanıt vermedi.", "Server uzoq javob bermadi.") : null);
+        block.Name = "MeatReportFailure";
+        _failureHost.Children.Add(block);
+        _failureHost.IsVisible = true;
     }
 
     private void Recalculate()
@@ -179,6 +228,13 @@ public sealed partial class MeatCounterWindow
     private void RenderAll()
     {
         var r = _result;
+        if (r is not null)
+        {
+            _failureHost.Children.Clear();
+            _failureHost.IsVisible = false;
+        }
+        if (_export is not null)
+            _export.IsEnabled = r is { NoCategories: false, SalesAvailable: true } && r.Best.Count > 0;
         _banner.IsVisible = r is { NoCategories: true };
         RenderSummary(r);
         RenderBest(r);
@@ -186,7 +242,8 @@ public sealed partial class MeatCounterWindow
         _status.Text = r is null
             ? Tr.T("Выберите период.", "Мөөнөттү тандаңыз.", "Choose a period.", "Dönemi seçin.", "Davrni tanlang.")
             : Tr.T($"Период: {_range.From:dd.MM.yyyy} — {_range.To:dd.MM.yyyy}", $"Мөөнөт: {_range.From:dd.MM.yyyy} — {_range.To:dd.MM.yyyy}",
-                $"Period: {_range.From:dd.MM.yyyy} — {_range.To:dd.MM.yyyy}", $"Dönem: {_range.From:dd.MM.yyyy} — {_range.To:dd.MM.yyyy}", $"Davr: {_range.From:dd.MM.yyyy} — {_range.To:dd.MM.yyyy}");
+                $"Period: {_range.From:dd.MM.yyyy} — {_range.To:dd.MM.yyyy}", $"Dönem: {_range.From:dd.MM.yyyy} — {_range.To:dd.MM.yyyy}", $"Davr: {_range.From:dd.MM.yyyy} — {_range.To:dd.MM.yyyy}")
+                + (_loadedAt is { } at ? " · " + OwnerReportRules.DataAsOf(at) : ""); // 2026-12-23 (аудит владельца №3): «данные на ЧЧ:мм»
     }
 
     // ------------------------------------------------------------------ блок «Мясо»
@@ -219,6 +276,7 @@ public sealed partial class MeatCounterWindow
             }));
         }
         var s = r.Summary;
+        var localOnly = false;
         var tiles = new KpiTileGrid { MinTileWidth = 150, Spacing = 8 };
         if (r.SalesAvailable)
         {
@@ -227,6 +285,7 @@ public sealed partial class MeatCounterWindow
             // 2026-12-20: число чеков с мясом есть только в истории самой кассы; серверный отчёт отдаёт лишь общее число чеков магазина — у владельца эти две плитки скрыты, а не «—».
             if (s.Receipts is { } n)
             {
+                localOnly = true; // 2026-12-22 (аудит №2, У-1)
                 tiles.Children.Add(Tile(Tr.T("Чеков", "Чектер", "Receipts", "Fişler", "Cheklar"), MoneyText.Count(n)));
                 tiles.Children.Add(Tile(Tr.T("Средний чек", "Орточо чек", "Average receipt", "Ortalama fiş", "O'rtacha chek"), s.AverageReceipt is { } avg ? MoneyText.Som(avg) : Dash));
             }
@@ -235,6 +294,19 @@ public sealed partial class MeatCounterWindow
         if (CanSee)
             tiles.Children.Add(Tile(Tr.T("Остаток по себестоимости", "Калдык өздүк наркы боюнча", "Stock at cost", "Maliyetle stok", "Tannarx bo'yicha qoldiq"), s.StockCost is { } c ? MoneyText.Som(c) : Dash));
         _summaryHost.Children.Add(tiles);
+        // 2026-12-22 (аудит №2, У-1): цифры из истории продаж ЭТОГО компьютера (число чеков есть только у неё) — пометка, чтобы не путали с отчётом по всему магазину.
+        if (localOnly)
+            _summaryHost.Children.Add(Soft(new ThemedText("NurFontCaption")
+            {
+                Name = "MeatReportLocalOnly",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 0),
+                Text = Tr.T("Только продажи этой кассы (проведённые на этом компьютере), скидки учтены. Продажи других касс — в отчёте у владельца.",
+                    "Бул кассанын сатуулары гана (ушул компьютерде өткөрүлгөн), арзандатуулар эсепке алынды. Башка кассалардын сатуулары — ээсинин отчётунда.",
+                    "Only this till's sales (made on this computer), discounts included. Other tills' sales are in the owner's report.",
+                    "Yalnızca bu kasanın satışları (bu bilgisayarda yapılan), indirimler dahil. Diğer kasaların satışları sahibin raporunda.",
+                    "Faqat shu kassaning sotuvlari (shu kompyuterda o'tkazilgan), chegirmalar hisobga olingan. Boshqa kassalar sotuvlari — egasining hisobotida."),
+            }));
         if (!CanSee)
             _summaryHost.Children.Add(Soft(new ThemedText("NurFontCaption")
             {
@@ -301,7 +373,7 @@ public sealed partial class MeatCounterWindow
             Tr.T("Выручка", "Түшүм", "Revenue", "Ciro", "Tushum"), CanSee ? Tr.T("Прибыль", "Пайда", "Profit", "Kâr", "Foyda") : null, header: true));
         foreach (var row in rows.Take(BestLimit))
             table.Children.Add(BestRow(row.Name, MoneyText.Qty(row.Qty) + " " + UnitOf(row.Weighted), MoneyText.Som(row.Revenue),
-                CanSee ? (row.Profit is { } p ? MoneyText.Som(p) : Tr.T("нет закупки", "сатып алуу жок", "no cost", "alış yok", "xarid yo'q")) : null, header: false));
+                CanSee ? (row.Profit is { } p ? (row.ProfitApprox ? "≈ " : "") + MoneyText.Som(p) : Tr.T("нет закупки", "сатып алуу жок", "no cost", "alış yok", "xarid yo'q")) : null, header: false));
         _bestHost.Children.Add(table);
         if (rows.Count > BestLimit)
             _bestHost.Children.Add(Soft(new ThemedText("NurFontCaption")
@@ -349,6 +421,8 @@ public sealed partial class MeatCounterWindow
         // Нет ответа сервера (модуль туш выключен или нет связи) — блок не показываем, как и в ТЗ.
         if (_carcassCard is not null)
             _carcassCard.IsVisible = block is not null;
+        if (_createCarcassButton is not null)
+            _createCarcassButton.IsVisible = CarcassCreateDialog.CanCreate();
         if (block is null)
         {
             _schemeHost.IsVisible = false;
@@ -365,19 +439,32 @@ public sealed partial class MeatCounterWindow
             return;
         }
 
-        foreach (var c in block.Rows)
-            _carcassHost.Children.Add(CarcassCard(c));
+        // 2026-12-20: список открытых и закрытых туш — переключатель «Все / Открытые / Закрытые»; итог ниже остаётся по всему списку
+        _carcassHost.Children.Add(BuildCarcassFilter());
+        var shown = block.Rows.Where(c => _carcassFilter == CarcassFilter.All || (_carcassFilter == CarcassFilter.Open) == c.IsOpen).ToList();
+        if (shown.Count == 0)
+            _carcassHost.Children.Add(Soft(new ThemedText("NurFontBody")
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = _carcassFilter == CarcassFilter.Open ? Tr.T("Открытых туш нет.", "Ачык союштар жок.", "No open carcasses.", "Açık karkas yok.", "Ochiq tushalar yo'q.")
+                    : Tr.T("Закрытых туш нет.", "Жабык союштар жок.", "No closed carcasses.", "Kapalı karkas yok.", "Yopiq tushalar yo'q."),
+            }));
+        AddPaged(_carcassHost, shown.Select(c => (Func<IEnumerable<Control>>)(() => [CarcassCard(c)])).ToList(), "CarcassMore"); // 2026-12-23 (аудит владельца №5): страницами
 
         // итог по списку — простое сложение серверных цифр
+        // 2026-12-23 (аудит владельца №3, п. 7): суммы складываются по разным наборам туш — у каждой цифры «без N туш», если у части туш она неизвестна
+        static string W(MeatCarcassBlock b, Func<MeatCarcassFigures, decimal?> f) => MeatCarcassBlock.WithoutText(b.Missing(f));
+        // 2026-12-23 (независимый аудит владельца №7, п. б): неполный итог — со знаком «≈» перед числом (и «без N туш» после)
+        static string A(MeatCarcassBlock b, Func<MeatCarcassFigures, decimal?> f) => MeatCarcassBlock.ApproxMark(b.Missing(f));
         var parts = new List<string>();
-        if (block.PurchaseSum is { } ps)
-            parts.Add(Tr.T("закуплено ", "сатып алынды ", "bought ", "alınan ", "sotib olingan ") + MoneyText.Som(ps));
+        if (block.PurchaseSum is { } ps && CanSee)
+            parts.Add(Tr.T("закуплено ", "сатып алынды ", "bought ", "alınan ", "sotib olingan ") + A(block, c => c.PurchaseSum) + MoneyText.Som(ps) + W(block, c => c.PurchaseSum));
         if (block.SoldKg is { } sk)
-            parts.Add(Tr.T("продано ", "сатылды ", "sold ", "satılan ", "sotildi ") + Kg(sk) + (block.SoldRevenue is { } sr ? " · " + MoneyText.Som(sr) : ""));
+            parts.Add(Tr.T("продано ", "сатылды ", "sold ", "satılan ", "sotildi ") + A(block, c => c.SoldKg) + Kg(sk) + W(block, c => c.SoldKg) + (block.SoldRevenue is { } sr ? " · " + A(block, c => c.SoldRevenue) + MoneyText.Som(sr) + W(block, c => c.SoldRevenue) : ""));
         if (block.LossKg is { } lk)
-            parts.Add(Tr.T("потери ", "жоготуулар ", "losses ", "kayıp ", "yo'qotish ") + Kg(lk) + (block.LossCost is { } lc ? " · " + MoneyText.Som(lc) : ""));
-        if (block.Profit is { } pr)
-            parts.Add(Tr.T("прибыль ", "пайда ", "profit ", "kâr ", "foyda ") + MoneyText.Som(pr));
+            parts.Add(Tr.T("потери ", "жоготуулар ", "losses ", "kayıp ", "yo'qotish ") + A(block, c => c.LossKg) + Kg(lk) + W(block, c => c.LossKg) + (block.LossCost is { } lc && CanSee ? " · " + A(block, c => c.LossCost) + MoneyText.Som(lc) + W(block, c => c.LossCost) : "")); // 2026-12-21 (аудит): деньги потерь — только с правом на закупку
+        if (block.Profit is { } pr && CanSee)
+            parts.Add(Tr.T("прибыль ", "пайда ", "profit ", "kâr ", "foyda ") + A(block, c => c.Profit) + MoneyText.Som(pr) + W(block, c => c.Profit));
         if (parts.Count > 0)
             _carcassHost.Children.Add(Strong(new ThemedText("NurFontBody") { TextWrapping = TextWrapping.Wrap, Text = Tr.T("Итого по тушам за всё время: ", "Союштар боюнча бүт мезгил үчүн жыйынтык: ", "Carcass total, whole life: ", "Karkaslar toplamı, tüm süre: ", "Tushalar bo'yicha jami, butun davr: ") + string.Join(" · ", parts) }));
         if (!CanSee)
@@ -393,18 +480,57 @@ public sealed partial class MeatCounterWindow
         ShowScheme(block.Rows.FirstOrDefault(c => c.Id == _selectedCarcass));
     }
 
+    private enum CarcassFilter { All, Open, Closed }
+
+    private CarcassFilter _carcassFilter = CarcassFilter.All;
+
+    private Control BuildCarcassFilter()
+    {
+        var row = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var (kind, title) in new[]
+                 {
+                     (CarcassFilter.All, Tr.T("Все", "Баары", "All", "Tümü", "Hammasi")),
+                     (CarcassFilter.Open, Tr.T("Открытые", "Ачык", "Open", "Açık", "Ochiq")),
+                     (CarcassFilter.Closed, Tr.T("Закрытые", "Жабык", "Closed", "Kapalı", "Yopiq")),
+                 })
+        {
+            var button = ActionButton(title, kind == _carcassFilter);
+            button.Margin = new Thickness(0, 0, 8, 8);
+            button.Name = "CarcassFilter" + kind;
+            var k = kind;
+            button.Click += (_, _) =>
+            {
+                _carcassFilter = k;
+                RenderCarcasses(_result);
+            };
+            row.Children.Add(button);
+        }
+        return row;
+    }
+
     private Control CarcassCard(MeatCarcassFigures c)
     {
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
         string Join(params string?[] items) => string.Join(" · ", items.Where(x => !string.IsNullOrEmpty(x)));
+        // 2026-12-20 (ТЗ владельца, раздел 6): вид и название, номер партии, дата, первоначальный вес, закупка (цена за кг и сумма), продано, выручка, остаток, себестоимость проданного, доп. расходы, потери, прибыль.
+        // Все цифры — как прислал сервер, без пересчёта; чего сервер не прислал — «—» (первоначальный вес — колонки нет). Деньги закупки видит только тот, у кого открыта закупочная цена.
         wrap.Children.Add(Cell(Tr.T("Туша", "Союш", "Carcass", "Karkas", "Tusha"), c.Title + (c.IsOpen ? "" : " (" + Tr.T("закрыта", "жабылган", "closed", "kapalı", "yopilgan") + ")"), 190));
-        wrap.Children.Add(Cell(Tr.T("Закупка", "Сатып алуу", "Purchase", "Alış", "Xarid"),
-            Join(c.WeightKg is { } w ? Kg(w) : null, c.PurchaseSum is { } p ? MoneyText.Som(p) : null) is { Length: > 0 } pj ? pj : Dash));
+        wrap.Children.Add(Cell(Tr.T("Дата поступления", "Келген күнү", "Received", "Geliş tarihi", "Kelgan sana"), c.Date is { } d ? d.ToString("dd.MM.yyyy") : Dash));
+        if (c.WeightKg is { } w)
+            wrap.Children.Add(Cell(Tr.T("Первоначальный вес", "Баштапкы салмагы", "Initial weight", "İlk ağırlık", "Boshlang'ich vazn"), Kg(w)));
+        if (CanSee)
+            wrap.Children.Add(Cell(Tr.T("Закупка", "Сатып алуу", "Purchase", "Alış", "Xarid"),
+                Join(c.PricePerKg is { } ppk ? MoneyText.Som(ppk) + " / " + Tr.T("кг", "кг", "kg", "kg", "kg") : null, c.PurchaseSum is { } p ? MoneyText.Som(p) : null) is { Length: > 0 } pj ? pj : Dash, 190));
         wrap.Children.Add(Cell(Tr.T("Продано", "Сатылды", "Sold", "Satılan", "Sotildi"),
             Join(c.SoldKg is { } sk ? Kg(sk) : null, c.SoldRevenue is { } sr ? MoneyText.Som(sr) : null) is { Length: > 0 } sj ? sj : Dash));
         wrap.Children.Add(Cell(Tr.T("Остаток", "Калдык", "Left", "Kalan", "Qoldiq"), c.LeftKg is { } lk ? Kg(lk) : Dash));
+        if (CanSee)
+        {
+            wrap.Children.Add(Cell(Tr.T("Себестоимость проданного", "Сатылгандын өздүк наркы", "Cost of sold", "Satılanın maliyeti", "Sotilganning tannarxi"), c.SoldCost is { } sc ? MoneyText.Som(sc) : Dash, 190));
+            wrap.Children.Add(Cell(Tr.T("Доп. расходы", "Кошумча чыгымдар", "Extra expenses", "Ek giderler", "Qo'shimcha xarajatlar"), c.ExpensesTotal is { } ex ? MoneyText.Som(ex) : Dash));
+        }
         wrap.Children.Add(Cell(Tr.T("Потери при разделке", "Бөлүүдөгү жоготуу", "Cutting losses", "Parçalama kaybı", "Bo'laklash yo'qotishi"),
-            Join(c.LossKg is { } k ? Kg(k) : null, c.LossCost is { } lc ? MoneyText.Som(lc) : null, c.LossPercent is { } pct ? MoneyText.Qty(pct) + " %" : null) is { Length: > 0 } lj ? lj : Dash, 190));
+            Join(c.LossKg is { } k ? Kg(k) : null, c.LossCost is { } lc && CanSee ? MoneyText.Som(lc) : null, c.LossPercent is { } pct ? MoneyText.Qty(pct) + " %" : null) is { Length: > 0 } lj ? lj : Dash, 190));
         if (CanSee)
             wrap.Children.Add(Cell(Tr.T("Прибыль", "Пайда", "Profit", "Kâr", "Foyda"), c.Profit is { } pf ? MoneyText.Som(pf) : Dash));
 
@@ -550,5 +676,36 @@ public sealed partial class MeatCounterWindow
             _animButton.Content = _slider.Value >= 0.5
                 ? Tr.T("Собрать", "Чогултуу", "Put together", "Birleştir", "Yig'ish")
                 : Tr.T("Разобрать", "Ажыратуу", "Take apart", "Ayır", "Ajratish");
+    }
+
+    /// <summary>2026-12-23 (аудит владельца №5, быстродействие): длинные списки «Мясного отдела» (туши, отчёт по тушам, «По дням») — страницами по <see cref="MeatPage"/>:
+    /// сразу строится первая страница, следующие — кнопкой «Показать ещё (осталось N)» в конце списка. Раньше сотни карточек строились разом в потоке интерфейса.
+    /// Элемент — набор строк (у дня — заголовок и строки дня), страница не рвёт элемент.</summary>
+    internal const int MeatPage = 30;
+
+    private void AddPaged(Panel host, IReadOnlyList<Func<IEnumerable<Control>>> items, string name, int start = 0, int? insertAt = null)
+    {
+        var at = insertAt ?? host.Children.Count;
+        var end = Math.Min(items.Count, start + MeatPage);
+        for (var i = start; i < end; i++)
+            foreach (var c in items[i]())
+                host.Children.Insert(at++, c);
+        if (end >= items.Count)
+            return;
+        var left = items.Count - end;
+        var more = new Button
+        {
+            Name = name,
+            Content = Tr.T($"Показать ещё (осталось {left})", $"Дагы көрсөтүү ({left} калды)", $"Show more ({left} left)", $"Daha fazla göster ({left} kaldı)", $"Yana ko'rsatish ({left} qoldi)"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        more.Click += (_, _) =>
+        {
+            var pos = host.Children.IndexOf(more);
+            host.Children.Remove(more);
+            AddPaged(host, items, name, end, pos < 0 ? null : pos);
+        };
+        host.Children.Insert(at, more);
     }
 }

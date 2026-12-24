@@ -38,11 +38,11 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
     private Grid _columnsGrid = null!;
     private string _period = "month";
     /// <summary>2026-10-22 (зарплата: источник, статьи): расходы периода по названию статьи (salaries/rent/taxes/utilities); null — не получены.</summary>
-    private Dictionary<string, double>? _named;
+    private Dictionary<string, decimal>? _named; // 2026-12-23 (аудит владельца №7, п. 7): деньги — decimal
 
     /// <summary>Строка расхода «по названию статьи». 2026-10-28: правило перенесено в общий <see cref="ProfitReport.Named"/> — его же
     /// берёт зарплата от прибыли, чтобы цифры совпадали с этим окном.</summary>
-    private double Named(JsonElement block, string key, ref double moved, List<string> notes, string title) =>
+    private decimal Named(JsonElement block, string key, ref decimal moved, List<string> notes, string title) =>
         ProfitReport.Named(block, key, _named, ref moved, notes, title);
 
     private TextBlock NamedNote(List<string> notes) => Soft(
@@ -92,19 +92,67 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
 
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*,16,*") };
         // 2026-10-19, этап О10 (аудит: «Прибыль (P&L)» — слово бухгалтера): просто «Прибыль».
-        columns.Children.Add(Card(Tr.T("Прибыль", "Пайда", "Profit", "Kâr", "Foyda"), _pnl, 0));
-        columns.Children.Add(Card(Tr.T("Движение денег", "Акчанын кыймылы", "Cash flow", "Nakit akışı", "Pul harakati"), _cash, 2));
-        columns.Children.Add(Card(Tr.T("Сверка отчётов", "Отчёттарды салыштыруу", "Report reconciliation", "Rapor mutabakatı", "Hisobotlarni solishtirish"), _checks, 4));
-        Grid.SetRow(columns, 1);
-        root.Children.Add(columns);
+        var cards = new[]
+        {
+            Card(Tr.T("Прибыль", "Пайда", "Profit", "Kâr", "Foyda"), _pnl, 0),
+            Card(Tr.T("Движение денег", "Акчанын кыймылы", "Cash flow", "Nakit akışı", "Pul harakati"), _cash, 2),
+            Card(Tr.T("Сверка отчётов", "Отчёттарды салыштыруу", "Report reconciliation", "Rapor mutabakatı", "Hisobotlarni solishtirish"), _checks, 4),
+        };
+        foreach (var c in cards)
+            columns.Children.Add(c);
+        // 2026-12-23 (аудит владельца №3, адаптивность): на узком окне (1024×600 с меню, телефон) — две колонки или одна с общей прокруткой, а не всегда три.
+        var columnsScroll = new ScrollViewer
+        {
+            Content = columns,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        };
+        columnsScroll.SizeChanged += (_, e) => ApplyColumns(columns, columnsScroll, cards, e.NewSize.Width);
+        Grid.SetRow(columnsScroll, 1);
+        root.Children.Add(columnsScroll);
         _columnsGrid = columns;
         Grid.SetRow(_stateHost, 1);
         root.Children.Add(_stateHost);
         Content = root;
 
         BuildPeriods();
-        Opened += (_, _) => _ = LoadAsync();
+        Opened += (_, _) =>
+        {
+            // 2026-12-23 (аудит владельца №8, адаптивность): отдельным окном 1200×820 — не шире и не выше рабочей области (сенсор 1024×600); разделом — как было
+            NurMarketKassa.AvaloniaHost.Views.Dialogs.DialogScreenFit.FitToKassaScreen(this, 24);
+            _ = LoadAsync();
+        };
         Closed += (_, _) => _cts?.Cancel();
+    }
+
+    /// <summary>Сколько колонок сейчас (для проверок).</summary>
+    public int ColumnCount { get; private set; } = 3;
+
+    /// <summary>2026-12-23 (аудит владельца №3, адаптивность): ≥ 1100 точек — три колонки (каждая со своей прокруткой), 700–1100 — две (сверка под ними),
+    /// уже — одна; в две и одну колонку карточки идут по содержимому, прокручивается вся страница.</summary>
+    internal static int ColumnsFor(double width) => width >= 1100 ? 3 : width >= 700 ? 2 : 1;
+
+    private void ApplyColumns(Grid grid, ScrollViewer scroll, Border[] cards, double width)
+    {
+        var n = width > 0 ? ColumnsFor(width) : 3;
+        if (n == ColumnCount && grid.ColumnDefinitions.Count == (n == 3 ? 5 : n == 2 ? 3 : 1))
+            return;
+        ColumnCount = n;
+        grid.ColumnDefinitions = new ColumnDefinitions(n == 3 ? "*,16,*,16,*" : n == 2 ? "*,16,*" : "*");
+        grid.RowDefinitions = new RowDefinitions(n == 3 ? "*" : n == 2 ? "Auto,16,Auto" : "Auto,16,Auto,16,Auto");
+        scroll.VerticalScrollBarVisibility = n == 3 ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+        for (var i = 0; i < cards.Length; i++)
+        {
+            var (col, row, span) = n switch
+            {
+                3 => (i * 2, 0, 1),
+                2 => i < 2 ? (i * 2, 0, 1) : (0, 2, 3),
+                _ => (0, i * 2, 1),
+            };
+            Grid.SetColumn(cards[i], col);
+            Grid.SetRow(cards[i], row);
+            Grid.SetColumnSpan(cards[i], span);
+        }
     }
 
     // 2026-10-20, проверка фильтров: общие правила периода (PeriodRange) и подпись дат рядом с сегментами.
@@ -143,6 +191,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
     }
 
     private bool _loadedOnce;
+    private string? _shownPeriod;
 
     /// <summary>2026-11-02 (аудит №2, В-07): то, что показано на экране (прибыль, деньги, сверка), построчно — «раздел / показатель / значение».</summary>
     public SectionTable? BuildExportTable()
@@ -206,6 +255,14 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         _stateHost.IsVisible = false;
         _stateHost.Child = null;
         _columnsGrid.IsVisible = true;
+        // 2026-12-23 (аудит владельца №3, удобство): сменили период — цифры прошлого периода не висят до ответа сервера.
+        if (_shownPeriod is not null && _shownPeriod != _period)
+        {
+            _pnl.Children.Clear();
+            _cash.Children.Clear();
+            _checks.Children.Clear();
+        }
+        _shownPeriod = _period;
         _status.Text = Tr.T("Загрузка с сервера NurCRM…", "NurCRM серверинен жүктөлүүдө…", "Loading from the NurCRM server…", "NurCRM sunucusundan yükleniyor…", "NurCRM serveridan yuklanmoqda…");
         var query = new Dictionary<string, string>
         {
@@ -218,6 +275,9 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         {
             try
             {
+                // 2026-12-23 (аудит владельца №6, п. 2): pnl — через общий кэш на 60 с (те же цифры у «Финансов», «Зарплаты», «По категориям»)
+                if (path == PnlCache.Path)
+                    return await PnlCache.GetAsync(api, query, ct).ConfigureAwait(true);
                 return await api.RequestAsync(HttpMethod.Get, path, null, query, ct, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -295,7 +355,8 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
                 $"Мезгил: {from:dd.MM.yyyy} — {to:dd.MM.yyyy}. Сандар — NurCRM серверинен, сайттагыдай.",
                 $"Period: {from:dd.MM.yyyy} — {to:dd.MM.yyyy}. Figures come from the NurCRM server, the same as on the website.",
                 $"Dönem: {from:dd.MM.yyyy} — {to:dd.MM.yyyy}. Rakamlar NurCRM sunucusundan, sitedekiyle aynı.",
-                $"Davr: {from:dd.MM.yyyy} — {to:dd.MM.yyyy}. Raqamlar NurCRM serveridan, saytdagidek.");
+                $"Davr: {from:dd.MM.yyyy} — {to:dd.MM.yyyy}. Raqamlar NurCRM serveridan, saytdagidek.")
+                + " " + OwnerReportRules.DataAsOf(DateTime.Now); // 2026-12-23 (аудит владельца №3): «данные на ЧЧ:мм» во всех отчётах
         }
         catch (OperationCanceledException)
         {
@@ -321,7 +382,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         };
         try
         {
-            return await api.RequestAsync(HttpMethod.Get, "api/main/analytics/pnl/", null, query, ct, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+            return await PnlCache.GetAsync(api, query, ct).ConfigureAwait(true); // 2026-12-23 (аудит владельца №6, п. 2): общий кэш pnl
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -356,8 +417,14 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
                      (ProfitTerms.Net, "operating_profit"),
                  })
         {
-            var cur = (decimal)(Num(current, key) ?? 0);
-            var was = (decimal)(Num(prev, key) ?? 0);
+            // 2026-12-23 (аудит владельца №3, п. 4): поля нет в одном из периодов — «—», а не сравнение с нулём.
+            if (Num(current, key) is null || Num(prev, key) is null)
+            {
+                _pnl.Children.Add(Row(title, MoneyText.NotANumber, false));
+                continue;
+            }
+            var cur = Num(current, key)!.Value;
+            var was = Num(prev, key)!.Value;
             // Дельта от отрицательной или нулевой прибыли не считается (сравнивать не с чем) — показываем прежнюю сумму без процента.
             _pnl.Children.Add(Row(title, OwnerReportsMath.Arrow(OwnerReportsMath.DeltaPercent(cur, was)) + "  ·  " + Tr.T("было", "болгон", "was", "önceki", "oldin") + " " + MoneyText.Som(was), false));
         }
@@ -374,7 +441,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
 
         _pnl.Children.Add(Row(Tr.T("Выручка", "Түшүм", "Revenue", "Ciro", "Tushum"), Money(d, "revenue"), false));
         // 2026-10-19, этап О10: простые слова и те же названия прибыли, что на Сводке и в Аналитике (ProfitTerms).
-        _pnl.Children.Add(Row(Tr.T("Закупочная цена проданного", "Сатылгандын сатып алуу баасы", "Purchase cost of goods sold", "Satılanların alış fiyatı", "Sotilganlarning xarid narxi"), "− " + Money(d, "cogs"), false));
+        _pnl.Children.Add(Row(Tr.T("Закупочная цена проданного", "Сатылгандын сатып алуу баасы", "Purchase cost of goods sold", "Satılanların alış fiyatı", "Sotilganlarning xarid narxi"), Signed("− ", d, "cogs"), false));
         _pnl.Children.Add(Row(ProfitTerms.Gross,
             Money(d, "gross_profit") + (Num(d, "margin_percent") is { } m ? $"  ·  {m.ToString("0.#", Ru)} %" : ""), true));
         if (d.TryGetProperty("opex", out var opex) && opex.ValueKind == JsonValueKind.Object)
@@ -383,13 +450,16 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             var notes = new List<string>();
             foreach (var line in ProfitReport.ExpenseLines(opex, _named, notes))
             {
-                if (line.Amount > 0.004)
-                    _pnl.Children.Add(Row("   " + line.Title, "− " + line.Amount.ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm"), false));
+                if (line.Amount > 0.004m)
+                    _pnl.Children.Add(Row("   " + line.Title, "− " + MoneyText.Som(line.Amount), false));
+                else if (line.Amount < -0.004m) // 2026-12-23 (аудит владельца №4, п. 5): «Прочие» не обрезаются до 0 — поправка, чтобы строки сходились с «Расходами всего»
+                    _pnl.Children.Add(Row("   " + line.Title + Tr.T(" (поправка: статьи выше учтены по названию)", " (оңдоо: жогорудагы беренелер аталышы боюнча эсептелди)", " (adjustment: items above counted by name)", " (düzeltme: yukarıdaki kalemler ada göre sayıldı)", " (tuzatish: yuqoridagi moddalar nomi bo'yicha hisoblandi)"),
+                        "+ " + MoneyText.Som(-line.Amount), false));
             }
             if (notes.Count > 0)
                 _pnl.Children.Add(NamedNote(notes));
             // 2026-10-19, этап О10 (аудит: «Прочие расходы» и «Операционные расходы» с одной суммой путают): итог — «Расходы всего».
-            _pnl.Children.Add(Row(Tr.T("Расходы всего", "Бардык чыгымдар", "Total expenses", "Toplam giderler", "Jami xarajatlar"), "− " + Money(opex, "total"), true));
+            _pnl.Children.Add(Row(Tr.T("Расходы всего", "Бардык чыгымдар", "Total expenses", "Toplam giderler", "Jami xarajatlar"), Signed("− ", opex, "total"), true));
         }
         // 2026-10-19, этап О10: «Операционная прибыль» сервера (валовая − расходы) — «Чистая прибыль», как в Аналитике; под итогом —
         // как считается.
@@ -404,11 +474,13 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             "Mal satılana kadar alım kârı azaltmaz: kâra satılan satırların maliyeti yansır.",
             "Tovar sotilmaguncha xarid foydani kamaytirmaydi: foydaga sotilgan qatorlar tannarxi kiradi.")));
         // 2026-10-31 (живой обход, К-2): выручка месяца в «Сводке», здесь и в ABC считается тремя разными отчётами сервера — честно подписываем разницу.
-        _pnl.Children.Add(Soft(Tr.T("Выручка — из отчёта сервера «Прибыль и убытки». «Сводка» и ABC берут другие отчёты сервера, поэтому разница в пределах нескольких сотен сомов возможна.",
-            "Түшүм — сервердин «Пайда жана чыгым» отчётунан. «Жыйынтык» жана ABC сервердин башка отчётторун колдонот, ошондуктан бир нече жүз сомго айырма болушу мүмкүн.",
-            "Revenue comes from the server's “Profit and loss” report. “Summary” and ABC use other server reports, so a difference of a few hundred som is possible.",
-            "Ciro, sunucunun «Kâr ve zarar» raporundan gelir. «Özet» ve ABC başka sunucu raporlarını kullanır, bu yüzden birkaç yüz somluk fark olabilir.",
-            "Tushum serverning «Foyda va zarar» hisobotidan. «Xulosa» va ABC serverning boshqa hisobotlaridan foydalanadi, shuning uchun bir necha yuz so'mlik farq bo'lishi mumkin.")));
+        // 2026-12-23 (аудит владельца №5, п. 4; факты сервера #0018a): ABC по категориям считает те же чеки, что «Прибыль и убытки»; «Сводка» — только оплаченные чеки,
+        // поэтому разница с ней — продажи в долг и скидки на весь чек, и она бывает любой величины (раньше — «несколько сотен сомов»).
+        _pnl.Children.Add(Soft(Tr.T("Выручка — из отчёта сервера «Прибыль и убытки». ABC по категориям считает те же чеки. «Сводка» берёт только оплаченные чеки: разница с ней — продажи в долг и скидки на весь чек, она может быть любой величины.",
+            "Түшүм — сервердин «Пайда жана чыгым» отчётунан. Категориялар боюнча ABC ошол эле чектерди эсептейт. «Жыйынтык» төлөнгөн чектерди гана алат: аны менен айырма — насыяга сатуулар жана бүт чекке арзандатуулар, ал каалаган өлчөмдө болушу мүмкүн.",
+            "Revenue comes from the server's “Profit and loss” report. ABC by category counts the same receipts. “Summary” takes paid receipts only: the difference is sales on credit and whole-receipt discounts, and it can be any size.",
+            "Ciro, sunucunun «Kâr ve zarar» raporundan gelir. Kategoriye göre ABC aynı fişleri sayar. «Özet» yalnızca ödenmiş fişleri alır: fark veresiye satışlar ve fişin tamamına indirimlerdir, her büyüklükte olabilir.",
+            "Tushum serverning «Foyda va zarar» hisobotidan. Kategoriyalar bo'yicha ABC xuddi shu cheklarni hisoblaydi. «Xulosa» faqat to'langan cheklarni oladi: farq — nasiyaga sotuvlar va butun chekka chegirmalar, u har qanday miqdorda bo'lishi mumkin.")));
     }
 
     /// <summary>2026-10-22 (статьи изъятия): под «Прибылью» — изъятия из кассы смен по статьям за период; инкассация —
@@ -431,15 +503,16 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         _pnl.Children.Add(Head(Tr.T("Внесения в кассу по статьям", "Кассага салынган акча беренелер боюнча", "Cash put into the till by category",
             "Kalemlere göre kasaya konan para", "Kassaga kiritilgan pul moddalar bo'yicha")));
         foreach (var r in deposits)
-            _pnl.Children.Add(Row($"   {r.Title} ({r.Count})", "+ " + r.Amount.ToString("N2", Ru) + som, false));
-        var put = deposits.Sum(r => r.Amount);
+            _pnl.Children.Add(Row($"   {r.Title} ({r.Count})", "+ " + MoneyText.Amount(Dm(r.Amount)) + som, false));
+        // 2026-12-24 (аудит владельца №9, п. 10): статьи журнала кассы (double) складываются в decimal, а не в double с приведением только при выводе
+        var put = deposits.Sum(r => Dm(r.Amount));
         _pnl.Children.Add(Row(Tr.T("Внесено в кассу", "Кассага салынды", "Put into the till", "Kasaya konan", "Kassaga kiritildi"),
-            "+ " + put.ToString("N2", Ru) + som, true));
+            "+ " + MoneyText.Amount(put) + som, true));
         if (withdrawals is { Count: > 0 })
         {
-            var net = put - withdrawals.Sum(r => r.Amount);
+            var net = put - withdrawals.Sum(r => Dm(r.Amount));
             _pnl.Children.Add(Row(Tr.T("Внесено минус изъято", "Салынганы минус алынганы", "Put in minus taken out", "Konan eksi çıkan", "Kiritilgan minus olingan"),
-                (net < 0 ? "− " : net > 0 ? "+ " : "") + Math.Abs(net).ToString("N2", Ru) + som, false));
+                (net < 0 ? "− " : net > 0 ? "+ " : "") + MoneyText.Amount(Math.Abs(net)) + som, false));
         }
         _pnl.Children.Add(Soft(Tr.T("Внесение — не выручка и не доход магазина: в прибыль не входит, меняет только деньги в ящике.",
             "Кассага салуу — түшүм да, дүкөндүн кирешеси да эмес: пайдага кирбейт, кассадагы акчаны гана өзгөртөт.",
@@ -447,6 +520,9 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             "Kasaya para koymak ciro ya da mağaza geliri değildir: kâra girmez, yalnızca kasadaki parayı değiştirir.",
             "Kassaga pul kiritish tushum ham, do'kon daromadi ham emas: foydaga kirmaydi, faqat kassadagi pulni o'zgartiradi.")));
     }
+
+    /// <summary>2026-12-24 (аудит владельца №9, п. 10): сумма статьи журнала кассы (double) → деньги decimal по копейкам.</summary>
+    internal static decimal Dm(double v) => Math.Round(NurMarketKassa.Services.OwnerJsonMoney.FromDouble(v), 2, MidpointRounding.AwayFromZero);
 
     private void RenderWithdrawals(IReadOnlyList<CashArticles.ArticleTotal> rows)
     {
@@ -457,11 +533,11 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             var title = r.IsCollection
                 ? r.Title + Tr.T(" — не расход", " — чыгым эмес", " — not an expense", " — gider değil", " — xarajat emas")
                 : r.Title;
-            _pnl.Children.Add(Row($"   {title} ({r.Count})", "− " + r.Amount.ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm"), false));
+            _pnl.Children.Add(Row($"   {title} ({r.Count})", "− " + MoneyText.Som(Dm(r.Amount)), false));
         }
-        var expense = rows.Where(r => !r.IsCollection).Sum(r => r.Amount);
+        var expense = rows.Where(r => !r.IsCollection).Sum(r => Dm(r.Amount)); // 2026-12-24 (аудит №9): decimal
         _pnl.Children.Add(Row(Tr.T("Изъято на расходы", "Чыгымдарга алынды", "Taken for expenses", "Giderler için alınan", "Xarajatlarga olindi"),
-            "− " + expense.ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm"), true));
+            "− " + MoneyText.Som(expense), true));
         if (rows.Any(r => r.IsCollection))
             _pnl.Children.Add(Soft(CashArticles.CollectionNote));
     }
@@ -485,14 +561,14 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
                          ("debt_repayments", Tr.T("Погашение долгов", "Карыздарды төлөө", "Debt repayments", "Borç ödemeleri", "Qarzlarni to'lash")),
                          ("other_income", Tr.T("Прочие приходы", "Башка кириштер", "Other income", "Diğer girişler", "Boshqa kirimlar")),
                      })
-                _cash.Children.Add(Row("   " + title, "+ " + Money(inflow, key), false));
-            _cash.Children.Add(Row(Tr.T("Итого приход", "Жалпы кириш", "Total inflow", "Toplam giriş", "Jami kirim"), "+ " + Money(inflow, "total"), false));
+                _cash.Children.Add(Row("   " + title, Signed("+ ", inflow, key), false));
+            _cash.Children.Add(Row(Tr.T("Итого приход", "Жалпы кириш", "Total inflow", "Toplam giriş", "Jami kirim"), Signed("+ ", inflow, "total"), false));
         }
 
         if (d.TryGetProperty("outflow", out var outflow) && outflow.ValueKind == JsonValueKind.Object)
         {
             _cash.Children.Add(Head(Tr.T("Расход", "Чыгым", "Outflow", "Çıkış", "Chiqim")));
-            double moved = 0;
+            decimal moved = 0m; // 2026-12-23 (аудит владельца №7, п. 7): decimal
             var notes = new List<string>();
             foreach (var (key, title) in new[]
                      {
@@ -506,13 +582,26 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             {
                 // 2026-10-22 (зарплата: источник, статьи): зарплата / аренда / налоги — по названию статьи расхода, «Прочие» — остаток.
                 var named = key is "salaries" or "rent" or "taxes";
-                var value = key == "other_expenses" ? Math.Max(0, (Num(outflow, key) ?? 0) - moved)
-                    : named ? Named(outflow, key, ref moved, notes, title) : Num(outflow, key) ?? 0;
-                _cash.Children.Add(Row("   " + title, "− " + value.ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm"), false));
+                // 2026-12-23 (аудит владельца №3, п. 3/4): «Прочие расходы» не обрезаются до нуля — иначе сумма строк больше «Итого расход»; меньше нуля — показываем со знаком и пояснением.
+                // Поля нет у сервера — «—», а не 0.
+                if (!named && Num(outflow, key) is null)
+                {
+                    _cash.Children.Add(Row("   " + title, MoneyText.NotANumber, false));
+                    continue;
+                }
+                var value = key == "other_expenses" ? (Num(outflow, key) ?? 0m) - moved
+                    : named ? Named(outflow, key, ref moved, notes, title) : Num(outflow, key) ?? 0m;
+                _cash.Children.Add(Row("   " + title, (value < -0.004m ? "+ " : "− ") + MoneyText.Som(Math.Abs(value)), false));
+                if (key == "other_expenses" && value < -0.004m)
+                    notes.Add(Tr.T("«Прочие расходы» меньше нуля: статьи по названию больше «прочих» сервера — строки всё равно сходятся с «Итого расход»",
+                        "«Башка чыгымдар» нөлдөн аз: аталышы боюнча беренелер сервердин «башкаларынан» көп — саптар баары бир «Жалпы чыгым» менен дал келет",
+                        "“Other expenses” is below zero: named categories exceed the server's “other” — the lines still add up to “Total outflow”",
+                        "«Diğer giderler» sıfırın altında: adına göre kalemler sunucunun «diğer»inden fazla — satırlar yine «Toplam çıkış» ile tutar",
+                        "«Boshqa xarajatlar» noldan kichik: nom bo'yicha moddalar serverning «boshqa»sidan ko'p — qatorlar baribir «Jami chiqim» bilan mos"));
             }
             if (notes.Count > 0)
                 _cash.Children.Add(NamedNote(notes));
-            _cash.Children.Add(Row(Tr.T("Итого расход", "Жалпы чыгым", "Total outflow", "Toplam çıkış", "Jami chiqim"), "− " + Money(outflow, "total"), false));
+            _cash.Children.Add(Row(Tr.T("Итого расход", "Жалпы чыгым", "Total outflow", "Toplam çıkış", "Jami chiqim"), Signed("− ", outflow, "total"), false));
         }
 
         _cash.Children.Add(Row(Tr.T("Чистое движение денег", "Акчанын таза кыймылы", "Net cash flow", "Net nakit akışı", "Sof pul harakati"), Money(d, "net"), true,
@@ -544,10 +633,10 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         var count = (long)Math.Round(Num(d, "sales_count") ?? 0);
         _cash.Children.Add(Row(Tr.T($"Доход от продаж ({count} продаж)", $"Сатуудан киреше ({count} сатуу)", $"Sales income ({count} sales)", $"Satış geliri ({count} satış)", $"Sotuvdan daromad ({count} ta sotuv)"),
             Money(d, "income_total"), true));
-        if (d.TryGetProperty("debt_repayments", out var debt) && debt.ValueKind == JsonValueKind.Object && Num(debt, "total") is > 0.004)
+        if (d.TryGetProperty("debt_repayments", out var debt) && debt.ValueKind == JsonValueKind.Object && Num(debt, "total") is > 0.004m)
         {
             _cash.Children.Add(Row(Tr.T("Оплаты долгов (приход денег, не выручка)", "Карыз төлөмдөрү (акча кириши, түшүм эмес)", "Debt repayments (cash in, not revenue)",
-                "Borç ödemeleri (nakit girişi, ciro değil)", "Qarz to'lovlari (pul kirimi, tushum emas)"), "+ " + Money(debt, "total"), false));
+                "Borç ödemeleri (nakit girişi, ciro değil)", "Qarz to'lovlari (pul kirimi, tushum emas)"), Signed("+ ", debt, "total"), false));
             if (debt.TryGetProperty("by_method", out var debtBy) && debtBy.ValueKind == JsonValueKind.Object)
                 foreach (var m in debtBy.EnumerateObject())
                     _cash.Children.Add(Row("   " + Method(m.Name), Money(debtBy, m.Name), false));
@@ -569,12 +658,12 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
             || sales?.Revenue is not { } salesRevenue
             || !d.TryGetProperty("income_by_method", out var byMethod) || byMethod.ValueKind != JsonValueKind.Object)
             return;
-        double cash = 0, mixed = 0, other = 0;
+        decimal cash = 0m, mixed = 0m, other = 0m; // 2026-12-23 (аудит владельца №7, п. 7): decimal
         foreach (var m in byMethod.EnumerateObject())
         {
-            var v = Num(byMethod, m.Name) ?? 0;
+            var v = Num(byMethod, m.Name) ?? 0m;
             var key = m.Name.ToLowerInvariant();
-            if (key == "cash" || key.Contains("нал", StringComparison.Ordinal))
+            if (NurMarketKassa.Core.Application.PaymentMethodCode.IsCash(key)) // 2026-12-22: по коду способа
                 cash += v;
             else if (key is "mixed" or "split")
                 mixed += v;
@@ -582,23 +671,23 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
                 other += v;
         }
         var (sCash, sMixed, sDebt, sNonCash) = sales.Split();
-        var diffCash = cash - (double)sCash;
-        var diffOther = other - (double)sNonCash; // 2026-10-31: sNonCash больше не вычитает долг второй раз (см. ServerSalesSummary.Split)
-        var diffMixed = mixed - (double)sMixed;
-        var diffTotal = incomeTotal - (double)salesRevenue;
-        if (Math.Abs(diffCash) < 0.5 && Math.Abs(diffOther) < 0.5 && Math.Abs(diffMixed) < 0.5 && Math.Abs(diffTotal) < 0.5)
+        var diffCash = cash - sCash;
+        var diffOther = other - sNonCash; // 2026-10-31: sNonCash больше не вычитает долг второй раз (см. ServerSalesSummary.Split)
+        var diffMixed = mixed - sMixed;
+        var diffTotal = incomeTotal - salesRevenue;
+        if (Math.Abs(diffCash) < 0.5m && Math.Abs(diffOther) < 0.5m && Math.Abs(diffMixed) < 0.5m && Math.Abs(diffTotal) < 0.5m)
             return;
-        string Som(double v) => v.ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm");
+        static string Som(decimal v) => MoneyText.Som(v);
         _cash.Children.Add(Head(Tr.T("Сверка с вкладкой «Продажи»", "«Сатуулар» кошумча барагы менен салыштыруу", "Check against the Sales tab",
             "«Satışlar» sekmesiyle karşılaştırma", "«Sotuvlar» bo'limi bilan solishtirish")));
         _cash.Children.Add(Row("   " + Tr.T("Наличные: здесь / в «Продажах»", "Накталай: бул жерде / «Сатууларда»", "Cash: here / in Sales", "Nakit: burada / «Satışlar»da", "Naqd: bu yerda / «Sotuvlar»da"),
-            Som(cash) + " / " + Som((double)sCash), false, stacked: true));
+            Som(cash) + " / " + Som(sCash), false, stacked: true));
         _cash.Children.Add(Row("   " + Tr.T("Безнал и прочее: здесь / в «Продажах»", "Накталай эмес: бул жерде / «Сатууларда»", "Cashless and other: here / in Sales",
-            "Nakitsiz ve diğer: burada / «Satışlar»da", "Naqdsiz va boshqa: bu yerda / «Sotuvlar»da"), Som(other) + " / " + Som((double)sNonCash), false, stacked: true));
+            "Nakitsiz ve diğer: burada / «Satışlar»da", "Naqdsiz va boshqa: bu yerda / «Sotuvlar»da"), Som(other) + " / " + Som(sNonCash), false, stacked: true));
         _cash.Children.Add(Row("   " + Tr.T("Смешанная: здесь / в «Продажах»", "Аралаш: бул жерде / «Сатууларда»", "Mixed: here / in Sales", "Karışık: burada / «Satışlar»da", "Aralash: bu yerda / «Sotuvlar»da"),
-            Som(mixed) + " / " + Som((double)sMixed), false, stacked: true));
+            Som(mixed) + " / " + Som(sMixed), false, stacked: true));
         _cash.Children.Add(Row(Tr.T("Итого: здесь / в «Продажах»", "Жалпы: бул жерде / «Сатууларда»", "Total: here / in Sales", "Toplam: burada / «Satışlar»da", "Jami: bu yerda / «Sotuvlar»da"),
-            Som(incomeTotal) + " / " + Som((double)salesRevenue), true, stacked: true, check: CheckState.Warn));
+            Som(incomeTotal) + " / " + Som(salesRevenue), true, stacked: true, check: CheckState.Warn));
         _cash.Children.Add(Soft(Tr.T(
             "Это два разных отчёта сервера NurCRM: оба считают выручку, но смешанную оплату (часть наличными, часть безналом) раскладывают по-своему. Мы цифры не подгоняем — разница передана разработчикам сервера.",
             "Бул NurCRM серверинин эки башка отчёту: экөө тең түшүмдү эсептейт, бирок аралаш төлөмдү (бир бөлүгү накталай, бир бөлүгү накталай эмес) ар кандай бөлөт. Сандарды ылайыктабайбыз — айырма сервер иштеп чыгуучуларына жөнөтүлдү.",
@@ -618,20 +707,30 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
 
         // 2026-10-20, аудит программы владельца: сервер отдавал ok=false при разнице 0,00 — «⚠ разница 0,00» и «Есть
         // расхождения» пугали зря. Разница меньше копейки и без чеков-примеров — совпадение (цифры сервера не меняем).
-        static bool ZeroDiff(JsonElement c) =>
-            Math.Abs(Num(c, "diff") ?? 0) < 0.01
-            && !(c.TryGetProperty("examples", out var e) && e.ValueKind == JsonValueKind.Array && e.GetArrayLength() > 0);
-        static bool CheckOk(JsonElement c) =>
-            (c.TryGetProperty("ok", out var o) && o.ValueKind == JsonValueKind.True) || ZeroDiff(c);
-        var allOk = (d.TryGetProperty("all_ok", out var ok) && ok.ValueKind == JsonValueKind.True)
-                    || checks.EnumerateArray().All(CheckOk);
+        // 2026-12-23 (аудит владельца №5): ok=false БЕЗ поля diff — не «совпадение» (раньше diff ?? 0 давал «сходится»)
+        // 2026-12-23 (аудит владельца №6, п. 8): правило вынесено в OwnerReportRules.ReconcileCheckOk (с тестом)
+        static bool CheckOk(JsonElement c) => OwnerReportRules.ReconcileCheckOk(c);
+        // 2026-12-23 (аудит владельца №7, п. 6): заголовок — только по тому же правилу, что и строки (all_ok:true сервера при несошедшейся по правилу проверке
+        // давал «Все отчёты сходятся» над списком расхождений)
+        // 2026-12-23 (аудит владельца №8, удобство п. 3): пустой список проверок — «Проверок нет», а не «Все отчёты сходятся» (All() на пустом — true)
+        if (checks.GetArrayLength() == 0)
+        {
+            _checks.Children.Add(Row(Tr.T("Проверок нет", "Текшерүү жок", "No checks", "Kontrol yok", "Tekshiruvlar yo'q"), "", false));
+            _checks.Children.Add(Soft(Tr.T("Сервер не прислал ни одной проверки за этот период — сравнивать нечего.",
+                "Сервер бул мезгил үчүн бир да текшерүү жиберген жок — салыштыра турган эч нерсе жок.",
+                "The server sent no checks for this period — nothing to compare.",
+                "Sunucu bu dönem için hiç kontrol göndermedi — karşılaştırılacak bir şey yok.",
+                "Server bu davr uchun birorta tekshiruv yubormadi — solishtiradigan narsa yo'q.")));
+            return;
+        }
+        var allOk = checks.EnumerateArray().All(CheckOk);
         // 2026-11-19 (оценка владельца 19.11, «Сверка отчётов» — плотная колонка): итог одной плашкой с коротким пояснением и одной кнопкой «Показать подробности»;
         // расходящиеся проверки — сразу (название и разница), сходящиеся — свёрнутой группой «Сходятся (N)», чеки-примеры и памятка — по кнопке.
         var bad = checks.EnumerateArray().Where(c => !CheckOk(c)).ToList();
         var good = checks.EnumerateArray().Where(CheckOk).ToList();
         _checks.Children.Add(Row(allOk
-                ? Tr.T("✅ Все отчёты сходятся", "✅ Бардык отчёттор дал келет", "✅ All reports match", "✅ Tüm raporlar tutuyor", "✅ Barcha hisobotlar mos")
-                : Tr.T("⚠ Есть расхождения", "⚠ Айырмачылыктар бар", "⚠ There are mismatches", "⚠ Uyuşmazlıklar var", "⚠ Farqlar bor"),
+                ? Tr.T("Все отчёты сходятся", "Бардык отчёттор дал келет", "All reports match", "Tüm raporlar tutuyor", "Barcha hisobotlar mos") // 2026-12-23 (аудит владельца №4, дизайн): без эмодзи — состояние показывает цвет строки (CheckState)
+                : Tr.T("Есть расхождения", "Айырмачылыктар бар", "There are mismatches", "Uyuşmazlıklar var", "Farqlar bor"),
             "", !allOk, check: allOk ? CheckState.Ok : CheckState.Warn));
         var n1 = bad.Count;
         var n2 = bad.Count + good.Count;
@@ -655,8 +754,8 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         foreach (var c in bad)
         {
             var name = LocalizeCheckName(c.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "");
-            var diff = Num(c, "diff") ?? 0;
-            _checks.Children.Add(Row(name, "⚠ " + Tr.T("разница ", "айырма ", "diff ", "fark ", "farq ") + diff.ToString("N2", Ru), false, stacked: true, check: CheckState.Warn));
+            // 2026-12-23 (аудит владельца №7, п. 6): поля diff нет — «разница неизвестна», а не «разница 0,00» под предупреждением
+            _checks.Children.Add(Row(name, "⚠ " + OwnerReportRules.ReconcileDiffText(c), false, stacked: true, check: CheckState.Warn));
             if (c.TryGetProperty("examples", out var ex) && ex.ValueKind == JsonValueKind.Array && ex.GetArrayLength() > 0)
             {
                 // 2026-12-05: вместо служебных кодов (и их обрезков) — номер чека или дата с суммой, у товара — название; полный список — по «Показать подробности».
@@ -676,7 +775,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         {
             var okList = new StackPanel { IsVisible = false };
             foreach (var c in good)
-                okList.Children.Add(Row(LocalizeCheckName(c.TryGetProperty("name", out var n) ? n.GetString() ?? "" : ""), "✅", false, check: CheckState.Ok));
+                okList.Children.Add(Row(LocalizeCheckName(c.TryGetProperty("name", out var n) ? n.GetString() ?? "" : ""), "✓", false, check: CheckState.Ok)); // 2026-12-23 (аудит владельца №4, дизайн): знак, а не эмодзи
             var groupTitle = Tr.T($"Сходятся ({good.Count})", $"Дал келет ({good.Count})", $"Match ({good.Count})", $"Tutanlar ({good.Count})", $"Mos keladi ({good.Count})");
             var okToggle = UiKit.Ghost(this, "▸ " + groupTitle);
             okToggle.HorizontalAlignment = HorizontalAlignment.Left;
@@ -736,7 +835,7 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
                     return "№" + number.TrimStart('№');
                 DateTime? at = sale.TryGetProperty("created_at", out var c) && c.ValueKind == JsonValueKind.String
                     && DateTimeOffset.TryParse(c.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var when) ? when.LocalDateTime : null;
-                return ReadableNames.NoNumber(at, Num(sale, "total") is { } total ? (decimal)total : null);
+                return ReadableNames.NoNumber(at, Num(sale, "total"));
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -764,18 +863,18 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
         "The server did not respond or does not support this report yet.", "Sunucu yanıt vermedi veya bu raporu henüz desteklemiyor.",
         "Server javob bermadi yoki bu hisobotni hali qo'llab-quvvatlamaydi.");
 
-    private static double? Num(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v)
-            ? v.ValueKind switch
-            {
-                JsonValueKind.Number => v.GetDouble(),
-                JsonValueKind.String when double.TryParse(v.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) => d,
-                _ => null,
-            }
-            : null;
+    // 2026-12-23 (аудит владельца №7, п. 7): деньги сверки — decimal из текста числа (было double: копеечные расхождения при сложении и сравнении)
+    // 2026-12-24 (аудит владельца №11, п. 7): общий разборщик денег OwnerJsonMoney (то же правило: точка, без запятой и разделителя тысяч) вместо своей копии
+    private static decimal? Num(JsonElement e, string name) => OwnerJsonMoney.NumOrNull(e, name);
 
+    // 2026-12-23 (аудит владельца №3, п. 4): поля нет в ответе сервера (нет права на закупку, старый сервер) — «—», а не «0,00 сом»:
+    // иначе без cogs владелец видел «− 0,00» и прибыль, равную выручке. Формат — общий MoneyText (как «Сводка»), а не ru-RU.
     private static string Money(JsonElement e, string name) =>
-        (Num(e, name) ?? 0).ToString("N2", Ru) + " " + Tr.T("сом", "сом", "som", "som", "so'm");
+        Num(e, name) is { } v ? MoneyText.Som(v) : MoneyText.NotANumber;
+
+    /// <summary>2026-12-23: сумма со знаком «− » / «+ »; поля нет — «—» без знака.</summary>
+    /// 2026-12-23 (аудит владельца №8, дизайн п. 2): отрицательная сумма — без двойного минуса «− −123»: знак переворачивается (OwnerReportRules.SignedMoney).
+    private static string Signed(string sign, JsonElement e, string name) => OwnerReportRules.SignedMoney(sign, Num(e, name));
 
     private Border Card(string header, Control body, int column)
     {
@@ -815,9 +914,9 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
     /// <summary>Строка отчёта. 2026-10-18, этап О3 (макет ProfitCash): обычная строка — линия снизу без заливки, итог
     /// (<paramref name="highlight"/>) — жирным; <paramref name="result"/> — итог раздела плашкой (минус — красная: убыток);
     /// <paramref name="check"/> — строка сверки на мягкой подложке, расхождение — цветом предупреждения.</summary>
-    private Border Row(string left, string right, bool highlight, bool stacked = false, double? result = null, CheckState check = CheckState.None)
+    private Border Row(string left, string right, bool highlight, bool stacked = false, decimal? result = null, CheckState check = CheckState.None)
     {
-        var loss = result is < -0.004;
+        var loss = result is < -0.004m;
         // Итог — подпись над суммой: в узкой колонке (экран 1024) крупная сумма рядом рвала «Операционная» по буквам.
         stacked |= result is not null;
         // Вложенная статья («   Зарплата») — отступом, а не пробелами: пробелы при переносе уводили слово на вторую строку.

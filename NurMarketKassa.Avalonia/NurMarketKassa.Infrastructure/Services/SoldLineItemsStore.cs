@@ -20,7 +20,7 @@ public static class SoldLineItemsStore
 
     /// <summary>Вся история одного товара — для разбора товара.</summary>
     public static List<(string ProductId, string ProductName, double Quantity, double UnitPrice, DateTime SoldAt)>
-        LoadForProduct(string productName) => Db.LoadSoldLineItemsForProduct(productName);
+        LoadForProduct(string productName, string? productId = null) => Db.LoadSoldLineItemsForProduct(productName, productId); // 2026-12-22: по id, если известен
 
     /// <summary>Дата, до которой история писалась без номера продажи — раньше неё сливать
     /// истории касс нельзя, будет задвоение.</summary>

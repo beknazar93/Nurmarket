@@ -57,7 +57,7 @@ public sealed class SalesQueueOutboxSource : IOutboxBatchSource
             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(e.CartJson) ? "{}" : e.CartJson);
             var root = doc.RootElement;
             var totals = CartTotalsCalculator.Calculate(root);
-            total = totals.LineCount > 0 ? (decimal)totals.TotalDue : 0m;
+            total = totals.LineCount > 0 ? totals.TotalDueMoney : 0m;
             foreach (var it in CartDisplayHelper.EnumerateItems(root))
                 lines.Add(new OutboxLine(CartDisplayHelper.ItemName(it), OutboxFormat.Qty(CartDisplayHelper.LineQuantity(it)), CartDisplayHelper.LineTotal(it)));
             cashier = CartDisplayHelper.TryCashierName(root);

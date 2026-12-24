@@ -479,7 +479,8 @@ public sealed partial class SyncService
             out var unsupported,
             entry.ClientObjectId, // 2026-12-05: объект прораба и «сверх лимита» едут с чеком очереди (раньше досылка их теряла: долг без объекта или отказ credit_limit_exceeded)
             entry.OverrideCreditLimit,
-            keepExpenseLines: true); // 2026-12-05: офлайн-досылка («offline»: true) — строку с минусом сервер принимает сам
+            keepExpenseLines: true, // 2026-12-05: офлайн-досылка («offline»: true) — строку с минусом сервер принимает сам
+            allowNegativeStock: entry.AllowNegativeStock); // 2026-12-23: продажа в минус, подтверждённая владельцем
         if (body == null)
         {
             PosLogger.Log($"OFFLINE replay quick: чек {entry.Id} не подходит ({unsupported}) — старый путь.", "OFFLINE");

@@ -23,6 +23,7 @@ public static class CarcassTexts
             "horse" => Tr.T("Лошадь", "Жылкы", "Horse", "At", "Ot"),
             "ram" => Tr.T("Баран", "Кочкор", "Ram", "Koç", "Qo'chqor"),
             "goat" => Tr.T("Коза", "Эчки", "Goat", "Keçi", "Echki"),
+            "chicken" => Tr.T("Курица", "Тоок", "Chicken", "Tavuk", "Tovuq"), // 2026-12-22
             CarcassKinds.Other => custom.Length > 0 ? custom : Tr.T("Другое", "Башка", "Other", "Diğer", "Boshqa"),
             var unknown => custom.Length > 0 ? custom : unknown,
         };

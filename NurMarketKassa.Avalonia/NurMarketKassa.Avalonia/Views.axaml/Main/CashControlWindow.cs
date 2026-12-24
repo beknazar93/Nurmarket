@@ -477,6 +477,9 @@ public sealed class CashControlWindow : Window
     {
         if (_rows.Count == 0)
             return;
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» во всех выгрузках отчётов.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(TopLevel.GetTopLevel(this) as Window, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         if (!TariffGate.CanUseAnalyticsExport)
         {
             _status.Text = TariffGate.AnalyticsExportLockedMessage;

@@ -13,6 +13,7 @@
         SystemDecorations="None"
         TransparencyLevelHint="{DynamicResource DialogTransparencyHint}"
         Background="{DynamicResource DialogWindowBackground}">
+    <!-- 2026-12-23 (аудит №3 кассы, Д-1): размеры шрифта и радиусы — из ресурсов темы (NurFont*, NurRadius*), а не числами: в сенсорном виде и при смене масштаба растут вместе с остальной кассой. Округление по правилу ThemedText.TokenFor; крупные суммы (24–40) — как были. -->
 
   <Window.Styles>
     <!-- 2026-10-23 (аудит): выбранная строка списка чеков — мягкий фон темы вместо бирюзовой подсветки Fluent. -->
@@ -31,7 +32,7 @@
       <Setter Property="BorderThickness" Value="1.5"/>
       <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -52,7 +53,7 @@
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -86,7 +87,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource BrushInputBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
       <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
@@ -108,12 +109,12 @@
            всплывающая подсказка и по нажатию строка раскрывается (InstructionsText скрыта). -->
       <StackPanel Grid.Row="0">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="{DynamicResource returnSale.header}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
+          <TextBlock Text="{DynamicResource returnSale.header}" FontSize="{DynamicResource NurFontTitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
                      VerticalAlignment="Center"/>
           <Button x:Name="InstructionsToggle" Grid.Column="1" Classes="btn-secondary" Content="ⓘ" Width="44" Height="44" Padding="0"
-                  FontSize="18" ToolTip.Tip="{DynamicResource returnSale.instructions}" Click="ToggleInstructions_Click"/>
+                  FontSize="{DynamicResource NurFontTitle}" ToolTip.Tip="{DynamicResource returnSale.instructions}" Click="ToggleInstructions_Click"/>
         </Grid>
-        <TextBlock x:Name="InstructionsText" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}" FontSize="14"
+        <TextBlock x:Name="InstructionsText" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontBody}"
                    IsVisible="False" Text="{DynamicResource returnSale.instructions}"/>
       </StackPanel>
 
@@ -126,14 +127,14 @@
                «Обновить» и «Ещё» — в строке заголовка шага 1 (как «Все» и «Снять выбор» у шага 2). -->
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,8,Auto" Margin="0,0,0,8">
             <TextBlock Text="{DynamicResource returnSale.step1}" TextWrapping="Wrap" VerticalAlignment="Center"
-                       FontWeight="Bold" FontSize="16" Foreground="{DynamicResource BrushText}" Margin="0,0,8,0"/>
+                       FontWeight="Bold" FontSize="{DynamicResource NurFontSubtitle}" Foreground="{DynamicResource BrushText}" Margin="0,0,8,0"/>
             <!-- 2026-10-22 (модалки, пакет 1): кнопки — 44 px, как поле (было 38). -->
             <Button Grid.Column="1" Content="{DynamicResource common.refresh}" Classes="btn-secondary" Padding="12,0" Height="44" Click="RefreshSales_Click"/>
             <Button x:Name="MoreSalesButton" Grid.Column="3" Classes="btn-secondary" Content="{DynamicResource csh.cart.more}" Padding="12,0" Height="44" Click="MoreSales_Click"/>
           </Grid>
 
           <!-- Таблица чеков -->
-          <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+          <Border BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" ClipToBounds="True">
             <Grid>
               <DataGrid x:Name="SalesDataGrid" Classes="touch-rows"
                         x:CompileBindings="False"
@@ -158,11 +159,11 @@
                           <TextBlock Text="{ReflectionBinding SaleDateDisplay}" TextTrimming="CharacterEllipsis"/>
                           <!-- 2026-11-12 (аудит Fable, С-18): пометка переносится, а не обрезается многоточием (кыргызская длиннее русской). -->
                           <TextBlock Text="{ReflectionBinding ReturnMark}" IsVisible="{ReflectionBinding HasReturnMark}"
-                                     FontSize="12" FontWeight="SemiBold"
+                                     FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                                      TextWrapping="Wrap"/>
                           <!-- 2026-11-10 (поиск по товару): найденный товар в этом чеке. -->
                           <TextBlock Text="{ReflectionBinding HitDisplay}" IsVisible="{ReflectionBinding HasHit}"
-                                     FontSize="12" Foreground="{DynamicResource BrushAccent}"
+                                     FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushAccent}"
                                      TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                       </DataTemplate>
@@ -174,7 +175,7 @@
                         <StackPanel VerticalAlignment="Center" Margin="12,2">
                           <TextBlock Text="{ReflectionBinding ProductDisplay}" TextTrimming="CharacterEllipsis"/>
                           <TextBlock Text="{ReflectionBinding ClientDisplay}" IsVisible="{ReflectionBinding HasClient}"
-                                     FontSize="12" Foreground="{DynamicResource BrushTextSoft}" TextTrimming="CharacterEllipsis"/>
+                                     FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
@@ -198,9 +199,9 @@
               <!-- 2026-10-19, К1: пустой список — подсказка, что делать (а не пустая таблица). -->
               <StackPanel IsVisible="{Binding HasNoSales}" IsHitTestVisible="False"
                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,48,16,16" Spacing="6" MaxWidth="360">
-                <TextBlock Text="{Binding NoSalesTitle}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"
+                <TextBlock Text="{Binding NoSalesTitle}" FontSize="{DynamicResource NurFontBody}" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushText}"/>
-                <TextBlock Text="{Binding NoSalesHint}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap"
+                <TextBlock Text="{Binding NoSalesHint}" FontSize="{DynamicResource NurFontCaption}" TextAlignment="Center" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushTextSoft}"/>
               </StackPanel>
             </Grid>
@@ -212,7 +213,7 @@
           <!-- 2026-11-12 (аудит Fable, С-16): «Все» и «Снять выбор» — в строке заголовка шага 2 (был отдельный ряд кнопок): справа остаётся место под строки товара. -->
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,8,Auto" Margin="0,0,0,8">
             <TextBlock Text="{DynamicResource returnSale.step2}" TextWrapping="Wrap" VerticalAlignment="Center"
-                       FontWeight="Bold" FontSize="16" Foreground="{DynamicResource BrushText}" Margin="0,0,8,0"/>
+                       FontWeight="Bold" FontSize="{DynamicResource NurFontSubtitle}" Foreground="{DynamicResource BrushText}" Margin="0,0,8,0"/>
             <Button Grid.Column="1" Content="{DynamicResource common.all}" Classes="btn-secondary" Height="44" MinWidth="70"
                     Click="SelectAllReturnable_Click"/>
             <Button Grid.Column="3" Content="{DynamicResource returnSale.clearSelection}" Classes="btn-secondary" Height="44" MinWidth="70"
@@ -222,16 +223,16 @@
           <!-- Выбранная покупка -->
           <Border x:Name="SelectedChequeBar" DockPanel.Dock="Top"
                   Margin="0,0,0,10" Padding="12,10"
-                  Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8"
+                  Background="{DynamicResource BrushPanelSoft}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusItem}"
                   IsVisible="False">
             <StackPanel Spacing="4">
               <TextBlock x:Name="SelectedSaleText" TextWrapping="Wrap"
-                         Foreground="{DynamicResource BrushText}" FontSize="13" FontWeight="Medium"/>
+                         Foreground="{DynamicResource BrushText}" FontSize="{DynamicResource NurFontCaption}" FontWeight="Medium"/>
               <!-- 2026-10-06 (О-31, магазин одежды): дата чека, сколько дней прошло и предупреждение о сроке обмена. Текст — в коде. -->
-              <TextBlock x:Name="ReturnTermText" TextWrapping="Wrap" FontSize="12.5" IsVisible="False"
+              <TextBlock x:Name="ReturnTermText" TextWrapping="Wrap" FontSize="{DynamicResource NurFontCaption}" IsVisible="False"
                          Foreground="{DynamicResource BrushTextSoft}"/>
               <!-- 2026-11-29 (ответ Умара: баллы при возврате считает сервер): «Вернётся клиенту: ≈ N баллов; снимется начисленных: ≈ M» по bonus_return_preview чека. Только показ; текст — в коде. -->
-              <TextBlock x:Name="BonusReturnHintText" TextWrapping="Wrap" FontSize="12.5" IsVisible="False"
+              <TextBlock x:Name="BonusReturnHintText" TextWrapping="Wrap" FontSize="{DynamicResource NurFontCaption}" IsVisible="False"
                          Foreground="{DynamicResource BrushTextSoft}"/>
             </StackPanel>
           </Border>
@@ -266,7 +267,7 @@
           <TextBlock x:Name="LinesPlaceholder" DockPanel.Dock="Top"
                      Margin="0,8,0,12" TextWrapping="Wrap"
                      HorizontalAlignment="Center" TextAlignment="Center"
-                     Foreground="{DynamicResource BrushTextSoft}" FontSize="14"/>
+                     Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontBody}"/>
 
           <!-- Список позиций в чеке -->
           <ScrollViewer>
@@ -275,7 +276,7 @@
                 <DataTemplate x:DataType="pos:ReturnSaleLineVm">
                   <!-- 2026-10-19, К1: строка — белая карточка, сумма к возврату крупно справа цветом текста. -->
                   <!-- 2026-11-10 (поиск по товару): найденная позиция — рамкой акцентного цвета (класс hit). -->
-                  <Border CornerRadius="10" Padding="12,10" Margin="0,0,0,8" Classes.hit="{Binding IsSearchHit}"
+                  <Border CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10" Margin="0,0,0,8" Classes.hit="{Binding IsSearchHit}"
                           Background="{DynamicResource BrushPanel}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1">
                     <Grid ColumnDefinitions="Auto,*,Auto">
                       <CheckBox Grid.Column="0" VerticalAlignment="Center"
@@ -284,12 +285,12 @@
                                 IsEnabled="{Binding CanReturn}"
                                 AutomationProperties.Name="{Binding SelectCheckName}"/>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap" Text="{Binding Title}"/>
-                        <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"
+                        <TextBlock FontWeight="SemiBold" FontSize="{DynamicResource NurFontBody}" Foreground="{DynamicResource BrushText}" TextWrapping="Wrap" Text="{Binding Title}"/>
+                        <TextBlock Margin="0,4,0,0" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap"
                                    Text="{Binding SubLine}"/>
                         <!-- 2026-10-27 (приёмка 1.17.63, Д-5): сколько вернуть из строки «клей × 2»: −/+ (штучный шаг 1, весовой 0,1) или число руками. -->
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0" IsVisible="{Binding CanEditQuantity}">
-                          <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BrushTextSoft}" Text="{Binding ReturnQtyLabel}"/>
+                          <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" Text="{Binding ReturnQtyLabel}"/>
                           <Button Classes="btn-secondary" Width="44" Height="44" Padding="0" Content="−"
                                   AutomationProperties.Name="{Binding ReturnQtyLessName}" Click="ReturnQtyLess_Click"/>
                           <TextBox Classes="ModernInput digits" Width="84" TextAlignment="Center" Text="{Binding ReturnQuantityText, Mode=OneWay}"
@@ -300,7 +301,7 @@
                         </StackPanel>
                       </StackPanel>
                       <TextBlock Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Classes="num"
-                                 FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
+                                 FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"
                                  Text="{Binding ReturnSumText}"/>
                     </Grid>
                   </Border>
@@ -316,7 +317,7 @@
       <!-- 2026-10-22 (модалки, пакет 1): сюда же — ошибки ввода («отметьте позицию», «выберите чек»), вместо всплывающих окон. -->
       <TextBlock x:Name="ErrorText" Grid.Row="2" TextWrapping="Wrap"
                  Margin="0,10,0,0" Foreground="{DynamicResource BrushDanger}"
-                 FontWeight="SemiBold" FontSize="13"
+                 FontWeight="SemiBold" FontSize="{DynamicResource NurFontCaption}"
                  HorizontalAlignment="Center" TextAlignment="Center"
                  IsVisible="False"/>
 
@@ -325,7 +326,7 @@
       <Grid Grid.Row="3" Margin="0,12,0,0" ColumnDefinitions="*,Auto">
         <!-- 2026-11-13 (Л-5): «Нет чека?» — объяснение, что делать без чека (возврат без исходной продажи сервер пока не принимает); текст — в коде. -->
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Top">
-          <Expander VerticalAlignment="Top" Header="{DynamicResource returnSale.manualIdHeader}" Foreground="{DynamicResource BrushTextSoft}" FontSize="13">
+          <Expander VerticalAlignment="Top" Header="{DynamicResource returnSale.manualIdHeader}" Foreground="{DynamicResource BrushTextSoft}" FontSize="{DynamicResource NurFontCaption}">
             <StackPanel Margin="0,10,0,0" Spacing="10" Orientation="Horizontal">
               <TextBox x:Name="SaleIdBox" Classes="ModernInput" Width="220" Watermark="{DynamicResource returnSale.saleIdWatermark}"/>
               <Button Content="{DynamicResource returnSale.loadReceipt}" Classes="btn-secondary" Height="44" Padding="16,0" Click="LoadById_Click"/>

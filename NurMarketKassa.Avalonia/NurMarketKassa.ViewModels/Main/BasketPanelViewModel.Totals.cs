@@ -133,7 +133,7 @@ public sealed partial class BasketPanelViewModel
                     CanPickCarcass = CanPickCarcassFor(item.ProductId, item.Id is { } cid && carcassChoices.ContainsKey(cid), carcassesOn),
                     CarcassId = item.Id is { } carcassItemId && carcassChoices.TryGetValue(carcassItemId, out var chosenCarcass) ? chosenCarcass.Id : null,
                     CarcassNumber = item.Id is { } carcassNumberItemId && carcassChoices.TryGetValue(carcassNumberItemId, out var chosenCarcassNumber) ? chosenCarcassNumber.Number : null,
-                    CarcassCommand = carcassesOn ? CarcassLineCommand : null,
+                    CarcassCommand = carcassesOn || (item.Id is { } carcassCmdItemId && carcassChoices.ContainsKey(carcassCmdItemId)) ? CarcassLineCommand : null, // 2026-12-22 (ревью Н-30): снять выбор туши можно и при выключенном модуле
                     RemoveCommand = RemoveLineCommand,
                     RemoveBusyNotice = NotifyRemoveLineBusy,
                     IncreaseCommand = IncreaseQuantityCommand,

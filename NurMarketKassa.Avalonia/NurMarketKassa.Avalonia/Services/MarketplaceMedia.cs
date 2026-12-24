@@ -90,6 +90,9 @@ public static class MarketplaceMedia
     private static string? Resolve(MarketplaceItem item, string stem, string[] extensions)
     {
         var language = Tr.T("ru", "ky", "en", "tr", "uz");
+        // 2026-12-23 (докачка модулей): сначала кадры из установленного пакета модуля, затем встроенные.
+        if (MarketplaceModulePackages.ResolveMedia(item, stem, extensions, language) is { } fromPackage)
+            return fromPackage;
         var folder = Root + item.MediaFolder + "/";
         if (language != "ru")
             foreach (var ext in extensions)

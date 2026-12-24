@@ -49,6 +49,28 @@ public static class MoneyText
     /// <summary>«1 234,50 сом» — с валютой на языке интерфейса.</summary>
     public static string Som(decimal value) => Amount(value) + " " + Currency;
 
+    /// <summary>2026-12-20: «1 235 сом» — целые сомы без копеек (как в Сводке владельца) для узких мест экрана, где «,00» только занимает место; точная сумма — в чеках и отчётах.</summary>
+    public static string SomWhole(decimal value) => Whole(value) + " " + Currency;
+
+    /// <summary>2026-12-24 (аудит владельца №11, п. 2): «1 235» — целые сомы без валюты. ОДНО правило округления (от нуля: 1 234,50 → 1 235) для «Сводки»,
+    /// «Итогов периода», утреннего отчёта и «Долгов» — раньше «Сводка» округляла к чётному (1 234) и расходилась на 1 сом.</summary>
+    public static string Whole(decimal value)
+    {
+        var r = Math.Round(value, MidpointRounding.AwayFromZero);
+        return (r == 0 ? 0m : r).ToString("#,0", Format);
+    }
+
+    /// <summary>2026-12-24 (аудит владельца №11, п. 2): сумма без «,00» у целых — «414 634» и «414 634,07» (подписи «Сводки»); копейки — от нуля, как у остальных сумм.</summary>
+    public static string AmountTrim(decimal value)
+    {
+        var cents = Math.Round(value, 2, MidpointRounding.AwayFromZero);
+        return cents == Math.Round(cents) ? Whole(cents) : Amount(cents);
+    }
+
+    /// <summary>2026-12-23 (аудит владельца №5, дизайн): то же для double — вместо «{x:N0} сом» в культуре Windows; не число — «—».</summary>
+    public static string SomWhole(double value) =>
+        double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value) > 7.9e27 ? NotANumber : SomWhole((decimal)value);
+
     /// <summary>2026-11-06 (Б2-3): сумма из ячейки таблицы (decimal / double / float / int / long) — «1 234,50 сом»; не число — как было (текст), null — пусто.
     /// Один разбор для колонок «Сумма» (CurrencyAmountConverter), чтобы вид не расходился между серверным, офлайн-, долговым и смешанным чеком.</summary>
     public static string SomOf(object? value) => value switch
@@ -92,4 +114,13 @@ public static class MoneyText
     public static string Count(long value) => value.ToString("#,0", Format);
 
     public static string Currency => Tr.T("сом", "сом", "som", "som", "so'm");
+
+    /// <summary>2026-12-24 (аудит владельца №12, п. 10): доля в процентах по правилу языка — «12 %» (неразрывный пробел), в английском «12%», в турецком «%12»;
+    /// число — с запятой интерфейса, округление «от нуля». Было «{x:N0}%» в культуре Windows.</summary>
+    public static string Percent(decimal value, int decimals = 0)
+    {
+        var r = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+        var n = (r == 0 ? 0m : r).ToString(decimals > 0 ? "0." + new string('0', decimals) : "0", Format);
+        return Tr.T(n + "\u00A0%", n + "\u00A0%", n + "%", "%" + n, n + "\u00A0%");
+    }
 }

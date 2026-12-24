@@ -31,7 +31,8 @@ public sealed class CatalogMemoryRatchetTests : IDisposable
         {
             // как в живой базе: GUID-идентификатор, штрихкод, артикул, код, категория/бренд из небольшого набора, ссылка на фото
             var tile = CatalogTestHelper.CreateTile(
-                Guid.NewGuid().ToString(),
+                // 2026-12-21: идентификатор детерминированный — со случайным GUID поиск «партия 07777» по части id в каждом третьем прогоне находил вторую плитку (в GUID случайно оказывалась подстрока «07777»)
+                new Guid(i, 0x1234, 0x5678, 0x9A, 0xBC, 0xDE, 0xF1, 0x23, 0x45, 0x67, 0x89).ToString(),
                 $"Макаронные изделия «Макфа» спагетти высший сорт партия {i:D5} упаковка 450 г",
                 "46" + i.ToString("D11"),
                 10 + i % 90);
@@ -119,6 +120,9 @@ public sealed class CatalogMemoryRatchetTests : IDisposable
             File.AppendAllText(Path.Combine(Path.GetTempPath(), "nurmarket-tests", "catalog-memory.txt"), DateTime.Now.ToString("s") + " " + line + Environment.NewLine);
         }
         catch (IOException) { }
-        Mb(allocated).Should().BeLessThan(5000, line);
+        // 2026-12-23 (аудит №4 кассы, О-2): настоящий предел — замер этого ПК 34,7 МБ за пересборку (разово 69,4 при параллельных тестах: счётчик общий на процесс), ×3 ≈ 105.
+        // Было 5000 — не сработало бы никогда. Все записи базы разом — 13,9 МБ (разово 24,1), ×3 ≈ 42.
+        Mb(allocated).Should().BeLessThan(105, line);
+        Mb(recordsAfter - recordsBefore).Should().BeLessThan(42, line);
     }
 }

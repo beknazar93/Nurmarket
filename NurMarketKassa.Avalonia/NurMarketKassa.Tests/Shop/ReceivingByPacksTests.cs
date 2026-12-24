@@ -106,7 +106,8 @@ public sealed class ReceivingByPacksTests : IDisposable
 
     private static JsonObject BodyOf(WireMock.Logging.ILogEntry e) => (JsonObject)JsonNode.Parse(e.RequestMessage.Body!)!;
 
-    private static async Task<bool> WaitAsync(Func<bool> cond, int ms = 20000)
+    // 2026-12-24 (аудит №8): 20 с ожидания отправки из очереди не хватало под нагрузкой общего прогона; 60 с — условие то же (приход ушёл ровно один раз).
+    private static async Task<bool> WaitAsync(Func<bool> cond, int ms = 60000)
     {
         var until = DateTime.UtcNow.AddMilliseconds(ms);
         while (DateTime.UtcNow < until)

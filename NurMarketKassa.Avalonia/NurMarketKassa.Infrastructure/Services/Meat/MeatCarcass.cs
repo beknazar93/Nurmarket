@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using NurMarketKassa.Services.Api;
@@ -18,7 +18,8 @@ public sealed record MeatCarcassPart(string Name, decimal Kg, MeatZone Zone);
 
 /// <summary>2026-12-20 (ТЗ «Мясной отдел», М4/М5): цифры одной туши так, как их прислал сервер (GET api/main/carcasses/): закупка, продано, остаток, потери при разделке, прибыль и части.
 /// Касса их не пересчитывает. Любое число может быть null — сервер его не прислал (или у пользователя нет права видеть закупку).
-/// <c>ExpensesTotal</c> (2026-12-20) — расходы туши (разделка, доставка, expenses_total); null — сервер не прислал, затраты тогда = одна закупка.</summary>
+/// <c>ExpensesTotal</c> (2026-12-20) — расходы туши (разделка, доставка, expenses_total); null — сервер не прислал, затраты тогда = одна закупка.
+/// <c>PricePerKg</c> (2026-12-20, ТЗ владельца, раздел 6) — закупочная цена за 1 кг (purchase.price_per_kg / price_per_kg); null — сервер не прислал.</summary>
 public sealed record MeatCarcassFigures(
     string Id,
     string Number,
@@ -36,7 +37,8 @@ public sealed record MeatCarcassFigures(
     decimal? LossPercent,
     decimal? Profit,
     IReadOnlyList<MeatCarcassPart> Parts,
-    decimal? ExpensesTotal = null)
+    decimal? ExpensesTotal = null,
+    decimal? PricePerKg = null)
 {
     public string Title => Label.Length > 0 && Label != Number ? $"{Number} · {Label}" : Number;
 }
@@ -63,21 +65,33 @@ public static class MeatCarcassParser
 
         var list = new List<MeatCarcassFigures>();
         foreach (var el in array.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object))
+            if (ParseOne(el) is { } one)
+                list.Add(one);
+        return list;
+    }
+
+    /// <summary>2026-12-22 (ТЗ «Туши по описанию владельца», отчёт «По тушам»): одна туша — элемент списка или ответ GET carcasses/{id}/. Нет id — null.</summary>
+    public static MeatCarcassFigures? ParseOne(JsonElement el)
+    {
+        if (el.ValueKind != JsonValueKind.Object)
+            return null;
         {
             var id = Str(el, "id", "uuid", "carcass_id");
             if (id is null)
-                continue;
+                return null;
             var number = Str(el, "number", "batch_number", "lot_number", "lot", "code", "doc_number", "name") ?? id;
             var label = Str(el, "label", "title", "name") ?? "";
 
             var purchaseNum = Num(el, "purchase_sum", "purchase_total");
             decimal? weight = Num(el, "weight", "weight_kg", "initial_weight", "start_weight", "total_weight");
+            decimal? pricePerKg = Num(el, "price_per_kg", "purchase_price_per_kg");
             if (el.TryGetProperty("purchase", out var purchase))
             {
                 if (purchase.ValueKind == JsonValueKind.Object)
                 {
                     purchaseNum ??= Num(purchase, "total", "sum", "cost", "amount");
                     weight ??= Num(purchase, "kg", "weight", "weight_kg");
+                    pricePerKg ??= Num(purchase, "price_per_kg", "price", "per_kg");
                 }
                 else
                     purchaseNum ??= Num(el, "purchase");
@@ -128,10 +142,9 @@ public static class MeatCarcassParser
                          || (Str(el, "status") is { } st && st.ToLowerInvariant() is "closed" or "done" or "finished" or "written_off" or "sold");
             var open = !closed && (leftKg is null || leftKg > 0m);
 
-            list.Add(new MeatCarcassFigures(id, number, label, Date(el, "arrived_at", "received_at", "date", "created_at"), open, weight, purchaseNum,
-                soldKg, soldRevenue, soldCost, leftKg, lossKg, lossCost, lossPercent, profit, Parts(el), expensesTotal));
+            return new MeatCarcassFigures(id, number, label, Date(el, "arrived_at", "received_at", "date", "created_at"), open, weight, purchaseNum,
+                soldKg, soldRevenue, soldCost, leftKg, lossKg, lossCost, lossPercent, profit, Parts(el), expensesTotal, pricePerKg);
         }
-        return list;
     }
 
     private static List<MeatCarcassPart> Parts(JsonElement carcass)
@@ -154,7 +167,7 @@ public static class MeatCarcassParser
         return parts;
     }
 
-    private static string? Str(JsonElement o, params string[] names)
+    internal static string? Str(JsonElement o, params string[] names)
     {
         foreach (var n in names)
             if (o.TryGetProperty(n, out var v))
@@ -166,7 +179,7 @@ public static class MeatCarcassParser
         return null;
     }
 
-    private static decimal? Num(JsonElement o, params string[] names)
+    internal static decimal? Num(JsonElement o, params string[] names)
     {
         foreach (var n in names)
             if (o.TryGetProperty(n, out var v))
@@ -181,7 +194,7 @@ public static class MeatCarcassParser
 
     private static bool Flag(JsonElement o, string name) => o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
-    private static DateTime? Date(JsonElement o, params string[] names)
+    internal static DateTime? Date(JsonElement o, params string[] names)
     {
         foreach (var n in names)
             if (Str(o, n) is { } text && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var d))
@@ -310,23 +323,66 @@ public static class MeatCarcassSource
     /// <summary>Только для тестов: вместо запроса к серверу.</summary>
     internal static Func<CancellationToken, Task<JsonElement>>? LoadOverride { get; set; }
 
+    /// <summary>2026-12-23: только для тестов — ответ страницы списка туш (номер с 1) вместо запроса.</summary>
+    internal static Func<int, CancellationToken, Task<JsonElement>>? PageOverride { get; set; }
+
+    /// <summary>2026-12-23: сколько страниц списка туш читать самое большее.</summary>
+    private const int MaxListPages = 20;
+
+    /// <summary>2026-12-23 (аудит владельца №8, оптимизация п. 4): список туш помнится 45 с (ключ — компания): открытие отчёта и переключение периода не перечитывают
+    /// до 20 страниц заново. Сброс — F5 (<see cref="InvalidateDetails"/>), закрытие/удаление (<see cref="InvalidateDetail"/>) и создание туши (<see cref="InvalidateList"/>).</summary>
+    private static readonly TimeSpan ListTtl = TimeSpan.FromSeconds(45);
+    private static (string Company, DateTime At, IReadOnlyList<MeatCarcassFigures> List)? _listCache;
+
+    /// <summary>2026-12-23 (аудит владельца №8): забыть список туш (новая туша, F5).</summary>
+    public static void InvalidateList()
+    {
+        lock (DetailGate)
+            _listCache = null;
+    }
+
     public static async Task<IReadOnlyList<MeatCarcassFigures>?> LoadAsync(CancellationToken ct)
     {
         if (!ServerCarcasses.IsAvailable)
             return null;
+        var cacheable = PageOverride is null && LoadOverride is null;
+        var company = MeatCounterSettings.CurrentCompany();
+        if (cacheable)
+            lock (DetailGate)
+                if (_listCache is { } lc && lc.Company == company && DateTime.UtcNow - lc.At < ListTtl)
+                    return lc.List;
         try
         {
-            JsonElement response;
-            if (LoadOverride is { } load)
-                response = await load(ct).ConfigureAwait(false);
-            else
+            // 2026-12-23 (аудит №4 кассы, функционал): список туш — по страницам, если сервер их отдаёт ({"next": "...?page=2", "results": [...]}): раньше читалась только первая.
+            // Не больше MaxListPages страниц; ответ-массив или "next": null — страница последняя.
+            NurMarketApiClient? api = null;
+            if (PageOverride is null && LoadOverride is null)
             {
-                var api = (ServerCarcasses.ApiProvider ?? CompanyModules.ApiProvider ?? ServerAddons.ApiProvider ?? ServerLoyalty.ApiProvider)?.Invoke();
+                api = (ServerCarcasses.ApiProvider ?? CompanyModules.ApiProvider ?? ServerAddons.ApiProvider ?? ServerLoyalty.ApiProvider)?.Invoke();
                 if (api is null || string.IsNullOrEmpty(api.AccessToken))
                     return null;
-                response = await api.RequestAsync(HttpMethod.Get, ServerCarcasses.Path, null, null, ct, TimeSpan.FromSeconds(15)).ConfigureAwait(false);
             }
-            return MeatCarcassParser.Parse(response);
+            var all = new List<MeatCarcassFigures>();
+            for (var page = 1; page <= MaxListPages; page++)
+            {
+                JsonElement response;
+                if (PageOverride is { } pages)
+                    response = await pages(page, ct).ConfigureAwait(false);
+                else if (LoadOverride is { } load)
+                    response = await load(ct).ConfigureAwait(false);
+                else
+                    response = await api!.RequestAsync(HttpMethod.Get, page == 1 ? ServerCarcasses.Path : ServerCarcasses.Path + "?page=" + page, null, null, ct, TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+                all.AddRange(MeatCarcassParser.Parse(response));
+                if (LoadOverride is not null && PageOverride is null)
+                    break; // старая подмена тестов — один ответ
+                if (response.ValueKind != JsonValueKind.Object || !response.TryGetProperty("next", out var next)
+                    || next.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(next.GetString()))
+                    break;
+            }
+            if (cacheable)
+                lock (DetailGate)
+                    _listCache = (company, DateTime.UtcNow, all);
+            return all;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -336,6 +392,165 @@ public static class MeatCarcassSource
         {
             PosLogger.Log($"«Мясной отдел»: туши с сервера не получены ({(ex is ApiException a ? "HTTP " + a.StatusCode : ex.GetType().Name)}) — блок «Туши» скрыт.", "WARNING");
             return null;
+        }
+    }
+
+    // 2026-12-22 (ТЗ «Туши по описанию владельца», отчёт «По тушам»): детали туш (GET carcasses/{id}/ — части с продажами). Не больше MaxDetails запросов за раз, по 4 одновременно,
+    // ответ помнится 2 минуты (ключ — компания и id), чтобы переключение периода не перекачивало то же самое.
+    public const int MaxDetails = 40;
+    private static readonly TimeSpan DetailTtl = TimeSpan.FromMinutes(2);
+    // 2026-12-22 (аудит 22.12, «Оптимизация»): закрытая туша больше не меняется — её детали помним 30 минут (меньше запросов «По тушам» за месяц);
+    // после закрытия/удаления туши запись сбрасывается (InvalidateDetail), чтобы не показывать старые цифры.
+    private static readonly TimeSpan ClosedDetailTtl = TimeSpan.FromMinutes(30);
+
+    /// <summary>2026-12-22: забыть детали туши (после закрытия или удаления).</summary>
+    public static void InvalidateDetail(string carcassId)
+    {
+        var key = MeatCounterSettings.CurrentCompany() + "|" + carcassId.Trim();
+        lock (DetailGate)
+        {
+            DetailCache.Remove(key);
+            _listCache = null; // 2026-12-23 (аудит владельца №8): и список — статус туши изменился
+        }
+    }
+
+    /// <summary>2026-12-23 (аудит владельца №4, п. 9): F5 в «Мясном отделе» — забыть детали всех туш (свежие продажи кусков).</summary>
+    public static void InvalidateDetails()
+    {
+        lock (DetailGate)
+        {
+            DetailCache.Clear();
+            _listCache = null; // 2026-12-23 (аудит владельца №8): F5 — и список туш заново
+        }
+    }
+    private static readonly object DetailGate = new();
+    private static readonly Dictionary<string, (DateTime At, MeatCarcassDetail Detail)> DetailCache = new(StringComparer.Ordinal);
+
+    /// <summary>Только для тестов: ответ GET carcasses/{id}/ вместо запроса.</summary>
+    internal static Func<string, CancellationToken, Task<JsonElement>>? DetailOverride { get; set; }
+
+    internal static void ResetDetailsForTests()
+    {
+        DetailOverride = null;
+        lock (DetailGate)
+        {
+            DetailCache.Clear();
+            _listCache = null;
+        }
+    }
+
+    /// <summary>Туши для отчёта «По тушам»: список, отбор как в блоке «Туши» (пришедшие в период и открытые), детали каждой (лимит <see cref="MaxDetails"/>; сверх лимита и при сбое детали — шапка из списка).
+    /// Модуль выключен / сервер не ответил — <c>Carcasses = null</c>.</summary>
+    /// <summary>2026-12-23 (аудит владельца №8): получатель частичного результата для текущего потока вызова (окно ставит его перед загрузкой, не меняя делегат опций).</summary>
+    public static readonly AsyncLocal<Action<MeatCarcassReportInput>?> PartialSink = new();
+
+    /// <param name="onPartial">2026-12-23 (аудит владельца №8, быстродействие п. 4): частичный результат по мере прихода деталей (не чаще раза в 400 мс) — отчёт показывается
+    /// сразу со шапками из списка, детали подставляются постепенно, а не после всех до 40 запросов. Вызывается из фонового потока.</param>
+    public static async Task<MeatCarcassReportInput> LoadReportAsync(DateTime from, DateTime to, CancellationToken ct, Action<MeatCarcassReportInput>? onPartial = null)
+    {
+        onPartial ??= PartialSink.Value;
+        var list = await LoadAsync(ct).ConfigureAwait(false);
+        if (list is null)
+            return new MeatCarcassReportInput(null);
+        var picked = list.Where(c => c.IsOpen || c.Date is null || (c.Date.Value.Date >= from.Date && c.Date.Value.Date <= to.Date))
+            .OrderByDescending(c => c.Date ?? DateTime.MinValue).ToList();
+        // туши вне периода (закрытые раньше) нужны только для счётчика «туш за месяц» — без деталей
+        var rest = list.Except(picked).Select(MeatCarcassDetailParser.FromHead).ToList();
+        var withDetails = picked.Take(MaxDetails).ToList();
+        var truncated = picked.Count > withDetails.Count;
+        using var gate = new SemaphoreSlim(4);
+        var partial = withDetails.Select(MeatCarcassDetailParser.FromHead).ToArray();
+        var partialSync = new object();
+        var lastPartial = DateTime.MinValue;
+        void Report(int index, MeatCarcassDetail detail)
+        {
+            if (onPartial is null)
+                return;
+            List<MeatCarcassDetail>? snapshot = null;
+            lock (partialSync)
+            {
+                partial[index] = detail;
+                if (DateTime.UtcNow - lastPartial >= TimeSpan.FromMilliseconds(400))
+                {
+                    lastPartial = DateTime.UtcNow;
+                    snapshot = partial.Concat(picked.Skip(MaxDetails).Select(MeatCarcassDetailParser.FromHead)).Concat(rest).ToList();
+                }
+            }
+            if (snapshot is null)
+                return;
+            try
+            {
+                onPartial(new MeatCarcassReportInput(snapshot, truncated));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                PosLogger.Log($"«Мясной отдел»: частичный показ туш не удался ({ex.Message}).", "WARNING");
+            }
+        }
+        var details = await Task.WhenAll(withDetails.Select(async (head, index) =>
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                var detail = await DetailAsync(head, ct).ConfigureAwait(false);
+                Report(index, detail);
+                return detail;
+            }
+            finally
+            {
+                gate.Release();
+            }
+        })).ConfigureAwait(false);
+        var all = details.Concat(picked.Skip(MaxDetails).Select(MeatCarcassDetailParser.FromHead)).Concat(rest).ToList();
+        return new MeatCarcassReportInput(all, truncated);
+    }
+
+    private static async Task<MeatCarcassDetail> DetailAsync(MeatCarcassFigures head, CancellationToken ct)
+    {
+        var key = MeatCounterSettings.CurrentCompany() + "|" + head.Id;
+        lock (DetailGate)
+            if (DetailCache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < (head.IsOpen || hit.Detail.Head.IsOpen ? DetailTtl : ClosedDetailTtl))
+                return hit.Detail;
+        try
+        {
+            JsonElement response;
+            if (DetailOverride is { } over)
+                response = await over(head.Id, ct).ConfigureAwait(false);
+            else
+            {
+                var api = (ServerCarcasses.ApiProvider ?? CompanyModules.ApiProvider ?? ServerAddons.ApiProvider ?? ServerLoyalty.ApiProvider)?.Invoke();
+                if (api is null || string.IsNullOrEmpty(api.AccessToken))
+                    return MeatCarcassDetailParser.FromHead(head);
+                response = await api.RequestAsync(HttpMethod.Get, ServerCarcasses.Path + Uri.EscapeDataString(head.Id) + "/", null, null, ct, TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+            }
+            var detail = MeatCarcassDetailParser.Parse(response);
+            if (detail is null)
+                return MeatCarcassDetailParser.FromHead(head);
+            // в деталях может не быть шапки целиком (номер, дата) — недостающее берём из списка
+            var h = detail.Head;
+            detail = detail with
+            {
+                Head = h with
+                {
+                    Number = h.Number == h.Id ? head.Number : h.Number,
+                    Label = h.Label.Length > 0 ? h.Label : head.Label,
+                    Date = h.Date ?? head.Date,
+                    PricePerKg = h.PricePerKg ?? head.PricePerKg,
+                    WeightKg = h.WeightKg ?? head.WeightKg,
+                },
+            };
+            lock (DetailGate)
+                DetailCache[key] = (DateTime.UtcNow, detail);
+            return detail;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or IOException or TaskCanceledException or JsonException)
+        {
+            PosLogger.Log($"«Мясной отдел»: детали туши {head.Number} не получены ({(ex is ApiException a ? "HTTP " + a.StatusCode : ex.GetType().Name)}) — без разбивки по товарам.", "WARNING");
+            return MeatCarcassDetailParser.FromHead(head);
         }
     }
 }

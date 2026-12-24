@@ -212,9 +212,21 @@ public partial class WarehouseWindow
                     $"Sunucuyla karşılaştırma: {loaded:N0} yüklendi", $"Server bilan solishtirish: {loaded:N0} yuklandi");
         });
 
+        // 2026-12-20 (утечка «warehouse», журнал клиента 1.18.12): окно закрыли, пока шла полная сверка (минуты, а при зависшем запросе — сколько угодно) — подписка на общее событие
+        // и ожидание задачи держали закрытое окно до конца сверки. Теперь закрытие окна само снимает слежение (сверка идёт дальше без окна).
+        var closedTcs = new TaskCompletionSource();
+        EventHandler onClosed = (_, _) => closedTcs.TrySetResult();
+        Closed += onClosed;
         CatalogApiService.FullLoadProgress += OnProgress;
         try
         {
+            if (await Task.WhenAny(fullReload, closedTcs.Task).ConfigureAwait(true) != fullReload)
+            {
+                // 2026-12-21 (приёмка 1.18.15, Н-11): окно закрыли — сверка идёт дальше без него; её сбой иначе никто бы не прочитал, пишем в журнал
+                _ = fullReload.ContinueWith(t => PosLogger.Log($"Склад: фоновая сверка каталога (окно закрыто) не удалась: {t.Exception?.GetBaseException().Message}", "CATALOG"),
+                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                return;
+            }
             var result = await fullReload.ConfigureAwait(true);
             if (result.Success)
             {
@@ -230,6 +242,7 @@ public partial class WarehouseWindow
         finally
         {
             CatalogApiService.FullLoadProgress -= OnProgress;
+            Closed -= onClosed;
             _bgReloadTracking = false;
             ProductCountLoading.IsVisible = false;
             ProductCountLabel.IsVisible = true;

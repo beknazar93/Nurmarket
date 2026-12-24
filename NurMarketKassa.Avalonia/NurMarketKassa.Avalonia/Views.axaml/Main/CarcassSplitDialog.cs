@@ -25,7 +25,8 @@ internal static class CarcassUi
 
     public static TextBox Box(string name, string automationId, double width = double.NaN, bool right = true)
     {
-        var t = new TextBox { Height = 44, MinHeight = 44, Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(10), VerticalContentAlignment = VerticalAlignment.Center };
+        var t = new TextBox { Height = 44, MinHeight = 44, Padding = new Thickness(12, 0), VerticalContentAlignment = VerticalAlignment.Center };
+        t.Bind(TextBox.CornerRadiusProperty, t.GetResourceObservable("NurRadiusControl")); // 2026-12-23 (аудит №3, Д-1): радиус из темы
         if (!double.IsNaN(width))
             t.Width = width;
         t.Bind(TextBox.FontSizeProperty, t.GetResourceObservable("NurFontSubtitle")); // 2026-12-13: 15 → шкала темы (16)
@@ -63,6 +64,9 @@ internal static class CarcassUi
 /// название — до <see cref="CarcassKinds.NameMax"/> знаков, дата поступления — календарь. Поля переносятся строками (WrapPanel), подписи над полями, высота ≥ 44 — не налезают и не режутся на 1024 px.</summary>
 internal sealed class CarcassInfoFields
 {
+    /// <summary>2026-12-22 (ТЗ «Туши по описанию владельца», п. 1): свой вид владельца в списке (создан один раз через «Другое», потом просто выбирается). Для сервера — «Другое» с этим текстом.</summary>
+    private sealed record OwnKind(string Text);
+
     public ComboBox Kind { get; }
     public TextBox KindText { get; }
     public TextBox Name { get; }
@@ -70,12 +74,18 @@ internal sealed class CarcassInfoFields
     public WrapPanel Panel { get; } = new() { Orientation = Orientation.Horizontal };
     private readonly StackPanel _kindTextHost;
 
-    public CarcassInfoFields(string idPrefix)
+    // 2026-12-20: nameRequired — окно «Новая туша» (сервер): название обязательно (ТЗ владельца), подпись без «(необязательно)»
+    public CarcassInfoFields(string idPrefix, bool nameRequired = false)
     {
         Kind = SectionCards.Field(new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch });
         Kind.Items.Add(new ComboBoxItem { Tag = "", Content = CarcassUi.T("Не указан", "Белгисиз", "Not set", "Belirsiz", "Noma'lum") });
         foreach (var code in CarcassKinds.Codes)
+        {
+            if (code == CarcassKinds.Other)
+                foreach (var own in MeatCounterSettings.CarcassKinds) // 2026-12-22: свои виды — перед «Другое»
+                    Kind.Items.Add(new ComboBoxItem { Tag = new OwnKind(own), Content = own });
             Kind.Items.Add(new ComboBoxItem { Tag = code, Content = CarcassTexts.KindLabel(code) });
+        }
         Kind.SelectedIndex = 0;
         AutomationProperties.SetName(Kind, CarcassUi.T("Вид животного", "Жаныбардын түрү", "Animal kind", "Hayvan türü", "Hayvon turi"));
         AutomationProperties.SetAutomationId(Kind, idPrefix + "-kind");
@@ -91,17 +101,38 @@ internal sealed class CarcassInfoFields
         _kindTextHost = CarcassUi.Labeled(CarcassUi.T("Свой вид", "Өз түрү", "Own kind", "Kendi türü", "O'z turi"), KindText, 220);
         _kindTextHost.IsVisible = false;
         Panel.Children.Add(_kindTextHost);
-        Panel.Children.Add(CarcassUi.Labeled(CarcassUi.T("Название туши (необязательно)", "Союштун аталышы (милдеттүү эмес)", "Carcass name (optional)", "Karkas adı (isteğe bağlı)", "Tusha nomi (ixtiyoriy)"), Name, 280));
+        Panel.Children.Add(CarcassUi.Labeled(nameRequired
+            ? CarcassUi.T("Название туши", "Союштун аталышы", "Carcass name", "Karkas adı", "Tusha nomi")
+            : CarcassUi.T("Название туши (необязательно)", "Союштун аталышы (милдеттүү эмес)", "Carcass name (optional)", "Karkas adı (isteğe bağlı)", "Tusha nomi (ixtiyoriy)"), Name, 280));
         Panel.Children.Add(CarcassUi.Labeled(CarcassUi.T("Дата поступления", "Келген күнү", "Arrival date", "Geliş tarihi", "Kelgan sana"), Date, 190));
-        Kind.SelectionChanged += (_, _) => _kindTextHost.IsVisible = Code == CarcassKinds.Other;
+        Kind.SelectionChanged += (_, _) => _kindTextHost.IsVisible = Code == CarcassKinds.Other && Own is null;
     }
 
-    public string Code => (Kind.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+    private OwnKind? Own => (Kind.SelectedItem as ComboBoxItem)?.Tag as OwnKind;
+
+    public string Code => (Kind.SelectedItem as ComboBoxItem)?.Tag switch
+    {
+        string s => s,
+        OwnKind => CarcassKinds.Other,
+        _ => "",
+    };
 
     public void Set(string kind, string kindText, string name, DateTime? date)
     {
-        var index = Array.IndexOf(CarcassKinds.Codes, kind) + 1; // 0 — «Не указан»; неизвестный код (из будущего) тоже показывается как «Не указан»
-        Kind.SelectedIndex = Math.Max(0, index);
+        // 2026-12-22: поиск по метке пункта, а не по номеру в Codes — перед «Другое» стоят свои виды владельца; «Другое» со своим текстом из списка выбирает этот вид
+        var index = 0; // «Не указан»; неизвестный код (из будущего) тоже показывается как «Не указан»
+        for (var i = 0; i < Kind.Items.Count; i++)
+        {
+            var tag = (Kind.Items[i] as ComboBoxItem)?.Tag;
+            if (kind == CarcassKinds.Other && tag is OwnKind own && string.Equals(own.Text, (kindText ?? "").Trim(), StringComparison.CurrentCultureIgnoreCase))
+            {
+                index = i;
+                break;
+            }
+            if (tag is string code && code.Length > 0 && code == kind && index == 0)
+                index = i;
+        }
+        Kind.SelectedIndex = index;
         KindText.Text = kindText;
         Name.Text = name;
         Date.SelectedDate = date?.Date;
@@ -109,7 +140,7 @@ internal sealed class CarcassInfoFields
 
     /// <summary>Что вписано: код вида, свой текст (только у «Другое»), название и дата поступления.</summary>
     public (string Kind, string KindText, string Name, DateTime? Arrived) Read() =>
-        (Code, CarcassKinds.CleanKindText(Code, KindText.Text), CarcassKinds.CleanName(Name.Text), Date.SelectedDate?.Date);
+        (Code, Own is { } own ? own.Text : CarcassKinds.CleanKindText(Code, KindText.Text), CarcassKinds.CleanName(Name.Text), Date.SelectedDate?.Date);
 }
 
 /// <summary>2026-12-12 (ТЗ владельца «Учёт мяса», п. 1–2): «Туша → разделить на категории» в «Склад → Приёмка». Категории — это обычные весовые (или штучные с весом штуки) товары, уже добавленные в приёмку
@@ -308,7 +339,8 @@ public sealed class CarcassSplitDialog : Window
         var stack = new StackPanel();
         stack.Children.Add(pick);
         stack.Children.Add(fields);
-        var card = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(10, 6, 10, 0), Child = stack };
+        var card = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(10, 6, 10, 0), Child = stack };
+        card.Bind(Border.CornerRadiusProperty, card.GetResourceObservable("NurRadiusControl")); // 2026-12-23 (аудит №3, Д-1): радиус из темы
         card.Bind(Border.BorderBrushProperty, card.GetResourceObservable("BrushBorder"));
         card.Bind(Border.BackgroundProperty, card.GetResourceObservable("BrushPanel"));
         var row = new Row { Line = line, Pick = pick, Weight = weight, Piece = piece, PieceHost = pieceHost, WeightHost = weightHost };

@@ -14,6 +14,8 @@ using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
+// 2026-12-24 (аудит кассы №9, Д-1/А-1): размеры шрифтов окна — токены шкалы темы (ThemedText / ThemedText.Font), а не числа: в сенсорном виде и при масштабе растут вместе с кассой.
+
 /// <summary>Строка чека, которую покупатель возвращает при обмене. UnitRefund — сколько возвращается за 1 шт.</summary>
 public sealed record ExchangeReturnLine(string LineId, string? ProductId, string Title, double MaxQuantity, decimal UnitRefund);
 
@@ -68,7 +70,7 @@ public sealed class ExchangeWindow : Window
     private readonly TextBlock _newText = new ThemedText("NurFontBody") { };
     private readonly TextBlock _resultText = new ThemedText("NurFontTitle") { FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly WrapPanel _methods = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _error = new ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap };
     private readonly Button _go;
     private string _method = "cash";
 
@@ -780,14 +782,14 @@ public sealed class ExchangeWindow : Window
         Use(row, Border.BackgroundProperty, "BrushPanelSoft");
         Use(row, Border.BorderBrushProperty, "BrushBorder");
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
-        var name = new TextBlock { Text = title, FontSize = 14.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var name = new ThemedText("NurFontLine") { Text = title, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         Use(name, TextBlock.ForegroundProperty, qty > 0 ? "BrushText" : "BrushTextSoft");
         g.Children.Add(name);
 
         var qtyPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0) };
         if (step != null)
             qtyPanel.Children.Add(SmallButton("−", () => step(-1), T("Убавить: ", "Азайтуу: ", "Decrease: ", "Azalt: ", "Kamaytirish: ") + title));
-        var q = new TextBlock { Text = "× " + NurMarketKassa.Services.MoneyText.Weight(qty, "0.###"), FontSize = 14.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, MinWidth = 36, TextAlignment = TextAlignment.Center }; // 2026-11-13 (Д-5): запятая (общий формат), было с точкой
+        var q = new ThemedText("NurFontLine") { Text = "× " + NurMarketKassa.Services.MoneyText.Weight(qty, "0.###"), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, MinWidth = 36, TextAlignment = TextAlignment.Center }; // 2026-11-13 (Д-5): запятая (общий формат), было с точкой
         Use(q, TextBlock.ForegroundProperty, "BrushText");
         qtyPanel.Children.Add(q);
         if (step != null)
@@ -795,7 +797,7 @@ public sealed class ExchangeWindow : Window
         Grid.SetColumn(qtyPanel, 1);
         g.Children.Add(qtyPanel);
 
-        var s = new TextBlock { Text = Money(sum), FontSize = 14.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, MinWidth = 90, TextAlignment = TextAlignment.Right };
+        var s = new ThemedText("NurFontLine") { Text = Money(sum), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, MinWidth = 90, TextAlignment = TextAlignment.Right };
         Use(s, TextBlock.ForegroundProperty, "BrushCatalogPrice");
         Grid.SetColumn(s, 2);
         g.Children.Add(s);
@@ -818,8 +820,9 @@ public sealed class ExchangeWindow : Window
         var b = new Button
         {
             Content = text, Width = 44, Height = 44, Padding = new Thickness(0), CornerRadius = new CornerRadius(22), BorderThickness = new Thickness(1), Focusable = false,
-            FontSize = 15, FontWeight = FontWeight.Bold, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            FontWeight = FontWeight.Bold, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
         };
+        ThemedText.Font(b, "NurFontLine"); // 2026-12-24 (аудит кассы №9, Д-1): кегль — токен темы (было 15)
         Use(b, Button.BackgroundProperty, "BrushPanel");
         Use(b, Button.BorderBrushProperty, "BrushBorder");
         Use(b, Button.ForegroundProperty, "BrushText");
@@ -838,11 +841,11 @@ public sealed class ExchangeWindow : Window
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         var badge = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13) };
         Use(badge, Border.BackgroundProperty, "BrushAccent");
-        var num = new TextBlock { Text = number.ToString(CultureInfo.InvariantCulture), FontSize = 13, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var num = new ThemedText("NurFontSmall") { Text = number.ToString(CultureInfo.InvariantCulture), FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Use(num, TextBlock.ForegroundProperty, "BrushAccentForeground");
         badge.Child = num;
         head.Children.Add(badge);
-        var t = new TextBlock { Text = title, FontSize = 15.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        var t = new ThemedText("NurFontSubtitle") { Text = title, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         Use(t, TextBlock.ForegroundProperty, "BrushText");
         head.Children.Add(t);
         stack.Children.Add(head);
@@ -854,7 +857,7 @@ public sealed class ExchangeWindow : Window
 
     private TextBlock Small(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var t = new ThemedText("NurFontSmall") { Text = text, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         Use(t, TextBlock.ForegroundProperty, "BrushTextSoft");
         return t;
     }

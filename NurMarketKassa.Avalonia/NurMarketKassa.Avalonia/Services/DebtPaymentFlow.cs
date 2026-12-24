@@ -17,6 +17,7 @@ internal static class DebtPaymentFlow
     private static string T(string ru, string ky, string en, string tr, string uz) => Tr.T(ru, ky, en, tr, uz);
 
     public static string Money(double v) => v.ToString("N2", Ru) + " " + T("сом", "сом", "som", "som", "so'm");
+    public static string Money(decimal v) => v.ToString("N2", Ru) + " " + T("сом", "сом", "som", "som", "so'm"); // 2026-12-24: деньги оплаты долга — decimal
 
     /// <summary>2026-12-07: сумма до копеек (расчёт — не в окнах: проверка check-money-in-views).</summary>
     public static decimal Cents(decimal v) => Math.Round(v, 2);
@@ -259,18 +260,26 @@ internal static class DebtPaymentFlow
 
     /// <summary>Как сумма ляжет на чеки при «одной сумме»: от старых к новым (сервер гасит по сроку взноса — у продажи в
     /// долг он совпадает с датой чека). (строка, сколько на неё, закроется ли полностью).</summary>
-    public static List<(DebtSaleRow Row, double Part, bool Closed)> Allocate(IEnumerable<DebtSaleRow> rows, double amount)
+    public static List<(DebtSaleRow Row, double Part, bool Closed)> Allocate(IEnumerable<DebtSaleRow> rows, double amount) =>
+        AllocateMoney(rows, QuantityRules.ToMoneyDecimal(amount)).Select(p => (p.Row, (double)p.Part, p.Closed)).ToList();
+
+    /// <summary>2026-12-24 (аудит кассы №11, п. 2, Б-3): раскладка «одной суммы» в decimal — суммы до копейки, без допусков double (0,005).
+    /// Порядок и округления прежние: сумма и остатки чеков — до копейки (половина от нуля), от старых к новым.</summary>
+    public static List<(DebtSaleRow Row, decimal Part, bool Closed)> AllocateMoney(IEnumerable<DebtSaleRow> rows, decimal amount)
     {
-        var result = new List<(DebtSaleRow, double, bool)>();
-        var left = Math.Round(amount, 2);
-        foreach (var row in rows.Where(r => r.Amount > 0.005).OrderBy(r => r.CreatedAt))
+        var result = new List<(DebtSaleRow, decimal, bool)>();
+        var left = QuantityRules.RoundMoney(amount);
+        foreach (var row in rows.Where(r => r.AmountMoney > 0m).OrderBy(r => r.CreatedAt))
         {
-            if (left <= 0.005)
+            if (left <= 0m)
                 break;
-            var part = Math.Min(left, row.Amount);
-            result.Add((row, part, part >= row.Amount - 0.005));
-            left = Math.Round(left - part, 2);
+            var part = Math.Min(left, row.AmountMoney);
+            result.Add((row, part, part >= row.AmountMoney));
+            left -= part;
         }
         return result;
     }
+
+    /// <summary>2026-12-24 (аудит кассы №11, п. 2): сумма остатков долга в decimal (каждый — до копейки), для итогов окна долга.</summary>
+    public static decimal SumMoney(IEnumerable<DebtSaleRow> rows) => rows.Sum(r => r.AmountMoney);
 }

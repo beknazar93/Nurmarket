@@ -46,6 +46,21 @@ public sealed class JwtBearerRefreshHandler : DelegatingHandler
             // 2026-11-03 (С-18, аудит «зависание при медленном сервере»): долгий ответ — строка в журнал (метод, путь, секунды; без токенов и тел),
             // чтобы владелец и мы видели «сервер медлил». Быстрые ответы подряд снимают значок «Сервер медлит».
             var elapsed = DateTime.UtcNow - started;
+            // 2026-12-20 (журнал клиента: «SLOW products/changes 375 с, сервер 19 мс»): долгий запрос мог идти через паузу всего процесса (сон/заморозка ПК, в журнале ~6 мин тишины) —
+            // это не медленный сервер. Сверяем часы сами (сторож мог ещё не тикнуть) и такой запрос не пишем «SLOW», не заносим в счётчики и не ставим «Сервер медлит».
+            var pausedProcess = false;
+            if (elapsed >= ProcessPauseDetector.MinPause)
+            {
+                ProcessPauseDetector.NoteTick(DateTime.UtcNow);
+                pausedProcess = ProcessPauseDetector.OverlapsPause(started, DateTime.UtcNow);
+            }
+
+            if (pausedProcess)
+            {
+                PosLogger.Log($"PAUSE {request.Method} {request.RequestUri?.AbsolutePath}: запрос шёл {elapsed.TotalSeconds:0} с через паузу процесса{ApiPathStats.FormatServerTimingSuffix(response)} — медленным не считается.", "SYNC");
+            }
+            else
+            {
             // 2026-11-05 (аудит скорости, Н-1): счётчик путей — раз в 5 минут 10 самых частых уходят в журнал (раздел API STATS), без query и значений.
             ApiPathStats.Record(request.Method, request.RequestUri?.AbsolutePath, elapsed.TotalMilliseconds);
             if (elapsed >= SlowResponse)
@@ -58,6 +73,7 @@ public sealed class JwtBearerRefreshHandler : DelegatingHandler
             }
             else
                 ServerOutageMonitor.NoteResponseTime(elapsed);
+            }
             // Пауза, о которой просит сервер (Retry-After), — её соблюдают массовые загрузки и
             // проверка связи ServerOutageMonitor (раньше запоминалась только в неиспользуемом пути).
             // 429 — сервер жив и просит паузу: это не авария. Иначе поток 429 при загрузке

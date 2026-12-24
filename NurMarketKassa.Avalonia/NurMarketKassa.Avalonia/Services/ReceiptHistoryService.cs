@@ -639,7 +639,7 @@ public static class ReceiptHistoryService
                 var root = doc.RootElement;
                 number = SalesWindow.TryReceiptNumber(root);
                 cashier = CartDisplayHelper.TryCashierName(root);
-                total = (decimal)CartTotalsCalculator.Calculate(root).TotalDue;
+                total = CartTotalsCalculator.Calculate(root).TotalDueMoney;
                 names.AddRange(CartDisplayHelper.EnumerateSaleLineItems(root).Select(CartDisplayHelper.ItemName));
             }
             catch (Exception ex)
@@ -675,7 +675,8 @@ public static class ReceiptHistoryService
     /// <summary>2026-10-07, владелец (снимок: «по чекам за вчера в сводке только общая выручка… предлагаю зайти в NurMarket»):
     /// «дай ИИ полный доступ — пусть сам собирает информацию и выводит таблицей». Чеки ВСЕХ касс компании за [from; toExclusive)
     /// с сервера — для Нур Советника (OwnerSalesData). Не больше <paramref name="maxPages"/> страниц по 80; новые первыми.</summary>
-    public static async Task<List<ReceiptHistoryEntry>> LoadRangeAsync(DateTime from, DateTime toExclusive, int maxPages, CancellationToken ct)
+    /// <param name="onPageLimit">2026-12-20: вызывается, если загрузка упёрлась в <paramref name="maxPages"/> (последняя страница была полной) — чеков периода больше, чем вернули.</param>
+    public static async Task<List<ReceiptHistoryEntry>> LoadRangeAsync(DateTime from, DateTime toExclusive, int maxPages, CancellationToken ct, Action? onPageLimit = null)
     {
         var result = new List<ReceiptHistoryEntry>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -710,6 +711,8 @@ public static class ReceiptHistoryService
             }
             if (added == 0 || items.Count < PageSize)
                 break;
+            if (page == maxPages)
+                onPageLimit?.Invoke();
         }
         result.Sort((a, b) => b.CreatedAt.CompareTo(a.CreatedAt));
         return result;
@@ -1217,7 +1220,7 @@ public static class ReceiptHistoryService
     }
 
     /// <summary>Время продажи: момент оплаты, если сервер его отдаёт, иначе создание.</summary>
-    private static DateTime? SaleTime(JsonElement row)
+    internal static DateTime? SaleTime(JsonElement row) // 2026-12-23: internal — «По дням» туш берёт время чека из списка pos/sales/?allocations=1
     {
         foreach (var key in new[] { "paid_at", "closed_at", "created_at", "date" })
         {

@@ -30,6 +30,16 @@ public partial class PackageChoiceDialog : Window
 
     public PackageChoiceDialog() : this("", "", 0, null) { }
 
+    // 2026-12-22 (аудит, удобство): окно помнит последний выбор для этой упаковки (до перезапуска кассы) — кассир, который продаёт сигареты поштучно, не переключает каждый раз.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> LastPieceMode = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>2026-12-22 (аудит, локализация): единица в режиме окна после числа — «шт» или «уп.» (одно слово упаковки на всю кассу, как в остатке «5 уп. + 3 шт»).</summary>
+    private string UnitFor(double n) => IsPieceMode ? PackStockText.PiecesWordFor(n) : PackStockText.PacksWordFor(n);
+
+    /// <summary>2026-12-22: предел в режиме упаковок — «5 уп. + 3 шт», как в шапке «Остаток», а не «5,75 пачек».</summary>
+    private string LimitText(double limit) =>
+        !IsPieceMode && PackStockText.Applies(_pieceOption) ? PackStockText.Format(limit, _pieceOption!.QuantityInPackage) : $"{FormatQty(limit)} {UnitFor(limit)}";
+
     public PackageChoiceDialog(
         string productTitle,
         string wholePackPriceLine,
@@ -50,14 +60,14 @@ public partial class PackageChoiceDialog : Window
         // MainWindow.Dialogs.cs AddProductFromCatalogAsync) кассир должен сразу видеть тот же
         // вопрос, который заодно и озвучивается .
         QuestionText.Text = pieceOption != null
-            ? Tr.T("Поштучно или целая пачка?", "Даанадан же бүтүн пачкадан?", "By the piece or a whole pack?", "Adet mi, tam paket mi?", "Donalabmi yoki butun paketmi?")
+            ? Tr.T("Поштучно или целая упаковка?", "Даанадан же бүтүн таңгак менен?", "By the piece or a whole pack?", "Adet mi, tam paket mi?", "Donalabmi yoki butun qadoqmi?") // 2026-12-22: одно слово упаковки (уп./таңгак/qadoq)
             : Tr.T("Как добавить в корзину?", "Себетке кантип кошуу керек?", "How should it be added to the cart?", "Sepete nasıl eklenir?", "Savatga qanday qo'shilsin?");
 
-        WholePackTitle.Text = Tr.T("Целая пачка", "Бүтүн пачка", "Whole pack", "Tam paket", "Butun paket");
+        WholePackTitle.Text = Tr.T("Целая упаковка", "Бүтүн таңгак", "Whole pack", "Tam paket", "Butun qadoq");
         WholePackSubtitle.Text = string.IsNullOrWhiteSpace(wholePackPriceLine)
             ? ""
             // 2026-10-20, живая проверка: «20.00 сом за пачку» — сумма тем же видом, что в чеке («20,00 сом»).
-            : $"{MoneyText.SomFromText(wholePackPriceLine)} {Tr.T("за пачку", "пачка үчүн", "per pack", "paket başına", "paket uchun")}";
+            : $"{MoneyText.SomFromText(wholePackPriceLine)} {Tr.T("за упаковку", "таңгагы үчүн", "per pack", "paket başına", "qadoq uchun")}";
 
         if (pieceOption != null)
         {
@@ -65,9 +75,11 @@ public partial class PackageChoiceDialog : Window
             // 2026-10-20 (живой аудит кассы, К18): «15,00 сом за шт» (MoneyText), как «20,00 сом за пачку» выше.
             PieceSubtitle.Text = Tr.T(
                 $"{MoneyText.Som(pieceOption.PieceUnitPrice)} за шт " +
-                $"({FormatQty(pieceOption.QuantityInPackage)} шт в пачке)",
+                $"({FormatQty(pieceOption.QuantityInPackage)} шт в упаковке)",
                 $"{MoneyText.Som(pieceOption.PieceUnitPrice)} даанасы " +
-                $"(пачкада {FormatQty(pieceOption.QuantityInPackage)} даана)", $"{MoneyText.Som(pieceOption.PieceUnitPrice)} per pc ({FormatQty(pieceOption.QuantityInPackage)} pcs per pack)", $"{MoneyText.Som(pieceOption.PieceUnitPrice)}/adet (pakette {FormatQty(pieceOption.QuantityInPackage)} adet)", $"Donasi {MoneyText.Som(pieceOption.PieceUnitPrice)} (paketda {FormatQty(pieceOption.QuantityInPackage)} dona)");
+                $"(таңгакта {FormatQty(pieceOption.QuantityInPackage)} даана)", $"{MoneyText.Som(pieceOption.PieceUnitPrice)} per pc ({FormatQty(pieceOption.QuantityInPackage)} pcs per pack)", $"{MoneyText.Som(pieceOption.PieceUnitPrice)}/adet (pakette {FormatQty(pieceOption.QuantityInPackage)} adet)", $"Donasi {MoneyText.Som(pieceOption.PieceUnitPrice)} (qadoqda {FormatQty(pieceOption.QuantityInPackage)} dona)");
+            if (pieceOption.Id is { Length: > 0 } rememberId && LastPieceMode.TryGetValue(rememberId, out var lastPiece) && lastPiece)
+                PieceOption.IsChecked = true; // 2026-12-22: последний выбор для этой упаковки
         }
         else
         {
@@ -81,7 +93,7 @@ public partial class PackageChoiceDialog : Window
 
         UpdateStockText();
 
-        Opened += (_, _) => WholePackOption.Focus();
+        Opened += (_, _) => (PieceOption.IsChecked == true ? PieceOption : WholePackOption).Focus();
 
         // 2026-10-22 (модалки, пакет 1): окно открывается сканом — Enter сканера (серия быстрых клавиш) не нажимает «Далее»
         // и не добавляет количество (раньше Enter конца кода сразу проводил выбор). Подключено раньше обработчика окна.
@@ -120,18 +132,31 @@ public partial class PackageChoiceDialog : Window
     {
         // 2026-11-22: товар в минусе — «Остаток: Минус −3 шт» (StockLabel), а не «-3 шт».
         var qty = isPieceMode ? _stockQuantity * _pieceOption!.QuantityInPackage : _stockQuantity;
+        // 2026-12-21 (баг «5.75 шт»): в режиме пачки число — в ПАЧКАХ, а не в штуках: «5 уп. + 3 шт» / «6 уп.» (только подпись, _stockQuantity не меняется).
+        // _pieceOption == null в этом окне не бывает; запасной вариант — «5,75 уп.».
+        if (!isPieceMode)
+        {
+            var packsText = StockLabel.Wrap(qty, PackStockText.Format(StockLabel.Shown(qty), _pieceOption?.QuantityInPackage ?? 0), _pieceOption); // 2026-12-22 (В-1): хвост −0,002 пачки — «0 шт»
+            Shell.Subtitle = $"{Tr.T("Остаток", "Калдык", "Stock", "Stok", "Qoldiq")}: {packsText}";
+            return;
+        }
         var unit = Tr.T("шт", "даана", "pcs", "adet", "dona");
+        // 2026-12-22 (В-1): хвост округления сервера меньше полштуки (−0,012 шт) — «0 шт», без «Минус»
+        if (Math.Abs(qty) < 0.5)
+            qty = 0;
         Shell.Subtitle = $"{Tr.T("Остаток", "Калдык", "Stock", "Stok", "Qoldiq")}: {StockLabel.Wrap(qty, $"{FormatQty(StockLabel.Shown(qty))} {unit}")}";
     }
 
     private void Next_Click(object? sender, RoutedEventArgs e)
     {
         IsPieceMode = _pieceOption != null && PieceOption.IsChecked == true;
+        if (_pieceOption?.Id is { Length: > 0 } rememberId)
+            LastPieceMode[rememberId] = IsPieceMode; // 2026-12-22: запомнить выбор
 
         QuantityLabel.Text = IsPieceMode
             ? Tr.T("Сколько шт добавить?", "Канча даана кошуу керек?", "How many pieces to add?", "Kaç adet eklensin?", "Nechta dona qo'shilsin?")
-            : Tr.T("Сколько пачек добавить?", "Канча пачка кошуу керек?", "How many packs to add?", "Kaç paket eklensin?", "Nechta paket qo'shilsin?");
-        QuantityUnitText.Text = IsPieceMode ? Tr.T("шт", "даана", "pcs", "adet", "dona") : Tr.T("пачек", "пачка", "packs", "paket", "paket");
+            : Tr.T("Сколько упаковок добавить?", "Канча таңгак кошуу керек?", "How many packs to add?", "Kaç paket eklensin?", "Nechta qadoq qo'shilsin?");
+        QuantityUnitText.Text = IsPieceMode ? PackStockText.PiecesWord : PackStockText.PacksWord; // 2026-12-22: «уп.» как в остатке
 
         QuantityBox.Text = "1";
         UpdatePriceCalc();
@@ -154,8 +179,20 @@ public partial class PackageChoiceDialog : Window
         UpdatePriceCalc();
     }
 
-    private double MaxAllowedQuantity =>
+    // 2026-12-22 (приёмка Fable Н-16): тот же допуск полштуки, что NegativeStockPolicy.HasStock (хвост округления сервера: пачка 6, осталась последняя штука = 0,165 уп.),
+    // иначе «Доступно до 0,99 шт» и лишний вопрос «пополнить склад». Только при выключенной продаже в минус; при включённой — как было.
+    private double ToleranceForMode =>
+        NegativeStockPolicy.Enabled ? 1e-6
+        : NegativeStockPolicy.Tolerance(_pieceOption) * (IsPieceMode ? _pieceOption!.QuantityInPackage : 1);
+
+    /// <summary>Остаток в единицах режима (штуки или пачки) без допуска.</summary>
+    private double StockForMode =>
         IsPieceMode ? _stockQuantity * _pieceOption!.QuantityInPackage : _stockQuantity;
+
+    /// <summary>Показываемый предел: хвост меньше допуска — до целого (0,99 шт → 1 шт).</summary>
+    private double MaxAllowedQuantity => NegativeStockPolicy.Enabled
+        ? StockForMode
+        : NegativeStockPolicy.LimitWithTolerance(StockForMode, ToleranceForMode);
 
     private double UnitPriceForMode =>
         IsPieceMode ? _pieceOption!.PieceUnitPrice : _wholePackPrice;
@@ -170,10 +207,11 @@ public partial class PackageChoiceDialog : Window
             $"Цена: {MoneyText.Weight(unitPrice, "0.00")} сом × {MoneyText.Weight(qty ?? 0)} = {MoneyText.Weight(total, "0.00")} сом",
             $"Баасы: {MoneyText.Weight(unitPrice, "0.00")} сом × {MoneyText.Weight(qty ?? 0)} = {MoneyText.Weight(total, "0.00")} сом", $"Price: {MoneyText.Weight(unitPrice, "0.00")} som × {MoneyText.Weight(qty ?? 0)} = {MoneyText.Weight(total, "0.00")} som", $"Fiyat: {MoneyText.Weight(unitPrice, "0.00")} som × {MoneyText.Weight(qty ?? 0)} = {MoneyText.Weight(total, "0.00")} som", $"Narxi: {MoneyText.Weight(unitPrice, "0.00")} so'm × {MoneyText.Weight(qty ?? 0)} = {MoneyText.Weight(total, "0.00")} so'm");
 
-        var unit = IsPieceMode ? Tr.T("шт", "даана", "pcs", "adet", "dona") : Tr.T("пачек", "пачка", "packs", "paket", "paket");
+        // 2026-12-22 (аудит, локализация): «Доступно до 1 уп.» / «до 5 уп. + 3 шт» вместо «до 1 пачек» / «5,75 пачек»
+        var limit = LimitText(MaxAllowedQuantity);
         AvailableText.Text = Tr.T(
-            $"Доступно до {FormatQty(MaxAllowedQuantity)} {unit}",
-            $"Эң көп: {FormatQty(MaxAllowedQuantity)} {unit}", $"Up to {FormatQty(MaxAllowedQuantity)} {unit} available", $"En fazla {FormatQty(MaxAllowedQuantity)} {unit} eklenebilir", $"Ko'pi bilan: {FormatQty(MaxAllowedQuantity)} {unit}");
+            $"Доступно до {limit}",
+            $"Эң көп: {limit}", $"Up to {limit} available", $"En fazla {limit} eklenebilir", $"Ko'pi bilan: {limit}");
     }
 
     private double? ParseQuantity()
@@ -214,10 +252,19 @@ public partial class PackageChoiceDialog : Window
             return;
         }
 
-        var maxAllowed = MaxAllowedQuantity;
-        if (value > maxAllowed + 1e-6 && !NegativeStockPolicy.Enabled) // 2026-11-21: продажа без остатка разрешена настройкой — вопрос про склад не задаём
+        // 2026-12-23 (аудит №4 кассы, п. 5, Б-5): поштучно — только целые штуки. Штучная строка уходит на сервер целым числом: «2,5 шт» по 15 сом на экране давали 37,50,
+        // а в чек шло 2 шт (30,00); без связи чек досылался без сверки итога — расхождение 7,50.
+        if (IsPieceMode && !QuantityRules.IsWholeCount(value))
         {
-            var unit = IsPieceMode ? Tr.T("шт", "даана", "pcs", "adet", "dona") : Tr.T("пачек", "пачка", "packs", "paket", "paket");
+            ShowQuantityError(Tr.T("Поштучно — только целое число штук (например, 2 или 3).", "Даанадан — даананын бүтүн саны гана (мисалы, 2 же 3).",
+                "By the piece — whole pieces only (for example, 2 or 3).", "Adet olarak — yalnızca tam sayı (örneğin 2 veya 3).", "Donalab — faqat butun son (masalan, 2 yoki 3)."));
+            return;
+        }
+
+        var maxAllowed = MaxAllowedQuantity;
+        if (value > StockForMode + ToleranceForMode && !NegativeStockPolicy.Enabled) // 2026-12-22 (Н-16): допуск полштуки, как при добавлении (HasStock) // 2026-11-21: продажа без остатка разрешена настройкой — вопрос про склад не задаём
+        {
+            var limit = LimitText(maxAllowed); // 2026-12-22: «5 уп. + 3 шт» / «1 уп.» вместо «1 пачек»
 
             // Раньше здесь был тупик: сообщение с одной кнопкой «Закрыть» и return. Из-за
             // этого кассир НИКОГДА не видел предложения пополнить склад, хотя оно есть и
@@ -230,11 +277,11 @@ public partial class PackageChoiceDialog : Window
             var answer = PosMessageBox.Show(
                 this,
                 Tr.T(
-                    $"На складе только {FormatQty(maxAllowed)} {unit}. Можно добавить в чек больше и пополнить склад.",
-                    $"Кампада болгону {FormatQty(maxAllowed)} {unit}. Чекке көбүрөөк кошуп, кампаны толуктаса болот.",
-                    $"Only {FormatQty(maxAllowed)} {unit} in stock. You can add more to the receipt and restock.",
-                    $"Depoda yalnızca {FormatQty(maxAllowed)} {unit} var. Fişe daha fazla ekleyip stoğu tamamlayabilirsiniz.",
-                    $"Omborda faqat {FormatQty(maxAllowed)} {unit} bor. Chekka ko'proq qo'shib, omborni to'ldirish mumkin."),
+                    $"На складе только {limit}. Можно добавить в чек больше и пополнить склад.",
+                    $"Кампада болгону {limit}. Чекке көбүрөөк кошуп, кампаны толуктаса болот.",
+                    $"Only {limit} in stock. You can add more to the receipt and restock.",
+                    $"Depoda yalnızca {limit} var. Fişe daha fazla ekleyip stoğu tamamlayabilirsiniz.",
+                    $"Omborda faqat {limit} bor. Chekka ko'proq qo'shib, omborni to'ldirish mumkin."),
                 Tr.T("Недостаточно остатка", "Калдык жетишсиз", "Not enough stock", "Stok yetersiz", "Qoldiq yetarli emas"),
                 MessageBoxButton.YesNo, MessageBoxImage.Warning,
                 // 2026-10-22 (модалки, пакет 1): глагол вместо «Продолжить?» / «Да»; ответ и дальнейшая логика прежние.

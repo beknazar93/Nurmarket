@@ -143,7 +143,7 @@ public sealed class CarcassSaleTests : IDisposable
         (fallback.Index, fallback.CarcassId).Should().Be((1, "c-42"));
         CheckoutWarnings.Describe(warnings).Should().Contain("carcass_fallback").And.Contain("c-42");
         var note = CheckoutWarnings.CarcassFallbackNote(warnings)!;
-        note.Should().Contain("12", "номер туши из списка").And.Contain("2", "строка N = index + 1").And.Contain("FIFO");
+        note.Should().Contain("12", "номер туши из списка").And.Contain("2", "строка N = index + 1").And.Contain("по очереди прихода").And.NotContain("FIFO"); // 2026-12-22: без «FIFO»
         CheckoutWarnings.CarcassFallbackNote(CheckoutWarnings.Parse(JsonDocument.Parse("""{"warnings":[{"code":"lines_merged","index":0,"into":1}]}""").RootElement)).Should().BeNull();
     }
 
@@ -153,7 +153,7 @@ public sealed class CarcassSaleTests : IDisposable
         using var doc = JsonDocument.Parse("""{"warnings":[{"code":"carcass_fallback","index":0,"carcass_id":"c-42"}]}""");
         var cart = Cart(Line(ProductId, 2, 100, "c-42"));
 
-        OutboxSentNotes.BuildText("e1", doc.RootElement.Clone(), cart).Should().Contain("FIFO").And.Contain("Говядина");
+        OutboxSentNotes.BuildText("e1", doc.RootElement.Clone(), cart).Should().Contain("по очереди прихода").And.NotContain("FIFO").And.Contain("Говядина"); // 2026-12-22
     }
 
     // ───────────────────────────── список туш и модуль ─────────────────────────────

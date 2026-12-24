@@ -129,25 +129,25 @@ public static class ServerSerials
 
     /// <summary>2026-11-14 (ответ Умара 13.11 вечер): ответ pos/checkout/ несёт в строках <c>serial_numbers</c> и <c>warranty_until</c> — гарантийный талон и чек печатаются из него сразу.
     /// Кладёт в строки снимка чека (по товару) <c>warranty_until</c> сервера и, если у строки нет своих номеров, его <c>serial_numbers</c>. Ответа/полей нет — снимок без изменений.</summary>
-    public static string WithServerLines(string? cartJson, JsonElement checkoutResponse)
+    public static string WithServerLines(string? cartJson, JsonElement checkoutResponse, JsonObject? quickBody = null)
     {
         if (string.IsNullOrWhiteSpace(cartJson) || checkoutResponse.ValueKind != JsonValueKind.Object)
             return cartJson ?? "";
         try
         {
-            var serverLines = CartDisplayHelper.EnumerateSaleLineItems(checkoutResponse)
-                .Where(l => LineWarrantyUntil(l) is not null || LineSerials(l).Count > 0).ToList();
-            if (serverLines.Count == 0 || JsonNode.Parse(cartJson) is not JsonObject root || root["items"] is not JsonArray items)
+            var serverLines = CartDisplayHelper.EnumerateSaleLineItems(checkoutResponse).ToList();
+            if (!serverLines.Any(l => LineWarrantyUntil(l) is not null || LineSerials(l).Count > 0)
+                || JsonNode.Parse(cartJson) is not JsonObject root || root["items"] is not JsonArray items)
                 return cartJson;
+            var nodes = items.OfType<JsonObject>().ToList();
+            var byLine = MatchToCartLines(nodes, serverLines, checkoutResponse, quickBody); // 2026-12-21: пачка и штуки одного товара — разные строки ответа
             var changed = false;
-            foreach (var node in items)
+            for (var n = 0; n < nodes.Count; n++)
             {
-                if (node is not JsonObject line)
+                var line = nodes[n];
+                if (!byLine.TryGetValue(n, out var matched))
                     continue;
-                var pid = CartDisplayHelper.TryProductId(JsonSerializer.SerializeToElement(line));
-                if (string.IsNullOrEmpty(pid))
-                    continue;
-                var mine = serverLines.Where(l => string.Equals(CartDisplayHelper.TryProductId(l), pid, StringComparison.OrdinalIgnoreCase)).ToList();
+                var mine = matched.Where(l => LineWarrantyUntil(l) is not null || LineSerials(l).Count > 0).ToList();
                 if (mine.Count == 0)
                     continue;
                 if (mine.Select(l => l.TryGetProperty("warranty_until", out var w) && w.ValueKind == JsonValueKind.String ? w.GetString() : null).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s)) is { } until
@@ -169,6 +169,40 @@ public static class ServerSerials
         {
             return cartJson;
         }
+    }
+
+    /// <summary>2026-12-21 (ответ Умара 21.12, pos_lines_index): какие строки ответа pos/checkout/ относятся к каждой строке чека кассы. Есть тело запроса, собранное кассой, и ответ не повтор
+    /// (replayed) — по index/indexes строк тела (ServerLineMatcher) и номерам строк чека в нём (QuickCheckoutBody.CartLinesOf). Иначе (старый путь, тело с диска, повтор ключа) —
+    /// по товару + вариант + упаковка + цена, без номеров. Раньше — только по товару: пачка и штуки одного товара получали номера и гарантию друг друга.</summary>
+    private static Dictionary<int, List<JsonElement>> MatchToCartLines(List<JsonObject> cartLines, List<JsonElement> serverLines, JsonElement response, JsonObject? quickBody)
+    {
+        var byLine = new Dictionary<int, List<JsonElement>>();
+        void Add(int cartIndex, JsonElement sl)
+        {
+            if (!byLine.TryGetValue(cartIndex, out var list))
+                byLine[cartIndex] = list = new List<JsonElement>();
+            list.Add(sl);
+        }
+
+        var bodyLines = (quickBody?["items"] as JsonArray)?.OfType<JsonObject>().ToList();
+        if (!ServerLineMatcher.IsReplayed(response) && bodyLines is { Count: > 0 } && bodyLines.All(b => QuickCheckoutBody.CartLinesOf(b) is not null))
+        {
+            var request = bodyLines.Select(ServerLineMatcher.FromBodyLine).ToList();
+            // 2026-12-22 (ответ Умара #0010a): variant_missing {index} — вариант не найден, списано с товара (variant = null, index пустой): эту строку тела сверяем без варианта.
+            var variantMissing = CheckoutWarnings.Parse(response).Where(w => w.Code == CheckoutWarnings.VariantMissing && w.Index is not null).Select(w => w.Index!.Value).ToList();
+            foreach (var m in ServerLineMatcher.Map(request, serverLines, trustIndex: true, variantMissing))
+                foreach (var b in m.Lines)
+                    foreach (var ci in QuickCheckoutBody.CartLinesOf(bodyLines[b])!)
+                        if (ci >= 0 && ci < cartLines.Count)
+                            Add(ci, m.Server);
+            return byLine;
+        }
+
+        var cartRequest = cartLines.Select(l => ServerLineMatcher.FromCartLine(JsonSerializer.SerializeToElement(l))).ToList();
+        foreach (var m in ServerLineMatcher.Map(cartRequest, serverLines, trustIndex: false))
+            foreach (var ci in m.Lines)
+                Add(ci, m.Server);
+        return byLine;
     }
 
     /// <summary>Номера строки чека с сервера (<c>serial_numbers</c>).</summary>

@@ -19,6 +19,8 @@ public static class CheckoutWarnings
     public const string TotalMismatch = "total_mismatch";
     /// <summary>2026-12-19 (ответ Умара 18–19.12, «Учёт мяса по тушам»): warnings[{code:"carcass_fallback", index, carcass_id}] — на выбранной туше не хватило, строка целиком списана по FIFO (количества в предупреждении нет). Продажа проведена.</summary>
     public const string CarcassFallback = "carcass_fallback";
+    /// <summary>2026-12-22 (ответ Умара #0010a): warnings[{code:"variant_missing", index}] — офлайн-чек, вариант на сервере не найден/не указан: списано с товара, в строке ответа variant = null.</summary>
+    public const string VariantMissing = "variant_missing";
 
     public static IReadOnlyList<CheckoutWarning> Parse(JsonElement response)
     {
@@ -67,13 +69,30 @@ public static class CheckoutWarnings
             var number = ServerCarcasses.NumberOf(w.CarcassId);
             var line = (w.Index ?? 0) + 1;
             return Tr.T(
-                $"Туша №{number}: строка {line} списана по FIFO (на туше не хватило).",
-                $"Союш №{number}: {line}-сап FIFO боюнча чыгарылды (союшта жетишпеди).",
-                $"Carcass No. {number}: line {line} was written off by FIFO (the carcass had not enough).",
-                $"Karkas no. {number}: {line}. satır FIFO ile düşüldü (karkasta yetmedi).",
-                $"Tusha №{number}: {line}-qator FIFO bo'yicha chiqarildi (tushada yetmadi).");
+                // 2026-12-22 (аудит, удобство): вместо «FIFO» — «с других туш по очереди прихода»
+                $"Туша №{number}: на туше не хватило — строка {line} списана с других туш по очереди прихода.",
+                $"Союш №{number}: союшта жетишпеди — {line}-сап башка союштардан келген кезек боюнча чыгарылды.",
+                $"Carcass No. {number}: the carcass had not enough — line {line} was taken from other carcasses in delivery order.",
+                $"Karkas no. {number}: karkasta yetmedi — {line}. satır diğer karkaslardan giriş sırasıyla düşüldü.",
+                $"Tusha №{number}: tushada yetmadi — {line}-qator boshqa tushalardan kirim navbati bo'yicha chiqarildi.");
         });
         return string.Join(" ", parts) + (rows.Count > 3 ? " …" : "");
+    }
+
+    /// <summary>2026-12-23 (выкатка сервера 24.12): продажа ниже закупки больше не отказ 400 price_below_cost, а проведённый чек с warnings[below_cost].
+    /// Это НЕ ошибка: чек прошёл, не повторяется и не уходит в «нерешённые» — кассиру мягкая подсказка. null — такого предупреждения нет.</summary>
+    public static string? BelowCostToast(IReadOnlyList<CheckoutWarning> warnings)
+    {
+        var count = warnings.Count(w => w.Code == BelowCost);
+        if (count == 0)
+            return null;
+        return count == 1
+            ? Tr.T("Чек проведён. Товар продан ниже закупочной цены — проверьте цену.", "Чек өткөрүлдү. Товар сатып алуу баасынан төмөн сатылды — баасын текшериңиз.",
+                "Receipt posted. An item was sold below the purchase price — check the price.", "Fiş işlendi. Ürün alış fiyatının altında satıldı — fiyatı kontrol edin.",
+                "Chek o'tkazildi. Tovar xarid narxidan past sotildi — narxni tekshiring.")
+            : Tr.T($"Чек проведён. Позиций ниже закупочной цены: {count} — проверьте цены.", $"Чек өткөрүлдү. Сатып алуу баасынан төмөн позициялар: {count} — бааларды текшериңиз.",
+                $"Receipt posted. Items below the purchase price: {count} — check the prices.", $"Fiş işlendi. Alış fiyatının altındaki kalem: {count} — fiyatları kontrol edin.",
+                $"Chek o'tkazildi. Xarid narxidan past pozitsiyalar: {count} — narxlarni tekshiring.");
     }
 
     private static string Num(decimal? v) => v?.ToString("0.##", CultureInfo.InvariantCulture) ?? "?";

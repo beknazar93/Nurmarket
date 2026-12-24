@@ -342,6 +342,7 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
             if (_isFavorite == value)
                 return;
             _isFavorite = value;
+            System.Threading.Interlocked.Increment(ref s_filterStateStamp); // 2026-12-24 (аудит №9, О-1)
             OnPropertyChanged(nameof(IsFavorite));
         }
     }
@@ -366,6 +367,7 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
             if (Math.Abs(_quantity - value) < double.Epsilon)
                 return;
             _quantity = value;
+            System.Threading.Interlocked.Increment(ref s_filterStateStamp); // 2026-12-24 (аудит №9, О-1)
             OnPropertyChanged(nameof(Quantity));
             OnPropertyChanged(nameof(StockForeground));
             OnPropertyChanged(nameof(IsNegativeStock));
@@ -381,7 +383,14 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
 
     /// <summary>2026-11-22 (владелец: «в кассе минус товары — показывать по-особенному»): остаток ниже нуля (продажа без остатка, SellWithoutStock). Только для подписи и цвета —
     /// расчёты доступного количества, резервы и фильтр «в наличии» читают Quantity как раньше.</summary>
-    public bool IsNegativeStock => _quantity < -0.0005;
+    // 2026-12-22 (приёмка Fable В-1): у товара «поштучно из упаковки» хвост округления сервера меньше полштуки (−0,002 пачки) — не минус: плитка не красится, в списки «в минусе» не попадает.
+    public bool IsNegativeStock => PackStockText.Applies(PieceOption) ? PackStockText.IsMinus(_quantity, PieceOption!.QuantityInPackage) : _quantity < -0.0005;
+
+    private static long s_filterStateStamp;
+
+    /// <summary>2026-12-24 (аудит кассы №9, О-1): счётчик изменений полей плиток, от которых зависит отбор каталога (остаток, избранное). Фоновый отбор запоминает его
+    /// до расчёта; изменился за время расчёта (лента остатков правила плитки на UI-потоке) — готовый результат мог взять наполовину старое состояние и не показывается.</summary>
+    public static long FilterStateStamp => System.Threading.Interlocked.Read(ref s_filterStateStamp);
 
     public bool IsLowStock
     {
@@ -427,8 +436,10 @@ public sealed class CatalogProductTileVm : INotifyPropertyChanged
     /// «Ед. изм.» из таблицы склада убрана — она повторяла одно и то же слово во всех строках и
     /// занимала место, из-за которого заголовки соседних колонок обрезались.</summary>
     public string StockWithUnitText =>
+        // 2026-12-21: «поштучно из упаковки» — остаток в упаковках: «5 уп. + 3 шт», а не «5.75 шт» (только показ, Quantity не меняется).
+        PackStockText.TryFormat(Quantity, PieceOption) ??
         // 2026-11-22: товар в минусе — «−3 шт» с настоящим знаком минус (U+2212); колонка «Остаток» склада красится классом minus (WarehouseWindow.axaml).
-        (IsNegativeStock ? "−" + (-Quantity).ToString("0.###") : Quantity.ToString("0.###")) + (string.IsNullOrWhiteSpace(Unit) ? "" : " " + Unit);
+        ((IsNegativeStock ? "−" + (-Quantity).ToString("0.###") : Quantity.ToString("0.###")) + (string.IsNullOrWhiteSpace(Unit) ? "" : " " + Unit));
 
     /// <summary>Сколько денег лежит на полке этим товаром: закупочная цена × остаток. Показывается
     /// в таблице склада под ценой закупки — по образцу «Остатков товаров», где рядом стоят

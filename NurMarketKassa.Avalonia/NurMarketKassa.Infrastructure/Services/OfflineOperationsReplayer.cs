@@ -14,7 +14,7 @@ public interface IOfflineOpsApi
     /// <remarks>2026-11-01 (аудит «10 из 10»): reason — причина возврата, записанная кассиром без связи; уходит так же, как в онлайн-пути.</remarks>
     Task<JsonElement> ReturnSaleAsync(string saleId, IReadOnlyList<PosRefundLineRequest>? lines, string idempotencyKey, string? reason, CancellationToken ct);
 
-    Task<PayDebtResult> PayDebtAsync(string clientId, double amount, string method, string? shiftId, string idempotencyKey, CancellationToken ct);
+    Task<PayDebtResult> PayDebtAsync(string clientId, decimal amount, string method, string? shiftId, string idempotencyKey, CancellationToken ct);
 }
 
 /// <summary>Боевая реализация: возврат — тот же POST, что у окна возврата (PosReturnSaleAsync), оплата долга — clients/{id}/pay-debt/ одной суммой.</summary>
@@ -40,7 +40,7 @@ public sealed class SalesOfflineOpsApi : IOfflineOpsApi
         return _sales.PosReturnSaleAsync(saleId, lines, ct, idempotencyKey);
     }
 
-    public Task<PayDebtResult> PayDebtAsync(string clientId, double amount, string method, string? shiftId, string idempotencyKey, CancellationToken ct)
+    public Task<PayDebtResult> PayDebtAsync(string clientId, decimal amount, string method, string? shiftId, string idempotencyKey, CancellationToken ct)
     {
         var api = DebtApiProvider?.Invoke()
                   ?? throw new HttpRequestException("Клиент оплаты долга ещё не создан (касса запускается) — повтор на следующем проходе.");
@@ -654,7 +654,7 @@ public static class OfflineOperationsReplayer
         if (string.IsNullOrWhiteSpace(op.ClientId))
             throw new ReviewException(Tr.T("В операции нет клиента.", "Операцияда кардар жок.", "The operation has no client.", "İşlemde müşteri yok.", "Operatsiyada mijoz yo'q."));
 
-        var result = await api.PayDebtAsync(op.ClientId!, (double)op.Amount, op.Method, op.ShiftId, op.Id, ct).ConfigureAwait(false);
+        var result = await api.PayDebtAsync(op.ClientId!, op.Amount, op.Method, op.ShiftId, op.Id, ct).ConfigureAwait(false);
 
         OfflineOperationsStore.Update(op.Id, o =>
         {

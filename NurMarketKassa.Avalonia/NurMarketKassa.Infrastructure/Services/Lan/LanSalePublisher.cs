@@ -76,5 +76,5 @@ public static class LanSalePublisher
         map[id] = map.TryGetValue(id, out var q) ? q + qty : qty;
 
     internal static CatalogProductTileVm? FindTile(string productId) =>
-        CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, productId, StringComparison.OrdinalIgnoreCase));
+        CatalogCacheService.FindProductById(productId) /* 2026-12-22 (аудит В-6): индекс по id */;
 }

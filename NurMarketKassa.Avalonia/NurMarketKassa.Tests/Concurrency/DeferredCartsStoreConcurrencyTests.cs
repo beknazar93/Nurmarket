@@ -152,4 +152,31 @@ public sealed class DeferredCartsStoreConcurrencyTests : IDisposable
 
         DeferredCartsStore.Count().Should().Be(preExistingCount);
     }
+
+    /// <summary>2026-12-22 (аудит В-5): резерв отложенных чеков читается из памяти, а не из файла на каждый скан; после любой записи — свежие данные.</summary>
+    [Fact]
+    public void ReserveEntries_AreCached_AndRefreshAfterAddUpdateRemove()
+    {
+        var id = $"test-concurrency-{Guid.NewGuid():N}";
+        try
+        {
+            DeferredCartsStore.Add(new DeferredCartEntry { Id = id, Label = "reserve", CartJson = """{"items":[{"product_id":"res-1","quantity":2}]}""" });
+            var first = DeferredCartsStore.ReserveEntries();
+            first.Single(e => e.Id == id).LinesByProduct.Should().ContainKey("res-1");
+            DeferredCartsStore.ReserveEntries().Should().BeSameAs(first, "без изменений файл не перечитывается");
+
+            var entry = DeferredCartsStore.TryGetById(id)!;
+            entry.CartJson = """{"items":[{"product_id":"res-2","quantity":1}]}""";
+            DeferredCartsStore.UpdateEntry(entry);
+            var updated = DeferredCartsStore.ReserveEntries().Single(e => e.Id == id);
+            updated.LinesByProduct.Should().ContainKey("res-2").And.NotContainKey("res-1");
+
+            DeferredCartsStore.RemoveIds(new[] { id });
+            DeferredCartsStore.ReserveEntries().Should().NotContain(e => e.Id == id);
+        }
+        finally
+        {
+            DeferredCartsStore.RemoveIds(new[] { id });
+        }
+    }
 }

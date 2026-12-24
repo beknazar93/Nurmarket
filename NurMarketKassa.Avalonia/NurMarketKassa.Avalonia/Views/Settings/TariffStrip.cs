@@ -92,6 +92,9 @@ public sealed class TariffStrip : Border
         Refresh();
     }
 
+    private static readonly TimeSpan LoadingTimeout = TimeSpan.FromSeconds(15);
+    private DateTime _attachedAt = DateTime.UtcNow;
+
     // ───────────── для проверок ─────────────
     public string PlanText => _plan.Text ?? "";
     public string ChangesLine => _changes.IsVisible ? _changes.Text ?? "" : "";
@@ -107,8 +110,12 @@ public sealed class TariffStrip : Border
         if (_attached)
             return;
         _attached = true;
+        _attachedAt = DateTime.UtcNow;
+        // 2026-12-21: тариф так и не пришёл — через 15 с перерисовать строку («не загрузился»).
+        DispatcherTimer.RunOnce(() => { if (_attached) Refresh(); }, LoadingTimeout + TimeSpan.FromMilliseconds(200));
         TariffDraft.Changed += OnDraftChanged;
         PublicModules.Changed += OnDraftChanged; // цены и названия пришли позже — перерисовать
+        TariffGate.PacksChanged += OnPlanChanged; // 2026-12-20: тариф пришёл позже — «загрузка…» заменяется названием
         Refresh();
         if (TariffDraft.HasChanges)
             _debounce.Start();
@@ -122,6 +129,7 @@ public sealed class TariffStrip : Border
         _attached = false;
         TariffDraft.Changed -= OnDraftChanged;
         PublicModules.Changed -= OnDraftChanged;
+        TariffGate.PacksChanged -= OnPlanChanged;
         _debounce.Stop();
         _cts?.Cancel();
     }
@@ -132,6 +140,15 @@ public sealed class TariffStrip : Border
             DraftChanged();
         else
             Dispatcher.UIThread.Post(DraftChanged);
+    }
+
+    /// <summary>2026-12-20: сменился тариф/набор модулей — обновить только строку «Ваш тариф» (расчёт «Своё» не сбрасываем).</summary>
+    private void OnPlanChanged()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            Refresh();
+        else
+            Dispatcher.UIThread.Post(Refresh);
     }
 
     private void DraftChanged()
@@ -168,7 +185,10 @@ public sealed class TariffStrip : Border
         var price = code is null ? null : catalog?.Plan(code)?.Price;
         var head = Tr.T("Ваш тариф: ", "Тарифиңиз: ", "Your plan: ", "Tarifeniz: ", "Tarifingiz: ");
         if (string.IsNullOrWhiteSpace(name))
-            return head + "—";
+            return head + (DateTime.UtcNow - _attachedAt > LoadingTimeout
+                // 2026-12-21 (аудит п. 15): без связи «загрузка…» висела вечно — через 15 с честно говорим, что тариф не пришёл.
+                ? Tr.T("не загрузился — проверьте связь", "жүктөлгөн жок — байланышты текшериңиз", "not loaded — check the connection", "yüklenemedi — bağlantıyı kontrol edin", "yuklanmadi — aloqani tekshiring")
+                : Tr.T("загрузка…", "жүктөлүүдө…", "loading…", "yükleniyor…", "yuklanmoqda…")); // 2026-12-20: пока тариф не пришёл — не голый прочерк
         return head + name + (price is > 0 ? " · " + M(price.Value) + " " + PerMonth() : "");
     }
 

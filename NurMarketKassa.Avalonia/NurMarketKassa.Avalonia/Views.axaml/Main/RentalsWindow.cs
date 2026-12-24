@@ -824,7 +824,7 @@ internal static class UiKit
 
     public static TextBlock Label(Control host, string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0) };
+        var t = new TextBlock { Text = text, FontSize = 13, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap }; // 2026-12-23 (аудит владельца №5): подпись поля переносится (en на 800 px обрезалась)
         t.Bind(TextBlock.ForegroundProperty, t.GetResourceObservable("BrushTextSoft"));
         return t;
     }

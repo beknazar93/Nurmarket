@@ -5,6 +5,7 @@ using NurMarketKassa.AvaloniaHost.Services;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 using NurMarketKassa.UiTests.Harness;
+using NurMarketKassa.ViewModels.Main;
 using Xunit;
 
 namespace NurMarketKassa.UiTests.Screens;
@@ -131,13 +132,23 @@ public sealed class MarketplaceHowToTests : IDisposable
         var card = items.Single(i => i.Id == "module:" + ModuleIds.Carcasses);
         MarketplaceFullPageTests.Gaps(card).Should().BeEmpty($"{lang}: страница «Учёт мяса по тушам» полная");
         card.HowTo.Count.Should().BeInRange(4, 6, $"{lang}: инструкция по шагам");
-        card.MockDemo.Count.Should().BeInRange(4, 5, $"{lang}: демо — строка чека → «Туша…» → список туш → выбранная туша");
+        card.MockDemo.Count.Should().BeInRange(4, 5, $"{lang}: демо — «Новая туша» → продажа как обычно → очередь туш → отчёт «По тушам»");
         card.Benefits.Count.Should().Be(3);
         items.Should().NotContain(i => i.Id == "module:" + ModuleIds.CarcassYield, "2026-12-19: карточка «Мясо: выход и учёт туш» убрана из Маркетплейса по решению владельца (неправильная)");
         card.LongDescription.Should().NotContain("Мясо: выход", "в описании нет сравнения с убранной карточкой");
-        var marker = lang switch { AppLanguage.Kyrgyz => "Союш…", AppLanguage.Uzbek => "Tusha…", AppLanguage.English => "Carcass…", AppLanguage.Turkish => "Karkas…", _ => "Туша…" };
-        card.LongDescription.Should().Contain(marker, $"{lang}: «Что делает» называет кнопку в строке чека");
-        string.Join(" ", card.HowTo).Should().Contain(marker, $"{lang}: шаги называют кнопку в строке чека");
-        string.Join(" ", card.MockDemo.SelectMany(s => s.Scene.Parts.OfType<MockButton>().Select(b => b.Text))).Should().Contain(marker, $"{lang}: в демо кнопка из кассы");
+        // 2026-12-22 (аудит В-2): кнопки «Туша…» в строке чека больше нет (ТЗ «Туши по описанию владельца», п. 7) — страница не должна обещать её ни в описании, ни в шагах, ни в демо;
+        // вместо неё — правда: списание по очереди прихода (без слова FIFO) и отчёт «По тушам» у владельца.
+        CarcassHooks.ManualPickVisible.Should().BeFalse("ручной выбор туши в кассе скрыт — от этого зависят тексты ниже");
+        var button = lang switch { AppLanguage.Kyrgyz => "Союш…", AppLanguage.Uzbek => "Tusha…", AppLanguage.English => "Carcass…", AppLanguage.Turkish => "Karkas…", _ => "Туша…" };
+        var queue = lang switch { AppLanguage.Kyrgyz => "келген кезек боюнча", AppLanguage.Uzbek => "kirim navbati bo'yicha", AppLanguage.English => "in delivery order", AppLanguage.Turkish => "giriş sırası", _ => "по очереди прихода" };
+        var report = lang switch { AppLanguage.Kyrgyz => "Союштар боюнча", AppLanguage.Uzbek => "Tushalar bo'yicha", AppLanguage.English => "By carcass", AppLanguage.Turkish => "Karkaslara göre", _ => "По тушам" };
+        var demoText = string.Join(" ", card.MockDemo.Select(s => s.Caption + " " + s.Scene.Title + " " + string.Join(" ", s.Scene.Parts.Select(p => p.ToString()))));
+        card.LongDescription.Should().NotContain(button, $"{lang}: «Что делает» не обещает убранную кнопку");
+        string.Join(" ", card.HowTo).Should().NotContain(button, $"{lang}: шаги не называют убранную кнопку");
+        card.MockDemo.SelectMany(s => s.Scene.Parts.OfType<MockButton>()).Should().NotContain(b => b.Text.Contains(button), $"{lang}: в демо нет кнопки «Туша…»");
+        card.LongDescription.Should().Contain(queue, $"{lang}: «Что делает» говорит, что туша списывается сама по очереди прихода");
+        (card.LongDescription + " " + string.Join(" ", card.HowTo) + " " + demoText).Should().NotContain("FIFO", $"{lang}: без слова «FIFO» — понятными словами");
+        string.Join(" ", card.HowTo).Should().Contain(report, $"{lang}: шаги ведут к отчёту «По тушам»");
+        demoText.Should().Contain(report, $"{lang}: демо показывает отчёт «По тушам»");
     }
 }

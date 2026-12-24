@@ -15,6 +15,8 @@ using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
+// 2026-12-24 (аудит кассы №9, Д-1/А-1): размеры шрифтов окна — токены шкалы темы (ThemedText / ThemedText.Font), а не числа: в сенсорном виде и при масштабе растут вместе с кассой.
+
 /// <summary>
 /// 2026-10-01, владелец: «магазин одежды — при выборе нужно выбрать размер, цвет, возможно изменение
 /// цены, если на какой-то размер или цвет есть скидка/акция». Окно выбора варианта товара NurCRM:
@@ -49,14 +51,14 @@ public sealed class VariantPickerWindow : Window
     private readonly WrapPanel _sizes = new() { Orientation = Orientation.Horizontal };
     private readonly WrapPanel _colors = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _colorsHead = new();
-    private readonly TextBlock _sizeValue = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom };
-    private readonly TextBlock _colorValue = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom };
-    private readonly TextBlock _price = new() { FontSize = 30, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _sizeValue = new ThemedText("NurFontSmall") { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly TextBlock _colorValue = new ThemedText("NurFontSmall") { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly TextBlock _price = new ThemedText("NurFontTotalCompact") { FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _oldPrice = new ThemedText("NurFontSubtitle") { TextDecorations = TextDecorations.Strikethrough, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 4, 0, 0) };
     private readonly Border _badge = new() { CornerRadius = new CornerRadius(20), Padding = new Thickness(10, 4), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Ellipse _stockDot = new() { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _stock = new() { FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _qtyText = new() { FontSize = 18, FontWeight = FontWeight.Bold, MinWidth = 48, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _stock = new ThemedText("NurFontBody") { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _qtyText = new ThemedText("NurFontAmount") { FontWeight = FontWeight.Bold, MinWidth = 48, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     // 2026-10-22 (модалки, пакет 1): вид главной кнопки — класс modal-primary (подвал ModalShell), без своих размеров и кистей.
     private readonly Button _add = new() { MinWidth = 200 };
 
@@ -233,10 +235,11 @@ public sealed class VariantPickerWindow : Window
     {
         var b = new Button
         {
-            Content = text, Width = 44, Height = 44, FontSize = 20, Padding = new Thickness(0), CornerRadius = new CornerRadius(9), Focusable = false,
+            Content = text, Width = 44, Height = 44, Padding = new Thickness(0), CornerRadius = new CornerRadius(9), Focusable = false,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             Background = Brushes.Transparent, BorderThickness = new Thickness(0),
         };
+        ThemedText.Font(b, "NurFontTitle"); // 2026-12-24 (аудит кассы №9, Д-1): кегль — токен темы (было 20)
         Use(b, Button.ForegroundProperty, "BrushText");
         // 2026-10-22 (модалки, пакет 1): диктор читает «Убавить, Футболка белая» вместо «−» (кнопка без имени).
         Avalonia.Automation.AutomationProperties.SetName(b, $"{name}, {_product.Title}");
@@ -339,11 +342,11 @@ public sealed class VariantPickerWindow : Window
     private Button SizeChip(string size, double stock, bool selected, Action onClick)
     {
         var content = new StackPanel { Spacing = 1, HorizontalAlignment = HorizontalAlignment.Center };
-        var big = new TextBlock { Text = size, FontSize = 17, FontWeight = selected ? FontWeight.Bold : FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
-        var small = new TextBlock
+        var big = new ThemedText("NurFontSubtitle") { Text = size, FontWeight = selected ? FontWeight.Bold : FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+        var small = new ThemedText("NurFontMicro") // 2026-12-24 (аудит кассы №9, Д-1): кегль — токен темы
         {
             Text = stock > 0 ? Tr.T($"{stock:0} шт", $"{stock:0} даана", $"{stock:0} pcs", $"{stock:0} adet", $"{stock:0} dona") : Tr.T("нет", "жок", "none", "yok", "yo'q"),
-            FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
         Use(big, TextBlock.ForegroundProperty, "BrushText");
         Use(small, TextBlock.ForegroundProperty, stock > 0 ? "BrushTextSoft" : "BrushDanger");
@@ -362,7 +365,7 @@ public sealed class VariantPickerWindow : Window
             Use(dot, Shape.StrokeProperty, "BrushBorderStrong");
             content.Children.Add(dot);
         }
-        var text = new TextBlock { Text = available ? color : color + " · " + Tr.T("нет", "жок", "none", "yok", "yo'q"), FontSize = 15, FontWeight = selected ? FontWeight.Bold : FontWeight.Normal, VerticalAlignment = VerticalAlignment.Center };
+        var text = new ThemedText("NurFontLine") { Text = available ? color : color + " · " + Tr.T("нет", "жок", "none", "yok", "yo'q"), FontWeight = selected ? FontWeight.Bold : FontWeight.Normal, VerticalAlignment = VerticalAlignment.Center };
         Use(text, TextBlock.ForegroundProperty, "BrushText");
         content.Children.Add(text);
         return ChipButton(content, selected, available, onClick, minWidth: 0, padding: new Thickness(14, 10));
@@ -409,7 +412,7 @@ public sealed class VariantPickerWindow : Window
 
     private Grid HeadRow(TextBlock head, TextBlock value)
     {
-        head.FontSize = 13;
+        ThemedText.Font(head, "NurFontSmall");
         head.FontWeight = FontWeight.SemiBold;
         Use(head, TextBlock.ForegroundProperty, "BrushTextSoft");
         Use(value, TextBlock.ForegroundProperty, "BrushText");

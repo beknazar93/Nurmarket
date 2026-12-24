@@ -47,10 +47,14 @@ public static class ServerCapabilities
     public const string CheckoutBranch = "checkout_branch";
     public const string CheckoutLinesMerged = "checkout_lines_merged";
     /// <summary>2026-12-11 (аудит 11.12, п. 1): pos/checkout/ принимает в строке sale_package (поштучно из пачки). Сервер на 11.12 НЕ выкатил поддержку и признака пока нет —
-    /// попросить у бэкенда признак pos_checkout_sale_package в users/capabilities/ → features. Без него чек с пачкой идёт прежним старым путём (тело без sale_package).</summary>
+    /// попросить у бэкенда признак pos_checkout_sale_package в users/capabilities/ → features. Без него чек с пачкой идёт прежним старым путём (тело без sale_package).
+    /// 2026-12-21 (ответ Умара 21.12): этого признака сервер не завёл — поддержку sale_package объявляет <see cref="PosLinesIndex"/> (QuickCheckoutBody.SalePackageSupported).</summary>
     public const string PosCheckoutSalePackage = "pos_checkout_sale_package";
     /// <summary>2026-12-11: синоним <see cref="PosCheckoutSalePackage"/> на случай другого имени у сервера.</summary>
     public const string CheckoutSalePackage = "checkout_sale_package";
+    /// <summary>2026-12-21 (ответ Умара 21.12, выложено ln2112): pos/quote/ lines[] — index (номер строки запроса, с учётом упаковки) и sale_package; pos/checkout/ items[] — sale_package,
+    /// index (первая строка запроса) и indexes (все строки запроса, слитые в эту). Custom-строки — index = null. Порядок строк ответа может отличаться от запроса.</summary>
+    public const string PosLinesIndex = "pos_lines_index";
     public const string CheckoutBelowCostWarning = "checkout_below_cost_warning";
     public const string WeightLineTotalFloor = "weight_line_total_floor";
     /// <summary>2026-11-26 (ответ Умара): весовая строка pos/checkout принимает <c>line_total</c> — точную сумму строки при весе до грамма («По сумме» в окне «Взвесить»).</summary>
@@ -81,6 +85,8 @@ public static class ServerCapabilities
     // 2026-11-19 (ответ бэкенда «склад К-4 К-5 К-8»): склад «10 из 10». Включается для компании на сервере (PUT settings/stock/); без признаков касса и программа владельца работают как раньше.
     /// <summary>К-4: партии товара (GET products/{id}/batches/), allocations в строке чека.</summary>
     public const string StockBatches = "stock_batches";
+    /// <summary>2026-12-21 (ответ Умара): прибыль по партиям считает сервер — GET analytics/batches/ и итоги sales_qty/revenue/cogs/gross_profit в products/{id}/batches/.</summary>
+    public const string BatchProfit = "batch_profit";
     /// <summary>К-4: себестоимость по партиям (FIFO/FEFO).</summary>
     public const string CostingFifo = "costing_fifo";
     /// <summary>К-5: срок годности и номер партии в строке прихода; stock/expiring/ считает по партиям.</summary>
@@ -131,6 +137,20 @@ public static class ServerCapabilities
     public const string BadgeLogin = "badge_login";
     /// <summary>У компании вход по QR-бейджу включён (подключён kassa-badge: тариф, пробный период или покупка).</summary>
     public const string BadgeLoginEnabled = "badge_login_enabled";
+
+    // 2026-12-23 (выкатка сервера 24.12): новое включается по признакам, а не по дате.
+    /// <summary>Штуки из пачки: остаток держится на целом числе штук.</summary>
+    public const string PackPiecesExact = "pack_pieces_exact";
+    /// <summary>Штуки из пачки: хвост меньше полштуки не мешает продать последнюю — касса НЕ ставит allow_negative_stock ради хвоста.</summary>
+    public const string PackPiecesTail = "pack_pieces_tail";
+    /// <summary>pos/quote/ понимает sale_package_id (целые пачки). Касса целые пачки шлёт обычной строкой — признак только для справки.</summary>
+    public const string QuoteSalePackageId = "quote_sale_package_id";
+    /// <summary>analytics/pnl/?by=category|brand — прибыль по категориям/брендам, суммы строк = итог отчёта.</summary>
+    public const string PnlByCategory = "pnl_by_category";
+    /// <summary>2026-12-24 (ответ бэкенда к №19): products/changes/?extra=codes — в строках ленты коды товара (barcode, article, code, plu, alternate_barcodes, packages…).</summary>
+    public const string ProductChangesCodes = "product_changes_codes";
+    /// <summary>2026-12-24 (ответ бэкенда к №19): products/list/?ids=uuid,… — карточки пачкой до 100. Без признака параметр не слать (старый сервер вернёт весь каталог).</summary>
+    public const string ProductsListIds = "products_list_ids";
 
     /// <summary>2026-11-28: как <see cref="Cached"/>, но и на экране входа: после перезапуска компания ещё не загружена, ключ аккаунта в памяти («c:id|») не совпадает с сохранённым («c:id|id»), и список с диска не находился.
     /// Если по точному ключу ответа нет — берётся сохранённый список того же аккаунта (по префиксу ключа). null — списка нет нигде.</summary>

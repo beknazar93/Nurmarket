@@ -656,6 +656,9 @@ public sealed class DiscountsReportWindow : Window, IOwnerSectionRefresh, IOwner
     /// <summary>«Выгрузить в Excel» окна из кассы — так же, как кнопка Excel оболочки владельца.</summary>
     private async Task ExportAsync()
     {
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» во всех выгрузках отчётов.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         try
         {
             if (!TariffGate.CanUseAnalyticsExport)

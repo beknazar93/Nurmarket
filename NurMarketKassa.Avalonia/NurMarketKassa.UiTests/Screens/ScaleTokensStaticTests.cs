@@ -71,7 +71,9 @@ public sealed class ScaleTokensStaticTests
     public void Scale_HasFewSteps()
     {
         var app = File.ReadAllText(Path.Combine(AppDir(), "App.axaml"));
-        Assert.Equal(5, Regex.Matches(app, "x:Key=\"NurFont[A-Za-z]+\"").Count);
+        // 2026-12-24 (аудит №8): шрифтов 13 — к основным 5 (Caption 12,5 / Body 14 / Subtitle 16 / Title 20 / Display 26) аудит №4 (23.12) добавил 8 ключей главного экрана кассы
+        // (Micro 12, Small 13, Line 15, Amount 18, TotalCompact 28, Total 32, Glyph 34, TotalLarge 40) — ровно те числа, что стояли в разметке. Новый шаг — только с решением владельца.
+        Assert.Equal(13, Regex.Matches(app, "x:Key=\"NurFont[A-Za-z]+\"").Count);
         // 2026-12-18: радиусов 5 (решение владельца): Small 6, Item 8, Control 10, Card 12 и TabPanel (0,14,14,14) — Item и TabPanel добавлены 07.12
         Assert.Equal(5, Regex.Matches(app, "x:Key=\"NurRadius[A-Za-z]+\"").Count);
         Assert.Equal(3, Regex.Matches(app, "x:Key=\"NurHeight[A-Za-z]+\"").Count);

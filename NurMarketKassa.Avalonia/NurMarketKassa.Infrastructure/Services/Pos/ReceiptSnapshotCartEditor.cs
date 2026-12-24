@@ -59,9 +59,10 @@ public static partial class ReceiptSnapshotCartEditor
         // товара уходят одной позицией (QuickCheckoutBody / StagingCartService) — сервер
         // вариантов не различает (проверено на тестовом аккаунте: скан доп. штрихкода даёт строку
         // с названием основного товара, своё название строки add-item и PATCH не принимают).
-        var existing = FindLineByProductIdAndPrice(items, productId, unitPrice, variantName);
+        // 2026-12-21 (ответ Умара 21.12): пачка и штуки того же товара (sale_package_id) — разные строки и при одной цене; штуки одной упаковки сливаются.
+        var existing = FindLineByProductIdAndPrice(items, productId, unitPrice, variantName, matchVariant: true, matchPackage: true, salePackageId: salePackageId);
         if (existing == null && (product.MustWeigh || PromotionRules.ApplyToLine(new JsonObject(), productId)))
-            existing = FindLineByProductIdAndPrice(items, productId, unitPrice);
+            existing = FindLineByProductIdAndPrice(items, productId, unitPrice, variantName: null, matchVariant: false, matchPackage: true, salePackageId: salePackageId);
 
         if (existing != null)
         {
@@ -91,6 +92,11 @@ public static partial class ReceiptSnapshotCartEditor
         {
             var line = BuildLine(productId, title, product.Barcode, unitPrice, qty, product.MustWeigh, salePackageId, product.ServerIsWeight);
             QuantityRules.StampLine(line, product, salePackageId); // 2026-10-26 (ХМ2): метка дробной строки (только «Хозтовары»)
+            // 2026-12-22 (аудит Д-3): штук в упаковке — в самой строке (только для кассы, на сервер не уходит): если плитку в эту секунду не найти (каталог заменяется в фоне),
+            // списание и резерв всё равно считают штуки долей пачки, а не целыми пачками (CartDisplayHelper.LineQuantityInStockUnits).
+            if (!string.IsNullOrWhiteSpace(salePackageId) && product.PieceOption is { } pieceOpt && PackStockText.Applies(pieceOpt)
+                && string.Equals(pieceOpt.Id?.Trim(), salePackageId.Trim(), StringComparison.OrdinalIgnoreCase))
+                line[PackUnitsField] = pieceOpt.QuantityInPackage;
             // 2026-10-27 (ревью денег, К-5): строка с явной ценой (поштучно из пачки) помечается ВСЕГДА, а не только по id упаковки: id бывает пустым
             // (пачка из офлайн-карточки, id не строкой), и тогда сверка цен подставила бы цене штуки цену целой пачки.
             if (unitPriceOverride != null)
@@ -573,7 +579,7 @@ public static partial class ReceiptSnapshotCartEditor
         FindLineByProductIdAndPrice(items, productId, unitPrice, variantName, matchVariant: true);
 
     private static JsonObject? FindLineByProductIdAndPrice(
-        JsonArray items, string productId, double unitPrice, string? variantName, bool matchVariant)
+        JsonArray items, string productId, double unitPrice, string? variantName, bool matchVariant, bool matchPackage = false, string? salePackageId = null)
     {
         if (items == null) return null;
         string normalizedSearchId = productId?.Trim() ?? "";
@@ -589,11 +595,20 @@ public static partial class ReceiptSnapshotCartEditor
 
             if (string.Equals(pid?.Trim(), normalizedSearchId, StringComparison.OrdinalIgnoreCase)
                 && LineSaleUnitKey(obj) is null // 2026-11-13: строка в упаковке (sale_unit) с обычной не сливается, даже при одинаковой цене
+                && (!matchPackage || SameSalePackage(obj, salePackageId)) // 2026-12-21: пачка и штуки (sale_package_id) — разные строки
                 && PriceMatchesOrVolume(obj, unitPrice) // 2026-11-21 («Базар», цена по количеству): строка со ступенью цены (volume_min_qty) — та же строка товара, сравниваем с розничной ценой
                 && (!matchVariant || string.Equals(LineVariantName(obj), variantName, StringComparison.Ordinal)))
                 return obj;
         }
         return null;
+    }
+
+    /// <summary>2026-12-21: строка той же упаковки штук (sale_package_id; пусто = целая пачка/обычный товар). Регистр и пробелы не важны.</summary>
+    private static bool SameSalePackage(JsonObject line, string? salePackageId)
+    {
+        var own = ExtractId(line["sale_package_id"]);
+        return string.Equals(string.IsNullOrWhiteSpace(own) ? null : own.Trim(),
+            string.IsNullOrWhiteSpace(salePackageId) ? null : salePackageId.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>2026-09-29: поле строки чека с названием варианта (доп. штрихкод), с которым её
@@ -621,6 +636,9 @@ public static partial class ReceiptSnapshotCartEditor
     /// <summary>2026-10-27 (ревью денег, К-5): строка продана поштучно из пачки по явной цене штуки (с id упаковки или без него). Цену такой строки
     /// не сверяем с ценой товара (это цена пачки) и на сервер шлём как намеренную (price_override).</summary>
     public const string PieceSaleField = "piece_sale";
+
+    /// <summary>2026-12-22 (аудит Д-3): штук в упаковке у строки «поштучно из упаковки» (sale_package_id) — запасной множитель, когда плитки товара нет под рукой. Только для кассы.</summary>
+    public const string PackUnitsField = "pack_units";
 
     /// <summary>2026-10-27 (ревью денег, К-4): строка с весовой этикетки «по сумме» — на этикетке напечатана сумма (91 сом), вес восстановлен из неё
     /// по местной цене. Значение — напечатанная сумма. Цену такой строки не сверяем, на сервер шлём как намеренную.</summary>
@@ -885,14 +903,14 @@ public static partial class ReceiptSnapshotCartEditor
 
     /// <summary>2026-11-27 (pos/quote/, 409 total_mismatch): наложить на чек скидки строк, посчитанные сервером (lines[] с index = порядок строк чека).
     /// До следующего изменения состава чека экран, окно оплаты и expected_total показывают итог сервера. true — чек изменился.</summary>
-    public static bool ApplyServerPromoLines(ICartService cart, JsonElement lines, JsonElement? hints = null, JsonElement? warnings = null)
+    public static bool ApplyServerPromoLines(ICartService cart, JsonElement lines, JsonElement? hints = null, JsonElement? warnings = null, bool indexIsCartOrder = true) // 2026-12-21: false — index из тела pos/checkout/ (409)
     {
         if (!cart.HasCart || !(cart.IsStaging || cart.IsLocalOffline))
             return false;
         var root = ParseRoot(cart);
         if (root["items"] is not JsonArray items || lines.ValueKind != JsonValueKind.Array)
-            return false; // число строк не совпало (сервер склеил одинаковые) — не гадаем, какой строке какая скидка
-        if (!PromoV2Cart.ApplyServerLines(root, lines, hints, warnings))
+            return false; // 2026-12-22: нет строк чека или ответа; строки сопоставляет ServerLineMatcher (число строк может не совпадать)
+        if (!PromoV2Cart.ApplyServerLines(root, lines, hints, warnings, indexIsCartOrder))
             return false;
         foreach (var node in items)
             if (node is JsonObject line)

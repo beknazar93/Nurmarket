@@ -35,6 +35,10 @@ public static class ClientLoyaltyStore
     public static void RecordSaleAdjustment(string saleId, string? shiftId, double discountTotal, double pointsRedeemed) =>
         Db.RecordShiftSaleAdjustment(saleId, shiftId, discountTotal, pointsRedeemed);
 
+    /// <summary>2026-12-22 (аудит №2, У-1): скидка на чек (с оплатой бонусами) по каждой из продаж — для выручки отчёта «Мясо» по истории кассы.</summary>
+    public static IReadOnlyDictionary<string, double> DiscountsForSales(IReadOnlyCollection<string> saleIds) =>
+        Db.GetSaleDiscounts(saleIds);
+
     /// <summary>Итоги по скидкам и бонусам за период (UTC).</summary>
     public static (double Discounts, double PointsRedeemed, int Receipts) AdjustmentsBetween(
         System.DateTime fromUtc, System.DateTime toUtc) =>

@@ -119,6 +119,12 @@ public static class ReportFormat
 
     public static string Money(double value) => value.ToString("#,##0.00", Culture);
 
+    /// <summary>2026-12-24 (аудит владельца №9, п. 2): деньги отчёта в decimal — тот же вид.</summary>
+    public static string Money(decimal value) => value.ToString("#,##0.00", Culture);
+
+    /// <summary>Целое число (Money(1200)) — без неоднозначности между double и decimal.</summary>
+    public static string Money(long value) => Money((decimal)value);
+
     public static string Quantity(double value) => value.ToString("#,##0.###", Culture);
 
     public static string Integer(double value) => value.ToString("#,##0", Culture);

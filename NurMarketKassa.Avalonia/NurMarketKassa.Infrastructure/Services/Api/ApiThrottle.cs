@@ -19,7 +19,9 @@ public static class ApiThrottle
     private static readonly Regex WaitSeconds = new(@"(\d+)\s*(?:sec|сек)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly object Sync = new();
-    private static readonly SemaphoreSlim BulkSlots = new(3, 3);
+    /// <summary>2026-12-23 (аудит владельца №6, п. 1): сколько массовых запросов идёт сразу — по нему загрузчики отчётов выбирают число потоков, а не держат свои семафоры.</summary>
+    public const int BulkParallel = 3;
+    private static readonly SemaphoreSlim BulkSlots = new(BulkParallel, BulkParallel);
     private static DateTime _blockedUntilUtc = DateTime.MinValue;
     private static DateTime _nextBulkUtc = DateTime.MinValue;
 

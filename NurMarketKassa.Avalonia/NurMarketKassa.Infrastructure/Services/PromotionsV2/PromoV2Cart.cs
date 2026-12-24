@@ -32,6 +32,12 @@ public static class PromoV2Cart
 
     public static bool Enabled => EnabledOverride ?? ServerCapabilities.Has(ServerCapabilities.PromotionsV2);
 
+    /// <summary>2026-12-22 (Н-22): поштучная упаковка товара по id (каталог кассы); для проверок — подменяется.</summary>
+    internal static Func<string, NurMarketKassa.Models.Pos.ProductPackageOption?> PieceOptionLookup { get; set; } = DefaultPieceOptionLookup;
+
+    internal static NurMarketKassa.Models.Pos.ProductPackageOption? DefaultPieceOptionLookup(string productId) =>
+        LocalProductRepository.Instance.TryGetTileBySku(productId)?.PieceOption;
+
     /// <summary>Пересчитать метки акций в строках чека. true — чек изменился (скидки строк пересчитать: RecalcLine).</summary>
     public static bool Apply(JsonObject root, DateTimeOffset? at = null)
     {
@@ -91,6 +97,13 @@ public static class PromoV2Cart
                     continue;
                 }
                 var info = PromoProductInfo.Get(pid);
+                var purchase = info?.Purchase ?? 0m;
+                // 2026-12-22 (приёмка Fable Н-22): строка «штуки из пачки» — цена и количество за штуку, а закупка карточки за ПАЧКУ: правило «не ниже закупки» (И-1)
+                // сравнивает с закупкой штуки (закупка пачки / штук в пачке). Штук в пачке не узнать — закупка пачки, как раньше (скидка срежется, магазин не теряет).
+                if (purchase > 0m && pid is not null && CartDisplayHelper.SalePackageId(it) is { Length: > 0 } spid
+                    && PieceOptionLookup(pid) is { } po && string.Equals(po.Id?.Trim(), spid.Trim(), StringComparison.OrdinalIgnoreCase)
+                    && NurMarketKassa.Models.Pos.PackStockText.Applies(po))
+                    purchase /= (decimal)NurMarketKassa.Models.Pos.PackSaleMath.PerPack(po);
                 byKey[key] = inputs.Count;
                 groupNodes.Add(new List<int> { nodes.Count - 1 });
                 groupGross.Add(new List<decimal> { qty * price });
@@ -98,7 +111,7 @@ public static class PromoV2Cart
                 inputs.Add(new PromoV2Engine.LineInput
                 {
                     Index = inputs.Count, Group = inputs.Count, ProductId = pid, Price = price, Qty = qty,
-                    CategoryName = info?.Category, BrandName = info?.Brand, PurchasePrice = info?.Purchase ?? 0m, Manual = manual,
+                    CategoryName = info?.Category, BrandName = info?.Brand, PurchasePrice = purchase, Manual = manual,
                 });
             }
 
@@ -175,43 +188,28 @@ public static class PromoV2Cart
         return before != Snapshot(root, items);
     }
 
-    /// <summary>Наложить строки ответа сервера (pos/quote/ lines[] или 409 total_mismatch lines[]) на чек: index ответа = порядок строк чека
-    /// (запрос строится без склейки строк — <see cref="QuickCheckoutBody.TryBuildUnmerged"/>). true — что-то изменилось.</summary>
-    public static bool ApplyServerLines(JsonObject root, JsonElement serverLines, JsonElement? hints = null, JsonElement? warnings = null)
+    /// <summary>Наложить строки ответа сервера (pos/quote/ lines[] или 409 total_mismatch lines[]) на чек. true — что-то изменилось.
+    /// 2026-12-21 (ответ Умара 21.12, pos_lines_index): строки сопоставляет <see cref="ServerLineMatcher"/> — по index/indexes с проверкой товара и упаковки, иначе по товару + вариант +
+    /// упаковка + цена (пачка и штуки того же товара — разные строки; порядок ответа может отличаться). quote идёт без склейки (<see cref="QuickCheckoutBody.TryBuildUnmerged"/>) —
+    /// его index = номер строки чека. <paramref name="indexIsCartOrder"/> = false — index относится к телу pos/checkout/ (409 total_mismatch): там строки склеены, а «Расход»
+    /// выброшен из тела (скидка на чек) — номера сдвинуты даже без склейки. Такому номеру не верим вовсе (проверка Fable И-1): только товар + упаковка + цена + количество.</summary>
+    public static bool ApplyServerLines(JsonObject root, JsonElement serverLines, JsonElement? hints = null, JsonElement? warnings = null, bool indexIsCartOrder = true)
     {
         if (root["items"] is not JsonArray items || serverLines.ValueKind != JsonValueKind.Array)
             return false;
         var nodes = items.OfType<JsonObject>().ToList();
-        // Сервер склеивает одинаковые строки (товар + цена + вариант) в одну позицию.
-        var groups = new List<List<int>>();
-        var count = serverLines.GetArrayLength();
-        if (count == nodes.Count)
-            groups.AddRange(Enumerable.Range(0, nodes.Count).Select(i => new List<int> { i }));
-        else
+        var requests = nodes.Select(n =>
         {
-            var byKey = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
-            for (var i = 0; i < nodes.Count; i++)
-            {
-                using var d = JsonDocument.Parse(nodes[i].ToJsonString());
-                var it = d.RootElement;
-                var pid = CartDisplayHelper.IsCustomLine(it) ? null : CartDisplayHelper.TryProductId(it);
-                var key = pid is null ? "custom#" + i : pid + "|" + CartDisplayHelper.UnitPrice(it).ToString("0.###", CultureInfo.InvariantCulture) + "|" + CartDisplayHelper.ServerVariantId(it);
-                if (!byKey.TryGetValue(key, out var g))
-                {
-                    byKey[key] = g = new List<int>();
-                    groups.Add(g);
-                }
-                g.Add(i);
-            }
-        }
-        // index ответа = номер ПЕРВОЙ строки склеенной позиции в запросе (NBS 27.11: строки 0,1,3 при склейке 0 и 2).
-        var byFirst = groups.ToDictionary(g => g[0]);
+            using var d = JsonDocument.Parse(n.ToJsonString());
+            return ServerLineMatcher.FromCartLine(d.RootElement);
+        }).ToList();
+        var matches = ServerLineMatcher.Map(requests, serverLines, trustIndex: indexIsCartOrder, indexFallback: !indexIsCartOrder); // 2026-12-22 (Fable В-1): 409 без поля товара — номер, если «Расхода» и одинаковых строк нет
 
         var before = Snapshot(root, items);
-        foreach (var sl in serverLines.EnumerateArray())
+        foreach (var match in matches)
         {
-            if (!sl.TryGetProperty("index", out var ie) || !ie.TryGetInt32(out var index) || !byFirst.TryGetValue(index, out var group))
-                continue;
+            var sl = match.Server;
+            var group = match.Lines;
             var applied = new List<PromoV2Engine.Applied>();
             decimal promo = 0, manual = 0;
             if (sl.TryGetProperty("applied", out var arr) && arr.ValueKind == JsonValueKind.Array)

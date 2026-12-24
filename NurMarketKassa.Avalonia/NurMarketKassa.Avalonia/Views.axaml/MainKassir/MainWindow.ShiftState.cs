@@ -486,18 +486,20 @@ public partial class MainWindow
         var tailOps = ShiftCashOperationsStore.PendingForShift(shiftId);
 
         var queued = QueuedSalesOfShift(shiftId);
-        if (queued > 0)
+        // 2026-12-22 (аудит №2, Б-2): и возвраты/оплаты долга без связи этой смены (OfflineOperationsStore) — досылаются тем же проходом, иначе смена закрывалась молча.
+        var queuedOps = OfflineOperationsStore.PendingCountForShift(shiftId);
+        if (queued > 0 || queuedOps > 0)
         {
-            PosLogger.Log($"Закрытие смены: в очереди {queued} чек(ов) этой смены — досылаю до закрытия.", "SHIFT");
+            PosLogger.Log($"Закрытие смены: в очереди {queued} чек(ов) и {queuedOps} возврат(ов)/оплат(ы) долга этой смены — досылаю до закрытия.", "SHIFT");
             try
             {
                 var sync = App.GetRequiredService<SyncService>();
                 var cts = flushWait;
-                for (var attempt = 0; attempt < 5 && QueuedSalesOfShift(shiftId) > 0 && !cts.IsCancellationRequested; attempt++)
+                for (var attempt = 0; attempt < 5 && QueuedOfShift(shiftId) > 0 && !cts.IsCancellationRequested; attempt++)
                 {
                     await sync.ProbeNowAsync(cts.Token).ConfigureAwait(true);
                     await sync.TriggerSyncNowAsync(cts.Token).ConfigureAwait(true);
-                    if (QueuedSalesOfShift(shiftId) > 0)
+                    if (QueuedOfShift(shiftId) > 0)
                         await Task.Delay(1500, cts.Token).ConfigureAwait(true);
                 }
             }
@@ -510,11 +512,12 @@ public partial class MainWindow
             }
 
             queued = QueuedSalesOfShift(shiftId);
+            queuedOps = OfflineOperationsStore.PendingCountForShift(shiftId);
         }
 
         // 2026-12-06 (аудит 06.12, дыра №1): чеки, которые сервер уже ОТКЛОНИЛ (деньги взяты) — в очереди их нет, раньше смена закрывалась молча
         var rejected = RejectedReceiptsSummary.ForShift(shiftId);
-        if (tailOps.Count == 0 && queued == 0 && !rejected.Any)
+        if (tailOps.Count == 0 && queued == 0 && queuedOps == 0 && !rejected.Any)
             return true;
 
         var parts = new List<string>();
@@ -525,10 +528,13 @@ public partial class MainWindow
         if (queued > 0)
             parts.Add(Tr.T($"чеков этой смены не отправлено: {queued}", $"ушул сменанын жөнөтүлбөгөн чектери: {queued}",
                 $"receipts of this shift not sent: {queued}", $"bu vardiyanın gönderilmemiş fişleri: {queued}", $"shu smenaning yuborilmagan cheklari: {queued}"));
+        if (queuedOps > 0)
+            parts.Add(Tr.T($"возвратов и оплат долга не отправлено: {queuedOps}", $"жөнөтүлбөгөн кайтаруулар жана карыз төлөмдөрү: {queuedOps}",
+                $"refunds and debt payments not sent: {queuedOps}", $"gönderilmemiş iade ve borç ödemeleri: {queuedOps}", $"yuborilmagan qaytarishlar va qarz to'lovlari: {queuedOps}"));
         if (rejected.Any)
             parts.Add(RejectedReceiptsSummary.Phrase(rejected));
         var what = string.Join("; ", parts);
-        if (unattended || (tailOps.Count == 0 && queued == 0))
+        if (unattended || (tailOps.Count == 0 && queued == 0 && queuedOps == 0))
             return await ConfirmCloseWithUnsentAsync(what, unattended).ConfigureAwait(true);
         return await _prompts.ConfirmAsync(
             Tr.T($"Пока не всё ушло на сервер — {what}. Если закрыть смену сейчас, отчёт сервера (Z) будет без них, а чеки попадут в следующую смену. Закрыть всё равно?",
@@ -573,6 +579,9 @@ public partial class MainWindow
 
     private static int QueuedSalesOfShift(string shiftId) =>
         OfflinePendingSalesStore.LoadPendingForSync().Count(e => string.Equals(e.ShiftId, shiftId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>2026-12-22 (аудит №2, Б-2): чеки очереди + возвраты/оплаты долга без связи этой смены.</summary>
+    private static int QueuedOfShift(string shiftId) => QueuedSalesOfShift(shiftId) + OfflineOperationsStore.PendingCountForShift(shiftId);
 
     private async Task ApplyShiftClosedCoreAsync(decimal? closingCash, bool allowWithoutShiftsRight,
         ServerShiftReport? reportBeforeClose = null, ShiftBalanceHelper.ShiftTotals? totalsFromCloseDialog = null, bool keepCart = false, Action? onClosed = null)

@@ -187,12 +187,14 @@ public partial class MainWindow
             var soldAt = new DateTimeOffset(sale.SoldAt);
             var soldInShift = NurMarketKassa.PosApp.ActiveShiftId; // 2026-10-30: смена продажи — для Z-отчёта без связи (LocalShiftTotals)
             var saleNumber = sale.SaleNumber; // 2026-11-03 (Д3-04): номер чека из ответа оплаты — для «Истории чеков» без сервера
+            var cartJson = sale.CartJson; // 2026-12-22 (аудит Д-1): штуки/пачки строк — для возврата
             _ = Task.Run(() =>
             {
                 SaleReturnLedger.RememberPayment(saleId, total, method, paidCash, paidNonCash, received, change, linesTotal, soldAt,
                     dueDate, schedule, clientName, clientPhone, soldInShift);
                 if (!string.IsNullOrWhiteSpace(saleNumber))
                     SaleReturnLedger.RememberNumber(saleId, saleNumber);
+                SaleReturnLedger.RememberPackLines(saleId, ReturnLinePack.FromCart(cartJson)); // 2026-12-22 (аудит Д-1)
             });
         }
         catch (Exception ex)

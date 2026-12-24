@@ -35,6 +35,10 @@ public sealed class BackgroundCheckoutTests : IDisposable
         PosApp.ActiveShiftId = _shiftId;
         PosApp.AuthApi ??= Null<IAuthApiService>();
         ServerOutageMonitor.ResetForTests();
+        // 2026-12-22 (аудит В-3, причина 2–4 с у «в долг»): замер журнала показал, что оплата сети не ждёт — время уходило на ПЕРВОЕ в процессе открытие базы товаров
+        // (миграция схемы и создание индексов, ~0,6–2 с на нагруженном стенде), и платил его тот тест, что шёл первым (обычно debt). В кассе схема готовится при запуске
+        // (AvaloniaHostServiceRegistration → LocalProductRepository.EnsureSchema) до первой оплаты — здесь то же самое, проверка «< 0,5 с» не ослаблена.
+        LocalProductRepository.Instance.EnsureSchema();
     }
 
     public void Dispose()

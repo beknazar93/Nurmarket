@@ -806,7 +806,7 @@ public partial class LabelTemplateEditorDialog : Window
             StatusText.Text = result switch
             {
                 LabelPrintResult.Success => LabelPrinterSelector.SentText(LabelPrinterSelector.DisplayName(printerPath)),
-                LabelPrintResult.PrinterNotFound => Tr.T("Принтер не найден — выберите его в окне печати этикетки.", "Принтер табылган жок — аны этикетка басып чыгаруу терезесинен тандаңыз.", "Printer not found — select it in the label print window.", "Yazıcı bulunamadı — etiket yazdırma penceresinden seçin.", "Printer topilmadi — uni yorliqni chop etish oynasida tanlang."),
+                LabelPrintResult.PrinterNotFound => BarcodeLabelService.UsbNotFoundOr(Tr.T("Принтер не найден — выберите его в окне печати этикетки.", "Принтер табылган жок — аны этикетка басып чыгаруу терезесинен тандаңыз.", "Printer not found — select it in the label print window.", "Yazıcı bulunamadı — etiket yazdırma penceresinden seçin.", "Printer topilmadi — uni yorliqni chop etish oynasida tanlang.")),
                 _ => Tr.T("Ошибка печати. Подробности в журнале приложения.", "Басып чыгаруу катасы. Чоо-жайы колдонмонун журналында.", "Print error. See the app log for details.", "Yazdırma hatası. Ayrıntılar uygulama günlüğünde.", "Chop etish xatosi. Tafsilotlar dastur jurnalida."),
             };
         }

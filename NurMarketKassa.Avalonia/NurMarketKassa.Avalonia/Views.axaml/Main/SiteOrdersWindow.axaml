@@ -1,4 +1,4 @@
-<Window x:Class="NurMarketKassa.AvaloniaHost.Views.SiteOrdersWindow"
+﻿<Window x:Class="NurMarketKassa.AvaloniaHost.Views.SiteOrdersWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:CompileBindings="False"
@@ -121,7 +121,15 @@
         </Style>
     </Window.Styles>
 
-    <Grid x:Name="RootGrid" Margin="16" RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Grid x:Name="RootGrid" Margin="16">
+        <!-- 2026-12-23 (аудит владельца №5, п. 1): MinHeight строки списка — на 1024×768 и 800×800 (ky) список сжимался до 35 px и подсказка «сервер недоступен» обрезалась; теперь раздел прокручивается -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*" MinHeight="260"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
         <ProgressBar x:Name="LoadingBar" Grid.Row="0" Margin="0,-8,0,0" IsVisible="False" IsIndeterminate="True" Height="3" MinHeight="3" CornerRadius="2" VerticalAlignment="Top" IsHitTestVisible="False" ZIndex="100" Foreground="{DynamicResource BrushAccent}" Background="Transparent"/>
 
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
@@ -181,7 +189,8 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="OrdersList" Margin="0,0,10,0"/>
                 </ScrollViewer>
-                <TextBlock x:Name="EmptyText" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                <!-- 2026-12-23 (аудит владельца №5, п. 1): без HorizontalAlignment="Center" (как DetailEmptyText 04.12) — по центру ширина округлялась вниз и третья строка пропадала (ky, 1024×768) -->
+                <TextBlock x:Name="EmptyText" IsVisible="False" VerticalAlignment="Center"
                            TextAlignment="Center" TextWrapping="Wrap" MaxWidth="360" FontSize="{DynamicResource NurFontBody}"
                            Foreground="{DynamicResource BrushTextSoft}"/>
             </Grid>

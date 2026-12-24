@@ -62,6 +62,15 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
         RunOnUiTaskAsync(async () =>
             await PosDialogHost.ShowAsync(new PasswordPromptDialog(title, message, validator), null).ConfigureAwait(true) == true);
 
+    // 2026-12-23 (аудит №3 кассы, п. 8): код проверяет сервер прямо в окне («Проверяю PIN…», ошибка там же). Бейдж на Android окнам не доставляется — только код.
+    public Task<RemovalConfirmation> ConfirmWithServerCodeAsync(string title, string message, Func<string, Task<CodeCheckReply>> check, bool allowBadge = false) =>
+        RunOnUiTaskAsync(async () =>
+        {
+            var dialog = new PasswordPromptDialog(title, message, _ => false);
+            dialog.UseServerCheck(check);
+            return new RemovalConfirmation(await PosDialogHost.ShowAsync(dialog, null).ConfigureAwait(true) == true, null);
+        });
+
     private static async Task<T> RunOnUiTaskAsync<T>(Func<Task<T>> func)
     {
         if (Dispatcher.UIThread.CheckAccess())
@@ -146,6 +155,20 @@ public sealed class AvaloniaUserPrompts : IUserPrompts
         {
             var dialog = new PasswordPromptDialog(title, message, validator);
             if (NurMarketKassa.Services.OperationsGate.RemovalBadgeApproval) // 2026-12-11
+                dialog.AllowSeniorBadge(RemovalBadgeFactory());
+            var granted = PosDialogHost.Show(dialog, null) == true;
+            return new RemovalConfirmation(granted, granted ? dialog.BadgeApprover : null);
+        }).ConfigureAwait(true);
+    }
+
+    // 2026-12-23 (аудит №3 кассы, п. 8): код проверяет сервер прямо в окне («Проверяю PIN…», ошибка красным там же, одно сообщение); allowBadge — как у удаления из чека.
+    public async Task<RemovalConfirmation> ConfirmWithServerCodeAsync(string title, string message, Func<string, Task<CodeCheckReply>> check, bool allowBadge = false)
+    {
+        return await RunOnUiAsync(() =>
+        {
+            var dialog = new PasswordPromptDialog(title, message, _ => false);
+            dialog.UseServerCheck(check);
+            if (allowBadge && NurMarketKassa.Services.OperationsGate.RemovalBadgeApproval)
                 dialog.AllowSeniorBadge(RemovalBadgeFactory());
             var granted = PosDialogHost.Show(dialog, null) == true;
             return new RemovalConfirmation(granted, granted ? dialog.BadgeApprover : null);

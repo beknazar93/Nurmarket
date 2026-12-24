@@ -877,7 +877,7 @@ public static class AccountDataIsolation
             // Берём итог так же, как касса считает чек (CartTotalsCalculator.TotalDue); чек без строк или без разбора — прежняя сумма строк.
             var totals = CartTotalsCalculator.Calculate(doc.RootElement);
             if (totals.LineCount > 0)
-                return (decimal)totals.TotalDue;
+                return totals.TotalDueMoney;
             decimal sum = 0;
             foreach (var line in CartDisplayHelper.EnumerateSaleLineItems(doc.RootElement))
                 if (decimal.TryParse(CartDisplayHelper.LineTotal(line), NumberStyles.Any, CultureInfo.InvariantCulture, out var value))

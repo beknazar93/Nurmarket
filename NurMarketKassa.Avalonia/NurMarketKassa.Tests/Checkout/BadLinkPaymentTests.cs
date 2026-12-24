@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
@@ -265,6 +265,118 @@ public sealed class BadLinkPaymentTests : IDisposable
 
         result.SavedOffline.Should().BeTrue(result.ErrorMessage);
         gets.Should().Be(1, "только очистка корзины перед переносом: checkout не уходил — спрашивать «прошла ли оплата» не о чем");
+    }
+
+    // ───────────── 2026-12-21: итог сервера после отказа «сумма чека на сервере другая» ─────────────
+
+    [Fact]
+    public async Task ServerTotalMismatch_RefusesTheSale_AndCarriesTheServerTotalForTheRetry()
+    {
+        var name = NewName("mismatch");
+        var cartId = StubLegacy(100, TimeSpan.Zero); // корзина сервера насчитала 100, окно оплаты показывало 2
+        var service = await ServiceAsync(LegacyCart(name, 2));
+
+        var result = await service.CheckoutAsync(Cash(2));
+
+        result.IsSuccess.Should().BeFalse("итоги разошлись — продажа не проведена");
+        result.ServerTotalHint.Should().Be(100d, "повторное окно оплаты откроется с итогом сервера");
+        result.ErrorMessage.Should().MatchRegex("100[.,]00");
+        Requests(_fake, "POST", $"/api/main/pos/sales/{cartId}/checkout/").Should().BeEmpty("деньги не проведены");
+    }
+
+    [Fact]
+    public async Task ServerTotalMatches_TheSaleGoesThroughWithoutAHint()
+    {
+        var name = NewName("match");
+        StubLegacy(2, TimeSpan.Zero);
+        var service = await ServiceAsync(LegacyCart(name, 2));
+
+        var result = await service.CheckoutAsync(Cash(2));
+
+        result.ServerTotalHint.Should().BeNull("без расхождения поведение прежнее");
+    }
+
+    /// <summary>2026-12-21 (ревью денег В-1/В-2): серверная корзина — одна строка по цене кассы <paramref name="linePrice"/>, а её total — <paramref name="serverTotal"/> (акция сервера).</summary>
+    private string StubLegacyWithServerTotal(string linePrice, string serverTotal)
+    {
+        var cartId = Guid.NewGuid().ToString();
+        var cart = "{\"id\":\"" + cartId + "\",\"status\":\"open\",\"items\":[{\"id\":\"it-1\",\"product_id\":\"" + Guid.NewGuid() + "\",\"product_name\":\"Товар\",\"quantity\":\"1\",\"unit_price\":\""
+                   + linePrice + "\",\"line_total\":\"" + linePrice + "\"}],\"total\":\"" + serverTotal + "\",\"subtotal\":\"" + linePrice + "\"}";
+        var empty = "{\"id\":\"" + cartId + "\",\"status\":\"open\",\"items\":[],\"total\":\"0.00\"}";
+        var added = false; // до переноса строк корзина сервера пустая, после — строка кассы и итог сервера
+        _fake.Json("POST", "/api/main/pos/sales/start/", 200, empty);
+        _fake.Server.Given(Request.Create().WithPath($"/api/main/pos/carts/{cartId}/").UsingMethod("GET"))
+            .RespondWith(Response.Create().WithCallback(_ => JsonAnswer(added ? cart : empty)));
+        _fake.Server.Given(Request.Create().WithPath($"/api/main/pos/sales/{cartId}/add-item/").UsingMethod("POST"))
+            .RespondWith(Response.Create().WithCallback(_ =>
+            {
+                added = true;
+                return JsonAnswer("{}");
+            }));
+        _fake.Json("POST", $"/api/main/pos/sales/{cartId}/checkout/", 200,
+            "{\"id\":\"sale-srv\",\"number\":78,\"status\":\"paid\",\"total\":\"" + serverTotal + "\"}");
+        return cartId;
+    }
+
+    [Fact]
+    public async Task ServerTotalLowerThanTill_CashByServerTotal_SaleGoesThrough_AndReceiptIsByServerTotal()
+    {
+        // касса 100, сервер 95 (акция, о которой касса не знает): окно повтора — 95, наличные 95 → продажа проходит (раньше: «не хватает 5» и петля)
+        var name = NewName("srv95");
+        var cartId = StubLegacyWithServerTotal("100.00", "95.00");
+        var service = await ServiceAsync(LegacyCart(name, 1));
+
+        var result = await service.CheckoutAsync(Cash(95));
+
+        result.IsSuccess.Should().BeTrue(result.ErrorMessage);
+        Requests(_fake, "POST", $"/api/main/pos/sales/{cartId}/checkout/").Should().ContainSingle();
+        result.TotalAmount.Should().BeApproximately(95, 0.001, "сумма продажи — проведённая сервером");
+        using var snap = JsonDocument.Parse(result.CartJsonSnapshot!);
+        var totals = CartTotalsCalculator.Calculate(snap.RootElement);
+        totals.TotalDue.Should().BeApproximately(95, 0.001, "история чеков и Telegram считают итог из снимка");
+        totals.ServerTotalDiff.Should().Be(-5m);
+        var paper = ReceiptLineStyle.Strip(CartReceiptTextBuilder.BuildSimpleReceipt(result.CartJsonSnapshot!, null, "cash", "100", new DateTime(2026, 12, 21, 12, 0, 0)));
+        paper.Should().Contain("СКИДКА ПО АКЦИИ").And.Contain("-5.00").And.Contain("95.00"); // 2026-12-22 (аудит №2, Д-1): без «сервера» на чеке
+        paper.Should().NotContainEquivalentOf("сервер");
+        paper.Should().MatchRegex("(?i)сдача:?\\s+5\\.00", "сдача от 95, а не от 100");
+    }
+
+    [Fact]
+    public async Task ServerTotalHigherByTenTyiyn_Debt_ReceiptAndDebtAreByServerTotal()
+    {
+        // касса 5402,94, сервер 5403,04: окно — 5403,04, «в долг» → долг и чек 5403,04
+        var name = NewName("srv5403");
+        StubLegacyWithServerTotal("5402.94", "5403.04");
+        var service = await ServiceAsync(LegacyCart(name, 1));
+        var request = new PosCheckoutRequest
+        {
+            PaymentMethod = "debt", ClientId = RememberClient(), ClientNameForReceipt = "Прораб",
+            CashReceived = "0", OfflineDebtConfirmed = true, PrintReceipt = false, ExpectedTotal = 5403.04,
+        };
+
+        var result = await service.CheckoutAsync(request);
+
+        result.IsSuccess.Should().BeTrue(result.ErrorMessage);
+        result.TotalAmount.Should().BeApproximately(5403.04, 0.001, "долг клиента в кэше кассы = TotalAmount − предоплата");
+        var paper = ReceiptLineStyle.Strip(CartReceiptTextBuilder.BuildSimpleReceipt(result.CartJsonSnapshot!, null, "debt", "0", new DateTime(2026, 12, 21, 12, 0, 0)));
+        paper.Should().MatchRegex("В ДОЛГ:?\\s+5403\\.04").And.Contain("+0.10");
+        paper.Should().NotMatchRegex("В ДОЛГ:?\\s+5402\\.94");
+    }
+
+    [Fact]
+    public async Task ServerTotalHigherByOneTyiyn_ExactCash_RefusalCarriesServerTotal_NoLoop()
+    {
+        // 2026-12-21 (приёмка Fable, Н-1): окно 100,00, корзина сервера 100,01 (сверка с допуском 0,01 проходит), наличные «без сдачи» 100,00 →
+        // отказ с итогом сервера: следующее окно оплаты откроется на 100,01, а не снова на 100,00 (раньше — отказ по кругу)
+        var name = NewName("srv10001");
+        var cartId = StubLegacyWithServerTotal("100.00", "100.01");
+        var service = await ServiceAsync(LegacyCart(name, 1));
+
+        var result = await service.CheckoutAsync(Cash(100));
+
+        result.IsSuccess.Should().BeFalse("наличных на 0,01 меньше итога сервера");
+        result.ServerTotalHint.Should().BeApproximately(100.01, 0.0001, "повторное окно оплаты — с итогом сервера");
+        Requests(_fake, "POST", $"/api/main/pos/sales/{cartId}/checkout/").Should().BeEmpty("деньги не проведены");
     }
 
     // ───────────── 7. номер чека не задерживает кассира ─────────────

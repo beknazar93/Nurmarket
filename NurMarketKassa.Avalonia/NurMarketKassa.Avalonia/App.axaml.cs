@@ -223,6 +223,8 @@ public partial class App : Application
             _ = ServerShiftAutoClose.EnsureAsync(CancellationToken.None);
         };
         AccessSync.ThemesRefresher = ct => MarketplaceThemesClient.Shared.RefreshAsync(force: false, ct);
+        // 2026-12-23 (ТЗ «Докачка модулей Маркетплейса»): пакеты контента модулей — каталог при старте и раз в час, скачивание в фоне (пауза на время оплаты); никогда не роняет запуск.
+        NurMarketKassa.AvaloniaHost.Services.MarketplaceModulePackages.Install();
         // 2026-10-06: срок долга, названный клиентом, — на сервер после продажи «В долг».
         DebtDueDateSync.ApiProvider = () => AppHost?.Services.GetService<NurMarketApiClient>();
         // 2026-10-29: возврат и оплата долга без связи уходят на сервер из очереди (SalesOfflineOpsApi), кэш клиентов для «в долг» обновляется с сервера.
@@ -367,7 +369,7 @@ public partial class App : Application
                     "Geçen ayın aynı günlerine göre: ", "O'tgan oyning shu kunlariga: ") + Pct(c.RevenueDeltaPercent),
                 _ => null,
             };
-            return new TelegramReportBuilder.ServerRevenue(p.Revenue, p.Checks, p.AvgCheck, p.Profit, note);
+            return new TelegramReportBuilder.ServerRevenue((double)p.Revenue, p.Checks, (double)p.AvgCheck, (double)p.Profit, note); // 2026-12-24 (аудит владельца №9): деньги периода теперь decimal
         };
         TelegramReportBuilder.ServerRevenueAiTextProvider = async token => (await OwnerPeriodStats.GetAsync(token).ConfigureAwait(false))?.ToAiText();
         // 2026-10-21, «Нур Советник до 10» (О2): бот владельцу (/dolgi) — те же точные долги, что «Сводка» и «Долги клиентов».
@@ -850,9 +852,11 @@ public partial class App : Application
             // окно потом берёт готовый результат (CompanyInfoService.StartupPrefetch), а не начинает запрос после своего создания. Только Android; Windows и Linux — как раньше.
             if (OperatingSystem.IsAndroid() && !NurMarketKassa.Services.AppMode.IsOwner && !AppHost!.Services.GetRequiredService<IAutonomousAuthService>().IsCurrentSessionAutonomous)
                 CompanyInfoService.StartupPrefetch = CompanyInfoService.RefreshAsync(AuthApi, ShutdownCts.Token, startup: true);
-            NurMarketKassa.Services.StartupMark.Step("перед созданием окна кассира");
+            // 2026-12-20: для режима --owner в журнал пишется «окно владельца», а не «окно кассира»
+            var shellName = NurMarketKassa.Services.AppMode.IsOwner ? "окна владельца" : "окна кассира";
+            NurMarketKassa.Services.StartupMark.Step("перед созданием " + shellName);
             var mainWindow = ResolveMainShell();
-            NurMarketKassa.Services.StartupMark.Step("окно кассира создано");
+            NurMarketKassa.Services.StartupMark.Step((NurMarketKassa.Services.AppMode.IsOwner ? "окно владельца" : "окно кассира") + " создано");
             var shell = (IMainShell)mainWindow;
             var canOpen = await shell.InitializeApplicationAsync(null, ShutdownCts.Token);
             NurMarketKassa.Services.StartupMark.Step("InitializeApplicationAsync готов");

@@ -63,7 +63,7 @@ public sealed class CheckDebtDealRowsTests
 
         // «Погасить» строку чека — тем же механизмом, что «Оплатить» у чека в окне: pos/sales/<uuid>/pay-debt/
         using var debts = new ClientDebtsApiService(api, TestHost.Services.GetRequiredService<NurMarketKassa.Configuration.AppSettings>());
-        await debts.PaySaleDebtAsync(check.Id, check.Amount, "cash", null, "key-old-check");
+        await debts.PaySaleDebtAsync(check.Id, (decimal)check.Amount, "cash", null, "key-old-check"); // 2026-12-24: сумма оплаты долга — decimal
         fake.Server.LogEntries.Should().Contain(e => e.RequestMessage.Method == "POST" && e.RequestMessage.Path == "/api/main/pos/sales/" + OldSale + "/pay-debt/");
         fake.Server.LogEntries.Should().NotContain(e => e.RequestMessage.Path.Contains("/deals/sale", StringComparison.OrdinalIgnoreCase)
             || e.RequestMessage.Path.Contains("sale%3A", StringComparison.OrdinalIgnoreCase), "«sale:…» не уходит в адреса сделок");

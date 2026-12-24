@@ -14,6 +14,8 @@ using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 
+// 2026-12-24 (аудит кассы №9, Д-1/А-1): размеры шрифтов окна — токены шкалы темы (ThemedText / ThemedText.Font), а не числа: в сенсорном виде и при масштабе растут вместе с кассой.
+
 /// <summary>
 /// 2026-10-18, владелец: «Принять оплату» долга в программе владельца (раздел «Долги клиентов»). Решения владельца:
 /// наличные — «в руки владельцу», БЕЗ смены (касса и смена кассира не меняются); безнал — тоже без смены. Способы — по
@@ -65,18 +67,18 @@ public sealed class AcceptDebtPaymentWindow : Window
     private readonly StackPanel _plan = new() { Spacing = 3 };
     private readonly Grid _methods = new() { ColumnDefinitions = new ColumnDefinitions("*,8,*") };
     private readonly TextBlock _singleMethod = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, IsVisible = false };
-    private readonly TextBlock _note = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _error = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _note = new ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _error = new ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _success = new ThemedText("NurFontBody") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     /// <summary>Плашки сообщений (мягкий красный / зелёный фон) — видимость у них, текст внутри.</summary>
     private readonly Border _errorBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), IsVisible = false };
     private readonly Border _successBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), IsVisible = false };
     /// <summary>2026-10-18, девятый круг (п.7): предупреждение к проведённой оплате — жёлтая плашка, закрывает владелец («Понятно»).</summary>
     private readonly Border _warningBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), BorderThickness = new Thickness(1), IsVisible = false };
-    private readonly TextBlock _warning = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _warning = new ThemedText("NurFontSmall") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     /// <summary>2026-10-30: полоса «Идёт оплата долга… N с» — видна только пока запрос оплаты у сервера (он гасит 100+ взносов 10–20 с).</summary>
     private readonly Border _payingBox = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), IsVisible = false };
-    private readonly TextBlock _payingText = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _payingText = new ThemedText("NurFontSmall") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private Avalonia.Threading.DispatcherTimer? _payingTimer;
     private readonly Stopwatch _payingWatch = new();
     private readonly Button _go;
@@ -177,7 +179,7 @@ public sealed class AcceptDebtPaymentWindow : Window
 
         // 4. Сумма: по умолчанию весь долг; часть — можно, больше остатка — нельзя. Разбор — как в кассе (CashAmountInput).
         _amount = UiKit.Input(this, "0", 52);
-        _amount.FontSize = 22;
+        ThemedText.Font(_amount, "NurFontTitle");
         _amount.FontWeight = FontWeight.Bold;
         _amount.MaxLength = 14;
         _amount.AddHandler(TextInputEvent, (_, e) =>
@@ -215,7 +217,7 @@ public sealed class AcceptDebtPaymentWindow : Window
         // 5. Способ — по общим настройкам «Оплата долга». Пояснение «в смену кассы не попадут» — внизу у кнопки (всегда видно).
         Use(_singleMethod, TextBlock.ForegroundProperty, "BrushText");
         Use(_note, TextBlock.ForegroundProperty, "BrushTextSoft");
-        _note.FontSize = 12.5;
+        ThemedText.Font(_note, "NurFontCaption");
         _note.MinWidth = 140;
         root.Children.Add(Block(T("Способ", "Ыкма", "Method", "Yöntem", "Usul"), _methods, _singleMethod));
 
@@ -524,7 +526,7 @@ public sealed class AcceptDebtPaymentWindow : Window
         }
         else
             _modeAll.IsChecked = true; // SetMode(false): прошлый замок мог быть по чеку
-        _amount.Text = AmountText(p.Amount);
+        _amount.Text = AmountText((double)p.Amount); // 2026-12-24: сумма записи — decimal
         ShowUnknown(p);
         BuildMethods();
     }
@@ -720,12 +722,12 @@ public sealed class AcceptDebtPaymentWindow : Window
         if (unknownSale is not null && !_rows.Any(r => string.Equals(r.Id, unknownSale, StringComparison.OrdinalIgnoreCase)))
         {
             var label = DebtPaymentRunner.UnknownFor(_clientId)?.SaleLabel ?? "";
-            var pending = new TextBlock
+            var pending = new ThemedText("NurFontBody") // 2026-12-24 (аудит кассы №9, Д-1): кегль — токен темы
             {
                 Text = T($"Чек {label} — проверяется (оплата без ответа сервера).", $"{label} чек — текшерилүүдө (сервердин жообусуз төлөм).",
                     $"Receipt {label} — being checked (payment without a server answer).", $"{label} fişi — kontrol ediliyor (sunucu yanıtı olmayan ödeme).",
                     $"{label} chek — tekshirilmoqda (server javobisiz to'lov)."),
-                FontSize = 13.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
+                FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap,
             };
             Use(pending, TextBlock.ForegroundProperty, "BrushText");
             var pendingCard = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), BorderThickness = new Thickness(2), Child = pending };
@@ -746,7 +748,7 @@ public sealed class AcceptDebtPaymentWindow : Window
             var name = new ThemedText("NurFontBody") { Text = title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             Use(name, TextBlock.ForegroundProperty, "BrushText");
             // 2026-10-18, девятый круг: точного остатка нет — «остаток уточняется» вместо суммы.
-            var sum = new TextBlock { Text = row.RemainingUnknown ? row.RemainingUnknownLabel : Money(row.Amount), FontSize = 14.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            var sum = new ThemedText("NurFontLine") { Text = row.RemainingUnknown ? row.RemainingUnknownLabel : Money(row.Amount), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             Use(sum, TextBlock.ForegroundProperty, row.RemainingUnknown ? "BrushWarning" : "BrushDanger");
             var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             Grid.SetColumn(sum, 1);
@@ -877,7 +879,7 @@ public sealed class AcceptDebtPaymentWindow : Window
         {
             // 2026-10-18, седьмой круг: оплату начала касса на этом ПК — «Повторить» только там.
             ok = Online && DebtPaymentRunner.IsOwnProgram(unknownRecord) && !DebtPaymentRunner.IsRetryExpired(unknownRecord);
-            amount = unknownRecord.Amount;
+            amount = (double)unknownRecord.Amount; // 2026-12-24: сумма записи — decimal
         }
 
         _amount.IsEnabled = _loaded && _rows.Count > 0 && !_running && !_done && !_unknownOutcome;
@@ -936,7 +938,7 @@ public sealed class AcceptDebtPaymentWindow : Window
             return;
         void Line(string text, string brush = "BrushTextSoft", bool bold = false)
         {
-            var t = new TextBlock { Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal };
+            var t = new ThemedText("NurFontSmall") { Text = text, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal };
             Use(t, TextBlock.ForegroundProperty, brush);
             _plan.Children.Add(t);
         }
@@ -1015,7 +1017,7 @@ public sealed class AcceptDebtPaymentWindow : Window
                 return;
             }
             unknownRecord = runnerRecord;
-            amount = runnerRecord.Amount;
+            amount = (double)runnerRecord.Amount;
         }
         else
         {
@@ -1136,7 +1138,7 @@ public sealed class AcceptDebtPaymentWindow : Window
                 // Без смены: shiftId = null — поле shift не отправляется (решение владельца 18.10).
                 // 2026-11-03 (Д3-01/С-08): ждём сервер не дольше 8 с; запрос НЕ отменяется (ключ тот же, запись заранее на диске), ответ дожидается.
                 attempt = await SlowMoneyCall.RunAsync("debt/pay", "debt|" + _clientId, _ => DebtPaymentRunner.PayNewAsync(api, key, _clientId, _clientName, row?.Id,
-                    row?.Number is { Length: > 0 } number ? "№" + number : null, amount, method, null), () => _slowReleased = true).ConfigureAwait(true);
+                    row?.Number is { Length: > 0 } number ? "№" + number : null, (decimal)amount, method, null), () => _slowReleased = true).ConfigureAwait(true);
             }
         }
         finally

@@ -185,6 +185,18 @@ public static class WinUsbPrinterPort
         return list.FirstOrDefault(d => string.Equals(InstanceTag(d.Instance), instanceTag, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>2026-12-21 (сводка ошибок, п. 7): USB-устройство не найдено (отключено, выключено, нет драйвера WinUSB). Текст сообщения прежний.</summary>
+    public sealed class UsbDeviceNotFoundException : InvalidOperationException
+    {
+        public UsbDeviceNotFoundException(int vendorId, int productId)
+            : base($"USB-устройство VID_{vendorId:X4}&PID_{productId:X4} не найдено. Проверьте подключение и что для него установлен драйвер WinUSB (Zadig).")
+        {
+            DeviceName = $"VID_{vendorId:X4}&PID_{productId:X4}";
+        }
+
+        public string DeviceName { get; }
+    }
+
     public static void SendRawBytes(int vendorId, int productId, byte[] payload, uint transferTimeoutMs = 10_000, string? instanceTag = null)
     {
         ArgumentNullException.ThrowIfNull(payload);
@@ -192,9 +204,7 @@ public static class WinUsbPrinterPort
             throw new InvalidOperationException("Пустой буфер печати.");
 
         var device = FindDevice(vendorId, productId, instanceTag)
-            ?? throw new InvalidOperationException(
-                $"USB-устройство VID_{vendorId:X4}&PID_{productId:X4} не найдено. " +
-                "Проверьте подключение и что для него установлен драйвер WinUSB (Zadig).");
+            ?? throw new UsbDeviceNotFoundException(vendorId, productId); // 2026-12-21: тот же текст, но отдельный тип — этикетка по нему показывает «Принтер не найден»
 
         // 2026-09-07: пробовал убрать FILE_FLAG_OVERLAPPED (гипотеза, что синхронный вызов
         // WinUsb_WritePipe(overlapped=NULL) на overlapped-хендле сам по себе некорректен) —

@@ -49,7 +49,8 @@ public static class MeatPeriods
 public sealed record MeatProductInfo(string Id, string Name, string Category, bool Weighted, decimal Stock, decimal Purchase);
 
 /// <summary>Продажа одного товара за период (строка серверного отчёта «Товары» или итог локальной истории). <paramref name="Purchase"/> — закупка за единицу (0 — не известна).</summary>
-public sealed record MeatSaleLine(string? ProductId, string Name, decimal Qty, decimal Revenue, decimal Purchase);
+/// <remarks>2026-12-20 (ответ Умара): <paramref name="Cogs"/> — себестоимость проданного по этой строке (сервер, по чекам периода); null — нет (старый сервер / нет права), тогда прибыль по закупке <paramref name="Purchase"/> (ТЕКУЩАЯ цена карточки) и «≈».</remarks>
+public sealed record MeatSaleLine(string? ProductId, string Name, decimal Qty, decimal Revenue, decimal Purchase, decimal? Cogs = null);
 
 /// <param name="Sales">null — продажи не получены (нет связи); пустой список — продаж нет.</param>
 /// <param name="Receipts">Число чеков с мясом; null — источник его не даёт (серверный отчёт «Товары» чеки по товарам не отдаёт).</param>
@@ -67,7 +68,8 @@ public sealed record MeatReportInput(
 public sealed record MeatSummary(decimal SoldKg, decimal Revenue, int? Receipts, decimal? AverageReceipt, decimal StockKg, decimal? StockCost);
 
 /// <param name="Weighted">Весовой товар (количество — кг) или штучный (шт).</param>
-public sealed record MeatBestRow(string Name, bool Weighted, decimal Qty, decimal Revenue, decimal? Profit);
+/// <param name="ProfitApprox">Прибыль (хоть часть) посчитана по ТЕКУЩЕЙ закупке карточки, а не по себестоимости сервера — подписывается «≈».</param>
+public sealed record MeatBestRow(string Name, bool Weighted, decimal Qty, decimal Revenue, decimal? Profit, bool ProfitApprox = false);
 
 public enum MeatBestSort
 {
@@ -83,7 +85,17 @@ public sealed record MeatCarcassBlock(
     decimal? SoldRevenue,
     decimal? LossKg,
     decimal? LossCost,
-    decimal? Profit);
+    decimal? Profit)
+{
+    /// <summary>2026-12-23 (аудит владельца №3, п. 7): у скольких туш число неизвестно — итог по нему сложен без них («без N туш»), а не выдан за полный.</summary>
+    public int Missing(Func<MeatCarcassFigures, decimal?> field) => Rows.Count(r => field(r) is null);
+
+    /// <summary>2026-12-23 (независимый аудит владельца №7, п. б): итог сложен не по всем тушам (у N туш числа нет — нет прибыли/закупки) — перед числом «≈ », чтобы сумма не выглядела полной.</summary>
+    public static string ApproxMark(int n) => n <= 0 ? "" : "≈ ";
+
+    /// <summary>« (без N туш)» к итогу; все известны — пусто.</summary>
+    public static string WithoutText(int n) => n <= 0 ? "" : Tr.T($" (без {n} туш)", $" ({n} союшсуз)", $" (without {n} carcasses)", $" ({n} karkas hariç)", $" ({n} ta tushasiz)");
+}
 
 /// <param name="SalesAvailable">false — продажи не получены (нет связи): цифры «Мяса» не показываем, а не рисуем нули.</param>
 /// <param name="NoCategories">Мясные категории ещё не выбраны.</param>
@@ -127,7 +139,7 @@ public static class MeatReportBuilder
             return new MeatReportResult(Empty with { StockKg = stockKg, StockCost = stockCost }, [], carcasses, SalesAvailable: false, NoCategories: false);
 
         // Продажи по куску: строки одного товара складываются, закупка — среднее по количеству из строк, где она известна, иначе из каталога.
-        var groups = new Dictionary<string, (MeatProductInfo Product, decimal Qty, decimal Revenue, decimal KnownPurchaseQty, decimal KnownPurchaseSum)>(StringComparer.CurrentCultureIgnoreCase);
+        var groups = new Dictionary<string, (MeatProductInfo Product, decimal Qty, decimal Revenue, decimal KnownPurchaseQty, decimal KnownPurchaseSum, decimal CogsQty, decimal CogsSum)>(StringComparer.CurrentCultureIgnoreCase);
         foreach (var line in input.Sales)
         {
             var product = (line.ProductId is { } id && Norm(id).Length > 0 && byId.TryGetValue(Norm(id), out var byIdHit) ? byIdHit : null)
@@ -137,16 +149,30 @@ public static class MeatReportBuilder
             var key = Norm(product.Id).Length > 0 ? product.Id : product.Name;
             groups.TryGetValue(key, out var acc);
             var withPurchase = line.Purchase > 0 && line.Qty > 0;
+            // 2026-12-22 (повторный аудит 22.12): одно правило с чеком (SaleLineCost) — cogs = 0 у проданного куска «не посчитано», идём к закупке
+            var withCogs = line.Cogs is > 0m && line.Qty > 0;
             groups[key] = (product, acc.Qty + line.Qty, acc.Revenue + line.Revenue,
-                acc.KnownPurchaseQty + (withPurchase ? line.Qty : 0m), acc.KnownPurchaseSum + (withPurchase ? line.Qty * line.Purchase : 0m));
+                acc.KnownPurchaseQty + (withPurchase ? line.Qty : 0m), acc.KnownPurchaseSum + (withPurchase ? line.Qty * line.Purchase : 0m),
+                acc.CogsQty + (withCogs ? line.Qty : 0m), acc.CogsSum + (withCogs ? line.Cogs!.Value : 0m));
         }
 
         var best = new List<MeatBestRow>();
         foreach (var g in groups.Values)
         {
             var unitPurchase = g.KnownPurchaseQty > 0 ? g.KnownPurchaseSum / g.KnownPurchaseQty : Math.Max(0m, g.Product.Purchase);
-            decimal? profit = input.CanSeePurchase && unitPurchase > 0 ? Money(g.Revenue - g.Qty * unitPurchase) : null;
-            best.Add(new MeatBestRow(g.Product.Name, g.Product.Weighted, g.Qty, Money(g.Revenue), profit));
+            // 2026-12-20 (ответ Умара): где сервер прислал cogs — берём его; остаток количества (строки без cogs) — по закупке карточки с пометкой «≈»; ни того ни другого — прибыли нет (не ноль)
+            var restQty = Math.Max(0m, g.Qty - g.CogsQty);
+            decimal? profit = null;
+            var approx = false;
+            if (input.CanSeePurchase && (restQty <= 0m || unitPurchase > 0))
+            {
+                if (g.CogsQty > 0 || unitPurchase > 0)
+                {
+                    profit = Money(g.Revenue - g.CogsSum - restQty * (restQty > 0m ? unitPurchase : 0m));
+                    approx = restQty > 0m;
+                }
+            }
+            best.Add(new MeatBestRow(g.Product.Name, g.Product.Weighted, g.Qty, Money(g.Revenue), profit, approx));
         }
 
         var soldKg = best.Where(b => b.Weighted).Sum(b => b.Qty);
@@ -181,7 +207,7 @@ public static class MeatReportBuilder
             .Where(c => c.IsOpen || c.Date is null || (c.Date.Value.Date >= from.Date && c.Date.Value.Date <= to.Date))
             .OrderByDescending(c => c.Date ?? DateTime.MinValue)
             .ThenBy(c => c.Number, StringComparer.CurrentCultureIgnoreCase)
-            .Select(c => canSeePurchase ? c : c with { PurchaseSum = null, SoldCost = null, LossCost = null, Profit = null })
+            .Select(c => canSeePurchase ? c : c with { PurchaseSum = null, SoldCost = null, LossCost = null, Profit = null, ExpensesTotal = null, PricePerKg = null })
             .ToList();
 
         static decimal? Sum(IEnumerable<decimal?> values)

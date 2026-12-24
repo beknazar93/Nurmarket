@@ -26,6 +26,7 @@ internal static partial class MarketplaceContent
                 MarketplaceExtras.Apply(item); // 2026-12-01 (1.18.0): бейджи, плашка, требования, «Похожие», «Что внутри», кадры настоящих окон — по Id, в том числе у общей карточки «Модуль»
                 MarketplacePageFill.Apply(item); // 2026-12-11: единая схема страницы — то, чего не хватало у местных плиток
                 ApplyIncludedInPlan(item); // 2026-12-03
+                MarketplaceModulePackages.Apply(item); // 2026-12-23 (докачка модулей): контент подписанного пакета модуля поверх встроенного; пакета нет — встроенное
             }
             catch (Exception ex)
             {

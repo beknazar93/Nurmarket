@@ -27,11 +27,17 @@ public static class StockAnalyticsExport
         var summary = book.AddSheet(Tr.T("Сводка", "Жыйынтык", "Summary", "Özet", "Xulosa"), FileTitle, filterNote);
         var items = new List<XlKeyValue>
         {
+            // 2026-12-22 (аудит 22.12): на какой момент цифры — остатки меняются каждую продажу
+            new(Tr.T("Данные на", "Маалымат убактысы", "Data as of", "Veri tarihi", "Ma'lumot vaqti"), data.BuiltAt, XlKind.DateTime),
             new(Tr.T("Всего товаров (позиций)", "Бардык товарлар (позициялар)", "Products (items) in total", "Toplam ürün (kalem)", "Jami mahsulotlar (pozitsiyalar)"), data.Positions, XlKind.Integer),
             new(Tr.T("Всего единиц на складе", "Кампадагы бирдиктердин саны", "Units in stock", "Stoktaki toplam adet", "Ombordagi birliklar"), data.Units, XlKind.Quantity),
         };
         if (data.PurchaseValue is { } buy)
+        {
             items.Add(new XlKeyValue(ReportLabels.WithUnit(Tr.T("Стоимость по закупке", "Сатып алуу баасы боюнча наркы", "Value at purchase price", "Alış fiyatıyla değer", "Xarid narxidagi qiymat"), Currency), buy, XlKind.Money));
+            // 2026-12-23 (аудит владельца №4): товары без закупки в стоимость по закупке не вошли — их число и в Excel
+            items.Add(new XlKeyValue(Tr.T("Товаров без закупки (не вошли в стоимость по закупке)", "Сатып алуусу жок товарлар (сатып алуу наркына кирген жок)", "Products without a purchase price (not in the purchase value)", "Alış fiyatı olmayan ürünler (alış değerine dahil değil)", "Xaridsiz mahsulotlar (xarid qiymatiga kirmadi)"), data.NoPurchase, XlKind.Integer, data.NoPurchase > 0 ? ReportTone.Warn : ReportTone.None));
+        }
         items.Add(new XlKeyValue(ReportLabels.WithUnit(Tr.T("Стоимость по продаже", "Сатуу баасы боюнча наркы", "Value at sale price", "Satış fiyatıyla değer", "Sotuv narxidagi qiymat"), Currency), data.SaleValue, XlKind.Money));
         if (data.Markup is { } markup)
             items.Add(new XlKeyValue(ReportLabels.WithUnit(Tr.T("Потенциальная наценка", "Мүмкүн болгон кошумча баа", "Potential markup", "Potansiyel kâr marjı", "Potensial ustama"), Currency), markup, XlKind.Money));

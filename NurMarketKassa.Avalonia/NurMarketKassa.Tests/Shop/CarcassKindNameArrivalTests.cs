@@ -99,7 +99,7 @@ public sealed class CarcassKindNameArrivalTests : IDisposable
             labels.Should().OnlyHaveUniqueItems();
         }
         UserPreferences.Instance.Language = AppLanguage.Russian;
-        CarcassKinds.Codes.Should().Equal("bull", "cow", "calf", "yak", "horse", "ram", "goat", "other");
+        CarcassKinds.Codes.Should().Equal("bull", "cow", "calf", "yak", "horse", "ram", "goat", "chicken", "other"); // 2026-12-22: + «Курица» (ТЗ «Туши по описанию владельца»)
     }
 
     [Fact]

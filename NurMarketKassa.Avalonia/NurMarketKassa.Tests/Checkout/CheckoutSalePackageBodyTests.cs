@@ -227,13 +227,68 @@ public sealed class CheckoutSalePackageBodyTests : IDisposable
         Body(Cart("pk-syn")).Should().NotBeNull();
     }
 
-    /// <summary>П. 2: штуки из пачки и тот же товар другой строкой — две позиции одного товара (400 duplicate_line у сервера): только старым путём.</summary>
+    /// <summary>2026-12-21 (ответ Умара 21.12): пачка и штуки того же товара сервер принимает одним чеком — две позиции (у штук sale_package), не склеиваются даже при одной цене (15);
+    /// итог тела = итог окна; каждая строка тела помнит свою строку чека.</summary>
     [Fact]
-    public void PackAndSameProductOtherLine_StaysOnTheOldPath()
+    public void PackAndPiecesOfSameProduct_GoTheQuickPath_TwoLines_SameTotal()
     {
         WithFeature();
-        QuickCheckoutBody.TryBuild(Cart("pk-dup", samePlainProduct: true), "cash", "1000", null, null, null, null, false, null, false, out var reason).Should().BeNull();
-        reason.Should().Contain("того же товара");
+        var cart = Cart("pk-dup", samePlainProduct: true);
+        var body = QuickCheckoutBody.TryBuild(cart, "cash", "1000", null, null, null, null, false, null, false, out var reason);
+        body.Should().NotBeNull(reason);
+        var items = body!["items"]!.AsArray().Select(n => n!.AsObject()).ToList();
+        items.Should().HaveCount(2, "пачка и штуки — разные позиции");
+        items.Should().OnlyContain(i => i["product"]!.GetValue<string>() == ProductId);
+        items.Count(i => i[QuickCheckoutBody.SalePackageField] is not null).Should().Be(1);
+        QuickCheckoutBody.ComputeTotal(body).Should().BeApproximately(WindowTotal(cart), 0.001, "деньги те же");
+        QuickCheckoutBody.CartLinesOf(items[0]).Should().Equal(0);
+        QuickCheckoutBody.CartLinesOf(items[1]).Should().Equal(1);
+    }
+
+    /// <summary>2026-12-21: штуки ОДНОЙ пачки двумя строками по разной цене (розница и опт) — у сервера 400 duplicate_line: такой чек по-прежнему старым путём.</summary>
+    [Fact]
+    public void PiecesOfOnePack_TwoLinesWithDifferentPrice_StayOnTheOldPath()
+    {
+        WithFeature();
+        var retail = new JsonObject { ["product_id"] = ProductId, ["sale_package_id"] = PackageId, ["server_is_weight"] = false, ["product_name"] = "pk-2p шт", ["quantity"] = 3, ["unit_price"] = 15, ["line_total"] = 45 };
+        var opt = new JsonObject { ["product_id"] = ProductId, ["sale_package_id"] = PackageId, ["server_is_weight"] = false, ["product_name"] = "pk-2p опт", ["quantity"] = 1, ["unit_price"] = 12, ["line_total"] = 12, ["is_wholesale"] = true };
+        var cart = new JsonObject { ["items"] = new JsonArray(retail, opt) }.ToJsonString();
+        QuickCheckoutBody.TryBuild(cart, "cash", "1000", null, null, null, null, false, null, false, out var reason).Should().BeNull();
+        reason.Should().Contain("одной пачки");
+    }
+
+    /// <summary>2026-12-21: pos/quote/ получает штуки из пачки (sale_package, без sale_package_id) только при признаке pos_lines_index.</summary>
+    [Fact]
+    public void Quote_TakesSalePackage_OnlyWithLinesIndexFeature()
+    {
+        WithFeature();
+        using var doc = JsonDocument.Parse(Cart("pk-q", samePlainProduct: true));
+        QuickCheckoutBody.TryBuildUnmerged(doc.RootElement, out _).Should().BeNull("без pos_lines_index пачку и штуки в ответе quote не различить");
+        ServerCapabilities.SetFeaturesForTests(ServerCapabilities.PosCheckoutSalePackage, ServerCapabilities.PosLinesIndex);
+        var items = QuickCheckoutBody.TryBuildUnmerged(doc.RootElement, out var why);
+        items.Should().NotBeNull(why);
+        items!.Should().HaveCount(2);
+        items[0]![QuickCheckoutBody.SalePackageField]!.GetValue<string>().Should().Be(PackageId);
+        items[1]![QuickCheckoutBody.SalePackageField].Should().BeNull();
+        items.ToJsonString().Should().NotContain("sale_package_id", "pos/quote/ sale_package_id не понимает");
+    }
+
+    /// <summary>2026-12-21 (проверка Fable Б-1): признака pos_checkout_sale_package сервер не завёл — штуки из пачки берут быстрый путь и quote по одному pos_lines_index;
+    /// без признаков (старый сервер) — прежний старый путь.</summary>
+    [Fact]
+    public void OnlyLinesIndexFeature_PiecesGoTheQuickPath_AndIntoQuote()
+    {
+        ServerCapabilities.SetFeaturesForTests(ServerCapabilities.PosLinesIndex);
+        var cart = Cart("pk-li", samePlainProduct: true);
+        var body = QuickCheckoutBody.TryBuild(cart, "cash", "1000", null, null, null, null, false, null, false, out var reason);
+        body.Should().NotBeNull(reason);
+        body!["items"]!.AsArray().Count(i => i![QuickCheckoutBody.SalePackageField] is not null).Should().Be(1);
+        using var doc = JsonDocument.Parse(cart);
+        QuickCheckoutBody.TryBuildUnmerged(doc.RootElement, out var why).Should().NotBeNull(why);
+
+        ServerCapabilities.SetFeaturesForTests();
+        QuickCheckoutBody.TryBuild(cart, "cash", "1000", null, null, null, null, false, null, false, out _).Should().BeNull("старый сервер — старый путь, как раньше");
+        QuickCheckoutBody.TryBuildUnmerged(doc.RootElement, out _).Should().BeNull();
     }
 
     /// <summary>П. 3: оптовая штука из пачки сохраняет price_override; итог тела = итог окна.</summary>

@@ -239,7 +239,7 @@ public static class DailyReconciliation
         try
         {
             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(entry.CartJson) ? "{}" : entry.CartJson);
-            return Math.Round((decimal)CartTotalsCalculator.Calculate(doc.RootElement).TotalDue, 2);
+            return CartTotalsCalculator.Calculate(doc.RootElement).TotalDueMoney;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or OverflowException)
         {

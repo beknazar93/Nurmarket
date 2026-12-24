@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -18,6 +18,8 @@ public sealed record MeatLoadRequest(DateTime From, DateTime To, IReadOnlyList<M
 /// <param name="CanSeePurchase">Есть право видеть закупочные цены. Нет — закупка, себестоимость и прибыль скрыты.</param>
 /// <param name="OpenSets">Окно «Наборы» кассовой части модуля; null — не подключено.</param>
 /// <param name="ListSets">Список наборов для вкладки «Наборы» (название и число товаров); null — список не показывается. Обновляется, когда наборы записаны (<see cref="MeatSets.Changed"/>).</param>
+/// <param name="LoadCarcassReport">2026-12-22: вкладка «По тушам» (туши с частями за период); null — вкладки нет.</param>
+/// <param name="LoadCarcassDays">2026-12-22: «По дням» вкладки «По тушам» (с, по, номера туш, право видеть закупку, прогресс «N из M» — 2026-12-23); null — блока «По дням» нет.</param>
 public sealed record MeatCounterOptions(
     Func<bool> ModuleOn,
     Func<bool> CanSeePurchase,
@@ -27,7 +29,9 @@ public sealed record MeatCounterOptions(
     Func<DateTime> Today,
     Action<Window>? OpenSets,
     MeatCarcassUi? Carcass = null,
-    Func<IReadOnlyList<MeatSetSummary>>? ListSets = null);
+    Func<IReadOnlyList<MeatSetSummary>>? ListSets = null,
+    Func<DateTime, DateTime, CancellationToken, Task<MeatCarcassReportInput>>? LoadCarcassReport = null,
+    Func<DateTime, DateTime, IReadOnlyCollection<string>, bool, IProgress<(int Done, int Total)>?, CancellationToken, Task<MeatCarcassDays>>? LoadCarcassDays = null);
 
 /// <summary>2026-12-20: строка списка наборов на вкладке «Наборы» — название и число товаров (только чтение).</summary>
 public sealed record MeatSetSummary(string Name, int ProductCount);
@@ -57,7 +61,7 @@ public sealed record MeatCarcassUi(
 /// «Наборы» — список наборов (название, число товаров) и вход в их редактор. «Настройки» — какие категории «мясные» (с предложением, но без молчаливого выбора), кнопки суммы для окна взвешивания и показ полосы «Окупаемость» в кассе.
 /// Закупка, себестоимость и прибыль — только с правом видеть закупку. Размеры шрифтов — из шкалы темы (ThemedText), цвета и радиусы — токены темы; широкие ряды переносятся (WrapPanel), окно листается вниз, вбок не листается.
 /// </summary>
-public sealed partial class MeatCounterWindow : Window
+public sealed partial class MeatCounterWindow : Window, IOwnerSectionReload
 {
     private readonly MeatCounterOptions _o;
     private readonly CancellationTokenSource _closing = new();
@@ -65,6 +69,7 @@ public sealed partial class MeatCounterWindow : Window
     private readonly TabItem _reportTab = new();
     private readonly TabItem _setsTab = new();
     private readonly TabItem _settingsTab = new();
+    private readonly TabItem _carcassTab = new();
 
     /// <summary>Для проверок: текст/состояние можно найти по этим вкладкам.</summary>
     public int SelectedTab
@@ -89,6 +94,7 @@ public sealed partial class MeatCounterWindow : Window
         {
             _closing.Cancel();
             _loadCts?.Cancel();
+            _cLoadCts?.Cancel();
             _animTimer?.Stop();
         };
 
@@ -109,6 +115,19 @@ public sealed partial class MeatCounterWindow : Window
         _tabs.Items.Add(_reportTab);
         _tabs.Items.Add(_setsTab);
         _tabs.Items.Add(_settingsTab);
+        // 2026-12-22 (ТЗ «Туши по описанию владельца», п. 9): вкладка «По тушам» — последней, чтобы номера прежних вкладок не сдвинулись
+        if (_o.LoadCarcassReport is not null)
+        {
+            _carcassTab.Header = Tr.T("По тушам", "Союштар боюнча", "By carcass", "Karkaslara göre", "Tushalar bo'yicha");
+            _carcassTab.MinHeight = 48;
+            _carcassTab.Content = Scroll(BuildCarcassReport());
+            _tabs.Items.Add(_carcassTab);
+            _tabs.SelectionChanged += async (_, _) =>
+            {
+                if (ReferenceEquals(_tabs.SelectedItem, _carcassTab) && !_cLoadedOnce)
+                    await LoadCarcassReportAsync().ConfigureAwait(true);
+            };
+        }
 
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(20, 14, 20, 12) };
         var head = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 8) };
@@ -240,6 +259,19 @@ public sealed partial class MeatCounterWindow : Window
         });
         note.Name = "LockedNote";
         box.Children.Add(note);
+        // 2026-12-24 (проверка малых экранов): экран без модуля только объяснял «подключите в Маркетплейсе» — без кнопки владелец искал Маркетплейс в меню сам.
+        // Кнопка открывает Маркетплейс сразу на карточке «Мясной отдел» (в программе владельца; права — как у пункта меню).
+        var connect = ActionButton(Tr.T("Открыть в Маркетплейсе", "Маркетплейсте ачуу", "Open in Marketplace", "Pazar yerinde aç", "Marketpleysda ochish"), primary: true);
+        connect.Name = "LockedConnect";
+        connect.HorizontalAlignment = HorizontalAlignment.Center;
+        connect.Click += (_, _) =>
+        {
+            var shell = (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Windows.OfType<OwnerShellWindow>().FirstOrDefault();
+            if (shell is null)
+                return;
+            shell.OpenMarketplaceItem(NurMarketKassa.AvaloniaHost.Services.MarketplaceFeatureCards.MeatCounter);
+        };
+        box.Children.Add(connect);
         return Scroll(box);
     }
 

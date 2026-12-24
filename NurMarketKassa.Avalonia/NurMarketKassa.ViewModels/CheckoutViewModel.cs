@@ -182,6 +182,7 @@ namespace NurMarketKassa.ViewModels
             _isPrintReceiptEnabled = UserPreferences.Instance.CheckoutPrintReceiptDefault;
 
             PayCommand = new RelayCommand(ExecutePay);
+            ConfirmServerTotalCommand = new RelayCommand(ConfirmServerTotal); // 2026-12-24 (аудит №8, п. 3)
             // 2026-10-02, владелец: «добавь сюда аренду / прокат — и в чек с номером проката и суммой».
             RentalCommand = new RelayCommand(() =>
             {
@@ -649,6 +650,8 @@ namespace NurMarketKassa.ViewModels
             {
                 if (CanPay)
                     return "";
+                if (NeedsServerTotalConfirm) // 2026-12-24 (аудит №8, п. 3)
+                    return Tr.T("Подтвердите сумму к оплате.", "Төлөм суммасын ырастаңыз.", "Confirm the amount to pay.", "Ödenecek tutarı onaylayın.", "To'lov summasini tasdiqlang.");
                 if (HasBelowCostBlock)
                     return Tr.T("Цена ниже закупки — нужна другая скидка или право.", "Баа сатып алуудан төмөн — арзандатууну өзгөртүңүз же укук керек.", "Price below cost — change the discount or get the permission.",
                         "Fiyat alışın altında — indirimi değiştirin veya yetki gerekir.", "Narx xarid narxidan past — chegirmani o'zgartiring yoki huquq kerak.");
@@ -697,10 +700,77 @@ namespace NurMarketKassa.ViewModels
 
         public bool HasPayBlockedHint => PayBlockedHint.Length > 0;
 
+        private decimal? _serverTotal;
+
+        /// <summary>2026-12-21: итог окна взят у сервера (после отказа «сумма чека на сервере другая») — окно показывает его, пока скидку не меняли и бонусы не списывают.</summary>
+        public bool UsesServerTotal => ServerTotalStillValid() is not null;
+
+        private string _serverTotalDiscountKey = "";
+
+        private string DiscountKey() => (_isDiscountPercent ? "p:" : "s:") + OrderDiscountHelper.NormalizeDecimal(_discountInput);
+
+        /// <summary>Итог сервера годится, пока кассир не менял скидку (с момента, когда окно взяло этот итог) и бонусы не списываются.</summary>
+        private decimal? ServerTotalStillValid() =>
+            _serverTotal is { } st && DiscountKey() == _serverTotalDiscountKey && _pointsRedeemed <= 1e-9 ? st : null;
+
+        /// <summary>2026-12-21 (страховка от петли отказов): вызывается сразу после создания окна. <paramref name="serverTotal"/> — поле total серверной корзины (копейки, половина вверх).
+        /// Итог окна, «Получено» и сдача сразу пересчитываются от него. Сумму для покупателя тихо не меняем: кассир видит её в окне и плашку <see cref="PriceChangeNotice"/>.</summary>
+        public void UseServerTotal(double serverTotal)
+        {
+            if (!double.IsFinite(serverTotal) || serverTotal <= 0.005) // 2026-12-21 (ревью денег Н-3): итог сервера 0 — не берём
+                return;
+            // 2026-12-24 (аудит №8, п. 3): расчёт кассы до подмены — чтобы понять, что сервер просит БОЛЬШЕ (тогда нужно явное подтверждение кассира).
+            _serverTotalCalcBase = _serverTotal is null ? (decimal)_effectiveTotalDue : _serverTotalCalcBase;
+            _serverTotal = Math.Round((decimal)serverTotal, 2, MidpointRounding.AwayFromZero);
+            _serverTotalDiscountKey = DiscountKey();
+            _serverTotalConfirmed = false;
+            RecalculateTotals();
+        }
+
+        private decimal _serverTotalCalcBase;
+        private bool _serverTotalConfirmed;
+
+        /// <summary>2026-12-24 (аудит №8, п. 3): окно по сумме сервера, она выше расчёта кассы, и кассир ещё не нажал «Да, взять X».</summary>
+        public bool NeedsServerTotalConfirm =>
+            !_serverTotalConfirmed && ServerTotalStillValid() is { } st && st > Math.Round(_serverTotalCalcBase, 2, MidpointRounding.AwayFromZero) + 0.005m;
+
+        /// <summary>Надпись кнопки подтверждения: «Да, взять 1 260».</summary>
+        public string ServerTotalConfirmText
+        {
+            get
+            {
+                var pay = MoneyText.Som(ServerTotalStillValid() is { } st ? (double)st : _effectiveTotalDue);
+                return Tr.T($"Да, взять {pay}", $"Ооба, {pay} алуу", $"Yes, take {pay}", $"Evet, {pay} al", $"Ha, {pay} olish");
+            }
+        }
+
+        private void ConfirmServerTotal()
+        {
+            if (!NeedsServerTotalConfirm)
+                return;
+            _serverTotalConfirmed = true;
+            PosLogger.Log($"PAY: кассир подтвердил сумму к оплате {ServerTotalStillValid():0.00} (расчёт кассы {_serverTotalCalcBase:0.00}).", "PAYMENT");
+            OnPropertyChanged(nameof(NeedsServerTotalConfirm));
+            RaiseCommandsCanExecuteChanged();
+        }
+
         /// <summary>2026-10-27 (приёмка 1.17.63, Д-6): «Цена изменилась: … Чек обновлён.» — перед оплатой цены строк сверились с сервером. Раньше
         /// это была плашка на 4 секунды, которая гасла одновременно с открытием окна оплаты и кассир видел только новый итог. Теперь текст стоит
         /// в окне оплаты над кнопками, пока оно открыто (без модального окна). Пусто — цены не менялись.</summary>
-        public string PriceChangeNotice { get; set; } = "";
+        public string PriceChangeNotice
+        {
+            // 2026-12-21 (ревью денег Н-2): текст «Окно оплаты — по сумме сервера» добавляется, только пока итог окна действительно по сумме сервера
+            // (кассир сменил скидку или списывает бонусы — итог снова кассовый, плашка про сервер снимается).
+            get => UsesServerTotal && !string.IsNullOrWhiteSpace(ServerTotalNotice)
+                ? (string.IsNullOrWhiteSpace(_priceChangeNoticeText) ? ServerTotalNotice : _priceChangeNoticeText + "\n" + ServerTotalNotice) // 2026-12-23 (аудит №7, дизайн п. 3): два смысла — две строки
+                : _priceChangeNoticeText;
+            set => _priceChangeNoticeText = value ?? "";
+        }
+
+        private string _priceChangeNoticeText = "";
+
+        /// <summary>2026-12-21 (ревью денег Н-2): плашка «сервер считает чек иначе» — показывается в <see cref="PriceChangeNotice"/>, пока <see cref="UsesServerTotal"/>.</summary>
+        public string ServerTotalNotice { get; set; } = "";
 
         // 2026-11-13 (сервер bc1112, находка проверяющего п. 4): скидка на чек вводится В ЭТОМ окне, поэтому проверку «ниже закупки» делаем здесь — при каждом пересчёте итога.
         // Проверку задаёт чек (BasketPanelViewModel): сумма скидки с бонусами → текст отказа или null. Бонусы считаются скидкой: уходят на сервер одной суммой со скидкой на чек.
@@ -1156,6 +1226,9 @@ namespace NurMarketKassa.ViewModels
         public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 
         public ICommand PayCommand { get; }
+
+        /// <summary>2026-12-24 (аудит №8, п. 3): «Да, взять X» — кассир согласен с суммой сервера, которая выше расчёта кассы.</summary>
+        public ICommand ConfirmServerTotalCommand { get; }
         public ICommand CancelCommand { get; }
         public ICommand ApplyCashSuggestion1Command { get; }
         public ICommand ApplyCashSuggestion2Command { get; }
@@ -1318,6 +1391,15 @@ namespace NurMarketKassa.ViewModels
                 : _orderDiscountExact;
             _effectiveTotalDue = (double)Math.Max(0m, baseRounded - discountAndPoints);
             _discountDirty = IsDiscountChangedFromInitial();
+            // 2026-12-21 (страховка от петли отказов «Сумма чека на сервере X, а в окне оплаты было Y»): после такого отказа итог окна — итог сервера, пока кассир не менял скидку и не списывает бонусы
+            // (иначе итог — прежний расчёт кассы). Сдача, быстрые суммы и смешанная оплата считаются от _effectiveTotalDue, поэтому берут итог сервера сами.
+            if (ServerTotalStillValid() is { } serverTotal)
+                _effectiveTotalDue = (double)serverTotal;
+            OnPropertyChanged(nameof(UsesServerTotal)); // 2026-12-21 (ревью денег Н-2): плашка про сумму сервера — от того, по чьей сумме окно сейчас
+            OnPropertyChanged(nameof(NeedsServerTotalConfirm)); // 2026-12-24 (аудит №8, п. 3)
+            OnPropertyChanged(nameof(ServerTotalConfirmText));
+            OnPropertyChanged(nameof(PriceChangeNotice));
+            OnPropertyChanged(nameof(HasPriceChangeNotice));
             RefreshBelowCost(); // 2026-11-13: скидка/бонусы изменились — проверка «ниже закупки» до приёма денег
 
             OnPropertyChanged(nameof(BigTotalDisplay));
@@ -1427,7 +1509,8 @@ namespace NurMarketKassa.ViewModels
                 }
                 else
                 {
-                    _changeAmount = cash.Value - _effectiveTotalDue;
+                    // 2026-12-24 (аудит кассы №11, п. 2, Б-3): сдача считается в decimal (до копейки), а не разностью double (0,30 вместо 0,2999…).
+                    _changeAmount = (double)CartTotalsCalculator.CalculateChange(QuantityRules.ToMoneyDecimal(cash.Value), QuantityRules.ToMoneyDecimal(_effectiveTotalDue));
                     _isInsufficientCash = false;
                 }
             }
@@ -1486,6 +1569,9 @@ namespace NurMarketKassa.ViewModels
 
         private bool CanExecutePay(object? _)
         {
+            // 2026-12-24 (аудит №8, п. 3): сумма сервера выше кассовой (например, сервер не принял скидку) — без явного «Да, взять X» оплату не принимаем.
+            if (NeedsServerTotalConfirm)
+                return false;
             // 2026-11-13: цена со скидкой ниже закупки без права «Продажа ниже закупки» — оплату не принимаем ДО приёма денег (QR/карта), а не после.
             if (HasBelowCostBlock)
                 return false;

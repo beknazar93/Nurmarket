@@ -493,7 +493,7 @@ public partial class PayDebtDialog
         {
             // 2026-11-03 (Д3-01/С-08): ждём сервер не дольше 8 с; запрос НЕ отменяется (ключ тот же, запись заранее на диске), ответ дожидается; через 8 с окно можно закрыть.
             attempt = await SlowMoneyCall.RunAsync("debt/pay", "debt|" + client.Id, _ => DebtPaymentRunner.PayNewAsync(api, key, client.Id, client.DisplayName, row?.Id,
-                row?.Number is { Length: > 0 } number ? "№" + number : null, amount, method, PosApp.ActiveShiftId, mixId), () => _slowReleased = true).ConfigureAwait(true);
+                row?.Number is { Length: > 0 } number ? "№" + number : null, (decimal)amount, method, PosApp.ActiveShiftId, mixId), () => _slowReleased = true).ConfigureAwait(true);
         }
         finally
         {

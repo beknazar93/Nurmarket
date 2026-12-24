@@ -21,6 +21,14 @@ public static class StockLabel
     public static double Shown(double quantity) =>
         IsMinus(quantity) ? -quantity : Math.Abs(quantity) < Epsilon ? 0 : quantity;
 
+    /// <summary>2026-12-22 (приёмка Fable В-1): то же для товара «поштучно из упаковки» — хвост округления сервера меньше полштуки не минус (см. <see cref="Models.Pos.PackStockText.IsMinus"/>).</summary>
+    public static bool IsMinus(double quantity, Models.Pos.ProductPackageOption? pieceOption) =>
+        Models.Pos.PackStockText.Applies(pieceOption) ? Models.Pos.PackStockText.IsMinus(quantity, pieceOption!.QuantityInPackage) : IsMinus(quantity);
+
+    /// <summary>2026-12-22 (В-1): «Минус …» для товара из упаковки — только если минус набирает хотя бы полштуки, иначе подпись как есть («0 шт»).</summary>
+    public static string Wrap(double quantity, string textWithoutSign, Models.Pos.ProductPackageOption? pieceOption) =>
+        IsMinus(quantity, pieceOption) ? $"{MinusWord} −{textWithoutSign}" : textWithoutSign;
+
     /// <summary>«Минус −3 шт.» из подписи без знака («3 шт.»); остаток не в минусе — подпись как есть.</summary>
     public static string Wrap(double quantity, string textWithoutSign) =>
         IsMinus(quantity) ? $"{MinusWord} −{textWithoutSign}" : textWithoutSign;

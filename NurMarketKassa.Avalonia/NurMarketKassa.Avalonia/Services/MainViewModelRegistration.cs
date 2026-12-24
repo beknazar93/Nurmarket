@@ -179,9 +179,12 @@ internal static class MainViewModelRegistration
             && string.Equals(piece.Id, salePackageId, StringComparison.OrdinalIgnoreCase)
             && piece.QuantityInPackage > 0)
         {
-            return availableInStockUnits * piece.QuantityInPackage;
+            // 2026-12-22 (приёмка Fable Н-17): тот же допуск полштуки, что при добавлении (NegativeStockPolicy.HasStock): осталось 0,332 пачки по 6 = 1,992 шт — «+» до 2 шт без «пополнить склад».
+            return NegativeStockPolicy.LimitWithTolerance(availableInStockUnits * piece.QuantityInPackage,
+                NegativeStockPolicy.Tolerance(piece) * piece.QuantityInPackage);
         }
 
-        return availableInStockUnits;
+        // 2026-12-22 (Н-17): строка пачек товара «поштучно из упаковки» — тот же допуск в пачках (0,5 / штук в пачке); обычный товар — 1e-6, как было.
+        return NegativeStockPolicy.LimitWithTolerance(availableInStockUnits, NegativeStockPolicy.Tolerance(product.PieceOption));
     }
 }

@@ -106,6 +106,8 @@
   <x:String x:Key="csh.cart.weighTooltip">Перевзвесить товар</x:String>
   <x:String x:Key="csh.cart.decreaseTooltip">Уменьшить</x:String>
   <x:String x:Key="csh.cart.increaseTooltip">Увеличить</x:String>
+  <!-- 2026-12-24 (аудит №8, п. 5): свёрнутая строка чека на 1024×600 — остальные действия после выбора строки. -->
+  <x:String x:Key="csh.cart.compactRowHint">Нажмите на строку: «−», скидка и удаление</x:String>
   <x:String x:Key="csh.cart.typeQuantityTooltip">Ввести количество вручную</x:String>
   <x:String x:Key="csh.cart.removeTooltip">Убрать из чека</x:String>
   <x:String x:Key="csh.cart.barcodeWatermark">Введите код товара или название…</x:String>
@@ -1271,7 +1273,7 @@
   <x:String x:Key="finance.allProductsTitle">Все товары</x:String>
   <x:String x:Key="finance.allProductsSubtitle">Полный список товаров на складе с долей каждого товара в общем остатке.</x:String>
   <x:String x:Key="finance.allProductsSearchWatermark">Поиск по названию или артикулу…</x:String>
-  <x:String x:Key="finance.allProductsPieNote">Диаграмма показывает долю каждого товара в общем количестве/весе остатков на складе (топ-9 товаров + "Остальные"). Товары со штучным и весовым учётом складываются напрямую, поэтому доля приблизительная.</x:String>
+  <x:String x:Key="finance.allProductsPieNote">Диаграмма показывает долю каждого товара в стоимости остатков по цене продажи, в сомах (топ-9 товаров + «Остальные»). Штуки и килограммы не смешиваются: в подписи — остаток со своей единицей. Товары без цены продажи в доли не входят.</x:String>
   <x:String x:Key="product.articleLabel">Артикул</x:String>
   <x:String x:Key="finance.paymentMethodsTitle">Способы оплаты</x:String>
   <x:String x:Key="finance.paymentMethodsPieTitle">Способы оплаты (круговая)</x:String>

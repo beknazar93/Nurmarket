@@ -87,15 +87,28 @@ public static class ProductPhotoZoom
             return;
         if (e.Pointer.Type == PointerType.Mouse && !AllowMouseLongPress)
             return; // мышь: у плитки есть кнопка-лупа; долгое нажатие мышью — просто медленный клик
+        StartLongPress(host, e, () =>
+        {
+            var p = host.DataContext as CatalogProductTileVm;
+            if (!ProductPhotoViewer.HasPhoto(p))
+                return false;
+            ProductPhotoViewer.Open(host, p!);
+            return true;
+        });
+    }
+
+    /// <summary>2026-12-23 (аудит №5 кассы, А-2): то же долгое касание (≈0,45 с, без сдвига пальца) для любой части плитки каталога: <paramref name="onLongPress"/> открывает своё окно
+    /// (true — открыто: касание «съедается», отпускание пальца товар в чек не кладёт). Мышь — только в тестах (<see cref="AllowMouseLongPress"/>).</summary>
+    public static void StartLongPress(Control host, PointerPressedEventArgs e, Func<bool> onLongPress)
+    {
+        if (e.Pointer.Type == PointerType.Mouse && !AllowMouseLongPress)
+            return;
         Cancel(host);
         var press = new Press { Pointer = e.Pointer, Start = e.GetPosition(host), Host = host };
         press.Timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(LongPressMs) };
         press.Timer.Tick += (_, _) =>
         {
             Cancel(host);
-            var p = host.DataContext as CatalogProductTileVm;
-            if (!ProductPhotoViewer.HasPhoto(p))
-                return;
             _lastLongPressTicks = Environment.TickCount64;
             // Снимаем захват касания у кнопки плитки: палец ещё на экране, и без этого его отпускание нажало бы плитку (товар ушёл бы в чек).
             try { press.Pointer.Capture(null); } catch { /* указатель уже отпущен */ }
@@ -116,7 +129,8 @@ public static class ProductPhotoZoom
                 root.AddHandler(InputElement.PointerReleasedEvent, swallow, RoutingStrategies.Tunnel, handledEventsToo: true);
                 DispatcherTimer.RunOnce(() => root.RemoveHandler(InputElement.PointerReleasedEvent, swallow!), TimeSpan.FromSeconds(15));
             }
-            ProductPhotoViewer.Open(host, p);
+            if (!onLongPress())
+                _lastLongPressTicks = 0;
         };
         // Кнопка плитки забирает захват касания себе, поэтому отпускание и сдвиг до нас через фото не доходят — слушаем их у окна (туннель, до захвата).
         press.Root = TopLevel.GetTopLevel(host);

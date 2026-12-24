@@ -9,7 +9,25 @@ using NurMarketKassa.Ui.Shared;
 
 namespace NurMarketKassa.Services;
 
-/// <summary>Синхронизация остатков каталога с API и корректировка после продаж.</summary>
+/// <summary>Синхронизация остатков каталога с API и корректировка после продаж.
+/// <para>2026-12-24 (аудит №10, О3): порядок источников остатка плитки (одно место — держать в голове только его):
+/// 1) лента products/changes и сверка каталога (CatalogFeedSync) — серверный остаток, но товар, который здесь «трогали» недавно, отправляется сейчас,
+///    в битом неотправленном чеке или продан соседней кассой по LAN, лента не перезаписывает (<see cref="FeedStockGuard.IsHeldByLocalActivity"/>);
+/// 2) сразу после продажи/возврата — своё вычитание/прибавление (<see cref="ApplySoldItemsDecrement"/>, <see cref="ApplyReturnedItemsIncrement"/>),
+///    при pack_pieces_exact — поверх него stock[] ответа оплаты (<see cref="ApplyCheckoutResponseStock"/>);
+/// 3) сверка с сервером после продажи/прихода и отложенное перечитывание через окно защиты (<see cref="ScheduleStockReread"/>; пачкой при products_list_ids);
+/// 4) во всех местах, где пишется число сервера, из него вычитаются неотправленные чеки этого ПК (<see cref="WithUnsent"/>, <see cref="FeedStockGuard.UnsentQuantity"/>).</para>
+/// <para>2026-12-24 (аудит кассы №11, п. 5, О-3): таблица источников целиком (сверху вниз — кто перезаписывает кого; «− неотпр.» = через <see cref="WithUnsent"/>):
+/// <code>
+/// №  источник                                   когда                                    − неотпр.  кто защищает
+/// 1  лента products/changes, сверка каталога    фоном, раз в N секунд                    да         FeedStockGuard.IsHeldByLocalActivity (отправка, битые, LAN)
+/// 2  RememberedStock (последнее число сервера)  ответ карточки ≤ 3 мин назад              да         RememberedSlack 30 с, стирается свежей лентой
+/// 3  своё вычитание / прибавление               сразу после продажи / возврата           —          ApplySoldItemsDecrement / ApplyReturnedItemsIncrement
+/// 4  stock[] ответа оплаты (pack_pieces_exact)  первый ответ 201 (и пакет), product_id+quantity  да  #0022a; товар в отправке не трогается; группа туши — всем
+/// 5  перечитывание с сервера                    после продажи/прихода через окно защиты  да         ScheduleStockReread (пачкой ?ids= при products_list_ids)
+/// </code>
+/// Туши «общий вес»: число сервера одно на группу (<see cref="ServerCarcasses.SharedGroupOf"/>) — источники 1–5 пишут его всем товарам группы, а проверки нехватки
+/// (NegativeStockPolicy.LocalShortage) складывают нужное по группе. Новый источник остатка — строка в этой таблице и вычитание неотправленных.</para></summary>
 public static class StockSyncService
 {
 
@@ -89,15 +107,21 @@ public static class StockSyncService
     private static void ApplyQuantityCore(CatalogProductTileVm vm, double quantity, bool mustWeigh)
     {
         vm.Quantity = quantity;
-        vm.StockInfo = FormatStockInfo(quantity, mustWeigh, vm.Unit);
+        vm.StockInfo = FormatStockInfo(quantity, mustWeigh, vm.Unit, vm.PieceOption);
         vm.IsLowStock = CatalogProductTileVm.IsLow(quantity, vm.MinQuantity); // 2026-11-06 (В12, Б-8): «Минимальный остаток» карточки, иначе общий порог 10
     }
 
     /// <summary>Подпись остатка плитки: «5 шт.», «12,345 кг», в минусе — «Минус −3 шт.» (2026-11-22, <see cref="StockLabel"/>). Строка та же, что считалась в ApplyQuantityCore.</summary>
-    public static string FormatStockInfo(double quantity, bool mustWeigh, string? unit)
+    public static string FormatStockInfo(double quantity, bool mustWeigh, string? unit) => FormatStockInfo(quantity, mustWeigh, unit, null);
+
+    /// <summary>2026-12-21 (баг «5.75 шт»): у товара «поштучно из упаковки» остаток лежит в упаковках — пишем «5 уп. + 3 шт» (<see cref="PackStockText"/>), а не «5,75 шт.».
+    /// Только подпись: <c>Quantity</c> плитки, расчёты и запросы к серверу остаются в упаковках как раньше.</summary>
+    public static string FormatStockInfo(double quantity, bool mustWeigh, string? unit, ProductPackageOption? pieceOption)
     {
         var qtyCulture = CultureInfo.GetCultureInfo("ru-RU");
         var shown = StockLabel.Shown(quantity); // 2026-11-22: в минусе считаем по модулю, знак и слово «Минус» добавляет StockLabel.Wrap
+        if (!mustWeigh && PackStockText.TryFormat(shown, pieceOption, qtyCulture) is { } packText)
+            return StockLabel.Wrap(quantity, packText, pieceOption); // 2026-12-22 (В-1): хвост −0,002 пачки — «0 шт», без «Минус −0 шт»
         var text = mustWeigh
             // 2026-10-31: «Не округляй» — остаток весового до 3 знаков без потери (12,345 кг, не «12,35»; сервер хранит до 3 знаков).
             ? $"{shown.ToString("0.###", qtyCulture)} {Tr.T("кг", "кг", "kg", "kg", "kg")}"
@@ -115,9 +139,41 @@ public static class StockSyncService
     {
         var next = current - soldQty;
         if (next >= 0 || isService || !NegativeStockPolicy.Enabled)
-            return Math.Max(0, next);
+            return Math.Max(0, Math.Round(next, 3)); // 2026-12-21: остаток на сервере хранится с 3 знаками — без хвоста 8,6669999
         next = Math.Round(next, 3);
         return next > -StockLabel.Epsilon ? 0 : next;
+    }
+
+    /// <summary>2026-12-21 (ответ бэкенда 22.12): остаток на сервере — 3 знака, списание склеенной строки = qty3(кол-во / quantity_in_package), qty3 = quantize(0.001, ROUND_HALF_UP)
+    /// = MidpointRounding.AwayFromZero (1 шт из пачки по 16 = 0,0625 → 0,063). Режим округления — только здесь.</summary>
+    // 2026-12-22 (проверка Fable Н-3): в decimal — в double половина тысячной (1/80 = 0,0125) могла уйти вниз.
+    internal static double RoundStockLikeServer(double qty) =>
+        double.IsFinite(qty) && Math.Abs(qty) < 1e15 ? (double)Math.Round((decimal)qty, 3, MidpointRounding.AwayFromZero) : Math.Round(qty, 3, MidpointRounding.AwayFromZero);
+
+    /// <summary>2026-12-21 (ответ бэкенда 22.12, проверка Fable И-3): сколько чек списывает с остатка каждого товара (в единицах остатка; штуки из пачки — доля пачки) — как сервер:
+    /// одинаковые строки (товар + упаковка + вариант; цена у склеиваемых одна, иначе 400 duplicate_line) он списывает одной позицией, поэтому сначала складываем такие строки,
+    /// округляем позицию до 3 знаков и только потом складываем позиции товара (пачка + штуки, разные упаковки и варианты). Две строки по 1 шт из пачки по 6 → 2/6 = 0,333,
+    /// а не 0,167 + 0,167. Строка в единице продажи (sale_unit, кол-во × factor) — без округления, как раньше: его бэкенд не проверял.</summary>
+    internal static Dictionary<string, double> SoldStockByProduct(JsonElement cart)
+    {
+        var raw = new Dictionary<string, (string ProductId, double Qty)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in CartDisplayHelper.EnumerateItems(cart))
+        {
+            var productId = CartDisplayHelper.TryProductId(line);
+            if (string.IsNullOrEmpty(productId))
+                continue;
+            var tile = CatalogCacheService.FindProductById(productId);
+            var key = productId + "|" + CartDisplayHelper.ServerVariantId(line) + "|" + CartDisplayHelper.SalePackageId(line)
+                      + "|" + CartDisplayHelper.UnitPrice(line).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            if (ProductSaleUnits.LineKey(line) is not null)
+                key = "su#" + raw.Count; // единица продажи — своя позиция, без округления
+            var qty = CartDisplayHelper.LineQuantityInStockUnits(line, tile);
+            raw[key] = raw.TryGetValue(key, out var before) ? (productId, before.Qty + qty) : (productId, qty);
+        }
+        var sold = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, (productId, qty)) in raw)
+            sold[productId] = (sold.TryGetValue(productId, out var before) ? before : 0) + (key.StartsWith("su#", StringComparison.Ordinal) ? qty : RoundStockLikeServer(qty));
+        return sold;
     }
 
     public static async Task OverlayAgentStockAsync(
@@ -276,14 +332,15 @@ public static class StockSyncService
                 return false;
             // 2026-11-12 (Л-23, аудит Fable): продажа/возврат этого товара на этой кассе за время запроса — ответ мог быть построен до неё, запись затёрла бы её. Не пишем, вызывающий
             // поставит перечитывание (оно ждёт окно защиты «трогали недавно»). «Приход в пути» не спрашиваем: его держит сам этот приход (TouchedSince здесь не годится).
-            if (LocalTouchedSince(productId, startedUtc) || LanPending(productId))
+            if (LocalTouchedSince(productId, startedUtc) || LanPending(productId)
+                || FeedStockGuard.IsHeldByBrokenUnsent(productId)) // 2026-12-24 (аудит №8, п. 1): товар в битом неотправленном чеке — не завышаем
             {
                 PosLogger.Log($"STOCK: остаток товара {productId} менялся здесь во время запроса после прихода — серверное значение не записано, повтор позже.", "STOCK");
                 return false;
             }
             var server = ResolveStockQuantity(el, tile.MustWeigh);
             var unsent = FeedStockGuard.UnsentQuantity(productId);
-            var qty = unsent > 0 ? Math.Max(0, server - unsent) : server;
+            var qty = WithUnsent(server, unsent); // 2026-12-23 (аудит №7, Д-4)
             PosLogger.Log($"STOCK: остаток товара {productId} после прихода — с сервера: {tile.Quantity:0.###} → {qty:0.###}" + (unsent > 0 ? $" (сервер {server:0.###} минус неотправленные чеки {unsent:0.###})." : "."), "STOCK");
             UiDispatcherHolder.Post(() => ApplyQuantityCore(tile, qty, tile.MustWeigh));
             CatalogCacheService.PersistProductStock(productId, qty, tile.MustWeigh);
@@ -294,6 +351,35 @@ public static class StockSyncService
             PosLogger.Log($"STOCK: остаток товара {productId} после прихода не прочитан с сервера ({ex.GetType().Name}: {ex.Message}) — перечитаем позже.", "STOCK");
             return false;
         }
+    }
+
+    /// <summary>2026-12-23 (аудит №7, Д-4): серверный остаток минус неотправленные чеки этого ПК. Отрицательный остаток сервера (продажа в минус по PIN) показываем честно,
+    /// с вычетом неотправленного; ноль — только когда сервер сам в плюсе, а вычет неотправленного ушёл бы ниже нуля (сервер мог уже учесть часть очереди).</summary>
+    internal static double WithUnsent(double server, double unsent)
+    {
+        if (unsent <= 0)
+            return server;
+        return server < 0 ? server - unsent : Math.Max(0, server - unsent);
+    }
+
+    /// <summary>2026-12-23 (выкатка сервера 24.12, туши «общий вес»): у товаров группы туш mode=shared сервер отдаёт один общий остаток (кг), поэтому продажа/возврат
+    /// любого товара группы меняет остаток ВСЕХ её товаров на то же количество. Количества товаров одной группы складываются; товар без туш «общего веса» — как был.
+    /// Каждое число списывается один раз на товар (двойного вычитания нет: сумма по группе, а не по строкам).</summary>
+    internal static Dictionary<string, double> ExpandSharedCarcassGroups(IReadOnlyDictionary<string, double> byProduct)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (productId, qty) in byProduct)
+        {
+            var group = ServerCarcasses.SharedGroupOf(productId);
+            if (group.Count <= 1)
+            {
+                result[productId] = (result.TryGetValue(productId, out var own) ? own : 0) + qty;
+                continue;
+            }
+            foreach (var member in group)
+                result[member] = (result.TryGetValue(member, out var prev) ? prev : 0) + qty;
+        }
+        return result;
     }
 
     public static void DecrementLocalStock(string productId, double soldQty)
@@ -331,9 +417,11 @@ public static class StockSyncService
             var tile = CatalogCacheService.FindProductById(productId); // 2026-11-06 (шаг 17): по индексу, а не проходом по всему каталогу
             if (tile is null)
                 PosLogger.Log($"STOCK: проданный товар {productId} не найден в каталоге кассы — плитка не уменьшена (остаток придёт из ленты/сверки).", "STOCK"); // 2026-11-01 (расследование, п. 6)
-            var qty = CartDisplayHelper.LineQuantityInStockUnits(line, tile);
-            sold[productId] = (sold.TryGetValue(productId, out var before) ? before : 0) + qty;
         }
+        // 2026-12-21 (проверка Fable И-3): строки товара (пачка + штуки) складываются, каждая позиция списания округлена до 3 знаков, как на сервере (SoldStockByProduct)
+        foreach (var (productId, qty) in SoldStockByProduct(cart))
+            sold[productId] = qty;
+        sold = ExpandSharedCarcassGroups(sold); // 2026-12-23 (выкатка 24.12, туши «общий вес»): продажа товара группы уменьшает общий остаток всех её товаров
 
         var expected = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         foreach (var (productId, qty) in sold)
@@ -346,31 +434,118 @@ public static class StockSyncService
         return expected;
     }
 
+    /// <summary>2026-12-24 (ответ бэкенда 24.12, штуки из пачки): при признаке pack_pieces_exact остаток после чека берётся из <c>stock[]</c> ответа оплаты, а не из своего вычитания —
+    /// сервер держит остаток на целом числе штук, и последняя штука может списать 0,165 вместо 0,167. Строки без числа или товары, которых нет в каталоге кассы, — без изменений
+    /// (остаётся местное вычитание <see cref="ApplySoldItemsDecrement"/>). Без признака или без <c>stock[]</c> — ничего не делает. Возвращает, сколько остатков взято с сервера.</summary>
+    public static int ApplyCheckoutResponseStock(JsonElement response)
+    {
+        if (!Api.ServerCapabilities.Has(Api.ServerCapabilities.PackPiecesExact))
+            return 0;
+        var rows = ParseCheckoutStock(response);
+        if (rows.Count == 0)
+            return 0; // 2026-12-24 (ответ бэкенда #0022a, п. 3): повтор по ключу (200, replayed) stock[] не несёт — остаток не трогаем и не обнуляем
+        // 2026-12-24 (#0022a, п. 6): туши «общий вес» — в stock[] только товары чека, а у сервера quantity каждого товара группы = общий остаток группы.
+        // Тем же числом обновляем и остальные товары группы, которых нет в stock[] (иначе их плитки ждали бы ленты products/changes).
+        var expanded = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (productId, server) in rows)
+            expanded[productId] = server;
+        foreach (var (productId, server) in rows)
+            foreach (var member in ServerCarcasses.SharedGroupOf(productId))
+                expanded.TryAdd(member, server);
+        var applied = 0;
+        foreach (var (productId, server) in expanded)
+        {
+            if (CatalogCacheService.FindProductById(productId) is not { IsService: false } vm)
+                continue;
+            // 2026-12-24 (аудит №10, Б1): как во всех остальных местах — товар в чеке, который сейчас отправляется, в битом неотправленном чеке или в продаже
+            // соседней кассы (LAN) не трогаем: остаётся местное вычитание. Остальным — остаток сервера минус неотправленные чеки этого товара, иначе плитка завышена,
+            // и следующий чек ушёл бы в фон без проверки сервером (WhyWaitForServerStock).
+            if (FeedStockGuard.IsSendingNow(productId) || FeedStockGuard.IsHeldByBrokenUnsent(productId) || LanPending(productId))
+                continue;
+            var qty = WithUnsent(server, FeedStockGuard.UnsentQuantity(productId));
+            MarkLocallyTouched(productId);
+            ApplyQuantityToTileOnUi(vm, qty, vm.MustWeigh);
+            CatalogCacheService.PersistProductStock(productId, qty, vm.MustWeigh);
+            applied++;
+        }
+        if (applied > 0)
+            PosLogger.Log($"Остаток после продажи взят из ответа сервера (stock[]): товаров {applied}.", "STOCK");
+        return applied;
+    }
+
+    /// <summary>2026-12-24 (ответ бэкенда #0022a, заменяет догадки аудита №10, Б2): строка <c>stock[]</c> ответа pos/checkout/ — ровно
+    /// <c>{"product_id": "&lt;uuid&gt;", "quantity": "124.688"}</c>: quantity — остаток ПОСЛЕ чека в учётной единице товара (как quantity в products/list),
+    /// строка с 3 знаками, бывает отрицательной; берётся как пришёл. Проданное количество лежит в другом массиве (items[].quantity) — его не читаем.
+    /// Других полей в строке нет. Одна строка на товар, порядок не совпадает с items[]. <c>stock_variants</c> (варианты) не читаем: остаток вариантов
+    /// касса ведёт своим вычитанием (ProductVariantCache.ApplySale).</summary>
+    internal const string CheckoutStockQuantityField = "quantity";
+
+    private static int _unknownStockFieldsLogged;
+
+    /// <summary>2026-12-24 (#0022a): строки <c>stock[]</c> ответа оплаты: в корне, в <c>data</c> или в <c>sale</c> (строка results[] пакета pos/checkout/batch/ — <c>results[].sale.stock</c>).
+    /// Только <c>product_id</c> и <c>quantity</c> (число или строка); остальное — пропуск.</summary>
+    internal static List<(string ProductId, double Quantity)> ParseCheckoutStock(JsonElement response)
+    {
+        var list = new List<(string, double)>();
+        if (response.ValueKind != JsonValueKind.Object)
+            return list;
+        var scopes = new List<JsonElement> { response };
+        foreach (var inner in new[] { "data", "sale" })
+            if (response.TryGetProperty(inner, out var nested) && nested.ValueKind == JsonValueKind.Object)
+                scopes.Add(nested);
+        foreach (var scope in scopes)
+        {
+            if (!scope.TryGetProperty("stock", out var arr) || arr.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (var row in arr.EnumerateArray())
+            {
+                if (row.ValueKind != JsonValueKind.Object)
+                    continue;
+                var id = row.TryGetProperty("product_id", out var pv) && pv.ValueKind == JsonValueKind.String ? pv.GetString() : null;
+                double? qty = null;
+                if (row.TryGetProperty(CheckoutStockQuantityField, out var v))
+                {
+                    if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n))
+                        qty = n;
+                    else if (v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var sv))
+                        qty = sv;
+                }
+                if (!string.IsNullOrWhiteSpace(id) && qty is { } q && double.IsFinite(q))
+                    list.Add((id.Trim(), q));
+                else if (Interlocked.Exchange(ref _unknownStockFieldsLogged, 1) == 0)
+                    // 2026-12-24 (аудит кассы №11, Б-4): строка stock[] не по формату #0022a — касса молча вернулась бы к своему вычитанию. Один WARNING за запуск с именами полей.
+                    PosLogger.Log($"Ответ оплаты: строка stock[] не по формату (ждём product_id и quantity; поля: {string.Join(", ", row.EnumerateObject().Select(x => x.Name).Take(12))}). Остаток — по своему вычитанию.", "WARNING");
+            }
+            if (list.Count > 0)
+                break;
+        }
+        return list;
+    }
+
     /// <summary>2026-10-20 (живой аудит кассы, К8): после возврата остаток в каталоге не возвращался до «Обновить каталог»
     /// (продажа уменьшает сразу — ApplySoldItemsDecrement). Возвращённое количество (в единицах остатка каталога) —
     /// сразу на плитки и в базу. Возвращает ожидаемый остаток после возврата — для сверки с сервером
     /// (RefreshReturnedItemsStockAsync).</summary>
     public static IReadOnlyDictionary<string, double> ApplyReturnedItemsIncrement(IReadOnlyDictionary<string, double> returned)
     {
+        returned = ExpandSharedCarcassGroups(returned); // 2026-12-23 (туши «общий вес»): возврат поднимает общий остаток всех товаров группы
         var expected = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         foreach (var (productId, qty) in returned)
         {
             if (string.IsNullOrWhiteSpace(productId) || qty <= 0)
                 continue;
             var id = productId.Trim();
-            foreach (var vm in CatalogCacheService.Products)
+            // 2026-12-22 (аудит В-6): плитка по индексу id, а не проходом по каталогу
+            if (CatalogCacheService.FindProductById(id) is { } vm)
             {
-                if (!string.Equals(vm.Id, id, StringComparison.OrdinalIgnoreCase))
-                    continue;
                 // 2026-10-31 (стресс-тест 1.17.68, В-6): у услуги остатка нет (продажа его не уменьшает) — возврат не должен «поднимать» его с 0 до 1–2.
                 if (vm.IsService)
-                    break;
+                    continue;
                 var next = vm.Quantity + qty;
                 MarkLocallyTouched(id);
                 expected[id] = next;
                 ApplyQuantityToTileOnUi(vm, next, vm.MustWeigh);
                 CatalogCacheService.PersistProductStock(id, next, vm.MustWeigh);
-                break;
             }
         }
         PosLogger.Log($"Остаток после возврата увеличен сразу: товаров {expected.Count}.", "STOCK");
@@ -391,9 +566,12 @@ public static class StockSyncService
                 var tile = CatalogCacheService.FindProductById(productId); // 2026-11-06 (шаг 17)
                 var mustWeigh = tile?.MustWeigh ?? CartDisplayHelper.ProductMustWeigh(el);
                 var qty = ResolveStockQuantity(el, mustWeigh);
-                if (qty < min - 1e-6)
+                if (qty < min - StockTolerance.Exact)
                 {
-                    PosLogger.Log($"RefreshReturnedItemsStock: stale server qty for {productId} ({qty} < expected {min}) — keeping optimistic value", "STOCK");
+                    // 2026-12-22 (аудит Д-1): меньшее число сервера держим не навсегда — через окно защиты остаток перечитывается и кладётся как есть
+                    // (если местное увеличение было завышено, сервер его поправит, а не ждёт ленты изменений или сверки).
+                    PosLogger.Log($"RefreshReturnedItemsStock: stale server qty for {productId} ({qty} < expected {min}) — keeping optimistic value, reread scheduled", "STOCK");
+                    ScheduleStockReread(productId, FeedStockGuard.LocalTouchWindow + TimeSpan.FromSeconds(5));
                     continue;
                 }
 
@@ -426,6 +604,100 @@ public static class StockSyncService
     /// <summary>2026-11-12 (Л-6): через сколько перечитывание товара (null — не стоит в очереди); для тестов.</summary>
     internal static TimeSpan? RereadDueIn(string productId) =>
         RereadQueue.TryGetValue(productId.Trim(), out var e) ? TimeSpan.FromMilliseconds(e.Due - Environment.TickCount64) : null;
+
+    // ── 2026-12-23 (вопрос бэкенда №19: касса раз в ~3 минуты читает карточки products/{id}/ по одной) ──
+    // Сверка недавних (каждые 150 с, 100 товаров) и лента для товаров под защитой остатка (FeedStockGuard) ставили перечитывание карточки каждого такого товара.
+    // Теперь: (1) если остаток из ответа (минус неотправленные чеки) уже равен кассовому — перечитывать нечего; (2) иначе остаток из ответа запоминается и, когда
+    // защита снимется, применяется без запроса — если с момента ответа здесь не было продаж/возвратов/прихода, очередь чеков не менялась и чек не отправляется;
+    // (3) только в остальных случаях — карточка с сервера (через ApiThrottle). Смысл остатка тот же: сервер минус неотправленные чеки этого ПК.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (double Server, DateTime AtUtc, long QueueVersion)> RememberedStock = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Запас по времени на сам запрос ленты: изменения на кассе за это время до ответа считаются «после ответа».</summary>
+    internal static readonly TimeSpan RememberedSlack = TimeSpan.FromSeconds(30);
+    // 2026-12-24 (аудит №8, п. 7): было 10 минут — за это время продажи других касс учла бы только следующая лента. Защита (90 с + повтор) снимается за 2–3 минуты;
+    // старше 3 минут — карточка с сервера (через ApiThrottle). И свежий остаток из ленты сразу стирает запомненное (ForgetRememberedStock).
+    internal static readonly TimeSpan RememberedMaxAge = TimeSpan.FromMinutes(3);
+
+    /// <summary>2026-12-24 (аудит №8, п. 7): лента применила остаток товара — запомненный из прежнего ответа больше не нужен (иначе перечитывание затёрло бы новый старым).</summary>
+    public static void ForgetRememberedStock(string productId)
+    {
+        if (!string.IsNullOrWhiteSpace(productId))
+            RememberedStock.TryRemove(productId.Trim(), out _);
+    }
+    internal static int RereadHttpCountForTests;
+
+    private static readonly string[] StockFieldNames =
+        ["stocks", "stock_weight", "weight", "stock_quantity", "available_quantity", "available", "current_stock", "balance", "remains", "remain", "stock", "qty", "quantity"];
+
+    /// <summary>В карточке ленты есть поле остатка.</summary>
+    public static bool HasStockField(JsonElement item) =>
+        item.ValueKind == JsonValueKind.Object && StockFieldNames.Any(n => item.TryGetProperty(n, out var v) && v.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined));
+
+    /// <summary>Остаток товара из ленты/сверки не применён (защита). true — нужно перечитывание (остаток из ответа отличается от кассового; он запомнен);
+    /// false — перечитывать нечего (тот же остаток, или в карточке нет остатка).</summary>
+    public static bool NoteSkippedFeedStock(string productId, JsonElement item)
+    {
+        try
+        {
+            var tile = CatalogCacheService.FindProductById(productId);
+            if (tile is null)
+                return true; // плитки нет — как раньше
+            if (!HasStockField(item))
+                return false;
+            var server = ResolveStockQuantity(item, tile.MustWeigh);
+            var expected = WithUnsent(server, FeedStockGuard.UnsentQuantity(productId));
+            if (Math.Abs(expected - tile.Quantity) <= StockTolerance.Exact) // 2026-12-24 (аудит №8, п. 8): допуски — StockTolerance
+            {
+                RememberedStock.TryRemove(productId.Trim(), out _);
+                return false;
+            }
+            RememberedStock[productId.Trim()] = (server, DateTime.UtcNow, DatabaseService.OfflineSalesVersion);
+            if (RememberedStock.Count > 5000)
+                RememberedStock.Clear();
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"STOCK: остаток товара {productId} из ленты не сверен ({ex.GetType().Name}) — перечитаем.", "STOCK");
+            return true;
+        }
+    }
+
+    /// <summary>Применить запомненный остаток из ответа ленты без запроса. false — нельзя (менялось здесь, очередь чеков изменилась, отправляется, старый) — нужен запрос.</summary>
+    internal static bool TryApplyRememberedStock(string productId)
+    {
+        if (!RememberedStock.TryRemove(productId.Trim(), out var r))
+            return false;
+        try
+        {
+            if (DateTime.UtcNow - r.AtUtc > RememberedMaxAge
+                || r.QueueVersion != DatabaseService.OfflineSalesVersion
+                || LocalTouchedSince(productId, r.AtUtc - RememberedSlack) || IsReceiptHeld(productId) || LanPending(productId)
+                || FeedStockGuard.IsSendingNow(productId))
+                return false;
+            var tile = CatalogCacheService.FindProductById(productId);
+            if (tile is null)
+                return false;
+            var unsent = FeedStockGuard.UnsentQuantity(productId);
+            var qty = WithUnsent(r.Server, unsent);
+            if (Math.Abs(qty - tile.Quantity) > StockTolerance.Exact)
+                PosLogger.Log($"STOCK: остаток товара {productId} из ответа ленты применён после снятия защиты (без запроса): {tile.Quantity:0.###} → {qty:0.###}" + (unsent > 0 ? $" (сервер {r.Server:0.###} минус неотправленные чеки {unsent:0.###})." : "."), "STOCK");
+            UiDispatcherHolder.Post(() => ApplyQuantityCore(tile, qty, tile.MustWeigh));
+            CatalogCacheService.PersistProductStock(productId, qty, tile.MustWeigh);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"STOCK: запомненный остаток товара {productId} не применён ({ex.GetType().Name}) — перечитаем.", "STOCK");
+            return false;
+        }
+    }
+
+    internal static void ResetRememberedForTests()
+    {
+        RememberedStock.Clear();
+        RereadHttpCountForTests = 0;
+    }
 
     /// <summary>Поставить товар в очередь перечитывания остатка через <paramref name="delay"/> (если он уже в очереди — срок не сдвигается).</summary>
     public static void ScheduleStockReread(string productId, TimeSpan delay)
@@ -471,6 +743,8 @@ public static class StockSyncService
                 if (due.Count == 0)
                     continue;
 
+                var batch = new List<string>(); // 2026-12-24 (ответ бэкенда к №19): при products_list_ids — одним запросом products/list/?ids=, а не по одной карточке
+                var canBatch = Api.ServerCapabilities.Has(Api.ServerCapabilities.ProductsListIds) && PosApp.CatalogApi is Api.ICatalogFeedApi;
                 foreach (var id in due)
                 {
                     if (!RereadQueue.TryGetValue(id, out var entry))
@@ -493,8 +767,20 @@ public static class StockSyncService
                         continue;
                     }
                     RereadQueue.TryRemove(id, out _);
-                    await RefreshStockFromServerAsync(id).ConfigureAwait(false);
+                    // 2026-12-23 (вопрос бэкенда №19, нагрузка): сначала — остаток, запомненный из ответа ленты/сверки (без запроса), если с тех пор здесь ничего не менялось;
+                    // иначе карточка по одной через общий ограничитель массовых запросов (ApiThrottle: пауза между запросами и уважение 429), а не залпом.
+                    if (TryApplyRememberedStock(id))
+                        continue;
+                    if (canBatch && Guid.TryParse(id, out _))
+                    {
+                        batch.Add(id);
+                        continue;
+                    }
+                    await Api.ApiThrottle.RunBulkAsync(() => RefreshStockFromServerAsync(id)).ConfigureAwait(false);
+                    Interlocked.Increment(ref RereadHttpCountForTests);
                 }
+                if (batch.Count > 0)
+                    await RefreshStockBatchAsync(batch).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -522,6 +808,57 @@ public static class StockSyncService
             var detail = await PosApp.CatalogApi.ProductsDetailAsync(productId, CancellationToken.None).ConfigureAwait(false);
             if (detail is not { } el)
                 return false;
+            return ApplyRereadStock(productId, el, startedUtc);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"STOCK: остаток товара {productId} не перечитан ({ex.GetType().Name}: {ex.Message}).", "STOCK");
+            return false;
+        }
+    }
+
+    /// <summary>2026-12-24 (ответ бэкенда к №19, признак products_list_ids): перечитывание остатков пачкой — products/list/?ids= (до 100 за запрос) вместо products/{id}/ по одной.
+    /// Товара нет в ответе — он удалён/в архиве (как 404 карточки): ничего не пишем. Пачка не прочиталась (null) — по одной, как раньше.</summary>
+    internal static async Task RefreshStockBatchAsync(IReadOnlyList<string> ids, Api.ICatalogFeedApi? feedOverride = null)
+    {
+        List<JsonElement>? cards = null;
+        var startedUtc = DateTime.UtcNow;
+        try
+        {
+            if ((feedOverride ?? PosApp.CatalogApi as Api.ICatalogFeedApi) is { } feed) // feedOverride — только для проверок
+                cards = await Api.ApiThrottle.RunBulkAsync(() => feed.ProductsByIdsAsync(ids, CancellationToken.None)).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PosLogger.Log($"STOCK: остатки пачкой не перечитаны ({ex.GetType().Name}: {ex.Message}) — по одной.", "STOCK");
+        }
+        if (cards is null)
+        {
+            foreach (var id in ids)
+            {
+                await Api.ApiThrottle.RunBulkAsync(() => RefreshStockFromServerAsync(id)).ConfigureAwait(false);
+                Interlocked.Increment(ref RereadHttpCountForTests);
+            }
+            return;
+        }
+        Interlocked.Add(ref RereadHttpCountForTests, (ids.Count + Api.CatalogApiService.ProductsByIdsMax - 1) / Api.CatalogApiService.ProductsByIdsMax);
+        foreach (var card in cards)
+        {
+            if (ProductCatalogMapper.TryId(card) is not { Length: > 0 } id)
+                continue;
+            try { ApplyRereadStock(id, card, startedUtc); }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                PosLogger.Log($"STOCK: остаток товара {id} не перечитан ({ex.GetType().Name}: {ex.Message}).", "STOCK");
+            }
+        }
+    }
+
+    /// <summary>Свежая карточка сервера — на плитку и в базу с теми же защитами, что и в <see cref="RefreshStockFromServerAsync"/>. true — записано.</summary>
+    private static bool ApplyRereadStock(string productId, JsonElement el, DateTime startedUtc)
+    {
+        try
+        {
             var tile = CatalogCacheService.FindProductById(productId); // 2026-11-06 (шаг 17)
             if (tile is null)
                 return false;
@@ -533,8 +870,8 @@ public static class StockSyncService
             }
             var server = ResolveStockQuantity(el, tile.MustWeigh);
             var unsent = FeedStockGuard.UnsentQuantity(productId);
-            var qty = unsent > 0 ? Math.Max(0, server - unsent) : server;
-            if (Math.Abs(qty - tile.Quantity) > 1e-6)
+            var qty = WithUnsent(server, unsent); // 2026-12-23 (аудит №7, Д-4)
+            if (Math.Abs(qty - tile.Quantity) > StockTolerance.Exact)
                 PosLogger.Log($"STOCK: перечитан остаток товара {productId}: {tile.Quantity:0.###} → {qty:0.###}" + (unsent > 0 ? $" (сервер {server:0.###} минус неотправленные чеки {unsent:0.###})." : "."), "STOCK");
             UiDispatcherHolder.Post(() => ApplyQuantityCore(tile, qty, tile.MustWeigh));
             CatalogCacheService.PersistProductStock(productId, qty, tile.MustWeigh);
@@ -603,6 +940,8 @@ public static class StockSyncService
             else
             {
                 var soldQty = CartDisplayHelper.LineQuantityInStockUnits(line, tile);
+                if (ProductSaleUnits.LineKey(line) is null)
+                    soldQty = RoundStockLikeServer(soldQty); // 2026-12-21: до 3 знаков, как на сервере (единица продажи — как раньше)
                 // Captured before DecrementLocalStock (whose UI-side effect is posted, not
                 // synchronous) so it reflects the real pre-sale quantity, not a racy read.
                 expectedMax = FindExpectedPostSaleQuantity(productId, soldQty);
@@ -633,7 +972,7 @@ public static class StockSyncService
                 // that stale reading would silently undo the correct optimistic decrement above,
                 // which is exactly what was happening: sales succeeded but the displayed stock
                 // never dropped. Skip the overwrite when the server hasn't caught up yet.
-                if (expectedMax is { } max && qty > max + 1e-6)
+                if (expectedMax is { } max && qty > max + StockTolerance.Thousandth) // 2026-12-21: остаток с 3 знаками — разница меньше половины тысячной не «устаревший ответ»
                 {
                     PosLogger.Log(
                         $"RefreshSoldItemsStock: stale server qty for {productId} ({qty} > expected {max}) — keeping optimistic value",

@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -14,7 +14,7 @@ public static class HintButton
     /// <param name="text">Текст пояснения; вызывается при каждом открытии окошка (там же язык и свежие цифры).</param>
     public static Button Create(Func<string?> text)
     {
-        var body = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(4) };
+        var body = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(4) };
         body.Bind(TextBlock.ForegroundProperty, body.GetResourceObservable("BrushText"));
         var flyout = new Flyout { Content = body, Placement = PlacementMode.BottomEdgeAlignedRight };
         flyout.Opening += (_, _) => body.Text = text() ?? "";
@@ -35,4 +35,26 @@ public static class HintButton
         AutomationProperties.SetName(button, label);
         return button;
     }
+
+    /// <summary>2026-12-24 (независимый аудит владельца №10, п. 3 и 10): на сенсорном моноблоке подсказки при наведении нет — касание элемента открывает
+    /// её же текст (ToolTip, читается в момент касания: язык и цифры свежие) окошком. Подсказки нет — касание ничего не делает.</summary>
+    public static void TapShowsTip(Control target)
+    {
+        var body = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap, MaxWidth = 380, Margin = new Thickness(4) };
+        body.Bind(TextBlock.ForegroundProperty, body.GetResourceObservable("BrushText"));
+        var flyout = new Flyout { Content = body, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        if (target is TextBlock { Background: null } tb)
+            tb.Background = Brushes.Transparent; // касание по всей строке, а не только по буквам
+        target.Tapped += (_, e) =>
+        {
+            if (ToolTip.GetTip(target) is not string text || string.IsNullOrWhiteSpace(text))
+                return;
+            body.Text = text;
+            flyout.ShowAt(target);
+            e.Handled = true;
+        };
+    }
+
+    /// <summary>2026-12-24 (аудит №10, п. 3): значок «ⓘ» после подписи — видно, что по касанию есть пояснение.</summary>
+    public const string InfoMark = " ⓘ";
 }

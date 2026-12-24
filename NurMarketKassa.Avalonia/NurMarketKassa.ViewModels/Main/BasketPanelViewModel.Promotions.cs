@@ -82,7 +82,7 @@ public sealed partial class BasketPanelViewModel
         var cts = new CancellationTokenSource();
         _quoteCts = cts;
         var cartJson = _cart.GetRawText();
-        var localTotal = (decimal)CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
+        var localTotal = CartTotalsCalculator.Calculate(_cart.Root).TotalDueMoney;
         _ = Task.Run(async () =>
         {
             try
@@ -115,13 +115,13 @@ public sealed partial class BasketPanelViewModel
         });
     }
 
-    /// <summary>409 total_mismatch: наложить строки сервера на чек (если число строк совпало) и обновить набор акций. true — чек пересчитан.</summary>
+    /// <summary>409 total_mismatch: наложить строки сервера на чек (сопоставление ServerLineMatcher, 2026-12-22) и обновить набор акций. true — чек пересчитан.</summary>
     private bool ApplyTotalMismatch(JsonElement? payload)
     {
         PromoV2Store.RefreshInBackground(force: true);
         if (payload is not { ValueKind: JsonValueKind.Object } p || !p.TryGetProperty("lines", out var lines))
             return false;
-        if (!ReceiptSnapshotCartEditor.ApplyServerPromoLines(_cart, lines))
+        if (!ReceiptSnapshotCartEditor.ApplyServerPromoLines(_cart, lines, indexIsCartOrder: false)) // 2026-12-21: index 409 — номер строки тела pos/checkout/ (склеенного), не чека
             return false;
         _serverTotalNote = null;
         return true;

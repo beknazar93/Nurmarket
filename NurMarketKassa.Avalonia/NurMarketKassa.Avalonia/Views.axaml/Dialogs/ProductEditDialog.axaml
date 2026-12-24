@@ -721,6 +721,8 @@
                                                 CornerRadius="{DynamicResource NurRadiusItem}" Padding="8"
                                                 BoxShadow="0 6 16 0 #26000000">
                                             <StackPanel Spacing="8">
+                                                <!-- 2026-12-21 (отзыв клиента: «добавь поиск категории»): строка поиска сужает длинный список; подпись и «✕» — из кода (5 языков). -->
+                                                <TextBox x:Name="CategoryFilterBox" MinHeight="44" Padding="10,6" TextChanged="CategoryFilterBox_TextChanged"/>
                                                 <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
                                                     <ItemsControl x:Name="CategoryOptionsList">
                                                         <ItemsControl.ItemsPanel>
@@ -756,6 +758,7 @@
                                                 CornerRadius="{DynamicResource NurRadiusItem}" Padding="8"
                                                 BoxShadow="0 6 16 0 #26000000">
                                             <StackPanel Spacing="8">
+                                                <TextBox x:Name="BrandFilterBox" MinHeight="44" Padding="10,6" TextChanged="BrandFilterBox_TextChanged"/><!-- 2026-12-21: поиск и в списке брендов, тот же приём -->
                                                 <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
                                                     <ItemsControl x:Name="BrandOptionsList">
                                                         <ItemsControl.ItemsPanel>

@@ -574,6 +574,43 @@ public sealed partial class DatabaseService
             ("$from", fromUtc.ToString("O")),
             ("$to", toUtc.ToString("O")));
 
+    /// <summary>2026-12-22 (аудит №2, У-1): discount_total (скидка на чек + оплата бонусами) по id продаж; продаж без записи в ответе нет. Сбой чтения — пусто (журнал).</summary>
+    public Dictionary<string, double> GetSaleDiscounts(IReadOnlyCollection<string> saleIds)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (saleIds.Count == 0)
+            return result;
+        _dbLock.EnterReadLock();
+        try
+        {
+            using var connection = OpenConnection();
+            // порциями по 500 — предел параметров SQLite
+            foreach (var chunk in saleIds.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).Chunk(500))
+            {
+                using var command = connection.CreateCommand();
+                var names = new List<string>(chunk.Length);
+                for (var i = 0; i < chunk.Length; i++)
+                {
+                    names.Add("$s" + i);
+                    command.Parameters.AddWithValue("$s" + i, chunk[i]);
+                }
+                command.CommandText = $"SELECT sale_id, discount_total FROM ShiftSaleAdjustments WHERE sale_id IN ({string.Join(", ", names)});";
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                    result[reader.GetString(0)] = reader.GetDouble(1);
+            }
+        }
+        catch (Exception ex)
+        {
+            PosLogger.Log($"ShiftSaleAdjustments by sale read failed: {ex.Message}", "WARNING");
+        }
+        finally
+        {
+            _dbLock.ExitReadLock();
+        }
+        return result;
+    }
+
     /// <summary>То же самое, но по конкретной смене — для X/Z-отчёта и итогов закрытия смены.</summary>
     public (double Discounts, double PointsRedeemed, int Receipts) GetShiftAdjustmentsForShift(string? shiftId) =>
         string.IsNullOrWhiteSpace(shiftId)

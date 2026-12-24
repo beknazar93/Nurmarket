@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using NurMarketKassa.AvaloniaHost.Views.Dialogs;
 using NurMarketKassa.Services;
 
@@ -50,7 +50,10 @@ public sealed partial class MeatCounterWindow
         // если задача всё же упадёт — FireAndForget запишет «Фоновая задача … упала» в журнал, ничего не теряется. Нажатие кнопки не ждёт закрытия редактора — окно «Мясной отдел» остаётся живым.
         owner => MeatSetsEditorDialog.OpenAsync(owner).FireAndForget("MeatCounterWindow.OpenSets"),
         DefaultCarcassUi(),
-        () => MeatSets.Load().Select(s => new MeatSetSummary(s.Name, s.Lines.Count)).ToList());
+        () => MeatSets.Load().Select(s => new MeatSetSummary(s.Name, s.Lines.Count)).ToList(),
+        // 2026-12-22 (ТЗ «Туши по описанию владельца», п. 9): «По тушам»; модуль туш выключен или нет связи — вкладка так и пишет. По дням — из allocations чеков периода
+        (from, to, ct) => MeatCarcassSource.LoadReportAsync(from, to, ct),
+        (from, to, numbers, canSee, progress, ct) => MeatCarcassDaysLoader.LoadAsync(from, to, numbers, canSee, progress, ct));
 
     /// <summary>2026-12-20 (ответ Умара 19.12): закрыть/удалить тушу — право как у накладных закупок (владелец, админ или can_edit_purchase_documents); связь — как у остальных серверных действий владельца;
     /// после результата перечитывается список туш для чека; «Открыть ревизию» — через окно владельца (раздел «Склад», вкладка «Ревизия»).</summary>

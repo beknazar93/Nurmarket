@@ -45,6 +45,9 @@ public sealed class PhoneProductViaPcUiTests : IDisposable
 
     public void Dispose()
     {
+        // 2026-12-24 (аудит кассы №9, задача 2): очередь — общий синглтон; записи «Redmi Айбека/Старт» оставались в памяти после теста,
+        // и снимок «Неотправленное» в общем прогоне показывал их (380x484 вместо пустого 380x194). Забываем задачи, пока папка теста ещё подменена.
+        PendingProductQueue.Instance.DiscardAllForAccountSwitch();
         IsOwnerProp.SetValue(null, _savedIsOwner);
         PhoneLinkHost.ScannerOpenCheck = _savedScannerOpen;
         ServerOutageMonitor.ResetForTests();

@@ -74,7 +74,86 @@ public static class DeferredCartsStore
         }
     }
 
+    // ---- 2026-12-22 (аудит В-5): резерв отложенных чеков без чтения файла на каждый скан ----
+    // Проверка остатка при добавлении товара (StockAvailabilityService) читала и разбирала deferred_carts.json на КАЖДЫЙ скан в UI-потоке, а при занятом файле
+    // (антивирус) — с тремя попытками и паузами по 100 мс. Теперь строки отложенных чеков разобраны один раз и лежат в памяти; снимок перестраивается, когда
+    // касса сама записала файл (номер версии) или файл изменился снаружи (время записи + длина — один stat без пауз). Не прочитался — пробуем снова не чаще раза в 2 с.
+
+    /// <summary>Строки одного отложенного чека по товарам (id товара → строки чека, независимые копии JSON).</summary>
+    public sealed record ReserveEntry(string Id, IReadOnlyDictionary<string, IReadOnlyList<JsonElement>> LinesByProduct);
+
+    private sealed record ReserveSnapshot(long Version, string Stamp, long BuiltAtMs, bool Complete, IReadOnlyList<ReserveEntry> Entries);
+
+    private static long _version;
+    private static ReserveSnapshot? _reserve;
+    private static readonly TimeSpan ReserveRetryAfterFailure = TimeSpan.FromSeconds(2);
+
+    private static string FileStamp()
+    {
+        try
+        {
+            var info = new FileInfo(FilePath);
+            return info.Exists ? info.LastWriteTimeUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + info.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "none";
+        }
+        catch (Exception)
+        {
+            return "?";
+        }
+    }
+
+    /// <summary>Строки отложенных чеков по товарам — из памяти; файл перечитывается только после изменения.</summary>
+    public static IReadOnlyList<ReserveEntry> ReserveEntries()
+    {
+        var version = Interlocked.Read(ref _version);
+        var stamp = FileStamp();
+        var snap = Volatile.Read(ref _reserve);
+        if (snap is not null && snap.Version == version && snap.Stamp == stamp
+            && (snap.Complete || Environment.TickCount64 - snap.BuiltAtMs < (long)ReserveRetryAfterFailure.TotalMilliseconds))
+            return snap.Entries;
+
+        var all = LoadAll();
+        var complete = !_blocked;
+        var entries = new List<ReserveEntry>(all.Count);
+        foreach (var entry in all)
+        {
+            var byProduct = new Dictionary<string, List<JsonElement>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(entry.CartJson) ? "{}" : entry.CartJson);
+                foreach (var line in CartDisplayHelper.EnumerateItems(doc.RootElement))
+                {
+                    if (CartDisplayHelper.TryProductId(line) is not { Length: > 0 } productId)
+                        continue;
+                    if (!byProduct.TryGetValue(productId, out var list))
+                        byProduct[productId] = list = new List<JsonElement>();
+                    list.Add(line.Clone());
+                }
+            }
+            catch (JsonException)
+            {
+                // битый снимок отложенного чека — резерва не даёт (как раньше: SumProductQuantity возвращал 0)
+            }
+            entries.Add(new ReserveEntry(entry.Id, byProduct.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<JsonElement>)kv.Value, StringComparer.OrdinalIgnoreCase)));
+        }
+        Volatile.Write(ref _reserve, new ReserveSnapshot(version, stamp, Environment.TickCount64, complete, entries));
+        return entries;
+    }
+
     public static void SaveAll(List<DeferredCartEntry> items)
+    {
+        // 2026-12-22 (В-5): снимок резерва устарел — и до записи, и после (чтение посреди записи не закрепит старое)
+        Interlocked.Increment(ref _version);
+        try
+        {
+            SaveAllCore(items);
+        }
+        finally
+        {
+            Interlocked.Increment(ref _version);
+        }
+    }
+
+    private static void SaveAllCore(List<DeferredCartEntry> items)
     {
         var json = JsonSerializer.Serialize(items, JsonOpts);
         if (_blocked)

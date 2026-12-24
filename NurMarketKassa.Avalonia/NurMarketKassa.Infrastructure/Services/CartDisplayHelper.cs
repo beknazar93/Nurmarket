@@ -748,13 +748,15 @@ public static class CartDisplayHelper
         if (ProductSaleUnits.LineKey(it) is not null)
             return (double)(QuantityRules.ToMoneyDecimal(qty) * ProductSaleUnits.LineFactor(it, tile?.Id ?? TryProductId(it)));
         var packageId = SalePackageId(it);
-        if (string.IsNullOrEmpty(packageId) || tile?.PieceOption is not { } piece)
+        if (string.IsNullOrEmpty(packageId))
             return qty;
-
-        if (!string.Equals(piece.Id, packageId, StringComparison.OrdinalIgnoreCase) || piece.QuantityInPackage <= 0)
-            return qty;
-
-        return qty / piece.QuantityInPackage;
+        if (tile?.PieceOption is { } piece && string.Equals(piece.Id, packageId, StringComparison.OrdinalIgnoreCase) && piece.QuantityInPackage > 0)
+            return qty / piece.QuantityInPackage;
+        // 2026-12-22 (аудит Д-3): плитки нет (каталог в эту секунду заменяется в фоне) или у неё другая упаковка — штук в пачке из самой строки (pack_units, ставится при добавлении);
+        // раньше штуки из пачки списывались с остатка как целые пачки.
+        if (TryDouble(it, ReceiptSnapshotCartEditor.PackUnitsField) is > 1 and var own && double.IsFinite(own))
+            return qty / own;
+        return qty;
     }
 
     /// <summary>Параметр discount_total для add-item, если в строке была скидка.</summary>

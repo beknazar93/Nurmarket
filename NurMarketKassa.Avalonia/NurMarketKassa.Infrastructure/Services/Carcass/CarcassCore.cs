@@ -81,7 +81,8 @@ public static class CarcassKinds
 {
     public const string Other = "other";
     public const int NameMax = 64;
-    public static readonly string[] Codes = { "bull", "cow", "calf", "yak", "horse", "ram", "goat", Other };
+    // 2026-12-22 (ТЗ «Туши по описанию владельца», п. 1: «говядина, баранина, конина, курица…»): + «Курица»; свои виды владельца помнятся в настройках модуля (MeatCounterSettings.CarcassKinds)
+    public static readonly string[] Codes = { "bull", "cow", "calf", "yak", "horse", "ram", "goat", "chicken", Other };
 
     public static string CleanName(string? name)
     {
@@ -154,6 +155,22 @@ public static class CarcassCalc
     /// <summary>Сумма закупки туши: вес × цена за кг, до копеек (окнам считать деньги не положено — берут отсюда).</summary>
     public static decimal PurchaseTotal(decimal gross, decimal pricePerKg) => Math.Round(gross * pricePerKg, 2, MidpointRounding.AwayFromZero);
 
+    /// <summary>2026-12-22 (владелец: «должны быть оба способа»): знаков у цены за кг, посчитанной из суммы закупки (4 — чтобы вес × цена давали сумму до копейки).</summary>
+    public const int PriceFromTotalDecimals = 4;
+
+    /// <summary>2026-12-22: цена за кг из суммы закупки (сумма ÷ вес, 4 знака). null — вес или сумма не заданы (на ноль не делим).</summary>
+    public static decimal? PricePerKgFromTotal(decimal gross, decimal total) =>
+        gross > 0 && total > 0 ? Math.Round(total / gross, PriceFromTotalDecimals, MidpointRounding.AwayFromZero) : null;
+
+    /// <summary>2026-12-22 (окно «Новая туша»): пара «цена за кг / сумма закупки», где <paramref name="totalLeads"/> — ведущее поле сумма (иначе цена).
+    /// Ведомое значение пересчитывается из веса и ведущего; вес не задан (0, пусто) или ведущее пусто — ведомое null (поле пустое).</summary>
+    public static (decimal? Price, decimal? Total) PriceAndTotal(bool totalLeads, decimal? gross, decimal? price, decimal? total)
+    {
+        if (totalLeads)
+            return (gross is > 0 && total is > 0 ? PricePerKgFromTotal(gross.Value, total.Value) : null, total);
+        return (price, gross is > 0 && price is > 0 ? PurchaseTotal(gross.Value, price.Value) : null);
+    }
+
     /// <summary>Доля отходов от веса туши, % до 2 знаков (0 — вес туши не задан).</summary>
     public static decimal WastePercent(decimal gross, decimal waste) => gross > 0 ? Math.Round(waste / gross * 100m, 2, MidpointRounding.AwayFromZero) : 0m;
 
@@ -161,6 +178,19 @@ public static class CarcassCalc
     public static bool IsPlainCost(CarcassSplitResult r) => r.CostPerKg == Math.Round(r.PricePerKg, CarcassYield.PriceDecimals, MidpointRounding.AwayFromZero);
 
     private static bool TooPrecise(decimal value, int decimals) => Math.Round(value, decimals, MidpointRounding.AwayFromZero) != value;
+
+    // 2026-12-23 (check-money-in-views): окно «Новая туша» проверяло знаки и округляло предоплату само — правила перенесены сюда.
+    /// <summary>Вес туши — больше <see cref="WeightDecimals"/> знаков после запятой.</summary>
+    public static bool WeightTooPrecise(decimal weight) => TooPrecise(weight, WeightDecimals);
+
+    /// <summary>Сумма (сом) — больше 2 знаков после запятой.</summary>
+    public static bool MoneyTooPrecise(decimal amount) => TooPrecise(amount, 2);
+
+    /// <summary>Цена за кг — больше <see cref="PriceFromTotalDecimals"/> знаков после запятой.</summary>
+    public static bool PricePerKgTooPrecise(decimal price) => TooPrecise(price, PriceFromTotalDecimals);
+
+    /// <summary>Деньги до копеек «от нуля» (предоплата туши).</summary>
+    public static decimal Money(double amount) => Math.Round((decimal)amount, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>Единица — килограммы или граммы (весовой товар; вес штуки не нужен).</summary>
     public static bool IsWeightUnit(string? unit) => UnitCatalog.Normalize(unit) is "кг" or "г";

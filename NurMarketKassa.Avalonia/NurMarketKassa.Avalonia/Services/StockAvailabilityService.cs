@@ -21,9 +21,9 @@ public static class StockAvailabilityService
     /// LineQuantityInStockUnits) — иначе зарезервированное/находящееся в корзине количество
     /// считалось в штуках, а склад — в упаковках, что завышало "резерв" и могло ложно
     /// заблокировать добавление товара в чек.</summary>
+    // 2026-12-22 (аудит В-6): плитка по готовому индексу id (CatalogCacheService.FindProductById), а не проходом по 15 тыс. плиток на каждую строку чека.
     private static CatalogProductTileVm? ResolveTile(string productId) =>
-        CatalogCacheService.Products.FirstOrDefault(p =>
-            string.Equals(p.Id, productId, StringComparison.OrdinalIgnoreCase))
+        CatalogCacheService.FindProductById(productId)
         ?? LocalProductRepository.Instance.TryGetTileBySku(productId);
 
     public static double GetWarehouseQuantity(string productId)
@@ -44,13 +44,16 @@ public static class StockAvailabilityService
         // (LookupBatch) файл читается один раз; вне пакета — как раньше.
         var tile = LookupBatch.Memo("stock-tile|" + productId, () => ResolveTile(productId));
         double sum = 0;
-        foreach (var entry in LookupBatch.Memo("deferred-carts", DeferredCartsStore.LoadAll))
+        // 2026-12-22 (аудит В-5): строки отложенных чеков — из снимка в памяти (DeferredCartsStore.ReserveEntries): файл не читается и JSON не разбирается на каждый скан в UI-потоке.
+        foreach (var entry in DeferredCartsStore.ReserveEntries())
         {
             if (!string.IsNullOrEmpty(excludeDeferredEntryId) &&
                 string.Equals(entry.Id, excludeDeferredEntryId, StringComparison.Ordinal))
                 continue;
-
-            sum += SumProductQuantityInCartJson(entry.CartJson, productId, tile);
+            if (!entry.LinesByProduct.TryGetValue(productId, out var lines))
+                continue;
+            foreach (var line in lines)
+                sum += CartDisplayHelper.LineQuantityInStockUnits(line, tile);
         }
 
         return sum;
@@ -97,8 +100,12 @@ public static class StockAvailabilityService
             return true;
 
         var available = GetAvailableToAdd(productId, cart, excludeDeferredEntryId, additionalReserved);
-        return available + 1e-6 >= qtyToAdd;
+        return NegativeStockPolicy.HasStock(available, qtyToAdd, isService: false, PieceOptionOf(productId)); // 2026-12-22 (В-1): допуск полштуки у товара из пачки
     }
+
+    /// <summary>2026-12-22 (приёмка Fable В-1): упаковка товара «поштучно из упаковки» — для допуска хвоста округления сервера (<see cref="NegativeStockPolicy.Tolerance"/>).</summary>
+    private static ProductPackageOption? PieceOptionOf(string productId) =>
+        string.IsNullOrWhiteSpace(productId) ? null : LookupBatch.Memo("stock-tile|" + productId, () => ResolveTile(productId))?.PieceOption;
 
     /// <summary>2026-11-21: после добавления остаток товара реально уйдёт в минус (настройка не учитывается — это чистая проверка, для мягкой отметки кассиру).</summary>
     public static bool WouldGoNegative(
@@ -108,7 +115,7 @@ public static class StockAvailabilityService
         string? excludeDeferredEntryId = null,
         double additionalReserved = 0) =>
         !NegativeStockPolicy.HasStock(
-            GetAvailableToAdd(productId, cart, excludeDeferredEntryId, additionalReserved), qtyToAdd, IsService(productId));
+            GetAvailableToAdd(productId, cart, excludeDeferredEntryId, additionalReserved), qtyToAdd, IsService(productId), PieceOptionOf(productId)); // 2026-12-22 (В-1): хвост округления пачки — не минус
 
     public static StockLineStatus EvaluateCartLine(
         string productId,
@@ -120,7 +127,7 @@ public static class StockAvailabilityService
         var reserved = CalculateReservedQuantity(productId, excludeDeferredEntryId);
         var totalReserved = reserved + Math.Max(0, additionalReserved);
         var available = Math.Max(0, warehouse - totalReserved);
-        var insufficient = lineQty > available + 1e-6;
+        var insufficient = lineQty > available + NegativeStockPolicy.Tolerance(PieceOptionOf(productId)); // 2026-12-22 (В-1): тот же допуск полштуки, что при добавлении — иначе последняя штука пачки не оплачивается
 
         return new StockLineStatus
         {
@@ -157,15 +164,4 @@ public static class StockAvailabilityService
         return issues;
     }
 
-    private static double SumProductQuantityInCartJson(string cartJson, string productId, CatalogProductTileVm? tile)
-    {
-        try
-        {
-            return OpenReceiptSnapshot.SumProductQuantity(cartJson, productId, tile);
-        }
-        catch
-        {
-            return 0;
-        }
-    }
 }

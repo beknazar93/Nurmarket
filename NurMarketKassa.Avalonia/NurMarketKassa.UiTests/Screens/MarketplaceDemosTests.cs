@@ -296,7 +296,11 @@ public sealed class MarketplaceDemosTests : IDisposable
                 var all = UiDrive.AllText(window);
                 var text = MarketplaceModuleContent.TextOf(id);
                 if (text is not null)
-                    all.Should().Contain(text.What[..40], $"{id} {lang}: «Что делает» на странице");
+                    // 2026-12-20: «Что делает» теперь списком по предложениям (MarketplaceText) — сверяем начало первого предложения, а не 40 знаков подряд через границу пунктов.
+                {
+                    var firstSentence = MarketplaceText.SplitSentences(text.What)[0];
+                    all.Should().Contain(firstSentence[..Math.Min(40, firstSentence.Length)], $"{id} {lang}: «Что делает» на странице");
+                }
                 foreach (var gain in MarketplaceDemos.GainsOf(id))
                     all.Should().Contain(gain.Title, $"{id} {lang}: «Что получите» — «{gain.Title}»");
             }

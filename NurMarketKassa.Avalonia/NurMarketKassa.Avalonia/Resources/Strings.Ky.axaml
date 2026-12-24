@@ -106,6 +106,8 @@
   <x:String x:Key="csh.cart.weighTooltip">Товарды кайра тартуу</x:String>
   <x:String x:Key="csh.cart.decreaseTooltip">Азайтуу</x:String>
   <x:String x:Key="csh.cart.increaseTooltip">Көбөйтүү</x:String>
+  <!-- 2026-12-24 (аудит №8, п. 5): свёрнутая строка чека на 1024×600 — остальные действия после выбора строки. -->
+  <x:String x:Key="csh.cart.compactRowHint">Сапты басыңыз: «−», арзандатуу жана өчүрүү</x:String>
   <x:String x:Key="csh.cart.typeQuantityTooltip">Санын кол менен киргизүү</x:String>
   <x:String x:Key="csh.cart.removeTooltip">Чектен алып салуу</x:String>
   <x:String x:Key="csh.cart.barcodeWatermark">Товардын кодун же атын киргизиңиз…</x:String>
@@ -1272,7 +1274,7 @@
   <x:String x:Key="finance.allProductsTitle">Бардык товарлар</x:String>
   <x:String x:Key="finance.allProductsSubtitle">Кампадагы бардык товарлардын толук тизмеси жана ар биринин жалпы калдыктагы үлүшү.</x:String>
   <x:String x:Key="finance.allProductsSearchWatermark">Аталышы же артикулу боюнча издөө…</x:String>
-  <x:String x:Key="finance.allProductsPieNote">Диаграмма ар бир товардын кампадагы калдыктардын жалпы санындагы/салмагындагы үлүшүн көрсөтөт (топ-9 товар + "Башкалар"). Даана жана салмак менен эсептелген товарлар түз эле кошулат, ошондуктан үлүш болжолдуу.</x:String>
+  <x:String x:Key="finance.allProductsPieNote">Диаграмма ар бир товардын калдыктардын сатуу баасы боюнча наркындагы үлүшүн сом менен көрсөтөт (топ-9 товар + «Башкалар»). Даана жана килограмм аралаштырылбайт: жазууда — калдык өз бирдиги менен. Сатуу баасы жок товарлар үлүшкө кирбейт.</x:String>
   <x:String x:Key="product.articleLabel">Артикул</x:String>
   <x:String x:Key="finance.paymentMethodsTitle">Төлөм ыкмалары</x:String>
   <x:String x:Key="finance.paymentMethodsPieTitle">Төлөм ыкмалары (тегерек)</x:String>

@@ -558,7 +558,14 @@ public sealed partial class SyncService : IDisposable
             }
 
             // 2026-12-17: чеки, ждущие открытия смены (сервер ответил «смена закрыта»), на проход не берём и в журнал каждый проход не пишем (ShiftQueueGate).
-            var pending = SkipHeldByShiftGate(OfflinePendingSalesStore.LoadPendingForSync());
+            // 2026-12-22 (аудит №2, О-1): очередь не прочиталась (сбой базы) — чеки ждут следующего прохода, но возвраты, оплаты долга и закрытия смен ниже идут.
+            IReadOnlyList<OfflineSaleEntry> pending;
+            try { pending = SkipHeldByShiftGate(OfflinePendingSalesStore.LoadPendingForSync()); }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                PosLogger.Log($"OFFLINE: очередь чеков не прочитана ({ex.GetType().Name}: {ex.Message}) — чеки на этом проходе пропущены.", "ERROR");
+                pending = Array.Empty<OfflineSaleEntry>();
+            }
 
             // Без этой записи застрявшую очередь невозможно разобрать по журналу: у чека,
             // который ни разу не пытались отправить, LastError пуст, и в окне «Некорректные
@@ -652,6 +659,10 @@ public sealed partial class SyncService : IDisposable
     /// прежде чем чек уходит в «Требует проверки» (проход раз в 45 с — около 15 минут).</summary>
     private const int MaxUnknownStateDeferrals = 20;
 
+    /// <summary>2026-12-22 (аудит №2, О-1): неожиданные ошибки досылки по чеку (не сеть, не ответ сервера) — счёт до «Требует проверки».</summary>
+    private const int MaxUnexpectedReplayFailures = 5;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _unexpectedReplayFailures = new(StringComparer.Ordinal);
+
     private async Task SyncBatchAsync(IReadOnlyList<OfflineSaleEntry> pending, CancellationToken ct)
     {
         // 2026-12-10 (жалоба бэкенда: ~85 запросов «начать продажу»+«оплатить» в минуту с кодом 400, пока смена закрыта): чек, на который сервер ответил «смена не открыта/закрыта», ждёт —
@@ -677,7 +688,12 @@ public sealed partial class SyncService : IDisposable
             if (!IsOnline || ServerOutageMonitor.IsOutage)
                 break;
 
-            OfflinePendingSalesStore.MarkSyncing(entry.Id);
+            // 2026-12-22 (аудит №2, Б-1): запись перечитывается под замком — чек, очищенный без отправки или проведённый после снимка очереди, не уходит.
+            if (!OfflinePendingSalesStore.MarkSyncing(entry.Id))
+            {
+                PosLogger.Log($"OFFLINE replay: чек {entry.Id} больше не ждёт отправки (очищен или проведён) — пропускаю.", "OFFLINE");
+                continue;
+            }
             UpdateStatusText();
             RaiseStateChanged();
 
@@ -892,7 +908,7 @@ public sealed partial class SyncService : IDisposable
                         $"Needs review: the server did not accept the credit sale made without a connection (debt limit, client deleted or blocked, etc.). The receipt and goods are not lost — check the client and the debt, then return the receipt to the queue or process it manually. Server reply: {ex.Message}",
                         $"Kontrol gerekli: sunucu bağlantısız yapılan veresiye satışı kabul etmedi (borç limiti, müşteri silinmiş veya engellenmiş vb.). Fiş ve mal kaybolmadı — müşteriyi ve borcu kontrol edip fişi kuyruğa geri alın veya elle işleyin. Sunucu yanıtı: {ex.Message}",
                         $"Tekshirish kerak: server aloqasiz rasmiylashtirilgan «qarzga» sotuvni qabul qilmadi (qarz limiti, mijoz o'chirilgan yoki bloklangan va h. k.). Chek va tovar yo'qolmadi — mijoz va qarzni tekshirib, chekni navbatga qaytaring yoki qo'lda o'tkazing. Server javobi: {ex.Message}");
-                OfflinePendingSalesStore.MarkFailed(entry.Id, failText, retryable);
+                OfflinePendingSalesStore.MarkFailed(entry.Id, failText, retryable, errorCodes: ServerErrorCodes.AllCodes(ex)); // 2026-12-23 (аудит №6, Н-2): коды — для кнопки PIN в «Некорректных чеках»
                 PosLogger.Log(
                     $"OFFLINE replay: чек {entry.Id} — {(retryable ? "временная ошибка, повторим" : "отказ сервера")}: {ex.StatusCode} {ex.Message}",
                     retryable ? "OFFLINE" : "WARNING");
@@ -903,6 +919,23 @@ public sealed partial class SyncService : IDisposable
             {
                 OfflinePendingSalesStore.MarkFailed(entry.Id, ex.Message, retryable: false);
                 NotifyOwnerAboutRejected(entry, ex.Message);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                // 2026-12-22 (аудит №2, О-1): неожиданная ошибка по одному чеку не оставляет его в «Отправляется» и не останавливает проход.
+                // Чек ждёт следующего прохода (тот же ключ); после 5 таких сбоев подряд — «Требует проверки» (автоповтора нет, решает человек).
+                var count = _unexpectedReplayFailures.AddOrUpdate(entry.Id, 1, (_, n) => n + 1);
+                var review = count >= MaxUnexpectedReplayFailures;
+                if (review)
+                {
+                    _unexpectedReplayFailures.TryRemove(entry.Id, out _);
+                    OfflinePendingSalesStore.Update(entry.Id, e => e.ReviewNeeded = true);
+                }
+                OfflinePendingSalesStore.MarkFailed(entry.Id, ex.Message, retryable: !review);
+                PosLogger.Log($"OFFLINE replay: чек {entry.Id} — неожиданная ошибка ({ex.GetType().Name}: {ex.Message}), попытка {count}; "
+                    + (review ? "требует проверки." : "повторим на следующем проходе."), review ? "ERROR" : "WARNING");
+                if (review)
+                    NotifyOwnerAboutRejected(entry, ex.Message);
             }
 
             UpdateStatusText();
@@ -1053,7 +1086,17 @@ public sealed partial class SyncService : IDisposable
 
         // 2026-09-28, BE-11: свежий чек очереди — одним запросом с Idempotency-Key = id записи
         // (SyncService.QuickReplay.cs). Повторная досылка тем же ключом дубля не создаёт.
-        var quick = await TryQuickReplayAsync(entry, ct).ConfigureAwait(false);
+        (bool Handled, string? SaleId) quick;
+        try
+        {
+            quick = await TryQuickReplayAsync(entry, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            // 2026-12-23 (аудит №7, Д-2): токен PIN «в минус» этого чека — только на одну попытку досылки (токен не одноразовый, 5 мин).
+            if (entry.AllowNegativeStock)
+                OwnerPinConfirm.ClearForKey(entry.Id);
+        }
         if (quick.Handled)
             return quick.SaleId;
 
@@ -1332,14 +1375,11 @@ public sealed partial class SyncService : IDisposable
         using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(entry.CartJson) ? "{}" : entry.CartJson);
         var root = doc.RootElement;
 
-        foreach (var item in CartDisplayHelper.EnumerateItems(root))
+        // 2026-11-01 (расследование «остаток не меняется»): штучная продажа из упаковки — в единицах остатка (qty / штук в упаковке), как при списании.
+        // 2026-12-22 (проверка Fable Н-1): по товару, как при списании (SoldStockByProduct: одинаковые строки вместе, до 3 знаков ROUND_HALF_UP, сумма по товару) —
+        // иначе у товара из двух строк проданное одной строки не совпадало со списанием и «устаревший» ответ сервера не узнавался.
+        foreach (var (productId, soldQty) in StockSyncService.SoldStockByProduct(root))
         {
-            var productId = CartDisplayHelper.TryProductId(item);
-            if (string.IsNullOrEmpty(productId))
-                continue;
-            // 2026-11-01 (расследование «остаток не меняется»): штучная продажа из упаковки — в единицах остатка (qty / штук в упаковке), как при списании.
-            var tile = CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, productId, StringComparison.OrdinalIgnoreCase));
-            var soldQty = CartDisplayHelper.LineQuantityInStockUnits(item, tile);
             if (soldQty <= 0)
                 continue;
 

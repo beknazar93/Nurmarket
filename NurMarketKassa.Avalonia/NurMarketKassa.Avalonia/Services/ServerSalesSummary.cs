@@ -75,7 +75,8 @@ public sealed class ServerSalesSummary
             {
                 foreach (var doc in docs.EnumerateArray())
                 {
-                    if (doc.TryGetProperty("name", out var name) && name.GetString() == SaleReturnDocument
+                    // 2026-12-24 (аудит владельца №9, п. 7): по коду документа, название — запасной путь (общее правило OwnerReportRules)
+                    if (NurMarketKassa.Services.OwnerReportRules.IsSaleReturnDocument(doc)
                         && doc.TryGetProperty("sum", out var sum))
                         returns = Parse(sum);
                 }
@@ -161,7 +162,7 @@ public sealed class ServerSalesSummary
         decimal cash = 0m, mixed = 0m, debt = 0m, cashless = 0m;
         foreach (var (method, total) in PaymentTotals)
         {
-            if (method == "cash" || method.Contains("нал", StringComparison.Ordinal))
+            if (NurMarketKassa.Core.Application.PaymentMethodCode.IsCash(method)) // 2026-12-22: по коду способа, «безнал» — не наличные
                 cash += total;
             else if (method is "mixed" or "split")
                 mixed += total;

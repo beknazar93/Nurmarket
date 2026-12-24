@@ -126,7 +126,7 @@ public sealed class SaleListFilter
             "debt" or "credit" => PaymentKind.Debt,
             "mixed" or "split" => PaymentKind.Mixed,
             _ when key.Contains("qr", StringComparison.Ordinal) => PaymentKind.Qr,
-            _ when key.Contains("нал", StringComparison.Ordinal) => PaymentKind.Cash,
+            _ when PaymentMethodCode.IsCash(key) => PaymentKind.Cash, // 2026-12-22: по коду способа
             _ => PaymentKind.All, // неизвестный способ — ни под один фильтр способа не попадает
         };
     }

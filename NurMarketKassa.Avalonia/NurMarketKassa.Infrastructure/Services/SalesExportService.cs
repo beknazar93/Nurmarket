@@ -139,7 +139,7 @@ public static class SalesExportService
             "mixed" => Tr.T("Смешанный", "Аралаш", "Mixed", "Karışık", "Aralash"),
             "debt" => Tr.T("Долг", "Карыз", "Debt", "Borç", "Qarz"),
             "offset" => Tr.T("Зачёт (обмен, предоплата)", "Эсепке алуу (алмаштыруу, алдын ала төлөм)", "Offset (exchange, prepayment)", "Mahsup (değişim, ön ödeme)", "Hisobga olish (almashtirish, oldindan to'lov)"),
-            _ when key.Contains("нал") => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
+            _ when NurMarketKassa.Core.Application.PaymentMethodCode.IsCash(key) => Tr.T("Наличные", "Накталай", "Cash", "Nakit", "Naqd"),
             _ => char.ToUpperInvariant(method!.Trim()[0]) + method.Trim()[1..],
         };
     }

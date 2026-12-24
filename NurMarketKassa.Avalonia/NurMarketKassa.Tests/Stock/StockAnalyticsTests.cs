@@ -203,8 +203,10 @@ public sealed class StockAnalyticsTests : IDisposable
         };
 
         var units = products.Sum(p => p.Quantity);
-        var purchaseValue = products.Sum(p => p.Quantity * p.PurchasePrice);
-        var saleValue = products.Sum(p => p.Quantity * LocalCartService.ParsePrice(p.PriceLine));
+        // 2026-12-21: стоимость — только остатки больше нуля (минус не вычитается), как в «Склад → Товары» (RefreshWarehouseTotals) после правки.
+        // 2026-12-22: деньги аналитики — decimal; ожидание считаем так же, в decimal
+        var purchaseValue = products.Where(p => p.Quantity > 0).Sum(p => (decimal)p.Quantity * (decimal)p.PurchasePrice);
+        var saleValue = products.Where(p => p.Quantity > 0).Sum(p => (decimal)p.Quantity * (decimal)LocalCartService.ParsePrice(p.PriceLine));
         var low = products.Count(p => p.IsRunningLow);
         var outOfStock = products.Count(p => p.Quantity <= 0);
 
@@ -216,9 +218,85 @@ public sealed class StockAnalyticsTests : IDisposable
         r.Low.Should().Be(low);
         r.OutOfStock.Should().Be(outOfStock);
         r.Categories.Sum(c => c.Units).Should().BeApproximately(units, 1e-9);
-        r.Categories.Sum(c => c.SaleValue).Should().BeApproximately(saleValue, 1e-9);
+        r.Categories.Sum(c => c.SaleValue).Should().Be(saleValue, "в decimal сумма категорий равна итогу без погрешности");
         r.Categories.Sum(c => c.Low).Should().Be(low);
         r.Categories.Sum(c => c.OutOfStock).Should().Be(outOfStock);
+    }
+
+    // ---- 2026-12-21: «Стоимость остатков» — правила как в мобилке (решение 21.12)
+
+    [Fact]
+    public void StockValue_NegativeAndZeroStock_NotInSums_NegativeCounted()
+    {
+        var r = StockAnalytics.Build(
+        [
+            P("a", "Рис", 100, 10, buy: 60),
+            P("minus", "Минус", 100, -4, buy: 60),   // не вычитается
+            P("zero", "Ноль", 100, 0, buy: 60),
+        ], showPurchase: true);
+
+        r.SaleValue.Should().Be(1000);
+        r.PurchaseValue.Should().Be(600);
+        r.Markup.Should().Be(400);
+        r.Negative.Should().Be(1);
+        r.Categories.Single().SaleValue.Should().Be(1000);
+        r.Categories.Single().PurchaseValue.Should().Be(600);
+        r.Categories.Single().Profit.Should().Be(400);
+    }
+
+    [Fact]
+    public void StockValue_NoPurchasePrice_LeftOutOfCostAndProfit_ButInSaleValue()
+    {
+        var r = StockAnalytics.Build(
+        [
+            P("a", "Рис", 100, 10, buy: 60),   // продажа 1000, закупка 600, прибыль 400
+            P("b", "Без закупки", 50, 4, buy: 0), // продажа 200, закупки нет — в закупку и прибыль не входит
+        ], showPurchase: true);
+
+        r.SaleValue.Should().Be(1200);
+        r.PurchaseValue.Should().Be(600);
+        r.Markup.Should().Be(400, "прибыль только по товарам с закупкой");
+        r.MarkupPercent.Should().BeApproximately(66.6667, 0.001);
+        r.NoPurchase.Should().Be(1);
+        r.TopByValue.Single(x => x.Id == "b").Profit.Should().BeNull();
+    }
+
+    [Fact]
+    public void StockValue_PackProduct_PacksTimesPackPrice()
+    {
+        // «Поштучно из упаковки»: Quantity — упаковки (5,75 уп.), цена карточки — цена упаковки.
+        var pack = P("pk", "Вода 12 шт", 600, 5.75, buy: 400);
+        pack.PieceOption = new ProductPackageOption { QuantityInPackage = 12 };
+
+        var r = StockAnalytics.Build([pack], showPurchase: true);
+        r.SaleValue.Should().Be(5.75m * 600);
+        r.PurchaseValue.Should().Be(5.75m * 400);
+        r.Markup.Should().Be(5.75m * 200);
+    }
+
+    [Fact]
+    public void StockValue_NoPurchaseRight_PurchaseAndProfitHidden_NoPurchaseNotCounted()
+    {
+        var r = StockAnalytics.Build([P("a", "Рис", 100, 10, buy: 60), P("b", "Без закупки", 50, 4, buy: 0)], showPurchase: false);
+
+        r.PurchaseValue.Should().BeNull();
+        r.Markup.Should().BeNull();
+        r.MarkupPercent.Should().BeNull();
+        r.NoPurchase.Should().Be(0, "без права закупку не показываем и не считаем");
+        r.SaleValue.Should().Be(1200);
+        r.Categories.Single().Profit.Should().BeNull();
+    }
+
+    [Fact]
+    public void StockValue_Service_NotCounted()
+    {
+        var srv = P("srv", "Доставка", 100, 5, buy: 10);
+        srv.Kind = "service";
+        var r = StockAnalytics.Build([srv, P("a", "Рис", 100, 1, buy: 60)], showPurchase: true);
+
+        r.SaleValue.Should().Be(100);
+        r.PurchaseValue.Should().Be(60);
+        r.NoPurchase.Should().Be(0);
     }
 
     [Fact]

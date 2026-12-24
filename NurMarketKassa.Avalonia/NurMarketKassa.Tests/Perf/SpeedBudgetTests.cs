@@ -53,9 +53,11 @@ public sealed class SpeedBudgetTests
 
     /// <summary>Поиск по каталогу 15 000 товаров (то, что кассир видит после набора букв: отбор + порядок). Базовая цифра (13.11.2026, этот ПК): см. speed-budget.txt.</summary>
     [Theory]
-    [InlineData("спагетти", "поиск по слову (совпадает почти везде)", 2000)]
-    [InlineData("партия 07777", "поиск по номеру (одно совпадение)", 2000)]
-    [InlineData("zzqqxx", "ничего не найдено (запасной поиск по раскладке/транслиту — самый долгий путь)", 4000)]
+    // 2026-12-23 (аудит №3 кассы, О-4): пределы были 2000/4000 мс при фактических 12–90 мс — замедление в 20 раз тесты не ловили. Теперь ≈ 3× худшего замера
+    // этого ПК за декабрь (speed-budget.txt: слово 80–89, номер 13–19, «ничего» 20–23 мс); медленный ПК — NURMARKET_SPEED_FACTOR.
+    [InlineData("спагетти", "поиск по слову (совпадает почти везде)", 250)]
+    [InlineData("партия 07777", "поиск по номеру (одно совпадение)", 150)]
+    [InlineData("zzqqxx", "ничего не найдено (запасной поиск по раскладке/транслиту — самый долгий путь)", 150)]
     public void CatalogSearch_On15kProducts_StaysWithinBudget(string query, string what, int limitMs)
     {
         var all = LongNamedCatalog(CatalogSize);
@@ -89,7 +91,7 @@ public sealed class SpeedBudgetTests
         }
         times.Sort();
         cart.LineCount.Should().Be(46);
-        SpeedProbe.Check("Скан → строка в чеке (чек 30 строк, добавление товара в корзину)", times[times.Count / 2], 300);
+        SpeedProbe.Check("Скан → строка в чеке (чек 30 строк, добавление товара в корзину)", times[times.Count / 2], 50); // 2026-12-23 (О-4): было 300 при замерах ≤ 1 мс
     }
 
     /// <summary>Тот же товар сканируют ещё раз (количество +1 в существующей строке): самый частый скан у кассира.</summary>
@@ -103,7 +105,7 @@ public sealed class SpeedBudgetTests
             cart.AddItem(p, 1);
         cart.AddItem(products[10], 1); // прогрев
         var median = SpeedProbe.MedianMs(15, () => cart.AddItem(products[10], 1));
-        SpeedProbe.Check("Повторный скан того же товара (чек 30 строк)", median, 300);
+        SpeedProbe.Check("Повторный скан того же товара (чек 30 строк)", median, 50); // 2026-12-23 (О-4): было 300 при замерах ≤ 1 мс
     }
 
     /// <summary>2026-11-21 («зависание при переключении вкладок»): переключение вкладки каталога («Все товары» → «Весовые» → ...) и смена страницы на 15 000 товаров — то, что
@@ -121,7 +123,7 @@ public sealed class SpeedBudgetTests
         object Run() => compute.Invoke(vm, [all, ""])!;
         Run(); // прогрев
         var computeMedian = SpeedProbe.MedianMs(5, () => Run());
-        SpeedProbe.Check("Отбор и порядок каталога 15 тыс. (вкладка «Все товары», без поиска) — работа фона", computeMedian, 2000);
+        SpeedProbe.Check("Отбор и порядок каталога 15 тыс. (вкладка «Все товары», без поиска) — работа фона", computeMedian, 250); // 2026-12-23 (О-4): было 2000 при замерах 40–51 мс
 
         // Поток интерфейса: вкладка и страница. InlineDispatcher выполняет Post сразу, поэтому ждём завершения фонового отбора по появлению плиток.
         typeof(CatalogPanelViewModel).GetField("_allProducts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(vm, all);
@@ -132,7 +134,7 @@ public sealed class SpeedBudgetTests
         var tabSw = Stopwatch.StartNew();
         vm.SelectedTabIndex = 2; // «Штучные»: отбор уходит в фон
         tabSw.Stop();
-        SpeedProbe.Check("Переключение вкладки каталога на 15 тыс.: время на потоке интерфейса", tabSw.Elapsed.TotalMilliseconds, 100);
+        SpeedProbe.Check("Переключение вкладки каталога на 15 тыс.: время на потоке интерфейса", tabSw.Elapsed.TotalMilliseconds, 50); // 2026-12-23 (О-4): было 100 при замерах ≤ 6 мс
 
         await Task.Delay(1500); // фон досчитал и опубликовал
         vm.TotalPages.Should().BeGreaterThan(1, "каталог из 15 000 товаров не помещается на одну страницу");
@@ -140,7 +142,7 @@ public sealed class SpeedBudgetTests
         vm.GoToPageCommand.Execute(2);
         pageSw.Stop();
         vm.CurrentPage.Should().Be(2);
-        SpeedProbe.Check("Смена страницы каталога на 15 тыс.: время на потоке интерфейса", pageSw.Elapsed.TotalMilliseconds, 100);
+        SpeedProbe.Check("Смена страницы каталога на 15 тыс.: время на потоке интерфейса", pageSw.Elapsed.TotalMilliseconds, 50); // 2026-12-23 (О-4): было 100 при замерах ≤ 1 мс
     }
 
     /// <summary>2026-11-21 (жалоба владельца «зависание при переключении вкладок в кассе»): переключение вкладок чеков на уровне корзины — 4 открытых чека по 40 строк,
@@ -174,11 +176,11 @@ public sealed class SpeedBudgetTests
 
             Next(); // прогрев
             var median = SpeedProbe.MedianMs(12, Next);
-            SpeedProbe.Check("Переключение вкладки чека (4 чека по 40 строк, каталог 15 тыс.)", median, 300);
+            SpeedProbe.Check("Переключение вкладки чека (4 чека по 40 строк, каталог 15 тыс.)", median, 50); // 2026-12-23 (О-4): было 300 при замерах ≤ 4 мс
 
             var add = 0;
             var addMedian = SpeedProbe.MedianMs(15, () => h.AddProduct("spd" + (200 + add++), "Товар в чек " + add, 25));
-            SpeedProbe.Check("Добавление товара в чек при 4 открытых чеках (с перестройкой вкладок)", addMedian, 300);
+            SpeedProbe.Check("Добавление товара в чек при 4 открытых чеках (с перестройкой вкладок)", addMedian, 50); // 2026-12-23 (О-4): было 300 при замерах ≤ 5 мс
         }
         finally
         {
@@ -197,10 +199,10 @@ public sealed class SpeedBudgetTests
             repo.SyncReplaceAllWithDiff(LongNamedCatalog(CatalogSize));
             repo.TryGetTileByBarcode("46" + 7777.ToString("D11")).Should().NotBeNull();
             var byBarcode = SpeedProbe.MedianMs(15, () => repo.TryGetTileByBarcode("46" + 7777.ToString("D11")));
-            SpeedProbe.Check("Поиск товара по штрихкоду в базе (15 тыс.)", byBarcode, 100);
+            SpeedProbe.Check("Поиск товара по штрихкоду в базе (15 тыс.)", byBarcode, 25); // 2026-12-23 (О-4): было 100 при замерах < 0,1 мс
             repo.SearchFullCatalogText("партия 07777");
             var byText = SpeedProbe.MedianMs(5, () => repo.SearchFullCatalogText("партия 07777"));
-            SpeedProbe.Check("Полнотекстовый поиск в базе (15 тыс.)", byText, 2000);
+            SpeedProbe.Check("Полнотекстовый поиск в базе (15 тыс.)", byText, 50); // 2026-12-23 (О-4): было 2000 при замерах ≤ 3 мс
         }
         finally
         {

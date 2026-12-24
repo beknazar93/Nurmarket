@@ -161,8 +161,11 @@ public sealed class DebtRepaidCaptionUiTests : IDisposable
         {
             ServiceFormsFitUiTests.ShowLikeInApp(window, new UiSize(1366, 768));
             await UntilAsync(() => !IsLoading(window), "первая загрузка окна закончилась");
-            window.GetType().GetMethod("LoadFromLocalHistory", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .Invoke(window, [DateTime.Today, DateTime.Today, CancellationToken.None]);
+            // 2026-12-23: у «Финансов» чтение истории ушло в фон (аудит №7, п. 10) — метод стал LoadFromLocalHistoryAsync, ждём его задачу
+            var load = window.GetType().GetMethod("LoadFromLocalHistory", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?? window.GetType().GetMethod("LoadFromLocalHistoryAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            if (load.Invoke(window, [DateTime.Today, DateTime.Today, CancellationToken.None]) is Task pending)
+                await pending;
             UiShot.Settle(4);
             window.FindControl<TextBlock>(revenueName)!.Text.Should().Be("Выручка (с долгом)");
             window.FindControl<TextBlock>(receiptsName)!.Text.Should().Be("Чеки (с долгом)");

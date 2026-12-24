@@ -45,6 +45,16 @@ public interface ICatalogFeedApi
     /// <summary>2026-11-07 (живой тест, Б-П2): последние <paramref name="limit"/> изменённых товаров полными карточками (GET products/list/?ordering=-updated_at&amp;page_size=…) — страховочная сверка,
     /// если лента пропустила изменение. null — сервер так не умеет (сортировка не работает / адрес не отвечает); заглушки без этого метода — тоже null.</summary>
     Task<List<JsonElement>?> ProductsRecentAsync(int limit, CancellationToken ct = default) => Task.FromResult<List<JsonElement>?>(null);
+
+    /// <summary>2026-12-24 (ответ бэкенда к №19, признак product_changes_codes): GET products/changes/?extra=codes — те же строки ленты плюс коды (barcode, article, code, plu,
+    /// alternate_barcodes, packages, unit, is_weight, kind, category_id, brand_id). ETag этого варианта свой — здесь не используется (набор кодов листается без If-None-Match).
+    /// Без признака — Unsupported (параметр не шлётся: старый сервер молча вернёт обычную ленту); заглушки без этого метода — тоже Unsupported.</summary>
+    Task<CatalogFeedPage> ProductsChangesWithCodesAsync(string? since, int limit, CancellationToken ct = default) =>
+        Task.FromResult(new CatalogFeedPage { Status = CatalogFeedStatus.Unsupported, Note = "нет метода" });
+
+    /// <summary>2026-12-24 (ответ бэкенда к №19, признак products_list_ids): полные карточки только этих товаров (GET products/list/?ids=…, до 100 за запрос).
+    /// Удалённые, архивные и чужие товары просто не приходят — сверять список сам вызывающий. null — признака нет, id не UUID или запрос не удался (тогда — по одной, как раньше).</summary>
+    Task<List<JsonElement>?> ProductsByIdsAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => Task.FromResult<List<JsonElement>?>(null);
 }
 
 public sealed partial class CatalogApiService : ICatalogFeedApi
@@ -75,6 +85,77 @@ public sealed partial class CatalogApiService : ICatalogFeedApi
             return new CatalogFeedPage { Status = CatalogFeedStatus.NotModified, ETag = newEtag, NextCursor = since };
 
         return ParseFeed(body, newEtag);
+    }
+
+    /// <inheritdoc />
+    public async Task<CatalogFeedPage> ProductsChangesWithCodesAsync(string? since, int limit, CancellationToken ct = default)
+    {
+        if (!ServerCapabilities.Has(ServerCapabilities.ProductChangesCodes))
+            return new CatalogFeedPage { Status = CatalogFeedStatus.Unsupported, Note = "нет признака product_changes_codes" };
+        var qs = new Dictionary<string, string>
+        {
+            ["extra"] = "codes",
+            ["limit"] = Math.Clamp(limit, 1, 500).ToString(CultureInfo.InvariantCulture),
+        };
+        if (!string.IsNullOrWhiteSpace(since))
+            qs["since"] = since;
+        JsonElement body;
+        string? newEtag;
+        try
+        {
+            // ETag варианта с кодами — отдельный от обычной ленты: If-None-Match обычной ленты сюда не передаём (etag = null).
+            (body, _, newEtag) = await _client
+                .GetConditionalAsync("api/main/products/changes/", qs, null, ct, TimeSpan.FromSeconds(30))
+                .ConfigureAwait(false);
+        }
+        catch (ApiException ex) when (ex.StatusCode is 400 or 404 or 405 or 501)
+        {
+            return new CatalogFeedPage { Status = CatalogFeedStatus.Unsupported, Note = $"HTTP {ex.StatusCode}" };
+        }
+        return ParseFeed(body, newEtag);
+    }
+
+    /// <summary>2026-12-24: сколько id в одном запросе products/list/?ids= (сервер: до 100, больше — 400).</summary>
+    public const int ProductsByIdsMax = 100;
+
+    /// <inheritdoc />
+    public async Task<List<JsonElement>?> ProductsByIdsAsync(IReadOnlyList<string> ids, CancellationToken ct = default)
+    {
+        if (!ServerCapabilities.Has(ServerCapabilities.ProductsListIds))
+            return null; // без признака параметр НЕ шлём: старый сервер молча отдал бы весь каталог
+        var clean = ids.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (clean.Count == 0)
+            return new List<JsonElement>();
+        if (clean.Any(id => !Guid.TryParse(id, out _)))
+            return null; // не UUID — сервер ответит 400 на весь запрос
+        var result = new List<JsonElement>();
+        foreach (var chunk in clean.Chunk(ProductsByIdsMax))
+        {
+            var qs = new Dictionary<string, string>
+            {
+                ["ids"] = string.Join(",", chunk),
+                ["page_size"] = ProductsByIdsMax.ToString(CultureInfo.InvariantCulture), // меньше 100 не ставить (ответ бэкенда)
+            };
+            JsonElement data;
+            try
+            {
+                data = await _client.RequestAsync(HttpMethod.Get, "api/main/products/list/", null, qs, ct, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+            }
+            catch (ApiException ex)
+            {
+                PosLogger.Log($"CATALOG: карточки пачкой (products/list/?ids=) не прочитаны: HTTP {ex.StatusCode} — по одной.", "CATALOG");
+                return null;
+            }
+            var wanted = new HashSet<string>(chunk, StringComparer.OrdinalIgnoreCase);
+            foreach (var row in NurMarketApiClient.UnwrapList(data))
+            {
+                // Сверяем сами: в ответ попадают только запрошенные товары (страховка от сервера, пропустившего параметр).
+                if (row.ValueKind == JsonValueKind.Object && row.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
+                    && wanted.Contains(idEl.GetString() ?? ""))
+                    result.Add(row.Clone());
+            }
+        }
+        return result;
     }
 
     private static int _recentUnsupported;

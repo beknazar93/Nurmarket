@@ -89,18 +89,24 @@ public static class PosQuoteService
     {
         TryDec(payload, "server_total", out var server);
         TryDec(payload, "expected_total", out var expected);
-        var names = new List<string>();
-        if (!string.IsNullOrWhiteSpace(cartJson))
+        var nameByServerLine = new Dictionary<int, string>();
+        var hasLines = payload.TryGetProperty("lines", out var lines) && lines.ValueKind == JsonValueKind.Array;
+        if (hasLines && !string.IsNullOrWhiteSpace(cartJson))
         {
+            // 2026-12-21 (ответ Умара 21.12): index строки 409 — номер строки тела pos/checkout/ (одинаковые строки там склеены), а в чеке бывают пачка и штуки одного товара —
+            // название берём сопоставлением строк (ServerLineMatcher: товар + упаковка + цена + количество), а не по номеру в чеке. Номеру не верим вовсе: «Расход» в тело не идёт,
+            // номера тела сдвинуты и без склейки (проверка Fable И-1).
             using var doc = JsonDocument.Parse(cartJson);
-            names = CartDisplayHelper.EnumerateItems(doc.RootElement).Select(CartDisplayHelper.ItemName).ToList();
+            var cartLines = CartDisplayHelper.EnumerateItems(doc.RootElement).ToList();
+            var requests = cartLines.Select(ServerLineMatcher.FromCartLine).ToList();
+            foreach (var m in ServerLineMatcher.Map(requests, lines, trustIndex: false, indexFallback: true)) // 2026-12-22 (Fable В-1): строка без товара — по номеру, если это безопасно
+                nameByServerLine[m.ServerPosition] = CartDisplayHelper.ItemName(cartLines[m.Lines[0]]);
         }
         var rows = new List<string>();
-        if (payload.TryGetProperty("lines", out var lines) && lines.ValueKind == JsonValueKind.Array)
-            foreach (var l in lines.EnumerateArray().Take(5))
+        if (hasLines)
+            foreach (var (l, pos) in lines.EnumerateArray().Take(5).Select((e, k) => (e, k)))
             {
-                var idx = l.TryGetProperty("index", out var i) && i.TryGetInt32(out var n) ? n : -1;
-                var name = l.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() : idx >= 0 && idx < names.Count ? names[idx] : null;
+                var name = l.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() : nameByServerLine.TryGetValue(pos, out var mine) ? mine : null;
                 TryDec(l, "amount", out var amount);
                 if (amount == 0)
                     TryDec(l, "line_total", out amount);

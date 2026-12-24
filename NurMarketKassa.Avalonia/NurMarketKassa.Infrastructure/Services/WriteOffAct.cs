@@ -14,7 +14,7 @@ public static class WriteOffAct
 {
     public const int MaxLines = 100;
     public const int MaxComment = 100;
-    private const long PendingLifetimeMs = 600_000;
+    private const long PendingLifetimeMs = PendingStockActsStore.LifeMs; // 2026-12-23 (п. 9): было 10 минут в памяти — теперь сутки и на диске
 
     public sealed record Item(string ProductId, double Quantity);
 
@@ -25,7 +25,61 @@ public static class WriteOffAct
 
     private sealed record Pending(string SessionId, long Tick, string Signature, IReadOnlyList<Written> Lines, string HistoryReason, string? Actor);
 
-    private static Pending? _pending;
+    // 2026-12-23 (аудит №3 кассы, п. 9, Б-4): незавершённый акт списания — и на диске (PendingStockActsStore): «Провести» без ответа + перезапуск кассы больше не
+    // приводит к повторному списанию от уже уменьшенного остатка — после перезапуска касса сначала спросит сервер о прошлом документе.
+    private static Pending? _pendingMem;
+    private static bool _pendingLoaded;
+
+    private static Pending? _pending
+    {
+        get
+        {
+            if (!_pendingLoaded)
+            {
+                _pendingLoaded = true;
+                _pendingMem ??= FromDisk(PendingStockActsStore.LoadWriteOff());
+            }
+            return _pendingMem;
+        }
+        set
+        {
+            _pendingMem = value;
+            _pendingLoaded = true;
+            PendingStockActsStore.SaveWriteOff(value is null ? null : new PendingStockActsStore.WriteOffDto
+            {
+                SessionId = value.SessionId,
+                AtUtc = DateTime.UtcNow - TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64 - value.Tick)),
+                Signature = value.Signature,
+                HistoryReason = value.HistoryReason,
+                Actor = value.Actor,
+                Lines = value.Lines.Select(l => new PendingStockActsStore.WriteOffLineDto
+                    { ProductId = l.Product.Id, Before = l.Before, Target = l.Target, Quantity = l.Quantity, UnitCost = l.UnitCost }).ToList(),
+            });
+        }
+    }
+
+    private static Pending? FromDisk(PendingStockActsStore.WriteOffDto? d)
+    {
+        if (d is null)
+            return null;
+        var lines = new List<Written>();
+        foreach (var l in d.Lines)
+        {
+            if (ProductActions.Find(l.ProductId) is { } product && string.Equals(product.Id, l.ProductId, StringComparison.OrdinalIgnoreCase))
+                lines.Add(new Written(product, l.Before, l.Target, l.Quantity, l.UnitCost));
+            else
+                PosLogger.Log($"Акт списания с диска: товар {l.ProductId} не найден в каталоге — строка не восстановлена.", "WARNING");
+        }
+        PosLogger.Log($"Акт списания: найден документ {d.SessionId} без ответа сервера (до перезапуска) — повтор сначала проверит его.", "WARNING");
+        return new Pending(d.SessionId, Environment.TickCount64 - (long)Math.Max(0, (DateTime.UtcNow - d.AtUtc).TotalMilliseconds), d.Signature, lines, d.HistoryReason, d.Actor);
+    }
+
+    /// <summary>2026-12-23: только для тестов — имитация перезапуска кассы (память очищена, запись на диске остаётся).</summary>
+    internal static void SimulateRestartForTests()
+    {
+        _pendingMem = null;
+        _pendingLoaded = false;
+    }
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     /// <summary>Строка проведённого списания из серверного документа (любой кассы компании).</summary>
@@ -155,7 +209,7 @@ public static class WriteOffAct
                 var current = stocks[i];
                 var target = Math.Round(current - quantity, 3);
                 if (target >= 0 && InventoryApiService.RoundingNote(target) is not null)
-                    target = InventoryApiService.RoundForServer(target); // сервер хранит остаток с 2 знаками (как у одиночного списания)
+                    target = InventoryApiService.RoundForServer(target); // 2026-12-23: 3 знака, как остаток на сервере (InventoryApiService.Decimals)
                 if (target < 0)
                     problems.Add(Tr.T($"«{product.Title}»: списать {ProductActions.Qty(quantity)} нельзя, остаток {ProductActions.Qty(current)}.",
                         $"«{product.Title}»: {ProductActions.Qty(quantity)} чыгарууга болбойт, калдык {ProductActions.Qty(current)}.",

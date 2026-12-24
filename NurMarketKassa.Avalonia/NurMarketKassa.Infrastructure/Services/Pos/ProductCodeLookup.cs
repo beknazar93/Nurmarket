@@ -356,11 +356,7 @@ public static class ProductCodeLookup
         }
 
         repo.UpsertFromTiles([tile]);
-        var index = CatalogCacheService.Products.FindIndex(p => p.Id == tile.Id);
-        if (index >= 0)
-            CatalogCacheService.Products[index] = tile;
-        else
-            CatalogCacheService.Products.Add(tile);
+        CatalogCacheService.UpsertProduct(tile); // 2026-12-22 (аудит Д-3): под замком поиска по id
         CatalogCacheService.NotifyCatalogChanged();
         if (local is null && card is null)
             NewProductCardBackfill.Enqueue([tile.Id]); // полную карточку нового товара дочитаем фоном (единица, вид, фасовка, PLU)

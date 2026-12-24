@@ -81,6 +81,29 @@ public sealed class OpenReceiptSnapshot
         }
     }
 
+    /// <summary>2026-12-22 (аудит В-6): количество всех товаров чека одним разбором JSON (id товара → сумма в единицах остатка; штуки из пачки — доля пачки по плитке
+    /// каталога или pack_units строки). Для кэша «сколько в других открытых чеках» — раньше JSON каждого чека разбирался на каждую строку.</summary>
+    public static Dictionary<string, double> QuantitiesByProduct(string? cartJson)
+    {
+        var map = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(cartJson) ? "{}" : cartJson);
+            foreach (var item in CartDisplayHelper.EnumerateItems(doc.RootElement))
+            {
+                if (CartDisplayHelper.TryProductId(item) is not { Length: > 0 } productId)
+                    continue;
+                var qty = CartDisplayHelper.LineQuantityInStockUnits(item, CatalogCacheService.FindProductById(productId));
+                map[productId] = (map.TryGetValue(productId, out var before) ? before : 0) + qty;
+            }
+        }
+        catch
+        {
+            map.Clear();
+        }
+        return map;
+    }
+
     /// <summary>Хэш состава позиций для диагностики (не для криптографии).</summary>
     public static int ComputeItemsSignatureHash(string? cartJson)
     {

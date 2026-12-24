@@ -26,6 +26,8 @@ namespace NurMarketKassa.AvaloniaHost.Views;
 // 2026-11-06: В15г — часть класса WarehouseWindow (Lifecycle): перенесено из WarehouseWindow.axaml.cs без изменений логики.
 public partial class WarehouseWindow
 {
+    private bool _loadedSubscribed;
+
     private async void Window_Loaded(object? sender, RoutedEventArgs e)
     {
         // AnalyticsOnly просят и уже существующий ярлык из "Финансов" (FinanceWindow.
@@ -47,11 +49,17 @@ public partial class WarehouseWindow
             ScanHintBorder.IsVisible = false;
         }
 
-        _barcodeInputService.BarcodeScanned += OnBarcodeScanned;
-        // 2026-11-05 (аудит №3, Д-6): акт списания, оформленный из другого окна (удаление товара, «± Остаток»), сразу виден на вкладке «Списание».
-        Action onWriteOffAppended = () => Dispatcher.UIThread.Post(() => _viewModel.ReloadWriteOffHistory());
-        WriteOffHistoryStore.Appended += onWriteOffAppended;
-        Closed += (_, _) => WriteOffHistoryStore.Appended -= onWriteOffAppended;
+        // 2026-12-20 (журнал клиента 1.18.12: «закрытые разделы всё ещё в памяти: «warehouse»» 284 раза): Loaded приходит каждый раз, когда окно раздела показывают заново после «спрятали →
+        // открыли», а отписка стоит один раз при закрытии — лишняя подписка на общий (одиночка) сервис сканера оставалась навсегда и держала закрытое окно. Подписываемся только один раз.
+        if (!_loadedSubscribed)
+        {
+            _loadedSubscribed = true;
+            _barcodeInputService.BarcodeScanned += OnBarcodeScanned;
+            // 2026-11-05 (аудит №3, Д-6): акт списания, оформленный из другого окна (удаление товара, «± Остаток»), сразу виден на вкладке «Списание».
+            Action onWriteOffAppended = () => Dispatcher.UIThread.Post(() => _viewModel.ReloadWriteOffHistory());
+            WriteOffHistoryStore.Appended += onWriteOffAppended;
+            Closed += (_, _) => WriteOffHistoryStore.Appended -= onWriteOffAppended;
+        }
         try
         {
             await _viewModel.EnsureCatalogLoadedAsync().ConfigureAwait(true);
@@ -113,6 +121,9 @@ public partial class WarehouseWindow
         RefreshWarehouseText.Text = Tr.T("Обновляю…", "Жаңыртып жатам…", "Refreshing…", "Yenileniyor…", "Yangilanmoqda…");
         ProductCountLabel.IsVisible = false;
         ProductCountLoading.IsVisible = true;
+        // 2026-12-20 (утечка «warehouse»): таймер 30 мс стоит на потоке интерфейса и держит окно; если запрос завис, а окно закрыли — таймер не должен жить дальше.
+        EventHandler stopSpinOnClose = (_, _) => spin.Stop();
+        Closed += stopSpinOnClose;
         spin.Start();
         try
         {
@@ -147,6 +158,7 @@ public partial class WarehouseWindow
         finally
         {
             spin.Stop();
+            Closed -= stopSpinOnClose;
             if (spinAngle is not null)
                 spinAngle.Angle = 0;
             RefreshWarehouseText.Text = this.TryFindResource("warehouse.refresh", out var refreshLabel) && refreshLabel is string label

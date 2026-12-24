@@ -511,12 +511,13 @@ public static class CashArticles
     /// <summary>Расходы за период по названию статьи: salaries / rent / taxes / utilities → сумма (GET api/construction/cashflows/
     /// ?type=expense). Статья — category_title; нет — по названию («Зарплата: ФИО (…)», «Изъятие: Аренда — …»). Не одобренные
     /// (pending/rejected) не считаются. Инкассация сюда не попадает. null — сервер не ответил.</summary>
-    public static async Task<Dictionary<string, double>?> ExpensesByNamedCategoryAsync(
+    /// 2026-12-23 (аудит владельца №7, п. 7): суммы — decimal (были double: копейки в «Зарплате от прибыли» и сверке).
+    public static async Task<Dictionary<string, decimal>?> ExpensesByNamedCategoryAsync(
         NurMarketApiClient api, DateTime from, DateTime to, CancellationToken ct)
     {
         try
         {
-            var sums = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            var sums = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
             for (var page = 1; page <= 20; page++)
             {
                 var data = await api.RequestAsync(HttpMethod.Get, "api/construction/cashflows/", null,
@@ -539,7 +540,7 @@ public static class CashArticles
                     var amountText = row.TryGetProperty("amount", out var a)
                         ? a.ValueKind == JsonValueKind.Number ? a.GetRawText() : a.ValueKind == JsonValueKind.String ? a.GetString() : null
                         : null;
-                    if (!double.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) || amount <= 0)
+                    if (!decimal.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) || amount <= 0m)
                         continue;
                     var name = Str(row, "name") ?? "";
                     string? key;
@@ -551,12 +552,12 @@ public static class CashArticles
                         key = FromFlow(name, null) is { IsCollection: false } art ? NamedExpenseKey(art.Ru) : null;
                     if (key is null)
                         continue;
-                    sums[key] = (sums.TryGetValue(key, out var old) ? old : 0) + amount;
+                    sums[key] = (sums.TryGetValue(key, out var old) ? old : 0m) + amount;
                 }
                 if (!(data.ValueKind == JsonValueKind.Object && data.TryGetProperty("next", out var next) && next.ValueKind == JsonValueKind.String))
                     break;
             }
-            return sums.ToDictionary(k => k.Key, k => Math.Round(k.Value, 2), StringComparer.OrdinalIgnoreCase);
+            return sums.ToDictionary(k => k.Key, k => Math.Round(k.Value, 2, MidpointRounding.AwayFromZero), StringComparer.OrdinalIgnoreCase);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

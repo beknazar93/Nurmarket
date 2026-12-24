@@ -26,7 +26,7 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
     private readonly CalendarDatePicker _fromPicker = new() { Width = 130, MinHeight = 44, VerticalAlignment = VerticalAlignment.Center, SelectedDateFormat = CalendarDatePickerFormat.Short };
     private readonly CalendarDatePicker _toPicker = new() { Width = 130, MinHeight = 44, VerticalAlignment = VerticalAlignment.Center, SelectedDateFormat = CalendarDatePickerFormat.Short };
     private readonly StackPanel _customRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
-    private readonly TextBlock _status = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _body = new() { Spacing = 12 };
     private readonly ProgressBar _loading = new() { IsIndeterminate = true, Height = 3, MinHeight = 3, IsVisible = false };
     private readonly Button _refresh, _excel, _word, _csv;
@@ -325,7 +325,7 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
 
     private Control Card(string title, params Control[] rows)
     {
-        var head = new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var head = new NurMarketKassa.AvaloniaHost.Controls.ThemedText("NurFontLine") { Text = title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         head.Bind(TextBlock.ForegroundProperty, head.GetResourceObservable("BrushText"));
         var stack = new StackPanel { Spacing = 6 };
         stack.Children.Add(head);
@@ -573,6 +573,9 @@ public sealed class BonusAnalyticsWindow : Window, IOwnerSectionRefresh, IOwnerS
 
     private async Task ExportAsync(string extension)
     {
+        // 2026-12-23: аудит владельца №3 — право «Выгрузка отчётов» во всех выгрузках отчётов.
+        if (!NurMarketKassa.AvaloniaHost.Services.FuncRightGate.Allow(this, NurMarketKassa.Services.FuncRights.ExportReports))
+            return;
         var data = Data;
         if (data is null)
         {

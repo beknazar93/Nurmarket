@@ -16,7 +16,7 @@ public sealed partial class AiAdvisorWindow
         var today = DateTime.Today;
         var y = today.AddDays(-1);
         OwnerPeriodStats.Period P(string key, string label, DateTime from, DateTime to, double rev, double checks, double profit) =>
-            new(key, label, from, to, rev, checks, checks > 0 ? rev / checks : 0, profit, rev > 0 ? profit / rev * 100 : 0);
+            new(key, label, from, to, (decimal)rev, checks, checks > 0 ? (decimal)(rev / checks) : 0m, (decimal)profit, rev > 0 ? profit / rev * 100 : 0); // 2026-12-24: деньги периода — decimal
         var yesterday = P("yesterday", "Вчера", y, y, 19677, 22, 3542);
         var dayBefore = P("day_before", "Позавчера", y.AddDays(-1), y.AddDays(-1), 1805, 5, 330);
         var lastWeekDay = P("yesterday_last_week", "Тот же день", y.AddDays(-7), y.AddDays(-7), 12420, 15, 2210);
@@ -31,7 +31,7 @@ public sealed partial class AiAdvisorWindow
                 new OwnerPeriodStats.Comparison("yesterday_vs_last_week", "Вчера к тому же дню", yesterday, lastWeekDay),
                 new OwnerPeriodStats.Comparison("week_vs_prev", "7 к 7", last7, prev7),
                 new OwnerPeriodStats.Comparison("month_vs_prev", "Месяц к месяцу", month, prevMonth),
-            }, new Dictionary<DateTime, double>(), Array.Empty<string>()));
+            }, new Dictionary<DateTime, decimal>(), Array.Empty<string>()));
         var sources = new[]
         {
             new AiSection("periods", "Сравнение периодов", 0, "-", SourceSection: "overview", SourceLabel: T($"Сводка (сервер NurCRM), периоды на {DateTime.Now:dd.MM HH:mm}",

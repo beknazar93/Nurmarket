@@ -377,7 +377,7 @@ public sealed partial class AiAdvisorWindow
         {
             ["products_total"] = tiles.Count,
             ["out_of_stock"] = tiles.Count(t => t.Quantity <= 0),
-            ["negative_stock"] = tiles.Count(t => t.Quantity < 0),
+            ["negative_stock"] = tiles.Count(t => t.IsNegativeStock), // 2026-12-22 (В-1): хвост округления пачки — не минус
             ["stock_value_at_sale_price"] = Money((decimal)tiles.Where(t => t.Quantity > 0).Sum(t => t.Quantity * t.PriceValue)),
             ["purchase_value"] = Money((decimal)tiles.Where(t => t.Quantity > 0).Sum(t => t.Quantity * t.PurchasePrice)), // уберёт очистка без права на закупку
             ["list_kind"] = r.Query is not null ? "поиск: " + r.Query : filter == "out" ? "нет в наличии" : "заканчивается (остаток 1–5)",

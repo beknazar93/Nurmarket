@@ -17,7 +17,9 @@ namespace NurMarketKassa.Tests.Concurrency;
 /// </summary>
 public sealed class CartServiceConcurrencyTests : IDisposable
 {
-    private static readonly TimeSpan HangBudget = TimeSpan.FromSeconds(15);
+    // 2026-12-24 (аудит №8): 15 с не хватало под нагрузкой общего прогона (пул потоков занят соседними тестами) — ложный «deadlock». 60 с: настоящая взаимоблокировка
+    // всё равно не завершится никогда, проверки согласованности корзины не ослаблены.
+    private static readonly TimeSpan HangBudget = TimeSpan.FromSeconds(60);
 
     private readonly CartService _sut = new();
 

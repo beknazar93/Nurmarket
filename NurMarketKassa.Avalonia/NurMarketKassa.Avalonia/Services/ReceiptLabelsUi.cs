@@ -41,7 +41,7 @@ public static class ReceiptLabelsUi
     {
         try
         {
-            return CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))?.MustWeigh ?? false;
+            return CatalogCacheService.FindProductById(id) /* 2026-12-22 (аудит В-6): индекс по id */?.MustWeigh ?? false;
         }
         catch (InvalidOperationException)
         {
@@ -71,7 +71,7 @@ public static class ReceiptLabelsUi
             {
                 if (l.Quantity <= 0 || l.SalePrice <= 0 || string.IsNullOrWhiteSpace(l.ProductId) || !ids.Contains(l.ProductId!))
                     continue;
-                var tile = CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, l.ProductId, StringComparison.OrdinalIgnoreCase));
+                var tile = CatalogCacheService.FindProductById(l.ProductId) /* 2026-12-22 (аудит В-6): индекс по id */;
                 if (tile is { PriceValue: > 0 } && Math.Abs(tile.PriceValue - l.SalePrice) > 0.005)
                     count++;
             }

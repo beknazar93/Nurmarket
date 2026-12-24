@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -71,6 +71,8 @@ public partial class SiteOrdersWindow : Window, IOwnerSection, IOwnerSectionExce
     public SiteOrdersWindow()
     {
         InitializeComponent();
+        if (NurMarketKassa.Services.AppMode.IsOwner)
+            SectionMinHeight.Track(RootGrid, RootGrid); // 2026-12-23 (аудит владельца №5, п. 1): в программе владельца раздел прокручивается по высоте, когда нижней таблице не хватает места (SectionMinHeight)
         _api = App.GetRequiredService<ShowcaseApiService>();
         _timer = new DispatcherTimer { Interval = RefreshInterval };
         _timer.Tick += async (_, _) =>

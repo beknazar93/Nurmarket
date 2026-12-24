@@ -68,12 +68,12 @@ public sealed class MarketplaceItem
 {
     public required string Id { get; init; }
     public MarketplaceKind Kind { get; init; } = MarketplaceKind.Feature;
-    public required string Title { get; init; }
-    public string ShortDescription { get; init; } = "";
+    public required string Title { get; set; } // 2026-12-23: set — название из пакета модуля (MarketplaceModulePackages.Apply)
+    public string ShortDescription { get; set; } = ""; // 2026-12-23: set — строка из пакета модуля
     public string LongDescription { get; set; } = ""; // 2026-11-26: set — подробное «Что делает» пакетов дописывает MarketplaceDemos.Apply
     /// <summary>Эмодзи на значке и цвет подложки (hex). Для тем и видов кассы вместо глифа — IconVisual.</summary>
     public string IconGlyph { get; init; } = "";
-    public string IconColor { get; init; } = "#FFB208";
+    public string IconColor { get; set; } = "#FFB208"; // 2026-12-23: set — цвет из пакета модуля
     /// <summary>null = бесплатно.</summary>
     public MarketplacePrice? Price { get; set; } // 2026-12-11: set — на «Старте» MarketplaceStartPlan меняет цену и подпись после сборки
     public MarketplaceStatus Status { get; set; } = MarketplaceStatus.Available;

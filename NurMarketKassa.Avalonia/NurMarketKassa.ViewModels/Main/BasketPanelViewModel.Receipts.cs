@@ -25,12 +25,14 @@ public sealed partial class BasketPanelViewModel
     /// запоминается причина для журнала «Некорректные чеки» (см. LogPendingInsufficientStockOverrideIfAny,
     /// который запишет запись после того, как этот чек реально будет оплачен).
     /// </summary>
-    public void RecordInsufficientStockOverride(string productName, double soldQuantity, double addedQuantity, string unit)
+    public void RecordInsufficientStockOverride(string productName, double soldQuantity, double addedQuantity, string unit, string? approvedBy = null)
     {
         var soldText = FormatQty(soldQuantity);
         var addedText = FormatQty(addedQuantity);
+        // 2026-12-23 (аудит №3 кассы, п. 1): в записи — кто разрешил пополнение (право «Склад» или PIN владельца).
         _pendingInsufficientStockNotes.Add(
-            $"{productName} — продано {soldText} {unit} (остаток был равен нулю, пополнено на складе: {addedText} {unit})");
+            $"{productName} — продано {soldText} {unit} (остаток был равен нулю, пополнено на складе: {addedText} {unit}"
+            + (string.IsNullOrWhiteSpace(approvedBy) ? ")" : $"; разрешил: {approvedBy})"));
     }
 
     private static string FormatQty(double value) =>

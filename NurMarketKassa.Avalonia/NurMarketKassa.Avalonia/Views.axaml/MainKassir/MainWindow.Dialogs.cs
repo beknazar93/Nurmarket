@@ -226,7 +226,8 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
                 {
                     if (!await ShowNoStockBlockedAsync(vm.Title, vm.Id, mustWeigh: false, allowOverride: true).ConfigureAwait(true))
                         return;
-                    if (!await TryReplenishStockForOverrideAsync(vm, pkgDlg.Quantity, mustWeigh: false).ConfigureAwait(true))
+                    // 2026-12-23 (аудит №4 кассы, п. 1): окно пополнения — в штуках, в акт уходят пачки (штуки ÷ штук в пачке)
+                    if (!await TryReplenishStockForOverrideAsync(vm, pkgDlg.Quantity, mustWeigh: false, piecesPerPackage: pieceOption.QuantityInPackage).ConfigureAwait(true))
                         return;
                 }
 
@@ -497,7 +498,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         {
             // 2026-12-12 (решение владельца, аудит 12.12): «Расход» при пустом чеке (это то же «Изъятие») бесплатен на всех тарифах — деньги из ящика всегда с записью в смену.
             // 2026-10-04, ТЗ 1.17.48 P0-2: изъятие не больше наличных в кассе и с подтверждением «станет».
-            var amount = (decimal)(dialog.Price * dialog.Quantity);
+            var amount = dialog.AmountMoney; // 2026-12-24 (аудит кассы №11, п. 2): сумма изъятия в decimal
             if (CashWithdrawalGuard.Refusal(amount) is { } refusal)
             {
                 _viewModel.Basket.CartMessage = refusal;
@@ -509,7 +510,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
                     confirmText: Tr.T($"Изъять {MoneyText.Som(amount)}", $"{MoneyText.Som(amount)} алуу", $"Withdraw {MoneyText.Som(amount)}",
                         $"{MoneyText.Som(amount)} çek", $"{MoneyText.Som(amount)} olish")).ConfigureAwait(true))
                 return;
-            RecordCashWithdrawal(dialog.ServiceName, dialog.Price * dialog.Quantity);
+            RecordCashWithdrawal(dialog.ServiceName, (double)amount);
             return;
         }
 
@@ -1409,7 +1410,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
     /// вызывающий код должен добавить товар в чек и продолжить продажу ТОЛЬКО в этом случае.
     /// </summary>
     private async Task<bool> TryReplenishStockForOverrideAsync(
-        CatalogProductTileVm vm, double suggestedQty, bool mustWeigh)
+        CatalogProductTileVm vm, double suggestedQty, bool mustWeigh, double piecesPerPackage = 0)
     {
         if (TrainingMode.IsActive) // 2026-11-13 (Н-1): учебная продажа остаток не проверяет и склад не трогает
             return true;
@@ -1417,6 +1418,21 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         var owner = PosDialogHost.ResolveOwner(this);
         var addQty = await addDialog.ShowDialog<double?>(owner).ConfigureAwait(true);
         if (addQty is not > 0)
+            return false;
+
+        // 2026-12-23 (аудит №3 кассы, п. 1): пополнение при продаже — то же правило, что у продажи в минус: владелец/админ или право «Склад: редактирование» — подтверждение
+        // (окно «Не хватает» + количество), кассир без права — только PIN владельца (проверка на сервере). Кто разрешил — в журнал и в «Некорректные чеки».
+        var stockRight = EmployeeAccessGate.CurrentUserIsOwnerOrAdmin()
+            || (App.AppHost?.Services.GetService(typeof(IPermissionService)) as IPermissionService)?.HasPermission(PosPermissions.EditProducts) == true;
+        var approvedBy = await ReplenishOnSaleGate.AuthorizeAsync(stockRight,
+            !string.IsNullOrWhiteSpace(PosApp.CurrentUserDisplayName) ? PosApp.CurrentUserDisplayName : PosApp.CurrentUserId, vm.Title,
+            () => ExpiredSaleGuard.AskOwnerPinAsync(reason: Tr.T(
+                "Пополнить склад при продаже может только владелец или сотрудник с правом «Склад». Нужен PIN владельца.",
+                "Сатуу учурунда кампаны ээси же «Склад» укугу бар кызматкер гана толуктай алат. Ээсинин PIN коду керек.",
+                "Only the owner or an employee with the “Warehouse” right can restock during a sale. The owner's PIN is needed.",
+                "Satış sırasında depoyu yalnızca sahip veya «Depo» yetkisi olan çalışan doldurabilir. Sahibin PIN'i gerekli.",
+                "Sotuv paytida omborni faqat egasi yoki «Ombor» huquqi bor xodim to'ldira oladi. Egasining PIN kodi kerak."))).ConfigureAwait(true);
+        if (approvedBy is null)
             return false;
 
         // 2026-11-05 (аудит №3, Т3-06): пополнение идёт через ProductActions.ChangeStockAsync — тем же путём, что «± Остаток» и списание: свежий остаток с сервера (не из кэша),
@@ -1437,8 +1453,11 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
         try
         {
             var productTitle = vm.Title;
+            // 2026-12-23 (аудит №4 кассы, п. 1, Б-1): при поштучной продаже кассир вводит ШТУКИ, а остаток хранится в пачках — в акт уходит штуки ÷ штук в пачке
+            // (раньше +5 «пачек» вместо 0,25 — остаток завышался в 20 раз).
+            var stockQty = ReplenishOnSaleGate.ToStockUnits(addQty.Value, piecesPerPackage);
             var write = await ServerAnswerWait.ForegroundWriteAsync("inventory/replenish",
-                t => ProductActions.ChangeStockAsync(vm.Id, addQty.Value, null, "Пополнение при продаже (нехватка остатка)", null, t)).ConfigureAwait(true);
+                t => ProductActions.ChangeStockAsync(vm.Id, stockQty, null, "Пополнение при продаже (нехватка остатка)", null, t)).ConfigureAwait(true);
 
             if (write.Pending)
             {
@@ -1478,7 +1497,7 @@ public partial class MainWindow : ICashierBadgeScanTarget // 2026-11-27 (веч�
             // Плитка и сохранённый остаток уже обновлены внутри ChangeStockAsync; плюс настоящая синхронизация каталога в фоне — подтягивает авторитетный остаток.
             _viewModel.Catalog.RefreshCatalogCommand.Execute(null);
             _viewModel.Basket.RecordInsufficientStockOverride(
-                vm.Title, suggestedQty, addQty.Value, mustWeigh ? "кг" : "шт.");
+                vm.Title, suggestedQty, addQty.Value, mustWeigh ? "кг" : "шт.", approvedBy); // 2026-12-23: + кто разрешил
             return true;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

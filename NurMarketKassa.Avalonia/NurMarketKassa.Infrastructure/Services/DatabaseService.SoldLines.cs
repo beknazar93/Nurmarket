@@ -184,7 +184,7 @@ public sealed partial class DatabaseService
     /// 300 тыс. строк это 1179 мс и триста тысяч лишних объектов, причём в UI-потоке. С
     /// индексом (company_id, product_name) тот же ответ приходит мгновенно.</summary>
     public List<(string ProductId, string ProductName, double Quantity, double UnitPrice, DateTime SoldAt)>
-        LoadSoldLineItemsForProduct(string productName)
+        LoadSoldLineItemsForProduct(string productName, string? productId = null)
     {
         using var slowSql = PerfSummary.MeasureSqlite(nameof(LoadSoldLineItemsForProduct)); // 2026-11-06: В5 18.3 — запрос дольше 200 мс виден в журнале
         var result = new List<(string, string, double, double, DateTime)>();
@@ -200,9 +200,20 @@ public sealed partial class DatabaseService
             // (company_id, sold_at) и перебирает всю историю компании — замер на 300 тыс.
             // строк давал 147 мс против 0 мс. Строк одного товара немного, порядок задаёт
             // вызывающий код.
+            // 2026-12-22 (повторный аудит 22.12, п. 7): известен id товара — строки по id (индекс idx_sold_line_items_product), по названию — только строки без id;
+            // раньше только по названию: товар-тёзка попадал в разбор, а переименованный терял старые продажи
+            var byId = !string.IsNullOrWhiteSpace(productId);
             command.CommandText =
                 "SELECT product_id, product_name, quantity, unit_price, sold_at FROM SoldLineItems "
-                + "WHERE product_name = $name COLLATE NOCASE" + OwnRowsClause(command) + ";";
+                + (byId ? "WHERE (product_id = $id OR (COALESCE(product_id, '') = '' AND product_name = $name COLLATE NOCASE))" : "WHERE product_name = $name COLLATE NOCASE")
+                + OwnRowsClause(command) + ";";
+            if (byId)
+            {
+                var pId = command.CreateParameter();
+                pId.ParameterName = "$id";
+                pId.Value = productId!.Trim();
+                command.Parameters.Add(pId);
+            }
             var pName = command.CreateParameter();
             pName.ParameterName = "$name";
             pName.Value = productName;

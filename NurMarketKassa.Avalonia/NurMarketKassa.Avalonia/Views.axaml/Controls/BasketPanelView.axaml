@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:cam="using:NurMarketKassa.AvaloniaHost.Services"
              xmlns:vm="using:NurMarketKassa.ViewModels.Main"
@@ -89,7 +89,7 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}"/>
-            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSubtitle}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -124,7 +124,7 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}"/>
             <Setter Property="Padding" Value="5,4"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -326,7 +326,7 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -437,7 +437,7 @@
             <Setter Property="Margin" Value="0,8,0,10"/>
         </Style>
         <Style Selector="TextBlock.cart-total">
-            <Setter Property="FontSize" Value="40"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTotalLarge}"/>
         </Style>
         <!-- 2026-11-05 (аудит №4, Д4-38): и в обычном виде длинная подпись (ky: «Кошум. кызмат», uz) идёт в две строки, а не обрезается «Кошум. кыз…». -->
         <Style Selector="TextBlock.cart-action-text">
@@ -483,7 +483,7 @@
             <Setter Property="Margin" Value="0,2,0,6"/>
         </Style>
         <Style Selector=".compact TextBlock.cart-total">
-            <Setter Property="FontSize" Value="32"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTotal}"/>
         </Style>
         <!-- Узкий чек: подписи кнопок — в две строки вместо «Отложить ч…», «Кошумча …». -->
         <Style Selector=".compact Button.cart-action">
@@ -492,7 +492,7 @@
         <Style Selector=".compact TextBlock.cart-action-text">
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="MaxLines" Value="2"/>
-            <Setter Property="FontSize" Value="13"/> <!-- 2026-11-13 (Н-2): было 12 -->
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/> <!-- 2026-11-13 (Н-2): было 12 -->
             <Setter Property="TextAlignment" Value="Center"/>
         </Style>
         <!-- 2026-11-01 (аудит «10 из 10», Д-07): «Классика» на 1024×600 показывала 1,5 строки чека. Класс окна "shortscreen" (высота &lt; 640,
@@ -520,7 +520,7 @@
             <Setter Property="Padding" Value="4,2"/>
         </Style>
         <Style Selector=".shortscreen TextBlock.cart-action-text">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
         </Style>
         <Style Selector=".shortscreen Button.cart-accent">
             <Setter Property="Height" Value="52"/>
@@ -548,7 +548,7 @@
             <Setter Property="MaxLines" Value="2"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="LineHeight" Value="24"/>
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontLine}"/>
         </Style>
         <Style Selector="TextBlock.line-total">
             <Setter Property="LineHeight" Value="24"/>
@@ -563,7 +563,7 @@
             <Setter Property="MaxLines" Value="1"/>
             <Setter Property="TextWrapping" Value="NoWrap"/>
             <Setter Property="LineHeight" Value="20"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
         </Style>
         <Style Selector=".shortscreen ListBox.cart-list.oneline TextBlock.line-total">
             <Setter Property="LineHeight" Value="20"/>
@@ -596,6 +596,62 @@
         <Style Selector=".shortscreen ListBox.cart-list.oneline ListBoxItem:selected TextBlock.line-priceqty-wide, .shortscreen ListBox.cart-list.oneline Border.cart-line.fresh:not(.fresh-repeat) TextBlock.line-priceqty-wide">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
+        <!-- 2026-12-23 (аудит №5 кассы, А-1): низкий экран Windows (класс окна «shortscreen», 1024×600), чек уже 480 — класс «compactrow» на списке ставит BasketPanelView.
+             Невыбранная строка — в одну линию «название · 2× · сумма» без «−/+», «%» и корзины (видно 7–8 строк вместо 3,5). Выбранная строка (нажатие, стрелки,
+             только что добавленная) раскрывается в прежние две линии с кнопками. На 1366×768 и выше (без «shortscreen») ничего не меняется. -->
+        <Style Selector="TextBlock.line-qty-short">
+            <Setter Property="IsVisible" Value="False"/>
+            <Setter Property="LineHeight" Value="20"/>
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Grid.Column" Value="1"/>
+        </Style>
+        <!-- 2026-12-24 (аудит №8, п. 5): поля строки 8,0 и строки текста по 40 (было поля 8,7 и строки 20, а «+» 40×40 с полями −10 заходил на соседние строки и
+             промах пальцем выбирал соседнюю строку). Теперь «+» ровно в высоту строки (40), без отрицательных полей; строка 40 вместо 34. -->
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) Border.cart-line">
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource csh.cart.compactRowHint}"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) StackPanel.line-badges">
+            <Setter Property="Margin" Value="0,0,0,2"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) TextBlock.line-title">
+            <Setter Property="MaxLines" Value="1"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="LineHeight" Value="40"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) TextBlock.line-priceqty-wide">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) Grid.line-controls">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) TextBlock.line-qty-short">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="LineHeight" Value="40"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) StackPanel.line-amount">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Grid.Column" Value="2"/>
+            <Setter Property="Grid.ColumnSpan" Value="1"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="MinWidth" Value="84"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) TextBlock.line-total">
+            <Setter Property="LineHeight" Value="40"/>
+        </Style>
+        <!-- 2026-12-23 (аудит №7): «+» в свёрнутой строке — только на низком экране у невыбранной строки; 40×40 (палец, проверка дизайна ≥ 40) с полями −10 сверху и снизу, чтобы строка не росла. -->
+        <Style Selector="Border.line-plus-short">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) Border.line-plus-short">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="Border.line-plus-short RepeatButton.cart-qty">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+        </Style>
         <Style Selector=".shortscreen Grid.cart-entry-row">
             <Setter Property="Margin" Value="0,0,0,2"/>
         </Style>
@@ -603,7 +659,7 @@
             <Setter Property="Margin" Value="0,0,0,2"/>
         </Style>
         <Style Selector=".shortscreen TextBlock.cart-total">
-            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTotalCompact}"/>
         </Style>
         <!-- 2026-10-23 (аудит К6): узкое окно 1024 без "compact" — подписи кнопок («Удалить чек», «Доп. услуга») в две строки, не обрезаются. -->
         <Style Selector=".headernarrow Button.cart-action">
@@ -612,7 +668,7 @@
         <Style Selector=".headernarrow TextBlock.cart-action-text">
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="MaxLines" Value="2"/>
-            <Setter Property="FontSize" Value="13"/> <!-- 2026-11-13 (Н-2): было 12 -->
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/> <!-- 2026-11-13 (Н-2): было 12 -->
             <Setter Property="TextAlignment" Value="Center"/>
         </Style>
 
@@ -625,7 +681,7 @@
             <Setter Property="Margin" Value="8,0,0,0"/>
         </Style>
         <Style Selector="TextBlock.lite-title">
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontLine}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="LineHeight" Value="22"/>
             <Setter Property="MaxLines" Value="2"/>
@@ -634,20 +690,20 @@
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
         </Style>
         <Style Selector="TextBlock.lite-sub">
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="TextWrapping" Value="NoWrap"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
         </Style>
         <Style Selector="TextBlock.lite-total">
-            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontAmount}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="LineHeight" Value="22"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushMoney}"/>
         </Style>
         <Style Selector="TextBlock.lite-badge">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
@@ -658,6 +714,7 @@
     </UserControl.Styles>
 
     <UserControl.Resources>
+        <!-- 2026-12-24 (аудит №10, Д1): цвет плашки «убыток» в строке чека (CartLossBadgeBackground) — в словарях тем Themes/AppThemeLight/AppThemeDark. -->
         <!-- 2026-12-12 (Sunmi T2 Mini, касса «в 5–7 раз медленнее»; решение владельца «делай как считаешь»): облегчённая строка чека для режима «Слабое устройство»
              (UserPreferences.LowPerformanceMode; BasketPanelView.ApplyLineTemplate подставляет её вместо обычного шаблона и возвращает обратно на лету).
              Обычная строка — ~70 элементов (поле количества с тяжёлым шаблоном, до шести кнопок, плашки); здесь — название, «количество × цена», сумма и одна кнопка удаления.
@@ -705,7 +762,7 @@
                             <PathIcon Width="16"
                                       Height="16"
                                       Data="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z"/>
-                            <TextBlock Classes="cart-delete-ask" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Classes="cart-delete-ask" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -716,7 +773,7 @@
         <DataTemplate x:Key="CartLineMenu" x:DataType="vm:CartLineItemVm">
             <StackPanel Spacing="8" Width="300">
                 <TextBlock Text="{Binding NumberedTitle}"
-                           FontSize="15"
+                           FontSize="{DynamicResource NurFontLine}"
                            FontWeight="Bold"
                            TextWrapping="Wrap"
                            MaxLines="2"
@@ -739,7 +796,7 @@
                              Height="44"
                              MinHeight="0"
                              Padding="6,0"
-                             FontSize="15"
+                             FontSize="{DynamicResource NurFontLine}"
                              FontWeight="Bold"
                              TextAlignment="Center"
                              VerticalContentAlignment="Center"
@@ -868,7 +925,7 @@
                                             <!-- 2026-11-20 (обход кассы, п. 22): сокращается только название, сумма — целиком; активная вкладка сама показывается в прокрутке (ReceiptTabLabel). -->
                                             <ctl:ReceiptTabLabel Text="{Binding Title}"
                                                                  IsActive="{Binding IsActive}"
-                                                                 TextElement.FontSize="12"
+                                                                 TextElement.FontSize="{DynamicResource NurFontMicro}"
                                                                  TextElement.FontWeight="SemiBold"/>
                                         </Button>
                                     </DataTemplate>
@@ -984,7 +1041,7 @@
                                                        Foreground="{DynamicResource BrushText}"/>
                                             <TextBlock Grid.Row="1"
                                                        Text="{Binding PriceLine, Converter={StaticResource PriceAmountConverter}}"
-                                                       FontSize="15"
+                                                       FontSize="{DynamicResource NurFontLine}"
                                                        FontWeight="Bold"
                                                        HorizontalAlignment="Right"
                                                        Foreground="{DynamicResource BrushCatalogPrice}"/>
@@ -1059,12 +1116,12 @@
                                         BorderBrush="{DynamicResource BrushCatalogTileBorder}"
                                         HorizontalAlignment="Stretch">
                                     <Grid RowDefinitions="Auto,Auto,Auto"
-                                          ColumnDefinitions="*,Auto,Auto"
+                                          ColumnDefinitions="*,Auto,Auto,Auto"
                                           MinWidth="0">
                                         <!-- 2026-10-03, владелец: «при скидке, если в убыток продаёт, — рядом с товаром показывать, сколько убытка». -->
                                         <StackPanel Classes="line-badges" Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6"
                                                     HorizontalAlignment="Right">
-                                            <Border IsVisible="{Binding HasLoss}" Background="#7F1D1D" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="12" FontWeight="Bold"/></Border>
+                                            <Border IsVisible="{Binding HasLoss}" Background="{DynamicResource CartLossBadgeBackground}" CornerRadius="{DynamicResource NurRadiusSmall}" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding LossTooltip}"><TextBlock Text="{Binding LossDisplayText}" Foreground="White" FontSize="{DynamicResource NurFontMicro}" FontWeight="Bold"/></Border>
                                             <!-- 2026-10-19, К1 (правило 4): скидка — не убыток, плашка тёмно-синяя, а не красная. -->
                                             <!-- 2026-11-27: видна по тексту (меньше копейки текста нет) — пустой тёмной плашки не бывает. -->
                                             <Border IsVisible="{Binding DiscountDisplayText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -1073,7 +1130,7 @@
                                                     Padding="9,4">
                                                 <TextBlock Text="{Binding DiscountDisplayText}"
                                                            Foreground="{DynamicResource BrushPanel}"
-                                                           FontSize="12"
+                                                           FontSize="{DynamicResource NurFontMicro}"
                                                            FontWeight="Bold"/>
                                             </Border>
                                         </StackPanel>
@@ -1097,17 +1154,44 @@
                                                        ToolTip.Tip="{Binding Title}"/>
                                             <TextBlock Classes="line-priceqty-wide"
                                                        Text="{Binding PriceQuantityLine}"
-                                                       FontSize="13"
+                                                       FontSize="{DynamicResource NurFontSmall}"
                                                        TextWrapping="NoWrap"
                                                        TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
 
+                                        <!-- 2026-12-23 (А-1): «2×» — видно только в строке в одну линию на низком экране (стиль «.compactrow»). -->
+                                        <TextBlock Classes="num line-qty-short"
+                                                   Text="{Binding CompactQuantityText}"
+                                                   FontSize="{DynamicResource NurFontBody}"
+                                                   Foreground="{DynamicResource BrushTextSoft}"
+                                                   Margin="0,0,10,0"
+                                                   VerticalAlignment="Top"
+                                                   TextWrapping="NoWrap"/>
+                                        <!-- 2026-12-23 (аудит №7, удобство п. 4): в свёрнутой строке на 1024×600 — «+» одним касанием (без выбора строки); весовой товар — без «+».
+                                             Видна только в «.shortscreen .compactrow» у невыбранной строки (стиль Border.line-plus-short); отрицательные поля не делают строку выше. -->
+                                        <!-- 2026-12-24 (аудит №8, п. 5): «⋯» перед «+» — у строки есть ещё действия («−», скидка, удаление): они после нажатия на строку (касание «⋯» выбирает строку). -->
+                                        <Border Classes="line-plus-short" Grid.Row="1" Grid.Column="3" VerticalAlignment="Top">
+                                          <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="⋯" IsHitTestVisible="False" VerticalAlignment="Center" Margin="2,0,0,0"
+                                                       FontSize="{DynamicResource NurFontSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushTextSoft}"
+                                                       ToolTip.Tip="{DynamicResource csh.cart.compactRowHint}"/>
+                                            <RepeatButton Classes="cart-qty"
+                                                          Focusable="False"
+                                                          IsVisible="{Binding !IsWeight}"
+                                                          IsEnabled="{Binding CanIncrease}"
+                                                          ToolTip.Tip="{DynamicResource csh.cart.increaseTooltip}"
+                                                          AutomationProperties.Name="{Binding IncreaseName}" Command="{Binding IncreaseCommand}"
+                                                          CommandParameter="{Binding}">
+                                                <PathIcon Data="{StaticResource IconPlus}" Width="14" Height="14"/>
+                                            </RepeatButton>
+                                          </StackPanel>
+                                        </Border>
                                         <StackPanel Classes="line-amount"
                                                     VerticalAlignment="Top"
                                                     HorizontalAlignment="Right">
                                             <TextBlock Text="{Binding LineTotalAmount}"
                                                        Classes="num line-total"
-                                                       FontSize="18"
+                                                       FontSize="{DynamicResource NurFontAmount}"
                                                        FontWeight="Bold"
                                                        Foreground="{DynamicResource BrushMoney}"
                                                        HorizontalAlignment="Right"/>
@@ -1121,7 +1205,7 @@
                                             <TextBlock Grid.Column="0"
                                                        Classes="line-priceqty-compact"
                                                        Text="{Binding PriceQuantityLine}"
-                                                       FontSize="13"
+                                                       FontSize="{DynamicResource NurFontSmall}"
                                                        Margin="0,0,8,0"
                                                        VerticalAlignment="Center"
                                                        TextWrapping="NoWrap"
@@ -1138,7 +1222,7 @@
                                                         ToolTip.Tip="{DynamicResource csh.cart.wholesaleTooltip}"
                                                         Command="{Binding WholesaleCommand}"
                                                         CommandParameter="{Binding}">
-                                                    <TextBlock Text="{Binding WholesaleButtonText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding WholesaleButtonText}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </Button>
                                                 <!-- 2026-11-21 («Базар», модуль «Торг»): «Торг» по строке — До 10 / 50 / 100 и «Договорились за …». -->
                                                 <Button Classes="cart-qty"
@@ -1149,7 +1233,7 @@
                                                         AutomationProperties.Name="{Binding HaggleText}"
                                                         Command="{Binding HaggleCommand}"
                                                         CommandParameter="{Binding}">
-                                                    <TextBlock Text="{Binding HaggleText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding HaggleText}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </Button>
                                                 <!-- 2026-12-19 («Учёт мяса по тушам»): «Туша…» — выбрать тушу для списания (по умолчанию FIFO); видна, если модуль включён и у товара есть туши. -->
                                                 <Button Classes="cart-qty"
@@ -1160,7 +1244,7 @@
                                                         AutomationProperties.Name="{Binding CarcassButtonText}"
                                                         Command="{Binding CarcassCommand}"
                                                         CommandParameter="{Binding}">
-                                                    <TextBlock Text="{Binding CarcassButtonText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding CarcassButtonText}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </Button>
                                                 <!-- 2026-10-06 (О-03, магазин одежды): «Размер» — сменить размер/цвет строки. Видна у строк с вариантом. -->
                                                 <Button Classes="cart-qty"
@@ -1170,7 +1254,7 @@
                                                         ToolTip.Tip="{Binding ChangeVariantTooltip}"
                                                         Command="{Binding ChangeVariantCommand}"
                                                         CommandParameter="{Binding}">
-                                                    <TextBlock Text="{Binding ChangeVariantText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding ChangeVariantText}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </Button>
                                                 <Button Classes="cart-qty"
                                                         Focusable="False"
@@ -1205,7 +1289,7 @@
                                                          CornerRadius="{DynamicResource NurRadiusSmall}"
                                                          Padding="6,0"
                                                          MinHeight="0"
-                                                         FontSize="15"
+                                                         FontSize="{DynamicResource NurFontLine}"
                                                          FontWeight="Bold"
                                                          Foreground="{DynamicResource BrushText}"
                                                          TextAlignment="Center"
@@ -1236,7 +1320,7 @@
                                                         <PathIcon Width="16"
                                                                   Height="16"
                                                                   Data="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z"/>
-                                                        <TextBlock Classes="cart-delete-ask" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        <TextBlock Classes="cart-delete-ask" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Button>
                                             </StackPanel>
@@ -1291,7 +1375,7 @@
                                  BorderThickness="0"
                                  Background="Transparent"
                                  Foreground="{DynamicResource BrushText}"
-                                 FontSize="13"
+                                 FontSize="{DynamicResource NurFontSmall}"
                                  VerticalContentAlignment="Center"
                                  HorizontalAlignment="Stretch">
                             <TextBox.KeyBindings>
@@ -1355,7 +1439,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="10,8"
-                            FontSize="13"
+                            FontSize="{DynamicResource NurFontSmall}"
                             Content="{DynamicResource csh.cart.add}"
                             Command="{Binding AddByBarcodeCommand}"/>
                 </Grid>
@@ -1572,7 +1656,7 @@
                                FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap"
                                Foreground="{DynamicResource BrushAccent}"/>
                     <TextBlock Text="{Binding CartMessage}"
-                               FontSize="12"
+                               FontSize="{DynamicResource NurFontMicro}"
                                Foreground="{DynamicResource BrushUiStatusOk}"
                                TextWrapping="Wrap"
                                IsVisible="{Binding HasCartMessage}"/>
@@ -1594,13 +1678,13 @@
                         <!-- 2026-10-22 (аудит 1.17.59, П-В, Б9): скидка на чек отдельной строкой — видно, откуда «Итого» меньше суммы товаров. -->
                         <!-- 2026-11-02 (К3-07): «Округление весовых −0,01» — сумма показанных строк + округление = итог (сервер округляет сумму весовых вниз). -->
                         <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasRoundingAdjustment}">
-                            <TextBlock Text="{Binding RoundingAdjustmentText}" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
-                            <TextBlock Text="{Binding RoundingAdjustmentValue}" FontSize="13" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding RoundingAdjustmentText}" FontSize="{DynamicResource NurFontSmall}" Foreground="{DynamicResource BrushTextSoft}"/>
+                            <TextBlock Text="{Binding RoundingAdjustmentValue}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushTextSoft}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasOrderDiscount}">
-                            <TextBlock Text="{Binding OrderDiscountText}" FontSize="13" Foreground="{DynamicResource BrushTextSoft}"/>
-                            <TextBlock Text="{Binding OrderDiscountValue}" FontSize="13" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding OrderDiscountText}" FontSize="{DynamicResource NurFontSmall}" Foreground="{DynamicResource BrushTextSoft}"/>
+                            <TextBlock Text="{Binding OrderDiscountValue}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushDanger}"/>
                         </StackPanel>
                         <!-- Подпись именно «Итого»: TotalAmount — это ИТОГОВАЯ сумма к оплате
@@ -1609,7 +1693,7 @@
                              В 1С-раскладке та же цифра всегда была подписана верно. -->
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <TextBlock Text="{DynamicResource onecLayout.totalLabel}"
-                                       FontSize="18"
+                                       FontSize="{DynamicResource NurFontAmount}"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource BrushText}"/>
@@ -1620,7 +1704,7 @@
                                     Width="NaN" MinWidth="44" Padding="12,0"
                                     ToolTip.Tip="{DynamicResource csh.cart.haggleCheckTooltip}"
                                     Command="{Binding HaggleCheckCommand}">
-                                <TextBlock Text="{DynamicResource csh.cart.haggle}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="{DynamicResource csh.cart.haggle}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </Button>
                         </StackPanel>
                     </StackPanel>
@@ -1646,7 +1730,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
-                        FontSize="18"
+                        FontSize="{DynamicResource NurFontAmount}"
                         AutomationProperties.Name="{Binding PayButtonText}"
                         Command="{Binding PayCommand}">
                     <!-- 2026-10-21 (пакет 6, п. 20): цвет значка и надписи — от кнопки (стили cart-accent): у включённой тёмный на
@@ -1672,7 +1756,7 @@
                                 Opacity="0.85"
                                 VerticalAlignment="Center"
                                 BorderBrush="{Binding $parent[Button].Foreground}">
-                            <TextBlock x:Name="PayKeyBadgeText" FontSize="12" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="PayKeyBadgeText" FontSize="{DynamicResource NurFontMicro}" FontWeight="SemiBold"/>
                         </Border>
                     </StackPanel>
                 </Button>

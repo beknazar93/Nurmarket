@@ -222,6 +222,11 @@ public sealed class MeatCounterStrip : UserControl
         }
         var hide = new Button { Content = "✕", MinWidth = rowHeight, MinHeight = rowHeight, Padding = touch ? new Thickness(8, 4) : new Thickness(6, 0), Margin = new Thickness(4, 0, 0, 0), Focusable = false };
         hide.Classes.Add("main-ghost");
+        // 2026-12-20: «✕» — цвета и скругление из токенов темы (приглушённый текст, прозрачный фон), а не серая кнопка по умолчанию, если стиль main-ghost не подключён
+        hide.Background = Brushes.Transparent;
+        hide.BorderThickness = new Thickness(0);
+        hide.Bind(Button.ForegroundProperty, hide.GetResourceObservable("BrushTextSoft"));
+        hide.Bind(Button.CornerRadiusProperty, hide.GetResourceObservable("NurRadiusItem"));
         var hideText = T("Скрыть полосу «Окупаемость» до перезапуска кассы", "«Өзүн актоо» тилкесин кассаны кайра иштетүүгө чейин жашыруу", "Hide the “Payback” strip until the till restarts", "«Geri dönüş» şeridini kasa yeniden başlayana kadar gizle", "«Qoplanish» chizig'ini kassa qayta ishga tushguncha yashirish");
         AutomationProperties.SetName(hide, hideText);
         ToolTip.SetTip(hide, hideText);
@@ -240,17 +245,17 @@ public sealed class MeatCounterStrip : UserControl
         return box;
     }
 
-    /// <summary>Текст полосы. С деньгами: «Окупаемость: на складе 38,5 кг · закуплено 52 000,00 сом · продано 31 200,00 сом (60 %)»; есть расходы туш (разделка, доставка) — вместо «закуплено» «затраты» (закупка + расходы);
+    /// <summary>Текст полосы. С деньгами: «Окупаемость: на складе 38,5 кг · закуплено 52 000 сом · продано 31 200 сом (60 %)»; есть расходы туш (разделка, доставка) — вместо «закуплено» «затраты» (закупка + расходы);
     /// сервер расходы не прислал — «(60 %, без учёта расходов)»; без права видеть закупку — килограммы. 2026-12-20: процент считается от затрат, а не от одной закупки.</summary>
     internal static string PaybackText(MeatPaybackState p)
     {
         var left = MoneyText.Weight(p.LeftKg);
         if (p.HasMoney)
         {
-            var sold = MoneyText.Som(p.SoldRevenue!.Value);
+            var sold = MoneyText.SomWhole(p.SoldRevenue!.Value); // 2026-12-20: целые сомы без «,00», как в Сводке владельца
             var pct = MoneyText.Weight(p.Percent, "0");
             var withExpenses = p.ExpensesSum > 0m;
-            var bought = MoneyText.Som(withExpenses ? p.TotalCost : p.PurchaseSum!.Value);
+            var bought = MoneyText.SomWhole(withExpenses ? p.TotalCost : p.PurchaseSum!.Value);
             var note = p.ExpensesKnown ? "" : T(", без учёта расходов", ", чыгымдарды эсепке албаганда", ", excluding expenses", ", giderler hariç", ", xarajatlarsiz");
             return T($"Окупаемость: на складе {left} кг · {(withExpenses ? "затраты" : "закуплено")} {bought} · продано {sold} ({pct} %{note})",
                 $"Өзүн актоо: кампада {left} кг · {(withExpenses ? "чыгым" : "сатылып алынды")} {bought} · сатылды {sold} ({pct} %{note})",

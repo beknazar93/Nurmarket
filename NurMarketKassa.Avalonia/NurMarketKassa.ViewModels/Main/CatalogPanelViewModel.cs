@@ -262,7 +262,7 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         _searchDebounceCts?.Cancel();
         // 2026-12-18 (аудит оптимизации): если фоновый отбор для ЭТОГО ЖЕ запроса и этого же каталога уже идёт — ждём его готовый результат (остаток расчёта в пуле потоков), а не считаем всё заново на UI-потоке.
         if (_bgFilter is { } bg && bg.Generation == Volatile.Read(ref _filterGeneration) && ReferenceEquals(bg.All, _allProducts)
-            && string.Equals(bg.Query, _searchText, StringComparison.Ordinal) && !bg.Compute.IsFaulted && !bg.Compute.IsCanceled)
+            && string.Equals(bg.Query, _searchText, StringComparison.Ordinal) && bg.Compute.IsCompletedSuccessfully) // 2026-12-22 (аудит №2, О-2): только готовый результат — UI-поток не ждёт (ждёт ApplyPendingSearchAsync, без блокировки)
         {
             var ready = bg.Compute.GetAwaiter().GetResult();
             _bgFilter = null;
@@ -279,6 +279,25 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         ApplyFilter();
         StateChanged?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    /// <summary>2026-12-22 (аудит №2, О-2): Enter в поиске — фоновый отбор этого же запроса ещё считается (15 тыс. товаров, слабый ПК) — ждём его без блокировки UI-потока,
+    /// потом берём готовый результат (<see cref="ApplyPendingSearch"/>). true — кассир этот список ещё не видел.</summary>
+    public async Task<bool> ApplyPendingSearchAsync()
+    {
+        if (!_filterPending)
+            return false;
+        if (_bgFilter is { } bg && !bg.Compute.IsCompleted && bg.Generation == Volatile.Read(ref _filterGeneration)
+            && string.Equals(bg.Query, _searchText, StringComparison.Ordinal))
+        {
+            _searchDebounceCts?.Cancel();
+            try { await bg.Compute.ConfigureAwait(true); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { /* отбор не удался — посчитаем ниже обычным путём */ }
+            // Пока ждали, готовый результат мог уже лечь на экран своим Post — список всё равно новый для кассира.
+            if (!_filterPending)
+                return true;
+        }
+        return ApplyPendingSearch();
     }
 
     private sealed record BackgroundFilter(int Generation, string Query, List<CatalogProductTileVm> All, Task<List<CatalogProductTileVm>?> Compute);
@@ -306,6 +325,7 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
 
         var generation = Interlocked.Increment(ref _filterGeneration);
         var query = _searchText;
+        var stamp = CatalogProductTileVm.FilterStateStamp; // 2026-12-24 (аудит №9, О-1)
         var compute = Task.Run(() =>
         {
             try
@@ -342,7 +362,11 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
                     return; // за это время ввели ещё букву, сменили вкладку или каталог обновился — актуальный отбор покажет тот запрос
                 if (resetPage)
                     ResetCurrentPage();
-                PublishFiltered(filtered);
+                // 2026-12-24 (аудит кассы №9, О-1): плитки (остаток, избранное) поменялись на UI-потоке за время фонового отбора — считаем заново по текущему состоянию
+                if (stamp != CatalogProductTileVm.FilterStateStamp)
+                    ApplyFilter();
+                else
+                    PublishFiltered(filtered);
                 StateChanged?.Invoke(this, EventArgs.Empty);
             });
         }, TaskScheduler.Default);
@@ -1255,13 +1279,54 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
                 return SameTilesAs(known, current) ? null : current.ToList();
             }).ConfigureAwait(false);
             if (products is null)
+            {
+                // 2026-12-23 (аудит №3 кассы, п. 6, О-1): после каждой продажи и такта ленты полный отбор (15 тыс.: Where + сортировка, 40–250 мс) шёл на потоке интерфейса —
+                // рывок сразу после оплаты. Теперь отбор считается в фоне, на поток интерфейса — только применение готового списка. Если за это время начался более новый
+                // отбор (буква в поиске, вкладка) или сменился каталог — готовый результат не показываем: покажет тот, новый.
+                var generation = Volatile.Read(ref _filterGeneration);
+                var query = _searchText;
+                var stamp = CatalogProductTileVm.FilterStateStamp; // 2026-12-24 (аудит №9, О-1)
+                var filtered = known.Count < BackgroundFilterThreshold ? null : await Task.Run(() =>
+                {
+                    try
+                    {
+                        return ComputeFiltered(known, query);
+                    }
+                    catch (Exception ex)
+                    {
+                        PosLogger.Log($"CATALOG republish filter in background failed: {ex.GetType().Name}: {ex.Message}", "CATALOG");
+                        return null;
+                    }
+                }).ConfigureAwait(false);
                 await _dispatcher.InvokeAsync(() =>
                 {
-                    if (!keepPage)
-                        ResetCurrentPage();
-                    ApplyFilter();
+                    // 2026-12-24 (аудит кассы №9, О-1): пока отбор считался в фоне, UI-поток поменял остаток/избранное плиток — результат мог взять наполовину старое
+                    // состояние (товар с остатком 0 при «только в наличии»). Тогда пересчитываем здесь же по текущему состоянию (ветка «как раньше» ниже).
+                    if (filtered is not null && stamp != CatalogProductTileVm.FilterStateStamp)
+                        filtered = null;
+                    if (filtered is not null)
+                    {
+                        if (generation != Volatile.Read(ref _filterGeneration) || !ReferenceEquals(known, _allProducts)
+                            || !string.Equals(query, _searchText, StringComparison.Ordinal))
+                        {
+                            RefreshFavorites();
+                            return; // новее отбор уже идёт или каталог сменился — он и покажет
+                        }
+                        Interlocked.Increment(ref _filterGeneration); // устаревшие фоновые результаты в очереди отбрасываются
+                        if (!keepPage)
+                            ResetCurrentPage();
+                        PublishFiltered(filtered);
+                    }
+                    else
+                    {
+                        // Маленький каталог (меньше порога) или фоновый отбор не удался — как раньше, сразу.
+                        if (!keepPage)
+                            ResetCurrentPage();
+                        ApplyFilter();
+                    }
                     RefreshFavorites();
                 }).ConfigureAwait(false);
+            }
             else
                 await _dispatcher.InvokeAsync(() => PublishProducts(products, keepPage)).ConfigureAwait(false);
         }

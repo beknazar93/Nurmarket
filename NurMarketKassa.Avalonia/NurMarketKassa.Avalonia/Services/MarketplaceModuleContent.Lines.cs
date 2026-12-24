@@ -53,11 +53,12 @@ public static partial class MarketplaceModuleContent
             "Ürünler tartıya gider, terazi etiket basar — kasa ağırlığı kendisi okur.",
             "Tovarlar tarozilarga yuboriladi, tarozi etiketka chop etadi — kassa vaznni o'zi o'qiydi."),
         // 2026-12-19: карточка убрана по решению владельца (неправильная): строка «Мясо: выход и учёт туш» (carcass_yield) удалена.
-        [ModuleIds.Carcasses] = () => T("В строке чека выбираете, с какой туши списать мясо; не выбрали — спишется по очереди прихода (FIFO).", // 2026-12-19: «Учёт мяса по тушам»
-            "Чектин сабында эт кайсы союштан чыгарыларын тандайсыз; тандабасаңыз — келген кезек боюнча (FIFO) чыгарылат.",
-            "In a receipt line you choose which carcass the meat comes from; if you do not, it is written off in delivery order (FIFO).",
-            "Fiş satırında etin hangi karkastan düşüleceğini seçersiniz; seçmezseniz giriş sırasına göre (FIFO) düşer.",
-            "Chek qatorida go'sht qaysi tushadan chiqarilishini tanlaysiz; tanlamasangiz kirim navbati bo'yicha (FIFO) chiqariladi."),
+        // 2026-12-19: «Учёт мяса по тушам». 2026-12-22 (аудит В-2): выбора туши в строке чека больше нет — кассир продаёт как обычно, туши списываются по очереди прихода.
+        [ModuleIds.Carcasses] = () => T("Кассир продаёт мясо как обычно — туши списываются сами по очереди прихода, а владелец видит прибыль каждой туши.",
+            "Кассир этти кадимкидей сатат — союштар келген кезек боюнча өзү чыгарылат, ээси ар бир союштун пайдасын көрөт.",
+            "The cashier sells meat as usual — carcasses are written off in delivery order by themselves, and the owner sees the profit of each carcass.",
+            "Kasiyer eti her zamanki gibi satar — karkaslar giriş sırasıyla kendiliğinden düşülür, sahibi her karkasın kârını görür.",
+            "Kassir go'shtni odatdagidek sotadi — tushalar kirim navbati bo'yicha o'zi chiqariladi, egasi har bir tushaning foydasini ko'radi."),
         [ModuleIds.HeaderCash] = () => T("Наверху кассы всё время видно, сколько наличных должно быть в ящике: «Касса: 12 500 сом».", // 2026-12-07
             "Кассанын жогору жагында тартмада канча накталай болушу керек экени дайыма көрүнөт: «Касса: 12 500 сом».",
             "The top of the till always shows how much cash should be in the drawer: “Till: 12,500 som”.",

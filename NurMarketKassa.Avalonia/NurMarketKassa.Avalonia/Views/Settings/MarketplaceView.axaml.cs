@@ -65,6 +65,7 @@ public partial class MarketplaceView : UserControl
             CompanyModules.Changed += OnServerAddonsChanged;
             PublicModules.Changed += OnServerAddonsChanged;
             FuncModules.Changed += OnServerAddonsChanged; // 2026-12-07
+            NurMarketKassa.Services.Packages.ModulePackages.Shared.Changed += OnServerAddonsChanged; // 2026-12-23: пакет модуля скачался/установлен/в карантине — витрина перечитывается
         };
         DetachedFromVisualTree += (_, _) =>
         {
@@ -72,6 +73,7 @@ public partial class MarketplaceView : UserControl
             CompanyModules.Changed -= OnServerAddonsChanged;
             PublicModules.Changed -= OnServerAddonsChanged;
             FuncModules.Changed -= OnServerAddonsChanged;
+            NurMarketKassa.Services.Packages.ModulePackages.Shared.Changed -= OnServerAddonsChanged; // 2026-12-23
         };
         // 2026-12-13 (аудит 13.12, С-7): четыре обновления на открытии давали 2–4 полные пересборки витрины на UI-потоке (≈0,5 с «зависания»). Пока они идут, события «изменилось»
         // только запоминаются, а когда все четыре закончились (или прошло 5 с) — витрина пересобирается один раз.

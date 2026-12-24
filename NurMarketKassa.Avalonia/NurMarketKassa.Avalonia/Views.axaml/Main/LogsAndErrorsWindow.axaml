@@ -13,7 +13,7 @@
 
 
         <Style Selector="DataGrid.ModernGrid">
-            <Setter Property="Background" Value="#00FFFFFF" />
+            <Setter Property="Background" Value="Transparent" /><!-- 2026-12-24 (аудит №10): то же #00FFFFFF, без hex в разметке -->
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="RowHeight" Value="44" />
             <Setter Property="GridLinesVisibility" Value="None" />

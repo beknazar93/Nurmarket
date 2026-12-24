@@ -59,7 +59,7 @@ public sealed partial class BasketPanelViewModel
             if (string.IsNullOrWhiteSpace(productId))
                 continue;
             string? Field(string name) => it.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-            var title = CatalogCacheService.Products.FirstOrDefault(p => string.Equals(p.Id, productId, StringComparison.OrdinalIgnoreCase))?.Title
+            var title = CatalogCacheService.FindProductById(productId) /* 2026-12-22 (аудит В-6): индекс по id */?.Title
                         ?? CartDisplayHelper.ItemName(it);
             items.Add(new RentalItem(productId, CartDisplayHelper.ServerVariantId(it), title, Field("variant_size") ?? "", Field("variant_color") ?? "", qty));
         }

@@ -90,11 +90,11 @@ public partial class WarehouseWindow
         title.Bind(TextBlock.ForegroundProperty, title.GetResourceObservable("BrushText"));
         title.Text = TrB("Выход мяса: сколько куплено и сколько пойдёт в продажу", "Эттин чыгымы: канча сатып алынды жана канчасы сатууга кетет",
             "Meat yield: how much was bought and how much goes on sale", "Et verimi: ne kadar alındı ve ne kadarı satışa gider", "Go'sht chiqishi: qancha sotib olindi va qanchasi sotuvga ketadi");
-        var result = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+        var result = new ThemedText("NurFontCaption") { TextWrapping = TextWrapping.Wrap }; // 2026-12-21: размер — токен темы (12,5), не число
         result.Bind(TextBlock.ForegroundProperty, result.GetResourceObservable("BrushText"));
         result.Bind(TextBlock.TextProperty, new Binding("Line.CarcassResultText"));
         AutomationProperties.SetAutomationId(result, "carcass-result");
-        var pay = new TextBlock { FontSize = 13, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var pay = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
         pay.Bind(TextBlock.ForegroundProperty, pay.GetResourceObservable("BrushText"));
         pay.Bind(TextBlock.TextProperty, new Binding("Line.CarcassPayText"));
         pay.Bind(Visual.IsVisibleProperty, new Binding("Line.CarcassPayText") { Converter = Avalonia.Data.Converters.StringConverters.IsNotNullOrEmpty });
@@ -183,7 +183,7 @@ public partial class WarehouseWindow
 
         static TextBlock Caption()
         {
-            var cap = new TextBlock { FontSize = 12, FontWeight = FontWeight.SemiBold, Margin = new Thickness(2, 0, 0, 4) }; // 4 px до поля: проверка «подпись вплотную» требует зазор больше 2
+            var cap = new ThemedText("NurFontCaption") { FontWeight = FontWeight.SemiBold, Margin = new Thickness(2, 0, 0, 4) }; // 4 px до поля: проверка «подпись вплотную» требует зазор больше 2
             cap.Bind(TextBlock.ForegroundProperty, cap.GetResourceObservable("BrushTextSoft"));
             return cap;
         }

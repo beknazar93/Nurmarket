@@ -832,8 +832,8 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
             Tr.T("За период", "Мезгил ичинде", "For the period", "Dönem içinde", "Davr ichida")
             + $": {rows.Count} "
             + Tr.T("записей", "жазуу", "records", "kayıt", "yozuv")
-            + " · " + Tr.T("продано", "сатылды", "sold", "satılan", "sotildi") + $" {soldTotal:N0}"
-            + " · " + Tr.T("списано", "эсептен чыгарылды", "written off", "zayi edilen", "hisobdan chiqarildi") + $" {writeOffTotal:N0}";
+            + " · " + Tr.T("продано", "сатылды", "sold", "satılan", "sotildi") + " " + MoneyText.Qty(soldTotal) // 2026-12-23 (аудит владельца №6): весовые не округляются до целого
+            + " · " + Tr.T("списано", "эсептен чыгарылды", "written off", "zayi edilen", "hisobdan chiqarildi") + " " + MoneyText.Qty(writeOffTotal);
     }
 
     /// <summary>Примечание к строке журнала. У продаж в базе лежит служебное слово источника
@@ -895,8 +895,9 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         }
 
         var units = products.Sum(p => p.Quantity);
-        var purchaseValue = products.Sum(p => p.Quantity * p.PurchasePrice);
-        var saleValue = products.Sum(p => p.Quantity * ParsePriceValue(p.PriceLine));
+        // 2026-12-21 («Стоимость остатков»): как в аналитике (StockAnalytics) — минусовые и нулевые остатки в стоимость не входят.
+        var purchaseValue = products.Where(p => p.Quantity > 0 && !p.IsService).Sum(p => p.Quantity * p.PurchasePrice);
+        var saleValue = products.Where(p => p.Quantity > 0 && !p.IsService).Sum(p => p.Quantity * ParsePriceValue(p.PriceLine));
         // 2026-10-03, владелец: «„Мало на складе“: 22 в одном отчёте и 11 в другом». Здесь «Заканчивается»
         // считало вместе и малый остаток, и нулевые, а «Аналитика склада» — только малый. Теперь как там:
         // «Заканчивается» — остаток больше 0 и не выше «Минимального остатка» (2026-12-05, как на сервере); «Нет в наличии» — отдельно.
@@ -907,8 +908,8 @@ public partial class WarehouseWindow : Window, IOwnerSection, IOwnerSectionKeepA
         {
             new() { Label = Tr.T("Позиций:", "Позициялар:", "Items:", "Kalem:", "Pozitsiyalar:"), Value = products.Count.ToString("N0") },
             new() { Label = Tr.T("Единиц на складе:", "Кампадагы бирдик:", "Units in stock:", "Stoktaki adet:", "Ombordagi birliklar:"), Value = units.ToString("N0") },
-            new() { Label = Tr.T("По закупке:", "Сатып алуу баасы боюнча:", "At cost:", "Alış fiyatıyla:", "Xarid narxida:"), Value = $"{purchaseValue:N0} " + Tr.T("сом", "сом", "som", "som", "so'm") },
-            new() { Label = Tr.T("По продаже:", "Сатуу баасы боюнча:", "At sale price:", "Satış fiyatıyla:", "Sotuv narxida:"), Value = $"{saleValue:N0} " + Tr.T("сом", "сом", "som", "som", "so'm") },
+            new() { Label = Tr.T("По закупке:", "Сатып алуу баасы боюнча:", "At cost:", "Alış fiyatıyla:", "Xarid narxida:"), Value = MoneyText.SomWhole(purchaseValue) }, // 2026-12-23 (аудит владельца №6, дизайн): деньги — MoneyText, а не N0 в культуре Windows
+            new() { Label = Tr.T("По продаже:", "Сатуу баасы боюнча:", "At sale price:", "Satış fiyatıyla:", "Sotuv narxida:"), Value = MoneyText.SomWhole(saleValue) },
             new() { Label = Tr.T("Заканчивается:", "Түгөнүп баратат:", "Running low:", "Tükenmek üzere:", "Tugab bormoqda:"), Value = low.ToString("N0") },
             new() { Label = Tr.T("Нет в наличии:", "Калдыкта жок:", "Out of stock:", "Stokta yok:", "Mavjud emas:"), Value = outOfStock.ToString("N0") },
         };
