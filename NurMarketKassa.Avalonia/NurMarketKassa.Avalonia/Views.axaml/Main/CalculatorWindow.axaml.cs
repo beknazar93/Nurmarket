@@ -842,7 +842,8 @@ public partial class CalculatorWindow : Window, IOwnerSection
         FillFromSalesHint.Text = Tr.T("Загрузка продаж…", "Сатуулар жүктөлүүдө…", "Loading sales…", "Satışlar yükleniyor…", "Sotuvlar yuklanmoqda…");
         try
         {
-            var today = DateTime.Today;
+            // 2026-12-24 (независимый аудит владельца №14, Б-4): «сегодня» по часам сервера (ServerClock), как «Финансы» и «Сводка», а не по часам ПК
+            var today = ServerClock.Today;
             // 2026-10-06, ТЗ ч.12, п. 3.7: оба периода — одним запросом итогов (summary); нет его — два отчёта, как раньше.
             var monthStart = new DateTime(today.Year, today.Month, 1);
             JsonElement c30 = default, cm = default;
@@ -968,7 +969,7 @@ public partial class CalculatorWindow : Window, IOwnerSection
         if (_monthRevenue is { } monthRevenue && noCosts)
         {
             // Факт месяца без расходов: выручка и прогноз видны, сравнения с безубыточностью нет (и полосы тоже).
-            var today = DateTime.Today;
+            var today = ServerClock.Today;
             var forecast = monthRevenue / today.Day * DateTime.DaysInMonth(today.Year, today.Month);
             FactValue.Text = Money(monthRevenue);
             FactText.Text = Tr.T($"Прогноз на месяц: {Money(forecast)}. Сравню с безубыточностью, когда впишете расходы.",
@@ -979,7 +980,7 @@ public partial class CalculatorWindow : Window, IOwnerSection
         }
         else if (_monthRevenue is { } revenue)
         {
-            var today = DateTime.Today;
+            var today = ServerClock.Today;
             var daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
             var forecast = revenue / today.Day * daysInMonth;
             var forecastProfit = forecast * effective - fixedCosts;

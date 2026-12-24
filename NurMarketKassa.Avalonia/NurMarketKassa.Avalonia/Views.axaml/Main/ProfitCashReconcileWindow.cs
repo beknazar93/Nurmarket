@@ -160,10 +160,11 @@ public sealed class ProfitCashReconcileWindow : Window, IOwnerSectionRefresh, IO
 
     private (DateTime From, DateTime To) Range() => _period switch
     {
-        "today" => (DateTime.Today, DateTime.Today),
-        "week" => (PeriodRange.WeekFrom(DateTime.Today), DateTime.Today),
-        "quarter" => (DateTime.Today.AddMonths(-3).AddDays(1), DateTime.Today),
-        _ => (PeriodRange.MonthFrom(DateTime.Today), DateTime.Today),
+        // 2026-12-24 (независимый аудит владельца №14, Б-4): «сегодня» по часам сервера (ServerClock), как «Финансы» и «Сводка», а не по часам ПК
+        "today" => (ServerClock.Today, ServerClock.Today),
+        "week" => (PeriodRange.WeekFrom(ServerClock.Today), ServerClock.Today),
+        "quarter" => (ServerClock.Today.AddMonths(-3).AddDays(1), ServerClock.Today),
+        _ => (PeriodRange.MonthFrom(ServerClock.Today), ServerClock.Today),
     };
 
     private void BuildPeriods()

@@ -1000,7 +1000,7 @@ public sealed class SupplierReturnDialog : Window
                 var data = await _api.RequestAsync(HttpMethod.Get, $"api/main/suppliers/{supplierId}/products/", null, null, CancellationToken.None, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
                 foreach (var p in Rows(data))
                     AddLine(SupplierReturnsWindow.Str(p, "id"), SupplierReturnsWindow.Str(p, "name"), SupplierReturnsWindow.Str(p, "unit"), OwnerJsonMoney.Num(p, "purchase_price"),
-                        OwnerJsonMoney.Num(p, "quantity"), null, T("на складе", "кампада", "in stock", "stokta", "omborda"));
+                        OwnerJsonMoney.Num(p, "quantity"), null, T("на складе", "кампада", "in stock", "stokta", "omborda"), SupplierReturnQty.ServerIsWeight(p)); // 2026-12-24 (аудит №14, п. 9): «весовой» с сервера
                 if (_rows.Count == 0)
                     _lines.Children.Add(Hint(T("У этого поставщика нет товаров на складе.", "Бул жеткирүүчүнүн кампада товары жок.", "This supplier has no products in stock.", "Bu tedarikçinin stokta ürünü yok.", "Bu yetkazib beruvchining omborda mahsuloti yo'q.")));
                 ApplyPresetQuantities();
@@ -1052,7 +1052,8 @@ public sealed class SupplierReturnDialog : Window
                     AddLine(lineProduct, SupplierReturnsWindow.Str(it, "product_name"),
                         SupplierReturnsWindow.Str(it, "unit"), OwnerJsonMoney.Num(it, "purchase_price"), max,
                         lineId, limit is null ? T("можно вернуть", "кайтарса болот", "returnable", "iade edilebilir", "qaytarish mumkin")
-                            : T("можно вернуть (непроданное)", "кайтарса болот (сатылбаганы)", "returnable (unsold)", "iade edilebilir (satılmayan)", "qaytarish mumkin (sotilmagani)"));
+                            : T("можно вернуть (непроданное)", "кайтарса болот (сатылбаганы)", "returnable (unsold)", "iade edilebilir (satılmayan)", "qaytarish mumkin (sotilmagani)"),
+                        SupplierReturnQty.ServerIsWeight(it));
                 }
             if (_rows.Count == 0)
                 _lines.Children.Add(Hint(T("В приходе нет товаров.", "Кириште товар жок.", "The delivery has no products.", "Girişte ürün yok.", "Kirimda mahsulot yo'q.")));
@@ -1063,7 +1064,7 @@ public sealed class SupplierReturnDialog : Window
         }
     }
 
-    private void AddLine(string productId, string name, string unit, decimal price, decimal max, string? receiptItemId, string maxLabel)
+    private void AddLine(string productId, string name, string unit, decimal price, decimal max, string? receiptItemId, string maxLabel, bool? serverIsWeight = null)
     {
         if (productId.Length == 0)
             return;
@@ -1081,7 +1082,8 @@ public sealed class SupplierReturnDialog : Window
         info.Children.Add(codeText);
         row.Children.Add(info);
         // 2026-12-24 (баг от Умара, аудит владельца №12): весовой товар (карточка is_weight) и единицы кг, г, л, мл, м, м², м³, пог.м — дробь до 3 знаков (подсказка «0,000»), остальные — целые
-        var fraction = SupplierReturnQty.AllowsFraction(unit, SupplierReturnQty.CardIsWeight(productId));
+        // 2026-12-24 (независимый аудит владельца №14, п. 9): признак «весовой» — с сервера (строка прихода / карточка), каталог ПК — запасной
+        var fraction = SupplierReturnQty.AllowsFraction(unit, SupplierReturnQty.CardIsWeight(productId, serverIsWeight));
         // 2026-11-12 (UX): число — по центру высоты поля (было прижато к верхнему краю), поле — по центру строки с длинным названием, отступ от текста 12
         var qty = new TextBox { Width = 110, MinHeight = 44, Watermark = fraction ? "0,000" : "0", IsEnabled = max > 0, HorizontalContentAlignment = HorizontalAlignment.Right,
             VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };

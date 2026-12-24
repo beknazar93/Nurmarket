@@ -437,15 +437,9 @@ public static class OwnerAiContext
             }
             : null;
 
-    private static double? Num(System.Text.Json.JsonElement e, string name)
-    {
-        if (e.ValueKind != System.Text.Json.JsonValueKind.Object || !e.TryGetProperty(name, out var v))
-            return null;
-        if (v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetDouble(out var d))
-            return d;
-        return v.ValueKind == System.Text.Json.JsonValueKind.String
-               && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : null;
-    }
+    // 2026-12-24 (независимый аудит владельца №14, О-1): общий разборщик OwnerJsonMoney (было NumberStyles.Float)
+    private static double? Num(System.Text.Json.JsonElement e, string name) =>
+        NurMarketKassa.Services.OwnerJsonMoney.NumOrNull(e, name) is { } m ? (double)m : null;
 
 
     /// <summary>2026-10-05, владелец: «добавь боту и ИИ отправлять фото товара, если есть». Товары каталога,

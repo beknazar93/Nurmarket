@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using NurMarketKassa.Services.Api;
 
 namespace NurMarketKassa.Services;
@@ -18,7 +19,9 @@ public sealed record SupplierReturnEditLine(string Id, string ProductId, string 
     // (false: purchase_price не отправляется, сервер возьмёт цену из строки прихода или закупочную товара).
     bool IsNew = false, bool PriceSet = true,
     // 2026-12-24 (аудит владельца №13, п. 5): «можно вернуть» строки, если сервер прислал (SupplierReturnLine.MaxQty); null — предел проверяет сервер.
-    double? MaxQty = null)
+    double? MaxQty = null,
+    // 2026-12-24 (ответ сервера 24.12): строка прихода (receipt_item_id) — для предела по приходу
+    string ReceiptItemId = "")
 {
     public double Total => ReturnLineMath.LineTotal(Qty, Price, 0); // 2026-11-11: скидку строки сервер не хранит
 
@@ -33,7 +36,28 @@ public static class SupplierReturnEdit
 
     /// <summary>Строки возврата для окна правки (из карточки сервера).</summary>
     public static List<SupplierReturnEditLine> FromInfo(SupplierReturnInfo info) =>
-        info.Lines.Select(l => new SupplierReturnEditLine(l.Id, l.ProductId, l.ProductName, l.Unit, l.Qty, l.PurchasePrice, l.Discount, l.Note, l.Article, l.Barcode, MaxQty: l.MaxQty)).ToList();
+        info.Lines.Select(l => new SupplierReturnEditLine(l.Id, l.ProductId, l.ProductName, l.Unit, l.Qty, l.PurchasePrice, l.Discount, l.Note, l.Article, l.Barcode, MaxQty: l.MaxQty,
+            ReceiptItemId: l.ReceiptItemId)).ToList();
+
+    /// <summary>2026-12-24 (ответ сервера 24.12, аудит владельца №14): предел правки строки возврата поставщику. max_qty сервера — как есть; иначе у строки с receipt_item_id —
+    /// returnable_qty строки ПРИХОДА (уже без этого возврата) + qty, СОХРАНЁННОЕ на сервере в этой строке (пример: принято 10, в этом возврате 3, в другом 2, на складе 5 →
+    /// returnable_qty 5, предел 8). Строка без receipt_item_id, строки прихода нет или поля нет — null (предела по приходу нет, решает сервер: 409 exceeds_returnable / negative_stock).</summary>
+    public static SupplierReturnInfo ApplyReceiptLimits(SupplierReturnInfo info, JsonElement receipt)
+    {
+        var items = receipt.ValueKind == JsonValueKind.Object && receipt.TryGetProperty("items", out var it) && it.ValueKind == JsonValueKind.Array ? it
+            : receipt.ValueKind == JsonValueKind.Object && receipt.TryGetProperty("lines", out var ln) && ln.ValueKind == JsonValueKind.Array ? ln : default;
+        if (items.ValueKind != JsonValueKind.Array)
+            return info;
+        var returnable = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in items.EnumerateArray())
+            if (row.ValueKind == JsonValueKind.Object && row.TryGetProperty("id", out var id) && id.ValueKind is JsonValueKind.String or JsonValueKind.Number
+                && OwnerJsonMoney.NumOrNull(row, "returnable_qty") is { } r && r >= 0m)
+                returnable[id.ToString()] = r;
+        var lines = info.Lines.Select(l => l.MaxQty is null && l.ReceiptItemId.Length > 0 && returnable.TryGetValue(l.ReceiptItemId, out var r)
+            ? l with { MaxQty = (double)(r + OwnerJsonMoney.FromDouble(l.Qty)) }
+            : l).ToList();
+        return info with { Lines = lines };
+    }
 
     public static double Total(IEnumerable<SupplierReturnEditLine> lines) => ReturnLineMath.Total(lines.Select(l => (l.Qty, l.Price, 0d))); // 2026-11-11: без скидки строки
 

@@ -32,7 +32,8 @@ public sealed class CategoryAnalyticsView : UserControl
     private readonly TextBlock _status = new ThemedText("NurFontSmall") { TextWrapping = TextWrapping.Wrap };
     private readonly HashSet<string> _picked = [];
     private IReadOnlyList<CategoryAnalyticsData.Node> _nodes = [];
-    private DateTime _from = DateTime.Today, _to = DateTime.Today;
+    // 2026-12-24 (независимый аудит владельца №14, Б-4): «сегодня» по часам сервера (ServerClock), как «Финансы» и «Сводка», а не по часам ПК
+    private DateTime _from = ServerClock.Today, _to = ServerClock.Today;
     private CancellationTokenSource? _cts;
     private bool _loadedOnce;
 

@@ -527,6 +527,19 @@ public static class ReturnEditFlows
                 "Server qaytarish qatorlarini yubormadi — tarkibni o'zgartirib bo'lmaydi. Ro'yxatni yangilang."), stale);
         if (stale)
             PosLogger.Log($"Возврат поставщику {listed.Id}: в списке v{listed.EditState.Version}, на сервере v{card.EditState.Version} — окно правки открыто по свежей карточке.", "INFO");
+        // 2026-12-24 (ответ сервера 24.12, аудит владельца №14): в строке возврата нет returnable_qty — предел правки по приходу берём из карточки прихода
+        // (returnable_qty строки прихода + сохранённое qty). Приход не прочитался — предела нет, последнее слово за сервером (409).
+        if (card.ReceiptId.Length > 0 && card.Lines.Any(l => l.MaxQty is null && l.ReceiptItemId.Length > 0))
+        {
+            try
+            {
+                card = SupplierReturnEdit.ApplyReceiptLimits(card, await api.GetSupplierReceiptAsync(card.ReceiptId, ct).ConfigureAwait(true));
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+            {
+                PosLogger.Log($"Возврат поставщику {listed.Id}: приход {card.ReceiptId} для предела правки не прочитан ({ex.Message}) — предел проверит сервер.", "WARNING");
+            }
+        }
         return new SupplierEditPrep(card, null, stale);
     }
 

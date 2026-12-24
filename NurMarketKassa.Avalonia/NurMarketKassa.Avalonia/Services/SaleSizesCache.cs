@@ -386,6 +386,7 @@ public static class SaleSizesCache
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number ? v.ToString() : null;
 
+    // 2026-12-24 (независимый аудит владельца №14, О-1): общий разборщик OwnerJsonMoney (было NumberStyles.Any)
     private static double Num(JsonElement e, string name) =>
-        double.TryParse(Str(e, name), NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : 0;
+        (double)NurMarketKassa.Services.OwnerJsonMoney.Num(e, name);
 }

@@ -249,15 +249,9 @@ public sealed class DaySummaryDialog : Window
         }
     }
 
+    // 2026-12-24 (независимый аудит владельца №14, О-1): общий разборщик OwnerJsonMoney (NumberStyles.Any превращал «450,5» в 4505)
     private static double? Number(JsonElement obj, string name) =>
-        obj.TryGetProperty(name, out var v)
-            ? v.ValueKind switch
-            {
-                JsonValueKind.Number => v.GetDouble(),
-                JsonValueKind.String when double.TryParse(v.GetString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d) => d,
-                _ => null,
-            }
-            : null;
+        NurMarketKassa.Services.OwnerJsonMoney.NumOrNull(obj, name) is { } m ? (double)m : null;
 
     private static void Fill(StackPanel host, params Control[] rows)
     {

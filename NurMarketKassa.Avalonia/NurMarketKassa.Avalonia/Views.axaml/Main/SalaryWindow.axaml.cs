@@ -339,7 +339,7 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
         CardEmployeesValue.Text = ((int)Num(cards, "employees_with_profile")).ToString(Ru);
 
         var rows = new List<SalaryRow>();
-        double rowsCashier = 0, rowsConsultant = 0;
+        decimal rowsCashier = 0m, rowsConsultant = 0m; // 2026-12-24 (независимый аудит владельца №14, О-2): деньги «Зарплаты» — decimal
         if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("rows", out var list) && list.ValueKind == JsonValueKind.Array)
         {
             foreach (var r in list.EnumerateArray())
@@ -356,7 +356,7 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
 
         // 2026-10-29 (приёмка 1.17.64, В-2): плитка «Продажи сотрудников» сервера равна сумме продаж кассиров и не включает чеки консультантов
         // (40 000 + 170), а в строках они показаны — суммы расходились на 40 170. Плитка равна кассирам — добавляем консультантов, чтобы плитка = сумма строк.
-        if (rowsConsultant > 0.005 && Math.Abs(Num(cards, "total_employee_sales") - rowsCashier) < 0.01)
+        if (rowsConsultant > 0.005m && Math.Abs(Num(cards, "total_employee_sales") - rowsCashier) < 0.01m)
             CardSalesValue.Text = Money(Num(cards, "total_employee_sales") + rowsConsultant) + " " + Som;
 
         rows = rows
@@ -438,13 +438,13 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
         var accrued = rows.Sum(r => r.Total);
         var paidAll = rows.Sum(r => r.Paid);
         var allSure = rows.All(r => SalaryPayoutService.Trust(result, result is not null && result.Users.TryGetValue(r.UserId, out var p) ? p : null, timedOut).Sure);
-        var left = rows.Sum(r => Math.Max(0, r.Total - r.Paid));
+        var left = rows.Sum(r => Math.Max(0m, r.Total - r.Paid));
         CardPayrollPaidText.Text = Tr.T($"Выплачено: {Money(paidAll)} · Осталось: {Money(left)} сом", $"Төлөндү: {Money(paidAll)} · Калды: {Money(left)} сом",
                 $"Paid: {Money(paidAll)} · Left: {Money(left)} som", $"Ödendi: {Money(paidAll)} · Kalan: {Money(left)} som", $"To'landi: {Money(paidAll)} · Qoldi: {Money(left)} so'm")
             + (allSure ? "" : " " + // 2026-10-22 (аудит 1.17.59, П-З): простыми словами и с подсказкой, что делать.
             Tr.T("(возможно, не все выплаты учтены — сверьте на сайте)", "(бардык төлөмдөр эсепке алынбаган болушу мүмкүн — сайттан салыштырыңыз)", "(some payouts may be missing — check on the website)",
                 "(bazı ödemeler eksik olabilir — sitede kontrol edin)", "(ba'zi to'lovlar hisobga olinmagan bo'lishi mumkin — saytda solishtiring)"));
-        CardPayrollPaidText.IsVisible = accrued > 0.005 || paidAll > 0.005;
+        CardPayrollPaidText.IsVisible = accrued > 0.005m || paidAll > 0.005m;
     }
 
     /// <summary>2026-10-19, решение владельца: «Выплатить» — расход «Зарплата» из кассы компании (без смены).</summary>
@@ -457,7 +457,7 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
             // Период — из строки (за него посчитаны «К выплате» и «Выплачено»), а не текущий в полях дат.
             var employees = _paidEmployees;
             var (from, to) = (row.PeriodFrom, row.PeriodTo);
-            var dialog = new SalaryPayoutDialog(row.UserId, row.Name, from, to, row.Total, _paidResult, _paidTimedOut,
+            var dialog = new SalaryPayoutDialog(row.UserId, row.Name, from, to, (double)row.Total, _paidResult, _paidTimedOut,
                 ct => SalaryPayoutService.PaidForPeriodAsync(employees, from, to, ct));
             await dialog.ShowDialog(this);
             // Второе ревью (п.8): итог — свойство окна, как бы его ни закрыли (кнопка, ✕, Esc, Alt+F4).
@@ -494,10 +494,14 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
 
     private static string Som => Tr.T("сом", "сом", "som", "som", "so'm");
 
-    internal static string Money(double value) => value.ToString("N2", Ru);
+    // 2026-12-24 (независимый аудит владельца №14, дизайн): суммы — общим форматом MoneyText по языку (было N2 по ru-RU на всех языках)
+    internal static string Money(double value) => MoneyText.Amount(value);
+
+    internal static string Money(decimal value) => MoneyText.Amount(value);
 
     // 2026-12-24 (аудит владельца №13, п. 10): общий разборщик OwnerJsonMoney (точка, без разделителя тысяч) — раньше своя копия разбора с NumberStyles.Float.
-    internal static double Num(JsonElement obj, string key) => (double)OwnerJsonMoney.Num(obj, key);
+    // 2026-12-24 (независимый аудит владельца №14, О-2): decimal, без перевода в double
+    internal static decimal Num(JsonElement obj, string key) => OwnerJsonMoney.Num(obj, key);
 
     internal static string Str(JsonElement obj, string key) =>
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String
@@ -531,14 +535,14 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
         public string BonusNote { get; init; } = "";
         public bool HasBonusNote => BonusNote.Length > 0;
         public string TotalText { get; init; } = "";
-        public double Total { get; init; }
+        public decimal Total { get; init; } // 2026-12-24 (аудит владельца №14, О-2): decimal
         public string EditText => Tr.T("Схема", "Схема", "Scheme", "Şema", "Sxema");
         // 2026-10-19: выплата зарплаты (расход из кассы компании) и уже выплаченное за период.
         public string PayText => Tr.T("Выплатить", "Төлөө", "Pay out", "Öde", "To'lash");
         /// <summary>Период, за который посчитана строка (второе ревью, п.3).</summary>
         public DateTime PeriodFrom { get; set; }
         public DateTime PeriodTo { get; set; }
-        public double Paid { get; private set; }
+        public decimal Paid { get; private set; }
         /// <summary>«Выплачено» загружено (с сервера или только журнал ПК) — до этого «Выплатить» недоступна.</summary>
         public bool PaidLoaded { get; private set; }
         /// <summary>Насколько полно прочитаны выплаты с сервера (None/Partial — окно выплаты предупредит).</summary>
@@ -556,7 +560,7 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
         /// <summary>«Выплачено» приходит после строки — уведомления вместо пересоздания списка (второе ревью, п.9).</summary>
         internal void ApplyPaid(SalaryPayoutService.UserPaid? info, SalaryPayoutService.PaidCoverage coverage, bool sure, string? warning, bool blocked)
         {
-            var paid = info?.Paid ?? 0;
+            var paid = info is null ? 0m : OwnerJsonMoney.FromDouble(info.Paid); // 2026-12-24 (аудит владельца №14, О-2): журнал выплат — double, здесь decimal
             Paid = paid;
             Coverage = coverage;
             DialogWarning = warning;
@@ -564,11 +568,11 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
             PaidLoaded = true;
             var rest = Total - paid;
             var parts = new List<string>();
-            if (paid > 0)
+            if (paid > 0m)
             {
                 parts.Add(Tr.T("Выплачено", "Төлөндү", "Paid", "Ödendi", "To'landi") + ": " + Money(paid) + " · "
-                    + (rest >= -0.005
-                        ? Tr.T("Осталось", "Калды", "Left", "Kalan", "Qoldi") + ": " + Money(Math.Max(0, rest)) // 2026-10-20: как под «Начислено»
+                    + (rest >= -0.005m
+                        ? Tr.T("Осталось", "Калды", "Left", "Kalan", "Qoldi") + ": " + Money(Math.Max(0m, rest)) // 2026-10-20: как под «Начислено»
                         : Tr.T("Сверх начисленного", "Эсептелгенден ашык", "Over the accrued amount", "Hesaplananın üstünde", "Hisoblangandan ortiq") + ": " + Money(-rest))
                     + (SalaryPayoutService.CoverageNote(coverage) is { Length: > 0 } note ? " " + note : "")
                     + (info is { ByName: true } ? " " + SalaryPayoutService.ByNameNote : ""));
@@ -635,8 +639,8 @@ public partial class SalaryWindow : Window, IOwnerSection, IOwnerSectionRefresh,
                     : "",
                 // 2026-10-05: + начисление за проданные товары (сколько штук). 2026-10-19, О7: подробность — второй строкой.
                 BonusText = Money(Num(r, "percent_bonus") + Num(r, "per_item_bonus")),
-                BonusNote = Num(r, "per_item_bonus") is > 0 and var itemBonus
-                    ? $"{Tr.T("за товары", "товарлар үчүн", "items", "ürünler", "mahsulotlar")}: {Money(itemBonus)} · {Num(r, "items_sold_period").ToString("0.##", Ru)} {Tr.T("шт", "даана", "pcs", "adet", "dona")}"
+                BonusNote = Num(r, "per_item_bonus") is > 0m and var itemBonus
+                    ? $"{Tr.T("за товары", "товарлар үчүн", "items", "ürünler", "mahsulotlar")}: {Money(itemBonus)} · {MoneyText.Qty(Num(r, "items_sold_period"))} {Tr.T("шт", "даана", "pcs", "adet", "dona")}"
                     : "",
                 TotalText = Money(total),
                 Total = total,

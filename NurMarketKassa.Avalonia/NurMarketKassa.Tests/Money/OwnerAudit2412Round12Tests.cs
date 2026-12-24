@@ -324,7 +324,8 @@ public sealed class OwnerAudit2412Round12Tests
         if (root is null)
             return;
         var src = File.ReadAllText(Path.Combine(root, "NurMarketKassa.Avalonia/Views.axaml/Main/SupplierReturnsWindow.cs"));
-        src.Should().Contain("SupplierReturnQty.AllowsFraction(unit, SupplierReturnQty.CardIsWeight(productId))")
+        // 2026-12-24 (аудит владельца №14, п. 9): признак «весовой» — сначала с сервера (serverIsWeight), карточка каталога ПК — запасной путь внутри CardIsWeight
+        src.Should().Contain("SupplierReturnQty.AllowsFraction(unit, SupplierReturnQty.CardIsWeight(productId, serverIsWeight))")
             .And.Contain("var qty = SupplierReturnQty.Parse(r.Qty.Text) ?? 0m;")
             .And.Contain("SupplierReturnQty.Problem(qty, r.Max, r.Fraction, piece, r.Unit)") // 2026-12-24 (аудит №13, п. 10): Max уже decimal — приведение не нужно
             .And.Contain("[\"qty\"] = SupplierReturnQty.Format(qty, r.Fraction)")

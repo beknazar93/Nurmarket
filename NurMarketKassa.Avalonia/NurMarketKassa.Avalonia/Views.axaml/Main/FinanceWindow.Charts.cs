@@ -228,7 +228,7 @@ namespace NurMarketKassa.AvaloniaHost.Views
             //    чек делился на завышенное число.
             // 2026-12-23 (аудит владельца №7, п. 10 и оптимизация): журнал возвратов этой кассы (SQLite) нужен только без возвратов сервера — и берётся из кэша,
             // который заполняется в фоне (LoadFromLocalHistoryAsync); раньше читался в потоке интерфейса при каждом из ~4 вызовов UpdateStats за загрузку
-            var realReturns = _serverSummary?.Returns is null ? LocalReturns() : 0m;
+            decimal? realReturns = _serverSummary?.Returns is null ? LocalReturns() : null;
 
             // 2026-09-25: продажи в долг — не безналичные. Раньше «Безнал» считался как «всё, что не
             // наличные», и долг клиента попадал туда же.
@@ -273,7 +273,12 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 : Tr.T("без продаж в долг", "карызга сатуусуз", "excluding sales on credit", "veresiye satışlar hariç", "qarzga sotuvlarsiz");
             FinRevenueNote.Text = repaidDebt > 0m ? PaymentMethodRows.RepaidDebtNote(repaidDebt) : "";
             FinRevenueNote.IsVisible = repaidDebt > 0m;
-            TotalRefundsText.Text = MoneyText.Som(_serverSummary?.Returns ?? (decimal)realReturns);
+            // 2026-12-24 (независимый аудит владельца №14, Б-1): возвратов сервера нет — журнал ПК только с пометкой «эта касса», пустой — «—» (не ложный «0,00 сом»)
+            TotalRefundsText.Text = NurMarketKassa.Services.OwnerReportRules.FinanceReturnsTileText(_serverSummary?.Returns, realReturns);
+            ToolTip.SetTip(TotalRefundsText, _serverSummary?.Returns is null
+                ? Tr.T("Сервер не прислал возвраты за период", "Сервер мезгилдин кайтарууларын жөнөткөн жок", "The server did not send returns for the period",
+                    "Sunucu dönemin iadelerini göndermedi", "Server davr qaytarishlarini yubormadi")
+                : null);
             CashText.Text = MoneyText.Som(cashSales); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
             NonCashText.Text = MoneyText.Som(nonCash); // 2026-12-23 (аудит владельца №3, дизайн): один формат денег (MoneyText)
             ShowMixedPayments(NonCashBreakdownText, mixedSales);
@@ -519,20 +524,43 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 prevPeriodRevenue = previous?.Revenue;
             }
 
+            // 2026-12-24 (независимый аудит владельца №14, Б-3): «Сегодня» — неполный день; сравниваем со вчера к этому же часу (доля вчерашней выручки
+            // по вчерашним чекам, как «Сводка»), а нет вчерашних чеков — явно «вчера за весь день»
+            var sameTime = false;
+            if (_summaryPeriod == 0 && prevPeriodRevenue is > 0)
+            {
+                IEnumerable<(TimeSpan At, double Total)> yesterday;
+                try
+                {
+                    yesterday = _lastFetchFrom <= prevFrom && _lastFetchTo >= prevTo
+                        ? _lastAllSales.Where(s => s.CountsAsRevenue && s.CreatedAt.Date == prevFrom).Select(s => (s.CreatedAt.TimeOfDay, (double)s.TotalAmount)).ToList()
+                        : await Task.Run(() => OwnerShellWindow.ReadYesterdaySalesAsync(prevFrom, token), token).ConfigureAwait(true);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    PosLogger.Log($"Финансы: вчерашние чеки для сравнения не получены ({ex.Message}) — сравнение с целым днём.", "WARNING");
+                    yesterday = Array.Empty<(TimeSpan, double)>();
+                }
+                if (token.IsCancellationRequested)
+                    return;
+                if (NurMarketKassa.Services.OwnerReportRules.ShareByTimeOfDay(yesterday, ServerClock.LocalNow.TimeOfDay) is { } share)
+                {
+                    prevPeriodRevenue = Math.Round(prevPeriodRevenue.Value * share, 2);
+                    sameTime = true;
+                }
+            }
+
             var periodLabel = _summaryPeriod switch
             {
                 1 => Tr.T("За неделю", "Акыркы жума", "Past week", "Son hafta", "So'nggi hafta"),
                 2 => Tr.T("За месяц", "Акыркы ай", "Past month", "Son ay", "So'nggi oy"),
                 _ => Tr.T("Сегодня", "Бүгүн", "Today", "Bugün", "Bugun"),
             };
-            // Форма «с чем сравниваем» у каждого языка своя: «чем за вчера», «кечээкиге
-            // караганда», «from yesterday», «düne göre», «kechagiga nisbatan».
-            var compareLabel = _summaryPeriod switch
-            {
-                1 => Tr.T("прошлую неделю", "өткөн жумага", "the previous week", "geçen haftaya", "oldingi haftaga"),
-                2 => Tr.T("прошлый месяц", "өткөн айга", "the previous month", "geçen aya", "oldingi oyga"),
-                _ => Tr.T("вчера", "кечээкиге", "yesterday", "düne", "kechagi kunga"),
-            };
+            // 2026-12-24 (аудит владельца №14, Б-3): форма «с чем сравниваем» — в OwnerReportRules.SummaryCompareText
 
             if (receiptCount == 0)
             {
@@ -583,18 +611,8 @@ namespace NurMarketKassa.AvaloniaHost.Views
                 $"{periodLabel}: ciro {MoneyText.SomWhole(periodRevenue)}",
                 $"{periodLabel}: tushum {MoneyText.SomWhole(periodRevenue)}"));
 
-            if (prevPeriodRevenue is > 0)
-            {
-                decimal changePercent = (periodRevenue - prevPeriodRevenue.Value) / prevPeriodRevenue.Value * 100;
-                var up = changePercent >= 0;
-                var pct = Math.Abs(changePercent).ToString("F0");
-                var prev = MoneyText.SomWhole(prevPeriodRevenue.Value).Replace(" " + MoneyText.Currency, ""); // 2026-12-23 (аудит владельца №5, дизайн): деньги — общим форматом MoneyText
-                sb.Append(Tr.T($", это на {pct}% {(up ? "больше" : "меньше")}, чем за {compareLabel} ({prev} сом)",
-                    $", бул {compareLabel} ({prev} сом) караганда {pct}% {(up ? "көп" : "аз")}",
-                    $", {(up ? "up" : "down")} {pct}% from {compareLabel} ({prev} som)",
-                    $", {compareLabel} ({prev} som) göre %{pct} {(up ? "daha fazla" : "daha az")}",
-                    $", bu {compareLabel} ({prev} so'm) nisbatan {pct}% {(up ? "ko'p" : "kam")}"));
-            }
+            // 2026-12-24 (независимый аудит владельца №14, Б-3): текст сравнения — общее правило (к этому часу / «за весь день», «столько же» вместо «на 0% больше»)
+            sb.Append(NurMarketKassa.Services.OwnerReportRules.SummaryCompareText(periodRevenue, prevPeriodRevenue, _summaryPeriod, sameTime));
             sb.Append('.');
 
             if (topProduct is not null)

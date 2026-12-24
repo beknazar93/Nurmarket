@@ -57,7 +57,9 @@ public sealed class OwnerAudit2412Round13Tests
             ]}
             """));
         info.Lines[0].MaxQty.Should().Be(1.25);
-        info.Lines[1].MaxQty.Should().Be(5, "2 в этом возврате + ещё 3 можно вернуть по приходу");
+        // 2026-12-24 (ответ сервера 24.12, аудит владельца №14): returnable_qty в строке ВОЗВРАТА сервер не присылает (оно только в строке прихода) — из строки возврата
+        // его больше не читаем; предел по приходу считает SupplierReturnEdit.ApplyReceiptLimits (см. OwnerAudit2412Round14Tests)
+        info.Lines[1].MaxQty.Should().BeNull("returnable_qty строки возврата не используется — предел из карточки прихода");
         info.Lines[2].MaxQty.Should().BeNull("сервер предела не прислал — проверяет сам");
         SupplierReturnEdit.FromInfo(info)[0].MaxQty.Should().Be(1.25);
     }
@@ -261,18 +263,21 @@ public sealed class OwnerAudit2412Round13Tests
         OwnerReportRules.LanNotOnServerNote(OwnerReportRules.LanNotOnServer([], day.Date, day.Date)).Should().BeNull();
     }
 
+    // 2026-12-24 (независимый аудит владельца №14, Б-2): правило изменено — время чека записано по часам КАССЫ, поэтому день сдвигается на поправку часов кассы
+    // (ClockSkewSeconds из чека), а не на поправку ПК владельца. Проверка «по часам магазина» осталась, но поправка — из чека.
     [Fact]
     public void LanNote_Day_ByServerClock()
     {
         var nearMidnight = new DateTime(2026, 12, 24, 23, 50, 0, DateTimeKind.Local);
         try
         {
-            ServerClock.SetSkewForTests(TimeSpan.FromMinutes(20)); // часы ПК отстают на 20 минут: по часам магазина чек уже 25.12
-            OwnerReportRules.LanSaleDay(nearMidnight.ToUniversalTime()).Should().Be(new DateTime(2026, 12, 25));
-            OwnerReportRules.LanNotOnServer([Lan(nearMidnight, 100)], new DateTime(2026, 12, 24), new DateTime(2026, 12, 24)).Checks.Should().Be(0);
-            OwnerReportRules.LanNotOnServer([Lan(nearMidnight, 100)], new DateTime(2026, 12, 25), new DateTime(2026, 12, 25)).Checks.Should().Be(1);
-            ServerClock.SetSkewForTests(TimeSpan.Zero);
-            OwnerReportRules.LanSaleDay(nearMidnight.ToUniversalTime()).Should().Be(new DateTime(2026, 12, 24), "поправки нет — день ПК");
+            var kassaSlow = Lan(nearMidnight, 100);
+            kassaSlow.Sale.ClockSkewSeconds = TimeSpan.FromMinutes(20).TotalSeconds; // часы КАССЫ отставали на 20 минут: по часам магазина чек уже 25.12
+            OwnerReportRules.LanSaleDay(nearMidnight.ToUniversalTime(), kassaSlow.Sale.ClockSkewSeconds).Should().Be(new DateTime(2026, 12, 25));
+            OwnerReportRules.LanNotOnServer([kassaSlow], new DateTime(2026, 12, 24), new DateTime(2026, 12, 24)).Checks.Should().Be(0);
+            OwnerReportRules.LanNotOnServer([kassaSlow], new DateTime(2026, 12, 25), new DateTime(2026, 12, 25)).Checks.Should().Be(1);
+            ServerClock.SetSkewForTests(TimeSpan.FromMinutes(20)); // поправка ПК ВЛАДЕЛЬЦА к чеку кассы не относится
+            OwnerReportRules.LanSaleDay(nearMidnight.ToUniversalTime()).Should().Be(new DateTime(2026, 12, 24), "поправки кассы нет — день по времени чека");
         }
         finally
         {

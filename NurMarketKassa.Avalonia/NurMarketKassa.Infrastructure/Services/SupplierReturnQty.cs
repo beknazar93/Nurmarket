@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 
 namespace NurMarketKassa.Services;
 
@@ -40,6 +41,22 @@ public static class SupplierReturnQty
         var card = ProductActions.Find(id);
         return card is not null && string.Equals(card.Id, id, StringComparison.OrdinalIgnoreCase) && (card.MustWeigh || card.IsWeighted);
     }
+
+    /// <summary>2026-12-24 (независимый аудит владельца №14, п. 9): признак «весовой» с сервера — поле строки прихода или карточки (is_weight, product_is_weight,
+    /// product.is_weight); сервер его не прислал — null (тогда запасной путь — каталог ПК, <see cref="CardIsWeight(string?)"/>).</summary>
+    public static bool? ServerIsWeight(JsonElement row)
+    {
+        if (row.ValueKind != JsonValueKind.Object)
+            return null;
+        foreach (var name in new[] { "is_weight", "product_is_weight" })
+            if (row.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                return v.ValueKind == JsonValueKind.True;
+        return row.TryGetProperty("product", out var product) && product.ValueKind == JsonValueKind.Object ? ServerIsWeight(product) : null;
+    }
+
+    /// <summary>2026-12-24 (независимый аудит владельца №14, п. 9): весовой ли товар — сначала признак сервера, каталог ПК — только запасной (карточки на ПК может не быть или она устарела).</summary>
+    public static bool CardIsWeight(string? productId, bool? serverIsWeight) =>
+        serverIsWeight ?? CardIsWeight(productId);
 
     /// <summary>Число из поля ввода: запятая или точка, пробелы (и неразрывные) игнорируются. Пусто/мусор — null.</summary>
     public static decimal? Parse(string? text)

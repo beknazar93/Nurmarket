@@ -96,6 +96,10 @@ public sealed class ServerSalesSummary
                     transactions = (int)Math.Round(txCount);
                 if (cards.TryGetProperty("credit_sales_total", out var cs))
                     creditSales = Parse(cs);
+                // 2026-12-24 (независимый аудит владельца №14, Б-1): нет списка возвратов и строки «Возврат продажи» — cards.returns_total того же ответа,
+                // а не журнал этого ПК (у владельца он пустой, и плитка уверенно показывала «0,00 сом» при 1 350 возвратов на сервере)
+                if (returns is null && cards.TryGetProperty("returns_total", out var rt))
+                    returns = Parse(rt);
             }
 
             var payments = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);

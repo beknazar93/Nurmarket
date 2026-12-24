@@ -1225,7 +1225,7 @@ internal static class SalaryPayoutService
             {
                 if (IdOf(r) is not { } id || !string.Equals(Opt(r, "type"), "expense", StringComparison.OrdinalIgnoreCase))
                     continue;
-                list.Add(new ServerFlow(id, Opt(r, "source_id") ?? "", Opt(r, "name") ?? "", SalaryWindow.Num(r, "amount"),
+                list.Add(new ServerFlow(id, Opt(r, "source_id") ?? "", Opt(r, "name") ?? "", (double)SalaryWindow.Num(r, "amount"), // 2026-12-24 (аудит №14, О-2): Num теперь decimal, журнал выплат — double
                     string.Equals(Opt(r, "status"), "rejected", StringComparison.OrdinalIgnoreCase), CreatedAt(r), FlowDate(r), CategoryOf(r)));
             }
             var hasNext = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("next", out var next) && next.ValueKind == JsonValueKind.String;

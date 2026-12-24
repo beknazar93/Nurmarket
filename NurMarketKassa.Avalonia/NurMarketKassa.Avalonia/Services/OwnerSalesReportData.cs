@@ -101,12 +101,8 @@ public static class OwnerSalesReportData
     {
         foreach (var key in keys)
         {
-            if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty(key, out var v))
-                continue;
-            if (v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out var d))
-                return d;
-            if (v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var s))
-                return s;
+            if (NurMarketKassa.Services.OwnerJsonMoney.NumOrNull(row, key) is { } m) // 2026-12-24 (независимый аудит владельца №14, О-1): общий разборщик OwnerJsonMoney (было NumberStyles.Float)
+                return m;
         }
         return 0m;
     }

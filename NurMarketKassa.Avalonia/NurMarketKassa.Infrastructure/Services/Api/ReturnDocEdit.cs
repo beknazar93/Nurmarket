@@ -621,6 +621,19 @@ public sealed class ReturnEditApi
         }
     }
 
+    /// <summary>2026-12-24 (ответ сервера 24.12): карточка прихода GET suppliers/receipts/{id}/ — returnable_qty строк прихода для предела правки возврата поставщику.</summary>
+    public async Task<JsonElement> GetSupplierReceiptAsync(string receiptId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await _api.RequestAsync(HttpMethod.Get, "api/main/suppliers/receipts/" + Uri.EscapeDataString(receiptId.Trim()) + "/", null, null, ct, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            throw ReturnEditErrors.Classify(ex);
+        }
+    }
+
     /// <summary>PIN руководителя → одноразовый токен для ОДНОГО действия над ОДНИМ документом и версией (POST users/auth/pin/verify/ с областью действия).
     /// Ошибки PIN/срока не бросаются — возвращаются в <see cref="ReturnConfirmResult.Error"/>. PIN в журнал не пишется.</summary>
     public async Task<ReturnConfirmResult> ConfirmAsync(ReturnDocKind kind, string id, ReturnEditAction action, int version, string pin, CancellationToken ct = default)

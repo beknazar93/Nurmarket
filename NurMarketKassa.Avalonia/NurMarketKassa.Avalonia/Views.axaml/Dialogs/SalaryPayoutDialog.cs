@@ -21,7 +21,6 @@ namespace NurMarketKassa.AvaloniaHost.Views.Dialogs;
 /// сайте — учесть», «Выплаты НЕТ на сайте — снять блокировку» (обе с подтверждением). Итог окна — <see cref="PaidAny"/>.</summary>
 public sealed class SalaryPayoutDialog : Window
 {
-    private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
     private const double MaxAmount = 9_999_999;
 
     private readonly string _userId;
@@ -87,7 +86,8 @@ public sealed class SalaryPayoutDialog : Window
 
     private static string Som => T("сом", "сом", "som", "som", "so'm");
 
-    private static string Short(double v) => Math.Abs(v % 1) < 0.005 ? v.ToString("N0", Ru) : v.ToString("N2", Ru);
+    // 2026-12-24 (независимый аудит владельца №14, дизайн): общий формат денег MoneyText (было N0/N2 по ru-RU на всех языках); целые — без «,00»
+    private static string Short(double v) => double.IsNaN(v) || double.IsInfinity(v) ? MoneyText.NotANumber : MoneyText.AmountTrim(OwnerJsonMoney.FromDouble(v));
 
     internal SalaryPayoutDialog(string userId, string employee, DateTime from, DateTime to, double payable,
         SalaryPayoutService.PaidResult? paidResult, bool paidTimedOut, Func<CancellationToken, Task<SalaryPayoutService.PaidResult>> reloadPaid)

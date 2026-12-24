@@ -57,7 +57,8 @@ public partial class OwnerShellWindow
     }
 
     /// <summary>2026-12-24 (аудит владельца №12, п. 8): вчерашние чеки (время по часам ПК и сумма) — без потока интерфейса.</summary>
-    private static async Task<List<(TimeSpan At, double Total)>> ReadYesterdaySalesAsync(DateTime day, CancellationToken ct)
+    // 2026-12-24 (аудит владельца №14, Б-3): internal — те же вчерашние чеки для сравнения «к этому часу» в «Финансах»
+    internal static async Task<List<(TimeSpan At, double Total)>> ReadYesterdaySalesAsync(DateTime day, CancellationToken ct)
     {
         var list = new List<(TimeSpan At, double Total)>();
         for (var page = 1; page <= 20; page++)

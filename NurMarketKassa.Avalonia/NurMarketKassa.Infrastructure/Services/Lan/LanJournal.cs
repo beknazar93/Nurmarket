@@ -29,6 +29,11 @@ public sealed class LanSalePayload
     public string? ServerSaleId { get; set; }
     public bool Uploaded { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+
+    /// <summary>2026-12-24 (независимый аудит владельца №14, Б-2): поправка часов КАССЫ к серверу в момент продажи (секунды; null — старая касса).
+    /// <see cref="CreatedAtUtc"/> записан по часам кассы, поэтому день чека у соседа считается по её поправке, а не по поправке своего ПК.</summary>
+    public double? ClockSkewSeconds { get; set; }
+
     public double Total { get; set; }
     public string PaymentMethod { get; set; } = "";
     public string? CashboxName { get; set; }

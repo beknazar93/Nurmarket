@@ -85,10 +85,11 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
 
     private DateTimeOffset From() => _period switch
     {
-        "today" => DateTime.Today,
-        "week" => PeriodRange.WeekFrom(DateTime.Today),
-        "all" => DateTime.Today.AddDays(-180),
-        _ => PeriodRange.MonthFrom(DateTime.Today),
+        // 2026-12-24 (независимый аудит владельца №14, Б-4): «сегодня» по часам сервера (ServerClock), как «Финансы» и «Сводка», а не по часам ПК
+        "today" => ServerClock.Today,
+        "week" => PeriodRange.WeekFrom(ServerClock.Today),
+        "all" => ServerClock.Today.AddDays(-180),
+        _ => PeriodRange.MonthFrom(ServerClock.Today),
     };
 
     private void BuildPeriods()
@@ -111,7 +112,7 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
         Add("week", Tr.T("7 дней", "7 күн", "7 days", "7 gün", "7 kun"));
         Add("month", Tr.T("Этот месяц", "Бул ай", "This month", "Bu ay", "Shu oy"));
         Add("all", Tr.T("Всё (180 дней)", "Баары (180 күн)", "All (180 days)", "Tümü (180 gün)", "Hammasi (180 kun)"));
-        _periodLabel.Text = PeriodRange.Label(From().Date, DateTime.Today);
+        _periodLabel.Text = PeriodRange.Label(From().Date, ServerClock.Today);
     }
 
     /// <summary>2026-11-01 (В2-03): когда раздел последний раз начинал загрузку — для RefreshOnShow.</summary>
@@ -170,11 +171,11 @@ public sealed class LossSalesWindow : Window, IOwnerSectionRefresh, IOwnerSectio
 
     private static async Task<List<ServerLossSale>?> LoadServerAsync(DateTimeOffset from)
     {
-        var start = from == DateTimeOffset.MinValue ? DateTime.Today.AddDays(-180) : from.Date;
+        var start = from == DateTimeOffset.MinValue ? ServerClock.Today.AddDays(-180) : from.Date;
         var query = new Dictionary<string, string>
         {
             ["date_from"] = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            ["date_to"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["date_to"] = ServerClock.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         };
         JsonElement data;
         try

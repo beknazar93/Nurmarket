@@ -26,6 +26,7 @@ public static class LanSalePublisher
                 ServerSaleId = serverSaleId,
                 Uploaded = uploaded,
                 CreatedAtUtc = DateTime.UtcNow,
+                ClockSkewSeconds = ServerClock.Skew.TotalSeconds, // 2026-12-24 (аудит владельца №14, Б-2): поправка часов этой кассы — день чека у владельца по ней
                 Total = total,
                 PaymentMethod = paymentMethod ?? "",
                 CashboxName = PosApp.PosCashboxDisplayName,

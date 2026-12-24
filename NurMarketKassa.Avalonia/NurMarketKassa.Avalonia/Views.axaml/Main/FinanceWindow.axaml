@@ -221,6 +221,12 @@
             <Setter Property="Margin" Value="0,0,8,0"/>
             <Setter Property="CornerRadius" Value="10,10,0,0"/>
         </Style>
+        <!-- 2026-12-24 (независимый аудит владельца №14, А-1): в сенсорном режиме (TouchFit → класс touch-mode) вкладки «Финансов» — цель для пальца не ниже 44 (было ~30-37):
+             TouchFit увеличивает кнопки и поля, а TabItem не трогал, поэтому сенсорный снимок совпадал с обычным -->
+        <Style Selector="Window.touch-mode TabItem">
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
         <Style Selector="TabItem:pointerover">
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>

@@ -21,7 +21,10 @@ namespace NurMarketKassa.UiTests.Screens;
 /// <summary>2026-12-24 (независимый аудит владельца №13, п. 9): снимки «Финансов» на 1024 показывали только «Сервер недоступен» — как выглядят плитки с ДАННЫМИ
 /// на маленьком экране, не проверялось. Здесь «Финансы» с ответом сервера (выручка, возвраты, наличные/безнал, чеки, долг) на 1024×600, русский и кыргызский,
 /// обычный и сенсорный вид: цифры на плитках, «Сервер недоступен» нет, подписи плиток не обрезаны, плитки не вылезают за окно, прокрутки вбок нет.
-/// Снимки: %TEMP%\nurmarket-tests\ui-actual\finance-data-*-1024x600.png.</summary>
+/// Снимки: %TEMP%\nurmarket-tests\ui-actual\finance-data-*-1024x600.png.
+/// 2026-12-24 (независимый аудит владельца №14, О-3, Б-1, А-1): тест сверяет СУММЫ плиток (выручка, возвраты, наличные, безнал) с ответом сервера — плитка «Возвраты»
+/// показывала «0,00 сом» при returns_total 1350, и тест этого не видел; список возвратов (pos/returns) подменён — и упавшим (запасное cards.returns_total), и с данными;
+/// в сенсорном виде вкладки «Финансов» не ниже 44.</summary>
 [Collection("UiScenarios")]
 public sealed class FinanceDataSmallScreenUiTests : IDisposable
 {
@@ -61,6 +64,20 @@ public sealed class FinanceDataSmallScreenUiTests : IDisposable
     [MemberData(nameof(Cases))]
     public async Task Finance_WithServerData_Fits1024x600(AppLanguage lang, bool touch)
     {
+        // 2026-12-24 (аудит №14, Б-1): список возвратов не ответил — плитка берёт cards.returns_total, а не пустой журнал ПК
+        await RunFinance(lang, touch, null, 1350m);
+    }
+
+    /// <summary>2026-12-24 (аудит №14, О-3): список возвратов сервера пришёл — плитка равна его сумме (без аннулированных), а не cards.returns_total.</summary>
+    [AvaloniaFact]
+    public async Task Finance_ReturnsList_SumOnTile()
+    {
+        await RunFinance(AppLanguage.Russian, false,
+            """[{"id":"r1","sale":"s1","amount":"400.00"},{"id":"r2","sale":"s2","amount":"250.50"}]""", 650.50m);
+    }
+
+    private async Task RunFinance(AppLanguage lang, bool touch, string? returnsList, decimal expectedReturns)
+    {
         await TestHost.WarmAsync();
         UiShot.Setup(UiTheme.Light, lang);
         UiFake.Server.Json("POST", "/api/users/auth/login/", 200,
@@ -71,6 +88,10 @@ public sealed class FinanceDataSmallScreenUiTests : IDisposable
         SalesApiService.InvalidateReportCache();
         UiFake.Server.Json("GET", "/api/main/analytics/market/", 200, Report);
         UiFake.Server.Json("GET", "/api/main/pos/sales/", 200, """{"count":0,"next":null,"results":[]}""");
+        if (returnsList is null)
+            UiFake.Server.Error("GET", "/api/main/pos/returns/", 500);
+        else
+            UiFake.Server.Json("GET", "/api/main/pos/returns/", 200, returnsList);
         IsOwnerProp.SetValue(null, true);
         if (touch)
         {
@@ -98,7 +119,14 @@ public sealed class FinanceDataSmallScreenUiTests : IDisposable
                 UiShot.Settle(1);
             }
             UiShot.Settle(6, 30);
-            var tag = $"{(lang == AppLanguage.Kyrgyz ? "ky" : "ru")}{(touch ? "-touch" : "")}";
+            var refunds = UiDrive.Find<TextBlock>(window, "TotalRefundsText");
+            var refundsUntil = Environment.TickCount64 + 10000;
+            while (refunds.Text != MoneyText.Som(expectedReturns) && Environment.TickCount64 < refundsUntil)
+            {
+                await Task.Delay(30);
+                UiShot.Settle(1);
+            }
+            var tag = $"{(lang == AppLanguage.Kyrgyz ? "ky" : "ru")}{(touch ? "-touch" : "")}{(returnsList is null ? "" : "-returns")}";
             ServiceFormsFitUiTests.Save(window, $"finance-data-{tag}-1024x600.png");
 
             // 1. Данные пришли: выручка — цифры сервера, «Сервер недоступен» нет
@@ -106,6 +134,18 @@ public sealed class FinanceDataSmallScreenUiTests : IDisposable
             total.Text.Should().MatchRegex(@"\d", $"{tag}: в плитке выручки — сумма, а не прочерк");
             var texts = window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? "").ToList();
             texts.Should().NotContain(t => t.Contains("Сервер недоступен") || t.Contains("Сервер жеткиликсиз"), $"{tag}: снимок с данными, а не «сервер недоступен»");
+
+            // 1а. 2026-12-24 (аудит №14, О-3, Б-1): суммы плиток — ровно ответ сервера (выручка, возвраты, наличные, безнал = карта + перевод)
+            total.Text.Should().Be(MoneyText.Som(128450.50m), $"{tag}: выручка — cards.revenue");
+            refunds.Text.Should().Be(MoneyText.Som(expectedReturns), $"{tag}: возвраты — сумма сервера, а не «0,00» по журналу ПК");
+            UiDrive.Find<TextBlock>(window, "CashText").Text.Should().Be(MoneyText.Som(70210.50m), $"{tag}: наличные");
+            UiDrive.Find<TextBlock>(window, "NonCashText").Text.Should().Be(MoneyText.Som(53040m), $"{tag}: безнал — карта и перевод, без долга");
+
+            // 1б. 2026-12-24 (аудит №14, А-1): в сенсорном виде вкладки «Финансов» — цель для пальца не ниже 44
+            var tabs = window.GetVisualDescendants().OfType<TabItem>().Where(t => t.IsEffectivelyVisible).ToList();
+            tabs.Should().NotBeEmpty($"{tag}: вкладки «Финансов» видны");
+            if (touch)
+                tabs.Should().OnlyContain(t => t.Bounds.Height >= 43.5, $"{tag}: вкладки в сенсорном виде не ниже 44");
 
             // 2. Плитки в окне и подписи целиком
             var tiles = window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("sec-kpi") && b.IsEffectivelyVisible).ToList();

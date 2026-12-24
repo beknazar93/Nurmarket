@@ -22,10 +22,11 @@ public partial class AbcAnalysisWindow : Window, IOwnerSection
 {
     // 2026-10-20: проверка фильтров — было AddDays(-30) (31 день): ни один сегмент не совпадал, окно открывалось без
     // выбранного периода. Теперь «Месяц» по общему правилу (PeriodRange: с 1-го числа) — выбран при открытии.
-    private DateTime _from = NurMarketKassa.AvaloniaHost.Services.PeriodRange.MonthFrom(DateTime.Today);
+    // 2026-12-24 (независимый аудит владельца №14, Б-4): «сегодня» по часам сервера (ServerClock), как «Финансы» и «Сводка», а не по часам ПК
+    private DateTime _from = NurMarketKassa.AvaloniaHost.Services.PeriodRange.MonthFrom(ServerClock.Today);
     // 2026-10-20: нажатый сегмент — когда у двух сегментов одни даты (7-го числа «Неделя» = «Месяц»), подсвечен нажатый.
     private Button? _chosenPreset;
-    private DateTime _to = DateTime.Today;
+    private DateTime _to = ServerClock.Today;
     private CancellationTokenSource? _cts;
     private bool _suppressPickerEvents;
 
@@ -122,18 +123,18 @@ public partial class AbcAnalysisWindow : Window, IOwnerSection
         RootGrid.Margin = OwnerSectionLayout.Margin;
     }
 
-    private async void Today_Click(object? sender, RoutedEventArgs e) => await SetPresetAsync(TodayButton, DateTime.Today);
+    private async void Today_Click(object? sender, RoutedEventArgs e) => await SetPresetAsync(TodayButton, ServerClock.Today);
 
-    private async void Week_Click(object? sender, RoutedEventArgs e) => await SetPresetAsync(WeekButton, NurMarketKassa.AvaloniaHost.Services.PeriodRange.WeekFrom(DateTime.Today));
+    private async void Week_Click(object? sender, RoutedEventArgs e) => await SetPresetAsync(WeekButton, NurMarketKassa.AvaloniaHost.Services.PeriodRange.WeekFrom(ServerClock.Today));
 
-    private async void Month_Click(object? sender, RoutedEventArgs e) => await SetPresetAsync(MonthButton, NurMarketKassa.AvaloniaHost.Services.PeriodRange.MonthFrom(DateTime.Today));
+    private async void Month_Click(object? sender, RoutedEventArgs e) => await SetPresetAsync(MonthButton, NurMarketKassa.AvaloniaHost.Services.PeriodRange.MonthFrom(ServerClock.Today));
 
-    private async void Quarter_Click(object? sender, RoutedEventArgs e) => await SetPresetAsync(QuarterButton, DateTime.Today.AddDays(-89));
+    private async void Quarter_Click(object? sender, RoutedEventArgs e) => await SetPresetAsync(QuarterButton, ServerClock.Today.AddDays(-89));
 
     private async Task SetPresetAsync(Button preset, DateTime from)
     {
         _chosenPreset = preset;
-        await SetPeriodAsync(from, DateTime.Today);
+        await SetPeriodAsync(from, ServerClock.Today);
     }
 
     private async void Period_Changed(object? sender, SelectionChangedEventArgs e)
@@ -183,7 +184,7 @@ public partial class AbcAnalysisWindow : Window, IOwnerSection
     /// одна.</summary>
     private void HighlightActivePeriod()
     {
-        var today = DateTime.Today;
+        var today = ServerClock.Today;
         var presets = new (Button Button, DateTime From, DateTime To)[]
         {
             (TodayButton, today, today),

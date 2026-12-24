@@ -45,7 +45,8 @@ public sealed class AbcXyzView : UserControl
         // 2026-12-23 (аудит владельца №6, п. 9): выгрузка в Excel — все товары или только выбранной клетки
         var excel = new Button { Content = T("Выгрузить в Excel", "Excel'ге чыгаруу", "Export to Excel", "Excel'e aktar", "Excel'ga chiqarish"), Name = "AbcXyzExcel", HorizontalAlignment = HorizontalAlignment.Left, MinHeight = 36 };
         excel.Classes.Add("sec-outline");
-        excel.Click += async (_, _) => await SectionExcelSave.SaveAsync(this, () => _result is { } r ? AbcXyz.ExportTable(r, _cell, DateTime.Today) : null).ConfigureAwait(true);
+        // 2026-12-24 (независимый аудит владельца №14, Б-4): «сегодня» по часам сервера (ServerClock), как «Финансы» и «Сводка», а не по часам ПК
+        excel.Click += async (_, _) => await SectionExcelSave.SaveAsync(this, () => _result is { } r ? AbcXyz.ExportTable(r, _cell, ServerClock.Today) : null).ConfigureAwait(true);
         _root.Children.Add(excel);
         _root.Children.Add(_matrix);
         _root.Children.Add(_hint);
@@ -67,7 +68,7 @@ public sealed class AbcXyzView : UserControl
         _note.Text = T("Считаю по истории продаж за 12 недель…", "12 жумалык сатуу тарыхы боюнча эсептелүүдө…", "Calculating from 12 weeks of sales…", "12 haftalık satış geçmişinden hesaplanıyor…", "12 haftalik sotuv tarixidan hisoblanmoqda…");
         try
         {
-            var today = DateTime.Today;
+            var today = ServerClock.Today;
             var since = today.AddDays(-83).ToUniversalTime();
             var result = await Task.Run(() =>
             {

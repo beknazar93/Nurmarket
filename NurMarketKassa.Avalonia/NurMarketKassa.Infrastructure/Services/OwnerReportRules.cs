@@ -105,6 +105,11 @@ public static class OwnerReportRules
         ? "≈ " + MoneyText.Som(lr) + " " + Tr.T("(эта касса)", "(ушул касса)", "(this till)", "(bu kasa)", "(shu kassa)")
         : "—";
 
+    /// <summary>2026-12-24 (независимый аудит владельца №14, Б-1): плитка «Возвраты» «Финансов» — сумма сервера (список возвратов, иначе cards.returns_total);
+    /// сервер не дал — журнал этого ПК только как «≈ … (эта касса)», пустой — «—», а не ложный «0,00 сом».</summary>
+    public static string FinanceReturnsTileText(decimal? serverReturns, decimal? localReturns) =>
+        serverReturns is { } sr ? MoneyText.Som(sr) : LocalReturnsTileText(localReturns);
+
     /// <summary>2026-12-23 (аудит владельца №6, п. 8): проверка сверки отчётов («Прибыль и деньги» → analytics/reconcile/) сходится.
     /// ok:true — да; разница меньше копейки и без чеков-примеров — да (сервер отдавал ok:false при 0,00); ok:false БЕЗ поля diff — НЕТ (раньше diff ?? 0 давал «сходится»).</summary>
     public static bool ReconcileCheckOk(JsonElement c)
@@ -274,13 +279,18 @@ public static class OwnerReportRules
     public static LanAddition LanNotOnServer(IEnumerable<Lan.LanPeerSale> peerSales, DateTime from, DateTime to) =>
         LanTotals(peerSales
             .Where(s => !s.IsOnServer)
-            .Where(s => LanSaleDay(s.Sale.CreatedAtUtc) is var day && day >= from.Date && day <= to.Date) // 2026-12-24 (аудит владельца №13, п. 8): день — по часам магазина
+            .Where(s => LanSaleDay(s.Sale.CreatedAtUtc, s.Sale.ClockSkewSeconds) is var day && day >= from.Date && day <= to.Date) // 2026-12-24 (аудит владельца №13, п. 8): день — по часам магазина
             .Select(s => (OwnerJsonMoney.FromDouble(s.Sale.Total), (string?)s.Sale.PaymentMethod)));
 
     /// <summary>2026-12-24 (аудит владельца №13, п. 8): календарный день чека кассы по сети — по часам магазина (часы ПК плюс поправка к серверу, как <see cref="ServerClock.Today"/>
     /// и давность долгов), а не по голым часам ПК: иначе при ушедших часах чек около полуночи попадал в соседний день. Одно правило для «Сводки» и плашки «Финансов».</summary>
-    public static DateTime LanSaleDay(DateTime createdAtUtc) =>
-        (createdAtUtc.ToLocalTime() + ServerClock.Skew).Date;
+    /// <remarks>2026-12-24 (независимый аудит владельца №14, Б-2): поправка часов ПК ВЛАДЕЛЬЦА к чужому чеку не относится — <paramref name="createdAtUtc"/> записан по часам
+    /// кассы (часы владельца отстают на 2 ч, чек кассы в 22:30 уходил в «завтра»). Берётся поправка кассы в момент продажи (<see cref="Lan.LanSalePayload.ClockSkewSeconds"/>);
+    /// старая касса её не шлёт — время чека как есть, в часовом поясе этого ПК (пояс магазина; так было до №13).</remarks>
+    public static DateTime LanSaleDay(DateTime createdAtUtc, double? kassaSkewSeconds = null) =>
+        (createdAtUtc.ToLocalTime()
+         + (kassaSkewSeconds is { } sec && !double.IsNaN(sec) && !double.IsInfinity(sec) && Math.Abs(sec) < TimeSpan.FromDays(3650).TotalSeconds
+             ? TimeSpan.FromSeconds(sec) : TimeSpan.Zero)).Date;
 
     /// <summary>2026-12-24 (аудит владельца №12, п. 2): текст плашки «Финансов»; null — таких чеков нет.
     /// 2026-12-24 (аудит владельца №13, п. 7): число чеков и сумма согласованы — «≈ X сом» относится к оплаченным чекам (с вычетом возвратов), а чеки в долг названы отдельно
@@ -459,4 +469,46 @@ public static class OwnerReportRules
             $"{MoneyText.Count(total)} müşterinin ilk {MoneyText.Count(shown)} tanesi gösteriliyor — yukarıdaki toplam tümünü kapsar. Aramayla daraltın.",
             $"{MoneyText.Count(total)} ta mijozdan birinchi {MoneyText.Count(shown)} tasi ko'rsatildi — yuqoridagi jami hammasi bo'yicha. Qidiruv bilan aniqlang.")
         : null;
+
+    /// <summary>2026-12-24 (независимый аудит владельца №14, Б-3): какая доля вчерашней выручки набралась к <paramref name="timeOfDay"/> (по вчерашним чекам:
+    /// время и сумма). null — чеков нет или сумма не положительная: сравнивать с целым днём и так и подписать.</summary>
+    public static decimal? ShareByTimeOfDay(IEnumerable<(TimeSpan At, double Total)> sales, TimeSpan timeOfDay)
+    {
+        var list = sales.ToList();
+        var total = list.Sum(x => OwnerJsonMoney.FromDouble(x.Total));
+        if (total <= 0m)
+            return null;
+        return list.Where(x => x.At <= timeOfDay).Sum(x => OwnerJsonMoney.FromDouble(x.Total)) / total;
+    }
+
+    /// <summary>2026-12-24 (независимый аудит владельца №14, Б-3): сравнение в текстовой сводке «Финансов» («, это на N% больше, чем …»). <paramref name="period"/> 0 — день:
+    /// <paramref name="sameTime"/> true — вчера к этому же часу, false — явно «вчера за весь день» (неполный сегодняшний день с полным вчерашним без пометки вводил
+    /// в заблуждение: в 11:00 «на 80% меньше»). 1 — неделя, 2 — месяц. Разница меньше 0,5 % — «столько же», а не «на 0% больше». Нет прошлой выручки — null.</summary>
+    public static string? SummaryCompareText(decimal current, decimal? previous, int period, bool sameTime)
+    {
+        if (previous is not { } prevValue || prevValue <= 0m)
+            return null;
+        var label = period switch
+        {
+            1 => Tr.T("за прошлую неделю", "өткөн жумага", "the previous week", "geçen haftaya", "oldingi haftaga"),
+            2 => Tr.T("за прошлый месяц", "өткөн айга", "the previous month", "geçen aya", "oldingi oyga"),
+            _ when sameTime => Tr.T("вчера к этому часу", "кечээ ушул саатка чейинкиге", "yesterday by this time", "dünün bu saatine", "kechaning shu vaqtigacha bo'lganiga"),
+            _ => Tr.T("вчера за весь день", "кечээки толук күнгө", "all of yesterday", "dünün tamamına", "kechagi butun kunga"),
+        };
+        var prev = MoneyText.SomWhole(prevValue).Replace(" " + MoneyText.Currency, "");
+        var changePercent = (current - prevValue) / prevValue * 100m;
+        if (Math.Abs(changePercent) < 0.5m)
+            return Tr.T($", столько же, сколько {label} ({prev} сом)",
+                $", {label} ({prev} сом) караганда өзгөрүү жок",
+                $", the same as {label} ({prev} som)",
+                $", {label} ({prev} som) göre değişiklik yok",
+                $", bu {label} ({prev} so'm) nisbatan o'zgarishsiz");
+        var up = changePercent > 0m;
+        var pct = Math.Abs(changePercent).ToString("F0", CultureInfo.InvariantCulture);
+        return Tr.T($", это на {pct}% {(up ? "больше" : "меньше")}, чем {label} ({prev} сом)",
+            $", бул {label} ({prev} сом) караганда {pct}% {(up ? "көп" : "аз")}",
+            $", {(up ? "up" : "down")} {pct}% from {label} ({prev} som)",
+            $", {label} ({prev} som) göre %{pct} {(up ? "daha fazla" : "daha az")}",
+            $", bu {label} ({prev} so'm) nisbatan {pct}% {(up ? "ko'p" : "kam")}");
+    }
 }
