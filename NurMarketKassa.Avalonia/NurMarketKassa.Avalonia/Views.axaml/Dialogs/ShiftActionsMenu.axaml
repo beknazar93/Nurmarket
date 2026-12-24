@@ -21,7 +21,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="Padding" Value="12,0"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
     </Style>
@@ -37,7 +37,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="Padding" Value="12,0"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <!-- 2026-10-27: красный текст BrushDanger на тёмной панели — 4,0–4,45:1, на мягко-красной при наведении 3,5:1; BrushDangerOnSoft — 5–6,4:1 (в светлой теме тот же #B91C1C). -->
       <Setter Property="Foreground" Value="{DynamicResource BrushDangerOnSoft}"/>
@@ -54,7 +54,7 @@
           Padding="16">
     <StackPanel Spacing="4">
       <TextBlock Text="{DynamicResource shiftActions.title}"
-                 FontSize="18" FontWeight="Bold"
+                 FontSize="{DynamicResource NurFontAmount}" FontWeight="Bold"
                  Foreground="{DynamicResource BrushText}"
                  Margin="4,0,4,10"/>
 

@@ -35,6 +35,9 @@
       <x:Double x:Key="NurFontTotal">32</x:Double>
       <x:Double x:Key="NurFontGlyph">34</x:Double>
       <x:Double x:Key="NurFontTotalLarge">40</x:Double>
+      <!-- 2026-12-24 (аудит кассы №13, Д-8): заголовок и значок окна «Статус оплаты» — ключами, значения ровно те, что стояли числами (вид не меняется). -->
+      <x:Double x:Key="NurFontHeading">22</x:Double>
+      <x:Double x:Key="NurFontStatusGlyph">58</x:Double>
       <!-- Радиусы: плашка/значок — кнопка/поле — карточка/окно. -->
       <CornerRadius x:Key="NurRadiusSmall">6</CornerRadius>
       <CornerRadius x:Key="NurRadiusControl">10</CornerRadius>

@@ -622,14 +622,16 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
     // ── 2026-12-24 (аудит кассы №12, У-3): свёртка плашек над телом окна оплаты ─────────────────────────────────────────────
     private bool _warningsExpanded;
 
-    /// <summary>Сколько плашек сейчас есть (по порядку важности: цена/сумма сервера, «ниже закупки», ошибка, список клиентов).</summary>
+    /// <summary>Сколько плашек сейчас есть (по порядку важности: ошибка, цена/сумма сервера, «ниже закупки», список клиентов).</summary>
     public int ActiveWarningsCount => WarningSlots().Count(s => s.Active);
 
+    // 2026-12-24 (аудит кассы №13, У-4): красная ошибка («Сервер не ответил», «Выберите клиента») — всегда главная и не сворачивается:
+    // иначе при жёлтой «К оплате … (в чеке …)» кассир видел только «Ещё: 1» и не понимал, почему оплата не идёт. Порядок = порядок разметки.
     private IEnumerable<(Control Slot, bool Active)> WarningSlots()
     {
+        yield return (WarnSlotError, ErrorText.IsVisible);
         yield return (WarnSlotPrice, WarnPrice.IsVisible);
         yield return (WarnSlotBelowCost, WarnBelowCost.IsVisible);
-        yield return (WarnSlotError, ErrorText.IsVisible);
         yield return (WarnSlotClients, WarnClients.IsVisible || WarnClientsRetry.IsVisible);
     }
 

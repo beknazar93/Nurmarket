@@ -6,7 +6,7 @@
         WindowStartupLocation="CenterOwner"
         CanResize="True">
   <Grid Margin="16">
-    <TextBlock Text="ProductDetailDialog" FontSize="18" FontWeight="SemiBold"
+    <TextBlock Text="ProductDetailDialog" FontSize="{DynamicResource NurFontAmount}" FontWeight="SemiBold"
                HorizontalAlignment="Center" VerticalAlignment="Center"/>
   </Grid>
 </Window>

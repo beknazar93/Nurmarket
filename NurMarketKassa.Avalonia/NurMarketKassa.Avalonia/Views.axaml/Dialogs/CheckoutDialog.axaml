@@ -830,10 +830,13 @@
         <Style Selector="Window.touch-mode RadioButton.PayTypeOption">
             <Setter Property="MinHeight" Value="64"/>
             <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
+            <!-- 2026-12-24 (аудит кассы №13, Д-7): поля по бокам 4 (было 8) — «Безналичные» кеглем 14 не влезало в плитку ~99 px и рвалось посреди слова. -->
+            <Setter Property="Padding" Value="4,8"/>
         </Style>
         <!-- 2026-12-11 (повторный аудит, снимок «checkout-touchmode»): в самом плотном виде (tiny — моноблок 1024×600) плитки способов в узком окне; кегль 14 рвал «Безналичные» посреди слова — здесь прежние 12. -->
         <Style Selector="Window.touch-mode.tiny RadioButton.PayTypeOption">
             <Setter Property="FontSize" Value="{DynamicResource NurFontCaption}"/>
+            <Setter Property="Padding" Value="3,6"/>
         </Style>
         <Style Selector="Window.touch-mode RadioButton.PayTypeOption Path.pay-icon-glyph">
             <Setter Property="Width" Value="26"/>
@@ -907,6 +910,21 @@
             <!-- 2. Над телом (2026-10-30): «Цена изменилась», ошибка, статус списка клиентов — под шапкой, пока видны. Пока все строки скрыты, блок высоты не имеет. -->
             <!-- 2026-11-19 (единые отступы окон): плашки — по линии панелей и подвала (16), было 12. -->
             <StackPanel Grid.Row="1" Margin="16,0">
+                <!-- Ошибка. 2026-10-24 (приёмка, ПР-9): видимость текста ставит код (CheckoutDialog.UpdateErrorVisibility): пока видна подсказка
+                     «Чтобы продать в долг, выберите клиента.», красную «Для продажи в долг выберите клиента.» не показываем — смысл тот же.
+                     2026-10-30: красная плашка видна вместе с самим текстом.
+                     2026-12-24 (аудит кассы №13, У-4): ошибка — первая (главная) плашка, как в CheckoutDialog.WarningSlots. -->
+                <Panel x:Name="WarnSlotError">
+                <Border IsVisible="{Binding #ErrorText.IsVisible}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
+                        Background="{DynamicResource BrushDangerSoft}">
+                    <TextBlock x:Name="ErrorText" Text="{Binding ErrorMessage}"
+                               Foreground="{DynamicResource BrushDangerOnSoft}"
+                               FontSize="{DynamicResource NurFontCaption}"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               IsVisible="False"/>
+                </Border>
+                </Panel>
                 <!-- 2026-10-27 (приёмка 1.17.63, Д-6): «Цена изменилась: …» — сверка цен перед оплатой изменила строки; текст стоит, пока окно открыто. -->
                 <Panel x:Name="WarnSlotPrice">
                 <Border x:Name="WarnPrice" IsVisible="{Binding HasPriceChangeNotice}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
@@ -943,20 +961,6 @@
                         x:Name="WarnClientsRetry"
                         Classes="modal-secondary" Margin="0,6,0,0" MinHeight="{DynamicResource NurHeightControl}" HorizontalAlignment="Left"/>
                 </StackPanel>
-                <!-- Ошибка. 2026-10-24 (приёмка, ПР-9): видимость текста ставит код (CheckoutDialog.UpdateErrorVisibility): пока видна подсказка
-                     «Чтобы продать в долг, выберите клиента.», красную «Для продажи в долг выберите клиента.» не показываем — смысл тот же.
-                     2026-10-30: красная плашка видна вместе с самим текстом. -->
-                <Panel x:Name="WarnSlotError">
-                <Border IsVisible="{Binding #ErrorText.IsVisible}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
-                        Background="{DynamicResource BrushDangerSoft}">
-                    <TextBlock x:Name="ErrorText" Text="{Binding ErrorMessage}"
-                               Foreground="{DynamicResource BrushDangerOnSoft}"
-                               FontSize="{DynamicResource NurFontCaption}"
-                               FontWeight="SemiBold"
-                               TextWrapping="Wrap"
-                               IsVisible="False"/>
-                </Border>
-                </Panel>
                 <!-- 2026-12-24 (аудит кассы №12, У-3): на 1024×600 до трёх плашек подряд над «Оплатить» — окно прокручивалось. Видна одна главная (первая по порядку выше),
                      остальные свёрнуты в строку «⚠ Ещё предупреждений: N — показать»; касание раскрывает все. Логика — CheckoutDialog.UpdateWarningsFold. -->
                 <Button x:Name="MoreWarningsButton" IsVisible="False" Classes="modal-secondary" Margin="0,6,0,0" MinHeight="{DynamicResource NurHeightControl}"

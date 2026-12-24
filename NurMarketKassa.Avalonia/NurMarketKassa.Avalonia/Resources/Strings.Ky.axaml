@@ -208,7 +208,8 @@
   <x:String x:Key="csh.checkout.totalDue">Төлөнүүчү сумма</x:String>
   <x:String x:Key="csh.checkout.paymentMethod">Төлөм ыкмасы</x:String>
   <x:String x:Key="csh.checkout.cash">Накталай</x:String>
-  <x:String x:Key="csh.checkout.transfer">Накталай эмес</x:String>
+  <!-- 2026-12-24 (аудит кассы №13, Д-7): «Накталай эмес» на плитке окна оплаты переносилось на две строки (сенсор, 1024×640) — то же слово одним словом. -->
+  <x:String x:Key="csh.checkout.transfer">Накталайсыз</x:String>
   <x:String x:Key="csh.checkout.cashReceived">Накталай алынды</x:String>
   <x:String x:Key="csh.checkout.change">Кайтарым:</x:String>
   <x:String x:Key="csh.checkout.selectBank">Банкты тандаңыз</x:String>

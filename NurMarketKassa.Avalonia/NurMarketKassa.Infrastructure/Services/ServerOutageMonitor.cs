@@ -600,6 +600,8 @@ public static class ServerOutageMonitor
     }
 
     /// <summary>Сообщение пришло из чужого потока при действующей изоляции — не учитывать.</summary>
+    // 2026-12-24 (аудит кассы №13, О-10): в работе кассы _isolation всегда null (ставит только IsolateForTests, internal) — цена проверки одно
+    // чтение volatile-поля; AsyncLocal читается лишь при включённой изоляции (после &&). Монитор за интерфейсом — при будущем рефакторинге.
     private static bool ForeignReport() => Volatile.Read(ref _isolation) is { } iso && !ReferenceEquals(IsolationOwner.Value, iso);
 
     /// <summary>Только для проверочного стенда: сбросить состояние между сценариями.</summary>

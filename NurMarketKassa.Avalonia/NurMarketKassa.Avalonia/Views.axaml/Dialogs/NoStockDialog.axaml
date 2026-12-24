@@ -36,7 +36,7 @@
         <StackPanel Spacing="10">
             <TextBlock x:Name="ProductNameText"
                        TextWrapping="Wrap"
-                       FontSize="15" FontWeight="SemiBold"
+                       FontSize="{DynamicResource NurFontLine}" FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushText}"/>
 
             <TextBlock x:Name="MessageText"

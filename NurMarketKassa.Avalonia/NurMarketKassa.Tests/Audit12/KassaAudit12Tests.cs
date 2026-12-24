@@ -239,6 +239,23 @@ public sealed class KassaAudit12DialogXamlTests
     [InlineData("PayDebtDialog")]
     [InlineData("ShiftDetailsDialog")]
     [InlineData("WriteOffDialog")]
+    // 2026-12-24 (аудит кассы №13, Д-8): окна кассира, которые видны каждую смену, — тоже только ключи NurFont*.
+    [InlineData("OpenShiftDialog")]
+    [InlineData("PackageChoiceDialog")]
+    [InlineData("PaymentStatusDialog")]
+    [InlineData("SaleSuccessDialog")]
+    [InlineData("CartRemovalReasonDialog")]
+    [InlineData("ReturnLineReasonDialog")]
+    [InlineData("OrderDiscountDialog")]
+    [InlineData("PasswordPromptDialog")]
+    [InlineData("NoStockDialog")]
+    [InlineData("SwitchCashierDialog")]
+    [InlineData("ShiftActionsMenu")]
+    [InlineData("ProductAlternativesDialog")]
+    [InlineData("PayDebtMethodDialog")]
+    [InlineData("CustomServiceDialog")]
+    [InlineData("ShiftDrillDownDialog")]
+    [InlineData("ProductDetailDialog")]
     public void Dialog_NoLiteralFontSizes(string name)
     {
         var xaml = Xaml(name);

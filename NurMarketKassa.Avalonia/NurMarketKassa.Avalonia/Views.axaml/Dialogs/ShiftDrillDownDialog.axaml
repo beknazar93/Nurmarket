@@ -17,7 +17,7 @@
        ✕ и «Закрыть» (Esc) — на своих местах, итог — слева в подвале, список прокручивается сам на всю высоту. -->
   <dlg:ModalShell x:Name="Shell" Margin="16" ContentScroll="Disabled">
     <dlg:ModalShell.Hint>
-      <TextBlock x:Name="FooterText" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"
+      <TextBlock x:Name="FooterText" FontSize="{DynamicResource NurFontLine}" FontWeight="Bold" TextWrapping="Wrap"
                  Foreground="{DynamicResource BrushText}"/>
     </dlg:ModalShell.Hint>
     <dlg:ModalShell.Footer>
@@ -27,7 +27,7 @@
 
     <Grid RowDefinitions="Auto,*">
       <StackPanel Grid.Row="0" Margin="0,0,0,10" Spacing="6">
-        <TextBlock x:Name="SummaryText" FontSize="13" FontWeight="SemiBold"
+        <TextBlock x:Name="SummaryText" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                    TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
         <ProgressBar x:Name="LoadingBar" IsVisible="False" IsIndeterminate="True" Height="3" MinHeight="3" CornerRadius="2" IsHitTestVisible="False" Foreground="{DynamicResource BrushAccent}" Background="{DynamicResource BrushAccentSoft}"/>
       </StackPanel>
@@ -43,11 +43,11 @@
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="{Binding Header}" FontSize="{DynamicResource NurFontCaption}"
                                TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="14.5" FontWeight="Bold"
+                    <TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="{DynamicResource NurFontLine}" FontWeight="Bold"
                                Margin="12,0,0,0" Foreground="{DynamicResource BrushText}"/>
                   </Grid>
                   <TextBlock Text="{Binding Details}" IsVisible="{Binding HasDetails}"
-                             FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
+                             FontSize="{DynamicResource NurFontSmall}" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
                 </StackPanel>
               </Border>
             </DataTemplate>

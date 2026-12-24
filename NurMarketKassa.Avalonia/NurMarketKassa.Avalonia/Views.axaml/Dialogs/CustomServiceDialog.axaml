@@ -22,14 +22,14 @@
             <Setter Property="CornerRadius" Value="{DynamicResource NurRadiusControl}"/>
             <Setter Property="MinHeight" Value="44"/>
             <Setter Property="Padding" Value="12,8"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushInputBorder}"/>
             <Setter Property="BorderThickness" Value="1.5"/>
             <Setter Property="Background" Value="{DynamicResource BrushPanel}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="TextBlock.FieldLabel">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontMicro}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
@@ -71,7 +71,7 @@
                     <RadioButton x:Name="ExpenseRadio" Grid.Column="2" Classes="modal-seg expense" GroupName="ServiceType"
                                  Content="{DynamicResource customService.typeExpense}"/>
                 </Grid>
-                <TextBlock Text="{DynamicResource customService.typeHint}" FontSize="12"
+                <TextBlock Text="{DynamicResource customService.typeHint}" FontSize="{DynamicResource NurFontMicro}"
                            Foreground="{DynamicResource BrushTextSoft}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                 <!-- 2026-10-21 (пакет 6, п. 43): «Расход» при пустом чеке — это изъятие наличных из кассы; говорим об этом
                      прямо в окне (текст — в коде, CustomServiceDialog.UpdateExpenseNote). -->
@@ -102,7 +102,7 @@
 
             <TextBlock x:Name="ErrorText"
                        Foreground="{DynamicResource BrushDanger}"
-                       FontSize="13" IsVisible="False" TextWrapping="Wrap"/>
+                       FontSize="{DynamicResource NurFontSmall}" IsVisible="False" TextWrapping="Wrap"/>
         </StackPanel>
     </dlg:ModalShell>
 </Window>

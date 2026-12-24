@@ -53,7 +53,7 @@
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Info}" FontSize="12" TextWrapping="Wrap"
+                                    <TextBlock Text="{Binding Info}" FontSize="{DynamicResource NurFontMicro}" TextWrapping="Wrap"
                                                Foreground="{DynamicResource BrushTextSoft}"/>
                                 </StackPanel>
                                 <TextBlock Grid.Column="1" Text="{Binding PriceLine, Converter={StaticResource PriceAmountConverter}, ConverterParameter=som}" FontWeight="SemiBold" Margin="12,0,0,0"

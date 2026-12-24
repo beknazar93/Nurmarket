@@ -167,7 +167,7 @@ public partial class ReturnLineReasonDialog : Window
             QuickReasonsWrap.Children.Add(MakeReasonChip(text, defect));
         var own = new Button
         {
-            Content = "✎ " + Tr.T("Своя причина", "Өз себебим", "Own reason", "Kendi nedenim", "O'z sababim"), Margin = new Avalonia.Thickness(0, 0, 8, 8), FontSize = 13, Focusable = false,
+            Content = "✎ " + Tr.T("Своя причина", "Өз себебим", "Own reason", "Kendi nedenim", "O'z sababim"), Margin = new Avalonia.Thickness(0, 0, 8, 8), Focusable = false,
             Classes = { "modal-chip" },
         };
         own.Click += (_, _) =>
@@ -175,6 +175,8 @@ public partial class ReturnLineReasonDialog : Window
             ReasonBox.Text = "";
             ReasonBox.Focus();
         };
+        // 2026-12-24 (аудит кассы №13, Д-8): кегль — ключ темы NurFontSmall (13), а не число.
+        own.Bind(Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty, own.GetResourceObservable("NurFontSmall"));
         QuickReasonsWrap.Children.Add(own);
         BuildOutcome();
     }
@@ -185,9 +187,10 @@ public partial class ReturnLineReasonDialog : Window
         // 2026-10-17, этап 3: вид чипа — общий стиль модалок modal-chip (44 px, PosDialogStyles.axaml).
         var chip = new Button
         {
-            Content = text, Margin = new Avalonia.Thickness(0, 0, 8, 8), FontSize = 13, Focusable = false,
+            Content = text, Margin = new Avalonia.Thickness(0, 0, 8, 8), Focusable = false,
             Classes = { "modal-chip" },
         };
+        chip.Bind(Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty, chip.GetResourceObservable("NurFontSmall")); // 2026-12-24 (аудит кассы №13, Д-8): ключ темы вместо 13
         chip.Click += (_, _) =>
         {
             ReasonBox.Text = text;

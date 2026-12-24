@@ -57,7 +57,7 @@
               Margin="0,0,0,20">
         <TextBlock x:Name="ResultIcon"
                    Text="✓"
-                   FontSize="58"
+                   FontSize="{DynamicResource NurFontStatusGlyph}"
                    FontWeight="Bold"
                    Foreground="{DynamicResource BrushUiStatusOk}"
                    HorizontalAlignment="Center"
@@ -66,7 +66,7 @@
 
       <TextBlock x:Name="StatusTitle"
                  Text="{DynamicResource paymentStatus.processing}"
-                 FontSize="22"
+                 FontSize="{DynamicResource NurFontHeading}"
                  FontWeight="Bold"
                  Foreground="{DynamicResource BrushText}"
                  TextAlignment="Center"
@@ -74,7 +74,7 @@
                  HorizontalAlignment="Center"/>
 
       <TextBlock x:Name="AmountText"
-                 FontSize="18"
+                 FontSize="{DynamicResource NurFontAmount}"
                  FontWeight="SemiBold"
                  Foreground="{DynamicResource BrushAccentStrong}"
                  TextAlignment="Center"

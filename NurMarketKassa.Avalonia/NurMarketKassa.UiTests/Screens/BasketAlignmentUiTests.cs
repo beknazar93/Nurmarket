@@ -89,7 +89,9 @@ public sealed class BasketAlignmentUiTests : IDisposable
 
             // (а) строка товара: название и сумма — одна высота строки, один верх.
             var line = main.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("cart-line") && b.IsEffectivelyVisible);
-            var title = line.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && (t.Text ?? "").StartsWith("#1.", StringComparison.Ordinal));
+            // 2026-12-24 (аудит кассы №13, Д-7): в строке в одну линию на 1024×600 название без «#1.» — ищем по классу названия, проверяем текст отдельно.
+            var title = line.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Classes.Contains("line-title"));
+            (title.Text ?? "").Should().Contain("Хлеб", $"название товара в строке ({tag})");
             var amount = line.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Classes.Contains("num"));
             var titleRect = InWindow(title, main);
             var amountRect = InWindow(amount, main);

@@ -500,6 +500,19 @@ public partial class MainWindow : Window
         {
             PosLogger.Log("Open shift canceled.", "DEBUG");
         }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // 2026-12-24 (аудит кассы №13, О-9): как в CloseShift_Click — async void ловил только отмену, любая другая ошибка открытия смены
+            // роняла процесс без объяснения. Теперь — в журнал и понятное сообщение кассиру (сырое сообщение исключения не показываем).
+            PosLogger.Log($"Открытие смены не выполнено: {ex}", "ERROR");
+            var shown = ServerOutageMonitor.UserText(ex);
+            _prompts.ShowError(Tr.T(
+                "Не удалось открыть смену: " + shown,
+                "Сменаны ачуу мүмкүн болгон жок: " + shown,
+                "Could not open the shift: " + shown,
+                "Vardiya açılamadı: " + shown,
+                "Smenani ochib bo'lmadi: " + shown));
+        }
     }
 
     /// <summary>2026-12-24 (аудит кассы №11, п. 3, Д-3): кнопка «Войти заново» на плашке «Вход истекает через N ч» — тот же вопрос, что при закрытии смены

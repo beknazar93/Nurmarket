@@ -19,7 +19,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource BrushInputBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/>
-      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
       <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
     </Style>
   </Window.Styles>
@@ -31,7 +31,7 @@
        новая строка, «Вернуть» — Ctrl+Enter (подсказка слева в подвале, текст — в коде). -->
   <dlg:ModalShell Margin="16" Title="{DynamicResource returnReason.header}" InitialFocus="ReasonBox">
     <dlg:ModalShell.Hint>
-      <TextBlock x:Name="KeysHint" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+      <TextBlock x:Name="KeysHint" FontSize="{DynamicResource NurFontSmall}" TextWrapping="Wrap" VerticalAlignment="Center"
                  Foreground="{DynamicResource BrushTextSoft}"/>
     </dlg:ModalShell.Hint>
     <dlg:ModalShell.Footer>
@@ -51,7 +51,7 @@
       <!-- Подсказка (текст — в коде) -->
       <TextBlock x:Name="HintText"
                  TextWrapping="Wrap"
-                 FontSize="13.5"
+                 FontSize="{DynamicResource NurFontBody}"
                  Foreground="{DynamicResource BrushTextSoft}"/>
 
       <!-- 2026-10-06 (О-33, магазин одежды): частые причины одной кнопкой и отметка «Брак» — бракованный товар
@@ -63,7 +63,7 @@
       <!-- 2026-11-13 (Л-5): куда товар после возврата — на полку (по умолчанию) / в брак (на склад не возвращается, is_defect) / поставщику (после возврата откроется возврат поставщику
            с этим товаром). Подписи и подсказка — в коде. -->
       <StackPanel x:Name="OutcomePanel" Spacing="6">
-        <TextBlock x:Name="OutcomeLabel" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+        <TextBlock x:Name="OutcomeLabel" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
         <WrapPanel x:Name="OutcomeWrap" Orientation="Horizontal"/>
         <TextBlock x:Name="OutcomeHint" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
       </StackPanel>
@@ -78,7 +78,7 @@
 
       <!-- Текст ошибки -->
       <TextBlock x:Name="ErrorText"
-                 FontSize="13"
+                 FontSize="{DynamicResource NurFontSmall}"
                  FontWeight="Medium"
                  TextWrapping="Wrap"
                  Foreground="{DynamicResource BrushDanger}"

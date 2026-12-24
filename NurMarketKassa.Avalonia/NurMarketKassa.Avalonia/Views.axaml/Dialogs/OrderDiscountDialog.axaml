@@ -15,7 +15,7 @@
         <!-- Стиль для Чекбокса -->
         <Style Selector="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
         </Style>
@@ -49,7 +49,7 @@
 
         <StackPanel Spacing="12">
             <TextBlock x:Name="ItemTitleLabel" IsVisible="False"
-                       FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                       FontSize="{DynamicResource NurFontLine}" FontWeight="SemiBold" TextWrapping="Wrap"
                        Foreground="{DynamicResource BrushText}"/>
 
             <!-- Выбор: Чекбокс для применимости к отдельному товару -->
@@ -80,13 +80,13 @@
             <!-- Ввод значения и режим «%» / «сом» -->
             <StackPanel Spacing="6">
                 <TextBlock x:Name="ValueLabel" Text="{DynamicResource discount.enterAmountLabel}"
-                           FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                           FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushTextSoft}"/>
                 <Grid ColumnDefinitions="*,8,Auto,8,Auto">
                     <TextBox Classes="digits" x:Name="ValueBox"
                              Height="46"
                              Padding="12,0"
-                             FontSize="18"
+                             FontSize="{DynamicResource NurFontAmount}"
                              FontWeight="Bold"
                              VerticalContentAlignment="Center"
                              CornerRadius="{DynamicResource NurRadiusControl}"
@@ -107,7 +107,7 @@
                 <!-- Текст ошибки — под полем -->
                 <TextBlock x:Name="ErrorText"
                            Foreground="{DynamicResource BrushDanger}"
-                           FontSize="13" TextWrapping="Wrap"
+                           FontSize="{DynamicResource NurFontSmall}" TextWrapping="Wrap"
                            IsVisible="False"/>
             </StackPanel>
 

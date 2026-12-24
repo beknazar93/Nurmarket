@@ -544,7 +544,10 @@
         <Style Selector="StackPanel.line-badges">
             <Setter Property="Margin" Value="0,0,0,3"/>
         </Style>
-        <Style Selector="TextBlock.line-title">
+        <!-- 2026-12-24 (аудит кассы №13, Д-7): текст названия — стилем, а не в шаблоне строки (локальное значение стиль не перекрыл бы): в строке в одну линию
+             на низком экране «#14.» съедал ширину названия — там номер не показываем (стиль ниже), в обычной и выбранной строке — «#N. Название» как раньше. -->
+        <Style Selector="TextBlock.line-title" x:DataType="vm:CartLineItemVm">
+            <Setter Property="Text" Value="{Binding NumberedTitle}"/>
             <Setter Property="MaxLines" Value="2"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="LineHeight" Value="24"/>
@@ -619,6 +622,11 @@
             <Setter Property="TextWrapping" Value="NoWrap"/>
             <Setter Property="LineHeight" Value="40"/>
             <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
+        </Style>
+        <!-- 2026-12-24 (аудит кассы №13, Д-7): в одну линию (1024×600) — название без «#N.»; выбранная и только что добавленная строка (две линии) — с номером. -->
+        <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) TextBlock.line-title, .shortscreen ListBox.cart-list.oneline ListBoxItem:not(:selected) Border.cart-line:not(.fresh) TextBlock.line-title"
+               x:DataType="vm:CartLineItemVm">
+            <Setter Property="Text" Value="{Binding Title}"/>
         </Style>
         <Style Selector=".shortscreen ListBox.cart-list.compactrow ListBoxItem:not(:selected) TextBlock.line-priceqty-wide">
             <Setter Property="IsVisible" Value="False"/>
@@ -1147,7 +1155,6 @@
                                                  двух строк названия и «плыла» относительно него. -->
                                             <!-- 2026-12-11: MaxLines — стилем TextBlock.line-title (на терминале в одну линию — «oneline»). -->
                                             <TextBlock Classes="line-title"
-                                                       Text="{Binding NumberedTitle}"
                                                        FontWeight="Bold"
                                                        Foreground="{DynamicResource BrushText}"
                                                        TextTrimming="CharacterEllipsis"

@@ -158,6 +158,16 @@ public sealed class NewWindowsSnapshotTests
                 Assert.True(r.Bottom <= dialog.Bounds.Height + 0.5 && r.Right <= dialog.Bounds.Width + 0.5 && r.Top >= -0.5 && r.Left >= -0.5, $"{name}: кнопка подвала за краем окна: {r}");
                 Assert.True(r.Height >= 59.5, $"{name}: кнопка подвала ниже 60: {r.Height}");
             }
+            // 2026-12-24 (аудит кассы №13, Д-7): подпись плитки «Безналичные» (ky «Накталай эмес») в одну строку, как «Наличные» — не переносится и не обрезается.
+            static double NeedWidth(TextBlock t) => new Avalonia.Media.FormattedText(t.Text ?? "", System.Globalization.CultureInfo.CurrentCulture, Avalonia.Media.FlowDirection.LeftToRight,
+                new Avalonia.Media.Typeface(t.FontFamily, t.FontStyle, t.FontWeight), t.FontSize, null).Width;
+            TextBlock TileLabel(string option) => dialog.GetVisualDescendants().OfType<RadioButton>().First(r => r.Name == option)
+                .GetVisualDescendants().OfType<TextBlock>().First(t => Grid.GetRow(t) == 1);
+            var cashLabel = TileLabel("PayCashOption");
+            var transferLabel = TileLabel("PayTransferOption");
+            Assert.True(Math.Abs(transferLabel.Bounds.Height - cashLabel.Bounds.Height) < 1,
+                $"{name}: «{transferLabel.Text}» в две строки: высота {transferLabel.Bounds.Height:0.#} против {cashLabel.Bounds.Height:0.#}, ширина {transferLabel.Bounds.Width:0.#} (нужно {NeedWidth(transferLabel):0.#}), кегль {transferLabel.FontSize}");
+            Assert.False(transferLabel.TextLayout.TextLines.Any(l => l.HasCollapsed), $"{name}: «{transferLabel.Text}» обрезана");
             var pay = dialog.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("foot-pay"));
             Assert.DoesNotContain(pay.GetVisualDescendants().OfType<Border>(), x => x.Classes.Contains("key-badge") && x.IsEffectivelyVisible); // «Enter» на сенсоре не нужен
             var problem = UiShot.Shoot(dialog, name);

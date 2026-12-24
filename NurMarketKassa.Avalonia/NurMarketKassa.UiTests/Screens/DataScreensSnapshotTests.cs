@@ -139,10 +139,14 @@ public sealed class DataScreensSnapshotTests : IDisposable
                 var rows = list.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.IsEffectivelyVisible && i.Bounds.Height > 0).ToList();
                 rows.Count.Should().BeGreaterThanOrEqualTo(7, "в одну линию на 1024×600 видно не меньше 7 строк чека");
                 rows.Where(ControlsShown).Should().BeEmpty("у невыбранных строк кнопок нет");
+                // 2026-12-24 (аудит кассы №13, Д-7): в строке в одну линию номер «#N.» не съедает ширину названия — его нет; у выбранной строки (две линии) — есть.
+                string LineTitle(ListBoxItem item) => item.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("line-title")).Text ?? "";
+                rows.Where(r => !r.IsSelected).Select(LineTitle).Should().NotContain(t => t.StartsWith("#", StringComparison.Ordinal), "в одну линию — название без номера");
                 list.SelectedIndex = 0;
                 UiShot.Settle(10, 40);
                 var selected = list.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsSelected);
                 ControlsShown(selected).Should().BeTrue("выбранная строка — прежние две линии с кнопками");
+                LineTitle(selected).Should().StartWith("#", "у выбранной строки номер остаётся");
                 var selName = $"main-kassa-basket-selected-{UiShot.Slug(theme, lang, size)}";
                 var selProblem = UiShot.Shoot(main, selName, size);
                 Assert.True(selProblem is null, $"{selName}: {selProblem}");

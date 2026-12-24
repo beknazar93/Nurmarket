@@ -55,16 +55,21 @@ public sealed class KassaAudit12UiTests
             more.IsEffectivelyVisible.Should().BeTrue();
             (more.Content as string).Should().Contain("2", "две плашки свёрнуты");
             more.Bounds.Height.Should().BeGreaterThanOrEqualTo(44, "цель касания");
-            UiDrive.Find<Control>(dialog, "WarnPrice").IsEffectivelyVisible.Should().BeTrue("главная плашка (цена) видна");
+            // 2026-12-24 (аудит кассы №13, У-4): красная ошибка — главная, видна при жёлтых плашках; цена и «ниже закупки» свёрнуты.
+            var error = UiDrive.Find<Control>(dialog, "ErrorText");
+            error.IsEffectivelyVisible.Should().BeTrue("ошибка всегда главная — кассир видит, почему оплата не идёт");
+            UiDrive.Find<Control>(dialog, "WarnPrice").IsEffectivelyVisible.Should().BeFalse("жёлтые свёрнуты под ошибкой");
             UiDrive.Find<Control>(dialog, "WarnBelowCost").IsEffectivelyVisible.Should().BeFalse("остальные свёрнуты");
-            UiDrive.Find<Control>(dialog, "ErrorText").IsEffectivelyVisible.Should().BeFalse();
+            R(error, dialog).Bottom.Should().BeLessThan(R(more, dialog).Top + 1, "ошибка над строкой «Ещё»");
             var pay = UiDrive.Find<Button>(dialog, "PayButton");
             R(pay, dialog).Bottom.Should().BeLessThanOrEqualTo(dialog.Bounds.Height + 1, "«Оплатить» в окне");
 
             UiDrive.Click(dialog, more);
             UiShot.Settle(4);
             UiDrive.Find<Control>(dialog, "WarnBelowCost").IsEffectivelyVisible.Should().BeTrue("касание раскрывает все плашки");
-            UiDrive.Find<Control>(dialog, "ErrorText").IsEffectivelyVisible.Should().BeTrue();
+            UiDrive.Find<Control>(dialog, "WarnPrice").IsEffectivelyVisible.Should().BeTrue();
+            error.IsEffectivelyVisible.Should().BeTrue("раскрытие ошибку не прячет");
+            R(error, dialog).Top.Should().BeLessThan(R(UiDrive.Find<Control>(dialog, "WarnPrice"), dialog).Top, "порядок разметки = порядок важности: ошибка первая");
 
             vm.ErrorMessage = "";
             vm.PriceChangeNotice = "";

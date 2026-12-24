@@ -34,13 +34,13 @@
     <StackPanel HorizontalAlignment="Center" Spacing="6" Margin="0,8">
       <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center"
               Background="{DynamicResource BrushSuccessSoft}">
-        <TextBlock Text="✓" FontSize="34" FontWeight="Bold"
+        <TextBlock Text="✓" FontSize="{DynamicResource NurFontGlyph}" FontWeight="Bold"
                    Foreground="{DynamicResource BrushUiStatusOk}"
                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
       <TextBlock x:Name="AmountText"
                  Classes="num"
-                 FontSize="32" FontWeight="Bold"
+                 FontSize="{DynamicResource NurFontTotal}" FontWeight="Bold"
                  Foreground="{DynamicResource BrushUiStatusOk}"
                  HorizontalAlignment="Center"
                  TextAlignment="Center"/>
