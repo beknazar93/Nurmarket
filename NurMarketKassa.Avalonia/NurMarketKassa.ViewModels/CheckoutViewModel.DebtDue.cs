@@ -336,7 +336,7 @@ namespace NurMarketKassa.ViewModels
             get
             {
                 var paid = ParseNonNegative(_debtCashReceived) ?? 0;
-                return Math.Max(0m, Math.Round((decimal)_effectiveTotalDue - (decimal)paid, 2));
+                return Math.Max(0m, Math.Round(_effectiveTotalDue - (decimal)paid, 2));
             }
         }
 

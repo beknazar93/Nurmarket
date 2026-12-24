@@ -256,11 +256,14 @@ internal sealed class MarketplaceHero : Border
         }
 
         panel.Children.Add(Arrow("chevron-left", -1, Tr.T("Назад", "Артка", "Previous", "Önceki", "Orqaga")));
-        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0) };
+        // 2026-12-24 (аудит кассы №12): точка — прозрачная кнопка 16×44 с видимой точкой 8×8 внутри (цель нажатия), промежуток даёт сама ширина кнопки
+        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0) };
         for (var i = 0; i < _items.Count; i++)
         {
             var target = i;
-            var dot = new Button();
+            var mark = new Border();
+            mark.Classes.Add("mp-dot-mark");
+            var dot = new Button { Content = mark };
             dot.Classes.Add("mp-hero-dot");
             dot.Classes.Set("active", i == _index);
             Avalonia.Automation.AutomationProperties.SetName(dot, _items[i].Title);

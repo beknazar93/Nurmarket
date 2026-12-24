@@ -1,0 +1,42 @@
+# 2026-12-24 (аудит кассы №12): единые концы строк. Текст хранится в репозитории с LF (как уже лежит), в рабочей копии Windows — по core.autocrlf.
+# Массовой перенормализации НЕ делалось (git add --renormalize не запускать без решения владельца).
+* text=auto
+
+# Скрипты Linux/Android — всегда LF, иначе bash не запустит их после checkout на Windows
+*.sh text eol=lf
+
+# Двоичные файлы — без преобразования и текстового diff
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.bmp binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.mp3 binary
+*.mp4 binary
+*.wav binary
+*.ogg binary
+*.dll binary
+*.exe binary
+*.so binary
+*.pdb binary
+*.zip binary
+*.nupkg binary
+*.vsix binary
+*.apk binary
+*.aab binary
+*.jar binary
+*.keystore binary
+*.jks binary
+*.p12 binary
+*.pfx binary
+*.sqlite binary
+*.db binary
+*.xlsx binary
+*.docx binary
+*.pdf binary

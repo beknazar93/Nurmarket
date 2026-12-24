@@ -115,14 +115,26 @@ public sealed class ModuleKeyTrust
             _revoked = new HashSet<string>(StringComparer.Ordinal);
             _revSeq = 0;
             // 2026-12-24 (аудит кассы №11, п. 4): из всех прочитанных списков (основной файл и копия) берётся проверенный подписью с наибольшим номером
-            var best = -1;
+            // 2026-12-24 (аудит кассы №12, п. 4): список с диска принимается по тем же правилам, что из каталога (TryAcceptRevocation): подписавший ключ
+            // не отозван ни зашитым списком, ни уже принятым списком меньшего номера, и новый список содержит все прежде отозванные. Раньше подходил любой
+            // ключ набора — список, подписанный уже отозванным ключом, подложенный в файл с бо́льшим номером, «отменял» отзыв.
+            var free = keys.Where(k => !RevokedBuiltIn.Contains(ModuleSigningKeys.KeyId(k))).ToArray();
+            var order = new List<(int Index, long Seq)>();
             for (var i = 0; i < _revCandidates.Count; i++)
-                if (Check(_revCandidates[i].Payload, _revCandidates[i].Sig, keys, keys, out var list, out var seq, out _) && seq > _revSeq)
+                if (Check(_revCandidates[i].Payload, _revCandidates[i].Sig, keys, free, out _, out var seq, out _))
+                    order.Add((i, seq));
+            var best = -1;
+            foreach (var (i, _) in order.OrderBy(o => o.Seq))
+            {
+                var signers = free.Where(k => !_revoked.Contains(ModuleSigningKeys.KeyId(k))).ToArray();
+                if (Check(_revCandidates[i].Payload, _revCandidates[i].Sig, keys, signers, out var list, out var seq, out _) && seq > _revSeq
+                    && _revoked.All(list.Contains))
                 {
                     _revoked = list;
                     _revSeq = seq;
                     best = i;
                 }
+            }
             if (best > 0)
             {
                 var b = _revCandidates[best];

@@ -287,6 +287,13 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
     {
         if (!_filterPending)
             return false;
+        // 2026-12-24 (аудит кассы №12, быстродействие): Enter раньше паузы поиска (220 мс) на большом каталоге — фонового отбора ещё нет, и ApplyPendingSearch считал
+        // все 15 тыс. товаров на UI-потоке. Теперь отбор запускается в фоне сразу и ждётся без блокировки; прежний список стоит на экране до готового (без мигания пустым).
+        if (_allProducts.Count >= BackgroundFilterThreshold && !HasBackgroundFilterFor(_searchText))
+        {
+            _searchDebounceCts?.Cancel();
+            ApplyFilterInBackground(resetPage: true);
+        }
         if (_bgFilter is { } bg && !bg.Compute.IsCompleted && bg.Generation == Volatile.Read(ref _filterGeneration)
             && string.Equals(bg.Query, _searchText, StringComparison.Ordinal))
         {
@@ -299,6 +306,11 @@ public sealed partial class CatalogPanelViewModel : ViewModelBase, IDisposable
         }
         return ApplyPendingSearch();
     }
+
+    /// <summary>2026-12-24: фоновый отбор этого запроса по текущему каталогу уже запущен (идёт или готов) и не устарел.</summary>
+    private bool HasBackgroundFilterFor(string query) =>
+        _bgFilter is { } bg && bg.Generation == Volatile.Read(ref _filterGeneration) && ReferenceEquals(bg.All, _allProducts)
+        && string.Equals(bg.Query, query, StringComparison.Ordinal) && !(bg.Compute.IsCompleted && !bg.Compute.IsCompletedSuccessfully);
 
     private sealed record BackgroundFilter(int Generation, string Query, List<CatalogProductTileVm> All, Task<List<CatalogProductTileVm>?> Compute);
 

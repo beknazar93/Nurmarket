@@ -350,6 +350,7 @@ public sealed class ReceivingByPacksTests : IDisposable
     [Fact]
     public async Task Queue_posts_a_pack_line_as_pieces_and_a_piece_price_and_the_stored_job_is_in_pieces()
     {
+        using var isolation = ServerOutageMonitor.IsolateForTests(); // 2026-12-24 (аудит №12): чужой фон не объявляет здесь аварию
         using var server = new FakeNurCrmServer();
         StubBase(server, "s1");
         var (api, restore) = await UseApiAsync(server);
@@ -372,6 +373,8 @@ public sealed class ReceivingByPacksTests : IDisposable
     [Fact]
     public async Task Offline_pack_receipt_waits_on_disk_in_pieces_and_is_sent_once_after_restart()
     {
+        // 2026-12-24 (аудит №12): фон других тестов снимал объявленную здесь аварию («сервер ответил») — состояние связи слушает только этот тест.
+        using var isolation = ServerOutageMonitor.IsolateForTests();
         using var server = new FakeNurCrmServer();
         StubBase(server, "s1");
         var (api, restore) = await UseApiAsync(server);

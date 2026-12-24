@@ -908,7 +908,8 @@
             <!-- 2026-11-19 (единые отступы окон): плашки — по линии панелей и подвала (16), было 12. -->
             <StackPanel Grid.Row="1" Margin="16,0">
                 <!-- 2026-10-27 (приёмка 1.17.63, Д-6): «Цена изменилась: …» — сверка цен перед оплатой изменила строки; текст стоит, пока окно открыто. -->
-                <Border IsVisible="{Binding HasPriceChangeNotice}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
+                <Panel x:Name="WarnSlotPrice">
+                <Border x:Name="WarnPrice" IsVisible="{Binding HasPriceChangeNotice}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
                         Background="{DynamicResource BrushWarningSoft}">
                     <!-- 2026-12-24 (аудит №8, п. 3): сумма к оплате выше расчёта кассы — «Да, взять X»; без неё «Оплатить» не нажимается.
                          2026-12-24 (аудит №10, А3): кнопка под текстом, а не справа — в окне 460 px на ky/uz текст сжимался до 2–3 слов в строке. -->
@@ -920,14 +921,18 @@
                                    FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     </DockPanel>
                 </Border>
+                </Panel>
                 <!-- 2026-11-13 (сервер bc1112): цена со скидкой ниже закупки без права «Продажа ниже закупки» — оплата заблокирована до приёма денег. -->
-                <Border IsVisible="{Binding HasBelowCostBlock}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
+                <Panel x:Name="WarnSlotBelowCost">
+                <Border x:Name="WarnBelowCost" IsVisible="{Binding HasBelowCostBlock}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
                         Background="{DynamicResource BrushWarningSoft}">
                     <TextBlock Text="{Binding BelowCostBlockText}" Foreground="{DynamicResource BrushText}"
                                FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 </Border>
+                </Panel>
                 <!-- 2026-10-30 (приёмка 1.17.65, «Важно» 2): список клиентов при «Сервер занят» (429) — нейтральная надпись автоповтора и кнопка «Повторить» после неудачи. -->
-                <TextBlock Text="{Binding ClientsStatusText}"
+                <StackPanel x:Name="WarnSlotClients">
+                <TextBlock x:Name="WarnClients" Text="{Binding ClientsStatusText}"
                            IsVisible="{Binding HasClientsStatus}"
                            Margin="0,8,0,0"
                            Foreground="{DynamicResource BrushTextSoft}"
@@ -935,10 +940,13 @@
                 <Button Content="{DynamicResource shift.retryBalance}"
                         Command="{Binding RetryLoadClientsCommand}"
                         IsVisible="{Binding ClientsLoadFailed}"
+                        x:Name="WarnClientsRetry"
                         Classes="modal-secondary" Margin="0,6,0,0" MinHeight="{DynamicResource NurHeightControl}" HorizontalAlignment="Left"/>
+                </StackPanel>
                 <!-- Ошибка. 2026-10-24 (приёмка, ПР-9): видимость текста ставит код (CheckoutDialog.UpdateErrorVisibility): пока видна подсказка
                      «Чтобы продать в долг, выберите клиента.», красную «Для продажи в долг выберите клиента.» не показываем — смысл тот же.
                      2026-10-30: красная плашка видна вместе с самим текстом. -->
+                <Panel x:Name="WarnSlotError">
                 <Border IsVisible="{Binding #ErrorText.IsVisible}" Margin="0,8,0,0" Padding="12,8" CornerRadius="{DynamicResource NurRadiusControl}"
                         Background="{DynamicResource BrushDangerSoft}">
                     <TextBlock x:Name="ErrorText" Text="{Binding ErrorMessage}"
@@ -948,6 +956,11 @@
                                TextWrapping="Wrap"
                                IsVisible="False"/>
                 </Border>
+                </Panel>
+                <!-- 2026-12-24 (аудит кассы №12, У-3): на 1024×600 до трёх плашек подряд над «Оплатить» — окно прокручивалось. Видна одна главная (первая по порядку выше),
+                     остальные свёрнуты в строку «⚠ Ещё предупреждений: N — показать»; касание раскрывает все. Логика — CheckoutDialog.UpdateWarningsFold. -->
+                <Button x:Name="MoreWarningsButton" IsVisible="False" Classes="modal-secondary" Margin="0,6,0,0" MinHeight="{DynamicResource NurHeightControl}"
+                        HorizontalAlignment="Left" Click="MoreWarnings_Click"/>
             </StackPanel>
 
             <!-- 3. Содержимое прокручивается; шапка и кнопки на месте. Тело — две панели: «Способ оплаты» (RightCol, справа; в XAML первая, чтобы Tab шёл
@@ -1364,7 +1377,9 @@
                                 <!-- 2026-11-21 (обход кассы, № 9): у стандартного флажка квадрат стоит в верхних 32 px, а подпись центрируется по MinHeight 44 — квадрат был на ≈ 5 px выше текста.
                                      Высота 32 (квадрат и подпись на одной линии) + отступ 6 сверху и снизу — строка по-прежнему 44. -->
                                 <!-- 2026-12-03: флажок «Рассрочка» — только в сферах «Электроника», «Одежда», «Строймаг» (TariffGate.CanSellOnInstallment), тариф не важен. -->
-                                <CheckBox x:Name="InstallmentCheck" Grid.Column="1" MinHeight="32" Margin="0,6" VerticalAlignment="Center" IsChecked="{Binding IsInstallment, Mode=TwoWay}"
+                                <!-- 2026-12-24 (аудит кассы №12, дизайн): цель нажатия — вся высота строки 44 px (было 32 + отступы); квадрат флажка выровнен по центру в коде
+                                     (CheckoutDialog.CenterCheckBox: в шаблоне темы он прижат к верхним 32 px, стилем это не переопределить), поэтому квадрат и подпись на одной линии. -->
+                                <CheckBox x:Name="InstallmentCheck" Grid.Column="1" MinHeight="{DynamicResource NurHeightControl}" Margin="0" VerticalAlignment="Center" IsChecked="{Binding IsInstallment, Mode=TwoWay}"
                                           IsVisible="{Binding CanUseInstallment}" ToolTip.Tip="{Binding InstallmentCheckHint}">
                                     <TextBlock Text="{Binding InstallmentCheckText}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="NoWrap"
                                                VerticalAlignment="Center"/>

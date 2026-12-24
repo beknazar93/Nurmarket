@@ -292,7 +292,7 @@ public partial class WeighedProductDialog : Window
             var text = MoneyText.Weight(presets[i], "0.##");
             var button = new Button { Content = text, Tag = text, Margin = new Avalonia.Thickness(2) };
             button.Classes.Add("NumBtn");
-            button.Bind(Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty, button.GetResourceObservable("NurFontBody"));
+            button.Bind(Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty, button.GetResourceObservable("NurFontSubtitle")); // 2026-12-24 (аудит №12): как быстрые веса
             Avalonia.Automation.AutomationProperties.SetName(button, text + " " + som);
             button.Click += OnQuickWeight_Click; // тот же обработчик: подставить значение в поле
             Grid.SetColumn(button, i);

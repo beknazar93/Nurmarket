@@ -59,6 +59,15 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
         ContentScroll.ScrollChanged += (_, _) => UpdateConsultantSummaryVisibility();
         ContentScroll.LayoutUpdated += (_, _) => UpdateConsultantSummaryVisibility();
         UpdateErrorVisibility();
+        // 2026-12-24 (аудит кассы №12, У-3): плашки над телом окна — одна главная, остальные свёрнуты; пересчёт при любом появлении/скрытии плашки.
+        foreach (var w in new Control[] { WarnPrice, WarnBelowCost, WarnClients, WarnClientsRetry, ErrorText })
+            w.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsVisibleProperty)
+                    UpdateWarningsFold();
+            };
+        UpdateWarningsFold();
+        InstallmentCheck.TemplateApplied += (_, e) => CenterCheckBox(e); // 2026-12-24 (аудит кассы №12): флажок 44 px — квадрат по центру
         // 2026-12-18 (волна 2 аудита): «В долг» живёт под кнопкой «Ещё»; выбранный способ (в т. ч. по F3 и стрелкам) сразу виден.
         PayDebtOption.IsCheckedChanged += (_, _) => UpdateMoreMethods();
         // 2026-12-19 (аудит 19.12, п. 5): покупатель уже выбран в чеке (скан QR клиента, «Выбрать клиента») — «В долг» (F3) нужна именно с клиентом, ряд «Ещё» раскрыт сразу. Без клиента — свёрнут, как раньше.
@@ -609,6 +618,58 @@ public partial class CheckoutDialog : Window, IOwnKeyboardAware
             "Select a client to sell on credit.",
             "Veresiye satış için müşteri seçin.",
             "Qarzga sotish uchun mijozni tanlang.");
+
+    // ── 2026-12-24 (аудит кассы №12, У-3): свёртка плашек над телом окна оплаты ─────────────────────────────────────────────
+    private bool _warningsExpanded;
+
+    /// <summary>Сколько плашек сейчас есть (по порядку важности: цена/сумма сервера, «ниже закупки», ошибка, список клиентов).</summary>
+    public int ActiveWarningsCount => WarningSlots().Count(s => s.Active);
+
+    private IEnumerable<(Control Slot, bool Active)> WarningSlots()
+    {
+        yield return (WarnSlotPrice, WarnPrice.IsVisible);
+        yield return (WarnSlotBelowCost, WarnBelowCost.IsVisible);
+        yield return (WarnSlotError, ErrorText.IsVisible);
+        yield return (WarnSlotClients, WarnClients.IsVisible || WarnClientsRetry.IsVisible);
+    }
+
+    /// <summary>Главная (первая) плашка видна всегда, остальные — только раскрытыми; кнопка «⚠ Ещё предупреждений: N» — при двух и больше.</summary>
+    private void UpdateWarningsFold()
+    {
+        var slots = WarningSlots().ToList();
+        var active = slots.Count(s => s.Active);
+        if (active < 2)
+            _warningsExpanded = false;
+        var shown = 0;
+        foreach (var (slot, isActive) in slots)
+        {
+            var main = isActive && shown == 0;
+            if (isActive)
+                shown++;
+            slot.IsVisible = !isActive || main || _warningsExpanded;
+        }
+        var hidden = active - 1;
+        MoreWarningsButton.IsVisible = active >= 2;
+        MoreWarningsButton.Content = _warningsExpanded
+            ? Tr.T("Свернуть предупреждения", "Эскертүүлөрдү жыйноо", "Collapse warnings", "Uyarıları daralt", "Ogohlantirishlarni yig'ish")
+            : Tr.T($"⚠ Ещё предупреждений: {hidden} — показать", $"⚠ Дагы эскертүүлөр: {hidden} — көрсөтүү", $"⚠ More warnings: {hidden} — show",
+                $"⚠ Diğer uyarılar: {hidden} — göster", $"⚠ Yana ogohlantirishlar: {hidden} — ko'rsatish");
+        Avalonia.Automation.AutomationProperties.SetName(MoreWarningsButton, MoreWarningsButton.Content as string);
+    }
+
+    /// <summary>2026-12-24 (аудит кассы №12): в шаблоне флажка темы квадрат стоит в сетке высотой 32, прижатой к верху (значение шаблона, стиль его не перекрывает).
+    /// При высоте флажка 44 квадрат оказывался на 6 px выше подписи — ставим сетку квадрата по центру.</summary>
+    private static void CenterCheckBox(TemplateAppliedEventArgs e)
+    {
+        if (e.NameScope.Find<Control>("NormalRectangle")?.Parent is Control boxHost)
+            boxHost.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+    }
+
+    private void MoreWarnings_Click(object? sender, RoutedEventArgs e)
+    {
+        _warningsExpanded = !_warningsExpanded;
+        UpdateWarningsFold();
+    }
 
     private void UpdateErrorVisibility()
     {

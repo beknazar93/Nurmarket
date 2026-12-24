@@ -214,7 +214,7 @@ namespace NurMarketKassa.ViewModels
             {
                 var pct = ParseConsultantPercent(_consultantPercentInput);
                 var amount = _isConsultantCommissionEnabled && pct is > 0 && _effectiveTotalDue > 0
-                    ? Math.Round(_effectiveTotalDue * pct.Value / 100.0, 2, MidpointRounding.AwayFromZero)
+                    ? (double)Math.Round(_effectiveTotalDue * (decimal)pct.Value / 100m, 2, MidpointRounding.AwayFromZero)
                     : 0;
                 var text = amount.ToString("N2", CultureInfo.GetCultureInfo("ru-RU"));
                 return Tr.T($"Комиссия ≈ {text} сом", $"Комиссиясы ≈ {text} сом", $"Commission ≈ {text} som",

@@ -12,6 +12,7 @@
         Background="{DynamicResource DialogWindowBackground}">
 
   <Window.Styles>
+    <!-- 2026-12-24 (аудит кассы №12, дизайн): размеры шрифтов — токены темы NurFont* (12 → Caption, 13 → Small, 15 → Line, 28 → TotalCompact), а не числа. -->
     <!-- 2026-10-22 (модалки, пакет 2): плитки итогов нажимаются и с клавиатуры (Tab, Enter/Пробел) — рамка фокуса темы
          (рамкой-украшением: цвет рамки плитки задан у самой плитки). -->
     <Style Selector="Border.tile">
@@ -85,7 +86,7 @@
             <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2">
               <!-- 2026-11-06: В6 Д4-18 — подпись «Смена» (а не «Номер смены»): вместо кода показываем дату и время открытия, код — в подсказке. -->
               <TextBlock x:Name="ShiftNumberLabel" Text="{DynamicResource common.shift}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
-              <TextBlock x:Name="ShiftNumberText" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" Text="—" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="ShiftNumberText" FontSize="{DynamicResource NurFontLine}" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}" Text="—" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Grid.Column="2" Spacing="2">
               <TextBlock Text="{DynamicResource common.cashier}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}"/>
@@ -117,7 +118,7 @@
               </StackPanel>
             </Border>
             <TextBlock Text="{DynamicResource shiftDetails.revenueLabel}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" Margin="0,4,0,0"/>
-            <TextBlock x:Name="RevenueText" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource BrushText}" Text="—"/>
+            <TextBlock x:Name="RevenueText" FontSize="{DynamicResource NurFontTotalCompact}" FontWeight="Bold" Foreground="{DynamicResource BrushText}" Text="—"/>
             <!-- 2026-10-23 (аудит К5, п. 3): продажи в долг отдельной строкой — выручка выше уже без них (как «Сводка» владельца). -->
             <TextBlock x:Name="CreditSalesText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}" IsVisible="False" Text=""/>
             <!-- 2026-10-30 (приёмка 1.17.65): Z-отчёт без связи собран из данных кассы — пометка, что сверка с сервером будет после отправки. -->
@@ -192,7 +193,7 @@
                 Classes="tile" Focusable="True" KeyDown="Tile_KeyDown">
           <StackPanel>
             <TextBlock Text="{DynamicResource sales.returns}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
-            <TextBlock x:Name="ReturnsText" FontSize="15" FontWeight="Bold"
+            <TextBlock x:Name="ReturnsText" FontSize="{DynamicResource NurFontLine}" FontWeight="Bold"
                        Foreground="{DynamicResource BrushText}" Margin="0,4,0,0" Text="—"/>
             <!-- 2026-10-22 (аудит 1.17.59, П-Д): «Сервер записал возвраты больше выданного — N» (как в окне закрытия смены). -->
             <TextBlock x:Name="ReturnsOverText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
@@ -204,7 +205,7 @@
                 Classes="tile" Focusable="True" KeyDown="Tile_KeyDown">
           <StackPanel>
             <TextBlock Text="{DynamicResource loc.owner.shift.writeOffs}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
-            <TextBlock x:Name="WriteOffsText" FontSize="15" FontWeight="Bold"
+            <TextBlock x:Name="WriteOffsText" FontSize="{DynamicResource NurFontLine}" FontWeight="Bold"
                        Foreground="{DynamicResource BrushText}" Margin="0,4,0,0" Text="—"/>
           </StackPanel>
         </Border>
@@ -213,7 +214,7 @@
                 Classes="tile" Focusable="True" KeyDown="Tile_KeyDown">
           <StackPanel>
             <TextBlock Text="{DynamicResource customService.typeExpense}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
-            <TextBlock x:Name="ExpenseText" FontSize="15" FontWeight="Bold"
+            <TextBlock x:Name="ExpenseText" FontSize="{DynamicResource NurFontLine}" FontWeight="Bold"
                        Foreground="{DynamicResource BrushText}" Margin="0,4,0,0" Text="—"/>
           </StackPanel>
         </Border>
@@ -222,7 +223,7 @@
                 Classes="tile" Focusable="True" KeyDown="Tile_KeyDown">
           <StackPanel>
             <TextBlock Text="{DynamicResource loc.owner.shift.debtPayments}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
-            <TextBlock x:Name="DebtPaidText" FontSize="15" FontWeight="Bold"
+            <TextBlock x:Name="DebtPaidText" FontSize="{DynamicResource NurFontLine}" FontWeight="Bold"
                        Foreground="{DynamicResource BrushText}" Margin="0,4,0,0" Text="—"/>
             <!-- 2026-10-18, ревью: плитка — наличные (в ящике); безнал — подписью ниже. -->
             <TextBlock x:Name="DebtPaidNonCashText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap"
@@ -234,7 +235,7 @@
                 Classes="tile" Focusable="True" KeyDown="Tile_KeyDown">
           <StackPanel>
             <TextBlock Text="{DynamicResource sales.discounts}" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
-            <TextBlock x:Name="DiscountsText" FontSize="15" FontWeight="Bold"
+            <TextBlock x:Name="DiscountsText" FontSize="{DynamicResource NurFontLine}" FontWeight="Bold"
                        Foreground="{DynamicResource BrushText}" Margin="0,4,0,0" Text="—"/>
             <TextBlock x:Name="PointsRedeemedText" FontSize="{DynamicResource NurFontCaption}"
                        Foreground="{DynamicResource BrushTextSoft}" IsVisible="False" Text=""/>
@@ -263,7 +264,7 @@
           </StackPanel>
         </Grid>
         <!-- 2026-12-05: раскладка по слагаемым — на вкладке «Деньги»; здесь предупреждение о том, что ещё не на сервере, и переход к раскладке. -->
-        <TextBlock x:Name="DrawerNotOnServerText" FontSize="12" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource BrushTextSoft}"/>
+        <TextBlock x:Name="DrawerNotOnServerText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource BrushTextSoft}"/>
         <Button x:Name="DrawerDetailsButton" Classes="modal-secondary" MinHeight="44" HorizontalAlignment="Left"/>
         </StackPanel>
       </Border>
@@ -282,7 +283,7 @@
         <StackPanel Spacing="6">
           <TextBlock Text="{DynamicResource shift.rentalsTitle}" FontSize="{DynamicResource NurFontCaption}"
                      Foreground="{DynamicResource BrushTextSoft}"/>
-          <TextBlock x:Name="RentalsText" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+          <TextBlock x:Name="RentalsText" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" TextWrapping="Wrap"
                      Foreground="{DynamicResource BrushText}"/>
         </StackPanel>
       </Border>
@@ -319,11 +320,11 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
                   <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,3">
-                    <TextBlock Grid.Column="0" Text="{ReflectionBinding Name}" FontSize="13"
+                    <TextBlock Grid.Column="0" Text="{ReflectionBinding Name}" FontSize="{DynamicResource NurFontSmall}"
                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrushText}"/>
-                    <TextBlock Grid.Column="1" Text="{ReflectionBinding QuantityText}" FontSize="13" Margin="12,0"
+                    <TextBlock Grid.Column="1" Text="{ReflectionBinding QuantityText}" FontSize="{DynamicResource NurFontSmall}" Margin="12,0"
                                Foreground="{DynamicResource BrushTextSoft}"/>
-                    <TextBlock Grid.Column="2" Text="{ReflectionBinding RevenueText}" FontSize="13" FontWeight="SemiBold"
+                    <TextBlock Grid.Column="2" Text="{ReflectionBinding RevenueText}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                                MinWidth="90" TextAlignment="Right" Foreground="{DynamicResource BrushText}"/>
                   </Grid>
                 </DataTemplate>
@@ -341,7 +342,7 @@
       <StackPanel x:Name="MoneyTab" Spacing="14" IsVisible="False">
       <Border x:Name="BreakdownPanel" Classes="shift-card">
         <StackPanel Spacing="6">
-          <TextBlock x:Name="BreakdownTitle" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
+          <TextBlock x:Name="BreakdownTitle" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource BrushText}"/>
           <TextBlock x:Name="BreakdownNoDataText" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" Foreground="{DynamicResource BrushTextSoft}"/>
           <!-- 2026-10-23 (аудит К6): раскладка «должно быть» по слагаемым — строки складываются в итог. -->
           <StackPanel x:Name="DrawerBreakdown" Spacing="2" IsVisible="False"/>

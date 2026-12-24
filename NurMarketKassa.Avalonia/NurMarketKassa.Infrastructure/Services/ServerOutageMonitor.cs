@@ -199,6 +199,8 @@ public static class ServerOutageMonitor
     /// работа кассы (оплата), уже исчерпала свои повторы: авария объявляется сразу.</summary>
     public static void ReportFailure(string context, string error, bool hard = false)
     {
+        if (ForeignReport())
+            return; // 2026-12-24: изоляция тестов (см. IsolateForTests)
         // 2026-10-30 (приёмка кассы 1.17.65, «Важно» 2): 429 («слишком часто», Request was throttled) — сервер ЖИВ и ответил, просто просит паузу. Это не авария:
         // раньше поток 429 при массовой загрузке владельца включал «Автономно», касса показывала смену закрытой и «Касса: 0,00». Пауза уже запомнена
         // (ApiThrottle), шапка покажет «Сервер занят»; сама операция повторит или поставит чек в очередь без смены состояния связи.
@@ -263,6 +265,8 @@ public static class ServerOutageMonitor
     /// <summary>Успешный ответ сервера (разобранный JSON или отказ 4xx — сервер жив).</summary>
     public static void ReportSuccess(string context)
     {
+        if (ForeignReport())
+            return; // 2026-12-24: изоляция тестов (см. IsolateForTests)
         CurrentWatch.Value?.Answered();
 
         ServerLinkState from;
@@ -573,6 +577,30 @@ public static class ServerOutageMonitor
         " — showing this till's data for the selected period.",
         " — seçilen dönem için bu kasanın verileri gösteriliyor.",
         " — tanlangan davr uchun shu kassaning ma'lumotlari ko'rsatildi.");
+
+    // 2026-12-24 (аудит №12, Б-5): тест офлайн-прихода падал в полном прогоне 3 раза подряд — приход уходил на сервер при «оборванной» связи.
+    // Причина — не очередь (она не шлёт в аварии, см. ServerReady), а общее на процесс состояние: фоновые задачи ДРУГИХ тестов (их клиенты API
+    // и проверки связи ещё живы) сообщали «сервер ответил» и снимали аварию, объявленную тестом. Изоляция: пока она действует, сообщения
+    // о связи принимаются только из асинхронного потока теста, который её начал (и из задач, запущенных из него, — очередь, проверка связи).
+    private static object? _isolation;
+    private static readonly AsyncLocal<object?> IsolationOwner = new();
+
+    /// <summary>Только для тестов: сообщения о связи из чужих асинхронных потоков (фон других тестов) не меняют состояние, пока объект не освобождён.</summary>
+    internal static IDisposable IsolateForTests()
+    {
+        var token = new object();
+        IsolationOwner.Value = token;
+        Volatile.Write(ref _isolation, token);
+        return new Isolation(token);
+    }
+
+    private sealed class Isolation(object token) : IDisposable
+    {
+        public void Dispose() => Interlocked.CompareExchange(ref _isolation, null, token);
+    }
+
+    /// <summary>Сообщение пришло из чужого потока при действующей изоляции — не учитывать.</summary>
+    private static bool ForeignReport() => Volatile.Read(ref _isolation) is { } iso && !ReferenceEquals(IsolationOwner.Value, iso);
 
     /// <summary>Только для проверочного стенда: сбросить состояние между сценариями.</summary>
     public static void ResetForTests()

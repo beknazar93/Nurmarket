@@ -16,6 +16,7 @@
          «Закрыть» (обводка, Esc) снизу справа. Жёлтая — одна: «Погасить» одной суммой; «Оплатить» у строки, «Сменить»,
          вкладки — обводкой / тёмно-синим сегментом. ТОЛЬКО ВИД: имена элементов, привязки и обработчики прежние
          (PayDebtDialog.axaml.cs / .Method.cs / .OneSum.cs, DebtPaymentRunner/DebtPaymentFlow не менялись). -->
+    <!-- 2026-12-24 (аудит кассы №12, дизайн): размеры шрифтов — токены темы NurFont* (12 → Caption, 13 → Small, 15 → Line, 18 → Amount, 28 → TotalCompact), а не числа. -->
     <Window.Styles>
         <Style Selector="TextBox">
             <Setter Property="CornerRadius" Value="8"/>
@@ -54,13 +55,13 @@
             <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="Padding" Value="12,10"/>
         </Style>
         <!-- Строка под курсором — мягкий фон, текст цветом текста (был белый текст на светлом фоне). -->
         <!-- 2026-11-13 (Д-1): выделенная и наведённая строка — общий стиль программы (Themes/AppControlStyles.axaml), местный удалён. -->
         <Style Selector="DataGridCell">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontBody}"/>
         </Style>
     </Window.Styles>
 
@@ -90,7 +91,7 @@
             <!-- 2026-11-26 (живая проверка, 1024×600): отступы верхнего блока 10→8, поля ввода 44 (было 46), нижний отступ 14→8 — «Смешанно» целиком и таблица долгов с шапкой и строкой. -->
             <StackPanel Spacing="8" Margin="0,0,8,0">
                 <!-- 2026-11-26 (живая проверка, 1024×600): подпись «Клиент» над плашкой выбранного клиента лишняя (имя и так на плашке) — только пока клиент не выбран. -->
-                <TextBlock x:Name="ClientLabelText" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"
+                <TextBlock x:Name="ClientLabelText" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"
                            IsVisible="{Binding !HasSelectedClient}"/>
 
                 <!-- Выбранный клиент: компактная плашка вместо списка — освобождает место под
@@ -104,11 +105,11 @@
                             Padding="12,10">
                         <!-- 2026-11-26 (живая проверка, 1024×600): «Итого к оплате» переехал на плашку клиента (справа от имени) — отдельная строка съедала высоту верхнего блока. -->
                         <Grid x:Name="ClientPlateGrid" ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{Binding SelectedClientName}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                            <TextBlock Text="{Binding SelectedClientName}" FontSize="{DynamicResource NurFontLine}" FontWeight="SemiBold" VerticalAlignment="Center"
                                        Foreground="{DynamicResource BrushText}" TextWrapping="Wrap"/>
                             <!-- Долг — красным (правило 4: красный — для долга). -->
                             <TextBlock x:Name="TotalOwedBlock" Grid.Column="1" Text="{Binding TotalOwedText}" Margin="12,0,0,0"
-                                       FontSize="18" FontWeight="Bold" Classes="num" VerticalAlignment="Center"
+                                       FontSize="{DynamicResource NurFontAmount}" FontWeight="Bold" Classes="num" VerticalAlignment="Center"
                                        Foreground="{DynamicResource BrushDanger}" TextWrapping="Wrap" MaxWidth="460"/>
                         </Grid>
                     </Border>
@@ -221,7 +222,7 @@
                     <Border IsVisible="{Binding ShowPayingBanner}" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10" Background="{DynamicResource BrushAccentSoft}">
                         <StackPanel Spacing="8">
                             <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" CornerRadius="2" Foreground="{DynamicResource BrushAccent}"/>
-                            <TextBlock Text="{Binding PayingBannerText}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                            <TextBlock Text="{Binding PayingBannerText}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" TextWrapping="Wrap"
                                        Foreground="{DynamicResource BrushText}"/>
                         </StackPanel>
                     </Border>
@@ -238,7 +239,7 @@
                 <Border IsVisible="{Binding HasUnknownPayment}" Background="{DynamicResource BrushDangerSoft}"
                         CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{Binding UnknownPaymentText}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding UnknownPaymentText}" TextWrapping="Wrap" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource BrushDangerOnSoft}"/>
                         <WrapPanel Orientation="Horizontal">
                             <Button x:Name="RetryUnknownButton" Classes="modal-secondary" Margin="0,0,8,8"
@@ -260,7 +261,7 @@
                 <Border IsVisible="{Binding HasWarning}" Background="{DynamicResource BrushWarningSoft}"
                         BorderBrush="{DynamicResource BrushWarning}" BorderThickness="1" CornerRadius="{DynamicResource NurRadiusControl}" Padding="12,10">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding WarningMessage}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding WarningMessage}" TextWrapping="Wrap" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                                    VerticalAlignment="Center" Foreground="{DynamicResource BrushText}"/>
                         <Button Grid.Column="1" Classes="modal-secondary" MinHeight="44" Margin="10,0,0,0"
                                 Content="{Binding WarningCloseLabel}" Click="CloseWarning_Click"/>
@@ -271,7 +272,7 @@
                 <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <TextBlock Text="{Binding ErrorMessage}"
                                Foreground="{DynamicResource BrushDanger}"
-                               FontSize="13" VerticalAlignment="Center"
+                               FontSize="{DynamicResource NurFontSmall}" VerticalAlignment="Center"
                                TextWrapping="Wrap"/>
                     <Button x:Name="RetryLoadButton" Grid.Column="1" Classes="modal-secondary" MinHeight="44" Margin="10,0,0,0"
                             IsVisible="{Binding CanRetryLoad}" Content="{Binding RetryLoadLabel}" Click="RetryLoad_Click"/>
@@ -280,7 +281,7 @@
                 <!-- 2026-09-28: после «Оплатить» строка просто исчезала — кассир не видел, прошла ли оплата. -->
                 <TextBlock Text="{Binding SuccessMessage}"
                            Foreground="{DynamicResource BrushUiStatusOk}"
-                           FontSize="13" FontWeight="SemiBold"
+                           FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold"
                            IsVisible="{Binding SuccessMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            TextWrapping="Wrap"/>
             </StackPanel>
@@ -293,7 +294,7 @@
 
             <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*" IsVisible="{Binding HasSelectedClient}">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-                    <TextBlock x:Name="DebtSalesTitleText" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"
+                    <TextBlock x:Name="DebtSalesTitleText" FontSize="{DynamicResource NurFontLine}" FontWeight="Bold" VerticalAlignment="Center"
                                Foreground="{DynamicResource BrushText}"/>
                     <!-- Вкладки — сегменты: выбранная тёмно-синяя (правило 2), как у владельца. -->
                     <Border Grid.Column="1" Classes="sec-segment">
@@ -343,7 +344,7 @@
                         <DataGridTemplateColumn Header="" Width="130">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Button Classes="modal-secondary" FontSize="13" IsVisible="{Binding CanPayByReceipt}"
+                                    <Button Classes="modal-secondary" FontSize="{DynamicResource NurFontSmall}" IsVisible="{Binding CanPayByReceipt}"
                                             MinWidth="0" MinHeight="44" Padding="12,0" Margin="6,0"
                                             HorizontalAlignment="Stretch"
                                             IsEnabled="{Binding DataContext.CanEditPayment, RelativeSource={RelativeSource AncestorType=Window}}"

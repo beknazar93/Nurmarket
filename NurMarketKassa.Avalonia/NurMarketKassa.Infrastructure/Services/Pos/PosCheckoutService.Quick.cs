@@ -177,7 +177,9 @@ public sealed partial class PosCheckoutService
             && await NegativeStockPolicy.PackTailShortageVerifiedAsync(body, cancellationToken).ConfigureAwait(false))
             body[NegativeStockPolicy.BodyField] = true;
 
-        var total = CartTotalsCalculator.Calculate(_cart.Root).TotalDue;
+        // 2026-12-24 (аудит кассы №12, Б-3): итог быстрого пути — decimal (TotalDueMoney); сверки итогов ниже — в decimal, double — только для подписей и старых сигнатур.
+        var totalMoney = CartTotalsCalculator.Calculate(_cart.Root).TotalDueMoney;
+        var total = (double)totalMoney;
 
         // 2026-09-28, денежный баг продажи №1136: окно оплаты показало 50,00, кассир взял 50, а
         // продажа ушла на 42,50 (акцию товара сервер применил сам, касса её не видела). Теперь
@@ -193,8 +195,9 @@ public sealed partial class PosCheckoutService
         var couponInBody = body.ContainsKey(QuickCheckoutBody.PromoCodeField);
         if (couponInBody)
             bodyTotal = QuickCheckoutBody.TryGetCouponLocalTotal(body, out var couponLocalTotal) ? couponLocalTotal : total;
-        var expectedTotal = request.ExpectedTotal ?? total;
-        if (couponInBody && Math.Abs(bodyTotal - expectedTotal) > TotalTolerance)
+        var expectedMoney = request.ExpectedTotal is { } windowTotal ? QuantityRules.ToMoneyDecimal(windowTotal) : totalMoney;
+        var expectedTotal = (double)expectedMoney;
+        if (couponInBody && MoneyDiffers(bodyTotal, expectedMoney))
         {
             // Старый путь чек с купоном не проводит (PosCheckoutService: HasServerCoupon), поэтому сразу понятный отказ: оплата не проведена, купон снимается, деньги не берём.
             PosLogger.Log($"PAY quick: итог с купоном {bodyTotal:0.00} ≠ итог окна оплаты {expectedTotal:0.00} (снимок чека {total:0.00}) — продажа с купоном не отправлена.", "WARNING");
@@ -205,7 +208,7 @@ public sealed partial class PosCheckoutService
                 $"Kuponlu fiş toplamı ({bodyTotal:0.00} som) ödeme penceresindeki toplamla ({expectedTotal:0.00} som) uyuşmadı. Kuponu yeniden okutup ödemeyi tekrarlayın.",
                 $"Kuponli chek jami ({bodyTotal:0.00} so'm) to'lov oynasidagi jamiga ({expectedTotal:0.00} so'm) mos kelmadi. Kuponni qayta skanerlab, to'lovni takrorlang."));
         }
-        if (Math.Abs(bodyTotal - expectedTotal) > TotalTolerance)
+        if (MoneyDiffers(bodyTotal, expectedMoney))
         {
             PosLogger.Log(
                 $"PAY quick: итог запроса {bodyTotal:0.00} ≠ итог окна оплаты {expectedTotal:0.00} (снимок чека {total:0.00}) — " +
@@ -728,10 +731,10 @@ public sealed partial class PosCheckoutService
         string? mismatchWarning = null;
         if (couponInBody && serverTotal is null)
             PosLogger.Log("PAY quick: продажа с купоном проведена, но сервер не прислал total — итог со скидкой купона сверить нельзя (сверено до отправки).", "WARNING"); // 2026-12-11: аудит 11.12, блокер 6
-        if (serverTotal is { } serverSum && Math.Abs((double)serverSum - expectedTotal) > TotalTolerance)
+        if (serverTotal is { } serverSum && Math.Abs(serverSum - expectedMoney) > TotalToleranceMoney)
         {
             var server = (double)serverSum;
-            var diff = Math.Abs(server - expectedTotal);
+            var diff = (double)Math.Abs(serverSum - expectedMoney);
             var number = TryReadQuickText(response, "number") ?? "—";
             PosLogger.Log(
                 $"PAY quick: СУММА НЕ СОШЛАСЬ после продажи №{number}: сервер {server:0.00}, окно оплаты {expectedTotal:0.00}, " +
@@ -1048,6 +1051,12 @@ public sealed partial class PosCheckoutService
 
     /// <summary>Допуск сверки итога кассы с сервером — копейка (плюс запас на двоичную погрешность).</summary>
     private const double TotalTolerance = 0.01 + 1e-6;
+
+    /// <summary>2026-12-24 (аудит кассы №12, Б-3): допуск сверки итогов в decimal — ровно копейка (шум double не нужен).</summary>
+    private const decimal TotalToleranceMoney = 0.01m;
+
+    /// <summary>Итог тела (double из позиций) расходится с итогом окна оплаты больше чем на копейку — сверка в decimal.</summary>
+    private static bool MoneyDiffers(double bodyTotal, decimal expected) => Math.Abs(QuantityRules.ToMoneyDecimal(bodyTotal) - expected) > TotalToleranceMoney;
 
     /// <summary>2026-10-04, стенд «сбои сервера»: ответы, после которых продажа с этим ключом МОГЛА
     /// пройти или ещё выполняется, — повтор только тем же ключом (или очередь с ним же), но не старый

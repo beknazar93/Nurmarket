@@ -13,6 +13,7 @@
         TransparencyLevelHint="{DynamicResource DialogTransparencyHint}"
         Background="{DynamicResource DialogWindowBackground}">
 
+    <!-- 2026-12-24 (аудит кассы №12, дизайн): размеры шрифтов — токены темы NurFont* (12 → Caption, 13 → Small, 15 → Line, 18 → Amount, 28 → TotalCompact), а не числа. -->
     <Window.Styles>
         <Style Selector="Button.ClientRow:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource BrushPanelSoft}"/>
@@ -45,10 +46,10 @@
                 <!-- 2026-10-24 (приёмка, ПР-9→ПР-8): подсказка поиска («Имя или телефон…») и её имя для UIA ставит код (короче прежней
                      csh.checkout.clientSearchWatermark, которая не влезала рядом с «Новый клиент»). -->
                 <TextBox x:Name="SearchBox" Grid.Column="0" Text="{Binding ClientSearchText}"
-                         Height="44" MinHeight="44" FontSize="13" VerticalContentAlignment="Center"/>
+                         Height="44" MinHeight="44" FontSize="{DynamicResource NurFontSmall}" VerticalContentAlignment="Center"/>
                 <Button x:Name="NewClientButton" Grid.Column="1" Classes="modal-secondary"
                         Margin="8,0,0,0" Height="44" MinHeight="44" MinWidth="0" Padding="10,0"
-                        FontSize="13" Click="NewClient_Click">
+                        FontSize="{DynamicResource NurFontSmall}" Click="NewClient_Click">
                     <TextBlock Text="{DynamicResource csh.checkout.newClient}" TextTrimming="CharacterEllipsis"/>
                 </Button>
                 <Button Grid.Column="2" Classes="modal-close" Margin="8,0,0,0"
@@ -62,9 +63,9 @@
             <Grid x:Name="FormHeader" Grid.Row="0" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
                 <Button x:Name="BackButton" Grid.Column="0" Classes="modal-secondary"
                         Height="44" MinHeight="44" MinWidth="0" Padding="12,0"
-                        FontSize="13" Click="Back_Click">
+                        FontSize="{DynamicResource NurFontSmall}" Click="Back_Click">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="‹" FontSize="18" VerticalAlignment="Center"/>
+                        <TextBlock Text="‹" FontSize="{DynamicResource NurFontAmount}" VerticalAlignment="Center"/>
                         <TextBlock Text="{DynamicResource common.back}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -84,18 +85,18 @@
             <StackPanel Grid.Row="1" Spacing="6">
                 <TextBlock Text="{DynamicResource csh.checkout.loadingClients}"
                            IsVisible="{Binding IsLoadingClients}"
-                           FontSize="12" Margin="2,8,0,0"
+                           FontSize="{DynamicResource NurFontCaption}" Margin="2,8,0,0"
                            Foreground="{DynamicResource BrushTextSoft}"/>
                 <TextBlock Text="{Binding ErrorMessage}"
                            Foreground="{DynamicResource BrushDanger}"
-                           FontSize="13"
+                           FontSize="{DynamicResource NurFontSmall}"
                            FontWeight="Medium"
                            TextWrapping="Wrap"
                            Margin="2,8,0,0"
                            IsVisible="{Binding HasError}"/>
                 <!-- 2026-10-30 (приёмка 1.17.65, «Важно» 2): нейтральная надпись автоповтора при «Сервер занят» и «Повторить» после неудачи. -->
                 <TextBlock Text="{Binding ClientsStatusText}" IsVisible="{Binding HasClientsStatus}"
-                           FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap"
+                           FontSize="{DynamicResource NurFontCaption}" Margin="2,4,0,0" TextWrapping="Wrap"
                            Foreground="{DynamicResource BrushTextSoft}"/>
                 <Button Content="{DynamicResource shift.retryBalance}"
                         Command="{Binding RetryLoadClientsCommand}"
@@ -110,7 +111,7 @@
                 <Grid>
                     <TextBlock x:Name="NotFoundText" IsVisible="False" Margin="16"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                               TextAlignment="Center" TextWrapping="Wrap" FontSize="13.5"
+                               TextAlignment="Center" TextWrapping="Wrap" FontSize="{DynamicResource NurFontBody}"
                                Foreground="{DynamicResource BrushTextSoft}"/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding ClientSearchResults}">
@@ -134,7 +135,7 @@
                                                     Background="{DynamicResource BrushAccentSoft}"
                                                     VerticalAlignment="Center">
                                                 <TextBlock Text="{ReflectionBinding Initials}"
-                                                           FontSize="12" FontWeight="Bold"
+                                                           FontSize="{DynamicResource NurFontCaption}" FontWeight="Bold"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource BrushText}"/>
                                                 <!-- 2026-10-17: буквы цветом текста — жёлтые по светло-жёлтому кружку у «NurMarket» не читались. -->
@@ -146,7 +147,7 @@
                                                            Foreground="{DynamicResource BrushText}"/>
                                                 <TextBlock Text="{ReflectionBinding Phone}"
                                                            IsVisible="{ReflectionBinding HasPhone}"
-                                                           FontSize="12"
+                                                           FontSize="{DynamicResource NurFontCaption}"
                                                            TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource BrushTextSoft}"/>
                                             </StackPanel>
@@ -154,7 +155,7 @@
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                                 <TextBlock Text="{ReflectionBinding DebtText}"
                                                            IsVisible="{ReflectionBinding HasDebt}"
-                                                           FontSize="12" FontWeight="SemiBold"
+                                                           FontSize="{DynamicResource NurFontCaption}" FontWeight="SemiBold"
                                                            VerticalAlignment="Center"
                                                            Foreground="{DynamicResource BrushDanger}"/>
                                                 <TextBlock Text="›" FontSize="{DynamicResource NurFontTitle}"
@@ -187,10 +188,10 @@
                     <!-- 2026-10-24 (приёмка, ПР-8): текст и кнопка — в одну строку (так карточка с двумя строками списка и дублем не выше 440);
                          текст ставит код (DuplicateText) — перечисляет ВСЕХ клиентов с этим телефоном, а не одного (модель называла первого). -->
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDuplicateClient}">
-                        <TextBlock x:Name="DuplicateText" Grid.Column="0" FontSize="12" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                        <TextBlock x:Name="DuplicateText" Grid.Column="0" FontSize="{DynamicResource NurFontCaption}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" Foreground="{DynamicResource BrushDanger}"/>
                         <Button Grid.Column="1" Classes="modal-secondary" Content="{Binding SelectDuplicateClientText}" Command="{Binding SelectDuplicateClientCommand}"
-                                Margin="8,0,0,0" FontSize="13" Padding="10,0" MinHeight="44" MinWidth="0"/>
+                                Margin="8,0,0,0" FontSize="{DynamicResource NurFontSmall}" Padding="10,0" MinHeight="44" MinWidth="0"/>
                     </Grid>
                     <!-- Адрес необязателен, но при продаже в долг он и нужен: телефон
                          должника может не отвечать. -->

@@ -176,25 +176,37 @@
     <Style Selector="Button.mp-hero-nav PathIcon">
       <Setter Property="Foreground" Value="#FFFFFF"/>
     </Style>
+    <!-- 2026-12-24 (аудит кассы №12, дизайн): точка баннера была кнопкой 8×8 px — пальцем не попасть (дизайн-проверка «цель-мала»). Теперь кнопка — прозрачная
+         область 16×44 px, а видимая точка 8×8 внутри (Border.mp-dot-mark), вид прежний. -->
     <Style Selector="Button.mp-hero-dot">
-      <Setter Property="Width" Value="8"/>
-      <Setter Property="Height" Value="8"/>
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="44"/>
       <Setter Property="MinWidth" Value="0"/>
-      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="MinHeight" Value="44"/>
       <Setter Property="Padding" Value="0"/>
-      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="Button.mp-hero-dot /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#66FFFFFF"/>
-      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="Button.mp-hero-dot:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.mp-hero-dot Border.mp-dot-mark">
+      <Setter Property="Width" Value="8"/>
+      <Setter Property="Height" Value="8"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Background" Value="#66FFFFFF"/>
+    </Style>
+    <Style Selector="Button.mp-hero-dot:pointerover Border.mp-dot-mark">
       <Setter Property="Background" Value="#99FFFFFF"/>
     </Style>
     <!-- 2026-12-18 (волна 2 аудита): активная точка раньше была шире (22 px) — при автосмене слайда точки двигались; теперь размер один, активная — только белая. -->
-    <Style Selector="Button.mp-hero-dot.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.mp-hero-dot.active Border.mp-dot-mark">
       <Setter Property="Background" Value="#FFFFFF"/>
     </Style>
     <Style Selector="Button.mp-chip">

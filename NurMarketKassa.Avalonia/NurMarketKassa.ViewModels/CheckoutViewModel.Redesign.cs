@@ -49,7 +49,7 @@ namespace NurMarketKassa.ViewModels
 
         private (string Title, double Amount, string Formula, string Kind) ResultPlate()
         {
-            var total = Math.Max(0, _effectiveTotalDue);
+            var total = Math.Max(0, TotalDueD);
             if (IsDebtMode)
             {
                 var paid = Math.Clamp(ParseNonNegative(_debtCashReceived) ?? 0, 0, total);
@@ -125,7 +125,7 @@ namespace NurMarketKassa.ViewModels
         {
             get
             {
-                var total = Math.Max(0, _effectiveTotalDue);
+                var total = Math.Max(0, TotalDueD);
                 var paid = Math.Clamp(ParseNonNegative(_debtCashReceived) ?? 0, 0, total);
                 return MoneyText.Som((_selectedClient?.Debt ?? 0) + Math.Max(0, total - paid));
             }

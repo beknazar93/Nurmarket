@@ -117,8 +117,12 @@ namespace NurMarketKassa.ViewModels
         private decimal _orderDiscountExact;
         private decimal _roundingAdjustment; // 2026-11-02 (К3-07): только для показа строки «Округление весовых»
         private bool _roundingWeighed;
-        private double _effectiveTotalDue;
-        private double _changeAmount;
+        // 2026-12-24 (аудит кассы №12, Б-3): итог и сдача хранятся в decimal (до копейки), без накопления ошибки double; double — только для полей ввода и сравнения с ними.
+        private decimal _effectiveTotalDue;
+        private decimal _changeAmount;
+
+        /// <summary>Итог как double — для разобранных полей ввода (они double) и подсказок.</summary>
+        private double TotalDueD => (double)_effectiveTotalDue;
         private bool _isInsufficientCash;
         private bool _discountDirty;
 
@@ -159,7 +163,7 @@ namespace NurMarketKassa.ViewModels
             _lineDiscountsExact = totals.LineDiscountsExact != 0m ? totals.LineDiscountsExact : (decimal)totals.LineDiscounts;
             _roundingAdjustment = totals.RoundingAdjustment;
             _roundingWeighed = totals.HasWeighedLines;
-            _effectiveTotalDue = totals.TotalDue;
+            _effectiveTotalDue = totals.TotalDueMoney;
             _initialPercent = initialPercent ?? "";
             _initialSum = initialSum ?? "";
 
@@ -280,8 +284,8 @@ namespace NurMarketKassa.ViewModels
             : 0;
 
         private double EarnBase => IsDebtMode
-            ? Math.Clamp(ParseNonNegative(_debtCashReceived) ?? 0, 0, Math.Max(0, _effectiveTotalDue))
-            : _effectiveTotalDue;
+            ? Math.Clamp(ParseNonNegative(_debtCashReceived) ?? 0, 0, Math.Max(0, TotalDueD))
+            : TotalDueD;
 
         // 2026-10-20 (живой аудит кассы, К18): «2,60 сом» (MoneyText) вместо «2,6 сом».
         public string EarnedPointsPreviewDisplay => Tr.T(
@@ -291,7 +295,7 @@ namespace NurMarketKassa.ViewModels
             $"Bu fişten kazanılacak puan: {MoneyText.Som(EarnedPointsPreview)}",
             $"Bu chek uchun beriladigan bonus: {MoneyText.Som(EarnedPointsPreview)}");
 
-        public double EffectiveTotalDue => _effectiveTotalDue;
+        public double EffectiveTotalDue => TotalDueD;
 
         /// <summary>2026-09-15, по просьбе пользователя ("при оплате частично и остальное в долг
         /// должна меняться сумма... там должна быть сумма частичной оплаты", затем уточнено —
@@ -302,7 +306,7 @@ namespace NurMarketKassa.ViewModels
         private double EffectivePayableNow =>
             IsDebtMode && ParseNonNegative(_debtCashReceived) is { } debtPaidNow && debtPaidNow > 0.005
                 ? debtPaidNow
-                : _effectiveTotalDue;
+                : TotalDueD;
 
         // 2026-10-19, К1: суммы окна оплаты — одним видом «1 234,50» (MoneyText), как в чеке; только показ,
         // поля ввода (CashReceived и т.п.) и расчёт — по-прежнему «0.00» InvariantCulture.
@@ -337,8 +341,8 @@ namespace NurMarketKassa.ViewModels
                 // 2026-10-20, владелец (долг Д4): «В долг 22,00 сом» без внесения; «Получить 5,00 · в долг 17,00» при частичном.
                 if (IsDebtMode)
                 {
-                    var paidNow = Math.Clamp(ParseNonNegative(_debtCashReceived) ?? 0, 0, Math.Max(0, _effectiveTotalDue));
-                    var debtLeft = Math.Max(0, _effectiveTotalDue - paidNow);
+                    var paidNow = Math.Clamp(ParseNonNegative(_debtCashReceived) ?? 0, 0, Math.Max(0, TotalDueD));
+                    var debtLeft = (double)Math.Max(0m, _effectiveTotalDue - (decimal)paidNow);
                     return paidNow > 0.005
                         ? Tr.T($"Получить {MoneyText.Amount(paidNow)} · в долг {MoneyText.Amount(debtLeft)}",
                             $"Алуу {MoneyText.Amount(paidNow)} · карызга {MoneyText.Amount(debtLeft)}",
@@ -358,9 +362,9 @@ namespace NurMarketKassa.ViewModels
         {
             get
             {
-                var total = Math.Max(0, _effectiveTotalDue);
+                var total = Math.Max(0, TotalDueD);
                 var paidNow = Math.Clamp(ParseNonNegative(_debtCashReceived) ?? 0, 0, total);
-                var debtLeft = Math.Max(0, total - paidNow);
+                var debtLeft = (double)Math.Max(0m, Math.Max(0m, _effectiveTotalDue) - (decimal)paidNow);
                 return Tr.T($"Чек {MoneyText.Amount(total)} · сейчас {MoneyText.Amount(paidNow)} · в долг {MoneyText.Amount(debtLeft)}",
                     $"Чек {MoneyText.Amount(total)} · азыр {MoneyText.Amount(paidNow)} · карызга {MoneyText.Amount(debtLeft)}",
                     $"Receipt {MoneyText.Amount(total)} · now {MoneyText.Amount(paidNow)} · on credit {MoneyText.Amount(debtLeft)}",
@@ -394,7 +398,7 @@ namespace NurMarketKassa.ViewModels
             IsCashMode
                 ? _isInsufficientCash
                     ? Tr.T("Недостаточно средств", "Каражат жетишсиз", "Insufficient funds", "Tutar yetersiz", "Mablag' yetarli emas")
-                    : _changeAmount > 1e-9
+                    : _changeAmount > 0m
                         ? Tr.T("Сдача будет выдана клиенту", "Клиентке кайтарым берилет", "Change will be given to the customer", "Para üstü müşteriye verilecek", "Qaytim mijozga beriladi")
                         : Tr.T("Точная сумма", "Так сумма", "Exact amount", "Tam tutar", "Aniq summa")
                 : "";
@@ -429,7 +433,7 @@ namespace NurMarketKassa.ViewModels
             return values.ToArray();
         }
 
-        private double[] CashSuggestionValues => CashSuggestionsFor(_effectiveTotalDue);
+        private double[] CashSuggestionValues => CashSuggestionsFor(TotalDueD);
 
         public double CashSuggestion1 => CashSuggestionValues.Length > 0 ? CashSuggestionValues[0] : 0;
         public double CashSuggestion2 => CashSuggestionValues.Length > 1 ? CashSuggestionValues[1] : 0;
@@ -720,7 +724,7 @@ namespace NurMarketKassa.ViewModels
             if (!double.IsFinite(serverTotal) || serverTotal <= 0.005) // 2026-12-21 (ревью денег Н-3): итог сервера 0 — не берём
                 return;
             // 2026-12-24 (аудит №8, п. 3): расчёт кассы до подмены — чтобы понять, что сервер просит БОЛЬШЕ (тогда нужно явное подтверждение кассира).
-            _serverTotalCalcBase = _serverTotal is null ? (decimal)_effectiveTotalDue : _serverTotalCalcBase;
+            _serverTotalCalcBase = _serverTotal is null ? _effectiveTotalDue : _serverTotalCalcBase;
             _serverTotal = Math.Round((decimal)serverTotal, 2, MidpointRounding.AwayFromZero);
             _serverTotalDiscountKey = DiscountKey();
             _serverTotalConfirmed = false;
@@ -739,7 +743,7 @@ namespace NurMarketKassa.ViewModels
         {
             get
             {
-                var pay = MoneyText.Som(ServerTotalStillValid() is { } st ? (double)st : _effectiveTotalDue);
+                var pay = MoneyText.Som(ServerTotalStillValid() is { } st ? st : _effectiveTotalDue);
                 return Tr.T($"Да, взять {pay}", $"Ооба, {pay} алуу", $"Yes, take {pay}", $"Evet, {pay} al", $"Ha, {pay} olish");
             }
         }
@@ -872,7 +876,7 @@ namespace NurMarketKassa.ViewModels
             get
             {
                 var paid = ParseNonNegative(_debtCashReceived) ?? 0;
-                var remaining = Math.Max(0, _effectiveTotalDue - paid);
+                var remaining = Math.Max(0m, _effectiveTotalDue - (decimal)paid);
                 return $"{Tr.T("Останется в долг", "Карызга калат", "Left as debt", "Borç olarak kalacak", "Qarz bo'lib qoladi")}: {MoneyText.Som(remaining)}";
             }
         }
@@ -927,7 +931,7 @@ namespace NurMarketKassa.ViewModels
             if (source is not { } value)
                 return;
 
-            var other = Math.Max(0, _effectiveTotalDue - value);
+            var other = (double)Math.Max(0m, _effectiveTotalDue - (decimal)value);
             var otherFormatted = ShowDec(other);
 
             _isSyncingMixedAmounts = true;
@@ -950,8 +954,8 @@ namespace NurMarketKassa.ViewModels
             {
                 var cash = ParseNonNegative(_mixedCashAmount) ?? 0;
                 var nonCash = ParseNonNegative(_mixedNonCashAmount) ?? 0;
-                var remaining = _effectiveTotalDue - cash - nonCash;
-                if (Math.Abs(remaining) < 0.005)
+                var remaining = _effectiveTotalDue - (decimal)cash - (decimal)nonCash;
+                if (Math.Abs(remaining) < 0.005m)
                     return Tr.T("Сумма сходится", "Сумма туура келет", "Amount matches", "Tutar uyuşuyor", "Summa mos keladi");
                 return remaining > 0
                     ? $"{Tr.T("Не хватает", "Жетишсиз", "Still due", "Eksik", "Yetishmaydi")}: {MoneyText.Som(remaining)}"
@@ -967,7 +971,7 @@ namespace NurMarketKassa.ViewModels
                 var nonCash = ParseNonNegative(_mixedNonCashAmount);
                 if (cash is not { } c || nonCash is not { } n)
                     return false;
-                return Math.Abs(c + n - _effectiveTotalDue) < 0.005;
+                return Math.Abs((decimal)c + (decimal)n - _effectiveTotalDue) < 0.005m;
             }
         }
 
@@ -1250,7 +1254,7 @@ namespace NurMarketKassa.ViewModels
             get
             {
                 if (_paymentMethod == "mixed" && ParseNonNegative(_mixedNonCashAmount) is { } nonCash && nonCash > 0.004)
-                    return Math.Round(Math.Min(nonCash, _effectiveTotalDue), 2, MidpointRounding.AwayFromZero);
+                    return Math.Round(Math.Min(nonCash, TotalDueD), 2, MidpointRounding.AwayFromZero);
                 return Math.Round(EffectivePayableNow, 2, MidpointRounding.AwayFromZero);
             }
         }
@@ -1367,7 +1371,7 @@ namespace NurMarketKassa.ViewModels
 
         private void SetExactCash()
         {
-            CashReceived = ShowDec(_effectiveTotalDue);
+            CashReceived = ShowDec(TotalDueD);
             _cashIsAuto = true; // 2026-12-05: «Ровно» — это итог, а не купюры: «+» начнёт с нуля
         }
 
@@ -1375,7 +1379,7 @@ namespace NurMarketKassa.ViewModels
 
         private void RecalculateTotals()
         {
-            var previousTotal = _effectiveTotalDue;
+            var previousTotal = TotalDueD;
             _orderDiscountExact = ComputeOrderDiscountAmount();
             _orderDiscountAmount = (double)_orderDiscountExact;
             // 2026-11-01 (ответ Умара, округление): итог округляется ОДИН раз (до 0,01, половина вверх) — от неокруглённых сумм строк.
@@ -1389,12 +1393,12 @@ namespace NurMarketKassa.ViewModels
             var discountAndPoints = _pointsRedeemed > 1e-9
                 ? Math.Round(_orderDiscountExact + (decimal)_pointsRedeemed, 2, MidpointRounding.AwayFromZero)
                 : _orderDiscountExact;
-            _effectiveTotalDue = (double)Math.Max(0m, baseRounded - discountAndPoints);
+            _effectiveTotalDue = Math.Max(0m, baseRounded - discountAndPoints);
             _discountDirty = IsDiscountChangedFromInitial();
             // 2026-12-21 (страховка от петли отказов «Сумма чека на сервере X, а в окне оплаты было Y»): после такого отказа итог окна — итог сервера, пока кассир не менял скидку и не списывает бонусы
             // (иначе итог — прежний расчёт кассы). Сдача, быстрые суммы и смешанная оплата считаются от _effectiveTotalDue, поэтому берут итог сервера сами.
             if (ServerTotalStillValid() is { } serverTotal)
-                _effectiveTotalDue = (double)serverTotal;
+                _effectiveTotalDue = serverTotal;
             OnPropertyChanged(nameof(UsesServerTotal)); // 2026-12-21 (ревью денег Н-2): плашка про сумму сервера — от того, по чьей сумме окно сейчас
             OnPropertyChanged(nameof(NeedsServerTotalConfirm)); // 2026-12-24 (аудит №8, п. 3)
             OnPropertyChanged(nameof(ServerTotalConfirmText));
@@ -1428,8 +1432,8 @@ namespace NurMarketKassa.ViewModels
                 if (cash == null || Math.Abs(cash.Value - previousTotal) < 1e-9)
                 {
                     // 2026-12-05: та же цифра, что набрал кассир (итог не изменился), остаётся «набранной».
-                    var auto = _cashIsAuto || cash == null || Math.Abs(cash.Value - _effectiveTotalDue) >= 0.005;
-                    CashReceived = ShowDec(_effectiveTotalDue);
+                    var auto = _cashIsAuto || cash == null || Math.Abs(cash.Value - TotalDueD) >= 0.005;
+                    CashReceived = ShowDec(TotalDueD);
                     _cashIsAuto = auto;
                 }
             }
@@ -1491,7 +1495,7 @@ namespace NurMarketKassa.ViewModels
         {
             if (!IsCashMode)
             {
-                _changeAmount = 0;
+                _changeAmount = 0m;
                 _isInsufficientCash = false;
             }
             else
@@ -1499,18 +1503,18 @@ namespace NurMarketKassa.ViewModels
                 var cash = ParseCash();
                 if (cash == null)
                 {
-                    _changeAmount = 0;
+                    _changeAmount = 0m;
                     _isInsufficientCash = true;
                 }
-                else if (cash.Value + 1e-9 < _effectiveTotalDue)
+                else if (cash.Value + 1e-9 < TotalDueD)
                 {
-                    _changeAmount = 0;
+                    _changeAmount = 0m;
                     _isInsufficientCash = true;
                 }
                 else
                 {
                     // 2026-12-24 (аудит кассы №11, п. 2, Б-3): сдача считается в decimal (до копейки), а не разностью double (0,30 вместо 0,2999…).
-                    _changeAmount = (double)CartTotalsCalculator.CalculateChange(QuantityRules.ToMoneyDecimal(cash.Value), QuantityRules.ToMoneyDecimal(_effectiveTotalDue));
+                    _changeAmount = CartTotalsCalculator.CalculateChange(QuantityRules.ToMoneyDecimal(cash.Value), _effectiveTotalDue);
                     _isInsufficientCash = false;
                 }
             }
@@ -1562,8 +1566,8 @@ namespace NurMarketKassa.ViewModels
         private void RestoreCashAmount()
         {
             var kept = CheckoutValidation.TryParseAmount(_lastCashReceived, out var cash) == CheckoutValidation.AmountParse.Ok
-                && cash + 1e-9 >= _effectiveTotalDue;
-            CashReceived = ShowDec(kept ? cash : _effectiveTotalDue);
+                && cash + 1e-9 >= TotalDueD;
+            CashReceived = ShowDec(kept ? cash : TotalDueD);
             _cashIsAuto = !kept || _lastCashAuto; // 2026-12-05
         }
 
@@ -1578,7 +1582,7 @@ namespace NurMarketKassa.ViewModels
             if (PaymentMethod == "cash")
             {
                 var cash = ParseCash();
-                return cash is { } c && c + 1e-9 >= _effectiveTotalDue;
+                return cash is { } c && c + 1e-9 >= TotalDueD;
             }
 
             if (PaymentMethod == "debt")
@@ -1589,7 +1593,7 @@ namespace NurMarketKassa.ViewModels
                 if (!IsDebtScheduleValid)
                     return false;
                 var paid = ParseNonNegative(_debtCashReceived);
-                return paid is { } p && p <= _effectiveTotalDue + 1e-9;
+                return paid is { } p && p <= TotalDueD + 1e-9;
             }
 
             // 2026-09-16, по просьбе пользователя ("сделай возможной оплату онлайн без
@@ -1636,7 +1640,7 @@ namespace NurMarketKassa.ViewModels
                     return;
                 }
 
-                var error = CheckoutValidation.ValidateCashReceived(CashReceived, _effectiveTotalDue);
+                var error = CheckoutValidation.ValidateCashReceived(CashReceived, TotalDueD);
                 if (error != null)
                 {
                     ErrorMessage = error;
@@ -1646,7 +1650,7 @@ namespace NurMarketKassa.ViewModels
                 // 2026-11-01 (контрольный аудит, К2-16): «Получено» больше 10× итога и больше 5 000 (EAN-8, внутренний код, лишний ноль) — сначала
                 // просим проверить; повторное «Оплатить» с тем же числом принимается.
                 if (CheckoutValidation.TryParseAmount(CashReceived, out var cashValue) == CheckoutValidation.AmountParse.Ok
-                    && _effectiveTotalDue > 0 && cashValue > 5000 && cashValue > _effectiveTotalDue * 10
+                    && _effectiveTotalDue > 0 && cashValue > 5000 && cashValue > TotalDueD * 10
                     && !string.Equals(_confirmedLargeCash, CashReceived?.Trim(), StringComparison.Ordinal))
                 {
                     _confirmedLargeCash = CashReceived?.Trim();
@@ -1682,7 +1686,7 @@ namespace NurMarketKassa.ViewModels
                     return;
                 }
 
-                if (paid.Value > _effectiveTotalDue + 1e-9)
+                if (paid.Value > TotalDueD + 1e-9)
                 {
                     ErrorMessage = Tr.T("Полученная сумма не может превышать итог чека.",
                         "Азыр алынган сумма чектин жыйынтыгынан ашпашы керек.",
@@ -1847,7 +1851,7 @@ namespace NurMarketKassa.ViewModels
             if (IsMixedMode && string.IsNullOrWhiteSpace(_mixedCashAmount) && string.IsNullOrWhiteSpace(_mixedNonCashAmount))
             {
                 // Разумные значения по умолчанию: всё наличными, кассир перераспределяет сам.
-                MixedCashAmount = ShowDec(_effectiveTotalDue);
+                MixedCashAmount = ShowDec(TotalDueD);
                 MixedNonCashAmount = "0,00";
             }
         }

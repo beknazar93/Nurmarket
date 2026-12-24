@@ -19,7 +19,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}"/>
-            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontTitle}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="MinWidth" Value="0"/>
@@ -43,7 +43,7 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{DynamicResource SettingsButtonRadius}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontLine}"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="MinHeight" Value="0"/>
@@ -63,7 +63,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontDisplay}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -75,7 +75,7 @@
             <Setter Property="Foreground" Value="{DynamicResource BrushTextSoft}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{DynamicResource NurFontSmall}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Height" Value="44"/>
@@ -132,8 +132,8 @@
                         CornerRadius="{DynamicResource NurRadiusCard}"
                         Padding="16,12">
                     <StackPanel Spacing="4">
-                        <TextBlock x:Name="LiveScaleLabel" Text="{DynamicResource weigh.currentScaleLabel}" FontSize="12" Foreground="{DynamicResource BrushTextSoft}" FontWeight="Medium"/>
-                        <TextBlock x:Name="LiveScaleText" Text="0,00" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock x:Name="LiveScaleLabel" Text="{DynamicResource weigh.currentScaleLabel}" FontSize="{DynamicResource NurFontCaption}" Foreground="{DynamicResource BrushTextSoft}" FontWeight="Medium"/>
+                        <TextBlock x:Name="LiveScaleText" Text="0,00" FontSize="{DynamicResource NurFontTotalCompact}" FontWeight="Bold" Foreground="{DynamicResource BrushText}"/>
                     </StackPanel>
                 </Border>
 
@@ -157,7 +157,7 @@
 
                         <!-- Ручной ввод веса (или суммы — то же поле, перепрофилируется по режиму) -->
                         <StackPanel Spacing="6">
-                            <TextBlock x:Name="WeightLabel" Text="{DynamicResource weigh.weightKgLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
+                            <TextBlock x:Name="WeightLabel" Text="{DynamicResource weigh.weightKgLabel}" FontSize="{DynamicResource NurFontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSoft}"/>
                             <TextBox x:Name="WeightBox"
                                      Text="0,00"
                                      Classes="WeightInput numField"
@@ -173,7 +173,7 @@
                             <!-- 2026-10-22 (модалки, пакет 1): ошибка ввода — под полем (было 6 всплывающих окон поверх). -->
                             <TextBlock x:Name="WeightErrorText"
                                        IsVisible="False"
-                                       FontSize="13"
+                                       FontSize="{DynamicResource NurFontSmall}"
                                        FontWeight="Medium"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource BrushDanger}"/>
@@ -197,12 +197,14 @@
                         <!-- Быстрые кнопки выбора веса (скрыты в режиме "По сумме" — пресеты веса
                              там не имеют смысла) -->
                         <!-- 2026-10-22 (модалки, пакет 1): быстрые веса — 44 px под палец (было 40). -->
-                        <Grid x:Name="QuickWeightRow" ColumnDefinitions="*,*,*,*,*" Height="48">
-                            <Button Grid.Column="0" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick01}" Tag="0,1" Margin="2" FontSize="12" Click="OnQuickWeight_Click"/>
-                            <Button Grid.Column="1" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick05}" Tag="0,5" Margin="2" FontSize="12" Click="OnQuickWeight_Click"/>
-                            <Button Grid.Column="2" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick1}" Tag="1" Margin="2" FontSize="12" Click="OnQuickWeight_Click"/>
-                            <Button Grid.Column="3" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick2}" Tag="2" Margin="2" FontSize="12" Click="OnQuickWeight_Click"/>
-                            <Button Grid.Column="4" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick5}" Tag="5" Margin="2" FontSize="12" Click="OnQuickWeight_Click"/>
+                        <!-- 2026-12-24 (аудит кассы №12, дизайн): главный экран мясного отдела — быстрые веса крупнее: шрифт 12 → NurFontSubtitle (16), ряд 48 → 52 (кнопка 48),
+                             как ряд сумм «Мясного отдела» (BuildAmountPresets). Шрифты окна — токены темы, а не числа. -->
+                        <Grid x:Name="QuickWeightRow" ColumnDefinitions="*,*,*,*,*" Height="52">
+                            <Button Grid.Column="0" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick01}" Tag="0,1" Margin="2" FontSize="{DynamicResource NurFontSubtitle}" Click="OnQuickWeight_Click"/>
+                            <Button Grid.Column="1" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick05}" Tag="0,5" Margin="2" FontSize="{DynamicResource NurFontSubtitle}" Click="OnQuickWeight_Click"/>
+                            <Button Grid.Column="2" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick1}" Tag="1" Margin="2" FontSize="{DynamicResource NurFontSubtitle}" Click="OnQuickWeight_Click"/>
+                            <Button Grid.Column="3" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick2}" Tag="2" Margin="2" FontSize="{DynamicResource NurFontSubtitle}" Click="OnQuickWeight_Click"/>
+                            <Button Grid.Column="4" Classes="NumBtn" Content="{DynamicResource loc.kassa.weigh.quick5}" Tag="5" Margin="2" FontSize="{DynamicResource NurFontSubtitle}" Click="OnQuickWeight_Click"/>
                         </Grid>
 
                         <!-- Цифровая клавиатура (Numpad) -->
